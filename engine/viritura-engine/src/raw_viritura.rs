@@ -1662,6 +1662,10 @@ impl ::std::convert::TryFrom<::std::string::String> for ChordRootStep {
 ///        "$ref": "#/$defs/fretboard"
 ///      }
 ///    },
+///    "hide": {
+///      "description": "Whether the chord symbol is hidden: kept in the score (for example to drive playback) but not engraved. Corresponds to MusicXML print-object=\"no\". Defaults to false.",
+///      "type": "boolean"
+///    },
 ///    "kindText": {
 ///      "description": "Authored quality spelling retained alongside the normalized quality.",
 ///      "type": "string"
@@ -1703,6 +1707,9 @@ pub struct ChordSymbol {
     ///At most one authored diagram per source part. Physical fingerings are independent of display transposition and chord playback.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub fretboards: ::std::vec::Vec<Fretboard>,
+    ///Whether the chord symbol is hidden: kept in the score (for example to drive playback) but not engraved. Corresponds to MusicXML print-object="no". Defaults to false.
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub hide: ::std::option::Option<bool>,
     ///Authored quality spelling retained alongside the normalized quality.
     #[serde(
         rename = "kindText",

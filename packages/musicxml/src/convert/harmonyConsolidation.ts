@@ -29,7 +29,7 @@ export function consolidateImportedHarmony(
         ptr("parts", warning.discardedPartIndex, "measures", measureIndex, "harmony"),
         warning.kind === "fretboard"
           ? `Conflicting chord diagrams at ${warning.position.fraction.join("/")}: kept the first diagram for the instrument.`
-          : `Conflicting chord symbols at ${warning.position.fraction.join("/")}: kept the topmost source staff in part ${warning.keptPartIndex + 1}.`,
+          : `Conflicting chord symbols at ${warning.position.fraction.join("/")}: kept the ${warning.keptPrintedOverHidden ? "printed chord symbol" : "topmost source staff"} in part ${warning.keptPartIndex + 1}.`,
         warning.kind === "fretboard" ? "musicxml-frame-conflict" : "musicxml-harmony-conflict",
       );
     }
