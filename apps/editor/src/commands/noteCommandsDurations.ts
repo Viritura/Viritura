@@ -175,7 +175,10 @@ export function decomposeRestsAtPosition(
     const boundaries = onBeatBoundary ? primaryBoundaries : meter.beatBoundaries;
     const nextBoundary = boundaries.find((boundary) => boundary > pos + 1e-9);
     const span = Math.min(nextBoundary === undefined ? remaining : nextBoundary - pos, remaining);
-    const durations = allowDots ? decomposeDuration(span) : decomposeUndottedDuration(span, pos);
+    // Undotted rests align to their own value within the current primary
+    // division, so the second group of a 3+2 bar can start with a quarter rest.
+    const regionStart = primaryBoundaries.reduce((start, boundary) => (boundary <= pos + 1e-9 ? boundary : start), 0);
+    const durations = allowDots ? decomposeDuration(span) : decomposeUndottedDuration(span, pos - regionStart);
     result.push(...durations);
     remaining -= span;
     pos += span;

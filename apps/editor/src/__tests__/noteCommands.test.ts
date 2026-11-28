@@ -275,6 +275,16 @@ describe("decomposeRestsAtPosition", () => {
     expect(result).toEqual([{ base: "quarter" }, { base: "quarter" }, { base: "eighth" }]);
   });
 
+  it("keeps each default 3+3+2 group separate in 8/8", () => {
+    const result = decomposeRestsAtPosition(2.5, 1.5, { count: 8, unit: 8 });
+    expect(result).toEqual([{ base: "quarter" }, { base: "eighth" }, { base: "quarter" }]);
+  });
+
+  it("does not merge rests across the default 3+2 groups of 5/8", () => {
+    const result = decomposeRestsAtPosition(2.5, 0, { count: 5, unit: 8 });
+    expect(result).toEqual([{ base: "quarter" }, { base: "eighth" }, { base: "quarter" }]);
+  });
+
   it("uses a half rest within one half of a 4/4 bar", () => {
     const result = decomposeRestsAtPosition(2, 0, ts44);
     expect(result).toEqual([{ base: "half" }]);

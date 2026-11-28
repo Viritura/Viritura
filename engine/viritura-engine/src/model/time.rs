@@ -149,6 +149,35 @@ pub struct ResolvedMeter {
     pub source: MeterStructureSource,
 }
 
+impl ResolvedMeter {
+    /// Primary metric regions used by automatic notation, in quarter-note
+    /// beats including the measure start and end (standard engraving
+    /// practice). Authored and irregular groupings keep every group separate;
+    /// meters with equal beats may merge across beats up to the half-bar when
+    /// they have an even number of beats, or across the whole bar otherwise.
+    pub fn primary_boundaries(&self) -> Vec<f64> {
+        let irregular = self
+            .beat_structure
+            .windows(2)
+            .any(|pair| pair[0] != pair[1]);
+        if self.source == MeterStructureSource::Authored || irregular {
+            return self.beat_boundaries.clone();
+        }
+        let measure = (self.count as f64 * 4.0) / self.unit as f64;
+        if self.beat_structure.len().is_multiple_of(2) {
+            vec![0.0, measure / 2.0, measure]
+        } else {
+            vec![0.0, measure]
+        }
+    }
+
+    /// Whether every beat group is three units long, so dotted rests are
+    /// conventional.
+    pub fn is_compound(&self) -> bool {
+        !self.beat_structure.is_empty() && self.beat_structure.iter().all(|group| *group == 3)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BeatStructureError {
     InvalidTimeSignature,
@@ -218,7 +247,7 @@ pub(crate) fn default_beat_structure(count: u32, unit: u32) -> Vec<u32> {
     if unit >= 8 {
         match count {
             5 => return vec![3, 2],
-            7 => return vec![2, 2, 3],
+            7 => return vec![3, 2, 2],
             8 => return vec![3, 3, 2],
             _ => {}
         }
@@ -385,7 +414,7 @@ mod grouping_display_tests {
 
     #[test]
     fn non_default_structure_takes_house_style() {
-        let time = ts(7, 8, Some(vec![3, 2, 2]));
+        let time = ts(7, 8, Some(vec![2, 2, 3]));
         let resolved = time.resolve_meter().unwrap();
         assert_eq!(
             resolve_grouping_display(&time, &resolved, GroupingDisplay::Additive, None),

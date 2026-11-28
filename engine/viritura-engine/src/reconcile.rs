@@ -242,6 +242,10 @@ fn trim_trailing_rests(seq: &mut Sequence, mut excess: f64, time_signature: &Tim
     }
 }
 
+/// Decompose generated rests the same way the editor does: a rest starting on
+/// a beat may run to the next primary division (the half-bar in ordinary even
+/// meters), an off-beat rest stops at the next beat, and simple meters use
+/// undotted rests aligned to their own value (standard engraving practice).
 fn decompose_generated_rests(
     beats: f64,
     start_beat: f64,
@@ -250,22 +254,43 @@ fn decompose_generated_rests(
     let meter = time_signature
         .resolve_meter()
         .expect("reconciliation requires a valid time-signature beat structure");
-    let allow_dots =
-        !meter.beat_structure.is_empty() && meter.beat_structure.iter().all(|group| *group == 3);
+    let allow_dots = meter.is_compound();
+    let primary = meter.primary_boundaries();
     let mut durations = Vec::new();
     let mut remaining = beats;
     let mut position = start_beat;
 
     while remaining > 1e-9 {
-        let next_boundary = meter
+        let on_beat = meter
             .beat_boundaries
+            .iter()
+            .any(|boundary| (boundary - position).abs() < 1e-9);
+        let boundaries = if on_beat {
+            &primary
+        } else {
+            &meter.beat_boundaries
+        };
+        let next_boundary = boundaries
             .iter()
             .copied()
             .find(|boundary| *boundary > position + 1e-9);
         let span = next_boundary
             .map(|boundary| (boundary - position).min(remaining))
             .unwrap_or(remaining);
-        decompose_rest_span(span, allow_dots, &mut durations);
+        if allow_dots {
+            decompose_rest_span(span, &mut durations);
+        } else {
+            // Undotted rests align to their own value within the current
+            // primary division, so the second group of a 3+2 bar can start
+            // with a quarter rest.
+            let region_start = primary
+                .iter()
+                .rev()
+                .copied()
+                .find(|boundary| *boundary <= position + 1e-9)
+                .unwrap_or(0.0);
+            decompose_aligned_rest_span(span, position - region_start, &mut durations);
+        }
         remaining -= span;
         position += span;
     }
@@ -273,14 +298,14 @@ fn decompose_generated_rests(
     durations
 }
 
-fn decompose_rest_span(beats: f64, allow_dots: bool, durations: &mut Vec<Duration>) {
+fn decompose_rest_span(beats: f64, durations: &mut Vec<Duration>) {
     let mut remaining = beats;
     while remaining > 1e-9 {
         let base = largest_base_fitting(remaining);
         let base_beats = base.beats();
-        let dots = if allow_dots && base_beats * 1.75 <= remaining + 1e-9 {
+        let dots = if base_beats * 1.75 <= remaining + 1e-9 {
             Some(2)
-        } else if allow_dots && base_beats * 1.5 <= remaining + 1e-9 {
+        } else if base_beats * 1.5 <= remaining + 1e-9 {
             Some(1)
         } else {
             None
@@ -295,33 +320,54 @@ fn decompose_rest_span(beats: f64, allow_dots: bool, durations: &mut Vec<Duratio
     }
 }
 
+/// Undotted rests, each starting on a multiple of its own value.
+fn decompose_aligned_rest_span(beats: f64, start_beat: f64, durations: &mut Vec<Duration>) {
+    let mut remaining = beats;
+    let mut position = start_beat;
+    while remaining > 1e-9 {
+        let base = NOTE_VALUE_BASES
+            .iter()
+            .find(|base| {
+                let value = base.beats();
+                let units = position / value;
+                value <= remaining + 1e-9 && (units - units.round()).abs() < 1e-9
+            })
+            .cloned()
+            .unwrap_or(NoteValueBase::FourThousandNinetySixth);
+        let value = base.beats();
+        durations.push(Duration { base, dots: None });
+        remaining -= value;
+        position += value;
+    }
+}
+
+const NOTE_VALUE_BASES: [NoteValueBase; 17] = [
+    NoteValueBase::DuplexMaxima,
+    NoteValueBase::Maxima,
+    NoteValueBase::Longa,
+    NoteValueBase::Breve,
+    NoteValueBase::Whole,
+    NoteValueBase::Half,
+    NoteValueBase::Quarter,
+    NoteValueBase::Eighth,
+    NoteValueBase::Sixteenth,
+    NoteValueBase::ThirtySecond,
+    NoteValueBase::SixtyFourth,
+    NoteValueBase::HundredTwentyEighth,
+    NoteValueBase::TwoHundredFiftySixth,
+    NoteValueBase::FiveHundredTwelfth,
+    NoteValueBase::ThousandTwentyFourth,
+    NoteValueBase::TwoThousandFortyEighth,
+    NoteValueBase::FourThousandNinetySixth,
+];
+
 /// Find the largest NoteValueBase that fits within the given beat count.
 fn largest_base_fitting(beats: f64) -> NoteValueBase {
-    let bases = [
-        NoteValueBase::DuplexMaxima,
-        NoteValueBase::Maxima,
-        NoteValueBase::Longa,
-        NoteValueBase::Breve,
-        NoteValueBase::Whole,
-        NoteValueBase::Half,
-        NoteValueBase::Quarter,
-        NoteValueBase::Eighth,
-        NoteValueBase::Sixteenth,
-        NoteValueBase::ThirtySecond,
-        NoteValueBase::SixtyFourth,
-        NoteValueBase::HundredTwentyEighth,
-        NoteValueBase::TwoHundredFiftySixth,
-        NoteValueBase::FiveHundredTwelfth,
-        NoteValueBase::ThousandTwentyFourth,
-        NoteValueBase::TwoThousandFortyEighth,
-        NoteValueBase::FourThousandNinetySixth,
-    ];
-    for base in &bases {
-        if base.beats() <= beats + 1e-9 {
-            return base.clone();
-        }
-    }
-    NoteValueBase::FourThousandNinetySixth
+    NOTE_VALUE_BASES
+        .iter()
+        .find(|base| base.beats() <= beats + 1e-9)
+        .cloned()
+        .unwrap_or(NoteValueBase::FourThousandNinetySixth)
 }
 
 #[cfg(test)]
@@ -402,10 +448,9 @@ mod tests {
         );
     }
 
-    #[test]
-    fn test_fill_non_compound_measure_splits_rests_at_beats() {
+    fn generated_rests(content: Vec<SequenceContent>, time: TimeSignature) -> Vec<Duration> {
         let mut seq = Sequence {
-            content: vec![],
+            content,
             full_measure: None,
             staff: None,
             voice: None,
@@ -414,28 +459,78 @@ mod tests {
             source_part_index: None,
             source_seq_index: None,
         };
-        let time = TimeSignature {
-            count: 3,
-            unit: 4,
+        let authored = seq.content.len();
+        reconcile_sequence(&mut seq, time.measure_beats(), &time, false);
+        seq.content[authored..]
+            .iter()
+            .map(|item| match item {
+                SequenceContent::Event(event) if event.rest.is_some() => event.duration.clone(),
+                _ => panic!("reconciliation should create only rest events"),
+            })
+            .collect()
+    }
+
+    fn undotted(bases: &[NoteValueBase]) -> Vec<Duration> {
+        bases
+            .iter()
+            .map(|base| Duration {
+                base: base.clone(),
+                dots: None,
+            })
+            .collect()
+    }
+
+    fn time(count: u32, unit: u32) -> TimeSignature {
+        TimeSignature {
+            count,
+            unit,
             display: None,
             beat_structure: None,
             grouping_display: None,
-        };
+        }
+    }
 
-        reconcile_sequence(&mut seq, 3.0, &time, false);
+    #[test]
+    fn test_fill_simple_measure_runs_on_beat_rests_to_the_primary_division() {
+        assert_eq!(
+            generated_rests(vec![], time(3, 4)),
+            undotted(&[NoteValueBase::Half, NoteValueBase::Quarter])
+        );
+        assert_eq!(
+            generated_rests(vec![make_event(NoteValueBase::Quarter)], time(4, 4)),
+            undotted(&[NoteValueBase::Quarter, NoteValueBase::Half])
+        );
+    }
 
-        let durations: Vec<&Duration> = seq
-            .content
-            .iter()
-            .map(|item| match item {
-                SequenceContent::Event(event) => &event.duration,
-                _ => panic!("reconciliation should create only rest events"),
-            })
-            .collect();
-        assert_eq!(durations.len(), 3);
-        assert!(durations.iter().all(|duration| {
-            duration.base == NoteValueBase::Quarter && duration.dots.is_none()
-        }));
+    #[test]
+    fn test_fill_off_beat_rest_stops_at_the_next_beat() {
+        assert_eq!(
+            generated_rests(vec![make_event(NoteValueBase::Eighth)], time(4, 4)),
+            undotted(&[
+                NoteValueBase::Eighth,
+                NoteValueBase::Quarter,
+                NoteValueBase::Half
+            ])
+        );
+    }
+
+    #[test]
+    fn test_fill_default_eight_eight_keeps_each_beat_group_separate() {
+        // 3+3+2 is irregular, so a rest on beat 2 fills only that group:
+        // never split at the half-bar (4/8), never merged across beat 3.
+        let content = vec![
+            make_event(NoteValueBase::Eighth),
+            make_event(NoteValueBase::Eighth),
+            make_event(NoteValueBase::Eighth),
+        ];
+        assert_eq!(
+            generated_rests(content, time(8, 8)),
+            undotted(&[
+                NoteValueBase::Quarter,
+                NoteValueBase::Eighth,
+                NoteValueBase::Quarter
+            ])
+        );
     }
 
     #[test]

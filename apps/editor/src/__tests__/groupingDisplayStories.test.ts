@@ -44,7 +44,7 @@ describe("GroupingDisplay storybook fixtures", () => {
 
   it("HouseStyleAdditive authors a structurally non-default beatStructure", () => {
     const parsed = JSON.parse(mnxJsonFromStory("HouseStyleAdditive"));
-    expect(parsed.global.measures[0].time._x.viritura.beatStructure).toEqual([3, 2, 2]);
+    expect(parsed.global.measures[0].time._x.viritura.beatStructure).toEqual([2, 2, 3]);
     expect(parsed._x.viritura.timeSignatures.score.nonDefaultGroupingDisplay).toBe("additive");
   });
 

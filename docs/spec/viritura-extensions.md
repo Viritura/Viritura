@@ -78,8 +78,17 @@ This example remains a 9/8 measure but establishes beat boundaries after 2,
 extension records metric meaning only — `groupingDisplay` below and the
 house-style `nonDefaultGroupingDisplay` control how (or whether) that
 grouping is shown. When omitted, Viritura resolves a conventional structure
-for the meter. When present, the authored structure is interpreted
-literally, even if its values match the meter's conventional beat structure.
+for the meter: 5/8 as 3+2, 7/8 as 3+2+2, 8/8 as 3+3+2, other multiples of
+three (6/8, 9/8, 12/8, 6/4) in dotted beats, other eighth-or-shorter meters in
+quarter-note groups, and everything else one beat per unit. When present, the
+authored structure is interpreted literally, even if its values match the
+meter's conventional beat structure.
+
+Automatic rest grouping treats an on-beat rest as free to run to the next
+primary division. Authored and irregular groupings (such as 3+3+2) make every
+group primary. Meters with equal beats expose the half-bar when they have an
+even number of beats (4/4, 6/8, 12/8) and only the barline otherwise (3/4,
+9/8). Off-beat rests always stop at the next beat.
 
 ### `groupingDisplay`
 
