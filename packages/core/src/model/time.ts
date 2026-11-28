@@ -64,7 +64,7 @@ export interface ResolvedMeter {
 
 const IRREGULAR_EIGHTH_DEFAULTS: Readonly<Record<number, readonly number[]>> = {
   5: [3, 2],
-  7: [2, 2, 3],
+  7: [3, 2, 2],
   8: [3, 3, 2],
 };
 

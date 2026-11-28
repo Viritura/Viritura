@@ -3268,8 +3268,8 @@ fn per_group_distribution_draws_one_meter_for_a_bracket_group() {
 use crate::model::time::GroupingDisplay;
 
 fn irregular_ts() -> TimeSignature {
-    // 7/8 grouped 3+2+2 — structurally non-default (the automatic default
-    // for 7/8 is 2+2+3).
+    // 7/8 grouped 3+2+2 (the automatic default for 7/8). These unit tests
+    // force each display mode, so default-ness does not matter here.
     TimeSignature {
         count: 7,
         unit: 8,
@@ -3738,9 +3738,10 @@ fn score_with_house_style_and_time(global_time_json: &str, house_style_json: &st
 
 #[test]
 fn house_style_additive_applies_only_to_non_default_meters() {
-    // A 7/8 authored 3+2+2 is non-default: the house style applies.
+    // A 7/8 authored 2+2+3 is non-default (the default is 3+2+2): the house
+    // style applies.
     let irregular = score_with_house_style_and_time(
-        r#"{"count": 7, "unit": 8, "_x": {"viritura": {"beatStructure": [3, 2, 2]}}}"#,
+        r#"{"count": 7, "unit": 8, "_x": {"viritura": {"beatStructure": [2, 2, 3]}}}"#,
         r#"{"nonDefaultGroupingDisplay": "additive"}"#,
     );
     let dl = layout_score(&irregular, 0, &LayoutConfig::default());

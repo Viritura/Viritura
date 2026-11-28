@@ -55,7 +55,7 @@ describe("resolveGroupingDisplay cascade precedence", () => {
   });
 
   it("applies the house style to a structurally non-default meter", () => {
-    const time = ts(7, 8, [3, 2, 2]);
+    const time = ts(7, 8, [2, 2, 3]);
     const resolved = resolveMeter(time);
     expect(resolveGroupingDisplay(time, resolved, "additive")).toBe("additive");
   });
