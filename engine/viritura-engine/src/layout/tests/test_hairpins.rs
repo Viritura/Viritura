@@ -1118,3 +1118,112 @@ fn test_hairpin_ending_at_measure_end_extends_to_barline() {
         aperture / sp
     );
 }
+
+/// `p < f` where the wedge stops on the barline and the `f` sits on the next
+/// downbeat under a low note that pushes it away from the staff.
+fn barline_chain_score(systems: serde_json::Value) -> crate::model::Score {
+    let note = |step: &str, octave: u8| {
+        serde_json::json!({"duration": {"base": "quarter"},
+            "notes": [{"pitch": {"step": step, "octave": octave}}]})
+    };
+    let document = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"id": "m0", "time": {"count": 4, "unit": 4}},
+            {"id": "m1"}
+        ]},
+        "layouts": [{"id": "L", "content": [{"type": "staff", "sources": [{"part": "solo"}]}]}],
+        "scores": [{"name": "Solo", "layout": "L", "pages": [{"systems": systems}]}],
+        "parts": [{"id": "solo", "measures": [
+            {
+                "clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+                "dynamics": [
+                    {"id": "start", "type": "immediate", "value": "p",
+                     "position": {"fraction": [0, 1]}},
+                    {"id": "cresc", "type": "gradual", "wedgeType": "increasing",
+                     "position": {"fraction": [0, 1]},
+                     "end": {"measure": "m0", "position": {"fraction": [1, 1]}}}
+                ],
+                "sequences": [{"content": [note("G", 4), note("A", 4), note("B", 4), note("C", 5)]}]
+            },
+            {
+                "dynamics": [
+                    {"id": "arrive", "type": "immediate", "value": "f",
+                     "position": {"fraction": [0, 1]}}
+                ],
+                "sequences": [{"content": [note("E", 3), note("G", 4), note("G", 4), note("G", 4)]}]
+            }
+        ]}]
+    });
+    crate::parse::parse_mnx(&document.to_string()).unwrap()
+}
+
+fn dynamic_midline(dl: &DisplayList, eid: &str, sp: f64) -> f64 {
+    dl.commands
+        .iter()
+        .zip(&dl.element_ids)
+        .find_map(|(command, id)| match command {
+            RenderCommand::DrawGlyph { y, .. } if id.as_deref() == Some(eid) => Some(y - 0.5 * sp),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{eid} glyph"))
+}
+
+fn hairpin_spine_y(dl: &DisplayList, eid: &str) -> f64 {
+    let starts: Vec<f64> = dl
+        .commands
+        .iter()
+        .zip(&dl.element_ids)
+        .filter_map(|(command, id)| match command {
+            RenderCommand::DrawLine { y1, .. } if id.as_deref() == Some(eid) => Some(*y1),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(starts.len(), 2, "{eid} wedge lines");
+    (starts[0] + starts[1]) * 0.5
+}
+
+#[test]
+fn chained_dynamics_align_across_a_barline_within_one_system() {
+    let config = LayoutConfig::default();
+    let sp = config.sp;
+    let score = barline_chain_score(serde_json::json!([{"measure": "m0"}]));
+    let dl = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+    let p = dynamic_midline(&dl, "p0/m0/dynstart", sp);
+    let wedge = hairpin_spine_y(&dl, "p0/m0/hairpincresc");
+    let f = dynamic_midline(&dl, "p0/m1/dynarrive", sp);
+    assert!(
+        (p - f).abs() < 1e-6 && (wedge - f).abs() < 1e-6,
+        "p, wedge, and f must share one dynamics line: p={p:.2} wedge={wedge:.2} f={f:.2}"
+    );
+}
+
+#[test]
+fn dynamic_chains_do_not_align_across_a_system_break() {
+    let config = LayoutConfig::default();
+    let sp = config.sp;
+    let score = barline_chain_score(serde_json::json!([{"measure": "m0"}, {"measure": "m1"}]));
+    let dl = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+    let staff_top = |index: usize| {
+        dl.measure_bounds
+            .iter()
+            .find(|bounds| bounds.index == index)
+            .expect("measure bounds")
+            .y
+    };
+    assert_ne!(
+        dl.measure_bounds[0].system_index,
+        dl.measure_bounds[1].system_index
+    );
+    let p = dynamic_midline(&dl, "p0/m0/dynstart", sp) - staff_top(0);
+    let wedge = hairpin_spine_y(&dl, "p0/m0/hairpincresc") - staff_top(0);
+    let f = dynamic_midline(&dl, "p0/m1/dynarrive", sp) - staff_top(1);
+    assert!(
+        (wedge - p).abs() < 1e-6,
+        "wedge stays on its p: p={p:.2} wedge={wedge:.2}"
+    );
+    assert!(
+        f - p > 0.5 * sp,
+        "the next system's f keeps its own line: p={p:.2} f={f:.2}"
+    );
+}

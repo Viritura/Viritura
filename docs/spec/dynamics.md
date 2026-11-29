@@ -194,6 +194,15 @@ One dispatch over `DynamicGroup.type` routes glyph/text rendering for
 - Optical-midline alignment, endpoint shortening, skyline avoidance, shape
   bands, cross-measure/system segmentation, manual offsets, and pinned
   collision behavior apply to both dynamics and wedges.
+- Connected dynamics and wedges share one line (standard engraving practice:
+  `p < f > p` reads as a single dynamics line). A wedge connects to a dynamic
+  or another wedge that starts or ends at the same rhythmic point; a wedge
+  ending on a barline connects to a marking on the next downbeat. Each chain
+  takes its outermost member's position, so members only move away from the
+  staff. Chains are resolved per staff within one system and never cross a
+  system break. Manually offset, pinned, `between`, and `staffEnd` groups do
+  not participate. Text expressions sitting on a moved dynamic's baseline move
+  with it.
 
 ### 7.1 Multi-staff placement
 

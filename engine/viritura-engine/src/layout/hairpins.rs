@@ -8,6 +8,7 @@ use crate::render::smufl::smufl;
 use crate::render::*;
 use std::collections::HashMap;
 
+mod dynamic_chains;
 mod tuplet_lane;
 pub(crate) use tuplet_lane::render_hairpins;
 
