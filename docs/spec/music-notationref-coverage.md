@@ -1,12 +1,12 @@
 # Music Notation Reference coverage audit
 
-<!-- notationref-audit-meta {"taxonomyCommit":"7aca090091a3f25f5ee726ba1f124612f3d39677","mnxCommit":"72d6668efd0f965229b9f90caca9bba5220a69fc","musicXmlCommit":"e058b6271740fa948b9c97bd2580fcab9ad850fe","virituraCommit":"688050514d7868b82adefdb4cadb7fa510ce48c2","upstreamSyncedAt":"2026-11-29","virituraAuditedAt":"2026-10-31"} -->
+<!-- notationref-audit-meta {"taxonomyCommit":"7aca090091a3f25f5ee726ba1f124612f3d39677","mnxCommit":"72d6668efd0f965229b9f90caca9bba5220a69fc","musicXmlCommit":"e058b6271740fa948b9c97bd2580fcab9ad850fe","virituraCommit":"2958544e3693fa8fbe66a7a41df8f0b31d163d62","upstreamSyncedAt":"2026-11-29","virituraAuditedAt":"2026-11-29"} -->
 
 > Taxonomy: [`music-notationref@7aca090`](https://github.com/w3c-cg/music-notationref/commit/7aca090091a3f25f5ee726ba1f124612f3d39677)
 > · MNX matrix: [`mnx@72d6668`](https://github.com/w3c-cg/mnx/commit/72d6668efd0f965229b9f90caca9bba5220a69fc)
 > · MusicXML matrix: [`musicxml@e058b62`](https://github.com/w3c-cg/musicxml/commit/e058b6271740fa948b9c97bd2580fcab9ad850fe)
-> · Viritura source: [`6880505`](https://github.com/Viritura/Viritura/commit/688050514d7868b82adefdb4cadb7fa510ce48c2)
-> · Upstream synced 2026-11-29; Viritura audited 2026-10-31.
+> · Viritura source: [`2958544`](https://github.com/Viritura/Viritura/commit/2958544e3693fa8fbe66a7a41df8f0b31d163d62)
+> · Upstream synced 2026-11-29; Viritura audited 2026-11-29.
 
 This source-first audit maps every visible leaf row in the W3C Music Notation
 Reference to the current Viritura MNX ingest/model/engraving pipeline and the
@@ -67,23 +67,23 @@ or round-trip support unless a row note says so.
 | ------------------------------ | --: | --: | --: | --: | --: |
 | Upstream MNX                   | 335 |  28 | 488 |   0 |   1 |
 | Upstream MusicXML              | 673 | 126 |  53 |   0 |   0 |
-| Viritura MNX pipeline          | 460 |  79 | 313 |   0 |   0 |
-| Viritura MusicXML/MXL importer | 299 |  88 | 415 |  50 |   0 |
+| Viritura MNX pipeline          | 511 |  64 | 277 |   0 |   0 |
+| Viritura MusicXML/MXL importer | 334 |  96 | 372 |  50 |   0 |
 
 ### Viritura coverage by taxonomy group
 
 | Group             | Rows | MNX pipeline S/P/N/? | MXL import S/P/N/NA/? |
 | ----------------- | ---: | -------------------: | --------------------: |
-| Notes             |  344 |         200/24/120/0 |       115/58/137/34/0 |
-| Rhythms           |   46 |             38/5/3/0 |           31/2/12/1/0 |
-| Rests             |   30 |             23/2/5/0 |            21/0/8/1/0 |
-| Measures          |  104 |            67/4/33/0 |           53/0/45/6/0 |
+| Notes             |  344 |         208/24/112/0 |       134/59/117/34/0 |
+| Rhythms           |   46 |             38/5/3/0 |            34/2/9/1/0 |
+| Rests             |   30 |             24/2/4/0 |            22/0/7/1/0 |
+| Measures          |  104 |            72/5/27/0 |           53/0/45/6/0 |
 | Voices and layers |    6 |              4/0/2/0 |             2/0/2/2/0 |
-| Structure         |  117 |           66/21/30/0 |          30/19/66/2/0 |
-| Instruments       |    8 |              5/1/2/0 |             4/0/3/1/0 |
+| Structure         |  117 |           81/17/19/0 |          30/25/60/2/0 |
+| Instruments       |    8 |              7/0/1/0 |             4/1/2/1/0 |
 | Metadata          |   12 |              6/0/6/0 |             0/5/7/0/0 |
 | Lyrics            |   30 |             20/2/8/0 |           18/1/10/1/0 |
-| Chord symbols     |   84 |           31/20/33/0 |           25/0/58/1/0 |
+| Chord symbols     |   84 |            51/9/24/0 |           37/0/46/1/0 |
 | Tablature         |   71 |             0/0/71/0 |            0/3/67/1/0 |
 
 <!-- notationref-audit-summary:end -->
