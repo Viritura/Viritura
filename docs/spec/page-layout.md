@@ -278,6 +278,12 @@ preserves the mark's horizontal anchor and keeps selection geometry aligned
 with its rendered frame. An explicit `avoidCollisions: false` disables this
 automatic movement.
 
+Repeat-ending extenders pull back by at least 0.5sp from the rendered ink of
+the following rehearsal mark when the terminal line or hook overlaps it
+vertically. This includes endings over collapsed multimeasure rests and
+stitched Horizon chunk boundaries. The mark retains its placement, including
+manual offsets; vertically clear extenders keep their normal barline reach.
+
 ### 2.2 Inter-system gap & skyline absorption
 
 The default inter-system gap is `config.inter_system_spacing` (**12.0 sp**,

@@ -46,7 +46,7 @@ use curve_clearance::slur_upper_edge_over_span;
 pub(crate) use curve_clearance::tie_lower_edge_over_span;
 pub(crate) use curve_clearance::{
     highest_slur_edge_above, lowest_slur_edge_below, push_below_dynamics_under_slurs,
-    push_fermatas_clear_of_curves,
+    push_marks_outside_curves,
 };
 pub(crate) use curve_clearance::{highest_tie_edge_over_span, lowest_tie_edge_over_span};
 pub(crate) use dynamics::{
@@ -565,7 +565,7 @@ pub(crate) fn flow_above_staff_dependents(
     staff_y: f64,
     sp: f64,
 ) {
-    global_caesuras::align_barline_caesuras(dl, staff_cmd_start, measure_layouts, staff_y);
+    global_caesuras::align_barline_caesuras(dl, staff_cmd_start, measure_layouts, staff_y, sp);
     // Per-mover stacking clearance comes from each kind's `padding.vertical` in
     // the placement table (expressions and tempo resolve independently), so the
     // gap a dependent keeps as it clears slurs, flat tops, rehearsal frames and

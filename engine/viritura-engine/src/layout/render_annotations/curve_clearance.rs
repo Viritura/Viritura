@@ -5,6 +5,11 @@ use crate::model::ExpressionPlacement;
 use crate::render::smufl::smufl;
 use crate::render::*;
 
+#[path = "curve_clearance/outside_marks.rs"]
+mod outside_marks;
+
+pub(crate) use outside_marks::push_marks_outside_curves;
+
 /// Topmost (smallest-y) point of a slur's **upper** contour over the
 /// horizontal span `[x_lo, x_hi]`, or `None` if the slur doesn't overlap the
 /// span. The spine cubic is sampled densely; the upper edge is the spine minus
@@ -209,54 +214,6 @@ pub(crate) fn lowest_tie_edge_over_span(
     bottom
 }
 
-fn tie_ink_edge_over_span(
-    dl: &DisplayList,
-    cmd_start: usize,
-    x_lo: f64,
-    x_hi: f64,
-    highest: bool,
-) -> Option<f64> {
-    let mut edge: Option<f64> = None;
-    for idx in cmd_start..dl.commands.len() {
-        if !dl
-            .element_ids
-            .get(idx)
-            .and_then(|id| id.as_ref())
-            .is_some_and(|id| id.starts_with("tie/"))
-        {
-            continue;
-        }
-        let RenderCommand::DrawFilledBezier {
-            x1,
-            y1,
-            x2,
-            y2,
-            ocx1,
-            ocy1,
-            ocx2,
-            ocy2,
-            ..
-        } = &dl.commands[idx]
-        else {
-            continue;
-        };
-        let curve = [(*x1, *y1), (*ocx1, *ocy1), (*ocx2, *ocy2), (*x2, *y2)];
-        let tie_edge = if highest {
-            tie_upper_edge_over_span(curve[0], curve[1], curve[2], curve[3], x_lo, x_hi)
-        } else {
-            tie_lower_edge_over_span(curve[0], curve[1], curve[2], curve[3], x_lo, x_hi)
-        };
-        if let Some(tie_edge) = tie_edge {
-            edge = Some(match edge {
-                Some(current) if highest => current.min(tie_edge),
-                Some(current) => current.max(tie_edge),
-                None => tie_edge,
-            });
-        }
-    }
-    edge
-}
-
 /// Lowest (largest-Y) edge of a single slur's lower contour over `[x_lo, x_hi]`.
 fn slur_lower_edge_over_span(g: &SlurGeometry, x_lo: f64, x_hi: f64) -> Option<f64> {
     const SAMPLES: usize = 64;
@@ -314,132 +271,6 @@ pub(crate) fn highest_slur_edge_above(slurs: &[SlurGeometry], x_lo: f64, x_hi: f
         }
     }
     highest
-}
-
-/// Move fermatas outward only when their ink overlaps a curve on their side of
-/// the staff. Fermatas are horizontally attached to their event before ties and
-/// slurs are known, so this post-pass preserves that anchor and changes only the
-/// vertical coordinate once the curve ink is available.
-pub(crate) fn push_fermatas_clear_of_curves(
-    dl: &mut DisplayList,
-    staff_cmd_start: usize,
-    slur_geom_start: usize,
-    sp: f64,
-) {
-    let slurs: Vec<SlurGeometry> = dl.slur_geometries[slur_geom_start..].to_vec();
-    let fermatas: Vec<(usize, BoundingBox, bool)> = (staff_cmd_start..dl.commands.len())
-        .filter_map(|idx| {
-            let RenderCommand::DrawGlyph {
-                x,
-                y,
-                codepoint,
-                size,
-                ..
-            } = &dl.commands[idx]
-            else {
-                return None;
-            };
-            let is_below = matches!(
-                *codepoint,
-                smufl::FERMATA_BELOW
-                    | smufl::FERMATA_VERY_SHORT_BELOW
-                    | smufl::FERMATA_SHORT_BELOW
-                    | smufl::FERMATA_LONG_BELOW
-                    | smufl::FERMATA_VERY_LONG_BELOW
-                    | smufl::FERMATA_LONG_HENZE_BELOW
-                    | smufl::FERMATA_SHORT_HENZE_BELOW
-            );
-            let is_fermata = is_below
-                || matches!(
-                    *codepoint,
-                    smufl::FERMATA_ABOVE
-                        | smufl::FERMATA_VERY_SHORT_ABOVE
-                        | smufl::FERMATA_SHORT_ABOVE
-                        | smufl::FERMATA_LONG_ABOVE
-                        | smufl::FERMATA_VERY_LONG_ABOVE
-                        | smufl::FERMATA_LONG_HENZE_ABOVE
-                        | smufl::FERMATA_SHORT_HENZE_ABOVE
-                );
-            if !is_fermata {
-                return None;
-            }
-            let scale = *size / 4.0;
-            let (bbox_x, bbox_y, bbox_w, bbox_h) = smufl::glyph_bbox(*codepoint);
-            Some((
-                idx,
-                BoundingBox::new(
-                    *x + bbox_x * scale,
-                    *y + bbox_y * scale,
-                    bbox_w * scale,
-                    bbox_h * scale,
-                ),
-                is_below,
-            ))
-        })
-        .collect();
-
-    for (idx, bbox, is_below) in fermatas {
-        let left = bbox.x;
-        let right = bbox.x + bbox.width;
-        let clearance = 0.3 * sp;
-
-        if !is_below {
-            let slur_edge = slurs
-                .iter()
-                .filter_map(|slur| slur_upper_edge_over_span(slur, left, right))
-                .min_by(f64::total_cmp);
-            let tie_edge = tie_ink_edge_over_span(dl, staff_cmd_start, left, right, true);
-            let edge = match (slur_edge, tie_edge) {
-                (Some(slur), Some(tie)) => Some(slur.min(tie)),
-                (Some(slur), None) => Some(slur),
-                (None, Some(tie)) => Some(tie),
-                (None, None) => None,
-            };
-            let Some(edge) = edge else {
-                continue;
-            };
-            let lift = (bbox.y + bbox.height - (edge - clearance)).max(0.0);
-            shift_fermata(dl, idx, &bbox, lift);
-        } else {
-            let slur_edge = slurs
-                .iter()
-                .filter_map(|slur| slur_lower_edge_over_span(slur, left, right))
-                .max_by(f64::total_cmp);
-            let tie_edge = tie_ink_edge_over_span(dl, staff_cmd_start, left, right, false);
-            let edge = match (slur_edge, tie_edge) {
-                (Some(slur), Some(tie)) => Some(slur.max(tie)),
-                (Some(slur), None) => Some(slur),
-                (None, Some(tie)) => Some(tie),
-                (None, None) => None,
-            };
-            let Some(edge) = edge else {
-                continue;
-            };
-            let drop = (edge + clearance - bbox.y).max(0.0);
-            shift_fermata(dl, idx, &bbox, -drop);
-        }
-    }
-}
-
-fn shift_fermata(dl: &mut DisplayList, command_idx: usize, original: &BoundingBox, dy: f64) {
-    if dy == 0.0 {
-        return;
-    }
-    if let Some(RenderCommand::DrawGlyph { y, .. }) = dl.commands.get_mut(command_idx) {
-        *y -= dy;
-    }
-    for element_bbox in &mut dl.element_bboxes {
-        if dl.element_ids.get(command_idx).and_then(Option::as_deref)
-            == Some(element_bbox.element_id.as_str())
-            && element_bbox.bbox.x == original.x
-            && element_bbox.bbox.y == original.y
-            && element_bbox.bbox.width == original.width
-            && element_bbox.bbox.height == original.height
-        {
-            element_bbox.bbox.y -= dy;
-        }
-    }
-    // The command-backed ElementShape follows the command automatically.
 }
 
 /// Push below-staff dynamic glyphs down so they clear any slur that arches

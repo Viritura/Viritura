@@ -9,6 +9,185 @@ use crate::render::*;
 
 // ---- Slur rendering tests ----
 #[test]
+fn test_mixed_stem_triplet_slur_clears_rising_noteheads() {
+    let json = r#"{
+        "mnx": {"version": 1},
+        "global": {"measures": [{"time": {"count": 2, "unit": 4}}]},
+        "parts": [{"measures": [{
+            "clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+            "sequences": [{"content": [
+                {"type": "tuplet", "bracket": "yes",
+                 "inner": {"multiple": 3, "duration": {"base": "eighth"}},
+                 "outer": {"multiple": 2, "duration": {"base": "eighth"}},
+                 "content": [
+                    {"id": "source", "duration": {"base": "eighth"}, "stemDirection": "down",
+                     "notes": [{"id": "n1", "pitch": {"step": "G", "octave": 4}}],
+                     "slurs": [{"target": "target"}]},
+                    {"id": "middle", "duration": {"base": "eighth"}, "stemDirection": "down",
+                     "notes": [{"id": "n2", "pitch": {"step": "B", "octave": 4}}]},
+                    {"id": "peak", "duration": {"base": "eighth"}, "stemDirection": "down",
+                     "notes": [{"id": "n3", "pitch": {"step": "D", "octave": 5}}]}
+                 ]},
+                {"id": "target", "duration": {"base": "quarter"}, "stemDirection": "up",
+                 "notes": [{"id": "n4", "pitch": {"step": "G", "octave": 4}}]}
+            ]}]
+        }]}]
+    }"#;
+    let config = LayoutConfig::default();
+    let below = json
+        .replace(r#""stemDirection": "down""#, r#""stemDirection": "TEMP""#)
+        .replace(r#""stemDirection": "up""#, r#""stemDirection": "down""#)
+        .replace(r#""stemDirection": "TEMP""#, r#""stemDirection": "up""#)
+        .replace(r#""step": "B", "octave": 4"#, r#""step": "E", "octave": 4"#)
+        .replace(r#""step": "D", "octave": 5"#, r#""step": "C", "octave": 4"#)
+        .replace(
+            r#""target": "target""#,
+            r#""target": "target", "side": "down""#,
+        );
+    let automatic_stems = json
+        .replace(r#", "stemDirection": "down""#, "")
+        .replace(r#", "stemDirection": "up""#, "");
+    for (json, above) in [
+        (json, true),
+        (automatic_stems.as_str(), true),
+        (below.as_str(), false),
+    ] {
+        let score = parse_mnx(json).unwrap();
+        for display in [
+            layout_score(&score, 0, &config),
+            layout_with_mnx_scores(&score, &config, 0),
+        ] {
+            let slur = display
+                .commands
+                .iter()
+                .zip(&display.element_ids)
+                .find_map(|(command, id)| {
+                    (id.as_deref() == Some("slur/source/target")
+                        && matches!(command, RenderCommand::DrawFilledBezier { .. }))
+                    .then_some(command)
+                })
+                .expect("triplet slur");
+            assert_eq!(is_curve_above(slur), above);
+            for id in ["middle", "peak"] {
+                let note = &display
+                    .element_bboxes
+                    .iter()
+                    .find(|entry| entry.element_id.ends_with(&format!("/{id}/n0")))
+                    .expect("interior notehead")
+                    .bbox;
+                for fraction in [0.25, 0.5, 0.75] {
+                    let x = note.x + note.width * fraction;
+                    let y = bezier_inner_y_at_x(slur, x);
+                    let gap = if above {
+                        note.y - y
+                    } else {
+                        y - (note.y + note.height)
+                    };
+                    assert!(
+                        gap >= 0.15 * config.sp,
+                        "slur must clear {id} at {fraction}: gap={gap:.2}, note={note:?}, curve={slur:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn broken_slur_from_last_beamed_note_uses_an_outside_staff_hanger() {
+    let score = parse_mnx(r#"{
+        "mnx":{"version":1},
+        "global":{"measures":[
+            {"id":"before","time":{"count":4,"unit":4}},
+            {"id":"after"}
+        ]},
+        "parts":[{"id":"horn","measures":[
+            {"clefs":[{"clef":{"sign":"G","staffPosition":-2}}],
+             "sequences":[{"content":[
+                {"duration":{"base":"half"},"rest":{}},
+                {"duration":{"base":"eighth","dots":1},"notes":[{"pitch":{"step":"F","octave":4,"alter":1}}]},
+                {"duration":{"base":"16th"},"notes":[{"pitch":{"step":"F","octave":4,"alter":1}}]},
+                {"duration":{"base":"eighth"},"notes":[{"pitch":{"step":"F","octave":4,"alter":1}}]},
+                {"id":"source","duration":{"base":"eighth"},
+                 "notes":[{"id":"source-note","pitch":{"step":"E","octave":4},"ties":[{"target":"first-note"}]}],
+                 "slurs":[{"target":"target"}]}
+             ]}]},
+            {"sequences":[{"content":[
+                {"id":"first","duration":{"base":"quarter"},"notes":[{"id":"first-note","pitch":{"step":"E","octave":4}}]},
+                {"id":"target","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"F","octave":4,"alter":1}}]},
+                {"duration":{"base":"half"},"rest":{}}
+            ]}]}
+        ]}],
+        "layouts":[{"id":"L","content":[{"type":"staff","sources":[{"part":"horn"}]}]}],
+        "scores":[{"name":"Horn","layout":"L","_x":{"viritura":{
+            "layoutBreaks":[{"measure":"after","kind":"system"}]
+        }}}]
+    }"#).unwrap();
+    let config = LayoutConfig {
+        page_width: Some(600.0),
+        ..LayoutConfig::default()
+    };
+    for side in [None, Some("down")] {
+        let mut score = score.clone();
+        if let Some(side) = side {
+            let crate::model::SequenceContent::Event(source) =
+                &mut score.parts[0].measures[0].sequences[0].content[4]
+            else {
+                panic!("fixture source event");
+            };
+            source.slurs.as_mut().unwrap()[0].side = Some(side.to_string());
+        }
+        let display = layout_with_mnx_scores(&score, &config, 0);
+        for (id, measure_index, source_half) in [
+            ("slur/source/target/lh", 0, true),
+            ("slur/source/target/rh", 1, false),
+        ] {
+            let geometry = display
+                .slur_geometries
+                .iter()
+                .find(|geometry| geometry.element_id == id)
+                .expect("broken slur half");
+            let measure = display
+                .measure_bounds
+                .iter()
+                .find(|measure| measure.index == measure_index)
+                .unwrap();
+            let free_y = if source_half {
+                geometry.p3_y
+            } else {
+                geometry.p0_y
+            };
+            let control_y = if source_half {
+                geometry.p2_y
+            } else {
+                geometry.p1_y
+            };
+            assert!(
+                (free_y - control_y).abs() < 0.01,
+                "{id}: free continuation tangent must be horizontal, not curl back into an arch"
+            );
+            if source_half {
+                assert!(
+                    geometry.p3_x > geometry.p0_x
+                        && geometry.p3_x <= measure.x + measure.width - 0.5 * config.sp + 0.01,
+                    "outgoing slur must run forward without extending beyond its system"
+                );
+            }
+            let outside = if geometry.curve_dir < 0.0 {
+                free_y <= measure.y - 0.5 * config.sp + 0.01
+            } else {
+                free_y >= measure.y + 4.5 * config.sp - 0.01
+            };
+            assert!(
+            outside,
+            "{id}: free slur end must hang outside the staff, got {:.3}sp; geometry={geometry:?}",
+            (free_y - measure.y) / config.sp
+        );
+        }
+    }
+}
+
+#[test]
 fn test_auto_flow_slur_continuation_keeps_receiving_system_context() {
     use crate::layout::cache::LayoutCache;
     use crate::layout::layout_with_mnx_scores_cached;
@@ -16,7 +195,7 @@ fn test_auto_flow_slur_continuation_keeps_receiving_system_context() {
     let json = r#"{
         "mnx": {"version": 1},
         "global": {"measures": [
-            {"id": "m1", "time": {"count": 4, "unit": 4}},
+            {"id": "m1", "time": {"count": 4, "unit": 4}, "key": {"fifths": -2}},
             {"id": "m2"}
         ]},
         "parts": [{"id": "flute", "measures": [
@@ -24,7 +203,7 @@ fn test_auto_flow_slur_continuation_keeps_receiving_system_context() {
              "sequences": [{"content": [
                 {"id": "source", "duration": {"base": "whole"},
                  "notes": [{"pitch": {"step": "B", "octave": 4}}],
-                 "slurs": [{"target": "target"}]}
+                 "slurs": [{"target": "first"}]}
              ]}]},
             {"sequences": [{"content": [
                 {"id": "first", "duration": {"base": "quarter"},
@@ -60,15 +239,52 @@ fn test_auto_flow_slur_continuation_keeps_receiving_system_context() {
         let incoming = display
             .slur_geometries
             .iter()
-            .find(|geometry| geometry.element_id == "slur/source/target/rh")
+            .find(|geometry| geometry.element_id == "slur/source/first/rh")
             .expect("incoming continuation");
+        assert!(
+            incoming.p3_x - incoming.p0_x >= 2.5 * config.sp - 0.01,
+            "pass {pass}: incoming slur must remain legible, got {:.3}sp",
+            (incoming.p3_x - incoming.p0_x) / config.sp
+        );
         assert!(
             incoming.p0_x < first.bbox.x,
             "pass {pass}: continuation must begin before the first note, not near its target: start={}, first={}",
             incoming.p0_x,
             first.bbox.x
         );
+        let receiving_measure = display
+            .measure_bounds
+            .iter()
+            .find(|bound| bound.index == 1 && bound.staff_index == 0)
+            .expect("receiving-system measure bounds");
+        let prefix_end = system_key_signature_ink_right(&display, receiving_measure, config.sp);
+        assert!(
+            incoming.p0_x >= prefix_end + 0.5 * config.sp - 0.01,
+            "incoming slur must begin after the repeated clef/key prefix: start={}, prefix_end={prefix_end}",
+            incoming.p0_x
+        );
     }
+    let mut without_slur = score.clone();
+    let crate::model::SequenceContent::Event(source) =
+        &mut without_slur.parts[0].measures[0].sequences[0].content[0]
+    else {
+        panic!("fixture source event");
+    };
+    source.slurs = None;
+    let warm = layout_with_mnx_scores_cached(&without_slur, &config, 0, Some(&mut cache));
+    let cold = layout_with_mnx_scores(&without_slur, &config, 0);
+    let receiving_prefix = |display: &DisplayList| {
+        display
+            .measure_bounds
+            .iter()
+            .find(|bound| bound.index == 1)
+            .unwrap()
+            .prefix_width
+    };
+    assert!(
+        (receiving_prefix(&warm) - receiving_prefix(&cold)).abs() < 0.01,
+        "removing the preceding slur must invalidate the receiving-system spacing cache"
+    );
 }
 
 #[test]
@@ -3569,6 +3785,290 @@ fn test_ascending_short_slur_encloses_tie_at_its_target() {
             );
         }
     }
+}
+
+fn assert_slur_clears_tie(
+    display: &DisplayList,
+    slur_id: &str,
+    tie_id: &str,
+    curve_dir: f64,
+    sp: f64,
+) {
+    let curve = |id: &str| {
+        display
+            .commands
+            .iter()
+            .enumerate()
+            .find_map(|(index, command)| {
+                (display.element_ids[index].as_deref() == Some(id)
+                    && matches!(command, RenderCommand::DrawFilledBezier { .. }))
+                .then_some(command)
+            })
+            .unwrap_or_else(|| panic!("missing {id}"))
+    };
+    let slur = curve(slur_id);
+    let tie = curve(tie_id);
+    assert_eq!(is_curve_above(slur), curve_dir < 0.0);
+    assert_eq!(is_curve_above(tie), curve_dir < 0.0);
+    let (tie_left, tie_right) = bezier_endpoints_x(tie);
+    let (slur_left, slur_right) = bezier_endpoints_x(slur);
+    assert!(slur_left < tie_left && slur_right >= tie_right - 0.1 * sp);
+    for sample in 1..20 {
+        let fraction = f64::from(sample) / 20.0;
+        let x = tie_left + (tie_right - tie_left) * fraction;
+        let slur_y = bezier_inner_y_at_x(slur, x);
+        let tie_y = bezier_outer_y_at_x(tie, x);
+        assert!(
+            (slur_y - tie_y) * curve_dir >= 0.1 * sp,
+            "{slur_id} must clear {tie_id} at {fraction}: slur={slur_y:.3}, tie={tie_y:.3}, direction={curve_dir}"
+        );
+    }
+}
+
+#[test]
+fn test_incoming_broken_slur_clears_tie_ending_at_its_target() {
+    let json = r#"{
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"id":"m1","time":{"count":4,"unit":4}},
+            {"id":"m2"}, {"id":"m3"}, {"id":"m4"}
+        ]},
+        "parts": [{"id":"flute","measures": [
+            {"clefs":[{"clef":{"sign":"G","staffPosition":-2}}],
+             "sequences":[{"content":[
+                {"id":"source","duration":{"base":"whole"},"notes":[{"pitch":{"step":"D","octave":5}}],
+                 "slurs":[{"target":"target","side":"up"}]}
+             ]}]},
+            {"sequences":[{"content":[
+                {"id":"a","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"G","octave":5}}]},
+                {"id":"b","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"D","octave":5}}]},
+                {"id":"c","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"F","octave":5}}]},
+                {"id":"d","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"G","octave":5}}]}
+            ]}]},
+            {"sequences":[{"content":[
+                {"id":"e","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"A","octave":5}}]},
+                {"id":"f","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"G","octave":5}}]},
+                {"id":"g","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"A","octave":5}}]},
+                {"id":"h","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"C","octave":6}}]}
+            ]}]},
+            {"sequences":[{"content":[
+                {"id":"i","duration":{"base":"quarter","dots":1},"notes":[{"pitch":{"step":"B","octave":5}}]},
+                {"id":"tied","duration":{"base":"eighth"},"notes":[{"id":"n1","pitch":{"step":"A","octave":5},"ties":[{"target":"n2","side":"up"}]}]},
+                {"id":"target","duration":{"base":"eighth"},"notes":[{"id":"n2","pitch":{"step":"A","octave":5}}]},
+                {"id":"j","duration":{"base":"eighth"},"notes":[{"pitch":{"step":"B","octave":5}}]},
+                {"id":"k","duration":{"base":"eighth"},"notes":[{"pitch":{"step":"C","octave":6}}]},
+                {"id":"l","duration":{"base":"eighth"},"notes":[{"pitch":{"step":"A","octave":5}}]}
+            ]}]}
+        ]}],
+        "layouts":[{"id":"L","content":[{"type":"staff","sources":[{"part":"flute"}]}]}],
+        "scores":[{"name":"Flute","layout":"L","_x":{"viritura":{
+            "layoutBreaks":[{"measure":"m2","kind":"system"}]
+        }}}]
+    }"#;
+    let automatic = json.replace(",\"side\":\"up\"", "");
+    let below = json
+        .replace("\"side\":\"up\"", "\"side\":\"down\"")
+        .replace("\"octave\":5", "\"octave\":3")
+        .replace("\"octave\":6", "\"octave\":4");
+    for (json, curve_dir) in [
+        (automatic.as_str(), -1.0),
+        (json, -1.0),
+        (below.as_str(), 1.0),
+    ] {
+        let config = LayoutConfig {
+            page_width: Some(1200.0),
+            ..LayoutConfig::default()
+        };
+        let display = layout_with_mnx_scores(&parse_mnx(json).unwrap(), &config, 0);
+        let measure_system = |index| {
+            display
+                .measure_bounds
+                .iter()
+                .find(|bound| bound.index == index && bound.staff_index == 0)
+                .expect("measure bounds")
+                .system_index
+        };
+        assert_ne!(measure_system(0), measure_system(1));
+        assert_eq!(measure_system(1), measure_system(3));
+        assert_slur_clears_tie(
+            &display,
+            "slur/source/target/rh",
+            "tie/n1/n2",
+            curve_dir,
+            config.sp,
+        );
+    }
+}
+
+#[test]
+fn test_incoming_broken_slur_clears_interior_tie() {
+    let json = r#"{
+        "mnx":{"version":1},
+        "global":{"measures":[
+            {"id":"m1","time":{"count":4,"unit":4}}, {"id":"m2"}, {"id":"m3"}
+        ]},
+        "parts":[{"id":"flute","measures":[
+            {"clefs":[{"clef":{"sign":"G","staffPosition":-2}}],"sequences":[{"content":[
+                {"id":"source","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"C","octave":5}}],"slurs":[{"target":"target","side":"up"}]},
+                {"id":"s1","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"C","octave":5}}]},
+                {"id":"s2","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"C","octave":5}}]},
+                {"id":"s3","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"C","octave":5}}]}
+            ]}]},
+            {"sequences":[{"content":[
+                {"id":"a","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"C","octave":5}}]},
+                {"id":"b","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"E","octave":5}}]},
+                {"id":"c","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"G","octave":5}}]},
+                {"id":"d","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"C","octave":6}}]}
+            ]}]},
+            {"sequences":[{"content":[
+                {"id":"e0","duration":{"base":"eighth"},"notes":[{"id":"n1","pitch":{"step":"C","octave":6},"ties":[{"target":"n2","side":"up"}]}]},
+                {"id":"e1","duration":{"base":"eighth"},"notes":[{"id":"n2","pitch":{"step":"C","octave":6}}]},
+                {"id":"e2","duration":{"base":"eighth"},"notes":[{"pitch":{"step":"C","octave":5}}]},
+                {"id":"e3","duration":{"base":"eighth"},"notes":[{"pitch":{"step":"C","octave":5}}]},
+                {"id":"e4","duration":{"base":"eighth"},"notes":[{"pitch":{"step":"C","octave":5}}]},
+                {"id":"e5","duration":{"base":"eighth"},"notes":[{"pitch":{"step":"C","octave":5}}]},
+                {"id":"e6","duration":{"base":"eighth"},"notes":[{"pitch":{"step":"C","octave":5}}]},
+                {"id":"target","duration":{"base":"eighth"},"notes":[{"pitch":{"step":"C","octave":5}}]}
+            ]}]}
+        ]}],
+        "layouts":[{"id":"L","content":[{"type":"staff","sources":[{"part":"flute"}]}]}],
+        "scores":[{"name":"Flute","layout":"L","_x":{"viritura":{
+            "layoutBreaks":[{"measure":"m2","kind":"system"}]
+        }}}]
+    }"#;
+    let mut middle: serde_json::Value = serde_json::from_str(json).unwrap();
+    middle["global"]["measures"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({"id":"m4"}));
+    middle["parts"][0]["measures"][2]["sequences"][0]["content"][7]["id"] =
+        serde_json::json!("last");
+    middle["parts"][0]["measures"].as_array_mut().unwrap().push(
+        serde_json::json!({"sequences":[{"content":[
+            {"id":"target","duration":{"base":"whole"},"notes":[{"pitch":{"step":"C","octave":5}}]}
+        ]}]}),
+    );
+    middle["scores"][0]["_x"]["viritura"]["layoutBreaks"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({"measure":"m4","kind":"system"}));
+    let middle = middle.to_string();
+    let below = json
+        .replace("\"side\":\"up\"", "\"side\":\"down\"")
+        .replace("\"octave\":5", "\"octave\":3")
+        .replace("\"octave\":6", "\"octave\":2");
+    for (json, curve_dir, slur_id) in [
+        (json, -1.0, "slur/source/target/rh"),
+        (below.as_str(), 1.0, "slur/source/target/rh"),
+        (middle.as_str(), -1.0, "slur/source/target/mid/1"),
+    ] {
+        let config = LayoutConfig {
+            page_width: Some(1000.0),
+            ..LayoutConfig::default()
+        };
+        let display = layout_with_mnx_scores(&parse_mnx(json).unwrap(), &config, 0);
+        assert_slur_clears_tie(&display, slur_id, "tie/n1/n2", curve_dir, config.sp);
+    }
+}
+
+#[test]
+fn test_stitched_slur_clears_interior_tie() {
+    use crate::layout::curves::{compute_filled_bezier, filled_bezier_band, FilledBezierParams};
+    use crate::layout::slurs::participation::endpoint_snapshot;
+    use crate::layout::slurs::{render_cross_system_slurs, GlobalSlurEvent, SystemSlurBounds};
+    use crate::model::event::Slur;
+    use std::collections::HashMap;
+    use std::rc::Rc;
+
+    let config = LayoutConfig::default();
+    let sp = config.sp;
+    let make_event = |id: &str, x: f64, y_pos: f64, system_idx: usize| GlobalSlurEvent {
+        event_id: Rc::from(id),
+        endpoint: endpoint_snapshot(
+            x,
+            y_pos,
+            y_pos,
+            false,
+            true,
+            1.18 * sp,
+            1,
+            100.0,
+            1,
+            1,
+            0,
+            1.0,
+            false,
+            false,
+            None,
+        ),
+        system_idx,
+        part_index: 0,
+        staff_idx: 0,
+        slurs: Vec::new(),
+        note_positions: Vec::new(),
+        tie_links: Vec::new(),
+        glissandos: Vec::new(),
+        part_top_staff_y: 100.0,
+    };
+    let mut source = make_event("source", 50.0, 4.0, 0);
+    source.slurs.push(Slur {
+        target: "target".to_string(),
+        side: Some("up".to_string()),
+        side_end: None,
+        line_type: None,
+        start_note: None,
+        end_note: None,
+        shape: None,
+    });
+    let events = [
+        source,
+        make_event("tied", 160.0, -2.0, 0),
+        make_event("continuation", 195.0, -2.0, 0),
+        make_event("later", 350.0, 4.0, 1),
+        make_event("target", 400.0, 4.0, 1),
+    ];
+    let bounds = HashMap::from([
+        (
+            (0, 0, 0),
+            SystemSlurBounds {
+                left_x: 0.0,
+                right_x: 220.0,
+            },
+        ),
+        (
+            (1, 0, 0),
+            SystemSlurBounds {
+                left_x: 220.0,
+                right_x: 500.0,
+            },
+        ),
+    ]);
+    let tie = FilledBezierParams {
+        x1: 160.0,
+        y1: 75.0,
+        x2: 195.0,
+        y2: 75.0,
+        curve_dir: -1.0,
+        height_inf: config.tie_height_inf,
+        rise_rate: config.tie_rise_rate,
+        cp_indent: config.tie_cp_indent,
+        thickness: config.tie_thickness * sp,
+        min_thickness: config.tie_min_thickness * sp,
+        endpoint_thickness: config.tie_endpoint_thickness * sp,
+        sp,
+        line_style: 0,
+    };
+    let mut display = DisplayList::new(600.0, 200.0);
+    display.push_tagged(compute_filled_bezier(&tie), "tie/n1/n2".to_string());
+    display.push_shape_band(
+        filled_bezier_band(&tie),
+        "tie/n1/n2".to_string(),
+        ElementKind::Tie,
+        None,
+        None,
+    );
+    render_cross_system_slurs(&mut display, &events, &bounds, sp, &config, true);
+    assert_slur_clears_tie(&display, "slur/source/target", "tie/n1/n2", -1.0, sp);
 }
 
 #[test]

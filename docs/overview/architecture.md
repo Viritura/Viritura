@@ -231,6 +231,9 @@ revalidate browser latency or 60 FPS.
 **Responsibilities:**
 
 - Horizontal spacing (note spacing within measures)
+  uses duration-based springs, including a full-bar spring for `fullMeasure`
+  rests so their width matches an equivalent explicit rest. Bar rests remain
+  centered in the rhythmic space after visible clef, key, or time signatures.
 - System break calculation (which measures fit on each system/line)
 - Page break calculation
 - Beam angle and subdivision calculation

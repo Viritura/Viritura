@@ -141,16 +141,8 @@ pub(super) fn collect_shape_obstacles(
     tuplet_obstacles
 }
 
-/// Collect tie bands overlapping `[x_lo, x_hi]` on the staff at `staff_y`,
-/// and report the tie tips landing on the two endpoint X positions.
-///
-/// The per-staff pass above only ever looks at shapes published *after* its
-/// own staff started rendering, which is exactly right while a slur lives
-/// inside one system. A slur spanning a stitched horizon chunk seam is
-/// emitted by the cross-system path instead, whose obstacle set is built from
-/// the global event list — noteheads and stems, but no ties. Without this
-/// sweep such a slur has no idea the tie exists and collapses inside it.
-pub(super) fn collect_seam_span_tie_obstacles(
+/// Collect tie bands and endpoint tips for a continued slur segment.
+pub(super) fn collect_span_tie_obstacles(
     dl: &DisplayList,
     obstacles: &mut Vec<SlurObstacle>,
     staff_y: f64,
@@ -158,6 +150,7 @@ pub(super) fn collect_seam_span_tie_obstacles(
     tgt_x: f64,
     sp: f64,
 ) -> (TieTips, TieTips) {
+    let initial_obstacle_count = obstacles.len();
     let (band_lo, band_hi) = staff_obstacle_band(staff_y, sp);
     let (x_lo, x_hi) = if src_x <= tgt_x {
         (src_x, tgt_x)
@@ -206,6 +199,10 @@ pub(super) fn collect_seam_span_tie_obstacles(
                 tgt_tips.merge(tip, curves_above);
             }
         }
+    }
+    if obstacles.len() != initial_obstacle_count {
+        // Slur clearance queries use binary search over x-sorted obstacles.
+        obstacles.sort_by(|left, right| left.x.total_cmp(&right.x));
     }
     (src_tips, tgt_tips)
 }

@@ -3,6 +3,38 @@
 use crate::render::smufl::smufl;
 use crate::render::*;
 
+pub(super) fn system_key_signature_ink_right(
+    display: &DisplayList,
+    measure: &MeasureBounds,
+    sp: f64,
+) -> f64 {
+    let right = display
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawGlyph {
+                x,
+                y,
+                size,
+                codepoint,
+                ..
+            } if matches!(
+                *codepoint,
+                smufl::ACCIDENTAL_FLAT | smufl::ACCIDENTAL_SHARP | smufl::ACCIDENTAL_NATURAL
+            ) && *x < measure.x + measure.prefix_width
+                && *y >= measure.y - sp
+                && *y <= measure.y + 5.0 * sp =>
+            {
+                let (left, _, width, _) = smufl::glyph_bbox(*codepoint);
+                Some(x + (left + width) * size / 4.0)
+            }
+            _ => None,
+        })
+        .fold(f64::NEG_INFINITY, f64::max);
+    assert!(right.is_finite(), "fixture must render a key signature");
+    right
+}
+
 /// Parse the smallest useful score shell for a spacing invariant.
 ///
 /// New spacing regressions should keep the musical trigger in `parts_json`

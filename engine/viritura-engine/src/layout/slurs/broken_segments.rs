@@ -1,5 +1,5 @@
 use super::global_endpoints::{GlobalSlurEvent, SystemSlurBounds};
-use super::obstacle_shapes::{collect_seam_span_tie_obstacles, collect_shape_obstacles};
+use super::obstacle_shapes::{collect_shape_obstacles, collect_span_tie_obstacles};
 use super::participation::{EventRenderInfo, SlurObstacle};
 use super::render::{compute_shoulder_and_apex, compute_slur_bezier, HandleDeltas};
 use super::scorer::{select_slur_candidate, SlurShapeInput};
@@ -103,7 +103,7 @@ pub(super) fn shape_note_bound_segment(
     let first = &events[piece.first_event_idx];
     let last = &events[piece.last_event_idx];
     let mut obstacles = middle_obstacles(dl, events, piece, x1, x2, sp, config);
-    let (start_tips, end_tips) = collect_seam_span_tie_obstacles(
+    let (start_tips, end_tips) = collect_span_tie_obstacles(
         dl,
         &mut obstacles,
         (first.eff_staff_y + last.eff_staff_y) * 0.5,
@@ -121,8 +121,8 @@ pub(super) fn shape_note_bound_segment(
     let chord_len = (x2 - x1).hypot(y2 - y1).max(0.01);
     let default_shoulder = default_shoulder_for_chord(chord_len, sp, config);
     let cp_indent = default_cp_indent_for_chord(chord_len, sp, config);
-    let (shoulder, apex_shift) = if handle_deltas.is_some() {
-        (default_shoulder, 0.0)
+    let (shoulder, apex_shift, handles) = if handle_deltas.is_some() {
+        (default_shoulder, 0.0, handle_deltas)
     } else {
         let collision = compute_shoulder_and_apex(
             x1,
@@ -140,7 +140,7 @@ pub(super) fn shape_note_bound_segment(
             true,
             true,
         );
-        let selected = select_slur_candidate(&SlurShapeInput {
+        let shape_input = SlurShapeInput {
             x1,
             y1,
             x2,
@@ -157,10 +157,21 @@ pub(super) fn shape_note_bound_segment(
             source_event_id,
             target_event_id,
             has_manual_shape: false,
-        });
-        (selected.candidate.shoulder, selected.candidate.apex_shift)
+        };
+        let selected = select_slur_candidate(&shape_input);
+        let shoulder = selected.candidate.shoulder;
+        let apex_shift = selected.candidate.apex_shift;
+        let handles = super::tie_clearance::tie_shape_handles(
+            &shape_input,
+            shoulder,
+            apex_shift,
+            thickness,
+            endpoint_thickness,
+            None,
+        );
+        (shoulder, apex_shift, handles)
     };
-    let (command, spine) = compute_slur_bezier(
+    let (mut command, mut spine) = compute_slur_bezier(
         x1,
         y1,
         x2,
@@ -172,8 +183,46 @@ pub(super) fn shape_note_bound_segment(
         thickness,
         endpoint_thickness,
         line_style,
-        handle_deltas,
+        handles,
     );
+    if handle_deltas.is_none() {
+        // Standard engraving practice: a broken slur continues at its free
+        // end instead of curling back toward the staff as a complete arch.
+        let outside_staff = |y: f64, staff_y: f64| {
+            if curve_dir < 0.0 {
+                y.min(staff_y - 0.5 * sp)
+            } else {
+                y.max(staff_y + 4.5 * sp)
+            }
+        };
+        match piece.kind {
+            BrokenSegmentKind::Begin => {
+                y2 = outside_staff(spine.3, last.eff_staff_y);
+                spine.3 = y2;
+            }
+            BrokenSegmentKind::End => {
+                y1 = outside_staff(spine.1, first.eff_staff_y);
+                spine.1 = y1;
+            }
+            BrokenSegmentKind::Middle => {}
+        }
+        command = crate::layout::curves::engrave_stroke(
+            &crate::layout::curves::StrokeSpine {
+                x1,
+                y1,
+                cp1_x: spine.0,
+                cp1_y: spine.1,
+                cp2_x: spine.2,
+                cp2_y: spine.3,
+                x2,
+                y2,
+                curve_dir,
+            },
+            thickness,
+            endpoint_thickness,
+            line_style,
+        );
+    }
     ShapedBrokenSegment {
         command,
         spine,
@@ -223,7 +272,7 @@ pub(super) fn emit_middle_segments(
         let default_shoulder = default_shoulder_for_chord(chord_len, sp, config);
         let cp_indent = default_cp_indent_for_chord(chord_len, sp, config);
         let mut obstacles = middle_obstacles(dl, events, piece, x1, x2, sp, config);
-        let (start_tips, end_tips) = collect_seam_span_tie_obstacles(
+        let (start_tips, end_tips) = collect_span_tie_obstacles(
             dl,
             &mut obstacles,
             (first.eff_staff_y + last.eff_staff_y) * 0.5,
@@ -253,7 +302,7 @@ pub(super) fn emit_middle_segments(
         y2 = collision.y2;
         let shoulder = collision.needed_shoulder;
         let apex_shift = collision.apex_shift_frac;
-        let selected = select_slur_candidate(&SlurShapeInput {
+        let shape_input = SlurShapeInput {
             x1,
             y1,
             x2,
@@ -270,7 +319,16 @@ pub(super) fn emit_middle_segments(
             source_event_id: element_id,
             target_event_id: element_id,
             has_manual_shape: false,
-        });
+        };
+        let selected = select_slur_candidate(&shape_input);
+        let handles = super::tie_clearance::tie_shape_handles(
+            &shape_input,
+            selected.candidate.shoulder,
+            selected.candidate.apex_shift,
+            thickness,
+            endpoint_thickness,
+            None,
+        );
         let (command, spine) = compute_slur_bezier(
             x1,
             y1,
@@ -283,7 +341,7 @@ pub(super) fn emit_middle_segments(
             thickness,
             endpoint_thickness,
             line_style,
-            None,
+            handles,
         );
         let segment_id = format!("{element_id}/mid/{}", piece.system_idx);
         dl.slur_geometries.push(SlurGeometry {

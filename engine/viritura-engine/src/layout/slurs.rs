@@ -297,6 +297,7 @@ mod cross_system;
 mod direction;
 mod endpoint_spring;
 mod global_endpoints;
+mod notehead_clearance;
 mod obstacle_shapes;
 pub(super) mod participation;
 mod participation_roles;

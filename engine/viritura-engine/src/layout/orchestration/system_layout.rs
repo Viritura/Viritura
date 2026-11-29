@@ -182,10 +182,21 @@ pub(in crate::layout) fn precompute_system_layouts(
             config,
             end_barline_kind,
         ) * sp;
-        let natural_total: f64 = sys_measures.iter().map(|&mi| natural_widths[mi]).sum();
-        let avail_w = content_width.unwrap_or(natural_total);
-        let natural_sys_widths: Vec<f64> =
+        let mut natural_sys_widths: Vec<f64> =
             sys_measures.iter().map(|&mi| natural_widths[mi]).collect();
+        let first_mi = sys_measures[0];
+        let continuation_padding =
+            system_start_continuation_padding(visible_resolved, first_mi, sp, config);
+        let continuation_prefix = (continuation_padding > 0.0).then(|| {
+            let mut prefix =
+                compute_max_prefix_width([visible_resolved[first_mi]], sp, true, config);
+            prefix.reserve_first_onset_padding(continuation_padding);
+            natural_sys_widths[0] +=
+                compute_system_start_prefix_extra([visible_resolved[first_mi]], prefix, sp, config);
+            prefix
+        });
+        let natural_total: f64 = natural_sys_widths.iter().sum();
+        let avail_w = content_width.unwrap_or(natural_total);
         let demand_sys: Vec<f64> = sys_measures
             .iter()
             .map(|&mi| text_demands.get(mi).copied().unwrap_or(0.0))
@@ -220,6 +231,7 @@ pub(in crate::layout) fn precompute_system_layouts(
         let mut sys_x = margin_left;
         let mut sys_measure_layouts: Vec<MeasureLayout> = Vec::new();
         for (local_idx, &mi) in sys_measures.iter().enumerate() {
+            let forced_prefix = (local_idx == 0).then_some(continuation_prefix).flatten();
             let rm = if local_idx + 1 == sys_measures.len() {
                 &last_resolved
             } else {
@@ -232,6 +244,10 @@ pub(in crate::layout) fn precompute_system_layouts(
                 content_hashes[mi].hash(&mut hasher);
                 measure_content_hash(rm).hash(&mut hasher);
                 forced_w.to_bits().hash(&mut hasher);
+                if let Some(prefix) = forced_prefix {
+                    prefix.width.to_bits().hash(&mut hasher);
+                    prefix.first_onset_padding.to_bits().hash(&mut hasher);
+                }
                 hasher.finish()
             };
             let cached_hit = if let Some(ref c) = cache {
@@ -262,7 +278,7 @@ pub(in crate::layout) fn precompute_system_layouts(
                 ml.translate_x(sys_x);
                 ml
             } else {
-                let ml = layout_measure(
+                let ml = layout_measure_with_prefix(
                     rm,
                     sp,
                     0.0,
@@ -270,6 +286,7 @@ pub(in crate::layout) fn precompute_system_layouts(
                     Some(forced_w),
                     resolved_ottavas,
                     common_shortest_beats,
+                    forced_prefix,
                 );
                 if let Some(ref mut c) = cache {
                     c.set_full_layout(

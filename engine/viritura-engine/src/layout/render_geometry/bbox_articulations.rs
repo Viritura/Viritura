@@ -298,7 +298,13 @@ pub(super) fn push_ornament_and_trill_bboxes(
         }
     }
 
-    if let Some(ref trill) = markings.trill {
+    // Rendered trill marks publish their exact hitbox from the drawn glyph;
+    // only a hidden symbol needs this nominal selection target.
+    if let Some(trill) = markings
+        .trill
+        .as_ref()
+        .filter(|t| t.show_symbol == Some(false))
+    {
         let codepoint = smufl::trill_glyph(&trill.accidental);
         let (_, _, gw, _) = smufl::glyph_bbox(codepoint);
         let tx = el.x + notehead_w * 0.5 - gw * sp * 0.5;
