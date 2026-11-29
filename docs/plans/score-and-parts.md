@@ -20,8 +20,9 @@
 > source of truth, multi-source staves, a2 / amalgamate / divisi merge
 > analysis, condensing popover, parts panel, per-part `L-{partId}` layout
 > ids). For the implementation-level spec see
-> [`condensing-and-doubling.md`](../spec/condensing-and-doubling.md). Single-player
-> part views also get automatic multirests and page-turn-aware pagination
+> [`condensing-and-doubling.md`](../spec/condensing-and-doubling.md). Part views
+> of multi-part scores get automatic multirests; authored `multimeasureRests`
+> ranges are also honored. Part views also get page-turn-aware pagination
 > (title-page and blank-page parity, turn windows from real tempo), specified in
 > [`page-layout.md`](../spec/page-layout.md). Cue notes, per-part multirest
 > settings, and locking a chosen pagination remain future work tracked in GitHub.
