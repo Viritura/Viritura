@@ -12,7 +12,7 @@ describe("parseTimeSignatureInput", () => {
 
   it.each([
     ["5/8 23", [2, 3]],
-    ["7/8 3+2+2", [3, 2, 2]],
+    ["7/8 2+2+3", [2, 2, 3]],
     ["9/8 2,3,2,2", [2, 3, 2, 2]],
     ["13/8 10+3", [10, 3]],
   ])("accepts explicit grouping in %s", (input, beatStructure) => {

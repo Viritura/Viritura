@@ -469,7 +469,7 @@
         "firstFret": { "$ref": "#/$defs/fretboard-first-fret" },
         "frameNotes": {
           "type": "array",
-          "maxItems": 12,
+          "maxItems": 24,
           "items": { "$ref": "#/$defs/fretboard-note" }
         },
         "unplayed": { "type": "string", "maxLength": 8 }
@@ -1379,6 +1379,18 @@
       "description": "Viritura extensions on a standard MNX system-layout object.",
       "properties": {
         "derived": { "type": "boolean", "const": true }
+      },
+      "additionalProperties": false
+    },
+
+    "layout-group-extensions": {
+      "type": "object",
+      "description": "Viritura engraving properties on a layout group.",
+      "properties": {
+        "showGroupName": {
+          "type": "boolean",
+          "description": "Show a section-group name vertically, reading bottom to top. Omitted or false hides it. Single-instrument group labels retain ordinary instrument-name behavior."
+        }
       },
       "additionalProperties": false
     },

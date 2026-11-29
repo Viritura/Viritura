@@ -78,8 +78,17 @@ This example remains a 9/8 measure but establishes beat boundaries after 2,
 extension records metric meaning only — `groupingDisplay` below and the
 house-style `nonDefaultGroupingDisplay` control how (or whether) that
 grouping is shown. When omitted, Viritura resolves a conventional structure
-for the meter. When present, the authored structure is interpreted
-literally, even if its values match the meter's conventional beat structure.
+for the meter: 5/8 as 3+2, 7/8 as 3+2+2, 8/8 as 3+3+2, other multiples of
+three (6/8, 9/8, 12/8, 6/4) in dotted beats, other eighth-or-shorter meters in
+quarter-note groups, and everything else one beat per unit. When present, the
+authored structure is interpreted literally, even if its values match the
+meter's conventional beat structure.
+
+Automatic rest grouping treats an on-beat rest as free to run to the next
+primary division. Authored and irregular groupings (such as 3+3+2) make every
+group primary. Meters with equal beats expose the half-bar when they have an
+even number of beats (4/4, 6/8, 12/8) and only the barline otherwise (3/4,
+9/8). Off-beat rests always stop at the next beat.
 
 ### `groupingDisplay`
 
@@ -701,8 +710,18 @@ automatic casting and pagination.
 
 Controls instrument names independently on the first and subsequent systems.
 Both `firstSystem` and `subsequentSystems` accept `full`, `short`, or `hidden`.
+Configure these for each score or part in **Engrave > Layouts > Instrument
+Labels**. Newly created individual parts hide system labels, including on grand
+staves; their instrument names appear in the first-page part header instead.
+Full scores retain instrument names and abbreviations. Existing authored MNX
+labels remain in the file when a display policy is changed. For a named
+single-instrument group, full and short policies use the instrument's name and
+abbreviation without repeating the preserved group label.
+
 The extension is omitted when standard MNX layout references can represent the
-same policy directly: full-then-short, short-only, or hidden.
+same policy directly: full-then-short, full-only, short-only, or hidden. An
+override remains necessary when an instrument group has a label that cannot be
+controlled by staff references alone.
 
 ```json
 {
@@ -925,6 +944,40 @@ The `layout-staff-extensions` schema currently has no properties. Neither
 `chordSymbolVisibility` nor `globalChordSymbolVisibility` is accepted on a
 layout staff. Chord events also have no `displayStaff` property.
 
+## Layout Group Extensions
+
+### `showGroupName`
+
+Stored on a layout group's `_x.viritura` dictionary. Section groups containing
+multiple source instruments keep their native `label` or `labelRef` for naming,
+but their names are hidden on the score by default, including existing files.
+Set `showGroupName: true` to display the name vertically, reading bottom to top,
+centered beside the group's staves. Hidden names reserve no horizontal space.
+
+In the Layouts panel, right-click a group and choose **Rename** to name it, then
+**Group name > Hidden** or **Group name > Show vertically** to control engraving.
+Hiding a name does not remove its bracket, change its Layouts-panel name, or
+alter mixer grouping. This setting belongs to the layout group, so score and
+part layouts can choose independently.
+
+Groups containing only one source instrument, such as a piano grand staff, keep
+their horizontal instrument label and follow the instrument-name display policy.
+Their section-name visibility menu is disabled. Instrument-name controls do not
+delete group names or change section-name visibility.
+
+```json
+{
+  "type": "group",
+  "symbol": "bracket",
+  "label": "Woodwinds",
+  "_x": { "viritura": { "showGroupName": true } },
+  "content": [
+    { "type": "staff", "labelRef": {}, "sources": [{ "part": "flute" }] },
+    { "type": "staff", "labelRef": {}, "sources": [{ "part": "oboe" }] }
+  ]
+}
+```
+
 ---
 
 ## Score Root Extensions
@@ -1057,7 +1110,9 @@ The optional score-definition `pageSetupRole` (`score` or `part`) disambiguates
 solo-player extracts and section scores. New editor-created layouts record their
 role. Older documents retain layout-membership inference: a layout referencing
 fewer parts than the document total uses part defaults; otherwise score defaults.
-Missing project profiles retain the built-in A4 defaults.
+The same role identifies the first-page instrument header for a part, including
+an extract from a single-instrument document; score roles do not receive that
+header. Missing project profiles retain the built-in A4 defaults.
 
 ### `metadata`
 
@@ -1350,6 +1405,10 @@ than carrying over the previous mix. Mixer edits mark the document unsaved and
 use the normal save and collaboration paths. Hidden Chords retain their saved
 controls without participating in solo. This payload does not store stage
 coordinates or global audio effects (reverb, EQ, limiter).
+
+Playback and mixer restoration consume the same live document score. Saved
+controls, including Chords mute, apply before the first playback after opening
+and must not be cleared when a deferred JSON snapshot catches up.
 
 Renaming a part or changing its instrument preserves its channel controls as
 long as its MNX part ID is unchanged. Part deletion removes the channel entry
@@ -1809,20 +1868,24 @@ conflicting harmonies retain the existing topmost-source policy and diagnostics.
 Different diagrams for the same instrument retain the first source diagram and
 produce a separate diagram-conflict diagnostic.
 
-| Property       | Type                                     | Description                                                                      |
-| -------------- | ---------------------------------------- | -------------------------------------------------------------------------------- |
-| `partId`       | string                                   | Source instrument ID, not a layout or staff index                                |
-| `frameStrings` | integer, 2–12                            | Number of strings                                                                |
-| `frameFrets`   | integer, 1–12                            | Number of displayed fret spaces                                                  |
-| `firstFret`    | `{ fret, text?, location? }`             | First displayed absolute fret, default 1; optional label and `left`/`right` side |
-| `frameNotes`   | `{ string, fret, fingering?, barre? }[]` | One entry per played string; string 1 is rightmost; fret 0 is open               |
-| `unplayed`     | string                                   | Indicator for omitted strings; default `x`, empty string hides it                |
+| Property       | Type                                     | Description                                                                                                |
+| -------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `partId`       | string                                   | Source instrument ID, not a layout or staff index                                                          |
+| `frameStrings` | integer, 2–12                            | Number of strings                                                                                          |
+| `frameFrets`   | integer, 1–12                            | Number of displayed fret spaces                                                                            |
+| `firstFret`    | `{ fret, text?, location? }`             | First displayed absolute fret, default 1; optional label and `left`/`right` side                           |
+| `frameNotes`   | `{ string, fret, fingering?, barre? }[]` | String 1 is rightmost; fret 0 is open; a lower-fret barre endpoint may share a string with its played note |
+| `unplayed`     | string                                   | Indicator for omitted strings; default `x`, empty string hides it                                          |
 
 Stopped frets must fit inside the displayed range, bounded by absolute fret 36.
 Fingerings are strings up to 8 characters; first-fret labels allow 16 characters;
 unplayed indicators allow 8 characters. A barre uses paired `start` and `stop`
 markers on notes at the same stopped fret, starting on the higher-numbered string.
-The initial model supports one barre per fret and one played position per string.
+The model supports one barre per fret and one played position per string. When a
+barre endpoint string is played at a higher fret, it has an additional frame
+position at the barre fret carrying the endpoint marker. This lower position
+describes the barre contact, not a second sounding note. No other duplicate
+string positions are valid.
 
 ```json
 {
@@ -1852,7 +1915,8 @@ selection identity, with their complete extent included in collision geometry.
 MusicXML import/export maps these fields to `<frame>` and its children. Source
 page coordinates, size, color and special fingering presentation produce explicit
 import diagnostics rather than pretending to preserve appearance. Unsupported
-multiple-note-per-string frames are diagnosed and omitted while retaining harmony.
+duplicate-string frames that do not encode a lower-fret barre endpoint are
+diagnosed and omitted while retaining harmony.
 All-unplayed diagrams are valid in the extension but cannot be exported as a valid
 MusicXML frame, which requires at least one frame-note; export diagnoses the omission.
 Unsupported harmony exported as text also diagnoses a diagram omission.
@@ -2619,10 +2683,12 @@ Transitions use an isolated lane per source note, so other voices are not
 detuned or released.
 A line from a repeat-end measure to the matching repeat-start downbeat plays
 only on passes that take that repeat. The final pass retains ordinary source-note
-playback. Both an earlier entry source and the repeat-return source can target the
-same downbeat without duplicating its attack. The return is engraved as separate
-outgoing and incoming fragments, including across systems or horizon chunks;
-the incoming fragment reserves space before the downbeat.
+playback. An earlier entry source and the repeat-return source can target the same
+downbeat without duplicating its attack. The repeat-return engraving extends its
+outgoing fragment to just before the repeat-end barline, projecting the target
+pitch. It adds a short incoming fragment before the repeat-start downbeat only
+when no forward glissando already reaches that note. The fragments continue
+across system breaks and horizon chunks.
 Other playback jumps are not crossed. Missing, unsupported backward, simultaneous,
 percussion, or unsupported harp-pedal endpoints produce a playback diagnostic.
 Unknown harp tuning preserves the authored endpoints without inventing interior

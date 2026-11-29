@@ -175,7 +175,10 @@ export function decomposeRestsAtPosition(
     const boundaries = onBeatBoundary ? primaryBoundaries : meter.beatBoundaries;
     const nextBoundary = boundaries.find((boundary) => boundary > pos + 1e-9);
     const span = Math.min(nextBoundary === undefined ? remaining : nextBoundary - pos, remaining);
-    const durations = allowDots ? decomposeDuration(span) : decomposeUndottedDuration(span, pos);
+    // Undotted rests align to their own value within the current primary
+    // division, so the second group of a 3+2 bar can start with a quarter rest.
+    const regionStart = primaryBoundaries.reduce((start, boundary) => (boundary <= pos + 1e-9 ? boundary : start), 0);
+    const durations = allowDots ? decomposeDuration(span) : decomposeUndottedDuration(span, pos - regionStart);
     result.push(...durations);
     remaining -= span;
     pos += span;
@@ -208,6 +211,30 @@ export function sequenceContentBeats(content: SequenceContent): number {
     default:
       return 0;
   }
+}
+
+export function sequenceEventTiming(
+  root: readonly SequenceContent[],
+  path: readonly number[],
+  event: NoteEvent,
+): { onsetBeat: number; durationBeats: number | null; timing: "notated" | "graceAnchor" | "tremoloAnchor" } {
+  let content = root;
+  let onsetBeat = 0;
+  let scale = 1;
+  for (const index of path) {
+    for (let i = 0; i < index; i++) onsetBeat += sequenceContentBeats(content[i]!) * scale;
+    const item = content[index]!;
+    if (item.type === "grace") return { onsetBeat, durationBeats: 0, timing: "graceAnchor" };
+    if (item.type === "tremolo") return { onsetBeat, durationBeats: null, timing: "tremoloAnchor" };
+    if (item.type === "tuplet") {
+      const inner = item.inner.multiple * durationToBeats(item.inner.duration);
+      const outer = item.outer.multiple * durationToBeats(item.outer.duration);
+      if (inner <= 0) throw new Error("Cannot calculate timing for a tuplet with zero inner duration.");
+      scale *= outer / inner;
+      content = item.content;
+    }
+  }
+  return { onsetBeat, durationBeats: durationToBeats(event.duration) * scale, timing: "notated" };
 }
 
 // ═══════════════════════════════════════════

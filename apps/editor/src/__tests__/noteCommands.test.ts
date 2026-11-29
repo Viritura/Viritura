@@ -275,6 +275,16 @@ describe("decomposeRestsAtPosition", () => {
     expect(result).toEqual([{ base: "quarter" }, { base: "quarter" }, { base: "eighth" }]);
   });
 
+  it("keeps each default 3+3+2 group separate in 8/8", () => {
+    const result = decomposeRestsAtPosition(2.5, 1.5, { count: 8, unit: 8 });
+    expect(result).toEqual([{ base: "quarter" }, { base: "eighth" }, { base: "quarter" }]);
+  });
+
+  it("does not merge rests across the default 3+2 groups of 5/8", () => {
+    const result = decomposeRestsAtPosition(2.5, 0, { count: 5, unit: 8 });
+    expect(result).toEqual([{ base: "quarter" }, { base: "eighth" }, { base: "quarter" }]);
+  });
+
   it("uses a half rest within one half of a 4/4 bar", () => {
     const result = decomposeRestsAtPosition(2, 0, ts44);
     expect(result).toEqual([{ base: "half" }]);
@@ -904,6 +914,38 @@ describe("addRest", () => {
 
 describe("deleteNote", () => {
   beforeEach(() => resetIdCounter());
+
+  it.each(["tuplet", "tremolo"] as const)("removes ties targeting a deleted %s member", (kind) => {
+    const score = makeEmptyScore({ count: 4, unit: 4 });
+    const source: NoteEvent = {
+      type: "event",
+      duration: { base: "quarter" },
+      notes: [{ id: "source", pitch: { step: "C", octave: 4 }, ties: [{ target: "target" }] }],
+    };
+    const target: NoteEvent = {
+      type: "event",
+      duration: { base: "quarter" },
+      notes: [{ id: "target", pitch: { step: "C", octave: 4 } }],
+    };
+    seq(score).content = [
+      source,
+      kind === "tuplet"
+        ? {
+            type: "tuplet",
+            inner: { duration: { base: "quarter" }, multiple: 3 },
+            outer: { duration: { base: "quarter" }, multiple: 2 },
+            content: [target, { type: "event", duration: { base: "quarter" }, rest: {} }],
+          }
+        : {
+            type: "tremolo",
+            marks: 2,
+            outer: { duration: { base: "quarter" }, multiple: 2 },
+            content: [target, { type: "event", duration: { base: "quarter" }, rest: {} }],
+          },
+    ];
+    deleteNote(score, { measureIndex: 0, partIndex: 0, voice: 0, tupletIndex: 1, eventIndex: 0 });
+    expect(source.notes![0]!.ties).toBeUndefined();
+  });
 
   it("replaces a note with a rest of same duration", () => {
     const score = makeScoreWithQuarterRests();
@@ -1861,6 +1903,21 @@ describe("accidentalDisplay helpers", () => {
 // ═══════════════════════════════════════════
 
 describe("backspaceInNoteInput", () => {
+  it("removes ties to the deleted note", () => {
+    const score = makeEmptyScore({ count: 4, unit: 4 });
+    const source: NoteEvent = {
+      type: "event",
+      duration: { base: "quarter" },
+      notes: [{ id: "source", pitch: { step: "C", octave: 4 }, ties: [{ target: "target" }] }],
+    };
+    seq(score).content = [
+      source,
+      { type: "event", duration: { base: "quarter" }, notes: [{ id: "target", pitch: { step: "C", octave: 4 } }] },
+    ];
+    expect(backspaceInNoteInput(score, 0, 0)).toBe(true);
+    expect(source.notes![0]!.ties).toBeUndefined();
+  });
+
   beforeEach(() => resetIdCounter());
 
   it("deletes the last note in a sequence", () => {

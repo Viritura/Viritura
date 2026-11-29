@@ -26,17 +26,17 @@
       "expectedGroupSizes": [2, 3]
     },
     {
-      "name": "7/8 uses the conventional 2+2+3 default",
+      "name": "7/8 uses the conventional 3+2+2 default",
       "count": 7,
       "unit": 8,
-      "expectedGroupSizes": [2, 2, 3]
+      "expectedGroupSizes": [3, 2, 2]
     },
     {
-      "name": "7/8 accepts an authored 3+2+2 structure",
+      "name": "7/8 accepts an authored 2+2+3 structure",
       "count": 7,
       "unit": 8,
-      "beatStructure": [3, 2, 2],
-      "expectedGroupSizes": [3, 2, 2]
+      "beatStructure": [2, 2, 3],
+      "expectedGroupSizes": [2, 2, 3]
     },
     {
       "name": "8/8 uses the conventional 3+3+2 default",

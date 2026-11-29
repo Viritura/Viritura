@@ -315,6 +315,25 @@ describe("MNX round-trip (parse → serialize → parse)", () => {
     expect(parseMnx(serialized)).toEqual(parsed);
   });
 
+  it("does not shift encoded pitches while parsing and serializing an ottava", () => {
+    const source: ReturnType<typeof serializeMnx> = JSON.parse(
+      fs.readFileSync(mnxFixtures.find((fixture) => fixture.name === "ottavas-8va.mnx")!.path, "utf8"),
+    );
+    const parsed = parseMnx(source);
+    const serialized = serializeMnx(parsed);
+    expect(serialized.parts[0]!.measures[0]!.ottavas).toEqual(source.parts[0]!.measures[0]!.ottavas);
+    const pitches = (score: typeof serialized) =>
+      score.parts[0]!.measures.flatMap((measure) =>
+        (measure.sequences ?? []).flatMap((sequence) =>
+          sequence.content.flatMap((event) =>
+            event.type === undefined ? (event.notes?.map((note) => note.pitch) ?? []) : [],
+          ),
+        ),
+      );
+    expect(pitches(serialized)).toEqual(pitches(source));
+    expect(parseMnx(serialized)).toEqual(parsed);
+  });
+
   it("preserves full, abbreviated, and hidden instrument-label policies", () => {
     const source = {
       mnx: { version: 1 },
@@ -368,6 +387,46 @@ describe("MNX round-trip (parse → serialize → parse)", () => {
       ],
     };
     expect(serializeMnx(parseMnx(source)).layouts).toEqual(source.layouts);
+  });
+
+  it.each([true, false])("round-trips section group names with showGroupName=%s", (showGroupName) => {
+    const source = {
+      mnx: { version: 1 },
+      global: { measures: [] },
+      parts: [
+        { id: "fl", name: "Flute", measures: [] },
+        { id: "ob", name: "Oboe", measures: [] },
+      ],
+      layouts: [
+        {
+          id: "score",
+          content: [
+            {
+              type: "group",
+              label: "Woodwinds",
+              _x: { viritura: { showGroupName } },
+              content: [
+                { type: "staff", sources: [{ part: "fl" }] },
+                { type: "staff", sources: [{ part: "ob" }] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const score = parseMnx(source);
+    expect(score.layouts![0]!.content[0]).toMatchObject({ label: "Woodwinds", showGroupName });
+    expect(serializeMnx(score).layouts).toEqual(source.layouts);
+    const invalid = {
+      ...source,
+      layouts: [
+        {
+          id: "score",
+          content: [{ ...source.layouts[0]!.content[0], _x: { viritura: { showGroupName: "true" } } }],
+        },
+      ],
+    };
+    expect(() => parseMnx(invalid)).toThrow();
   });
 
   it("preserves source-part chord-symbol visibility without layout switches", () => {
