@@ -16,7 +16,7 @@ describe("music notation feature-support data", () => {
     expect(audit.rows.filter((row) => row.partialReasons.virituraMxl)).toHaveLength(
       audit.summaries.virituraMxl.partial + audit.summaries.virituraMxl.unknown,
     );
-    expect(audit.rows.find((row) => row.id === "note-ottava-22ma")?.partialReasons.virituraMxl?.kind).toBe(
+    expect(audit.rows.find((row) => row.id === "rhythm-tuplet-bracket-show")?.partialReasons.virituraMxl?.kind).toBe(
       "Approximation",
     );
     expect(audit.rows.find((row) => row.id === "note-sounded-pitch")?.partialReasons).toEqual({});
