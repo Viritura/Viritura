@@ -1406,6 +1406,10 @@ use the normal save and collaboration paths. Hidden Chords retain their saved
 controls without participating in solo. This payload does not store stage
 coordinates or global audio effects (reverb, EQ, limiter).
 
+Playback and mixer restoration consume the same live document score. Saved
+controls, including Chords mute, apply before the first playback after opening
+and must not be cleared when a deferred JSON snapshot catches up.
+
 Renaming a part or changing its instrument preserves its channel controls as
 long as its MNX part ID is unchanged. Part deletion removes the channel entry
 immediately; adding a genuinely new part starts with default controls. Family
