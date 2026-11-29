@@ -1530,10 +1530,18 @@ fn test_key_change_multimeasure_rest_renders_repeat_start_once() {
                     })
                     .map(|(_, command)| command)
                     .collect();
-                assert!(boundary_commands.iter().all(|command| matches!(command,
-                    RenderCommand::DrawGlyph { codepoint, .. }
-                        if *codepoint == smufl::REPEAT_LEFT || *codepoint == smufl::REPEAT_RIGHT)),
-                    "the repeat after the key replaces the ordinary boundary; no extra stroke may precede the key");
+                let double_strokes: Vec<_> = boundary_commands
+                    .iter()
+                    .filter_map(|command| match command {
+                        RenderCommand::DrawLine { .. } => command.bbox(),
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(
+                    double_strokes.len(),
+                    if previous_repeat_end { 0 } else { 2 },
+                    "a double barline must precede the key unless an end repeat marks the boundary"
+                );
                 let previous_ends = boundary_commands
                     .iter()
                     .filter(|command| {
@@ -1576,10 +1584,25 @@ fn test_key_change_multimeasure_rest_renders_repeat_start_once() {
                     "the key-signature hitbox must follow the corrected prefix"
                 );
                 assert!(
-                    (key_left - boundary_right - 0.5 * config.sp).abs() < 1e-6,
-                    "the key must clear the boundary anchor or preceding repeat end, not the deferred repeat: gap={}sp",
+                    (key_left
+                        - boundary_right
+                        - if previous_repeat_end {
+                            0.0
+                        } else {
+                            (0.2 + config.barline_width) * config.sp
+                        }
+                        - 0.5 * config.sp)
+                        .abs()
+                        < 1e-6,
+                    "the key must clear the double barline or preceding repeat end: gap={}sp",
                     (key_left - boundary_right) / config.sp
                 );
+                for bbox in double_strokes {
+                    assert!(
+                        bbox.x + bbox.width <= key_left - 0.5 * config.sp + 1e-6,
+                        "the double barline must clear the key signature"
+                    );
+                }
                 let signature_right = if with_time {
                     let (time_left, time_right) = signature_ink("m1/time");
                     assert!(time_left >= key_right + 0.3 * config.sp - 1e-6);

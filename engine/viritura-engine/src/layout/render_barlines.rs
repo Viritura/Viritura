@@ -164,11 +164,16 @@ pub(crate) fn defers_repeat_start(rm: &ResolvedMeasure, is_system_start: bool) -
 }
 
 /// Barline drawn at a mid-system measure's left boundary. A deferred repeat
-/// start replaces the ordinary boundary stroke; only a preceding repeat end
-/// remains before the signatures.
+/// start follows the signatures. A key change takes a double barline before
+/// the signatures, unless a preceding repeat end already marks the boundary.
 pub(crate) fn measure_start_barline_kind(rm: &ResolvedMeasure) -> BarlineKind {
     if defers_repeat_start(rm, false) {
-        BarlineKind::at_boundary(rm.prev_has_repeat_end, false, None, BarlineType::NoBarline)
+        let fallback = if rm.key_signature_changed() || rm.repeat_key_restatement_from.is_some() {
+            BarlineType::Double
+        } else {
+            BarlineType::NoBarline
+        };
+        BarlineKind::at_boundary(rm.prev_has_repeat_end, false, None, fallback)
     } else {
         leading_barline_kind(rm)
     }
