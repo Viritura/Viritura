@@ -676,8 +676,7 @@ pub(super) fn resolve_one_measure_phase1(
         crate::layout::resolve::collect_tie_targets(&sequence.content, &mut new_tie_targets);
     }
     state.tie_targets.extend(new_tie_targets);
-    let (prev_barline_type, prev_has_repeat_end, next_has_repeat_start) =
-        measure_barline_context(&score.global.measures, mi);
+    let barlines = measure_barline_context(&score.global.measures, mi);
     let rm = ResolvedMeasure {
         system_end: Default::default(),
         use_beams: super::super::support_flags::engraving_flags(score).0,
@@ -695,9 +694,10 @@ pub(super) fn resolve_one_measure_phase1(
                 crate::layout::resolve::measure_is_covered_by_repeat(&part.measures, mi)
             })
         }),
-        next_has_repeat_start,
-        prev_barline_type,
-        prev_has_repeat_end,
+        next_has_repeat_start: barlines.next_has_repeat_start,
+        next_has_key_change_repeat: barlines.next_has_key_change_repeat,
+        prev_barline_type: barlines.prev_barline_type,
+        prev_has_repeat_end: barlines.prev_has_repeat_end,
         active_time: state.active_time.clone(),
         active_key: display_key.clone(),
         repeat_key_restatement_from: None,

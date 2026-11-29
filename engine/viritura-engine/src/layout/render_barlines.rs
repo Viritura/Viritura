@@ -242,14 +242,18 @@ pub(crate) fn leading_barline_advance(
     barline_right_extent(&kind, config, sp) + 0.5 * sp
 }
 
-/// Width beyond a regular stroke reserved at this measure's trailing boundary,
-/// including a system-end courtesy clef slot.
-pub(crate) fn trailing_barline_extra_width(
-    rm: &ResolvedMeasure,
-    config: &LayoutConfig,
-    sp: f64,
-) -> f64 {
-    let kind = BarlineKind::at_boundary(
+/// Barline drawn at this measure's trailing boundary when the following
+/// measure continues the system. Mirrors [`measure_start_barline_kind`].
+fn trailing_boundary_kind(rm: &ResolvedMeasure) -> BarlineKind {
+    if rm.next_has_key_change_repeat {
+        return BarlineKind::at_boundary(
+            rm.global.repeat_end.is_some(),
+            false,
+            None,
+            BarlineType::Double,
+        );
+    }
+    BarlineKind::at_boundary(
         rm.global.repeat_end.is_some(),
         rm.next_has_repeat_start,
         rm.global
@@ -257,9 +261,35 @@ pub(crate) fn trailing_barline_extra_width(
             .as_ref()
             .map(|barline| &barline.barline_type),
         BarlineType::Regular,
-    );
-    let regular_width = barline_ink_width(&BarlineKind::Regular, config, sp);
-    (barline_ink_width(&kind, config, sp) - regular_width).max(0.0)
+    )
+}
+
+/// Trailing ink reserved beyond a regular stroke. A barline whose strokes
+/// straddle its anchor (double, dotted) reserves only the ink before the
+/// anchor: ink after it is cleared by the following measure's prefix or the
+/// system-end courtesy suffix. Repeat signs retain their full glyph reservation.
+fn trailing_barline_ink_reserve(kind: &BarlineKind, config: &LayoutConfig, sp: f64) -> f64 {
+    let regular = BarlineKind::Regular;
+    let mut reserve = barline_ink_width(kind, config, sp) - barline_ink_width(&regular, config, sp);
+    if !matches!(
+        kind,
+        BarlineKind::RepeatStart | BarlineKind::RepeatEnd | BarlineKind::RepeatBoth
+    ) {
+        reserve -= (barline_right_extent(kind, config, sp)
+            - barline_right_extent(&regular, config, sp))
+        .max(0.0);
+    }
+    reserve.max(0.0)
+}
+
+/// Width beyond a regular stroke reserved at this measure's trailing boundary,
+/// including a system-end courtesy clef slot.
+pub(crate) fn trailing_barline_extra_width(
+    rm: &ResolvedMeasure,
+    config: &LayoutConfig,
+    sp: f64,
+) -> f64 {
+    trailing_barline_ink_reserve(&trailing_boundary_kind(rm), config, sp)
         + super::courtesy_signatures::clef_slot_width(rm, sp)
 }
 
@@ -272,20 +302,10 @@ pub(crate) fn trailing_barline_content_buffer_sp(
     rm: &ResolvedMeasure,
     config: &LayoutConfig,
 ) -> f64 {
-    let kind = BarlineKind::at_boundary(
-        rm.global.repeat_end.is_some(),
-        rm.next_has_repeat_start,
-        rm.global
-            .barline
-            .as_ref()
-            .map(|barline| &barline.barline_type),
-        BarlineType::Regular,
-    );
-    let ink_width = barline_ink_width(&kind, config, 1.0);
-    let regular = barline_ink_width(&BarlineKind::Regular, config, 1.0);
-    let extra = (ink_width - regular).max(0.0);
-    (super::measure::MEASURE_TRAILING_PADDING_SP + extra - barline_left_extent(&kind, config, 1.0))
-        .max(0.0)
+    let kind = trailing_boundary_kind(rm);
+    (super::measure::MEASURE_TRAILING_PADDING_SP + trailing_barline_ink_reserve(&kind, config, 1.0)
+        - barline_left_extent(&kind, config, 1.0))
+    .max(0.0)
 }
 
 pub(crate) fn regular_trailing_barline_content_buffer_sp(config: &LayoutConfig) -> f64 {
