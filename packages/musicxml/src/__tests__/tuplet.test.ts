@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { validateRawScore } from "@viritura/format";
 import { convertMusicXmlToMnx } from "../convert/convertMusicXmlToMnx";
 import type { MnxTuplet } from "../types";
 
@@ -49,6 +50,22 @@ describe("convertMusicXmlToMnx — tuplets", () => {
       (second.content[0] as { id: string }).id,
     ]);
     expect(measures[1]!.beams).toBeUndefined();
+  });
+
+  it.each([
+    ["none", "noNumber"],
+    ["actual", "inner"],
+    ["both", "both"],
+  ] as const)("maps show-type=%s to a schema-valid showValue %s", (showType, expected) => {
+    const note = (position: "start" | "" | "stop"): string =>
+      `<note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type>` +
+      `<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>` +
+      (position ? `<notations><tuplet type="${position}" show-type="${showType}"/></notations>` : ``) +
+      `</note>`;
+    const mnx = convertMusicXmlToMnx(score(`${ATTRS}${note("start")}${note("")}${note("stop")}`));
+    const tuplet = mnx.parts[0]!.measures[0]!.sequences![0]!.content[0] as MnxTuplet;
+    expect(tuplet.showValue).toBe(expected);
+    expect(validateRawScore(mnx).ok).toBe(true);
   });
 
   it("uses the metric unit (normal-type) for a uniform eighth triplet", () => {
