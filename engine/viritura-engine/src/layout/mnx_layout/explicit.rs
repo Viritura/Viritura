@@ -860,16 +860,9 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         retention.finish(cache);
     }
 
-    super::super::ties::render_cross_system_ties(
+    super::super::cross_system::render_cross_system_curves(
         &mut dl,
         &global_tie_notes,
-        &slur_bounds,
-        sp,
-        config,
-        false,
-    );
-    super::super::slurs::render_cross_system_slurs(
-        &mut dl,
         &global_slur_events,
         &slur_bounds,
         sp,

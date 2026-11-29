@@ -2650,6 +2650,11 @@ musical time. When both endpoints are in the same repeated section, selection
 order determines the direction: select the source first and the target second.
 This applies to both multi-selections and two-note ranges.
 
+Repeat-return lines extend to just before the repeat-end barline, projecting
+the target pitch from the source staff. At the target, the incoming repeat
+fragment is omitted when a forward glissando already reaches that note, so
+the two playback paths do not produce duplicate engraved approaches.
+
 Copy/paste and repeat assign fresh IDs to both endpoints and retarget each copied
 line to the copied target, including across selected staves and voices. Lines
 whose targets are outside the copied selection are omitted from the pasted events.
@@ -2665,7 +2670,11 @@ whose targets are outside the copied selection are omitted from the pasted event
 
 Playback runs from the source onset to the target onset. Chromatic playback
 visits every intermediate semitone; diatonic playback follows the source key
-signature. Harp-pedal playback walks the physical spelled strings between
+signature. The inspector offers harp-pedal playback instead of diatonic playback
+on active harp parts; other instruments offer diatonic playback instead of harp
+pedals. Existing explicit settings remain unchanged, with an instrument-inappropriate
+choice shown as a disabled saved setting until another playback type is chosen.
+Harp-pedal playback walks the physical spelled strings between
 matching note indices and resolves each interior attack against the pedal
 setting at that score position. Distinct enharmonic strings remain distinct
 attacks. Chromatic and diatonic chord endpoints pair notes in ascending pitch
@@ -2674,10 +2683,12 @@ Transitions use an isolated lane per source note, so other voices are not
 detuned or released.
 A line from a repeat-end measure to the matching repeat-start downbeat plays
 only on passes that take that repeat. The final pass retains ordinary source-note
-playback. Both an earlier entry source and the repeat-return source can target the
-same downbeat without duplicating its attack. The return is engraved as separate
-outgoing and incoming fragments, including across systems or horizon chunks;
-the incoming fragment reserves space before the downbeat.
+playback. An earlier entry source and the repeat-return source can target the same
+downbeat without duplicating its attack. The repeat-return engraving extends its
+outgoing fragment to just before the repeat-end barline, projecting the target
+pitch. It adds a short incoming fragment before the repeat-start downbeat only
+when no forward glissando already reaches that note. The fragments continue
+across system breaks and horizon chunks.
 Other playback jumps are not crossed. Missing, unsupported backward, simultaneous,
 percussion, or unsupported harp-pedal endpoints produce a playback diagnostic.
 Unknown harp tuning preserves the authored endpoints without inventing interior

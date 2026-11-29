@@ -405,10 +405,9 @@ pub(super) fn layout_full_score_with_config_cached(
         }
     }
 
-    render_cross_system_ties(&mut dl, &global_tie_notes, &slur_bounds, sp, config, false);
-    // Broken slurs render after ties so their local pieces can clear tie bands.
-    render_cross_system_slurs(
+    super::cross_system::render_cross_system_curves(
         &mut dl,
+        &global_tie_notes,
         &global_slur_events,
         &slur_bounds,
         sp,

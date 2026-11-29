@@ -829,9 +829,9 @@ pub(in crate::layout) fn layout_grand_staff_score_cached(
         );
     }
 
-    render_cross_system_ties(&mut dl, &global_tie_notes, &slur_bounds, sp, config, false);
-    slurs::render_cross_system_slurs(
+    crate::layout::cross_system::render_cross_system_curves(
         &mut dl,
+        &global_tie_notes,
         &global_slur_events,
         &slur_bounds,
         sp,

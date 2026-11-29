@@ -1,8 +1,8 @@
 //! Shared plumbing for spanners that cross system / page breaks (and
 //! stitched-horizon chunk seams).
 //!
-//! Several spanner kinds (ties, slurs, and — in future — hairpins, pedals,
-//! ottavas) face the same post-pass problem: a per-system render pass only sees
+//! Several spanner kinds (ties, slurs, glissandos, and in future hairpins,
+//! pedals, ottavas) face the same post-pass problem: a per-system render pass only sees
 //! one system's note/event map, so a spanner whose endpoints land on different
 //! systems is dropped and must be re-emitted by a cross-system post-pass. Those
 //! post-passes resolve a source endpoint to its target the same way, so that
@@ -15,9 +15,29 @@
 
 use super::config::LayoutConfig;
 use super::element_id;
+use super::slurs::{GlobalSlurEvent, SystemSlurBounds};
+use super::ties::GlobalTieNote;
 use crate::model::Score;
 use crate::render::smufl::smufl;
 use crate::render::{DisplayList, RenderCommand};
+use std::collections::HashMap;
+
+/// Emit every endpoint-linked spanner (ties, slurs, glissandos) whose ends lie
+/// in different systems or stitched-horizon chunks. Ties render first so broken
+/// slur pieces can clear tie bands.
+pub(crate) fn render_cross_system_curves(
+    dl: &mut DisplayList,
+    tie_notes: &[GlobalTieNote],
+    slur_events: &[GlobalSlurEvent],
+    bounds: &HashMap<(usize, usize, usize), SystemSlurBounds>,
+    sp: f64,
+    config: &LayoutConfig,
+    stitched_horizon: bool,
+) {
+    super::ties::render_cross_system_ties(dl, tie_notes, bounds, sp, config, stitched_horizon);
+    super::slurs::render_cross_system_slurs(dl, slur_events, bounds, sp, config, stitched_horizon);
+    super::render_cross_system_glissandos(dl, slur_events, bounds, sp, config, stitched_horizon);
+}
 
 /// Resolve a cross-system target among `candidates` (indices into the kind's
 /// global event list), preferring — in order — the candidate on the **same

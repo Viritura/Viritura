@@ -13,8 +13,10 @@ use crate::render::smufl::smufl;
 use crate::render::*;
 use std::collections::HashMap;
 
+mod cross_system;
 mod repeat_returns;
 
+pub(crate) use cross_system::render_cross_system_glissandos;
 pub(crate) use repeat_returns::resolve_repeat_glissandos;
 pub(crate) use repeat_returns::state_salt as repeat_glissando_state_salt;
 pub(crate) use repeat_returns::APPROACH_LENGTH_SP as REPEAT_APPROACH_LENGTH_SP;
@@ -131,15 +133,23 @@ fn emit_glissando(
     sp: f64,
     config: &LayoutConfig,
 ) {
-    // Small horizontal padding from notehead edge
-    let pad = 0.3 * sp;
-    let x1 = src.x + src.notehead_w + pad;
-    let x2 = tgt.x - pad;
+    let start = line_start(src.x, src.notehead_w, src.staff_y, src.y_pos, sp);
+    let end = line_end(tgt.x, tgt.staff_y, tgt.y_pos, sp);
+    emit_glissando_segment(dl, start, end, gliss, sp, config);
+}
 
-    let y1 = src.staff_y + src.y_pos * sp * 0.5;
-    let y2 = tgt.staff_y + tgt.y_pos * sp * 0.5;
+const NOTEHEAD_PAD_SP: f64 = 0.3;
 
-    emit_glissando_segment(dl, (x1, y1), (x2, y2), gliss, sp, config);
+/// Point just right of the source notehead where a glissando line begins.
+fn line_start(x: f64, notehead_w: f64, staff_y: f64, y_pos: f64, sp: f64) -> (f64, f64) {
+    let pad = NOTEHEAD_PAD_SP * sp;
+    (x + notehead_w + pad, staff_y + y_pos * sp * 0.5)
+}
+
+/// Point just left of the target notehead where a glissando line ends.
+fn line_end(x: f64, staff_y: f64, y_pos: f64, sp: f64) -> (f64, f64) {
+    let pad = NOTEHEAD_PAD_SP * sp;
+    (x - pad, staff_y + y_pos * sp * 0.5)
 }
 
 fn emit_glissando_segment(

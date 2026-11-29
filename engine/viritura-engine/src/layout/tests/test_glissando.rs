@@ -24,7 +24,7 @@ fn tagged_glissando_commands<'a>(dl: &'a DisplayList, id: &str) -> Vec<&'a Rende
 }
 
 #[test]
-fn test_glissando_repeat_return_splits_at_barlines_and_keeps_first_entry() {
+fn test_glissando_repeat_return_reaches_barline_and_shares_first_entry() {
     for explicit in [false, true] {
         let mut fixture = repeat_glissando_fixture();
         if explicit {
@@ -37,6 +37,9 @@ fn test_glissando_repeat_return_splits_at_barlines_and_keeps_first_entry() {
             fixture["parts"][0]["measures"][measure]["sequences"][0]["content"][index]["_x"]
                 ["viritura"]["glissandos"][0]["style"] = serde_json::json!("straight");
         }
+        let mut source = fixture["parts"][0]["measures"][2]["sequences"][0]["content"][1].clone();
+        source["duration"] = serde_json::json!({"base": "whole"});
+        fixture["parts"][0]["measures"][2]["sequences"][0]["content"] = serde_json::json!([source]);
         let score = parse_mnx(&fixture.to_string()).unwrap();
         let config = LayoutConfig {
             page_width: Some(1000.0),
@@ -59,37 +62,59 @@ fn test_glissando_repeat_return_splits_at_barlines_and_keeps_first_entry() {
             .collect();
         assert_eq!(
             lines.len(),
-            2,
-            "repeat return needs one outgoing and one incoming fragment"
+            1,
+            "the existing forward glissando replaces the incoming repeat fragment"
         );
-        for (measure, expected_end) in [(1, false), (2, true)] {
-            let bound = display
-                .measure_bounds
-                .iter()
-                .find(|bound| bound.index == measure)
-                .unwrap();
-            let matching: Vec<_> = lines
-                .iter()
-                .filter(|(x1, y1, x2, y2)| {
-                    *x1 >= bound.x
-                        && *x2 <= bound.x + bound.width
-                        && *y1 > bound.y - 5.0 * config.sp
-                        && *y2 < bound.y + 10.0 * config.sp
-                })
-                .collect();
-            assert_eq!(
-                matching.len(),
-                1,
-                "fragment must remain inside its endpoint measure"
-            );
-            let (x1, y1, x2, y2) = *matching[0];
-            assert!(x1 < x2 && y1 > y2, "both fragments must rise left-to-right");
-            assert!(x2 - x1 <= 3.0 * config.sp + 1e-6);
-            if expected_end {
-                assert!(x1 > bound.x + bound.width * 0.5);
-            }
-        }
+        let bound = display
+            .measure_bounds
+            .iter()
+            .find(|bound| bound.index == 2)
+            .unwrap();
+        let (x1, y1, x2, y2) = lines[0];
+        assert!(x1 > bound.x);
+        assert!(
+            x1 < x2 && y1 > y2,
+            "outgoing fragment must rise left-to-right"
+        );
+        assert!(x2 - x1 > 3.0 * config.sp);
+        assert!(
+            x2 > bound.x + bound.width - 2.0 * config.sp && x2 < bound.x + bound.width,
+            "outgoing fragment must reach just before the repeat barline"
+        );
+        assert!(
+            (y1 - y2 - 11.0 * config.sp * 0.5).abs() < 1e-6,
+            "project C4 to G5 at the barline"
+        );
     }
+}
+
+#[test]
+fn test_glissando_repeat_return_without_first_entry_keeps_incoming_fragment() {
+    let mut fixture = repeat_glissando_fixture();
+    fixture["parts"][0]["measures"][0]["sequences"][0]["content"][0]["_x"] = serde_json::json!({});
+    let source = &mut fixture["parts"][0]["measures"][2]["sequences"][0]["content"][1];
+    source["notes"][0]["pitch"]["octave"] = serde_json::json!(6);
+    source["_x"]["viritura"]["glissandos"][0]["style"] = serde_json::json!("straight");
+    source["duration"] = serde_json::json!({"base": "whole"});
+    let source = source.clone();
+    fixture["parts"][0]["measures"][2]["sequences"][0]["content"] = serde_json::json!([source]);
+    let score = parse_mnx(&fixture.to_string()).unwrap();
+    let config = LayoutConfig::default();
+    let display = layout_score(&score, 0, &config);
+    let lines: Vec<_> = tagged_glissando_commands(&display, "gliss/return-source/downbeat")
+        .into_iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawLine { x1, y1, x2, y2, .. } => Some((*x1, *y1, *x2, *y2)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lines.len(), 2);
+    assert!(lines.iter().all(|(x1, y1, x2, y2)| x1 < x2 && y1 < y2));
+    let outgoing = lines
+        .iter()
+        .find(|(x1, _, x2, _)| x2 - x1 > 3.0 * config.sp)
+        .unwrap();
+    assert!((outgoing.3 - outgoing.1 - 3.0 * config.sp * 0.5).abs() < 1e-6);
 }
 
 #[test]
@@ -710,4 +735,114 @@ fn test_glissando_wavy_all_segments_tagged() {
             "All wavy glissando segments should be wiggleGlissando glyphs"
         );
     }
+}
+
+fn system_break_glissando_score() -> crate::model::Score {
+    let filler =
+        r#"{"duration": {"base": "quarter"}, "notes": [{"pitch": {"step": "E", "octave": 4}}]}"#;
+    let staff_one_fill = [filler; 3].join(",");
+    let json = format!(
+        r#"{{
+        "mnx": {{"version": 1}},
+        "global": {{"measures": [{{"time": {{"count": 4, "unit": 4}}}}, {{}}]}},
+        "parts": [{{
+            "id": "P1",
+            "name": "Harp",
+            "staves": 2,
+            "measures": [
+                {{
+                    "clefs": [
+                        {{"clef": {{"sign": "G", "staffPosition": -2}}, "staff": 1}},
+                        {{"clef": {{"sign": "F", "staffPosition": 2}}, "staff": 2}}
+                    ],
+                    "sequences": [
+                        {{"staff": 1, "content": [{staff_one_fill},
+                            {{"id": "high", "duration": {{"base": "quarter"}}, "notes": [{{"pitch": {{"step": "A", "octave": 5}}}}],
+                             "_x": {{"viritura": {{"glissandos": [{{"target": "low", "style": "straight", "text": "gliss."}}]}}}}}}
+                        ]}},
+                        {{"staff": 2, "content": [{{"duration": {{"base": "whole"}}, "rest": {{}}}}]}}
+                    ]
+                }},
+                {{
+                    "sequences": [
+                        {{"staff": 1, "content": [{{"duration": {{"base": "whole"}}, "rest": {{}}}}]}},
+                        {{"staff": 2, "content": [
+                            {{"id": "low", "duration": {{"base": "quarter"}}, "notes": [{{"pitch": {{"step": "A", "octave": 2}}}}]}},
+                            {{"duration": {{"base": "quarter"}}, "rest": {{}}}},
+                            {{"duration": {{"base": "half"}}, "rest": {{}}}}
+                        ]}}
+                    ]
+                }}
+            ]
+        }}]
+    }}"#
+    );
+    parse_mnx(&json).unwrap()
+}
+
+fn glissando_lines(dl: &DisplayList, id: &str) -> Vec<(f64, f64, f64, f64)> {
+    tagged_glissando_commands(dl, id)
+        .into_iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawLine { x1, y1, x2, y2, .. } => Some((*x1, *y1, *x2, *y2)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn glissando_into_next_horizon_chunk_matches_unchunked_line() {
+    let score = system_break_glissando_score();
+    let galley = crate::layout::layout_with_mnx_scores(&score, &LayoutConfig::default(), 0);
+    let chunked = crate::layout::layout_with_mnx_scores(
+        &score,
+        &LayoutConfig {
+            horizon_chunk_width: Some(1.0),
+            ..LayoutConfig::default()
+        },
+        0,
+    );
+    let expected = glissando_lines(&galley, "gliss/high/low");
+    assert_eq!(expected.len(), 1);
+    assert_eq!(glissando_lines(&chunked, "gliss/high/low"), expected);
+}
+
+#[test]
+fn glissando_across_system_break_continues_on_next_system() {
+    let score = system_break_glissando_score();
+    let config = LayoutConfig {
+        page_width: Some(400.0),
+        ..LayoutConfig::default()
+    };
+    let dl = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+    let lines = glissando_lines(&dl, "gliss/high/low");
+    assert_eq!(
+        lines.len(),
+        2,
+        "expected outgoing and incoming halves: {lines:?}"
+    );
+    let (outgoing, incoming) = (lines[0], lines[1]);
+    assert!(
+        incoming.1 > outgoing.3 + 4.0 * config.sp,
+        "the continuation belongs to the following system: {lines:?}"
+    );
+    assert!(
+        incoming.2 < outgoing.0,
+        "the continuation restarts at the left margin"
+    );
+    assert!(
+        outgoing.3 > outgoing.1 && incoming.3 > incoming.1,
+        "both halves keep the descending contour: {lines:?}"
+    );
+    for (x1, y1, x2, y2) in [outgoing, incoming] {
+        assert!(
+            (y2 - y1).abs() <= (x2 - x1).abs() + 1e-6,
+            "short pieces beside the break stay legible diagonals: {lines:?}"
+        );
+    }
+    let label_count = tagged_glissando_commands(&dl, "gliss/high/low")
+        .into_iter()
+        .filter(|command| matches!(command, RenderCommand::DrawRotatedText { .. }))
+        .count();
+    assert_eq!(label_count, 1, "only the outgoing half carries the label");
 }
