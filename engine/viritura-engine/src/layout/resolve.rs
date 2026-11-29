@@ -450,6 +450,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             measure_repeat_covered: measure_is_covered_by_repeat(&part.measures, i),
             next_has_repeat_start: barlines.next_has_repeat_start,
             next_has_key_change_repeat: barlines.next_has_key_change_repeat,
+            ends_score: barlines.ends_score,
             prev_barline_type: barlines.prev_barline_type,
             prev_has_repeat_end: barlines.prev_has_repeat_end,
             active_time: active_time.clone(),
@@ -487,6 +488,7 @@ pub(crate) struct BarlineContext {
     pub(crate) prev_has_repeat_end: bool,
     pub(crate) next_has_repeat_start: bool,
     pub(crate) next_has_key_change_repeat: bool,
+    pub(crate) ends_score: bool,
 }
 
 pub(crate) fn measure_barline_context(globals: &[GlobalMeasure], index: usize) -> BarlineContext {
@@ -504,6 +506,7 @@ pub(crate) fn measure_barline_context(globals: &[GlobalMeasure], index: usize) -
         next_has_repeat_start: next
             .is_some_and(|measure| measure.key.is_none() && measure.time.is_none()),
         next_has_key_change_repeat: next.is_some_and(|measure| measure.key.is_some()),
+        ends_score: index + 1 == globals.len(),
     }
 }
 

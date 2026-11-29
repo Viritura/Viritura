@@ -2,6 +2,7 @@ use super::super::config::LayoutConfig;
 use super::super::measure::{
     compute_note_staff_positions, compute_seconds_displacement, resolve_stem_up,
 };
+use super::super::render_events::{extreme_stem_anchor, notehead_for_note};
 use super::super::resolve::active_clef_at_beat;
 use super::accidental_visibility::is_suppressed_tied_accidental;
 use super::collectors::spacing_display_pitch;
@@ -176,10 +177,12 @@ fn rhythmic_ink(
     estimate_beams: bool,
 ) -> (Vec<InkRect>, Option<InkRect>) {
     let mut ink = Vec::new();
-    let notehead = smufl::notehead_glyph(&event.event.duration.base);
-    let (head_x, head_y, head_width, head_height) = smufl::glyph_bbox(notehead);
+    let base = &event.event.duration.base;
+    let notehead_at = |index: usize| notehead_for_note(event.event.notes().get(index), base, None);
+    let displacement = smufl::glyph_bbox(smufl::notehead_glyph(base)).2;
     for (index, &position) in event.positions.iter().enumerate() {
-        let note_x = event.offsets.get(index).copied().unwrap_or(0.0) * head_width;
+        let (head_x, head_y, head_width, head_height) = smufl::glyph_bbox(notehead_at(index));
+        let note_x = event.offsets.get(index).copied().unwrap_or(0.0) * displacement;
         ink.push(InkRect {
             left: note_x + head_x,
             right: note_x + head_x + head_width,
@@ -207,7 +210,7 @@ fn rhythmic_ink(
         .copied()
         .fold(f64::NEG_INFINITY, f64::max);
     let stem_width = config.stem_width;
-    let anchors = smufl::stem_anchors(notehead);
+    let anchors = extreme_stem_anchor(&event.positions, event.stem_up, notehead_at);
     let flag_count = event.event.duration.base.flag_count();
     let stem_length = if !event.is_beamed && flag_count > 0 {
         config

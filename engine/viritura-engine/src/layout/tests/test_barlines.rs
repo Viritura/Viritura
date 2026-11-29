@@ -489,7 +489,7 @@ fn measure_layout_for_boundary(boundary: &str, forced_width: Option<f64>) -> Mea
 #[test]
 fn test_wide_end_barlines_add_width_without_consuming_rhythmic_space() {
     let config = LayoutConfig::default();
-    let regular = measure_layout_for_boundary("", None);
+    let regular = measure_layout_for_boundary(r#", "barline": {"type": "regular"}"#, None);
     let cases = [
         (r#", "barline": {"type": "double"}"#, BarlineKind::Double),
         (r#", "barline": {"type": "final"}"#, BarlineKind::Final),
