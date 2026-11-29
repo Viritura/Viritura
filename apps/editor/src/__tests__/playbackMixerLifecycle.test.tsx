@@ -1,8 +1,13 @@
 import { act, cleanup, render } from "@testing-library/react";
-import { StrictMode } from "react";
+import { StrictMode, useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReverbEngine, Sf2Synth } from "@viritura/audio";
-import type { Score } from "@viritura/core";
+import { CHORDS_PART_ID, type Score } from "@viritura/core";
+import { parseMnx, serializeMnx } from "@viritura/format";
+import { DocumentPlaybackProvider } from "../components/documentPlayback";
+import { DocumentProvider, useDocumentStoreApi } from "../store/DocumentContext";
+import type { DocumentStore } from "../store/documentStore";
+import { useMixer, useMixerActions } from "../store/mixerStore";
 import { getPlaybackSnapshot, PlaybackProvider, SCORE_CHANGE_DEBOUNCE_MS, type VstTransport } from "@viritura/playback";
 import {
   createSoundProfileRegistry,
@@ -476,6 +481,72 @@ describe("PlaybackProvider web mixer lifecycle", () => {
         await flush(SCORE_CHANGE_DEBOUNCE_MS);
       }
     }
+  });
+});
+
+describe.each(["web", "native"] as const)("document mixer reopening in %s playback", (mode) => {
+  it("applies saved Chords mute before the first play and retains it across reopening", async () => {
+    const host = mode === "native" ? nativeTransport() : undefined;
+    let store!: DocumentStore;
+    let mixer!: ReturnType<typeof useMixer>;
+    let mixerActions!: ReturnType<typeof useMixerActions>;
+    function ObserveDocument() {
+      const document = useDocumentStoreApi();
+      const state = useMixer();
+      const controls = useMixerActions();
+      useEffect(() => {
+        store = document;
+        mixer = state;
+        mixerActions = controls;
+      }, [document, state, controls]);
+      return null;
+    }
+    const ui = () => (
+      <StrictMode>
+        <DocumentProvider>
+          <DocumentPlaybackProvider audioRenderMode={mode} vstTransport={host}>
+            <ObserveDocument />
+          </DocumentPlaybackProvider>
+        </DocumentProvider>
+      </StrictMode>
+    );
+    render(ui());
+    act(() => {
+      actions().stop();
+      actions().setSelectionPartIds(null);
+      if (getPlaybackSnapshot().state.countInEnabled) actions().toggleCountIn();
+    });
+    const score = makeScore("Piano", 2);
+    score.global.measures[0]!.chordSymbols = [{ position: { fraction: [0, 1] }, rawText: "C" }];
+    score.mixer = { channels: { [CHORDS_PART_ID]: { muted: true } } };
+    const saved = JSON.stringify(serializeMnx(score));
+    for (let opening = 0; opening < 2; opening++) {
+      act(() => {
+        store.getState().newScore();
+        store.getState().loadScore(parseMnx(JSON.parse(saved)));
+      });
+      await flush(SCORE_CHANGE_DEBOUNCE_MS);
+      expect(mixer.channels[2]?.muted).toBe(true);
+      expect(store.getState().dirty).toBe(false);
+      await play();
+      const synth = synths.at(-1)!;
+      for (const controller of [7, 39]) {
+        expect(
+          synth.synth.controllerChange.mock.calls.filter(([ch, cc]) => ch === 2 && cc === controller).at(-1)?.[2],
+        ).toBe(0);
+      }
+      if (host) expect(host.setMutedParts).toHaveBeenLastCalledWith(new Set([2]));
+      act(() => actions().stop());
+    }
+    act(() => mixerActions.toggleMute(2));
+    await play();
+    expect(
+      synths
+        .at(-1)!
+        .synth.controllerChange.mock.calls.filter(([ch, cc]) => ch === 2 && cc === 7)
+        .at(-1)?.[2],
+    ).toBeGreaterThan(0);
+    if (host) expect(host.setMutedParts).toHaveBeenLastCalledWith(new Set());
   });
 });
 

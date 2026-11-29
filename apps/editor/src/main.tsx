@@ -16,7 +16,7 @@ import { WriteView } from "./components/modes/WriteView";
 import { ActivityBar, type ActivityView } from "./components/ActivityBar";
 import { AppShell } from "./components/AppShell";
 import { PersistentJumpBarHost } from "./app/PersistentJumpBarHost";
-import { DocumentMixerBridge } from "./components/DocumentMixerBridge";
+import { DocumentPlaybackProvider } from "./components/documentPlayback";
 import { VideoSyncBridge } from "./components/VideoSyncBridge";
 import { SelectionPlaybackBridge } from "./components/playbackSelection";
 import { LazyActivity, LazyPictureView, LazyPlayView, LazyReviewView, LazyRollView } from "./app/lazyActivities";
@@ -30,7 +30,6 @@ import {
 } from "./components/SettingsDialog";
 import { parseMnx } from "@viritura/format";
 import { setStartCenterOpen } from "./store/onboardingStore";
-import { PlaybackProvider } from "@viritura/playback";
 import { getDesktopSoundfontLoader } from "./desktopAudio";
 import {
   useComposedSoundProfileRegistry,
@@ -235,15 +234,13 @@ function AppWithActivityBar() {
   return (
     <AccountProvider>
       <DocumentProvider>
-        <PlaybackProvider
-          score={currentScore}
+        <DocumentPlaybackProvider
           visiblePartIds={visiblePartIds}
           soundProfileRegistry={soundProfileRegistry}
           vstTransport={vstTransport}
           audioRenderMode={audioRenderMode}
           soundfontLoader={getDesktopSoundfontLoader()}
         >
-          <DocumentMixerBridge />
           <VideoSyncBridge />
           <SelectionPlaybackBridge />
           <AppShell fullBleed={fullBleed}>
@@ -342,7 +339,7 @@ function AppWithActivityBar() {
           <BackgroundTaskToaster />
           <PwaNotifications />
           <MemoryDiagnostics />
-        </PlaybackProvider>
+        </DocumentPlaybackProvider>
       </DocumentProvider>
     </AccountProvider>
   );
