@@ -207,7 +207,12 @@ function PageDensitySection({ settings, onUpdate }: SettingsSectionProps) {
 }
 
 function PageSequenceSection({ settings, onUpdate }: SettingsSectionProps) {
-  const firstPageValue = settings.firstPageRecto === undefined ? "auto" : settings.firstPageRecto ? "recto" : "verso";
+  const firstPageValue =
+    settings.firstPageRecto === undefined || settings.firstPageRecto === null
+      ? "auto"
+      : settings.firstPageRecto
+        ? "recto"
+        : "verso";
   return (
     <section className={styles.group}>
       <h3>Page sequence</h3>
@@ -233,7 +238,7 @@ function PageSequenceSection({ settings, onUpdate }: SettingsSectionProps) {
             onValueChange={(value) =>
               onUpdate((current) => ({
                 ...current,
-                firstPageRecto: value === "auto" ? undefined : value === "recto",
+                firstPageRecto: value === "auto" ? null : value === "recto",
               }))
             }
           />

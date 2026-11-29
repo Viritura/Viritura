@@ -13,6 +13,9 @@
  * render the standard header strip. Body content is `children`. Optional
  * `footer` slot. Set `scrollBody` to wrap children in an overflow:auto
  * column container — the canonical recipe for scrollable side panels.
+ * Custom panel layouts use `PanelScrollArea` and `PanelFooter`; every
+ * band reserves balanced scrollbar gutters so content edges align
+ * without per-panel padding fixes.
  *
  * Resizing: pass `width` + `onResize` + `min`/`max`. The panel renders
  * an internal edge-drag handle on the inboard edge (`side="left"`
@@ -27,8 +30,10 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type HTMLAttributes,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type Ref,
 } from "react";
 import styles from "./Panel.module.css";
 
@@ -92,9 +97,27 @@ export interface PanelFooterProps {
   className?: string;
 }
 
+function joinClasses(...names: (string | undefined)[]): string {
+  return names.filter(Boolean).join(" ");
+}
+
 /** Standard non-scrolling footer surface for panels and tab-local panel content. */
 export function PanelFooter({ children, className }: PanelFooterProps) {
-  return <div className={className ? `${styles.footer} ${className}` : styles.footer}>{children}</div>;
+  return <div className={joinClasses(styles.footer, styles.gutter, className)}>{children}</div>;
+}
+
+export interface PanelScrollAreaProps extends HTMLAttributes<HTMLDivElement> {
+  ref?: Ref<HTMLDivElement>;
+}
+
+/**
+ * Scrollable panel body. Reserves balanced scrollbar gutters so its
+ * content shares one horizontal grid with `PanelFooter`,
+ * `PanelSearchHeader`, and the panel header. Rows own their inline
+ * padding so hover backgrounds can still run edge to edge.
+ */
+export function PanelScrollArea({ className, ...props }: PanelScrollAreaProps) {
+  return <div {...props} className={joinClasses(styles.scrollArea, "viritura-scroll", className)} />;
 }
 
 export function Panel({
@@ -120,15 +143,17 @@ export function Panel({
 }: PanelProps) {
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const hasHeader = title !== undefined || onClose !== undefined;
-  const bodyClass = scrollBody ? `${styles.body} ${styles.bodyScroll} viritura-scroll` : styles.body;
+  const bodyClass = scrollBody
+    ? joinClasses(styles.body, styles.scrollArea, styles.bodyScroll, "viritura-scroll")
+    : styles.body;
   const rootStyle: CSSProperties = { width: dragWidth ?? width, zIndex, ...shellStyle, ...style };
   // Resize handle sits on the inboard edge — opposite of the docked side.
   const handleSide: PanelSide = side === "left" ? "right" : "left";
   return (
-    <div className={className ? `${styles.panel} ${className}` : styles.panel} style={rootStyle}>
+    <div className={joinClasses(styles.panel, className)} style={rootStyle}>
       <div className={styles.chrome}>
         {hasHeader && (
-          <div className={styles.header}>
+          <div className={joinClasses(styles.header, styles.gutter)}>
             <div className={styles.headerRow}>
               <span className={styles.titleGroup}>
                 {icon !== undefined && <span className={styles.icon}>{icon}</span>}

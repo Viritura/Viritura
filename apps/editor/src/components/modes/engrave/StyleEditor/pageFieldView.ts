@@ -14,7 +14,7 @@ import {
   type PageScope,
   type ProfileScope,
 } from "../../../../engraveStyle";
-import type { DownstreamLink, TrailStep } from "./StyleField";
+import type { TrailStep } from "./StyleField";
 
 export interface StyleNavigation {
   transform: (update: (score: Score) => Score, message?: string) => void;
@@ -26,7 +26,6 @@ export interface PageFieldView {
   explicit: boolean;
   trail: TrailStep[];
   actions: CascadingMenuItem[];
-  downstream: DownstreamLink[];
 }
 
 function profileLabel(score: Score, profile: ProfileScope): string {
@@ -65,15 +64,14 @@ export function pageFieldView(
   const explicit = isFieldSet(score, scope, field);
   const actions: CascadingMenuItem[] = [];
   const name = field.label.toLowerCase();
-  if (explicit) {
+  // Profiles only inherit built-in values, so their reset lives on the category header.
+  if (explicit && scope.kind === "layout") {
     const inherited = field.format(inheritedPageSetup(score, scope));
     actions.push({
       id: "reset",
       label: `Reset to ${inherited}`,
       onSelect: () => nav.transform((current) => resetField(current, scope, field)),
     });
-  }
-  if (explicit && scope.kind === "layout") {
     const profile = layoutProfileScope(score, scope.index);
     actions.push({
       id: "promote",
@@ -101,15 +99,5 @@ export function pageFieldView(
     explicit,
     trail: scope.kind === "layout" ? layoutTrail(score, scope.index, field, nav) : [],
     actions,
-    downstream: below.map((index) => {
-      const layout: PageScope = { kind: "layout", index };
-      const layoutName = scopeName(score, layout);
-      return {
-        key: String(index),
-        name: layoutName,
-        detail: `${layoutName}: ${field.format(resolvedPageSetup(score, layout))}`,
-        onSelect: () => nav.openLayout(index),
-      };
-    }),
   };
 }

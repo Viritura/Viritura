@@ -9099,7 +9099,11 @@ impl ::std::convert::TryFrom<::std::string::String> for PageSetupOrientation {
 ///      "type": "boolean"
 ///    },
 ///    "firstPageRecto": {
-///      "type": "boolean"
+///      "description": "Null explicitly selects standard binding; omission inherits.",
+///      "type": [
+///        "boolean",
+///        "null"
+///      ]
 ///    },
 ///    "minAcceptableSecs": {
 ///      "type": "number"
@@ -9173,6 +9177,7 @@ pub struct PageTurnSettings {
     )]
     pub emit_vs_marks: ::std::option::Option<bool>,
     pub enabled: bool,
+    ///Null explicitly selects standard binding; omission inherits.
     #[serde(
         rename = "firstPageRecto",
         default,

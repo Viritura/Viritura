@@ -1,17 +1,14 @@
 import { useState } from "react";
 import type { Score } from "@viritura/core";
 import { Button, CascadingMenu, FormField, PromptDialog, Select } from "@viritura/ui";
-import { toast } from "sonner";
 import {
   deleteLayoutProfile,
   layoutsUsingProfile,
   profilesForRole,
   renameLayoutProfile,
-  resolvedPageSetup,
   scopeName,
   type ProfileScope,
 } from "../../../../engraveStyle";
-import { usePageDefaultsStore } from "../../../../pageSetup";
 import { ConfirmationDialog } from "../../../ConfirmationDialog";
 import { HouseStylePanel } from "../HouseStylePanel";
 import { PageFieldRows } from "./PageFieldRows";
@@ -35,8 +32,6 @@ interface HouseStyleModeProps {
 export function HouseStyleMode({ score, scoreIndex }: HouseStyleModeProps) {
   const nav = useStyleNavigation();
   const stored = useStyleEditorStore((state) => state.houseProfile);
-  const done = useStyleEditorStore((state) => state.openLayout);
-  const setDefault = usePageDefaultsStore((state) => state.setDefault);
   const [dialog, setDialog] = useState<"presets" | "new" | "rename" | "delete" | null>(null);
   const profiles = [...profilesForRole(score, "score"), ...profilesForRole(score, "part")];
   const profile = profiles.find((entry) => entry.role === stored.role && entry.id === stored.id) ?? profiles[0]!;
@@ -44,35 +39,9 @@ export function HouseStyleMode({ score, scoreIndex }: HouseStyleModeProps) {
   const usage = layoutsUsingProfile(score, profile).length;
   const name = scopeName(score, profile);
 
-  const saveAsDefaults = () => {
-    setDefault("score", resolvedPageSetup(score, { kind: "profile", role: "score" }));
-    setDefault("part", resolvedPageSetup(score, { kind: "profile", role: "part" }));
-    toast.success("New projects will start with these Score and Part page settings.");
-  };
-
   return (
     <div className={styles.panel} data-testid="house-style-mode">
-      <div className={styles.modeHeader}>
-        <span className={styles.modeTitle}>House style</span>
-        <span className={styles.modeActions}>
-          <Button size="sm" variant="ghost" onClick={() => setDialog("presets")}>
-            Presets
-          </Button>
-          <CascadingMenu
-            ariaLabel="More house style actions"
-            label="More"
-            tooltip="More house style actions"
-            items={[{ id: "save-defaults", label: "Save as my defaults for new projects", onSelect: saveAsDefaults }]}
-            triggerSize="sm"
-            triggerFullWidth={false}
-          />
-          <Button size="sm" variant="primary" onClick={done}>
-            Done
-          </Button>
-        </span>
-      </div>
       <div className={styles.houseIntro}>
-        <p className={styles.hint}>Changes here apply to every layout that has not customized the same setting.</p>
         <div className={styles.row}>
           <FormField label="Editing profile">
             <Select
@@ -95,17 +64,18 @@ export function HouseStyleMode({ score, scoreIndex }: HouseStyleModeProps) {
               }}
             />
           </FormField>
+          <Button variant="ghost" onClick={() => setDialog("presets")}>
+            Presets
+          </Button>
           {named && (
             <CascadingMenu
-              ariaLabel={`${name} profile actions`}
-              label="Profile"
-              tooltip={`Actions for the ${name} profile`}
+              ariaLabel="More house style actions"
+              label="More"
               items={[
-                { id: "rename", label: "Rename profile", onSelect: () => setDialog("rename") },
-                { id: "delete", label: "Delete profile", onSelect: () => setDialog("delete") },
+                { id: "rename", label: `Rename ${name} profile`, onSelect: () => setDialog("rename") },
+                { id: "delete", label: `Delete ${name} profile`, onSelect: () => setDialog("delete") },
               ]}
-              triggerSize="sm"
-              triggerFullWidth={false}
+              triggerVariant="overflow"
             />
           )}
         </div>
@@ -114,7 +84,8 @@ export function HouseStyleMode({ score, scoreIndex }: HouseStyleModeProps) {
             ? `Used by ${usage} ${usage === 1 ? "layout" : "layouts"}.`
             : named
               ? "Not used by any layout yet. Assign it from the Layout tab."
-              : "Not used by any layout."}
+              : "Not used by any layout."}{" "}
+          Layouts keep their own custom settings.
         </p>
       </div>
       <HouseStylePanel pageScope={profile} pageSection={<PageFieldRows score={score} scope={profile} />} />

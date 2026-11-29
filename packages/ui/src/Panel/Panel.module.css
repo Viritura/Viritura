@@ -40,6 +40,8 @@
    shadows, and overflow:hidden (so header/footer borders meet the
    rounded corners cleanly). */
 .chrome {
+  /* Shared horizontal inset for the header, scroll body, and footer. */
+  --panel-inset-inline: var(--space-3);
   position: absolute;
   inset: 0;
   display: flex;
@@ -82,13 +84,33 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
+/* ── Horizontal alignment contract ─────────────────────────────
+   Every horizontal band of a panel (header, scroll body, footer, search
+   header) reserves the same scrollbar gutter on BOTH edges. Scroll areas
+   need it so content stays centred whether or not the scrollbar is
+   showing; non-scrolling bands reserve it too (`overflow: hidden` still
+   honours `scrollbar-gutter`) so their content lines up with the scroll
+   area's content without hard-coding a scrollbar width. */
+.gutter {
+  overflow: hidden;
+  scrollbar-gutter: stable both-edges;
+}
+
+.scrollArea {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
+}
+
 /* ── Header / body / footer slots ──────────────────────────── */
 
 .header {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--panel-inset-inline, var(--space-3));
   flex-shrink: 0;
   background: transparent;
   border-bottom: 1px solid rgba(20, 20, 28, 0.06);
@@ -191,22 +213,14 @@
   flex-direction: column;
 }
 
+/* Scrollbar appearance (viridian overlay thumb, no arrows) is handled
+   globally in @viritura/ui/reset.css. */
 .bodyScroll {
-  overflow-y: auto;
-  overflow-x: hidden;
-  /* Scrollbar lives _inside_ the panel's right inset: reserve an 8px
-     gutter via `scrollbar-gutter: stable`, then trim the right padding
-     to (12 − 8) = 4px so the scrollbar fills the gutter and content
-     ends up with a stable 12px right inset whether the scrollbar is
-     visible or not (no layout shift, no double-padding feel).
-     Scrollbar appearance (viridian overlay thumb, no arrows) is
-    handled globally in @viritura/ui/reset.css. */
-  padding: 0 var(--space-1) var(--space-3) var(--space-3);
-  scrollbar-gutter: stable;
+  padding: 0 var(--panel-inset-inline, var(--space-3)) var(--space-3);
 }
 
 .footer {
-  padding: var(--space-3) var(--space-4) var(--space-4);
+  padding: var(--space-3) var(--panel-inset-inline, var(--space-3)) var(--space-4);
   font-size: var(--type-eyebrow-size);
   color: var(--text-muted);
   line-height: var(--type-body-lh);

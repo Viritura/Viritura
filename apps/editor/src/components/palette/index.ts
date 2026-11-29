@@ -29,7 +29,6 @@ export type { SpannerTarget } from "./spannerPositions";
 export { SortablePaletteSection } from "./SortablePaletteSection";
 export {
   panelStyle,
-  panelScrollStyle,
   gridStyle,
   wideGridStyle,
   ATONAL_LABEL_STYLE,

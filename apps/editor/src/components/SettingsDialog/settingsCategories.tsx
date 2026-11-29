@@ -4,7 +4,6 @@ import {
   ChartNoAxesGantt,
   CircleUserRound,
   FileInput,
-  FileText,
   Gauge,
   KeyboardMusic,
   Music,
@@ -28,7 +27,6 @@ import { AccountPanel } from "./panels/AccountPanel";
 import { MidiInputPanel } from "./panels/MidiInputPanel";
 import { PlaybackPanel } from "./panels/PlaybackPanel";
 import { ChordTrackPanel } from "./panels/ChordTrackPanel";
-import { PageDefaultsPanel } from "../../pageSetup";
 
 /** Rail groups, in display order. */
 export const SETTINGS_GROUPS = ["General", "Audio", "Files", "Advanced"] as const;
@@ -74,16 +72,6 @@ const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
     description: "Identity, connected accounts, sign-in security, and account management.",
     keywords: ["profile", "email", "password", "github", "google", "two-factor", "2fa", "sign out"],
     Panel: AccountPanel,
-  },
-  {
-    id: "page-defaults",
-    label: "New project defaults",
-    group: "General",
-    icon: <FileText size={14} />,
-    description:
-      "Page size, margins, and staff size that new projects start with. Existing projects keep their house style.",
-    keywords: ["page", "paper", "letter", "a4", "9x12", "portrait", "landscape", "rastral", "layout", "house style"],
-    Panel: PageDefaultsPanel,
   },
   {
     id: "appearance",

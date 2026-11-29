@@ -1,4 +1,10 @@
-import { RASTRAL_SPATIUM_MM, type PageSetup, type PageSetupOverride, type Score } from "@viritura/core";
+import {
+  RASTRAL_SPATIUM_MM,
+  resolvePageTurnSettings,
+  type PageSetup,
+  type PageSetupOverride,
+  type Score,
+} from "@viritura/core";
 import { findPageSizeName, formatMm } from "../components/pageSetupHelpers";
 import {
   layoutProfileScope,
@@ -120,7 +126,18 @@ export function promoteField(score: Score, scope: LayoutScope, field: PageFieldD
   const layer = readPageLayer(score, scope);
   if (!layer) return score;
   const profile = layoutProfileScope(score, scope.index);
-  return resetField(setPageValues(score, profile, field.pick(layer)), scope, field);
+  const values = field.pick(layer);
+  if (values.pageTurns) {
+    const parent = readPageLayer(score, profile)?.pageTurns;
+    values.pageTurns = {
+      ...parent,
+      ...values.pageTurns,
+      ...(parent?.weights || values.pageTurns.weights
+        ? { weights: { ...parent?.weights, ...values.pageTurns.weights } }
+        : {}),
+    };
+  }
+  return resetField(setPageValues(score, profile, values), scope, field);
 }
 
 /** Layouts that inherit from a profile but set their own value for a field. */
@@ -147,10 +164,20 @@ export function copyPageFields(
   fields: readonly PageFieldDefinition[],
 ): Score {
   const source = resolvedPageSetup(score, from);
+  const turns = resolvePageTurnSettings(source.pageTurns);
   return targets.reduce((current, index) => {
     const scope: LayoutScope = { kind: "layout", index };
     return fields.reduce((next, field) => {
-      const values = field.pick(source);
+      const values: PageSetupOverride =
+        field.id === "pageTurns"
+          ? {
+              pageTurns: {
+                ...turns,
+                preset: source.pageTurns?.preset ?? "relaxed",
+                firstPageRecto: turns.firstPageRecto ?? null,
+              },
+            }
+          : field.pick(source);
       return hasValues(values) ? setPageValues(next, scope, values) : resetField(next, scope, field);
     }, current);
   }, score);

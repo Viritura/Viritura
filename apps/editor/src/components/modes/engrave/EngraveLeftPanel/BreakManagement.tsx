@@ -29,6 +29,7 @@ export function BreakManagement({
   return (
     <section className={styles.breakManagement} aria-label="Forced breaks">
       <PanelHeader
+        className={styles.breakHeader}
         title="Forced breaks"
         subtitle={selectionDescription}
         actions={

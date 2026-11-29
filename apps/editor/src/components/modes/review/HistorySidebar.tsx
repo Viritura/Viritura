@@ -1,6 +1,6 @@
 import React, { useMemo, useState, type CSSProperties } from "react";
 import { ExternalLink, FolderPlus, Unplug } from "lucide-react";
-import { Button, Collapsible, PanelFooter, Tabs, Tooltip } from "@viritura/ui";
+import { Button, Collapsible, PanelFooter, PanelScrollArea, Tabs, Tooltip } from "@viritura/ui";
 import { DiffTreeView } from "../../DiffTreeView";
 import { useProjectStore, WORKING_TREE_SHA } from "../../../store/projectStore";
 import type { useGitHubAccount } from "../../../github/useGitHubAccount";
@@ -418,7 +418,7 @@ export function HistorySidebar(props: HistorySidebarProps) {
             }}
           >
             {activeTab === "changes" ? (
-              <div className="viritura-scroll" style={tabPaneStyle}>
+              <PanelScrollArea style={tabPaneStyle}>
                 {props.totalChanges > 0 && (
                   <div style={changeSummaryCardStyle}>
                     <div style={changeSummaryTitleStyle}>{props.changeSummary}</div>
@@ -444,9 +444,9 @@ export function HistorySidebar(props: HistorySidebarProps) {
                 ) : (
                   <div style={emptyHintStyle}>No changes detected</div>
                 )}
-              </div>
+              </PanelScrollArea>
             ) : (
-              <div className="viritura-scroll" style={tabPaneStyle}>
+              <PanelScrollArea style={tabPaneStyle}>
                 <ComparisonContext
                   selection={props.selection}
                   log={props.log}
@@ -459,14 +459,14 @@ export function HistorySidebar(props: HistorySidebarProps) {
                     : "Select a version to compare it with its parent, or change an endpoint above."}
                 </div>
                 <HistorySection {...sectionProps} />
-              </div>
+              </PanelScrollArea>
             )}
           </Tabs>
         </div>
       ) : (
-        <div className="viritura-scroll" style={tabPaneStyle}>
+        <PanelScrollArea style={tabPaneStyle}>
           <HistorySection {...sectionProps} />
-        </div>
+        </PanelScrollArea>
       )}
       {(props.githubRepository || props.githubSetupCardProps.show) && <PanelFooter>{githubFooter}</PanelFooter>}
     </div>

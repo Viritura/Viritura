@@ -137,12 +137,14 @@ it("falls back to the first instrument ID when its name is unavailable", () => {
 it("keeps layout edits partial and resets them without changing the house style or other views", async () => {
   const user = userEvent.setup();
   const getScore = renderPanel({ ...SCORE, barNumbers: { frequency: "everyBar" } }, "layout");
+  const houseStyle = await screen.findByRole("button", { name: "House style" });
+  expect(houseStyle).toHaveProperty("disabled", true);
   await user.click(await screen.findByRole("radio", { name: "Circle" }));
   await user.click(screen.getByRole("button", { name: "Bold" }));
   expect(getScore()?.barNumbers).toEqual({ frequency: "everyBar" });
   expect(getScore()?.scores?.[1]?.barNumbers).toEqual({ enclosure: "circle", style: { bold: true } });
   expect(getScore()?.scores?.[2]?.barNumbers).toBeUndefined();
-  await user.click(screen.getByRole("button", { name: "Use house style bar numbers" }));
+  await user.click(screen.getByRole("button", { name: "House style" }));
   expect(getScore()?.scores?.[1]?.barNumbers).toBeUndefined();
   expect(getScore()?.barNumbers).toEqual({ frequency: "everyBar" });
 });
@@ -470,7 +472,10 @@ it("preserves house-style layout overrides and uses the system bottom when no st
   expect(next.barNumbers).toMatchObject({ frequency: "everyBar", placements: ["belowSystem"], onStaff: true });
   expect(next.scores?.[0]?.barNumbers).toBeUndefined();
   expect(next.scores?.[1]).toEqual(score.scores?.[1]);
-  expect(next.scores?.[2]?.barNumbers).toEqual({ distance: 3, placements: [], aboveGroups: [["v"]] });
+  expect(next.scores?.[2]?.barNumbers).toEqual({ distance: 3 });
+  const classical = applyBarNumberPreset(next, 0, "document", "classical");
+  expect(classical.scores).toEqual(score.scores);
+  expect(classical.barNumbers).toMatchObject({ frequency: "systemStarts", placements: ["belowSystem"] });
   expect(next.textStyles?.barNumber).toMatchObject({ bold: true, italic: false });
   expect(score.barNumbers).toBeUndefined();
 });

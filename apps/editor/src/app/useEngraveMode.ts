@@ -32,6 +32,7 @@ import {
   setAnnotationOffsetInScore,
 } from "../score/ScoreMutations";
 import { useSelectionActions } from "../store/selectionStore";
+import { useStyleEditorStore } from "../components/modes/engrave/StyleEditor";
 import { buildSystemRows } from "../components/modes/engrave/buildSystemRows";
 import { breakTargetAfterBarline, markerMeasureBeforeBreak } from "../components/modes/engrave/breakTargets";
 import {
@@ -87,13 +88,12 @@ export interface EngraveMode {
   setActiveScoreIndex: (i: number) => void;
   setExpandedSystem: (m: string | null) => void;
 
-  // ── Right panel (slur properties) ───────────────────────────
+  // ── Selection tab (slur properties) ─────────────────────────
   slurId: string | null;
   slurShape: SlurShape | null;
   onSlurChange: (shape: SlurShape) => void;
   onSlurReset: () => void;
   onSlurDeselect: () => void;
-  slurPanelCollapsed: boolean;
 
   // ── Toolbar ─────────────────────────────────────────────────
   hasAnyHidden: boolean;
@@ -131,12 +131,14 @@ export function useEngraveMode({
 
   const { clearSelection } = useSelectionActions();
 
-  // Clear Engrave-only selection on exit so global shortcuts cannot act on stale targets.
+  // Clear Engrave-only selection on exit so global shortcuts cannot act on stale targets,
+  // and return the side panel to Layout so the next visit starts there.
   useEffect(() => {
     if (!active) {
       setSelectedMarkerId(null);
       slur.setSelectedSlurId(null);
       clearSelection();
+      useStyleEditorStore.getState().openLayout();
     }
   }, [active, setSelectedMarkerId, slur.setSelectedSlurId, clearSelection]);
 
@@ -272,8 +274,6 @@ export function useEngraveMode({
     ],
   );
 
-  const slurPanelCollapsed = slur.selectedSlurId === null || slur.selectedSlurShape === null;
-
   const onTextExpressionOffsetEdit = useCallback(
     (expressionElementId: string, delta: [number, number]) => {
       const sc = scoreRef.current;
@@ -328,7 +328,6 @@ export function useEngraveMode({
       if (slur.selectedSlurId) slur.handleSlurShapeReset(slur.selectedSlurId);
     }, [slur]),
     onSlurDeselect: useCallback(() => slur.setSelectedSlurId(null), [slur]),
-    slurPanelCollapsed,
 
     hasAnyHidden: staffVis.hasAnyHidden,
     handleResetAll,

@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { DEFAULT_PART_PAGE_SETUP, type Score } from "@viritura/core";
-import { Select } from "@viritura/ui";
-import { BreakToolbar } from "../../../components/modes/engrave/BreakToolbar";
-import { TitlePageControl } from "../../../components/modes/engrave/TitlePageControl";
-import { WorkspaceToolbar, WorkspaceToolbarGroup } from "../../../components/WorkspaceToolbar";
+import { PanelScrollArea, Select } from "@viritura/ui";
+import { LayoutStylePanel } from "../../../components/modes/engrave/StyleEditor";
 import { DocumentProvider, useDocumentStore, useDocumentStoreApi } from "../../../store/DocumentContext";
 
 const SCORE: Score = {
@@ -26,34 +24,29 @@ const SCORE: Score = {
   },
 };
 
-function PartTitlePageToolbar() {
+function PartTitlePageLayout() {
   const [index, setIndex] = useState(1);
   const store = useDocumentStoreApi();
-  const score = useDocumentStore((state) => state.score);
+  const score = useDocumentStore((state) => state.workingScore ?? state.score);
   useEffect(() => store.getState().loadScore(SCORE), [store]);
   return (
     <div>
-      <WorkspaceToolbar
-        left={
-          <Select
-            aria-label="Score or part"
-            value={String(index)}
-            options={SCORE.scores!.map((definition, index) => ({
-              value: String(index),
-              label: definition.name!,
-            }))}
-            onValueChange={(value) => setIndex(Number(value))}
-          />
-        }
-        center={
-          <WorkspaceToolbarGroup label="Engrave layout">
-            <BreakToolbar selected={false} kind={null} onSetKind={() => {}} />
-            <TitlePageControl scoreIndex={index} />
-          </WorkspaceToolbarGroup>
-        }
+      <Select
+        aria-label="Score or part"
+        value={String(index)}
+        options={SCORE.scores!.map((definition, index) => ({
+          value: String(index),
+          label: definition.name!,
+        }))}
+        onValueChange={(value) => setIndex(Number(value))}
       />
-      <p>Each part can let the planner decide, require a title page, or exclude one.</p>
-      <p>On and Off replan page turns with that title-page constraint.</p>
+      <div style={{ width: 360, height: 600, display: "flex", flexDirection: "column" }}>
+        <PanelScrollArea>
+          {score && <LayoutStylePanel score={score} scoreIndex={index} systems={null} />}
+        </PanelScrollArea>
+      </div>
+      <p>Open Page turns to let the planner decide, require a title page, or exclude one for the selected part.</p>
+      <p>Always and Never replan page turns with that title-page constraint.</p>
       <p>Changing this choice does not add geometry or break overrides. Switch parts to compare their settings.</p>
       <pre>{JSON.stringify(score?.scores?.[index]?.pageSetup ?? {}, null, 2)}</pre>
     </div>
@@ -63,7 +56,7 @@ function PartTitlePageToolbar() {
 function TitlePageStory() {
   return (
     <DocumentProvider>
-      <PartTitlePageToolbar />
+      <PartTitlePageLayout />
     </DocumentProvider>
   );
 }

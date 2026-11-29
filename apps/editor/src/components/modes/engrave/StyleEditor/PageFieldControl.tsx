@@ -5,7 +5,8 @@ import {
   type PageSetupOverride,
   type PageTurnSettings,
 } from "@viritura/core";
-import { ButtonGroup, Select } from "@viritura/ui";
+import { useState } from "react";
+import { ButtonGroup, FormInput, Select } from "@viritura/ui";
 import { UnitInput } from "../../../PageSetupDialog";
 import { PAGE_SIZE_NAMES, RASTRAL_LABELS, findPageSizeName, findRastralIndex } from "../../../pageSetupHelpers";
 import type { PageFieldDefinition } from "../../../../engraveStyle";
@@ -32,15 +33,24 @@ function oriented(width: number, height: number, orientation: Orientation): Page
 
 function PageSizeControl({ setup, onChange }: Pick<PageFieldControlProps, "setup" | "onChange">) {
   const name = findPageSizeName(setup.width, setup.height);
+  const [custom, setCustom] = useState(false);
+  const showCustom = custom || name === "Custom";
   return (
     <div className={styles.controlStack}>
       <Select
         aria-label="Page size"
-        value={name}
+        value={showCustom ? "Custom" : name}
         options={[...PAGE_SIZE_NAMES.map((value) => ({ value, label: value })), { value: "Custom", label: "Custom" }]}
         onValueChange={(value) => {
+          if (value === "Custom") {
+            setCustom(true);
+            return;
+          }
           const preset = PAGE_SIZE_PRESETS[value];
-          if (preset) onChange(oriented(preset.width, preset.height, setup.orientation));
+          if (preset) {
+            setCustom(false);
+            onChange(oriented(preset.width, preset.height, setup.orientation));
+          }
         }}
       />
       <ButtonGroup
@@ -51,7 +61,7 @@ function PageSizeControl({ setup, onChange }: Pick<PageFieldControlProps, "setup
         value={setup.orientation}
         onChange={(orientation) => onChange(oriented(setup.width, setup.height, orientation))}
       />
-      {name === "Custom" && (
+      {showCustom && (
         <div className={styles.controlPair}>
           <span id="style-page-width" className={styles.unit}>
             Width
@@ -82,18 +92,46 @@ function PageSizeControl({ setup, onChange }: Pick<PageFieldControlProps, "setup
 function StaffSizeControl({ setup, onChange }: Pick<PageFieldControlProps, "setup" | "onChange">) {
   const rastral = findRastralIndex(setup.spatiumMm);
   return (
-    <Select
-      aria-label="Staff size"
-      value={String(rastral)}
-      options={[
-        ...RASTRAL_LABELS.map((label, index) => ({ value: String(index), label: `Rastral ${label}` })),
-        ...(rastral === -1 ? [{ value: "-1", label: `Custom (${(setup.spatiumMm * 4).toFixed(2)} mm)` }] : []),
-      ]}
-      onValueChange={(value) => {
-        const spatiumMm = RASTRAL_SPATIUM_MM[Number(value)];
-        if (spatiumMm !== undefined) onChange({ spatiumMm });
-      }}
-    />
+    <div className={styles.controlStack}>
+      <Select
+        aria-label="Staff size"
+        value={String(rastral)}
+        options={[
+          ...RASTRAL_LABELS.map((label, index) => ({ value: String(index), label: `Rastral ${label}` })),
+          ...(rastral === -1 ? [{ value: "-1", label: `Custom (${(setup.spatiumMm * 4).toFixed(2)} mm)` }] : []),
+        ]}
+        onValueChange={(value) => {
+          const spatiumMm = RASTRAL_SPATIUM_MM[Number(value)];
+          if (spatiumMm !== undefined) onChange({ spatiumMm });
+        }}
+      />
+      <div className={styles.controlPair}>
+        <span className={styles.unit}>Spatium (mm)</span>
+        <FormInput
+          key={setup.spatiumMm}
+          aria-label="Spatium (mm)"
+          type="number"
+          defaultValue={setup.spatiumMm}
+          min={0.5}
+          max={3}
+          step={0.001}
+          onBlur={(event) => {
+            const input = event.currentTarget;
+            const parsed = Number(input.value);
+            if (!input.value.trim() || !Number.isFinite(parsed)) {
+              input.value = String(setup.spatiumMm);
+              return;
+            }
+            const spatiumMm = Math.max(0.5, Math.min(3, parsed));
+            input.value = String(spatiumMm);
+            if (spatiumMm !== setup.spatiumMm) onChange({ spatiumMm });
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          }}
+        />
+      </div>
+    </div>
   );
 }
 

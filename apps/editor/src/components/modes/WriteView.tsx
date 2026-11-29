@@ -271,7 +271,7 @@ function AppInner({
     setCondensingRouting,
   } = useAppStoreSelectors();
   // Floating-panel widths + imperative refs (Write mode)
-  const { leftPanelRef, rightPanelRef, leftFloat, rightFloat, sourceFloat } = useAppFloatingPanels();
+  const { leftPanelRef, rightPanelRef, leftFloat, sourceFloat } = useAppFloatingPanels();
 
   // Mouse tracking: status pill visibility + radial-menu anchor.
   const { statusVisible, mousePositionRef } = useMouseTracking();
@@ -699,10 +699,8 @@ function AppInner({
         : isEngrave
           ? buildEngraveMode({
               engrave: engraveBag,
-              selection,
               onTogglePanels: () => togglePanels(leftPanelRef, rightPanelRef),
               leftFloat,
-              rightFloat,
               canvasRef,
               currentZoom,
               previewViewMode,

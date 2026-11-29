@@ -1430,7 +1430,10 @@
         "allowPartialPages": { "type": "boolean" },
         "allowIntentionalBlanks": { "type": "boolean" },
         "titlePage": { "type": "string", "enum": ["auto", "always", "never"] },
-        "firstPageRecto": { "type": "boolean" },
+        "firstPageRecto": {
+          "type": ["boolean", "null"],
+          "description": "Null explicitly selects standard binding; omission inherits."
+        },
         "emitVsMarks": { "type": "boolean" },
         "defaultBpm": { "type": "number", "exclusiveMinimum": 0 },
         "weights": { "$ref": "#/$defs/page-turn-weights" }

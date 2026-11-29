@@ -22,6 +22,7 @@ export function PageFieldRows({ score, scope }: PageFieldRowsProps) {
     return (
       <StyleField key={field.id} label={field.label} labelId={labelId} {...view}>
         <PageFieldControl
+          key={scopeKey}
           field={field}
           setup={setup}
           storedPageTurns={storedPageTurns}

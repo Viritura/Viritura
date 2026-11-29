@@ -1,6 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
-import { RotateCcw } from "lucide-react";
-import { Button } from "@viritura/ui";
+import { useCallback, useState } from "react";
 import type { ResolvedTextStyle, TextStyles } from "@viritura/core";
 import { useDocumentStore } from "../../../../../store/DocumentContext";
 import { TextStyleRow } from "./TextStyleRow";
@@ -9,7 +7,6 @@ import {
   changedFields,
   effectiveStyle,
   isOverridden,
-  resetRole,
   setStyleField,
   type StyleField,
 } from "./textStyleModel";
@@ -48,8 +45,6 @@ export function TextStylesPanel() {
     [commit, textStyles],
   );
 
-  const overriddenRoles = useMemo(() => ROLE_ORDER.filter((role) => isOverridden(role, textStyles)), [textStyles]);
-
   if (!score) {
     return <p className={styles.empty}>Open a score to edit its text styles.</p>;
   }
@@ -61,16 +56,6 @@ export function TextStylesPanel() {
           Sizes are in staff spaces, so text scales with the score rather than being pinned to a point size. Previews
           show each role as it will print.
         </p>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={overriddenRoles.length === 0}
-          onClick={() => commit({})}
-          tooltip="Restore every role to the engine defaults"
-        >
-          <RotateCcw size={13} />
-          Reset all
-        </Button>
       </div>
 
       <div className={styles.list}>
@@ -84,7 +69,6 @@ export function TextStylesPanel() {
             expanded={expandedRole === role}
             onToggle={() => setExpandedRole((current) => (current === role ? null : role))}
             onChange={(field, value) => handleChange(role, field, value)}
-            onReset={() => commit(resetRole(textStyles, role))}
           />
         ))}
       </div>

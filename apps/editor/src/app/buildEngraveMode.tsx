@@ -9,15 +9,10 @@ import { TransportBar } from "@viritura/playback";
 import { Eye } from "lucide-react";
 import { ScoreSwitcher } from "../scoreSwitcher";
 import { ProjectFileSwitcher } from "../projectFiles";
-import { NotationInspector } from "../components/NotationInspector";
-import { SlurPropertiesPanel } from "../components/modes/engrave/SlurPropertiesPanel";
 import { EngraveLeftPanel } from "../components/modes/engrave/EngraveLeftPanel";
 import { BreakToolbar } from "../components/modes/engrave/BreakToolbar";
-import { TitlePageControl } from "../components/modes/engrave/TitlePageControl";
 import { WorkspaceToolbar, WorkspaceToolbarGroup } from "../components/WorkspaceToolbar";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
-import { getNoteEventAtLocation, resolveEventLocation } from "../score/ElementPath";
-import type { SelectionState } from "../store/selectionStore";
 import { formatZoomPercent } from "../zoomScale";
 import { MIN_ZOOM, MAX_ZOOM } from "../viewport";
 import { openDialog } from "../store/dialogStore";
@@ -27,18 +22,10 @@ import type { useFloatingPanel } from "./useFloatingPanel";
 
 type FloatingPanel = ReturnType<typeof useFloatingPanel>;
 
-function isRestSelection(selection: SelectionState, score: EngraveMode["score"]): boolean {
-  if (selection.kind !== "single" || !score) return false;
-  const location = resolveEventLocation(selection.elementId, score);
-  return location ? getNoteEventAtLocation(score, location)?.rest !== undefined : false;
-}
-
 export interface BuildEngraveModeArgs {
   engrave: EngraveMode;
-  selection: SelectionState;
   onTogglePanels: () => void;
   leftFloat: FloatingPanel;
-  rightFloat: FloatingPanel;
   canvasRef: RefObject<ScoreCanvasHandle | null>;
   currentZoom: number;
   /** Clamped (non-horizon) preview view mode. */
@@ -52,8 +39,7 @@ export interface BuildEngraveModeArgs {
 }
 
 export function buildEngraveMode(args: BuildEngraveModeArgs): WorkspaceMode {
-  const { engrave, rightFloat, canvasRef, currentZoom, previewViewMode, setViewMode } = args;
-  const selectedRest = isRestSelection(args.selection, engrave.score);
+  const { engrave, canvasRef, currentZoom, previewViewMode, setViewMode } = args;
 
   // Selecting a score also drops any expanded-system state, which was tied to
   // the score being engraved when the left rail owned this control.
@@ -84,31 +70,14 @@ export function buildEngraveMode(args: BuildEngraveModeArgs): WorkspaceMode {
           hasLayoutOverrides={engrave.hasLayoutOverrides}
           onRemoveSelectedBreak={engrave.handleRemoveSelectedBreak}
           onResetAll={engrave.handleResetAll}
+          slur={{
+            id: engrave.slurId,
+            shape: engrave.slurShape,
+            onChange: engrave.onSlurChange,
+            onReset: engrave.onSlurReset,
+            onDeselect: engrave.onSlurDeselect,
+          }}
         />
-      </Panel>,
-    );
-  }
-  if (selectedRest || !engrave.slurPanelCollapsed) {
-    panels.push(
-      <Panel
-        key="engrave-right"
-        side="right"
-        width={rightFloat.width}
-        onResize={rightFloat.setWidth}
-        min={220}
-        max={400}
-      >
-        {selectedRest ? (
-          <NotationInspector />
-        ) : (
-          <SlurPropertiesPanel
-            slurElementId={engrave.slurId}
-            shape={engrave.slurShape}
-            onChange={engrave.onSlurChange}
-            onReset={engrave.onSlurReset}
-            onDeselect={engrave.onSlurDeselect}
-          />
-        )}
       </Panel>,
     );
   }
@@ -150,7 +119,6 @@ export function buildEngraveMode(args: BuildEngraveModeArgs): WorkspaceMode {
               kind={engrave.selectedBreakKind}
               onSetKind={engrave.handleSetSelectedBreak}
             />
-            <TitlePageControl scoreIndex={engrave.activeScoreIndex} />
             {engrave.hasAnyHidden && (
               <Button
                 variant="default"

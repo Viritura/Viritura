@@ -20,7 +20,7 @@ const ENSEMBLE_WRAP_STYLE: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: 6,
-  padding: "4px 10px 12px",
+  padding: "4px 12px 12px",
 };
 const ENSEMBLE_LABEL_STYLE: CSSProperties = {
   fontSize: "var(--type-eyebrow-size)",

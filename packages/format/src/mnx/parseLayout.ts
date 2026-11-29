@@ -239,7 +239,9 @@ function parsePageTurns(ptRaw: Record<string, unknown>): PageTurnSettings {
       ? { allowIntentionalBlanks: ptRaw["allowIntentionalBlanks"] as boolean }
       : {}),
     ...(ptRaw["titlePage"] ? { titlePage: ptRaw["titlePage"] as PageTurnSettings["titlePage"] } : {}),
-    ...(ptRaw["firstPageRecto"] !== undefined ? { firstPageRecto: ptRaw["firstPageRecto"] as boolean } : {}),
+    ...(ptRaw["firstPageRecto"] !== undefined
+      ? { firstPageRecto: ptRaw["firstPageRecto"] as PageTurnSettings["firstPageRecto"] }
+      : {}),
     ...(ptRaw["emitVsMarks"] !== undefined ? { emitVsMarks: ptRaw["emitVsMarks"] as boolean } : {}),
     ...(ptRaw["defaultBpm"] !== undefined ? { defaultBpm: ptRaw["defaultBpm"] as number } : {}),
   };

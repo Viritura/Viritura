@@ -1,6 +1,6 @@
-import { useState, useCallback, type CSSProperties } from "react";
+import { useState, useCallback } from "react";
 import type { ScoreDefinition, LayoutDefinition, Part } from "@viritura/core";
-import { ContextMenu, type ContextMenuState } from "@viritura/ui";
+import { ContextMenu, PanelScrollArea, type ContextMenuState } from "@viritura/ui";
 import { usePartListContextMenus } from "./parts/usePartListContextMenus";
 import { ScoreListBody } from "./parts/ScoreListBody";
 import { AddScoreButton } from "./parts/AddScoreButton";
@@ -13,8 +13,6 @@ import { usePartListSelection } from "./parts/usePartListSelection";
 import { useScoreMembershipDialog } from "./parts/useScoreMembershipDialog";
 import { useDragAutoscroll } from "../hooks/useDragAutoscroll";
 import { panelStyle, addPanelStyle } from "./parts/styles";
-
-const SCROLL_AREA_STYLE: CSSProperties = { flex: 1, overflowY: "auto", overflowX: "hidden" };
 
 export interface PartListPanelProps {
   scoreDefinitions: ScoreDefinition[];
@@ -200,10 +198,8 @@ export function PartListPanel({
   return (
     <div style={panelStyle}>
       {/* Scrollable scores + nested staves */}
-      <div
+      <PanelScrollArea
         ref={scrollRef}
-        className="viritura-scroll"
-        style={SCROLL_AREA_STYLE}
         onClick={() => {
           setSelectedPaths(new Set());
           setSelectionAnchor(null);
@@ -265,7 +261,7 @@ export function PartListPanel({
             handleDrop={handleDrop}
           />
         )}
-      </div>
+      </PanelScrollArea>
 
       {/* Inline doubling instrument picker */}
       <DoublingPicker

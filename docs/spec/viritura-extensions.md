@@ -752,10 +752,8 @@ not saved as a destructive removal or a manual system-layout override.
 Adding music automatically restores the instrument. Existing manually
 omitted staves remain omitted.
 
-The list belongs to one score view. **Apply to all score views** or **Apply
-to all part views** copies the current view's list (limited to each view's
-instruments) and first-system choice to every view with the same role (score
-or part). Per-system `keepVisible` decisions stay with their own view.
+The instrument list, first-system choice, and per-system `keepVisible`
+decisions belong to one score view and are edited independently for each view.
 
 ```json
 {
@@ -1100,13 +1098,14 @@ independently. Omitted fields inherit, so editing a profile reaches every layout
 that does not override that field. Margins merge per side and page-turn settings
 merge per key. Explicit values are preserved on serialization even when equal to
 application defaults, so an A4 override over a Letter profile stays A4.
+For `pageTurns.firstPageRecto`, omission inherits and `null` explicitly selects
+standard recto-first binding, even when the profile forces the first page verso.
 
 Engrave edits these layers in place: the Layout panel edits the current score
-view, its profile picker assigns a profile, and the house-style editor edits the
-profiles. Resetting a field removes it from that layer. These changes are
-document edits and participate in saving, collaboration, and undo. Settings >
-Defaults for new projects stores personal profiles locally on this device; they
-are copied into new documents, not applied live to existing documents.
+view, its profile picker assigns a profile and matches the view's role to it,
+and the house-style editor edits the profiles. Switching profiles preserves the
+view's overrides. Resetting a field removes it from that layer. These changes
+are document edits and participate in saving, collaboration, and undo.
 The optional score-definition `pageSetupRole` (`score` or `part`) disambiguates
 solo-player extracts and section scores. New editor-created layouts record their
 role. Older documents retain layout-membership inference: a layout referencing

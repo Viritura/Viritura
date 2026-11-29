@@ -20,7 +20,6 @@ import {
 import { serializeMnx } from "@viritura/format";
 import { createCatalogPart, persistedPartNames } from "./catalogPart";
 import { buildLayouts } from "./layoutBuilder";
-import { usePageDefaultsStore } from "../pageSetup";
 
 /** Settings for creating a new blank score. */
 export interface NewScoreSettings {
@@ -103,7 +102,6 @@ export function buildBlankScore(settings: NewScoreSettings): string {
     parts,
     layouts,
     scores,
-    pageSetupDefaults: structuredClone(usePageDefaultsStore.getState().defaults),
     ...(title ? { metadata: { title } } : {}),
   };
   return JSON.stringify(serializeMnx(score));

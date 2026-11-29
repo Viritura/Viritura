@@ -11,20 +11,12 @@ export interface TrailStep {
   onJump?: () => void;
 }
 
-export interface DownstreamLink {
-  key: string;
-  name: string;
-  detail: string;
-  onSelect: () => void;
-}
-
 interface StyleFieldProps {
   label: string;
   labelId?: string;
   explicit: boolean;
   trail: readonly TrailStep[];
   actions: readonly CascadingMenuItem[];
-  downstream: readonly DownstreamLink[];
   children: ReactNode;
 }
 
@@ -55,10 +47,10 @@ function SourceTrail({ label, steps }: { label: string; steps: readonly TrailSte
   );
 }
 
-/** One inheritable setting: an accent when set at this layer, where its value comes from, and reset actions. */
-export function StyleField({ label, labelId, explicit, trail, actions, downstream, children }: StyleFieldProps) {
+/** One inheritable setting: where its value comes from and available actions. */
+export function StyleField({ label, labelId, explicit, trail, actions, children }: StyleFieldProps) {
   return (
-    <div className={`${styles.field} ${explicit ? styles.fieldSet : ""}`} data-custom={explicit || undefined}>
+    <div className={styles.field} data-custom={explicit || undefined}>
       <div className={styles.fieldHead}>
         <span className={styles.fieldLabel} id={labelId}>
           {label}
@@ -69,33 +61,14 @@ export function StyleField({ label, labelId, explicit, trail, actions, downstrea
             <CascadingMenu
               ariaLabel={`${label} actions`}
               label="Actions"
-              tooltip={`Actions for ${label}`}
               items={[...actions]}
-              triggerSize="xs"
-              triggerFullWidth={false}
+              triggerSize="sm"
+              triggerVariant="overflow"
             />
           </span>
         )}
       </div>
       {children}
-      {downstream.length > 0 && (
-        <div className={styles.downstream}>
-          <span>Custom in</span>
-          {downstream.map((entry) => (
-            <Button
-              key={entry.key}
-              size="sm"
-              variant="link"
-              className={styles.downstreamChip}
-              tooltip={entry.detail}
-              ariaLabel={`${entry.name} custom setting`}
-              onClick={entry.onSelect}
-            >
-              {entry.name}
-            </Button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

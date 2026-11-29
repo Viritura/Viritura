@@ -8,6 +8,7 @@ export {
   roleLabel,
   sameScope,
   scopeName,
+  writePageLayer,
   type PageScope,
   type ProfileScope,
 } from "./pageScope";
@@ -15,6 +16,7 @@ export {
   PAGE_FIELDS,
   clearDownstream,
   copyPageFields,
+  customPageFields,
   downstreamOverrides,
   isFieldSet,
   promoteField,

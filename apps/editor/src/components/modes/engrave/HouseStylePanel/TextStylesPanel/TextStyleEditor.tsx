@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, RotateCcw } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Bold, Italic } from "lucide-react";
 import { Button, ButtonGroup, FormInput, IconButton, Select } from "@viritura/ui";
 import type { FontFamily, ResolvedTextStyle } from "@viritura/core";
 import {
@@ -24,9 +24,6 @@ export interface TextStyleEditorProps {
   /** Fields that differ from the engine default, for per-control marking. */
   changed: readonly StyleField[];
   onChange: <F extends StyleField>(field: F, value: ResolvedTextStyle[F]) => void;
-  onReset: () => void;
-  /** Disables reset when the role is already at its defaults. */
-  canReset: boolean;
   fixedAlignment?: boolean;
 }
 
@@ -35,14 +32,7 @@ export interface TextStyleEditorProps {
  * shape people already know from a word processor: family, size, bold/italic,
  * alignment, colour.
  */
-export function TextStyleEditor({
-  style,
-  changed,
-  onChange,
-  onReset,
-  canReset,
-  fixedAlignment = false,
-}: TextStyleEditorProps) {
+export function TextStyleEditor({ style, changed, onChange, fixedAlignment = false }: TextStyleEditorProps) {
   const isChanged = (field: StyleField) => changed.includes(field);
 
   return (
@@ -103,11 +93,6 @@ export function TextStyleEditor({
         <Field label="Colour" changed={isChanged("color")}>
           <ColorControl value={style.color} onCommit={(next) => onChange("color", next)} />
         </Field>
-
-        <Button variant="ghost" size="sm" disabled={!canReset} onClick={onReset} tooltip="Restore engine defaults">
-          <RotateCcw size={13} />
-          Reset
-        </Button>
       </div>
     </div>
   );

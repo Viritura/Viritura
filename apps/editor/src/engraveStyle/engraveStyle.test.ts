@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PART_PAGE_SETUP, resolveScorePageSetup, type Score } from "@viritura/core";
+import {
+  DEFAULT_PART_PAGE_SETUP,
+  pageTurnConfigForLayout,
+  resolvePageTurnSettings,
+  resolveScorePageSetup,
+  type Score,
+} from "@viritura/core";
 import {
   PAGE_FIELDS,
   applyHouseStylePreset,
@@ -20,6 +26,7 @@ import {
 
 const staffSize = PAGE_FIELDS.find((field) => field.id === "staffSize")!;
 const topMargin = PAGE_FIELDS.find((field) => field.id === "marginTop")!;
+const pageTurns = PAGE_FIELDS.find((field) => field.id === "pageTurns")!;
 
 function project(): Score {
   return {
@@ -111,6 +118,60 @@ describe("engrave style cascade", () => {
 
     score = clearLayoutOverrides(score, 1);
     expect(layoutOverrides(score, 1).total).toBe(0);
+  });
+
+  it("copies effective page turns across profiles, including off and automatic binding", () => {
+    let score = setPageValues(
+      project(),
+      { kind: "profile", role: "part" },
+      {
+        pageTurns: { enabled: true, preset: "professional", comfortableSecs: 12, firstPageRecto: false },
+      },
+    );
+    const fromPart = copyPageFields(score, { kind: "layout", index: 2 }, [0], [pageTurns]);
+    expect(pageTurnConfigForLayout(resolveScorePageSetup(fromPart, 0).pageTurns)).toEqual(
+      pageTurnConfigForLayout(resolveScorePageSetup(score, 2).pageTurns),
+    );
+    score = copyPageFields(score, { kind: "layout", index: 0 }, [1], [pageTurns]);
+    expect(score.scores![1]!.pageSetup?.pageTurns).toMatchObject({
+      enabled: false,
+      preset: "relaxed",
+      firstPageRecto: null,
+    });
+    expect(pageTurnConfigForLayout(resolveScorePageSetup(score, 1).pageTurns)).toEqual(
+      pageTurnConfigForLayout(resolveScorePageSetup(score, 0).pageTurns),
+    );
+    score = copyPageFields(score, { kind: "layout", index: 1 }, [2], [pageTurns]);
+    expect(resolvePageTurnSettings(resolveScorePageSetup(score, 2).pageTurns)).toEqual(
+      resolvePageTurnSettings(resolveScorePageSetup(score, 1).pageTurns),
+    );
+  });
+
+  it("promotes page turns without deleting unrelated profile settings and weights", () => {
+    let score = setPageValues(
+      project(),
+      { kind: "profile", role: "part" },
+      {
+        pageTurns: { enabled: true, titlePage: "always", comfortableSecs: 8, weights: { density: 4, turn: 3 } },
+      },
+    );
+    score = setPageValues(
+      score,
+      { kind: "layout", index: 1 },
+      {
+        pageTurns: { enabled: true, minAcceptableSecs: 4, weights: { turn: 5 } },
+      },
+    );
+    score = promoteField(score, { kind: "layout", index: 1 }, pageTurns);
+    expect(score.pageSetupDefaults?.part?.pageTurns).toEqual({
+      enabled: true,
+      titlePage: "always",
+      comfortableSecs: 8,
+      minAcceptableSecs: 4,
+      weights: { density: 4, turn: 5 },
+    });
+    expect(score.scores![1]!.pageSetup).toBeUndefined();
+    expect(resolveScorePageSetup(score, 2).pageTurns).toMatchObject({ titlePage: "always", comfortableSecs: 8 });
   });
 
   it("applies house presets without touching layout overrides", () => {

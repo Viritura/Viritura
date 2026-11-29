@@ -151,23 +151,8 @@ export function BarNumbersPanel({ scope: requestedScope }: BarNumbersPanelProps)
     }
     document.updateScore(applyBarNumberPreset(current, scoreIndex, scope, preset));
   }
-  function resetStyleAndSettings() {
-    if (scope === "layout") {
-      commit(undefined);
-      return;
-    }
-    const current = store.getState().workingScore ?? store.getState().score;
-    if (!current) {
-      toast.error("Open a score before resetting its bar-number style.");
-      return;
-    }
-    const textStyles = { ...(current.textStyles ?? {}) };
-    delete textStyles.barNumber;
-    store.getState().updateScore({
-      ...current,
-      barNumbers: undefined,
-      textStyles: Object.keys(textStyles).length ? textStyles : undefined,
-    });
+  function followHouseStyle() {
+    commit(undefined);
   }
   return (
     <div className={styles.root} data-testid="bar-numbers-panel">
@@ -180,6 +165,11 @@ export function BarNumbersPanel({ scope: requestedScope }: BarNumbersPanelProps)
       )}
       <FormField label="Presets">
         <div className={styles.presets}>
+          {scope === "layout" && (
+            <Button size="sm" variant="default" disabled={!definition?.barNumbers} onClick={followHouseStyle}>
+              House style
+            </Button>
+          )}
           <Button size="sm" variant="default" onClick={() => applyPreset("classical")}>
             Classical
           </Button>
@@ -263,9 +253,6 @@ export function BarNumbersPanel({ scope: requestedScope }: BarNumbersPanelProps)
         onInvalidSize={(min, max) => toast.error(`Bar number size must be between ${min} and ${max} pt.`)}
       />
       <EnclosureChoice settings={choiceSettings} onChange={(value) => update("enclosure", value)} />
-      <Button variant="default" size="sm" fullWidth onClick={resetStyleAndSettings}>
-        {scope === "layout" ? "Use house style bar numbers" : "Reset bar number house style"}
-      </Button>
     </div>
   );
 }

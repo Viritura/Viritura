@@ -710,7 +710,8 @@ export interface components {
             allowIntentionalBlanks?: boolean;
             /** @enum {string} */
             titlePage?: "auto" | "always" | "never";
-            firstPageRecto?: boolean;
+            /** @description Null explicitly selects standard binding; omission inherits. */
+            firstPageRecto?: boolean | null;
             emitVsMarks?: boolean;
             defaultBpm?: number;
             weights?: components["schemas"]["page-turn-weights"];

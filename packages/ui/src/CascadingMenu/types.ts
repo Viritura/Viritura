@@ -10,7 +10,7 @@ export interface CascadingMenuItem {
 export interface CascadingMenuProps {
   /** Accessible name of the menu trigger. */
   readonly ariaLabel: string;
-  /** Text shown in the menu trigger. */
+  /** Text shown in the dropdown trigger. Not rendered for the overflow variant. */
   readonly label: string;
   /** Full trigger description, including details omitted from its visible label. */
   readonly tooltip?: string;
@@ -26,4 +26,6 @@ export interface CascadingMenuProps {
   readonly triggerFullWidth?: boolean;
   /** Size of the trigger button. Defaults to the Button primitive's medium size. */
   readonly triggerSize?: "xs" | "sm" | "md" | "lg";
+  /** Dropdown label and arrow, or a compact three-dot action button. Defaults to `dropdown`. */
+  readonly triggerVariant?: "dropdown" | "overflow";
 }

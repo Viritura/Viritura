@@ -532,14 +532,15 @@ for each candidate (`TitlePagePolicy::Auto` tries both with/without; `Always` /
 `Never` pin it) and keeps the cheapest. A dedicated title page also frees the
 inline title-block height on the first music page.
 
-In Engrave mode, the **Title page** dropdown beside the system/page-break
-buttons sets this policy for the selected part. **Automatic**, **On**, and
-**Off** explicitly select `auto`, `always`, and `never`. Automatic compares
-both title-page alternatives; On and Off rerun the joint system/page planner
+In Engrave mode, select a part and open **Layout > Page turns > Page sequence >
+Title page** to set this policy for that layout. **Auto**, **Always**, and
+**Never** explicitly select `auto`, `always`, and `never`. Auto compares both
+title-page alternatives; Always and Never rerun the joint system/page planner
 with the title page required or excluded, respectively. They do not merely add
 or remove a cover from an already chosen plan. The constraint can still leave
-unavoidable unsafe turns, which remain flagged. The control is unavailable for
-full scores, disabled page-turn optimization, and authored pagination.
+unavoidable unsafe turns, which remain flagged. The setting can be edited at
+any time, but the automatic part planner is bypassed for full scores, disabled
+page-turn optimization, and authored pagination.
 
 The override is stored in the score definition's
 `_x.viritura.pageSetup.pageTurns.titlePage`, without copying page dimensions,

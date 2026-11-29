@@ -7,6 +7,12 @@ const PALETTE_TEXT_STYLE: CSSProperties = { padding: "0 8px", fontSize: 13, colo
 const MULTI_WRAP_STYLE: CSSProperties = { display: "flex", flexDirection: "column", gap: 2 };
 const SECTION_ROW_STYLE: CSSProperties = { padding: "4px 8px", fontSize: 12, color: "var(--text)" };
 
+interface PanelInsetStyle extends CSSProperties {
+  "--collapsible-content-inset": string;
+}
+
+const PANEL_INSET_STYLE: PanelInsetStyle = { "--collapsible-content-inset": "var(--space-3)" };
+
 const glassPanel = {
   width: 280,
   padding: 4,
@@ -85,6 +91,19 @@ export const MultipleSections: Story = {
       </Collapsible>
       <Collapsible title="Ornaments">
         <div style={SECTION_ROW_STYLE}>Trill, Turn, Mordent…</div>
+      </Collapsible>
+    </div>
+  ),
+};
+
+export const PanelContentInset: Story = {
+  render: () => (
+    <div style={PANEL_INSET_STYLE}>
+      <Collapsible title="Page" defaultOpen>
+        Page controls share the section content inset.
+      </Collapsible>
+      <Collapsible title="Bar numbers" defaultOpen>
+        Child controls do not need extra outer padding.
       </Collapsible>
     </div>
   ),

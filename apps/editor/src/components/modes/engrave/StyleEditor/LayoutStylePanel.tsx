@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import type { PageSetupRole, Score } from "@viritura/core";
+import type { Score } from "@viritura/core";
 import { Button, Collapsible, FormField, Select } from "@viritura/ui";
 import {
   assignLayoutProfile,
@@ -11,6 +11,7 @@ import {
   scopeName,
   setLayoutRole,
   type PageScope,
+  type ProfileScope,
 } from "../../../../engraveStyle";
 import { BarNumbersPanel } from "../HouseStylePanel/BarNumbersPanel";
 import { PageTurnsPanel } from "../HouseStylePanel/PageTurnsPanel";
@@ -28,23 +29,23 @@ interface LayoutStylePanelProps {
   systems: ReactNode;
 }
 
-function profileValue(scope: { role: PageSetupRole; id?: string }): string {
-  return scope.id ?? `default-${scope.role}`;
+function profileValue(scope: ProfileScope): string {
+  return scope.id === undefined ? `default:${scope.role}` : `named:${scope.role}:${scope.id}`;
 }
 
 /** Everything that shapes one score or part layout, with values inherited from its profile and the house style. */
 export function LayoutStylePanel({ score, scoreIndex, systems }: LayoutStylePanelProps) {
   const nav = useStyleNavigation();
   const [open, setOpen] = useState<Record<Section, boolean>>({
-    page: true,
+    page: false,
     "bar-numbers": false,
     "page-turns": false,
-    systems: true,
+    systems: false,
   });
   const [dialog, setDialog] = useState<"copy" | "review" | null>(null);
   const layout: PageScope = { kind: "layout", index: scoreIndex };
   const profile = layoutProfileScope(score, scoreIndex);
-  const profiles = profilesForRole(score, profile.role);
+  const profiles = [...profilesForRole(score, "score"), ...profilesForRole(score, "part")];
   const overrides = layoutOverrides(score, scoreIndex);
   const name = scopeName(score, layout);
   const section = (id: Section, title: string, content: ReactNode) => (
@@ -60,41 +61,27 @@ export function LayoutStylePanel({ score, scoreIndex, systems }: LayoutStylePane
   return (
     <div className={styles.body} data-testid="layout-style-panel">
       <div className={styles.layoutHeader}>
-        <div className={styles.houseBar}>
-          <div>
-            House style
-            <small>Shared by every layout in this project</small>
-          </div>
-          <Button size="sm" onClick={() => nav.openProfile(profile)}>
-            Edit house style
-          </Button>
-        </div>
-
         <div className={styles.row}>
-          <FormField label="Layout type">
-            <Select
-              aria-label="Layout type"
-              value={profile.role}
-              options={[
-                { value: "score", label: "Score" },
-                { value: "part", label: "Part" },
-              ]}
-              onValueChange={(value) => {
-                if (value === "score" || value === "part")
-                  nav.transform((current) => setLayoutRole(current, scoreIndex, value));
-              }}
-            />
-          </FormField>
-          <FormField label="Profile">
+          <FormField label="Layout profile">
             <Select
               aria-label="Layout profile"
               value={profileValue(profile)}
-              options={profiles.map((entry) => ({ value: profileValue(entry), label: scopeName(score, entry) }))}
+              options={profiles.map((entry) => ({
+                value: profileValue(entry),
+                label: `${scopeName(score, entry)}${entry.id ? ` (${entry.role === "part" ? "parts" : "scores"})` : ""}`,
+              }))}
               onValueChange={(value) => {
                 const next = profiles.find((entry) => profileValue(entry) === value);
                 if (next && !sameScope(next, profile)) {
                   nav.transform(
-                    (current) => assignLayoutProfile(current, scoreIndex, next),
+                    (current) =>
+                      assignLayoutProfile(
+                        layoutProfileScope(current, scoreIndex).role === next.role
+                          ? current
+                          : setLayoutRole(current, scoreIndex, next.role),
+                        scoreIndex,
+                        next,
+                      ),
                     `${name} now uses the ${scopeName(score, next)} profile.`,
                   );
                 }
@@ -131,9 +118,10 @@ export function LayoutStylePanel({ score, scoreIndex, systems }: LayoutStylePane
         </div>
       </div>
 
+      {section("bar-numbers", "Bar numbers", <BarNumbersPanel scope="layout" />)}
       {section(
         "page",
-        "Page",
+        "Page layout",
         <>
           <PageFieldRows score={score} scope={layout} />
           <div className={styles.sectionActions}>
@@ -148,7 +136,6 @@ export function LayoutStylePanel({ score, scoreIndex, systems }: LayoutStylePane
           </div>
         </>,
       )}
-      {section("bar-numbers", "Bar numbers", <BarNumbersPanel scope="layout" />)}
       {section("page-turns", "Page turns", <PageTurnsPanel scope={layout} />)}
       {section("systems", "Systems and breaks", systems)}
 

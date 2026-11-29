@@ -1,7 +1,7 @@
 /* eslint-disable max-lines -- palette is the single UI surface for ~30 input-mode property toggles (tie, slur, lv, dynamics, articulations, ornaments, tuplets, grace, dots, accidentals, voice, ...). Each toggle owns a small handler that reads selection + dispatches a score mutation; splitting into per-section files would force re-importing the same selection/score plumbing in every file with no shared sub-concept to extract. */
 import { useCallback, useEffect, useEffectEvent, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { CenteredGlyph, PaletteButton, PanelSearchHeader, PromptDialog } from "@viritura/ui";
+import { CenteredGlyph, PaletteButton, PanelScrollArea, PanelSearchHeader, PromptDialog } from "@viritura/ui";
 import {
   DndContext,
   PointerSensor,
@@ -152,7 +152,6 @@ import {
   KeySigGlyph,
   parseTimeSignatureInputWithError,
   panelStyle,
-  panelScrollStyle,
   gridStyle,
   wideGridStyle,
   ATONAL_LABEL_STYLE,
@@ -1923,7 +1922,7 @@ export function PalettePanel({
         onToggleAll={handleToggleAll}
         toggleLabel={anyOpen ? "Collapse all palette sections" : "Expand all palette sections"}
       />
-      <div className="viritura-scroll" style={panelScrollStyle}>
+      <PanelScrollArea>
         <DndContext sensors={dndSensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={visibleIds} strategy={verticalListSortingStrategy}>
             {visibleIds.map((id) => {
@@ -1954,7 +1953,7 @@ export function PalettePanel({
             })}
           </SortableContext>
         </DndContext>
-      </div>
+      </PanelScrollArea>
       {instructionEntry && (
         <SystemInstructionPopover
           instruction={instructionEntry.instruction}

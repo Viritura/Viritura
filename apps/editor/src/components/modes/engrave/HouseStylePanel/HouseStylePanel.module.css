@@ -6,13 +6,6 @@
 }
 
 .body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding-bottom: var(--space-3);
-}
-
-.categoryBody {
   padding-bottom: var(--space-3);
 }
 

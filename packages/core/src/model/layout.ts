@@ -95,8 +95,8 @@ export interface PageTurnSettings {
   allowPartialPages?: boolean;
   allowIntentionalBlanks?: boolean;
   titlePage?: "auto" | "always" | "never";
-  /** `undefined` uses standard recto-first binding. */
-  firstPageRecto?: boolean;
+  /** Omitted inherits; `null` explicitly uses standard recto-first binding. */
+  firstPageRecto?: boolean | null;
   emitVsMarks?: boolean;
   /** Default tempo (quarter-note BPM) when no tempo mark is present. */
   defaultBpm?: number;
@@ -114,7 +114,7 @@ export interface ResolvedPageTurnSettings {
   allowPartialPages: boolean;
   allowIntentionalBlanks: boolean;
   titlePage: "auto" | "always" | "never";
-  firstPageRecto: boolean | undefined;
+  firstPageRecto: boolean | null | undefined;
   emitVsMarks: boolean;
   defaultBpm: number;
   weights: Required<PageTurnWeightSettings>;

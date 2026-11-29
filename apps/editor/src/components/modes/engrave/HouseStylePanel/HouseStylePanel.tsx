@@ -1,5 +1,8 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { Collapsible, PanelSearchHeader } from "@viritura/ui";
+import { CascadingMenu, Collapsible, PanelScrollArea, PanelSearchHeader } from "@viritura/ui";
+import { useDocumentStore, useDocumentStoreApi } from "../../../../store/DocumentContext";
+import { ConfirmationDialog } from "../../../ConfirmationDialog";
+import { categoryReset, type HouseStyleCategory } from "./categoryReset";
 
 import { TextStylesPanel } from "./TextStylesPanel";
 import { TimeSignatureAppearance } from "./TimeSignatureAppearance";
@@ -9,9 +12,6 @@ import { InstrumentChangesPanel } from "./InstrumentChangesPanel";
 import { BarNumbersPanel } from "./BarNumbersPanel";
 import type { ProfileScope } from "../../../../engraveStyle";
 import styles from "./HouseStylePanel.module.css";
-
-type HouseStyleCategory =
-  "page" | "time-signatures" | "chord-symbols" | "text-styles" | "page-turns" | "instrument-changes" | "bar-numbers";
 
 interface CategoryContext {
   pageScope: ProfileScope;
@@ -27,22 +27,10 @@ interface CategoryDefinition {
 
 const CATEGORIES: readonly CategoryDefinition[] = [
   {
-    id: "page",
-    title: "Page",
-    keywords: "page size paper orientation portrait landscape staff size rastral margins profile score part",
-    render: ({ pageSection }) => pageSection,
-  },
-  {
     id: "bar-numbers",
     title: "Bar Numbers",
     keywords: "bar measure numbers every system layout font size bold italic box circle above below grand staff",
     render: () => <BarNumbersPanel scope="document" />,
-  },
-  {
-    id: "instrument-changes",
-    title: "Instrument Changes",
-    keywords: "instrument transposition tuning change label advance reminder show hide visibility",
-    render: () => <InstrumentChangesPanel />,
   },
   {
     id: "chord-symbols",
@@ -52,10 +40,16 @@ const CATEGORIES: readonly CategoryDefinition[] = [
     render: () => <ChordSymbolsPanel />,
   },
   {
-    id: "time-signatures",
-    title: "Time Signatures",
-    keywords: "time signature meter numerator denominator film score distribution staff position scale large",
-    render: () => <TimeSignatureAppearance />,
+    id: "instrument-changes",
+    title: "Instrument Changes",
+    keywords: "instrument transposition tuning change label advance reminder show hide visibility",
+    render: () => <InstrumentChangesPanel />,
+  },
+  {
+    id: "page",
+    title: "Page Layout",
+    keywords: "page size paper orientation portrait landscape staff size rastral margins profile score part",
+    render: ({ pageSection }) => pageSection,
   },
   {
     id: "page-turns",
@@ -71,10 +65,16 @@ const CATEGORIES: readonly CategoryDefinition[] = [
       "text font typography title subtitle composer lyricist arranger label page tempo pedal copyright size bold italic color align",
     render: () => <TextStylesPanel />,
   },
+  {
+    id: "time-signatures",
+    title: "Time Signatures",
+    keywords: "time signature meter numerator denominator film score distribution staff position scale large",
+    render: () => <TimeSignatureAppearance />,
+  },
 ];
 
 const DEFAULT_OPEN: Record<HouseStyleCategory, boolean> = {
-  page: true,
+  page: false,
   "time-signatures": false,
   "chord-symbols": false,
   "page-turns": false,
@@ -86,7 +86,7 @@ const DEFAULT_OPEN: Record<HouseStyleCategory, boolean> = {
 interface HouseStylePanelProps {
   /** Profile whose page setup and page turns are edited. */
   pageScope: ProfileScope;
-  /** Page fields for `pageScope`, rendered in the Page section. */
+  /** Page fields for `pageScope`, rendered in the Page Layout section. */
   pageSection: ReactNode;
 }
 
@@ -94,6 +94,9 @@ interface HouseStylePanelProps {
 export function HouseStylePanel({ pageScope, pageSection }: HouseStylePanelProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [openMap, setOpenMap] = useState(DEFAULT_OPEN);
+  const [confirming, setConfirming] = useState<CategoryDefinition | null>(null);
+  const score = useDocumentStore((state) => state.workingScore ?? state.score);
+  const store = useDocumentStoreApi();
   const terms = useMemo(() => searchQuery.toLowerCase().split(/\s+/).filter(Boolean), [searchQuery]);
   const visibleCategories = useMemo(
     () =>
@@ -127,21 +130,55 @@ export function HouseStylePanel({ pageScope, pageSection }: HouseStylePanelProps
         toggleLabel={anyOpen ? "Collapse all House Style sections" : "Expand all House Style sections"}
         toggleDisabled={searching || visibleCategories.length === 0}
       />
-      <div className={`viritura-scroll ${styles.body}`}>
+      <PanelScrollArea className={styles.body}>
         {visibleCategories.map((category) => (
           <Collapsible
             key={category.id}
             title={category.title}
             open={searching || openMap[category.id]}
             onOpenChange={(open) => setOpenMap((current) => ({ ...current, [category.id]: open }))}
+            actions={
+              <CascadingMenu
+                ariaLabel={`${category.title} actions`}
+                label="Actions"
+                items={[
+                  {
+                    id: "reset",
+                    label: "Reset to defaults",
+                    disabled: !score || !categoryReset(category.id).isCustom(score, pageScope),
+                    onSelect: () => setConfirming(category),
+                  },
+                ]}
+                triggerSize="sm"
+                triggerVariant="overflow"
+              />
+            }
           >
-            <div className={styles.categoryBody}>{category.render({ pageScope, pageSection })}</div>
+            {category.render({ pageScope, pageSection })}
           </Collapsible>
         ))}
         {visibleCategories.length === 0 && (
           <p className={styles.noResults}>No House Style controls match “{searchQuery}”.</p>
         )}
-      </div>
+      </PanelScrollArea>
+      <ConfirmationDialog
+        open={confirming !== null}
+        title={`Reset ${confirming?.title.toLowerCase() ?? ""} to defaults?`}
+        message={
+          confirming && score
+            ? `This restores Viritura's default ${confirming.title.toLowerCase()} settings for ${categoryReset(confirming.id).target(score, pageScope)}.`
+            : ""
+        }
+        confirmLabel="Reset"
+        onConfirm={() => {
+          const category = confirming;
+          setConfirming(null);
+          const state = store.getState();
+          const current = state.workingScore ?? state.score;
+          if (category && current) state.updateScore(categoryReset(category.id).reset(current, pageScope));
+        }}
+        onCancel={() => setConfirming(null)}
+      />
     </aside>
   );
 }
