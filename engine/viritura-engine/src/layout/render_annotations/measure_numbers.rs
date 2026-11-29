@@ -49,11 +49,8 @@ pub(crate) fn render_measure_numbers(
 }
 
 fn aligns_to_barline(ml: &MeasureLayout, settings: &BarNumberSettings) -> bool {
-    match settings.horizontal_alignment {
-        Some(BarNumberHorizontalAlignment::Barline) => true,
-        Some(BarNumberHorizontalAlignment::Center) => false,
-        None => ml.multimeasure_rest_count.is_none(),
-    }
+    ml.multimeasure_rest_count.is_none()
+        && settings.horizontal_alignment != Some(BarNumberHorizontalAlignment::Center)
 }
 
 fn render_number_label(
@@ -168,7 +165,7 @@ pub(crate) fn number_label(
     if settings.frequency == Some(BarNumberFrequency::Hidden) {
         return None;
     }
-    let (text, mut x, mut centered) = if let Some(count) = ml.multimeasure_rest_count {
+    let (text, x, centered) = if let Some(count) = ml.multimeasure_rest_count {
         let start = ml
             .resolved
             .global
@@ -184,12 +181,13 @@ pub(crate) fn number_label(
             true,
         )
     } else {
-        (measure_number_value(ml, config)?.to_string(), ml.x, false)
+        let centered = settings.horizontal_alignment == Some(BarNumberHorizontalAlignment::Center);
+        (
+            measure_number_value(ml, config)?.to_string(),
+            ml.x + if centered { ml.width * 0.5 } else { 0.0 },
+            centered,
+        )
     };
-    if let Some(alignment) = settings.horizontal_alignment {
-        centered = alignment == BarNumberHorizontalAlignment::Center;
-        x = ml.x + if centered { ml.width * 0.5 } else { 0.0 };
-    }
     let style = bar_number_style(config);
     let size = style.size_sp * sp;
     let width = text_width(&text, size, style.family, style.bold);

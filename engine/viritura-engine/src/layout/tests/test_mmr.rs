@@ -144,14 +144,14 @@ fn hbar_for_measure(dl: &DisplayList, measure_index: usize, sp: f64) -> (f64, f6
                 if (*h - sp).abs() < 1e-6
                     && *w > 2.0 * sp
                     && (*y - measure.y - 1.5 * sp).abs() < 1e-6
-                    && *x >= measure.x
-                    && *x + *w <= measure.x + measure.width + 1e-6 =>
+                    && *x + *w * 0.5 >= measure.x
+                    && *x + *w * 0.5 <= measure.x + measure.width + 1e-6 =>
             {
                 Some((*x, *x + *w))
             }
             _ => None,
         })
-        .expect("measure must contain an MMR H-bar")
+        .unwrap_or_else(|| panic!("measure {measure_index} must contain an MMR H-bar"))
 }
 
 fn mmr_span_score(
@@ -1217,6 +1217,84 @@ fn four_bar_ending_score() -> crate::model::Score {
         measure["id"] = serde_json::json!(format!("m{index}"));
     }
     parse_mnx(&source.to_string()).unwrap()
+}
+
+#[test]
+fn multimeasure_rest_ranges_center_on_hbars_for_bar_number_alignments() {
+    use crate::model::{BarNumberEnclosure, BarNumberHorizontalAlignment, BarNumberPlacement};
+
+    let mut score = four_bar_ending_score();
+    score.global.measures[0].number = Some(128);
+    score.global.measures[4].number = Some(132);
+    score.parts[0].measures[4].clefs = Some(
+        serde_json::from_value(serde_json::json!([
+            {"clef": {"sign": "F", "staffPosition": 2}}
+        ]))
+        .unwrap(),
+    );
+    for (alignment, multiple_locations, on_staff) in [
+        (Some(BarNumberHorizontalAlignment::Barline), false, false),
+        (None, false, false),
+        (Some(BarNumberHorizontalAlignment::Barline), true, false),
+        (Some(BarNumberHorizontalAlignment::Center), false, true),
+        (Some(BarNumberHorizontalAlignment::Center), true, true),
+    ] {
+        let mut config = LayoutConfig {
+            multimeasure_rests: true,
+            ..LayoutConfig::default()
+        };
+        config.bar_numbers.horizontal_alignment = alignment;
+        config.bar_numbers.on_staff = Some(on_staff);
+        config.bar_numbers.enclosure = Some(if on_staff {
+            BarNumberEnclosure::Box
+        } else {
+            BarNumberEnclosure::None
+        });
+        if multiple_locations {
+            config.bar_numbers.placements = Some(vec![
+                BarNumberPlacement::AboveSystem,
+                BarNumberPlacement::BelowSystem,
+            ]);
+        }
+        for display in [
+            layout_score(&score, 0, &config),
+            layout_with_mnx_scores(&score, &config, 0),
+        ] {
+            for (index, expected_text) in [(0, "128\u{2013}131"), (4, "132\u{2013}135")] {
+                let (left, right) = hbar_for_measure(&display, index, config.sp);
+                let center = (left + right) * 0.5;
+                let labels: Vec<_> = display
+                    .commands
+                    .iter()
+                    .zip(&display.element_ids)
+                    .filter_map(|(command, id)| match (command, id.as_deref()) {
+                        (RenderCommand::DrawText { x, text, align, .. }, Some(id))
+                            if id.starts_with(&format!("m{index}/")) && id.ends_with("/mnum") =>
+                        {
+                            Some((x, text, align, id))
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(labels.len(), if multiple_locations { 2 } else { 1 });
+                for (x, text, align, id) in labels {
+                    assert_eq!(text, expected_text);
+                    assert!(
+                        (*x - center).abs() < 1e-6,
+                        "range {id} must be centered on its H-bar for {alignment:?}"
+                    );
+                    assert!(matches!(align, TextAlign::Center));
+                    let bbox = &display
+                        .element_bboxes
+                        .iter()
+                        .find(|bbox| bbox.element_id == id)
+                        .unwrap()
+                        .bbox;
+                    assert!((bbox.x + bbox.width * 0.5 - center).abs() < 1e-6);
+                }
+            }
+        }
+    }
 }
 
 #[test]
