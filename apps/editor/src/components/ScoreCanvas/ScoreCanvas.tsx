@@ -803,6 +803,11 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       if (!isInitialLoad && perfTrackerRef.current.fastLayoutCallback) {
         return;
       }
+      // A view change must not reload the published before-image while the
+      // coalescer is still applying the newer working document.
+      if (documentStore.getState().workingScore !== documentStore.getState().score) {
+        return;
+      }
 
       // ── Fast path for incremental edits (fallback if callback wasn't registered) ──
       if (!isInitialLoad && cachedScoreInfoRef.current) {
@@ -975,6 +980,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       computeDisplayList,
       backendRef,
       docScoreRef,
+      publishedScore: docScore,
       pageSetupRef,
       pageSetupOverride,
       sourcePartIndex,
@@ -994,6 +1000,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       onLayoutError: setError,
       onLayoutCommitted: (key) => {
         setError(null);
+        setLoading(false);
         completedLayoutKeyRef.current = key;
       },
     });

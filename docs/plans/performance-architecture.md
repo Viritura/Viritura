@@ -158,6 +158,34 @@ vertical allocation. Browser worker samples are bimodal (about 80 ms and
 300+ ms) on a shared host, so headed numbers above should be read as
 indicative rather than controlled.
 
+#### Rapid-entry view-switch handoff
+
+The published `score` and MNX JSON intentionally lag behind `workingScore`
+until the coalescer finishes. A part switch during a first rapid-entry burst
+could treat the still-clean published document as an initial load and overwrite
+the worker with its before-image. Cancelling the old view's final paint then
+left the edited model and the painted score out of sync.
+
+- The initial-load effect no longer reparses published JSON while a newer
+  working document is pending.
+- A view switch with unpublished edits serializes the working snapshot and
+  computes that view in full instead of trusting the worker's intermediate
+  retained score. Settled switches retain their existing fast path.
+- Secondary layouts reject results from a superseded working snapshot, and
+  a successful view commit clears any outstanding canvas loading state.
+
+A focused regression switches views with eight unpublished eighth notes and
+publishes the trailing edit while the new view is still computing. Browser
+verification also holds the first and final layout completions to exercise
+the race deterministically, checking model notes and painted noteheads rather
+than cursor movement or a loading-label change alone.
+
+The updated production build passed this replay on the YOASOBI score: all eight
+notes appeared in the Bass part before releasing the old view's final callback,
+with ink confirmed in each notehead's canvas pixels. They remained after that
+callback completed and after switching back to the full score. This was a
+headless correctness check, not a performance measurement.
+
 ### MNX v46 authored-system regression verification
 
 The current Beethoven fixture has 26 measures and 23 parts. Its authored

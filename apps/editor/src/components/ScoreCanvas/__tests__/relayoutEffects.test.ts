@@ -11,6 +11,7 @@ import {
   type ScoreInfo,
 } from "@viritura/renderer";
 import { DEFAULT_PART_PAGE_SETUP, type Score } from "@viritura/core";
+import { serializeMnx } from "@viritura/format";
 
 import { runFastLayoutAndPaint } from "../fastLayout";
 import { runSecondaryRelayout, useFastLayoutCallback, useScoreViewRelayout } from "../relayoutEffects";
@@ -327,6 +328,79 @@ describe("runSecondaryRelayout", () => {
   });
 
   describe("useScoreViewRelayout", () => {
+    it("switches using all unpublished notes even when the worker retains an earlier edit", async () => {
+      const callbacks = installAnimationFrameQueue();
+      const publishedScore = scoreWithPart("bass");
+      const workingScore = scoreWithPart("bass");
+      workingScore.parts[0]!.measures[0]!.sequences[0]!.content = Array.from({ length: 8 }, (_, index) => ({
+        type: "event",
+        id: `note-${index}`,
+        duration: { base: "eighth" },
+        notes: [{ pitch: { step: "C", octave: 2 } }],
+      }));
+      const fullJson = JSON.stringify(serializeMnx(workingScore));
+      const next = displayList("latest-note", 240);
+      const layout = deferred<DisplayList>();
+      const computeDisplayList = vi.fn().mockReturnValue(layout.promise);
+      const backend: LayoutBackend = {
+        isWorker: true,
+        isReady: () => true,
+        hasRetainedScore: () => true,
+        cacheStats: () => [0, 0],
+        layoutMetrics: () => ({ ...EMPTY_LAYOUT_METRICS }),
+        getScoreInfo: vi.fn(),
+        computeMnxScoreLayout: vi.fn(),
+        computeLayout: vi.fn(),
+        computeFullScoreLayout: vi.fn(),
+        relayoutRetainedScore: vi.fn().mockResolvedValue(displayList("before-edit", 80)),
+        applyPatchAndLayout: vi.fn(),
+        fullLayout: vi.fn(),
+        invalidateCache: vi.fn(),
+        setEmitLayoutDebug: vi.fn(),
+        dispose: vi.fn(),
+      };
+      const displayListRef = { current: displayList("before-edit", 80) as DisplayList | null };
+      const args = {
+        selectedScoreIndex: 1,
+        scoreDefinitions: ["Score", "Bass"],
+        wasmReady: true,
+        viewMode: "horizon" as const,
+        selectedPartIds: undefined,
+        expandedCondensingStaves: undefined,
+        computeDisplayList,
+        backendRef: { current: backend },
+        docScoreRef: { current: workingScore },
+        pageSetupRef: { current: DEFAULT_PART_PAGE_SETUP },
+        cachedScoreInfoRef: { current: SCORE_INFO },
+        displayListRef,
+        displayListVersion: 1,
+        displayListVersionRef: { current: 1 },
+        spatialIndexRef: { current: null },
+        paintNowRef: { current: vi.fn() },
+        lastRelayoutKeyRef: { current: "" },
+        lastRelayoutJsonRef: { current: "" },
+        viewSwitchTokenRef: { current: 0 },
+        setContentSize: vi.fn(),
+        setDisplayListVersion: vi.fn(),
+      };
+      const hook = renderHook(
+        ({ publishedScore, mnxJson }) => useScoreViewRelayout({ ...args, publishedScore, mnxJson }),
+        { initialProps: { publishedScore, mnxJson: JSON.stringify(serializeMnx(publishedScore)) } },
+      );
+      await waitFor(() => expect(computeDisplayList).toHaveBeenCalledWith(fullJson, SCORE_INFO, 1));
+      expect(backend.relayoutRetainedScore).not.toHaveBeenCalled();
+      expect(displayListRef.current?.elementBboxes?.[0]?.elementId).toBe("before-edit");
+
+      // The trailing edit publishes while the new view's layout is still pending.
+      hook.rerender({ publishedScore: workingScore, mnxJson: fullJson });
+      layout.resolve(next);
+      await waitFor(() => expect(displayListRef.current).toBe(next));
+      expect(computeDisplayList).toHaveBeenCalledOnce();
+      await waitFor(() => expect(callbacks.length).toBeGreaterThan(0));
+      while (callbacks.length) runNextFrame(callbacks);
+      await waitFor(() => expect(useBackgroundTaskStore.getState().tasks).toEqual([]));
+    });
+
     it("recomputes the requested view without a retained backend score", async () => {
       const callbacks = installAnimationFrameQueue();
       const backend: LayoutBackend = {
@@ -361,6 +435,7 @@ describe("runSecondaryRelayout", () => {
           computeDisplayList,
           backendRef: { current: backend },
           docScoreRef: { current: null },
+          publishedScore: null,
           pageSetupRef: { current: DEFAULT_PART_PAGE_SETUP },
           cachedScoreInfoRef: { current: SCORE_INFO },
           displayListRef,

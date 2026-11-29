@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import type { DisplayList, PatchInfo, PerfTracker, ScoreInfo, SpatialIndex } from "@viritura/renderer";
 import { buildEnrichedSpatialIndex } from "../../store/enrichSpatialIndex";
 import type { PageSetup, Score } from "@viritura/core";
+import { serializeMnx } from "@viritura/format";
 import { runBackgroundTask } from "../../store/backgroundTaskStore";
 import { tryRelayoutScoreView } from "./computeDisplayList";
 import { runFastLayoutAndPaint } from "./fastLayout";
@@ -215,6 +216,7 @@ interface ScoreViewRelayoutArgs {
   computeDisplayList: SecondaryRelayoutArgs["computeDisplayList"];
   backendRef: { current: LayoutBackend | null };
   docScoreRef: { current: Score | null };
+  publishedScore: Score | null;
   pageSetupRef: { current: PageSetup };
   pageSetupOverride?: PageSetup;
   sourcePartIndex?: number;
@@ -285,24 +287,32 @@ export function useScoreViewRelayout(args: ScoreViewRelayoutArgs): void {
     }
 
     const relayoutToken = ++viewSwitchTokenRef.current;
+    const requestedScore = docScoreRef.current;
+    // Neither the published JSON nor the retained worker score is guaranteed
+    // to include the coalescer's trailing edit yet.
+    const hasPendingEdits = requestedScore !== args.publishedScore;
+    const layoutJson = hasPendingEdits && requestedScore ? JSON.stringify(serializeMnx(requestedScore)) : mnxJson;
     void runBackgroundTask(
       "Switching score view",
       () =>
-        tryRelayoutScoreView({
-          scoreIdx: selectedScoreIndex,
-          viewMode,
-          selectedPartIds,
-          expandedCondensingStaves,
-          score: docScoreRef.current,
-          engine: backend,
-          pageSetupRef,
-          pageSetupOverride,
-          sourcePartIndex,
-          useWrittenOverride,
-        })
+        (hasPendingEdits
+          ? Promise.resolve(null)
+          : tryRelayoutScoreView({
+              scoreIdx: selectedScoreIndex,
+              viewMode,
+              selectedPartIds,
+              expandedCondensingStaves,
+              score: docScoreRef.current,
+              engine: backend,
+              pageSetupRef,
+              pageSetupOverride,
+              sourcePartIndex,
+              useWrittenOverride,
+            })
+        )
           .then((precomputedDisplayList) =>
             runSecondaryRelayout({
-              mnxJson,
+              mnxJson: layoutJson,
               selectedScoreIndex,
               viewMode,
               computeDisplayList,
@@ -317,7 +327,7 @@ export function useScoreViewRelayout(args: ScoreViewRelayoutArgs): void {
               setDisplayListVersion,
               forceDirectPaint: true,
               precomputedDisplayList,
-              isStale: () => viewSwitchTokenRef.current !== relayoutToken,
+              isStale: () => viewSwitchTokenRef.current !== relayoutToken || docScoreRef.current !== requestedScore,
               onLayoutCommitted: () => args.onLayoutCommitted?.(relayoutKey),
             }),
           )
