@@ -607,9 +607,9 @@ fn test_adjacent_repeat_end_and_start_reserve_combined_barline_width() {
     let combined_width = barline_ink_width(&BarlineKind::RepeatBoth, &config, config.sp);
     let combined_hash = crate::layout::cache::measure_content_hash(&resolved[0]);
     let mut repeat_end_only = resolved[0].clone();
-    repeat_end_only.next_has_repeat_start = false;
+    repeat_end_only.trailing_barline_kind = BarlineKind::RepeatEnd;
 
-    assert!(resolved[0].next_has_repeat_start);
+    assert_eq!(resolved[0].trailing_barline_kind, BarlineKind::RepeatBoth);
     assert_ne!(
         combined_hash,
         crate::layout::cache::measure_content_hash(&repeat_end_only),
@@ -644,7 +644,7 @@ fn start_repeat_does_not_expand_the_preceding_measure() {
     let config = LayoutConfig::default();
     let sp = config.sp;
     let resolved = crate::layout::resolve::resolve_measures(&score, 0);
-    assert!(resolved[0].next_has_repeat_start);
+    assert_eq!(resolved[0].trailing_barline_kind, BarlineKind::RepeatStart);
     assert_eq!(
         measure_start_barline_kind(&resolved[1]),
         BarlineKind::RepeatStart
@@ -653,7 +653,7 @@ fn start_repeat_does_not_expand_the_preceding_measure() {
     let with_repeat =
         crate::layout::measure::layout_measure(&resolved[0], sp, 0.0, &config, None, &[], 1.0);
     let mut regular_boundary = resolved[0].clone();
-    regular_boundary.next_has_repeat_start = false;
+    regular_boundary.trailing_barline_kind = BarlineKind::Regular;
     let regular =
         crate::layout::measure::layout_measure(&regular_boundary, sp, 0.0, &config, None, &[], 1.0);
 
@@ -1032,7 +1032,6 @@ fn system_end_barline_respects_explicit_styles_and_repeats() {
     resolved.global.barline = Some(Barline {
         barline_type: BarlineType::Double,
     });
-    resolved.next_has_repeat_start = true;
     assert_eq!(
         system_end_barline_kind(&resolved, false),
         BarlineKind::Double

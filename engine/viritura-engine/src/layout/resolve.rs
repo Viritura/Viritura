@@ -448,9 +448,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             use_beams,
             chord_symbols,
             measure_repeat_covered: measure_is_covered_by_repeat(&part.measures, i),
-            next_has_repeat_start: barlines.next_has_repeat_start,
-            next_has_key_change_repeat: barlines.next_has_key_change_repeat,
-            trailing_barline_fallback: barlines.trailing_barline_fallback,
+            trailing_barline_kind: barlines.trailing_barline_kind,
             prev_barline_type: barlines.prev_barline_type,
             prev_has_repeat_end: barlines.prev_has_repeat_end,
             active_time: active_time.clone(),
@@ -486,9 +484,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
 pub(crate) struct BarlineContext {
     pub(crate) prev_barline_type: Option<BarlineType>,
     pub(crate) prev_has_repeat_end: bool,
-    pub(crate) next_has_repeat_start: bool,
-    pub(crate) next_has_key_change_repeat: bool,
-    pub(crate) trailing_barline_fallback: BarlineType,
+    pub(crate) trailing_barline_kind: crate::model::barline::ResolvedBarlineKind,
 }
 
 pub(crate) fn measure_barline_context(globals: &[GlobalMeasure], index: usize) -> BarlineContext {
@@ -496,6 +492,14 @@ pub(crate) fn measure_barline_context(globals: &[GlobalMeasure], index: usize) -
     let next = globals
         .get(index + 1)
         .filter(|measure| measure.repeat_start.is_some());
+    let next_has_repeat_start =
+        next.is_some_and(|measure| measure.key.is_none() && measure.time.is_none());
+    let next_has_key_change_repeat = next.is_some_and(|measure| measure.key.is_some());
+    let fallback = if index + 1 == globals.len() {
+        BarlineType::Final
+    } else {
+        BarlineType::Regular
+    };
     BarlineContext {
         prev_barline_type: previous
             .and_then(|measure| measure.barline.as_ref())
@@ -503,14 +507,17 @@ pub(crate) fn measure_barline_context(globals: &[GlobalMeasure], index: usize) -
         prev_has_repeat_end: previous.is_some_and(|measure| measure.repeat_end.is_some()),
         // A repeat start coinciding with a key or time change follows the
         // signature, so the preceding measure reserves no trailing repeat width.
-        next_has_repeat_start: next
-            .is_some_and(|measure| measure.key.is_none() && measure.time.is_none()),
-        next_has_key_change_repeat: next.is_some_and(|measure| measure.key.is_some()),
-        trailing_barline_fallback: if index + 1 == globals.len() {
-            BarlineType::Final
-        } else {
-            BarlineType::Regular
-        },
+        trailing_barline_kind: globals.get(index).map_or_else(
+            || crate::model::barline::ResolvedBarlineKind::from(fallback),
+            |global| {
+                crate::layout::render_barlines::resolve_trailing_boundary_kind(
+                    global,
+                    next_has_repeat_start,
+                    next_has_key_change_repeat,
+                    fallback,
+                )
+            },
+        ),
     }
 }
 

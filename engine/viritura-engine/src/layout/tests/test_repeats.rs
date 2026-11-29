@@ -2430,7 +2430,10 @@ fn repeat_return_restores_key_meter_and_clef_before_the_repeat_mark() {
         resolved[1].repeat_key_restatement_from,
         Some(resolved[2].active_key.clone())
     );
-    assert!(resolved[0].next_has_key_change_repeat);
+    assert_eq!(
+        resolved[0].trailing_barline_kind,
+        crate::layout::render_barlines::BarlineKind::Double
+    );
     assert_eq!(
         crate::layout::render_barlines::measure_start_barline_kind(&resolved[1]),
         crate::layout::render_barlines::BarlineKind::Double
