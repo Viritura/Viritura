@@ -1,0 +1,148 @@
+{
+  "mnx": {
+    "version": 1,
+    "support": {
+      "useLyricExtenders": true
+    }
+  },
+  "global": {
+    "lyrics": {
+      "lineOrder": [
+        "1",
+        "2"
+      ]
+    },
+    "measures": [
+      {
+        "time": {
+          "count": 4,
+          "unit": 4
+        }
+      },
+      {}
+    ]
+  },
+  "parts": [
+    {
+      "id": "voice",
+      "measures": [
+        {
+          "clefs": [
+            {
+              "clef": {
+                "sign": "G",
+                "staffPosition": -2
+              }
+            }
+          ],
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "first",
+                  "duration": {
+                    "base": "half"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "lyrics": {
+                    "lines": {
+                      "1": {
+                        "text": "Sing"
+                      },
+                      "2": {
+                        "text": "Ring"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "held",
+                  "duration": {
+                    "base": "half"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "G",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "lyrics": {
+                    "lines": {
+                      "1": {
+                        "text": "out",
+                        "extender": {
+                          "target": "last-held"
+                        }
+                      },
+                      "2": {
+                        "text": "on",
+                        "extender": {
+                          "target": "last-held"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                {
+                  "id": "last-held",
+                  "duration": {
+                    "base": "half"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "F",
+                        "octave": 4
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "last",
+                  "duration": {
+                    "base": "half"
+                  },
+                  "notes": [
+                    {
+                      "pitch": {
+                        "step": "E",
+                        "octave": 4
+                      }
+                    }
+                  ],
+                  "lyrics": {
+                    "lines": {
+                      "1": {
+                        "text": "now"
+                      },
+                      "2": {
+                        "text": "high"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
