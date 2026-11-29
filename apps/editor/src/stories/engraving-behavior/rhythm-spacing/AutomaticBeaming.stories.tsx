@@ -71,7 +71,7 @@ export const AuthoredIrregularGroups: StoryObj = {
     <ScorePreview
       mnxJson={score([
         { count: 5, unit: 8, beatStructure: [2, 3], content: events("eighth", 5, "five") },
-        { count: 7, unit: 8, beatStructure: [3, 2, 2], content: events("eighth", 7, "seven") },
+        { count: 7, unit: 8, beatStructure: [2, 2, 3], content: events("eighth", 7, "seven") },
         { count: 9, unit: 8, beatStructure: [2, 3, 2, 2], content: events("eighth", 9, "nine") },
       ])}
     />

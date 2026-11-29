@@ -99,8 +99,8 @@ export const Standard: StoryObj = {
 };
 
 /**
- * A structurally non-default 7/8 (grouped 3+2+2 instead of the automatic
- * 2+2+3) under an "additive" house style: the numerator is written as its
+ * A structurally non-default 7/8 (grouped 2+2+3 instead of the automatic
+ * 3+2+2) under an "additive" house style: the numerator is written as its
  * beat groups joined by "+".
  */
 export const HouseStyleAdditive: StoryObj = {
@@ -109,7 +109,7 @@ export const HouseStyleAdditive: StoryObj = {
       mnxJson={groupingScoreJson({
         count: 7,
         unit: 8,
-        beatStructure: [3, 2, 2],
+        beatStructure: [2, 2, 3],
         houseStyle: "additive",
       })}
     />
@@ -119,7 +119,7 @@ export const HouseStyleAdditive: StoryObj = {
 
 /**
  * The same non-default 7/8 under an "annotation" house style: the ordinary
- * "7/8" numeral is unchanged, with generated bold "3+2+2" system text
+ * "7/8" numeral is unchanged, with generated bold "2+2+3" system text
  * engraved above it in the style of a tempo marking.
  */
 export const HouseStyleAnnotation: StoryObj = {
@@ -128,7 +128,7 @@ export const HouseStyleAnnotation: StoryObj = {
       mnxJson={groupingScoreJson({
         count: 7,
         unit: 8,
-        beatStructure: [3, 2, 2],
+        beatStructure: [2, 2, 3],
         houseStyle: "annotation",
         staves: 2,
       })}
@@ -144,7 +144,7 @@ export const AnnotationWithTempo: StoryObj = {
       mnxJson={groupingScoreJson({
         count: 7,
         unit: 8,
-        beatStructure: [3, 2, 2],
+        beatStructure: [2, 2, 3],
         houseStyle: "annotation",
         staves: 2,
         tempo: true,
@@ -174,7 +174,7 @@ export const OccurrenceOverride: StoryObj = {
       mnxJson={groupingScoreJson({
         count: 7,
         unit: 8,
-        beatStructure: [3, 2, 2],
+        beatStructure: [2, 2, 3],
         occurrenceGroupingDisplay: "annotation",
       })}
     />
@@ -194,7 +194,7 @@ export const PerStaffOverridePrecedence: StoryObj = {
       mnxJson={groupingScoreJson({
         count: 7,
         unit: 8,
-        beatStructure: [3, 2, 2],
+        beatStructure: [2, 2, 3],
         occurrenceGroupingDisplay: "additive",
         houseStyle: "annotation",
         staves: 2,

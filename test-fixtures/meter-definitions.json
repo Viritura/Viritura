@@ -10,7 +10,7 @@
     { "count": 6, "unit": 8, "beatStructure": [3, 3] },
     { "count": 9, "unit": 8, "beatStructure": [3, 3, 3] },
     { "count": 5, "unit": 8, "beatStructure": [3, 2] },
-    { "count": 7, "unit": 8, "beatStructure": [2, 2, 3] },
+    { "count": 7, "unit": 8, "beatStructure": [3, 2, 2] },
     { "count": 8, "unit": 8, "beatStructure": [3, 3, 2] },
     { "count": 10, "unit": 8, "beatStructure": [2, 2, 2, 2, 2] },
     { "count": 11, "unit": 8, "beatStructure": [2, 2, 2, 2, 2, 1] },
