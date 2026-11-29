@@ -58,3 +58,34 @@ const score = JSON.stringify({
 export const RepeatReturnAndFollowingClef: StoryObj = {
   render: () => <ScorePreview mnxJson={score} />,
 };
+
+const keyChangeAtRepeat = JSON.stringify({
+  mnx: { version: 1 },
+  global: {
+    measures: [
+      { time: { count: 4, unit: 4 }, key: { fifths: 0 } },
+      { key: { fifths: 2 }, repeatStart: {} },
+      { repeatEnd: {} },
+    ],
+  },
+  parts: [
+    {
+      measures: [
+        {
+          clefs: [{ clef: { sign: "G", staffPosition: -2 } }],
+          sequences: [{ content: [{ duration: { base: "whole" }, notes: [{ pitch: { step: "C", octave: 5 } }] }] }],
+        },
+        {
+          sequences: [{ content: [{ duration: { base: "whole" }, notes: [{ pitch: { step: "D", octave: 5 } }] }] }],
+        },
+        {
+          sequences: [{ content: [{ duration: { base: "whole" }, notes: [{ pitch: { step: "D", octave: 5 } }] }] }],
+        },
+      ],
+    },
+  ],
+});
+
+export const KeyChangeBeforeStartRepeat: StoryObj = {
+  render: () => <ScorePreview mnxJson={keyChangeAtRepeat} />,
+};

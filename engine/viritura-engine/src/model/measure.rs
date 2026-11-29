@@ -373,6 +373,9 @@ pub struct ResolvedMeasure {
     /// Whether the following measure starts a repeat, used to resolve the
     /// combined repeat-end/repeat-start barline at this measure's boundary.
     pub next_has_repeat_start: bool,
+    /// The following measure defers its start repeat past a key change, so a
+    /// double barline marks this measure's end boundary.
+    pub(crate) next_has_key_change_repeat: bool,
     /// Previous measure's ending boundary, retained for prefix spacing.
     pub prev_barline_type: Option<super::barline::BarlineType>,
     pub prev_has_repeat_end: bool,

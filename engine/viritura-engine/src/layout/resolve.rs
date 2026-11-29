@@ -9,7 +9,9 @@ mod repeat_accidentals;
 mod repeat_signatures;
 mod spanning_beams;
 pub(crate) use repeat_accidentals::{apply_repeat_courtesy_accidentals, has_repeat_navigation};
-pub(crate) use repeat_signatures::apply_repeat_signature_restatements;
+pub(crate) use repeat_signatures::{
+    apply_repeat_signature_restatements, mark_next_key_restatement_boundaries,
+};
 pub(crate) use spanning_beams::{attach_spanning_beams, attach_system_spanning_beams};
 
 /// Whether `index` lies inside a measure-repeat span in this part. MNX encodes
@@ -438,8 +440,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             part_measure.staff_configs.as_deref(),
         );
 
-        let (prev_barline_type, prev_has_repeat_end, next_has_repeat_start) =
-            measure_barline_context(globals, i);
+        let barlines = measure_barline_context(globals, i);
         result.push(ResolvedMeasure {
             index: i,
             global,
@@ -447,9 +448,10 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             use_beams,
             chord_symbols,
             measure_repeat_covered: measure_is_covered_by_repeat(&part.measures, i),
-            next_has_repeat_start,
-            prev_barline_type,
-            prev_has_repeat_end,
+            next_has_repeat_start: barlines.next_has_repeat_start,
+            next_has_key_change_repeat: barlines.next_has_key_change_repeat,
+            prev_barline_type: barlines.prev_barline_type,
+            prev_has_repeat_end: barlines.prev_has_repeat_end,
             active_time: active_time.clone(),
             active_key: display_key.clone(),
             repeat_key_restatement_from: None,
@@ -480,22 +482,29 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
     result
 }
 
-pub(crate) fn measure_barline_context(
-    globals: &[GlobalMeasure],
-    index: usize,
-) -> (Option<BarlineType>, bool, bool) {
+pub(crate) struct BarlineContext {
+    pub(crate) prev_barline_type: Option<BarlineType>,
+    pub(crate) prev_has_repeat_end: bool,
+    pub(crate) next_has_repeat_start: bool,
+    pub(crate) next_has_key_change_repeat: bool,
+}
+
+pub(crate) fn measure_barline_context(globals: &[GlobalMeasure], index: usize) -> BarlineContext {
     let previous = index.checked_sub(1).and_then(|index| globals.get(index));
-    (
-        previous
+    let next = globals
+        .get(index + 1)
+        .filter(|measure| measure.repeat_start.is_some());
+    BarlineContext {
+        prev_barline_type: previous
             .and_then(|measure| measure.barline.as_ref())
             .map(|barline| barline.barline_type),
-        previous.is_some_and(|measure| measure.repeat_end.is_some()),
+        prev_has_repeat_end: previous.is_some_and(|measure| measure.repeat_end.is_some()),
         // A repeat start coinciding with a key or time change follows the
         // signature, so the preceding measure reserves no trailing repeat width.
-        globals.get(index + 1).is_some_and(|measure| {
-            measure.repeat_start.is_some() && measure.key.is_none() && measure.time.is_none()
-        }),
-    )
+        next_has_repeat_start: next
+            .is_some_and(|measure| measure.key.is_none() && measure.time.is_none()),
+        next_has_key_change_repeat: next.is_some_and(|measure| measure.key.is_some()),
+    }
 }
 
 pub(crate) fn barline_context_matches(
@@ -504,10 +513,9 @@ pub(crate) fn barline_context_matches(
     index: usize,
 ) -> bool {
     measures.get(index + 1).is_none_or(|next| {
-        let (prev_barline_type, prev_has_repeat_end, _) =
-            measure_barline_context(globals, index + 1);
+        let context = measure_barline_context(globals, index + 1);
         (next.prev_barline_type, next.prev_has_repeat_end)
-            == (prev_barline_type, prev_has_repeat_end)
+            == (context.prev_barline_type, context.prev_has_repeat_end)
     })
 }
 
