@@ -102,7 +102,7 @@ export interface TupletAccumulator {
   /** From MusicXML <tuplet show-number="none|actual|both"> — maps to MNX `showNumber`. */
   showNumber?: "noNumber" | "inner" | "both";
   /** From MusicXML <tuplet show-type="none|actual|both"> — maps to MNX `showValue`. */
-  showValue?: "noValue" | "inner" | "both";
+  showValue?: "noNumber" | "inner" | "both";
   spanId?: string;
   continued?: boolean;
 }
@@ -532,7 +532,8 @@ export function processMeasureNotes(
           else if (showNum === "both") tupletShowNumber = "both";
           // MusicXML <tuplet show-type="none|actual|both"> → MNX showValue.
           const showType = tupletEl.getAttribute("show-type");
-          if (showType === "none") tupletShowValue = "noValue";
+          // MNX reuses `tuplet-display-setting` here, so "none" is `noNumber`.
+          if (showType === "none") tupletShowValue = "noNumber";
           else if (showType === "actual") tupletShowValue = "inner";
           else if (showType === "both") tupletShowValue = "both";
         } else if (tupletType === "stop") {
