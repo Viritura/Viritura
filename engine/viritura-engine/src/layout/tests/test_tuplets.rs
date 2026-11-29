@@ -145,7 +145,7 @@ fn test_tuplet_bracket_lines_exist() {
         "mnx": {"version": 1},
         "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
         "parts": [{"measures": [{"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}], "sequences": [{"content": [
-            {"type": "tuplet",
+            {"type": "tuplet", "bracket": "yes",
              "inner": {"multiple": 3, "duration": {"base": "eighth"}},
              "outer": {"multiple": 2, "duration": {"base": "eighth"}},
              "content": [
@@ -212,7 +212,7 @@ fn test_tuplet_number_centered_on_bracket() {
         "mnx": {"version": 1},
         "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
         "parts": [{"measures": [{"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}], "sequences": [{"content": [
-            {"type": "tuplet",
+            {"type": "tuplet", "bracket": "yes",
              "inner": {"multiple": 3, "duration": {"base": "eighth"}},
              "outer": {"multiple": 2, "duration": {"base": "eighth"}},
              "content": [
@@ -581,14 +581,17 @@ fn tuplet_mnx_with_display(
     )
 }
 
-/// Helper: count thin lines that are likely tuplet bracket lines (not barlines).
-/// Barlines span the full staff (~4*sp height), while bracket hooks are ~0.5*sp.
+/// Count bracket lines tagged with a tuplet identity, excluding staff and barlines.
 fn count_bracket_lines(dl: &DisplayList, sp: f64) -> usize {
     let bracket_lw = 0.16 * sp;
     let staff_height = 4.0 * sp;
     dl.commands
         .iter()
-        .filter(|c| {
+        .zip(&dl.element_ids)
+        .filter(|(c, id)| {
+            if !id.as_deref().is_some_and(|id| id.contains("/tuplet")) {
+                return false;
+            }
             if let RenderCommand::DrawLine {
                 x1: _,
                 y1,
@@ -683,7 +686,7 @@ fn test_tuplet_show_number_none_hides_number() {
 #[test]
 fn test_tuplet_show_number_both_renders_ratio_glyphs() {
     // showNumber="both" should compose "3:2" from SMuFL tuplet glyphs.
-    let json = tuplet_mnx_with_display(None, Some("both"), None);
+    let json = tuplet_mnx_with_display(Some("yes"), Some("both"), None);
     let score = parse_mnx(&json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);
@@ -780,33 +783,269 @@ fn test_tuplet_bracket_no_and_show_number_none_hides_all() {
 }
 
 #[test]
-fn test_tuplet_default_shows_bracket_and_inner_number() {
-    // No display properties (all defaults): bracket=auto → shown, showNumber=inner → shown
-    let json = tuplet_mnx_with_display(None, None, None);
-    let score = parse_mnx(&json).unwrap();
-    let config = LayoutConfig::default();
-    let dl = layout_score(&score, 0, &config);
-    let sp = config.sp;
+fn test_tuplet_auto_hides_exact_beam_bracket_and_preserves_number() {
+    for bracket in [None, Some("auto")] {
+        let json = tuplet_mnx_with_display(bracket, None, None);
+        let score = parse_mnx(&json).unwrap();
+        let config = LayoutConfig::default();
+        let dl = layout_score(&score, 0, &config);
+        assert_eq!(count_bracket_lines(&dl, config.sp), 0);
+        assert_eq!(
+            dl.commands
+                .iter()
+                .filter(|c| is_tuplet_number_glyph(c))
+                .count(),
+            1
+        );
+        let bbox = dl
+            .element_bboxes
+            .iter()
+            .find(|b| b.element_id.contains("/tuplet"))
+            .unwrap();
+        assert!(
+            bbox.bbox.width < 2.0 * config.sp,
+            "selection should hug the number"
+        );
+    }
+}
 
-    // Number glyph should be present
-    let tuplet_glyphs = dl
-        .commands
-        .iter()
-        .filter(|c| is_tuplet_number_glyph(c))
-        .count();
-    assert_eq!(
-        tuplet_glyphs, 1,
-        "Expected 1 tuplet number glyph with defaults, got {}",
-        tuplet_glyphs
-    );
+fn auto_bracket_event(id: &str, base: &str, rest: bool) -> serde_json::Value {
+    let mut event = serde_json::json!({"id": id, "duration": {"base": base}});
+    if rest {
+        event["rest"] = serde_json::json!({});
+    } else {
+        event["notes"] = serde_json::json!([{"pitch": {"step": "C", "octave": 5}}]);
+    }
+    event
+}
 
-    // Bracket lines should be present
-    let bracket_lines = count_bracket_lines(&dl, sp);
-    assert!(
-        bracket_lines >= 3,
-        "Expected at least 3 bracket lines with defaults, got {}",
-        bracket_lines
+fn auto_bracket_tuplet(base: &str, content: Vec<serde_json::Value>) -> serde_json::Value {
+    serde_json::json!({
+        "type": "tuplet",
+        "inner": {"multiple": 3, "duration": {"base": base}},
+        "outer": {"multiple": 2, "duration": {"base": base}},
+        "content": content
+    })
+}
+
+fn render_auto_bracket_case(
+    content: Vec<serde_json::Value>,
+    beams: Option<serde_json::Value>,
+    use_beams: bool,
+) -> DisplayList {
+    let mut measure = serde_json::json!({"sequences": [{"content": content}]});
+    if let Some(beams) = beams {
+        measure["beams"] = beams;
+    }
+    let json = serde_json::json!({
+        "mnx": {"version": 1, "support": {"useBeams": use_beams}},
+        "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+        "parts": [{"measures": [measure]}]
+    });
+    layout_score(
+        &parse_mnx(&json.to_string()).unwrap(),
+        0,
+        &LayoutConfig::default(),
+    )
+}
+
+#[test]
+fn test_tuplet_auto_requires_an_exact_complete_primary_beam() {
+    let triplet = auto_bracket_tuplet(
+        "16th",
+        ["a", "b", "c"]
+            .map(|id| auto_bracket_event(id, "16th", false))
+            .to_vec(),
     );
+    let neighbor = auto_bracket_event("d", "eighth", false);
+    let cases = [
+        (
+            "exact explicit beam",
+            vec![triplet.clone()],
+            Some(serde_json::json!([{"events": ["a", "b", "c"]}])),
+            true,
+            false,
+        ),
+        (
+            "no beams with useBeams",
+            vec![triplet.clone()],
+            None,
+            true,
+            true,
+        ),
+        (
+            "partial beam",
+            vec![triplet.clone()],
+            Some(serde_json::json!([{"events": ["a", "b"]}])),
+            true,
+            true,
+        ),
+        (
+            "shared automatic beam",
+            vec![triplet.clone(), neighbor.clone()],
+            None,
+            false,
+            true,
+        ),
+        (
+            "shared explicit primary with matching secondary",
+            vec![triplet.clone(), neighbor],
+            Some(
+                serde_json::json!([{"events": ["a", "b", "c", "d"], "beams": [{"events": ["a", "b", "c"]}]}]),
+            ),
+            true,
+            true,
+        ),
+        (
+            "unresolved explicit beam",
+            vec![triplet.clone()],
+            Some(serde_json::json!([{"events": ["a", "b", "missing"]}])),
+            true,
+            true,
+        ),
+        (
+            "split beam groups",
+            vec![auto_bracket_tuplet(
+                "quarter",
+                ["a", "b", "c", "d", "e", "f"]
+                    .map(|id| auto_bracket_event(id, "eighth", false))
+                    .to_vec(),
+            )],
+            Some(serde_json::json!([{"events": ["a", "b", "c"]}, {"events": ["d", "e", "f"]}])),
+            true,
+            true,
+        ),
+        (
+            "mixed unbeamed values",
+            vec![auto_bracket_tuplet(
+                "eighth",
+                vec![
+                    auto_bracket_event("a", "quarter", false),
+                    auto_bracket_event("b", "eighth", false),
+                ],
+            )],
+            None,
+            false,
+            true,
+        ),
+        (
+            "unbeamed quarter triplet",
+            vec![auto_bracket_tuplet(
+                "quarter",
+                ["a", "b", "c"]
+                    .map(|id| auto_bracket_event(id, "quarter", false))
+                    .to_vec(),
+            )],
+            None,
+            false,
+            true,
+        ),
+        (
+            "mixed beamable values",
+            vec![auto_bracket_tuplet(
+                "eighth",
+                vec![
+                    auto_bracket_event("a", "eighth", false),
+                    auto_bracket_event("b", "eighth", false),
+                    auto_bracket_event("c", "16th", false),
+                    auto_bracket_event("d", "16th", false),
+                ],
+            )],
+            None,
+            false,
+            false,
+        ),
+    ];
+    for (name, content, beams, use_beams, expected) in cases {
+        let dl = render_auto_bracket_case(content, beams, use_beams);
+        assert_eq!(
+            count_bracket_lines(&dl, LayoutConfig::default().sp) > 0,
+            expected,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn test_tuplet_auto_rest_boundaries_and_beams_over_internal_rests() {
+    for rest_index in 0..3 {
+        let content = ["a", "b", "c"]
+            .iter()
+            .enumerate()
+            .map(|(i, id)| auto_bracket_event(id, "eighth", i == rest_index))
+            .collect();
+        let triplet = auto_bracket_tuplet("eighth", content);
+        let beamed_notes: Vec<&str> = ["a", "b", "c"]
+            .iter()
+            .enumerate()
+            .filter_map(|(i, id)| (i != rest_index).then_some(*id))
+            .collect();
+        for (beams, use_beams) in [
+            (None, false),
+            (Some(serde_json::json!([{"events": beamed_notes}])), true),
+        ] {
+            let dl = render_auto_bracket_case(vec![triplet.clone()], beams, use_beams);
+            assert_eq!(
+                count_bracket_lines(&dl, LayoutConfig::default().sp) > 0,
+                rest_index != 1,
+                "rest at index {rest_index}"
+            );
+        }
+    }
+}
+
+#[test]
+fn test_tuplet_auto_evaluates_nested_levels_independently() {
+    let inner = auto_bracket_tuplet(
+        "eighth",
+        ["a", "b", "c"]
+            .map(|id| auto_bracket_event(id, "eighth", false))
+            .to_vec(),
+    );
+    let outer = auto_bracket_tuplet(
+        "quarter",
+        vec![
+            auto_bracket_event("d", "quarter", false),
+            auto_bracket_event("e", "quarter", false),
+            inner,
+        ],
+    );
+    let shared_outer = auto_bracket_tuplet(
+        "eighth",
+        vec![
+            auto_bracket_event("d", "eighth", false),
+            auto_bracket_event("e", "eighth", false),
+            auto_bracket_tuplet(
+                "16th",
+                ["a", "b", "c"]
+                    .map(|id| auto_bracket_event(id, "16th", false))
+                    .to_vec(),
+            ),
+        ],
+    );
+    for (tuplet, expected) in [(outer, [false, true]), (shared_outer, [true, false])] {
+        let dl = render_auto_bracket_case(vec![tuplet], None, false);
+        for (index, show_bracket) in expected.iter().enumerate() {
+            let id = format!("p0/m0/s0/tuplet{index}");
+            let lines = dl
+                .commands
+                .iter()
+                .zip(&dl.element_ids)
+                .filter(|(command, element)| {
+                    element.as_deref() == Some(&id)
+                        && matches!(command, RenderCommand::DrawLine { .. })
+                })
+                .count();
+            assert_eq!(lines > 0, *show_bracket, "{id}");
+        }
+        assert_eq!(
+            dl.commands
+                .iter()
+                .filter(|c| is_tuplet_number_glyph(c))
+                .count(),
+            2
+        );
+    }
 }
 
 #[test]
@@ -1115,7 +1354,7 @@ fn test_tuplet_bracket_clears_articulations_on_bracket_side() {
             "clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
             "sequences": [
                 {"content": [
-                    {"type": "tuplet",
+                    {"type": "tuplet", "bracket": "yes",
                      "inner": {"multiple": 3, "duration": {"base": "eighth"}},
                      "outer": {"multiple": 2, "duration": {"base": "eighth"}},
                      "content": [
