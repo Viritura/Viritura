@@ -118,9 +118,43 @@ describe("memory pressure recorder", () => {
       recorder.sample({ ...INITIAL, [key]: 256 * MIB });
       expect(recorder.sample({ ...INITIAL, timestamp: 120000, [key]: 256 * MIB })).toBeNull();
       expect(recorder.sample({ ...INITIAL, timestamp: 239999, [key]: 384 * MIB })).toBeNull();
-      expect(recorder.sample({ ...INITIAL, timestamp: 240000, [key]: 384 * MIB })?.reason).toBe("rapid-growth");
+      const incident = recorder.sample({ ...INITIAL, timestamp: 240000, [key]: 384 * MIB });
+      if (key === "heapUsedBytes") {
+        expect(incident).toBeNull();
+        expect(recorder.sample({ ...INITIAL, timestamp: 250000, [key]: 384 * MIB })).toBeNull();
+        expect(recorder.sample({ ...INITIAL, timestamp: 260000, [key]: 384 * MIB })?.reason).toBe("rapid-growth");
+      } else {
+        expect(incident?.reason).toBe("rapid-growth");
+      }
     },
   );
+
+  it("does not warn for isolated heap spikes around large-score editing and playback", () => {
+    const recorder = new MemoryRecorder("test");
+    recorder.sample({ ...INITIAL, heapUsedBytes: 450 * MIB });
+    recorder.sample({ ...INITIAL, timestamp: 120000, heapUsedBytes: 450 * MIB });
+    // Mirrors the diagnostic's recovered editing spike and subsequent playback spike.
+    const heaps = [744, 450, 1000, 470, 1000, 1000, 470];
+    heaps.forEach((heap, index) => {
+      expect(recorder.sample({ ...INITIAL, timestamp: 240000 + index * 10000, heapUsedBytes: heap * MIB })).toBeNull();
+    });
+  });
+
+  it("resets rapid heap confirmation when the heap reading is unavailable", () => {
+    const recorder = new MemoryRecorder("test");
+    recorder.sample({ ...INITIAL, heapUsedBytes: 256 * MIB });
+    recorder.sample({ ...INITIAL, timestamp: 120000, heapUsedBytes: 256 * MIB });
+    const heaps = [384, 384, null, 384, 384, 384];
+    const incidents = heaps.map((heap, index) =>
+      recorder.sample({
+        ...INITIAL,
+        timestamp: 240000 + index * 10000,
+        heapUsedBytes: heap === null ? null : heap * MIB,
+      }),
+    );
+    expect(incidents.slice(0, -1).every((incident) => incident === null)).toBe(true);
+    expect(incidents.at(-1)?.reason).toBe("rapid-growth");
+  });
 
   it("ignores a recycled layout worker regrowing to the document's working set", () => {
     const recorder = new MemoryRecorder("test");

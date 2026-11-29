@@ -8,6 +8,7 @@ const WARNING_COOLDOWN_MS = 5 * 60 * 1000;
 const HIGH_BYTES = 1536 * MIB;
 const SUSTAINED_GROWTH_BYTES = 512 * MIB;
 const SUSTAINED_SAMPLES = 3;
+const RAPID_HEAP_SAMPLES = 3;
 /** Worker readings older than this describe an earlier state and are ignored. */
 export const STALE_WORKER_SAMPLE_MS = 2 * 60 * 1000;
 
@@ -91,6 +92,7 @@ export class MemoryRecorder {
   private samples: MemorySample[] = [];
   private markers: MemoryMarker[] = [];
   private highSamples = 0;
+  private rapidHeapSamples = 0;
   private sustainedSamples = 0;
   private lastWarningAt = -Infinity;
   private documentStartedAt = 0;
@@ -139,15 +141,7 @@ export class MemoryRecorder {
         sample.timestamp - earlier.timestamp >= GROWTH_WINDOW_MS,
     );
     this.trackWasmInstances(sample, previous);
-    const rapid =
-      baseline !== undefined &&
-      GROWTH_READINGS.some(({ read, wasm }, index) => {
-        const reading = read(baseline);
-        const after = read(sample);
-        if (reading === null || after === null) return false;
-        const before = wasm ? Math.max(reading, this.priorInstancePeaks[index] ?? 0) : reading;
-        return after - before >= 128 * MIB && after >= before * 1.5;
-      });
+    const rapid = this.trackRapidGrowth(sample, baseline);
     const sustained = this.trackSustainedGrowth(sample, previous);
 
     if ((this.highSamples < 3 && !rapid && !sustained) || sample.timestamp - this.lastWarningAt < WARNING_COOLDOWN_MS) {
@@ -155,6 +149,20 @@ export class MemoryRecorder {
     }
     this.lastWarningAt = sample.timestamp;
     return this.report(this.highSamples >= 3 ? "high-memory" : rapid ? "rapid-growth" : "sustained-growth");
+  }
+
+  private trackRapidGrowth(sample: MemorySample, baseline: MemorySample | undefined): boolean {
+    const growing = GROWTH_READINGS.map(({ read, wasm }, index) => {
+      if (baseline === undefined) return false;
+      const reading = read(baseline);
+      const after = read(sample);
+      if (reading === null || after === null) return false;
+      const before = wasm ? Math.max(reading, this.priorInstancePeaks[index] ?? 0) : reading;
+      return after - before >= 128 * MIB && after >= before * 1.5;
+    });
+    // Heap spikes can be reclaimed by GC; WASM capacity cannot shrink within an instance.
+    this.rapidHeapSamples = growing[0] ? this.rapidHeapSamples + 1 : 0;
+    return this.rapidHeapSamples >= RAPID_HEAP_SAMPLES || growing.slice(1).some(Boolean);
   }
 
   private trackWasmInstances(sample: MemorySample, previous: MemorySample | undefined): void {

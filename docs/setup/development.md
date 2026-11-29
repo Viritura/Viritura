@@ -137,7 +137,12 @@ consecutive samples at 1.5 GiB of JS heap or engraving WASM linear memory, or 80
 of the reported JS heap limit. Growth rules are the primary signal for the same
 document: at least 128 MiB and 50% over two minutes (rapid growth), using only
 baselines taken after the document's first two minutes so initial layout
-allocations do not trigger a warning, or a JS heap
+allocations do not trigger a warning. Rapid JS heap growth must qualify for
+three consecutive samples, normally 20 seconds from first reading to confirmation,
+so temporary editing or playback allocations reclaimed by garbage collection
+do not immediately produce a toast. Rapid WASM capacity growth still qualifies
+on a single sample because freeing objects does not shrink linear memory.
+Slow growth also qualifies when the JS heap remains
 512 MiB above the lowest reading taken after the document's first two minutes for
 three consecutive samples (sustained growth). Warnings have a five-minute
 cooldown; they indicate pressure, not proof of a leak.
