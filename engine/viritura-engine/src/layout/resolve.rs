@@ -9,7 +9,9 @@ mod repeat_accidentals;
 mod repeat_signatures;
 mod spanning_beams;
 pub(crate) use repeat_accidentals::{apply_repeat_courtesy_accidentals, has_repeat_navigation};
-pub(crate) use repeat_signatures::apply_repeat_signature_restatements;
+pub(crate) use repeat_signatures::{
+    apply_repeat_signature_restatements, mark_next_key_restatement_boundaries,
+};
 pub(crate) use spanning_beams::{attach_spanning_beams, attach_system_spanning_beams};
 
 /// Whether `index` lies inside a measure-repeat span in this part. MNX encodes

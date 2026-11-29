@@ -671,6 +671,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
             previous_display_key = display_key;
         }
 
+        crate::layout::resolve::mark_next_key_restatement_boundaries(&mut virtual_resolved);
         if let Some(last) = virtual_resolved.last_mut() {
             if let Some(end) = system_ends[staff_index].as_ref() {
                 last.system_end = end.system_end.clone();

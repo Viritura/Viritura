@@ -2420,7 +2420,7 @@ fn repeat_return_restores_key_meter_and_clef_before_the_repeat_mark() {
             {"type": "staff", "sources": [{"part": "p1"}]}
         ]}],
         "scores": [{"name": "Score", "layout": "L", "pages": [
-            {"systems": [{"measure": "m0"}, {"measure": "m1"}]}
+            {"systems": [{"measure": "m0"}]}
         ]}]
     }"#,
     )
@@ -2429,6 +2429,31 @@ fn repeat_return_restores_key_meter_and_clef_before_the_repeat_mark() {
     assert_eq!(
         resolved[1].repeat_key_restatement_from,
         Some(resolved[2].active_key.clone())
+    );
+    assert!(resolved[0].next_has_key_change_repeat);
+    assert_eq!(
+        crate::layout::render_barlines::measure_start_barline_kind(&resolved[1]),
+        crate::layout::render_barlines::BarlineKind::Double
+    );
+    let config = LayoutConfig::default();
+    let expected_trailing_reserve = crate::layout::render_barlines::barline_left_extent(
+        &crate::layout::render_barlines::BarlineKind::Double,
+        &config,
+        config.sp,
+    ) - crate::layout::render_barlines::barline_left_extent(
+        &crate::layout::render_barlines::BarlineKind::Regular,
+        &config,
+        config.sp,
+    );
+    assert!(
+        (crate::layout::render_barlines::trailing_barline_extra_width(
+            &resolved[0],
+            &config,
+            config.sp,
+        ) - expected_trailing_reserve)
+            .abs()
+            < 1e-9,
+        "the preceding measure must reserve the left ink of the restored-key double barline"
     );
     assert_eq!(
         resolved[1].displayed_time_signature(),
@@ -2449,6 +2474,19 @@ fn repeat_return_restores_key_meter_and_clef_before_the_repeat_mark() {
         layout_score(&score, 0, &LayoutConfig::default()),
         layout_with_mnx_scores(&score, &LayoutConfig::default(), 0),
     ] {
+        let double_strokes = display
+            .commands
+            .iter()
+            .zip(&display.element_ids)
+            .filter(|(command, id)| {
+                id.as_deref() == Some("m1/barline")
+                    && matches!(command, RenderCommand::DrawLine { .. })
+            })
+            .count();
+        assert_eq!(
+            double_strokes, 2,
+            "a restored key at a mid-system repeat needs a preceding double barline"
+        );
         let tagged_bounds = |fragment: &str| {
             display
                 .commands

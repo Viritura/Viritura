@@ -5,7 +5,10 @@ pub(crate) fn apply_repeat_signature_restatements(
     resolved: &mut [ResolvedMeasure],
     globals: &[GlobalMeasure],
 ) {
-    for measure in resolved.iter_mut() {
+    for (index, measure) in resolved.iter_mut().enumerate() {
+        measure.next_has_key_change_repeat = globals
+            .get(index + 1)
+            .is_some_and(|next| next.repeat_start.is_some() && next.key.is_some());
         measure.repeat_key_restatement_from = None;
         measure.repeat_time_restatement = None;
         measure.repeat_clef_restatement = false;
@@ -49,6 +52,16 @@ pub(crate) fn apply_repeat_signature_restatements(
     }
 
     apply_first_ending_reminders(resolved, globals);
+    mark_next_key_restatement_boundaries(resolved);
+}
+
+pub(crate) fn mark_next_key_restatement_boundaries(resolved: &mut [ResolvedMeasure]) {
+    for index in 0..resolved.len().saturating_sub(1) {
+        let next = &resolved[index + 1];
+        if next.global.repeat_start.is_some() && next.repeat_key_restatement_from.is_some() {
+            resolved[index].next_has_key_change_repeat = true;
+        }
+    }
 }
 
 fn apply_first_ending_reminders(resolved: &mut [ResolvedMeasure], globals: &[GlobalMeasure]) {
