@@ -1,6 +1,5 @@
 use super::config::LayoutConfig;
 use super::element_id;
-use super::text_styles;
 use super::types::MeasureLayout;
 use crate::model::*;
 use crate::render::*;
@@ -558,6 +557,7 @@ pub(super) fn render_system_extenders(
         return;
     }
     let events = collect_score_events(score);
+    let staff_visible = visible_events(measure_layouts);
     let visible = all_system_layouts.map_or_else(
         || visible_events(measure_layouts),
         |system_layouts| {
@@ -646,13 +646,9 @@ pub(super) fn render_system_extenders(
             let ends_here =
                 target.measure_index >= first_measure && target.measure_index <= last_measure;
             let segment_start = if starts_here {
-                let source_width = text_styles::text_width(
-                    &line.text,
-                    font_size,
-                    text_styles::FontFamily::Serif,
-                    false,
-                );
-                source_visible.map_or(left_x, |anchor| anchor.x + 0.59 * sp + source_width * 0.5)
+                source_visible.map_or(left_x, |anchor| {
+                    super::render_lyrics::lyric_text_bounds(&line.text, anchor.x, sp).1
+                })
             } else {
                 left_x
             };
@@ -670,26 +666,50 @@ pub(super) fn render_system_extenders(
             let event_id = source_element_id(source);
             let lyric_id = element_id::lyric(&event_id, line_id);
             let y = lyric_y + font_size * 0.72;
-            dl.push_tagged(
-                RenderCommand::DrawLine {
-                    x1: segment_start,
-                    y1: y,
-                    x2: segment_end,
-                    y2: y,
-                    width: 0.12 * sp,
-                    color: "#000000".into(),
-                },
-                lyric_id.clone(),
-            );
-            dl.push_element_bbox_with_shape(ElementBBox {
-                element_id: lyric_id,
-                bbox: BoundingBox::new(
-                    segment_start,
-                    y - 0.35 * sp,
-                    segment_end - segment_start,
-                    0.7 * sp,
-                ),
-            });
+            let mut obstacles: Vec<_> = staff_visible
+                .iter()
+                .filter_map(|anchor| {
+                    let text = &anchor
+                        .event
+                        .lyrics
+                        .as_ref()?
+                        .lines
+                        .as_ref()?
+                        .get(line_id)?
+                        .text;
+                    let (left, right) = super::render_lyrics::lyric_text_bounds(text, anchor.x, sp);
+                    Some((left - 0.4 * sp, right + 0.4 * sp))
+                })
+                .collect();
+            obstacles.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut start = segment_start;
+            for (left, right) in obstacles
+                .into_iter()
+                .chain(std::iter::once((segment_end, segment_end)))
+            {
+                let end = left.min(segment_end);
+                if end > start {
+                    dl.push_tagged(
+                        RenderCommand::DrawLine {
+                            x1: start,
+                            y1: y,
+                            x2: end,
+                            y2: y,
+                            width: 0.12 * sp,
+                            color: "#000000".into(),
+                        },
+                        lyric_id.clone(),
+                    );
+                    dl.push_element_bbox_with_shape(ElementBBox {
+                        element_id: lyric_id.clone(),
+                        bbox: BoundingBox::new(start, y - 0.35 * sp, end - start, 0.7 * sp),
+                    });
+                }
+                start = start.max(right);
+                if start >= segment_end {
+                    break;
+                }
+            }
         }
     }
 }
