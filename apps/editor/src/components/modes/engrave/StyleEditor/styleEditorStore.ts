@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { ProfileScope } from "../../../../engraveStyle";
 
-export type StylePanelTab = "house" | "layout" | "selection";
+type StylePanelTab = "house" | "layout" | "selection";
 
 interface StyleEditorState {
   tab: StylePanelTab;

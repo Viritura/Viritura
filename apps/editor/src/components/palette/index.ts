@@ -30,7 +30,6 @@ export { SortablePaletteSection } from "./SortablePaletteSection";
 export {
   panelStyle,
   gridStyle,
-  wideGridStyle,
   ATONAL_LABEL_STYLE,
   CUSTOM_TIME_SIGNATURE_STYLE,
   TIME_SIGNATURE_SYMBOL_STYLE,

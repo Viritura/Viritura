@@ -22,8 +22,6 @@ export const gridStyle: CSSProperties = {
   gap: "7px",
 };
 
-export const wideGridStyle: CSSProperties = gridStyle;
-
 export const ATONAL_LABEL_STYLE: CSSProperties = {
   fontSize: "var(--type-eyebrow-size)",
   fontStyle: "italic",

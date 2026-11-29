@@ -153,7 +153,6 @@ import {
   parseTimeSignatureInputWithError,
   panelStyle,
   gridStyle,
-  wideGridStyle,
   ATONAL_LABEL_STYLE,
   CUSTOM_TIME_SIGNATURE_STYLE,
   TIME_SIGNATURE_SYMBOL_STYLE,
@@ -1396,7 +1395,7 @@ export function PalettePanel({
       shortcut: "Shift+C",
       show: !searchQuery,
       render: () => (
-        <div style={wideGridStyle}>
+        <div style={gridStyle}>
           {CLEF_PALETTE_ITEMS.map((p) => (
             <PaletteButton shape="tall" key={p.id} title={p.label} onClick={() => handleSetClef(p.clef)}>
               <ClefGlyph
@@ -1416,7 +1415,7 @@ export function PalettePanel({
       shortcut: "Shift+5",
       show: !searchQuery,
       render: () => (
-        <div style={wideGridStyle}>
+        <div style={gridStyle}>
           {KEY_SIG_PALETTE_ITEMS.map((p) => (
             <PaletteButton
               shape="tall"
@@ -1442,7 +1441,7 @@ export function PalettePanel({
       shortcut: "Shift+4",
       show: !searchQuery,
       render: () => (
-        <div style={wideGridStyle}>
+        <div style={gridStyle}>
           {TIME_SIG_PALETTE_ITEMS.map((p) => {
             const symbolicGlyph =
               p.time.display === "common"
@@ -1499,7 +1498,7 @@ export function PalettePanel({
       shortcut: "Shift+B",
       show: !searchQuery,
       render: () => (
-        <div style={wideGridStyle}>
+        <div style={gridStyle}>
           {BARLINE_PALETTE_ITEMS.map((p) => (
             <PaletteButton shape="tall" key={p.id} title={p.label} onClick={() => handleSetBarline(p.barline)}>
               <BarlineGlyph glyph={p.glyph} />
