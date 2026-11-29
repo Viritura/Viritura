@@ -515,7 +515,9 @@ function AppInner({
     undo,
     redo,
     handleOpenFile,
-    handleOpenProject,
+    handleOpenProject: async () => {
+      await handleOpenProject();
+    },
     handleSave,
     handleSaveAs,
     handleExportPdf,
@@ -589,7 +591,9 @@ function AppInner({
     recentScores,
     handleOpenFile,
     handleImportFile,
-    handleOpenProject,
+    handleOpenProject: async () => {
+      await handleOpenProject();
+    },
     handleSelectRecent,
     handleSave,
     handleSaveAs,

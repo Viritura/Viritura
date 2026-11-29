@@ -15,6 +15,7 @@ import { DEFAULT_PART_PAGE_SETUP, type Score } from "@viritura/core";
 import { runFastLayoutAndPaint } from "../fastLayout";
 import { runSecondaryRelayout, useFastLayoutCallback, useScoreViewRelayout } from "../relayoutEffects";
 import type { LayoutBackend } from "../layoutBackend";
+import { useBackgroundTaskStore } from "../../../store/backgroundTaskStore";
 
 const SCORE_INFO = {
   partCount: 1,
@@ -79,6 +80,7 @@ function runNextFrame(callbacks: Array<FrameRequestCallback>): void {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  useBackgroundTaskStore.setState({ tasks: [] });
 });
 
 describe("runFastLayoutAndPaint", () => {
@@ -326,7 +328,7 @@ describe("runSecondaryRelayout", () => {
 
   describe("useScoreViewRelayout", () => {
     it("recomputes the requested view without a retained backend score", async () => {
-      installAnimationFrameQueue();
+      const callbacks = installAnimationFrameQueue();
       const backend: LayoutBackend = {
         isWorker: true,
         isReady: () => true,
@@ -376,6 +378,10 @@ describe("runSecondaryRelayout", () => {
       await waitFor(() => expect(displayListRef.current).toBe(next));
       expect(computeDisplayList).toHaveBeenCalledWith("{}", SCORE_INFO, 0);
       expect(backend.relayoutRetainedScore).not.toHaveBeenCalled();
+      expect(useBackgroundTaskStore.getState().tasks).toMatchObject([{ blocking: true }]);
+      await waitFor(() => expect(callbacks.length).toBeGreaterThan(0));
+      while (callbacks.length) runNextFrame(callbacks);
+      await waitFor(() => expect(useBackgroundTaskStore.getState().tasks).toEqual([]));
     });
   });
 

@@ -4,6 +4,7 @@ import {
   pitchToMidi,
   walkSequenceEvents,
   type ActiveInstrumentState,
+  type PartMeasure,
   type Score,
 } from "@viritura/core";
 import type { DisplayList, RenderCommand } from "@viritura/renderer";
@@ -12,6 +13,15 @@ import { classifyCatalogNoteRange, getCatalogInstrument, type CatalogInstrument 
 
 export const OUT_OF_RANGE_NOTE_COLOR = "#C62828";
 export const EXTENDED_RANGE_NOTE_COLOR = "#967500";
+
+interface CachedMeasureColors {
+  catalog: CatalogInstrument;
+  partIndex: number;
+  measureIndex: number;
+  colors: Map<string, string>;
+}
+
+const measureColors = new WeakMap<PartMeasure, CachedMeasureColors>();
 
 export function highlightOutOfRangeNoteheads(displayList: DisplayList, score: Score | null): DisplayList {
   if (!score) return displayList;
@@ -75,6 +85,18 @@ function collectNoteheadColors(score: Score): Map<string, string> {
       }
       if (!currentCatalog && measureChanges.length === 0) return;
 
+      const cached = measureColors.get(measure);
+      if (
+        measureChanges.length === 0 &&
+        cached &&
+        cached.catalog === currentCatalog &&
+        cached.partIndex === partIndex &&
+        cached.measureIndex === measureIndex
+      ) {
+        for (const [id, color] of cached.colors) colors.set(id, color);
+        return;
+      }
+      const localColors = new Map<string, string>();
       measure.sequences.forEach((sequence, sequenceIndex) => {
         let eventIndex = 0;
         for (const { event, path } of walkSequenceEvents(sequence.content)) {
@@ -97,10 +119,17 @@ function collectNoteheadColors(score: Score): Map<string, string> {
             const range = classifyCatalogNoteRange(catalog, pitchToMidi(note.pitch));
             const color =
               range === "extension" ? EXTENDED_RANGE_NOTE_COLOR : range ? OUT_OF_RANGE_NOTE_COLOR : undefined;
-            if (color) colors.set(`p${partIndex}/m${measureIndex}/s${sequenceIndex}/${suffix}/n${noteIndex}`, color);
+            if (color)
+              localColors.set(`p${partIndex}/m${measureIndex}/s${sequenceIndex}/${suffix}/n${noteIndex}`, color);
           }
         }
       });
+      for (const [id, color] of localColors) colors.set(id, color);
+      // Stored scores use structural sharing. A replacement measure or changed
+      // incoming instrument must be classified again; mid-bar changes bypass reuse.
+      if (measureChanges.length === 0 && currentCatalog) {
+        measureColors.set(measure, { catalog: currentCatalog, partIndex, measureIndex, colors: localColors });
+      }
       if (measureChanges.length > 0) currentCatalog = measureChanges.at(-1)!.catalog;
     });
   });
@@ -108,12 +137,12 @@ function collectNoteheadColors(score: Score): Map<string, string> {
 }
 
 function highlightCommands(displayList: DisplayList, noteheadColors: ReadonlyMap<string, string>): RenderCommand[] {
-  let changed = false;
-  const commands = displayList.commands.map((command, index) => {
+  let commands = displayList.commands;
+  for (const [index, command] of displayList.commands.entries()) {
     const color = noteheadColors.get(displayList.elementIds?.[index] ?? "");
-    if (command.type !== "DrawGlyph" || !color) return command;
-    changed = true;
-    return { ...command, color };
-  });
-  return changed ? commands : displayList.commands;
+    if (command.type !== "DrawGlyph" || !color) continue;
+    if (commands === displayList.commands) commands = commands.slice();
+    commands[index] = { ...command, color };
+  }
+  return commands;
 }

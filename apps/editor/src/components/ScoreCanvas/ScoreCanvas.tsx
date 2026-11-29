@@ -94,7 +94,7 @@ import { runInitialLoad, contentSizeForMode, scoreViewRelayoutKey } from "./init
 import { computeDisplayListImpl, prewarmPatchChain } from "./computeDisplayList";
 import { initWasmAndFont } from "./initWasmAndFont";
 import type { LayoutBackend } from "./layoutBackend";
-import { runBackgroundTask } from "../../store/backgroundTaskStore";
+import { beginBackgroundTask, endBackgroundTask, runBackgroundTask } from "../../store/backgroundTaskStore";
 import { usePublishRenderedPageCount } from "../textFrames";
 import { useEngraveHoverFade } from "./useEngraveHoverFade";
 import { useFastLayoutCallback, runSecondaryRelayout, useScoreViewRelayout } from "./relayoutEffects";
@@ -614,9 +614,19 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           emitLayoutDebug: useLayoutDebugStore.getState().enabled || usePaginationDebugStore.getState().enabled,
           keepLayoutBackendAlive,
           setWasmReady,
+          onError: (error) => {
+            setError(error instanceof Error ? error.message : String(error));
+            setLoading(false);
+          },
         }),
       [keepLayoutBackendAlive],
     );
+
+    useEffect(() => {
+      if (!mnxJson || !loading || printPreview) return;
+      const task = beginBackgroundTask("Preparing score", true);
+      return () => endBackgroundTask(task);
+    }, [mnxJson, loading, printPreview]);
 
     // Track container width for responsive resize (debounced)
     useEffect(() => {
@@ -844,45 +854,52 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       setLoading(true);
       setError(null);
 
-      void runBackgroundTask("Laying out score…", () =>
-        runInitialLoad({
-          mnxJson,
-          isStale: () => documentStore.getState().mnxJson !== mnxJson,
-          getScoreInfo: (j) => backend.getScoreInfo(j),
-          computeDisplayList,
-          viewMode,
-          containerWidth,
-          debugEnabled,
-          selectedScoreIndex: selectedScoreIndexRef.current,
-          selectedPartIds,
-          expandedCondensingStaves,
-          pageSetupOverride,
-          sourcePartIndex,
-          useWrittenOverride,
-          cachedScoreInfoRef,
-          displayListRef,
-          spatialIndexRef,
-          docScoreRef,
-          perfTracker: perfTrackerRef.current,
-          lastScoreDefinitionRelayoutKeyRef,
-          lastViewRelayoutJsonRef,
-          lastContainerWidthRelayoutRef,
-          lastDebugRelayoutKeyRef,
-          setScoreInfo,
-          setScoreDefinitions,
-          setContentSize,
-          clearSelection,
-          onLayoutCommitted: (key) => {
-            completedLayoutKeyRef.current = key;
-          },
-        }),
+      void runBackgroundTask(
+        "Laying out score",
+        () =>
+          runInitialLoad({
+            mnxJson,
+            isStale: () => documentStore.getState().mnxJson !== mnxJson,
+            getScoreInfo: (j) => backend.getScoreInfo(j),
+            computeDisplayList,
+            viewMode,
+            containerWidth,
+            debugEnabled,
+            selectedScoreIndex: selectedScoreIndexRef.current,
+            selectedPartIds,
+            expandedCondensingStaves,
+            pageSetupOverride,
+            sourcePartIndex,
+            useWrittenOverride,
+            cachedScoreInfoRef,
+            displayListRef,
+            spatialIndexRef,
+            docScoreRef,
+            perfTracker: perfTrackerRef.current,
+            lastScoreDefinitionRelayoutKeyRef,
+            lastViewRelayoutJsonRef,
+            lastContainerWidthRelayoutRef,
+            lastDebugRelayoutKeyRef,
+            setScoreInfo,
+            setScoreDefinitions,
+            setContentSize,
+            clearSelection,
+            onLayoutCommitted: (key) => {
+              completedLayoutKeyRef.current = key;
+            },
+          }).then(async () => {
+            if (documentStore.getState().mnxJson !== mnxJson) return;
+            setLoading(false);
+            // Publish the layout before retiring its blocking task.
+            displayListVersionRef.current += 1;
+            setDisplayListVersion(displayListVersionRef.current);
+            await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+            if (documentStore.getState().mnxJson === mnxJson) paintNowRef.current(true);
+          }),
+        !printPreview,
       )
         .then(() => {
           if (documentStore.getState().mnxJson !== mnxJson) return;
-          // Initial/remounted layouts must notify the same consumers as relayouts.
-          displayListVersionRef.current += 1;
-          setDisplayListVersion(displayListVersionRef.current);
-          setLoading(false);
           // Pre-warm the patch chain off the critical path: fire one throwaway
           // empty-patch re-seed so the user's first edit isn't the one paying
           // the ~1s order re-seed. Deferred to idle so it never delays the
@@ -944,6 +961,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       debugEnabled,
       docScoreRef,
       handleDisplayListCommit,
+      printPreview,
     ]);
 
     useScoreViewRelayout({
@@ -972,7 +990,10 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       viewSwitchTokenRef,
       setContentSize,
       setDisplayListVersion,
+      blocking: !printPreview,
+      onLayoutError: setError,
       onLayoutCommitted: (key) => {
+        setError(null);
         completedLayoutKeyRef.current = key;
       },
     });

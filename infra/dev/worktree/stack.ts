@@ -73,7 +73,7 @@ async function gitOutput(runner: CommandRunner, args: readonly string[], cwd: st
   return (await runner.run("git", args, { capture: true, cwd })).stdout.trim();
 }
 
-async function createContext(runner: CommandRunner): Promise<StackContext> {
+async function createContext(runner: CommandRunner, productionEditor: boolean): Promise<StackContext> {
   const cwd = process.cwd();
   const repositoryRoot = await gitOutput(runner, ["rev-parse", "--show-toplevel"], cwd);
   const gitCommonDirectory = await gitOutput(
@@ -97,6 +97,7 @@ async function createContext(runner: CommandRunner): Promise<StackContext> {
     VIRITURA_DEPENDENCY_HASH: dependencyHash,
     VIRITURA_NODE_IMAGE_TAG: dependencyHash,
     VIRITURA_API_IMAGE_TAG: apiRestoreHash,
+    VIRITURA_EDITOR_SCRIPT: productionEditor ? "preview:prod" : "dev",
   };
   const scriptDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   return {
@@ -269,7 +270,11 @@ export async function runStackCommand(
   targets: readonly string[],
   runner: CommandRunner,
 ): Promise<void> {
-  const context = await createContext(runner);
+  const productionEditor = targets.some((target) => target.toLowerCase() === "editor-production");
+  if (command === "watch" && productionEditor) {
+    throw new Error("Production preview cannot use the development WASM watcher. Use 'up editor-production'.");
+  }
+  const context = await createContext(runner, productionEditor);
   if (["up", "watch", "restart", "rebuild"].includes(command)) {
     requirePrimaryCheckoutForBackend(context, targets);
   }

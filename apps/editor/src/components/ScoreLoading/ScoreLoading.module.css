@@ -1,0 +1,69 @@
+.content {
+  padding: 32px 24px;
+  text-align: center;
+}
+
+.staff {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 180px;
+  height: 64px;
+  margin: 0 auto 24px;
+  overflow: hidden;
+  color: var(--accent);
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 11px,
+    var(--border) 11px,
+    var(--border) 12px
+  );
+}
+
+.note {
+  z-index: 1;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.sweep {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--surface-raised), transparent);
+  animation: sweep 1.8s ease-in-out infinite;
+}
+
+.status {
+  margin: 12px 0;
+  color: var(--text);
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note,
+  .sweep {
+    animation: none;
+  }
+}

@@ -10,6 +10,7 @@ import { useLiveSessionStore } from "../live/liveSessionStore";
 import { directoryHasEntry } from "./fsHelpers";
 import { useFolderOpen, type FolderOpenDeps } from "./useFolderOpen";
 import { rememberScore } from "../store/recentScores";
+import { useBackgroundTaskStore } from "../store/backgroundTaskStore";
 
 const mocks = vi.hoisted(() => ({
   setAdapter: vi.fn(),
@@ -97,7 +98,10 @@ beforeEach(() => {
 });
 
 it("offers initialization when opening a folder without Git through the default entry point", async () => {
-  vi.mocked(openFolderConfirm).mockResolvedValue("init");
+  vi.mocked(openFolderConfirm).mockImplementation(async () => {
+    expect(useBackgroundTaskStore.getState().tasks.some((task) => task.blocking)).toBe(false);
+    return "init";
+  });
   const { open, deps } = harness();
   await open();
 

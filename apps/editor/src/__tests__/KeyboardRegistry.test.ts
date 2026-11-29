@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { KeyboardRegistry, parseKeyCombo } from "../keyboard/KeyboardRegistry";
+import { beginBackgroundTask, endBackgroundTask } from "../store/backgroundTaskStore";
 
 describe("parseKeyCombo", () => {
   it("parses Ctrl+\\", () => {
@@ -20,6 +21,30 @@ describe("KeyboardRegistry dispatch", () => {
   let r: KeyboardRegistry;
   beforeEach(() => {
     r = new KeyboardRegistry();
+  });
+
+  it("blocks editor shortcuts during score preparation and restores them afterward", () => {
+    let fired = 0;
+    r.register({
+      id: "test.busy",
+      key: "Ctrl+S",
+      context: "global",
+      handler: () => {
+        fired++;
+      },
+    });
+    const teardown = r.install();
+    const task = beginBackgroundTask("Opening score", true);
+    try {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true }));
+      expect(fired).toBe(0);
+      endBackgroundTask(task);
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true }));
+      expect(fired).toBe(1);
+    } finally {
+      endBackgroundTask(task);
+      teardown();
+    }
   });
 
   it("fires Ctrl+\\ binding when matching event arrives", () => {

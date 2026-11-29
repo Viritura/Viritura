@@ -25,12 +25,13 @@ import { isFolderProjectSupported } from "./projectFolder";
 import type { InitialScoreSettings } from "../score/ScoreBuilder";
 import { formatImportWarning } from "./importDiagnostics";
 import type { FolderOpenActions } from "./useFolderOpen";
+import { runScoreOpening, useStartCenterPicker, waitForScoreLoadingPaint } from "./scoreOpening";
 
 export interface FileMenuDeps {
   store: DocumentStore;
   loadDefaultScore: () => void;
   loadSampleScore: (sample: ScoreSample) => Promise<boolean>;
-  handleOpenProject: () => Promise<void>;
+  handleOpenProject: FolderOpenActions["handleOpenProject"];
   openFolderHandle: FolderOpenActions["openFolderHandle"];
   setOpenedFile: (f: OpenFileResult | null) => void;
   setFileError: (s: string | null) => void;
@@ -78,8 +79,8 @@ async function handleForgetRecent(id: string): Promise<void> {
 function reportRecentOpenError(
   err: unknown,
   entry: RecentScore,
-  openProject: () => Promise<void>,
-  openFile: () => Promise<void>,
+  openProject: () => Promise<boolean>,
+  openFile: () => Promise<boolean>,
 ): void {
   console.error("Failed to reopen recent:", err);
   if (err instanceof RecentScorePermissionTimeoutError) {
@@ -96,6 +97,7 @@ function reportRecentOpenError(
 }
 
 export function useFileMenuActions(deps: FileMenuDeps): FileMenuActions {
+  const runPicker = useStartCenterPicker();
   const {
     store,
     loadDefaultScore,
@@ -110,28 +112,30 @@ export function useFileMenuActions(deps: FileMenuDeps): FileMenuActions {
   } = deps;
 
   const handleOpenFileResult = useCallback(
-    async (result: OpenFileResult) => {
-      const validationError = validateMnxJson(result.mnxJson);
-      if (validationError) {
-        setFileError(`${result.filename}: ${validationError}`);
-        toast.error(`Invalid MNX: ${validationError}`);
-        return false;
-      }
-      await useProjectStore.getState().setAdapter(null);
-      setFileError(null);
-      setOpenedFile(result);
-      setStartCenterOpen(false);
-      if (result.fileHandle) {
-        rememberScore({ scoreName: result.filename, fileHandle: result.fileHandle })
-          .then(listRecentScores)
-          .then(setRecentScores)
-          .catch((err) => console.warn("Failed to remember recent score:", err));
-      }
-      const folderPickerAvailable = isFolderProjectSupported();
-      setTrackBannerFile(!suppressTrackBanner && folderPickerAvailable && result.fileHandle ? result.filename : null);
-      toast.success(`Opened ${result.filename}`);
-      return true;
-    },
+    (result: OpenFileResult) =>
+      runScoreOpening(`Opening ${result.filename}`, async () => {
+        await waitForScoreLoadingPaint();
+        const validationError = validateMnxJson(result.mnxJson);
+        if (validationError) {
+          setFileError(`${result.filename}: ${validationError}`);
+          toast.error(`Invalid MNX: ${validationError}`);
+          return false;
+        }
+        await useProjectStore.getState().setAdapter(null);
+        setFileError(null);
+        setOpenedFile(result);
+        setStartCenterOpen(false);
+        if (result.fileHandle) {
+          rememberScore({ scoreName: result.filename, fileHandle: result.fileHandle })
+            .then(listRecentScores)
+            .then(setRecentScores)
+            .catch((err) => console.warn("Failed to remember recent score:", err));
+        }
+        const folderPickerAvailable = isFolderProjectSupported();
+        setTrackBannerFile(!suppressTrackBanner && folderPickerAvailable && result.fileHandle ? result.filename : null);
+        toast.success(`Opened ${result.filename}`);
+        return true;
+      }),
     [suppressTrackBanner, setFileError, setOpenedFile],
   );
 
@@ -139,11 +143,12 @@ export function useFileMenuActions(deps: FileMenuDeps): FileMenuActions {
     setFileError(null);
     try {
       const result = await openMnxFile();
-      if (result) await handleOpenFileResult(result);
+      return result ? await handleOpenFileResult(result) : false;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to open file";
       setFileError(msg);
       toast.error(msg);
+      return false;
     }
   }, [handleOpenFileResult, setFileError]);
 
@@ -151,19 +156,24 @@ export function useFileMenuActions(deps: FileMenuDeps): FileMenuActions {
     setFileError(null);
     try {
       const result = await importMusicFile();
-      if (!result) return;
-      setOpenedFile(result);
-      void useProjectStore.getState().setAdapter(null);
-      const warning = formatImportWarning(result);
-      if (warning) {
-        toast.warning(warning.message, { description: warning.description });
-      } else {
-        toast.success(`Imported ${result.filename}`);
-      }
+      if (!result) return false;
+      return await runScoreOpening(`Opening ${result.filename}`, async () => {
+        await waitForScoreLoadingPaint();
+        setOpenedFile(result);
+        void useProjectStore.getState().setAdapter(null);
+        const warning = formatImportWarning(result);
+        if (warning) {
+          toast.warning(warning.message, { description: warning.description });
+        } else {
+          toast.success(`Imported ${result.filename}`);
+        }
+        return true;
+      });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to import file";
       setFileError(msg);
       toast.error(`Import failed: ${msg}`);
+      return false;
     }
   }, [setFileError, setOpenedFile]);
 
@@ -174,45 +184,50 @@ export function useFileMenuActions(deps: FileMenuDeps): FileMenuActions {
 
   const handleSelectRecent = useCallback(
     async (entry: RecentScore) => {
-      try {
-        const granted = await ensureScorePermission(entry, "readwrite");
-        if (!granted) {
-          toast.error("Permission denied");
-          return;
-        }
-        if (entry.vcs) {
-          if (
-            await openFolderHandle(entry.vcs.rootHandle, {
-              scorePath: entry.vcs.scoreRelPath,
-              unversioned: entry.vcs.versioned === false,
-            })
-          ) {
-            setStartCenterOpen(false);
-          }
-        } else {
-          const file = await entry.fileHandle.getFile();
-          const text = await file.text();
-          const validationError = validateMnxJson(text);
-          if (validationError) {
-            toast.error(`Invalid MNX: ${validationError}`);
-            return;
-          }
-          setOpenedFile({ mnxJson: text, filename: file.name, fileHandle: entry.fileHandle });
-          void useProjectStore.getState().setAdapter(null);
-          if (!suppressTrackBanner) {
-            setTrackBannerFile(file.name);
-          }
-          setStartCenterOpen(false);
-          toast.success(`Opened ${file.name}`);
+      await runScoreOpening(
+        `Opening ${entry.scoreName}`,
+        async () => {
           try {
-            setRecentScores(await listRecentScores());
-          } catch {
-            /* ignore */
+            const granted = await ensureScorePermission(entry, "readwrite");
+            if (!granted) {
+              toast.error("Permission denied");
+              return false;
+            }
+            await waitForScoreLoadingPaint();
+            if (entry.vcs) {
+              return await openFolderHandle(entry.vcs.rootHandle, {
+                scorePath: entry.vcs.scoreRelPath,
+                unversioned: entry.vcs.versioned === false,
+              });
+            } else {
+              const file = await entry.fileHandle.getFile();
+              const text = await file.text();
+              const validationError = validateMnxJson(text);
+              if (validationError) {
+                toast.error(`Invalid MNX: ${validationError}`);
+                return false;
+              }
+              setOpenedFile({ mnxJson: text, filename: file.name, fileHandle: entry.fileHandle });
+              void useProjectStore.getState().setAdapter(null);
+              if (!suppressTrackBanner) {
+                setTrackBannerFile(file.name);
+              }
+              setStartCenterOpen(false);
+              toast.success(`Opened ${file.name}`);
+              try {
+                setRecentScores(await listRecentScores());
+              } catch {
+                /* ignore */
+              }
+            }
+            return true;
+          } catch (err) {
+            reportRecentOpenError(err, entry, handleOpenProject, handleOpenFile);
+            return false;
           }
-        }
-      } catch (err) {
-        reportRecentOpenError(err, entry, handleOpenProject, handleOpenFile);
-      }
+        },
+        !entry.vcs,
+      );
     },
     [suppressTrackBanner, setOpenedFile, handleOpenProject, openFolderHandle, handleOpenFile],
   );
@@ -223,10 +238,14 @@ export function useFileMenuActions(deps: FileMenuDeps): FileMenuActions {
 
   const handleSelectSample = useCallback(
     async (sample: ScoreSample) => {
-      if (!(await loadSampleScore(sample))) return;
-      setOpenedFile(null);
-      void useProjectStore.getState().setAdapter(null);
-      setStartCenterOpen(false);
+      await runScoreOpening(`Opening ${sample.title}`, async () => {
+        await waitForScoreLoadingPaint();
+        if (!(await loadSampleScore(sample))) return false;
+        setOpenedFile(null);
+        void useProjectStore.getState().setAdapter(null);
+        setStartCenterOpen(false);
+        return true;
+      });
     },
     [loadSampleScore, setOpenedFile],
   );
@@ -252,25 +271,20 @@ export function useFileMenuActions(deps: FileMenuDeps): FileMenuActions {
     [onChooseProjectLocation],
   );
 
-  const handleStartCenterOpenFile = useCallback(async () => {
+  const handleStartCenterOpenFile = useCallback(() => runPicker(handleOpenFile), [runPicker, handleOpenFile]);
+  const handleStartCenterOpenProject = useCallback(() => runPicker(handleOpenProject), [runPicker, handleOpenProject]);
+  const handleStartCenterImport = useCallback(() => runPicker(handleImportFile), [runPicker, handleImportFile]);
+  const openFile = useCallback(async () => {
     await handleOpenFile();
-    if (store.getState().score) setStartCenterOpen(false);
-  }, [handleOpenFile, store]);
-
-  const handleStartCenterOpenProject = useCallback(async () => {
-    await handleOpenProject();
-    if (store.getState().score) setStartCenterOpen(false);
-  }, [handleOpenProject, store]);
-
-  const handleStartCenterImport = useCallback(async () => {
+  }, [handleOpenFile]);
+  const importFile = useCallback(async () => {
     await handleImportFile();
-    if (store.getState().score) setStartCenterOpen(false);
-  }, [handleImportFile, store]);
+  }, [handleImportFile]);
 
   return {
-    handleOpenFile,
+    handleOpenFile: openFile,
     handleOpenFileResult,
-    handleImportFile,
+    handleImportFile: importFile,
     handleDismissTrackBanner,
     handleSelectRecent,
     handleForgetRecent,

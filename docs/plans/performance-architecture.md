@@ -11,6 +11,116 @@
 workload is **Rhapsody in Blue, 510 measures × 33 parts** in the editor's
 chunked-Horizon mode, using trusted keyboard input in headed production Chrome.
 
+### Large-score loading and repeated-edit work
+
+Measure fingerprints now serialize into one reusable byte buffer per fingerprint,
+rather than allocating a new JSON string for each field. The hashes remain
+compatible with the previous string hashes, including Unicode and escaped text.
+A serialization-only, repeated-buffer probe measured approximately **70 ms versus
+61 ms** for 20,000 iterations on the shared host. Direct streaming into the hasher
+was slower and was discarded. This is not an end-to-end layout speedup claim.
+
+The editor caches note-range classifications for structurally shared, unchanged
+measures. Replaced measures, changed incoming instruments, and measure/part
+reindexing invalidate reuse; mid-measure instrument changes are recalculated.
+Highlighting only copies command arrays when a command actually needs a color.
+Full compatibility-frame publication and spatial-index rebuilding still scale
+with score size.
+
+Scores with global fermatas no longer force complete score cloning and
+serialization on every note edit. Incremental full-JSON assembly retains
+projected measure strings and rematerializes only edited part-measures using the
+same core projection rules. Changes to global measures, inherited staff meters,
+or measure counts rebuild the projection cache. Identical projected/raw strings
+share storage; WASM patches retain their original, unmaterialized carriers.
+The serializer corpus and focused projection oracles passed **113 tests**.
+
+Start Center dismisses immediately when opening a sample, recent score, or
+native picker. A non-dismissible, reduced-motion-aware loading panel covers score
+preparation, initial layout, and score-view switching. Blocking tasks suppress
+editor shortcuts and duplicate opens, and do not also create loading toasts.
+Cancelled or failed Start Center opens restore its previous view. Folder
+confirmation remains interactive before blocking layout starts. Incremental
+note edits remain nonblocking so burst input can still coalesce.
+
+Loading tasks retire after layout publication and a paint opportunity, rather
+than merely when the engine returns. The focused opening, keyboard, lifecycle,
+bootstrap-error, and note-range batch passed **78 tests**:
+
+```powershell
+pnpm --filter @viritura/editor exec vitest run `
+  src\app\useFileMenuActions.test.ts src\app\useFolderOpen.test.ts `
+  src\components\ScoreCanvas\initialLoad.test.ts `
+  src\components\ScoreCanvas\initWasmAndFont.test.ts `
+  src\components\ScoreCanvas\__tests__\relayoutEffects.test.ts `
+  src\components\ScoreCanvas\instrumentNoteRangeHighlights.test.ts `
+  src\components\ScoreLoading\ScoreLoading.test.tsx `
+  src\__tests__\KeyboardRegistry.test.ts --maxWorkers=1
+```
+
+`pnpm test:rust` passed **2,206 tests**, with **9 ignored**. `pnpm lint:rust`,
+editor TypeScript checking, scoped ESLint, and the canonical
+`pnpm dev:stack wasm` build also passed. Browser UX checks confirmed immediate
+Start Center dismissal, the Rhapsody loading panel, and full-score/Piano view
+switching through loading completion.
+
+The final Node/direct-release-WASM performance batch passed **7 tests** and
+failed **3 unchanged timing gates**:
+
+```powershell
+pnpm --filter @viritura/editor exec vitest run `
+  src\__tests__\noteInput.perf.test.ts src\__tests__\pagedPatchFrame.perf.test.ts `
+  src\__tests__\noteInputClick.perf.test.ts src\__tests__\horizonVsPage.perf.test.ts `
+  --maxWorkers=1 --testTimeout=120000 --silent=false
+```
+
+The 21 MB Rhapsody serialize-plus-patch gate passed at **3.38 ms p50 /
+8.95 ms p95**, compared with a pre-fix warm run at **168.79 / 204.31 ms**.
+Intermediate post-fix runs varied, including **6.46 / 17.38 ms**, so the 16 ms
+ceiling was not met on every run. These are shared-host Node measurements, not
+a controlled hardware speedup or browser latency claim. Remaining failing
+gates measured Beethoven note layout at **106.56 ms p95** (80 ms budget),
+Beethoven click-layout at **210.9 ms p95** (180 ms), and Rhapsody paged patches
+at **1,621.97 ms p95** (500 ms). Retained patch transport remained correct;
+the full per-edit target is not yet achieved.
+
+For actual browser measurements, `pnpm dev:stack up editor-production` builds
+and serves production Vite assets with release WASM at the usual worktree route.
+Development editor UX checks and Vitest timings must not be presented as
+production end-to-end measurements. The preview uses the development API and
+does not permit the development WASM watcher.
+
+#### Production browser verification
+
+The opt-in preview built successfully in **31.61 seconds**. The browser served
+the minified `assets/index-B6AgfPFQ.js` entry rather than Vite's development
+client, with cross-origin isolation enabled and release WASM fingerprint
+`be1ccf5a13c6`.
+
+Measurements used the visible VS Code integrated browser (Electron 43,
+Chromium 150), Horizon mode, a **1251 x 768** viewport, and **1.5625 DPR**.
+Visibility stayed `visible` throughout the measured interactions. Earlier
+hidden-tab observations were discarded because background frame throttling
+distorts loading and painting times. The browser cache was warm; this was not
+a clean-cache download test or a controlled before/after comparison.
+
+- Opening Rhapsody from Start Center dismissed it and showed loading after
+  **19.97 ms**; loading retired after layout/paint completion at **6.62 seconds**.
+- Three full-score-to-Piano switches completed in **2.00, 1.38, and 1.47
+  seconds**. Three returns to full score took **3.21, 3.45, and 2.89 seconds**.
+  Loading appeared within **28-62 ms** of the native pointer event.
+- Ten trusted keyboard note-entry actions after two warmups measured
+  **1.54 seconds median**, ranging from **1.04 to 3.25 seconds**, from keydown
+  to the first completed layout paint. These entries were at the score's end
+  and included new-bar growth, not isolated existing-note pitch edits.
+  WASM/layout durations ranged from **0.87 to 2.80 seconds**; spatial-index
+  rebuilding took **40-116 ms**. The first entry, which appended a bar, took
+  **3.81 seconds** and was excluded from the warmed sample.
+
+These production observations confirm that substantial layout, structural
+update, and publication work remains despite the serialization improvement.
+They do not establish the project's per-edit target or 60 FPS.
+
 ### MNX v46 authored-system regression verification
 
 The current Beethoven fixture has 26 measures and 23 parts. Its authored

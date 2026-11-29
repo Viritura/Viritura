@@ -11,6 +11,7 @@
  */
 
 import type { Score, GlobalMeasure, PartMeasure, Part } from "@viritura/core";
+import { materializeGlobalFermatas, materializeGlobalFermataMeasure } from "@viritura/core";
 import { serializeMnx, serializeMnxSkeleton, serializeGlobalMeasureObj, serializePartMeasureObj } from "./serializer";
 
 /** Empty measures array token spliced during incremental assembly. */
@@ -63,6 +64,9 @@ export class DeltaSerializer {
   // serializeMnx() transform on every edit.
   private globalMeasureMnxCache: string[] = [];
   private partMeasureMnxCaches: string[][] = [];
+  // Fermata projection is export-only; WASM patches must keep the raw carriers.
+  private fermataSourceScore: Score | undefined;
+  private fermataMeasureMnxCaches: string[][] = [];
 
   // Structural reference caches
   private layoutsRef: unknown = undefined;
@@ -174,12 +178,14 @@ export class DeltaSerializer {
    * the expected number of measure-array slots (defensive; should never happen).
    */
   private assembleFullJson(score: Score): string {
-    if (score.global.measures.some((measure) => measure.fermatas?.length)) return JSON.stringify(serializeMnx(score));
+    const hasFermatas = score.global.measures.some((measure) => measure.fermatas?.length);
+    if (!hasFermatas) {
+      this.fermataSourceScore = undefined;
+      this.fermataMeasureMnxCaches = [];
+    }
+    const partCaches = hasFermatas ? this.materializedFermataCaches(score) : this.partMeasureMnxCaches;
     const skeleton = JSON.stringify(serializeMnxSkeleton(score));
-    const contents: string[] = [
-      this.globalMeasureMnxCache.join(","),
-      ...this.partMeasureMnxCaches.map((cache) => cache.join(",")),
-    ];
+    const contents: string[] = [this.globalMeasureMnxCache.join(","), ...partCaches.map((cache) => cache.join(","))];
 
     let out = "";
     let cursor = 0;
@@ -201,6 +207,53 @@ export class DeltaSerializer {
       return JSON.stringify(serializeMnx(score));
     }
     return out;
+  }
+
+  private materializedFermataCaches(score: Score): string[][] {
+    const previous = this.fermataSourceScore;
+    const changedMeasures: { partIndex: number; measureIndex: number }[] = [];
+    let rebuild =
+      !previous || previous.global.measures !== score.global.measures || previous.parts.length !== score.parts.length;
+    if (!rebuild && previous) {
+      for (let pi = 0; pi < score.parts.length; pi++) {
+        const measures = score.parts[pi]!.measures;
+        const oldMeasures = previous.parts[pi]!.measures;
+        if (measures.length !== oldMeasures.length) {
+          rebuild = true;
+          break;
+        }
+        for (let mi = 0; mi < measures.length; mi++) {
+          const measure = measures[mi]!;
+          const oldMeasure = oldMeasures[mi]!;
+          if (measure === oldMeasure) continue;
+          // Staff-meter changes can affect every downstream measure.
+          if (measure.staffMeters !== oldMeasure.staffMeters) rebuild = true;
+          changedMeasures.push({ partIndex: pi, measureIndex: mi });
+        }
+      }
+    }
+    if (rebuild) {
+      this.fermataMeasureMnxCaches = materializeGlobalFermatas(score).parts.map((part, pi) =>
+        part.measures.map((measure, mi) => this.materializedMeasureJson(measure, pi, mi)),
+      );
+    } else {
+      for (const { partIndex, measureIndex } of changedMeasures) {
+        const measure = materializeGlobalFermataMeasure(score, partIndex, measureIndex);
+        this.fermataMeasureMnxCaches[partIndex]![measureIndex] = this.materializedMeasureJson(
+          measure,
+          partIndex,
+          measureIndex,
+        );
+      }
+    }
+    this.fermataSourceScore = score;
+    return this.fermataMeasureMnxCaches;
+  }
+
+  private materializedMeasureJson(measure: PartMeasure, partIndex: number, measureIndex: number): string {
+    const json = JSON.stringify(serializePartMeasureObj(measure));
+    const raw = this.partMeasureMnxCaches[partIndex]![measureIndex]!;
+    return json === raw ? raw : json;
   }
 
   /**
@@ -416,6 +469,8 @@ export class DeltaSerializer {
    * Invalidate the entire cache (e.g. after loading a new score).
    */
   invalidate(): void {
+    this.fermataSourceScore = undefined;
+    this.fermataMeasureMnxCaches = [];
     this.globalMeasureCache = [];
     this.globalMeasureMnxCache = [];
     this.globalMeasureRefs = [];

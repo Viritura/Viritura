@@ -7,12 +7,13 @@
  * partMeasures }) directly from its per-measure caches.
  */
 
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { parseMnx } from "../mnx/parser";
-import { serializeMnx } from "../mnx/serializer";
+import { serializeMnx, serializePartMeasureObj } from "../mnx/serializer";
 import { DeltaSerializer } from "../mnx/deltaSerializer";
 import type { Score, NoteEvent } from "@viritura/core";
 import { setKeySignature } from "@viritura/core";
+import * as core from "@viritura/core";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { mnxFixtures, scoresDir } from "./mnxCorpus";
@@ -56,7 +57,125 @@ function recolorFirstNote(score: Score, partIndex: number, measureIndex: number,
   return { ...score, parts: newParts };
 }
 
+function fermataScore(): Score {
+  const score = parseMnx(JSON.parse(fs.readFileSync(path.join(scoresDir, "c-major-scale.mnx"), "utf-8")));
+  score.global.measures.forEach((measure, index) => {
+    measure.fermatas = [{ id: `fermata-${index}`, position: { fraction: [5, 8] }, multiplier: 2 }];
+  });
+  const firstEvent = score.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+  if (firstEvent.type !== "event") throw new Error("Expected the scale fixture to start with a note.");
+  firstEvent.fermata = { duration: "long", symbol: "square" };
+  score.parts.push({ ...structuredClone(score.parts[0]!), id: "second-part" });
+  return score;
+}
+
 describe("DeltaSerializer incremental assembly", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("projects only an edited measure for global fermatas and retains raw patch semantics", () => {
+    const source = fermataScore();
+    const before = structuredClone(source);
+    const delta = new DeltaSerializer();
+    expect(delta.serialize(source).json).toBe(JSON.stringify(serializeMnx(source)));
+    const project = vi.spyOn(core, "materializeGlobalFermataMeasure");
+    const edited = recolorFirstNote(source, 0, 1, "#123456");
+    const prepared = delta.prepare(edited);
+    const patch = JSON.parse(delta.buildPatch(prepared.changedGlobalMeasures, prepared.changedPartMeasures));
+
+    expect(delta.assemble(edited)).toBe(JSON.stringify(serializeMnx(edited)));
+    expect(project).toHaveBeenCalledTimes(1);
+    expect(project).toHaveBeenCalledWith(edited, 0, 1);
+    expect(patch.partMeasures["0"]["1"]).toEqual(serializePartMeasureObj(edited.parts[0]!.measures[1]!));
+    expect(source).toEqual(before);
+  });
+
+  it("rebuilds fermata projections when inherited staff meters or global time change", () => {
+    let score = fermataScore();
+    const delta = new DeltaSerializer();
+    delta.serialize(score);
+    const measure = {
+      ...score.parts[0]!.measures[0]!,
+      staffMeters: [{ staff: 1, meter: { count: 6, unit: 8 }, synchronization: "fitMeasure" as const }],
+    };
+    score = {
+      ...score,
+      parts: [{ ...score.parts[0]!, measures: [measure, ...score.parts[0]!.measures.slice(1)] }, score.parts[1]!],
+    };
+    expect(delta.serialize(score).json).toBe(JSON.stringify(serializeMnx(score)));
+    score = recolorFirstNote(score, 0, 1, "#abcdef");
+    expect(delta.serialize(score).json).toBe(JSON.stringify(serializeMnx(score)));
+    score = {
+      ...score,
+      global: {
+        ...score.global,
+        measures: [{ ...score.global.measures[0]!, time: { count: 3, unit: 4 } }, ...score.global.measures.slice(1)],
+      },
+    };
+    expect(delta.serialize(score).json).toBe(JSON.stringify(serializeMnx(score)));
+  });
+
+  it("reprojects changed tuplet and full-measure-rest carriers without modifying the score", () => {
+    let score = fermataScore();
+    const delta = new DeltaSerializer();
+    delta.serialize(score);
+    const measure = structuredClone(score.parts[0]!.measures[1]!);
+    const sequence = measure.sequences[0]!;
+    sequence.content = [
+      {
+        type: "tuplet",
+        inner: { duration: { base: "quarter" }, multiple: 3 },
+        outer: { duration: { base: "quarter" }, multiple: 2 },
+        content: sequence.content.slice(0, 3),
+      },
+      sequence.content[3]!,
+    ];
+    score = {
+      ...score,
+      parts: [{ ...score.parts[0]!, measures: [score.parts[0]!.measures[0]!, measure] }, score.parts[1]!],
+    };
+    expect(delta.serialize(score).json).toBe(JSON.stringify(serializeMnx(score)));
+
+    const restMeasure = {
+      ...measure,
+      sequences: [{ content: [], fullMeasure: { visualDuration: { base: "whole" as const } } }],
+    };
+    score = {
+      ...score,
+      parts: [{ ...score.parts[0]!, measures: [score.parts[0]!.measures[0]!, restMeasure] }, score.parts[1]!],
+    };
+    const before = structuredClone(score);
+    expect(delta.serialize(score).json).toBe(JSON.stringify(serializeMnx(score)));
+    expect(score).toEqual(before);
+  });
+
+  it("invalidates projections for fermata changes, removal, part reordering, and explicit reset", () => {
+    let score = fermataScore();
+    const delta = new DeltaSerializer();
+    delta.serialize(score);
+    score = {
+      ...score,
+      global: {
+        ...score.global,
+        measures: score.global.measures.map((measure) => ({
+          ...measure,
+          fermatas: [{ id: "replacement", position: { fraction: [0, 1] }, multiplier: 3 }],
+        })),
+      },
+    };
+    expect(delta.serialize(score).json).toBe(JSON.stringify(serializeMnx(score)));
+    score = recolorFirstNote(score, 0, 1, "#987654");
+    expect(delta.serialize(score).json).toBe(JSON.stringify(serializeMnx(score)));
+    score = { ...score, parts: [...score.parts].reverse() };
+    expect(delta.serialize(score).json).toBe(JSON.stringify(serializeMnx(score)));
+    score = {
+      ...score,
+      global: { ...score.global, measures: score.global.measures.map((measure) => ({ ...measure, fermatas: [] })) },
+    };
+    expect(delta.serialize(score).json).toBe(JSON.stringify(serializeMnx(score)));
+    delta.invalidate();
+    expect(delta.serialize(score).json).toBe(JSON.stringify(serializeMnx(score)));
+  });
+
   it("forces a relayout for house-style edits and removing bar-number overrides", () => {
     const source = parseMnx({
       mnx: { version: 1 },

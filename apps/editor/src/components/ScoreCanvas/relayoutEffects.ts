@@ -1,5 +1,6 @@
 import { markPerformance, measurePerformance } from "@viritura/renderer";
 import { useEffect } from "react";
+import { toast } from "sonner";
 import type { DisplayList, PatchInfo, PerfTracker, ScoreInfo, SpatialIndex } from "@viritura/renderer";
 import { buildEnrichedSpatialIndex } from "../../store/enrichSpatialIndex";
 import type { PageSetup, Score } from "@viritura/core";
@@ -230,6 +231,8 @@ interface ScoreViewRelayoutArgs {
   setContentSize: (size: { width: number; height: number }) => void;
   setDisplayListVersion: (updater: (version: number) => number) => void;
   onLayoutCommitted?: (key: string) => void;
+  blocking?: boolean;
+  onLayoutError?: (message: string) => void;
 }
 
 export function useScoreViewRelayout(args: ScoreViewRelayoutArgs): void {
@@ -282,40 +285,52 @@ export function useScoreViewRelayout(args: ScoreViewRelayoutArgs): void {
     }
 
     const relayoutToken = ++viewSwitchTokenRef.current;
-    void runBackgroundTask("Switching view…", () =>
-      tryRelayoutScoreView({
-        scoreIdx: selectedScoreIndex,
-        viewMode,
-        selectedPartIds,
-        expandedCondensingStaves,
-        score: docScoreRef.current,
-        engine: backend,
-        pageSetupRef,
-        pageSetupOverride,
-        sourcePartIndex,
-        useWrittenOverride,
-      }).then((precomputedDisplayList) =>
-        runSecondaryRelayout({
-          mnxJson,
-          selectedScoreIndex,
+    void runBackgroundTask(
+      "Switching score view",
+      () =>
+        tryRelayoutScoreView({
+          scoreIdx: selectedScoreIndex,
           viewMode,
-          computeDisplayList,
-          getScoreInfo: (json) => backend.getScoreInfo(json),
-          cachedScoreInfoRef,
-          displayListRef,
-          displayListVersionRef,
-          spatialIndexRef,
-          docScoreRef,
-          paintNowRef,
-          setContentSize,
-          setDisplayListVersion,
-          forceDirectPaint: true,
-          precomputedDisplayList,
-          isStale: () => viewSwitchTokenRef.current !== relayoutToken,
-          onLayoutCommitted: () => args.onLayoutCommitted?.(relayoutKey),
-        }),
-      ),
-    );
+          selectedPartIds,
+          expandedCondensingStaves,
+          score: docScoreRef.current,
+          engine: backend,
+          pageSetupRef,
+          pageSetupOverride,
+          sourcePartIndex,
+          useWrittenOverride,
+        })
+          .then((precomputedDisplayList) =>
+            runSecondaryRelayout({
+              mnxJson,
+              selectedScoreIndex,
+              viewMode,
+              computeDisplayList,
+              getScoreInfo: (json) => backend.getScoreInfo(json),
+              cachedScoreInfoRef,
+              displayListRef,
+              displayListVersionRef,
+              spatialIndexRef,
+              docScoreRef,
+              paintNowRef,
+              setContentSize,
+              setDisplayListVersion,
+              forceDirectPaint: true,
+              precomputedDisplayList,
+              isStale: () => viewSwitchTokenRef.current !== relayoutToken,
+              onLayoutCommitted: () => args.onLayoutCommitted?.(relayoutKey),
+            }),
+          )
+          .then(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))),
+      args.blocking ?? true,
+    ).catch((error: unknown) => {
+      if (viewSwitchTokenRef.current !== relayoutToken) return;
+      lastRelayoutKeyRef.current = "";
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("[Layout] Score view switch failed:", error);
+      toast.error("Could not switch score view", { description: message });
+      args.onLayoutError?.(message);
+    });
     lastRelayoutKeyRef.current = relayoutKey;
     lastRelayoutJsonRef.current = mnxJson;
   }, [
