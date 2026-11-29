@@ -624,6 +624,46 @@ fn test_adjacent_repeat_end_and_start_reserve_combined_barline_width() {
 }
 
 #[test]
+fn start_repeat_does_not_expand_the_preceding_measure() {
+    let json = r#"{
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"time": {"count": 4, "unit": 4}},
+            {"repeatStart": {}}
+        ]},
+        "parts": [{"measures": [
+            {"sequences": [{"content": [
+                {"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 4}}]}
+            ]}]},
+            {"sequences": [{"content": [
+                {"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "D", "octave": 4}}]}
+            ]}]}
+        ]}]
+    }"#;
+    let score = parse_mnx(json).unwrap();
+    let config = LayoutConfig::default();
+    let sp = config.sp;
+    let resolved = crate::layout::resolve::resolve_measures(&score, 0);
+    assert!(resolved[0].next_has_repeat_start);
+    assert_eq!(
+        measure_start_barline_kind(&resolved[1]),
+        BarlineKind::RepeatStart
+    );
+
+    let with_repeat =
+        crate::layout::measure::layout_measure(&resolved[0], sp, 0.0, &config, None, &[], 1.0);
+    let mut regular_boundary = resolved[0].clone();
+    regular_boundary.next_has_repeat_start = false;
+    let regular =
+        crate::layout::measure::layout_measure(&regular_boundary, sp, 0.0, &config, None, &[], 1.0);
+
+    assert!(
+        (with_repeat.width - regular.width).abs() < 1e-9,
+        "the repeat-start glyph is drawn after the boundary, so it must not widen the preceding measure"
+    );
+}
+
+#[test]
 fn test_final_barline_primitive_alignment() {
     // Final barline: thick bar right edge at x, thin line to the left.
     let sp = 12.0;

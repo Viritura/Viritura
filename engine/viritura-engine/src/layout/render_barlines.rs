@@ -267,14 +267,12 @@ fn trailing_boundary_kind(rm: &ResolvedMeasure) -> BarlineKind {
 /// Trailing ink reserved beyond a regular stroke. A barline whose strokes
 /// straddle its anchor (double, dotted) reserves only the ink before the
 /// anchor: ink after it is cleared by the following measure's prefix or the
-/// system-end courtesy suffix. Repeat signs retain their full glyph reservation.
+/// system-end courtesy suffix. A standalone repeat-start glyph is entirely to
+/// the right of its anchor, so it needs no trailing reserve.
 fn trailing_barline_ink_reserve(kind: &BarlineKind, config: &LayoutConfig, sp: f64) -> f64 {
     let regular = BarlineKind::Regular;
     let mut reserve = barline_ink_width(kind, config, sp) - barline_ink_width(&regular, config, sp);
-    if !matches!(
-        kind,
-        BarlineKind::RepeatStart | BarlineKind::RepeatEnd | BarlineKind::RepeatBoth
-    ) {
+    if !matches!(kind, BarlineKind::RepeatEnd | BarlineKind::RepeatBoth) {
         reserve -= (barline_right_extent(kind, config, sp)
             - barline_right_extent(&regular, config, sp))
         .max(0.0);
