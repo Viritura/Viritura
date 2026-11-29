@@ -73,7 +73,7 @@
 }
 
 .contentInner {
-  padding: var(--space-1) var(--space-2) var(--space-2);
+  padding: var(--space-1) var(--collapsible-content-inset, var(--space-2)) var(--space-2);
 }
 
 /* Radix exposes --radix-collapsible-content-height on the content

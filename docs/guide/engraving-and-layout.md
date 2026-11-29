@@ -8,7 +8,10 @@ fine placement.
 ## House style
 
 The **House Style** tab contains document-wide engraving controls. Its search box
-filters categories by name and related terms.
+filters categories by name and related terms. To return a category to Viritura's
+defaults, open the category's **⋯** menu and choose **Reset to defaults**.
+**Page Layout** and **Page Turns** resets affect only the profile you are
+editing; layouts keep their own custom settings.
 
 ### Time signatures
 
@@ -21,9 +24,9 @@ single-line percussion staves before settling on a score-wide treatment.
 
 ### Bar numbers
 
-Open **Bar Numbers** in House Style. Under **Apply to**, choose the house style
-for all layouts or the current layout for an exception. Start with **Classical**
-or **Film score**, then choose whether numbers appear at system starts, every
+Open **Bar Numbers** in House Style for settings shared by all layouts. For an
+exception, open **Bar numbers** on the Layout tab. Start with **Classical**
+or **Film**, then choose whether numbers appear at system starts, every
 bar, or not at all. You can also adjust placement, alignment, enclosure, font,
 and reserved space. Bar-number ranges for multi-measure rests remain centered on
 the rest. For an individual bar's numbering, use the measure number override in
@@ -70,8 +73,10 @@ label and reminder text for an individual change in Write; see
 
 ## Page setup
 
-Open the **Layouts** tab to edit the score or instrumental part selected in the header. Page
-setup includes:
+Open the **Layout** tab to edit the score or instrumental part selected in the
+header. Choose **Layout profile** to use Score, Part, or a named profile. This
+also determines whether the layout is treated as a score or part, and keeps its
+custom settings when you switch profiles. Open **Page layout** for:
 
 - paper size and orientation;
 - page margins;
@@ -82,19 +87,23 @@ Each score and instrumental part can carry its own page setup. A full score can
 therefore use larger paper and a smaller staff while part extracts use a
 page-turn-friendly format.
 
+For a part, open **Layout > Page turns > Page sequence > Title page** to let
+the planner decide whether to use a title page, or choose **Always** or
+**Never**. This affects the selected layout when page-turn optimization is on
+and no system or page breaks are manually set.
+
 ### Hide empty staves
 
-In **Layouts**, use **Auto-hide empty staves** to select instruments whose
+In **Layout**, use **Auto-hide empty staves** to select instruments whose
 rest-only systems should be hidden in the current score or part. Music or
 markings on any staff keep the whole instrument visible, and at least one
 instrument remains visible. Shared staves hide only when all their instruments
 are selected and empty.
 
 Choose **Show all staves on the first system** to keep the opening complete.
-Click a hidden staff's rail to keep it visible on that system. Where available,
-**Apply to all score views** or **Apply to all part views** copies the policy
-to the other views of that kind. Automatic hiding applies in page views; manual
-staff hiding takes precedence.
+Click a hidden staff's rail to keep it visible on that system. These choices
+apply only to the current score or instrumental part. Automatic hiding applies
+in page views; manual staff hiding takes precedence.
 
 ## Systems and page flow
 
@@ -111,9 +120,10 @@ rehearsal structure, or page turns.
 
 ## Slurs and other curves
 
-Select a slur to expose its engraving properties. You can adjust direction and
-fine geometry while the engine continues to avoid notes, stems, articulations,
-and other obstacles.
+Select a slur to expose its engraving properties. In Engrave, they appear in
+the **Selection** tab of the side panel, alongside the properties of rests,
+text, and frames. You can adjust direction and fine geometry while the engine
+continues to avoid notes, stems, articulations, and other obstacles.
 
 Prefer the automatic shape first. Manual control points are best reserved for
 musically important exceptions that cannot be expressed through direction or

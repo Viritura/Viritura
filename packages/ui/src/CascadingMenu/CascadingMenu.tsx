@@ -1,5 +1,5 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Ellipsis } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Button } from "../Button/Button";
 import type { CascadingMenuItem, CascadingMenuProps } from "./types";
@@ -50,6 +50,7 @@ export function CascadingMenu({
   className,
   triggerFullWidth = true,
   triggerSize,
+  triggerVariant = "dropdown",
 }: CascadingMenuProps) {
   // When rendered inside a modal Radix Dialog, `react-remove-scroll` blocks
   // wheel events over content portaled to `document.body`. Portaling the menu
@@ -64,7 +65,9 @@ export function CascadingMenu({
     }
   }, []);
 
-  const triggerClass = [styles.trigger, triggerFullWidth ? styles.triggerFull : "", className ?? ""]
+  const overflow = triggerVariant === "overflow";
+  const fullWidth = !overflow && triggerFullWidth;
+  const triggerClass = [overflow ? "" : styles.trigger, fullWidth ? styles.triggerFull : "", className ?? ""]
     .filter(Boolean)
     .join(" ");
 
@@ -76,18 +79,26 @@ export function CascadingMenu({
           ariaLabel={ariaLabel}
           tooltip={tooltip}
           className={triggerClass}
-          fullWidth={triggerFullWidth}
+          fullWidth={fullWidth}
           size={triggerSize}
+          shape={overflow ? "icon" : "pill"}
+          variant={overflow ? "ghost" : "default"}
         >
-          <span className={styles.triggerLabel}>{label}</span>
-          <ChevronDown className={styles.triggerIcon} size={14} aria-hidden="true" />
+          {overflow ? (
+            <Ellipsis size={14} aria-hidden="true" />
+          ) : (
+            <>
+              <span className={styles.triggerLabel}>{label}</span>
+              <ChevronDown className={styles.triggerIcon} size={14} aria-hidden="true" />
+            </>
+          )}
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal container={container ?? undefined}>
         <DropdownMenu.Content
           className={styles.content}
           side="bottom"
-          align="start"
+          align={overflow ? "end" : "start"}
           sideOffset={4}
           collisionPadding={8}
           collisionBoundary={container ?? undefined}

@@ -17,10 +17,9 @@ import {
 } from "./styles";
 
 /**
- * Right-panel inspector for the currently selected slur. Rendered inside the
- * same `ViewLayout.rightPanel` slot the editor uses for `NotationInspector`,
- * and styled with the same glass-panel chrome (`<aside>` + `<fieldset>`
- * sections) for visual consistency with Write mode's inspector.
+ * Engrave Selection-tab inspector for the currently selected slur. Rendered in
+ * place of `NotationInspector` with the same panel chrome, because Engrave
+ * keeps slur selection outside the shared selection store.
  *
  * Shows the four bezier handle deltas (`p0`–`p3`) as editable sp values.
  * Editing a value replaces the entire shape (i.e. is not additive with prior
@@ -40,10 +39,8 @@ export function SlurPropertiesPanel({
   onReset: () => void;
   onDeselect: () => void;
 }) {
-  // Empty state — panel is still mounted (and the right column still occupies
-  // its width when expanded) but reads as inert. In practice the auto-collapse
-  // hook keeps it hidden whenever this branch fires; we just render something
-  // sensible so the panel never flashes blank during the collapse animation.
+  // Empty state. The Selection tab only renders this panel while a slur is
+  // selected; this keeps an unexpected null shape from rendering blank.
   if (!slurElementId || shape === null) {
     return (
       <aside style={panelOuterStyle} data-testid="slur-properties-panel">

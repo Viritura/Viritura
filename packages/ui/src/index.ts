@@ -26,9 +26,11 @@ export { LongPressButton, type LongPressButtonProps, type LongPressOption } from
 export {
   Panel,
   PanelFooter,
+  PanelScrollArea,
   usePanelState,
   type PanelFooterProps,
   type PanelProps,
+  type PanelScrollAreaProps,
   type PanelSide,
   type PanelState,
   type PanelStateOptions,

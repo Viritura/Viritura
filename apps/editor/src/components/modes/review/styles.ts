@@ -124,11 +124,7 @@ export const comparisonAfterBadgeStyle: CSSProperties = {
 
 export const tabPaneStyle: CSSProperties = {
   display: "flex",
-  flex: 1,
-  minHeight: 0,
   flexDirection: "column",
-  overflowY: "auto",
-  overflowX: "hidden",
 };
 
 export const changeSummaryCardStyle: CSSProperties = {

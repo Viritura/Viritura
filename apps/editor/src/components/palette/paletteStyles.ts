@@ -15,21 +15,10 @@ export const panelStyle: CSSProperties = {
   fontSize: "12px",
 };
 
-export const panelScrollStyle: CSSProperties = {
-  flex: 1,
-  overflowY: "auto",
-  overflowX: "hidden",
-};
-
 export const gridStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fill, minmax(48px, 1fr))",
-  gap: "7px",
-};
-
-export const wideGridStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fill, minmax(48px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fill, 48px)",
+  justifyContent: "space-between",
   gap: "7px",
 };
 

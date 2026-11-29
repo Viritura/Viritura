@@ -13,7 +13,6 @@ export interface TextStyleRowProps {
   expanded: boolean;
   onToggle: () => void;
   onChange: <F extends StyleField>(field: F, value: ResolvedTextStyle[F]) => void;
-  onReset: () => void;
 }
 
 /**
@@ -25,16 +24,7 @@ export interface TextStyleRowProps {
  * expands its formatting controls in place; a nested dialog would be the
  * obvious alternative but the House Style panel already provides the editing context.
  */
-export function TextStyleRow({
-  role,
-  style,
-  overridden,
-  changed,
-  expanded,
-  onToggle,
-  onChange,
-  onReset,
-}: TextStyleRowProps) {
+export function TextStyleRow({ role, style, overridden, changed, expanded, onToggle, onChange }: TextStyleRowProps) {
   const label = roleLabel(role);
   const panelId = `text-style-${role}`;
   const previewStyle = previewStyleFor(style);
@@ -76,8 +66,6 @@ export function TextStyleRow({
             style={style}
             changed={changed}
             onChange={onChange}
-            onReset={onReset}
-            canReset={overridden}
             fixedAlignment={role === "rehearsalMark"}
           />
         </div>

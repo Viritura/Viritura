@@ -2,7 +2,8 @@ import { useEffect, type ReactNode } from "react";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PART_PAGE_SETUP, resolveScorePageSetup, type Score } from "@viritura/core";
+import { resolveScorePageSetup, type Score } from "@viritura/core";
+import { parseMnx } from "@viritura/format";
 import { TooltipPrimitives } from "@viritura/ui";
 import { EngraveLeftPanel } from "../components/modes/engrave/EngraveLeftPanel";
 import { PageSetupDialog } from "../components/PageSetupDialog";
@@ -12,15 +13,14 @@ import { getGlobalPerfTracker } from "@viritura/renderer";
 import { useDocumentStoreApi } from "../store/DocumentContext";
 import type { DocumentStore } from "../store/documentStore";
 import { AutoHideEmptyStavesControl } from "../components/modes/engrave/EngraveLeftPanel/AutoHideEmptyStavesControl";
-import { useAutoHideEmptyParts, useEngraveContextRefs, usePageSetupEditor } from "../components/modes/engrave/hooks";
-import { PageDefaultsPanel, ProjectPageSetup, usePageDefaultsStore } from "../pageSetup";
+import { useAutoHideEmptyParts, useEngraveContextRefs } from "../components/modes/engrave/hooks";
+import { useStyleEditorStore } from "../components/modes/engrave/StyleEditor";
 
 afterEach(() => {
   getGlobalPerfTracker().fastLayoutCallback = null;
   cleanup();
   resetSelectionStore();
-  usePageDefaultsStore.setState({ defaults: {} });
-  window.localStorage.removeItem("viritura.pageSetupDefaults");
+  useStyleEditorStore.getState().openLayout();
 });
 
 const SCORE: Score = {
@@ -59,10 +59,10 @@ const SCORE: Score = {
   ],
 };
 
-function WithScore({ children }: { readonly children: ReactNode }) {
+function WithScore({ children, score = SCORE }: { readonly children: ReactNode; readonly score?: Score }) {
   const loadScore = useDocumentStore((state) => state.loadScore);
   const loaded = useDocumentStore((state) => state.score !== null);
-  useEffect(() => loadScore(SCORE, "engrave-tabs-test.mnx"), [loadScore]);
+  useEffect(() => loadScore(score, "engrave-tabs-test.mnx"), [loadScore, score]);
   return loaded ? children : null;
 }
 
@@ -76,25 +76,43 @@ function LiveAutoHideControl({ scoreIndex, onStore }: { scoreIndex: number; onSt
   return score ? <AutoHideEmptyStavesControl score={score} scoreIndex={scoreIndex} onChange={onChange} /> : null;
 }
 
-function LiveProjectPages({ onStore }: { onStore: (store: DocumentStore) => void }) {
+function LivePanel({ onStore }: { onStore: (store: DocumentStore) => void }) {
   const store = useDocumentStoreApi();
-  const score = useDocumentStore((state) => state.score);
-  const updateScore = useDocumentStore((state) => state.updateScore);
-  const refs = useEngraveContextRefs(score, 0, updateScore);
-  const { handleApplyPageSetup, handleResetPageSetup } = usePageSetupEditor(refs);
+  const score = useDocumentStore((state) => state.workingScore ?? state.score);
   useEffect(() => onStore(store), [onStore, store]);
-  return score ? (
-    <ProjectPageSetup
+  return (
+    <EngraveLeftPanel
       score={score}
-      scoreIndex={0}
-      preamble={null}
-      onApply={handleApplyPageSetup}
-      onReset={handleResetPageSetup}
+      activeScoreIndex={0}
+      onInstrumentNameDisplayChange={vi.fn()}
+      onAutoHideEmptyPartsChange={vi.fn()}
+      selectedBreakKind={null}
+      hasLayoutOverrides={false}
+      onRemoveSelectedBreak={vi.fn()}
+      onResetAll={vi.fn()}
     />
-  ) : null;
+  );
 }
 
-function renderPanel(onApplyPageSetup = vi.fn(), onResetPageSetup = vi.fn(), onInstrumentNameDisplayChange = vi.fn()) {
+function renderLivePanel(score: Score = SCORE) {
+  const handle: { store?: DocumentStore } = {};
+  render(
+    <TooltipPrimitives.Provider delayDuration={0}>
+      <DocumentProvider>
+        <WithScore score={score}>
+          <LivePanel
+            onStore={(value) => {
+              handle.store = value;
+            }}
+          />
+        </WithScore>
+      </DocumentProvider>
+    </TooltipPrimitives.Provider>,
+  );
+  return handle;
+}
+
+function renderPanel(onInstrumentNameDisplayChange = vi.fn()) {
   const onRemoveSelectedBreak = vi.fn();
   const onResetAll = vi.fn();
   const onAutoHideEmptyPartsChange = vi.fn();
@@ -106,8 +124,6 @@ function renderPanel(onApplyPageSetup = vi.fn(), onResetPageSetup = vi.fn(), onI
             <EngraveLeftPanel
               score={SCORE}
               activeScoreIndex={0}
-              onApplyPageSetup={onApplyPageSetup}
-              onResetPageSetup={onResetPageSetup}
               onInstrumentNameDisplayChange={onInstrumentNameDisplayChange}
               onAutoHideEmptyPartsChange={onAutoHideEmptyPartsChange}
               selectedBreakKind="page"
@@ -120,8 +136,6 @@ function renderPanel(onApplyPageSetup = vi.fn(), onResetPageSetup = vi.fn(), onI
         </DocumentProvider>
       </TooltipPrimitives.Provider>,
     ),
-    onApplyPageSetup,
-    onResetPageSetup,
     onInstrumentNameDisplayChange,
     onAutoHideEmptyPartsChange,
     onRemoveSelectedBreak,
@@ -130,99 +144,180 @@ function renderPanel(onApplyPageSetup = vi.fn(), onResetPageSetup = vi.fn(), onI
 }
 
 describe("EngraveLeftPanel", () => {
-  it("keeps batch defaults when a current-layout edit and reset happen during pending layout", async () => {
+  it("chooses score and part profiles together while preserving layout overrides", async () => {
     const user = userEvent.setup();
-    let store: DocumentStore | undefined;
-    render(
-      <DocumentProvider>
-        <WithScore>
-          <LiveProjectPages
-            onStore={(value) => {
-              store = value;
-            }}
-          />
-        </WithScore>
-      </DocumentProvider>,
-    );
-    const completions: Array<() => void> = [];
-    getGlobalPerfTracker().fastLayoutCallback = () => new Promise<void>((resolve) => completions.push(resolve));
-    await user.click(await screen.findByRole("combobox", { name: "Page setup for" }));
-    await user.click(await screen.findByRole("option", { name: "Project score defaults" }));
-    await user.click(screen.getByRole("combobox", { name: "Preset", exact: true }));
-    await user.click(await screen.findByRole("option", { name: "Letter" }));
-    await user.click(screen.getByRole("button", { name: "Apply to all scores" }));
-    expect(store?.getState().score?.pageSetupDefaults).toBeUndefined();
-    await user.click(screen.getByRole("combobox", { name: "Page setup for" }));
-    await user.click(await screen.findByRole("option", { name: "Full Score" }));
-    await user.click(screen.getByRole("button", { name: "Apply", exact: true }));
-    expect(store?.getState().workingScore?.pageSetupDefaults?.score?.width).toBe(215.9);
-    await user.click(screen.getByRole("button", { name: "Reset to document default" }));
-    expect(store?.getState().workingScore?.scores?.[0]?.pageSetup).toBeUndefined();
-    expect((screen.getByRole("textbox", { name: "Width (mm)" }) as HTMLInputElement).value).toBe("215.9");
-    await act(async () => completions.shift()?.());
-    await act(async () => completions.shift()?.());
-    expect(store?.getState().score?.pageSetupDefaults?.score?.width).toBe(215.9);
+    const score = structuredClone(SCORE);
+    score.layoutProfiles = [
+      { id: "default-part", name: "Study", role: "score", pageSetup: { margins: { top: 21 } } },
+      { id: "large-print", name: "Large print", role: "part", pageSetup: { margins: { top: 42 } } },
+    ];
+    score.scores![0]!.pageSetup = {
+      ...score.scores![0]!.pageSetup,
+      pageTurns: { enabled: true, comfortableSecs: 9 },
+    };
+    score.scores![0]!.barNumbers = { frequency: "everyBar" };
+    const handle = renderLivePanel(score);
+    const picker = await screen.findByRole("combobox", { name: "Layout profile" });
+    const original = structuredClone(handle.store!.getState().workingScore!.scores!);
+    expect(screen.queryByRole("combobox", { name: "Layout type" })).toBeNull();
+    expect(picker.textContent).toContain("Score");
+
+    await user.click(picker);
+    await user.click(await screen.findByRole("option", { name: "Study (scores)" }));
+    let updated = handle.store!.getState().workingScore!;
+    expect(updated.scores![0]!.layoutProfile).toBe("default-part");
+    expect(updated.scores![0]!.pageSetupRole).toBeUndefined();
+    expect(resolveScorePageSetup(updated, 0).margins.top).toBe(21);
+
+    await user.click(picker);
+    await user.click(await screen.findByRole("option", { name: "Large print (parts)" }));
+    updated = handle.store!.getState().workingScore!;
+    expect(updated.scores![0]).toMatchObject({ pageSetupRole: "part", layoutProfile: "large-print" });
+    expect(updated.scores![0]!.pageSetup).toEqual(original[0]!.pageSetup);
+    expect(updated.scores![0]!.barNumbers).toEqual(original[0]!.barNumbers);
+    expect(updated.scores![0]!.textFrames).toEqual(original[0]!.textFrames);
+    expect(updated.scores![1]).toEqual(original[1]);
+    expect(resolveScorePageSetup(updated, 0).margins.top).toBe(42);
+    const reopened = parseMnx(JSON.parse(handle.store!.getState().mnxJson));
+    expect(reopened.scores![0]).toMatchObject({
+      pageSetupRole: "part",
+      layoutProfile: "large-print",
+      pageSetup: original[0]!.pageSetup,
+      barNumbers: original[0]!.barNumbers,
+    });
+    expect(resolveScorePageSetup(reopened, 0).margins.top).toBe(42);
+
+    await user.click(picker);
+    await user.click(await screen.findByRole("option", { name: "Part", exact: true }));
+    updated = handle.store!.getState().workingScore!;
+    expect(updated.scores![0]!.pageSetupRole).toBe("part");
+    expect(updated.scores![0]!.layoutProfile).toBeUndefined();
+
+    await user.click(picker);
+    await user.click(await screen.findByRole("option", { name: "Score", exact: true }));
+    updated = handle.store!.getState().workingScore!;
+    expect(updated.scores![0]!.pageSetupRole).toBe("score");
+    expect(updated.scores![0]!.layoutProfile).toBeUndefined();
+    expect(updated.scores![0]!.pageSetup).toEqual(original[0]!.pageSetup);
   });
 
-  it("edits project defaults, preserves custom layouts, and explicitly replaces and resets overrides", async () => {
+  it("starts layout categories collapsed and opens them independently", async () => {
     const user = userEvent.setup();
-    let store: DocumentStore | undefined;
-    render(
-      <DocumentProvider>
-        <WithScore>
-          <LiveProjectPages
-            onStore={(value) => {
-              store = value;
-            }}
-          />
-        </WithScore>
-      </DocumentProvider>,
-    );
-    await user.click(await screen.findByRole("combobox", { name: "Page setup for" }));
-    await user.click(await screen.findByRole("option", { name: "Project score defaults" }));
-    await user.click(screen.getByRole("combobox", { name: "Preset", exact: true }));
-    await user.click(await screen.findByRole("option", { name: "Letter" }));
-    await user.click(screen.getByRole("button", { name: "Apply to all scores" }));
-    expect(store?.getState().workingScore?.pageSetupDefaults?.score?.width).toBe(215.9);
-    expect(store?.getState().workingScore?.scores?.[0]?.pageSetup?.width).toBe(297);
-    expect(resolveScorePageSetup(store!.getState().workingScore, 1)).toEqual(DEFAULT_PART_PAGE_SETUP);
+    renderPanel();
+    const panelElement = await screen.findByTestId("layout-style-panel");
+    const panel = within(panelElement);
+    const categories = ["Bar numbers", "Page layout", "Page turns", "Systems and breaks"];
+    expect(
+      panel
+        .getAllByRole("button", { expanded: false })
+        .filter((button) => !button.hasAttribute("aria-haspopup"))
+        .map((button) => button.textContent?.trim()),
+    ).toEqual(categories);
 
-    await user.click(screen.getByRole("checkbox", { name: "Replace custom layouts" }));
-    await user.click(screen.getByRole("button", { name: "Apply to all scores" }));
-    expect(store?.getState().workingScore?.scores?.[0]?.pageSetup).toBeUndefined();
+    for (const name of categories) {
+      expect(panel.getByRole("button", { name, exact: true }).getAttribute("aria-expanded")).toBe("false");
+    }
+    expect(panel.queryByRole("combobox", { name: "Page size" })).toBeNull();
+    expect(panel.queryByText("Page break after measure 12.")).toBeNull();
 
-    await user.click(screen.getByRole("combobox", { name: "Page setup for" }));
-    await user.click(await screen.findByRole("option", { name: "Full Score" }));
-    await user.click(screen.getByRole("combobox", { name: "Preset", exact: true }));
-    await user.click(await screen.findByRole("option", { name: "A3" }));
-    await user.click(screen.getByRole("button", { name: "Apply", exact: true }));
-    expect(store?.getState().workingScore?.scores?.[0]?.pageSetup?.width).toBe(297);
-    await user.click(screen.getByRole("button", { name: "Reset to document default" }));
-    expect(store?.getState().workingScore?.scores?.[0]?.pageSetup).toBeUndefined();
-    expect((screen.getByRole("textbox", { name: "Width (mm)" }) as HTMLInputElement).value).toBe("215.9");
-    expect(store?.getState().workingScore?.scores?.[0]?.textFrames).toEqual(SCORE.scores?.[0]?.textFrames);
+    await user.click(panel.getByRole("button", { name: "Page layout", exact: true }));
+    expect(panel.getByRole("combobox", { name: "Page size" })).toBeTruthy();
+    await user.click(panel.getByRole("button", { name: "Systems and breaks" }));
+    expect(panel.getByText("Page break after measure 12.")).toBeTruthy();
+    await user.click(panel.getByRole("button", { name: "Page layout", exact: true }));
+    expect(panel.getByRole("button", { name: "Page layout", exact: true }).getAttribute("aria-expanded")).toBe("false");
+    expect(panel.getByRole("button", { name: "Systems and breaks" }).getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("saves score and part user defaults independently and restores the correct part defaults", async () => {
+  it("stores a sparse layout override and resets it to the inherited value", async () => {
     const user = userEvent.setup();
-    render(<PageDefaultsPanel />);
-    await user.click(screen.getByRole("combobox", { name: "Preset", exact: true }));
-    await user.click(await screen.findByRole("option", { name: "9×12 Arch" }));
-    await user.click(screen.getByRole("button", { name: "Save defaults" }));
-    await user.click(screen.getByRole("combobox", { name: "Page defaults for" }));
-    await user.click(await screen.findByRole("option", { name: "Parts" }));
-    await user.click(screen.getByRole("combobox", { name: "Preset", exact: true }));
-    await user.click(await screen.findByRole("option", { name: "Letter" }));
-    await user.click(screen.getByRole("button", { name: "Save defaults" }));
-    expect(usePageDefaultsStore.getState().defaults.score?.width).toBe(228.6);
-    expect(usePageDefaultsStore.getState().defaults.part?.width).toBe(215.9);
-    expect(JSON.parse(window.localStorage.getItem("viritura.pageSetupDefaults") ?? "{}")).toEqual(
-      usePageDefaultsStore.getState().defaults,
-    );
-    await user.click(screen.getByRole("button", { name: "Reset to app default" }));
-    expect(usePageDefaultsStore.getState().defaults.part).toBeUndefined();
-    expect(usePageDefaultsStore.getState().defaults.score?.width).toBe(228.6);
-    expect(screen.getByRole("combobox", { name: "Rastral" }).textContent).toContain("6.5mm");
+    const handle = renderLivePanel();
+    await user.click(await screen.findByRole("button", { name: "Page layout", exact: true }));
+    await user.click(await screen.findByRole("combobox", { name: "Staff size" }));
+    await user.click(await screen.findByRole("option", { name: "Rastral 0 — 8.0mm" }));
+    expect(handle.store?.getState().workingScore?.scores?.[0]?.pageSetup).toEqual({
+      width: 297,
+      height: 420,
+      spatiumMm: 2,
+    });
+
+    await user.click(screen.getByRole("button", { name: "Staff size actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Reset to Rastral/ }));
+    expect(handle.store?.getState().workingScore?.scores?.[0]?.pageSetup).toEqual({ width: 297, height: 420 });
+    expect(handle.store?.getState().workingScore?.scores?.[0]?.textFrames).toEqual(SCORE.scores?.[0]?.textFrames);
+  });
+
+  it("edits custom page dimensions and precise staff size", async () => {
+    const user = userEvent.setup();
+    const handle = renderLivePanel();
+    await user.click(await screen.findByRole("button", { name: "Page layout", exact: true }));
+    await user.click(screen.getByRole("combobox", { name: "Page size" }));
+    await user.click(screen.getByRole("option", { name: "Custom" }));
+    const width = screen.getByRole("textbox", { name: "Width" });
+    await user.clear(width);
+    await user.type(width, "250");
+    await user.tab();
+    expect(handle.store?.getState().workingScore?.scores?.[0]?.pageSetup?.width).toBe(250);
+
+    const spatium = screen.getByRole("spinbutton", { name: "Spatium (mm)" });
+    await user.clear(spatium);
+    await user.type(spatium, "1.337");
+    await user.tab();
+    expect(handle.store?.getState().workingScore?.scores?.[0]?.pageSetup?.spatiumMm).toBe(1.337);
+    expect(screen.getByRole("combobox", { name: "Staff size" }).textContent).toContain("Custom");
+  });
+
+  it("edits the house style without showing layout pills and keeps overrides reviewable", async () => {
+    const user = userEvent.setup();
+    const handle = renderLivePanel();
+    await user.click(await screen.findByRole("tab", { name: "House style" }));
+    expect(screen.getByTestId("house-style-mode")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Layout" })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Page Layout", exact: true }));
+    await user.click(screen.getByRole("combobox", { name: "Staff size" }));
+    await user.click(await screen.findByRole("option", { name: "Rastral 0 — 8.0mm" }));
+    expect(handle.store?.getState().workingScore?.pageSetupDefaults?.score).toEqual({ spatiumMm: 2 });
+    expect(handle.store?.getState().workingScore?.scores?.[0]?.pageSetup?.spatiumMm).toBe(1.25);
+
+    expect(screen.queryByText("Custom in")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Full Score custom setting" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Staff size actions" }));
+    expect(screen.getByRole("menuitem", { name: "Clear 1 custom layout setting" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("tab", { name: "Layout" }));
+    await user.click(screen.getByRole("button", { name: "Review" }));
+    const review = screen.getByRole("dialog", { name: "Custom layout settings" });
+    expect(within(review).getByText("Full Score")).toBeTruthy();
+    expect(within(review).getByText(/Staff size/)).toBeTruthy();
+    await user.click(within(review).getByRole("button", { name: "Open" }));
+    expect(useStyleEditorStore.getState().tab).toBe("layout");
+    expect(await screen.findByTestId("layout-style-panel")).toBeTruthy();
+  });
+
+  it("only shows house style actions for named profiles", async () => {
+    const user = userEvent.setup();
+    renderLivePanel();
+    await user.click(await screen.findByRole("tab", { name: "House style" }));
+    expect(screen.getByRole("button", { name: "Presets" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "More house style actions" })).toBeNull();
+
+    await user.click(screen.getByRole("combobox", { name: "Editing profile" }));
+    await user.click(await screen.findByRole("option", { name: "Part", exact: true }));
+    expect(screen.queryByRole("button", { name: "More house style actions" })).toBeNull();
+
+    await user.click(screen.getByRole("combobox", { name: "Editing profile" }));
+    await user.click(await screen.findByRole("option", { name: "New profile" }));
+    await user.type(await screen.findByRole("textbox", { name: "Name" }), "Large print");
+    await user.click(screen.getByRole("button", { name: "Create profile" }));
+    await user.click(await screen.findByRole("button", { name: "More house style actions" }));
+    expect(screen.getByRole("menuitem", { name: "Rename Large print profile" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Delete Large print profile" })).toBeTruthy();
+
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("combobox", { name: "Editing profile" }));
+    await user.click(await screen.findByRole("option", { name: "Score", exact: true }));
+    expect(screen.queryByRole("button", { name: "More house style actions" })).toBeNull();
   });
 
   it("updates and coalesces rapid checkbox toggles before a pending layout finishes", async () => {
@@ -301,12 +396,27 @@ describe("EngraveLeftPanel", () => {
   it("lets the active score opt individual instruments into empty-staff hiding", async () => {
     const user = userEvent.setup();
     const { onAutoHideEmptyPartsChange } = renderPanel();
-    await user.click(await screen.findByRole("tab", { name: "Layouts" }));
+    await user.click(await screen.findByRole("tab", { name: "Layout" }));
+    await user.click(screen.getByRole("button", { name: "Systems and breaks" }));
     await user.click(screen.getByRole("checkbox", { name: "Auto-hide empty staves: Oboe" }));
     expect(onAutoHideEmptyPartsChange).toHaveBeenCalledWith({ kind: "parts", partIds: ["p2"] });
     expect((screen.getByRole("checkbox", { name: "Auto-hide empty staves: Flute" }) as HTMLInputElement).checked).toBe(
       false,
     );
+  });
+
+  it.each([0, 1])("does not offer bulk auto-hide actions with multiple same-role views (view %i)", (scoreIndex) => {
+    const score: Score = {
+      ...SCORE,
+      scores: [...SCORE.scores!, { ...SCORE.scores![scoreIndex]!, name: "Another view" }],
+    };
+    render(
+      <DocumentProvider>
+        <AutoHideEmptyStavesControl score={score} scoreIndex={scoreIndex} onChange={vi.fn()} />
+      </DocumentProvider>,
+    );
+    expect(screen.getByRole("checkbox", { name: "Show all staves on the first system" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Apply to all/ })).toBeNull();
   });
 
   it("states the view scope and stores the first-system choice on the active view", async () => {
@@ -333,54 +443,85 @@ describe("EngraveLeftPanel", () => {
 
   it("opens existing frame properties on canvas selection without a Text tab or creation actions", async () => {
     renderPanel();
-    await screen.findByRole("tab", { name: "Properties" });
+    await screen.findByRole("tab", { name: "Selection" });
     expect(screen.queryByRole("tab", { name: "Text" })).toBeNull();
     act(() => {
       useSelectionStore.setState({ selection: { kind: "single", elementId: "text-frame/title" } });
     });
-    expect(screen.getByRole("tab", { name: "Properties" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Selection" }).getAttribute("aria-selected")).toBe("true");
     expect((await screen.findByRole("textbox", { name: "Text", exact: true })).textContent).toBe("Program note");
     expect(screen.queryByRole("button", { name: /Add .*frame/ })).toBeNull();
   });
-  it("switches between House Style and Layouts", async () => {
+  it("honors an explicit request for Layout with a selection and still follows later selections", async () => {
+    renderPanel();
+    await screen.findByRole("tab", { name: "Layout" });
+    act(() => useSelectionStore.setState({ selection: { kind: "single", elementId: "text-frame/title" } }));
+    expect(screen.getByRole("tab", { name: "Selection" }).getAttribute("aria-selected")).toBe("true");
+    act(() => useStyleEditorStore.getState().openLayout());
+    expect(screen.getByRole("tab", { name: "Layout" }).getAttribute("aria-selected")).toBe("true");
+    act(() => useSelectionStore.setState({ selection: { kind: "single", elementId: "another" } }));
+    expect(screen.getByRole("tab", { name: "Selection" }).getAttribute("aria-selected")).toBe("true");
+  });
+  it("stays on House style when a frame is selected on the canvas", async () => {
+    const user = userEvent.setup();
+    renderLivePanel();
+    await user.click(await screen.findByRole("tab", { name: "House style" }));
+    act(() => {
+      useSelectionStore.setState({ selection: { kind: "single", elementId: "text-frame/title" } });
+    });
+    expect(screen.getByRole("tab", { name: "House style" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("house-style-mode")).toBeTruthy();
+  });
+  it("offers selection properties as a left-panel tab", async () => {
     const user = userEvent.setup();
     renderPanel();
 
-    expect(await screen.findByLabelText("Search house style")).toBeTruthy();
-    await user.click(screen.getByRole("tab", { name: "Layouts" }));
-
-    expect(screen.getByText("Instrument Labels")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Apply" })).toBeTruthy();
+    const selectionTab = await screen.findByRole("tab", { name: "Selection" });
+    await user.click(selectionTab);
+    expect(selectionTab.getAttribute("aria-selected")).toBe("true");
   });
 
-  it("offers notation properties as a left-panel tab", async () => {
+  it("shows a selected slur in the Selection tab until another tab is chosen", async () => {
     const user = userEvent.setup();
-    renderPanel();
-
-    const propertiesTab = await screen.findByRole("tab", { name: "Properties" });
-    await user.click(propertiesTab);
-    expect(propertiesTab.getAttribute("aria-selected")).toBe("true");
-  });
-
-  it("edits page setup for the globally active score in place", async () => {
-    const user = userEvent.setup();
-    const { onApplyPageSetup } = renderPanel();
-
-    await user.click(await screen.findByRole("tab", { name: "Layouts" }));
-    await user.click(screen.getByRole("button", { name: "Apply" }));
-
-    expect(onApplyPageSetup).toHaveBeenCalledWith(
-      expect.objectContaining({ width: 297, height: 420, spatiumMm: 1.25 }),
+    const panel = (slurId: string | null) => (
+      <TooltipPrimitives.Provider delayDuration={0}>
+        <DocumentProvider>
+          <WithScore>
+            <EngraveLeftPanel
+              score={SCORE}
+              activeScoreIndex={0}
+              onInstrumentNameDisplayChange={vi.fn()}
+              onAutoHideEmptyPartsChange={vi.fn()}
+              selectedBreakKind={null}
+              hasLayoutOverrides={false}
+              onRemoveSelectedBreak={vi.fn()}
+              onResetAll={vi.fn()}
+              slur={{ id: slurId, shape: {}, onChange: vi.fn(), onReset: vi.fn(), onDeselect: vi.fn() }}
+            />
+          </WithScore>
+        </DocumentProvider>
+      </TooltipPrimitives.Provider>
     );
-    expect(screen.queryByRole("button", { name: "Flute" })).toBeNull();
-    expect(screen.queryByText("297 mm × 420 mm · 5 mm staff")).toBeNull();
+    const { rerender } = render(panel(null));
+    expect((await screen.findByRole("tab", { name: "Layout" })).getAttribute("aria-selected")).toBe("true");
+
+    rerender(panel("slur/e1/e2"));
+    expect(screen.getByRole("tab", { name: "Selection" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("slur-properties-panel").textContent).toContain("e1 → e2");
+
+    await user.click(screen.getByRole("tab", { name: "Layout" }));
+    expect(screen.queryByTestId("slur-properties-panel")).toBeNull();
+
+    rerender(panel("slur/e3/e4"));
+    expect(screen.getByTestId("slur-properties-panel").textContent).toContain("e3 → e4");
   });
 
   it("manages forced breaks from the Layouts tab", async () => {
     const user = userEvent.setup();
     const { onRemoveSelectedBreak, onResetAll } = renderPanel();
 
-    await user.click(await screen.findByRole("tab", { name: "Layouts" }));
+    await user.click(await screen.findByRole("tab", { name: "Layout" }));
+    await user.click(screen.getByRole("button", { name: "Systems and breaks" }));
     expect(screen.getByText("Page break after measure 12.")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Remove" }));
@@ -396,7 +537,8 @@ describe("EngraveLeftPanel", () => {
     const user = userEvent.setup();
     const { onInstrumentNameDisplayChange } = renderPanel();
 
-    await user.click(await screen.findByRole("tab", { name: "Layouts" }));
+    await user.click(await screen.findByRole("tab", { name: "Layout" }));
+    await user.click(screen.getByRole("button", { name: "Systems and breaks" }));
     await user.click(screen.getByRole("combobox", { name: "First system" }));
     await user.click(await screen.findByRole("option", { name: "Hidden" }));
 
