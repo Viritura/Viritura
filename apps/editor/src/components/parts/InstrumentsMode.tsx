@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
-import { Button, ContextMenu, PanelFooter, SectionLabel, type ContextMenuState } from "@viritura/ui";
+import { Button, ContextMenu, PanelFooter, PanelScrollArea, SectionLabel, type ContextMenuState } from "@viritura/ui";
 import { InstrumentsEmptyState } from "./InstrumentsEmptyState";
 import { resolvePartDisplayNames, type Part, type PartDisplayInfo } from "@viritura/core";
 import { useDocumentStore } from "../../store/DocumentContext";
@@ -27,7 +27,6 @@ const INSTRUMENTS_ROOT_STYLE: CSSProperties = {
   height: "100%",
   minHeight: 0,
 };
-const INSTRUMENTS_LIST_STYLE: CSSProperties = { flex: 1, minHeight: 0, overflowY: "auto" };
 
 /**
  * Instruments mode — manages the score's ensemble (the set of parts)
@@ -155,7 +154,7 @@ export function InstrumentsMode({
   return (
     <div style={INSTRUMENTS_ROOT_STYLE}>
       {/* Parts list */}
-      <div className="viritura-scroll" style={INSTRUMENTS_LIST_STYLE} ref={listRef}>
+      <PanelScrollArea ref={listRef}>
         {score.parts.length > 0 && <SectionLabel label="Instruments" />}
         {score.parts.length === 0 ? (
           <InstrumentsEmptyState onAddEnsemble={onAddEnsemble} />
@@ -183,7 +182,7 @@ export function InstrumentsMode({
             />
           ))
         )}
-      </div>
+      </PanelScrollArea>
 
       <ContextMenu state={contextMenu} onClose={() => setContextMenu(null)} />
       {onAddInstrument && (

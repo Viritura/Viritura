@@ -70,18 +70,5 @@ export function applyBarNumberPreset(
     };
     return { ...score, scores };
   }
-  const next = updateBarNumberStyle({ ...score, barNumbers: settings }, scoreIndex, "document", style);
-  if (!score.scores || preset === "classical") return next;
-  return {
-    ...next,
-    scores: score.scores.map((view, index) => {
-      const stored = view.barNumbers;
-      if (stored?.placement !== undefined || stored?.placements !== undefined || stored?.aboveGroups !== undefined) {
-        return view;
-      }
-      const placement = filmPlacement(score, index);
-      if (!placement.aboveGroups?.length) return view;
-      return { ...view, barNumbers: { ...stored, ...placement } };
-    }),
-  };
+  return updateBarNumberStyle({ ...score, barNumbers: settings }, scoreIndex, "document", style);
 }

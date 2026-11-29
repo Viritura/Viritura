@@ -761,10 +761,8 @@ not saved as a destructive removal or a manual system-layout override.
 Adding music automatically restores the instrument. Existing manually
 omitted staves remain omitted.
 
-The list belongs to one score view. **Apply to all score views** or **Apply
-to all part views** copies the current view's list (limited to each view's
-instruments) and first-system choice to every view with the same role (score
-or part). Per-system `keepVisible` decisions stay with their own view.
+The instrument list, first-system choice, and per-system `keepVisible`
+decisions belong to one score view and are edited independently for each view.
 
 ```json
 {
@@ -995,7 +993,7 @@ inherit the document house style. Engrave mode exposes both scopes under
 | `placement`           | `aboveSystem`, `belowSystem` (legacy `belowTopInstrument` remains readable) | `belowSystem`                                                         |
 | `placements`          | array of system placements; empty disables system copies                    | inherits `placement` when omitted                                     |
 | `aboveGroups`         | arrays of member part IDs for outermost brackets, per layout                | no additional group copies                                            |
-| `horizontalAlignment` | `barline`, `center`                                                         | `barline` for ordinary bars; legacy centered rest ranges when omitted |
+| `horizontalAlignment` | `barline`, `center`                                                         | `barline` for ordinary bars; rest ranges always centered on the H-bar |
 | `distance`            | non-negative staff spaces                                                   | placement attach gap (normally 0.5); 0.5 for rest ranges              |
 | `onStaff`             | boolean, reserve a vertically justified number row                          | `false`                                                               |
 | `showStaffLine`       | boolean, paint the reserved row's line                                      | `true`                                                                |
@@ -1032,10 +1030,10 @@ Bar 0 remains unprinted, including when `showFirst` is enabled. Collapsed
 multimeasure rests retain their range labels rather than printing each hidden
 bar; `hidden` suppresses those labels as well.
 
-`center` uses the complete printed measure width, including its opening
-signatures. `barline` alignment follows the visible barline after any
-pre-barline clef change. Ordinary numbers use it by default; multimeasure-rest
-ranges retain their centered default unless alignment is explicitly set.
+For ordinary bars, `center` uses the complete printed measure width, including
+its opening signatures. `barline` alignment follows the visible barline after
+any pre-barline clef change and is the default. Multimeasure-rest ranges are
+always centered on the H-bar, regardless of the horizontal alignment setting.
 `distance` is the minimum gap from the musical staff to the number
 ink; collision clearance can increase it.
 
@@ -1088,24 +1086,35 @@ between that group and the preceding group. Frequency and first-bar visibility s
 
 `_x.viritura` on the top-level score object. Schema def: `root-extensions`.
 
-### `pageSetupDefaults`
+### `pageSetupDefaults` and `layoutProfiles`
 
-Independent project page profiles keyed by `score` and `part`. Each profile uses
-the same shape as `scores[]._x.viritura.pageSetup`: width/height in millimetres,
-orientation, margins, `spatiumMm`, and optional page-turn settings.
+Page geometry inherits through three layers, one field at a time:
 
-Settings > Page Defaults stores separate user profiles locally on this device.
-They are copied into new documents, not applied live to existing documents.
-Engrave > Layouts > Page setup for edits either project profile or the current
-layout's override. Project profiles apply to inheriting layouts, including newly
-created layouts. Custom layouts keep their effective settings unless the user
-explicitly selects **Replace custom layouts** when applying to all scores/parts.
-These changes are document edits and participate in saving, collaboration, and undo.
+1. Built-in defaults for the role (A4 portrait; parts use a larger staff and page-turn-aware pagination).
+2. The layout profile assigned to the score view.
+3. The score view's own `scores[]._x.viritura.pageSetup` overrides.
 
-Per-layout `pageSetup` values override the project profile. Resetting a layout
-removes that override. Explicit values are preserved on serialization even when
-equal to application defaults, so an A4 override over Letter stays A4 after reopening.
+`pageSetupDefaults` holds the two default profiles, keyed by `score` and `part`.
+`layoutProfiles` adds named profiles (`id`, `name`, `role`, optional `pageSetup`),
+such as a large-print part. A score view selects one with
+`scores[]._x.viritura.layoutProfile`; when absent, missing, or a different role,
+the default profile for the view's role applies. Named profiles inherit built-in
+defaults directly, not the default profile.
 
+Every `pageSetup` value at every layer is sparse: width/height in millimetres,
+orientation, each margin side, `spatiumMm`, and `pageTurns` can be stored
+independently. Omitted fields inherit, so editing a profile reaches every layout
+that does not override that field. Margins merge per side and page-turn settings
+merge per key. Explicit values are preserved on serialization even when equal to
+application defaults, so an A4 override over a Letter profile stays A4.
+For `pageTurns.firstPageRecto`, omission inherits and `null` explicitly selects
+standard recto-first binding, even when the profile forces the first page verso.
+
+Engrave edits these layers in place: the Layout panel edits the current score
+view, its profile picker assigns a profile and matches the view's role to it,
+and the house-style editor edits the profiles. Switching profiles preserves the
+view's overrides. Resetting a field removes it from that layer. These changes
+are document edits and participate in saving, collaboration, and undo.
 The optional score-definition `pageSetupRole` (`score` or `part`) disambiguates
 solo-player extracts and section scores. New editor-created layouts record their
 role. Older documents retain layout-membership inference: a layout referencing

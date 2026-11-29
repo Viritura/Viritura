@@ -503,7 +503,14 @@ fn test_wide_end_barlines_add_width_without_consuming_rhythmic_space() {
         let natural = measure_layout_for_boundary(boundary, None);
         let events = &natural.voice_layouts[0].events;
         let gap = events.x(3) - events.x(0);
-        let expected_extra = barline_ink_width(&kind, &config, config.sp) - regular_ink;
+        // A double barline straddles its anchor; the following prefix or
+        // courtesy suffix clears the ink after it.
+        let expected_extra = if kind == BarlineKind::Double {
+            barline_left_extent(&kind, &config, config.sp)
+                - barline_left_extent(&BarlineKind::Regular, &config, config.sp)
+        } else {
+            barline_ink_width(&kind, &config, config.sp) - regular_ink
+        };
 
         assert!(
             (gap - regular_gap).abs() < 1e-9,
@@ -521,6 +528,57 @@ fn test_wide_end_barlines_add_width_without_consuming_rhythmic_space() {
         assert!(
             (forced_gap - regular_gap).abs() < 1e-9,
             "{kind:?} forced layout did not preserve its rhythmic width"
+        );
+    }
+}
+
+#[test]
+fn double_barlines_keep_the_regular_trailing_ink_gap() {
+    let config = LayoutConfig::default();
+    let sp = config.sp;
+    let gap_before_trailing_ink = |first_extra: &str, second: &str| {
+        let json = format!(
+            r#"{{
+                "mnx": {{"version": 1}},
+                "global": {{"measures": [{{"time": {{"count": 4, "unit": 4}}{first_extra}}}, {second}]}},
+                "parts": [{{"measures": [
+                    {{"clefs": [{{"clef": {{"sign": "G", "staffPosition": -2}}}}],
+                     "sequences": [{{"content": [
+                        {{"duration": {{"base": "half"}}, "notes": [{{"pitch": {{"step": "C", "octave": 5}}}}]}},
+                        {{"duration": {{"base": "half"}}, "notes": [{{"pitch": {{"step": "C", "octave": 5}}}}]}}
+                     ]}}]}},
+                    {{"sequences": [{{"content": [
+                        {{"duration": {{"base": "whole"}}, "notes": [{{"pitch": {{"step": "C", "octave": 5}}}}]}}
+                    ]}}]}}
+                ]}}]
+            }}"#
+        );
+        let score = parse_mnx(&json).unwrap();
+        let resolved = crate::layout::resolve::resolve_measures(&score, 0);
+        let kind = measure_start_barline_kind(&resolved[1]);
+        let ml =
+            crate::layout::measure::layout_measure(&resolved[0], sp, 0.0, &config, None, &[], 1.0);
+        let last_onset = ml.voice_layouts[0].events.x(1);
+        (
+            kind,
+            ml.width - barline_left_extent(&kind, &config, sp) - last_onset,
+        )
+    };
+
+    let (regular_kind, regular_gap) = gap_before_trailing_ink("", "{}");
+    assert_eq!(regular_kind, BarlineKind::Regular);
+    for (first_extra, second) in [
+        (
+            r#", "barline": {"type": "double"}"#,
+            r#"{"key": {"fifths": -4}}"#,
+        ),
+        ("", r#"{"key": {"fifths": -4}, "repeatStart": {}}"#),
+    ] {
+        let (kind, gap) = gap_before_trailing_ink(first_extra, second);
+        assert_eq!(kind, BarlineKind::Double, "{second}");
+        assert!(
+            (gap - regular_gap).abs() < 1e-9,
+            "{second}: double barline gap {gap} should match regular {regular_gap}"
         );
     }
 }
@@ -562,6 +620,46 @@ fn test_adjacent_repeat_end_and_start_reserve_combined_barline_width() {
             - (combined_width - regular_width))
             .abs()
             < 1e-9
+    );
+}
+
+#[test]
+fn start_repeat_does_not_expand_the_preceding_measure() {
+    let json = r#"{
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"time": {"count": 4, "unit": 4}},
+            {"repeatStart": {}}
+        ]},
+        "parts": [{"measures": [
+            {"sequences": [{"content": [
+                {"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 4}}]}
+            ]}]},
+            {"sequences": [{"content": [
+                {"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "D", "octave": 4}}]}
+            ]}]}
+        ]}]
+    }"#;
+    let score = parse_mnx(json).unwrap();
+    let config = LayoutConfig::default();
+    let sp = config.sp;
+    let resolved = crate::layout::resolve::resolve_measures(&score, 0);
+    assert!(resolved[0].next_has_repeat_start);
+    assert_eq!(
+        measure_start_barline_kind(&resolved[1]),
+        BarlineKind::RepeatStart
+    );
+
+    let with_repeat =
+        crate::layout::measure::layout_measure(&resolved[0], sp, 0.0, &config, None, &[], 1.0);
+    let mut regular_boundary = resolved[0].clone();
+    regular_boundary.next_has_repeat_start = false;
+    let regular =
+        crate::layout::measure::layout_measure(&regular_boundary, sp, 0.0, &config, None, &[], 1.0);
+
+    assert!(
+        (with_repeat.width - regular.width).abs() < 1e-9,
+        "the repeat-start glyph is drawn after the boundary, so it must not widen the preceding measure"
     );
 }
 

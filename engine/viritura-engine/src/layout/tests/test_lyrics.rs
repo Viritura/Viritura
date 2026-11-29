@@ -7,6 +7,122 @@ use crate::render::*;
 use std::collections::HashSet;
 
 #[test]
+fn test_lyric_extender_clears_following_syllable() {
+    let json = serde_json::json!({
+        "mnx": {"version": 1, "support": {"useLyricExtenders": true}},
+        "global": {"measures": [{"time": {"count": 4, "unit": 4}}, {}]},
+        "parts": [{"measures": [
+            {"sequences": [{"content": [
+                {"id": "source", "duration": {"base": "whole"},
+                 "notes": [{"pitch": {"step": "C", "octave": 4}}],
+                 "lyrics": {"lines": {"1": {"text": "out", "extender": {"target": "target"}}}}}
+            ]}]},
+            {"sequences": [{"content": [
+                {"id": "target", "duration": {"base": "half"},
+                 "notes": [{"pitch": {"step": "D", "octave": 4}}]},
+                {"duration": {"base": "half"}, "notes": [{"pitch": {"step": "E", "octave": 4}}],
+                 "lyrics": {"lines": {"1": {"text": "now"}}}}
+            ]}]}
+        ]}]
+    });
+    let score = crate::parse::parse_mnx(&json.to_string()).unwrap();
+    let config = LayoutConfig::default();
+    let dl = layout_score(&score, 0, &config);
+    let (text_x, text_width) = dl
+        .commands
+        .iter()
+        .find_map(|command| match command {
+            RenderCommand::DrawText { x, text, size, .. } if text == "now" => Some((
+                *x,
+                super::super::text_styles::text_width(
+                    text,
+                    *size,
+                    super::super::text_styles::FontFamily::Serif,
+                    false,
+                ),
+            )),
+            _ => None,
+        })
+        .unwrap();
+    let end = dl
+        .commands
+        .iter()
+        .find_map(|command| match command {
+            RenderCommand::DrawLine { x1, x2, width, .. }
+                if (*width - 0.12 * config.sp).abs() < 1e-6 && x2 > x1 =>
+            {
+                Some(*x2)
+            }
+            _ => None,
+        })
+        .expect("extender must remain visible");
+    assert!(end <= text_x - text_width * 0.5 - 0.4 * config.sp + 1e-6);
+}
+
+#[test]
+fn test_lyric_extender_avoids_other_voice_text_in_its_interior() {
+    let json = serde_json::json!({
+        "mnx": {"version": 1, "support": {"useLyricExtenders": true}},
+        "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+        "parts": [{"measures": [{"sequences": [
+            {"voice": "upper", "content": [
+                {"id": "source", "duration": {"base": "quarter"},
+                 "notes": [{"pitch": {"step": "C", "octave": 4}}],
+                 "lyrics": {"lines": {"1": {"text": "Ah", "extender": {"target": "target"}}}}},
+                {"duration": {"base": "quarter"}, "notes": [{"pitch": {"step": "D", "octave": 4}}]},
+                {"id": "target", "duration": {"base": "half"}, "notes": [{"pitch": {"step": "E", "octave": 4}}]}
+            ]},
+            {"voice": "lower", "content": [
+                {"duration": {"base": "half"}, "rest": {}},
+                {"duration": {"base": "quarter"}, "notes": [{"pitch": {"step": "E", "octave": 4}}],
+                 "lyrics": {"lines": {"1": {"text": "middle"}}}},
+                {"duration": {"base": "quarter"}, "rest": {}}
+            ]}
+        ]}]}]
+    });
+    let score = crate::parse::parse_mnx(&json.to_string()).unwrap();
+    let config = LayoutConfig::default();
+    let dl = layout_score(&score, 0, &config);
+    let (left, right) = dl
+        .commands
+        .iter()
+        .find_map(|command| match command {
+            RenderCommand::DrawText { x, text, .. } if text == "middle" => {
+                Some(super::super::render_lyrics::lyric_text_bounds(
+                    text,
+                    *x - 0.59 * config.sp,
+                    config.sp,
+                ))
+            }
+            _ => None,
+        })
+        .unwrap();
+    let lines: Vec<_> = dl
+        .commands
+        .iter()
+        .zip(&dl.element_ids)
+        .filter_map(|(command, id)| match command {
+            RenderCommand::DrawLine { x1, x2, width, .. }
+                if (*width - 0.12 * config.sp).abs() < 1e-6 && x2 > x1 =>
+            {
+                Some((*x1, *x2, id.as_ref().unwrap()))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lines.len(), 2, "text inside a line must split it");
+    assert!(
+        lines[0].1 <= left - 0.4 * config.sp + 1e-6,
+        "lines: {lines:?}, text: {left}..{right}"
+    );
+    assert!(
+        lines[1].0 >= right + 0.4 * config.sp - 1e-6,
+        "lines: {lines:?}, text: {left}..{right}"
+    );
+    assert_eq!(lines[0].2, lines[1].2);
+}
+
+#[test]
 fn test_lyric_free_scores_never_build_extender_event_timelines_per_system() {
     let measures: Vec<_> = (0..20).map(|_| serde_json::json!({})).collect();
     let part_measures: Vec<_> = (0..20).map(|_| serde_json::json!({

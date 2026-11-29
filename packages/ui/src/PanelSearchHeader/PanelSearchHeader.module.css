@@ -5,6 +5,15 @@
   gap: var(--space-2);
   padding: var(--space-2);
   border-bottom: 1px solid var(--border);
+  /* Mirror PanelScrollArea's balanced gutters so the search field lines up
+     with the scrolled content, even when that content does not overflow. */
+  overflow: hidden;
+  scrollbar-gutter: stable both-edges;
+}
+
+/* The trailing toggle sits on the inset edge, like the field's leading edge. */
+.root > button {
+  margin-inline-end: 0;
 }
 
 .inputWrap {

@@ -8,6 +8,12 @@ use crate::model::*;
 use crate::render::*;
 use std::collections::HashSet;
 
+pub(super) fn lyric_text_bounds(text: &str, event_x: f64, sp: f64) -> (f64, f64) {
+    let center = event_x + 0.59 * sp;
+    let width = text_styles::text_width(text, 1.6 * sp, text_styles::FontFamily::Serif, false);
+    (center - width * 0.5, center + width * 0.5)
+}
+
 /// Resolve the lyric rows used by one rendered staff across a whole system.
 ///
 /// Global order controls relative placement, while filtering to the staff's
@@ -122,12 +128,8 @@ pub(crate) fn render_lyrics(
                     &event_suffix,
                 );
                 let lyric_id = element_id::lyric(&event_id, line_id);
-                let text_width = text_styles::text_width(
-                    &line.text,
-                    font_size,
-                    text_styles::FontFamily::Serif,
-                    false,
-                );
+                let (text_left, text_right) = lyric_text_bounds(&line.text, vl.events.x(ei), sp);
+                let text_width = text_right - text_left;
 
                 dl.push_tagged(
                     RenderCommand::DrawText {
@@ -144,12 +146,7 @@ pub(crate) fn render_lyrics(
                 );
                 dl.push_element_bbox_with_shape(ElementBBox {
                     element_id: lyric_id.clone(),
-                    bbox: BoundingBox::new(
-                        lyric_x - text_width * 0.5,
-                        lyric_y,
-                        text_width.max(sp),
-                        font_size,
-                    ),
+                    bbox: BoundingBox::new(text_left, lyric_y, text_width.max(sp), font_size),
                 });
 
                 // Draw continuation dash for start/middle syllables

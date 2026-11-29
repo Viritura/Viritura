@@ -12,13 +12,12 @@ import {
   applyAutoHideChange,
   autoHiddenPartsOnSystem,
   isKeptVisibleOnSystem,
-  partIdsInScoreView,
   setAutoHideKeepVisible,
 } from "../score/ScoreMutations";
 import { buildBlankScore, type NewScoreSettings } from "../score/ScoreBuilder";
 import { createPlayer, renumberPlayers } from "../score/InstrumentCatalog";
 import { parseMnx } from "@viritura/format";
-import { pageSetupRoleForScore, type Score } from "@viritura/core";
+import type { Score } from "@viritura/core";
 
 function makeScore(...ids: string[]): Score {
   const players = renumberPlayers(ids.map((id) => createPlayer(id)));
@@ -454,21 +453,13 @@ describe("automatic empty-staff decisions", () => {
     expect(unselected.scores![0]!.autoHideEmptyStaves).toBeUndefined();
   });
 
-  it("applies selections and first-system behavior only to views with the same role", () => {
+  it("keeps selections and first-system behavior specific to the edited view", () => {
     const score = makeScore("wind.flutes.flute", "strings.violin");
     const [flute] = basePartOrder(score, 0);
-    const partViews = (score.scores ?? []).flatMap((_, index) =>
-      pageSetupRoleForScore(score.scores, index, score.layouts, score.parts.length) === "part" ? [index] : [],
-    );
-    expect(partViews.length).toBeGreaterThan(1);
-    let next = applyAutoHideChange(score, partViews[0]!, { kind: "parts", partIds: [flute!] });
-    next = applyAutoHideChange(next, partViews[0]!, { kind: "firstSystem", firstSystem: "show" });
-    next = applyAutoHideChange(next, partViews[0]!, { kind: "applyToRole" });
-    for (const index of partViews.slice(1)) {
-      const present = partIdsInScoreView(next, index);
-      expect(next.scores![index]!.autoHideEmptyParts).toEqual(present.has(flute!) ? [flute] : []);
-      expect(next.scores![index]!.autoHideEmptyStaves).toEqual({ firstSystem: "show" });
-    }
-    expect(next.scores![0]!.autoHideEmptyParts).toBeUndefined();
+    let next = applyAutoHideChange(score, 0, { kind: "parts", partIds: [flute!] });
+    next = applyAutoHideChange(next, 0, { kind: "firstSystem", firstSystem: "show" });
+    expect(next.scores![0]!.autoHideEmptyParts).toEqual([flute]);
+    expect(next.scores![0]!.autoHideEmptyStaves).toEqual({ firstSystem: "show" });
+    expect(next.scores!.slice(1)).toEqual(score.scores!.slice(1));
   });
 });

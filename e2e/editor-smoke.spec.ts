@@ -71,6 +71,311 @@ test("@smoke edits and undoes the current document", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Symphony No. 5 - Opus 67");
 });
 
+test("keeps palette search and tiles aligned while scrolling and filtering", async ({ page }) => {
+  await openEditor(page);
+  const search = page.getByRole("textbox", { name: "Search palettes" });
+  const treble = page.getByRole("button", { name: "Treble", exact: true });
+  await expect(treble).toBeVisible();
+
+  const alignment = (tileName: string) =>
+    search.evaluate((input, name) => {
+      const header = input.parentElement?.parentElement;
+      const scroll = header?.nextElementSibling;
+      const tile = scroll?.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
+      const grid = tile?.parentElement;
+      const toggle = header?.querySelector<HTMLButtonElement>(":scope > button");
+      if (!(scroll instanceof HTMLElement) || !grid || !toggle) throw new Error("Palette controls are missing");
+
+      const tiles = Array.from(grid.children);
+      const first = tiles[0]?.getBoundingClientRect();
+      if (!first) throw new Error("Palette grid is empty");
+      const firstRow = tiles.filter((item) => Math.abs(item.getBoundingClientRect().top - first.top) < 1);
+      const last = firstRow[firstRow.length - 1].getBoundingClientRect();
+      const gridBounds = grid.getBoundingClientRect();
+      const scrollBounds = scroll.getBoundingClientRect();
+      return {
+        leftError: Math.abs(input.getBoundingClientRect().left - first.left),
+        rightError: Math.abs(toggle.getBoundingClientRect().right - gridBounds.right),
+        lastTileError: Math.abs(toggle.getBoundingClientRect().right - last.right),
+        insetError: Math.abs(gridBounds.left - scrollBounds.left - (scrollBounds.right - gridBounds.right)),
+        overflow: scroll.scrollHeight > scroll.clientHeight,
+      };
+    }, tileName);
+
+  const assertAligned = (result: Awaited<ReturnType<typeof alignment>>) => {
+    expect(result.leftError).toBeLessThan(1);
+    expect(result.rightError).toBeLessThan(1);
+    expect(result.insetError).toBeLessThan(1);
+  };
+
+  const idle = await alignment("Treble");
+  expect(idle.overflow).toBe(true);
+  assertAligned(idle);
+  expect(idle.lastTileError).toBeLessThan(1);
+
+  await page.locator(".viritura-scroll").filter({ has: treble }).hover();
+  const hovered = await alignment("Treble");
+  assertAligned(hovered);
+  expect(hovered.lastTileError).toBeLessThan(1);
+
+  await search.fill("down-bow");
+  await expect(page.getByRole("button", { name: "Down-bow", exact: true })).toBeVisible();
+  const filtered = await alignment("Down-bow");
+  expect(filtered.overflow).toBe(false);
+  assertAligned(filtered);
+});
+
+test("keeps Engrave accordion content on one horizontal grid", async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole("button", { name: "Engrave", exact: true }).click();
+
+  const layoutPanel = page.getByTestId("layout-style-panel");
+  const profile = layoutPanel.getByRole("combobox", { name: "Layout profile" });
+  await expect(profile).toBeVisible();
+  await expect(layoutPanel.getByRole("combobox", { name: "Layout type" })).toHaveCount(0);
+  await profile.click();
+  await expect(page.getByRole("option", { name: "Score", exact: true })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Part", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const assertSectionInset = async (panelId: string, name: string) => {
+    const trigger = page.getByTestId(panelId).getByRole("button", { name, exact: true });
+    if ((await trigger.getAttribute("aria-expanded")) === "false") await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const metrics = await trigger.evaluate((button) => {
+      const contentId = button.getAttribute("aria-controls");
+      const content = contentId ? document.getElementById(contentId) : null;
+      const inner = content?.firstElementChild;
+      const first = inner?.firstElementChild;
+      if (!inner || !first) throw new Error("Engrave section content is missing");
+      const bounds = inner.getBoundingClientRect();
+      const child = first.getBoundingClientRect();
+      const pageSize = first.querySelector('[role="combobox"][aria-label="Page size"]');
+      const fieldLabel = first.querySelector('[id^="style-"]');
+      return {
+        left: child.left - bounds.left,
+        right: bounds.right - child.right,
+        fieldLeft: fieldLabel ? fieldLabel.getBoundingClientRect().left - bounds.left : null,
+        controlLeft: pageSize ? pageSize.getBoundingClientRect().left - bounds.left : null,
+        controlRight: pageSize ? bounds.right - pageSize.getBoundingClientRect().right : null,
+      };
+    });
+    expect(metrics.left).toBeCloseTo(12, 0);
+    expect(metrics.right).toBeCloseTo(12, 0);
+    if (metrics.fieldLeft !== null) expect(metrics.fieldLeft).toBeCloseTo(12, 0);
+    if (metrics.controlLeft !== null) expect(metrics.controlLeft).toBeCloseTo(12, 0);
+    if (metrics.controlRight !== null) expect(metrics.controlRight).toBeCloseTo(12, 0);
+  };
+
+  for (const name of ["Bar numbers", "Page layout", "Page turns", "Systems and breaks"]) {
+    await expect(page.getByTestId("layout-style-panel").getByRole("button", { name, exact: true })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    await assertSectionInset("layout-style-panel", name);
+  }
+
+  const systems = page.getByTestId("layout-style-panel");
+  const headingInsets = await systems.evaluate((panel) => {
+    const trigger = Array.from(panel.querySelectorAll<HTMLButtonElement>("button[aria-controls]")).find(
+      (button) => button.textContent?.trim() === "Systems and breaks",
+    );
+    const contentId = trigger?.getAttribute("aria-controls");
+    const content = contentId ? document.getElementById(contentId) : null;
+    if (!content) throw new Error("Systems section is missing");
+    const names = ["Forced breaks", "Instrument Labels", "Auto-hide empty staves"];
+    return names.map((name) => {
+      const heading = Array.from(content.querySelectorAll("span,div")).find(
+        (element) => element.children.length === 0 && element.textContent?.trim() === name,
+      );
+      if (!heading) throw new Error(`Systems heading is missing: ${name}`);
+      return heading.getBoundingClientRect().left - content.getBoundingClientRect().left;
+    });
+  });
+  for (const inset of headingInsets) expect(inset).toBeCloseTo(12, 0);
+
+  await page.getByRole("tab", { name: "House style", exact: true }).click();
+  const scoreSwitcherHint = page.getByRole("button", { name: "Got it" });
+  if (await scoreSwitcherHint.isVisible()) await scoreSwitcherHint.click();
+  await expect(page.getByRole("button", { name: "More house style actions", exact: true })).toHaveCount(0);
+  for (const name of [
+    "Bar Numbers",
+    "Chord Symbols",
+    "Instrument Changes",
+    "Page Layout",
+    "Page Turns",
+    "Text Styles",
+    "Time Signatures",
+  ]) {
+    await expect(page.getByTestId("house-style-panel").getByRole("button", { name, exact: true })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    await assertSectionInset("house-style-panel", name);
+  }
+
+  await page.getByRole("tab", { name: "Layout", exact: true }).click();
+  await assertSectionInset("layout-style-panel", "Page layout");
+  const pageSize = page.getByTestId("layout-style-panel").getByRole("combobox", { name: "Page size", exact: true });
+  await pageSize.click();
+  await page.getByRole("option", { name: "Letter", exact: true }).click();
+  await assertSectionInset("layout-style-panel", "Page layout");
+  const customField = layoutPanel
+    .locator('[data-custom="true"]')
+    .filter({ has: page.getByRole("combobox", { name: "Page size", exact: true }) });
+  await expect(customField).toHaveCount(1);
+  const decoration = await customField.evaluate((field) => {
+    const style = getComputedStyle(field);
+    return { shadow: style.boxShadow, leftBorder: style.borderLeftWidth };
+  });
+  expect(decoration.shadow).toBe("none");
+  expect(decoration.leftBorder).toBe("0px");
+  await expect(layoutPanel.getByRole("list", { name: "Page size sources" })).toBeVisible();
+
+  const fieldActions = layoutPanel.getByRole("button", { name: "Page size actions", exact: true });
+  await expect(fieldActions).toHaveText("");
+  await expect(fieldActions.locator("svg")).toHaveClass(/lucide-ellipsis/);
+  const buttonBounds = await fieldActions.boundingBox();
+  if (!buttonBounds) throw new Error("Page size action button is missing");
+  expect(buttonBounds.width).toBeCloseTo(buttonBounds.height, 0);
+  await fieldActions.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Reset to A4 portrait", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Move to Score profile", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(fieldActions).toBeFocused();
+  await fieldActions.click();
+  await page.getByRole("menuitem", { name: "Reset to A4 portrait", exact: true }).click();
+  await expect(customField).toHaveCount(0);
+  await expect(pageSize).toHaveText("A4");
+});
+
+test("edits a part's title-page policy in Layout rather than the toolbar", async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole("button", { name: "Engrave", exact: true }).click();
+  await page.getByRole("button", { name: /^Select score or part:/ }).click();
+  await page.getByRole("button", { name: /^Flute 1 Part profile/ }).click();
+
+  const toolbar = page.getByRole("group", { name: "Engrave layout" });
+  await expect(toolbar.getByRole("combobox")).toHaveCount(0);
+  await expect(toolbar.getByRole("button", { name: "System break" })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "Page break" })).toBeVisible();
+
+  const layout = page.getByTestId("layout-style-panel");
+  const pageTurns = layout.getByRole("button", { name: "Page turns", exact: true });
+  await pageTurns.click();
+  await pageTurns.evaluate(async (trigger) => {
+    const content = document.getElementById(trigger.getAttribute("aria-controls") ?? "");
+    if (!content) throw new Error("Page turns content is missing");
+    await Promise.all(content.getAnimations().map((animation) => animation.finished));
+  });
+  const titlePage = layout.getByRole("combobox", { name: "Title page", exact: true });
+  await titlePage.scrollIntoViewIfNeeded();
+  await titlePage.click();
+  await page.getByRole("option", { name: "Always", exact: true }).click();
+  await expect(titlePage).toHaveText("Always");
+
+  await page.getByRole("button", { name: /^Select score or part:/ }).click();
+  await page.getByRole("button", { name: /^Flute 2 Part profile/ }).click();
+  await expect(titlePage).toHaveText("Auto — use when the turn plan wins");
+  await page.getByRole("button", { name: /^Select score or part:/ }).click();
+  await page.getByRole("button", { name: /^Flute 1 Part profile/ }).click();
+  await expect(titlePage).toHaveText("Always");
+});
+
+test("keeps Setup content and actions aligned with and without scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 500 });
+  await openEditor(page);
+  await page.getByRole("button", { name: "Setup", exact: true }).click();
+  const scoreSwitcherHint = page.getByRole("button", { name: "Got it" });
+  if (await scoreSwitcherHint.isVisible()) await scoreSwitcherHint.click();
+
+  const projectMetrics = async () => {
+    await page.getByRole("tab", { name: "Project" }).click();
+    return page.getByRole("tabpanel").evaluate((panel) => {
+      const scroll = panel.querySelector<HTMLElement>(".viritura-scroll");
+      const input = panel.querySelector<HTMLInputElement>("input");
+      if (!scroll || !input) throw new Error("Project controls are missing");
+      const bounds = panel.getBoundingClientRect();
+      const field = input.getBoundingClientRect();
+      return {
+        left: field.left - bounds.left,
+        right: bounds.right - field.right,
+        overflow: scroll.scrollHeight > scroll.clientHeight,
+      };
+    });
+  };
+
+  const checkList = async (
+    tab: "Instruments" | "Scores",
+    action: string,
+    project: { left: number; right: number; overflow: boolean },
+  ) => {
+    await page.getByRole("tab", { name: tab }).click();
+    const scroll = page.getByRole("tabpanel").locator(".viritura-scroll");
+    const metrics = () =>
+      page.getByRole("tabpanel").evaluate((panel, kind) => {
+        const list = panel.querySelector<HTMLElement>(".viritura-scroll");
+        const label = list?.firstElementChild?.querySelector("span");
+        const button = list?.querySelector("button");
+        const row = kind === "Instruments" ? button?.parentElement : button;
+        const footer = Array.from(panel.querySelectorAll("button")).find((item) =>
+          item.textContent?.startsWith(kind === "Instruments" ? "Add instrument" : "Add score"),
+        );
+        if (!list || !label || !row || !footer) throw new Error("Setup list controls are missing");
+        const bounds = panel.getBoundingClientRect();
+        const rowBounds = row.getBoundingClientRect();
+        const footerBounds = footer.getBoundingClientRect();
+        return {
+          rowLeft: rowBounds.left - bounds.left,
+          rowRight: bounds.right - rowBounds.right,
+          labelLeft: label.getBoundingClientRect().left - bounds.left,
+          footerLeft: footerBounds.left - bounds.left,
+          footerRight: bounds.right - footerBounds.right,
+          overflow: list.scrollHeight > list.clientHeight,
+        };
+      }, tab);
+    for (const hover of [false, true]) {
+      if (hover) await scroll.hover();
+      const result = await metrics();
+      expect(Math.abs(result.rowLeft - result.rowRight)).toBeLessThan(1);
+      expect(Math.abs(result.labelLeft - project.left)).toBeLessThan(1);
+      expect(Math.abs(result.footerLeft - project.left)).toBeLessThan(1);
+      expect(Math.abs(result.footerRight - project.right)).toBeLessThan(1);
+      expect(result.overflow).toBe(project.overflow);
+    }
+    await expect(page.getByRole("button", { name: action })).toBeVisible();
+  };
+
+  const short = await projectMetrics();
+  expect(short.overflow).toBe(true);
+  expect(Math.abs(short.left - short.right)).toBeLessThan(1);
+  await checkList("Instruments", "Add instrument…", short);
+  await page.getByRole("button", { name: "Flute 1", exact: true }).click();
+  const detailInsets = await page.getByRole("combobox", { name: "Chord symbols" }).evaluate((control) => {
+    const panel = control.closest('[role="tabpanel"]');
+    if (!panel) throw new Error("Instrument details have no panel");
+    const bounds = panel.getBoundingClientRect();
+    const field = control.getBoundingClientRect();
+    return { left: field.left - bounds.left, right: bounds.right - field.right };
+  });
+  expect(detailInsets.left).toBeGreaterThan(short.left);
+  expect(Math.abs(detailInsets.right - short.right)).toBeLessThan(1);
+  await checkList("Scores", "Add score", short);
+  await page.getByRole("button", { name: "Add score" }).click();
+  await expect(page.getByRole("menuitem", { name: "Full score" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize({ width: 1400, height: 1800 });
+  const tall = await projectMetrics();
+  expect(tall.overflow).toBe(false);
+  expect(Math.abs(tall.left - tall.right)).toBeLessThan(1);
+  expect(Math.abs(tall.left - short.left)).toBeLessThan(1);
+  expect(Math.abs(tall.right - short.right)).toBeLessThan(1);
+  await checkList("Instruments", "Add instrument…", tall);
+  await checkList("Scores", "Add score", tall);
+});
+
 test("keeps export format labels aligned when the selection changes", async ({ page }) => {
   await openEditor(page);
   await page.getByRole("button", { name: "Publish", exact: true }).click();

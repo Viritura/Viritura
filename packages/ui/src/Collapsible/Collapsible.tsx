@@ -37,7 +37,7 @@ export interface CollapsibleProps {
   onOpenChange?: (open: boolean) => void;
   /** Section content */
   children: ReactNode;
-  /** Additional className */
+  /** Additional className. Set --collapsible-content-inset to customize the content's horizontal padding. */
   className?: string;
 }
 

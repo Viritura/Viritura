@@ -36,3 +36,14 @@ export const Default: Story = {
 export const Empty: Story = {
   args: { ariaLabel: "Empty menu", label: "Empty", items: [{ id: "none", label: "(no items)", disabled: true }] },
 };
+
+export const Overflow: Story = {
+  args: {
+    ariaLabel: "File actions",
+    label: "File",
+    tooltip: "File actions",
+    items: fileItems,
+    triggerVariant: "overflow",
+    triggerSize: "sm",
+  },
+};

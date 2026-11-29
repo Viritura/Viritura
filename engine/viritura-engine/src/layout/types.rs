@@ -132,8 +132,8 @@ pub(crate) struct TupletGroup {
     pub(crate) display_number: u32,
     /// The outer multiple (e.g. 2 for a 3:2 tuplet), used when show_number=Both
     pub(crate) outer_number: u32,
-    /// Whether to show the bracket (resolved from MNX `bracket`)
-    pub(crate) show_bracket: bool,
+    /// MNX bracket intent; Auto is resolved against the rendered primary beams.
+    pub(crate) bracket: TupletBracket,
     /// What number(s) to display (resolved from MNX `showNumber`)
     pub(crate) show_number: TupletShowNumber,
     /// Vertical placement override (MNX `placement`, above/below/auto) —

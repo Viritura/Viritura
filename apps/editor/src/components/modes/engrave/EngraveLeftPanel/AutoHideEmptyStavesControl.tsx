@@ -1,8 +1,9 @@
 import type { CSSProperties } from "react";
-import { Button, Checkbox, SectionLabel } from "@viritura/ui";
+import { Checkbox, SectionLabel } from "@viritura/ui";
 import { pageSetupRoleForScore, resolvePartDisplayNames, type Score } from "@viritura/core";
 import { partIdsInScoreView, type AutoHideEmptyStavesChange } from "../../../../score/ScoreMutations";
 import { useDocumentStore } from "../../../../store/DocumentContext";
+import styles from "./EngraveLeftPanel.module.css";
 
 const ROOT_STYLE: CSSProperties = { display: "grid", gap: "var(--space-2)" };
 const HELP_STYLE: CSSProperties = {
@@ -24,12 +25,10 @@ export function AutoHideEmptyStavesControl({ score, scoreIndex, onChange }: Auto
   const present = partIdsInScoreView(score, scoreIndex);
   const names = resolvePartDisplayNames(score.parts);
   const selected = definition.autoHideEmptyParts ?? [];
-  const roleOf = (index: number) => pageSetupRoleForScore(score.scores, index, score.layouts, score.parts.length);
-  const role = roleOf(scoreIndex);
-  const sameRoleCount = (score.scores ?? []).filter((_, index) => roleOf(index) === role).length;
+  const role = pageSetupRoleForScore(score.scores, scoreIndex, score.layouts, score.parts.length);
   return (
     <div style={ROOT_STYLE} onClick={(event) => event.stopPropagation()}>
-      <SectionLabel label="Auto-hide empty staves" />
+      <SectionLabel label="Auto-hide empty staves" className={styles.subsectionLabel} />
       <p style={HELP_STYLE}>
         Applies to this {role} view only. Selected instruments hide on rest-only systems in page view. Music or markings
         on any staff keep the whole instrument visible. Shared staves stay visible unless all their instruments are
@@ -58,11 +57,6 @@ export function AutoHideEmptyStavesControl({ score, scoreIndex, onChange }: Auto
         checked={definition.autoHideEmptyStaves?.firstSystem === "show"}
         onChange={(event) => onChange({ kind: "firstSystem", firstSystem: event.target.checked ? "show" : "hide" })}
       />
-      {sameRoleCount > 1 ? (
-        <Button size="sm" onClick={() => onChange({ kind: "applyToRole" })}>
-          {role === "part" ? "Apply to all part views" : "Apply to all score views"}
-        </Button>
-      ) : null}
     </div>
   );
 }

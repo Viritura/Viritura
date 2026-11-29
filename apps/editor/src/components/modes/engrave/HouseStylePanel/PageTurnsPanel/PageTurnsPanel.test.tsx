@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_PART_PAGE_SETUP, resolveScorePageSetup, type Score } from "@viritura/core";
 import { parseMnx, serializeMnx } from "@viritura/format";
 import { TooltipPrimitives } from "@viritura/ui";
-import { DocumentProvider, useDocumentStore, useDocumentStoreApi } from "../../../../store/DocumentContext";
-import type { DocumentStore } from "../../../../store/documentStore";
-import { TitlePageControl } from "./TitlePageControl";
+import { DocumentProvider, useDocumentStore, useDocumentStoreApi } from "../../../../../store/DocumentContext";
+import type { DocumentStore } from "../../../../../store/documentStore";
+import { LayoutStylePanel } from "../../StyleEditor";
 
 const SCORE: Score = {
   mnx: { version: 1 },
@@ -39,15 +39,15 @@ function Harness({
   onStore: (store: DocumentStore) => void;
 }) {
   const store = useDocumentStoreApi();
-  const loaded = useDocumentStore((state) => state.score !== null);
+  const current = useDocumentStore((state) => state.workingScore ?? state.score);
   useEffect(() => {
     store.getState().loadScore(score);
     onStore(store);
   }, [score, store, onStore]);
-  return loaded ? <TitlePageControl scoreIndex={scoreIndex} /> : null;
+  return current ? <LayoutStylePanel score={current} scoreIndex={scoreIndex} systems={null} /> : null;
 }
 
-function renderControl(score = SCORE, scoreIndex = 1) {
+function renderLayout(score = SCORE, scoreIndex = 1) {
   let store: DocumentStore;
   const onStore = (value: DocumentStore) => {
     store = value;
@@ -68,17 +68,23 @@ function renderControl(score = SCORE, scoreIndex = 1) {
 
 afterEach(cleanup);
 
-describe("part title-page control", () => {
+describe("layout title-page policy", () => {
   it("persists each policy only for the selected part without geometry or break overrides", async () => {
     const user = userEvent.setup();
-    const { getScore, switchPart } = renderControl();
+    const { getScore, switchPart } = renderLayout();
+    await user.click(await screen.findByRole("button", { name: "Page turns", exact: true }));
+    const control = screen.getByRole("combobox", { name: "Title page", exact: true });
     for (const [label, policy] of [
-      ["Off", "never"],
-      ["On", "always"],
-      ["Automatic", "auto"],
+      ["Never", "never"],
+      ["Auto — use when the turn plan wins", "auto"],
+      ["Always", "always"],
     ]) {
-      await user.click(await screen.findByRole("combobox", { name: "Title page for this part" }));
-      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Automatic", "On", "Off"]);
+      await user.click(control);
+      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+        "Auto — use when the turn plan wins",
+        "Always",
+        "Never",
+      ]);
       await user.click(screen.getByRole("option", { name: label }));
       const current = getScore();
       expect(current.scores?.[1]?.pageSetup).toEqual({ pageTurns: { enabled: true, titlePage: policy } });
@@ -92,18 +98,18 @@ describe("part title-page control", () => {
       });
     }
     act(() => switchPart(2));
-    expect(await screen.findByRole("combobox", { name: "Title page for this part" })).toHaveProperty(
+    expect(await screen.findByRole("combobox", { name: "Title page", exact: true })).toHaveProperty(
       "textContent",
-      "Title: Auto",
+      "Auto — use when the turn plan wins",
     );
     act(() => switchPart(1));
-    expect(await screen.findByRole("combobox", { name: "Title page for this part" })).toHaveProperty(
+    expect(await screen.findByRole("combobox", { name: "Title page", exact: true })).toHaveProperty(
       "textContent",
-      "Title: Auto",
+      "Always",
     );
   });
 
-  it("explicitly selects automatic without clearing other settings or inheriting a forced project policy", async () => {
+  it("selects automatic without clearing other settings, breaks, or inheriting a forced profile policy", async () => {
     const user = userEvent.setup();
     const custom: Score = {
       ...SCORE,
@@ -115,45 +121,56 @@ describe("part title-page control", () => {
           ? {
               ...definition,
               pageSetup: { width: 250, pageTurns: { enabled: true, titlePage: "never", comfortableSecs: 8 } },
+              layoutBreaks: [{ measure: "m1", kind: "system" }],
             }
           : definition,
       ),
     };
-    const { getScore } = renderControl(custom);
-    await user.click(await screen.findByRole("combobox", { name: "Title page for this part" }));
-    await user.click(screen.getByRole("option", { name: "Automatic" }));
+    const { getScore } = renderLayout(custom);
+    await user.click(await screen.findByRole("button", { name: "Page turns", exact: true }));
+    await user.click(screen.getByRole("combobox", { name: "Title page", exact: true }));
+    await user.click(screen.getByRole("option", { name: "Auto — use when the turn plan wins" }));
     expect(getScore().scores?.[1]?.pageSetup).toEqual({
       width: 250,
       pageTurns: { enabled: true, titlePage: "auto", comfortableSecs: 8 },
     });
+    expect(getScore().scores?.[1]?.layoutBreaks).toEqual([{ measure: "m1", kind: "system" }]);
     expect(resolveScorePageSetup(getScore(), 1).pageTurns).toMatchObject({
       titlePage: "auto",
       comfortableSecs: 8,
     });
   });
 
-  it("hides the control for full scores and disables it for authored pagination or disabled planning", async () => {
-    const { switchPart } = renderControl(SCORE, 0);
-    expect(screen.queryByRole("combobox")).toBeNull();
-    act(() => switchPart(1));
-    expect(await screen.findByRole("combobox")).toHaveProperty("disabled", false);
-    cleanup();
-    renderControl(
-      {
-        ...SCORE,
-        scores: [{ pageSetupRole: "part", layoutBreaks: [{ measure: "m2", kind: "system" }] }],
+  it("can configure the policy without enabling page-turn optimization", async () => {
+    const user = userEvent.setup();
+    const score: Score = {
+      ...SCORE,
+      pageSetupDefaults: {
+        part: { ...SCORE.pageSetupDefaults!.part!, pageTurns: { enabled: false } },
       },
-      0,
-    );
-    expect(await screen.findByRole("combobox")).toHaveProperty("disabled", true);
-    cleanup();
-    renderControl(
-      {
-        ...SCORE,
-        scores: [{ pageSetupRole: "part", pageSetup: { pageTurns: { enabled: false } } }],
+    };
+    const { getScore } = renderLayout(score);
+    await user.click(await screen.findByRole("button", { name: "Page turns", exact: true }));
+    await user.click(screen.getByRole("combobox", { name: "Title page", exact: true }));
+    await user.click(screen.getByRole("option", { name: "Always" }));
+    expect(getScore().scores?.[1]?.pageSetup?.pageTurns).toEqual({ enabled: false, titlePage: "always" });
+  });
+
+  it("persists automatic binding over a forced profile binding", async () => {
+    const user = userEvent.setup();
+    const score: Score = {
+      ...SCORE,
+      pageSetupDefaults: {
+        part: { pageTurns: { enabled: true, firstPageRecto: false } },
       },
-      0,
-    );
-    expect(await screen.findByRole("combobox")).toHaveProperty("disabled", true);
+    };
+    const { getScore } = renderLayout(score);
+    await user.click(await screen.findByRole("button", { name: "Page turns", exact: true }));
+    await user.click(screen.getByRole("combobox", { name: "First-page binding" }));
+    await user.click(screen.getByRole("option", { name: "Standard binding (auto)" }));
+    expect(getScore().scores?.[1]?.pageSetup?.pageTurns).toEqual({ enabled: true, firstPageRecto: null });
+    const reopened = parseMnx(serializeMnx(getScore()));
+    expect(resolveScorePageSetup(reopened, 1).pageTurns?.firstPageRecto).toBeNull();
+    expect(resolveScorePageSetup(reopened, 2).pageTurns?.firstPageRecto).toBe(false);
   });
 });

@@ -42,7 +42,6 @@ export function RosterPartHeader({ displayName, expanded, onToggle, onContextMen
           className={styles.headerMenu}
           onClick={onOpenMenu}
           ariaLabel={`Instrument actions for ${displayName}`}
-          tooltip="Instrument actions"
         >
           <Ellipsis size={14} aria-hidden="true" />
         </Button>

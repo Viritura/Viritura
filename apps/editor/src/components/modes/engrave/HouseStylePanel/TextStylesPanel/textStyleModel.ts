@@ -106,13 +106,6 @@ export function setStyleField<F extends StyleField>(
   return next;
 }
 
-/** Drops every override for one role, returning it to the engine defaults. */
-export function resetRole(styles: TextStyles | undefined, role: string): TextStyles {
-  const next: TextStyles = { ...(styles ?? {}) };
-  delete next[role];
-  return next;
-}
-
 const FAMILY_LABELS: Readonly<Record<string, string>> = {
   serif: "Libertinus Serif",
   "sans-serif": "Arial / sans-serif",

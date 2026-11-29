@@ -1,11 +1,10 @@
 /**
  * autoHideEmptyStaves — edits for a score view's automatic empty-staff
  * policy: eligible parts, first-system behavior, per-system force-show
- * decisions, and copying the policy to other views of the same role.
+ * decisions.
  */
 
 import type { AutoHideKeepVisible, Score, ScoreDefinition } from "@viritura/core";
-import { pageSetupRoleForScore } from "@viritura/core";
 import { produce } from "./scoreClone";
 import { collectPartIdsInLayout } from "./scoreMembership";
 import { basePartOrder, hiddenPartsOnSystem } from "./staffVisibilityMutations";
@@ -127,9 +126,7 @@ export function autoHiddenPartsOnSystem(
 
 /** One edit from the auto-hide control. */
 export type AutoHideEmptyStavesChange =
-  | { kind: "parts"; partIds: string[] }
-  | { kind: "firstSystem"; firstSystem: "hide" | "show" }
-  | { kind: "applyToRole" };
+  { kind: "parts"; partIds: string[] } | { kind: "firstSystem"; firstSystem: "hide" | "show" };
 
 export function applyAutoHideChange(score: Score, scoreIndex: number, change: AutoHideEmptyStavesChange): Score {
   switch (change.kind) {
@@ -137,33 +134,5 @@ export function applyAutoHideChange(score: Score, scoreIndex: number, change: Au
       return setAutoHideEmptyParts(score, scoreIndex, change.partIds);
     case "firstSystem":
       return setAutoHideFirstSystem(score, scoreIndex, change.firstSystem);
-    case "applyToRole":
-      return applyAutoHideToRole(score, scoreIndex);
   }
-}
-
-/**
- * Copy this view's eligible parts and first-system behavior to every other
- * view with the same role. Each target keeps only parts it staffs; per-system
- * decisions stay with their own view because systems differ between views.
- */
-function applyAutoHideToRole(score: Score, scoreIndex: number): Score {
-  const source = score.scores?.[scoreIndex];
-  if (!source) return score;
-  const roleOf = (index: number) => pageSetupRoleForScore(score.scores, index, score.layouts, score.parts.length);
-  const role = roleOf(scoreIndex);
-  const selected = source.autoHideEmptyParts ?? [];
-  const firstSystem = source.autoHideEmptyStaves?.firstSystem ?? "hide";
-  let next = score;
-  score.scores!.forEach((_, index) => {
-    if (index === scoreIndex || roleOf(index) !== role) return;
-    const present = partIdsInScoreView(score, index);
-    next = setAutoHideEmptyParts(
-      next,
-      index,
-      selected.filter((id) => present.has(id)),
-    );
-    next = setAutoHideFirstSystem(next, index, firstSystem);
-  });
-  return next;
 }

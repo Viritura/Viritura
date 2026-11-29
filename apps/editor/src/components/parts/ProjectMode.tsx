@@ -1,6 +1,6 @@
 import { useCallback, useState, type CSSProperties } from "react";
 import type { Score, ScoreMetadata } from "@viritura/core";
-import { FormField, FormInput } from "@viritura/ui";
+import { FormField, FormInput, PanelScrollArea } from "@viritura/ui";
 import { useDocumentStore } from "../../store/DocumentContext";
 import { produce } from "../../score/scoreClone";
 
@@ -16,9 +16,6 @@ const PROJECT_ROOT_STYLE: CSSProperties = {
   minHeight: 0,
 };
 const PROJECT_LIST_STYLE: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  overflowY: "auto",
   padding: "12px 12px 16px",
   display: "flex",
   flexDirection: "column",
@@ -62,7 +59,7 @@ export function ProjectMode() {
 
   return (
     <div style={PROJECT_ROOT_STYLE}>
-      <div className="viritura-scroll" style={PROJECT_LIST_STYLE}>
+      <PanelScrollArea style={PROJECT_LIST_STYLE}>
         {META_FIELDS.map((field) => (
           <MetadataField
             key={field.key}
@@ -76,7 +73,7 @@ export function ProjectMode() {
           Title, subtitle, composer, lyricist and arranger appear in the page title block. Copyright is reserved for the
           page footer.
         </div>
-      </div>
+      </PanelScrollArea>
     </div>
   );
 }

@@ -68,7 +68,7 @@ fn bar_number_texts(dl: &DisplayList) -> Vec<&str> {
 }
 
 #[test]
-fn bar_number_alignment_and_distance_use_full_measure_geometry() {
+fn bar_number_alignment_and_distance_follow_measure_geometry() {
     use crate::model::{BarNumberFrequency, BarNumberHorizontalAlignment, BarNumberPlacement};
     let score = parse_mnx(&bar_number_fixture(2).to_string()).unwrap();
     let resolved = resolve_measures(&score, 1);
@@ -99,6 +99,17 @@ fn bar_number_alignment_and_distance_use_full_measure_geometry() {
             ),
         ] {
             config.bar_numbers.horizontal_alignment = Some(alignment);
+            let (x, align) = if mmr.is_some() {
+                let prefix = crate::layout::render_measure::multimeasure_rest_structural_prefix(
+                    &measure, config.sp, &config,
+                );
+                (
+                    measure.x + (prefix + measure.width) * 0.5,
+                    TextAlign::Center,
+                )
+            } else {
+                (x, align)
+            };
             for placement in [
                 BarNumberPlacement::AboveSystem,
                 BarNumberPlacement::BelowSystem,

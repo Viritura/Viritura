@@ -191,7 +191,8 @@ fn render_measure_prefix(
     // with a key or time change, is deferred: the clef and signatures come first,
     // with the start-repeat barline drawn immediately before the music (see
     // below). Its 1.5sp slot is reserved at the end of the prefix region, and
-    // no ordinary barline is drawn before a mid-system key change.
+    // a double barline precedes a mid-system key change unless an end repeat
+    // already marks that boundary.
     let defer_repeat_start = prefix.defer_repeat_start;
     if !is_first && !ml.is_first_on_system {
         let start_bt = measure_start_barline_kind(rm);
@@ -888,16 +889,8 @@ pub(crate) fn render_measure(
     }
 
     // Render beam groups
-    render_beams(
-        dl,
-        ml,
-        staff_y,
-        sp,
-        config,
-        explicit_beamed_ids,
-        use_beams,
-        staff_y_offsets,
-    );
+    let beams = measure_beams(ml, explicit_beamed_ids, use_beams);
+    render_beams(dl, ml, staff_y, sp, config, &beams, staff_y_offsets);
 
     // Render beam groups for grace notes
     render_grace_beams(dl, ml, staff_y, sp, config, use_beams);
@@ -914,6 +907,7 @@ pub(crate) fn render_measure(
         config,
         &tuplet_artic_boxes,
         staff_y_offsets,
+        &beams,
     );
 
     // Render multi-note tremolo slashes between paired events
