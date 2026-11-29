@@ -40,7 +40,9 @@ pub(crate) fn measure_content_hash(rm: &ResolvedMeasure) -> u64 {
     rm.measure_repeat_covered.hash(&mut hasher);
     rm.next_has_repeat_start.hash(&mut hasher);
     rm.next_has_key_change_repeat.hash(&mut hasher);
-    rm.ends_score.hash(&mut hasher);
+    if let Ok(json) = serde_json::to_string(&rm.trailing_barline_fallback) {
+        json.hash(&mut hasher);
+    }
     if let Ok(json) = serde_json::to_string(&rm.prev_barline_type) {
         json.hash(&mut hasher);
     }

@@ -261,11 +261,7 @@ fn trailing_boundary_kind(rm: &ResolvedMeasure) -> BarlineKind {
             .barline
             .as_ref()
             .map(|barline| &barline.barline_type),
-        if rm.ends_score {
-            BarlineType::Final
-        } else {
-            BarlineType::Regular
-        },
+        rm.trailing_barline_fallback,
     )
 }
 

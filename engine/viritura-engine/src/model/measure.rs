@@ -376,9 +376,9 @@ pub struct ResolvedMeasure {
     /// The following measure defers its start repeat past a key change, so a
     /// double barline marks this measure's end boundary.
     pub(crate) next_has_key_change_repeat: bool,
-    /// The score ends at this measure's trailing boundary, which then defaults
-    /// to a final barline.
-    pub ends_score: bool,
+    /// Default barline type at this boundary when no authored or repeat
+    /// boundary overrides it.
+    pub(crate) trailing_barline_fallback: super::barline::BarlineType,
     /// Previous measure's ending boundary, retained for prefix spacing.
     pub prev_barline_type: Option<super::barline::BarlineType>,
     pub prev_has_repeat_end: bool,
