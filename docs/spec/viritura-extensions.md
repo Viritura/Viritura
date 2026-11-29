@@ -2149,7 +2149,19 @@ playback, and red notehead mismatch overlays are implemented. Calculation
 keeps tie-chain spelling coherent and respects notated sustain, and ranks complete
 spelling-preserving, minimally respelled, and minimum-pedal-cost alternatives.
 Auto runs in a cancellable worker; no provisional result is applied.
-Bounded-region restoration and MusicXML pedal import/export remain planned.
+
+MusicXML `<harp-pedals>` import and export are implemented behind the
+vendor-extension toggle. Export always writes full seven-pedal diagrams in
+D C B E F G A order; `names` and `changes` displays export as diagrams with an
+info diagnostic, because MusicXML has no pedal-name form. Import fills pedals
+omitted from a partial diagram from the part's last known tuning and marks that
+setting `display: "changes"`. A partial diagram whose remaining pedals are
+still unknown never becomes a snapshot: it is kept as staff text and reported
+with a `musicxml-harp-pedals` diagnostic. Diagrams on a staff clamped away as
+empty move to the last remaining staff, and duplicate diagrams at one instant
+merge.
+
+Bounded-region restoration remains planned.
 See [the harp plan](../plans/harp-support.md).
 
 ### Positioned text (`text[]`)

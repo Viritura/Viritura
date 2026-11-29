@@ -1,5 +1,6 @@
 import {
   dynamicSpelling,
+  HARP_PEDAL_LETTERS,
   partShowsChordSymbols,
   plainTextContent,
   type DiagnosticCollector,
@@ -218,6 +219,47 @@ function pedalDirections(writer: DirectionWriter, mi: number): void {
         sound: node(context, "sound", [], { [soundKey]: boundary.start ? "yes" : "no" }),
       });
     }
+  }
+}
+
+function harpPedalDirections(writer: DirectionWriter, mi: number): void {
+  const { context, plan, diagnostics } = writer;
+  for (const setting of plan.selection.part.measures[mi]!.harpPedals ?? []) {
+    // Pedal settings are part-wide, so every exported slice of the part carries them.
+    const staff = outputStaff(plan, setting.staff) ?? outputStaff(plan);
+    if (!staff) continue;
+    if (setting.display === "names" || setting.display === "changes")
+      diagnostics.info(
+        `/parts/${plan.selection.sourceIndex}/measures/${mi}/_x/viritura/harpPedals`,
+        "Harp pedal names are exported as a MusicXML pedal diagram.",
+        "musicxml-harp-pedal-display",
+      );
+    const sourceStaff = setting.staff ?? 1;
+    const side =
+      setting.placement === "above" || setting.placement === "below"
+        ? setting.placement
+        : sourceStaff > 1
+          ? "above"
+          : "below";
+    writer.add(mi, {
+      position: scaledPosition(plan, mi, setting.position.fraction, setting.staff),
+      staff,
+      content: [
+        node(context, "direction-type", [
+          node(
+            context,
+            "harp-pedals",
+            HARP_PEDAL_LETTERS.map((letter) =>
+              node(context, "pedal-tuning", [
+                node(context, "pedal-step", letter),
+                node(context, "pedal-alter", setting.tuning[letter]),
+              ]),
+            ),
+          ),
+        ]),
+      ],
+      attributes: { placement: side },
+    });
   }
 }
 
@@ -502,6 +544,7 @@ export function buildDirections(
     dynamicDirections(writer, mi);
     octaveDirections(writer, mi);
     pedalDirections(writer, mi);
+    harpPedalDirections(writer, mi);
     for (const change of plan.instrumentChanges.filter((change) => change.measureIndex === mi)) {
       const text =
         change.change.instruction?.text ??
