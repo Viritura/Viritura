@@ -88,6 +88,65 @@ fn test_tie_within_measure_produces_bezier() {
 }
 
 #[test]
+fn tie_on_staff_line_clears_staff_lines() {
+    let json = r#"{
+        "mnx": {"version": 1},
+        "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+        "parts": [{"measures": [{
+            "clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+            "sequences": [{"content": [
+                {"duration": {"base": "half"}, "notes": [{"id": "source", "pitch": {"step": "D", "octave": 5}, "ties": [{"target": "target"}]}]},
+                {"duration": {"base": "half"}, "notes": [{"id": "target", "pitch": {"step": "D", "octave": 5}}]}
+            ]}]
+        }]}]
+    }"#;
+    let config = LayoutConfig::default();
+    let display = layout_score(&parse_mnx(json).unwrap(), 0, &config);
+    let staff_y = display.measure_bounds[0].y;
+    let tie = display
+        .commands
+        .iter()
+        .enumerate()
+        .find_map(|(index, command)| {
+            (display.element_ids[index].as_deref() == Some("tie/source/target")).then_some(command)
+        })
+        .expect("tie between D5 notes");
+    let RenderCommand::DrawFilledBezier {
+        y1,
+        ocy1,
+        ocy2,
+        y2,
+        iy1,
+        icy1,
+        icy2,
+        iy2,
+        ..
+    } = tie
+    else {
+        panic!("expected filled tie bezier");
+    };
+    let staff_line_clearance = config.staff_line_width * config.sp * 0.5;
+    let curves = [(*y1, *ocy1, *ocy2, *y2), (*iy1, *icy1, *icy2, *iy2)];
+    for (start, control1, control2, end) in curves {
+        for sample in 0..=64 {
+            let t = sample as f64 / 64.0;
+            let mt = 1.0 - t;
+            let y = mt.powi(3) * start
+                + 3.0 * mt.powi(2) * t * control1
+                + 3.0 * mt * t.powi(2) * control2
+                + t.powi(3) * end;
+            let nearest_staff_line = (0..5)
+                .map(|line| (y - (staff_y + line as f64 * config.sp)).abs())
+                .fold(f64::INFINITY, f64::min);
+            assert!(
+                nearest_staff_line >= staff_line_clearance - 0.01,
+                "tie contour must clear each staff line by half its width; got {nearest_staff_line:.3}px"
+            );
+        }
+    }
+}
+
+#[test]
 fn test_rhapsody_piano_cluster_ties_have_readable_span_and_level_endpoints() {
     let json = include_str!("../../../../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
     let score = parse_mnx(json).unwrap();
@@ -1192,7 +1251,7 @@ fn test_tie_across_system_break_emits_two_halves() {
             r#"{{"duration": {{"base": "whole"}}, "notes": [{{"id": "t{i}", "pitch": {{"step": "C", "octave": 5}}{tie}}}]}}"#
         );
         if i == 0 {
-            global.push_str(r#"{"time": {"count": 4, "unit": 4}}"#);
+            global.push_str(r#"{"time": {"count": 4, "unit": 4}, "key": {"fifths": -2}}"#);
             part.push_str(&format!(
                 r#"{{"clefs": [{{"clef": {{"sign": "G", "staffPosition": -2}}}}], "sequences": [{{"content": [{note}]}}]}}"#
             ));
@@ -1324,6 +1383,32 @@ fn test_tie_across_system_break_emits_two_halves() {
             continue;
         }
         if let RenderCommand::DrawFilledBezier { x1, x2, .. } = c {
+            let id = dl.element_ids[i].as_deref().unwrap();
+            let target_index = id
+                .strip_prefix("tie/")
+                .and_then(|id| id.split('/').nth(1))
+                .and_then(|id| id.strip_prefix('t'))
+                .and_then(|index| index.parse::<usize>().ok())
+                .expect("cross-system tie target index");
+            let target_bound = dl
+                .measure_bounds
+                .iter()
+                .find(|bound| bound.index == target_index && bound.staff_index == 0)
+                .expect("target measure bounds");
+            let starts_system = target_index == 0
+                || dl
+                    .measure_bounds
+                    .iter()
+                    .find(|bound| bound.index + 1 == target_index && bound.staff_index == 0)
+                    .is_some_and(|previous| previous.system_index != target_bound.system_index);
+            if starts_system {
+                let prefix_end = target_bound.x + target_bound.prefix_width
+                    - crate::layout::measure::PREFIX_TO_ONSET_GAP_SP * sp;
+                assert!(
+                    *x1 >= prefix_end + 0.5 * sp - 0.01,
+                    "incoming tie must begin beyond the key-signature prefix: start={x1}, prefix_end={prefix_end}"
+                );
+            }
             let span = x2 - x1;
             assert!(
                 span <= 2.5 * sp + 0.01,

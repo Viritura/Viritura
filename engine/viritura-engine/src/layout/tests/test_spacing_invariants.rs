@@ -532,6 +532,36 @@ fn flagged_note_clearance_remains_stretchable() {
 }
 
 #[test]
+fn accidental_clearance_remains_stretchable() {
+    let spacing = spacing(
+        r#"
+        {"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"E","octave":7}}]},
+        {"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"C","octave":7},"accidentalDisplay":{"show":true}}]},
+        {"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"A","octave":6}}]},
+        {"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"F","octave":6}}]}
+        "#,
+    );
+    let base_width = spacing.total_width * spacing.base_sp;
+    let expanded_width = base_width * 1.5;
+    let position =
+        |index: usize, width: f64| spacing.lookup_x(spacing.mapping[index].0, width, 0.0);
+    let base_accidental_gap = position(1, base_width) - position(0, base_width);
+    let base_quarter_gap = position(2, base_width) - position(1, base_width);
+    let expanded_accidental_gap = position(1, expanded_width) - position(0, expanded_width);
+    let expanded_quarter_gap = position(2, expanded_width) - position(1, expanded_width);
+    let accidental_stretch = (expanded_accidental_gap - base_accidental_gap) / base_accidental_gap;
+    let quarter_stretch = (expanded_quarter_gap - base_quarter_gap) / base_quarter_gap;
+    assert!(
+        accidental_stretch > 0.4,
+        "accidental gap should stretch with the system"
+    );
+    assert!(
+        (accidental_stretch - quarter_stretch).abs() < 0.01,
+        "accidental and plain quarter gaps should retain proportional spring stretch: accidental={accidental_stretch}, plain={quarter_stretch}, base=({base_accidental_gap}, {base_quarter_gap}), expanded=({expanded_accidental_gap}, {expanded_quarter_gap})"
+    );
+}
+
+#[test]
 fn auto_beamed_sixteenths_do_not_reserve_flag_clearance() {
     let content: Vec<_> = (0..16)
         .map(|_| {
@@ -655,7 +685,7 @@ fn shared_spacing_aligns_cross_staff_onsets() {
 }
 
 #[test]
-fn rigid_floors_survive_extreme_compression() {
+fn accidental_clearance_survives_extreme_compression() {
     let spacing = spacing(
         r#"
         {"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"C","octave":4}}]},
@@ -665,8 +695,30 @@ fn rigid_floors_survive_extreme_compression() {
     let compressed = spacing.rigid_total * spacing.base_sp * 0.5;
     let first = spacing.lookup_x(0.0, compressed, 0.0);
     let second = spacing.lookup_x(1.0, compressed, 0.0);
-    let rigid_delta = spacing.rigid_widths[1] - spacing.rigid_widths[0];
-    assert!(second - first + 1e-9 >= rigid_delta * spacing.base_sp);
+    let config = LayoutConfig::default();
+    let minimum_gap = (2.0 * config.notehead_rx + smufl::accidental_width(1) + 0.2) * config.sp;
+    assert!(second - first >= minimum_gap);
+}
+
+#[test]
+fn consecutive_accidentals_keep_separate_compression_floors() {
+    let spacing = spacing(
+        r#"
+        {"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"C","octave":4}}]},
+        {"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"D","octave":4,"alter":1}}]},
+        {"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"E","octave":4,"alter":1}}]},
+        {"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"F","octave":4,"alter":1}}]}
+        "#,
+    );
+    let config = LayoutConfig::default();
+    let minimum_gap = (2.0 * config.notehead_rx + smufl::accidental_width(1) + 0.2) * config.sp;
+    for pair in spacing.mapping.windows(2) {
+        let gap = spacing.lookup_x(pair[1].0, 0.0, 0.0) - spacing.lookup_x(pair[0].0, 0.0, 0.0);
+        assert!(
+            gap >= minimum_gap,
+            "each accidental must clear the preceding notehead under compression: gap={gap}, minimum={minimum_gap}"
+        );
+    }
 }
 
 #[test]
@@ -683,7 +735,7 @@ fn accidental_collision_clearance_is_a_hard_floor() {
         {"duration":{"base":"eighth"},"notes":[{"pitch":{"step":"D","octave":4,"alter":1}}]}
         "#,
     );
-    assert!(obstructed.rigid_widths[1] > plain.rigid_widths[1]);
+    assert!(obstructed.minimum_widths[1] > plain.minimum_widths[1]);
 }
 
 #[test]

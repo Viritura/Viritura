@@ -19,11 +19,9 @@ pub(crate) struct LogSpacing {
     pub mapping: Vec<(f64, f64)>,
     /// Total logical width in spatium.
     pub total_width: f64,
-    /// Cumulative *rigid* (incompressible) width in spatium at each onset,
-    /// parallel to `mapping`. Rigid width is glyph-clearance padding —
-    /// currently accidental columns — that must keep a fixed physical size for
-    /// legibility even when the system is compressed to fit the page. Only the
-    /// remaining *elastic* width (duration spacing) is scaled by justification.
+    /// Cumulative fixed physical width in spatium at each onset, parallel to
+    /// `mapping`. These clearances must survive compression; only the remaining
+    /// elastic duration spacing is scaled by justification.
     pub rigid_widths: Vec<f64>,
     /// Total rigid width in spatium. This may exceed `rigid_widths.last()` when
     /// final-onset ink needs a hard tail before the trailing barline.

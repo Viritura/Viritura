@@ -2,6 +2,27 @@ use super::participation::EventRenderInfo;
 use super::tuning;
 use std::collections::HashMap;
 
+/// Nudge stem-side tips away from staff lines, outward from the notes.
+pub(super) fn apply_staff_line_clearance(y: f64, dir: f64, eff_y: f64, sp: f64) -> f64 {
+    let mut best_dist = f64::INFINITY;
+    let mut nearest_line = y;
+    for k in 0..=4 {
+        let ly = eff_y + (k as f64) * sp;
+        let d = (y - ly).abs();
+        if d < best_dist {
+            best_dist = d;
+            nearest_line = ly;
+        }
+    }
+    if y < eff_y - 0.5 * sp || y > eff_y + 4.0 * sp + 0.5 * sp {
+        return y;
+    }
+    if best_dist >= tuning::STAFF_LINE_SNAP_TOLERANCE_SP * sp {
+        return y;
+    }
+    nearest_line + dir * tuning::STAFF_LINE_NUDGE_SP * sp
+}
+
 pub(super) fn snap_tip_off_staff_line(y: f64, eff_y: f64, curve_dir: f64, sp: f64) -> f64 {
     let half_spaces = (y - eff_y) / (sp * 0.5);
     let nearest = half_spaces.round();
@@ -278,8 +299,7 @@ impl<'a> MixedStemContour<'a> {
         // Off-line snapping moves a floated tip back toward its notehead so
         // it cannot overshoot the contour it is following.
         let y = note_y + offset;
-        let snapped =
-            super::render::apply_staff_line_clearance(y, -curve_dir, endpoint.eff_staff_y, sp);
+        let snapped = apply_staff_line_clearance(y, -curve_dir, endpoint.eff_staff_y, sp);
         (snapped - note_y, false)
     }
 }

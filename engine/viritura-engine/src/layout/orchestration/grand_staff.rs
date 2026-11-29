@@ -310,7 +310,7 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
             Some(staff_y_offsets),
             staff_shape_start,
         );
-        render_annotations::push_fermatas_clear_of_curves(dl, staff_cmd_start, slur_geom_start, sp);
+        render_annotations::push_marks_outside_curves(dl, staff_cmd_start, slur_geom_start, sp);
         render_annotations::flow_above_staff_dependents(
             dl,
             staff_cmd_start,
@@ -370,10 +370,7 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
             sp,
             config,
             (sys_idx, part_index, si),
-            slurs::SystemSlurBounds {
-                left_x: margin_left,
-                right_x: x_end,
-            },
+            slurs::SystemSlurBounds::from_measure_layouts(layouts, margin_left, x_end, sp),
             slur_bounds,
             global_slur_events,
             global_tie_notes,

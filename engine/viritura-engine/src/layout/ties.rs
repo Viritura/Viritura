@@ -5,13 +5,13 @@
 //! edges rather than centering on noteheads.
 
 mod cross_jump;
+mod curve_clearance;
 mod endpoints;
 mod notehead_geometry;
 
 use super::config::LayoutConfig;
 use super::curves::{compute_filled_bezier, FilledBezierParams};
 use super::element_id;
-use super::slurs::tuning as slur_tuning;
 use super::slurs::SystemSlurBounds;
 use super::types::*;
 use crate::render::*;
@@ -21,7 +21,6 @@ use std::rc::Rc;
 
 const TIE_STEM_INWARD_TUCK_SP: f64 = 0.25;
 const TIE_CHAIN_TIP_GAP_SP: f64 = 0.4;
-
 fn has_continuing_tie(ties: &[crate::model::event::Tie]) -> bool {
     ties.iter()
         .any(|tie| tie.lv != Some(true) && tie.target.is_some())
@@ -375,10 +374,12 @@ pub(crate) fn emit_tie_bezier(
         sp,
     );
 
-    // Y-offset: place endpoints just above/below the notehead
-    let y_offset = curve_dir * slur_tuning::TIE_NOTEHEAD_STANDOFF_SP * sp;
-    let y1 = src_y + y_offset;
-    let y2 = tgt_y + y_offset;
+    let (src_standoff, src_height) =
+        curve_clearance::tie_curve_clearance(src_pos, curve_dir, config);
+    let (tgt_standoff, tgt_height) =
+        curve_clearance::tie_curve_clearance(target.y_pos, curve_dir, config);
+    let y1 = src_y + curve_dir * src_standoff * sp;
+    let y2 = tgt_y + curve_dir * tgt_standoff * sp;
 
     let eid = element_id::tie(src_note_id, target_note_id);
     let tie_params = FilledBezierParams {
@@ -387,7 +388,7 @@ pub(crate) fn emit_tie_bezier(
         x2,
         y2,
         curve_dir,
-        height_inf: config.tie_height_inf,
+        height_inf: src_height.min(tgt_height),
         rise_rate: config.tie_rise_rate,
         cp_indent: config.tie_cp_indent,
         thickness: config.tie_thickness * sp,
@@ -809,9 +810,12 @@ fn emit_stitched_tie(
         sp,
     );
 
-    let y_offset = curve_dir * slur_tuning::TIE_NOTEHEAD_STANDOFF_SP * sp;
-    let y1 = src_y + y_offset;
-    let y2 = tgt_y + y_offset;
+    let (src_standoff, src_height) =
+        curve_clearance::tie_curve_clearance(src.y_pos, curve_dir, config);
+    let (tgt_standoff, tgt_height) =
+        curve_clearance::tie_curve_clearance(tgt.y_pos, curve_dir, config);
+    let y1 = src_y + curve_dir * src_standoff * sp;
+    let y2 = tgt_y + curve_dir * tgt_standoff * sp;
 
     let eid = element_id::tie(&src.note_id, &tgt.note_id);
     let tie_params = FilledBezierParams {
@@ -820,7 +824,7 @@ fn emit_stitched_tie(
         x2,
         y2,
         curve_dir,
-        height_inf: config.tie_height_inf,
+        height_inf: src_height.min(tgt_height),
         rise_rate: config.tie_rise_rate,
         cp_indent: config.tie_cp_indent,
         thickness: config.tie_thickness * sp,
@@ -885,9 +889,12 @@ fn emit_cross_system_tie(
         ),
     };
 
-    let y_offset = curve_dir * slur_tuning::TIE_NOTEHEAD_STANDOFF_SP * sp;
-    let src_y = src.eff_staff_y + src.y_pos * sp * 0.5 + y_offset;
-    let tgt_y = tgt.eff_staff_y + tgt.y_pos * sp * 0.5 + y_offset;
+    let (src_standoff, src_height) =
+        curve_clearance::tie_curve_clearance(src.y_pos, curve_dir, config);
+    let (tgt_standoff, tgt_height) =
+        curve_clearance::tie_curve_clearance(tgt.y_pos, curve_dir, config);
+    let src_y = src.eff_staff_y + src.y_pos * sp * 0.5 + curve_dir * src_standoff * sp;
+    let tgt_y = tgt.eff_staff_y + tgt.y_pos * sp * 0.5 + curve_dir * tgt_standoff * sp;
 
     // Reading order, not absolute X. The two notes sit on different systems, so
     // their x coordinates are not comparable: a system's last note lies far
@@ -924,23 +931,21 @@ fn emit_cross_system_tie(
         sp,
     );
 
-    // Inner endpoints. The source (outgoing) half trails off toward the right
-    // margin (0.5sp inset). The target (incoming) half begins a short reach
-    // before the notehead rather than sweeping in from the system start across
-    // the clef/key signature (standard engraving practice), clamped so it never
-    // crosses the system's left content edge for a note hard against the margin.
+    // The source half trails off toward the right margin (0.5sp inset). The
+    // target half starts near the notehead, clamped to the content edge after
+    // the system-start prefix so it cannot cross the clef or key signature.
     const CONTINUATION_REACH_SP: f64 = 2.5;
     let src_end_x = (src_b.right_x - 0.5 * sp).max(src_x + 1.0 * sp);
     let tgt_start_x = (tgt_x - CONTINUATION_REACH_SP * sp).max(tgt_b.left_x + 0.5 * sp);
 
     let eid = element_id::tie(&src.note_id, &tgt.note_id);
-    let params = |x1: f64, x2: f64, y: f64| FilledBezierParams {
+    let params = |x1: f64, x2: f64, y: f64, height_inf: f64| FilledBezierParams {
         x1,
         y1: y,
         x2,
         y2: y,
         curve_dir,
-        height_inf: config.tie_height_inf,
+        height_inf,
         rise_rate: config.tie_rise_rate,
         cp_indent: config.tie_cp_indent,
         thickness: config.tie_thickness * sp,
@@ -952,14 +957,14 @@ fn emit_cross_system_tie(
 
     // Source half: source notehead → near right edge of source system.
     let lh_id = format!("{}/lh", eid);
-    let lh_params = params(src_x, src_end_x, src_y);
+    let lh_params = params(src_x, src_end_x, src_y, src_height);
     let lh_band = super::curves::filled_bezier_band(&lh_params);
     dl.push_tagged(compute_filled_bezier(&lh_params), lh_id.clone());
     dl.push_shape_band(lh_band, lh_id, ElementKind::Tie, None, None);
 
     // Target half: near left edge of target system → target notehead.
     let rh_id = format!("{}/rh", eid);
-    let rh_params = params(tgt_start_x, tgt_x, tgt_y);
+    let rh_params = params(tgt_start_x, tgt_x, tgt_y, tgt_height);
     let rh_band = super::curves::filled_bezier_band(&rh_params);
     dl.push_tagged(compute_filled_bezier(&rh_params), rh_id.clone());
     dl.push_shape_band(rh_band, rh_id, ElementKind::Tie, None, None);

@@ -86,6 +86,23 @@ pub(crate) fn render_trill_lines(
                         staff_y,
                         staff_y_offsets,
                     );
+                    let drawn_baseline = el
+                        .event
+                        .markings
+                        .as_ref()
+                        .and_then(|markings| markings.trill.as_ref())
+                        .filter(|trill| trill.extension.is_some())
+                        .and_then(|_| {
+                            drawn_trill_baseline(
+                                dl,
+                                &element_id::trill_bbox(&element_id::event(
+                                    vl.part_index_override.unwrap_or(ml.part_index),
+                                    ml.resolved.index,
+                                    vl.seq_index_override.unwrap_or(vl.voice_index),
+                                    &element_id::event_suffix(Some(id), index),
+                                )),
+                            )
+                        });
                     event_map.insert(
                         id.to_string(),
                         TrillLineEndpoint {
@@ -95,7 +112,9 @@ pub(crate) fn render_trill_lines(
                             } else {
                                 ml.x + ml.width - 0.5 * sp
                             },
-                            baseline_y: trill_baseline_y(&el, event_staff_y, sp, config),
+                            baseline_y: drawn_baseline.unwrap_or_else(|| {
+                                trill_baseline_y(&el, event_staff_y, sp, config)
+                            }),
                             notehead_w,
                         },
                     );
@@ -157,6 +176,22 @@ pub(crate) fn render_trill_lines(
             }
         }
     }
+}
+
+/// Baseline of the already-drawn `tr` glyph, so the extension stays level
+/// with the mark after articulation stacking or slur clearance moved it.
+fn drawn_trill_baseline(dl: &DisplayList, trill_id: &str) -> Option<f64> {
+    dl.commands
+        .iter()
+        .zip(&dl.element_ids)
+        .find_map(|(command, id)| match command {
+            RenderCommand::DrawGlyph {
+                y,
+                codepoint: smufl::ORNAMENT_TRILL,
+                ..
+            } if id.as_deref() == Some(trill_id) => Some(*y),
+            _ => None,
+        })
 }
 
 fn emit_trill_wiggle(

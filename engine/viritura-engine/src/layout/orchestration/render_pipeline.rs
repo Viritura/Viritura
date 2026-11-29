@@ -87,10 +87,12 @@ pub(in crate::layout) fn render_systems_pass2(
 
         slur_bounds.insert(
             (sys_idx, part_index, 0),
-            slurs::SystemSlurBounds {
-                left_x: margin_left,
-                right_x: sys_x_end,
-            },
+            slurs::SystemSlurBounds::from_measure_layouts(
+                sys_measure_layouts,
+                margin_left,
+                sys_x_end,
+                sp,
+            ),
         );
         slurs::collect_global_slur_events(
             sys_measure_layouts,
@@ -128,7 +130,7 @@ pub(in crate::layout) fn render_systems_pass2(
     crate::layout::cross_system::render_staff_spanner_continuations(
         dl, score, part_index, 1, 0, sp, config,
     );
-    render_annotations::push_fermatas_clear_of_curves(dl, 0, 0, sp);
+    render_annotations::push_marks_outside_curves(dl, 0, 0, sp);
 }
 
 /// Pass 0 of `layout_score_cached`: compute the "natural" (un-justified)

@@ -1227,3 +1227,101 @@ fn dynamic_chains_do_not_align_across_a_system_break() {
         "the next system's f keeps its own line: p={p:.2} f={f:.2}"
     );
 }
+
+fn signature_chain_score(key_change: bool, clef_change: bool) -> crate::model::Score {
+    let mut score = barline_chain_score(serde_json::json!([{"measure": "m0"}]));
+    if key_change {
+        score.global.measures[1].key = Some(crate::model::KeySignature {
+            fifths: 4,
+            color: None,
+            atonal: None,
+        });
+    }
+    if clef_change {
+        let mut clef = score.parts[0].measures[0].clefs.as_ref().unwrap()[0].clone();
+        clef.clef.sign = crate::model::ClefSign::F;
+        clef.clef.staff_position = 2;
+        score.parts[0].measures[1].clefs = Some(vec![clef]);
+    }
+    score
+}
+
+#[test]
+fn barline_hairpin_connects_through_signature_spacing() {
+    let config = LayoutConfig::default();
+    for (key_change, clef_change) in [(true, false), (false, true), (true, true)] {
+        let mut score = signature_chain_score(key_change, clef_change);
+        for end_on_next_downbeat in [false, true] {
+            if end_on_next_downbeat {
+                let end = score.parts[0].measures[0].dynamics.as_mut().unwrap()[1]
+                    .end
+                    .as_mut()
+                    .unwrap();
+                end.measure = "m1".into();
+                end.position.fraction = (0, 1);
+            }
+            for dl in [
+                layout_score(&score, 0, &config),
+                crate::layout::layout_with_mnx_scores(&score, &config, 0),
+            ] {
+                let arrival = dl
+                    .element_bboxes
+                    .iter()
+                    .find(|bbox| bbox.element_id == "p0/m1/dynarrive")
+                    .expect("arrival dynamic");
+                let lines: Vec<_> = dl
+                    .commands
+                    .iter()
+                    .zip(&dl.element_ids)
+                    .filter_map(|(command, id)| match command {
+                        RenderCommand::DrawLine { x2, .. }
+                            if id.as_deref() == Some("p0/m0/hairpincresc") =>
+                        {
+                            Some(*x2)
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(lines.len(), 2);
+                for end_x in lines {
+                    let gap = arrival.bbox.x - end_x;
+                    assert!(
+                        (gap - 0.3 * config.sp).abs() < 1e-6,
+                        "hairpin must reach the arrival through signatures: \
+                         key={key_change}, clef={clef_change}, next={end_on_next_downbeat}, gap={gap:.2}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn barline_hairpin_does_not_bridge_a_musical_gap_or_another_voice() {
+    let config = LayoutConfig::default();
+    for different_voice in [false, true] {
+        let mut score = signature_chain_score(true, true);
+        let arrival = &mut score.parts[0].measures[1].dynamics.as_mut().unwrap()[0];
+        if different_voice {
+            arrival.voice = Some("v2".into());
+        } else {
+            arrival.position.fraction = (1, 4);
+        }
+        let dl = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+        let arrival = dl
+            .element_bboxes
+            .iter()
+            .find(|bbox| bbox.element_id == "p0/m1/dynarrive")
+            .expect("arrival dynamic");
+        for (command, id) in dl.commands.iter().zip(&dl.element_ids) {
+            if let RenderCommand::DrawLine { x2, .. } = command {
+                if id.as_deref() == Some("p0/m0/hairpincresc") {
+                    assert!(
+                        arrival.bbox.x - x2 > 2.0 * config.sp,
+                        "an unrelated dynamic must not extend the hairpin"
+                    );
+                }
+            }
+        }
+    }
+}

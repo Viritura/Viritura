@@ -223,6 +223,38 @@ fn normalize(layouts: &[MeasureLayout], slot: usize, beats: f64) -> TimePoint {
     }
 }
 
+/// A connected downbeat marking anchors the wedge beyond signature spacing.
+/// Without a matching marking, keep the authored barline endpoint.
+pub(super) fn connected_end_position(
+    layouts: &[MeasureLayout],
+    slot: usize,
+    beats: f64,
+    hairpin: &DynamicGroup,
+    above: bool,
+) -> (usize, f64) {
+    let point = normalize(layouts, slot, beats);
+    let layout = &layouts[point.measure];
+    let connects = point.measure != slot
+        && layout
+            .resolved
+            .part
+            .dynamics
+            .as_ref()
+            .is_some_and(|dynamics| {
+                dynamics.iter().any(|dynamic| {
+                    dynamic.has_printed_marking()
+                        && dynamic.voice == hairpin.voice
+                        && dynamic_places_above(layout, dynamic) == above
+                        && (dynamic.position.beats() - point.beats).abs() < TIME_EPSILON
+                })
+            });
+    if connects {
+        (point.measure, point.beats)
+    } else {
+        (slot, beats)
+    }
+}
+
 /// Text expressions in the dynamic's measure that sit on its glyph baseline
 /// (a `cresc.` or `subito` beside the letters) ride along with it.
 fn colocated_expressions(

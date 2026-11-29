@@ -104,11 +104,17 @@ fn render_hairpins_pass(
                 .get(&end.measure)
                 .copied()
                 .unwrap_or(start_mi);
+            let (end_mi, end_beat) = dynamic_chains::connected_end_position(
+                measure_layouts,
+                end_mi,
+                end.position.beats(),
+                hp,
+                is_above,
+            );
             let end_ml = &measure_layouts[end_mi];
             let end_total_beats = end_ml.resolved.active_time.measure_beats();
             let end_content_width = super::render_barlines::rhythmic_content_width(end_ml, sp);
             let end_x_origin = end_ml.x + end_ml.prefix_width;
-            let end_beat = end.position.beats();
             let end_voice_index = super::render_annotations::dynamic_voice_index(end_ml, hp);
             let end_x = find_event_x(
                 end_ml,
@@ -191,7 +197,7 @@ fn render_hairpins_pass(
                         && dyn_mark.voice == hp.voice
                         && super::render_annotations::dynamic_places_above(end_ml, dyn_mark)
                             == is_above
-                        && dyn_mark.position.fraction == end.position.fraction
+                        && (dyn_mark.position.beats() - end_beat).abs() < 1e-9
                     {
                         let value = dyn_mark.display_value();
                         let optical_center = smufl::dynamics_optical_center(&value) * sp;

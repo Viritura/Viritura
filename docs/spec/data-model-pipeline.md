@@ -74,6 +74,9 @@ a quarter staff-space before the visible ending barline, matching event-local
 placement. Shared collision flow keeps the caesura fixed and places movable
 directions around its ink. Final-note spacing reserves the caesura's horizontal
 footprint before the rhythmic grid is fixed.
+When a clef change is engraved before that barline, the caesura stays against
+the barline and the change clef steps left of it into the caesura's reserved
+footprint, so the two never overlap.
 The top staff line is an attachment reference, not protruding collision ink.
 
 Playback inserts one hold at the measure end, max-merged with coincident

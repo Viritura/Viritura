@@ -194,6 +194,9 @@ One dispatch over `DynamicGroup.type` routes glyph/text rendering for
 - Optical-midline alignment, endpoint shortening, skyline avoidance, shape
   bands, cross-measure/system segmentation, manual offsets, and pinned
   collision behavior apply to both dynamics and wedges.
+- Automatic above/below dynamics clear the emitted ink bounds of beam stacks
+  and multi-note tremolos, not just estimated stem tips. Pinned dynamics retain
+  their authored placement.
 - Connected dynamics and wedges share one line (standard engraving practice:
   `p < f > p` reads as a single dynamics line). A wedge connects to a dynamic
   or another wedge that starts or ends at the same rhythmic point; a wedge
@@ -203,6 +206,10 @@ One dispatch over `DynamicGroup.type` routes glyph/text rendering for
   system break. Manually offset, pinned, `between`, and `staffEnd` groups do
   not participate. Text expressions sitting on a moved dynamic's baseline move
   with it.
+- A wedge ending at a barline reaches the connected next-downbeat dynamic's
+  ink edge, across intervening clefs, key signatures, and other prefix spacing.
+  This extends only the engraving, not the stored musical duration. Without a
+  matching same-voice, same-side marking, it retains its barline endpoint.
 
 ### 7.1 Multi-staff placement
 

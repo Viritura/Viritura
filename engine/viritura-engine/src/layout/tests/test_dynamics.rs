@@ -1259,6 +1259,90 @@ fn test_dynamic_clears_accent_articulation() {
     );
 }
 
+#[test]
+fn test_dynamic_clears_emitted_beam_ink() {
+    for (stem, placement, step, octave) in [("down", "below", "D", 5), ("up", "above", "G", 4)] {
+        let json = format!(
+            r#"{{
+                "mnx": {{"version": 1}},
+                "global": {{"measures": [{{"time": {{"count": 2, "unit": 4}}}}]}},
+                "parts": [{{"measures": [{{
+                    "clefs": [{{"clef": {{"sign": "G", "staffPosition": -2}}}}],
+                    "beams": [{{"events": ["n1", "n2", "n3"],
+                        "inner": [{{"events": ["n1", "n2"]}}]}}],
+                    "sequences": [{{"content": [
+                        {{"id": "n1", "duration": {{"base": "16th"}},
+                            "stemDirection": "{stem}",
+                            "notes": [{{"pitch": {{"step": "{step}", "octave": {octave}}}}}]}},
+                        {{"id": "n2", "duration": {{"base": "16th"}},
+                            "stemDirection": "{stem}",
+                            "notes": [{{"pitch": {{"step": "{step}", "octave": {octave}}}}}]}},
+                        {{"id": "n3", "duration": {{"base": "eighth"}},
+                            "stemDirection": "{stem}",
+                            "notes": [{{"pitch": {{"step": "B", "octave": 4}}}}]}},
+                        {{"duration": {{"base": "quarter"}}, "rest": {{}}}}
+                    ]}}],
+                    "dynamics": [{{"id": "forte", "type": "immediate", "value": "f",
+                        "placement": "{placement}", "position": {{"fraction": [0, 1]}}}}]
+                }}]}}]
+            }}"#
+        );
+        let mut score = parse_mnx(&json).unwrap();
+        let config = LayoutConfig::default();
+        let pin_states: &[bool] = if placement == "below" {
+            &[false, true]
+        } else {
+            &[false]
+        };
+        for &pinned in pin_states {
+            score.parts[0].measures[0].dynamics.as_mut().unwrap()[0].avoid_collisions =
+                Some(!pinned);
+            for dl in [
+                layout_score(&score, 0, &config),
+                layout_with_mnx_scores(&score, &config, 0),
+            ] {
+                let dynamic = dl
+                    .commands
+                    .iter()
+                    .find(|command| {
+                        matches!(command, RenderCommand::DrawGlyph { codepoint, .. }
+                        if *codepoint == smufl::DYNAMIC_FORTE)
+                    })
+                    .and_then(RenderCommand::bbox)
+                    .expect("forte ink");
+                let beams: Vec<_> = dl
+                    .commands
+                    .iter()
+                    .filter(|command| matches!(command, RenderCommand::DrawPolygon { .. }))
+                    .filter_map(RenderCommand::bbox)
+                    .filter(|beam| {
+                        beam.x <= dynamic.x + dynamic.width && beam.x + beam.width >= dynamic.x
+                    })
+                    .collect();
+                assert!(!beams.is_empty(), "forte must overlap the beam's x span");
+                let gap = beams
+                    .iter()
+                    .map(|beam| {
+                        if placement == "below" {
+                            dynamic.y - (beam.y + beam.height)
+                        } else {
+                            beam.y - (dynamic.y + dynamic.height)
+                        }
+                    })
+                    .fold(f64::INFINITY, f64::min);
+                if pinned {
+                    assert!(gap < 0.0, "pinned {placement} forte must not auto-clear");
+                } else {
+                    assert!(
+                        gap >= 0.25 * config.sp,
+                        "{placement} forte must clear beam ink: gap={gap:.2}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// A rhythmic position's `fraction` is expressed in whole-note units per the
 /// MNX spec (`[1, 4]` = one quarter note from the start), independent of the
 /// active time signature. In a 2/4 measure the dynamic and the hairpin end at

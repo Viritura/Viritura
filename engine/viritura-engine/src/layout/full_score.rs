@@ -414,7 +414,7 @@ pub(super) fn layout_full_score_with_config_cached(
         config,
         false,
     );
-    super::render_annotations::push_fermatas_clear_of_curves(&mut dl, 0, 0, sp);
+    super::render_annotations::push_marks_outside_curves(&mut dl, 0, 0, sp);
 
     dl.pages = pages;
 
@@ -741,12 +741,7 @@ fn render_one_staff_for_system(
         Some(staff_y_offsets),
         staff_shape_start,
     );
-    super::render_annotations::push_fermatas_clear_of_curves(
-        dl,
-        staff_cmd_start,
-        slur_geom_start,
-        sp,
-    );
+    super::render_annotations::push_marks_outside_curves(dl, staff_cmd_start, slur_geom_start, sp);
     super::render_annotations::flow_above_staff_dependents(
         dl,
         staff_cmd_start,
@@ -800,10 +795,7 @@ fn render_one_staff_for_system(
     // in different systems (or pages).
     slur_bounds.insert(
         (sys_idx, actual_part_index, actual_staff_idx),
-        SystemSlurBounds {
-            left_x: margin_left,
-            right_x: x_end,
-        },
+        SystemSlurBounds::from_measure_layouts(measure_layouts, margin_left, x_end, sp),
     );
     collect_global_slur_events(
         measure_layouts,

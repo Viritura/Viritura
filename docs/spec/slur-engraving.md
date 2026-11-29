@@ -12,6 +12,12 @@ while retaining the notehead attachments. Explicitly edited slur shapes remain
 under the author's control. Clearance is best-effort when tightly constrained
 endpoints do not leave enough room for full separation.
 
+For an automatic same-system slur, candidate scoring uses the curve after its
+departure-angle limits. If that rendered outline still intersects interior
+noteheads, both unpinned endpoints move outward enough to clear them. Grace,
+note-targeted, manually shaped, and tie- or articulation-pinned endpoints
+retain their attachment rules.
+
 For mixed stem directions, the stem-side tip moves from the stem end toward its
 notehead so the slur does not tilt against the pitch contour (Gould, _Behind
 Bars_ p.111). It starts just clear of the notehead and floats outward along the

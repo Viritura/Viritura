@@ -955,7 +955,7 @@ fn render_system_contents(
         staff_y_offsets,
         staff_shape_start,
     );
-    render_annotations::push_fermatas_clear_of_curves(dl, staff_cmd_start, slur_geom_start, sp);
+    render_annotations::push_marks_outside_curves(dl, staff_cmd_start, slur_geom_start, sp);
     render_annotations::flow_above_staff_dependents(
         dl,
         staff_cmd_start,

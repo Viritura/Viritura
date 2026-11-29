@@ -30,10 +30,7 @@ pub(super) fn collect_system_slur_data(
             .map_or(margin_left, |layout| layout.x + layout.width);
         slur_bounds.insert(
             (system_index, part_index, staff_index),
-            SystemSlurBounds {
-                left_x: margin_left,
-                right_x,
-            },
+            SystemSlurBounds::from_measure_layouts(measure_layouts, margin_left, right_x, sp),
         );
         super::super::slurs::collect_global_slur_events(
             measure_layouts,

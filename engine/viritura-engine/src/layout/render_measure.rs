@@ -923,6 +923,15 @@ pub(crate) fn render_measure(
     let mut artic_boxes = super::render_annotations::collect_articulation_boxes(
         &dl.commands[measure_event_cmd_start..],
     );
+    // Beam stacks and tremolos extend beyond estimated stem tips. Use their
+    // emitted ink as obstacles in the same outward-placement pass.
+    artic_boxes.extend(
+        dl.commands[measure_event_cmd_start..]
+            .iter()
+            .filter(|command| matches!(command, RenderCommand::DrawPolygon { .. }))
+            .filter_map(RenderCommand::bbox)
+            .map(|bbox| (bbox.x, bbox.x + bbox.width, bbox.y, bbox.y + bbox.height)),
+    );
     // Tuplet brackets are obstacles too: a below-staff dynamic must clear a
     // below-staff bracket (and vice versa) rather than collide with it.
     artic_boxes.extend(tuplet_bracket_boxes);
