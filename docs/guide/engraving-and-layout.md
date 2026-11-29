@@ -25,8 +25,9 @@ Open **Bar Numbers** in House Style. Under **Apply to**, choose the house style
 for all layouts or the current layout for an exception. Start with **Classical**
 or **Film score**, then choose whether numbers appear at system starts, every
 bar, or not at all. You can also adjust placement, alignment, enclosure, font,
-and reserved space. For an individual bar's numbering, use the measure number
-override in Write.
+and reserved space. Bar-number ranges for multi-measure rests remain centered on
+the rest. For an individual bar's numbering, use the measure number override in
+Write.
 
 ### Chord symbols
 

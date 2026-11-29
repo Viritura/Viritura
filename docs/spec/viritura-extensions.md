@@ -995,7 +995,7 @@ inherit the document house style. Engrave mode exposes both scopes under
 | `placement`           | `aboveSystem`, `belowSystem` (legacy `belowTopInstrument` remains readable) | `belowSystem`                                                         |
 | `placements`          | array of system placements; empty disables system copies                    | inherits `placement` when omitted                                     |
 | `aboveGroups`         | arrays of member part IDs for outermost brackets, per layout                | no additional group copies                                            |
-| `horizontalAlignment` | `barline`, `center`                                                         | `barline` for ordinary bars; legacy centered rest ranges when omitted |
+| `horizontalAlignment` | `barline`, `center`                                                         | `barline` for ordinary bars; rest ranges always centered on the H-bar |
 | `distance`            | non-negative staff spaces                                                   | placement attach gap (normally 0.5); 0.5 for rest ranges              |
 | `onStaff`             | boolean, reserve a vertically justified number row                          | `false`                                                               |
 | `showStaffLine`       | boolean, paint the reserved row's line                                      | `true`                                                                |
@@ -1032,10 +1032,10 @@ Bar 0 remains unprinted, including when `showFirst` is enabled. Collapsed
 multimeasure rests retain their range labels rather than printing each hidden
 bar; `hidden` suppresses those labels as well.
 
-`center` uses the complete printed measure width, including its opening
-signatures. `barline` alignment follows the visible barline after any
-pre-barline clef change. Ordinary numbers use it by default; multimeasure-rest
-ranges retain their centered default unless alignment is explicitly set.
+For ordinary bars, `center` uses the complete printed measure width, including
+its opening signatures. `barline` alignment follows the visible barline after
+any pre-barline clef change and is the default. Multimeasure-rest ranges are
+always centered on the H-bar, regardless of the horizontal alignment setting.
 `distance` is the minimum gap from the musical staff to the number
 ink; collision clearance can increase it.
 
