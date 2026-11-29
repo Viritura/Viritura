@@ -595,7 +595,7 @@ fn build_spacing_from_sequences(
     if snapshot.onsets.is_empty() {
         return LogSpacing {
             mapping: vec![(0.0, 0.0)],
-            total_width: config.shortest_duration_space,
+            total_width: log_duration_width(total_beats, common_shortest_beats, config),
             rigid_widths: vec![0.0],
             rigid_total: 0.0,
             minimum_widths: vec![0.0],
