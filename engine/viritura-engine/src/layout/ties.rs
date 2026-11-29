@@ -19,7 +19,8 @@ pub(crate) use endpoints::{GlobalTieNote, NoteRenderInfo};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-const TIE_STEM_INWARD_TUCK_SP: f64 = 0.25;
+pub(crate) const TIE_STEM_INWARD_TUCK_SP: f64 = 0.25;
+pub(crate) const INCOMING_CONTINUATION_REACH_SP: f64 = 2.5;
 const TIE_CHAIN_TIP_GAP_SP: f64 = 0.4;
 fn has_continuing_tie(ties: &[crate::model::event::Tie]) -> bool {
     ties.iter()
@@ -934,9 +935,8 @@ fn emit_cross_system_tie(
     // The source half trails off toward the right margin (0.5sp inset). The
     // target half starts near the notehead, clamped to the content edge after
     // the system-start prefix so it cannot cross the clef or key signature.
-    const CONTINUATION_REACH_SP: f64 = 2.5;
     let src_end_x = (src_b.right_x - 0.5 * sp).max(src_x + 1.0 * sp);
-    let tgt_start_x = (tgt_x - CONTINUATION_REACH_SP * sp).max(tgt_b.left_x + 0.5 * sp);
+    let tgt_start_x = (tgt_x - INCOMING_CONTINUATION_REACH_SP * sp).max(tgt_b.left_x + 0.5 * sp);
 
     let eid = element_id::tie(&src.note_id, &tgt.note_id);
     let params = |x1: f64, x2: f64, y: f64, height_inf: f64| FilledBezierParams {

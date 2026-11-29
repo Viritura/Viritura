@@ -1402,8 +1402,7 @@ fn test_tie_across_system_break_emits_two_halves() {
                     .find(|bound| bound.index + 1 == target_index && bound.staff_index == 0)
                     .is_some_and(|previous| previous.system_index != target_bound.system_index);
             if starts_system {
-                let prefix_end = target_bound.x + target_bound.prefix_width
-                    - crate::layout::measure::PREFIX_TO_ONSET_GAP_SP * sp;
+                let prefix_end = system_key_signature_ink_right(&dl, target_bound, sp);
                 assert!(
                     *x1 >= prefix_end + 0.5 * sp - 0.01,
                     "incoming tie must begin beyond the key-signature prefix: start={x1}, prefix_end={prefix_end}"
@@ -1411,10 +1410,92 @@ fn test_tie_across_system_break_emits_two_halves() {
             }
             let span = x2 - x1;
             assert!(
+                span >= 2.5 * sp - 0.01,
+                "incoming tie half must remain legible (at least 2.5sp), got {:.3}sp",
+                span / sp
+            );
+            assert!(
                 span <= 2.5 * sp + 0.01,
                 "incoming tie half should start near the notehead (span ≤ 2.5sp={:.1}), got span={:.1}",
                 2.5 * sp,
                 span
+            );
+        }
+    }
+}
+
+#[test]
+fn incoming_quarter_note_ties_reserve_space_after_system_signatures() {
+    for fifths in [1, 7, -7] {
+        for side in ["up", "down"] {
+            let alter = if fifths == 7 {
+                1
+            } else if fifths == -7 {
+                -1
+            } else {
+                0
+            };
+            let score = parse_mnx(&format!(
+                r#"{{
+                    "mnx":{{"version":1}},
+                    "global":{{"measures":[
+                        {{"id":"before","time":{{"count":4,"unit":4}},"key":{{"fifths":{fifths}}}}},
+                        {{"id":"after","time":{{"count":4,"unit":4}}}}
+                    ]}},
+                    "parts":[{{"id":"part","measures":[
+                        {{"clefs":[{{"clef":{{"sign":"G","staffPosition":-2}}}}],
+                         "sequences":[{{"content":[
+                            {{"id":"source-event","duration":{{"base":"whole"}},"notes":[
+                                {{"id":"source","pitch":{{"step":"B","octave":4,"alter":{alter}}},
+                                 "ties":[{{"target":"target","side":"{side}"}}]}}
+                            ]}}
+                         ]}}]}},
+                        {{"sequences":[{{"content":[
+                            {{"id":"target-event","duration":{{"base":"quarter"}},"notes":[
+                                {{"id":"target","pitch":{{"step":"B","octave":4,"alter":{alter}}}}}
+                            ]}},
+                            {{"duration":{{"base":"quarter"}},"rest":{{}}}},
+                            {{"duration":{{"base":"half"}},"rest":{{}}}}
+                        ]}}]}}
+                    ]}}],
+                    "layouts":[{{"id":"L","content":[{{"type":"staff","sources":[{{"part":"part"}}]}}]}}],
+                    "scores":[{{"name":"Part","layout":"L","_x":{{"viritura":{{
+                        "layoutBreaks":[{{"measure":"after","kind":"system"}}]
+                    }}}}}}]
+                }}"#
+            )).unwrap();
+            let config = LayoutConfig {
+                page_width: Some(1000.0),
+                ..LayoutConfig::default()
+            };
+            let display = layout_with_mnx_scores(&score, &config, 0);
+            let incoming = display
+                .commands
+                .iter()
+                .enumerate()
+                .find_map(|(index, command)| {
+                    if display.element_ids[index].as_deref() != Some("tie/source/target/rh") {
+                        return None;
+                    }
+                    match command {
+                        RenderCommand::DrawFilledBezier { x1, x2, .. } => Some((*x1, *x2)),
+                        _ => None,
+                    }
+                })
+                .expect("incoming quarter-note tie");
+            assert!(
+                (incoming.1 - incoming.0 - 2.5 * config.sp).abs() < 0.01,
+                "{fifths} fifths, {side}: incoming tie must retain its full continuation length"
+            );
+            let receiving = display
+                .measure_bounds
+                .iter()
+                .find(|bound| bound.index == 1)
+                .unwrap();
+            let key_right = system_key_signature_ink_right(&display, receiving, config.sp);
+            assert!(
+                incoming.0 >= key_right + 0.5 * config.sp - 0.01,
+                "{fifths} fifths, {side}: incoming tie must clear signature ink"
             );
         }
     }

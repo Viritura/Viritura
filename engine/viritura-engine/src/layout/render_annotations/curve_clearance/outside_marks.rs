@@ -9,7 +9,7 @@ use super::{
 };
 use crate::render::smufl::smufl;
 use crate::render::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const CLEARANCE_SP: f64 = 0.3;
 const TRILL_SUFFIX: &str = "/trill";
@@ -155,6 +155,7 @@ fn collect_outside_marks(dl: &DisplayList, start: usize) -> Vec<OutsideMark> {
     let mut trill_commands: HashMap<&str, Vec<usize>> = HashMap::new();
     let mut trill_order: Vec<&str> = Vec::new();
     let mut line_commands: Vec<(&str, usize)> = Vec::new();
+    let mut attached_lines = HashSet::new();
     for idx in start..dl.commands.len() {
         let id = dl.element_ids.get(idx).and_then(Option::as_deref);
         if let Some(id) = id.filter(|id| id.ends_with(TRILL_SUFFIX)) {
@@ -191,10 +192,10 @@ fn collect_outside_marks(dl: &DisplayList, start: usize) -> Vec<OutsideMark> {
                 }
             )
         });
-        if !has_symbol {
-            continue;
-        }
-        let mut owned_ids = vec![trill_id.to_string()];
+        let mut owned_ids = has_symbol
+            .then(|| trill_id.to_string())
+            .into_iter()
+            .collect::<Vec<_>>();
         // Extension ids are `trill-line/{source event suffix}/{target}`.
         let suffix = trill_id
             .strip_suffix(TRILL_SUFFIX)
@@ -204,14 +205,36 @@ fn collect_outside_marks(dl: &DisplayList, start: usize) -> Vec<OutsideMark> {
         for &(line_id, idx) in &line_commands {
             if line_id.starts_with(&line_prefix) {
                 commands.push(idx);
+                attached_lines.insert(line_id);
                 if !owned_ids.iter().any(|id| id == line_id) {
                     owned_ids.push(line_id.to_string());
                 }
             }
         }
+        if commands.is_empty() {
+            continue;
+        }
         marks.push(OutsideMark {
             commands,
             owned_ids,
+            is_below: false,
+        });
+    }
+    let mut orphan_lines: HashMap<&str, Vec<usize>> = HashMap::new();
+    let mut orphan_order = Vec::new();
+    for &(line_id, idx) in &line_commands {
+        if attached_lines.contains(line_id) {
+            continue;
+        }
+        if !orphan_lines.contains_key(line_id) {
+            orphan_order.push(line_id);
+        }
+        orphan_lines.entry(line_id).or_default().push(idx);
+    }
+    for line_id in orphan_order {
+        marks.push(OutsideMark {
+            commands: orphan_lines.remove(line_id).unwrap_or_default(),
+            owned_ids: vec![line_id.to_string()],
             is_below: false,
         });
     }

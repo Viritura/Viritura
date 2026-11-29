@@ -171,7 +171,7 @@ pub(super) fn shape_note_bound_segment(
         );
         (shoulder, apex_shift, handles)
     };
-    let (command, spine) = compute_slur_bezier(
+    let (mut command, mut spine) = compute_slur_bezier(
         x1,
         y1,
         x2,
@@ -185,6 +185,44 @@ pub(super) fn shape_note_bound_segment(
         line_style,
         handles,
     );
+    if handle_deltas.is_none() {
+        // Standard engraving practice: a broken slur continues at its free
+        // end instead of curling back toward the staff as a complete arch.
+        let outside_staff = |y: f64, staff_y: f64| {
+            if curve_dir < 0.0 {
+                y.min(staff_y - 0.5 * sp)
+            } else {
+                y.max(staff_y + 4.5 * sp)
+            }
+        };
+        match piece.kind {
+            BrokenSegmentKind::Begin => {
+                y2 = outside_staff(spine.3, last.eff_staff_y);
+                spine.3 = y2;
+            }
+            BrokenSegmentKind::End => {
+                y1 = outside_staff(spine.1, first.eff_staff_y);
+                spine.1 = y1;
+            }
+            BrokenSegmentKind::Middle => {}
+        }
+        command = crate::layout::curves::engrave_stroke(
+            &crate::layout::curves::StrokeSpine {
+                x1,
+                y1,
+                cp1_x: spine.0,
+                cp1_y: spine.1,
+                cp2_x: spine.2,
+                cp2_y: spine.3,
+                x2,
+                y2,
+                curve_dir,
+            },
+            thickness,
+            endpoint_thickness,
+            line_style,
+        );
+    }
     ShapedBrokenSegment {
         command,
         spine,

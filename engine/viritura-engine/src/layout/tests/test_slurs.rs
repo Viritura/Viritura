@@ -3,7 +3,6 @@
 
 use super::test_helpers::*;
 use crate::layout::config::LayoutConfig;
-use crate::layout::measure::PREFIX_TO_ONSET_GAP_SP;
 use crate::layout::{layout_score, layout_with_mnx_scores};
 use crate::parse::parse_mnx;
 use crate::render::*;
@@ -95,6 +94,100 @@ fn test_mixed_stem_triplet_slur_clears_rising_noteheads() {
 }
 
 #[test]
+fn broken_slur_from_last_beamed_note_uses_an_outside_staff_hanger() {
+    let score = parse_mnx(r#"{
+        "mnx":{"version":1},
+        "global":{"measures":[
+            {"id":"before","time":{"count":4,"unit":4}},
+            {"id":"after"}
+        ]},
+        "parts":[{"id":"horn","measures":[
+            {"clefs":[{"clef":{"sign":"G","staffPosition":-2}}],
+             "sequences":[{"content":[
+                {"duration":{"base":"half"},"rest":{}},
+                {"duration":{"base":"eighth","dots":1},"notes":[{"pitch":{"step":"F","octave":4,"alter":1}}]},
+                {"duration":{"base":"16th"},"notes":[{"pitch":{"step":"F","octave":4,"alter":1}}]},
+                {"duration":{"base":"eighth"},"notes":[{"pitch":{"step":"F","octave":4,"alter":1}}]},
+                {"id":"source","duration":{"base":"eighth"},
+                 "notes":[{"id":"source-note","pitch":{"step":"E","octave":4},"ties":[{"target":"first-note"}]}],
+                 "slurs":[{"target":"target"}]}
+             ]}]},
+            {"sequences":[{"content":[
+                {"id":"first","duration":{"base":"quarter"},"notes":[{"id":"first-note","pitch":{"step":"E","octave":4}}]},
+                {"id":"target","duration":{"base":"quarter"},"notes":[{"pitch":{"step":"F","octave":4,"alter":1}}]},
+                {"duration":{"base":"half"},"rest":{}}
+            ]}]}
+        ]}],
+        "layouts":[{"id":"L","content":[{"type":"staff","sources":[{"part":"horn"}]}]}],
+        "scores":[{"name":"Horn","layout":"L","_x":{"viritura":{
+            "layoutBreaks":[{"measure":"after","kind":"system"}]
+        }}}]
+    }"#).unwrap();
+    let config = LayoutConfig {
+        page_width: Some(600.0),
+        ..LayoutConfig::default()
+    };
+    for side in [None, Some("down")] {
+        let mut score = score.clone();
+        if let Some(side) = side {
+            let crate::model::SequenceContent::Event(source) =
+                &mut score.parts[0].measures[0].sequences[0].content[4]
+            else {
+                panic!("fixture source event");
+            };
+            source.slurs.as_mut().unwrap()[0].side = Some(side.to_string());
+        }
+        let display = layout_with_mnx_scores(&score, &config, 0);
+        for (id, measure_index, source_half) in [
+            ("slur/source/target/lh", 0, true),
+            ("slur/source/target/rh", 1, false),
+        ] {
+            let geometry = display
+                .slur_geometries
+                .iter()
+                .find(|geometry| geometry.element_id == id)
+                .expect("broken slur half");
+            let measure = display
+                .measure_bounds
+                .iter()
+                .find(|measure| measure.index == measure_index)
+                .unwrap();
+            let free_y = if source_half {
+                geometry.p3_y
+            } else {
+                geometry.p0_y
+            };
+            let control_y = if source_half {
+                geometry.p2_y
+            } else {
+                geometry.p1_y
+            };
+            assert!(
+                (free_y - control_y).abs() < 0.01,
+                "{id}: free continuation tangent must be horizontal, not curl back into an arch"
+            );
+            if source_half {
+                assert!(
+                    geometry.p3_x > geometry.p0_x
+                        && geometry.p3_x <= measure.x + measure.width - 0.5 * config.sp + 0.01,
+                    "outgoing slur must run forward without extending beyond its system"
+                );
+            }
+            let outside = if geometry.curve_dir < 0.0 {
+                free_y <= measure.y - 0.5 * config.sp + 0.01
+            } else {
+                free_y >= measure.y + 4.5 * config.sp - 0.01
+            };
+            assert!(
+            outside,
+            "{id}: free slur end must hang outside the staff, got {:.3}sp; geometry={geometry:?}",
+            (free_y - measure.y) / config.sp
+        );
+        }
+    }
+}
+
+#[test]
 fn test_auto_flow_slur_continuation_keeps_receiving_system_context() {
     use crate::layout::cache::LayoutCache;
     use crate::layout::layout_with_mnx_scores_cached;
@@ -149,6 +242,11 @@ fn test_auto_flow_slur_continuation_keeps_receiving_system_context() {
             .find(|geometry| geometry.element_id == "slur/source/first/rh")
             .expect("incoming continuation");
         assert!(
+            incoming.p3_x - incoming.p0_x >= 2.5 * config.sp - 0.01,
+            "pass {pass}: incoming slur must remain legible, got {:.3}sp",
+            (incoming.p3_x - incoming.p0_x) / config.sp
+        );
+        assert!(
             incoming.p0_x < first.bbox.x,
             "pass {pass}: continuation must begin before the first note, not near its target: start={}, first={}",
             incoming.p0_x,
@@ -159,14 +257,34 @@ fn test_auto_flow_slur_continuation_keeps_receiving_system_context() {
             .iter()
             .find(|bound| bound.index == 1 && bound.staff_index == 0)
             .expect("receiving-system measure bounds");
-        let prefix_end = receiving_measure.x + receiving_measure.prefix_width
-            - PREFIX_TO_ONSET_GAP_SP * config.sp;
+        let prefix_end = system_key_signature_ink_right(&display, receiving_measure, config.sp);
         assert!(
             incoming.p0_x >= prefix_end + 0.5 * config.sp - 0.01,
             "incoming slur must begin after the repeated clef/key prefix: start={}, prefix_end={prefix_end}",
             incoming.p0_x
         );
     }
+    let mut without_slur = score.clone();
+    let crate::model::SequenceContent::Event(source) =
+        &mut without_slur.parts[0].measures[0].sequences[0].content[0]
+    else {
+        panic!("fixture source event");
+    };
+    source.slurs = None;
+    let warm = layout_with_mnx_scores_cached(&without_slur, &config, 0, Some(&mut cache));
+    let cold = layout_with_mnx_scores(&without_slur, &config, 0);
+    let receiving_prefix = |display: &DisplayList| {
+        display
+            .measure_bounds
+            .iter()
+            .find(|bound| bound.index == 1)
+            .unwrap()
+            .prefix_width
+    };
+    assert!(
+        (receiving_prefix(&warm) - receiving_prefix(&cold)).abs() < 0.01,
+        "removing the preceding slur must invalidate the receiving-system spacing cache"
+    );
 }
 
 #[test]

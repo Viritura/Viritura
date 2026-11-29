@@ -583,7 +583,7 @@ pub(super) fn emit_cross_system_slur(
     // an intervening tied continuation when the slur targets the next note,
     // making the slur appear to originate from that notehead.
     const CONTINUATION_REACH_SP: f64 = 3.0;
-    let src_end_x = (src_piece.bounds.right_x - 0.5 * sp).max(src_x + 2.0 * sp);
+    let src_end_x = src_piece.bounds.right_x - 0.5 * sp;
     let first_target_event_x = all_events[tgt_piece.first_event_idx].x;
     let tgt_start_x = (tgt_x - CONTINUATION_REACH_SP * sp)
         .min(first_target_event_x - 0.75 * sp)

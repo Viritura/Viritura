@@ -10,7 +10,7 @@ use super::super::types::*;
 use super::beam_stems::normalize_beam_group_stem_directions;
 use super::cross_staff::*;
 use super::helpers::*;
-use super::prefix_width::{compute_max_prefix_width, prefix_layout, AlignedPrefix, PrefixContext};
+use super::prefix_width::*;
 use super::rest_conflicts::resolve_voice_rest_conflicts;
 use super::stem_direction::{contesting_voice_count, StemContext};
 use crate::model::*;
@@ -151,13 +151,36 @@ pub(crate) fn layout_measure(
     resolved_ottavas: &[ResolvedOttavaRange],
     common_shortest_beats: f64,
 ) -> MeasureLayout {
+    layout_measure_with_prefix(
+        rm,
+        sp,
+        start_x,
+        config,
+        forced_width,
+        resolved_ottavas,
+        common_shortest_beats,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)] // Measure context plus an independently measured system prefix.
+pub(crate) fn layout_measure_with_prefix(
+    rm: &ResolvedMeasure,
+    sp: f64,
+    start_x: f64,
+    config: &LayoutConfig,
+    forced_width: Option<f64>,
+    resolved_ottavas: &[ResolvedOttavaRange],
+    common_shortest_beats: f64,
+    forced_prefix: Option<AlignedPrefix>,
+) -> MeasureLayout {
     layout_measure_inner(
         rm,
         sp,
         start_x,
         config,
         forced_width,
-        None,
+        forced_prefix,
         resolved_ottavas,
         common_shortest_beats,
         None,
@@ -262,7 +285,7 @@ pub(crate) fn compute_system_spacing<R: AsRef<[ResolvedMeasure]>>(
         .enumerate()
         .map(|(si, &mi)| {
             let is_system_start = si == 0;
-            compute_max_prefix_width(
+            let mut prefix = compute_max_prefix_width(
                 all_resolved
                     .iter()
                     .enumerate()
@@ -271,7 +294,19 @@ pub(crate) fn compute_system_spacing<R: AsRef<[ResolvedMeasure]>>(
                 sp,
                 is_system_start,
                 config,
-            )
+            );
+            if is_system_start {
+                let continuation_padding = all_resolved
+                    .iter()
+                    .enumerate()
+                    .filter(|(pi, _)| part_shown(*pi))
+                    .map(|(_, resolved)| {
+                        system_start_continuation_padding(resolved.as_ref(), mi, sp, config)
+                    })
+                    .fold(0.0_f64, f64::max);
+                prefix.reserve_first_onset_padding(continuation_padding);
+            }
+            prefix
         })
         .collect();
 

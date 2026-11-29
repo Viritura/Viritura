@@ -38,6 +38,18 @@ pub(in crate::layout) fn layout_grand_staff_system_measures(
         next_measure_index,
         config,
     );
+    let continuation_prefix_extra = sys_measures
+        .first()
+        .map(|&first| {
+            system_start_prefix_extra_for_measure(
+                all_resolved,
+                first,
+                max_prefix_widths[0],
+                sp,
+                config,
+            )
+        })
+        .unwrap_or(0.0);
     let natural_total: f64 = sys_measures.iter().map(|&mi| max_widths[mi]).sum();
     let scale = courtesy_signatures::scale_with_suffix(scale, natural_total, &end_measures, sp);
     let mut all_sys_layouts: Vec<Vec<MeasureLayout>> = Vec::new();
@@ -54,7 +66,13 @@ pub(in crate::layout) fn layout_grand_staff_system_measures(
             } else {
                 &resolved[mi]
             };
-            let fw = max_widths[mi] * scale + courtesy_signatures::clef_slot_width(rm, sp);
+            let fw = max_widths[mi] * scale
+                + if smi == 0 {
+                    continuation_prefix_extra
+                } else {
+                    0.0
+                }
+                + courtesy_signatures::clef_slot_width(rm, sp);
             let content_hash = if is_last {
                 measure_content_hash(rm)
             } else {
@@ -687,16 +705,6 @@ pub(in crate::layout) fn layout_grand_staff_score_cached(
     let mut prepared_systems = Vec::with_capacity(system_count);
     for (sys_idx, sys_measures) in systems.iter().enumerate() {
         let natural_total: f64 = sys_measures.iter().map(|&mi| max_widths[mi]).sum();
-        let avail_w = content_width.unwrap_or(natural_total);
-        let scale = if natural_total > 0.0 && config.page_width.is_some() {
-            if sys_idx == system_count - 1 && natural_total < avail_w * 0.65 && system_count > 1 {
-                1.0
-            } else {
-                avail_w / natural_total
-            }
-        } else {
-            1.0
-        };
         let (merged_spacings, max_prefix_widths) = compute_system_spacing(
             &all_resolved,
             sys_measures,
@@ -704,6 +712,27 @@ pub(in crate::layout) fn layout_grand_staff_score_cached(
             common_shortest_beats,
             config,
             None,
+        );
+        let continuation_prefix_extra = sys_measures
+            .first()
+            .map(|&first| {
+                system_start_prefix_extra_for_measure(
+                    &all_resolved,
+                    first,
+                    max_prefix_widths[0],
+                    sp,
+                    config,
+                )
+            })
+            .unwrap_or(0.0);
+        let avail_w = content_width.unwrap_or(natural_total);
+        let scale = scale_for_system_prefix(
+            natural_total,
+            continuation_prefix_extra,
+            avail_w,
+            config.page_width.is_some(),
+            sys_idx + 1 == system_count,
+            system_count,
         );
         let mut layouts = layout_grand_staff_system_measures(
             &all_resolved,
