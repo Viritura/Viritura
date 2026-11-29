@@ -176,14 +176,18 @@ function AppWithActivityBar() {
   // replaces the hand-rolled 300ms `setTimeout` debounce that used to live
   // here. See https://react.dev/reference/react/useDeferredValue.
   const deferredMnxJson = useDeferredValue(mnxJson);
+  // Only the Play, Roll, and Picture activities read the parsed snapshot.
+  // Parsing and validating a large score on every edit in Write costs
+  // hundreds of milliseconds of main-thread time that delays the next input.
+  const parsedScoreNeeded = activeView === "play" || activeView === "roll" || activeView === "picture";
   const currentScore = useMemo<ReturnType<typeof parseMnx> | null>(() => {
-    if (!deferredMnxJson) return null;
+    if (!parsedScoreNeeded || !deferredMnxJson) return null;
     try {
       return parseMnx(JSON.parse(deferredMnxJson));
     } catch {
       return null;
     }
-  }, [deferredMnxJson]);
+  }, [deferredMnxJson, parsedScoreNeeded]);
 
   // When switching to review view, snapshot the current MNX as the "modified"
   // and use the baseline (set on first load) as "original"

@@ -17,7 +17,7 @@ import { computeHorizonPaperGeometry, paintPaperPage, PAPER_SHADOW_MARGIN } from
 import { splitCommandsByPage } from "./pageCache";
 import type { DisplayList, RenderCommand, MeasureBounds } from "./wasm";
 import type { GlyphAtlas } from "./glyphAtlas";
-import { renderCommandBounds } from "./renderCommandBounds";
+import { commandBoundsTable, renderCommandBounds } from "./renderCommandBounds";
 import { paintInkCommands } from "./inkMask";
 
 /** Default tile size in CSS pixels. Larger = fewer tiles but more memory per tile. */
@@ -108,24 +108,62 @@ function mergeSortedUnique(buckets: number[][], b1: number, b2: number, extra: n
  * the bug where the scroll clamp stopped short of content that overhangs the
  * nominal dimensions (most visible at high zoom on wide horizon scores).
  */
-export function computeDisplayListContentBounds(displayList: DisplayList): {
+interface ContentBounds {
   minX: number;
   minY: number;
   maxX: number;
   maxY: number;
-} {
+}
+
+interface CachedContentBounds {
+  commands: DisplayList["commands"];
+  commandCount: number;
+  width: number;
+  height: number;
+  bounds: ContentBounds;
+}
+
+// The tile cache and the editor's scroll clamp both measure every new frame.
+// Store arrays are replaced (not mutated) once assembled, so identity
+// validation makes the second measurement free.
+const contentBoundsCache = new WeakMap<DisplayList, CachedContentBounds>();
+
+export function computeDisplayListContentBounds(displayList: DisplayList): ContentBounds {
+  const cached = contentBoundsCache.get(displayList);
+  if (
+    cached &&
+    cached.commands === displayList.commands &&
+    cached.commandCount === displayList.commands.length &&
+    cached.width === displayList.width &&
+    cached.height === displayList.height
+  ) {
+    return { ...cached.bounds };
+  }
+  const bounds = measureContentBounds(displayList);
+  contentBoundsCache.set(displayList, {
+    commands: displayList.commands,
+    commandCount: displayList.commands.length,
+    width: displayList.width,
+    height: displayList.height,
+    bounds,
+  });
+  return { ...bounds };
+}
+
+function measureContentBounds(displayList: DisplayList): ContentBounds {
   let minX = 0;
   let minY = 0;
   let maxX = displayList.width;
   let maxY = displayList.height;
 
-  for (const cmd of displayList.commands) {
-    const b = renderCommandBounds(cmd);
-    if (!b) continue;
-    if (b.x < minX) minX = b.x;
-    if (b.y < minY) minY = b.y;
-    if (b.x2 > maxX) maxX = b.x2;
-    if (b.y2 > maxY) maxY = b.y2;
+  const table = commandBoundsTable(displayList.commands);
+  for (let o = 0; o < table.length; o += 4) {
+    const x = table[o]!;
+    if (Number.isNaN(x)) continue;
+    if (x < minX) minX = x;
+    if (table[o + 1]! < minY) minY = table[o + 1]!;
+    if (table[o + 2]! > maxX) maxX = table[o + 2]!;
+    if (table[o + 3]! > maxY) maxY = table[o + 3]!;
   }
 
   // Generous padding so text at edges isn't clipped AND the paper shadow
@@ -436,16 +474,17 @@ export class TileCache {
     const buckets: number[][] = Array.from({ length: bucketCount }, () => []);
     const opacityIndices: number[] = [];
     const commands = displayList.commands;
+    const table = commandBoundsTable(commands);
     for (let i = 0; i < commands.length; i++) {
-      const b = renderCommandBounds(commands[i]!);
-      if (!b) {
+      const x = table[i * 4]!;
+      if (Number.isNaN(x)) {
         // Position-less (SetOpacity): order-dependent global state, kept apart
         // and merged into every tile so alpha is correct regardless of band.
         opacityIndices.push(i);
         continue;
       }
-      let b1 = Math.floor((b.x - minX) / bucketWidth);
-      let b2 = Math.floor((b.x2 - minX) / bucketWidth);
+      let b1 = Math.floor((x - minX) / bucketWidth);
+      let b2 = Math.floor((table[i * 4 + 2]! - minX) / bucketWidth);
       if (b1 < 0) b1 = 0;
       if (b1 > bucketCount - 1) b1 = bucketCount - 1;
       if (b2 < 0) b2 = 0;

@@ -997,10 +997,13 @@ fn edit_then_warm_reuse_is_byte_identical() {
                 {
                     engaged_scoped_resolve = true;
                 }
-                // Non-vacuous Phase C guard: at least one fixture must have
+                // Non-vacuous Phase C/P guard: at least one fixture must have
                 // hit the trust-the-cache fast path (skipping the per-measure
-                // content hash on outside-range measures).
-                if cache.unchecked_hits() > 0 {
+                // content hash on outside-range measures) or spliced cached
+                // max widths so only the dirty range was re-measured.
+                if cache.unchecked_hits() > 0
+                    || cache.last_width_span() < cache.last_width_full_span()
+                {
                     engaged_scoped_precompute = true;
                 }
                 // Non-vacuous Phase G/H guard: at least one fixture must have

@@ -29,17 +29,23 @@ export function recordRenderedStaffSources(displayList: DisplayList, score: Scor
     displayList.measureBounds.map((bound) => ({
       staffIndex: bound.staffIndex,
       measureIndex: bound.index,
-      partIds: [
-        ...new Set(
-          (bound.sourcePartIndices ?? [bound.partIndex]).flatMap((index) => {
-            const id = score.parts[index]?.id;
-            return id ? [id] : [];
-          }),
-        ),
-      ],
+      partIds: sourcePartIds(score, bound.sourcePartIndices ?? [bound.partIndex]),
     })),
   );
   return displayList;
+}
+
+function sourcePartIds(score: Score, indices: readonly number[]): string[] {
+  if (indices.length === 1) {
+    const id = score.parts[indices[0]!]?.id;
+    return id ? [id] : [];
+  }
+  const ids = new Set<string>();
+  for (const index of indices) {
+    const id = score.parts[index]?.id;
+    if (id) ids.add(id);
+  }
+  return [...ids];
 }
 
 export function getRenderedStaffSources(displayList: DisplayList | null): RenderedStaffSources {

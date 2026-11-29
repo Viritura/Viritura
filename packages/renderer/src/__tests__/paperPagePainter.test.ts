@@ -64,6 +64,31 @@ describe("computeHorizonPaperGeometry", () => {
     expect(geometry.contentHeight / 2).toBe(100);
   });
 
+  it("keeps conservative bounds for tagged ink without a precise engine box", () => {
+    const glyph = (y: number) =>
+      ({
+        type: "DrawGlyph",
+        x: 50,
+        y,
+        codepoint: 0xe050,
+        font: "Bravura",
+        size: 10,
+        color: "#000",
+        rotation: 0,
+      }) as const;
+    const geometry = computeHorizonPaperGeometry({
+      commands: [glyph(100), glyph(300)],
+      elementIds: ["p0/m0/clef", "p0/m1/clef"],
+      elementBboxes: [{ elementId: "p0/m0/clef", bbox: { x: 40, y: 80, width: 30, height: 40 } }],
+      width: 600,
+      height: 400,
+    });
+
+    // Ink spans the precise box (80..120) and the untagged-box glyph (290..310).
+    expect(geometry.y).toBe(20);
+    expect(geometry.height).toBe(350);
+  });
+
   it("falls back to nominal dimensions when no command has ink bounds", () => {
     const geometry = computeHorizonPaperGeometry(displayList([], 300));
 

@@ -30,7 +30,7 @@ export interface HarpPedalSetting {
   display?: HarpPedalDisplay;
 }
 
-export { isHarpInstrumentAt, resolveHarpPedalState } from "./pedalState";
+export { isHarpInstrumentAt, partHasHarpSegment, resolveHarpPedalState } from "./pedalState";
 /** Standard harp pedal order: left foot D C B, right foot E F G A. */
 export { PEDAL_LETTERS as HARP_PEDAL_LETTERS } from "./searchTransitions";
 export {

@@ -557,6 +557,31 @@ describe("instrument note-range highlights", () => {
     expect(highlightOutOfRangeNoteheads(source, score).commands[0]).toMatchObject({ color: OUT_OF_RANGE_NOTE_COLOR });
   });
 
+  it("reuses an unchanged retained layer until the warning colors change", () => {
+    const retained = displayList();
+    const frame = (): DisplayList => ({
+      ...displayList(),
+      retainedRenderLayers: [{ displayList: retained, bounds: null, stateCommands: [] }],
+    });
+    const layerCommands = (list: DisplayList) => list.retainedRenderLayers![0]!.displayList.commands;
+    const score = makeScore("wind.flutes.flute");
+
+    const first = highlightOutOfRangeNoteheads(frame(), score);
+    const second = highlightOutOfRangeNoteheads(frame(), makeScore("wind.flutes.flute"));
+    expect(layerCommands(second)).toBe(layerCommands(first));
+
+    const swapped = makeScore("wind.flutes.flute", "event-1", [
+      { step: "C", octave: 4 },
+      { step: "C", octave: 3 },
+    ]);
+    const recolored = highlightOutOfRangeNoteheads(frame(), swapped);
+    expect(layerCommands(recolored).map((command) => ("color" in command ? command.color : null))).toEqual([
+      "#000000",
+      OUT_OF_RANGE_NOTE_COLOR,
+    ]);
+    expect(layerCommands(first)[0]).toMatchObject({ color: OUT_OF_RANGE_NOTE_COLOR });
+  });
+
   it("applies highlights after a retained frame is finalized", () => {
     const source: DisplayList = {
       commands: [],

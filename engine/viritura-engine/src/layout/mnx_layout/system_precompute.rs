@@ -196,6 +196,49 @@ pub(super) fn precompute_system_layouts(
             .iter()
             .map(|&vi| mmr.visible_indices[vi])
             .collect();
+
+        // Membership has reconverged and no measure in this system belongs to
+        // the dirty island. Config changes invalidate the store before this
+        // point, so the prior whole-system layout can move back immediately —
+        // no staff/measure signature walk, spacing solve, or compound hashing.
+        // This runs before the system-end courtesy pass, which clones every
+        // staff's closing measure and is only consumed by a rebuilt system.
+        if sys_retain {
+            let prior_sys_idx = reusable_system_sources
+                .and_then(|sources| sources.get(sys_idx))
+                .copied()
+                .flatten();
+            if let Some(mut entry) = prior_sys_idx
+                .and_then(|index| old_sys_layouts.get_mut(index))
+                .and_then(Option::take)
+            {
+                let delta = margin_left - entry.margin_left;
+                if delta != 0.0 {
+                    for staff_layouts in &mut entry.all_staff_layouts {
+                        for measure_layout in staff_layouts {
+                            measure_layout.translate_x(delta);
+                        }
+                    }
+                }
+                if chunked {
+                    galley_x = entry
+                        .all_staff_layouts
+                        .iter()
+                        .filter_map(|staff| staff.last())
+                        .map(|measure| measure.x + measure.width)
+                        .fold(galley_x, f64::max);
+                }
+                sys_signatures.push(entry.signature);
+                if let Some(layout_cache) = cache.as_deref_mut() {
+                    layout_cache.bump_system_layout_reuse();
+                }
+                layouts.push(entry.all_staff_layouts);
+                content_hashes.push(entry.content_hashes);
+                restore_meta.push(entry.restore_meta);
+                continue;
+            }
+        }
+
         let next_mi = (!chunked)
             .then(|| {
                 plan.systems
@@ -242,46 +285,6 @@ pub(super) fn precompute_system_layouts(
             end_barline_kind,
         ) * sp;
         let system_ends: Vec<_> = end_courtesies.into_iter().map(|rm| rm.system_end).collect();
-
-        // Membership has reconverged and no measure in this system belongs to
-        // the dirty island. Config changes invalidate the store before this
-        // point, so the prior whole-system layout can move back immediately —
-        // no staff/measure signature walk, spacing solve, or compound hashing.
-        if sys_retain {
-            let prior_sys_idx = reusable_system_sources
-                .and_then(|sources| sources.get(sys_idx))
-                .copied()
-                .flatten();
-            if let Some(mut entry) = prior_sys_idx
-                .and_then(|index| old_sys_layouts.get_mut(index))
-                .and_then(Option::take)
-            {
-                let delta = margin_left - entry.margin_left;
-                if delta != 0.0 {
-                    for staff_layouts in &mut entry.all_staff_layouts {
-                        for measure_layout in staff_layouts {
-                            measure_layout.translate_x(delta);
-                        }
-                    }
-                }
-                if chunked {
-                    galley_x = entry
-                        .all_staff_layouts
-                        .iter()
-                        .filter_map(|staff| staff.last())
-                        .map(|measure| measure.x + measure.width)
-                        .fold(galley_x, f64::max);
-                }
-                sys_signatures.push(entry.signature);
-                if let Some(layout_cache) = cache.as_deref_mut() {
-                    layout_cache.bump_system_layout_reuse();
-                }
-                layouts.push(entry.all_staff_layouts);
-                content_hashes.push(entry.content_hashes);
-                restore_meta.push(entry.restore_meta);
-                continue;
-            }
-        }
 
         // Compute justified widths
         let natural_total: f64 = sys_measure_indices

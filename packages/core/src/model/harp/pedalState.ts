@@ -1,4 +1,9 @@
-import { initialInstrumentState, listInstrumentChanges, type ActiveInstrumentState } from "../instrumentChange";
+import {
+  initialInstrumentState,
+  listInstrumentChanges,
+  type ActiveInstrumentState,
+  type LocatedInstrumentChange,
+} from "../instrumentChange";
 import type { Part } from "../part";
 import type { HarpPedalSetting } from "./index";
 
@@ -20,11 +25,27 @@ interface HarpSegment {
   startPosition: Fraction;
 }
 
-function harpSegmentAt(part: Part, measureIndex: number, position: Fraction): HarpSegment | undefined {
+/**
+ * Whether any segment of the part is a concert pedal harp. Lets whole-part
+ * analyses skip non-harp parts without walking their notes.
+ */
+export function partHasHarpSegment(
+  part: Part,
+  changes: readonly LocatedInstrumentChange[] = listInstrumentChanges(part),
+): boolean {
+  return isHarp(part, initialInstrumentState(part)) || changes.some((change) => isHarp(part, change.state));
+}
+
+function harpSegmentAt(
+  part: Part,
+  measureIndex: number,
+  position: Fraction,
+  changes: readonly LocatedInstrumentChange[] = listInstrumentChanges(part),
+): HarpSegment | undefined {
   if (!Number.isInteger(measureIndex) || !part.measures[measureIndex] || position[1] <= 0) return undefined;
   let active = isHarp(part, initialInstrumentState(part));
   let segment: HarpSegment | undefined = active ? { startMeasure: 0, startPosition: [0, 1] } : undefined;
-  for (const change of listInstrumentChanges(part)) {
+  for (const change of changes) {
     if (
       change.measureIndex > measureIndex ||
       (change.measureIndex === measureIndex && comparePositions(change.position, position) > 0)
@@ -38,9 +59,17 @@ function harpSegmentAt(part: Part, measureIndex: number, position: Fraction): Ha
   return segment;
 }
 
-/** Whether the active semantic instrument is a concert pedal harp. */
-export function isHarpInstrumentAt(part: Part, measureIndex: number, position: Fraction = [0, 1]): boolean {
-  return harpSegmentAt(part, measureIndex, position) !== undefined;
+/**
+ * Whether the active semantic instrument is a concert pedal harp. Callers
+ * querying many positions should pass the part's precomputed `changes`.
+ */
+export function isHarpInstrumentAt(
+  part: Part,
+  measureIndex: number,
+  position: Fraction = [0, 1],
+  changes?: readonly LocatedInstrumentChange[],
+): boolean {
+  return harpSegmentAt(part, measureIndex, position, changes) !== undefined;
 }
 
 /** The latest full snapshot in the current harp segment, or undefined when its state is unknown. */
@@ -48,8 +77,9 @@ export function resolveHarpPedalState(
   part: Part,
   measureIndex: number,
   position: Fraction = [0, 1],
+  changes?: readonly LocatedInstrumentChange[],
 ): HarpPedalSetting | undefined {
-  const segment = harpSegmentAt(part, measureIndex, position);
+  const segment = harpSegmentAt(part, measureIndex, position, changes);
   if (!segment) return undefined;
   let latest: HarpPedalSetting | undefined;
   let latestMeasure = -1;

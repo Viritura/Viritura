@@ -36,7 +36,7 @@ import type {
   Step,
   Octave,
 } from "@viritura/core";
-import { pitchToMidi, isRest, DURATION_BEATS, SHARP_ORDER, FLAT_ORDER } from "@viritura/core";
+import { pitchToMidi, isRest, DURATION_BEATS, SHARP_ORDER, FLAT_ORDER, listInstrumentChanges } from "@viritura/core";
 import { expandMeasureOrder, scorePlaybackItinerary } from "./repeatExpansion";
 import { beatInPlayedSpan, playedSpansContinue, realizeNavigation, type PlayedMeasureSpan } from "./navigation";
 import { expandScoreMeasureRepeats } from "./measureRepeats";
@@ -516,6 +516,16 @@ function retainCrossJumpNoteOffs(
   }
 }
 
+function partInstrumentLookup(part: Score["parts"][number]): {
+  instruments: Map<string, Score["parts"][number]>;
+  instrumentChanges: ReturnType<typeof listInstrumentChanges>;
+} {
+  return {
+    instruments: new Map(playbackInstruments(part).map(({ key, part: instrumentPart }) => [key, instrumentPart])),
+    instrumentChanges: listInstrumentChanges(part),
+  };
+}
+
 /**
  * Generate every MIDI event for a single part, appending to `allEvents`.
  * Extracted from generateTimeline so neither function exceeds the
@@ -569,7 +579,7 @@ function processPart(
 
   // Persistent pizz/arco + con sord. keyswitch state.
   let techniqueState: TechniqueState = { program: gmProgram, muted: false, instrumentKey: "initial" };
-  const instruments = new Map(playbackInstruments(part).map(({ key, part: instrumentPart }) => [key, instrumentPart]));
+  const { instruments, instrumentChanges } = partInstrumentLookup(part);
   const programForInstrument = (key: string): number =>
     key === "initial"
       ? gmProgram
@@ -603,7 +613,7 @@ function processPart(
 
     const measureStartTime = measureStartTimes[expandedIdx]!;
     const measureStartBeat = measureStartBeats[expandedIdx]!;
-    const instrumentKey = playbackInstrumentKeyAt(part, origMeasureIdx);
+    const instrumentKey = playbackInstrumentKeyAt(part, origMeasureIdx, 0, instrumentChanges);
     const activeProgram = programForInstrument(instrumentKey);
     const bowCapable = ARCO_CAPABLE_PROGRAMS.has(activeProgram);
     const muteFamily = muteFamilyForProgram(activeProgram);
@@ -643,7 +653,7 @@ function processPart(
       instrumentAtBeatOffset:
         instruments.size > 1
           ? (offset) => {
-              const key = playbackInstrumentKeyAt(part, origMeasureIdx, offset);
+              const key = playbackInstrumentKeyAt(part, origMeasureIdx, offset, instrumentChanges);
               return { key, program: programForInstrument(key) };
             }
           : undefined,

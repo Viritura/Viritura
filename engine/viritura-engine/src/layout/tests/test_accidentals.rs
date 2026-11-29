@@ -1106,6 +1106,67 @@ fn test_repeat_courtesy_updates_before_an_edited_ending() {
 }
 
 #[test]
+fn test_repeat_score_edit_reuses_unaffected_staves() {
+    let staff = |id: &str| {
+        serde_json::json!({"id": id, "measures": [
+            {"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}], "sequences": [{"content": [
+                {"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "F", "octave": 4, "alter": 1}}]}
+            ]}]},
+            {"sequences": [{"content": [{"duration": {"base": "whole"}, "rest": {}}]}]},
+            {"sequences": [{"content": [{"duration": {"base": "whole"}, "notes": [
+                {"pitch": {"step": "F", "octave": 4}}
+            ]}]}]}
+        ]})
+    };
+    let mut source = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"id": "m0", "time": {"count": 4, "unit": 4}, "repeatStart": {}},
+            {"id": "m1", "repeatEnd": {}}, {"id": "m2"}
+        ]},
+        "parts": [staff("p1"), staff("p2")],
+        "layouts": [{"id": "L", "content": [
+            {"type": "staff", "sources": [{"part": "p1"}]},
+            {"type": "staff", "sources": [{"part": "p2"}]}
+        ]}],
+        "scores": [{"name": "Score", "layout": "L"}]
+    });
+    let config = LayoutConfig::default();
+    let mut cache = crate::layout::cache::LayoutCache::new();
+    cache.set_range_scope(crate::layout::cache::RangeScope {
+        scoped_resolve: true,
+        scoped_breaks: true,
+        scoped_precompute: true,
+        scoped_slurs: true,
+    });
+    let score = parse_mnx(&source.to_string()).unwrap();
+    let _ = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+
+    // Edit the measure that follows the repeat in the second part only.
+    source["parts"][1]["measures"][0]["sequences"][0]["content"][0]["notes"][0]["pitch"]
+        .as_object_mut()
+        .unwrap()
+        .remove("alter");
+    let score = parse_mnx(&source.to_string()).unwrap();
+    cache.set_pending_dirty_region(Some(
+        crate::layout::cache::DirtyRegion::local_part_measures(0, 0, vec![false, true]),
+    ));
+    let cached = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    assert_eq!(cache.last_resolved_full_span(), 6);
+    assert_eq!(
+        cache.last_resolved_span(),
+        3,
+        "only the edited staff should be re-resolved in a score with repeats"
+    );
+    assert!(cache.last_mmr_plan_reused());
+    let cold = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+    assert_eq!(
+        serde_json::to_value(&cached.commands).unwrap(),
+        serde_json::to_value(&cold.commands).unwrap()
+    );
+}
+
+#[test]
 fn test_accidental_change_at_barline_gets_courtesy_in_mnx_score_layout() {
     let json = r#"{
         "mnx": {"version": 1},

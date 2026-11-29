@@ -81,3 +81,30 @@ export function renderCommandBounds(cmd: RenderCommand): RenderBounds | null {
       return null;
   }
 }
+
+const boundsTables = new WeakMap<readonly RenderCommand[], Float64Array>();
+
+/**
+ * Per-command bounds as `[x, y, x2, y2]` quads (NaN for position-less commands).
+ * Published command arrays are replaced rather than mutated, so content bounds,
+ * paper geometry and horizon bucketing of one frame share a single pass.
+ */
+export function commandBoundsTable(commands: readonly RenderCommand[]): Float64Array {
+  const cached = boundsTables.get(commands);
+  if (cached && cached.length === commands.length * 4) return cached;
+  const table = new Float64Array(commands.length * 4);
+  for (let i = 0; i < commands.length; i++) {
+    const bounds = renderCommandBounds(commands[i]!);
+    const o = i * 4;
+    if (!bounds) {
+      table.fill(Number.NaN, o, o + 4);
+      continue;
+    }
+    table[o] = bounds.x;
+    table[o + 1] = bounds.y;
+    table[o + 2] = bounds.x2;
+    table[o + 3] = bounds.y2;
+  }
+  boundsTables.set(commands, table);
+  return table;
+}

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { paintSelectionOverlay } from "../selectionOverlay";
-import { commandsForElement, curveCommandsFor } from "../selectionHighlight";
+import { commandsForElement, commandsForExactElement, curveCommandsFor } from "../selectionHighlight";
 import { SpatialIndex, hitTestSpannerHandle } from "../hitTest";
 import type { DisplayList, RenderCommand } from "../wasm";
 
@@ -134,6 +134,26 @@ describe("commandsForElement", () => {
 
   it("reports no curve commands for a non-curve element", () => {
     expect(curveCommandsFor(makeEventDisplayList(), EVENT_ID)).toBeUndefined();
+  });
+
+  it("answers early lookups exactly as the full index does once a frame is busy", () => {
+    const line = (x: number) =>
+      ({ type: "DrawLine", x1: x, y1: 0, x2: x, y2: 10, width: 1, color: "#000" }) as RenderCommand;
+    const ids = ["e/n1", "e", "x", "e/n0", "e", "e/n1", "ex", null];
+    const dl: DisplayList = {
+      commands: [...ids.map((_, i) => line(i)), { type: "SetOpacity", opacity: 0.5 } as RenderCommand],
+      elementIds: [...ids, "e"],
+      width: 100,
+      height: 20,
+    };
+    const xs = (commands: RenderCommand[] | undefined) => commands?.map((c) => (c.type === "DrawLine" ? c.x1 : -1));
+    const early = xs(commandsForElement(dl, "e", 1));
+    expect(early).toEqual([1, 4, 0, 5, 3]);
+    const busy: DisplayList = { ...dl };
+    for (let i = 0; i < 10; i++) commandsForElement(busy, `filler${i}`, 1);
+    expect(xs(commandsForElement(busy, "e", 1))).toEqual(early);
+    expect(xs(commandsForExactElement(busy, "e", 1))).toEqual([1, 4]);
+    expect(xs(commandsForExactElement({ ...dl }, "e", 1))).toEqual([1, 4]);
   });
 });
 

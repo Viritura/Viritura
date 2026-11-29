@@ -47,4 +47,16 @@ describe("editor-only staff chord suppression", () => {
     expect(index.getBBox(chord.id)).toBeTruthy();
     expect(withoutStaffChordHits(index)).toBe(projected);
   });
+
+  it("keeps frame identity when there is no staff chord ink", () => {
+    const plain: DisplayList = {
+      ...displayList,
+      commands: [displayList.commands[1]!],
+      elementIds: [note.id],
+      elementBboxes: [displayList.elementBboxes![1]!],
+    };
+    expect(withoutStaffChordInk(plain)).toBe(plain);
+    const index = new SpatialIndex([note]);
+    expect(withoutStaffChordHits(index)).toBe(index);
+  });
 });

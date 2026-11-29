@@ -17,16 +17,21 @@ export function buildTrackSystems(displayList: DisplayList): TrackSystem[] {
   return [...groups]
     .sort(([a], [b]) => a - b)
     .map(([id, bounds]) => {
-      const byMeasure = new Map<number, MeasureBounds>();
+      const byMeasure = new Map<number, MeasureBounds[]>();
+      let sourceTop = Infinity;
+      let sourceBottom = -Infinity;
       for (const bound of bounds) {
-        const previous = byMeasure.get(bound.index);
-        byMeasure.set(bound.index, previous ? mergeBeatAnchors(previous, bound) : bound);
+        const staffs = byMeasure.get(bound.index);
+        if (staffs) staffs.push(bound);
+        else byMeasure.set(bound.index, [bound]);
+        sourceTop = Math.min(sourceTop, bound.y);
+        sourceBottom = Math.max(sourceBottom, bound.y + bound.height);
       }
-      const sourceTop = Math.min(...bounds.map((bound) => bound.y)) - MUSIC_PADDING;
-      const sourceBottom = Math.max(...bounds.map((bound) => bound.y + bound.height)) + MUSIC_PADDING;
+      sourceTop -= MUSIC_PADDING;
+      sourceBottom += MUSIC_PADDING;
       return {
         id,
-        measures: [...byMeasure.values()].sort((a, b) => a.index - b.index),
+        measures: [...byMeasure.values()].map(mergeBeatAnchors).sort((a, b) => a.index - b.index),
         sourceTop,
         musicHeight: sourceBottom - sourceTop,
         width: displayList.width,
@@ -35,20 +40,26 @@ export function buildTrackSystems(displayList: DisplayList): TrackSystem[] {
 }
 
 /** A silent upper staff must not discard rhythmic columns supplied by lower staffs. */
-function mergeBeatAnchors(previous: MeasureBounds, incoming: MeasureBounds): MeasureBounds {
-  if (incoming.totalBeats <= 0) return previous;
-  if (previous.totalBeats <= 0) {
-    return { ...previous, totalBeats: incoming.totalBeats, beatAnchors: incoming.beatAnchors };
+function mergeBeatAnchors(staffs: MeasureBounds[]): MeasureBounds {
+  const first = staffs[0]!;
+  const rhythmic = staffs.filter((bound) => bound.totalBeats > 0);
+  const base = rhythmic[0];
+  if (!base) return first;
+  const { totalBeats } = base;
+  if (rhythmic.length === 1) return base === first ? first : { ...first, totalBeats, beatAnchors: base.beatAnchors };
+  const anchors: [number, number][] = [];
+  for (const bound of rhythmic) {
+    const scale = bound.totalBeats === totalBeats ? 1 : totalBeats / bound.totalBeats;
+    for (const [beat, x] of bound.beatAnchors) anchors.push([beat * scale, x]);
   }
-  const anchors = new Map(previous.beatAnchors);
-  for (const [beat, x] of incoming.beatAnchors) {
-    const normalizedBeat =
-      incoming.totalBeats === previous.totalBeats ? beat : (beat * previous.totalBeats) / incoming.totalBeats;
-    const existing = [...anchors.keys()].find((candidate) => Math.abs(candidate - normalizedBeat) < 1e-9);
-    if (existing === undefined) anchors.set(normalizedBeat, x);
-    else anchors.set(existing, Math.min(anchors.get(existing)!, x));
+  anchors.sort(([a], [b]) => a - b);
+  const beatAnchors: [number, number][] = [];
+  for (const [beat, x] of anchors) {
+    const last = beatAnchors[beatAnchors.length - 1];
+    if (last && Math.abs(beat - last[0]) < 1e-9) last[1] = Math.min(last[1], x);
+    else beatAnchors.push([beat, x]);
   }
-  return { ...previous, beatAnchors: [...anchors].sort(([a], [b]) => a - b) };
+  return { ...first, totalBeats, beatAnchors };
 }
 
 /** Unsmoothened anchors: insertion positions must not inherit playhead barline smoothing. */

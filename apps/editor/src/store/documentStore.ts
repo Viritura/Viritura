@@ -98,8 +98,16 @@ export const SHARED_SETLIST_READ_ONLY = "Shared setlists are read-only. Save a c
 
 const READ_ONLY_TOAST_ID = "read-only-document";
 
+// Selectors evaluate this repeatedly for one published state, and comparing a
+// freshly serialized multi-megabyte document with the saved one is O(length).
+const unsavedByState = new WeakMap<DocumentStoreState, boolean>();
+
 export function hasUnsavedChanges(state: DocumentStoreState): boolean {
-  return state.mnxJson !== state.savedMnxJson || state.workingScore !== state.score;
+  const cached = unsavedByState.get(state);
+  if (cached !== undefined) return cached;
+  const unsaved = state.mnxJson !== state.savedMnxJson || state.workingScore !== state.score;
+  unsavedByState.set(state, unsaved);
+  return unsaved;
 }
 
 function changedGlobalHarmony(previous: Score | null, next: Score, indices: readonly number[]): boolean {

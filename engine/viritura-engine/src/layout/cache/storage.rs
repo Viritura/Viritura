@@ -9,6 +9,9 @@ use super::{BoundaryState, DirtyRegion, PatchFrame, RangeScope, RetainedSegment,
 use crate::model::measure::ResolvedMeasure;
 use crate::render::DisplayList;
 
+pub(crate) use mmr_plan::CachedMmrPlan;
+
+mod mmr_plan;
 mod score_dependencies;
 mod staff_spanners;
 
@@ -96,12 +99,6 @@ pub(crate) struct CachedResolvedStaff {
     /// Invariant w.r.t. the dirty range, so carried verbatim.
     pub transposition: Option<(i32, i32)>,
     pub key_fifths_flip_at: Option<i32>,
-}
-
-pub(crate) struct CachedMmrPlan {
-    pub start_map: HashMap<usize, u32>,
-    pub skip_measures: HashSet<usize>,
-    pub visible_indices: Vec<usize>,
 }
 
 #[derive(Clone, Copy)]
@@ -847,38 +844,6 @@ impl LayoutCache {
 
     pub(crate) fn set_staff_content_reuse_runs(&mut self, count: usize) {
         self.staff_content_reuse_runs = count;
-    }
-
-    pub(crate) fn cached_mmr_plan(
-        &mut self,
-        first_staff: &Arc<[ResolvedMeasure]>,
-        input_signature: u64,
-    ) -> Option<Arc<CachedMmrPlan>> {
-        let reused = self
-            .cached_mmr_plan
-            .as_ref()
-            .filter(|(snapshot, signature, _)| {
-                *signature == input_signature
-                    && snapshot
-                        .upgrade()
-                        .is_some_and(|cached| Arc::ptr_eq(&cached, first_staff))
-            })
-            .map(|(_, _, plan)| Arc::clone(plan));
-        self.last_mmr_plan_reused = reused.is_some();
-        reused
-    }
-
-    pub(crate) fn set_cached_mmr_plan(
-        &mut self,
-        first_staff: &Arc<[ResolvedMeasure]>,
-        input_signature: u64,
-        plan: Arc<CachedMmrPlan>,
-    ) {
-        self.cached_mmr_plan = Some((Arc::downgrade(first_staff), input_signature, plan));
-    }
-
-    pub fn last_mmr_plan_reused(&self) -> bool {
-        self.last_mmr_plan_reused
     }
 
     pub fn staff_content_reuses(&self) -> usize {

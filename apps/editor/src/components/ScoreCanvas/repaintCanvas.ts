@@ -1,6 +1,7 @@
 import {
   computeHorizonPaperGeometry,
   paintCommandsCulled,
+  hasEraseRect,
   raiseStaffEraseFrames,
   paintCommand,
   paintPaperPage,
@@ -264,7 +265,7 @@ export function repaintCanvas(args: RepaintCanvasArgs): void {
 function paintRetainedHorizonLayers(ctx: CanvasRenderingContext2D, frame: FramePaintCtx): boolean {
   const layers = frame.displayList.retainedRenderLayers;
   if (!layers?.length) return false;
-  if (layers.some((layer) => layer.displayList.commands.some((command) => command.type === "EraseRect"))) {
+  if (layers.some((layer) => hasEraseRect(layer.displayList.commands))) {
     const combined: DisplayList = {
       width: frame.displayList.width,
       height: frame.displayList.height,

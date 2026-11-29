@@ -1,5 +1,7 @@
 use super::global_endpoints::{GlobalSlurEvent, SystemSlurBounds};
-use super::obstacle_shapes::{collect_seam_span_tie_obstacles, collect_shape_obstacles};
+use super::obstacle_shapes::{
+    collect_indexed_seam_span_tie_obstacles, collect_indexed_shape_obstacles, ShapeObstacleIndex,
+};
 use super::participation::{EventRenderInfo, SlurObstacle};
 use super::render::{compute_shoulder_and_apex, compute_slur_bezier, HandleDeltas};
 use super::scorer::{select_slur_candidate, SlurShapeInput};
@@ -84,6 +86,7 @@ pub(super) fn plan_broken_segments(
 #[allow(clippy::too_many_arguments)]
 pub(super) fn shape_note_bound_segment(
     dl: &DisplayList,
+    shape_index: &ShapeObstacleIndex,
     piece: &BrokenSegment,
     events: &[GlobalSlurEvent],
     source_event_id: &str,
@@ -102,9 +105,10 @@ pub(super) fn shape_note_bound_segment(
 ) -> ShapedBrokenSegment {
     let first = &events[piece.first_event_idx];
     let last = &events[piece.last_event_idx];
-    let mut obstacles = middle_obstacles(dl, events, piece, x1, x2, sp, config);
-    let (start_tips, end_tips) = collect_seam_span_tie_obstacles(
+    let mut obstacles = middle_obstacles(dl, shape_index, events, piece, x1, x2, sp, config);
+    let (start_tips, end_tips) = collect_indexed_seam_span_tie_obstacles(
         dl,
+        shape_index,
         &mut obstacles,
         (first.eff_staff_y + last.eff_staff_y) * 0.5,
         x1,
@@ -185,6 +189,7 @@ pub(super) fn shape_note_bound_segment(
 #[allow(clippy::too_many_arguments)]
 pub(super) fn emit_middle_segments(
     dl: &mut DisplayList,
+    shape_index: &ShapeObstacleIndex,
     pieces: &[BrokenSegment],
     events: &[GlobalSlurEvent],
     element_id: &str,
@@ -222,9 +227,10 @@ pub(super) fn emit_middle_segments(
         let chord_len = (x2 - x1).hypot(y2 - y1).max(0.01);
         let default_shoulder = default_shoulder_for_chord(chord_len, sp, config);
         let cp_indent = default_cp_indent_for_chord(chord_len, sp, config);
-        let mut obstacles = middle_obstacles(dl, events, piece, x1, x2, sp, config);
-        let (start_tips, end_tips) = collect_seam_span_tie_obstacles(
+        let mut obstacles = middle_obstacles(dl, shape_index, events, piece, x1, x2, sp, config);
+        let (start_tips, end_tips) = collect_indexed_seam_span_tie_obstacles(
             dl,
+            shape_index,
             &mut obstacles,
             (first.eff_staff_y + last.eff_staff_y) * 0.5,
             x1,
@@ -318,8 +324,10 @@ pub(super) fn emit_middle_segments(
     }
 }
 
+#[allow(clippy::too_many_arguments)] // segment span plus the shared shape index
 fn middle_obstacles(
     dl: &DisplayList,
+    shape_index: &ShapeObstacleIndex,
     events: &[GlobalSlurEvent],
     piece: &BrokenSegment,
     x1: f64,
@@ -389,11 +397,11 @@ fn middle_obstacles(
             });
         }
     }
-    collect_shape_obstacles(
+    collect_indexed_shape_obstacles(
         dl,
+        shape_index,
         &mut event_map,
         &mut obstacles,
-        0,
         events[piece.first_event_idx].eff_staff_y,
         sp,
     );

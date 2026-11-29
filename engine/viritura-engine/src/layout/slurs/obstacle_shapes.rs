@@ -3,7 +3,7 @@ use super::super::render_geometry::staff_obstacle_band;
 use super::participation::{EventRenderInfo, SlurObstacle};
 use super::tie_lanes::TieTips;
 use super::tuning;
-use crate::render::{DisplayList, ElementKind, ShapeGeom};
+use crate::render::{BoundingBox, DisplayList, ElementKind, ElementShape, ShapeGeom};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy)]
@@ -25,120 +25,248 @@ pub(super) fn collect_shape_obstacles(
     sp: f64,
 ) -> Vec<TupletObstacle> {
     let mut tuplet_obstacles = Vec::new();
-    let (shape_band_lo, shape_band_hi) = staff_obstacle_band(staff_y, sp);
+    let band = staff_obstacle_band(staff_y, sp);
     for shape in dl.element_shapes.iter().skip(staff_shape_start) {
-        let is_articulation = matches!(shape.kind, ElementKind::Articulation);
-        let is_note_marking = matches!(shape.kind, ElementKind::NoteMarking);
-        let is_fermata = matches!(shape.kind, ElementKind::Fermata);
-        let is_beam = matches!(shape.kind, ElementKind::Beam);
-        let is_tuplet = matches!(shape.kind, ElementKind::Tuplet);
-        let is_accidental = matches!(shape.kind, ElementKind::Accidental);
-        let is_dot = matches!(shape.kind, ElementKind::AugmentationDot);
-        let is_ledger = matches!(shape.kind, ElementKind::LedgerLine);
-        let is_tie = matches!(shape.kind, ElementKind::Tie);
-        if !(is_articulation
-            || is_note_marking
-            || is_fermata
-            || is_beam
-            || is_tuplet
-            || is_accidental
-            || is_dot
-            || is_ledger
-            || is_tie)
-        {
+        if !is_slur_obstacle_kind(shape.kind) {
             continue;
         }
         let Some(bbox) = shape.bbox(&dl.commands) else {
             continue;
         };
-        let center_y = bbox.y + bbox.height * 0.5;
-        let inside_shape_band = center_y >= shape_band_lo && center_y <= shape_band_hi;
-        if is_note_marking {
-            if inside_shape_band {
-                obstacles.push(shape_obstacle(None, 0, bbox, true, false));
-            }
-            continue;
-        }
-        if is_articulation || is_fermata {
-            merge_articulation_shape(
-                event_map,
-                obstacles,
-                &shape.element_id,
-                bbox,
-                is_articulation,
-                inside_shape_band,
-            );
-            continue;
-        }
-        if !inside_shape_band {
-            continue;
-        }
-
-        if is_tie {
-            if let ShapeGeom::Band { samples } = &shape.geom {
-                let tie_extra =
-                    (tuning::TIE_CLEARANCE_SP - tuning::ENCOMPASS_CLEARANCE_SP).max(0.0) * sp;
-                let left_x = samples.first().map(|sample| sample.0).unwrap_or(bbox.x);
-                let right_x = samples
-                    .last()
-                    .map(|sample| sample.0)
-                    .unwrap_or(bbox.x + bbox.width);
-                let midpoint_x = (left_x + right_x) * 0.5;
-                let left_owner = nearest_event_id(event_map, left_x, sp);
-                let right_owner = nearest_event_id(event_map, right_x, sp);
-                record_tie_tips(
-                    event_map,
-                    samples,
-                    left_owner.as_deref(),
-                    right_owner.as_deref(),
-                );
-                obstacles.extend(samples.iter().map(|&(x, y_top, y_bottom)| SlurObstacle {
-                    event_id: if x <= midpoint_x {
-                        left_owner.clone()
-                    } else {
-                        right_owner.clone()
-                    },
-                    voice_idx: 0,
-                    x,
-                    y_top: y_top - tie_extra,
-                    y_bottom: y_bottom + tie_extra,
-                    notehead_y_top: None,
-                    notehead_y_bottom: None,
-                    is_tie: true,
-                    is_articulation: false,
-                }));
-            } else {
-                obstacles.push(shape_obstacle(None, 0, bbox, false, true));
-            }
-        } else if is_beam {
-            let polygon = match &shape.geom {
-                ShapeGeom::Cmd { cmd_idx } => {
-                    dl.commands
-                        .get(*cmd_idx as usize)
-                        .and_then(|command| match command {
-                            crate::render::RenderCommand::DrawPolygon { points, .. } => {
-                                Some(points.as_slice())
-                            }
-                            _ => None,
-                        })
-                }
-                _ => None,
-            };
-            merge_beam_shape(event_map, obstacles, bbox, polygon, sp);
-        } else if is_tuplet {
-            tuplet_obstacles.push(TupletObstacle {
-                left: bbox.x,
-                right: bbox.x + bbox.width,
-                top: bbox.y,
-                bottom: bbox.y + bbox.height,
-            });
-        } else if is_accidental || is_dot {
-            merge_event_shape(event_map, obstacles, &shape.element_id, bbox, is_accidental);
-        } else {
-            obstacles.push(shape_obstacle(None, 0, bbox, false, false));
-        }
+        apply_shape_obstacle(
+            dl,
+            shape,
+            bbox,
+            band,
+            event_map,
+            obstacles,
+            &mut tuplet_obstacles,
+            sp,
+        );
     }
     tuplet_obstacles
+}
+
+fn is_slur_obstacle_kind(kind: ElementKind) -> bool {
+    matches!(
+        kind,
+        ElementKind::Articulation
+            | ElementKind::NoteMarking
+            | ElementKind::Fermata
+            | ElementKind::Beam
+            | ElementKind::Tuplet
+            | ElementKind::Accidental
+            | ElementKind::AugmentationDot
+            | ElementKind::LedgerLine
+            | ElementKind::Tie
+    )
+}
+
+/// Score-global obstacle shapes, indexed once per cross-system slur pass.
+///
+/// Every broken-slur segment otherwise rescans the whole shape registry. A
+/// shape only contributes when its centre lies in the segment's staff band,
+/// except articulations and fermatas, which merge into their owning event
+/// wherever they sit. Candidates are replayed in registry order, so the
+/// result matches [`collect_shape_obstacles`] with `staff_shape_start == 0`.
+/// The index must be rebuilt if obstacle-kind shapes are published after it
+/// is built; slur segments themselves are not obstacle kinds.
+pub(super) struct ShapeObstacleIndex {
+    banded: Vec<(f64, u32, BoundingBox)>,
+    markings_by_event: HashMap<String, Vec<(u32, BoundingBox)>>,
+    ties: Vec<u32>,
+}
+
+impl ShapeObstacleIndex {
+    pub(super) fn build(dl: &DisplayList) -> Self {
+        let mut banded = Vec::new();
+        let mut markings_by_event: HashMap<String, Vec<(u32, BoundingBox)>> = HashMap::new();
+        let mut ties = Vec::new();
+        for (index, shape) in dl.element_shapes.iter().enumerate() {
+            if !is_slur_obstacle_kind(shape.kind) {
+                continue;
+            }
+            let shape_index = index as u32;
+            if matches!(shape.kind, ElementKind::Tie) {
+                ties.push(shape_index);
+            }
+            let Some(bbox) = shape.bbox(&dl.commands) else {
+                continue;
+            };
+            match shape.kind {
+                ElementKind::Articulation | ElementKind::Fermata => {
+                    let is_articulation = matches!(shape.kind, ElementKind::Articulation);
+                    if let Some((_, event_id)) = marking_owner(&shape.element_id, is_articulation) {
+                        markings_by_event
+                            .entry(event_id.to_string())
+                            .or_default()
+                            .push((shape_index, bbox));
+                    }
+                }
+                _ => {
+                    let center_y = bbox.y + bbox.height * 0.5;
+                    if center_y.is_finite() {
+                        banded.push((center_y, shape_index, bbox));
+                    }
+                }
+            }
+        }
+        banded.sort_by(|left, right| left.0.total_cmp(&right.0));
+        Self {
+            banded,
+            markings_by_event,
+            ties,
+        }
+    }
+}
+
+/// Indexed equivalent of [`collect_shape_obstacles`] over the whole registry.
+pub(super) fn collect_indexed_shape_obstacles(
+    dl: &DisplayList,
+    index: &ShapeObstacleIndex,
+    event_map: &mut HashMap<String, EventRenderInfo>,
+    obstacles: &mut Vec<SlurObstacle>,
+    staff_y: f64,
+    sp: f64,
+) -> Vec<TupletObstacle> {
+    let band = staff_obstacle_band(staff_y, sp);
+    let start = index.banded.partition_point(|entry| entry.0 < band.0);
+    let mut candidates: Vec<(u32, &BoundingBox)> = index.banded[start..]
+        .iter()
+        .take_while(|entry| entry.0 <= band.1)
+        .map(|(_, shape_index, bbox)| (*shape_index, bbox))
+        .collect();
+    for event_id in event_map.keys() {
+        if let Some(markings) = index.markings_by_event.get(event_id) {
+            candidates.extend(
+                markings
+                    .iter()
+                    .map(|(shape_index, bbox)| (*shape_index, bbox)),
+            );
+        }
+    }
+    candidates.sort_unstable_by_key(|(shape_index, _)| *shape_index);
+    let mut tuplet_obstacles = Vec::new();
+    for (shape_index, bbox) in candidates {
+        apply_shape_obstacle(
+            dl,
+            &dl.element_shapes[shape_index as usize],
+            bbox.clone(),
+            band,
+            event_map,
+            obstacles,
+            &mut tuplet_obstacles,
+            sp,
+        );
+    }
+    tuplet_obstacles
+}
+
+#[allow(clippy::too_many_arguments)] // one shape folded into the shared obstacle accumulators
+fn apply_shape_obstacle(
+    dl: &DisplayList,
+    shape: &ElementShape,
+    bbox: BoundingBox,
+    (shape_band_lo, shape_band_hi): (f64, f64),
+    event_map: &mut HashMap<String, EventRenderInfo>,
+    obstacles: &mut Vec<SlurObstacle>,
+    tuplet_obstacles: &mut Vec<TupletObstacle>,
+    sp: f64,
+) {
+    let is_articulation = matches!(shape.kind, ElementKind::Articulation);
+    let is_note_marking = matches!(shape.kind, ElementKind::NoteMarking);
+    let is_fermata = matches!(shape.kind, ElementKind::Fermata);
+    let is_beam = matches!(shape.kind, ElementKind::Beam);
+    let is_tuplet = matches!(shape.kind, ElementKind::Tuplet);
+    let is_accidental = matches!(shape.kind, ElementKind::Accidental);
+    let is_dot = matches!(shape.kind, ElementKind::AugmentationDot);
+    let is_tie = matches!(shape.kind, ElementKind::Tie);
+    let center_y = bbox.y + bbox.height * 0.5;
+    let inside_shape_band = center_y >= shape_band_lo && center_y <= shape_band_hi;
+    if is_note_marking {
+        if inside_shape_band {
+            obstacles.push(shape_obstacle(None, 0, bbox, true, false));
+        }
+        return;
+    }
+    if is_articulation || is_fermata {
+        merge_articulation_shape(
+            event_map,
+            obstacles,
+            &shape.element_id,
+            bbox,
+            is_articulation,
+            inside_shape_band,
+        );
+        return;
+    }
+    if !inside_shape_band {
+        return;
+    }
+
+    if is_tie {
+        if let ShapeGeom::Band { samples } = &shape.geom {
+            let tie_extra =
+                (tuning::TIE_CLEARANCE_SP - tuning::ENCOMPASS_CLEARANCE_SP).max(0.0) * sp;
+            let left_x = samples.first().map(|sample| sample.0).unwrap_or(bbox.x);
+            let right_x = samples
+                .last()
+                .map(|sample| sample.0)
+                .unwrap_or(bbox.x + bbox.width);
+            let midpoint_x = (left_x + right_x) * 0.5;
+            let left_owner = nearest_event_id(event_map, left_x, sp);
+            let right_owner = nearest_event_id(event_map, right_x, sp);
+            record_tie_tips(
+                event_map,
+                samples,
+                left_owner.as_deref(),
+                right_owner.as_deref(),
+            );
+            obstacles.extend(samples.iter().map(|&(x, y_top, y_bottom)| SlurObstacle {
+                event_id: if x <= midpoint_x {
+                    left_owner.clone()
+                } else {
+                    right_owner.clone()
+                },
+                voice_idx: 0,
+                x,
+                y_top: y_top - tie_extra,
+                y_bottom: y_bottom + tie_extra,
+                notehead_y_top: None,
+                notehead_y_bottom: None,
+                is_tie: true,
+                is_articulation: false,
+            }));
+        } else {
+            obstacles.push(shape_obstacle(None, 0, bbox, false, true));
+        }
+    } else if is_beam {
+        let polygon = match &shape.geom {
+            ShapeGeom::Cmd { cmd_idx } => {
+                dl.commands
+                    .get(*cmd_idx as usize)
+                    .and_then(|command| match command {
+                        crate::render::RenderCommand::DrawPolygon { points, .. } => {
+                            Some(points.as_slice())
+                        }
+                        _ => None,
+                    })
+            }
+            _ => None,
+        };
+        merge_beam_shape(event_map, obstacles, bbox, polygon, sp);
+    } else if is_tuplet {
+        tuplet_obstacles.push(TupletObstacle {
+            left: bbox.x,
+            right: bbox.x + bbox.width,
+            top: bbox.y,
+            bottom: bbox.y + bbox.height,
+        });
+    } else if is_accidental || is_dot {
+        merge_event_shape(event_map, obstacles, &shape.element_id, bbox, is_accidental);
+    } else {
+        obstacles.push(shape_obstacle(None, 0, bbox, false, false));
+    }
 }
 
 /// Collect tie bands overlapping `[x_lo, x_hi]` on the staff at `staff_y`,
@@ -150,8 +278,9 @@ pub(super) fn collect_shape_obstacles(
 /// emitted by the cross-system path instead, whose obstacle set is built from
 /// the global event list — noteheads and stems, but no ties. Without this
 /// sweep such a slur has no idea the tie exists and collapses inside it.
-pub(super) fn collect_seam_span_tie_obstacles(
+pub(super) fn collect_indexed_seam_span_tie_obstacles(
     dl: &DisplayList,
+    index: &ShapeObstacleIndex,
     obstacles: &mut Vec<SlurObstacle>,
     staff_y: f64,
     src_x: f64,
@@ -167,7 +296,11 @@ pub(super) fn collect_seam_span_tie_obstacles(
     let tie_extra = (tuning::TIE_CLEARANCE_SP - tuning::ENCOMPASS_CLEARANCE_SP).max(0.0) * sp;
     let mut src_tips = TieTips::default();
     let mut tgt_tips = TieTips::default();
-    for shape in &dl.element_shapes {
+    for shape in index
+        .ties
+        .iter()
+        .map(|shape_index| &dl.element_shapes[*shape_index as usize])
+    {
         if !matches!(shape.kind, ElementKind::Tie) {
             continue;
         }
@@ -333,6 +466,32 @@ fn polygon_vertical_slice(points: &[(f64, f64)], x: f64) -> Option<(f64, f64)> {
     ))
 }
 
+/// `(marking base id, owning event id)` for an articulation or fermata shape.
+fn marking_owner(element_id: &str, is_articulation: bool) -> Option<(&str, &str)> {
+    let base = if is_articulation {
+        if let Some(base) = element_id.strip_suffix("/artic") {
+            base
+        } else {
+            // Per-glyph articulation ids name their marking: `/art-accent`,
+            // `/art-accent.staccato`.
+            let (base, name) = element_id.rsplit_once("/art-")?;
+            if name.is_empty()
+                || !name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'.')
+            {
+                return None;
+            }
+            base
+        }
+    } else {
+        element_id
+            .strip_suffix("/fermata")
+            .or_else(|| element_id.strip_suffix("/ferm"))?
+    };
+    Some((base, base.rsplit('/').next().unwrap_or(base)))
+}
+
 fn merge_event_shape(
     event_map: &mut HashMap<String, EventRenderInfo>,
     obstacles: &mut Vec<SlurObstacle>,
@@ -380,34 +539,9 @@ fn merge_articulation_shape(
     is_articulation: bool,
     include_obstacle: bool,
 ) {
-    let base = if is_articulation {
-        if let Some(base) = element_id.strip_suffix("/artic") {
-            base
-        } else {
-            // Per-glyph articulation ids name their marking: `/art-accent`,
-            // `/art-accent.staccato`.
-            let Some((base, name)) = element_id.rsplit_once("/art-") else {
-                return;
-            };
-            if name.is_empty()
-                || !name
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'.')
-            {
-                return;
-            }
-            base
-        }
-    } else {
-        let Some(base) = element_id
-            .strip_suffix("/fermata")
-            .or_else(|| element_id.strip_suffix("/ferm"))
-        else {
-            return;
-        };
-        base
+    let Some((base, event_id)) = marking_owner(element_id, is_articulation) else {
+        return;
     };
-    let event_id = base.rsplit('/').next().unwrap_or(base);
     let Some(endpoint) = event_map.get_mut(event_id) else {
         return;
     };

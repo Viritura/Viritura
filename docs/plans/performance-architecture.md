@@ -121,6 +121,43 @@ These production observations confirm that substantial layout, structural
 update, and publication work remains despite the serialization improvement.
 They do not establish the project's per-edit target or 60 FPS.
 
+#### Existing-note edit follow-up
+
+A later iteration targeted isolated pitch edits on Rhapsody (34 staves,
+repeat navigation). The main thread was reduced by caching identity-stable
+derived data (harp pedal analysis, chord-track projection, note-range
+highlights, rendered staff sources), building spatial-index entries lazily,
+and skipping duplicate per-edit overlay work. Headed production-Chrome
+edit-to-paint p50 moved from roughly **950 ms** to **96-101 ms** across those
+steps; optimistic pitch feedback stays near **1 ms**.
+
+Engine work used the realistic native probe `perf_split_rhapsody_scoped`
+(local part dirty region). `lever1_scoped_render_loop_probe` marks every staff
+dirty and overstates resolve cost on repeat scores, so it is not used for
+edit-latency claims.
+
+- Repeat navigation previously discarded the resolved-staff cache for every
+  staff. Unaffected staves now reuse wholesale under a repeat-specific cache
+  salt; affected staves still run a full staff resolve because repeat
+  courtesy accidentals and signature restatements follow performed order.
+- Broken cross-system slur segments rescanned every published element shape.
+  `ShapeObstacleIndex` now buckets obstacle shapes by vertical centre, owning
+  event for articulations, and ties, preserving original shape order. A
+  temporary full-scan oracle over every MNX fixture (470 layouts) produced
+  identical commands and shapes. `cross_system_curves` fell from **53 ms** to
+  **23 ms** per edit.
+- System-end courtesy computation cloned each staff's closing measure for every
+  system, including the ~502 of 504 systems that were then reused wholesale.
+  It now runs only for rebuilt systems; `pass1` fell from **32 ms** to
+  **1.7 ms**.
+
+The native probe p50 moved from **128 ms** to **88 ms** on a loaded host. In
+the browser worker, remaining per-edit cost is led by the affected staff's full
+resolve under repeats, `cross_system_curves`, the pass-3 render loop, and pass-2
+vertical allocation. Browser worker samples are bimodal (about 80 ms and
+300+ ms) on a shared host, so headed numbers above should be read as
+indicative rather than controlled.
+
 ### MNX v46 authored-system regression verification
 
 The current Beethoven fixture has 26 measures and 23 parts. Its authored

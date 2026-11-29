@@ -6,7 +6,7 @@ use super::broken_segments::{
 };
 use super::continuation_dependents::resolve_cross_system_slur_dependents;
 use super::global_endpoints::{GlobalSlurEvent, SystemSlurBounds};
-use super::obstacle_shapes::collect_seam_span_tie_obstacles;
+use super::obstacle_shapes::{collect_indexed_seam_span_tie_obstacles, ShapeObstacleIndex};
 use super::participation::*;
 use super::participation_roles::compute_slur_direction;
 use super::render::*;
@@ -140,6 +140,7 @@ pub(crate) fn render_cross_system_slurs(
     // count, and most scores have zero cross-system slurs at all.
     let mut note_map: HashMap<String, (f64, f64)> = HashMap::new();
     let mut note_map_built = false;
+    let mut shape_index: Option<ShapeObstacleIndex> = None;
     let dependent_shape_end = dl.element_shapes.len();
     let slur_geometry_start = dl.slur_geometries.len();
 
@@ -227,8 +228,12 @@ pub(crate) fn render_cross_system_slurs(
             let mut resolved_slur = slur.clone();
             resolved_slur.start_note = resolved_source.note_id;
             resolved_slur.end_note = resolved_target.note_id;
+            // Ties are already published and continuation segments are not
+            // obstacle kinds, so one index serves every slur in this pass.
+            let shape_index = shape_index.get_or_insert_with(|| ShapeObstacleIndex::build(dl));
             emit_cross_system_slur(
                 dl,
+                shape_index,
                 effective_src,
                 tgt,
                 &resolved_slur,
@@ -243,7 +248,6 @@ pub(crate) fn render_cross_system_slurs(
             );
         }
     }
-
     resolve_cross_system_slur_dependents(dl, dependent_shape_end, slur_geometry_start, sp);
 }
 
@@ -381,6 +385,7 @@ fn publish_cross_system_segment(
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)] // one continuation-geometry pipeline
 pub(super) fn emit_cross_system_slur(
     dl: &mut DisplayList,
+    shape_index: &ShapeObstacleIndex,
     src: &GlobalSlurEvent,
     tgt: &GlobalSlurEvent,
     slur: &crate::model::event::Slur,
@@ -671,8 +676,9 @@ pub(super) fn emit_cross_system_slur(
         // sweep the published tie bands across this span and give the endpoints
         // the same lane the in-system pass would have applied. Without this a
         // seam-spanning slur has no idea it encloses a tie.
-        let (src_tips, tgt_tips) = collect_seam_span_tie_obstacles(
+        let (src_tips, tgt_tips) = collect_indexed_seam_span_tie_obstacles(
             dl,
+            shape_index,
             &mut obstacles,
             (src.eff_staff_y + tgt.eff_staff_y) * 0.5,
             src_x_e,
@@ -772,6 +778,7 @@ pub(super) fn emit_cross_system_slur(
     });
     let source_segment = shape_note_bound_segment(
         dl,
+        shape_index,
         src_piece,
         all_events,
         &src.event_id,
@@ -804,6 +811,7 @@ pub(super) fn emit_cross_system_slur(
 
     emit_middle_segments(
         dl,
+        shape_index,
         &pieces,
         all_events,
         &eid,
@@ -826,6 +834,7 @@ pub(super) fn emit_cross_system_slur(
     });
     let target_segment = shape_note_bound_segment(
         dl,
+        shape_index,
         tgt_piece,
         all_events,
         &src.event_id,

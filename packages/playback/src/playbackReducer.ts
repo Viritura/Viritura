@@ -171,6 +171,8 @@ export const DEFAULT_TEMPO = 120;
 export const DEFAULT_VOLUME = 0.9;
 /** Debounce interval for MidiTimeline regeneration (ms). */
 export const SCORE_CHANGE_DEBOUNCE_MS = 100;
+/** Upper bound on waiting for idle time before MidiTimeline regeneration runs anyway (ms). */
+export const TIMELINE_REGEN_IDLE_TIMEOUT_MS = 500;
 /** Half-width of the stereo field in stage meters. */
 export const PAN_RANGE = 2.5;
 /** Minimum tempo BPM for UI controls. */

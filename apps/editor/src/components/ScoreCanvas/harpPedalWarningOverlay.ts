@@ -1,4 +1,4 @@
-import { analyzeHarpPedalCompatibility, type HarpPedalIssue, type Score } from "@viritura/core";
+import { analyzeHarpPedalCompatibility, partHasHarpSegment, type HarpPedalIssue, type Score } from "@viritura/core";
 import { commandsForExactElement, paintCommand, type DisplayList, type RenderCommand } from "@viritura/renderer";
 
 type NoteheadGlyph = Extract<RenderCommand, { type: "DrawGlyph" }>;
@@ -14,7 +14,9 @@ function issueKey(partIndex: number, measureIndex: number, eventId: string, note
 function issuesForScore(score: Score): HarpPedalIssue[] {
   const cached = analysisCache.get(score);
   if (cached) return cached;
-  const issues = score.parts.flatMap((_part, partIndex) => analyzeHarpPedalCompatibility(score, partIndex).issues);
+  const issues = score.parts.flatMap((part, partIndex) =>
+    partHasHarpSegment(part) ? analyzeHarpPedalCompatibility(score, partIndex).issues : [],
+  );
   analysisCache.set(score, issues);
   return issues;
 }
@@ -39,10 +41,12 @@ function elementIdsForIssues(displayList: DisplayList, version: number): Map<str
 }
 
 export function harpPedalWarningGlyphs(score: Score, displayList: DisplayList, version: number): NoteheadGlyph[] {
+  const issues = issuesForScore(score);
+  if (issues.length === 0) return [];
   const ids = elementIdsForIssues(displayList, version);
   const glyphs: NoteheadGlyph[] = [];
   const seen = new Set<string>();
-  for (const issue of issuesForScore(score)) {
+  for (const issue of issues) {
     for (const elementId of ids.get(issueKey(issue.partIndex, issue.measureIndex, issue.eventId, issue.noteIndex)) ??
       []) {
       if (seen.has(elementId)) continue;

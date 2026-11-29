@@ -109,7 +109,10 @@ async function readEditSample(page: Page, key: string): Promise<EditSample> {
         }
       ).__VIRITURA_PROOF_INPUT__;
       const edit = latest("viritura:edit-to-paint");
-      if (!input || !edit) throw new Error("Edit did not produce trusted input and authoritative-paint timing");
+      if (!input || !edit)
+        throw new Error(
+          `Edit did not produce trusted input and authoritative-paint timing (input=${String(!!input)}, edit=${String(!!edit)}, href=${location.href}, title=${document.title})`,
+        );
       const editEnd = edit.startTime + edit.duration;
       const withinEdit = (name: string): PerformanceEntry | null =>
         performance
@@ -224,7 +227,6 @@ async function attachResults(testInfo: TestInfo, name: string, samples: EditSamp
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("viritura.startCenter.suppress", "1");
     window.addEventListener(
       "keydown",
       (event) => {
@@ -246,26 +248,50 @@ test.beforeEach(async ({ page }) => {
   });
   await page.goto("/?perf=1", { waitUntil: "domcontentloaded" });
   await page.bringToFront();
+  // The default sample is not Rhapsody; open it explicitly from the Start Center.
+  await page.getByText("Rhapsody in Blue", { exact: true }).click();
   await page.waitForFunction(
     () => document.title.startsWith("Rhapsody in Blue") && !document.body.innerText.includes("Laying out score"),
     undefined,
     { timeout: 120_000 },
   );
   await page.evaluate(() => document.fonts.ready);
-  const canvas = page.locator('canvas[tabindex="0"]');
-  await canvas.click({ position: { x: 520, y: 420 } });
-  await expect(page.getByText(/Selected: event/)).toBeVisible();
+  await selectFirstEvent(page);
 });
+
+// Engraving changes move glyphs, so probe for a notehead rather than relying
+// on one fixed coordinate that may land on a beam or staff line.
+async function selectFirstEvent(page: Page): Promise<void> {
+  const canvas = page.locator('canvas[tabindex="0"]');
+  const selected = page.getByText(/Selected:? event(?!s)/).first();
+  for (const [cx, cy] of [
+    [1135, 451],
+    [722, 436],
+  ] as const) {
+    for (const [dx, dy] of [
+      [0, 0],
+      [-3, 0],
+      [3, 0],
+      [0, -3],
+      [0, 3],
+    ] as const) {
+      await canvas.click({ position: { x: cx + dx, y: cy + dy } });
+      if (await selected.isVisible()) return;
+    }
+  }
+  await expect(selected).toBeVisible();
+}
 
 test("Rhapsody trusted pitch edits use bounded incremental work", async ({ page }, testInfo) => {
   expect(await page.evaluate(() => document.visibilityState)).toBe("visible");
   for (let iteration = 0; iteration < 4; iteration += 1) {
-    await performEdit(page, iteration % 2 === 0 ? "Control+ArrowUp" : "Control+ArrowDown");
+    await performEdit(page, iteration % 2 === 0 ? "Alt+ArrowUp" : "Alt+ArrowDown");
   }
   const samples: EditSample[] = [];
   for (let iteration = 0; iteration < 30; iteration += 1) {
-    samples.push(await performEdit(page, iteration % 2 === 0 ? "Control+ArrowUp" : "Control+ArrowDown"));
+    samples.push(await performEdit(page, iteration % 2 === 0 ? "Alt+ArrowUp" : "Alt+ArrowDown"));
   }
+  await attachResults(testInfo, "rhapsody-pitch", samples);
   expect(samples.every((sample) => sample.trusted)).toBe(true);
   expect(samples.every((sample) => sample.metrics?.patchFrame)).toBe(true);
   expect(samples.every((sample) => (sample.metrics?.resolvedCells ?? Infinity) <= 2)).toBe(true);
@@ -286,7 +312,6 @@ test("Rhapsody trusted pitch edits use bounded incremental work", async ({ page 
   expect(samples.every((sample) => sample.metrics?.mmrPlanReused)).toBe(true);
   expect(samples.every((sample) => (sample.metrics?.horizonStaffExtentsReused ?? 0) >= 30)).toBe(true);
   expect(samples.every((sample) => (sample.metrics?.horizonTieMapsReused ?? 0) >= 30)).toBe(true);
-  await attachResults(testInfo, "rhapsody-pitch", samples);
   expect(
     percentile(
       samples.map((sample) => sample.inputToPaintMs),
@@ -360,11 +385,8 @@ test("Rhapsody trusted articulation edits remain local", async ({ page }, testIn
 
 test("Rhapsody trusted note insertion uses bounded reconciliation", async ({ page }, testInfo) => {
   const canvas = page.locator('canvas[tabindex="0"]');
-  const bounds = await canvas.boundingBox();
-  if (!bounds) throw new Error("Score canvas has no bounds");
   await page.keyboard.press("Escape");
-  await canvas.click({ position: { x: 520, y: 420 } });
-  await expect(page.getByText(/Selected: event/)).toBeVisible();
+  await selectFirstEvent(page);
   await canvas.focus();
   await page.keyboard.press("N");
   for (let iteration = 0; iteration < 4; iteration += 1) {
@@ -423,7 +445,7 @@ test("representative Rhapsody edit emits a Chrome DevTools trace", async ({ page
     categories: "devtools.timeline,blink.user_timing,v8,renderer.scheduler,loading",
     transferMode: "ReturnAsStream",
   });
-  const sample = await performEdit(page, "Control+ArrowUp");
+  const sample = await performEdit(page, "Alt+ArrowUp");
   await cdp.send("Tracing.end");
   const { stream } = await completed;
   const chunks: Buffer[] = [];

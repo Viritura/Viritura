@@ -29,6 +29,7 @@ import {
   computePartSignature,
   DEFAULT_VOLUME,
   SCORE_CHANGE_DEBOUNCE_MS,
+  TIMELINE_REGEN_IDLE_TIMEOUT_MS,
   type PartPatchInfo,
   type PlaybackActions,
   type PlaybackState,
@@ -180,6 +181,7 @@ export function PlaybackProvider({
   children,
 }: PlaybackProviderProps) {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushTimelineRegenRef = useRef<(() => void) | null>(null);
   /** Latest sound-profile registry, read from callbacks/effects without re-subscribing. */
   const soundProfileRegistryRef = useRef<SoundProfileRegistry | undefined>(soundProfileRegistry);
   useEffect(() => {
@@ -1307,6 +1309,7 @@ export function PlaybackProvider({
       try {
         const stopGeneration = stopGenerationRef.current;
         if (!(await chordPreview.cancel()) || stopGenerationRef.current !== stopGeneration) return;
+        flushTimelineRegenRef.current?.();
         requirePlayableTimeline(timelineRef.current);
         const engine = ensureEngine();
         // Capture before loadTimeline can reset a paused transport during a
@@ -1399,6 +1402,8 @@ export function PlaybackProvider({
 
   // --- Score change → regenerate timeline only ---
   // Samplers are created lazily in play() to ensure AudioContext is from user gesture.
+  // Regeneration walks the whole score, so it waits for idle time after the
+  // debounce instead of landing on the next keystroke; play() flushes it.
   useEffect(() => {
     if (!score) return;
 
@@ -1406,8 +1411,13 @@ export function PlaybackProvider({
       clearTimeout(debounceRef.current);
     }
 
-    debounceRef.current = setTimeout(() => {
+    let idleHandle: number | null = null;
+    const regenerate = () => {
+      flushTimelineRegenRef.current = null;
+      if (debounceRef.current !== null) clearTimeout(debounceRef.current);
       debounceRef.current = null;
+      if (idleHandle !== null) cancelIdleCallback(idleHandle);
+      idleHandle = null;
       try {
         const resolvedParts = resolveScorePlaybackParts(score, soundProfileRegistryRef.current);
         const partPrograms = resolvedParts.map(
@@ -1505,12 +1515,24 @@ export function PlaybackProvider({
         toast.error("Playback unavailable", { description: err instanceof Error ? err.message : String(err) });
         dispatchPlayback({ type: "STOP" });
       }
+    };
+    flushTimelineRegenRef.current = regenerate;
+
+    debounceRef.current = setTimeout(() => {
+      debounceRef.current = null;
+      if (typeof requestIdleCallback === "function") {
+        idleHandle = requestIdleCallback(regenerate, { timeout: TIMELINE_REGEN_IDLE_TIMEOUT_MS });
+      } else {
+        regenerate();
+      }
     }, SCORE_CHANGE_DEBOUNCE_MS);
 
     return () => {
       if (debounceRef.current !== null) {
         clearTimeout(debounceRef.current);
       }
+      if (idleHandle !== null) cancelIdleCallback(idleHandle);
+      if (flushTimelineRegenRef.current === regenerate) flushTimelineRegenRef.current = null;
     };
   }, [score, disposeAllSamplers, applyClickTrack]);
 
