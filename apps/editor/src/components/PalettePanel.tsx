@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- palette is the single UI surface for ~30 input-mode property toggles (tie, slur, lv, dynamics, articulations, ornaments, tuplets, grace, dots, accidentals, voice, ...). Each toggle owns a small handler that reads selection + dispatches a score mutation; splitting into per-section files would force re-importing the same selection/score plumbing in every file with no shared sub-concept to extract. */
+/* eslint-disable max-lines -- palette coordinates many input-mode toggles and sortable sections; shared primitives and cohesive actions such as tuplets live in ./palette. */
 import { useCallback, useEffect, useEffectEvent, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { CenteredGlyph, PaletteButton, PanelScrollArea, PanelSearchHeader, PromptDialog } from "@viritura/ui";
@@ -18,7 +18,6 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { noteInputActions, useNoteInputStore } from "../store/noteInputStore";
-import { writeToLane } from "../voiceLanes";
 import { useSelection, useSelectionStore, type SelectionState } from "../store/selectionStore";
 import { keyboardRegistry } from "../keyboard/KeyboardRegistry";
 import { useDocumentStoreApi, useDocumentStore } from "../store/DocumentContext";
@@ -69,17 +68,10 @@ import {
   addMixedExpression,
   applyBreathFermata,
 } from "../radialMenu/radialMenuActions";
-import {
-  createTuplet,
-  createTupletFromEvent,
-  createTupletFromRange,
-  parseTupletRatio,
-} from "../commands/tupletCommands";
+import { parseTupletRatio } from "../commands/tupletCommands";
 import { addGlissando, resolveGlissandoSelectionEvents, type GlissandoKind } from "../commands/glissandoCommands";
 import {
-  durationToBeats,
   sequenceContentBeats,
-  beatsToDuration,
   findLastNoteEvent,
   addTie,
   removeTies,
@@ -91,7 +83,6 @@ import type {
   Score,
   OrnamentType,
   SequenceContent,
-  Duration,
   Barline,
   Clef,
   Ending,
@@ -163,6 +154,7 @@ import {
   resolveSpannerPositions,
   withSpannerStaff,
   type SpannerTarget,
+  applyPaletteTuplet,
   SortablePaletteSection,
 } from "./palette";
 import { LyricsButton } from "./lyrics/LyricsPanel";
@@ -1128,99 +1120,7 @@ export function PalettePanel({
       if (!score) return;
 
       const ni = useNoteInputStore.getState();
-      if (sel.kind !== "single" && sel.kind !== "range" && (!ni.active || !ni.cursorPosition)) {
-        toast.warning("Select a note range or activate note input before creating a tuplet");
-        return;
-      }
-      let rangeLocations: EventLocation[] = [];
-      if (sel.kind === "range") {
-        const start =
-          resolveEventLocation(sel.startElementId, score) ?? resolveEventFromSubElement(sel.startElementId, score);
-        const end =
-          resolveEventLocation(sel.endElementId, score) ?? resolveEventFromSubElement(sel.endElementId, score);
-        if (start && end) {
-          rangeLocations = [start, end];
-        }
-      }
-
-      const newScore = produce(score, (draft) => {
-        // Mode 1: Range selection — preserve the selected events and link one
-        // measure-local tuplet fragment on each side of the barline.
-        if (sel.kind === "range") {
-          try {
-            createTupletFromRange(draft, {
-              locations: rangeLocations,
-              tupletNumber,
-              outerMultiple,
-            });
-          } catch (err) {
-            console.warn("[Tuplet]", (err as Error).message);
-            toast.warning((err as Error).message || "Failed to create cross-barline tuplet");
-          }
-          return;
-        }
-
-        // Mode 2: Single selection — convert the selected event into a tuplet.
-        if (sel.kind === "single") {
-          const loc = resolveEventLocation(sel.elementId, draft);
-          if (!loc) return;
-          if (loc.tupletIndex !== undefined) {
-            toast.warning("Cannot create a tuplet inside another tuplet");
-            return;
-          }
-          try {
-            createTupletFromEvent(draft, {
-              measureIndex: loc.measureIndex,
-              partIndex: loc.partIndex,
-              voice: loc.sequenceIndex,
-              eventIndex: loc.eventIndex,
-              tupletNumber,
-              outerMultiple,
-            });
-          } catch (err) {
-            console.warn("[Tuplet]", (err as Error).message);
-            toast.warning((err as Error).message || "Failed to create tuplet");
-          }
-          return;
-        }
-
-        // Mode 3: Note input mode — create a tuplet at the cursor position.
-        if (ni.active && ni.cursorPosition) {
-          const cursor = ni.cursorPosition;
-
-          const totalDuration: Duration = {
-            base: ni.currentDuration,
-            ...(ni.dotCount > 0 ? { dots: ni.dotCount } : {}),
-          };
-          const baseDuration = beatsToDuration(durationToBeats(totalDuration) / outerMultiple);
-          if (!baseDuration) {
-            toast.warning(`${tupletNumber}:${outerMultiple} cannot exactly divide the selected duration`);
-            return;
-          }
-
-          try {
-            writeToLane(
-              draft,
-              cursor.partIndex,
-              cursor.measureIndex,
-              { lane: ni.currentVoice, staff: (cursor.staffIndex ?? 0) + 1 },
-              (voice) =>
-                createTuplet(draft, {
-                  measureIndex: cursor.measureIndex,
-                  partIndex: cursor.partIndex,
-                  voice,
-                  beatPosition: cursor.beatPosition,
-                  tupletNumber,
-                  outerMultiple,
-                  baseDuration,
-                }),
-            );
-          } catch (err) {
-            console.warn("[Tuplet]", (err as Error).message);
-            toast.warning((err as Error).message || "Failed to create tuplet");
-          }
-        }
-      });
+      const newScore = applyPaletteTuplet(score, sel, ni, tupletNumber, outerMultiple);
       if (newScore !== score) updateScore(newScore);
     },
     [store, updateScore],

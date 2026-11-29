@@ -7,7 +7,7 @@ import {
   type MidiEvent,
 } from "@viritura/audio";
 import { generateTimeline } from "@viritura/midi";
-import { requireSf2Sound, resolveScorePlaybackParts, type ResolvedPlaybackPart } from "../soundProfileRuntime";
+import { resolvePlaybackPrograms, resolveScorePlaybackParts, type ResolvedPlaybackPart } from "../soundProfileRuntime";
 import { createOfflineSamplers } from "./offlineSamplers";
 import type { AudioEffects, AudioEncoding, AudioPartMix, AudioStage } from "./messages";
 import { createAudioEncoder } from "./audioEncoding";
@@ -57,18 +57,7 @@ function concatenate(
 }
 
 function createRenderTimeline(score: Score, parts: readonly ResolvedPlaybackPart[], warnings: Set<string>) {
-  const partPrograms = parts.map((part) => requireSf2Sound(part.part.name, part.sf2).primary.program);
-  const instrumentPrograms = new Map(
-    parts.map((part) => [
-      part.index,
-      new Map(
-        (part.instruments ?? []).map(({ key, resolved }) => [
-          key,
-          requireSf2Sound(resolved.part.name, resolved.sf2).primary.program,
-        ]),
-      ),
-    ]),
-  );
+  const { partPrograms, instrumentPrograms } = resolvePlaybackPrograms(parts);
   return generateTimeline(score, {
     partPrograms,
     instrumentPrograms,
