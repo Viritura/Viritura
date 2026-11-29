@@ -1109,6 +1109,9 @@ merge per key. Explicit values are preserved on serialization even when equal to
 application defaults, so an A4 override over a Letter profile stays A4.
 For `pageTurns.firstPageRecto`, omission inherits and `null` explicitly selects
 standard recto-first binding, even when the profile forces the first page verso.
+The full `pageTurns` field set (turn windows, page density, title and blank
+page policy, objective weights) is defined by the `page-turn-settings` schema
+and described in [page-layout.md §4.4](page-layout.md#44-configuration).
 
 Engrave edits these layers in place: the Layout panel edits the current score
 view, its profile picker assigns a profile and matches the view's role to it,

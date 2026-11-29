@@ -155,7 +155,8 @@ frame doesn't jump on the first ledger-heavy bar — is deferred.)
   added here (auto by default) in a later slice.
 - **Furniture:** page numbers at `y = page.y_offset + page_margin_top*sp*0.45`
   ([page.rs ~L880](../../engine/viritura-engine/src/layout/page.rs)) — already in
-  the margin band. V.S. hints are **computed but never drawn**.
+  the margin band. The courtesy "time" turn hint `⊢N⊣` is drawn in the bottom
+  margin of the outgoing page; a printed V.S. mark is computed but not drawn.
 - **Title:** `title_block_height()` → `title_height_px` page-0 `extra`. **No
   footer/copyright rendering exists today.**
 

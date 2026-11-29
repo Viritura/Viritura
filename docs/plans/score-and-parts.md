@@ -3,26 +3,28 @@
 > **Document status.** This doc is a mix of (a) competitive analysis and
 > long-term architectural vision and (b) features that haven't shipped yet.
 >
-> | Section                                                                                 | Status                                                                                                                                                                                                             |
-> | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-> | §1 Competitive analysis                                                                 | ✅ still valid reference (no changes since written)                                                                                                                                                                |
-> | §2 Gap analysis                                                                         | ✅ still valid                                                                                                                                                                                                     |
-> | §3.1–3.2 Architecture (single source, decomposition principle)                          | ✅ north star                                                                                                                                                                                                      |
-> | §3.3 Condensing algorithm                                                               | ✅ shipped — see [`condensing-and-doubling.md`](../spec/condensing-and-doubling.md) for the canonical spec                                                                                                         |
-> | §4 Automatic part preparation (page turns, multirests, cue notes, part-specific layout) | 📋 **not implemented**. The content below is preserved as design spec for future work.                                                                                                                             |
-> | §5 Data model                                                                           | ✅ condensing data is native MNX; the `.viritura` sidecar shown in older drafts of this section has been replaced by `_x.viritura` extensions inside the MNX file. See [`file-format.md`](../spec/file-format.md). |
-> | §6 Performance considerations                                                           | 📋 future work (depends on §4 landing)                                                                                                                                                                             |
-> | §7 User workflow                                                                        | 🟡 partial — score-first and parts-first workflows work today for condensing; auto page-turn / cue-note steps are aspirational                                                                                     |
-> | §8 Edge cases                                                                           | 🟡 partial — transposing instruments and divisi handled in the condensing engine; cross-staff in piano works; percussion-kit condensing tracked separately                                                         |
-> | §9 Design decisions                                                                     | ✅ still valid                                                                                                                                                                                                     |
+> | Section                                                                                 | Status                                                                                                                                                                                                                                                      |
+> | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+> | §1 Competitive analysis                                                                 | ✅ still valid reference (no changes since written)                                                                                                                                                                                                         |
+> | §2 Gap analysis                                                                         | ✅ still valid                                                                                                                                                                                                                                              |
+> | §3.1–3.2 Architecture (single source, decomposition principle)                          | ✅ north star                                                                                                                                                                                                                                               |
+> | §3.3 Condensing algorithm                                                               | ✅ shipped — see [`condensing-and-doubling.md`](../spec/condensing-and-doubling.md) for the canonical spec                                                                                                                                                  |
+> | §4 Automatic part preparation (page turns, multirests, cue notes, part-specific layout) | 🟡 partial. Page-turn optimization and automatic multirests ship (canonical spec: [`page-layout.md` §4](../spec/page-layout.md#4-page-turn-aware-pagination-parts)); part-specific page setup ships through layout profiles; cue notes are not implemented. |
+> | §5 Data model                                                                           | ✅ condensing data is native MNX; the `.viritura` sidecar shown in older drafts of this section has been replaced by `_x.viritura` extensions inside the MNX file. See [`file-format.md`](../spec/file-format.md).                                          |
+> | §6 Performance considerations                                                           | 🟡 partial. Page-turn planning runs inside the WASM layout pass for single-player part views; the benchmark targets are not tracked                                                                                                                         |
+> | §7 User workflow                                                                        | 🟡 partial. Score-first and parts-first workflows work for condensing, and part views are page-turn optimized automatically; cue-note steps are aspirational                                                                                                |
+> | §8 Edge cases                                                                           | 🟡 partial — transposing instruments and divisi handled in the condensing engine; cross-staff in piano works; percussion-kit condensing tracked separately                                                                                                  |
+> | §9 Design decisions                                                                     | ✅ still valid                                                                                                                                                                                                                                              |
 >
 > **What ships today (TL;DR):** the condensing & doubling system (single
 > source of truth, multi-source staves, a2 / amalgamate / divisi merge
 > analysis, condensing popover, parts panel, per-part `L-{partId}` layout
 > ids). For the implementation-level spec see
-> [`condensing-and-doubling.md`](../spec/condensing-and-doubling.md). Automatic
-> page turns, multirests, cue-notes, and part-specific layout overrides remain
-> future work tracked in GitHub.
+> [`condensing-and-doubling.md`](../spec/condensing-and-doubling.md). Single-player
+> part views also get automatic multirests and page-turn-aware pagination
+> (title-page and blank-page parity, turn windows from real tempo), specified in
+> [`page-layout.md`](../spec/page-layout.md). Cue notes, per-part multirest
+> settings, and locking a chosen pagination remain future work tracked in GitHub.
 
 ## The Problem
 
@@ -289,14 +291,27 @@ see [`viritura-extensions.md`](../spec/viritura-extensions.md).
 
 ## 4. Automatic Part Preparation
 
-> 📋 **Status: not implemented.** The text in §4.1–4.4 below
-> describes a future feature set (automatic page-turn optimization,
-> multirest consolidation, cue notes, part-specific layout overrides). It
-> is preserved here as design spec so the eventual implementation has a
-> starting point. Today, users can manually force breaks in
-> [Engrave mode](../spec/engrave-mode.md) and the Parts Panel can extract a part
-> view, but none of the automatic preparation logic exists yet. Scheduling is
-> tracked in GitHub.
+> 🟡 **Status: partially implemented.** §4.1–4.4 below are the original
+> design. What shipped differs in places:
+>
+> - **§4.1 page turns: shipped**, with a different design. Turn quality uses
+>   5 s (comfortable) and 3 s (V.S.) windows instead of a single 1.5 s
+>   threshold, a joint system/page planner plus a parity-aware DP replaces the
+>   sketched algorithm, and the first-page lever is a title-page policy
+>   (`auto | always | never`) plus empty parity pages. Cue-fill is not
+>   available. [`page-layout.md` §4](../spec/page-layout.md#4-page-turn-aware-pagination-parts)
+>   is the canonical spec.
+> - **§4.2 multirests: shipped** for part views of multi-part scores and
+>   authored `multimeasureRests` ranges. Grouping breaks at the points listed
+>   below plus caesuras, system text, repeats, voltas, and jumps. There is no
+>   per-part maximum-length setting.
+> - **§4.3 cue notes: not implemented.** There is no cue model.
+> - **§4.4 part-specific layout: partial.** Each score view can override page
+>   setup (staff size, page geometry, page-turn settings) on top of
+>   house-style layout profiles, and the built-in part profile uses a larger
+>   staff and enables page turns. Part-specific breaks are authored per score
+>   view in [Engrave mode](../spec/engrave-mode.md). The `PartLayoutContext`
+>   interface itself was not adopted.
 
 ### 4.1 Automatic Page Turn Optimization
 
@@ -653,10 +668,11 @@ interface PartLayoutContext {
 > - Per-measure overrides ride on the existing `_x.viritura` vendor
 >   extension namespace inside the MNX file (e.g.
 >   `parts[].measures[]._x.viritura.condensingOverride`).
-> - The aspirational part-layout fields below (`partLayouts.*`, cue notes,
->   page-turn settings, multirest config) **do not exist** in either the
->   schema or the parser today. They are preserved as design sketch for
->   the eventual part-preparation work.
+> - Part page setup, including page-turn settings, ships as
+>   `_x.viritura.pageSetup` (with `pageSetup.pageTurns`) on score
+>   definitions and layout profiles. The remaining aspirational fields below
+>   (`partLayouts.*`, cue notes, per-part multirest config) **do not exist**
+>   in either the schema or the parser today.
 >
 > See [`file-format.md`](../spec/file-format.md) for the actual on-disk format
 > and [`viritura-extensions.md`](../spec/viritura-extensions.md) for the
@@ -704,7 +720,10 @@ Forced page / system breaks live on the score itself, again natively:
 
 ### 5.2 Original (aspirational) sketch for part-specific layout
 
-Kept for future-work reference. **Not implemented; not in the schema.**
+Kept for future-work reference. **Not implemented as sketched.** Page-turn
+settings and staff size now live in `_x.viritura.pageSetup` instead (see
+[`page-layout.md` §4.4](../spec/page-layout.md#44-configuration)); cue notes and
+per-part multirest settings have no schema.
 
 ```mermaid
 graph TD
