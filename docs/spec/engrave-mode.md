@@ -184,6 +184,15 @@ using the bundled face's actual bounds, including bold and italic variants.
 Automatic primary beams may join adjacent tuplets and ordinary notes within a
 beat; secondary beams still separate at tuplet boundaries. Beat boundaries and
 explicit beam choices remain authoritative.
+Automatic tuplet brackets are hidden only when one primary beam group matches
+the complete tuplet. Internal short rests may lie under that beam; endpoint
+rests, unbeamed or partially beamed groups, larger shared beams, and linked
+cross-barline fragments retain brackets. Nested tuplets are evaluated
+independently. Explicit `bracket: "yes"` and `"no"` remain authoritative, and
+number visibility is independent. Repeated-pattern suppression and opposite-side
+placement do not change this automatic rule.
+See the [LilyPond bracket-visibility guidance](https://lilypond.org/doc/v2.25/Documentation/snippets/rhythms-_002d-controlling-tuplet-bracket-visibility)
+and [MuseScore tuplet styles](https://handbook.musescore.org/notation/rhythm-meter-and-measures/tuplets#brackets).
 Tuplet placement controls the bracket and number independently of the notes'
 stem directions; selecting a tuplet and pressing `F` flips its placement.
 

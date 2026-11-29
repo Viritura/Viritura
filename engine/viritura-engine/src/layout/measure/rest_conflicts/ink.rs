@@ -78,7 +78,6 @@ pub(super) fn note_ink(
         .iter()
         .flat_map(|beam| beam.events.iter().cloned())
         .collect();
-    beam_measure.resolved.part.beams = Some(beams);
     all.iter()
         .enumerate()
         .map(|(index, events)| {
@@ -101,16 +100,7 @@ pub(super) fn note_ink(
             // Measure beams with their canonical renderer, before rests and dependents are placed.
             beam_measure.voice_layouts = vec![measure.voice_layouts[index].clone()];
             let mut display = DisplayList::new(0.0, 0.0);
-            render_beams(
-                &mut display,
-                &beam_measure,
-                0.0,
-                sp,
-                config,
-                &explicit_ids,
-                true,
-                None,
-            );
+            render_beams(&mut display, &beam_measure, 0.0, sp, config, &beams, None);
             ink.extend(display.commands.iter().filter_map(|command| {
                 Some(StaffInk {
                     staff: first.event.staff.unwrap_or(first.sequence_staff),

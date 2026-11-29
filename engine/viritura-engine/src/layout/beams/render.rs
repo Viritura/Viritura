@@ -650,7 +650,7 @@ pub(crate) fn compute_quantized_beam(
 /// For each beam group, finds matching EventLayout entries, computes beam
 /// angle from notehead contour with slope damping, and emits DrawPolygon
 /// commands for each beam level. Beam thickness = 0.5*sp, beam gap = 0.25*sp.
-/// When `use_beams` is true, no auto-beaming is performed.
+/// Groups are selected by `measure_beams` before rendering.
 #[allow(clippy::too_many_lines)] // single per-measure beam-group render pass; cohesive pipeline stage
 pub(crate) fn render_beams(
     dl: &mut DisplayList,
@@ -658,20 +658,9 @@ pub(crate) fn render_beams(
     staff_y: f64,
     sp: f64,
     config: &LayoutConfig,
-    explicit_beamed_ids: &HashSet<String>,
-    use_beams: bool,
+    beams_to_use: &[Beam],
     staff_y_offsets: Option<&[f64]>,
 ) {
-    let mut beams_to_use = ml.resolved.part.beams.clone().unwrap_or_default();
-    if !use_beams {
-        // Explicit groups claim only their own events. Keep them intact, then
-        // supply default meter-based beams for newly entered, unclaimed notes.
-        beams_to_use.extend(auto_beam_groups(
-            &ml.voice_layouts,
-            ml.resolved.effective_beat_meter(),
-            explicit_beamed_ids,
-        ));
-    }
     if beams_to_use.is_empty() {
         return;
     }

@@ -9,7 +9,7 @@ const meta: Meta = {
     bracket: {
       control: "select",
       options: ["auto", "yes", "no"],
-      description: "MNX bracket: show/hide tuplet bracket",
+      description: "Auto hides the bracket only when a primary beam identifies the entire tuplet",
     },
     showNumber: {
       control: "select",
@@ -34,13 +34,16 @@ export default meta;
 type TupletArgs = { bracket: string; showNumber: string; showValue: string };
 
 /** Build MNX JSON with a tuplet carrying display properties. */
-function buildTupletMnx(bracket?: string, showNumber?: string, showValue?: string): string {
-  const tupletEvents: EventArgs[] = [
+function buildTupletMnx(
+  bracket?: string,
+  showNumber?: string,
+  showValue?: string,
+  tupletEvents: EventArgs[] = [
     { duration: "eighth", notes: [{ step: "C", octave: 5 }] },
     { duration: "eighth", notes: [{ step: "D", octave: 5 }] },
     { duration: "eighth", notes: [{ step: "E", octave: 5 }] },
-  ];
-
+  ],
+): string {
   // Build the tuplet object manually since buildMnx doesn't support tuplets yet
   const tuplet: Record<string, unknown> = {
     type: "tuplet",
@@ -48,9 +51,13 @@ function buildTupletMnx(bracket?: string, showNumber?: string, showValue?: strin
     outer: { multiple: 2, duration: { base: "eighth" } },
     content: tupletEvents.map((e) => ({
       duration: { base: e.duration ?? "quarter" },
-      notes: (e.notes ?? [{ step: "C", octave: 4 }]).map((n) => ({
-        pitch: { step: n.step ?? "C", octave: n.octave ?? 4 },
-      })),
+      ...(e.rest
+        ? { rest: {} }
+        : {
+            notes: (e.notes ?? [{ step: "C", octave: 4 }]).map((n) => ({
+              pitch: { step: n.step ?? "C", octave: n.octave ?? 4 },
+            })),
+          }),
     })),
   };
 
@@ -102,7 +109,50 @@ export const Default: StoryObj<TupletArgs> = {
 
 export const VariantDefault: StoryObj = {
   render: () => <ScorePreview mnxJson={buildTupletMnx()} />,
-  name: "Automatic bracket with an inner number",
+  name: "Auto omits an exactly beamed bracket",
+};
+
+export const VariantBracketShown: StoryObj = {
+  render: () => <ScorePreview mnxJson={buildTupletMnx("yes")} />,
+  name: "Explicit bracket on an exactly beamed triplet",
+};
+
+export const AutoMixedValues: StoryObj = {
+  render: () => (
+    <ScorePreview
+      mnxJson={buildTupletMnx("auto", undefined, undefined, [
+        { duration: "quarter", notes: [{ step: "C", octave: 5 }] },
+        { duration: "eighth", notes: [{ step: "E", octave: 5 }] },
+      ])}
+    />
+  ),
+  name: "Auto retains a mixed-value bracket",
+};
+
+export const AutoInternalRest: StoryObj = {
+  render: () => (
+    <ScorePreview
+      mnxJson={buildTupletMnx("auto", undefined, undefined, [
+        { duration: "eighth", notes: [{ step: "C", octave: 5 }] },
+        { duration: "eighth", rest: true },
+        { duration: "eighth", notes: [{ step: "E", octave: 5 }] },
+      ])}
+    />
+  ),
+  name: "Auto omits a bracket over an internal beamed rest",
+};
+
+export const AutoEndpointRest: StoryObj = {
+  render: () => (
+    <ScorePreview
+      mnxJson={buildTupletMnx("auto", undefined, undefined, [
+        { duration: "eighth", rest: true },
+        { duration: "eighth", notes: [{ step: "D", octave: 5 }] },
+        { duration: "eighth", notes: [{ step: "E", octave: 5 }] },
+      ])}
+    />
+  ),
+  name: "Auto retains a bracket with an endpoint rest",
 };
 
 export const VariantBracketHidden: StoryObj = {
@@ -116,8 +166,8 @@ export const VariantNumberBoth: StoryObj = {
 };
 
 export const VariantNumberNone: StoryObj = {
-  render: () => <ScorePreview mnxJson={buildTupletMnx(undefined, "noNumber")} />,
-  name: "No number",
+  render: () => <ScorePreview mnxJson={buildTupletMnx("yes", "noNumber")} />,
+  name: "Bracket with no number",
 };
 
 export const VariantBracketHiddenNumberBoth: StoryObj = {

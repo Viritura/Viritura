@@ -888,16 +888,8 @@ pub(crate) fn render_measure(
     }
 
     // Render beam groups
-    render_beams(
-        dl,
-        ml,
-        staff_y,
-        sp,
-        config,
-        explicit_beamed_ids,
-        use_beams,
-        staff_y_offsets,
-    );
+    let beams = measure_beams(ml, explicit_beamed_ids, use_beams);
+    render_beams(dl, ml, staff_y, sp, config, &beams, staff_y_offsets);
 
     // Render beam groups for grace notes
     render_grace_beams(dl, ml, staff_y, sp, config, use_beams);
@@ -914,6 +906,7 @@ pub(crate) fn render_measure(
         config,
         &tuplet_artic_boxes,
         staff_y_offsets,
+        &beams,
     );
 
     // Render multi-note tremolo slashes between paired events

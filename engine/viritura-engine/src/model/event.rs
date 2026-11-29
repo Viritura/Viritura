@@ -938,7 +938,7 @@ pub struct Tuplet {
     /// The events (or nested tuplets) within this tuplet
     pub content: Vec<SequenceContent>,
     /// Whether to show the tuplet bracket (MNX `bracket`).
-    /// Default: auto (show bracket unless all notes are beamed).
+    /// Default: auto (hide only when a primary beam identifies the entire tuplet).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bracket: Option<TupletBracket>,
     /// Which number(s) to display on the tuplet (MNX `showNumber`).
