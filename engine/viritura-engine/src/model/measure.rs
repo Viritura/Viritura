@@ -334,6 +334,8 @@ pub(crate) struct RepeatGlissando {
     pub(crate) start_measure: usize,
     pub(crate) end_measure: usize,
     pub(crate) direction: f64,
+    pub(crate) pitch_steps: i32,
+    pub(crate) target_has_forward_glissando: bool,
 }
 
 /// An authored beam whose members run through more than one measure.

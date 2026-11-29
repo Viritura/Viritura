@@ -897,24 +897,16 @@ pub(super) fn layout_auto_flow_mnx_score(
         super::super::slurs::append_cross_system_overlay(&mut dl, overlay_dl, sp);
         tick!("  overlay (cached)");
     } else {
-        super::super::ties::render_cross_system_ties(
+        super::super::cross_system::render_cross_system_curves(
             &mut dl,
             &global_tie_notes,
-            &slur_bounds,
-            sp,
-            config,
-            chunked,
-        );
-        tick!("  cross_system_ties");
-        super::super::slurs::render_cross_system_slurs(
-            &mut dl,
             &global_slur_events,
             &slur_bounds,
             sp,
             config,
             chunked,
         );
-        tick!("  cross_system_slurs");
+        tick!("  cross_system_curves");
         if let Some(placement) = &chunked_global_offsets {
             super::horizon_spanners::render(
                 &mut dl,

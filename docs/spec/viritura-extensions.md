@@ -2586,6 +2586,11 @@ musical time. When both endpoints are in the same repeated section, selection
 order determines the direction: select the source first and the target second.
 This applies to both multi-selections and two-note ranges.
 
+Repeat-return lines extend to just before the repeat-end barline, projecting
+the target pitch from the source staff. At the target, the incoming repeat
+fragment is omitted when a forward glissando already reaches that note, so
+the two playback paths do not produce duplicate engraved approaches.
+
 Copy/paste and repeat assign fresh IDs to both endpoints and retarget each copied
 line to the copied target, including across selected staves and voices. Lines
 whose targets are outside the copied selection are omitted from the pasted events.
@@ -2601,7 +2606,11 @@ whose targets are outside the copied selection are omitted from the pasted event
 
 Playback runs from the source onset to the target onset. Chromatic playback
 visits every intermediate semitone; diatonic playback follows the source key
-signature. Harp-pedal playback walks the physical spelled strings between
+signature. The inspector offers harp-pedal playback instead of diatonic playback
+on active harp parts; other instruments offer diatonic playback instead of harp
+pedals. Existing explicit settings remain unchanged, with an instrument-inappropriate
+choice shown as a disabled saved setting until another playback type is chosen.
+Harp-pedal playback walks the physical spelled strings between
 matching note indices and resolves each interior attack against the pedal
 setting at that score position. Distinct enharmonic strings remain distinct
 attacks. Chromatic and diatonic chord endpoints pair notes in ascending pitch

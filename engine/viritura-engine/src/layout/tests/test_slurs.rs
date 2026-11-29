@@ -4710,6 +4710,8 @@ fn test_broken_slur_projects_the_next_note_and_clears_a_steep_run() {
                     slurs: Vec::new(),
                     note_positions: Vec::new(),
                     tie_links: Vec::new(),
+                    glissandos: Vec::new(),
+                    part_top_staff_y: 0.0,
                 };
                 let mut events: Vec<_> = (0..7)
                     .map(|index| {
@@ -4823,6 +4825,8 @@ fn test_slur_across_chunk_seam_stays_continuous_in_stitched_horizon() {
         slurs,
         note_positions: Vec::new(),
         tie_links: Vec::new(),
+        glissandos: Vec::new(),
+        part_top_staff_y: 0.0,
     };
     // Source (left of seam, chunk 0) slurred to target (right of seam, chunk 1).
     let src = make("a", 50.0, 0, vec![slur]);
@@ -5235,6 +5239,8 @@ fn test_broken_slur_stays_over_outgoing_tie_at_system_end() {
             slurs: Vec::new(),
             note_positions: Vec::new(),
             tie_links: Vec::new(),
+            glissandos: Vec::new(),
+            part_top_staff_y: 0.0,
         };
     let mut source = make_event("source", 60.0, 6.0, 100.0, 0, false);
     source.slurs.push(Slur {
@@ -5390,6 +5396,8 @@ fn test_cross_system_slur_uses_hanger_and_clears_tie_continuation() {
             slurs: Vec::new(),
             note_positions: Vec::new(),
             tie_links: Vec::new(),
+            glissandos: Vec::new(),
+            part_top_staff_y: 0.0,
         };
     let mut source = make_event("source", 170.0, 100.0, 0, true);
     source.slurs.push(Slur {

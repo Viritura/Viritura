@@ -77,9 +77,15 @@ export function GlissandoSection({
           onValueChange={onPlaybackTypeChange}
           options={[
             { value: "chromatic", label: "Chromatic" },
-            { value: "diatonic", label: "Diatonic" },
+            ...(harpPedalDefault
+              ? [{ value: "harp-pedals", label: "Harp pedals" }]
+              : [{ value: "diatonic", label: "Diatonic" }]),
             { value: "pitch-bend", label: "Pitch bend" },
-            { value: "harp-pedals", label: "Harp pedals" },
+            ...(harpPedalDefault && glissando.playbackType === "diatonic"
+              ? [{ value: "diatonic", label: "Diatonic (saved setting)", disabled: true }]
+              : !harpPedalDefault && glissando.playbackType === "harp-pedals"
+                ? [{ value: "harp-pedals", label: "Harp pedals (saved setting)", disabled: true }]
+                : []),
           ]}
         />
       </label>

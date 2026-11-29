@@ -60,9 +60,8 @@ pub(super) fn splice_retained_slur_data(
         for ev in &src.events {
             let mut ev = ev.clone();
             ev.x += dx;
-            ev.y_pos += dy;
-            ev.y_pos_bottom += dy;
             ev.eff_staff_y += dy;
+            ev.part_top_staff_y += dy;
             if let Some(x) = ev.accidental_right_x.as_mut() {
                 *x += dx;
             }
@@ -99,6 +98,9 @@ pub(super) fn compact_cross_system_dependencies(
     let mut target_events: HashSet<String> = HashSet::new();
     let mut target_slur_notes: HashSet<String> = HashSet::new();
     for event in events.iter() {
+        for glissando in &event.glissandos {
+            target_events.insert(glissando.target.clone());
+        }
         for slur in &event.slurs {
             target_events.insert(slur.target.clone());
             if let Some(note_id) = &slur.start_note {
@@ -147,6 +149,7 @@ pub(super) fn compact_cross_system_dependencies(
     let keep_event = |event: &super::super::slurs::GlobalSlurEvent| {
         slur_context_staves.contains(&(event.system_idx, event.part_index, event.staff_idx))
             || !event.slurs.is_empty()
+            || !event.glissandos.is_empty()
             || target_events.contains(event.event_id.as_ref())
             || event
                 .note_positions

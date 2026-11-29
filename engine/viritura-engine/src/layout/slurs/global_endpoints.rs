@@ -17,6 +17,12 @@ pub(crate) struct GlobalSlurEvent {
     pub slurs: Vec<crate::model::event::Slur>,
     pub note_positions: Vec<(Rc<str>, f64, f64)>,
     pub tie_links: Vec<(Rc<str>, Rc<str>)>,
+    /// Ordinary glissandos leaving this event; repeat-return routes are
+    /// excluded because the per-system pass draws them as barline approaches.
+    pub glissandos: Vec<crate::model::Glissando>,
+    /// Absolute Y of the part's first staff in this system, so a glissando
+    /// broken across systems can rebase pitch between differently spaced staves.
+    pub part_top_staff_y: f64,
 }
 
 impl Deref for GlobalSlurEvent {
@@ -64,6 +70,12 @@ pub(crate) fn collect_global_slur_events(
                 let positions = voice.events.note_positions(event_index);
                 let effective_staff_y = super::super::render_measure::cross_staff_y_scalar(
                     event.staff,
+                    voice.events.sequence_staff(event_index),
+                    staff_y,
+                    staff_y_offsets,
+                );
+                let part_top_staff_y = super::super::render_measure::cross_staff_y_scalar(
+                    Some(1),
                     voice.events.sequence_staff(event_index),
                     staff_y,
                     staff_y_offsets,
@@ -126,6 +138,8 @@ pub(crate) fn collect_global_slur_events(
                     slurs: event.slurs.clone().unwrap_or_default(),
                     note_positions: note_positions(notes, positions, effective_staff_y),
                     tie_links: tie_links(notes),
+                    glissandos: ordinary_glissandos(measure, event_id, event),
+                    part_top_staff_y,
                 });
 
                 for grace in voice.events.grace_notes(event_index) {
@@ -177,11 +191,33 @@ pub(crate) fn collect_global_slur_events(
                             effective_staff_y,
                         ),
                         tie_links: tie_links(grace_notes),
+                        glissandos: Vec::new(),
+                        part_top_staff_y,
                     });
                 }
             }
         }
     }
+}
+
+fn ordinary_glissandos(
+    measure: &MeasureLayout,
+    event_id: &str,
+    event: &crate::model::Event,
+) -> Vec<crate::model::Glissando> {
+    event
+        .glissandos
+        .iter()
+        .flatten()
+        .filter(|glissando| {
+            !measure
+                .resolved
+                .repeat_glissandos
+                .iter()
+                .any(|route| route.source == event_id && route.glissando.target == glissando.target)
+        })
+        .cloned()
+        .collect()
 }
 
 fn has_visible_accidental(note: &crate::model::Note) -> bool {

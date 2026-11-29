@@ -84,21 +84,37 @@ pub(crate) fn resolve_repeat_glissandos(
                     let source_pitch = event
                         .notes()
                         .iter()
-                        .map(|note| note.pitch.to_midi())
-                        .max()
+                        .max_by_key(|note| note.pitch.diatonic_position())
                         .unwrap();
                     let target_pitch = target
                         .notes()
                         .iter()
-                        .map(|note| note.pitch.to_midi())
-                        .max()
+                        .max_by_key(|note| note.pitch.diatonic_position())
                         .unwrap();
                     routes.push(RepeatGlissando {
                         source: source.to_string(),
                         glissando: glissando.clone(),
                         start_measure: start,
                         end_measure: end,
-                        direction: (target_pitch - source_pitch).signum() as f64,
+                        direction: (target_pitch.pitch.to_midi() - source_pitch.pitch.to_midi())
+                            .signum() as f64,
+                        pitch_steps: target_pitch.pitch.diatonic_position()
+                            - source_pitch.pitch.diatonic_position(),
+                        target_has_forward_glissando: part.measures[..start].iter().any(
+                            |measure| {
+                                measure.sequences.iter().any(|sequence| {
+                                    collect_flat_events(&sequence.content, 0.0, 1.0).iter().any(
+                                        |(_, event)| {
+                                            event
+                                                .glissandos
+                                                .iter()
+                                                .flatten()
+                                                .any(|gliss| gliss.target == glissando.target)
+                                        },
+                                    )
+                                })
+                            },
+                        ),
                     });
                 }
             }
@@ -115,6 +131,7 @@ pub(super) fn render(
     config: &LayoutConfig,
 ) {
     let mut emitted = HashSet::new();
+    let mut incoming_targets = HashSet::new();
     for &(measures, _) in staves {
         for measure in measures {
             for route in &measure.resolved.repeat_glissandos {
@@ -132,23 +149,24 @@ pub(super) fn render(
                     .filter(|endpoint| endpoint.measure_index == route.end_measure)
                 {
                     let x1 = source.x + source.notehead_w + pad;
-                    let x2 = (x1 + APPROACH_LENGTH_SP * sp).min(source.measure_right - pad);
+                    let x2 = source.measure_right - pad;
                     let y1 = source.staff_y + source.y_pos * sp * 0.5;
                     if x2 > x1 {
                         emit_glissando_segment(
                             dl,
                             (x1, y1),
-                            (x2, y1 - (x2 - x1) * slope),
+                            (x2, y1 - f64::from(route.pitch_steps) * sp * 0.5),
                             &route.glissando,
                             sp,
                             config,
                         );
                     }
                 }
-                if let Some(target) = endpoints
-                    .get(&route.glissando.target)
-                    .filter(|endpoint| endpoint.measure_index == route.start_measure)
-                {
+                if let Some(target) = endpoints.get(&route.glissando.target).filter(|endpoint| {
+                    endpoint.measure_index == route.start_measure
+                        && !route.target_has_forward_glissando
+                        && incoming_targets.insert(route.glissando.target.clone())
+                }) {
                     let x2 = target.x - pad;
                     let x1 = x2 - APPROACH_LENGTH_SP * sp;
                     let y2 = target.staff_y + target.y_pos * sp * 0.5;
