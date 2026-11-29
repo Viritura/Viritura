@@ -67,14 +67,14 @@ or round-trip support unless a row note says so.
 | ------------------------------ | --: | --: | --: | --: | --: |
 | Upstream MNX                   | 335 |  28 | 488 |   0 |   1 |
 | Upstream MusicXML              | 673 | 126 |  53 |   0 |   0 |
-| Viritura MNX pipeline          | 459 |  79 | 314 |   0 |   0 |
-| Viritura MusicXML/MXL importer | 299 |  87 | 416 |  50 |   0 |
+| Viritura MNX pipeline          | 460 |  79 | 313 |   0 |   0 |
+| Viritura MusicXML/MXL importer | 299 |  88 | 415 |  50 |   0 |
 
 ### Viritura coverage by taxonomy group
 
 | Group             | Rows | MNX pipeline S/P/N/? | MXL import S/P/N/NA/? |
 | ----------------- | ---: | -------------------: | --------------------: |
-| Notes             |  344 |         199/24/121/0 |       115/57/138/34/0 |
+| Notes             |  344 |         200/24/120/0 |       115/58/137/34/0 |
 | Rhythms           |   46 |             38/5/3/0 |           31/2/12/1/0 |
 | Rests             |   30 |             23/2/5/0 |            21/0/8/1/0 |
 | Measures          |  104 |            67/4/33/0 |           53/0/45/6/0 |
@@ -381,7 +381,7 @@ or round-trip support unless a row note says so.
 | Markings (articulations, ornaments, etc.) &gt; Plucked string markings           | Golpe                                                                          | `event-pluck-golpe`                      |  N  |    S     |      N       |      N       | -                                                                                                                                                                                                                                               |
 | Markings (articulations, ornaments, etc.) &gt; Plucked string markings           | Barré marking (full or partial, with fret)                                     | `event-pluck-barre`                      |  N  |    S     |      N       |      N       | -                                                                                                                                                                                                                                               |
 | Markings (articulations, ornaments, etc.) &gt; Plucked string markings           | String number (circled)                                                        | `event-pluck-string-number`              |  N  |    S     |      N       |      N       | -                                                                                                                                                                                                                                               |
-| Markings (articulations, ornaments, etc.) &gt; Harp markings                     | Harp pedal diagram                                                             | `event-harp-pedal-diagram`               |  N  |    S     |      N       |      N       | -                                                                                                                                                                                                                                               |
+| Markings (articulations, ornaments, etc.) &gt; Harp markings                     | Harp pedal diagram                                                             | `event-harp-pedal-diagram`               |  N  |    S     |      S       |      P       | Viritura MXL [Semantic gap]: vendor-ext gated; partial diagrams before a known full tuning stay as text                                                                                                                                         |
 | Markings (articulations, ornaments, etc.) &gt; Harp markings                     | Harp pedal setting as text                                                     | `event-harp-pedal-text`                  |  N  |    P     |      N       |      N       | -                                                                                                                                                                                                                                               |
 | Markings (articulations, ornaments, etc.) &gt; Harp markings                     | Bisbigliando (tremolo between enharmonic strings)                              | `event-harp-bisbigliando`                |  N  |    P     |      N       |      P       | Viritura MXL [Semantic gap]: achieved incidentally via generic tremolo notation plus generic vendor-ext text label, not specially recognized                                                                                                    |
 | Markings (articulations, ornaments, etc.) &gt; Harp markings                     | Près de la table (near the soundboard)                                         | `event-harp-pres-de-la-table`            |  N  |    P     |      N       |      P       | Viritura MXL [Subset]: captured only incidentally as generic vendor-ext text expression                                                                                                                                                         |

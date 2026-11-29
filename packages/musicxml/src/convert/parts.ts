@@ -24,6 +24,7 @@ import type { ImportedHarmonySource } from "./harmonyConsolidation";
 import type { OpenLyricExtender } from "./lyricExtenders";
 import { nativeFormattedText } from "./textRuns";
 import { sourceOttavaSpans, sourcePitchTimeline } from "./pitchTimeline";
+import { HarpPedalImport } from "./harpPedals";
 
 function collectLyricLineIds(content: readonly MnxSequenceContent[], ids: Set<string>): void {
   for (const item of content) {
@@ -278,6 +279,7 @@ export function buildParts(
     >();
     let openHairpin: { mi: number; position: Pos; type: string; staff?: number; voice?: string } | null = null;
     let openPedal: { mi: number; position: Pos; type: string; staff?: number } | null = null;
+    const harpPedals = new HarpPedalImport(ids, partIdx, flags.diagnostics);
     const pushSpan = (map: Map<number, Span[]>, mi: number, span: Span): void => {
       const arr = map.get(mi);
       if (arr) arr.push(span);
@@ -551,6 +553,13 @@ export function buildParts(
             openPedal = null;
           }
         }
+        for (const event of result.harpPedalEvents) {
+          const unresolved = harpPedals.accept(mi, event);
+          if (!unresolved) continue;
+          const exprs = exprByMeasure.get(mi) ?? [];
+          exprs.push(unresolved);
+          exprByMeasure.set(mi, exprs);
+        }
       }
 
       mnxPart.measures.push(mnxMeasure);
@@ -608,6 +617,7 @@ export function buildParts(
         measure._x = { viritura: { ...measure._x?.viritura, pedals } };
       }
     }
+    harpPedals.write(mnxPart.measures, mnxPart.staves);
 
     mnxParts.push(mnxPart);
   }

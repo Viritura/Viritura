@@ -43,6 +43,7 @@ import {
 } from "./pitchDuration";
 import { processBeamMarks, type ActiveBeam, type CompletedBeam } from "./beamImport";
 import { applyLyricExtendMarkers, type OpenLyricExtender } from "./lyricExtenders";
+import { parseHarpPedals, type HarpPedalEvent } from "./harpPedals";
 
 /** Per-note conversion flags resolved from `ConvertOptions`. Distinct from
  *  `vendorExt` (which gates `_x.viritura` output) — these toggle how authored
@@ -89,6 +90,7 @@ export interface MeasureResult {
   systemTexts: { text: TextContent; position: MnxRhythmicPosition; placement: "above" }[];
   hairpinEvents: HairpinEvent[];
   pedalEvents: PedalEvent[];
+  harpPedalEvents: HarpPedalEvent[];
   nonArpeggios: MnxNonArpeggio[];
   chordSymbols: ImportedHarmony[];
 }
@@ -308,6 +310,7 @@ export function processMeasureNotes(
   const systemTexts: MeasureResult["systemTexts"] = [];
   const hairpinEvents: MeasureResult["hairpinEvents"] = [];
   const pedalEvents: MeasureResult["pedalEvents"] = [];
+  const harpPedalEvents: HarpPedalEvent[] = [];
   const nonArpeggios: MnxNonArpeggio[] = [];
   const chordSymbols: ImportedHarmony[] = [];
   const harmonyTranspositions = flags.harmonyTranspositions ?? new Map<number, Interval>();
@@ -844,6 +847,20 @@ export function processMeasureNotes(
           }
         }
 
+        // Harp pedal diagrams — merged into full part-wide snapshots at the part level.
+        const harpPedalsEl = findChild(dt, "harp-pedals");
+        if (harpPedalsEl && vendorExt) {
+          harpPedalEvents.push(
+            parseHarpPedals(
+              harpPedalsEl,
+              makePosition(directionPosition),
+              dirStaff,
+              el.getAttribute("placement"),
+              flags.diagnostics,
+            ),
+          );
+        }
+
         // Pedal — MusicXML pedal boundaries paired into spans at the part level.
         const pedalEl = findChild(dt, "pedal");
         if (pedalEl) {
@@ -978,6 +995,7 @@ export function processMeasureNotes(
     systemTexts,
     hairpinEvents,
     pedalEvents,
+    harpPedalEvents,
     nonArpeggios,
     chordSymbols,
   };

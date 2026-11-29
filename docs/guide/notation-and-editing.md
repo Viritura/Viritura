@@ -345,7 +345,10 @@ feasibility, not every aspect of physical playability.
 Notes that disagree with the current pedals appear red in the editor, but
 retain their authored sounding pitch in playback. Harp glissandos can follow
 the pedal settings; select a line and check **Playback type** in Properties.
-MusicXML import and export do not yet preserve harp pedal settings.
+MusicXML import and export keep harp pedal settings as pedal diagrams. Pedal
+names print as diagrams after export. When an imported file shows only some
+pedals before any full setting, those pedals appear as text until a later
+diagram completes the setting.
 
 ### Instrument changes
 
