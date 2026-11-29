@@ -62,6 +62,11 @@ cannot reuse stale line segments. MusicXML `<extend type="start|continue|stop">`
 boundaries map to one explicit MNX extender from the starting syllable through
 the stopping event.
 
+Visible segments leave a gap around other lyric text on the same staff and
+row, including text from another voice. This does not change the resolved
+target. In unusually tight spacing, that clearance can shorten or hide a
+segment; it does not yet increase spacing to preserve the entire visible line.
+
 MusicXML may mix explicit `<extend>` elements with ordinary lyric syllables.
 The importer enables `useLyricExtenders` only when every imported lyric line
 declares an extender; otherwise it preserves the inferred policy for omitted
