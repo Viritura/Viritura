@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { useStatusBarReveal } from "../hooks/useStatusBarReveal";
 
 export interface MouseTracking {
   statusVisible: boolean;
@@ -13,7 +14,7 @@ export interface MouseTracking {
  *    other floating overlays to anchor near the pointer.
  */
 export function useMouseTracking(): MouseTracking {
-  const [statusVisible, setStatusVisible] = useState(false);
+  const statusVisible = useStatusBarReveal();
   const mousePositionRef = useRef<{ x: number; y: number }>({
     x: typeof window !== "undefined" ? window.innerWidth / 2 : 0,
     y: typeof window !== "undefined" ? window.innerHeight / 2 : 0,
@@ -22,15 +23,9 @@ export function useMouseTracking(): MouseTracking {
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
       mousePositionRef.current = { x: e.clientX, y: e.clientY };
-      setStatusVisible(window.innerHeight - e.clientY < 120);
     };
-    const onLeave = () => setStatusVisible(false);
     window.addEventListener("mousemove", onMove);
-    document.addEventListener("mouseleave", onLeave);
-    return () => {
-      window.removeEventListener("mousemove", onMove);
-      document.removeEventListener("mouseleave", onLeave);
-    };
+    return () => window.removeEventListener("mousemove", onMove);
   }, []);
 
   return { statusVisible, mousePositionRef };

@@ -1,15 +1,9 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { CHORDS_PART_ID, resolveChordSymbol, type GlobalMeasure } from "@viritura/core";
 import { PanelHeader, CascadingMenu } from "@viritura/ui";
 import type { CascadingMenuItem } from "@viritura/ui";
 import type { VstInstrumentProfile } from "@viritura/instrument-profiles";
-import {
-  FxChainDialog,
-  isDesktopHost,
-  loadInstrumentProfiles,
-  useAudioRenderModeStore,
-  useInstrumentProfileStore,
-} from "../instrumentProfiles";
+import { FxChainDialog, isDesktopHost, useAudioRenderModeStore, useInstrumentProfiles } from "../instrumentProfiles";
 import { useMixer, useMixerActions, useMixerPartSync } from "../store/mixerStore";
 import { extractFamilyGroups } from "../store/familyGroups";
 import { ChannelStrip, FamilySection, MasterFX, MasterStrip } from "./mixer";
@@ -31,11 +25,7 @@ function chordRowState(measures: GlobalMeasure[] | undefined) {
 }
 
 function AssignAllControl({ onAssign }: { onAssign: (profile: VstInstrumentProfile) => void }) {
-  const profiles = useInstrumentProfileStore((state) => state.profiles);
-  const loaded = useInstrumentProfileStore((state) => state.loaded);
-  useEffect(() => {
-    if (!loaded) void loadInstrumentProfiles();
-  }, [loaded]);
+  const profiles = useInstrumentProfiles();
   const items = useMemo<CascadingMenuItem[]>(
     () =>
       profiles.map((profile) => ({ id: profile.id, label: profile.displayName, onSelect: () => onAssign(profile) })),
