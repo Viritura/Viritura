@@ -48,6 +48,7 @@
     "lint:fix": "prettier --write . && eslint . --fix",
     "lint:eslint": "eslint .",
     "lint:dead": "knip",
+    "lint:dead:production": "knip --production",
     "lint:dead:files": "knip --include files",
     "lint:rust": "pnpm lint:rust:size && tsx scripts/check-rust-security-apis.ts && cd engine && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cd .. && pnpm gen:raw:rust:check",
     "lint:rust:size": "tsx scripts/check-rust-source-size.ts",
