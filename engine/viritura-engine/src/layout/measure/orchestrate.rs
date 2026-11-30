@@ -508,10 +508,6 @@ pub(super) fn apply_multi_voice_horizontal_offsets(
     }
 }
 
-/// Lay out a single voice (sequence) within a measure, producing a `VoiceLayout`.
-/// Handles full-measure rests, single-rest measures, and general sequence content;
-/// also positions grace notes and applies stem-direction optical correction.
-#[allow(clippy::too_many_arguments)]
 /// The sequence's sole event when it is a rest filling the whole measure.
 fn whole_bar_rest(seq: &Sequence, total_beats: f64) -> Option<&Event> {
     match seq.content.as_slice() {
@@ -522,6 +518,10 @@ fn whole_bar_rest(seq: &Sequence, total_beats: f64) -> Option<&Event> {
     }
 }
 
+/// Lay out a single voice (sequence) within a measure, producing a `VoiceLayout`.
+/// Handles full-measure rests, single-rest measures, and general sequence content;
+/// also positions grace notes and applies stem-direction optical correction.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn layout_voice_for_measure(
     seq: &Sequence,
     vi: usize,
