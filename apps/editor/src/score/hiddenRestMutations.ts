@@ -47,20 +47,6 @@ export function fractionToDuration(fraction: readonly [number, number]): Duratio
   return beatsToDuration((fraction[0] / fraction[1]) * 4);
 }
 
-export function restMetadataLosses(event: NoteEvent): string[] {
-  const losses: string[] = [];
-  if (event.id !== undefined) losses.push("identifier");
-  if (event.rest?.staffPosition !== undefined) losses.push("staff position");
-  if (event.staff !== undefined) losses.push("staff assignment");
-  if (event.stemDirection !== undefined) losses.push("stem direction");
-  if (event.slurs?.length) losses.push("slurs");
-  if (event.glissandos?.length) losses.push("glissandos");
-  if (event.markings !== undefined) losses.push("markings");
-  if (event.fermata !== undefined) losses.push("fermata");
-  if (event.lyrics !== undefined) losses.push("lyrics");
-  return losses;
-}
-
 export function hiddenRestPlaceholderSuffix(
   target: Pick<HiddenRestTarget, "eventIndex" | "tupletIndex" | "contentPath">,
 ): string {

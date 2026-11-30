@@ -2,6 +2,7 @@ import { formatChordSymbolText, resolveChordSymbol } from "@viritura/core";
 import { canvasTextFont, paintBeatRuler, paintCommand } from "@viritura/renderer";
 import { LANE_HEIGHT, pointChord, positionTrackChords, sameTrackPoint } from "./trackGeometry";
 import type { ChordDragPreview, TimedChord, TrackPoint, TrackSystem } from "./types";
+import { HIDDEN_ITEM_COLOR } from "../../score/hiddenItems";
 
 interface PaintLaneArgs {
   system: TrackSystem;
@@ -95,7 +96,7 @@ export function paintChordLane(ctx: CanvasRenderingContext2D, args: PaintLaneArg
       text: fitChordLabel(ctx, formatChordSymbolText(chord.symbol), width),
       font: "serif",
       size: 22,
-      color: unsupported ? "#b33d43" : ink,
+      color: chord.symbol.hide ? HIDDEN_ITEM_COLOR : unsupported ? "#b33d43" : ink,
       align: "left",
       baseline: "alphabetic",
     });
@@ -134,7 +135,7 @@ export function paintChordLane(ctx: CanvasRenderingContext2D, args: PaintLaneArg
       text,
       font: "serif",
       size: 22,
-      color: dragPreview.valid ? ink : "#b33d43",
+      color: dragPreview.valid ? (dragPreview.source.symbol.hide ? HIDDEN_ITEM_COLOR : ink) : "#b33d43",
       align: "left",
       baseline: "alphabetic",
     });

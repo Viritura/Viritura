@@ -280,7 +280,7 @@ describe("global chord symbol inspector", () => {
       act(() => handleAnnotationNavigation(direction, ctx));
 
       expect(chordInput().value).toBe("A7");
-      expect(screen.getByRole("combobox", { name: /^Chord visibility — Clarinet/ })).toBeTruthy();
+      expect(screen.getByRole("combobox", { name: /^Chord visibility$/ })).toBeTruthy();
       expect(useSelectionStore.getState().selection).toEqual({
         kind: "single",
         elementId: `m0/chord1${suffix}`,
@@ -421,7 +421,7 @@ describe("global chord symbol inspector", () => {
     });
     renderInspector(buildScore(), CANONICAL_TARGET);
     expect(chordInput().value).toBe("D/F#");
-    expect(screen.getByRole("combobox", { name: /^Chord visibility — Clarinet/ })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: /^Chord visibility$/ })).toBeTruthy();
     expect(previewChord).not.toHaveBeenCalled();
   });
 
@@ -439,11 +439,11 @@ describe("global chord symbol inspector", () => {
     initial.parts[0]!.chordSymbolVisibility = "show";
     renderInspector(initial);
     expect(chordInput().value).toBe("C/E");
-    expect(screen.getByRole("combobox", { name: /^Chord visibility — Piano/ })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: /^Chord visibility$/ })).toBeTruthy();
     expect(previewChord).not.toHaveBeenCalled();
   });
 
-  it("writes concert harmony and visibility to the mapped source, not a layout-local copy index", async () => {
+  it("writes concert harmony and individual visibility to the canonical chord, not a layout-local copy index", async () => {
     useViewStateStore.setState({ selectedScoreIndex: 1 });
     const renderedTarget = { ...RENDERED_TARGET, elementId: "m0/chord0/p0/staff8" };
     useSelectionStore.setState({
@@ -459,9 +459,8 @@ describe("global chord symbol inspector", () => {
     await user.clear(chordInput());
     await user.type(chordInput(), "Em/G{Enter}");
     expectOnlyChordChanged(initialScore, getScore(), parseChordSymbolText("Dm/F", POSITION));
-    await choose(user, /^Chord visibility — Clarinet/, "Hide");
-    expect(getScore().parts[1]!.chordSymbolVisibility).toBe("hide");
-    expect(getScore().parts[0]).toBe(initialScore.parts[0]);
+    await choose(user, /^Chord visibility$/, "Hide");
+    expectOnlyChordChanged(initialScore, getScore(), { ...parseChordSymbolText("Dm/F", POSITION), hide: true });
     expect(previewChord).toHaveBeenCalledExactlyOnceWith(
       parseChordSymbolText("Dm/F", POSITION),
       expectedScoreWithChord(initialScore, parseChordSymbolText("Dm/F", POSITION)),
@@ -480,7 +479,7 @@ describe("global chord symbol inspector", () => {
     });
     renderInspector(buildScore(), CANONICAL_TARGET);
     expect(chordInput().value).toBe("D/F#");
-    expect(screen.getByRole("combobox", { name: /^Chord visibility — Clarinet/ })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: /^Chord visibility$/ })).toBeTruthy();
   });
 
   it("uses the visible harmony source on a condensed rendered staff", async () => {
@@ -504,9 +503,8 @@ describe("global chord symbol inspector", () => {
     });
     const { user, getScore } = renderInspector(initial, CANONICAL_TARGET);
     expect(chordInput().value).toBe("D/F#");
-    await choose(user, /^Chord visibility — Clarinet/, "Hide");
-    expect(getScore().parts[0]).toBe(initial.parts[0]);
-    expect(getScore().parts[1]!.chordSymbolVisibility).toBe("hide");
+    await choose(user, /^Chord visibility$/, "Hide");
+    expectOnlyChordChanged(initial, getScore(), { ...initial.global.measures[0]!.chordSymbols![0]!, hide: true });
     expect(previewChord).not.toHaveBeenCalled();
   });
 
@@ -541,7 +539,7 @@ describe("global chord symbol inspector", () => {
       });
       const { user, getScore, onUpdate } = renderInspector(initial, CANONICAL_TARGET);
       expect(chordInput().value).toBe("D/F#");
-      expect(screen.getByRole("combobox", { name: /^Chord visibility — Clarinet/ })).toBeTruthy();
+      expect(screen.getByRole("combobox", { name: /^Chord visibility$/ })).toBeTruthy();
       await user.clear(chordInput());
       await user.type(chordInput(), "Em/G{Enter}");
       const canonical = parseChordSymbolText("Dm/F", POSITION);
@@ -935,27 +933,34 @@ describe("global chord symbol inspector", () => {
     expect(previewChord.mock.calls.map(([chord]) => chord.rawText)).toEqual(["D/E", "D/G#", "D/G"]);
   });
 
-  it("changes only the source Part visibility for show, hide, and auto, without auditioning", async () => {
+  it("hides and shows only the selected chord without changing instrument visibility or auditioning", async () => {
     const initial = buildScore();
-    initial.parts[1]!.chordSymbolVisibility = "auto";
     const { user, getScore, onUpdate, initialScore } = renderInspector(initial);
-    expect(screen.getByRole("combobox", { name: /^Chord visibility — Clarinet/ }).textContent).toContain("Auto");
+    expect(screen.getByRole("combobox", { name: /^Chord visibility$/ }).textContent).toContain("Show");
     for (const [label, value] of [
-      ["Show", "show"],
-      ["Hide", "hide"],
-      ["Auto", "auto"],
+      ["Hide", true],
+      ["Show", false],
     ] as const) {
-      await choose(user, /^Chord visibility — Clarinet/, label);
-      const expected = structuredClone(initialScore);
-      expected.parts[1]!.chordSymbolVisibility = value;
-      expect(getScore()).toEqual(expected);
-      expect(getScore().parts[0]).toBe(initialScore.parts[0]);
-      expect(getScore().parts[1]!.measures).toBe(initialScore.parts[1]!.measures);
-      expect(getScore().layouts).toBe(initialScore.layouts);
-      expect(getScore().global).toBe(initialScore.global);
+      await choose(user, /^Chord visibility$/, label);
+      expectOnlyChordChanged(initialScore, getScore(), {
+        ...initialScore.global.measures[0]!.chordSymbols![0]!,
+        hide: value,
+      });
+      expect(screen.getByRole("combobox", { name: /^Chord visibility$/ }).textContent).toContain(label);
     }
-    expect(onUpdate).toHaveBeenCalledTimes(3);
+    expect(onUpdate).toHaveBeenCalledTimes(2);
     expect(previewChord).not.toHaveBeenCalled();
+  });
+
+  it("keeps the selected chord hidden when editing its text", async () => {
+    useViewStateStore.setState({ selectedScoreIndex: 1 });
+    const initial = buildScore();
+    initial.global.measures[0]!.chordSymbols![0]!.hide = true;
+    const { user, getScore } = renderInspector(initial);
+    expect(screen.getByRole("combobox", { name: /^Chord visibility$/ }).textContent).toContain("Hide");
+    await user.clear(chordInput());
+    await user.type(chordInput(), "Em/G{Enter}");
+    expectOnlyChordChanged(initial, getScore(), { ...parseChordSymbolText("Dm/F", POSITION), hide: true });
   });
 
   it("does not resolve a hidden automatic clarinet copy in its extract", () => {

@@ -8,9 +8,11 @@ import { getGlobalPerfTracker, type DisplayList } from "@viritura/renderer";
 import { DocumentProvider, useDocumentStoreApi } from "../../../store/DocumentContext";
 import type { DocumentStore } from "../../../store/documentStore";
 import { useSelectionStore } from "../../../store/selectionStore";
+import { useViewStateStore } from "../../../store/viewStateStore";
 import { useNotePreview } from "../../../hooks/useNotePreview";
 import { ScoreCanvas } from "../ScoreCanvas";
 import { computeDisplayListImpl } from "../computeDisplayList";
+import { paintScoreFrame } from "../paintScoreFrame";
 import type { initWasmAndFont } from "../initWasmAndFont";
 
 const { previewChord, previewNote } = vi.hoisted(() => ({
@@ -42,7 +44,7 @@ vi.mock("../computeDisplayList", () => ({
   computeDisplayListImpl: vi.fn(),
   prewarmPatchChain: async () => {},
 }));
-vi.mock("../paintScoreFrame", () => ({ paintScoreFrame: () => {} }));
+vi.mock("../paintScoreFrame", () => ({ paintScoreFrame: vi.fn() }));
 vi.mock("../../InputCursor", () => ({ InputCursor: () => null }));
 vi.mock("../../../hooks/useViewport", async () => {
   const { useRef } = await import("react");
@@ -164,13 +166,13 @@ function PreviewBridge() {
   return null;
 }
 
-async function mount(id = "m0/chord0/p0/staff0", mode: "write" | "engrave" = "write") {
+async function mount(id = "m0/chord0/p0/staff0", mode: "write" | "engrave" = "write", showChordTrack = false) {
   const score = sourceScore();
   vi.mocked(computeDisplayListImpl).mockResolvedValue(frame(id));
   const ui = () => (
     <DocumentProvider>
       <PreviewBridge />
-      <ScoreCanvas viewMode="horizon" initialZoom={1} interactionMode={mode} />
+      <ScoreCanvas viewMode="horizon" initialZoom={1} interactionMode={mode} showChordTrack={showChordTrack} />
     </DocumentProvider>
   );
   const view = render(ui());
@@ -207,6 +209,25 @@ afterEach(() => {
 });
 
 describe("ScoreCanvas chord pointer routing", () => {
+  it("paints and selects staff chord symbols alongside the enabled chord track", async () => {
+    useViewStateStore.setState({ chordTrackEnabled: true });
+    const { canvas, score } = await mount("m0/chord0/p0/staff0", "write", true);
+    expect(screen.getByRole("group", { name: "Concert-pitch chord track" })).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(paintScoreFrame)
+          .mock.calls.some(([args]) => args.displayList.elementIds?.includes("m0/chord0/p0/staff0")),
+      ).toBe(true),
+    );
+    click(canvas);
+    expect(previewChord).toHaveBeenCalledExactlyOnceWith(score.global.measures[0]!.chordSymbols![0], score);
+    expect(useSelectionStore.getState().selection).toMatchObject({
+      elementId: "m0/chord0/p0/staff0",
+      elementType: "chord-symbol",
+    });
+  });
+
   it.each(["write", "engrave"] as const)(
     "auditions repeated %s clicks exactly once, never layout/rerender",
     async (mode) => {

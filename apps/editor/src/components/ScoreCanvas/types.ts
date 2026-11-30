@@ -185,8 +185,8 @@ export interface ScoreCanvasProps {
    * preview surface.
    */
   printPreview?: boolean;
-  /** Show standard MNX spaces as subdued, selectable rest placeholders. Write mode only. */
-  showHiddenRests?: boolean;
+  /** Show hidden notation as subdued, selectable items. Write mode only. */
+  showHiddenItems?: boolean;
   /** Enable the editor-only concert-pitch chord lane in Horizon Write mode. */
   showChordTrack?: boolean;
   /**

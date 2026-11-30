@@ -156,7 +156,7 @@ export function DirectionTextSections({ score, target, updateScore }: DirectionT
           onExtensionChange={chordSymbol.setExtension}
           onBassStepChange={chordSymbol.setBassStep}
           onBassAlterChange={chordSymbol.setBassAlter}
-          onVisibilityChange={chordSymbol.setVisibility}
+          onHiddenChange={chordSymbol.setHidden}
           onTextOverrideChange={chordSymbol.setTextOverride}
           onFretboardChange={chordSymbol.setFretboard}
         />
