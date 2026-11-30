@@ -482,6 +482,22 @@ pub(super) fn precompute_system_layouts(
                 sp,
             );
         }
+        for (si, &mi) in sys_measure_indices.iter().enumerate() {
+            justified_widths[si] += if si == 0 { first_extra_prefix } else { 0.0 }
+                + if start_clef_change_measures.contains(&mi) {
+                    1.2 * sp
+                } else {
+                    0.0
+                };
+        }
+        crate::layout::measure::floor_system_widths(
+            &mut justified_widths,
+            all_staff_resolved.iter().map(|staff| &staff[..]),
+            &sys_measure_indices,
+            &sys_prefix_widths,
+            sp,
+            config,
+        );
 
         // Step 4 (B-full): the whole-system layout signature. `sys_signature`
         // already folds the system's measure membership + per-measure content
@@ -599,12 +615,6 @@ pub(super) fn precompute_system_layouts(
                     &all_staff_resolved[staff_idx][mi]
                 };
                 let forced_width = justified_widths[si]
-                    + if si == 0 { first_extra_prefix } else { 0.0 }
-                    + if start_clef_change_measures.contains(&mi) {
-                        1.2 * sp
-                    } else {
-                        0.0
-                    }
                     + crate::layout::courtesy_signatures::clef_slot_width(rm, sp);
                 let fw = Some(forced_width);
                 let fp = sys_prefix_widths.get(si).copied();

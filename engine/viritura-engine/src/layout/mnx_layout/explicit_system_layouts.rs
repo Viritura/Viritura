@@ -356,6 +356,21 @@ pub(super) fn build_explicit_system_layouts<'a>(
             sp,
         );
     }
+    if let Some(first) = justified_widths.first_mut() {
+        *first += first_extra_prefix;
+    }
+    crate::layout::measure::floor_system_widths(
+        &mut justified_widths,
+        all_resolved
+            .iter()
+            .enumerate()
+            .filter(|(part_index, _)| shown_parts.contains(part_index))
+            .map(|(_, resolved)| resolved.as_slice()),
+        sys_measure_indices,
+        &max_prefixes,
+        sp,
+        config,
+    );
 
     for (staff_index, flat_staff) in flat_staves.iter().enumerate() {
         let use_written = score_def.use_written.unwrap_or(false);
@@ -676,11 +691,6 @@ pub(super) fn build_explicit_system_layouts<'a>(
         for (local_index, measure) in virtual_resolved.iter().enumerate() {
             let measure_index = sys_measure_indices[local_index];
             let forced_width = justified_widths[local_index]
-                + if local_index == 0 {
-                    first_extra_prefix
-                } else {
-                    0.0
-                }
                 + crate::layout::courtesy_signatures::clef_slot_width(measure, sp);
             let forced_prefix = max_prefixes.get(local_index).copied();
             let retention_key = cache.as_ref().and_then(|_| {

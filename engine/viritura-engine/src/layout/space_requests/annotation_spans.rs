@@ -118,7 +118,6 @@ pub(crate) fn reconcile_mmr_annotation_justification(
     }) {
         return;
     }
-    let total: f64 = widths.iter().sum();
     let mut floors = vec![0.0_f64; widths.len()];
     for constraint in constraints {
         let span_total: f64 = widths[constraint.start..constraint.end].iter().sum();
@@ -129,18 +128,5 @@ pub(crate) fn reconcile_mmr_annotation_justification(
             floors[index] = floors[index].max(widths[index] * constraint.min_width / span_total);
         }
     }
-    let fixed: f64 = floors.iter().sum();
-    let elastic: f64 = widths
-        .iter()
-        .zip(&floors)
-        .map(|(width, floor)| (width - floor).max(0.0))
-        .sum();
-    let scale = if elastic > 0.0 {
-        (total - fixed).max(0.0) / elastic
-    } else {
-        0.0
-    };
-    for (width, floor) in widths.iter_mut().zip(floors) {
-        *width = floor + (*width - floor).max(0.0) * scale;
-    }
+    crate::layout::measure::redistribute_above_floors(widths, &floors);
 }

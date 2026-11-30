@@ -1228,3 +1228,149 @@ fn test_barline_tagging_repeat_start_first_measure() {
         barline_tags
     );
 }
+
+#[test]
+fn overfull_measure_keeps_its_rest_inside_the_closing_barline() {
+    // One bar wider than the system is squeezed by justification; its events
+    // keep their minimum spacing, so the closing barline must follow them.
+    let value = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"time": {"count": 4, "unit": 4}, "key": {"fifths": 0}, "barline": {"type": "double"}},
+            {"key": {"fifths": 2}}
+        ]},
+        "parts": [
+            {"id": "flute", "measures": [
+                {"sequences": [{"content": [{"id": "r0", "duration": {"base": "whole"}, "rest": {}}]}]},
+                {"sequences": [{"content": [{"id": "r1", "duration": {"base": "whole"}, "rest": {}}]}]}
+            ]},
+            {"id": "oboe", "measures": [
+                {"sequences": [{"content": [{"id": "o0", "duration": {"base": "whole"}, "rest": {}}]}]},
+                {"sequences": [{"content": [{"id": "o1", "duration": {"base": "whole"}, "rest": {}}]}]}
+            ]}
+        ]
+    });
+    let config = LayoutConfig {
+        page_width: Some(360.0),
+        ..LayoutConfig::default()
+    };
+    let score = parse_mnx(&value.to_string()).unwrap();
+    let sp = config.sp;
+    for (name, display) in [
+        ("single", layout_score(&score, 0, &config)),
+        ("full score", layout_full_score(&score, &config)),
+    ] {
+        for (measure, rest_suffixes) in [(0, ["/r0", "/o0"]), (1, ["/r1", "/o1"])] {
+            let barline = format!("m{}/barline", measure + 1);
+            let boxes = |suffix: &str| -> Vec<BoundingBox> {
+                display
+                    .commands
+                    .iter()
+                    .zip(&display.element_ids)
+                    .filter(|(_, id)| id.as_deref().is_some_and(|id| id.ends_with(suffix)))
+                    .filter_map(|(command, _)| command.bbox())
+                    .collect()
+            };
+            let barlines = boxes(&barline);
+            assert!(!barlines.is_empty(), "{name}: {barline}");
+            for rest in rest_suffixes.iter().flat_map(|suffix| boxes(suffix)) {
+                let rest_y = rest.y + rest.height / 2.0;
+                let ink_left = barlines
+                    .iter()
+                    .filter(|b| b.y <= rest_y && rest_y <= b.y + b.height)
+                    .map(|b| b.x)
+                    .fold(f64::INFINITY, f64::min);
+                assert!(
+                    rest.x + rest.width + 0.5 * sp <= ink_left,
+                    "{name} m{measure}: rest ink ends at {} but {barline} ink starts at {ink_left}",
+                    rest.x + rest.width
+                );
+            }
+        }
+        let mut closing: Vec<f64> = display
+            .measure_bounds
+            .iter()
+            .filter(|bounds| bounds.index == 1)
+            .map(|bounds| bounds.x + bounds.width)
+            .collect();
+        closing.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+        assert_eq!(closing.len(), 1, "{name}: staves disagree on {closing:?}");
+    }
+}
+
+#[test]
+fn justification_keeps_squeezed_rest_bars_clear_inside_the_margin() {
+    // Mid-system key changes make rest bars carry wide fixed prefixes. When a
+    // system is compressed, those bars keep their content floor by taking
+    // width from roomier bars rather than letting the barline cut the rest.
+    let notes: Vec<_> = (0..16)
+        .map(|i| serde_json::json!({"duration": {"base": "16th"}, "notes": [{"pitch": {"step": "C", "octave": 5}, "id": format!("n{i}")}]}))
+        .collect();
+    let rest = |id: &str| serde_json::json!({"sequences": [{"content": [{"id": id, "duration": {"base": "whole"}, "rest": {}}]}]});
+    let value = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"time": {"count": 4, "unit": 4}, "key": {"fifths": 0}},
+            {"key": {"fifths": 7}},
+            {"key": {"fifths": -7}},
+            {}
+        ]},
+        "parts": [{"id": "p", "measures": [
+            {"sequences": [{"content": notes}]},
+            rest("r1"),
+            rest("r2"),
+            {"sequences": [{"content": notes}]}
+        ]}]
+    });
+    let score = parse_mnx(&value.to_string()).unwrap();
+    // The first system [m0, m1] is compressed and followed by a courtesy
+    // key; the later single-bar systems end at the justified edge.
+    let config = LayoutConfig {
+        page_width: Some(840.0),
+        ..LayoutConfig::default()
+    };
+    let sp = config.sp;
+    let display = layout_score(&score, 0, &config);
+    let justified_edge = display
+        .measure_bounds
+        .iter()
+        .map(|bounds| bounds.x + bounds.width)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let staff_end = display
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawLine { x2, y1, y2, .. } if (*y1 - *y2).abs() < 0.01 => Some(*x2),
+            _ => None,
+        })
+        .fold(f64::NEG_INFINITY, f64::max);
+    assert!(
+        staff_end <= justified_edge + 0.01,
+        "staff lines end at {staff_end}, past the justified edge {justified_edge}"
+    );
+    let boxes = |suffix: &str| -> Vec<BoundingBox> {
+        display
+            .commands
+            .iter()
+            .zip(&display.element_ids)
+            .filter(|(_, id)| id.as_deref().is_some_and(|id| id.ends_with(suffix)))
+            .filter_map(|(command, _)| command.bbox())
+            .collect()
+    };
+    for (measure, rest_id) in [(1, "/r1"), (2, "/r2")] {
+        let barline = format!("m{}/barline", measure + 1);
+        let ink_left = boxes(&barline)
+            .iter()
+            .map(|b| b.x)
+            .fold(f64::INFINITY, f64::min);
+        let rests = boxes(rest_id);
+        assert!(!rests.is_empty(), "{rest_id}");
+        for rest in rests {
+            assert!(
+                rest.x + rest.width + 0.5 * sp <= ink_left,
+                "{rest_id} ink ends at {} but {barline} starts at {ink_left}",
+                rest.x + rest.width
+            );
+        }
+    }
+}

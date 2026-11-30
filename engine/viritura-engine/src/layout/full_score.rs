@@ -452,10 +452,16 @@ fn build_system_measure_layouts(
         next_measure_index,
         config,
     );
-    let continuation_prefix_extra =
-        continuation_prefix_extra(all_resolved, sys_measures, max_prefix_widths, sp, config);
     let natural_total: f64 = sys_measures.iter().map(|&mi| max_widths[mi]).sum();
     let scale = courtesy_signatures::scale_with_suffix(scale, natural_total, &end_measures, sp);
+    let sys_widths = crate::layout::measure::justified_system_widths(
+        all_resolved,
+        sys_measures,
+        max_prefix_widths,
+        |mi| max_widths[mi] * scale,
+        sp,
+        config,
+    );
     let mut all_sys_layouts: Vec<Vec<MeasureLayout>> = Vec::new();
     for (vi, resolved) in all_resolved.iter().enumerate() {
         let mut sys_x = margin_left;
@@ -470,13 +476,7 @@ fn build_system_measure_layouts(
             } else {
                 &resolved[mi]
             };
-            let fw = max_widths[mi] * scale
-                + if si == 0 {
-                    continuation_prefix_extra
-                } else {
-                    0.0
-                }
-                + courtesy_signatures::clef_slot_width(rm, sp);
+            let fw = sys_widths[si] + courtesy_signatures::clef_slot_width(rm, sp);
             let content_hash = if is_last {
                 super::cache::measure_content_hash(rm)
             } else {

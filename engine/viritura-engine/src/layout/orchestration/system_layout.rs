@@ -227,6 +227,20 @@ pub(in crate::layout) fn precompute_system_layouts(
             config,
             sp,
         );
+        let floors: Vec<f64> = measures
+            .iter()
+            .enumerate()
+            .map(|(local_idx, &rm)| {
+                let rm = if local_idx + 1 == measures.len() {
+                    &last_resolved
+                } else {
+                    rm
+                };
+                let prefix = (local_idx == 0).then_some(continuation_prefix).flatten();
+                crate::layout::measure::justified_width_floor(rm, sp, config, prefix, true)
+            })
+            .collect();
+        crate::layout::measure::redistribute_above_floors(&mut forced_sys_widths, &floors);
 
         let mut sys_x = margin_left;
         let mut sys_measure_layouts: Vec<MeasureLayout> = Vec::new();
