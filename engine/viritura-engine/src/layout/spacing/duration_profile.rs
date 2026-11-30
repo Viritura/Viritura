@@ -85,6 +85,17 @@ pub(crate) fn detect_common_shortest_duration(durations: &[f64]) -> f64 {
     detect_common_shortest_from_histogram(&duration_histogram(durations))
 }
 
+/// Common shortest duration shared by every staff that is spaced together.
+pub(crate) fn common_shortest_across_staves<'a>(
+    staves: impl IntoIterator<Item = &'a [ResolvedMeasure]>,
+) -> f64 {
+    let durations: Vec<f64> = staves
+        .into_iter()
+        .flat_map(collect_all_event_durations)
+        .collect();
+    detect_common_shortest_duration(&durations)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

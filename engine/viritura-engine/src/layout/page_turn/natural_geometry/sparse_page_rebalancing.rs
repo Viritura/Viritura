@@ -6,9 +6,22 @@ use super::super::analysis::{TurnQuality, TurnWindow};
 use super::super::config::PageTurnConfig;
 use super::super::optimizer::{density_cost, is_physical_turn, turn_cost, PageGeometry};
 use super::{
-    boundary_after_visible_position, ends_collapsed_measure_range, page_content_height,
-    window_at_boundary, NaturalPartPlan,
+    boundary_after_visible_position, ends_collapsed_measure_range, page_capacity,
+    page_content_height, window_at_boundary, NaturalPartPlan,
 };
+
+/// Keep the cheapest split candidate; among equal costs prefer the later
+/// split so the sparse page borrows as many systems as the tie allows.
+fn select_cheaper_split(selected: &mut Option<(f64, usize)>, candidate_cost: f64, split: usize) {
+    let replace = selected.is_none_or(|(cost, previous_split)| {
+        candidate_cost < cost - 1e-9
+            || ((candidate_cost - cost).abs() <= 1e-9 && split > previous_split)
+    });
+    if replace {
+        *selected = Some((candidate_cost, split));
+    }
+}
+
 /// Move a sparse penultimate page's turn later when a usable later turn fits.
 ///
 /// Spread balancing can leave the page immediately before the final page below
@@ -47,12 +60,7 @@ pub(super) fn rebalance_sparse_penultimate_page(
 
     let start = plan.page_starts[page];
     let end = system_heights.len();
-    let capacity = geometry.usable_height
-        - if start == 0 && !plan.title_page {
-            geometry.title_height
-        } else {
-            0.0
-        };
+    let capacity = page_capacity(start, plan.title_page, geometry);
     if capacity <= 0.0 {
         return;
     }
@@ -103,15 +111,7 @@ pub(super) fn rebalance_sparse_penultimate_page(
 
         let candidate_cost =
             density_cost(left_content, capacity, false, config) + turn_cost(window, config);
-        let replace = selected
-            .as_ref()
-            .is_none_or(|(cost, previous_split): &(f64, usize)| {
-                candidate_cost < *cost - 1e-9
-                    || ((candidate_cost - *cost).abs() <= 1e-9 && split > *previous_split)
-            });
-        if replace {
-            selected = Some((candidate_cost, split));
-        }
+        select_cheaper_split(&mut selected, candidate_cost, split);
     }
 
     if let Some((_, split)) = selected {
@@ -134,17 +134,7 @@ pub(super) fn rebalance_sparse_facing_pages(
         return;
     }
 
-    let mut physical_pages = Vec::with_capacity(plan.page_starts.len());
-    let mut physical_page = usize::from(plan.title_page);
-    for (page, _) in plan.page_starts.iter().enumerate() {
-        physical_pages.push(physical_page);
-        if page + 1 < plan.page_starts.len() {
-            physical_page += 1 + usize::from(
-                plan.blank_pages_before
-                    .contains(&plan.page_starts[page + 1]),
-            );
-        }
-    }
+    let physical_pages = plan.physical_page_indices();
 
     for page in 0..plan.page_starts.len() - 2 {
         if physical_pages[page + 1] != physical_pages[page] + 1
@@ -160,12 +150,7 @@ pub(super) fn rebalance_sparse_facing_pages(
         if ends_collapsed_measure_range(visible_indices, visible_end) {
             continue;
         }
-        let left_capacity = geometry.usable_height
-            - if start == 0 && !plan.title_page {
-                geometry.title_height
-            } else {
-                0.0
-            };
+        let left_capacity = page_capacity(start, plan.title_page, geometry);
         let right_capacity = geometry.usable_height;
         if left_capacity <= 0.0 || right_capacity <= 0.0 {
             continue;
@@ -204,15 +189,7 @@ pub(super) fn rebalance_sparse_facing_pages(
 
             let candidate_cost = density_cost(left_content, left_capacity, false, config)
                 + density_cost(right_content, right_capacity, false, config);
-            let replace = selected
-                .as_ref()
-                .is_none_or(|(cost, previous_split): &(f64, usize)| {
-                    candidate_cost < *cost - 1e-9
-                        || ((candidate_cost - *cost).abs() <= 1e-9 && split > *previous_split)
-                });
-            if replace {
-                selected = Some((candidate_cost, split));
-            }
+            select_cheaper_split(&mut selected, candidate_cost, split);
         }
 
         if let Some((_, split)) = selected {

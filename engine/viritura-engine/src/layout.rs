@@ -156,16 +156,9 @@ fn layout_score_with_config_cached(
     let common_shortest_beats = detect_common_shortest_duration(&all_durations);
 
     // In page mode, page margins replace the default system margins
-    let base_margin_l = if config.page_width.is_some() {
-        config.page_margin_left * sp
-    } else {
-        config.margin_left * sp
-    };
-    let base_margin_r = if config.page_width.is_some() {
-        config.page_margin_right * sp
-    } else {
-        config.margin_right * sp
-    };
+    let (margin_l_sp, margin_r_sp) = config.horizontal_margins_sp();
+    let base_margin_l = margin_l_sp * sp;
+    let base_margin_r = margin_r_sp * sp;
     let margin_left = base_margin_l;
     let margin_top = config.margin_top * sp;
     let staff_height = 4.0 * sp; // 5 lines = 4 spaces

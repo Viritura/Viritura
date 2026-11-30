@@ -6,6 +6,9 @@ use crate::model::*;
 use crate::render::smufl::smufl;
 use crate::render::*;
 
+mod system_connectors;
+pub(crate) use system_connectors::render_system_barline_connectors;
+
 /// What to draw at a barline position. Combines the MNX `barline-type` enum
 /// (which describes the line/dash/heavy style of a barline) with the three
 /// repeat-marker kinds (`RepeatStart`, `RepeatEnd`, `RepeatBoth`) that MNX

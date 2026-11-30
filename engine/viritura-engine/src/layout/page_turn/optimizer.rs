@@ -351,6 +351,39 @@ fn run_dp(
     })
 }
 
+/// Turn windows after each page boundary where the reader physically turns:
+/// every turn on the facing-page parity, plus every boundary followed by an
+/// intentional blank page. Yields the last system before the turn.
+fn physical_turn_windows<'a>(
+    page_starts: &'a [usize],
+    blank_pages_before: &'a [usize],
+    system_ranges: &'a [(usize, usize)],
+    windows: &'a [TurnWindow],
+    first_page_recto: bool,
+    initial_pages: usize,
+) -> impl Iterator<Item = (usize, &'a TurnWindow)> + 'a {
+    let s = system_ranges.len();
+    let mut page_parity = initial_pages % 2;
+    // A page p covers systems [page_starts[p], page_starts[p+1]).
+    page_starts
+        .iter()
+        .enumerate()
+        .filter_map(move |(p, _start)| {
+            let end = page_starts.get(p + 1).copied().unwrap_or(s); // exclusive
+            if end >= s {
+                return None; // last page: no turn after it.
+            }
+            let has_blank = blank_pages_before.contains(&end);
+            let turns = has_blank || is_physical_turn(page_parity, first_page_recto);
+            page_parity = (page_parity + 1 + usize::from(has_blank)) % 2;
+            if !turns {
+                return None;
+            }
+            let last_system = end - 1;
+            window_after_system(system_ranges, windows, last_system).map(|win| (last_system, win))
+        })
+}
+
 /// Collect warnings for the chosen page starts.
 fn collect_warnings(
     page_starts: &[usize],
@@ -362,25 +395,14 @@ fn collect_warnings(
     config: &PageTurnConfig,
 ) -> Vec<TurnWarning> {
     let mut warnings = Vec::new();
-    let s = system_ranges.len();
-    let mut page_parity = initial_pages % 2;
-    // A page p covers systems [page_starts[p], page_starts[p+1]).
-    for (p, _start) in page_starts.iter().enumerate() {
-        let end = page_starts.get(p + 1).copied().unwrap_or(s); // exclusive
-        if end >= s {
-            continue; // last page: no turn after it.
-        }
-        let has_blank = blank_pages_before.contains(&end);
-        let next_page_parity = (page_parity + 1 + usize::from(has_blank)) % 2;
-        if !has_blank && !is_physical_turn(page_parity, first_page_recto) {
-            page_parity = next_page_parity;
-            continue;
-        }
-        page_parity = next_page_parity;
-        let last_system = end - 1;
-        let Some(win) = window_after_system(system_ranges, windows, last_system) else {
-            continue;
-        };
+    for (_, win) in physical_turn_windows(
+        page_starts,
+        blank_pages_before,
+        system_ranges,
+        windows,
+        first_page_recto,
+        initial_pages,
+    ) {
         let kind = if win.structural {
             Some(TurnWarningKind::Structural)
         } else if win.fermata_blocked {
@@ -416,24 +438,14 @@ fn collect_hints(
     initial_pages: usize,
 ) -> Vec<PageTurnHint> {
     let mut hints = Vec::new();
-    let s = system_ranges.len();
-    let mut page_parity = initial_pages % 2;
-    for (p, _start) in page_starts.iter().enumerate() {
-        let end = page_starts.get(p + 1).copied().unwrap_or(s); // exclusive
-        if end >= s {
-            continue; // last page: no turn after it.
-        }
-        let has_blank = blank_pages_before.contains(&end);
-        let next_page_parity = (page_parity + 1 + usize::from(has_blank)) % 2;
-        if !has_blank && !is_physical_turn(page_parity, first_page_recto) {
-            page_parity = next_page_parity;
-            continue;
-        }
-        page_parity = next_page_parity;
-        let last_system = end - 1;
-        let Some(win) = window_after_system(system_ranges, windows, last_system) else {
-            continue;
-        };
+    for (last_system, win) in physical_turn_windows(
+        page_starts,
+        blank_pages_before,
+        system_ranges,
+        windows,
+        first_page_recto,
+        initial_pages,
+    ) {
         if win.annotation == TurnAnnotation::Time && win.head_rest_measures >= 1 {
             hints.push(PageTurnHint {
                 last_system,
