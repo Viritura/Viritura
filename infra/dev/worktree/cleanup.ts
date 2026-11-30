@@ -135,6 +135,16 @@ export async function cleanupManagedResources(
   for (const leaseFile of leaseFiles) {
     const expectedProject = basename(leaseFile, ".json");
     try {
+      const currentLease = readLease(leaseFile);
+      if (currentLease.Project !== expectedProject) {
+        throw new Error(`Lease project '${currentLease.Project}' does not match its file name.`);
+      }
+      if (
+        currentLease.Project === protectedProject ||
+        getCleanupAction(currentLease, now, removalGraceMilliseconds) === "none"
+      ) {
+        continue;
+      }
       await withLeaseLock(lockDirectory, expectedProject, async () => {
         const lease = readLease(leaseFile);
         if (lease.Project !== expectedProject) {
