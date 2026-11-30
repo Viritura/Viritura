@@ -139,15 +139,32 @@ export function paintDisplayList(
 
   // Execute each render command
   paintInkCommands(ctx, displayList.commands, (cmd) => {
-    if (cmd.type === "DrawGlyph" && glyphAtlas?.isBuilt && cmd.rotation === 0) {
-      const drawn = glyphAtlas.drawGlyph(ctx, cmd.codepoint, cmd.x, cmd.y, cmd.size, cmd.color);
-      if (drawn) return;
-    }
+    if (cmd.type === "DrawGlyph" && paintAtlasGlyph(ctx, cmd, glyphAtlas)) return;
     paintCommand(ctx, cmd);
   });
 }
 
 type CmdOfType<T extends RenderCommand["type"]> = Extract<RenderCommand, { type: T }>;
+
+/**
+ * Blit a glyph from the pre-rasterized atlas when possible. Atlas entries are
+ * unrotated, so rotated glyphs always need the font path. Rust's JSON encoding
+ * omits zero rotation, so an absent rotation means unrotated.
+ * Returns false when the caller must paint the command itself.
+ */
+export function paintAtlasGlyph(
+  ctx: CanvasRenderingContext2D,
+  cmd: CmdOfType<"DrawGlyph">,
+  glyphAtlas: GlyphAtlas | null | undefined,
+): boolean {
+  if (!glyphAtlas?.isBuilt || glyphRotation(cmd) !== 0) return false;
+  return glyphAtlas.drawGlyph(ctx, cmd.codepoint, cmd.x, cmd.y, cmd.size, cmd.color);
+}
+
+function glyphRotation(cmd: CmdOfType<"DrawGlyph">): number {
+  const rotation: number | undefined = cmd.rotation;
+  return rotation ?? 0;
+}
 
 function paintLine(ctx: CanvasRenderingContext2D, cmd: CmdOfType<"DrawLine">): void {
   ctx.strokeStyle = cmd.color;
@@ -201,7 +218,7 @@ function paintGlyph(ctx: CanvasRenderingContext2D, cmd: CmdOfType<"DrawGlyph">):
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   // Rust's JSON encoding omits zero rotation (binary commands include it).
-  if (cmd.rotation != null && cmd.rotation !== 0) {
+  if (glyphRotation(cmd) !== 0) {
     ctx.save();
     ctx.translate(cmd.x, cmd.y);
     ctx.rotate(cmd.rotation);

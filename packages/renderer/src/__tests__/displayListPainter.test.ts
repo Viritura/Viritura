@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { DisplayList, RenderCommand, DrawGlyph } from "../wasm";
 import { loadMusicFont, paintDisplayList } from "../displayListPainter";
+import type { GlyphAtlas } from "../glyphAtlas";
+import { paintCommandsCulled } from "../tileCache";
 
 describe("loadMusicFont", () => {
   it("loads the music font into a separate document without disturbing the cached main font", async () => {
@@ -299,5 +301,44 @@ describe("paintDisplayList", () => {
     expect(ctx.fillRect).toHaveBeenCalledTimes(2);
     expect(ctx.stroke).toHaveBeenCalledTimes(1);
     expect(ctx.fillText).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("glyph atlas dispatch", () => {
+  const glyph = (rotation?: number): RenderCommand =>
+    ({
+      type: "DrawGlyph",
+      x: 10,
+      y: 20,
+      codepoint: 0xeaa9,
+      font: "Bravura",
+      size: 32,
+      color: "#000000",
+      ...(rotation === undefined ? {} : { rotation }),
+    }) as RenderCommand;
+  const builtAtlas = (): GlyphAtlas => ({ isBuilt: true, drawGlyph: vi.fn(() => true) }) as unknown as GlyphAtlas;
+  const painters: [string, (ctx: CanvasRenderingContext2D, cmds: RenderCommand[], atlas: GlyphAtlas) => void][] = [
+    ["paintCommandsCulled", (ctx, cmds, atlas) => paintCommandsCulled(ctx, cmds, atlas, -1e6, 1e6, -1e6, 1e6)],
+    [
+      "paintDisplayList",
+      (ctx, cmds, atlas) => paintDisplayList(ctx, { width: 100, height: 100, commands: cmds }, atlas),
+    ],
+  ];
+
+  it.each(painters)("%s blits unrotated glyphs, including omitted rotation, from the atlas", (_, paint) => {
+    const ctx = createMockCtx();
+    const atlas = builtAtlas();
+    paint(ctx, [glyph(), glyph(0)], atlas);
+    expect(atlas.drawGlyph).toHaveBeenCalledTimes(2);
+    expect(ctx.fillText).not.toHaveBeenCalled();
+  });
+
+  it.each(painters)("%s paints rotated glyphs with the font instead of the unrotated atlas", (_, paint) => {
+    const ctx = createMockCtx();
+    const atlas = builtAtlas();
+    paint(ctx, [glyph(0.5)], atlas);
+    expect(atlas.drawGlyph).not.toHaveBeenCalled();
+    expect(ctx.rotate).toHaveBeenCalledExactlyOnceWith(0.5);
+    expect(ctx.fillText).toHaveBeenCalledExactlyOnceWith(String.fromCodePoint(0xeaa9), 0, 0);
   });
 });
