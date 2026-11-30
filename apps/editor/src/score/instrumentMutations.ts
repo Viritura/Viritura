@@ -224,7 +224,7 @@ function updateExistingPart(existing: Part, player: Player, partId: string): Par
 }
 
 /** Build a brand-new Part with empty measures for a player without prior data. */
-function buildNewPart(player: Player, partId: string, measureCount: number): Part {
+export function buildNewPart(player: Player, partId: string, measureCount: number): Part {
   const inst = getCatalogInstrument(player.instrumentId);
   const staves = inst?.staves ?? 1;
   return {
@@ -301,7 +301,7 @@ interface NewInstrumentNames {
 }
 
 /** Allocate a fresh, unique part id of the form `P{n}`. */
-function nextUniquePartId(score: Score): string {
+export function nextUniquePartId(score: Score): string {
   const existingIds = new Set(score.parts.map((p) => p.id).filter(Boolean));
   let partNum = score.parts.length + 1;
   while (existingIds.has(`P${partNum}`)) partNum++;
