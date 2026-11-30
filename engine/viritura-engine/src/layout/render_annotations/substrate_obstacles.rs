@@ -1,29 +1,11 @@
 //! Note-cluster and emitted-glyph geometry queried by annotation placement.
 
-use super::super::render_measure::MIDDLE_LINE_POS;
 use super::super::text_styles::{self, FontFamily};
 use super::super::types::*;
 use crate::render::smufl::smufl;
 use crate::render::*;
 
-/// Compute the stem tip Y, ensuring stems on ledger-line notes extend at least
-/// to the middle staff line (standard engraving rule).
-pub(super) fn stem_tip_y(
-    note_edge_pos: f64,
-    stem_up: bool,
-    staff_y: f64,
-    sp: f64,
-    stem_length: f64,
-) -> f64 {
-    let middle_y = staff_y + MIDDLE_LINE_POS * sp * 0.5;
-    if stem_up {
-        let tip = staff_y + note_edge_pos * sp * 0.5 - stem_length * sp;
-        tip.min(middle_y)
-    } else {
-        let tip = staff_y + note_edge_pos * sp * 0.5 + stem_length * sp;
-        tip.max(middle_y)
-    }
-}
+pub(super) use super::super::render_events::stem_tip_y;
 
 /// Bounding box of an already-emitted articulation glyph, in pixels:
 /// `(left, right, top_y, bottom_y)`. Used as a skyline obstacle so dynamics and

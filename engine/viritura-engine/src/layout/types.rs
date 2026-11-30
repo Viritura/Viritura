@@ -215,6 +215,31 @@ pub(crate) struct GraceNoteLayout {
     pub(crate) color: Option<String>,
 }
 
+/// Highest (smallest) and lowest (largest) staff positions of a chord, as
+/// `(top, bottom)`. An empty chord yields `(INFINITY, NEG_INFINITY)`, which
+/// callers use as the "no noteheads" sentinel.
+pub(crate) fn staff_position_span(note_positions: &[f64]) -> (f64, f64) {
+    note_positions
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(top, bottom), &pos| {
+            (top.min(pos), bottom.max(pos))
+        })
+}
+
+impl EventLayout {
+    /// See [`staff_position_span`].
+    pub(crate) fn staff_position_span(&self) -> (f64, f64) {
+        staff_position_span(&self.note_positions)
+    }
+}
+
+impl GraceNoteLayout {
+    /// See [`staff_position_span`].
+    pub(crate) fn staff_position_span(&self) -> (f64, f64) {
+        staff_position_span(&self.note_positions)
+    }
+}
+
 impl VoiceLayout {
     /// Materialize this voice's events as an owned `Vec<EventLayout>`.
     ///

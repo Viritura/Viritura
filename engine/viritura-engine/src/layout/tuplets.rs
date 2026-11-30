@@ -128,16 +128,7 @@ pub(crate) fn render_tuplet_brackets(
                 |(ext, ext_sy), i| {
                     let el = &events[i];
                     let eff_y = super::render_measure::cross_staff_y(el, staff_y, staff_y_offsets);
-                    let top_pos = el
-                        .note_positions
-                        .iter()
-                        .cloned()
-                        .fold(f64::INFINITY, f64::min);
-                    let bottom_pos = el
-                        .note_positions
-                        .iter()
-                        .cloned()
-                        .fold(f64::NEG_INFINITY, f64::max);
+                    let (top_pos, bottom_pos) = el.staff_position_span();
 
                     if bracket_above {
                         let stem_tip_y = eff_y + top_pos * sp * 0.5 - config.stem_length * sp;

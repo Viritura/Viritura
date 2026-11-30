@@ -21,24 +21,7 @@ use crate::render::smufl::smufl;
 use crate::render::*;
 use std::collections::{HashMap, HashSet};
 
-/// Compute the stem tip Y, ensuring stems on ledger-line notes extend at least
-/// to the middle staff line (standard engraving rule).
-pub(super) fn stem_tip_y(
-    note_edge_pos: f64,
-    stem_up: bool,
-    staff_y: f64,
-    sp: f64,
-    stem_length: f64,
-) -> f64 {
-    let middle_y = staff_y + MIDDLE_LINE_POS * sp * 0.5;
-    if stem_up {
-        let tip = staff_y + note_edge_pos * sp * 0.5 - stem_length * sp;
-        tip.min(middle_y)
-    } else {
-        let tip = staff_y + note_edge_pos * sp * 0.5 + stem_length * sp;
-        tip.max(middle_y)
-    }
-}
+pub(super) use super::super::render_events::stem_tip_y;
 
 /// Effective stem length (in staff spaces) for an UNBEAMED note, matching the
 /// renderer (`render_events.rs`): a flagged stem is lengthened so the flag's
@@ -113,16 +96,7 @@ pub(crate) fn stem_tip_pos(
     config: &LayoutConfig,
 ) -> (f64, f64) {
     let notehead_w = config.notehead_rx * 2.0 * sp;
-    let top_pos = el
-        .note_positions
-        .iter()
-        .cloned()
-        .fold(f64::INFINITY, f64::min);
-    let bottom_pos = el
-        .note_positions
-        .iter()
-        .cloned()
-        .fold(f64::NEG_INFINITY, f64::max);
+    let (top_pos, bottom_pos) = el.staff_position_span();
 
     if el.event.duration.base.has_stem() {
         if el.stem_up {
@@ -352,14 +326,7 @@ pub(crate) fn compute_measure_bboxes(
         } else {
             0
         };
-        let clef_sign = ml
-            .resolved
-            .part
-            .clefs
-            .as_ref()
-            .and_then(|c| c.first())
-            .map(|pc| &pc.clef.sign)
-            .unwrap_or(&ClefSign::G);
+        let clef_sign = ml.resolved.part.first_clef_sign_or_treble();
         let cancel_prev = if key_cancel_count > 0 {
             Some(&ml.resolved.prev_key)
         } else {

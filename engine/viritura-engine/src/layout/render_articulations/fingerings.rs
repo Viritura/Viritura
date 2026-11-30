@@ -48,11 +48,7 @@ pub(crate) fn render_fingerings(
                 continue;
             }
 
-            let top_pos = note_positions.iter().cloned().fold(f64::INFINITY, f64::min);
-            let bottom_pos = note_positions
-                .iter()
-                .cloned()
-                .fold(f64::NEG_INFINITY, f64::max);
+            let (top_pos, bottom_pos) = staff_position_span(note_positions);
 
             // Place on opposite side of stem (above for stem-up in single voice)
             let stem_up = vl.events.stem_up(i);
