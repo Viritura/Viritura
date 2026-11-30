@@ -72,5 +72,3 @@ export function usePaletteEditorActions({
     computeSpannerPositions,
   };
 }
-
-export type PaletteEditorActions = ReturnType<typeof usePaletteEditorActions>;

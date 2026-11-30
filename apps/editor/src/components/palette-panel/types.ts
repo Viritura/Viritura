@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { PartMeasure, Score, SystemText } from "@viritura/core";
 import type { useDocumentStoreApi } from "../../store/DocumentContext";
 import type { SelectionState } from "../../store/selectionStore";
-import type { PaletteItem, SpannerTarget } from "../palette";
+import type { SpannerTarget } from "../palette";
 
 export interface PalettePanelProps {
   openSectionRequest?: { id: string; requestId: number } | null;
@@ -34,11 +34,6 @@ export interface PaletteSectionDefinition {
   render: () => ReactNode;
 }
 
-export interface PaletteSectionSearch {
-  query: string;
-  matchesSearch: (item: PaletteItem) => boolean;
-}
-
 export interface PaletteSectionVisibility {
   articulations: boolean;
   bowDirections: boolean;
@@ -64,7 +59,7 @@ export interface PaletteEditorState {
   elementId: string | null;
 }
 
-export interface PaletteSpannerEnd {
+interface PaletteSpannerEnd {
   measure: string;
   position: { fraction: [number, number] };
 }
