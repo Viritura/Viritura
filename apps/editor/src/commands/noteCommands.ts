@@ -12,7 +12,13 @@ import {
 import type { ScorePatch } from "@viritura/core";
 import { resolveTargetEvent } from "../score/contentTarget";
 import { splitEventDurations } from "../score/eventFragments";
-import { consumeFollowingRests, fillRestsUpToBeat, findInsertionTarget, getEventPositions } from "./beatInsertion";
+import {
+  consumeFollowingRests,
+  fillRestsUpToBeat,
+  findInsertionTarget,
+  getEventPositions,
+  type EventAtPosition,
+} from "./beatInsertion";
 import { ensureVoiceSequence, requirePartMeasure, requireVoiceSequence } from "./sequenceLocation";
 import { mergeAdjacentRests } from "./restMerging";
 import { collectNoteIds, dropReferencesToNotes } from "./noteReferences";
@@ -52,6 +58,28 @@ function preservedEventFragments(score: Score, event: NoteEvent, durations: read
     remapScoreLyricExtenderTargets(score, targets);
   }
   return pieces;
+}
+
+/** Rests filling `beats` from `startBeat`, split at metric boundaries; none for an empty span. */
+function restsSpanning(beats: number, startBeat: number, time: TimeSignature): NoteEvent[] {
+  if (beats <= 1e-9) return [];
+  return decomposeRestsAtPosition(beats, startBeat, time).map((d) => createRest(d));
+}
+
+/**
+ * What an overwrite keeps of the target before an insertion `offset` beats into it:
+ * rests when the target is a rest, otherwise the target event truncated to the offset.
+ */
+function leadingFragments(
+  score: Score,
+  target: NoteEvent,
+  offset: number,
+  targetBeatStart: number,
+  time: TimeSignature,
+): NoteEvent[] {
+  if (offset <= 1e-9) return [];
+  if (isRest(target)) return restsSpanning(offset, targetBeatStart, time);
+  return preservedEventFragments(score, target, decomposeDuration(offset));
 }
 
 // ═══════════════════════════════════════════
@@ -309,31 +337,52 @@ export function toggleDotAtLocations(score: Score, locations: readonly EditEvent
 // Core commands
 // ═══════════════════════════════════════════
 
+/** The voice sequence, metric context and target event a beat-addressed insertion works against. */
+interface BeatInsertionSite {
+  sequence: Sequence;
+  positions: EventAtPosition[];
+  /** Metric context for rest decomposition, so rests never cross beat boundaries stronger than themselves. */
+  measureTs: TimeSignature;
+  /** Index into `positions` of the targeted event, or -1 beyond existing content. */
+  targetIdx: number;
+  targetBeatStart: number;
+}
+
+/**
+ * Ensure the target voice exists (on the requested staff of a multi-staff
+ * instrument) with explicit content, then locate the event at the beat.
+ */
+function prepareBeatInsertion(
+  score: Score,
+  params: Pick<AddRestParams, "measureIndex" | "partIndex" | "voice" | "beatPosition" | "staffNumber">,
+): BeatInsertionSite {
+  const { measureIndex, partIndex, voice, beatPosition, staffNumber } = params;
+  const partMeasure = requirePartMeasure(score, partIndex, measureIndex);
+  ensureVoiceSequence(partMeasure, voice, staffNumber);
+  ensureMeasureContent(score, measureIndex, partIndex, voice);
+  const sequence = partMeasure.sequences[voice]!;
+  const positions = getEventPositions(sequence);
+  const targetIdx = findInsertionTarget(positions, beatPosition);
+  return {
+    sequence,
+    positions,
+    measureTs: getEffectiveTimeSignature(score, measureIndex),
+    targetIdx,
+    targetBeatStart: positions[targetIdx]?.beatPosition ?? 0,
+  };
+}
+
 /**
  * Add a note at the specified beat position.
  * - If position falls on a rest, replaces it (splitting if needed).
  * - Adjusts surrounding rests to maintain measure duration.
  * Returns a new Score (immutable update).
  */
-// eslint-disable-next-line max-statements -- musical-event insertion is inherently branchy: rest-vs-note overwrite, tuplet-inner vs top-level splice, and pre/post rest decomposition under the metric grid. Each branch is a distinct musical case, not a dispatchable kind; splitting would scatter the splice arithmetic and obscure the invariant that measure beats are preserved.
 export function addNote(score: Score, params: AddNoteParams): Score {
-  const { pitch, duration, measureIndex, partIndex, voice, beatPosition, staffNumber } = params;
+  const { pitch, duration, measureIndex, beatPosition } = params;
 
-  const partMeasure = requirePartMeasure(score, partIndex, measureIndex);
-  // Ensure the voice (sequence) exists, on the target staff of a multi-staff instrument
-  ensureVoiceSequence(partMeasure, voice, staffNumber);
-
-  ensureMeasureContent(score, measureIndex, partIndex, voice);
-
-  const sequence = partMeasure.sequences[voice]!;
+  const { sequence, positions, measureTs, targetIdx, targetBeatStart } = prepareBeatInsertion(score, params);
   const noteBeats = durationToBeats(duration);
-  const positions = getEventPositions(sequence);
-  // Metric context for rest decomposition (used to avoid rests crossing
-  // beat boundaries stronger than themselves — see decomposeRestsAtPosition).
-  const measureTs = getEffectiveTimeSignature(score, measureIndex);
-
-  const targetIdx = findInsertionTarget(positions, beatPosition);
-  const targetBeatStart = positions[targetIdx]?.beatPosition ?? 0;
 
   const newEvent: NoteEvent = params.kitComponent
     ? {
@@ -385,22 +434,9 @@ export function addNote(score: Score, params: AddNoteParams): Score {
 
         const newContent: NoteEvent[] = [];
 
-        if (offsetInTarget > 1e-9) {
-          const preRests = decomposeRestsAtPosition(offsetInTarget, targetBeatStart, measureTs);
-          for (const d of preRests) {
-            newContent.push(createRest(d));
-          }
-        }
-
+        newContent.push(...restsSpanning(offsetInTarget, targetBeatStart, measureTs));
         newContent.push(newEvent);
-
-        const postBeats = consumedEndBeat - noteEndBeat;
-        if (postBeats > 1e-9) {
-          const postRests = decomposeRestsAtPosition(postBeats, noteEndBeat, measureTs);
-          for (const d of postRests) {
-            newContent.push(createRest(d));
-          }
-        }
+        newContent.push(...restsSpanning(consumedEndBeat - noteEndBeat, noteEndBeat, measureTs));
 
         const startContentIdx = positions[targetIdx]!.index;
         const endContentIdx = positions[consumeEnd]!.index;
@@ -421,32 +457,14 @@ export function addNote(score: Score, params: AddNoteParams): Score {
 
         // Pre-portion: if the new note doesn't start at the target event's beginning,
         // keep the original note truncated to the pre-portion (not replaced with rests)
-        if (offsetInTarget > 1e-9) {
-          if (isRest(targetEvent)) {
-            // Target is a rest — fill pre-portion with rests
-            const preRests = decomposeRestsAtPosition(offsetInTarget, targetBeatStart, measureTs);
-            for (const d of preRests) {
-              newContent.push(createRest(d));
-            }
-          } else {
-            // Target is a note — truncate it to fit before the new note
-            const truncDurations = decomposeDuration(offsetInTarget);
-            newContent.push(...preservedEventFragments(score, targetEvent, truncDurations));
-          }
-        }
+        newContent.push(...leadingFragments(score, targetEvent, offsetInTarget, targetBeatStart, measureTs));
 
         // The new note
         newContent.push(newEvent);
 
         if (noteBeats < targetBeatsVal - offsetInTarget - 1e-9) {
           // Shorter: insert rest for remaining beats
-          const postBeats = targetBeatsVal - offsetInTarget - noteBeats;
-          if (postBeats > 1e-9) {
-            const postRests = decomposeRestsAtPosition(postBeats, noteEndBeat, measureTs);
-            for (const d of postRests) {
-              newContent.push(createRest(d));
-            }
-          }
+          newContent.push(...restsSpanning(targetBeatsVal - offsetInTarget - noteBeats, noteEndBeat, measureTs));
           sequence.content.splice(contentIdx, 1, ...newContent);
         } else if (noteBeats > targetBeatsVal - offsetInTarget + 1e-9) {
           // Longer: consume following rests
@@ -457,13 +475,7 @@ export function addNote(score: Score, params: AddNoteParams): Score {
             noteEndBeat,
           );
 
-          const postBeats = consumedEndBeat - noteEndBeat;
-          if (postBeats > 1e-9) {
-            const postRests = decomposeRestsAtPosition(postBeats, noteEndBeat, measureTs);
-            for (const d of postRests) {
-              newContent.push(createRest(d));
-            }
-          }
+          newContent.push(...restsSpanning(consumedEndBeat - noteEndBeat, noteEndBeat, measureTs));
 
           const endContentIdx = positions[consumeEnd]!.index;
           sequence.content.splice(contentIdx, endContentIdx - contentIdx + 1, ...newContent);
@@ -566,20 +578,10 @@ function _fillMeasureRests(score: Score, measureIndex: number, partIndex: number
  * Returns a new Score (immutable update).
  */
 export function addRest(score: Score, params: AddRestParams): Score {
-  const { duration, measureIndex, partIndex, voice, beatPosition, staffNumber } = params;
+  const { duration, beatPosition } = params;
 
-  const partMeasure = requirePartMeasure(score, partIndex, measureIndex);
-  ensureVoiceSequence(partMeasure, voice, staffNumber);
-
-  ensureMeasureContent(score, measureIndex, partIndex, voice);
-
-  const sequence = partMeasure.sequences[voice]!;
+  const { sequence, positions, measureTs, targetIdx, targetBeatStart } = prepareBeatInsertion(score, params);
   const restBeats = durationToBeats(duration);
-  const positions = getEventPositions(sequence);
-  const measureTs = getEffectiveTimeSignature(score, measureIndex);
-
-  const targetIdx = findInsertionTarget(positions, beatPosition);
-  const targetBeatStart = positions[targetIdx]?.beatPosition ?? 0;
 
   const authoredRestEvents = decomposeRestsAtPosition(restBeats, beatPosition, measureTs).map((restDuration) =>
     createRest(restDuration),
@@ -621,31 +623,14 @@ export function addRest(score: Score, params: AddRestParams): Score {
       const newContent: NoteEvent[] = [];
 
       // Pre-rest: if rest doesn't start at the target event's beginning
-      if (offsetInTarget > 1e-9) {
-        if (isRest(targetEvent)) {
-          const preRests = decomposeRestsAtPosition(offsetInTarget, targetBeatStart, measureTs);
-          for (const d of preRests) {
-            newContent.push(createRest(d));
-          }
-        } else {
-          // Truncate the existing note
-          const truncDurations = decomposeDuration(offsetInTarget);
-          newContent.push(...preservedEventFragments(score, targetEvent, truncDurations));
-        }
-      }
+      newContent.push(...leadingFragments(score, targetEvent, offsetInTarget, targetBeatStart, measureTs));
 
       // The rest itself. Non-compound meters use undotted values split at
       // metric boundaries; compound beat groups may retain a dotted rest.
       newContent.push(...authoredRestEvents);
 
       // Post-rest: remaining beats after the rest
-      const postBeats = consumedEndBeat - restEndBeat;
-      if (postBeats > 1e-9) {
-        const postRests = decomposeRestsAtPosition(postBeats, restEndBeat, measureTs);
-        for (const d of postRests) {
-          newContent.push(createRest(d));
-        }
-      }
+      newContent.push(...restsSpanning(consumedEndBeat - restEndBeat, restEndBeat, measureTs));
 
       const startContentIdx = positions[targetIdx]!.index;
       const endContentIdx = positions[consumeEnd]!.index;
