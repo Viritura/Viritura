@@ -5,7 +5,7 @@
    - Inverted surface hierarchy: groups are flat bands, individual
      tracks are subtle rounded glass rows (matches Parts panel).
    - Single radius vocabulary: 10px for interior rows/controls,
-     999px for capsule toggles. Panel radius lives on .workspace-panel.
+     999px for capsule toggles. Panel radius lives on the Panel glass card.
    - Hairline accents (rgba 0.08/0.10 dark) instead of opaque bars.
    - Viridian accent everywhere, with section colors used only as a
      3px left stripe in the group header.
@@ -25,7 +25,7 @@
 }
 
 /* Scrollbar styling is shared via the global .viritura-scroll class
-   (see workspaceChrome.css) — apply both classes in JSX. */
+   (see @viritura/ui reset.css) — apply both classes in JSX. */
 .groupList {
   display: flex;
   flex: 1;

@@ -15,7 +15,7 @@ const NOTE_16TH = "\u{ECA9}";
 const NOTE_32ND = "\u{ECAB}";
 const ARTIC_MARCATO = "\u{E4AC}";
 
-// Match production: PaletteButton grids live directly on the workspace-panel
+// Match production: PaletteButton grids live directly on the Panel
 // glass card with no extra paper substrate. See apps/editor/src/components/
 // palette/paletteStyles.ts → wideGridStyle.
 const GRID_STYLE: CSSProperties = {

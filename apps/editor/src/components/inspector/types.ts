@@ -15,7 +15,7 @@ export interface InspectorSectionProps {
 // ═══════════════════════════════════════════
 // Shared inline styles used across sections
 //
-// Inspector lives inside a `.workspace-panel` glass surface (see
+// Inspector lives inside a Panel glass surface (see
 // `PublishView.module.css .panel`). Sections are therefore flat groups
 // separated by a single hairline divider with PublishView-style
 // uppercase mini-labels — NOT nested raised cards.
