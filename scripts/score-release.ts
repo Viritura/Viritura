@@ -11,8 +11,8 @@
  *        per package, default skip); --apply writes them into this checkout,
  *        --out saves the plan for the release workflow
  *   pnpm score-release next --run <n> [--apply] [--out plan.json]
- *        plan the engine prerelease `<next patch>-next.<n>` published on
- *        every engine change
+ *        plan an engine prerelease `<next patch>-next.<n>` for local use;
+ *        production workflows publish stable releases only
  */
 
 import { writeFileSync } from "node:fs";

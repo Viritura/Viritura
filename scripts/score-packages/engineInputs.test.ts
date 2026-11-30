@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import test from "node:test";
+import { engineInputsChanged } from "./engineInputs.ts";
+
+test("deploy releases compare engine inputs with the latest stable release", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "viritura-engine-release-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args: string[]): void => {
+    execFileSync("git", args, { cwd: root, stdio: "pipe" });
+  };
+  const commit = (path: string, text: string): void => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+    git("add", ".");
+    git("-c", "user.name=Release Test", "-c", "user.email=release@example.invalid", "commit", "-m", "fixture");
+  };
+  git("init");
+  commit("packages/score-engine/src/index.ts", "initial");
+  assert.equal(engineInputsChanged(root), true);
+  git("tag", "score-engine-v0.2.9");
+  assert.equal(engineInputsChanged(root), false);
+
+  commit("apps/editor/src/index.ts", "editor-only");
+  assert.equal(engineInputsChanged(root), false);
+  commit("packages/renderer/src/index.ts", "renderer change");
+  assert.equal(engineInputsChanged(root), true);
+  git("tag", "score-engine-v0.2.10");
+  assert.equal(engineInputsChanged(root), false);
+
+  commit("pnpm-lock.yaml", "dependency change");
+  assert.equal(engineInputsChanged(root), true);
+  git("tag", "score-engine-v0.2.11");
+  commit("engine/viritura-engine/src/lib.rs", "engraving change");
+  assert.equal(engineInputsChanged(root), true);
+
+  git("checkout", "score-engine-v0.2.10");
+  assert.throws(() => engineInputsChanged(root), /older or divergent deploy/);
+});
+
+test("invalid repository state fails explicitly instead of treating it as unchanged", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "viritura-engine-release-invalid-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.throws(() => engineInputsChanged(root), /git tag .* failed/);
+});

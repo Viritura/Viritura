@@ -2,7 +2,7 @@
  * Work out what a release run publishes. Stable releases bump the selected
  * packages from their latest npm release; the rest keep their npm version so
  * the viewers' caret ranges point at something installable. Engine
- * prereleases (`planPrerelease`) publish every engine change under the `next`
+ * prereleases (`planPrerelease`) can be planned locally under the `next`
  * dist-tag without touching stable versions.
  */
 
