@@ -138,7 +138,64 @@ fn system_cast_cost(width: f64, available: f64) -> f64 {
     SYSTEM_CAST_WEIGHT * badness * badness
 }
 
-fn page_content_height(
+/// One music-page boundary: the system starting the next music page and the
+/// physical page index of the music page it ends.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct PageBoundary {
+    pub(super) next_start: usize,
+    pub(super) physical_page: usize,
+    pub(super) blank_before: bool,
+}
+
+impl NaturalPartPlan {
+    /// Physical page index of each music page. A dedicated title page and
+    /// every intentional blank parity page occupy a physical page of their own.
+    pub(super) fn physical_page_indices(&self) -> Vec<usize> {
+        let mut physical = usize::from(self.title_page);
+        self.page_starts
+            .iter()
+            .enumerate()
+            .map(|(page, &start)| {
+                if page > 0 {
+                    physical += 1 + usize::from(self.blank_pages_before.contains(&start));
+                }
+                physical
+            })
+            .collect()
+    }
+
+    /// Every boundary between consecutive music pages, in page order.
+    pub(super) fn page_boundaries(&self) -> impl Iterator<Item = PageBoundary> + '_ {
+        let physical_pages = self.physical_page_indices();
+        self.page_starts
+            .iter()
+            .skip(1)
+            .zip(physical_pages)
+            .map(|(&next_start, physical_page)| PageBoundary {
+                next_start,
+                physical_page,
+                blank_before: self.blank_pages_before.contains(&next_start),
+            })
+    }
+
+    /// Visible-measure positions cast on the systems before `system`.
+    pub(super) fn visible_end(&self, system: usize) -> usize {
+        self.systems[..system].iter().map(Vec::len).sum()
+    }
+}
+
+/// Usable music height of a page; the opening page loses the title block
+/// unless the title occupies its own page.
+pub(super) fn page_capacity(page_start: usize, title_page: bool, geometry: &PageGeometry) -> f64 {
+    geometry.usable_height
+        - if page_start == 0 && !title_page {
+            geometry.title_height
+        } else {
+            0.0
+        }
+}
+
+pub(super) fn page_content_height(
     system_heights: &[f64],
     system_gaps: &[f64],
     start: usize,
@@ -191,15 +248,11 @@ fn pagination_turn_cost(
     config: &PageTurnConfig,
 ) -> f64 {
     let mut cost = 0.0;
-    let mut physical_page = usize::from(plan.title_page);
-    for page in 0..plan.page_starts.len().saturating_sub(1) {
-        let next_start = plan.page_starts[page + 1];
-        let has_blank = plan.blank_pages_before.contains(&next_start);
-        if !has_blank && is_physical_turn(physical_page % 2, plan.first_page_recto) {
-            let visible_end = plan.systems[..next_start]
-                .iter()
-                .map(Vec::len)
-                .sum::<usize>();
+    for boundary in plan.page_boundaries() {
+        if !boundary.blank_before
+            && is_physical_turn(boundary.physical_page % 2, plan.first_page_recto)
+        {
+            let visible_end = plan.visible_end(boundary.next_start);
             if let Some(boundary) =
                 boundary_after_visible_position(visible_indices, total_measures, visible_end)
             {
@@ -208,7 +261,6 @@ fn pagination_turn_cost(
                 }
             }
         }
-        physical_page += 1 + usize::from(has_blank);
     }
     cost
 }
@@ -293,12 +345,6 @@ fn run_joint_dp(
         MUSIC_PAGE_COUNT_WEIGHT
     };
     let initial_pages = usize::from(title_page);
-    let first_page_capacity = geometry.usable_height
-        - if title_page {
-            0.0
-        } else {
-            geometry.title_height
-        };
 
     let mut arena = Vec::<PathNode>::new();
     let mut layer = BTreeMap::<StateKey, StateValue>::new();
@@ -337,7 +383,7 @@ fn run_joint_dp(
             continue;
         }
         let height = extent.height();
-        if height > first_page_capacity && system_count > 1 {
+        if height > page_capacity(0, title_page, geometry) && system_count > 1 {
             continue;
         }
         offer(
@@ -400,11 +446,8 @@ fn run_joint_dp(
                 // Keep the next system on the current page when it fits.
                 let current_content =
                     state.content + heights.gap(state.last, extent) + extent.height();
-                let current_capacity = if state_key.page_start_system == 0 {
-                    first_page_capacity
-                } else {
-                    geometry.usable_height
-                };
+                let current_capacity =
+                    page_capacity(state_key.page_start_system, title_page, geometry);
                 if current_content <= current_capacity {
                     offer(
                         &mut next,
@@ -529,11 +572,7 @@ fn run_joint_dp(
             continue;
         }
         let final_content = state.content;
-        let final_capacity = if state_key.page_start_system == 0 {
-            first_page_capacity
-        } else {
-            geometry.usable_height
-        };
+        let final_capacity = page_capacity(state_key.page_start_system, title_page, geometry);
         if !page_fill_is_allowed(final_content, final_capacity, true, config) {
             continue;
         }

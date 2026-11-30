@@ -271,14 +271,23 @@ pub fn analyze_turn_windows(
     config: &PageTurnConfig,
 ) -> Vec<TurnWindow> {
     let profiles = part_profiles(global_measures, part_measures);
+    turn_windows_from_profiles(global_measures, &profiles, config)
+}
+
+/// Shared stage-1 tail: tempo-timed windows constrained by navigation jumps.
+fn turn_windows_from_profiles(
+    global_measures: &[GlobalMeasure],
+    profiles: &[MeasureProfile],
+    config: &PageTurnConfig,
+) -> Vec<TurnWindow> {
     let tempo = TempoMap::from_global(global_measures, config.default_bpm);
     let structural = structural_boundary_flags(global_measures);
     let mmr_breaks = multimeasure_rest_break_flags(global_measures);
-    let mut windows = compute_turn_windows(&profiles, &tempo, &structural, &mmr_breaks, config);
+    let mut windows = compute_turn_windows(profiles, &tempo, &structural, &mmr_breaks, config);
     navigation_timing::constrain_navigation_windows(
         &mut windows,
         global_measures,
-        &profiles,
+        profiles,
         &tempo,
         config,
     );
@@ -302,18 +311,7 @@ pub(crate) fn analyze_turn_windows_for_visible_blocks(
             profile.trailing_rest_beats = profile.total_beats;
         }
     }
-    let tempo = TempoMap::from_global(global_measures, config.default_bpm);
-    let structural = structural_boundary_flags(global_measures);
-    let mmr_breaks = multimeasure_rest_break_flags(global_measures);
-    let mut windows = compute_turn_windows(&profiles, &tempo, &structural, &mmr_breaks, config);
-    navigation_timing::constrain_navigation_windows(
-        &mut windows,
-        global_measures,
-        &profiles,
-        &tempo,
-        config,
-    );
-    windows
+    turn_windows_from_profiles(global_measures, &profiles, config)
 }
 
 #[cfg(test)]
