@@ -1,7 +1,7 @@
 /* WorkspaceShell — the absolute-positioned dock that hosts an activity:
    canvas underlay, floating glass panels on the left/right edges, and a
-   peek-on-hover status bar zone at the bottom. Extracted from
-   workspaceChrome.css (.workspace-bg, .workspace-status-zone). */
+   peek-on-hover status bar zone at the bottom. Originally extracted from
+   the editor's workspaceChrome.css. */
 
 .shell {
   /* Workspace mesh — single source of truth shared with the UI

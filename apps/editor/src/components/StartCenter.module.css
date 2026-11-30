@@ -75,14 +75,6 @@
   font-weight: var(--type-heading-weight);
 }
 
-.actionIcon {
-  color: currentColor;
-  flex-shrink: 0;
-  height: 18px;
-  margin-top: 1px;
-  width: 18px;
-}
-
 .actionTextStack {
   display: flex;
   flex-direction: column;
@@ -536,15 +528,6 @@
   font-weight: var(--type-heading-weight);
   letter-spacing: 0.05em;
   text-transform: uppercase;
-}
-
-.accountTitle {
-  color: var(--text);
-  font-size: var(--type-small-size);
-  font-weight: var(--type-heading-weight);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .accountMeta {

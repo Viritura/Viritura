@@ -24,15 +24,6 @@
   composes: toolbar;
 }
 
-.separator {
-  background: var(--separator-v);
-  border-radius: 1px;
-  flex-shrink: 0;
-  height: 22px;
-  margin: 0 2px;
-  width: 2px;
-}
-
 .group {
   align-items: center;
   display: flex;
