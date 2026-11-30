@@ -406,6 +406,35 @@ test("Rhapsody trusted note insertion uses bounded reconciliation", async ({ pag
   ).toBeLessThan(50);
 });
 
+async function switchToFirstPart(page: Page): Promise<void> {
+  await page.getByRole("button", { name: /^Select score or part:/ }).click();
+  const partsGroup = page.getByText("Parts", { exact: true }).locator("..");
+  await partsGroup.locator("button, [role=button], [role=option]").first().click();
+  await page.waitForFunction(
+    () =>
+      !document.body.innerText.includes("Preparing your score") &&
+      !document.body.innerText.includes("Switching score view"),
+    undefined,
+    { timeout: 120_000 },
+  );
+  await page.waitForTimeout(1_000);
+}
+
+test("Rhapsody part-view note insertion stays incremental", async ({ page }, testInfo) => {
+  const canvas = page.locator('canvas[tabindex="0"]');
+  await page.keyboard.press("Escape");
+  await switchToFirstPart(page);
+  await canvas.focus();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("N");
+  for (let iteration = 0; iteration < 4; iteration += 1) await performEdit(page, "A");
+  const samples: EditSample[] = [];
+  for (let iteration = 0; iteration < 16; iteration += 1) samples.push(await performEdit(page, "A"));
+  await attachResults(testInfo, "rhapsody-part-insertion", samples);
+  expect(samples.every((sample) => sample.trusted)).toBe(true);
+  expect(samples.every((sample) => sample.metrics?.patchFrame)).toBe(true);
+});
+
 test("Rhapsody trusted slur edits remain responsive", async ({ page }, testInfo) => {
   for (let iteration = 0; iteration < 4; iteration += 1) {
     await performEdit(page, "S");

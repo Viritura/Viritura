@@ -418,27 +418,19 @@ pub(super) fn layout_auto_flow_mnx_score(
         if config.emit_layout_debug
             || super::super::render_annotations::reserves_number_ink(&config.bar_numbers)
         {
-            let staff_count = flat_staves.len();
-            let mut global_view: Vec<Vec<&MeasureLayout>> = vec![Vec::new(); staff_count];
-            for sys in &precomp_layouts {
-                for (s, staff_measures) in sys.iter().enumerate() {
-                    if s < staff_count {
-                        global_view[s].extend(staff_measures.iter());
-                    }
-                }
-            }
-            Some(compute_staff_y_offsets_for_system(
-                &global_view,
+            Some(super::number_ink_memo::global_number_ink_placement(
+                &precomp_layouts,
                 flat_staves,
                 group_ranges,
+                dirty_region.as_ref(),
                 system_y_positions.first().copied().unwrap_or(margin_top),
                 justified_gaps[0],
                 intra_clearances[0],
                 sp,
                 staff_height,
                 config,
-                false,
                 score,
+                cache.as_deref_mut(),
             ))
         } else {
             Some(compute_chunked_global_offsets(
@@ -740,11 +732,12 @@ pub(super) fn layout_auto_flow_mnx_score(
     // re-store). A clean system reuses its entry (reconstructing absolute
     // offsets as `rel + sys_y_base`), skipping the protrusion scan; every other
     // system recomputes and overwrites its slot.
-    let prior_staff_y_rel: Vec<Vec<f64>> = cache
+    let prior_staff_y_rel: Vec<cache::RetainedStaffY> = cache
         .as_deref_mut()
         .map(|c| c.take_staff_y_rel())
         .unwrap_or_default();
-    let mut fresh_staff_y_rel: Vec<Vec<f64>> = vec![Vec::new(); system_count];
+    let mut fresh_staff_y_rel: Vec<cache::RetainedStaffY> =
+        vec![cache::RetainedStaffY::default(); system_count];
 
     // Clef-change measure set scoped to the SHOWN staves (not the whole score):
     // a start-of-measure clef change shifts the shared barline, but only the

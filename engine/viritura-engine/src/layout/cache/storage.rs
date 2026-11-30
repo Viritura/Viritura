@@ -15,6 +15,16 @@ mod mmr_plan;
 mod score_dependencies;
 mod staff_spanners;
 
+/// Per-system staff placement relative to the system base, retained so a
+/// clean system can skip the content-aware placement scan. Bar-number rows are
+/// carried with the offsets because reserving number ink makes them part of
+/// the same placement result.
+#[derive(Clone, Default)]
+pub(crate) struct RetainedStaffY {
+    pub(crate) offsets: Vec<f64>,
+    pub(crate) number_rows: Vec<crate::layout::render_annotations::BarNumberRowPositions>,
+}
+
 /// Cached natural width entry for a single measure.
 struct CachedWidth {
     content_hash: u64,
@@ -105,6 +115,19 @@ pub(crate) struct CachedResolvedStaff {
 pub(crate) struct HorizonStaffExtent {
     pub below: f64,
     pub above: f64,
+}
+
+/// One staff's retained bar-number ink probes for the stitched-horizon global
+/// staff placement, each keyed by the exact (bit-level) offset vector it was
+/// rendered against.
+#[derive(Clone, Default)]
+pub(crate) struct NumberInkStaffMemo {
+    pub(crate) bounds: Option<(Vec<u64>, Option<crate::render::BoundingBox>)>,
+    pub(crate) protrusion: Option<(Vec<u64>, f64)>,
+    pub(crate) rows: Option<(
+        Vec<u64>,
+        crate::layout::render_annotations::BarNumberRowPositions,
+    )>,
 }
 
 /// Measure-level layout cache.
@@ -298,7 +321,7 @@ pub struct LayoutCache {
     /// and the absolute offsets are reconstructed as `rel[i] + sys_y_base`.
     /// Rebuilt every pass (entries overwritten for recomputed systems, reused
     /// for skipped ones); trimmed to `system_count`.
-    cached_staff_y_rel: Vec<Vec<f64>>,
+    cached_staff_y_rel: Vec<RetainedStaffY>,
     /// Lever 1 (per-region skip): per-system `(justified_gap, intra_clearance)`
     /// from the prior pass, indexed by `sys_idx`. These two scalars are the only
     /// per-system justification inputs to a clean system's `system_render_hash`
@@ -317,6 +340,8 @@ pub struct LayoutCache {
     last_horizon_chunks_reused: bool,
     cached_horizon_staff_extents: Vec<HorizonStaffExtent>,
     last_horizon_staff_extents_reused: usize,
+    cached_horizon_number_ink: Vec<NumberInkStaffMemo>,
+    last_horizon_number_ink_hits: usize,
     cached_horizon_tie_maps: Vec<HashMap<String, bool>>,
     last_horizon_tie_maps_reused: usize,
     score_dependencies: score_dependencies::ScoreDependencySalts,
@@ -427,6 +452,8 @@ impl LayoutCache {
             last_horizon_chunks_reused: false,
             cached_horizon_staff_extents: Vec::new(),
             last_horizon_staff_extents_reused: 0,
+            cached_horizon_number_ink: Vec::new(),
+            last_horizon_number_ink_hits: 0,
             cached_horizon_tie_maps: Vec::new(),
             last_horizon_tie_maps_reused: 0,
             score_dependencies: Default::default(),
@@ -472,6 +499,8 @@ impl LayoutCache {
         self.last_horizon_chunks_reused = false;
         self.cached_horizon_staff_extents.clear();
         self.last_horizon_staff_extents_reused = 0;
+        self.cached_horizon_number_ink.clear();
+        self.last_horizon_number_ink_hits = 0;
         self.cached_horizon_tie_maps.clear();
         self.last_horizon_tie_maps_reused = 0;
         self.last_patch_fresh_systems = 0;
@@ -524,12 +553,12 @@ impl LayoutCache {
     /// Lever 1: take ownership of the cached per-system relative staff offsets
     /// (leaving an empty Vec), so the render loop can both read prior entries
     /// and rebuild a fresh vector to re-store via [`Self::set_staff_y_rel`].
-    pub(crate) fn take_staff_y_rel(&mut self) -> Vec<Vec<f64>> {
+    pub(crate) fn take_staff_y_rel(&mut self) -> Vec<RetainedStaffY> {
         std::mem::take(&mut self.cached_staff_y_rel)
     }
 
     /// Lever 1: store the per-system relative staff offsets for the next pass.
-    pub(crate) fn set_staff_y_rel(&mut self, rel: Vec<Vec<f64>>) {
+    pub(crate) fn set_staff_y_rel(&mut self, rel: Vec<RetainedStaffY>) {
         self.cached_staff_y_rel = rel;
     }
 
@@ -1112,6 +1141,19 @@ impl LayoutCache {
 
     pub fn last_horizon_staff_extents_reused(&self) -> usize {
         self.last_horizon_staff_extents_reused
+    }
+
+    pub(crate) fn take_horizon_number_ink(&mut self) -> Vec<NumberInkStaffMemo> {
+        std::mem::take(&mut self.cached_horizon_number_ink)
+    }
+
+    pub(crate) fn set_horizon_number_ink(&mut self, memo: Vec<NumberInkStaffMemo>, hits: usize) {
+        self.cached_horizon_number_ink = memo;
+        self.last_horizon_number_ink_hits = hits;
+    }
+
+    pub fn last_horizon_number_ink_hits(&self) -> usize {
+        self.last_horizon_number_ink_hits
     }
 
     pub(crate) fn take_horizon_tie_maps(&mut self) -> Vec<HashMap<String, bool>> {

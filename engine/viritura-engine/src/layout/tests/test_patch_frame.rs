@@ -821,12 +821,34 @@ fn lever1_clean_systems_skip_render_hash_byte_identical() {
     }
 }
 
+#[test]
+fn lever1_clean_systems_reuse_bar_number_rows_byte_identical() {
+    // Bar numbers that reserve ink join the staff placement result: clean
+    // systems reuse their cached number rows with the staff offsets, and the
+    // reconstruction must match a from-scratch layout for both above-staff and
+    // on-staff numbering.
+    for on_staff in [false, true] {
+        let mut config = LayoutConfig {
+            page_width: Some(816.0),
+            ..LayoutConfig::default()
+        };
+        config.bar_numbers.frequency = Some(crate::model::score::BarNumberFrequency::EveryBar);
+        config.bar_numbers.on_staff = Some(on_staff);
+        for name in ["system-layouts.mnx", "organ-layout.mnx"] {
+            lever1_skip_byte_identical_with(name, &config);
+        }
+    }
+}
+
 fn lever1_skip_byte_identical_for(fixture: &str) {
     let config = LayoutConfig {
         page_width: Some(816.0),
         ..LayoutConfig::default()
     };
+    lever1_skip_byte_identical_with(fixture, &config);
+}
 
+fn lever1_skip_byte_identical_with(fixture: &str, config: &LayoutConfig) {
     let path = fixture_path(fixture);
     let json = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("fixture {fixture} readable: {e}"));
@@ -838,7 +860,7 @@ fn lever1_skip_byte_identical_for(fixture: &str) {
     for si in 0..score.scores.len() {
         let mut probe = LayoutCache::new();
         probe.set_patch_frame_enabled(true);
-        let _ = layout_with_mnx_scores_cached(&score, &config, si, Some(&mut probe));
+        let _ = layout_with_mnx_scores_cached(&score, config, si, Some(&mut probe));
         if probe.take_pending_patch().is_some() {
             chosen = Some(si);
             break;
@@ -853,7 +875,7 @@ fn lever1_skip_byte_identical_for(fixture: &str) {
     // break-plan hash that the next pass's stability check compares against.
     let mut cache = LayoutCache::new();
     cache.set_patch_frame_enabled(true);
-    let _ = layout_with_mnx_scores_cached(&score, &config, score_index, Some(&mut cache));
+    let _ = layout_with_mnx_scores_cached(&score, config, score_index, Some(&mut cache));
     let seed_patch = cache
         .take_pending_patch()
         .expect("cold pass emits a (re-seed) patch");
@@ -864,7 +886,7 @@ fn lever1_skip_byte_identical_for(fixture: &str) {
     // layout. Warmed identically.
     let mut truth_cache = LayoutCache::new();
     let _truth_seed =
-        layout_with_mnx_scores_cached(&score, &config, score_index, Some(&mut truth_cache));
+        layout_with_mnx_scores_cached(&score, config, score_index, Some(&mut truth_cache));
 
     // Edit one note; capture its measure index so we can scope the dirty range.
     let Some(edited_mi) = bump_first_note_octave_measure(&mut score) else {
@@ -874,11 +896,11 @@ fn lever1_skip_byte_identical_for(fixture: &str) {
 
     // From-scratch ground truth of the EDITED score (still no dirty range).
     let truth_edit =
-        layout_with_mnx_scores_cached(&score, &config, score_index, Some(&mut truth_cache));
+        layout_with_mnx_scores_cached(&score, config, score_index, Some(&mut truth_cache));
 
     // Scoped edit pass: set the dirty range so the per-region skip engages.
     cache.set_pending_dirty_range(Some((edited_mi, edited_mi)));
-    let _ = layout_with_mnx_scores_cached(&score, &config, score_index, Some(&mut cache));
+    let _ = layout_with_mnx_scores_cached(&score, config, score_index, Some(&mut cache));
     let edit_patch = cache.take_pending_patch().expect("edit emits a patch");
 
     assert!(

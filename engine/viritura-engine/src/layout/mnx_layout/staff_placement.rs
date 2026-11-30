@@ -66,6 +66,39 @@ pub(super) fn compute_staff_y_offsets_for_system(
     squish_clamp: bool,
     score: &Score,
 ) -> StaffYPlacement {
+    compute_staff_y_offsets_memoized(
+        all_staff_layouts,
+        flat_staves,
+        group_ranges,
+        sys_y_base,
+        justified_gap,
+        min_clearance,
+        sp,
+        staff_height,
+        config,
+        squish_clamp,
+        score,
+        None,
+    )
+}
+
+/// [`compute_staff_y_offsets_for_system`] with retained bar-number ink probes.
+#[allow(clippy::too_many_arguments)] // placement boundary plus the optional probe memo
+#[allow(clippy::too_many_lines)] // one staff-pair placement loop; probes share its provisional offsets
+pub(super) fn compute_staff_y_offsets_memoized(
+    all_staff_layouts: &[Vec<&MeasureLayout>],
+    flat_staves: &[FlatStaff],
+    group_ranges: &[GroupRange],
+    sys_y_base: f64,
+    justified_gap: f64,
+    min_clearance: f64,
+    sp: f64,
+    staff_height: f64,
+    config: &LayoutConfig,
+    squish_clamp: bool,
+    score: &Score,
+    mut memo: Option<&mut super::number_ink_memo::NumberInkMemo>,
+) -> StaffYPlacement {
     let mut offsets = Vec::with_capacity(flat_staves.len());
     let mut y = sys_y_base;
     offsets.push(y);
@@ -124,14 +157,21 @@ pub(super) fn compute_staff_y_offsets_for_system(
                 })
             })
             .collect();
-        let number_row = super::system_ink::number_ink_bounds(
-            all_staff_layouts,
-            flat_staves,
-            &provisional,
-            score,
-            config,
+        let number_row = super::number_ink_memo::bounds(
+            memo.as_deref_mut(),
             staff_index - 1,
-            group_ranges,
+            &provisional,
+            || {
+                super::system_ink::number_ink_bounds(
+                    all_staff_layouts,
+                    flat_staves,
+                    &provisional,
+                    score,
+                    config,
+                    staff_index - 1,
+                    group_ranges,
+                )
+            },
         );
         if let Some(row) = &number_row {
             lowest_above = lowest_above.max(row.y + row.height);
@@ -180,14 +220,21 @@ pub(super) fn compute_staff_y_offsets_for_system(
                     &config.bar_numbers,
                 ))
         {
-            above_protrusion = above_protrusion.max(super::system_ink::staff_above_protrusion(
-                all_staff_layouts,
-                flat_staves,
-                &provisional,
-                score,
-                config,
+            above_protrusion = above_protrusion.max(super::number_ink_memo::protrusion(
+                memo.as_deref_mut(),
                 staff_index,
-                group_ranges,
+                &provisional,
+                || {
+                    super::system_ink::staff_above_protrusion(
+                        all_staff_layouts,
+                        flat_staves,
+                        &provisional,
+                        score,
+                        config,
+                        staff_index,
+                        group_ranges,
+                    )
+                },
             ));
         }
         let content_y = lowest_above + above_protrusion + min_clearance;
@@ -220,15 +267,17 @@ pub(super) fn compute_staff_y_offsets_for_system(
     {
         (0..flat_staves.len())
             .map(|staff| {
-                super::system_ink::number_row_positions(
-                    all_staff_layouts,
-                    flat_staves,
-                    &offsets,
-                    score,
-                    config,
-                    staff,
-                    group_ranges,
-                )
+                super::number_ink_memo::rows(memo.as_deref_mut(), staff, &offsets, || {
+                    super::system_ink::number_row_positions(
+                        all_staff_layouts,
+                        flat_staves,
+                        &offsets,
+                        score,
+                        config,
+                        staff,
+                        group_ranges,
+                    )
+                })
             })
             .collect()
     } else {

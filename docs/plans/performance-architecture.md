@@ -186,6 +186,30 @@ with ink confirmed in each notehead's canvas pixels. They remained after that
 callback completed and after switching back to the full score. This was a
 headless correctness check, not a performance measurement.
 
+#### Bar-number ink and cache-salt follow-up
+
+YOASOBI reserves bar-number ink, which exposed three per-edit full passes:
+
+- Clean-system staff-Y reuse was disabled whenever bar-number ink was
+  reserved. Retained staff-Y now carries the number rows, relative to the
+  system base.
+- The instrument-change state salt serialized every measure, so each edit
+  invalidated all resolve and render caches. It now hashes only the resolved
+  reminder anchors. The timeline salt hashes extensions through
+  `serde_json::Value`, because the `HashMap` of instrument definitions
+  iterates in a different order per parse.
+- The editor's default continuous view (stitched horizon chunks) computes
+  one global staff placement. With bar-number ink it rendered every staff's
+  whole-score ink up to three times per staff pair, each probe cloning every
+  staff's layouts. Probes now clone only their own staff and are retained per
+  staff, keyed by the exact offset vector, while the staff's part is outside
+  the dirty region (`mnx_layout/number_ink_memo.rs`).
+
+Native YOASOBI horizon probe (`PROBE_HORIZON=1`): p50 about 7 s down to
+about 450 ms; outliers of 2 to 3 s are edits that change vertical spacing and
+re-render every chunk. Production browser, full score: worker time per pitch
+edit about 2.7 to 4.1 s down to about 400 ms. Part view: about 80 ms.
+
 ### MNX v46 authored-system regression verification
 
 The current Beethoven fixture has 26 measures and 23 parts. Its authored

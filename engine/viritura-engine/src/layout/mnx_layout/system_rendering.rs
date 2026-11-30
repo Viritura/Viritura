@@ -33,8 +33,8 @@ pub(super) struct SystemRenderContext<'a> {
     pub intra_clearances: &'a [f64],
     pub all_staff_resolved: &'a [ResolvedStaffSnapshot],
     pub chunked_global_offsets: Option<&'a StaffYPlacement>,
-    pub prior_staff_y_rel: &'a [Vec<f64>],
-    pub fresh_staff_y_rel: &'a mut [Vec<f64>],
+    pub prior_staff_y_rel: &'a [cache::RetainedStaffY],
+    pub fresh_staff_y_rel: &'a mut [cache::RetainedStaffY],
     pub dbg_bottom_staff_y: &'a mut Vec<f64>,
     pub dbg_staff_pairs: &'a mut Vec<Vec<crate::render::StaffPairDebug>>,
     pub global_slur_events: &'a mut Vec<super::super::slurs::GlobalSlurEvent>,
@@ -216,22 +216,29 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
             (*global).clone()
         } else if let Some(rel) = prior_sys_idx
             .and_then(|index| prior_staff_y_rel.get(index))
-            .filter(|_| {
-                skippable
-                    && !super::super::render_annotations::reserves_number_ink(&config.bar_numbers)
-            })
-            .filter(|rel| rel.len() == flat_staves.len())
+            .filter(|_| skippable)
+            .filter(|rel| rel.offsets.len() == flat_staves.len())
         {
             // Lever 1: clean system — its protrusions and justification are
-            // unchanged, so its relative staff offsets are byte-identical to
-            // last pass. Reconstruct the absolute offsets without re-running the
-            // O(staves × measures) protrusion scan. `pair_debug` is empty here,
-            // which is sound because retention (hence this skip) is disabled
-            // whenever `emit_layout_debug` is on.
+            // unchanged, so its relative staff offsets and bar-number rows are
+            // byte-identical to last pass. Reconstruct the absolute positions
+            // without re-running the protrusion and number-ink scans.
+            // `pair_debug` is empty here, which is sound because retention
+            // (hence this skip) is disabled whenever `emit_layout_debug` is on.
+            let shift = |y: Option<f64>| y.map(|y| y + sys_y_base);
             StaffYPlacement {
-                offsets: rel.iter().map(|r| r + sys_y_base).collect(),
+                offsets: rel.offsets.iter().map(|r| r + sys_y_base).collect(),
                 pair_debug: Vec::new(),
-                number_staff_y: Vec::new(),
+                number_staff_y: rel
+                    .number_rows
+                    .iter()
+                    .map(
+                        |rows| super::super::render_annotations::BarNumberRowPositions {
+                            above: shift(rows.above),
+                            below: shift(rows.below),
+                        },
+                    )
+                    .collect(),
             }
         } else {
             let staff_view: Vec<Vec<&MeasureLayout>> = all_staff_layouts
@@ -261,10 +268,11 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
         let shared_staff_offsets_stable = !chunked
             || reusable_prior_sys_idx
                 .and_then(|index| prior_staff_y_rel.get(index))
-                .filter(|prior| prior.len() == staff_y_offsets.len())
+                .filter(|prior| prior.offsets.len() == staff_y_offsets.len())
                 .is_some_and(|prior| {
                     let base = staff_y_offsets.first().copied().unwrap_or(0.0);
                     prior
+                        .offsets
                         .iter()
                         .zip(&staff_y_offsets)
                         .all(|(old, current)| old.to_bits() == (current - base).to_bits())
@@ -275,7 +283,19 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
         // prove that reusing its prior hash will not retain stale staff rows.
         if !staff_y_offsets.is_empty() {
             if let Some(slot) = fresh_staff_y_rel.get_mut(sys_idx) {
-                *slot = staff_y_offsets.iter().map(|y| y - sys_y_base).collect();
+                let shift = |y: Option<f64>| y.map(|y| y - sys_y_base);
+                *slot = cache::RetainedStaffY {
+                    offsets: staff_y_offsets.iter().map(|y| y - sys_y_base).collect(),
+                    number_rows: number_staff_y
+                        .iter()
+                        .map(
+                            |rows| super::super::render_annotations::BarNumberRowPositions {
+                                above: shift(rows.above),
+                                below: shift(rows.below),
+                            },
+                        )
+                        .collect(),
+                };
             }
         }
 

@@ -152,14 +152,38 @@ fn perf_split_rhapsody_scoped() {
         .and_then(|p| p.parent())
         .expect("workspace root resolvable")
         .join("packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
-    let json = std::fs::read_to_string(&path).expect("Rhapsody fixture readable");
+    let path = std::env::var("PROBE_FILE").map_or(path, std::path::PathBuf::from);
+    let json = std::fs::read_to_string(&path).expect("probe score readable");
 
-    let mut score = parse_mnx(&json).expect("Rhapsody parses");
+    let mut score = parse_mnx(&json).expect("probe score parses");
     crate::reconcile::reconcile_score(&mut score);
 
-    let config = LayoutConfig {
-        page_width: Some(816.0),
-        ..LayoutConfig::default()
+    // PROBE_HORIZON mirrors the editor's default continuous view (stitched
+    // horizon chunks of 3000 px); PROBE_BROWSER mirrors the paged view
+    // (A4, 1.25 mm spatium, 15 mm margins at 12 px/mm).
+    let config = if std::env::var("PROBE_HORIZON").is_ok() {
+        LayoutConfig {
+            sp: 15.0,
+            page_width: None,
+            horizon_chunk_width: Some(3000.0),
+            ..LayoutConfig::default()
+        }
+    } else if std::env::var("PROBE_BROWSER").is_ok() {
+        LayoutConfig {
+            sp: 15.0,
+            page_width: Some(2520.0),
+            page_height: 297.0 / 1.25,
+            page_margin_top: 12.0,
+            page_margin_bottom: 12.0,
+            page_margin_left: 12.0,
+            page_margin_right: 12.0,
+            ..LayoutConfig::default()
+        }
+    } else {
+        LayoutConfig {
+            page_width: Some(816.0),
+            ..LayoutConfig::default()
+        }
     };
 
     // Mirror the live WASM engine: scoped resolve + precompute, B-full
@@ -204,9 +228,25 @@ fn perf_split_rhapsody_scoped() {
         cache.set_pending_dirty_region(Some(
             crate::layout::cache::DirtyRegion::local_part_measures(mi, mi, affected_parts),
         ));
+        let timing = std::env::var("PROBE_TIMING").is_ok();
+        crate::timing::set_enabled(timing);
         let t = Instant::now();
         let dl = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
         layout_ms.push(t.elapsed().as_secs_f64() * 1000.0);
+        if timing {
+            let mut splits = crate::timing::take_collected_splits();
+            splits.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+            splits.truncate(12);
+            eprintln!(
+                "m{mi} {:.0} ms (number-ink hits {}): {:?}",
+                layout_ms.last().unwrap(),
+                cache.last_horizon_number_ink_hits(),
+                splits
+                    .iter()
+                    .map(|(l, ms)| format!("{}={ms:.0}", l.trim()))
+                    .collect::<Vec<_>>()
+            );
+        }
         spans.push((cache.last_resolved_span(), cache.last_resolved_full_span()));
         width_spans.push((cache.last_width_span(), cache.last_width_full_span()));
         sampled_measures.push(mi);
@@ -241,4 +281,135 @@ fn perf_split_rhapsody_scoped() {
         avg_full,
         100.0 * avg_span / avg_full
     );
+}
+
+/// Part-score variant of [`perf_split_rhapsody_scoped`]: warm the full score,
+/// switch the retained cache to a single-part score definition (as a view
+/// switch does), then edit only that part. Run with:
+///   cargo test --release -p viritura-engine --lib perf_split_rhapsody_part_score \
+///     -- --ignored --nocapture
+#[test]
+#[ignore = "manual perf probe; run with --ignored --nocapture"]
+fn perf_split_rhapsody_part_score() {
+    use crate::layout::cache::{DirtyRegion, RangeScope};
+    use crate::model::LayoutContent;
+
+    fn sources(content: &[LayoutContent], out: &mut Vec<String>) {
+        for node in content {
+            match node {
+                LayoutContent::Group(group) => sources(&group.content, out),
+                LayoutContent::Staff(staff) => {
+                    out.extend(staff.sources.iter().map(|s| s.part.clone()))
+                }
+            }
+        }
+    }
+
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(|p| p.parent())
+        .expect("workspace root resolvable")
+        .join("packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
+    let path = std::env::var("PROBE_FILE").map_or(path, std::path::PathBuf::from);
+    let json = std::fs::read_to_string(&path).expect("probe score readable");
+    let mut score = parse_mnx(&json).expect("probe score parses");
+    reconcile_score(&mut score);
+    let wanted_part = std::env::var("PROBE_PART").ok().map(|p| p.to_lowercase());
+
+    let wanted: Option<usize> = std::env::var("PROBE_SCORE")
+        .ok()
+        .and_then(|v| v.parse().ok());
+    let (score_index, part_index) = (1..score.scores.len())
+        .filter(|&si| wanted.is_none_or(|w| w == si))
+        .find_map(|si| {
+            let layout_id = score.scores[si].layout.as_deref()?;
+            let layout = score.layouts.iter().find(|l| l.id == layout_id)?;
+            let mut parts = Vec::new();
+            sources(&layout.content, &mut parts);
+            parts.dedup();
+            (parts.len() == 1)
+                .then(|| {
+                    score
+                        .parts
+                        .iter()
+                        .position(|p| p.id.as_deref() == Some(parts[0].as_str()))
+                })
+                .flatten()
+                .filter(|&pi| {
+                    wanted_part
+                        .as_ref()
+                        .is_none_or(|w| score.parts[pi].name.to_lowercase().contains(w.as_str()))
+                })
+                .map(|pi| (si, pi))
+        })
+        .expect("Rhapsody has a single-part score definition");
+    eprintln!("score index {score_index} -> part {part_index}");
+
+    let config = LayoutConfig {
+        page_width: Some(816.0),
+        ..LayoutConfig::default()
+    };
+    let mut cache = LayoutCache::new();
+    cache.set_range_scope(RangeScope {
+        scoped_resolve: true,
+        scoped_precompute: true,
+        ..Default::default()
+    });
+    cache.set_system_layout_reuse_enabled(true);
+    cache.set_patch_frame_enabled(true);
+    let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let _ = cache.take_pending_patch();
+    let t = Instant::now();
+    let _ = layout_with_mnx_scores_cached(&score, &config, score_index, Some(&mut cache));
+    eprintln!("view switch: {:.1} ms", t.elapsed().as_secs_f64() * 1000.0);
+    let _ = cache.take_pending_patch();
+
+    let candidates: Vec<usize> = pitched_measure_indices(&score)
+        .into_iter()
+        .filter(|&mi| {
+            score.parts[part_index].measures.get(mi).is_some_and(|m| {
+                m.sequences.iter().any(|seq| {
+                    seq.content.iter().any(|item| {
+                        matches!(item, SequenceContent::Event(ev) if ev.notes.as_ref().is_some_and(|n| !n.is_empty()))
+                    })
+                })
+            })
+        })
+        .collect();
+    const ITERS: usize = 12;
+    assert!(candidates.len() >= ITERS);
+    for i in 0..ITERS {
+        let mi = candidates[i * (candidates.len() - 1) / (ITERS - 1)];
+        let measure = &mut score.parts[part_index].measures[mi];
+        let note = measure
+            .sequences
+            .iter_mut()
+            .flat_map(|seq| seq.content.iter_mut())
+            .find_map(|item| match item {
+                SequenceContent::Event(ev) => ev.notes.as_mut().and_then(|n| n.first_mut()),
+                _ => None,
+            })
+            .expect("pitched event");
+        note.pitch.octave += if i % 2 == 0 { 1 } else { -1 };
+        reconcile_score(&mut score);
+        let mut affected = vec![false; score.parts.len()];
+        affected[part_index] = true;
+        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(mi, mi, affected)));
+        let t = Instant::now();
+        let dl = layout_with_mnx_scores_cached(&score, &config, score_index, Some(&mut cache));
+        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        let patch = cache.take_pending_patch().is_some();
+        eprintln!(
+            "edit m{mi}: {ms:.1} ms patch={patch} fresh={} reused={} resolved={}/{} width={}/{} hits={} misses={}",
+            cache.last_patch_fresh_systems(),
+            cache.last_patch_reused_systems(),
+            cache.last_resolved_span(),
+            cache.last_resolved_full_span(),
+            cache.last_width_span(),
+            cache.last_width_full_span(),
+            cache.last_hits(),
+            cache.last_misses(),
+        );
+        std::hint::black_box(&dl);
+    }
 }

@@ -139,7 +139,7 @@ fn authored_measure_retention_preserves_cold_rendering_and_content_edits() {
                         _ => None,
                     })
                     .expect("fixture has a pitched event");
-                note.pitch.octave += 1;
+                note.pitch.octave -= 3;
                 let edited_cold = layout_with_mnx_scores_cached(&score, &config, score_index, None);
                 let edited_warm =
                     layout_with_mnx_scores_cached(&score, &config, score_index, Some(&mut cache));
@@ -832,6 +832,91 @@ fn stitched_horizon_width_edit_keeps_stable_chunk_suffix() {
     );
 }
 
+/// Reserving bar-number ink makes stitched-horizon staff placement render each
+/// staff's galley ink; those probes are retained for parts outside the dirty
+/// region and must still match a cold layout bit-for-bit.
+#[test]
+fn stitched_horizon_bar_number_ink_reuse_is_byte_identical() {
+    use crate::layout::cache::{DirtyRegion, RangeScope};
+    use crate::model::score::BarNumberFrequency;
+    use crate::model::SequenceContent;
+    use crate::reconcile::reconcile_score_range;
+
+    fn edit_last_part(score: &mut crate::model::Score) -> Option<(usize, usize)> {
+        let part_index = score.parts.len().checked_sub(1)?;
+        for (measure_index, measure) in score.parts[part_index].measures.iter_mut().enumerate() {
+            let note = measure
+                .sequences
+                .iter_mut()
+                .flat_map(|sequence| sequence.content.iter_mut())
+                .find_map(|item| match item {
+                    SequenceContent::Event(event) => {
+                        event.notes.as_mut().and_then(|notes| notes.first_mut())
+                    }
+                    _ => None,
+                });
+            if let Some(note) = note {
+                note.pitch.octave -= 3;
+                return Some((part_index, measure_index));
+            }
+        }
+        None
+    }
+
+    let mut total_hits = 0;
+    for on_staff in [false, true] {
+        let mut config = LayoutConfig {
+            page_width: None,
+            horizon_chunk_width: Some(400.0),
+            ..LayoutConfig::default()
+        };
+        config.bar_numbers.frequency = Some(BarNumberFrequency::EveryBar);
+        config.bar_numbers.on_staff = Some(on_staff);
+        for name in [
+            "system-layouts.mnx",
+            "organ-layout.mnx",
+            "condensing-test.mnx",
+        ] {
+            let json = std::fs::read_to_string(fixture_path(name)).expect("fixture readable");
+            let mut score = parse_mnx(&json).expect("fixture parses");
+            reconcile_score(&mut score);
+            if score.parts.len() < 2 {
+                continue;
+            }
+            let mut cache = LayoutCache::new();
+            cache.set_range_scope(RangeScope {
+                scoped_resolve: true,
+                scoped_precompute: true,
+                ..Default::default()
+            });
+            let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let Some((part_index, measure_index)) = edit_last_part(&mut score) else {
+                continue;
+            };
+            reconcile_score_range(&mut score, measure_index, measure_index);
+            let mut affected_parts = vec![false; score.parts.len()];
+            affected_parts[part_index] = true;
+            cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                measure_index,
+                measure_index,
+                affected_parts,
+            )));
+            let warm = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            total_hits += cache.last_horizon_number_ink_hits();
+            let cold = layout_with_mnx_scores_cached(&score, &config, 0, None);
+            assert_same(
+                &format!("{name} on_staff={on_staff} bar-number ink reuse vs cold"),
+                &canonical_merge(&warm),
+                &canonical_merge(&cold),
+            );
+        }
+    }
+    assert!(
+        total_hits > 0,
+        "bar-number ink probes were never reused; the oracle is vacuous"
+    );
+}
+
 #[test]
 fn system_membership_reconverges_across_shifted_ordinals() {
     use crate::layout::cache::LayoutCache;
@@ -882,7 +967,7 @@ fn edit_then_warm_reuse_is_byte_identical() {
                         if let SequenceContent::Event(ev) = item {
                             if let Some(notes) = ev.notes.as_mut() {
                                 if let Some(note) = notes.first_mut() {
-                                    note.pitch.octave += 1;
+                                    note.pitch.octave -= 3;
                                     return Some((part_index, mi));
                                 }
                             }

@@ -16,6 +16,7 @@ mod horizon_spanners;
 mod measure_ink_profile;
 mod measure_widths;
 mod mmr_grouping;
+mod number_ink_memo;
 mod page_turn_planning;
 mod render_hashing;
 mod render_setup;
