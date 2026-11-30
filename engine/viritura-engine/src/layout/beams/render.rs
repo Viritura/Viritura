@@ -816,16 +816,7 @@ pub(crate) fn render_beams(
 
         // Compute stem X and notehead reference Y (stem-side) for each event
         // Using SMuFL stemUpSE/stemDownNW anchor points from Bravura metadata.
-        let stem_anchors: Vec<_> = beam_events
-            .iter()
-            .map(|el| {
-                crate::layout::render_events::event_stem_anchors(
-                    el,
-                    stem_up,
-                    ml.resolved.kit.as_ref(),
-                )
-            })
-            .collect();
+        let stem_anchors = super::drawing::beam_stem_anchors(&beam_events, stem_up, ml);
         let note_info = super::drawing::beam_stem_attachments(
             &beam_events,
             &stem_anchors,
@@ -901,14 +892,11 @@ pub(crate) fn render_beams(
         );
 
         // Tag all commands produced by this beam group with a structured element ID
-        let cmd_end = dl.commands.len();
-        if cmd_end > cmd_start {
-            let eid = element_id::beam(ml.part_index, ml.resolved.index, beam_idx);
-            super::drawing::tag_beam_commands(dl, cmd_start, &eid, false);
-            dl.push_selection_group(
-                eid,
-                super::beam_member_element_ids(std::slice::from_ref(ml), &beam.events),
-            );
-        }
+        super::drawing::tag_beam_group(
+            dl,
+            cmd_start,
+            element_id::beam(ml.part_index, ml.resolved.index, beam_idx),
+            || super::beam_member_element_ids(std::slice::from_ref(ml), &beam.events),
+        );
     }
 }

@@ -17,24 +17,78 @@ pub(super) fn tag_beam_commands(dl: &mut DisplayList, start: usize, id: &str, pr
     }
 }
 
+/// Tag a finished beam group's commands and register its selection group.
+pub(super) fn tag_beam_group(
+    dl: &mut DisplayList,
+    start: usize,
+    id: String,
+    members: impl FnOnce() -> Vec<String>,
+) {
+    if dl.commands.len() > start {
+        tag_beam_commands(dl, start, &id, false);
+        dl.push_selection_group(id, members());
+    }
+}
+
+pub(super) fn beam_stem_anchors(
+    events: &[&EventLayout],
+    stem_up: bool,
+    ml: &MeasureLayout,
+) -> Vec<smufl::StemAnchors> {
+    events
+        .iter()
+        .map(|event| {
+            super::super::render_events::event_stem_anchors(
+                event,
+                stem_up,
+                ml.resolved.kit.as_ref(),
+            )
+        })
+        .collect()
+}
+
 pub(super) struct BeamSegmentGeometry {
     pub(super) first: (f64, f64),
     pub(super) slope: f64,
-    pub(super) level_offset: f64,
-    pub(super) draw_offset: f64,
+    pub(super) stem_up: bool,
     pub(super) thickness: f64,
+    pub(super) gap: f64,
     pub(super) stem_half_width: f64,
     pub(super) hook_length: f64,
 }
 
 impl BeamSegmentGeometry {
-    pub(super) fn draw(
+    /// Draw one segment at `level`, letting an authored hook direction on the
+    /// hooked event override the inferred one.
+    pub(super) fn draw_level_segment<'a>(
         &self,
         dl: &mut DisplayList,
+        level: u32,
+        segment: BeamSegment,
+        stem_tips: &[(f64, f64)],
+        explicit_hooks: &ExplicitHookDirections,
+        event_id: impl Fn(usize) -> Option<&'a str>,
+    ) {
+        let hook_direction = match &segment {
+            BeamSegment::Hook { index, .. } => {
+                explicit_hook_direction(explicit_hooks, event_id(*index).unwrap_or(""), level + 1)
+            }
+            BeamSegment::Full { .. } => None,
+        };
+        self.draw(dl, level, segment, stem_tips, hook_direction);
+    }
+
+    fn draw(
+        &self,
+        dl: &mut DisplayList,
+        level: u32,
         segment: BeamSegment,
         stem_tips: &[(f64, f64)],
         hook_direction: Option<bool>,
     ) {
+        let direction = if self.stem_up { 1.0 } else { -1.0 };
+        let level_offset = direction * f64::from(level) * (self.thickness + self.gap);
+        let draw_offset = if self.stem_up { 0.0 } else { -self.thickness };
         let (x1, x2) = match segment {
             BeamSegment::Full { start, end } => (
                 stem_tips[start].0 - self.stem_half_width,
@@ -49,15 +103,9 @@ impl BeamSegmentGeometry {
                 }
             }
         };
-        let y1 = self.first.1 + self.slope * (x1 - self.first.0) + self.level_offset;
-        let y2 = self.first.1 + self.slope * (x2 - self.first.0) + self.level_offset;
-        dl.beam_angled(
-            x1,
-            y1 + self.draw_offset,
-            x2,
-            y2 + self.draw_offset,
-            self.thickness,
-        );
+        let y1 = self.first.1 + self.slope * (x1 - self.first.0) + level_offset;
+        let y2 = self.first.1 + self.slope * (x2 - self.first.0) + level_offset;
+        dl.beam_angled(x1, y1 + draw_offset, x2, y2 + draw_offset, self.thickness);
     }
 }
 
@@ -270,9 +318,16 @@ pub(super) fn draw_beam_levels(
     sp: f64,
     config: &LayoutConfig,
 ) {
+    let geometry = BeamSegmentGeometry {
+        first,
+        slope,
+        stem_up,
+        thickness: beam_thickness,
+        gap: beam_gap,
+        stem_half_width: config.stem_width * sp * 0.5,
+        hook_length: 0.875 * sp,
+    };
     for level in 0..max_beam_level {
-        let level_offset =
-            if stem_up { 1.0 } else { -1.0 } * level as f64 * (beam_thickness + beam_gap);
         let mut segments = find_beam_sub_groups(beam_events, level + 1);
         if level > 0 {
             let group_index = (level - 1) as usize;
@@ -287,25 +342,10 @@ pub(super) fn draw_beam_levels(
                 segments = split_segments_at_breaks(segments, tuplet_boundary_breaks);
             }
         }
-        let geometry = BeamSegmentGeometry {
-            first,
-            slope,
-            level_offset,
-            draw_offset: if stem_up { 0.0 } else { -beam_thickness },
-            thickness: beam_thickness,
-            stem_half_width: config.stem_width * sp * 0.5,
-            hook_length: 0.875 * sp,
-        };
         for segment in segments {
-            let hook_direction = match &segment {
-                BeamSegment::Hook { index, .. } => explicit_hook_direction(
-                    explicit_hooks,
-                    beam_events[*index].id.as_deref().unwrap_or(""),
-                    level + 1,
-                ),
-                BeamSegment::Full { .. } => None,
-            };
-            geometry.draw(dl, segment, stem_tips, hook_direction);
+            geometry.draw_level_segment(dl, level, segment, stem_tips, explicit_hooks, |index| {
+                beam_events[index].id.as_deref()
+            });
         }
     }
 }

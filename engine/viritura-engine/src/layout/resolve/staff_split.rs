@@ -16,10 +16,8 @@ fn automatic_dynamic_staff(pm: &PartMeasure, group: &DynamicGroup, staff_count: 
             .iter()
             .find(|sequence| sequence.voice.as_deref() == Some(voice))
             .or_else(|| {
-                voice
-                    .strip_prefix('v')
-                    .and_then(|number| number.parse::<usize>().ok())
-                    .and_then(|number| number.checked_sub(1))
+                group
+                    .positional_voice_index()
                     .and_then(|index| pm.sequences.get(index))
             });
         if let Some(sequence) = sequence {
