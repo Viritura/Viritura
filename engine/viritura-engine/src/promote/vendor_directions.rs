@@ -226,18 +226,18 @@ pub(crate) fn promote_positioned_text(
         .text
         .0
         .into_iter()
-        .map(|item| {
-            if let Some(run) = item.subtype_0 {
+        .map(|item| match item {
+            raw::FormattedTextItem::Text(run) => {
                 let style = positioned_text_style(run.x.as_ref(), "style")?;
-                return Ok(ModelTextContentChunk::Text(ModelTextRun {
+                Ok(ModelTextContentChunk::Text(ModelTextRun {
                     text: run.text.to_string(),
                     style,
-                }));
+                }))
             }
-            if let Some(run) = item.subtype_1 {
+            raw::FormattedTextItem::Smufl(run) => {
                 let style = positioned_text_style(run.x.as_ref(), "style")?;
                 let smufl_style = positioned_text_style(run.x.as_ref(), "smuflStyle")?;
-                return Ok(ModelTextContentChunk::Glyph(ModelGlyphRun {
+                Ok(ModelTextContentChunk::Glyph(ModelGlyphRun {
                     glyphs: run
                         .glyphs
                         .into_iter()
@@ -245,11 +245,8 @@ pub(crate) fn promote_positioned_text(
                         .collect(),
                     style,
                     smufl_style,
-                }));
+                }))
             }
-            Err(PromoteError::UnsupportedTextContent(
-                "formatted text chunk has no text or SMuFL variant".into(),
-            ))
         })
         .collect::<Result<Vec<_>, PromoteError>>()?;
     let extensions = positioned_text_extensions(r.x.as_ref());

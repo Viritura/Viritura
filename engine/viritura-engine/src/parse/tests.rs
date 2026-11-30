@@ -3,6 +3,100 @@
 use super::*;
 
 #[test]
+fn formatted_text_chunks_round_trip_and_reject_invalid_types() {
+    let chunks = [
+        serde_json::json!({"id": "plain", "text": "dolce"}),
+        serde_json::json!({"type": "text", "text": "and"}),
+        serde_json::json!({
+            "_c": "turn", "id": "glyph", "type": "smufl",
+            "glyphs": ["ornamentTurn"], "_x": {"viritura": {"style": {"size": 1.5}}}
+        }),
+    ];
+    for chunk in chunks {
+        let parsed: crate::raw::FormattedTextItem =
+            serde_json::from_value(chunk.clone()).expect("valid formatted text chunk");
+        assert_eq!(serde_json::to_value(parsed).unwrap(), chunk);
+    }
+
+    for invalid in [
+        serde_json::json!({"glyphs": ["ornamentTurn"]}),
+        serde_json::json!({"type": "smufl"}),
+        serde_json::json!({"type": "text", "glyphs": ["ornamentTurn"]}),
+        serde_json::json!({"type": "unknown", "text": "hello"}),
+        serde_json::json!({"type": null, "text": "hello"}),
+    ] {
+        assert!(
+            serde_json::from_value::<crate::raw::FormattedTextItem>(invalid.clone()).is_err(),
+            "invalid formatted text chunk was accepted: {invalid}"
+        );
+    }
+}
+
+#[test]
+fn formatted_text_chunks_promote_in_strict_and_lenient_parsing() {
+    use crate::model::text::TextContentChunk;
+
+    let document = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [{}]},
+        "parts": [{"measures": [{
+            "sequences": [],
+            "text": [{
+                "id": "direction", "placement": "above", "voice": "s1layer1",
+                "text": [
+                    {"id": "plain", "text": "play "},
+                    {"type": "smufl", "id": "glyph", "glyphs": ["ornamentTurn"]},
+                    {"type": "text", "text": " now"}
+                ]
+            }]
+        }]}]
+    });
+
+    let mut styled_document = document.clone();
+    styled_document["parts"][0]["measures"][0]["text"][0]["text"][1]["_x"] = serde_json::json!({"viritura": {
+        "style": {"size": 1.5}, "smuflStyle": {"font": "serif"}
+    }});
+    for (score, styled) in [
+        (
+            parse_mnx(&styled_document.to_string()).expect("lenient parse"),
+            true,
+        ),
+        (
+            parse_mnx_strict_value(&document).expect("strict parse"),
+            false,
+        ),
+    ] {
+        let expression = &score.parts[0].measures[0].expressions.as_ref().unwrap()[0];
+        assert_eq!(expression.id.as_deref(), Some("direction"));
+        assert_eq!(expression.voice.as_deref(), Some("s1layer1"));
+        let [TextContentChunk::Text(first), TextContentChunk::Glyph(glyph), TextContentChunk::Text(last)] =
+            expression.text.chunks()
+        else {
+            panic!("expected text, glyph, and text chunks");
+        };
+        assert_eq!(first.text, "play ");
+        assert_eq!(glyph.glyphs, ["ornamentTurn"]);
+        if styled {
+            assert_eq!(glyph.style.as_ref().unwrap().size, Some(1.5));
+            assert_eq!(
+                glyph.smufl_style.as_ref().unwrap().font.as_deref(),
+                Some("serif")
+            );
+        } else {
+            assert!(glyph.style.is_none());
+            assert!(glyph.smufl_style.is_none());
+        }
+        assert_eq!(last.text, " now");
+    }
+    let measure = crate::promote::promote_part_measure_json(&document["parts"][0]["measures"][0])
+        .expect("part-measure patch promotion");
+    assert!(matches!(
+        &measure.expressions.unwrap()[0].text.chunks()[1],
+        TextContentChunk::Glyph(_)
+    ));
+}
+
+#[test]
 fn test_parse_click_only_system_instruction() {
     let json = r#"{
         "mnx": {"version": 1},
