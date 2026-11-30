@@ -508,10 +508,15 @@ describe("PalettePanel", () => {
   });
 
   it.each([
-    { range: false, button: "8vb below", field: "ottavas" as const },
-    { range: true, button: "8vb below", field: "ottavas" as const },
-    { range: true, button: "Sustain pedal", field: "pedals" as const },
-  ])("persists the endpoint measure ID for $button (range: $range)", async ({ range, button, field }) => {
+    { range: false, button: "8va above", field: "ottavas" as const, value: 1 },
+    { range: false, button: "8vb below", field: "ottavas" as const, value: -1 },
+    { range: false, button: "15ma above", field: "ottavas" as const, value: 2 },
+    { range: false, button: "15mb below", field: "ottavas" as const, value: -2 },
+    { range: false, button: "22ma above", field: "ottavas" as const, value: 3 },
+    { range: false, button: "22mb below", field: "ottavas" as const, value: -3 },
+    { range: true, button: "8vb below", field: "ottavas" as const, value: -1 },
+    { range: true, button: "Sustain pedal", field: "pedals" as const, value: undefined },
+  ])("authors $button and persists its endpoint (range: $range)", async ({ range, button, field, value }) => {
     const initialScore = structuredClone(SCORE);
     initialScore.parts[0]!.staves = 2;
     for (const measure of initialScore.parts[0]!.measures) {
@@ -545,7 +550,7 @@ describe("PalettePanel", () => {
     expect(updated.global.measures[0]!.id).toBe("m1");
     expect(initialScore.global.measures[1]!.id).toBeUndefined();
     if (field === "ottavas") {
-      expect(updated.parts[0]!.measures[range ? 0 : 1]!.ottavas![0]!.value).toBe(-1);
+      expect(updated.parts[0]!.measures[range ? 0 : 1]!.ottavas![0]!.value).toBe(value);
     }
   });
 
