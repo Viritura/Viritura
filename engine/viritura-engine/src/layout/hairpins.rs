@@ -628,9 +628,6 @@ fn compute_hairpin_y_above(
     max_y.min(highest_y - sp)
 }
 
-/// Find the x coordinate for a beat position.
-/// If an event exists at (or very near) the target beat, snap to its x position.
-/// Otherwise use proportional placement within the measure.
 /// Compute the Y position for a hairpin, avoiding collisions with notes below the staff.
 fn compute_hairpin_y(
     measure_layouts: &[MeasureLayout],

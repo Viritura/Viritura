@@ -522,6 +522,7 @@ pub(crate) fn emit_lv_tie_bezier(
         config,
     );
     lv_params.thickness = config.lv_tie_thickness * sp;
+    // Use full thickness as minimum so short LV curves aren't scaled down.
     lv_params.min_thickness = config.lv_tie_thickness * sp;
     emit_tie_curve(dl, &lv_params, eid);
 }
