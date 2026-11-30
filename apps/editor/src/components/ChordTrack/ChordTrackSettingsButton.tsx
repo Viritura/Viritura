@@ -16,7 +16,7 @@ interface SettingsButtonProps {
   leftInset?: number;
 }
 
-export function ChordTrackSettingsButton({
+function ChordTrackSettingsButton({
   firstBarX,
   railY,
   scale,

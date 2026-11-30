@@ -1,7 +1,1 @@
-export {
-  editChordTrackText,
-  removeChordTrackChord,
-  scoreTrackChords,
-  moveChordTrackChord,
-  moveTrackChordChanges,
-} from "./chordTrackEdits";
+export { editChordTrackText, removeChordTrackChord, scoreTrackChords, moveChordTrackChord } from "./chordTrackEdits";
