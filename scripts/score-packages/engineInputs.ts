@@ -11,6 +11,7 @@ const ENGINE_INPUTS = [
   "packages/score-engine",
   "assets/fonts",
   "scripts/build-wasm.ts",
+  "scripts/build-score-engine-dist.ts",
   "scripts/build-npm-packages.ts",
   "scripts/score-packages",
   "patches",

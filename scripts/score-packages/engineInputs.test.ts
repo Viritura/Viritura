@@ -48,9 +48,13 @@ test("deploy releases compare engine inputs with the latest stable release", (t)
   git("tag", "score-engine-v0.2.10");
   assert.equal(engineInputsChanged(root), false);
 
-  commit("pnpm-lock.yaml", "dependency change");
+  commit("scripts/build-score-engine-dist.ts", "archive change");
   assert.equal(engineInputsChanged(root), true);
   git("tag", "score-engine-v0.2.11");
+
+  commit("pnpm-lock.yaml", "dependency change");
+  assert.equal(engineInputsChanged(root), true);
+  git("tag", "score-engine-v0.2.12");
   commit("engine/viritura-engine/src/lib.rs", "engraving change");
   assert.equal(engineInputsChanged(root), true);
 
