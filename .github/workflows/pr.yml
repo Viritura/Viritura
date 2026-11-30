@@ -238,7 +238,9 @@ jobs:
 
       - if: needs.changes.outputs.root_tests == 'true'
         name: Run repository script tests
-        run: pnpm tsx --test scripts/check-application-boundaries.test.ts
+        run: |
+          pnpm tsx --test scripts/check-application-boundaries.test.ts
+          pnpm lint:duplicates:test
 
   musx:
     name: MUSX import
