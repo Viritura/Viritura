@@ -16,6 +16,7 @@ Treat each entry as a question, not a failure.
 
 - **Reuse or extract** when both copies encode the same rule and should change together. Import the existing implementation if its module is the right owner. Otherwise move it to the folder or package that owns the concept, following the module structure rules in [AGENTS.md](../../AGENTS.md).
 - **Keep the duplication** when the copies have different reasons to change, extraction would add a dependency across a package or application boundary, or the matching shape is coincidental. Reply on the PR with the reason.
+- **If the copies differ,** check which behavior is correct before extracting; the divergence may be a bug worth fixing in both places.
 
 ## Local commands
 
@@ -29,10 +30,12 @@ Treat each entry as a question, not a failure.
 
 [`.jscpd.json`](../../.jscpd.json) sets a 50-token and 5-line minimum and compares JavaScript and TypeScript across formats. It excludes:
 
-- tests, stories, Storybook configuration, fixtures, and engine examples, where repeated setup usually keeps each case readable;
+- standalone test files, stories, Storybook configuration, fixtures, and engine examples, where repeated setup usually keeps each case readable;
 - generated sources: schema validators, `raw*.rs`, `packages/core/src/raw/`, EF Core migrations, minified bundles, and `.d.ts` shims.
 
 Add new generated or vendored sources to the ignore list when they are introduced.
+
+The reporter also suppresses matches where both copied blocks consist only of import or `use` directives, and matches where either Rust block falls inside an inline `#[cfg(test)]` module. Inline Rust test modules live in source files, so file-pattern exclusions cannot omit them from the jscpd scan.
 
 ## Limitations
 
