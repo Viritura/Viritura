@@ -47,7 +47,7 @@ pub(super) fn collect_shape_obstacles(
     tuplet_obstacles
 }
 
-fn is_slur_obstacle_kind(kind: ElementKind) -> bool {
+pub(super) fn is_slur_obstacle_kind(kind: ElementKind) -> bool {
     matches!(
         kind,
         ElementKind::Articulation

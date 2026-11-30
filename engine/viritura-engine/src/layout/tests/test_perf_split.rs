@@ -29,17 +29,22 @@ struct CommandAudit {
     top_moved_other: Vec<(String, usize)>,
 }
 
-fn command_key(cmd: &crate::render::RenderCommand, normalize_x: bool, normalize_y: bool) -> String {
-    fn round(value: serde_json::Value) -> serde_json::Value {
-        match value {
-            serde_json::Value::Number(n) => n.as_f64().map_or(serde_json::Value::Number(n), |f| {
-                serde_json::json!((f * 100.0).round() as i64)
-            }),
-            serde_json::Value::Array(a) => a.into_iter().map(round).collect(),
-            serde_json::Value::Object(o) => o.into_iter().map(|(k, v)| (k, round(v))).collect(),
-            other => other,
-        }
+fn round_json(value: serde_json::Value) -> serde_json::Value {
+    match value {
+        serde_json::Value::Number(n) => n.as_f64().map_or(serde_json::Value::Number(n), |f| {
+            serde_json::json!((f * 100.0).round() as i64)
+        }),
+        serde_json::Value::Array(a) => a.into_iter().map(round_json).collect(),
+        serde_json::Value::Object(o) => o.into_iter().map(|(k, v)| (k, round_json(v))).collect(),
+        other => other,
     }
+}
+
+fn rounded_key<T: serde::Serialize + ?Sized>(value: &T) -> String {
+    round_json(serde_json::to_value(value).expect("oracle value serializes")).to_string()
+}
+
+fn command_key(cmd: &crate::render::RenderCommand, normalize_x: bool, normalize_y: bool) -> String {
     let mut cmd = cmd.clone();
     if normalize_x || normalize_y {
         if let Some(b) = cmd.bbox() {
@@ -49,7 +54,7 @@ fn command_key(cmd: &crate::render::RenderCommand, normalize_x: bool, normalize_
             );
         }
     }
-    round(serde_json::to_value(&cmd).expect("command serializes")).to_string()
+    rounded_key(&cmd)
 }
 
 fn audit_commands(
@@ -147,64 +152,375 @@ fn audit_commands(
     audit
 }
 
-/// Client-side retained system segments, kept at their currently shown
-/// position alongside that position's offset from the last Fresh render.
 #[derive(Default)]
 struct RetainedSegments {
-    segments: Vec<Vec<crate::render::RenderCommand>>,
+    segments: Vec<crate::render::DisplayList>,
     shown: Vec<(f64, f64)>,
 }
 
 /// Mirror `PatchReconstructor` (packages/renderer/src/patchFrame.ts): reuse
 /// offsets are relative to each segment's last Fresh position, and the galley
-/// offset applies to the prefix, fresh segments, and overlay.
+/// offset applies to the prefix, fresh segments, and overlay. Retain the full
+/// display list so the cold oracle can check selection and geometry metadata.
 fn resolve_patch_frame(
     retained: &mut RetainedSegments,
     dl: &crate::render::DisplayList,
     patch: Option<&crate::layout::cache::PatchFrame>,
-) -> Vec<crate::render::RenderCommand> {
+) -> crate::render::DisplayList {
     use crate::layout::cache::SystemPlacement;
-    fn shifted(
-        commands: &[crate::render::RenderCommand],
-        dx: f64,
-        dy: f64,
-    ) -> Vec<crate::render::RenderCommand> {
-        commands
-            .iter()
-            .cloned()
-            .map(|mut cmd| {
-                if dx != 0.0 || dy != 0.0 {
-                    cmd.translate_in_place(dx, dy);
-                }
-                cmd
-            })
-            .collect()
-    }
+    use crate::render::DisplayList;
+
     let Some(patch) = patch else {
         *retained = RetainedSegments::default();
-        return dl.commands.clone();
+        return dl.clone();
     };
     let off = patch.galley_offset_y;
+    let mut frame = DisplayList::new(patch.width, patch.height);
+    let mut prefix = patch.prefix.clone();
+    prefix.translate(0.0, off);
+    frame.append(prefix);
     let mut segments = Vec::with_capacity(patch.placements.len());
     let mut shown = Vec::with_capacity(patch.placements.len());
     for placement in &patch.placements {
-        match placement {
+        let (segment, position) = match placement {
             SystemPlacement::Fresh { segment } => {
-                segments.push(shifted(&segment.commands, 0.0, off));
-                shown.push((0.0, 0.0));
+                let mut segment = segment.as_ref().clone();
+                segment.translate(0.0, off);
+                (segment, (0.0, 0.0))
             }
             SystemPlacement::Reuse { prev_index, dx, dy } => {
-                let (sx, sy) = retained.shown[*prev_index];
-                segments.push(shifted(&retained.segments[*prev_index], dx - sx, dy - sy));
-                shown.push((*dx, *dy));
+                let mut segment = retained.segments[*prev_index].clone();
+                let (shown_x, shown_y) = retained.shown[*prev_index];
+                segment.translate(dx - shown_x, dy - shown_y);
+                (segment, (*dx, *dy))
             }
+        };
+        frame.append(segment.clone());
+        segments.push(segment);
+        shown.push(position);
+    }
+    let mut overlay = patch.overlay.clone();
+    overlay.translate(0.0, off);
+    frame.append(overlay);
+    frame.pages = patch.pages.clone();
+    for page in &mut frame.pages {
+        page.y_offset += off;
+    }
+    frame.page_turn_warnings = patch.page_turn_warnings.clone();
+    *retained = RetainedSegments { segments, shown };
+    frame
+}
+
+fn assert_same_multiset(
+    mi: usize,
+    label: &str,
+    cold: impl Iterator<Item = String>,
+    warm: impl Iterator<Item = String>,
+) {
+    let started = Instant::now();
+    let mut counts = std::collections::HashMap::<String, isize>::new();
+    for key in cold {
+        *counts.entry(key).or_default() += 1;
+    }
+    for key in warm {
+        *counts.entry(key).or_default() -= 1;
+    }
+    let differences: Vec<_> = counts.iter().filter(|(_, count)| **count != 0).collect();
+    for (key, count) in differences.iter().take(3) {
+        eprintln!("  {label} delta {count}: {key}");
+    }
+    assert!(
+        differences.is_empty(),
+        "m{mi}: {} different {label} entries",
+        differences.len()
+    );
+    oracle_timing(mi, label, started);
+}
+
+fn oracle_timing(mi: usize, stage: &str, started: Instant) {
+    if std::env::var_os("PROBE_ORACLE_TIMINGS").is_some() {
+        eprintln!(
+            "ORACLE m{mi}: {stage} {:.1} ms",
+            started.elapsed().as_secs_f64() * 1_000.0
+        );
+    }
+}
+
+fn shape_value(
+    shape: &crate::render::ElementShape,
+    dl: &crate::render::DisplayList,
+) -> serde_json::Value {
+    let mut value = serde_json::to_value(shape).expect("shape serializes");
+    value["authored_bounds"] = serde_json::json!(shape.authored_bounds);
+    if let crate::render::ShapeGeom::Cmd { cmd_idx } = &shape.geom {
+        let command = dl
+            .commands
+            .get(*cmd_idx as usize)
+            .expect("shape references a valid command");
+        value["geom"] = serde_json::json!({"kind": "cmd", "command": command});
+    }
+    value
+}
+
+fn metadata_structure(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Number(number) if number.is_f64() => *value = serde_json::Value::Null,
+        serde_json::Value::Array(items) => items.iter_mut().for_each(metadata_structure),
+        serde_json::Value::Object(fields) => fields.values_mut().for_each(metadata_structure),
+        _ => {}
+    }
+}
+
+fn metadata_close(left: &serde_json::Value, right: &serde_json::Value) -> bool {
+    match (left, right) {
+        (serde_json::Value::Number(left), serde_json::Value::Number(right))
+            if left.is_f64() && right.is_f64() =>
+        {
+            (left.as_f64().expect("float") - right.as_f64().expect("float")).abs() <= 1e-5
+        }
+        (serde_json::Value::Array(left), serde_json::Value::Array(right)) => {
+            left.len() == right.len()
+                && left
+                    .iter()
+                    .zip(right)
+                    .all(|(left, right)| metadata_close(left, right))
+        }
+        (serde_json::Value::Object(left), serde_json::Value::Object(right)) => {
+            left.len() == right.len()
+                && left.iter().all(|(key, value)| {
+                    right
+                        .get(key)
+                        .is_some_and(|other| metadata_close(value, other))
+                })
+        }
+        _ => left == right,
+    }
+}
+
+fn metadata_anchor(value: &serde_json::Value) -> Option<f64> {
+    match value {
+        serde_json::Value::Number(number) if number.is_f64() => number.as_f64(),
+        serde_json::Value::Array(items) => items.iter().find_map(metadata_anchor),
+        serde_json::Value::Object(fields) => fields
+            .get("x")
+            .or_else(|| fields.get("p0_x"))
+            .and_then(metadata_anchor)
+            .or_else(|| fields.values().find_map(metadata_anchor)),
+        _ => None,
+    }
+}
+
+fn ordered_float_bits(value: f64) -> u64 {
+    let bits = value.to_bits();
+    if bits >> 63 == 0 {
+        bits | (1 << 63)
+    } else {
+        !bits
+    }
+}
+
+fn assert_metadata_multiset(
+    mi: usize,
+    label: &str,
+    cold: impl Iterator<Item = serde_json::Value>,
+    warm: impl Iterator<Item = serde_json::Value>,
+) {
+    use std::collections::{BTreeMap, HashMap};
+
+    let started = Instant::now();
+    let mut exact = HashMap::<String, Vec<serde_json::Value>>::new();
+    for value in cold {
+        exact.entry(value.to_string()).or_default().push(value);
+    }
+    let mut pending = Vec::new();
+    for value in warm {
+        if exact
+            .get_mut(&value.to_string())
+            .and_then(Vec::pop)
+            .is_none()
+        {
+            pending.push(value);
         }
     }
-    *retained = RetainedSegments { segments, shown };
-    let mut frame = shifted(&patch.prefix.commands, 0.0, off);
-    frame.extend(retained.segments.iter().flatten().cloned());
-    frame.extend(shifted(&patch.overlay.commands, 0.0, off));
-    frame
+
+    let mut groups = HashMap::<String, BTreeMap<u64, Vec<serde_json::Value>>>::new();
+    for value in exact.into_values().flatten() {
+        let mut structure = value.clone();
+        metadata_structure(&mut structure);
+        groups
+            .entry(structure.to_string())
+            .or_default()
+            .entry(ordered_float_bits(metadata_anchor(&value).unwrap_or(0.0)))
+            .or_default()
+            .push(value);
+    }
+    for value in pending {
+        let mut structure = value.clone();
+        metadata_structure(&mut structure);
+        let buckets = groups
+            .get_mut(&structure.to_string())
+            .unwrap_or_else(|| panic!("m{mi}: unexpected {label}: {value}"));
+        let anchor = metadata_anchor(&value).unwrap_or(0.0);
+        let lower = ordered_float_bits((anchor - 1e-5).next_down());
+        let upper = ordered_float_bits((anchor + 1e-5).next_up());
+        let matched = buckets.range_mut(lower..=upper).any(|(_, candidates)| {
+            candidates
+                .iter()
+                .position(|candidate| metadata_close(candidate, &value))
+                .is_some_and(|index| {
+                    candidates.swap_remove(index);
+                    true
+                })
+        });
+        assert!(matched, "m{mi}: {label} differs: warm {value}");
+    }
+    assert!(
+        groups
+            .values()
+            .flat_map(BTreeMap::values)
+            .all(Vec::is_empty),
+        "m{mi}: cold {label} entries are missing from the warm frame"
+    );
+    oracle_timing(mi, label, started);
+}
+
+#[test]
+fn metadata_multiset_matches_nearby_floats_without_losing_duplicates() {
+    let cold = [
+        serde_json::json!({"id": "a", "bbox": {"x": -0.00001, "y": 2.0}}),
+        serde_json::json!({"id": "a", "bbox": {"x": 0.00001, "y": 4.0}}),
+        serde_json::json!({"id": "a", "bbox": {"x": 0.00001, "y": 6.0}}),
+    ];
+    let warm = [
+        serde_json::json!({"id": "a", "bbox": {"x": 0.0000001, "y": 6.0}}),
+        serde_json::json!({"id": "a", "bbox": {"x": -0.0000001, "y": 2.0}}),
+        serde_json::json!({"id": "a", "bbox": {"x": 0.0000001, "y": 4.0}}),
+    ];
+    assert_metadata_multiset(0, "test", cold.into_iter(), warm.into_iter());
+}
+
+fn assert_frame_metadata_matches(
+    mi: usize,
+    cold: &crate::render::DisplayList,
+    warm: &crate::render::DisplayList,
+) {
+    if std::env::var_os("PROBE_ORACLE_ORDER").is_some() {
+        assert_ordered_commands_match(mi, cold, warm);
+    }
+    let tagged_commands = |dl: &crate::render::DisplayList| {
+        dl.commands
+            .iter()
+            .enumerate()
+            .map(|(index, command)| {
+                rounded_key(&(dl.element_ids.get(index).and_then(Option::as_ref), command))
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_same_multiset(
+        mi,
+        "tagged command",
+        tagged_commands(cold).into_iter(),
+        tagged_commands(warm).into_iter(),
+    );
+    assert_metadata_multiset(
+        mi,
+        "element bounds",
+        cold.element_bboxes
+            .iter()
+            .map(|value| serde_json::to_value(value).expect("bounds serialize")),
+        warm.element_bboxes
+            .iter()
+            .map(|value| serde_json::to_value(value).expect("bounds serialize")),
+    );
+    assert_metadata_multiset(
+        mi,
+        "element shape",
+        cold.element_shapes
+            .iter()
+            .map(|shape| shape_value(shape, cold)),
+        warm.element_shapes
+            .iter()
+            .map(|shape| shape_value(shape, warm)),
+    );
+    assert_same_multiset(
+        mi,
+        "selection group",
+        cold.selection_groups.iter().map(rounded_key),
+        warm.selection_groups.iter().map(rounded_key),
+    );
+    assert_metadata_multiset(
+        mi,
+        "slur geometry",
+        cold.slur_geometries
+            .iter()
+            .map(|value| serde_json::to_value(value).expect("slur geometry serializes")),
+        warm.slur_geometries
+            .iter()
+            .map(|value| serde_json::to_value(value).expect("slur geometry serializes")),
+    );
+    assert_metadata_multiset(
+        mi,
+        "measure bounds",
+        cold.measure_bounds
+            .iter()
+            .map(|value| serde_json::to_value(value).expect("measure bounds serialize")),
+        warm.measure_bounds
+            .iter()
+            .map(|value| serde_json::to_value(value).expect("measure bounds serialize")),
+    );
+    let header = |dl: &crate::render::DisplayList| {
+        serde_json::to_value((
+            dl.width,
+            dl.height,
+            &dl.parts,
+            &dl.pages,
+            &dl.page_turn_warnings,
+        ))
+        .expect("frame header serializes")
+    };
+    assert!(
+        metadata_close(&header(cold), &header(warm),),
+        "m{mi}: frame metadata differs: cold {:?}, warm {:?}",
+        (
+            cold.width,
+            cold.height,
+            &cold.parts,
+            &cold.pages,
+            &cold.page_turn_warnings,
+        ),
+        (
+            warm.width,
+            warm.height,
+            &warm.parts,
+            &warm.pages,
+            &warm.page_turn_warnings,
+        )
+    );
+}
+
+fn assert_ordered_commands_match(
+    mi: usize,
+    cold: &crate::render::DisplayList,
+    warm: &crate::render::DisplayList,
+) {
+    let started = Instant::now();
+    assert_eq!(
+        cold.commands.len(),
+        warm.commands.len(),
+        "m{mi}: command counts differ"
+    );
+    for (index, (left, right)) in cold.commands.iter().zip(&warm.commands).enumerate() {
+        let cold_id = cold.element_ids.get(index).and_then(Option::as_ref);
+        let warm_id = warm.element_ids.get(index).and_then(Option::as_ref);
+        assert_eq!(cold_id, warm_id, "m{mi}: command {index} tags differ");
+        let left_value = serde_json::to_value(left).expect("cold command serializes");
+        let right_value = serde_json::to_value(right).expect("warm command serializes");
+        assert!(
+            metadata_close(&left_value, &right_value),
+            "m{mi}: command {index} differs: cold {left_value}; warm {right_value}"
+        );
+    }
+    oracle_timing(mi, "ordered commands", started);
 }
 
 /// Patch-frame work for one edit: commands re-emitted, Fresh systems, total
@@ -235,40 +551,37 @@ fn placement_work(
     (reemitted, fresh, p.placements.len(), (shifted_x, shifted_y))
 }
 
-/// Compare a warm reconstructed frame with a fresh-cache layout of the same
+/// Compare a warm reconstructed frame with a non-patch cold layout of the same
 /// score, printing any mismatching commands and their cold element IDs.
 fn report_cold_oracle(
     score: &Score,
     config: &LayoutConfig,
     mi: usize,
-    frame: &[crate::render::RenderCommand],
+    frame: &crate::render::DisplayList,
 ) {
-    use crate::layout::cache::RangeScope;
-    let mut fresh = LayoutCache::new();
-    fresh.set_range_scope(RangeScope {
-        scoped_resolve: true,
-        scoped_precompute: true,
-        ..Default::default()
-    });
-    fresh.set_system_layout_reuse_enabled(true);
-    fresh.set_patch_frame_enabled(true);
-    let cold = layout_with_mnx_scores_cached(score, config, 0, Some(&mut fresh));
-    let cold_patch = fresh.take_pending_patch();
-    let cold_frame =
-        resolve_patch_frame(&mut RetainedSegments::default(), &cold, cold_patch.as_ref());
+    let started = Instant::now();
+    let cold_frame = layout_with_mnx_scores_cached(score, config, 0, None);
+    oracle_timing(mi, "cold layout", started);
     if std::env::var("PROBE_ORACLE_TWICE").is_ok() {
-        let mut again = LayoutCache::new();
-        again.set_patch_frame_enabled(true);
-        let dl2 = layout_with_mnx_scores_cached(score, config, 0, Some(&mut again));
-        let p2 = again.take_pending_patch();
-        let frame2 = resolve_patch_frame(&mut RetainedSegments::default(), &dl2, p2.as_ref());
-        let d = audit_commands(&cold_frame, &frame2);
+        let frame2 = layout_with_mnx_scores_cached(score, config, 0, None);
+        if std::env::var_os("PROBE_ORACLE_ORDER").is_some() {
+            assert_ordered_commands_match(mi, &cold_frame, &frame2);
+        }
+        let d = audit_commands(&cold_frame.commands, &frame2.commands);
         eprintln!(
             "DETERMINISM m{mi}: cold vs cold unchanged {}/{} | dy {:?}",
             d.unchanged, d.total, d.top_dy
         );
+        assert_same_multiset(
+            mi,
+            "cold selection group",
+            cold_frame.selection_groups.iter().map(rounded_key),
+            frame2.selection_groups.iter().map(rounded_key),
+        );
     }
-    let o = audit_commands(&cold_frame, frame);
+    let started = Instant::now();
+    let o = audit_commands(&cold_frame.commands, &frame.commands);
+    oracle_timing(mi, "command audit", started);
     eprintln!(
         "ORACLE m{mi}: warm vs cold frame: unchanged {}/{}, moved {}, changed {}, \
          removed {}, cold cmds {} | dy {:?} | other {:?}",
@@ -277,47 +590,45 @@ fn report_cold_oracle(
         o.moved_vertically + o.moved_other,
         o.changed,
         o.removed,
-        cold_frame.len(),
+        cold_frame.commands.len(),
         o.top_dy,
         o.top_moved_other,
     );
     if o.unchanged != o.total {
         use std::collections::HashMap;
         let mut counts: HashMap<String, i64> = HashMap::new();
-        for cmd in &cold_frame {
+        for cmd in &cold_frame.commands {
             *counts.entry(command_key(cmd, false, false)).or_default() += 1;
         }
-        for cmd in frame {
+        for cmd in &frame.commands {
             *counts.entry(command_key(cmd, false, false)).or_default() -= 1;
         }
         for (key, n) in counts.iter().filter(|(_, n)| **n != 0).take(8) {
             eprintln!("  {} {key}", if *n > 0 { "cold" } else { "warm" });
         }
-        if let Some(p) = cold_patch.as_ref() {
-            for placement in &p.placements {
-                let crate::layout::cache::SystemPlacement::Fresh { segment } = placement else {
-                    continue;
-                };
-                for (i, cmd) in segment.commands.iter().enumerate() {
-                    let mut cmd = cmd.clone();
-                    cmd.translate_in_place(0.0, p.galley_offset_y);
-                    if counts
-                        .get(&command_key(&cmd, false, false))
-                        .is_some_and(|n| *n > 0)
-                    {
-                        eprintln!(
-                            "  cold element {:?}",
-                            segment.element_ids.get(i).cloned().flatten()
-                        );
-                    }
-                }
-            }
+        for (index, _) in cold_frame
+            .commands
+            .iter()
+            .enumerate()
+            .filter(|(_, cmd)| {
+                counts
+                    .get(&command_key(cmd, false, false))
+                    .is_some_and(|n| *n > 0)
+            })
+            .take(8)
+        {
+            eprintln!(
+                "  cold element {:?}",
+                cold_frame.element_ids.get(index).cloned().flatten()
+            );
         }
     }
     assert!(
-        o.unchanged == o.total && frame.len() == cold_frame.len(),
-        "m{mi}: reconstructed warm frame differs from the fresh-cache layout"
+        o.unchanged == o.total && frame.commands.len() == cold_frame.commands.len(),
+        "m{mi}: reconstructed warm frame differs from the non-patch cold layout"
     );
+    assert_frame_metadata_matches(mi, &cold_frame, frame);
+    eprintln!("ORACLE m{mi}: element IDs and geometry metadata match");
 }
 /// Measure indices that contain at least one directly-authored pitched event.
 /// The scoped perf probe samples only from this set so every requested dirty
@@ -449,8 +760,12 @@ fn perf_split_rhapsody_layout_vs_encode() {
 /// off Phase A's `phaseA-E` drop.
 ///
 /// Diagnostics: `PROBE_AUDIT` classifies each reconstructed frame against the
-/// previous one; `PROBE_ORACLE` compares it with a fresh-cache layout
+/// previous one; `PROBE_ORACLE` compares it with a non-patch cold layout
 /// (`PROBE_ORACLE_TWICE` also checks fresh-layout determinism).
+/// `PROBE_ITERS` limits the first sampled edits; `PROBE_ORACLE_FROM` skips
+/// expensive cold comparisons before the given zero-based edit.
+/// `PROBE_ORACLE_TIMINGS` reports the cost of each correctness check.
+/// `PROBE_ORACLE_ORDER` also checks command and tag order.
 /// `PROBE_UNSCOPED`, `PROBE_NO_SYSTEM_REUSE`, `PROBE_NO_SCOPED_RESOLVE`, and
 /// `PROBE_NO_SCOPED_PRECOMPUTE` disable one reuse layer each.
 #[test]
@@ -528,14 +843,14 @@ fn perf_split_rhapsody_scoped() {
         let warm_patch = cache.take_pending_patch();
         let elapsed_ms = t.elapsed().as_secs_f64() * 1000.0;
         let warm_frame = resolve_patch_frame(&mut segments, &warm_dl, warm_patch.as_ref());
-        let a = audit_commands(&prev_frame, &warm_frame);
+        let a = audit_commands(&prev_frame.commands, &warm_frame.commands);
         let mut splits = crate::timing::take_collected_splits();
         splits.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
         splits.truncate(12);
         eprintln!(
             "unchanged relayout: {elapsed_ms:.1} ms (full frame identical to cold: {}, \
              {}/{} cmds unchanged): {:?}",
-            a.unchanged == a.total && a.removed == 0 && prev_frame.len() == a.total,
+            a.unchanged == a.total && a.removed == 0 && prev_frame.commands.len() == a.total,
             a.unchanged,
             a.total,
             splits
@@ -547,6 +862,21 @@ fn perf_split_rhapsody_scoped() {
     }
 
     const ITERS: usize = 20;
+    let iters = std::env::var("PROBE_ITERS")
+        .map(|value| {
+            value
+                .parse::<usize>()
+                .expect("PROBE_ITERS must be an integer")
+        })
+        .unwrap_or(ITERS);
+    assert!((1..=ITERS).contains(&iters), "PROBE_ITERS must be 1..=20");
+    let oracle_from = std::env::var("PROBE_ORACLE_FROM")
+        .map(|value| {
+            value
+                .parse::<usize>()
+                .expect("PROBE_ORACLE_FROM must be an integer")
+        })
+        .unwrap_or(0);
     let candidates = pitched_measure_indices(&score);
     let audit = std::env::var("PROBE_AUDIT").is_ok();
     assert!(
@@ -560,7 +890,7 @@ fn perf_split_rhapsody_scoped() {
     let mut sampled_parts = Vec::with_capacity(ITERS);
     let mut staff_content_reuses = Vec::with_capacity(ITERS);
     let mut mmr_plan_reuses = Vec::with_capacity(ITERS);
-    for i in 0..ITERS {
+    for i in 0..iters {
         // Evenly sample valid pitched measures from the beginning through the
         // end of the score. The previous probe used 0,100,…,700; indices 600
         // and 700 were out of range and manufactured a full-scope fallback.
@@ -602,8 +932,11 @@ fn perf_split_rhapsody_scoped() {
         let patch = cache.take_pending_patch();
         if audit {
             let (reemitted, fresh, systems, shifted_reuse) = placement_work(&dl, patch.as_ref());
+            let started = Instant::now();
             let frame = resolve_patch_frame(&mut segments, &dl, patch.as_ref());
-            let a = audit_commands(&prev_frame, &frame);
+            oracle_timing(mi, "reconstruct", started);
+            let a = audit_commands(&prev_frame.commands, &frame.commands);
+            oracle_timing(mi, "reconstruct and edit audit", started);
             eprintln!(
                 "AUDIT m{mi} p{part_index} {:.0} ms | work: re-emitted {reemitted}/{} cmds, \
                  fresh systems {fresh}/{systems} (reused shifted x {}, y {}), ink probe hits {} | output: \
@@ -621,8 +954,10 @@ fn perf_split_rhapsody_scoped() {
                 a.top_dy,
                 a.top_moved_other,
             );
-            if std::env::var("PROBE_ORACLE").is_ok() {
+            if std::env::var("PROBE_ORACLE").is_ok() && i >= oracle_from {
+                crate::timing::set_enabled(false);
                 report_cold_oracle(&score, &config, mi, &frame);
+                crate::timing::set_enabled(timing);
             }
             prev_frame = frame;
         }
@@ -639,7 +974,7 @@ fn perf_split_rhapsody_scoped() {
     eprintln!("sampled valid measures: {:?}", sampled_measures);
     eprintln!("sampled changed parts:  {:?}", sampled_parts);
     eprintln!(
-        "staff-content prefix reuses per iter: {:?}",
+        "staff-content layer reuses per iter: {:?}",
         staff_content_reuses
     );
     eprintln!("MMR plan reuses per iter: {:?}", mmr_plan_reuses);

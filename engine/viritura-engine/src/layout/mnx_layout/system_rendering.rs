@@ -7,6 +7,7 @@ use super::render_hashing::*;
 use super::resolve_condensing::ResolvedStaffSnapshot;
 use super::retained_segments::*;
 use super::shared::*;
+use super::staff_content_retention::{plan_staff_content_reuse, StaffContentReuseContext};
 use crate::model::*;
 use crate::render::*;
 use std::collections::{HashMap, HashSet};
@@ -25,6 +26,7 @@ pub(super) struct SystemRenderContext<'a> {
     pub system_y_positions: &'a [f64],
     pub precomp_layouts: &'a [Vec<Vec<MeasureLayout>>],
     pub precomp_content_hashes: &'a [Vec<Vec<u64>>],
+    pub precomp_layout_hashes: &'a [Vec<Vec<(usize, u64)>>],
     pub prior_system_indices: &'a [Option<usize>],
     pub reusable_system_sources: &'a [Option<usize>],
     pub dirty_systems: &'a [bool],
@@ -112,6 +114,7 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
         system_y_positions,
         precomp_layouts,
         precomp_content_hashes,
+        precomp_layout_hashes,
         prior_system_indices,
         reusable_system_sources,
         dirty_systems,
@@ -159,7 +162,6 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
     // Extender segments can depend on remote events outside this system. Fold
     // the score-wide lyric dependency into retained identities conservatively
     // so endpoint edits and inference-boundary changes cannot reuse stale ink.
-    let render_salt = render_salt ^ super::super::lyric_extenders::cache_dependency_hash(score);
     let capture_volta_skyline = chunked
         && score
             .global
@@ -259,24 +261,34 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                 score,
             )
         };
-        let render_salt = number_staff_y.iter().fold(render_salt, |salt, rows| {
+        let system_render_salt = number_staff_y.iter().fold(render_salt, |salt, rows| {
             salt.rotate_left(7)
                 ^ rows.above.map_or(0, f64::to_bits)
                 ^ rows.below.map_or(0, f64::to_bits)
         });
 
-        let shared_staff_offsets_stable = !chunked
-            || reusable_prior_sys_idx
-                .and_then(|index| prior_staff_y_rel.get(index))
-                .filter(|prior| prior.offsets.len() == staff_y_offsets.len())
-                .is_some_and(|prior| {
-                    let base = staff_y_offsets.first().copied().unwrap_or(0.0);
-                    prior
-                        .offsets
-                        .iter()
-                        .zip(&staff_y_offsets)
-                        .all(|(old, current)| old.to_bits() == (current - base).to_bits())
-                });
+        let shared_staff_offsets_stable =
+            !chunked
+                || reusable_prior_sys_idx
+                    .and_then(|index| prior_staff_y_rel.get(index))
+                    .filter(|prior| prior.offsets.len() == staff_y_offsets.len())
+                    .is_some_and(|prior| {
+                        let base = staff_y_offsets.first().copied().unwrap_or(0.0);
+                        prior
+                            .offsets
+                            .iter()
+                            .zip(&staff_y_offsets)
+                            .all(|(old, current)| old.to_bits() == (current - base).to_bits())
+                            && prior.number_rows.len() == number_staff_y.len()
+                            && prior.number_rows.iter().zip(&number_staff_y).all(
+                                |(old, current)| {
+                                    old.above.map(f64::to_bits)
+                                        == current.above.map(|y| (y - sys_y_base).to_bits())
+                                        && old.below.map(f64::to_bits)
+                                            == current.below.map(|y| (y - sys_y_base).to_bits())
+                                },
+                            )
+                    });
 
         // Stash this system's relative offsets for the next pass. Stitched
         // Horizon repeats the shared vector per chunk so a clean chunk can
@@ -361,7 +373,7 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                     margin_left,
                     sys_idx,
                     sys_idx == system_count - 1,
-                    render_salt,
+                    system_render_salt,
                 ))
             }
         } else {
@@ -369,10 +381,12 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
         };
 
         if let Some(hash) = render_hash {
-            if let Some(retained) = old_retained.remove(&hash) {
+            if let Some(mut retained) = old_retained.remove(&hash) {
                 *_ret_hits += 1;
                 let dx = current_x0 - retained.rendered_x0;
                 let dy = staff_y_offsets[0] - retained.rendered_y0;
+                retained.current_x0 = current_x0;
+                retained.current_y0 = staff_y_offsets[0];
                 if capture_volta_skyline {
                     capture_volta_skylines(
                         volta_skylines,
@@ -390,19 +404,20 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
 
                 // Phase M: prefer the cached slur/tie collection output over
                 // re-running `collect_system_slur_data`. Saves ~5-15 µs per
-                // staff × 285 reused systems × N staves on Rhapsody. Falls
-                // back to fresh collection when the cache predates Phase M
-                // (`slur_data: None`).
+                // staff × 285 reused systems × N staves on Rhapsody. A
+                // topology or break-plan change requires fresh collection.
                 if let Some(slur_data) = retained.slur_data.as_ref() {
                     splice_retained_slur_data(
                         slur_data,
-                        dx,
-                        dy,
+                        current_x0 - retained.slur_data_x0,
+                        staff_y_offsets[0] - retained.slur_data_y0,
                         slur_bounds,
                         global_slur_events,
                         global_tie_notes,
                     );
                 } else {
+                    let event_start = global_slur_events.len();
+                    let note_start = global_tie_notes.len();
                     collect_system_slur_data(
                         all_staff_layouts,
                         flat_staves,
@@ -415,14 +430,24 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                         global_slur_events,
                         global_tie_notes,
                     );
+                    retained.slur_data = Some(capture_system_slur_data(
+                        sys_idx,
+                        event_start,
+                        note_start,
+                        slur_bounds,
+                        global_slur_events,
+                        global_tie_notes,
+                    ));
+                    retained.slur_data_x0 = current_x0;
+                    retained.slur_data_y0 = staff_y_offsets[0];
                 }
                 if *patch_valid {
                     match prev_order_map.get(&hash) {
                         Some(&prev_index) => {
                             patch_placements.push(cache::SystemPlacement::Reuse {
                                 prev_index,
-                                dx,
-                                dy,
+                                dx: current_x0 - retained.published_x0,
+                                dy: staff_y_offsets[0] - retained.published_y0,
                             });
                             patch_order.push(hash);
                         }
@@ -482,16 +507,9 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
             .and_then(|index| prev_order.get(index))
             .and_then(|prior_hash| old_retained.remove(prior_hash));
         let mut seg = DisplayList::new(page_w, total_height);
-        // Phase M: snapshot the global slur/tie/bounds stores so the fresh-
-        // system render below can capture *just* this system's contribution
-        // into the retained-segment cache. Events/notes appended after this
-        // call must be sliced [pre_events_len..]; the bounds map can grow by
-        // new keys only (insert-only API), so we record its key set and diff
-        // by key after the call.
+        // Snapshot the global stores so this system's dependencies can be retained.
         let pre_events_len = global_slur_events.len();
         let pre_notes_len = global_tie_notes.len();
-        let pre_bounds_keys: std::collections::HashSet<(usize, usize, usize)> =
-            slur_bounds.keys().copied().collect();
         render_system_staff_lines(
             &mut seg,
             all_staff_layouts,
@@ -507,38 +525,26 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
         let prior_layers = prior_staff_source
             .as_ref()
             .and_then(|retained| retained.staff_content_layers.as_ref());
-        let independent_staff_layers = !system_has_cross_staff_events(all_staff_layouts);
-        let staff_hashes: Vec<u64> = (0..all_staff_layouts.len())
-            .map(|staff_idx| {
-                staff_content_render_hash(
-                    &all_staff_layouts[staff_idx],
-                    &precomp_content_hashes[sys_idx][staff_idx],
-                    &score.global.measures,
-                    &staff_y_offsets,
-                    next_sys_clef_per_staff[staff_idx],
-                    margin_left,
-                    sys_idx,
-                    staff_idx,
-                    sys_idx == system_count - 1,
-                    clef_change_hash,
-                    render_salt,
-                )
-            })
-            .collect();
-        let mut prefix_reusable = prior_layers.is_some();
-        let reusable_staffs: Vec<bool> = staff_hashes
-            .iter()
-            .enumerate()
-            .map(|(staff_idx, hash)| {
-                let matches = prior_layers
-                    .and_then(|layers| layers.get(staff_idx))
-                    .is_some_and(|layer| layer.render_hash == *hash);
-                if !independent_staff_layers && !matches {
-                    prefix_reusable = false;
-                }
-                matches && (independent_staff_layers || prefix_reusable)
-            })
-            .collect();
+        let (staff_hashes, mut reusable_staffs) =
+            plan_staff_content_reuse(StaffContentReuseContext {
+                layouts: all_staff_layouts,
+                content_hashes: &precomp_content_hashes[sys_idx],
+                layout_hashes: &precomp_layout_hashes[sys_idx],
+                globals: &score.global.measures,
+                staves: flat_staves,
+                offsets: &staff_y_offsets,
+                number_rows: &number_staff_y,
+                next_clefs: &next_sys_clef_per_staff,
+                prior: prior_layers.map(Vec::as_slice),
+                margin_left,
+                current_x0,
+                system_index: sys_idx,
+                is_last_system: sys_idx == system_count - 1,
+                chunked,
+                clef_change_hash,
+                render_salt,
+                system_render_salt,
+            });
 
         let mut staff_idx = 0usize;
         while staff_idx < all_staff_layouts.len() {
@@ -617,6 +623,7 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                         continue;
                     }
                 }
+                reusable_staffs[staff_idx..].fill(false);
             }
 
             let start = display_list_store_marker(&seg);
@@ -703,26 +710,16 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
         // Phase M: capture this system's contribution to the slur/tie collection
         // for later splicing on reuse. We only build the cache when this system
         // will have a `render_hash` (the cache key); other systems pay no cost.
-        let fresh_slur_data: Option<cache::RetainedSlurData> = if render_hash.is_some() {
-            let new_events = global_slur_events[pre_events_len..].to_vec();
-            let new_notes = global_tie_notes[pre_notes_len..].to_vec();
-            let mut new_bounds: Vec<(
-                (usize, usize, usize),
-                super::super::slurs::SystemSlurBounds,
-            )> = Vec::new();
-            for (&k, &v) in slur_bounds.iter() {
-                if !pre_bounds_keys.contains(&k) {
-                    new_bounds.push((k, v));
-                }
-            }
-            Some(cache::RetainedSlurData {
-                bounds: new_bounds,
-                events: new_events,
-                notes: new_notes,
-            })
-        } else {
-            None
-        };
+        let fresh_slur_data = render_hash.is_some().then(|| {
+            capture_system_slur_data(
+                sys_idx,
+                pre_events_len,
+                pre_notes_len,
+                slur_bounds,
+                global_slur_events,
+                global_tie_notes,
+            )
+        });
 
         if flat_staves.len() > 1 {
             if let Some(first_layouts) = all_staff_layouts.first() {
@@ -833,10 +830,17 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                 cache::RetainedSegment {
                     rendered_x0: current_x0,
                     rendered_y0: staff_y_offsets[0],
+                    current_x0,
+                    current_y0: staff_y_offsets[0],
+                    published_x0: current_x0,
+                    published_y0: staff_y_offsets[0],
+                    published_dependent_shifts: HashMap::new(),
                     segment: Arc::clone(&shared_segment),
                     // Phase M: carry the captured slur/tie data so the reuse
                     // path can splice it instead of re-collecting.
                     slur_data: fresh_slur_data,
+                    slur_data_x0: current_x0,
+                    slur_data_y0: staff_y_offsets[0],
                     staff_content_layers: Some(fresh_staff_layers),
                 },
             );

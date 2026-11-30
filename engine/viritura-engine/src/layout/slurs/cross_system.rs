@@ -52,9 +52,9 @@ pub(crate) fn render_cross_system_slurs(
     sp: f64,
     config: &LayoutConfig,
     stitched_horizon: bool,
-) {
+) -> HashMap<String, f64> {
     if events.iter().all(|event| event.slurs.is_empty()) {
-        return;
+        return HashMap::new();
     }
 
     let mut tie_chains = TieChainIndex::default();
@@ -248,7 +248,7 @@ pub(crate) fn render_cross_system_slurs(
             );
         }
     }
-    resolve_cross_system_slur_dependents(dl, dependent_shape_end, slur_geometry_start, sp);
+    resolve_cross_system_slur_dependents(dl, dependent_shape_end, slur_geometry_start, sp)
 }
 
 fn stitched_span_obstacles(

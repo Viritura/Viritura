@@ -54,6 +54,36 @@ fn binary_bits(dl: &DisplayList) -> Vec<u32> {
     dl.to_binary().iter().map(|f| f.to_bits()).collect()
 }
 
+fn assert_binary_matches(expected: &DisplayList, actual: &DisplayList, context: &str) {
+    let expected_bits = binary_bits(expected);
+    let actual_bits = binary_bits(actual);
+    let first_difference = expected_bits
+        .iter()
+        .zip(&actual_bits)
+        .position(|(left, right)| left != right);
+    if expected_bits.len() != actual_bits.len() || first_difference.is_some() {
+        let bbox_differences: Vec<_> = expected
+            .element_bboxes
+            .iter()
+            .zip(&actual.element_bboxes)
+            .enumerate()
+            .filter(|(_, (left, right))| {
+                left.element_id != right.element_id
+                    || (left.bbox.x as f32).to_bits() != (right.bbox.x as f32).to_bits()
+                    || (left.bbox.y as f32).to_bits() != (right.bbox.y as f32).to_bits()
+                    || (left.bbox.width as f32).to_bits() != (right.bbox.width as f32).to_bits()
+                    || (left.bbox.height as f32).to_bits() != (right.bbox.height as f32).to_bits()
+            })
+            .take(8)
+            .collect();
+        panic!(
+            "{context}: first difference {first_difference:?}, lengths {} and {}, bboxes {bbox_differences:?}",
+            expected_bits.len(),
+            actual_bits.len()
+        );
+    }
+}
+
 #[test]
 fn scoped_resolve_propagates_an_edited_staff_meter_through_inherited_measures() {
     let json = include_str!("../../../../../packages/format/fixtures/mnx/condensing-test.mnx");
@@ -519,6 +549,12 @@ fn patch_frame_one_note_edit_is_byte_identical() {
 
 #[test]
 fn stitched_horizon_patch_repositions_every_chunk_when_shared_staff_gap_changes() {
+    for cross_staff in [false, true] {
+        assert_shared_staff_gap_changes(cross_staff);
+    }
+}
+
+fn assert_shared_staff_gap_changes(cross_staff: bool) {
     let json = r#"{
         "mnx": {"version": 1},
         "layouts": [{"id":"L1","content":[
@@ -552,6 +588,13 @@ fn stitched_horizon_patch_repositions_every_chunk_when_shared_staff_gap_changes(
         }]
     }"#;
     let mut score = parse_mnx(json).expect("grand-staff fixture parses");
+    if cross_staff {
+        let SequenceContent::Event(event) = &mut score.parts[0].measures[1].sequences[0].content[0]
+        else {
+            panic!("fixture begins with an event");
+        };
+        event.staff = Some(2);
+    }
     reconcile_score(&mut score);
     let config = LayoutConfig {
         page_width: None,
@@ -616,6 +659,675 @@ fn stitched_horizon_patch_repositions_every_chunk_when_shared_staff_gap_changes(
     );
 }
 
+fn independent_staff_gap_fixture() -> Score {
+    let parts: Vec<_> = (0..5)
+        .map(|part| {
+            let measures: Vec<_> = (0..6)
+                .map(|measure| {
+                    let mut pitch = serde_json::json!({"step": "C", "octave": 5});
+                    if part == 3 {
+                        pitch["alter"] = serde_json::json!(1);
+                    }
+                    serde_json::json!({
+                        "sequences": [{"content": [{
+                            "id": format!("event-{part}-{measure}"),
+                            "duration": {"base": "whole"},
+                            "notes": [{"id": format!("note-{part}-{measure}"), "pitch": pitch}]
+                        }]}]
+                    })
+                })
+                .collect();
+            serde_json::json!({
+                "id": format!("P{part}"),
+                "name": format!("Part {part}"),
+                "measures": measures
+            })
+        })
+        .collect();
+    let staves: Vec<_> = (0..5)
+        .map(|part| {
+            serde_json::json!({
+                "type": "staff", "sources": [{"part": format!("P{part}")}]
+            })
+        })
+        .collect();
+    let json = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"time": {"count": 4, "unit": 4}}, {}, {}, {}, {}, {}
+        ]},
+        "parts": parts,
+        "layouts": [{"id": "L1", "content": staves}],
+        "scores": [{"name": "Full score", "layout": "L1"}]
+    });
+    let mut score = parse_mnx(&json.to_string()).expect("independent-staff fixture parses");
+    reconcile_score(&mut score);
+    score
+}
+
+#[test]
+fn stitched_horizon_reuses_independent_staff_ink_across_repeated_gap_changes() {
+    use crate::layout::cache::{DirtyRegion, RangeScope};
+    use crate::model::score::BarNumberFrequency;
+
+    for on_staff in [false, true] {
+        let mut score = independent_staff_gap_fixture();
+        let mut config = LayoutConfig {
+            page_width: None,
+            horizon_chunk_width: Some(1.0),
+            ..LayoutConfig::default()
+        };
+        config.bar_numbers.frequency = Some(BarNumberFrequency::EveryBar);
+        config.bar_numbers.on_staff = Some(on_staff);
+        let mut cache = LayoutCache::new();
+        cache.set_range_scope(RangeScope {
+            scoped_resolve: true,
+            scoped_precompute: true,
+            ..Default::default()
+        });
+        cache.set_system_layout_reuse_enabled(true);
+        cache.set_patch_frame_enabled(true);
+        let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let seed = cache.take_pending_patch().expect("seed emits a patch");
+        assert!(seed.placements.len() > 1, "fixture must span chunks");
+        let (seed_display, mut segments) = reconstruct(&seed, &[]);
+        let initial_bottom = seed_display
+            .measure_bounds
+            .iter()
+            .find(|bound| bound.staff_index == 4)
+            .expect("bottom staff has bounds")
+            .y;
+
+        for (step, octave) in [0, 1, 5, 0].into_iter().enumerate() {
+            let SequenceContent::Event(event) =
+                &mut score.parts[1].measures[0].sequences[0].content[0]
+            else {
+                panic!("fixture begins with an event");
+            };
+            event.notes.as_mut().expect("event has notes")[0]
+                .pitch
+                .octave = octave;
+            reconcile_score(&mut score);
+            let mut affected = vec![false; score.parts.len()];
+            affected[1] = true;
+            cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(0, 0, affected)));
+            let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let patch = cache.take_pending_patch().expect("edit emits a patch");
+            let (actual, next) = reconstruct(&patch, &segments);
+            segments = next;
+            let expected = layout_with_mnx_scores_cached(&score, &config, 0, None);
+            if step == 0 {
+                let bottom = expected
+                    .measure_bounds
+                    .iter()
+                    .find(|bound| bound.staff_index == 4)
+                    .expect("edited bottom staff has bounds")
+                    .y;
+                assert_ne!(
+                    bottom.to_bits(),
+                    initial_bottom.to_bits(),
+                    "edit must change the shared staff gap"
+                );
+                assert!(
+                    cache.staff_content_reuses() > 0,
+                    "unaffected staff ink must be reused after a gap change"
+                );
+            }
+            assert_eq!(
+                binary_bits(&expected),
+                binary_bits(&actual),
+                "gap edit {step}, on_staff={on_staff}: reconstructed layout differs from cold"
+            );
+            assert_eq!(
+                serde_json::to_value(&expected.element_shapes).unwrap(),
+                serde_json::to_value(&actual.element_shapes).unwrap(),
+                "gap edit {step}, on_staff={on_staff}: hit-test shapes differ from cold"
+            );
+        }
+    }
+}
+
+#[test]
+fn stitched_horizon_refreshes_shared_part_beam_selection_after_one_staff_changes() {
+    use crate::layout::cache::{DirtyRegion, RangeScope};
+
+    let measures = |prefix: &str, staff: u32| {
+        (0..4)
+            .map(|measure| {
+                let content = ["C", "D", "E", "F"]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, step)| {
+                        serde_json::json!({
+                            "id": format!("{prefix}-{measure}-{index}"),
+                            "duration": {"base": "eighth"},
+                            "notes": [{"pitch": {"step": step, "octave": 4}}]
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                serde_json::json!({
+                    "staff": staff,
+                    "content": content
+                })
+            })
+            .collect::<Vec<_>>()
+    };
+    let upper = measures("upper", 1);
+    let lower = measures("lower", 2);
+    let solo_measures = (0..4)
+        .map(|_| {
+            serde_json::json!({
+                "sequences": [{"content": [{
+                    "duration": {"base": "whole"},
+                    "notes": [{"pitch": {"step": "C", "octave": 5}}]
+                }]}]
+            })
+        })
+        .collect::<Vec<_>>();
+    let piano_measures = upper
+        .iter()
+        .zip(&lower)
+        .map(|(upper, lower)| serde_json::json!({"sequences": [upper, lower]}))
+        .collect::<Vec<_>>();
+    let json = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"time": {"count": 4, "unit": 4}}, {}, {}, {}
+        ]},
+        "parts": [
+            {"id": "solo", "measures": solo_measures},
+            {"id": "piano", "staves": 2, "measures": piano_measures}
+        ],
+        "layouts": [{"id": "L1", "content": [
+            {"type": "staff", "sources": [{"part": "solo"}]},
+            {"type": "staff", "sources": [{"part": "piano", "staff": 1}]},
+            {"type": "staff", "sources": [{"part": "piano", "staff": 2}]}
+        ]}],
+        "scores": [{"name": "Full score", "layout": "L1"}]
+    });
+    let mut score = parse_mnx(&json.to_string()).expect("shared-part fixture parses");
+    reconcile_score(&mut score);
+    let config = LayoutConfig {
+        page_width: None,
+        horizon_chunk_width: Some(1.0),
+        ..LayoutConfig::default()
+    };
+    let mut cache = LayoutCache::new();
+    cache.set_range_scope(RangeScope {
+        scoped_resolve: true,
+        scoped_precompute: true,
+        ..Default::default()
+    });
+    cache.set_system_layout_reuse_enabled(true);
+    cache.set_patch_frame_enabled(true);
+    layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let seed = cache.take_pending_patch().expect("seed emits a patch");
+    let (initial, mut segments) = reconstruct(&seed, &[]);
+    let beam = initial
+        .selection_groups
+        .iter()
+        .find(|group| group.element_id == "p1/m0/beam0")
+        .expect("both staves render a beam with the same group ID");
+    assert!(
+        beam.member_ids
+            .iter()
+            .all(|member| member.contains("/lower-")),
+        "the lower staff must overwrite the shared beam group"
+    );
+
+    for (iteration, (part, measure, sequence, step)) in [
+        (1, 0, 0, "D"),
+        (1, 0, 1, "G"),
+        (0, 2, 0, "E"),
+        (1, 3, 0, "G"),
+        (1, 3, 1, "B"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let SequenceContent::Event(event) =
+            &mut score.parts[part].measures[measure].sequences[sequence].content[0]
+        else {
+            panic!("fixture begins with an event");
+        };
+        event.notes.as_mut().expect("event has a note")[0]
+            .pitch
+            .step = step.to_string();
+        reconcile_score(&mut score);
+        let mut affected_parts = vec![false; score.parts.len()];
+        affected_parts[part] = true;
+        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+            measure,
+            measure,
+            affected_parts,
+        )));
+        layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let patch = cache.take_pending_patch().expect("edit emits a patch");
+        if iteration == 0 {
+            assert!(
+                cache.staff_content_reuses() > 0,
+                "the independent staff must remain reusable"
+            );
+            assert!(patch
+                .placements
+                .iter()
+                .any(|placement| matches!(placement, SystemPlacement::Fresh { .. })));
+            assert!(patch
+                .placements
+                .iter()
+                .any(|placement| matches!(placement, SystemPlacement::Reuse { .. })));
+        }
+        let (actual, next_segments) = reconstruct(&patch, &segments);
+        segments = next_segments;
+        let expected = layout_with_mnx_scores_cached(&score, &config, 0, None);
+        assert_eq!(
+            actual.selection_groups, expected.selection_groups,
+            "shared beam selection differs on edit {iteration}"
+        );
+        assert_eq!(
+            binary_bits(&actual),
+            binary_bits(&expected),
+            "shared-part frame differs on edit {iteration}"
+        );
+    }
+}
+
+#[test]
+fn stitched_horizon_refreshes_global_number_rows_when_staff_positions_do_not_change() {
+    use crate::layout::cache::{DirtyRegion, RangeScope};
+    use crate::model::score::{BarNumberFrequency, BarNumberPlacement};
+
+    let mut score = independent_staff_gap_fixture();
+    let mut config = LayoutConfig {
+        page_width: None,
+        horizon_chunk_width: Some(1.0),
+        ..LayoutConfig::default()
+    };
+    config.bar_numbers.frequency = Some(BarNumberFrequency::EveryBar);
+    config.bar_numbers.placement = Some(BarNumberPlacement::AboveSystem);
+    config.bar_numbers.on_staff = Some(true);
+    let mut cache = LayoutCache::new();
+    cache.set_range_scope(RangeScope {
+        scoped_resolve: true,
+        scoped_precompute: true,
+        ..Default::default()
+    });
+    cache.set_system_layout_reuse_enabled(true);
+    cache.set_patch_frame_enabled(true);
+    let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let seed = cache.take_pending_patch().expect("seed emits a patch");
+    let (initial, segments) = reconstruct(&seed, &[]);
+    let row_y = |dl: &DisplayList| {
+        dl.element_bboxes
+            .iter()
+            .find(|element| element.element_id.ends_with("/bar-number-staff"))
+            .expect("fixture renders a number staff")
+            .bbox
+            .y
+    };
+    let bottom_y = |dl: &DisplayList| {
+        dl.measure_bounds
+            .iter()
+            .find(|bounds| bounds.staff_index == 4)
+            .expect("bottom staff has bounds")
+            .y
+    };
+
+    let SequenceContent::Event(event) = &mut score.parts[0].measures[0].sequences[0].content[0]
+    else {
+        panic!("fixture begins with an event");
+    };
+    event.notes.as_mut().expect("event has notes")[0]
+        .pitch
+        .octave = 9;
+    reconcile_score(&mut score);
+    let mut affected = vec![false; score.parts.len()];
+    affected[0] = true;
+    cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(0, 0, affected)));
+    let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let patch = cache.take_pending_patch().expect("edit emits a patch");
+    let (actual, _) = reconstruct(&patch, &segments);
+    let expected = layout_with_mnx_scores_cached(&score, &config, 0, None);
+
+    assert_eq!(
+        bottom_y(&initial).to_bits(),
+        bottom_y(&expected).to_bits(),
+        "fixture must keep the staff positions unchanged"
+    );
+    assert_ne!(
+        row_y(&initial).to_bits(),
+        row_y(&expected).to_bits(),
+        "edit must change the global bar-number row"
+    );
+    assert_eq!(
+        binary_bits(&expected),
+        binary_bits(&actual),
+        "unchanged chunks must not retain an obsolete global number row"
+    );
+}
+
+#[test]
+fn stitched_horizon_tie_edits_refresh_accidentals_in_the_next_chunk() {
+    use crate::layout::cache::DirtyRegion;
+
+    let json = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"time": {"count": 4, "unit": 4}}, {}, {}, {}
+        ]},
+        "parts": [{
+            "id": "P1",
+            "measures": (0..4).map(|index| serde_json::json!({
+                "sequences": [{"content": [{
+                    "duration": {"base": "whole"},
+                    "notes": [{
+                        "id": format!("note-{index}"),
+                        "pitch": {"step": "F", "octave": 4, "alter": 1}
+                    }]
+                }]}]
+            })).collect::<Vec<_>>()
+        }],
+        "layouts": [{"id": "L1", "content": [
+            {"type": "staff", "sources": [{"part": "P1"}]}
+        ]}],
+        "scores": [{"name": "Score", "layout": "L1"}]
+    });
+    let config = LayoutConfig {
+        page_width: None,
+        horizon_chunk_width: Some(1.0),
+        ..LayoutConfig::default()
+    };
+
+    for system_reuse in [false, true] {
+        let mut score = parse_mnx(&json.to_string()).expect("tie fixture parses");
+        reconcile_score(&mut score);
+        let mut cache = LayoutCache::new();
+        cache.set_system_layout_reuse_enabled(system_reuse);
+        cache.set_patch_frame_enabled(true);
+        let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let seed = cache.take_pending_patch().expect("seed emits a patch");
+        assert!(seed.placements.len() > 2, "fixture must span chunks");
+        let (_, mut segments) = reconstruct(&seed, &[]);
+
+        for tied in [true, false, true] {
+            let SequenceContent::Event(event) =
+                &mut score.parts[0].measures[0].sequences[0].content[0]
+            else {
+                panic!("fixture begins with an event");
+            };
+            event.notes.as_mut().expect("event has a note")[0].ties = tied.then(|| {
+                vec![
+                    serde_json::from_value(serde_json::json!({"target": "note-1"}))
+                        .expect("tie parses"),
+                ]
+            });
+            reconcile_score(&mut score);
+            cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                0,
+                0,
+                vec![true],
+            )));
+            let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let patch = cache.take_pending_patch().expect("edit emits a patch");
+            let (actual, next) = reconstruct(&patch, &segments);
+            segments = next;
+            let expected = layout_with_mnx_scores_cached(&score, &config, 0, None);
+            assert_eq!(
+                binary_bits(&expected),
+                binary_bits(&actual),
+                "tie edit tied={tied}, system_reuse={system_reuse} left a stale continuation"
+            );
+        }
+    }
+}
+
+#[test]
+fn patch_frames_preserve_cross_system_slur_obstacles_and_dependents() {
+    use crate::layout::cache::{DirtyRegion, RangeScope};
+
+    let json = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"id": "m0", "time": {"count": 4, "unit": 4}},
+            {"id": "m1"}, {"id": "m2"}
+        ]},
+        "parts": [{"id": "P1", "measures": [
+            {"sequences": [{"content": [
+                {"id": "source", "duration": {"base": "eighth"},
+                 "notes": [{"pitch": {"step": "A", "octave": 5}}],
+                 "slurs": [{"target": "target", "side": "up"}]},
+                {"id": "run1", "duration": {"base": "eighth"},
+                 "notes": [{"pitch": {"step": "B", "octave": 5, "alter": -1}}]},
+                {"id": "run2", "duration": {"base": "eighth"},
+                 "notes": [{"pitch": {"step": "C", "octave": 6, "alter": 1}}],
+                 "markings": {"accent": {}}},
+                {"id": "run3", "duration": {"base": "eighth"},
+                 "notes": [{"pitch": {"step": "D", "octave": 6}}]}
+            ]}]},
+            {"sequences": [{"content": [
+                {"id": "target", "duration": {"base": "whole"},
+                 "notes": [{"pitch": {"step": "E", "octave": 6}}],
+                 "markings": {"accent": {}}}
+            ]}]},
+            {"sequences": [{"content": [
+                {"id": "other", "duration": {"base": "whole"},
+                 "notes": [{"pitch": {"step": "C", "octave": 5}}]}
+            ]}]}
+        ]}],
+        "layouts": [{"id": "L1", "content": [
+            {"type": "staff", "sources": [{"part": "P1"}]}
+        ]}],
+        "scores": [{"name": "Full score", "layout": "L1"}]
+    });
+
+    for chunked in [false, true] {
+        let mut score = parse_mnx(&json.to_string()).expect("slur fixture parses");
+        reconcile_score(&mut score);
+        let config = LayoutConfig {
+            page_width: (!chunked).then_some(400.0),
+            horizon_chunk_width: chunked.then_some(1.0),
+            ..LayoutConfig::default()
+        };
+        let mut cache = LayoutCache::new();
+        cache.set_range_scope(RangeScope {
+            scoped_resolve: true,
+            scoped_precompute: true,
+            ..Default::default()
+        });
+        cache.set_system_layout_reuse_enabled(true);
+        cache.set_patch_frame_enabled(true);
+        let mut segments = Vec::new();
+        let mut saved_slurs = None;
+        for step in 0..4 {
+            let dirty_measure = match step {
+                1 => {
+                    let SequenceContent::Event(event) =
+                        &mut score.parts[0].measures[2].sequences[0].content[0]
+                    else {
+                        panic!("fixture contains a note");
+                    };
+                    event.notes.as_mut().unwrap()[0].pitch.octave += 1;
+                    2
+                }
+                2 | 3 => {
+                    let SequenceContent::Event(event) =
+                        &mut score.parts[0].measures[0].sequences[0].content[0]
+                    else {
+                        panic!("fixture contains a slur source");
+                    };
+                    if step == 2 {
+                        saved_slurs = event.slurs.take();
+                    } else {
+                        event.slurs = saved_slurs.take();
+                    }
+                    0
+                }
+                _ => 0,
+            };
+            if step > 0 {
+                reconcile_score(&mut score);
+                cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                    dirty_measure,
+                    dirty_measure,
+                    vec![true],
+                )));
+            }
+            layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let patch = cache.take_pending_patch().expect("layout emits a patch");
+            assert!(patch.placements.len() > 1, "slur must cross a system");
+            let (actual, next) = reconstruct(&patch, &segments);
+            segments = next;
+            let expected = layout_with_mnx_scores_cached(&score, &config, 0, None);
+            if step != 2 {
+                assert!(
+                    expected
+                        .slur_geometries
+                        .iter()
+                        .any(|slur| slur.element_id.starts_with("slur/source/target")),
+                    "fixture must produce a cross-system slur, chunked={chunked}"
+                );
+            }
+            assert_binary_matches(
+                &expected,
+                &actual,
+                &format!("cross-system slur step {step}, chunked={chunked}"),
+            );
+            if step == 0 {
+                let retained = cache.take_retained_segments();
+                let shifted_dependent = retained
+                    .values()
+                    .any(|segment| !segment.published_dependent_shifts.is_empty());
+                cache.set_retained_segments(retained);
+                assert!(
+                    shifted_dependent,
+                    "fixture must move a slur-dependent marking, chunked={chunked}"
+                );
+                cache.set_pending_dirty_region(Some(DirtyRegion::unchanged(score.parts.len())));
+                crate::timing::take_collected_splits();
+                crate::timing::set_enabled(true);
+                layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+                crate::timing::set_enabled(false);
+                assert!(
+                    crate::timing::take_collected_splits()
+                        .iter()
+                        .any(|(label, _)| *label == "  overlay (cached)"),
+                    "unchanged slur layout must reuse its cached overlay"
+                );
+                let unchanged = cache.take_pending_patch().expect("warm pass emits a patch");
+                assert!(
+                    unchanged
+                        .placements
+                        .iter()
+                        .all(|placement| matches!(placement, SystemPlacement::Reuse { .. })),
+                    "unchanged slur layout must reuse its published systems"
+                );
+                let (warm, next) = reconstruct(&unchanged, &segments);
+                segments = next;
+                assert_binary_matches(&expected, &warm, "cached cross-system slur overlay");
+            }
+            if step == 2 {
+                let retained = cache.take_retained_segments();
+                let shifted_dependent = retained
+                    .values()
+                    .any(|segment| !segment.published_dependent_shifts.is_empty());
+                cache.set_retained_segments(retained);
+                assert!(
+                    !shifted_dependent,
+                    "removed slur must clear its dependent shifts, chunked={chunked}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn patch_frames_preserve_cross_system_pedal_continuations() {
+    use crate::layout::cache::{DirtyRegion, RangeScope};
+
+    let json = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"id": "m0", "time": {"count": 4, "unit": 4}},
+            {"id": "m1"}, {"id": "m2"}
+        ]},
+        "parts": [{"id": "P1", "measures": [
+            {"_x": {"viritura": {"pedals": [{
+                "type": "sustain", "style": "bracket",
+                "position": {"fraction": [0, 1]},
+                "end": {"measure": "m2", "position": {"fraction": [1, 1]}}
+            }]}}, "sequences": [{"content": [{
+                "duration": {"base": "whole"},
+                "notes": [{"pitch": {"step": "C", "octave": 4}}]
+            }]}]},
+            {"sequences": [{"content": [{
+                "duration": {"base": "whole"},
+                "notes": [{"pitch": {"step": "D", "octave": 4}}]
+            }]}]},
+            {"sequences": [{"content": [{
+                "duration": {"base": "whole"},
+                "notes": [{"pitch": {"step": "E", "octave": 4}}]
+            }]}]}
+        ]}],
+        "layouts": [{"id": "L1", "content": [
+            {"type": "staff", "sources": [{"part": "P1"}]}
+        ]}],
+        "scores": [{"name": "Full score", "layout": "L1"}]
+    });
+
+    let mut score = parse_mnx(&json.to_string()).expect("pedal fixture parses");
+    reconcile_score(&mut score);
+    let config = LayoutConfig {
+        page_width: Some(400.0),
+        ..LayoutConfig::default()
+    };
+    let mut cache = LayoutCache::new();
+    cache.set_range_scope(RangeScope {
+        scoped_resolve: true,
+        scoped_precompute: true,
+        ..Default::default()
+    });
+    cache.set_system_layout_reuse_enabled(true);
+    cache.set_patch_frame_enabled(true);
+    let mut segments = Vec::new();
+    for step in 0..3 {
+        if step > 0 {
+            let SequenceContent::Event(event) =
+                &mut score.parts[0].measures[1].sequences[0].content[0]
+            else {
+                panic!("fixture contains a note");
+            };
+            event.notes.as_mut().unwrap()[0].pitch.octave += 1;
+            reconcile_score(&mut score);
+            cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                1,
+                1,
+                vec![true],
+            )));
+        }
+        layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let patch = cache.take_pending_patch().expect("layout emits a patch");
+        assert!(patch.placements.len() > 1, "pedal must cross a system");
+        let (actual, next) = reconstruct(&patch, &segments);
+        segments = next;
+        let expected = layout_with_mnx_scores_cached(&score, &config, 0, None);
+        let pedal_rows: std::collections::HashSet<_> = expected
+            .commands
+            .iter()
+            .zip(&expected.element_ids)
+            .filter_map(|(command, id)| match command {
+                crate::render::RenderCommand::DrawLine { y1, y2, .. }
+                    if id.as_deref() == Some("p0/m0/pedal0") && (y1 - y2).abs() < 1e-6 =>
+                {
+                    Some((*y1 as f32).to_bits())
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(pedal_rows.len() > 1, "fixture must span pedal rows");
+        assert_binary_matches(&expected, &actual, &format!("pedal step {step}"));
+    }
+}
+
 #[test]
 #[ignore = "large non-vacuous staff-prefix oracle; run explicitly"]
 fn staff_content_prefix_reuse_is_byte_identical_and_non_vacuous() {
@@ -659,10 +1371,10 @@ fn staff_content_prefix_reuse_is_byte_identical_and_non_vacuous() {
     let (actual, segments) = reconstruct(&patch, &seed_segments);
     let expected = layout_with_mnx_scores_cached(&score, &config, score_index, None);
 
-    assert_eq!(
-        binary_bits(&expected),
-        binary_bits(&actual),
-        "staff-prefix reconstruction diverged from no-cache layout"
+    assert_binary_matches(
+        &expected,
+        &actual,
+        "staff-prefix reconstruction diverged from no-cache layout",
     );
     assert!(
         cache.staff_content_reuses() > 0,
@@ -687,10 +1399,10 @@ fn staff_content_prefix_reuse_is_byte_identical_and_non_vacuous() {
         .expect("duration edit emits patch frame");
     let (duration_actual, _) = reconstruct(&duration_patch, &segments);
     let duration_expected = layout_with_mnx_scores_cached(&score, &config, score_index, None);
-    assert_eq!(
-        binary_bits(&duration_expected),
-        binary_bits(&duration_actual),
-        "incremental duration histogram diverged from no-cache layout"
+    assert_binary_matches(
+        &duration_expected,
+        &duration_actual,
+        "incremental duration histogram diverged from no-cache layout",
     );
 }
 

@@ -290,6 +290,11 @@ pub(super) fn layout_auto_flow_mnx_score(
     // byte-identical to the single-system galley.
     let chunked =
         config.page_width.is_none() && config.horizon_chunk_width.is_some_and(|w| w > 0.0);
+    let spanner_topology_stable = cache.as_deref_mut().is_some_and(|cache| {
+        cache.update_spanner_topology(super::spanner_topology::spanner_topology_hash(
+            &all_staff_resolved,
+        ))
+    });
 
     // Unpack into the local names the downstream pipeline expects (refs only,
     // so we can still pass `&mmr`/`&budget`/`&plan` to extracted helpers).
@@ -309,24 +314,14 @@ pub(super) fn layout_auto_flow_mnx_score(
         .as_deref_mut()
         .map(|layout_cache| layout_cache.update_system_membership(systems))
         .unwrap_or_else(|| vec![None; system_count]);
-    let reusable_system_sources: Vec<Option<usize>> = systems
-        .iter()
-        .enumerate()
-        .map(|(system_index, system)| {
-            // System-end courtesy furniture announces the next system's
-            // opening measure, so an edit there dirties this system too.
-            let next_opening = systems
-                .get(system_index + 1)
-                .and_then(|next| next.first())
-                .copied();
-            let clean = dirty_range.is_some()
-                && !system.iter().copied().chain(next_opening).any(|visible_index| {
-                    let measure_index = visible_indices[visible_index];
-                    matches!(dirty_range, Some((start, end)) if measure_index >= start && measure_index <= end)
-                });
-            clean.then(|| prior_system_indices[system_index]).flatten()
-        })
-        .collect();
+    // Paged system-start padding can depend on a remote slur or tie.
+    let reusable_system_sources = reusable_system_sources(
+        systems,
+        visible_indices,
+        &prior_system_indices,
+        dirty_range,
+        chunked || spanner_topology_stable,
+    );
 
     // Pass 1: pre-compute measure layouts for ALL systems so we can measure
     // actual below/above-staff protrusions before determining Y positions.
@@ -565,7 +560,8 @@ pub(super) fn layout_auto_flow_mnx_score(
     // a seam (which changes the suppression of a note in a DIFFERENT chunk than
     // the edited source note) correctly invalidates the affected segment — the
     // target measure's own content hash wouldn't otherwise change.
-    let render_salt = salt_with_tie_maps(render_salt, global_tie_maps.as_ref());
+    let render_salt = salt_with_tie_maps(render_salt, global_tie_maps.as_ref())
+        ^ super::super::lyric_extenders::cache_dependency_hash(score);
 
     // Drain last pass's retained segments; survivors are re-inserted into a
     // fresh map (so reflowed systems can't leak across the session). Disabled in
@@ -635,7 +631,7 @@ pub(super) fn layout_auto_flow_mnx_score(
     // before the per-system loop (title block / title page, page numbers).
     // Snapshot it so reconstruction can prepend it ahead of the system
     // placements. Cheap — the head is a handful of commands.
-    let patch_prefix = if patch_enabled {
+    let mut patch_prefix = if patch_enabled {
         Some(dl.clone())
     } else {
         None
@@ -662,6 +658,7 @@ pub(super) fn layout_auto_flow_mnx_score(
     //
     // The GLOBAL stability hash captures the inputs that, if changed, make
     // "clean" meaningless across the whole score:
+    //   • score-wide render dependencies, including ties and lyric extenders;
     //   • break membership — which measures land in which system (a width edit
     //     moves a break and busts this);
     //   • per-system margins (`precomp_margins`).
@@ -687,10 +684,16 @@ pub(super) fn layout_auto_flow_mnx_score(
         .as_deref()
         .map(|c| c.last_system_order().to_vec())
         .unwrap_or_default();
-    let _plan_stable = cache
+    let plan_stable = cache
         .as_deref_mut()
         .map(|c| c.update_break_plan_stability(break_plan_hash))
         .unwrap_or(false);
+    // Compaction may have discarded events needed by the new span graph.
+    if !plan_stable || !spanner_topology_stable {
+        for retained in old_retained.values_mut() {
+            retained.slur_data = None;
+        }
+    }
     // Per-system justification stability: a clean system is reusable only when
     // its OWN `(justified_gap, intra_clearance)` is byte-identical to last pass.
     // Compared via `to_bits` for exact equality. `false` for every system when
@@ -716,12 +719,13 @@ pub(super) fn layout_auto_flow_mnx_score(
                 })
         })
         .collect();
-    // Sound only when retention is on, the patch named a dirty range, and a
-    // prior placement order exists. Per-system membership mapping below finds
-    // the exact prior ordinal after an earlier width change reconverges.
+    // A skip also requires a stable global plan and render context; otherwise
+    // an edit can change the ink of a different, apparently clean system.
     let skip_enabled = retention_enabled
         && dirty_range.is_some()
         && !prev_order.is_empty()
+        && plan_stable
+        && spanner_topology_stable
         && paged_ottavas_stable;
     // A system is dirty if any of its visible measures maps to a raw measure
     // index inside the patch's dirty range.
@@ -768,6 +772,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         system_y_positions: &system_y_positions,
         precomp_layouts: &precomp_layouts,
         precomp_content_hashes: &precomp_content_hashes,
+        precomp_layout_hashes: &precomp_restore_meta,
         prior_system_indices: &prior_system_indices,
         reusable_system_sources: &reusable_system_sources,
         dirty_systems: &dirty_systems,
@@ -828,12 +833,8 @@ pub(super) fn layout_auto_flow_mnx_score(
         &mut new_retained,
     );
 
-    // Install the rebuilt retention store for the next pass.
-    if retention_enabled {
-        if let Some(c) = cache.as_mut() {
-            c.set_spanner_bound_counts(full_spanner_bound_count, slur_bounds.len());
-            c.set_retained_segments(new_retained);
-        }
+    if let (true, Some(c)) = (retention_enabled, cache.as_mut()) {
+        c.set_spanner_bound_counts(full_spanner_bound_count, slur_bounds.len());
     }
     if let Some(c) = cache.as_mut() {
         if let Some(maps) = global_tie_maps {
@@ -845,25 +846,6 @@ pub(super) fn layout_auto_flow_mnx_score(
         c.set_staff_y_rel(fresh_staff_y_rel);
         c.set_system_gaps(fresh_gaps);
     }
-
-    // Capture the command/store lengths at the end of the per-system loop so
-    // the global content appended below (cross-system slurs/ties, page-turn
-    // hints) can be sliced out as a standalone `overlay` segment for the patch
-    // frame — without perturbing the non-patch assembly (tail-slice is read-only
-    // over `dl`). Paged-only, so `fit_unpaged_bounds` never runs here.
-    let overlay_marker = if patch_valid {
-        Some((
-            dl.commands.len(),
-            dl.element_ids.len(),
-            dl.element_bboxes.len(),
-            dl.element_shapes.len(),
-            dl.selection_groups.len(),
-            dl.slur_geometries.len(),
-            dl.measure_bounds.len(),
-        ))
-    } else {
-        None
-    };
 
     // Phase R: cache the cross-system slur+tie overlay keyed on a complete hash
     // of its rendering inputs. Page-turn hints are deliberately NOT part of
@@ -884,13 +866,28 @@ pub(super) fn layout_auto_flow_mnx_score(
         .as_deref()
         .and_then(|c| overlay_signature.and_then(|sig| c.get_cached_overlay(sig).cloned()));
 
-    if let Some(overlay_dl) = cached_overlay_hit {
+    if patch_skip_append_safe && patch_valid {
+        super::patch_dependents::append_postpass_context(
+            &mut dl,
+            score,
+            &global_slur_events,
+            cached_overlay_hit.as_ref(),
+            &patch_placements,
+            &patch_order,
+            &new_retained,
+        );
+    }
+    // The scratch context precedes this marker and is never published.
+    let overlay_marker = patch_valid.then(|| display_list_store_marker(&dl));
+
+    let dependent_shifts = if let Some(overlay_dl) = cached_overlay_hit {
         // Splice only cached cross-system spanners. Current page-turn hints
         // are rendered below, exactly once.
-        super::super::slurs::append_cross_system_overlay(&mut dl, overlay_dl, sp);
+        let shifts = super::super::slurs::append_cross_system_overlay(&mut dl, overlay_dl, sp);
         tick!("  overlay (cached)");
+        shifts
     } else {
-        super::super::cross_system::render_cross_system_curves(
+        let shifts = super::super::cross_system::render_cross_system_curves(
             &mut dl,
             &global_tie_notes,
             &global_slur_events,
@@ -930,6 +927,20 @@ pub(super) fn layout_auto_flow_mnx_score(
             let cross_system_overlay = extract_overlay_segment(&dl, marker, page_w, total_height);
             c.set_cached_overlay(signature, cross_system_overlay);
         }
+        shifts
+    };
+
+    if patch_valid {
+        super::patch_dependents::publish_dependent_shifts(
+            patch_prefix.as_mut(),
+            &mut patch_placements,
+            &patch_order,
+            &mut new_retained,
+            &dependent_shifts,
+        );
+    }
+    if let (true, Some(c)) = (retention_enabled, cache.as_mut()) {
+        c.set_retained_segments(new_retained);
     }
 
     dl.pages = pages;

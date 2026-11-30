@@ -36,12 +36,13 @@ share storage; WASM patches retain their original, unmaterialized carriers.
 The serializer corpus and focused projection oracles passed **113 tests**.
 
 Start Center dismisses immediately when opening a sample, recent score, or
-native picker. A non-dismissible, reduced-motion-aware loading panel covers score
-preparation, initial layout, and score-view switching. Blocking tasks suppress
-editor shortcuts and duplicate opens, and do not also create loading toasts.
-Cancelled or failed Start Center opens restore its previous view. Folder
-confirmation remains interactive before blocking layout starts. Incremental
-note edits remain nonblocking so burst input can still coalesce.
+native picker. A reduced-motion-aware loading animation appears inside the
+canvas during score preparation, initial layout, and score-view switching.
+The canvas is inert while loading, but surrounding controls remain responsive
+and a newer view selection supersedes an older one. Cancelled or failed Start
+Center opens restore its previous view. Folder confirmation remains interactive
+before layout starts. Incremental note edits remain nonblocking so burst input
+can still coalesce.
 
 Loading tasks retire after layout publication and a paint opportunity, rather
 than merely when the engine returns. The focused opening, keyboard, lifecycle,
@@ -208,7 +209,9 @@ YOASOBI reserves bar-number ink, which exposed three per-edit full passes:
 Native YOASOBI horizon probe (`PROBE_HORIZON=1`): p50 about 7 s down to
 about 450 ms; outliers of 2 to 3 s are edits that change vertical spacing and
 re-render every chunk. Production browser, full score: worker time per pitch
-edit about 2.7 to 4.1 s down to about 400 ms. Part view: about 80 ms.
+edit about 2.7 to 4.1 s down to about 400 ms. An earlier part-view timing is
+invalid: its Home shortcut selected a note in another part, so the subsequent
+edit did not affect the displayed part.
 
 #### Recompute-versus-change audit (YOASOBI horizon)
 
@@ -223,12 +226,13 @@ every intermediate selection.
 `PROBE_AUDIT=1` rebuilds each full frame exactly as `PatchReconstructor` does
 (reuse offsets are relative to a segment's last Fresh position) and classifies
 about 91,700 commands per edit against the previous frame. `PROBE_ORACLE=1`
-also compares every warm frame with a fresh-cache layout of the same score.
+now compares every warm frame with a non-patch cold layout of the same score.
 Matching is by command shape, so repeated identical glyphs or staff lines can
 pair with a neighbour; treat small odd offsets as matching noise. The oracle
 fails if the reconstructed and fresh command multisets differ at 0.01 px.
 
-Over 20 one-note edits:
+The following 20-edit observations used the earlier fresh-cache,
+patch-enabled oracle, not the independent non-patch oracle:
 
 - 15 edits were local: 1 to 3 Fresh systems, about 1,500 to 7,800 commands
   re-emitted, and only the edited notes changed.
@@ -247,7 +251,43 @@ fresh staff positions differed by less than 0.000000000001 px, placing an
 exact half-space snapping midpoint on opposite sides of a floating-point
 rounding boundary. Beamed-rest snapping now treats midpoint differences within
 coordinate precision consistently. A focused translation regression and the
-reconstructed-frame oracle cover the fix.
+earlier reconstructed-frame oracle cover the fix.
+
+An independent pre-existing limitation also surfaced: pedal continuations
+spanning Horizon chunks can be omitted by the cold layout. Paged pedal
+continuations are tested separately.
+
+#### Independent staff retention and continuation correctness
+
+Horizon chunks can retain unchanged, single-source staff content when staff
+positions change. Reuse includes the neighboring gap, bar-number rows, shared
+horizontal layout, and accidental dependencies; shared-part and cross-staff
+cases retain more conservative dependencies. Spanner topology and break-plan
+changes invalidate compacted continuation snapshots. Cross-system post-passes
+receive the obstacle and measure context they need, and a reused segment is
+republished if a slur-dependent marking moves or its previous shift disappears.
+
+On the shared host, a release-mode YOASOBI Horizon run built its cache in
+**3.99 s**, relaid out the unchanged score in **129 ms**, and measured
+**246.5 ms** median across 20 note edits. The three spacing-changing edits
+took **1.03, 1.42, and 1.70 s**, reusing 635 to 938 staff-content layers
+but still publishing all 44 chunks. A non-patch cold oracle matched every
+reconstructed frame, including ordered commands, tags, and geometry metadata.
+A separate Rhapsody staff-reuse oracle passed byte-identical pitch and
+duration edits. These shared-host native measurements are not a controlled
+browser speedup claim, and the 16.6 ms target remains unmet.
+
+In a production-build headless Chrome check, five edits made after clicking
+the visible Bass staff all changed that part's pitches and repainted the score
+canvas. Their worker responses took **118 to 225 ms** on the shared host.
+The first edit after switching views published all 36 chunks; the following
+four each published one and reused 35. The idle pre-warm runs after the
+initial load, not after each view switch. This is a small correctness sample,
+not an authoritative paint-latency measurement or an isolated benchmark.
+A separate full-score Chrome run on the same production build reported
+**497 to 802 ms** worker responses while other local work was running.
+Its edit-to-paint marks sometimes preceded worker completion, so they do not
+establish when authoritative ink appeared.
 
 ### MNX v46 authored-system regression verification
 

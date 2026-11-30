@@ -1068,9 +1068,7 @@ impl LayoutCache {
     /// as last pass. A cold cache (no prior hash) returns `false`, forcing the
     /// full recompute-every-render-hash path.
     pub(crate) fn update_break_plan_stability(&mut self, new_hash: u64) -> bool {
-        let stable = self.last_break_plan_hash == Some(new_hash);
-        self.last_break_plan_hash = Some(new_hash);
-        stable
+        self.last_break_plan_hash.replace(new_hash) == Some(new_hash)
     }
 
     /// Match each current system's exact measure membership to the prior pass.
