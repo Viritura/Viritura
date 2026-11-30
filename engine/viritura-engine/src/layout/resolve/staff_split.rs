@@ -172,15 +172,7 @@ pub(super) fn split_part_measure_by_staff_count(
 pub(crate) fn default_clef_for_staff(staff_num: u32) -> PositionedClef {
     if staff_num <= 1 {
         PositionedClef {
-            clef: Clef {
-                sign: ClefSign::G,
-                staff_position: -2,
-                color: None,
-                glyph: None,
-                octave: None,
-                show_octave: None,
-                hide: None,
-            },
+            clef: Clef::treble(),
             position: None,
             staff: Some(staff_num),
         }

@@ -92,15 +92,7 @@ pub(super) fn build_spacing_snapshot<'a>(
         let mut staff_onsets = BTreeSet::new();
         let mut measure_accidentals = HashMap::new();
         let default_key = KeySignature::default();
-        let default_clef = Clef {
-            sign: ClefSign::G,
-            staff_position: -2,
-            color: None,
-            glyph: None,
-            octave: None,
-            show_octave: None,
-            hide: None,
-        };
+        let default_clef = Clef::treble();
         let active_key = active_keys
             .get(staff_index)
             .copied()

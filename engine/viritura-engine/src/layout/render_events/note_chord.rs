@@ -194,11 +194,7 @@ pub(crate) fn render_note_chord(
 
     let is_beamed = chord.id.is_some_and(|id| beamed_ids.contains(id));
     if event.duration.base.has_stem() && !note_positions.is_empty() && !is_beamed {
-        let top_pos = note_positions.iter().copied().fold(f64::INFINITY, f64::min);
-        let bottom_pos = note_positions
-            .iter()
-            .copied()
-            .fold(f64::NEG_INFINITY, f64::max);
+        let (top_pos, bottom_pos) = staff_position_span(note_positions);
         let a = extreme_stem_anchor(note_positions, stem_up, per_note_cp);
         render_chord_stem(
             dl,

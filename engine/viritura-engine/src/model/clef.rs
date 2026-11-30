@@ -1,3 +1,4 @@
+use super::measure::PartMeasure;
 use serde::{Deserialize, Serialize};
 
 /// Clef sign type — aliased to the MNX `clef-sign` schema (G, F, C, P).
@@ -36,6 +37,20 @@ pub struct Clef {
 }
 
 impl Clef {
+    /// Treble clef (G on the second line), the conventional fallback when a
+    /// staff declares no clef.
+    pub(crate) fn treble() -> Self {
+        Self {
+            sign: ClefSign::G,
+            staff_position: -2,
+            color: None,
+            glyph: None,
+            octave: None,
+            show_octave: None,
+            hide: None,
+        }
+    }
+
     /// Whether this clef's glyph should be suppressed and no space reserved
     /// for it, per MNX `hide`. Absent/false means visible.
     pub fn is_hidden(&self) -> bool {
@@ -112,6 +127,52 @@ pub struct PositionedClef {
     /// Staff number this clef belongs to (1-indexed, for grand staff).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub staff: Option<u32>,
+}
+
+impl PartMeasure {
+    /// The clef in effect at the measure start: the first declared clef with
+    /// no position (an explicit MNX start clef) or at beat 0 (a carried-forward
+    /// clef injected by the resolver).
+    pub(crate) fn start_clef(&self) -> Option<&PositionedClef> {
+        self.clefs.as_deref()?.iter().find(|clef| {
+            clef.position
+                .as_ref()
+                .is_none_or(|position| position.fraction.0 == 0)
+        })
+    }
+
+    /// The first declared clef, falling back to treble when the measure
+    /// declares none.
+    pub(crate) fn first_clef_or_treble(&self) -> Clef {
+        self.clefs
+            .as_deref()
+            .and_then(<[PositionedClef]>::first)
+            .map_or_else(Clef::treble, |clef| clef.clef.clone())
+    }
+
+    /// Sign of the first declared clef, falling back to treble.
+    pub(crate) fn first_clef_sign_or_treble(&self) -> &ClefSign {
+        self.clefs
+            .as_deref()
+            .and_then(<[PositionedClef]>::first)
+            .map_or(&ClefSign::G, |clef| &clef.clef.sign)
+    }
+
+    /// Declared clef changes as `(beat, clef)` pairs, stably sorted by beat.
+    /// Empty when the measure declares no clefs.
+    pub(crate) fn clef_changes(&self) -> Vec<(f64, Clef)> {
+        let mut changes: Vec<(f64, Clef)> = self
+            .clefs
+            .iter()
+            .flatten()
+            .map(|clef| {
+                let beat = clef.position.as_ref().map_or(0.0, RhythmicPosition::beats);
+                (beat, clef.clef.clone())
+            })
+            .collect();
+        changes.sort_by(|a, b| a.0.total_cmp(&b.0));
+        changes
+    }
 }
 
 /// Rhythmic position within a measure (as a fraction).

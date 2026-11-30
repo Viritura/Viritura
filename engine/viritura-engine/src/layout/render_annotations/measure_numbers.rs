@@ -144,15 +144,7 @@ pub(crate) fn below_staff_number_top_y(
 
 /// The clef drawn at the start of this measure, if any.
 pub(crate) fn start_clef(ml: &MeasureLayout) -> Option<&Clef> {
-    ml.resolved.part.clefs.as_ref().and_then(|clefs| {
-        clefs
-            .iter()
-            .find(|c| match &c.position {
-                None => true,
-                Some(p) => p.fraction.0 == 0,
-            })
-            .map(|pc| &pc.clef)
-    })
+    ml.resolved.part.start_clef().map(|pc| &pc.clef)
 }
 
 pub(crate) fn number_label(

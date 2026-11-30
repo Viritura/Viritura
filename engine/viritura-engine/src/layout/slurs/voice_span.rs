@@ -1,4 +1,4 @@
-use super::super::types::MeasureLayout;
+use super::super::types::{staff_position_span, MeasureLayout};
 use std::collections::{HashMap, HashSet};
 
 /// Flattened pitch span of a voice used by slur participation and direction
@@ -51,16 +51,7 @@ pub(super) fn build_voice_span_index(
                 if !slur_endpoint_ids.contains(id) {
                     continue;
                 }
-                let top = grace
-                    .note_positions
-                    .iter()
-                    .copied()
-                    .fold(f64::INFINITY, f64::min);
-                let bottom = grace
-                    .note_positions
-                    .iter()
-                    .copied()
-                    .fold(f64::NEG_INFINITY, f64::max);
+                let (top, bottom) = grace.staff_position_span();
                 voice_flat.push((
                     Some(id.to_string()),
                     if top.is_finite() { top } else { 0.0 },
@@ -69,8 +60,7 @@ pub(super) fn build_voice_span_index(
             }
 
             let positions = vl.events.note_positions(i);
-            let top = positions.iter().copied().fold(f64::INFINITY, f64::min);
-            let bottom = positions.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            let (top, bottom) = staff_position_span(positions);
             voice_flat.push((
                 vl.events.id(i).map(str::to_string),
                 if top.is_finite() { top } else { 0.0 },

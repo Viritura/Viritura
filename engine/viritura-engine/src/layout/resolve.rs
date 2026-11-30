@@ -390,29 +390,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             staff_meter_table.get(i),
         );
 
-        // Carry forward clefs across measures: if this measure has no start clef,
-        // inject the last active clef with position (0,1) so it participates in
-        // pitch-to-position calculation without rendering a visible clef glyph.
-        let has_start_clef = part_measure.clefs.as_ref().is_some_and(|clefs| {
-            clefs.iter().any(|pc| {
-                let (n, _) = pc.position.as_ref().map(|p| p.fraction).unwrap_or((0, 1));
-                n == 0
-            })
-        });
-        if !has_start_clef {
-            if let Some(ref inherited) = last_clef {
-                let mut start_clef = inherited.clone();
-                start_clef.position = Some(RhythmicPosition { fraction: (0, 1) });
-                let clefs = part_measure.clefs.get_or_insert_with(Vec::new);
-                clefs.insert(0, start_clef);
-            }
-        }
-        // Track the last clef for carry-forward
-        if let Some(ref clefs) = part_measure.clefs {
-            if let Some(c) = clefs.last() {
-                last_clef = Some(c.clone());
-            }
-        }
+        carry_forward_start_clef(&mut part_measure, &mut last_clef);
 
         // When useWritten is true, transpose the key signature for this part.
         // Atonal keys should never be transposed — they display no accidentals.
@@ -481,6 +459,29 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
     }
     attach_spanning_beams(&mut result);
     result
+}
+
+/// Carry clefs forward across measures. A measure without a start clef
+/// receives the last active clef at position (0,1), so it participates in
+/// pitch-to-position calculation without rendering a visible clef glyph.
+/// `last_clef` then advances to this measure's final clef.
+pub(crate) fn carry_forward_start_clef(
+    part_measure: &mut PartMeasure,
+    last_clef: &mut Option<PositionedClef>,
+) {
+    if part_measure.start_clef().is_none() {
+        if let Some(inherited) = last_clef.as_ref() {
+            let mut start_clef = inherited.clone();
+            start_clef.position = Some(RhythmicPosition { fraction: (0, 1) });
+            part_measure
+                .clefs
+                .get_or_insert_with(Vec::new)
+                .insert(0, start_clef);
+        }
+    }
+    if let Some(last) = part_measure.clefs.as_deref().and_then(<[_]>::last) {
+        *last_clef = Some(last.clone());
+    }
 }
 
 pub(crate) struct BarlineContext {

@@ -6,8 +6,8 @@
 
 use super::super::cache::{self, measure_content_hash};
 use super::super::condensing::{
-    analyze_merge_mode, find_partial_unison_onset_beat, find_unison_onset_beat,
-    label_for_mode_styled, LabelStyle, MergeMode,
+    analyze_merge_mode, condensing_label_expression, find_partial_unison_onset_beat,
+    find_unison_onset_beat, label_for_mode_styled, unison_onset_position, LabelStyle, MergeMode,
 };
 use super::super::config::LayoutConfig;
 use super::super::element_id;
@@ -713,29 +713,13 @@ pub(super) fn append_partial_unison_label(
     let Some(onset_beat) = onset_beat else {
         return false;
     };
-    let total_beats = active_time.count as f64 * 4.0 / active_time.unit as f64;
-    let frac_num = (onset_beat * 1000.0).round() as u32;
-    let frac_den = (total_beats * 1000.0).round() as u32;
     virtual_pm
         .expressions
         .get_or_insert_with(Vec::new)
-        .push(TextExpression {
-            text: format!("a {source_count}").into(),
-            id: None,
-            text_type: crate::model::PositionedTextType::Expression,
-            frame: None,
-            position: RhythmicPosition {
-                fraction: (frac_num, frac_den),
-            },
-            placement: Some(ExpressionPlacement::Above),
-            staff: None,
-            voice: None,
-            source_part_index: None,
-            source_expression_index: None,
-            instrument_reminder: false,
-            manual_offset: None,
-            avoid_collisions: None,
-        });
+        .push(condensing_label_expression(
+            format!("a {source_count}"),
+            unison_onset_position(onset_beat, active_time),
+        ));
     true
 }
 

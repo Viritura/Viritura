@@ -101,21 +101,6 @@ impl TrailingSpace {
     }
 }
 
-/// Extract a measure's clef changes as `(beat, Clef)` pairs, sorted by beat,
-/// for the accidental ledger-extent reservation. Returns an empty vector when
-/// the measure declares no clefs (callers treat that as "no clef context").
-fn clef_changes_for_part_measure(part_measure: &PartMeasure) -> Vec<(f64, Clef)> {
-    let mut clef_changes: Vec<(f64, Clef)> = Vec::new();
-    if let Some(clefs) = &part_measure.clefs {
-        for pc in clefs {
-            let beat = pc.position.as_ref().map_or(0.0, |pos| pos.beats());
-            clef_changes.push((beat, pc.clef.clone()));
-        }
-    }
-    clef_changes.sort_by(|a, b| a.0.total_cmp(&b.0));
-    clef_changes
-}
-
 fn displaced_notehead_gap_floor(config: &LayoutConfig) -> f64 {
     let normal_extent = 2.0 * config.notehead_rx;
     let displaced_extent = 2.0 * normal_extent;
@@ -168,7 +153,7 @@ pub(crate) fn build_log_spacing_for_part_measure(
     active_key: &KeySignature,
 ) -> LogSpacing {
     let arpeggio_set = build_standard_arpeggio_set(&[part_measure]);
-    let clef_changes = clef_changes_for_part_measure(part_measure);
+    let clef_changes = part_measure.clef_changes();
     let beamed_ids = super::super::beams::collect_beamed_event_ids(part_measure);
     let suppressed_note_ids = HashSet::new();
     build_log_spacing_with_arpeggios(
@@ -197,7 +182,7 @@ pub(crate) fn build_log_spacing_for_resolved_measure(
     is_system_start: bool,
 ) -> LogSpacing {
     let arpeggio_set = build_standard_arpeggio_set(&[&measure.part]);
-    let clef_changes = clef_changes_for_part_measure(&measure.part);
+    let clef_changes = measure.part.clef_changes();
     let beamed_ids = super::super::beams::collect_resolved_beamed_event_ids(measure);
     let auto_beamed_indices =
         super::super::measure::auto_beamed_event_indices_for_spacing(measure, config, total_beats);
@@ -285,10 +270,8 @@ pub(crate) fn build_merged_log_spacing_for_part_measures(
         .map(|pm| pm.sequences.as_slice())
         .collect();
     let arpeggio_set = build_standard_arpeggio_set(part_measures);
-    let clef_change_lists: Vec<Vec<(f64, Clef)>> = part_measures
-        .iter()
-        .map(|pm| clef_changes_for_part_measure(pm))
-        .collect();
+    let clef_change_lists: Vec<Vec<(f64, Clef)>> =
+        part_measures.iter().map(|pm| pm.clef_changes()).collect();
     let clef_refs: Vec<Option<&[(f64, Clef)]>> = clef_change_lists
         .iter()
         .map(|c| Some(c.as_slice()))
@@ -301,7 +284,7 @@ pub(crate) fn build_merged_log_spacing_for_part_measures(
     let suppressed_note_ids = vec![HashSet::new(); part_measures.len()];
     let transpositions = vec![None; part_measures.len()];
     let staff_ratios = vec![1.0; part_measures.len()];
-    build_merged_log_spacing_with_arpeggios(
+    build_spacing_from_sequences(
         &all_sequences,
         &staff_ratios,
         total_beats,
@@ -350,7 +333,7 @@ pub(crate) fn build_merged_log_spacing_for_resolved_measures(
     let arpeggio_set = build_standard_arpeggio_set(&part_measures);
     let clef_change_lists: Vec<Vec<(f64, Clef)>> = measures
         .iter()
-        .map(|measure| clef_changes_for_part_measure(&measure.part))
+        .map(|measure| measure.part.clef_changes())
         .collect();
     let clef_refs: Vec<Option<&[(f64, Clef)]>> = clef_change_lists
         .iter()
@@ -380,7 +363,7 @@ pub(crate) fn build_merged_log_spacing_for_resolved_measures(
             }
         })
         .collect();
-    build_merged_log_spacing_with_arpeggios(
+    build_spacing_from_sequences(
         &all_sequences,
         &staff_ratios,
         total_beats,
@@ -402,40 +385,6 @@ pub(crate) fn build_merged_log_spacing_for_resolved_measures(
             .map(|measure| TrailingSpace::for_measure(measure, config))
             .reduce(TrailingSpace::merge)
             .unwrap_or_else(|| TrailingSpace::regular(config)),
-    )
-}
-
-fn build_merged_log_spacing_with_arpeggios(
-    all_sequences: &[&[Sequence]],
-    staff_ratios: &[f64],
-    total_beats: f64,
-    common_shortest_beats: f64,
-    config: &LayoutConfig,
-    active_keys: &[&KeySignature],
-    transpositions: &[Option<(i32, i32)>],
-    clef_changes: &[Option<&[(f64, Clef)]>],
-    standard_arpeggio_set: &HashSet<BeatKey>,
-    beamed_event_ids: &[HashSet<String>],
-    auto_beamed_indices: &[HashSet<(usize, usize)>],
-    suppressed_note_ids: &[HashSet<String>],
-    kits: &[Option<&HashMap<String, KitComponent>>],
-    trailing_space: TrailingSpace,
-) -> LogSpacing {
-    build_spacing_from_sequences(
-        all_sequences,
-        staff_ratios,
-        total_beats,
-        common_shortest_beats,
-        config,
-        active_keys,
-        transpositions,
-        clef_changes,
-        standard_arpeggio_set,
-        beamed_event_ids,
-        auto_beamed_indices,
-        suppressed_note_ids,
-        kits,
-        trailing_space,
     )
 }
 

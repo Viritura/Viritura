@@ -50,32 +50,8 @@ fn below_expression_baseline(
 ) -> f64 {
     let staff_bottom = staff_y + 4.0 * sp;
 
-    // Find the lowest point of any stem/note below the staff (same as dynamics)
-    let mut lowest_y = staff_bottom;
-    for vl in &ml.voice_layouts {
-        for i in 0..vl.events.len() {
-            if vl.events.event(i).is_rest() {
-                continue;
-            }
-            let note_positions = vl.events.note_positions(i);
-            for &pos in note_positions {
-                let note_y = staff_y + pos * sp * 0.5;
-                if note_y > lowest_y {
-                    lowest_y = note_y;
-                }
-            }
-            if !vl.events.stem_up(i) && !note_positions.is_empty() {
-                let bottom_pos = note_positions
-                    .iter()
-                    .copied()
-                    .fold(f64::NEG_INFINITY, f64::max);
-                let stem_tip = stem_tip_y(bottom_pos, false, staff_y, sp, config.stem_length);
-                if stem_tip > lowest_y {
-                    lowest_y = stem_tip;
-                }
-            }
-        }
-    }
+    let lowest_y =
+        super::substrate_obstacles::lowest_point_in_measure(ml, staff_y, sp, config.stem_length);
 
     let text_ascent = 0.8 * font_size;
     let clearance = 0.5 * sp;

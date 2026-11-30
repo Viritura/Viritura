@@ -351,14 +351,7 @@ fn render_multimeasure_rest_prefix(
     let needs_key_render = (is_key_change || at_start)
         && (ml.resolved.active_key.accidental_count() != 0 || key_cancel_count > 0);
     if needs_key_render {
-        let clef_sign = ml
-            .resolved
-            .part
-            .clefs
-            .as_ref()
-            .and_then(|c| c.first())
-            .map(|pc| &pc.clef.sign)
-            .unwrap_or(&ClefSign::G);
+        let clef_sign = ml.resolved.part.first_clef_sign_or_treble();
         let cancel_prev = if key_cancel_count > 0 {
             Some(cancel_from)
         } else {

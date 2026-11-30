@@ -282,19 +282,6 @@ fn shared_stem_up(measures: &[ResolvedMeasure], members: &[&Member<'_>]) -> Opti
 fn start_clef(measure: &ResolvedMeasure) -> Clef {
     measure
         .part
-        .clefs
-        .as_deref()
-        .unwrap_or_default()
-        .iter()
-        .find(|clef| clef.position.as_ref().is_none_or(|p| p.fraction.0 == 0))
-        .map(|clef| clef.clef.clone())
-        .unwrap_or(Clef {
-            sign: ClefSign::G,
-            staff_position: -2,
-            color: None,
-            glyph: None,
-            octave: None,
-            show_octave: None,
-            hide: None,
-        })
+        .start_clef()
+        .map_or_else(Clef::treble, |clef| clef.clef.clone())
 }

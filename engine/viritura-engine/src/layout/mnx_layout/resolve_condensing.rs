@@ -626,26 +626,7 @@ pub(super) fn resolve_one_measure_phase1(
         virtual_pm.staff_configs.as_deref(),
     );
 
-    // Carry forward clefs: inject last active clef when measure has none.
-    let has_start_clef = virtual_pm.clefs.as_ref().is_some_and(|clefs| {
-        clefs.iter().any(|pc| {
-            let (n, _) = pc.position.as_ref().map(|p| p.fraction).unwrap_or((0, 1));
-            n == 0
-        })
-    });
-    if !has_start_clef {
-        if let Some(ref inherited) = state.last_clef {
-            let mut start_clef = inherited.clone();
-            start_clef.position = Some(RhythmicPosition { fraction: (0, 1) });
-            let clefs = virtual_pm.clefs.get_or_insert_with(Vec::new);
-            clefs.insert(0, start_clef);
-        }
-    }
-    if let Some(ref clefs) = virtual_pm.clefs {
-        if let Some(c) = clefs.last() {
-            state.last_clef = Some(c.clone());
-        }
-    }
+    crate::layout::resolve::carry_forward_start_clef(&mut virtual_pm, &mut state.last_clef);
 
     // Transpose key signature when transposition is active.
     let (display_key, diatonic_adjustment) = crate::layout::resolve::resolve_display_key(
@@ -724,14 +705,7 @@ pub(super) fn resolve_one_measure_phase1(
             .first()
             .and_then(|s| score.parts.get(s.part_index))
             .and_then(|p| p.kit.clone()),
-        staff_has_lyrics: flat_staff.sources.iter().any(|source| {
-            score.parts.get(source.part_index).is_some_and(|part| {
-                crate::layout::resolve::part_staff_has_lyrics(
-                    part,
-                    source.staff_number.unwrap_or(1),
-                )
-            })
-        }),
+        staff_has_lyrics: flat_staff.has_lyrics(score),
         effective_staff_meter: meter_state.effective.clone(),
     };
     state.prev_display_key = display_key;
@@ -800,31 +774,14 @@ pub(super) fn apply_condensing_labels(
                         if available.len() > 1 && !a2_placed.contains(&(mi - 1)) {
                             if let Some(onset_beat) = find_unison_onset_beat(&available) {
                                 let active_ts = &resolved[mi - 1].active_time;
-                                let total_beats =
-                                    active_ts.count as f64 * 4.0 / active_ts.unit as f64;
-                                let frac_num = (onset_beat * 1000.0).round() as u32;
-                                let frac_den = (total_beats * 1000.0).round() as u32;
                                 resolved[mi - 1]
                                     .part
                                     .expressions
                                     .get_or_insert_with(Vec::new)
-                                    .push(TextExpression {
-                                        text: text.clone().into(),
-                                        id: None,
-                                        text_type: crate::model::PositionedTextType::Expression,
-                                        frame: None,
-                                        position: RhythmicPosition {
-                                            fraction: (frac_num, frac_den),
-                                        },
-                                        placement: Some(ExpressionPlacement::Above),
-                                        staff: None,
-                                        voice: None,
-                                        source_part_index: None,
-                                        source_expression_index: None,
-                                        instrument_reminder: false,
-                                        manual_offset: None,
-                                        avoid_collisions: None,
-                                    });
+                                    .push(condensing_label_expression(
+                                        text.clone(),
+                                        unison_onset_position(onset_beat, active_ts),
+                                    ));
                                 a2_placed.insert(mi - 1);
                                 true
                             } else {
@@ -846,21 +803,7 @@ pub(super) fn apply_condensing_labels(
                             .part
                             .expressions
                             .get_or_insert_with(Vec::new)
-                            .push(TextExpression {
-                                text: text.into(),
-                                id: None,
-                                text_type: crate::model::PositionedTextType::Expression,
-                                frame: None,
-                                position,
-                                placement: Some(ExpressionPlacement::Above),
-                                staff: None,
-                                voice: None,
-                                source_part_index: None,
-                                source_expression_index: None,
-                                instrument_reminder: false,
-                                manual_offset: None,
-                                avoid_collisions: None,
-                            });
+                            .push(condensing_label_expression(text, position));
                     }
                 }
             }
