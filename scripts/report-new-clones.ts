@@ -336,7 +336,7 @@ export function formatComment(clones: readonly NewClone[], context: CommentConte
     "- **Keep the duplication** when the copies have different reasons to change, extraction would add a dependency across a package or application boundary, or the shared shape is coincidental. Say why in a reply so the decision is visible.",
     "- **If the copies differ,** check which behavior is correct before extracting; the divergence may be a bug worth fixing in both places.",
     "",
-    "Run `pnpm lint:duplicates:new` locally to reproduce against `origin/main`.",
+    "Run `pnpm lint:duplicates:new` locally to reproduce against the merge base with `origin/main`.",
   ].join("\n");
 }
 
