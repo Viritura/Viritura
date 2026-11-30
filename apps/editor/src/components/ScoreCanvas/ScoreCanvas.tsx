@@ -716,7 +716,12 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     // Last debug-enabled value actually applied. The debug-toggle effect depends
     // on viewMode/selectedScoreIndex (so a flip uses the current view), but those
     // changing must NOT trigger a relayout there — only an actual flag flip does.
-    const lastDebugEnabledRef = useRef<boolean | null>(null);
+    // Seeded with the flag the backend is created with (see initWasmAndFont), so
+    // the initial load is not mistaken for a flip that invalidates the engine
+    // cache, repeats the full layout, and skips the patch-chain pre-warm.
+    const lastDebugEnabledRef = useRef<boolean>(
+      useLayoutDebugStore.getState().enabled || usePaginationDebugStore.getState().enabled,
+    );
     // Monotonic token for view-switch relayouts. Each switch increments it; a
     // background relayout only commits its display list if its captured token is
     // still the latest. This prevents a slower, older-selection relayout (e.g.

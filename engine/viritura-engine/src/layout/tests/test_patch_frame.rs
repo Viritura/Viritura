@@ -748,9 +748,13 @@ fn patch_after_orderless_seed_reseeds_then_reuses() {
     );
 
     // Step 1 — PRE-WARM: enable patch frames and re-lay-out the SAME score (a
-    // no-op edit). Must emit an all-`Fresh` re-seed frame that reconstructs
-    // byte-identically from an empty client.
+    // no-op edit). The wasm entry point reports an empty patch as an unchanged
+    // region, so every retained layer may be reused. Must emit an all-`Fresh`
+    // re-seed frame that reconstructs byte-identically from an empty client.
     cache.set_patch_frame_enabled(true);
+    cache.set_pending_dirty_region(Some(crate::layout::cache::DirtyRegion::unchanged(
+        score.parts.len(),
+    )));
     let _ = layout_with_mnx_scores_cached(&score, &config, score_index, Some(&mut cache));
     let prewarm = cache
         .take_pending_patch()

@@ -7,7 +7,7 @@ import { ScoreCanvas, type ScoreCanvasHandle } from "../components/ScoreCanvas";
 import type { LayoutBackend } from "../components/ScoreCanvas/layoutBackend";
 import type { initWasmAndFont } from "../components/ScoreCanvas/initWasmAndFont";
 import { contentSizeForMode, scoreViewRelayoutKey } from "../components/ScoreCanvas/initialLoad";
-import { useScoreViewRelayout } from "../components/ScoreCanvas/relayoutEffects";
+import { runSecondaryRelayout, useScoreViewRelayout } from "../components/ScoreCanvas/relayoutEffects";
 
 const mocks = vi.hoisted(() => ({
   playback: {
@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   overlay: vi.fn<(props: ComponentProps<typeof PlayheadOverlay>) => void>(),
   computeDisplayList: vi.fn<() => Promise<DisplayList>>(),
   initialize: vi.fn<typeof initWasmAndFont>(),
+  backend: null as LayoutBackend | null,
   setZoom: vi.fn(),
   setScroll: vi.fn(),
   resetViewport: vi.fn(),
@@ -161,6 +162,7 @@ beforeEach(() => {
     setEmitLayoutDebug: vi.fn(),
     dispose: vi.fn(),
   };
+  mocks.backend = backend;
   mocks.initialize.mockImplementation(({ backendRef, setWasmReady }) => {
     backendRef.current = backend;
     setWasmReady(true);
@@ -252,6 +254,24 @@ describe("ScoreCanvas playback lifecycle", () => {
       expectUnchangedViewport();
     },
   );
+
+  it("does not mistake the initial load for a layout-debug toggle", async () => {
+    vi.mocked(mocks.backend!.getScoreInfo).mockResolvedValue({
+      ...SCORE_INFO,
+      scoreCount: 2,
+      scoreNames: ["Full score", "Piano"],
+    });
+    const layout = displayList(2);
+    mocks.computeDisplayList.mockResolvedValue(layout);
+    render(<ScoreCanvas viewMode="page" />);
+    await waitFor(() => expect(latestOverlay().displayList).toBe(layout));
+    await act(async () => {});
+
+    // A spurious debug flip invalidated the retained engine, repeated the
+    // multi-second full layout, and made the patch-chain pre-warm bail.
+    expect(runSecondaryRelayout).not.toHaveBeenCalled();
+    expect(mocks.backend?.invalidateCache).not.toHaveBeenCalled();
+  });
 
   it("reports loaded page counts on initial mount and remount without viewport events", async () => {
     const onPageCountChange = vi.fn();

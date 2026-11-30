@@ -1483,7 +1483,9 @@ impl LayoutEngine {
         } else {
             match (changed_start, changed_end) {
                 (Some(s), Some(e)) => Some(DirtyRegion::local_part_measures(s, e, affected_parts)),
-                _ => None,
+                // An empty patch (the editor's patch-chain pre-warm) changes
+                // nothing, so every retained cache layer stays valid.
+                _ => Some(DirtyRegion::unchanged(score.parts.len())),
             }
         };
         self.cache.set_pending_dirty_region(dirty_region);

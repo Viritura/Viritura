@@ -14,6 +14,120 @@ use crate::parse::parse_mnx;
 use crate::reconcile::reconcile_score;
 use std::time::Instant;
 
+/// Output-side edit audit: how many of `next`'s commands are unchanged from
+/// `prev`, identical apart from a vertical move, identical apart from any move,
+/// or genuinely new. Multiset matching, coordinates rounded to 0.01 px.
+#[derive(Default, Debug)]
+struct CommandAudit {
+    total: usize,
+    unchanged: usize,
+    moved_vertically: usize,
+    moved_other: usize,
+    changed: usize,
+    removed: usize,
+    top_dy: Vec<(i64, usize)>,
+}
+
+fn command_key(cmd: &crate::render::RenderCommand, normalize_x: bool, normalize_y: bool) -> String {
+    fn round(value: serde_json::Value) -> serde_json::Value {
+        match value {
+            serde_json::Value::Number(n) => n.as_f64().map_or(serde_json::Value::Number(n), |f| {
+                serde_json::json!((f * 100.0).round() as i64)
+            }),
+            serde_json::Value::Array(a) => a.into_iter().map(round).collect(),
+            serde_json::Value::Object(o) => o.into_iter().map(|(k, v)| (k, round(v))).collect(),
+            other => other,
+        }
+    }
+    let mut cmd = cmd.clone();
+    if normalize_x || normalize_y {
+        if let Some(b) = cmd.bbox() {
+            cmd.translate_in_place(
+                if normalize_x { -b.x } else { 0.0 },
+                if normalize_y { -b.y } else { 0.0 },
+            );
+        }
+    }
+    round(serde_json::to_value(&cmd).expect("command serializes")).to_string()
+}
+
+fn audit_commands(
+    prev: &crate::render::DisplayList,
+    next: &crate::render::DisplayList,
+) -> CommandAudit {
+    use std::collections::HashMap;
+    let mut audit = CommandAudit {
+        total: next.commands.len(),
+        ..Default::default()
+    };
+    let mut pool: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, cmd) in prev.commands.iter().enumerate() {
+        pool.entry(command_key(cmd, false, false))
+            .or_default()
+            .push(i);
+    }
+    let mut pending: Vec<usize> = Vec::new();
+    for (i, cmd) in next.commands.iter().enumerate() {
+        match pool
+            .get_mut(&command_key(cmd, false, false))
+            .and_then(Vec::pop)
+        {
+            Some(_) => audit.unchanged += 1,
+            None => pending.push(i),
+        }
+    }
+    let leftover: Vec<usize> = pool.into_values().flatten().collect();
+    // Vertical-only moves keep x and compare y-normalized shapes.
+    let mut vertical: HashMap<String, Vec<usize>> = HashMap::new();
+    for &i in &leftover {
+        vertical
+            .entry(command_key(&prev.commands[i], false, true))
+            .or_default()
+            .push(i);
+    }
+    let mut dy_hist: HashMap<i64, usize> = HashMap::new();
+    let mut still: Vec<usize> = Vec::new();
+    let mut consumed = std::collections::HashSet::new();
+    for i in pending {
+        let cmd = &next.commands[i];
+        match vertical
+            .get_mut(&command_key(cmd, false, true))
+            .and_then(Vec::pop)
+        {
+            Some(p) => {
+                audit.moved_vertically += 1;
+                consumed.insert(p);
+                let dy = cmd
+                    .bbox()
+                    .zip(prev.commands[p].bbox())
+                    .map_or(0, |(a, b)| (a.y - b.y).round() as i64);
+                *dy_hist.entry(dy).or_default() += 1;
+            }
+            None => still.push(i),
+        }
+    }
+    let mut any: HashMap<String, usize> = HashMap::new();
+    for &i in leftover.iter().filter(|i| !consumed.contains(i)) {
+        *any.entry(command_key(&prev.commands[i], true, true))
+            .or_default() += 1;
+    }
+    for i in still {
+        match any.get_mut(&command_key(&next.commands[i], true, true)) {
+            Some(n) if *n > 0 => {
+                *n -= 1;
+                audit.moved_other += 1;
+            }
+            _ => audit.changed += 1,
+        }
+    }
+    audit.removed = any.values().sum();
+    let mut top: Vec<(i64, usize)> = dy_hist.into_iter().collect();
+    top.sort_by(|a, b| b.1.cmp(&a.1));
+    top.truncate(4);
+    audit.top_dy = top;
+    audit
+}
+
 /// Measure indices that contain at least one directly-authored pitched event.
 /// The scoped perf probe samples only from this set so every requested dirty
 /// range is valid and every iteration performs a real one-measure edit.
@@ -197,19 +311,40 @@ fn perf_split_rhapsody_scoped() {
     cache.set_system_layout_reuse_enabled(true);
     cache.set_patch_frame_enabled(true);
     let t = Instant::now();
-    let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let cold_dl = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
     let _ = cache.take_pending_patch();
     let cold_ms = t.elapsed().as_secs_f64() * 1000.0;
-    let t = Instant::now();
-    let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
-    let _ = cache.take_pending_patch();
-    eprintln!(
-        "cold layout (cache build): {cold_ms:.1} ms; unchanged relayout: {:.1} ms",
-        t.elapsed().as_secs_f64() * 1000.0
-    );
+    eprintln!("cold layout (cache build): {cold_ms:.1} ms");
+    // PROBE_SKIP_WARM mirrors the editor, whose first edit follows a single
+    // cold layout; otherwise an unchanged relayout runs and is split-timed.
+    if std::env::var("PROBE_SKIP_WARM").is_err() {
+        if std::env::var("PROBE_WARM_UNCHANGED").is_ok() {
+            cache.set_pending_dirty_region(Some(crate::layout::cache::DirtyRegion::unchanged(
+                score.parts.len(),
+            )));
+        }
+        crate::timing::set_enabled(std::env::var("PROBE_TIMING").is_ok());
+        let t = Instant::now();
+        let warm_dl = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let _ = cache.take_pending_patch();
+        let mut splits = crate::timing::take_collected_splits();
+        splits.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+        splits.truncate(12);
+        eprintln!(
+            "unchanged relayout: {:.1} ms (identical to cold: {}): {:?}",
+            t.elapsed().as_secs_f64() * 1000.0,
+            warm_dl.to_binary() == cold_dl.to_binary(),
+            splits
+                .iter()
+                .map(|(l, ms)| format!("{}={ms:.0}", l.trim()))
+                .collect::<Vec<_>>()
+        );
+    }
 
     const ITERS: usize = 20;
     let candidates = pitched_measure_indices(&score);
+    let audit = std::env::var("PROBE_AUDIT").is_ok();
+    let mut prev_dl = cold_dl;
     assert!(
         candidates.len() >= ITERS,
         "Rhapsody must provide enough pitched measures"
@@ -260,7 +395,52 @@ fn perf_split_rhapsody_scoped() {
         sampled_parts.push(part_index);
         staff_content_reuses.push(cache.staff_content_reuses());
         mmr_plan_reuses.push(cache.last_mmr_plan_reused());
-        let _ = cache.take_pending_patch();
+        let patch = cache.take_pending_patch();
+        if audit {
+            let reemitted = patch.as_ref().map_or(dl.commands.len(), |p| {
+                p.prefix.commands.len()
+                    + p.overlay.commands.len()
+                    + p.placements
+                        .iter()
+                        .map(|placement| match placement {
+                            crate::layout::cache::SystemPlacement::Fresh { segment } => {
+                                segment.commands.len()
+                            }
+                            crate::layout::cache::SystemPlacement::Reuse { .. } => 0,
+                        })
+                        .sum::<usize>()
+            });
+            let (fresh, systems) = patch.as_ref().map_or((0, 0), |p| {
+                (
+                    p.placements
+                        .iter()
+                        .filter(|placement| {
+                            matches!(
+                                placement,
+                                crate::layout::cache::SystemPlacement::Fresh { .. }
+                            )
+                        })
+                        .count(),
+                    p.placements.len(),
+                )
+            });
+            let a = audit_commands(&prev_dl, &dl);
+            eprintln!(
+                "AUDIT m{mi} p{part_index} {:.0} ms | work: re-emitted {reemitted}/{} cmds, \
+                 fresh systems {fresh}/{systems}, ink probe hits {} | output: \
+                 unchanged {}, moved-vertically {}, moved-other {}, changed {}, removed {} | dy {:?}",
+                layout_ms.last().unwrap(),
+                a.total,
+                cache.last_horizon_number_ink_hits(),
+                a.unchanged,
+                a.moved_vertically,
+                a.moved_other,
+                a.changed,
+                a.removed,
+                a.top_dy,
+            );
+            prev_dl = dl.clone();
+        }
         std::hint::black_box(&dl);
     }
 
