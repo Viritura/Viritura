@@ -12,9 +12,9 @@
  * For a 32-bar orchestral score, that's ~1500 draw calls → ~6 drawImage blits.
  */
 
-import { paintCommand } from "./displayListPainter";
+import { paintAtlasGlyph, paintCommand } from "./displayListPainter";
 import { computeHorizonPaperGeometry, paintPaperPage, PAPER_SHADOW_MARGIN } from "./paperPagePainter";
-import { splitCommandsByPage } from "./pageCache";
+import { splitCommandsByPage } from "./pageCommandSplit";
 import type { DisplayList, RenderCommand, MeasureBounds } from "./wasm";
 import type { GlyphAtlas } from "./glyphAtlas";
 import { renderCommandBounds } from "./renderCommandBounds";
@@ -219,10 +219,7 @@ export function paintCommandsCulled(
   paintInkCommands(ctx, commands, (cmd) => {
     const b = renderCommandBounds(cmd);
     if (b && (b.x2 < cullX1 || b.x > cullX2 || b.y2 < cullY1 || b.y > cullY2)) return;
-    if (cmd.type === "DrawGlyph" && glyphAtlas?.isBuilt) {
-      const drawn = glyphAtlas.drawGlyph(ctx, cmd.codepoint, cmd.x, cmd.y, cmd.size, cmd.color);
-      if (drawn) return;
-    }
+    if (cmd.type === "DrawGlyph" && paintAtlasGlyph(ctx, cmd, glyphAtlas)) return;
     paintCommand(ctx, cmd);
   });
 }

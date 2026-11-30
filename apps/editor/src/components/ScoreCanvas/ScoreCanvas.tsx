@@ -14,7 +14,6 @@ import {
 import { toast } from "sonner";
 import {
   GlyphAtlas,
-  PageCache,
   SpatialIndex,
   isWasmReady,
   TileCache,
@@ -179,7 +178,6 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     const backendRef = useRef<LayoutBackend | null>(null);
     const [contentSize, setContentSize] = useState({ width: 0, height: 0 });
     const glyphAtlasRef = useRef<GlyphAtlas | null>(null);
-    const pageCacheRef = useRef<PageCache | null>(null);
     const [scoreDefinitions, setScoreDefinitions] = useState<string[]>([]);
     const [containerWidth, setContainerWidth] = useState(0);
     const resizeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -610,7 +608,6 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           atlasFontSize: ATLAS_FONT_SIZE,
           backendRef,
           glyphAtlasRef,
-          pageCacheRef,
           emitLayoutDebug: useLayoutDebugStore.getState().enabled || usePaginationDebugStore.getState().enabled,
           keepLayoutBackendAlive,
           setWasmReady,
