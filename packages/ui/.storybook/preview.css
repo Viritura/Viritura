@@ -67,27 +67,27 @@ body[data-bg="black"] {
   apps/editor/src/styles/workspaceChrome.css (Tier 1 glass panel).
 */
 .sbGlassFrame {
-  display: inline-block;
-  max-width: calc(100vw - 4rem);
-  margin: 2rem;
-  padding: 1.5rem;
-  border-radius: var(--radius-xl);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.35) 100%);
   backdrop-filter: blur(40px) saturate(180%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.35) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: var(--radius-xl);
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.6) inset,
     0 12px 32px rgba(20, 20, 28, 0.12);
+  display: inline-block;
+  margin: 2rem;
+  max-width: calc(100vw - 4rem);
   /* min-width lets the contents read as panel-hosted contents rather
      than as a tiny pill that's hugging a single chip — most palettes
      in the editor are ≥ 240px wide. */
   min-width: 240px;
+  padding: 1.5rem;
 }
 
 body[data-theme="dark"] .sbGlassFrame,
 body[data-theme="midnight"] .sbGlassFrame {
-  border-color: rgba(255, 255, 255, 0.08);
   background: linear-gradient(180deg, rgba(36, 36, 50, 0.82) 0%, rgba(22, 22, 34, 0.74) 100%);
+  border-color: rgba(255, 255, 255, 0.08);
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.06) inset,
     0 12px 32px rgba(0, 0, 0, 0.45);
@@ -108,17 +108,17 @@ body[data-theme="midnight"] .sbGlassFrame {
   override.
 */
 .sbChromeFrame {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.4rem 1rem;
-  min-height: 2.5rem;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 0.5rem;
+  left: 0;
+  min-height: 2.5rem;
+  padding: 0.4rem 1rem;
+  position: fixed;
+  right: 0;
+  top: 0;
   z-index: 1;
 }
 
@@ -137,16 +137,16 @@ body[data-theme="midnight"] .sbChromeFrame {
   contents that the audit shows are only ever rendered inside dialogs.
 */
 .sbModalFrame {
-  display: inline-block;
-  max-width: calc(100vw - 4rem);
-  margin: 2rem;
-  padding: 1.5rem;
-  border-radius: var(--radius-xl);
   background: var(--surface-raised);
+  border-radius: var(--radius-xl);
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.9) inset,
     0 16px 40px rgba(20, 20, 28, 0.18);
+  display: inline-block;
+  margin: 2rem;
+  max-width: calc(100vw - 4rem);
   min-width: 320px;
+  padding: 1.5rem;
 }
 
 body[data-theme="dark"] .sbModalFrame,

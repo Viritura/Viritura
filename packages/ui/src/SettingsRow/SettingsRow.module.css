@@ -3,10 +3,10 @@
    reads as one continuous list instead of a stack of cards. */
 
 .row {
+  border-bottom: 1px solid var(--border-hairline);
   display: flex;
   gap: var(--space-4);
   padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--border-hairline);
 }
 
 .row:last-child {
@@ -18,14 +18,14 @@
 }
 
 .inline {
-  flex-direction: row;
   align-items: center;
+  flex-direction: row;
   justify-content: space-between;
 }
 
 .stacked {
-  flex-direction: column;
   align-items: stretch;
+  flex-direction: column;
   gap: var(--space-2);
 }
 
@@ -37,10 +37,10 @@
 }
 
 .labelText {
-  font-size: var(--type-small-size);
-  line-height: var(--type-small-lh);
-  font-weight: var(--type-control-weight);
   color: var(--text);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-control-weight);
+  line-height: var(--type-small-lh);
 }
 
 /* Only the label-as-<label> variant is clickable; the <span> fallback isn't,
@@ -51,20 +51,20 @@ label.labelText {
 }
 
 .description {
+  color: var(--text-muted);
   font-size: var(--type-eyebrow-size);
   font-weight: 400;
   letter-spacing: 0;
-  text-transform: none;
   line-height: 1.45;
-  color: var(--text-muted);
+  text-transform: none;
   text-wrap: pretty;
 }
 
 .control {
-  display: flex;
   align-items: center;
-  justify-content: flex-end;
+  display: flex;
   gap: var(--space-2);
+  justify-content: flex-end;
 }
 
 /* Inline rows: the control keeps its natural width and the label absorbs
@@ -86,8 +86,8 @@ label.labelText {
    with a wrapped description, so every row stacks. */
 @media (max-width: 560px) {
   .inline {
-    flex-direction: column;
     align-items: stretch;
+    flex-direction: column;
     gap: var(--space-2);
   }
 

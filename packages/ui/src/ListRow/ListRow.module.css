@@ -1,21 +1,21 @@
 /* ListRow — clickable row with leading / body / trailing slots. */
 
 .row {
-  display: flex;
   align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  border: 1px solid transparent;
   background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
   color: var(--text);
   cursor: pointer;
+  display: flex;
   font-family: inherit;
+  gap: var(--space-2);
   text-align: left;
-  border-radius: var(--radius-md);
   transition:
     background-color var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
+  width: 100%;
 }
 
 .row:hover:not(:disabled) {
@@ -27,8 +27,8 @@
 }
 
 .row:disabled {
-  opacity: 0.5;
   cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .row.selected {
@@ -38,15 +38,15 @@
 }
 
 .comfortable {
-  padding: var(--space-2);
   font-size: var(--type-small-size);
   line-height: var(--type-small-lh);
+  padding: var(--space-2);
 }
 
 .compact {
-  padding: var(--space-1) var(--space-2);
   font-size: var(--type-eyebrow-size);
   line-height: var(--type-small-lh);
+  padding: var(--space-1) var(--space-2);
 }
 
 .indent {
@@ -54,28 +54,28 @@
 }
 
 .leading {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
   color: var(--text-muted);
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
 }
 
 .body {
   flex: 1;
   min-width: 0;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .trailing {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
   color: var(--text-muted);
+  display: inline-flex;
+  flex-shrink: 0;
   font-size: var(--type-eyebrow-size);
+  justify-content: center;
 }
 
 .row:hover:not(:disabled) .trailing,

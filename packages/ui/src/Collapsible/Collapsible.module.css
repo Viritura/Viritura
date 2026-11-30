@@ -5,25 +5,25 @@
 }
 
 .header {
-  display: flex;
   align-items: center;
+  display: flex;
 }
 
 .trigger {
-  display: flex;
   align-items: center;
-  gap: var(--space-1);
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: none;
   background: transparent;
+  border: none;
+  color: var(--text);
   cursor: pointer;
+  display: flex;
+  font-family: system-ui, sans-serif;
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-control-weight);
-  color: var(--text);
-  font-family: system-ui, sans-serif;
-  transition: background var(--motion-fast) var(--ease-standard);
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
   text-align: left;
+  transition: background var(--motion-fast) var(--ease-standard);
+  width: 100%;
 }
 
 .trigger:hover {
@@ -31,11 +31,11 @@
 }
 
 .chevron {
+  align-items: center;
   color: var(--text-muted);
+  display: flex;
   flex-shrink: 0;
   transition: transform var(--motion-fast) var(--ease-standard);
-  display: flex;
-  align-items: center;
 }
 
 .chevronOpen {
@@ -43,9 +43,9 @@
 }
 
 .icon {
-  margin-right: var(--space-1);
-  display: flex;
   align-items: center;
+  display: flex;
+  margin-right: var(--space-1);
 }
 
 .title {
@@ -53,6 +53,7 @@
 }
 
 .shortcut {
+  color: var(--text-muted);
   /* Plain monospace key-hint, matching the menu shortcut
      pattern. No pill / background fill — the pill style failed WCAG AA
      on the cool-grey palette panel because the low-alpha bg over the
@@ -60,9 +61,8 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-control-weight);
-  color: var(--text-muted);
-  margin-left: auto;
   letter-spacing: 0;
+  margin-left: auto;
 }
 
 .content {
@@ -116,8 +116,8 @@
 }
 
 .actions {
-  display: flex;
   align-items: center;
+  display: flex;
   flex-shrink: 0;
   margin-left: auto;
 }

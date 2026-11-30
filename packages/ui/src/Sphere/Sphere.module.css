@@ -8,8 +8,8 @@
    offset + blur). The light source itself stays fixed. */
 
 .wrap {
-  position: relative;
   font-size: 1em; /* anchor for em-based pseudo positioning */
+  position: relative;
 }
 
 /* Ground-projected shadow. Sits BEHIND the sphere (concentric, same
@@ -20,24 +20,24 @@
    (zero X offset, small Y offset that grows with elevation, blur that
    grows faster than offset). */
 .ground {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
   background: radial-gradient(
     ellipse at center,
     rgba(20, 20, 28, 0.5) 0%,
     rgba(20, 20, 28, 0.28) 45%,
     rgba(20, 20, 28, 0) 75%
   );
+  border-radius: 50%;
   filter: blur(calc(4px + var(--sphere-lift, 0) * 10px));
+  inset: 0;
   opacity: calc(0.85 - var(--sphere-lift, 0) * 0.25);
-  transform-origin: center;
+  pointer-events: none;
+  position: absolute;
   transform: translateY(calc(6% + var(--sphere-lift, 0) * 14%)) scale(calc(0.95 + var(--sphere-lift, 0) * 0.45));
+  transform-origin: center;
   transition:
     transform var(--motion-fast) var(--ease-standard),
     opacity var(--motion-fast) var(--ease-standard),
     filter var(--motion-fast) var(--ease-standard);
-  pointer-events: none;
   z-index: 0;
 }
 
@@ -48,49 +48,49 @@
    rim + inner curvature — no ground-cast component (that lives on
    `.ground`). */
 .shadow {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
   background: var(--sphere-color, #ff622a);
+  border-radius: 50%;
   box-shadow:
     -8px -8px 8px rgba(255, 240, 220, 0.45),
     inset -2px 3px 8px rgba(0, 0, 0, 0.4);
+  height: 100%;
+  pointer-events: none;
+  position: relative;
   transform: scale(calc(0.78 + var(--sphere-lift, 0) * 0.3));
   transform-origin: center;
   transition: transform var(--motion-fast) var(--ease-standard);
-  pointer-events: none;
+  width: 100%;
   z-index: 1;
 }
 
 /* Wet specular blob — bright highlight at upper-left. */
 .shadow::after {
+  background: #ffffff;
+  border-radius: 100%;
   content: "";
+  filter: blur(3px);
+  height: 35%;
+  left: 0.3em;
+  opacity: 1;
   position: absolute;
   top: 0.4em;
-  left: 0.3em;
-  height: 35%;
-  width: 10%;
-  background: #ffffff;
-  opacity: 1;
   transform: rotate(25deg);
-  border-radius: 100%;
-  filter: blur(3px);
+  width: 10%;
 }
 
 /* Secondary skewed highlight at lower-right rim — Fresnel rim. */
 .shadow::before {
-  content: "";
-  position: absolute;
-  bottom: 0.3em;
-  right: 0.45em;
-  height: 30%;
-  width: 20%;
   background: #ffffff;
-  opacity: 0.5;
-  transform: rotate(20deg) skew(-15deg, -15deg);
   border-radius: 40%;
+  bottom: 0.3em;
+  content: "";
   filter: blur(1.6px);
+  height: 30%;
+  opacity: 0.5;
+  position: absolute;
+  right: 0.45em;
+  transform: rotate(20deg) skew(-15deg, -15deg);
+  width: 20%;
   z-index: 2;
 }
 
@@ -98,9 +98,6 @@
    Angle mirrored from the codepen source (224°) to 136° so the bright
    stop is upper-left. */
 .overlay {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
   background: linear-gradient(
     135.62deg,
     #ffffff 15%,
@@ -108,7 +105,10 @@
     rgba(41, 41, 41, 0.4) 60%,
     rgba(109, 109, 109, 0.3) 90%
   );
-  mix-blend-mode: overlay;
+  border-radius: 50%;
   box-shadow: inset -2px 2px 4px rgba(255, 255, 255, 0.35);
+  inset: 0;
+  mix-blend-mode: overlay;
   pointer-events: none;
+  position: absolute;
 }

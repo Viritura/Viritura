@@ -1,0 +1,73 @@
+name: Duplicate CSS
+
+# Advisory only: posts one sticky PR comment listing CSS rules whose declarations
+# repeat an existing rule. It never fails a PR and is not part of the Required gate.
+# See docs/setup/duplicate-code.md.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "**/*.css"
+      - scripts/report-css-duplicates.ts
+      - .github/workflows/duplicate-css.yml
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: duplicate-css-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    name: Report new duplicate CSS
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - id: comment
+        name: Find duplicate CSS introduced since the merge base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node scripts/report-css-duplicates.ts --base "$BASE_SHA" --repository "$REPOSITORY" --head-sha "$HEAD_SHA" > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+
+      # Fork PRs receive a read-only token; the job summary still carries the report.
+      - name: Update sticky PR comment
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          NEW_DUPLICATES: ${{ steps.comment.outputs.new_duplicates }}
+        shell: bash
+        run: |
+          existing=$(gh api --paginate "repos/$REPOSITORY/issues/$PR_NUMBER/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- viritura:duplicate-css -->"))) | .id' \
+            | head -n 1)
+          if [[ -n "$existing" ]]; then
+            gh api --method PATCH "repos/$REPOSITORY/issues/comments/$existing" -F body=@comment.md > /dev/null
+          elif [[ "$NEW_DUPLICATES" != "0" ]]; then
+            gh api --method POST "repos/$REPOSITORY/issues/$PR_NUMBER/comments" -F body=@comment.md > /dev/null
+          fi

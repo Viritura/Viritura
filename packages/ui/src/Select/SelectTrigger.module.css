@@ -1,23 +1,23 @@
 .trigger {
-  position: relative;
-  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1);
-  width: fit-content;
-  min-width: 0;
+  background: rgba(255, 255, 255, 0.65);
   border: 1px solid rgba(20, 20, 28, 0.1);
   border-radius: var(--radius-lg);
-  padding: var(--space-2);
-  font-size: var(--type-small-size);
-  font-family: inherit;
-  background: rgba(255, 255, 255, 0.65);
   box-shadow: inset 0 1px 2px rgba(20, 20, 28, 0.05);
   color: var(--text);
   cursor: pointer;
+  display: inline-flex;
+  font-family: inherit;
+  font-size: var(--type-small-size);
+  gap: var(--space-1);
+  justify-content: space-between;
+  min-width: 0;
+  padding: var(--space-2);
+  position: relative;
   transition:
     background var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard);
+  width: fit-content;
 }
 
 .fullWidth {
@@ -25,17 +25,17 @@
 }
 
 .iconButton {
-  width: 2rem;
-  min-width: 2rem;
-  height: 2rem;
-  padding: 0 6px;
   flex-shrink: 0;
+  height: 2rem;
   justify-content: center;
+  min-width: 2rem;
+  padding: 0 6px;
+  width: 2rem;
 }
 
 .iconButton[data-active="true"] {
-  border-color: rgba(var(--accent-rgb, 33, 94, 78), 0.45);
   background: rgba(var(--accent-rgb, 33, 94, 78), 0.14);
+  border-color: rgba(var(--accent-rgb, 33, 94, 78), 0.45);
 }
 
 .trigger:hover:not(:disabled, [data-disabled]) {
@@ -54,8 +54,8 @@
 
 [data-theme="dark"] .trigger,
 [data-theme="midnight"] .trigger {
-  border-color: var(--border-input);
   background: var(--surface-input);
+  border-color: var(--border-input);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
@@ -66,20 +66,20 @@
 }
 
 .trigger:focus-visible {
-  outline: none;
   border-color: rgba(var(--accent-rgb, 33, 94, 78), 0.55);
   box-shadow: 0 0 0 3px rgba(var(--accent-rgb, 33, 94, 78), 0.2);
+  outline: none;
 }
 
 .trigger:disabled,
 .trigger[data-disabled] {
-  opacity: 0.5;
   cursor: default;
+  opacity: 0.5;
 }
 
 .triggerInner {
-  display: inline-flex;
   align-items: center;
+  display: inline-flex;
   gap: var(--space-2);
   min-width: 0;
   overflow: hidden;
@@ -88,9 +88,9 @@
 }
 
 .leading {
-  display: inline-flex;
   align-items: center;
   color: var(--text-muted);
+  display: inline-flex;
   flex-shrink: 0;
 }
 
@@ -100,16 +100,16 @@
 }
 
 .corner {
-  position: absolute;
-  right: 3px;
-  bottom: 2px;
-  width: 0;
-  height: 0;
+  border-color: currentColor transparent transparent;
   border-style: solid;
   border-width: 4px 3px 0;
-  border-color: currentColor transparent transparent;
+  bottom: 2px;
+  height: 0;
   opacity: 0.5;
   pointer-events: none;
+  position: absolute;
+  right: 3px;
+  width: 0;
 }
 
 .trigger:hover .corner,

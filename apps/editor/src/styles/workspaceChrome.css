@@ -35,12 +35,6 @@
 }
 
 .workspace-bg {
-  position: relative;
-  overflow: hidden;
-  /* Accent tokens — descendant glass tints, focus rings, selection. */
-  --accent-rgb: 33, 94, 78;
-  --on-accent: #fff;
-  --accent-grad: linear-gradient(135deg, #215e4e 0%, #3f8a74 100%);
   /* Workspace mesh — viridian leads, with warm bone, cool sky, and a
    * lavender backstop. Saturated enough to read as a designed surface
    * (not a flat grey panel) while still letting glass tints dominate.
@@ -53,6 +47,12 @@
     radial-gradient(circle at 70% 12%, rgba(95, 170, 220, 0.32), transparent 50%),
     radial-gradient(circle at 22% 90%, rgba(178, 140, 220, 0.3), transparent 55%),
     linear-gradient(180deg, #e8ecef 0%, #dde2e7 100%);
+  overflow: hidden;
+  position: relative;
+  /* Accent tokens — descendant glass tints, focus rings, selection. */
+  --accent-rgb: 33, 94, 78;
+  --on-accent: #fff;
+  --accent-grad: linear-gradient(135deg, #215e4e 0%, #3f8a74 100%);
 }
 
 [data-theme="dark"] .workspace-bg,
@@ -68,41 +68,32 @@
 /* SVG noise overlay — breaks the gradient banding and adds that
    "premium grain" feel without a real asset. */
 .workspace-bg::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.5;
-  z-index: 0;
   background-image: url("data:image/svg+xml;utf8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='160'%20height='160'%20viewBox='0%200%20160%20160'%3E%3Cfilter%20id='n'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='0.9'%20numOctaves='2'%20stitchTiles='stitch'/%3E%3CfeColorMatrix%20type='matrix'%20values='0%200%200%200%200%200%200%200%200%200%200%200%200%200%200%200%200%200%200.5%200'/%3E%3C/filter%3E%3Crect%20width='100%25'%20height='100%25'%20filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 160px 160px;
+  content: "";
+  inset: 0;
   mix-blend-mode: overlay;
+  opacity: 0.5;
+  pointer-events: none;
+  position: absolute;
+  z-index: 0;
 }
 
 [data-theme="dark"] .workspace-bg::before,
 [data-theme="midnight"] .workspace-bg::before {
-  opacity: 0.3;
   mix-blend-mode: soft-light;
+  opacity: 0.3;
 }
 
 /* ── Floating glass panel ─────────────────────────────────────── */
 
 .workspace-panel {
-  /* Layout: caller decides width / position. We provide visual.
-     Flex column so child header/body/footer (whether the new
-     workspace-panel__* slots or a caller's own equivalent like
-     PublishView's .panelHeader/.panelBody/.panelFooter) can use
-     `flex: 1; min-height: 0; overflow: auto` to size + scroll. */
-  position: relative;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  /* Visual reference: PublishView .panel. Keep these in sync. */
-  border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(40px) saturate(180%);
   /* Translucent glass — refracts the mesh underneath. */
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.35) 100%);
-  backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  /* Visual reference: PublishView .panel. Keep these in sync. */
+  border-radius: 22px;
   /* Three-layer shadow — contact + medium + ambient — for honest depth.
      The crisp inner top stroke is the lit rim catching overhead light. */
   box-shadow:
@@ -110,14 +101,22 @@
     0 8px 24px rgba(20, 20, 28, 0.08),
     0 24px 64px rgba(20, 20, 28, 0.1),
     inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   overflow: hidden;
+  /* Layout: caller decides width / position. We provide visual.
+     Flex column so child header/body/footer (whether the new
+     workspace-panel__* slots or a caller's own equivalent like
+     PublishView's .panelHeader/.panelBody/.panelFooter) can use
+     `flex: 1; min-height: 0; overflow: auto` to size + scroll. */
+  position: relative;
   /* Above the noise overlay. */
   z-index: 1;
 }
 
 [data-theme="dark"] .workspace-panel,
 [data-theme="midnight"] .workspace-panel {
-  border-color: rgba(255, 255, 255, 0.1);
   /* Higher alpha than before (was 0.55 / 0.35). When the panel sits
      over the light cream music surface, low alpha let too much white
      bleed through, dropping the effective contrast of every muted
@@ -125,6 +124,7 @@
      glass still refracts the mesh underneath thanks to the 40px
      backdrop-blur — it just lands closer to its native colour. */
   background: linear-gradient(180deg, rgba(36, 36, 50, 0.82) 0%, rgba(22, 22, 34, 0.74) 100%);
+  border-color: rgba(255, 255, 255, 0.1);
   box-shadow:
     0 1px 1px rgba(0, 0, 0, 0.4),
     0 8px 24px rgba(0, 0, 0, 0.35),
@@ -145,9 +145,9 @@
 .workspace-panel input[type="checkbox"],
 .workspace-panel input[type="radio"] {
   accent-color: rgb(var(--accent-rgb, 33, 94, 78));
-  width: 14px;
-  height: 14px;
   cursor: pointer;
+  height: 14px;
+  width: 14px;
 }
 
 /* Parts panel rows — viridian-on-hover for staff/group entries.
@@ -161,21 +161,21 @@
    these classes replace those so every activity gets identical chrome. */
 
 .workspace-panel__header {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 18px 20px 12px;
+  color: var(--text-muted);
+  display: flex;
+  flex-shrink: 0;
   font-size: 0.7rem;
   font-weight: 700;
+  justify-content: space-between;
   letter-spacing: 0.08em;
+  padding: 18px 20px 12px;
   text-transform: uppercase;
-  color: var(--text-muted);
-  flex-shrink: 0;
 }
 
 .workspace-panel__header-label {
-  display: inline-flex;
   align-items: center;
+  display: inline-flex;
   gap: 8px;
 }
 
@@ -185,13 +185,14 @@
 }
 
 .workspace-panel__body {
-  flex: 1;
-  min-height: 0;
   display: flex;
+  flex: 1;
   flex-direction: column;
+  min-height: 0;
 }
 
 .workspace-panel__body--scroll {
+  overflow-x: hidden;
   overflow-y: auto;
   /* `overlay` (Chromium) makes the scrollbar float over the content
      instead of consuming horizontal space, so the right margin stays
@@ -199,7 +200,6 @@
      back to `auto` automatically — the next declaration wins where
      supported. */
   overflow-y: overlay;
-  overflow-x: hidden;
   padding: 0 12px 12px;
 }
 
@@ -216,12 +216,12 @@
    ────────────────────────────────────────────────────────────── */
 
 .workspace-panel__footer {
-  padding: 12px 20px 18px;
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  line-height: 1.5;
   border-top: 1px solid rgba(20, 20, 28, 0.06);
+  color: var(--text-muted);
   flex-shrink: 0;
+  font-size: 0.7rem;
+  line-height: 1.5;
+  padding: 12px 20px 18px;
 }
 
 [data-theme="dark"] .workspace-panel__footer,
@@ -234,13 +234,13 @@
    edge it sits on; protrudes 6px outside the panel so the hit zone
    covers the rounded corner area. */
 .workspace-panel__resize {
+  bottom: 0;
+  cursor: col-resize;
   position: absolute;
   top: 0;
-  bottom: 0;
-  width: 12px;
-  cursor: col-resize;
-  z-index: 3;
   touch-action: none;
+  width: 12px;
+  z-index: 3;
 }
 .workspace-panel__resize[data-side="right"] {
   right: -6px;
@@ -256,13 +256,13 @@
      equally well over the gradient or directly on top of a page.
      Its near-opaque fill avoids a redundant backdrop compositor layer. */
   background: rgba(28, 30, 42, 0.92);
-  color: rgba(255, 255, 255, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 14px;
   box-shadow:
     0 1px 1px rgba(0, 0, 0, 0.25),
     0 8px 24px rgba(0, 0, 0, 0.2),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.85);
 }
 
 /* ── Peek-on-hover status zone ────────────────────────────────── */
@@ -273,22 +273,22 @@
    No translucent "peek" state: at rest the bar is invisible so the
    bottom strip of the workspace is fully reclaimed for the score. */
 .workspace-status-zone {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 56px;
-  display: flex;
   align-items: flex-end;
+  bottom: 0;
+  display: flex;
+  height: 56px;
   justify-content: center;
+  left: 0;
   padding-bottom: 10px;
   pointer-events: none;
+  position: absolute;
+  right: 0;
   z-index: 10;
 }
 
 .workspace-status-zone > * {
-  pointer-events: none;
   opacity: 0;
+  pointer-events: none;
   transform: translateY(18px);
   transition:
     opacity var(--motion-base) var(--ease-enter),
@@ -297,8 +297,8 @@
 
 .workspace-status-zone--visible > *,
 .workspace-status-zone:focus-within > * {
-  pointer-events: auto;
   opacity: 1;
+  pointer-events: auto;
   transform: translateY(0);
 }
 
@@ -316,8 +316,6 @@
    ═══════════════════════════════════════════════════════════════ */
 
 .app-chrome {
-  position: relative;
-  z-index: 100;
   /* Solid opaque chrome.
      We previously used `backdrop-filter: blur(40px) saturate(180%)` here
      to match `.workspace-panel`'s glass recipe, but git-bisected commit
@@ -339,6 +337,8 @@
     0 1px 1px rgba(20, 20, 28, 0.04),
     0 8px 24px rgba(20, 20, 28, 0.08),
     0 24px 64px rgba(20, 20, 28, 0.1);
+  position: relative;
+  z-index: 100;
 }
 
 [data-theme="dark"] .app-chrome,
@@ -367,13 +367,6 @@
 }
 
 .app-chrome--side::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 100%;
-  width: 22px;
-  height: 22px;
-  pointer-events: none;
   /* `backdrop-filter` is dropped on this pseudo because combining mask
      with backdrop-filter (and being nested inside a backdrop-filter
      element) leaves the pseudo showing raw mesh while the chrome
@@ -381,9 +374,16 @@
      Instead we use a flat opaque tint tuned to the chrome's apparent
      color over the Editorial Cool mesh. */
   background: #eef0f3;
+  content: "";
+  height: 22px;
+  left: 100%;
   /* Carve a quarter-disc out of the bottom-right (workspace-facing)
      corner — leaves a concave arc on the workspace side. */
   mask: radial-gradient(circle 22px at 100% 100%, transparent 21.5px, #000 22.5px);
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  width: 22px;
 }
 
 [data-theme="dark"] .app-chrome--side::after,

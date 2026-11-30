@@ -1,17 +1,17 @@
 .statusDot {
-  position: absolute;
-  bottom: 6px;
-  right: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
   background: var(--accent, #215e4e);
+  border-radius: 999px;
+  bottom: 6px;
   box-shadow:
     0 0 0 2px var(--surface-raised, #1e1e1e),
     0 0 0 4px color-mix(in srgb, var(--accent, #215e4e) 30%, transparent);
+  height: 8px;
+  position: absolute;
+  right: 6px;
+  width: 8px;
 }
 
 .popover {
-  padding: var(--space-3);
   max-width: min(360px, calc(100vw - 24px));
+  padding: var(--space-3);
 }

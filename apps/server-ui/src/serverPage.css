@@ -12,20 +12,20 @@ body {
 }
 
 .server-ui-fallback {
-  width: min(100% - 2rem, 34rem);
-  margin: 10vh auto;
-  padding: var(--space-5);
+  background: var(--surface-raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  color: var(--text);
-  background: var(--surface-raised);
   box-shadow: var(--elevation-3);
+  color: var(--text);
+  margin: 10vh auto;
+  padding: var(--space-5);
+  width: min(100% - 2rem, 34rem);
 }
 
 .server-ui-fallback h1 {
-  margin-bottom: var(--space-3);
   color: var(--text-bright);
   font-size: var(--type-title-size);
+  margin-bottom: var(--space-3);
 }
 
 .server-ui-fallback p,
@@ -39,23 +39,23 @@ body {
 
 .server-ui-fallback-actions {
   display: flex;
-  justify-content: flex-end;
   gap: var(--space-2);
+  justify-content: flex-end;
 }
 
 .server-ui-fallback button {
-  min-height: 2.5rem;
-  padding: 0 var(--space-4);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   color: var(--text);
-  background: var(--surface);
+  min-height: 2.5rem;
+  padding: 0 var(--space-4);
 }
 
 .server-ui-fallback button[value="allow"] {
+  background: var(--accent);
   border-color: var(--accent);
   color: #fff;
-  background: var(--accent);
 }
 
 [data-theme="dark"] body {

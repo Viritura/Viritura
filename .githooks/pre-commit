@@ -6,6 +6,7 @@
 # tooling (and vice versa):
 #
 #   • always (cheap)        prettier --check on staged files (.prettierignore aware)
+#   • staged CSS            stylelint (property order, duplicates, unknown properties/values)
 #   • staged JS/TS          eslint + repo structure guards (grab-bag, barrels)
 #   • staged engine/*.rs    Rust size/cohesion + cargo fmt + clippy
 #   • staged server/*       dotnet format --verify-no-changes
@@ -25,6 +26,7 @@ fi
 
 # Category filters.
 jsfiles=$(printf '%s\n' "$staged" | grep -E '\.(js|mjs|cjs|jsx|ts|tsx|mts|cts)$' || true)
+cssfiles=$(printf '%s\n' "$staged" | grep -E '\.css$' || true)
 rsfiles=$(printf '%s\n' "$staged" | grep -E '^engine/.*\.rs$' || true)
 netfiles=$(printf '%s\n' "$staged" | grep -E '^server/.*\.(cs|csproj|sln|props|targets)$' || true)
 
@@ -41,7 +43,13 @@ else
   echo "pre-commit: pnpm not on PATH — skipping prettier/eslint." >&2
 fi
 
-# ── 2. ESLint + repo structure guards — only when JS/TS changed ──────────────
+# ── 2. Stylelint — only when CSS changed ─────────────────────────────────────
+if [ -n "$cssfiles" ] && have pnpm; then
+  printf '%s\n' "$cssfiles" | tr '\n' '\0' \
+    | xargs -0 -r -s 6000 pnpm exec stylelint --allow-empty-input
+fi
+
+# ── 3. ESLint + repo structure guards — only when JS/TS changed ──────────────
 if [ -n "$jsfiles" ] && have pnpm; then
   printf '%s\n' "$jsfiles" | tr '\n' '\0' \
     | xargs -0 -r -s 6000 pnpm exec eslint --no-warn-ignored
@@ -49,7 +57,7 @@ if [ -n "$jsfiles" ] && have pnpm; then
   pnpm exec tsx scripts/check-missing-barrels.ts
 fi
 
-# ── 3. Rust — only when engine Rust sources changed ──────────────────────────
+# ── 4. Rust — only when engine Rust sources changed ──────────────────────────
 if [ -n "$rsfiles" ]; then
   if have pnpm; then
     pnpm lint:rust:size
@@ -66,7 +74,7 @@ if [ -n "$rsfiles" ]; then
   fi
 fi
 
-# ── 4. .NET — only when server sources changed ───────────────────────────────
+# ── 5. .NET — only when server sources changed ───────────────────────────────
 if [ -n "$netfiles" ]; then
   if have dotnet; then
     # Full format lint (whitespace + style + analyzer fixers, per

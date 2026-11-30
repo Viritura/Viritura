@@ -1,8 +1,8 @@
 .description,
 .hint {
-  margin: 0;
   color: var(--text-muted);
   line-height: 1.5;
+  margin: 0;
 }
 
 .description code {
@@ -10,12 +10,12 @@
 }
 
 .gistLink {
-  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  width: fit-content;
   color: var(--accent);
+  display: inline-flex;
+  gap: 6px;
   text-decoration: none;
+  width: fit-content;
 }
 
 .gistLink:hover {
@@ -23,56 +23,56 @@
 }
 
 .hint {
-  margin-top: -6px;
   font-size: var(--type-small-size);
+  margin-top: -6px;
 }
 
 .error {
-  margin: 0;
   color: var(--danger);
   font-size: var(--type-small-size);
+  margin: 0;
 }
 
 .manual {
+  border-top: 1px solid var(--border);
   display: grid;
   gap: 10px;
   padding-top: 12px;
-  border-top: 1px solid var(--border);
 }
 
 .pinRevision {
-  display: flex;
   align-items: center;
-  gap: 8px;
   color: var(--text-muted);
+  display: flex;
   font-size: var(--type-small-size);
+  gap: 8px;
 }
 
 .result {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   display: grid;
   gap: 10px;
   padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-raised);
 }
 
 .resultTitle {
-  display: flex;
   align-items: center;
-  gap: 6px;
+  display: flex;
   font-weight: 600;
+  gap: 6px;
 }
 
 .shareUrl {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px 10px;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--surface);
+  box-sizing: border-box;
   color: var(--text);
   font: inherit;
+  padding: 8px 10px;
+  width: 100%;
 }
 
 .resultActions {
@@ -81,19 +81,19 @@
 }
 
 .secondaryButton {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 32px;
-  padding: 0 10px;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--surface);
   color: var(--text);
-  font: inherit;
-  text-decoration: none;
   cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 5px;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 10px;
+  text-decoration: none;
 }
 
 .secondaryButton:hover {

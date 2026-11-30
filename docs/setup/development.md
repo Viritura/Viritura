@@ -67,6 +67,7 @@ volumes described below.
 | Run the VST probe tests                             | `pnpm test:vst-probe`                 |
 | Run the .NET solution tests                         | `pnpm test:dotnet`                    |
 | Run the complete lint gate                          | `pnpm lint`                           |
+| Lint CSS (see [CSS lint](css-lint.md))              | `pnpm lint:css`                       |
 | Audit code unused by production entry points        | `pnpm lint:dead:production`           |
 | Run all non-browser release checks                  | `pnpm validate`                       |
 | Run functional browser tests                        | `pnpm e2e`                            |
@@ -380,6 +381,9 @@ Knip export analysis, generated schema drift, repository structure, and local
 formatting exclusions. Builds and test suites run in pull-request CI.
 `git push --no-verify` remains an explicit emergency bypass; it should not be
 part of the normal workflow.
+
+Prettier, Stylelint, and ESLint also run as a separate PR job in parallel with
+the builds.
 
 ## Production deployments
 

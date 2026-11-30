@@ -2,24 +2,24 @@
    Used in Start Center, folder-confirm, ensemble templates. */
 
 .tile {
-  display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  width: 100%;
+  background: rgba(255, 255, 255, 0.55);
   border: 1px solid rgba(20, 20, 28, 0.08);
   border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.55);
   color: var(--text);
   cursor: pointer;
-  text-align: left;
+  display: flex;
   font-family: inherit;
   font-size: var(--type-small-size);
+  gap: var(--space-2);
   line-height: var(--type-small-lh);
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
+  width: 100%;
 }
 
 .tile:hover:not(:disabled) {
@@ -32,27 +32,27 @@
 }
 
 .tile:disabled {
-  opacity: 0.5;
   cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .recommended,
 .active {
+  background: rgba(var(--accent-rgb, 33, 94, 78), 0.08);
+  border-color: rgba(var(--accent-rgb, 33, 94, 78), 0.4);
   color: rgb(var(--accent-rgb, 33, 94, 78));
   font-weight: var(--type-heading-weight);
-  border-color: rgba(var(--accent-rgb, 33, 94, 78), 0.4);
-  background: rgba(var(--accent-rgb, 33, 94, 78), 0.08);
 }
 
 .icon {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  margin-top: 1px;
+  align-items: center;
   color: currentColor;
   display: inline-flex;
-  align-items: center;
+  flex-shrink: 0;
+  height: 18px;
   justify-content: center;
+  margin-top: 1px;
+  width: 18px;
 }
 
 .textStack {
@@ -63,22 +63,22 @@
 }
 
 .title {
+  color: currentColor;
   font-size: var(--type-small-size);
   line-height: var(--type-small-lh);
-  color: currentColor;
 }
 
 .hint {
-  font-size: var(--type-eyebrow-size);
   color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
   font-weight: var(--type-small-weight);
   line-height: var(--type-small-lh);
 }
 
 [data-theme="dark"] .tile,
 [data-theme="midnight"] .tile {
-  border-color: rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 [data-theme="dark"] .recommended,

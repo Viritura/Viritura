@@ -1,76 +1,76 @@
 @font-face {
+  font-display: swap;
   font-family: "Libertinus Favicon";
-  src: url("/fonts/LibertinusSerif-Regular.otf") format("opentype");
   font-style: normal;
   font-weight: 400;
-  font-display: swap;
+  src: url("/fonts/LibertinusSerif-Regular.otf") format("opentype");
 }
 
 .studio {
-  min-height: 100vh;
-  color: #14372f;
   background: #f0eee4;
+  color: #14372f;
   font-family: "Segoe UI", system-ui, sans-serif;
+  min-height: 100vh;
 }
 
 .introduction {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(18rem, 0.6fr);
-  gap: clamp(3rem, 8vw, 8rem);
   align-items: end;
+  border-bottom: 1px solid rgba(20, 55, 47, 0.28);
+  display: grid;
+  gap: clamp(3rem, 8vw, 8rem);
+  grid-template-columns: minmax(0, 1.4fr) minmax(18rem, 0.6fr);
   min-height: min(43rem, 82vh);
   padding: clamp(3rem, 7vw, 7rem);
-  border-bottom: 1px solid rgba(20, 55, 47, 0.28);
 }
 
 .selectedDirection {
-  margin: 0 0 1.5rem;
   color: #215e4e;
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.12em;
+  margin: 0 0 1.5rem;
   text-transform: uppercase;
 }
 
 .introduction h1 {
-  max-width: 11ch;
-  margin: 0;
   font-family: "Libertinus Favicon", serif;
   font-size: clamp(4rem, 8vw, 6rem);
   font-weight: 400;
-  line-height: 0.9;
   letter-spacing: -0.035em;
+  line-height: 0.9;
+  margin: 0;
+  max-width: 11ch;
   text-wrap: balance;
 }
 
 .lede {
-  max-width: 62ch;
-  margin: 2rem 0 0;
   color: #3f554e;
   font-size: clamp(1rem, 1.4vw, 1.25rem);
   line-height: 1.55;
+  margin: 2rem 0 0;
+  max-width: 62ch;
 }
 
 .wordmark {
-  padding: 1.5rem 0;
-  border-top: 1px solid currentColor;
   border-bottom: 1px solid currentColor;
+  border-top: 1px solid currentColor;
   font-family: "Libertinus Favicon", serif;
   font-size: clamp(3rem, 6vw, 5rem);
-  line-height: 1;
   font-variant: small-caps;
+  line-height: 1;
+  padding: 1.5rem 0;
   text-align: center;
 }
 
 .directionNav {
-  position: sticky;
-  top: 0;
-  z-index: 3;
+  background: rgba(20, 55, 47, 0.96);
+  color: #eef6f2;
   display: flex;
   overflow-x: auto;
-  color: #eef6f2;
-  background: rgba(20, 55, 47, 0.96);
+  position: sticky;
   scrollbar-width: none;
+  top: 0;
+  z-index: 3;
 }
 
 .directionNav::-webkit-scrollbar {
@@ -78,13 +78,13 @@
 }
 
 .directionNav a {
-  flex: 1 0 auto;
-  padding: 0.95rem 1.25rem;
   border-right: 1px solid rgba(255, 255, 255, 0.14);
   color: inherit;
+  flex: 1 0 auto;
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.08em;
+  padding: 0.95rem 1.25rem;
   text-align: center;
   text-decoration: none;
   text-transform: uppercase;
@@ -92,8 +92,8 @@
 
 .directionNav a:hover,
 .directionNav a:focus-visible {
-  color: #14372f;
   background: #b9dfcf;
+  color: #14372f;
   outline: 0;
 }
 
@@ -102,13 +102,13 @@
 }
 
 .direction {
-  display: grid;
-  grid-template-columns: minmax(16rem, 0.85fr) minmax(14rem, 0.65fr) minmax(18rem, 0.75fr);
-  gap: clamp(2rem, 6vw, 6rem);
   align-items: center;
+  border-bottom: 1px solid rgba(20, 55, 47, 0.24);
+  display: grid;
+  gap: clamp(2rem, 6vw, 6rem);
+  grid-template-columns: minmax(16rem, 0.85fr) minmax(14rem, 0.65fr) minmax(18rem, 0.75fr);
   min-height: 32rem;
   padding: clamp(3rem, 7vw, 7rem);
-  border-bottom: 1px solid rgba(20, 55, 47, 0.24);
   scroll-margin-top: 3rem;
 }
 
@@ -122,44 +122,44 @@
 
 .directionIdentity {
   display: grid;
-  grid-template-columns: 2.5rem 1fr;
   gap: 1rem;
+  grid-template-columns: 2.5rem 1fr;
 }
 
 .index {
-  padding-top: 0.45rem;
   color: #215e4e;
   font-family: "Libertinus Favicon", serif;
   font-size: 0.9rem;
+  padding-top: 0.45rem;
 }
 
 .direction h2 {
-  margin: 0;
   font-family: "Libertinus Favicon", serif;
   font-size: clamp(2.2rem, 4vw, 3.8rem);
   font-weight: 400;
-  line-height: 0.95;
   letter-spacing: -0.03em;
+  line-height: 0.95;
+  margin: 0;
 }
 
 .selectionBadge {
-  display: inline-block;
-  margin-top: 0.8rem;
-  padding: 0.35rem 0.55rem;
-  color: #e7f3ee;
   background: #215e4e;
+  color: #e7f3ee;
+  display: inline-block;
   font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.08em;
+  margin-top: 0.8rem;
+  padding: 0.35rem 0.55rem;
   text-transform: uppercase;
 }
 
 .directionIdentity p {
-  max-width: 38ch;
-  margin: 1rem 0 0;
   color: #415850;
   font-size: 0.95rem;
   line-height: 1.55;
+  margin: 1rem 0 0;
+  max-width: 38ch;
 }
 
 .heroIcon {
@@ -173,26 +173,26 @@
 }
 
 .sizeRun {
-  display: flex;
   align-items: flex-end;
+  display: flex;
   gap: 1.25rem;
   min-height: 4rem;
 }
 
 .favicon {
   --favicon-size: 64px;
-  position: relative;
+  background: #f7f4ea;
+  color: #215e4e;
   display: inline-grid;
   flex: 0 0 auto;
-  place-items: center;
-  width: var(--favicon-size);
-  height: var(--favicon-size);
-  overflow: hidden;
-  color: #215e4e;
-  background: #f7f4ea;
   font-family: "Libertinus Favicon", serif;
   font-size: calc(var(--favicon-size) * 0.58);
+  height: var(--favicon-size);
   line-height: 1;
+  overflow: hidden;
+  place-items: center;
+  position: relative;
+  width: var(--favicon-size);
 }
 
 .letter {
@@ -202,12 +202,12 @@
 
 .rules::before,
 .rules::after {
+  background: currentColor;
+  content: "";
+  height: 1px;
+  left: 14%;
   position: absolute;
   right: 14%;
-  left: 14%;
-  height: 1px;
-  content: "";
-  background: currentColor;
 }
 
 .rules::before {
@@ -219,9 +219,9 @@
 }
 
 .field {
-  color: #f7f4ea;
   background: #215e4e;
   border-radius: 18%;
+  color: #f7f4ea;
 }
 
 .seal {
@@ -231,8 +231,8 @@
 
 .crop,
 .cropKeyline {
-  color: #e7f3ee;
   background: #215e4e;
+  color: #e7f3ee;
   font-size: calc(var(--favicon-size) * 1.08);
 }
 
@@ -250,16 +250,16 @@
 }
 
 .bookplate::before {
-  position: absolute;
-  inset: 11%;
-  content: "";
   border: max(1px, calc(var(--favicon-size) * 0.012)) solid currentColor;
+  content: "";
+  inset: 11%;
+  position: absolute;
 }
 
 .margin {
+  border-left: max(2px, calc(var(--favicon-size) * 0.08)) solid #215e4e;
   justify-items: start;
   padding-left: 27%;
-  border-left: max(2px, calc(var(--favicon-size) * 0.08)) solid #215e4e;
 }
 
 .colophon {
@@ -267,14 +267,14 @@
 }
 
 .colophon::after {
-  position: absolute;
-  right: 19%;
-  bottom: 25%;
-  width: calc(var(--favicon-size) * 0.09);
-  height: calc(var(--favicon-size) * 0.09);
-  content: "";
   background: #215e4e;
   border-radius: 50%;
+  bottom: 25%;
+  content: "";
+  height: calc(var(--favicon-size) * 0.09);
+  position: absolute;
+  right: 19%;
+  width: calc(var(--favicon-size) * 0.09);
 }
 
 .colophon .letter {
@@ -282,31 +282,31 @@
 }
 
 .diamond {
-  overflow: visible;
   background: transparent;
+  overflow: visible;
 }
 
 .diamond::before {
-  position: absolute;
-  inset: 14%;
-  content: "";
   border: max(1px, calc(var(--favicon-size) * 0.02)) solid currentColor;
+  content: "";
+  inset: 14%;
+  position: absolute;
   transform: rotate(45deg);
 }
 
 .browserTab {
-  display: grid;
-  grid-template-columns: 1rem 1fr auto;
-  gap: 0.55rem;
   align-items: center;
-  min-width: 13rem;
-  padding: 0.55rem 0.7rem;
-  color: #273d36;
   background: #fafafa;
   border: 1px solid #c9cdca;
   border-radius: 0.5rem 0.5rem 0 0;
   box-shadow: 0 0.35rem 1rem rgba(20, 55, 47, 0.08);
+  color: #273d36;
+  display: grid;
   font-size: 0.76rem;
+  gap: 0.55rem;
+  grid-template-columns: 1rem 1fr auto;
+  min-width: 13rem;
+  padding: 0.55rem 0.7rem;
 }
 
 .tabClose {

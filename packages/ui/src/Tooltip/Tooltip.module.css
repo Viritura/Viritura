@@ -1,18 +1,18 @@
 /* Radix Tooltip — Tier 3 live glass, matching floating menus. */
 
 .content {
-  padding: var(--space-1) var(--space-2);
+  animation: fadeIn var(--motion-fast) var(--ease-enter);
+  border: 1px solid rgba(20, 20, 28, 0.08);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 14px rgba(20, 20, 28, 0.12);
+  color: var(--text);
+  composes: vi-glass-floating from global;
   font-size: var(--type-eyebrow-size);
   line-height: var(--type-small-lh);
-  border-radius: var(--radius-lg);
-  border: 1px solid rgba(20, 20, 28, 0.08);
-  composes: vi-glass-floating from global;
-  color: var(--text);
-  box-shadow: 0 4px 14px rgba(20, 20, 28, 0.12);
-  z-index: 1200;
   max-width: 260px;
+  padding: var(--space-1) var(--space-2);
   user-select: none;
-  animation: fadeIn var(--motion-fast) var(--ease-enter);
+  z-index: 1200;
 }
 
 [data-theme="dark"] .content,

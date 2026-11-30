@@ -1,36 +1,36 @@
 .group {
-  display: inline-flex;
-  width: fit-content;
-  max-width: 100%;
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-  border: 1px solid rgba(20, 20, 28, 0.12);
   background: rgba(255, 255, 255, 0.35);
-  padding: 2px;
+  border: 1px solid rgba(20, 20, 28, 0.12);
+  border-radius: var(--radius-pill);
+  display: inline-flex;
   gap: 2px;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 2px;
+  width: fit-content;
 }
 
 [data-theme="dark"] .group,
 [data-theme="midnight"] .group,
 [data-on-dark] .group {
-  border-color: rgba(255, 255, 255, 0.1);
   background: rgba(0, 0, 0, 0.28);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 .option {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  height: 32px;
-  border: none;
   background: transparent;
-  padding: 0 var(--space-3);
-  font-size: var(--type-small-size);
-  line-height: var(--type-control-lh);
-  font-family: inherit;
+  border: none;
+  border-radius: var(--radius-pill);
   color: #54545c;
   cursor: pointer;
-  border-radius: var(--radius-pill);
+  display: inline-flex;
+  font-family: inherit;
+  font-size: var(--type-small-size);
+  height: 32px;
+  justify-content: center;
+  line-height: var(--type-control-lh);
+  padding: 0 var(--space-3);
   transition:
     background var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard),
@@ -45,25 +45,25 @@
 }
 
 .option:hover:not(.active):not(:disabled) {
-  color: var(--text);
   background: rgba(var(--accent-rgb, 33, 94, 78), 0.1);
+  color: var(--text);
 }
 
 .option:disabled {
-  opacity: 0.5;
   cursor: default;
+  opacity: 0.5;
 }
 
 .option:disabled:hover {
-  color: #54545c;
   background: transparent;
+  color: #54545c;
 }
 
 [data-theme="dark"] .option:hover:not(.active):not(:disabled),
 [data-theme="midnight"] .option:hover:not(.active):not(:disabled),
 [data-on-dark] .option:hover:not(.active):not(:disabled) {
-  color: #fff;
   background: rgba(255, 255, 255, 0.06);
+  color: #fff;
 }
 
 .active {
@@ -80,18 +80,18 @@
 [data-theme="midnight"] .active,
 [data-on-dark] .active {
   background: rgba(255, 255, 255, 0.14);
-  color: #fff;
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.08) inset,
     0 1px 2px rgba(0, 0, 0, 0.35);
+  color: #fff;
 }
 
 /* Bravura glyph (icon) size — intentionally off the --type-* scale. */
 .bravura {
-  height: 40px;
   font-family: Bravura, serif;
   font-size: 1.7rem;
   font-weight: 400;
+  height: 40px;
   line-height: 1;
 }
 
