@@ -97,6 +97,10 @@ const DURATION_TYPES: Partial<Record<string, NoteValueBase>> = {
   "1024th": "1024th",
 };
 
+function durationTypeBase(name: string): NoteValueBase | undefined {
+  return Object.hasOwn(DURATION_TYPES, name) ? DURATION_TYPES[name] : undefined;
+}
+
 const GRACE_TAGS = new Set([
   "acciaccatura",
   "appoggiatura",
@@ -141,7 +145,7 @@ function parseDuration(element: Element, path: string): { duration: Duration; no
     const nominal = parseFraction(exact, `${path}/duration`);
     return { duration: durationForWhole(nominal, path), nominal };
   }
-  const base = DURATION_TYPES[type];
+  const base = durationTypeBase(type);
   if (!base) unsupported(`durationType "${type}" is not supported`, `${path}/durationType`);
   const dots = integerText(element, "dots", `${path}/dots`, 0);
   if (dots < 0 || dots > 4) unsupported(`${dots} augmentation dots are not supported`, path);
@@ -292,7 +296,7 @@ function parseTuplet(element: Element, path: string, policy: ReadPolicy): Tuplet
     throw new MuseScoreConversionError("invalid-timing", "invalid tuplet ratio", path);
   }
   const baseType = requiredText(element, "baseNote", `${path}/baseNote`);
-  const base = DURATION_TYPES[baseType];
+  const base = durationTypeBase(baseType);
   if (!base) unsupported(`tuplet baseNote "${baseType}" is not supported`, path);
   return { normal, actual, base: { base }, content: [], consumed: ZERO };
 }
