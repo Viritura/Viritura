@@ -199,16 +199,68 @@ retry the corrected final call without resending the earlier chunks.
 
 ## Known limitations and follow-ups
 
-### Current MCP revision
+As of 2026-11-29, MuseScore's [Studio 5 release preview](https://musescore.org/en/node/396505)
+describes command-system groundwork that could eventually enable MCP or AI
+integration; it does not promise an MCP release date. Viritura's reviewable
+proposal workflow is already available, subject to the opted-in tab and
+protocol limitations described here.
 
-The relay predates the MCP `2026-07-28` revision. It continues to work with existing clients, but the following compatibility work remains:
+### MCP protocol compatibility
 
-- Replace Dynamic Client Registration with Client ID Metadata Documents.
-- Implement the required `server/discover` endpoint.
-- Move connect-time client identity/capability assumptions to per-request `_meta` fields.
-- Treat interrupted streams as new requests; the current revision removed SSE resumability and `Last-Event-ID`.
+The relay currently advertises `2025-06-18` and implements the
+initialization-based protocol. It does not yet support the stateless
+[`2026-07-28` revision](https://modelcontextprotocol.io/specification/2026-07-28/changelog).
+Client compatibility depends on whether the client supports falling back to
+that older revision; do not assume all current clients do.
 
-The existing routing-only `sessionId` tool argument already matches the revision's server-minted-handle model and needs no redesign.
+The upgrade should support both eras during migration without changing the
+browser relay's authorization or proposal policy:
+
+- Implement the required `server/discover` JSON-RPC method, advertising only
+  actually supported versions and capabilities. For modern requests, validate
+  per-request protocol version and client capabilities in `_meta`, return the
+  specified unsupported-version error when appropriate, and identify the
+  server in result metadata as recommended by the revision.
+- Implement the modern Streamable HTTP header and body validation rules,
+  including `MCP-Protocol-Version`, `Mcp-Method`, and `Mcp-Name` where required.
+  Return the required `resultType` on results and `ttlMs` and `cacheScope` on
+  cacheable discovery and list results. Do not expose user-specific data through
+  a public cache.
+- Modern requests do not use `initialize`, protocol-level sessions, or
+  `Mcp-Session-Id`. Preserve the legacy `initialize` path and response shapes
+  for existing `2025-06-18` clients; test both paths on the same endpoint.
+  The editor's server-minted `sessionId` tool argument is a separate,
+  user-authorized routing handle, not a protocol session. Its lifecycle and
+  subject checks remain necessary.
+- Preserve the editor's client-connection indication when modern clients do not
+  send `initialize`. Per-request client information is self-reported and must
+  not be used as proof of identity or authorization; auto-accept remains an
+  explicit tab-local user choice.
+- Modern Streamable HTTP removes the GET notification stream and SSE
+  resumability. If change notifications are introduced, use
+  `subscriptions/listen` for modern clients rather than a GET stream. On an
+  interrupted response, a client retries as a new JSON-RPC request; proposal
+  callers should reuse the same tool-level `requestId` and arguments within the
+  existing session cache. This is not an unlimited exactly-once guarantee:
+  entries can be evicted and the cache is cleared when the session stops.
+- The revision introduces multi-round-trip requests for server-initiated
+  interactions. The existing in-editor proposal review does not itself require
+  elicitation; if MCP-level elicitation is added, implement the new pattern
+  instead of sending a server-initiated JSON-RPC request.
+- Add Client ID Metadata Document support and advertise it through
+  authorization-server metadata. Validate the document, client ID, and redirect
+  URI, and protect server-side fetches against SSRF as described in the
+  [registration](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration)
+  and [security](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations)
+  specifications. Dynamic Client Registration is deprecated, not removed;
+  retain it as a compatibility fallback rather than breaking existing clients.
+  Preserve PKCE, audience and scope checks, consent, and refresh-token protections.
+
+Validate the upgrade with protocol-level tests for modern discovery, tools,
+required metadata and headers, errors, and result shapes; legacy
+initialization and tool calls; both OAuth registration paths; cross-user
+session isolation; and proposal review, retry, and conflict behavior. Include
+real clients from both protocol eras before claiming interoperability.
 
 ### Persistent headless access
 

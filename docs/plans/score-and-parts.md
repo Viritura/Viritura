@@ -5,7 +5,7 @@
 >
 > | Section                                                                                 | Status                                                                                                                                                                                                                                                      |
 > | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-> | §1 Competitive analysis                                                                 | ✅ still valid reference (no changes since written)                                                                                                                                                                                                         |
+> | §1 Competitive analysis                                                                 | Historical comparison; MuseScore 5 work is updated in §1.4. Verify other product claims before relying on them.                                                                                                                                             |
 > | §2 Gap analysis                                                                         | ✅ still valid                                                                                                                                                                                                                                              |
 > | §3.1–3.2 Architecture (single source, decomposition principle)                          | ✅ north star                                                                                                                                                                                                                                               |
 > | §3.3 Condensing algorithm                                                               | ✅ shipped — see [`condensing-and-doubling.md`](../spec/condensing-and-doubling.md) for the canonical spec                                                                                                                                                  |
@@ -128,6 +128,29 @@ graph TB
 - Part- vs score-specific elements are confusing
 - Frequent data corruption bugs when editing in parts view
 - Finale was retired in 2024, so not an ongoing competitor
+
+### 1.4 MuseScore Studio 5: stave sharing
+
+As of 2026-11-29, MuseScore's [release preview](https://musescore.org/en/node/396505)
+plans stave sharing for Studio 5.0, with a target of early February 2027 that
+may change. It describes multiple players on one staff with automatic player
+labels. Its merged [stave-sharing change work](https://github.com/musescore/MuseScore/pull/35239)
+also describes automatically computed default sharing patterns and manual
+changes. Therefore, describing MuseScore's approach as exclusively manual
+would be inaccurate. The published preview does not establish feature parity
+or compare the quality of its decisions with Viritura's.
+
+Viritura already offers automatic merge analysis, source-aware editing, and
+instrument-change handling as described in the
+[condensing spec](../spec/condensing-and-doubling.md). Its remaining
+within-measure merge transitions, position-bearing overrides, and mid-system
+staff-count changes are documented there. MuseScore's open
+[key-signature](https://github.com/musescore/MuseScore/pull/35377),
+[clef/key/time-signature](https://github.com/musescore/MuseScore/pull/35482),
+and [unison-region](https://github.com/musescore/MuseScore/pull/35751) work
+shows the feature is still being developed, not that it shares those same
+limitations. Reassess using released builds and comparable scores before making
+claims about relative automation or engraving quality.
 
 ---
 
