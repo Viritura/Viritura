@@ -389,6 +389,11 @@ workflow. Start it manually from `main` and choose `website`, `editor`, or
 is uploaded to a SHA-specific Cloudflare Pages preview, smoke-tested there, and
 promoted to production only if its preview passes.
 
+Editor deploys also request a stable engine npm release using the selected
+`engine_bump` (`patch` by default). The follow-up publish workflow skips
+unchanged engine inputs; website-only deploys and merges to `main` do not
+publish packages. Choose `skip` to deploy without an engine release.
+
 The API still deploys through the manual **Deploy API** workflow in GitHub
 Actions. It builds and validates the API without deployment credentials, then
 passes the resulting artifact to an environment-protected deployment job. There

@@ -63,10 +63,11 @@ npm install @viritura/score-engine         # engine only
 
 Each package is versioned and released on its own, so the engine can ship
 fixes without a viewer release. Each viewer depends on a caret range (`^`) of
-the engine version it was tested with. Every engine change on `main` is also
-published as a prerelease under the `next` tag
-(`npm install @viritura/score-engine@next`); pin an exact prerelease if you
-need a fix before the next stable release. They are ES modules
+the engine version it was tested with. Stable engine releases follow successful
+editor production deploys when engine inputs have changed; packages can also
+be released manually. Merges to `main` do not publish npm packages, and the
+`next` channel no longer follows `main`. Use the preview artifacts below to
+try unreleased changes. They are ES modules
 with TypeScript declarations, and have no dependencies beyond React (a peer
 dependency of the React package) and `lucide-react` for its control icons.
 
@@ -105,15 +106,16 @@ dependencies. It doesn't include the React components, which are on npm.
 
 Every push to `main` that changes the engine or the packages it bundles
 uploads the same directory as a workflow artifact named
-`score-engine-<version>-<commit>`, kept for 90 days. Use these to try an
+`score-engine-<commit>`, kept for 90 days. Use these to try an
 unreleased fix, and pin a release for anything you ship.
 
 ### Inside the Viritura repository
 
-Viritura's own apps depend on the workspace packages directly and build the
-WebAssembly from the same commit with `pnpm wasm:build`. They don't use the
-npm packages or the release archive, so an engine change and the app change that relies on it
-always ship together.
+The editor's embedded viewers use the workspace packages and WebAssembly
+built from the same commit with `pnpm wasm:build`. The website, VS Code
+extension, and minimal React example instead use pinned npm releases and
+their bundled runtime assets. Publishing an engine release does not update
+those pins automatically.
 
 ## Serving the files
 

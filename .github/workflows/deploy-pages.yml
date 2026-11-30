@@ -12,6 +12,16 @@ on:
           - all
           - website
           - editor
+      engine_bump:
+        description: Stable engine release after editor deploy (unchanged engine inputs skip publishing)
+        required: true
+        default: patch
+        type: choice
+        options:
+          - skip
+          - patch
+          - minor
+          - major
 
 permissions:
   contents: read
@@ -192,4 +202,21 @@ jobs:
           name: pages-${{ matrix.target }}-production-smoke-failures
           path: test-results
           if-no-files-found: warn
+          retention-days: 7
+      - name: Record verified editor release
+        if: matrix.target == 'editor'
+        env:
+          ENGINE_BUMP: ${{ inputs.engine_bump }}
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/editor-engine-release"
+          jq -n --arg sha "$GITHUB_SHA" --arg bump "$ENGINE_BUMP" \
+            '{sha: $sha, bump: $bump}' > "$RUNNER_TEMP/editor-engine-release/release.json"
+      - name: Request engine release after editor verification
+        if: matrix.target == 'editor'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: editor-engine-release
+          path: ${{ runner.temp }}/editor-engine-release/release.json
+          if-no-files-found: error
           retention-days: 7
