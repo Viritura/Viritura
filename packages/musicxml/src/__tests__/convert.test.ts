@@ -2849,6 +2849,19 @@ describe("convertMusicXmlToMnx — chord symbols", () => {
     ]);
   });
 
+  it("preserves chord kinds that name inherited object properties", () => {
+    const xml = wrapScore(`
+      <harmony><root><root-step>C</root-step></root><kind>constructor</kind></harmony>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
+    `);
+
+    const converted = convertMusicXmlToMnx(xml, { includeVendorExtensions: true });
+
+    expect(converted.global.measures[0]!._x?.viritura.chordSymbols).toEqual([
+      expect.objectContaining({ quality: "other", kindText: "constructor" }),
+    ]);
+  });
+
   it("merges matching staff harmonies globally and warns when a lower staff conflicts", () => {
     const xml = wrapScore(
       `

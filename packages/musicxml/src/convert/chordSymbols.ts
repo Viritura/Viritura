@@ -148,7 +148,7 @@ function extractChordSymbol(harmony: Element, position: RhythmicPosition, interv
   const root = rootElement ? readRoot(rootElement, "root") : undefined;
   const sourceKind = kindElement.textContent?.trim() ?? "";
   if (!sourceKind) throw new Error("Invalid MusicXML harmony: empty kind");
-  const kind = CHORD_KIND_MAP[sourceKind];
+  const kind = Object.hasOwn(CHORD_KIND_MAP, sourceKind) ? CHORD_KIND_MAP[sourceKind] : undefined;
   const bassElement = findChild(harmony, "bass");
   const bass = bassElement ? readRoot(bassElement, "bass") : undefined;
   const degrees = degreeText(harmony);
