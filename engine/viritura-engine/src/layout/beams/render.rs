@@ -826,25 +826,15 @@ pub(crate) fn render_beams(
                 )
             })
             .collect();
-        let note_info: Vec<(f64, f64)> = beam_events
-            .iter()
-            .zip(&stem_anchors)
-            .map(|(el, anchors)| {
-                let (top_pos, bottom_pos) = el.staff_position_span();
-                // Use effective staff_y so cross-staff events anchor to the target staff.
-                let eff_y =
-                    super::super::render_measure::cross_staff_y(el, staff_y, staff_y_offsets);
-                if stem_up {
-                    let sx = el.x + anchors.up_se.0 * sp - stem_w * 0.5;
-                    let ny = eff_y + top_pos * sp * 0.5;
-                    (sx, ny)
-                } else {
-                    let sx = el.x + anchors.down_nw.0 * sp + stem_w * 0.5;
-                    let ny = eff_y + bottom_pos * sp * 0.5;
-                    (sx, ny)
-                }
-            })
-            .collect();
+        let note_info = super::drawing::beam_stem_attachments(
+            &beam_events,
+            &stem_anchors,
+            stem_up,
+            staff_y,
+            staff_y_offsets,
+            sp,
+            stem_w,
+        );
 
         // Use quantized beam positioning (candidate grid + penalty scoring)
         let (_beam_y_first, slope, stem_tips) = compute_quantized_beam(
@@ -861,25 +851,19 @@ pub(crate) fn render_beams(
         // Re-draw stems to connect to the beam CENTER (industry standard per
         // standard engraving practice: "anchor represents the middle of the beam").
         // This prevents stems from poking through the beam due to anti-aliasing.
-        let beam_center_offset = beam_thickness / 2.0;
-        for (i, el) in beam_events.iter().enumerate() {
-            let (stem_x, _) = stem_tips[i];
-            let beam_y_at_stem = first.1 + slope * (stem_x - first.0);
-            let (top_pos, bottom_pos) = el.staff_position_span();
-
-            let eff_y = super::super::render_measure::cross_staff_y(el, staff_y, staff_y_offsets);
-            if stem_up {
-                let stem_bottom = eff_y + bottom_pos * sp * 0.5 + stem_anchors[i].up_se.1 * sp;
-                // Stem goes from notehead up to beam center
-                let stem_end = beam_y_at_stem + beam_center_offset;
-                dl.stem(stem_x, stem_end, stem_bottom, config.stem_width * sp);
-            } else {
-                let stem_top = eff_y + top_pos * sp * 0.5 + stem_anchors[i].down_nw.1 * sp;
-                // Stem goes from notehead down to beam center
-                let stem_end = beam_y_at_stem - beam_center_offset;
-                dl.stem(stem_x, stem_top, stem_end, config.stem_width * sp);
-            }
-        }
+        super::drawing::draw_beam_stems(
+            dl,
+            &beam_events,
+            &stem_anchors,
+            &stem_tips,
+            slope,
+            stem_up,
+            staff_y,
+            staff_y_offsets,
+            sp,
+            config.stem_width * sp,
+            beam_thickness,
+        );
 
         // Draw beam rectangles for each level
         draw_beam_levels(
@@ -920,12 +904,7 @@ pub(crate) fn render_beams(
         let cmd_end = dl.commands.len();
         if cmd_end > cmd_start {
             let eid = element_id::beam(ml.part_index, ml.resolved.index, beam_idx);
-            for ci in cmd_start..cmd_end {
-                dl.tag_command(ci, eid.clone());
-                if matches!(dl.commands[ci], RenderCommand::DrawPolygon { .. }) {
-                    dl.push_shape_cmd(ci, eid.clone(), ElementKind::Beam, None, None);
-                }
-            }
+            super::drawing::tag_beam_commands(dl, cmd_start, &eid, false);
             dl.push_selection_group(
                 eid,
                 super::beam_member_element_ids(std::slice::from_ref(ml), &beam.events),

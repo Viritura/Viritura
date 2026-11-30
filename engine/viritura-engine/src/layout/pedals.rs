@@ -1,8 +1,8 @@
 //! Piano pedal markings rendering — "Ped/*" text style and bracket style.
 
+use super::beat_anchors::{event_x_at_beat, named_voice_index};
 use super::config::LayoutConfig;
 use super::element_id;
-use super::hairpins::find_event_x;
 use super::text_styles::TextRole;
 use super::types::*;
 use crate::model::*;
@@ -42,29 +42,13 @@ pub(crate) fn render_pedals(
             _ => continue,
         };
 
-        let total_beats = ml.resolved.active_time.measure_beats();
-        let content_width = super::render_barlines::rhythmic_content_width(ml, sp);
-        let x_origin = ml.x + ml.prefix_width;
         let measure_idx = ml.resolved.index;
 
         for (pi, ped) in pedals.iter().enumerate() {
             // Compute start x
             let start_beat = ped.position.beats();
-            let voice_index = ped.voice.as_deref().and_then(|voice| {
-                ml.resolved
-                    .part
-                    .sequences
-                    .iter()
-                    .position(|sequence| sequence.voice.as_deref() == Some(voice))
-            });
-            let start_x = find_event_x(
-                ml,
-                x_origin,
-                content_width,
-                total_beats,
-                start_beat,
-                voice_index,
-            );
+            let voice_index = named_voice_index(ml, ped.voice.as_deref());
+            let start_x = event_x_at_beat(ml, sp, start_beat, voice_index);
 
             // Compute end x from measure-rhythmic-position
             // Cross-system pedals are emitted by the dedicated post-pass once
@@ -73,26 +57,9 @@ pub(crate) fn render_pedals(
                 continue;
             };
             let end_ml = &measure_layouts[end_mi];
-            let end_total_beats = end_ml.resolved.active_time.measure_beats();
-            let end_content_width = super::render_barlines::rhythmic_content_width(end_ml, sp);
-            let end_x_origin = end_ml.x + end_ml.prefix_width;
             let end_beat = ped.end.position.beats();
-            let end_voice_index = ped.voice.as_deref().and_then(|voice| {
-                end_ml
-                    .resolved
-                    .part
-                    .sequences
-                    .iter()
-                    .position(|sequence| sequence.voice.as_deref() == Some(voice))
-            });
-            let end_x = find_event_x(
-                end_ml,
-                end_x_origin,
-                end_content_width,
-                end_total_beats,
-                end_beat,
-                end_voice_index,
-            );
+            let end_voice_index = named_voice_index(end_ml, ped.voice.as_deref());
+            let end_x = event_x_at_beat(end_ml, sp, end_beat, end_voice_index);
 
             // Compute Y position: below staff, below dynamics/hairpins
             let pedal_y = compute_pedal_y(

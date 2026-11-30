@@ -403,11 +403,6 @@ pub(crate) fn horizontal_dodge_clear(
     max_left: f64,
     sp: f64,
 ) -> Option<f64> {
-    let dx_lo = min_left - left; // <= 0 (leftward room)
-    let dx_hi = max_left - left; // >= 0 (rightward room)
-    if dx_hi - dx_lo < 1e-6 {
-        return None; // envelope collapsed: no neutral whitespace to consume
-    }
     let clears = |dx: f64| {
         clear_below_ceiling(
             bottom,
@@ -415,21 +410,7 @@ pub(crate) fn horizontal_dodge_clear(
             clearance,
         ) <= 1e-6
     };
-    let step = 0.25 * sp;
-    let reach = dx_hi.max(-dx_lo);
-    let max_steps = (reach / step).ceil() as i64 + 1;
-    for k in 1..=max_steps {
-        let off = (k as f64 * step).min(reach);
-        let cand_neg = (-off).max(dx_lo);
-        if cand_neg < -1e-6 && clears(cand_neg) {
-            return Some(cand_neg);
-        }
-        let cand_pos = off.min(dx_hi);
-        if cand_pos > 1e-6 && clears(cand_pos) {
-            return Some(cand_pos);
-        }
-    }
-    None
+    nearest_clearing_shift(min_left - left, max_left - left, sp, clears)
 }
 
 /// Minimal horizontal shift `dx` that slides the mover's box (ink span
@@ -451,11 +432,6 @@ fn horizontal_dodge_clear_boxes(
     max_left: f64,
     sp: f64,
 ) -> Option<f64> {
-    let dx_lo = min_left - left; // <= 0 (leftward room)
-    let dx_hi = max_left - left; // >= 0 (rightward room)
-    if dx_hi - dx_lo < 1e-6 {
-        return None; // envelope collapsed: no rhythmic-safe whitespace to consume
-    }
     // Only boxes that vertically overlap the mover can force a sideways dodge.
     let blockers: Vec<&GatedBox> = boxes
         .iter()
@@ -473,6 +449,18 @@ fn horizontal_dodge_clear_boxes(
     };
     if clears(0.0) {
         return None; // already clear at rest — no dodge needed
+    }
+    nearest_clearing_shift(min_left - left, max_left - left, sp, clears)
+}
+
+fn nearest_clearing_shift(
+    dx_lo: f64,
+    dx_hi: f64,
+    sp: f64,
+    clears: impl Fn(f64) -> bool,
+) -> Option<f64> {
+    if dx_hi - dx_lo < 1e-6 {
+        return None;
     }
     let step = 0.25 * sp;
     let reach = dx_hi.max(-dx_lo);

@@ -57,6 +57,19 @@ fn event_has_caesura(event: &crate::model::Event) -> bool {
     event.markings.as_ref().is_some_and(|m| m.caesura.is_some())
 }
 
+fn flush_beam_group(beams: &mut Vec<Beam>, current: &mut Vec<String>, max_flags: &mut u32) {
+    if current.len() >= 2 {
+        beams.push(Beam {
+            events: std::mem::take(current),
+            beams: Vec::new(),
+            direction: None,
+        });
+    } else {
+        current.clear();
+    }
+    *max_flags = 0;
+}
+
 /// Generate synthetic beam groups for auto-beaming when no explicit beams[] are present.
 /// Groups consecutive 8th/16th/32nd notes using duration-aware break positions
 /// based on standard grouping tables.
@@ -133,15 +146,7 @@ pub(crate) fn auto_beam_groups(
                 if let Some(id) = vl.events.id(event_idx) {
                     // Skip events that belong to cross-barline beams
                     if exclude_ids.contains(id) {
-                        if current_group.len() >= 2 {
-                            beams.push(Beam {
-                                events: current_group.clone(),
-                                beams: Vec::new(),
-                                direction: None,
-                            });
-                        }
-                        current_group.clear();
-                        group_max_flags = 0;
+                        flush_beam_group(&mut beams, &mut current_group, &mut group_max_flags);
                         has_pending_rest = false;
                     } else {
                         // Check if this note falls on a beam group boundary.
@@ -166,15 +171,7 @@ pub(crate) fn auto_beam_groups(
                         if !current_group.is_empty()
                             && (at_group_boundary || at_beat_after_rest || at_tuplet_beat)
                         {
-                            if current_group.len() >= 2 {
-                                beams.push(Beam {
-                                    events: current_group.clone(),
-                                    beams: Vec::new(),
-                                    direction: None,
-                                });
-                            }
-                            current_group.clear();
-                            group_max_flags = 0;
+                            flush_beam_group(&mut beams, &mut current_group, &mut group_max_flags);
                         }
                         current_group.push(id.to_string());
                         group_max_flags = group_max_flags.max(flag_count);
@@ -186,15 +183,7 @@ pub(crate) fn auto_beam_groups(
                         // continues across a caesura, so close the group after
                         // the event that carries it.
                         if event_has_caesura(vl.events.event(event_idx)) {
-                            if current_group.len() >= 2 {
-                                beams.push(Beam {
-                                    events: current_group.clone(),
-                                    beams: Vec::new(),
-                                    direction: None,
-                                });
-                            }
-                            current_group.clear();
-                            group_max_flags = 0;
+                            flush_beam_group(&mut beams, &mut current_group, &mut group_max_flags);
                         }
                     }
                 }
@@ -207,15 +196,7 @@ pub(crate) fn auto_beam_groups(
                     && boundary_index(last_note_beat, &meter.beat_boundaries)
                         != boundary_index(beat_cursor, &meter.beat_boundaries)
                 {
-                    if current_group.len() >= 2 {
-                        beams.push(Beam {
-                            events: current_group.clone(),
-                            beams: Vec::new(),
-                            direction: None,
-                        });
-                    }
-                    current_group.clear();
-                    group_max_flags = 0;
+                    flush_beam_group(&mut beams, &mut current_group, &mut group_max_flags);
                 }
                 // Update max flags even for rests so subsequent boundary checks are accurate
                 group_max_flags = group_max_flags.max(flag_count);
@@ -223,27 +204,13 @@ pub(crate) fn auto_beam_groups(
                 // Otherwise: skip the rest, keeping the current group open
             } else {
                 // Non-beamable note (quarter, half, whole) or long rest: break the group
-                if current_group.len() >= 2 {
-                    beams.push(Beam {
-                        events: current_group.clone(),
-                        beams: Vec::new(),
-                        direction: None,
-                    });
-                }
-                current_group.clear();
-                group_max_flags = 0;
+                flush_beam_group(&mut beams, &mut current_group, &mut group_max_flags);
                 has_pending_rest = false;
             }
         }
 
         // Flush final group
-        if current_group.len() >= 2 {
-            beams.push(Beam {
-                events: current_group,
-                beams: Vec::new(),
-                direction: None,
-            });
-        }
+        flush_beam_group(&mut beams, &mut current_group, &mut group_max_flags);
     }
 
     beams

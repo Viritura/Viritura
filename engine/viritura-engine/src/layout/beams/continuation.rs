@@ -17,7 +17,7 @@ use super::cross_barline::{
 use super::render::compute_quantized_beam;
 use crate::model::measure::SpanningBeam;
 use crate::render::smufl::smufl;
-use crate::render::{DisplayList, ElementKind, RenderCommand};
+use crate::render::DisplayList;
 use std::collections::{HashMap, HashSet};
 
 /// Logical beam run at one level, in member indices of the whole group.
@@ -181,13 +181,20 @@ fn render_fragment(
     for (i, p) in present.iter().enumerate() {
         let (stem_x, _) = stem_tips[i];
         let (top, bottom) = extent(p.event);
-        if stem_up {
-            let tip = beam_y(stem_x) + beam_thickness / 2.0;
-            dl.stem(stem_x, tip, staff_y + bottom * sp * 0.5, stem_w);
+        let note_y = if stem_up {
+            staff_y + bottom * sp * 0.5
         } else {
-            let tip = beam_y(stem_x) - beam_thickness / 2.0;
-            dl.stem(stem_x, staff_y + top * sp * 0.5, tip, stem_w);
-        }
+            staff_y + top * sp * 0.5
+        };
+        super::drawing::draw_stem_to_beam(
+            dl,
+            stem_x,
+            note_y,
+            beam_y(stem_x),
+            stem_up,
+            stem_w,
+            beam_thickness,
+        );
     }
 
     let first_stem_x = stem_tips[0].0;
@@ -264,12 +271,7 @@ fn render_fragment(
     }
     let part_index = measure_layouts[present[0].measure].part_index;
     let eid = element_id::beam(part_index, spanning.declaring_measure, spanning.beam_index);
-    for ci in cmd_start..cmd_end {
-        dl.tag_command(ci, eid.clone());
-        if matches!(dl.commands[ci], RenderCommand::DrawPolygon { .. }) {
-            dl.push_shape_cmd(ci, eid.clone(), ElementKind::Beam, None, None);
-        }
-    }
+    super::drawing::tag_beam_commands(dl, cmd_start, &eid, false);
     let members = super::beam_member_element_ids(measure_layouts, &spanning.beam.events);
     if let Some(group) = dl
         .selection_groups

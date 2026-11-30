@@ -6,6 +6,144 @@ use crate::render::smufl::smufl;
 use crate::render::{DisplayList, ElementKind, RenderCommand};
 use std::collections::HashSet;
 
+pub(super) fn tag_beam_commands(dl: &mut DisplayList, start: usize, id: &str, preserve_tags: bool) {
+    for index in start..dl.commands.len() {
+        if !preserve_tags || !dl.is_tagged(index) {
+            dl.tag_command(index, id.to_owned());
+        }
+        if matches!(dl.commands[index], RenderCommand::DrawPolygon { .. }) {
+            dl.push_shape_cmd(index, id.to_owned(), ElementKind::Beam, None, None);
+        }
+    }
+}
+
+pub(super) struct BeamSegmentGeometry {
+    pub(super) first: (f64, f64),
+    pub(super) slope: f64,
+    pub(super) level_offset: f64,
+    pub(super) draw_offset: f64,
+    pub(super) thickness: f64,
+    pub(super) stem_half_width: f64,
+    pub(super) hook_length: f64,
+}
+
+impl BeamSegmentGeometry {
+    pub(super) fn draw(
+        &self,
+        dl: &mut DisplayList,
+        segment: BeamSegment,
+        stem_tips: &[(f64, f64)],
+        hook_direction: Option<bool>,
+    ) {
+        let (x1, x2) = match segment {
+            BeamSegment::Full { start, end } => (
+                stem_tips[start].0 - self.stem_half_width,
+                stem_tips[end].0 + self.stem_half_width,
+            ),
+            BeamSegment::Hook { index, right } => {
+                let x = stem_tips[index].0;
+                if hook_direction.unwrap_or(right) {
+                    (x - self.stem_half_width, x + self.hook_length)
+                } else {
+                    (x - self.hook_length, x + self.stem_half_width)
+                }
+            }
+        };
+        let y1 = self.first.1 + self.slope * (x1 - self.first.0) + self.level_offset;
+        let y2 = self.first.1 + self.slope * (x2 - self.first.0) + self.level_offset;
+        dl.beam_angled(
+            x1,
+            y1 + self.draw_offset,
+            x2,
+            y2 + self.draw_offset,
+            self.thickness,
+        );
+    }
+}
+
+pub(super) fn beam_stem_attachments(
+    beam_events: &[&EventLayout],
+    stem_anchors: &[smufl::StemAnchors],
+    stem_up: bool,
+    staff_y: f64,
+    staff_y_offsets: Option<&[f64]>,
+    sp: f64,
+    stem_width: f64,
+) -> Vec<(f64, f64)> {
+    beam_events
+        .iter()
+        .zip(stem_anchors)
+        .map(|(event, anchors)| {
+            let (top, bottom) = event.staff_position_span();
+            let y = super::super::render_measure::cross_staff_y(event, staff_y, staff_y_offsets);
+            if stem_up {
+                (
+                    event.x + anchors.up_se.0 * sp - stem_width * 0.5,
+                    y + top * sp * 0.5,
+                )
+            } else {
+                (
+                    event.x + anchors.down_nw.0 * sp + stem_width * 0.5,
+                    y + bottom * sp * 0.5,
+                )
+            }
+        })
+        .collect()
+}
+
+pub(super) fn draw_stem_to_beam(
+    dl: &mut DisplayList,
+    stem_x: f64,
+    note_y: f64,
+    beam_y: f64,
+    stem_up: bool,
+    stem_width: f64,
+    beam_thickness: f64,
+) {
+    if stem_up {
+        dl.stem(stem_x, beam_y + beam_thickness * 0.5, note_y, stem_width);
+    } else {
+        dl.stem(stem_x, note_y, beam_y - beam_thickness * 0.5, stem_width);
+    }
+}
+
+#[allow(clippy::too_many_arguments)] // redraw shares quantized beam geometry but retains each event's effective staff
+pub(super) fn draw_beam_stems(
+    dl: &mut DisplayList,
+    events: &[&EventLayout],
+    anchors: &[smufl::StemAnchors],
+    stem_tips: &[(f64, f64)],
+    slope: f64,
+    stem_up: bool,
+    staff_y: f64,
+    staff_y_offsets: Option<&[f64]>,
+    sp: f64,
+    stem_width: f64,
+    beam_thickness: f64,
+) {
+    let first = stem_tips[0];
+    for (index, event) in events.iter().enumerate() {
+        let stem_x = stem_tips[index].0;
+        let beam_y = first.1 + slope * (stem_x - first.0);
+        let (top, bottom) = event.staff_position_span();
+        let y = super::super::render_measure::cross_staff_y(event, staff_y, staff_y_offsets);
+        let note_y = if stem_up {
+            y + bottom * sp * 0.5 + anchors[index].up_se.1 * sp
+        } else {
+            y + top * sp * 0.5 + anchors[index].down_nw.1 * sp
+        };
+        draw_stem_to_beam(
+            dl,
+            stem_x,
+            note_y,
+            beam_y,
+            stem_up,
+            stem_width,
+            beam_thickness,
+        );
+    }
+}
+
 #[allow(clippy::too_many_arguments)] // rendering boundary: beam geometry and tagging inputs are independent
 pub(super) fn render_between_staff_beam(
     dl: &mut DisplayList,
@@ -62,21 +200,15 @@ pub(super) fn render_between_staff_beam(
             )
         };
         stems.push((stem_x, stem_up, notehead_y));
-        if stem_up {
-            dl.stem(
-                stem_x,
-                beam_y + beam_thickness * 0.5,
-                notehead_y,
-                stem_width,
-            );
-        } else {
-            dl.stem(
-                stem_x,
-                notehead_y,
-                beam_y - beam_thickness * 0.5,
-                stem_width,
-            );
-        }
+        draw_stem_to_beam(
+            dl,
+            stem_x,
+            notehead_y,
+            beam_y,
+            stem_up,
+            stem_width,
+            beam_thickness,
+        );
     }
     let stem_half_width = stem_width * 0.5;
     for level in 0..max_beam_level {
@@ -107,23 +239,7 @@ pub(super) fn render_between_staff_beam(
         }
     }
     let beam_id = element_id::beam(ml.part_index, ml.resolved.index, beam_idx);
-    for command_index in cmd_start..dl.commands.len() {
-        if !dl.is_tagged(command_index) {
-            dl.tag_command(command_index, beam_id.clone());
-        }
-        if matches!(
-            dl.commands[command_index],
-            RenderCommand::DrawPolygon { .. }
-        ) {
-            dl.push_shape_cmd(
-                command_index,
-                beam_id.clone(),
-                ElementKind::Beam,
-                None,
-                None,
-            );
-        }
-    }
+    tag_beam_commands(dl, cmd_start, &beam_id, true);
     dl.push_selection_group(
         beam_id,
         super::beam_member_element_ids(
@@ -171,33 +287,25 @@ pub(super) fn draw_beam_levels(
                 segments = split_segments_at_breaks(segments, tuplet_boundary_breaks);
             }
         }
-        let hook_length = 0.875 * sp;
-        let stem_half_width = config.stem_width * sp * 0.5;
+        let geometry = BeamSegmentGeometry {
+            first,
+            slope,
+            level_offset,
+            draw_offset: if stem_up { 0.0 } else { -beam_thickness },
+            thickness: beam_thickness,
+            stem_half_width: config.stem_width * sp * 0.5,
+            hook_length: 0.875 * sp,
+        };
         for segment in segments {
-            let (x1, x2) = match segment {
-                BeamSegment::Full { start, end } => (
-                    stem_tips[start].0 - stem_half_width,
-                    stem_tips[end].0 + stem_half_width,
+            let hook_direction = match &segment {
+                BeamSegment::Hook { index, .. } => explicit_hook_direction(
+                    explicit_hooks,
+                    beam_events[*index].id.as_deref().unwrap_or(""),
+                    level + 1,
                 ),
-                BeamSegment::Hook { index, right } => {
-                    let points_right = explicit_hook_direction(
-                        explicit_hooks,
-                        beam_events[index].id.as_deref().unwrap_or(""),
-                        level + 1,
-                    )
-                    .unwrap_or(right);
-                    let x = stem_tips[index].0;
-                    if points_right {
-                        (x - stem_half_width, x + hook_length)
-                    } else {
-                        (x - hook_length, x + stem_half_width)
-                    }
-                }
+                BeamSegment::Full { .. } => None,
             };
-            let y1 = first.1 + slope * (x1 - first.0) + level_offset;
-            let y2 = first.1 + slope * (x2 - first.0) + level_offset;
-            let draw_offset = if stem_up { 0.0 } else { -beam_thickness };
-            dl.beam_angled(x1, y1 + draw_offset, x2, y2 + draw_offset, beam_thickness);
+            geometry.draw(dl, segment, stem_tips, hook_direction);
         }
     }
 }

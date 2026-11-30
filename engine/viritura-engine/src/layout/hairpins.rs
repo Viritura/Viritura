@@ -78,9 +78,6 @@ fn render_hairpins_pass(
             .filter(|group| group.is_gradual() && group.end.is_some() && group.wedge_type.is_some())
             .collect();
 
-        let total_beats = ml.resolved.active_time.measure_beats();
-        let content_width = super::render_barlines::rhythmic_content_width(ml, sp);
-        let x_origin = ml.x + ml.prefix_width;
         let measure_idx = ml.resolved.index;
 
         for hp in hairpins {
@@ -89,14 +86,7 @@ fn render_hairpins_pass(
             let voice_index = super::render_annotations::dynamic_voice_index(ml, hp);
             // Compute start x
             let start_beat = hp.position.beats();
-            let start_x = find_event_x(
-                ml,
-                x_origin,
-                content_width,
-                total_beats,
-                start_beat,
-                voice_index,
-            );
+            let start_x = super::beat_anchors::event_x_at_beat(ml, sp, start_beat, voice_index);
 
             // Compute end x from measure-rhythmic-position
             let end = hp.end.as_ref().expect("gradual group end validated");
@@ -112,18 +102,8 @@ fn render_hairpins_pass(
                 is_above,
             );
             let end_ml = &measure_layouts[end_mi];
-            let end_total_beats = end_ml.resolved.active_time.measure_beats();
-            let end_content_width = super::render_barlines::rhythmic_content_width(end_ml, sp);
-            let end_x_origin = end_ml.x + end_ml.prefix_width;
             let end_voice_index = super::render_annotations::dynamic_voice_index(end_ml, hp);
-            let end_x = find_event_x(
-                end_ml,
-                end_x_origin,
-                end_content_width,
-                end_total_beats,
-                end_beat,
-                end_voice_index,
-            );
+            let end_x = super::beat_anchors::event_x_at_beat(end_ml, sp, end_beat, end_voice_index);
 
             // Offset hairpin start/end to avoid overlapping with dynamics at the same position.
             // Dynamic letters get priority; hairpin is pushed inward to clear the glyph.
@@ -579,14 +559,9 @@ fn dynamic_midline_by_id(
         let value = dyn_mark.display_value();
         let glyph_w = smufl::dynamics_glyph_width(&value) * sp;
         let optical_center = smufl::dynamics_optical_center(&value) * sp;
-        let total_beats = ml.resolved.active_time.measure_beats();
-        let content_width = super::render_barlines::rhythmic_content_width(ml, sp);
-        let x_origin = ml.x + ml.prefix_width;
-        let note_cx = find_event_x(
+        let note_cx = super::beat_anchors::event_x_at_beat(
             ml,
-            x_origin,
-            content_width,
-            total_beats,
+            sp,
             dyn_mark.position.beats(),
             super::render_annotations::dynamic_voice_index(ml, dyn_mark),
         ) + 1.18 * sp * 0.5;
@@ -656,43 +631,6 @@ fn compute_hairpin_y_above(
 /// Find the x coordinate for a beat position.
 /// If an event exists at (or very near) the target beat, snap to its x position.
 /// Otherwise use proportional placement within the measure.
-pub(super) fn find_event_x(
-    ml: &MeasureLayout,
-    x_origin: f64,
-    content_width: f64,
-    total_beats: f64,
-    target_beat: f64,
-    voice_index: Option<usize>,
-) -> f64 {
-    let proportional_x = x_origin + (target_beat / total_beats) * content_width;
-
-    // Only snap to an event if it's within a small beat tolerance. Use each
-    // event's tuplet-scaled `beat_position` rather than summing nominal
-    // durations — inside a tuplet the nominal durations overshoot the real
-    // beat span and would otherwise snap a measure-end target onto the last
-    // tuplet note, leaving a large gap to the barline.
-    let snap_tolerance = 0.1; // less than a 32nd note
-    let mut best_x = proportional_x;
-    let mut best_dist = snap_tolerance;
-
-    for vl in &ml.voice_layouts {
-        if voice_index.is_some_and(|index| vl.voice_index != index) {
-            continue;
-        }
-        if vl.is_centered_bar_rest(total_beats) {
-            continue;
-        }
-        for i in 0..vl.events.len() {
-            let dist = (vl.events.beat_position(i) - target_beat).abs();
-            if dist < best_dist {
-                best_dist = dist;
-                best_x = vl.events.x(i);
-            }
-        }
-    }
-    best_x
-}
-
 /// Compute the Y position for a hairpin, avoiding collisions with notes below the staff.
 fn compute_hairpin_y(
     measure_layouts: &[MeasureLayout],

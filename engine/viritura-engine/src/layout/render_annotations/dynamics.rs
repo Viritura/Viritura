@@ -29,18 +29,13 @@ fn consolidate_dynamic_letters(codepoints: Vec<u32>) -> Vec<u32> {
 
 pub(crate) fn dynamic_voice_index(ml: &MeasureLayout, dynamic: &DynamicGroup) -> Option<usize> {
     let voice = dynamic.voice.as_deref()?;
-    ml.resolved
-        .part
-        .sequences
-        .iter()
-        .position(|sequence| sequence.voice.as_deref() == Some(voice))
-        .or_else(|| {
-            voice
-                .strip_prefix('v')
-                .and_then(|number| number.parse::<usize>().ok())
-                .and_then(|number| number.checked_sub(1))
-                .filter(|index| *index < ml.voice_layouts.len())
-        })
+    super::super::beat_anchors::named_voice_index(ml, Some(voice)).or_else(|| {
+        voice
+            .strip_prefix('v')
+            .and_then(|number| number.parse::<usize>().ok())
+            .and_then(|number| number.checked_sub(1))
+            .filter(|index| *index < ml.voice_layouts.len())
+    })
 }
 
 pub(crate) fn dynamic_places_above(ml: &MeasureLayout, dynamic: &DynamicGroup) -> bool {

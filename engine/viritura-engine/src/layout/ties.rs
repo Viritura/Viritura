@@ -5,16 +5,17 @@
 //! edges rather than centering on noteheads.
 
 mod cross_jump;
+mod curve;
 mod curve_clearance;
 mod endpoints;
 mod notehead_geometry;
 
 use super::config::LayoutConfig;
-use super::curves::{compute_filled_bezier, FilledBezierParams};
 use super::element_id;
 use super::slurs::SystemSlurBounds;
 use super::types::*;
 use crate::render::*;
+use curve::{emit_tie_curve, tie_bezier_params};
 pub(crate) use endpoints::{GlobalTieNote, NoteRenderInfo};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -375,24 +376,15 @@ pub(crate) fn emit_tie_bezier(
     let y2 = tgt_y + curve_dir * tgt_standoff * sp;
 
     let eid = element_id::tie(src_note_id, target_note_id);
-    let tie_params = FilledBezierParams {
-        x1,
-        y1,
-        x2,
-        y2,
+    let tie_params = tie_bezier_params(
+        (x1, y1),
+        (x2, y2),
         curve_dir,
-        height_inf: src_height.min(tgt_height),
-        rise_rate: config.tie_rise_rate,
-        cp_indent: config.tie_cp_indent,
-        thickness: config.tie_thickness * sp,
-        min_thickness: config.tie_min_thickness * sp,
-        endpoint_thickness: config.tie_endpoint_thickness * sp,
+        src_height.min(tgt_height),
         sp,
-        line_style: 0,
-    };
-    let band = super::curves::filled_bezier_band(&tie_params);
-    dl.push_tagged(compute_filled_bezier(&tie_params), eid.clone());
-    dl.push_shape_band(band, eid, ElementKind::Tie, None, None);
+        config,
+    );
+    emit_tie_curve(dl, &tie_params, eid);
 }
 
 /// meaning the tie would visually cross a repeat boundary.
@@ -467,24 +459,15 @@ fn emit_incoming_tie_bezier(
     }
 
     let eid = element_id::tie(src_note_id, target_note_id);
-    let tie_params = FilledBezierParams {
-        x1,
-        y1,
-        x2,
-        y2,
+    let tie_params = tie_bezier_params(
+        (x1, y1),
+        (x2, y2),
         curve_dir,
-        height_inf: config.tie_height_inf,
-        rise_rate: config.tie_rise_rate,
-        cp_indent: config.tie_cp_indent,
-        thickness: config.tie_thickness * sp,
-        min_thickness: config.tie_min_thickness * sp,
-        endpoint_thickness: config.tie_endpoint_thickness * sp,
+        config.tie_height_inf,
         sp,
-        line_style: 0,
-    };
-    let band = super::curves::filled_bezier_band(&tie_params);
-    dl.push_tagged(compute_filled_bezier(&tie_params), eid.clone());
-    dl.push_shape_band(band, eid, ElementKind::Tie, None, None);
+        config,
+    );
+    emit_tie_curve(dl, &tie_params, eid);
 }
 /// Emit a laissez vibrer (l.v.) tie— a short trailing curve with no target.
 /// Uses the shared filled-bezier curve pipeline with l.v.-specific thickness.
@@ -530,25 +513,17 @@ pub(crate) fn emit_lv_tie_bezier(
     let y2 = src_y + y_nudge;
 
     let eid = element_id::tie_lv(src_note_id);
-    let lv_params = FilledBezierParams {
-        x1,
-        y1,
-        x2,
-        y2,
+    let mut lv_params = tie_bezier_params(
+        (x1, y1),
+        (x2, y2),
         curve_dir,
-        height_inf: config.tie_height_inf,
-        rise_rate: config.tie_rise_rate,
-        cp_indent: config.tie_cp_indent,
-        thickness: config.lv_tie_thickness * sp,
-        // Use full thickness as minimum so short LV curves aren't scaled down
-        min_thickness: config.lv_tie_thickness * sp,
-        endpoint_thickness: config.tie_endpoint_thickness * sp,
+        config.tie_height_inf,
         sp,
-        line_style: 0,
-    };
-    let band = super::curves::filled_bezier_band(&lv_params);
-    dl.push_tagged(compute_filled_bezier(&lv_params), eid.clone());
-    dl.push_shape_band(band, eid, ElementKind::Tie, None, None);
+        config,
+    );
+    lv_params.thickness = config.lv_tie_thickness * sp;
+    lv_params.min_thickness = config.lv_tie_thickness * sp;
+    emit_tie_curve(dl, &lv_params, eid);
 }
 
 // ═══════════════════════════════════════════
@@ -811,24 +786,15 @@ fn emit_stitched_tie(
     let y2 = tgt_y + curve_dir * tgt_standoff * sp;
 
     let eid = element_id::tie(&src.note_id, &tgt.note_id);
-    let tie_params = FilledBezierParams {
-        x1,
-        y1,
-        x2,
-        y2,
+    let tie_params = tie_bezier_params(
+        (x1, y1),
+        (x2, y2),
         curve_dir,
-        height_inf: src_height.min(tgt_height),
-        rise_rate: config.tie_rise_rate,
-        cp_indent: config.tie_cp_indent,
-        thickness: config.tie_thickness * sp,
-        min_thickness: config.tie_min_thickness * sp,
-        endpoint_thickness: config.tie_endpoint_thickness * sp,
+        src_height.min(tgt_height),
         sp,
-        line_style: 0,
-    };
-    let band = super::curves::filled_bezier_band(&tie_params);
-    dl.push_tagged(compute_filled_bezier(&tie_params), eid.clone());
-    dl.push_shape_band(band, eid, ElementKind::Tie, None, None);
+        config,
+    );
+    emit_tie_curve(dl, &tie_params, eid);
 }
 
 /// Emit the two half-curves for one cross-system tie: the source half trails
@@ -931,33 +897,17 @@ fn emit_cross_system_tie(
     let tgt_start_x = (tgt_x - INCOMING_CONTINUATION_REACH_SP * sp).max(tgt_b.left_x + 0.5 * sp);
 
     let eid = element_id::tie(&src.note_id, &tgt.note_id);
-    let params = |x1: f64, x2: f64, y: f64, height_inf: f64| FilledBezierParams {
-        x1,
-        y1: y,
-        x2,
-        y2: y,
-        curve_dir,
-        height_inf,
-        rise_rate: config.tie_rise_rate,
-        cp_indent: config.tie_cp_indent,
-        thickness: config.tie_thickness * sp,
-        min_thickness: config.tie_min_thickness * sp,
-        endpoint_thickness: config.tie_endpoint_thickness * sp,
-        sp,
-        line_style: 0,
+    let params = |x1: f64, x2: f64, y: f64, height_inf: f64| {
+        tie_bezier_params((x1, y), (x2, y), curve_dir, height_inf, sp, config)
     };
 
     // Source half: source notehead → near right edge of source system.
     let lh_id = format!("{}/lh", eid);
     let lh_params = params(src_x, src_end_x, src_y, src_height);
-    let lh_band = super::curves::filled_bezier_band(&lh_params);
-    dl.push_tagged(compute_filled_bezier(&lh_params), lh_id.clone());
-    dl.push_shape_band(lh_band, lh_id, ElementKind::Tie, None, None);
+    emit_tie_curve(dl, &lh_params, lh_id);
 
     // Target half: near left edge of target system → target notehead.
     let rh_id = format!("{}/rh", eid);
     let rh_params = params(tgt_start_x, tgt_x, tgt_y, tgt_height);
-    let rh_band = super::curves::filled_bezier_band(&rh_params);
-    dl.push_tagged(compute_filled_bezier(&rh_params), rh_id.clone());
-    dl.push_shape_band(rh_band, rh_id, ElementKind::Tie, None, None);
+    emit_tie_curve(dl, &rh_params, rh_id);
 }

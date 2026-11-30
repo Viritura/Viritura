@@ -643,8 +643,6 @@ fn render_ottava_segment<M: Borrow<MeasureLayout>>(
     // Stem length in half-spaces (3.5sp = 7 half-spaces)
     let stem_half_spaces: f64 = 7.0;
 
-    let total_beats = ml.resolved.active_time.measure_beats();
-    let content_width = super::render_barlines::rhythmic_content_width(ml, sp);
     let x_origin = ml.beat_one_x();
     let above = match ott.placement {
         Some(crate::model::Placement::Above) => true,
@@ -660,21 +658,8 @@ fn render_ottava_segment<M: Borrow<MeasureLayout>>(
     let start_beat = segment.start_beat;
     // Look up the nearest event's X position for alignment
     let start_x = if segment.show_label {
-        let voice_index = ott.voice.as_deref().and_then(|voice| {
-            ml.resolved
-                .part
-                .sequences
-                .iter()
-                .position(|sequence| sequence.voice.as_deref() == Some(voice))
-        });
-        super::hairpins::find_event_x(
-            ml,
-            x_origin,
-            content_width,
-            total_beats,
-            start_beat,
-            voice_index,
-        )
+        let voice_index = super::beat_anchors::named_voice_index(ml, ott.voice.as_deref());
+        super::beat_anchors::event_x_at_beat(ml, sp, start_beat, voice_index)
     } else {
         x_origin
     };

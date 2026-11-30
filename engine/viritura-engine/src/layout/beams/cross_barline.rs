@@ -355,8 +355,15 @@ fn render_complete_cross_barline_beams(
                     )
                 })
                 .collect();
-            let note_info_cb =
-                stem_attachments(&beam_events, &stem_anchors, stem_up, staff_y, sp, stem_w_cb);
+            let note_info_cb = super::drawing::beam_stem_attachments(
+                &beam_events,
+                &stem_anchors,
+                stem_up,
+                staff_y,
+                None,
+                sp,
+                stem_w_cb,
+            );
 
             let (_beam_y_first, slope, stem_tips) =
                 compute_quantized_beam(&note_info_cb, stem_up, sp, config, staff_y, max_beam_level);
@@ -364,113 +371,42 @@ fn render_complete_cross_barline_beams(
             let first = stem_tips.first().unwrap();
 
             // Re-draw stems to beam center for cross-barline group
-            let beam_center_offset = beam_thickness / 2.0;
-            for (i, el) in beam_events.iter().enumerate() {
-                let (stem_x, _) = stem_tips[i];
-                let beam_y_at_stem = first.1 + slope * (stem_x - first.0);
-                let (top_pos, bottom_pos) = el.staff_position_span();
+            super::drawing::draw_beam_stems(
+                dl,
+                &beam_events,
+                &stem_anchors,
+                &stem_tips,
+                slope,
+                stem_up,
+                staff_y,
+                None,
+                sp,
+                config.stem_width * sp,
+                beam_thickness,
+            );
 
-                if stem_up {
-                    let stem_bottom =
-                        staff_y + bottom_pos * sp * 0.5 + stem_anchors[i].up_se.1 * sp;
-                    let stem_end = beam_y_at_stem + beam_center_offset;
-                    dl.stem(stem_x, stem_end, stem_bottom, config.stem_width * sp);
-                } else {
-                    let stem_top = staff_y + top_pos * sp * 0.5 + stem_anchors[i].down_nw.1 * sp;
-                    let stem_end = beam_y_at_stem - beam_center_offset;
-                    dl.stem(stem_x, stem_top, stem_end, config.stem_width * sp);
-                }
-            }
-
-            for level in 0..max_beam_level {
-                let level_offset = if stem_up {
-                    level as f64 * (beam_thickness + beam_gap)
-                } else {
-                    -(level as f64) * (beam_thickness + beam_gap)
-                };
-
-                let mut sub_groups = find_beam_sub_groups(&beam_events, level + 1);
-
-                // Apply explicit MNX sub-beam breaks for secondary+ beams
-                if level > 0 {
-                    let group_idx = (level - 1) as usize;
-                    if group_idx < explicit_beam_groups.len()
-                        && !explicit_beam_groups[group_idx].is_empty()
-                    {
-                        let breaks = compute_beam_break_indices(
-                            &beam_events,
-                            &explicit_beam_groups[group_idx],
-                        );
-                        sub_groups = split_segments_at_breaks(sub_groups, &breaks);
-                    }
-                }
-
-                let hook_len = 0.875 * sp;
-                let stem_half_w = config.stem_width * sp * 0.5;
-
-                for segment in sub_groups {
-                    match segment {
-                        BeamSegment::Full {
-                            start: start_idx,
-                            end: end_idx,
-                        } => {
-                            let (x1, _) = stem_tips[start_idx];
-                            let (x2, _) = stem_tips[end_idx];
-                            let bx1 = x1 - stem_half_w;
-                            let bx2 = x2 + stem_half_w;
-                            let y1 = first.1 + slope * (bx1 - first.0) + level_offset;
-                            let y2 = first.1 + slope * (bx2 - first.0) + level_offset;
-                            if stem_up {
-                                dl.beam_angled(bx1, y1, bx2, y2, beam_thickness);
-                            } else {
-                                dl.beam_angled(
-                                    bx1,
-                                    y1 - beam_thickness,
-                                    bx2,
-                                    y2 - beam_thickness,
-                                    beam_thickness,
-                                );
-                            }
-                        }
-                        BeamSegment::Hook { index, right } => {
-                            let event_id = beam_events[index].id.as_deref().unwrap_or("");
-                            let actual_right =
-                                explicit_hook_direction(&explicit_hooks, event_id, level + 1)
-                                    .unwrap_or(right);
-                            let (x, _) = stem_tips[index];
-                            let (hx1, hx2) = if actual_right {
-                                (x - stem_half_w, x + hook_len)
-                            } else {
-                                (x - hook_len, x + stem_half_w)
-                            };
-                            let hy1 = first.1 + slope * (hx1 - first.0) + level_offset;
-                            let hy2 = first.1 + slope * (hx2 - first.0) + level_offset;
-                            if stem_up {
-                                dl.beam_angled(hx1, hy1, hx2, hy2, beam_thickness);
-                            } else {
-                                dl.beam_angled(
-                                    hx1,
-                                    hy1 - beam_thickness,
-                                    hx2,
-                                    hy2 - beam_thickness,
-                                    beam_thickness,
-                                );
-                            }
-                        }
-                    }
-                }
-            }
+            super::drawing::draw_beam_levels(
+                dl,
+                &beam_events,
+                &stem_tips,
+                *first,
+                slope,
+                stem_up,
+                max_beam_level,
+                beam_thickness,
+                beam_gap,
+                &explicit_hooks,
+                &explicit_beam_groups,
+                &HashSet::new(),
+                sp,
+                config,
+            );
 
             // Tag all commands produced by this cross-barline beam group
             let cmd_end = dl.commands.len();
             if cmd_end > cmd_start {
                 let eid = element_id::beam(ml.part_index, ml.resolved.index, beam_idx);
-                for ci in cmd_start..cmd_end {
-                    dl.tag_command(ci, eid.clone());
-                    if matches!(dl.commands[ci], RenderCommand::DrawPolygon { .. }) {
-                        dl.push_shape_cmd(ci, eid.clone(), ElementKind::Beam, None, None);
-                    }
-                }
+                super::drawing::tag_beam_commands(dl, cmd_start, &eid, false);
                 dl.push_selection_group(
                     eid,
                     super::beam_member_element_ids(measure_layouts, &beam.events),
@@ -478,35 +414,6 @@ fn render_complete_cross_barline_beams(
             }
         }
     }
-}
-
-/// Where each event's stem meets its notehead nearest the beam, for quanting.
-fn stem_attachments(
-    beam_events: &[&EventLayout],
-    stem_anchors: &[smufl::StemAnchors],
-    stem_up: bool,
-    staff_y: f64,
-    sp: f64,
-    stem_w: f64,
-) -> Vec<(f64, f64)> {
-    beam_events
-        .iter()
-        .zip(stem_anchors)
-        .map(|(el, anchors)| {
-            let (top_pos, bottom_pos) = el.staff_position_span();
-            if stem_up {
-                (
-                    el.x + anchors.up_se.0 * sp - stem_w * 0.5,
-                    staff_y + top_pos * sp * 0.5,
-                )
-            } else {
-                (
-                    el.x + anchors.down_nw.0 * sp + stem_w * 0.5,
-                    staff_y + bottom_pos * sp * 0.5,
-                )
-            }
-        })
-        .collect()
 }
 
 /// Draw stems (and optional acciaccatura slash) for one grace-beam group.
@@ -526,23 +433,25 @@ pub(super) fn draw_grace_beam_stems(
     beam_thickness: f64,
     config: &LayoutConfig,
 ) {
-    let grace_beam_center_offset = beam_thickness / 2.0;
     for (i, gn) in beam_graces.iter().enumerate() {
         let (stem_x, _) = stem_tips[i];
         let beam_y_at_stem = first.1 + slope * (stem_x - first.0);
         let (top_pos, bottom_pos) = gn.staff_position_span();
 
-        if stem_up {
-            let stem_bottom =
-                staff_y + bottom_pos * sp * 0.5 + stem_anchors[i].up_se.1 * sp * grace_scale;
-            let stem_end = beam_y_at_stem + grace_beam_center_offset;
-            dl.stem(stem_x, stem_end, stem_bottom, stem_w);
+        let note_y = if stem_up {
+            staff_y + bottom_pos * sp * 0.5 + stem_anchors[i].up_se.1 * sp * grace_scale
         } else {
-            let stem_top =
-                staff_y + top_pos * sp * 0.5 + stem_anchors[i].down_nw.1 * sp * grace_scale;
-            let stem_end = beam_y_at_stem - grace_beam_center_offset;
-            dl.stem(stem_x, stem_top, stem_end, stem_w);
-        }
+            staff_y + top_pos * sp * 0.5 + stem_anchors[i].down_nw.1 * sp * grace_scale
+        };
+        super::drawing::draw_stem_to_beam(
+            dl,
+            stem_x,
+            note_y,
+            beam_y_at_stem,
+            stem_up,
+            stem_w,
+            beam_thickness,
+        );
 
         // Acciaccatura slash: only draw on the FIRST grace note in a beamed group.
         // For beamed grace notes, a single slash through the first stem indicates
@@ -606,9 +515,6 @@ pub(super) fn draw_grace_beam_levels(
         .collect();
     let temp_refs: Vec<&EventLayout> = temp_events.iter().collect();
 
-    let grace_stem_half_w = stem_w * 0.5;
-    let hook_len = 0.875 * sp * grace_scale;
-
     for level in 0..max_beam_level {
         let level_offset = if stem_up {
             level as f64 * (beam_thickness + beam_gap)
@@ -618,58 +524,25 @@ pub(super) fn draw_grace_beam_levels(
 
         let sub_groups = find_beam_sub_groups(&temp_refs, level + 1);
 
+        let geometry = super::drawing::BeamSegmentGeometry {
+            first,
+            slope,
+            level_offset,
+            draw_offset: if stem_up { 0.0 } else { -beam_thickness },
+            thickness: beam_thickness,
+            stem_half_width: stem_w * 0.5,
+            hook_length: 0.875 * sp * grace_scale,
+        };
         for segment in sub_groups {
-            match segment {
-                BeamSegment::Full {
-                    start: start_idx,
-                    end: end_idx,
-                } => {
-                    let (x1, _) = stem_tips[start_idx];
-                    let (x2, _) = stem_tips[end_idx];
-                    let bx1 = x1 - grace_stem_half_w;
-                    let bx2 = x2 + grace_stem_half_w;
-                    let y1 = first.1 + slope * (bx1 - first.0) + level_offset;
-                    let y2 = first.1 + slope * (bx2 - first.0) + level_offset;
-
-                    if stem_up {
-                        dl.beam_angled(bx1, y1, bx2, y2, beam_thickness);
-                    } else {
-                        dl.beam_angled(
-                            bx1,
-                            y1 - beam_thickness,
-                            bx2,
-                            y2 - beam_thickness,
-                            beam_thickness,
-                        );
-                    }
-                }
-                BeamSegment::Hook { index, right } => {
-                    let event_id = beam_graces[index].id.as_deref().unwrap_or("");
-                    let actual_right = explicit_hook_direction(explicit_hooks, event_id, level + 1)
-                        .unwrap_or(right);
-
-                    let (x, _) = stem_tips[index];
-                    let (hx1, hx2) = if actual_right {
-                        (x - grace_stem_half_w, x + hook_len)
-                    } else {
-                        (x - hook_len, x + grace_stem_half_w)
-                    };
-                    let hy1 = first.1 + slope * (hx1 - first.0) + level_offset;
-                    let hy2 = first.1 + slope * (hx2 - first.0) + level_offset;
-
-                    if stem_up {
-                        dl.beam_angled(hx1, hy1, hx2, hy2, beam_thickness);
-                    } else {
-                        dl.beam_angled(
-                            hx1,
-                            hy1 - beam_thickness,
-                            hx2,
-                            hy2 - beam_thickness,
-                            beam_thickness,
-                        );
-                    }
-                }
-            }
+            let hook_direction = match &segment {
+                BeamSegment::Hook { index, .. } => explicit_hook_direction(
+                    explicit_hooks,
+                    beam_graces[*index].id.as_deref().unwrap_or(""),
+                    level + 1,
+                ),
+                BeamSegment::Full { .. } => None,
+            };
+            geometry.draw(dl, segment, stem_tips, hook_direction);
         }
     }
 }
@@ -838,12 +711,7 @@ pub(crate) fn render_grace_beams(
         let cmd_end = dl.commands.len();
         if cmd_end > cmd_start {
             let eid = element_id::grace_beam(ml.part_index, ml.resolved.index, grace_beam_idx);
-            for ci in cmd_start..cmd_end {
-                dl.tag_command(ci, eid.clone());
-                if matches!(dl.commands[ci], RenderCommand::DrawPolygon { .. }) {
-                    dl.push_shape_cmd(ci, eid.clone(), ElementKind::Beam, None, None);
-                }
-            }
+            super::drawing::tag_beam_commands(dl, cmd_start, &eid, false);
         }
     }
 }

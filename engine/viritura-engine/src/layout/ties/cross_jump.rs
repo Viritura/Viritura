@@ -1,21 +1,20 @@
 //! Structural ties use endpoint fragments, never a curve through skipped music.
 
 use super::{
-    chord_tie_dir, has_continuing_tie, is_inner_chord_note, tie_endpoint_x, GlobalTieNote,
+    chord_tie_dir, emit_tie_curve, has_continuing_tie, is_inner_chord_note, tie_bezier_params,
+    tie_endpoint_x, GlobalTieNote,
 };
 use crate::layout::config::LayoutConfig;
-use crate::layout::curves::{compute_filled_bezier, filled_bezier_band, FilledBezierParams};
+use crate::layout::curves::FilledBezierParams;
 use crate::layout::{element_id, slurs::tuning::TIE_NOTEHEAD_STANDOFF_SP};
-use crate::render::{DisplayList, ElementKind};
+use crate::render::DisplayList;
 use std::collections::{HashMap, HashSet};
 
 fn emit(dl: &mut DisplayList, params: FilledBezierParams, id: String) {
     if params.x2 - params.x1 < 0.4 * params.sp {
         return;
     }
-    let band = filled_bezier_band(&params);
-    dl.push_tagged(compute_filled_bezier(&params), id.clone());
-    dl.push_shape_band(band, id, ElementKind::Tie, None, None);
+    emit_tie_curve(dl, &params, id);
 }
 
 pub(super) fn render(
@@ -92,21 +91,14 @@ pub(super) fn render(
                 let y = note.eff_staff_y
                     + note.y_pos * sp * 0.5
                     + direction * TIE_NOTEHEAD_STANDOFF_SP * sp;
-                FilledBezierParams {
-                    x1,
-                    y1: y,
-                    x2,
-                    y2: y,
-                    curve_dir: direction,
-                    height_inf: config.tie_height_inf,
-                    rise_rate: config.tie_rise_rate,
-                    cp_indent: config.tie_cp_indent,
-                    thickness: config.tie_thickness * sp,
-                    min_thickness: config.tie_min_thickness * sp,
-                    endpoint_thickness: config.tie_endpoint_thickness * sp,
+                tie_bezier_params(
+                    (x1, y),
+                    (x2, y),
+                    direction,
+                    config.tie_height_inf,
                     sp,
-                    line_style: 0,
-                }
+                    config,
+                )
             };
             let id = element_id::tie(&source.note_id, &target.note_id);
             let has_written_continuation = source.ties.iter().any(|other| {
