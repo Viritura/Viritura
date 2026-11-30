@@ -5,7 +5,7 @@ use super::obstacle_shapes::{
 use super::participation::{EventRenderInfo, SlurObstacle};
 use super::render::{compute_shoulder_and_apex, compute_slur_bezier, HandleDeltas};
 use super::scorer::{select_slur_candidate, SlurShapeInput};
-use super::tie_lanes::tie_endpoint_lane;
+use super::tie_lanes::{tie_endpoint_lane, TieTips};
 use crate::layout::config::LayoutConfig;
 use crate::render::{DisplayList, ElementKind, RenderCommand, SlurGeometry};
 use std::collections::HashMap;
@@ -105,16 +105,8 @@ pub(super) fn shape_note_bound_segment(
 ) -> ShapedBrokenSegment {
     let first = &events[piece.first_event_idx];
     let last = &events[piece.last_event_idx];
-    let mut obstacles = middle_obstacles(dl, shape_index, events, piece, x1, x2, sp, config);
-    let (start_tips, end_tips) = collect_span_tie_obstacles(
-        dl,
-        shape_index,
-        &mut obstacles,
-        (first.eff_staff_y + last.eff_staff_y) * 0.5,
-        x1,
-        x2,
-        sp,
-    );
+    let (obstacles, start_tips, end_tips) =
+        middle_obstacles_and_tie_tips(dl, shape_index, events, piece, x1, x2, sp, config);
     // Standard engraving practice: a broken slur stays outside a tie that is
     // broken at the same system edge, so free continuation ends take the same
     // tie lane as note-bound ends.
@@ -276,16 +268,8 @@ pub(super) fn emit_middle_segments(
         let chord_len = (x2 - x1).hypot(y2 - y1).max(0.01);
         let default_shoulder = default_shoulder_for_chord(chord_len, sp, config);
         let cp_indent = default_cp_indent_for_chord(chord_len, sp, config);
-        let mut obstacles = middle_obstacles(dl, shape_index, events, piece, x1, x2, sp, config);
-        let (start_tips, end_tips) = collect_span_tie_obstacles(
-            dl,
-            shape_index,
-            &mut obstacles,
-            (first.eff_staff_y + last.eff_staff_y) * 0.5,
-            x1,
-            x2,
-            sp,
-        );
+        let (obstacles, start_tips, end_tips) =
+            middle_obstacles_and_tie_tips(dl, shape_index, events, piece, x1, x2, sp, config);
         y1 = tie_endpoint_lane(y1, start_tips, curve_dir, 0, sp);
         y2 = tie_endpoint_lane(y2, end_tips, curve_dir, 0, sp);
         let collision = compute_shoulder_and_apex(
@@ -383,7 +367,7 @@ pub(super) fn emit_middle_segments(
 }
 
 #[allow(clippy::too_many_arguments)] // segment span plus the shared shape index
-fn middle_obstacles(
+fn middle_obstacles_and_tie_tips(
     dl: &DisplayList,
     shape_index: &ShapeObstacleIndex,
     events: &[GlobalSlurEvent],
@@ -392,7 +376,7 @@ fn middle_obstacles(
     x2: f64,
     sp: f64,
     config: &LayoutConfig,
-) -> Vec<SlurObstacle> {
+) -> (Vec<SlurObstacle>, TieTips, TieTips) {
     let half_height = config.notehead_ry * sp;
     let mut obstacles = Vec::new();
     let mut event_map = HashMap::new();
@@ -464,7 +448,12 @@ fn middle_obstacles(
         sp,
     );
     obstacles.sort_by(|left, right| left.x.total_cmp(&right.x));
-    obstacles
+    let staff_y = (events[piece.first_event_idx].eff_staff_y
+        + events[piece.last_event_idx].eff_staff_y)
+        * 0.5;
+    let (start_tips, end_tips) =
+        collect_span_tie_obstacles(dl, shape_index, &mut obstacles, staff_y, x1, x2, sp);
+    (obstacles, start_tips, end_tips)
 }
 
 pub(super) fn default_shoulder_for_chord(chord_len: f64, sp: f64, config: &LayoutConfig) -> f64 {

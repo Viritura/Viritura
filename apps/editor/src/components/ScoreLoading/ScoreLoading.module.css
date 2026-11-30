@@ -1,15 +1,15 @@
 .overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  display: grid;
-  place-items: center;
   background: var(--surface);
+  display: grid;
+  inset: 0;
+  place-items: center;
+  position: absolute;
+  z-index: 3;
 }
 
 .title {
-  font-size: 18px;
   color: var(--text);
+  font-size: 18px;
 }
 
 .content {
@@ -18,14 +18,6 @@
 }
 
 .staff {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 180px;
-  height: 64px;
-  margin: 0 auto 24px;
-  overflow: hidden;
-  color: var(--accent);
   background: repeating-linear-gradient(
     to bottom,
     transparent 0,
@@ -33,30 +25,38 @@
     var(--border) 11px,
     var(--border) 12px
   );
+  color: var(--accent);
+  display: grid;
+  height: 64px;
+  margin: 0 auto 24px;
+  overflow: hidden;
+  place-items: center;
+  position: relative;
+  width: 180px;
 }
 
 .note {
-  z-index: 1;
   animation: pulse 1.6s ease-in-out infinite;
+  z-index: 1;
 }
 
 .sweep {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, var(--surface-raised), transparent);
   animation: sweep 1.8s ease-in-out infinite;
+  background: linear-gradient(90deg, transparent, var(--surface-raised), transparent);
+  inset: 0;
+  position: absolute;
 }
 
 .status {
-  margin: 12px 0;
   color: var(--text);
+  margin: 12px 0;
 }
 
 .hint {
-  margin: 0;
   color: var(--text-muted);
   font-size: 13px;
   line-height: 1.5;
+  margin: 0;
 }
 
 @keyframes sweep {

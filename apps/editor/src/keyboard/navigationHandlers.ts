@@ -17,7 +17,21 @@ import { viewNavigationIndex } from "../navigation/viewNavigationIndex";
 import { getEventAncestorId } from "../score/ElementPath";
 import { findNextAnnotation, findPrevAnnotation, isAnnotationId } from "../navigation/annotationNav";
 import { useViewStateStore } from "../store/viewStateStore";
+import type { Selection } from "../store/selectionStore";
 import type { KeyboardHandlerContext } from "./types";
+
+function selectionEnd(selection: Selection): string | undefined {
+  switch (selection.kind) {
+    case "single":
+      return selection.elementId;
+    case "range":
+      return selection.endElementId;
+    case "multi":
+      return selection.elementIds[selection.elementIds.length - 1];
+    default:
+      return undefined;
+  }
+}
 
 /** Alt+ArrowLeft/Right: cycle annotations without discarding harmony's source staff. */
 export function handleAnnotationNavigation(direction: "next" | "previous", ctx: KeyboardHandlerContext): void {
@@ -45,15 +59,7 @@ export function handleArrowLeftRight(e: KeyboardEvent, mod: boolean, ctx: Keyboa
   const ni = ctx.getNavIndex();
   if (!ni) return;
 
-  const sel = ctx.getSelection();
-  const currentId =
-    sel.kind === "single"
-      ? sel.elementId
-      : sel.kind === "range"
-        ? sel.endElementId
-        : sel.kind === "multi"
-          ? sel.elementIds[sel.elementIds.length - 1]
-          : undefined;
+  const currentId = selectionEnd(ctx.getSelection());
 
   e.preventDefault();
 
@@ -90,15 +96,7 @@ export function handleHomeEnd(e: KeyboardEvent, ctx: KeyboardHandlerContext): vo
   const view = useViewStateStore.getState();
   const visible = viewNavigationIndex(score, ni, view.selectedScoreIndex, view.selectedPartIds);
 
-  const sel = ctx.getSelection();
-  const currentId =
-    sel.kind === "single"
-      ? sel.elementId
-      : sel.kind === "range"
-        ? sel.endElementId
-        : sel.kind === "multi"
-          ? sel.elementIds[sel.elementIds.length - 1]
-          : undefined;
+  const currentId = selectionEnd(ctx.getSelection());
 
   const target = e.key === "Home" ? findFirst(visible) : findLast(visible);
   if (target) {
