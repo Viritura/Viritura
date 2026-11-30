@@ -1,12 +1,13 @@
 import { useCallback, type ReactNode } from "react";
 import type { ChordSymbolStyle } from "@viritura/core";
-import { Collapsible, PaletteButton } from "@viritura/ui";
+import { Collapsible } from "@viritura/ui";
 import { useDocumentStore, useDocumentStoreApi } from "../../../../../store/DocumentContext";
 import {
   CHORD_SYMBOL_PRESETS,
   chordSymbolPresetFor,
   chordSymbolSettings,
   compactChordSymbolStyle,
+  type ChordSymbolPresetId,
 } from "./chordSymbolStyleModel";
 import { SpecimenChoiceGrid, type SpecimenChoice } from "../SpecimenChoiceGrid";
 import styles from "./ChordSymbolsPanel.module.css";
@@ -271,24 +272,21 @@ export function ChordSymbolsPanel() {
   return (
     <div className={styles.root}>
       <p className={styles.previewHint}>Changes engrave live on the score.</p>
-      <div className={styles.presetGrid} role="radiogroup" aria-label="Chord symbol preset">
-        {CHORD_SYMBOL_PRESETS.map((presetOption) => (
-          <PaletteButton
-            key={presetOption.id}
-            shape="vertical"
-            selectionMode="radio"
-            active={preset === presetOption.id}
-            title={presetOption.label}
-            onClick={() => commit(presetOption.settings)}
-            className={styles.presetButton}
-          >
-            <span className={styles.presetContent}>
-              <PresetPreview style={presetOption.settings} />
-              <span className={styles.presetLabel}>{presetOption.label}</span>
-            </span>
-          </PaletteButton>
-        ))}
-      </div>
+      <SpecimenChoiceGrid<ChordSymbolPresetId>
+        aria-label="Chord symbol preset"
+        value={preset}
+        choices={CHORD_SYMBOL_PRESETS.map((presetOption) => ({
+          value: presetOption.id,
+          label: presetOption.label,
+          preview: <PresetPreview style={presetOption.settings} />,
+        }))}
+        onChange={(id) => {
+          const presetOption = CHORD_SYMBOL_PRESETS.find((candidate) => candidate.id === id);
+          if (presetOption) commit(presetOption.settings);
+        }}
+        className={styles.presetGrid}
+        labelClassName={styles.choiceButtonLabel}
+      />
 
       <Collapsible title="Advanced" className={styles.advanced}>
         <div className={styles.advancedFields}>

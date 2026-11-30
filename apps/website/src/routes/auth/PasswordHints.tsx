@@ -28,7 +28,7 @@ export function PasswordHints({ value }: PasswordHintsProps) {
               {passed ? "✓" : touched ? "✗" : "•"}
             </span>
             <span>{rule.label}</span>
-            <span className="visually-hidden">{passed ? " (met)" : " (not yet met)"}</span>
+            <span className="vi-visually-hidden">{passed ? " (met)" : " (not yet met)"}</span>
           </li>
         );
       })}

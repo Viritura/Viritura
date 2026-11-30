@@ -22,16 +22,30 @@ import {
   settingsFor,
   settingsForPreset,
   TIME_SIGNATURE_PRESETS,
+  type TimeSignaturePresetId,
   type TimeSignatureScope,
 } from "./timeSignatureAppearanceModel";
-import { TimeSignaturePresetCard } from "./TimeSignaturePresetCard";
-import { NumeralDesignCard } from "./NumeralDesignCard";
+import { SpecimenChoiceGrid } from "../SpecimenChoiceGrid";
+import { TimeSignaturePresetSpecimen } from "./TimeSignaturePresetSpecimen";
+import { NumeralDesignSpecimen } from "./NumeralDesignSpecimen";
 import styles from "./TimeSignatureAppearance.module.css";
 
 const SCOPE_OPTIONS = [
   { value: "score", label: "Full scores" },
   { value: "parts", label: "Parts" },
 ] as const;
+
+const PRESET_CHOICES = TIME_SIGNATURE_PRESETS.map((presetOption) => ({
+  value: presetOption.id,
+  label: presetOption.label,
+  preview: <TimeSignaturePresetSpecimen id={presetOption.id} />,
+}));
+
+const NUMERAL_CHOICES = RENDER_STYLE_OPTIONS.map((design) => ({
+  value: design.value,
+  label: design.label,
+  preview: <NumeralDesignSpecimen design={design.value} />,
+}));
 
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 12;
@@ -151,33 +165,29 @@ export function TimeSignatureAppearance() {
         />
       </FormField>
 
-      <div className={styles.presetGrid} role="radiogroup" aria-label="Time signature style">
-        {TIME_SIGNATURE_PRESETS.map((presetOption) => (
-          <TimeSignaturePresetCard
-            key={presetOption.id}
-            preset={presetOption}
-            selected={preset === presetOption.id}
-            onSelect={(id) => {
-              const presetSettings = settingsForPreset(id);
-              if (presetSettings) commitSettings(presetSettings);
-            }}
-          />
-        ))}
-      </div>
+      <SpecimenChoiceGrid<TimeSignaturePresetId>
+        aria-label="Time signature style"
+        value={preset}
+        choices={PRESET_CHOICES}
+        onChange={(id) => {
+          const presetSettings = settingsForPreset(id);
+          if (presetSettings) commitSettings(presetSettings);
+        }}
+        className={styles.presetGrid}
+        labelClassName={styles.cardLabel}
+      />
       <p className={styles.presetDescription}>{descriptionForPreset(preset)}</p>
 
       <Collapsible title="Advanced" className={styles.advanced}>
         <div className={styles.advancedFields}>
-          <div className={styles.numeralGrid} role="radiogroup" aria-label="Time signature numeral design">
-            {RENDER_STYLE_OPTIONS.map((design) => (
-              <NumeralDesignCard
-                key={design.value}
-                design={design}
-                selected={settings.renderStyle === design.value}
-                onSelect={(value) => commitField("renderStyle", value)}
-              />
-            ))}
-          </div>
+          <SpecimenChoiceGrid
+            aria-label="Time signature numeral design"
+            value={settings.renderStyle}
+            choices={NUMERAL_CHOICES}
+            onChange={(value) => commitField("renderStyle", value)}
+            className={styles.numeralGrid}
+            labelClassName={styles.cardLabel}
+          />
 
           <FormField label="Distribution">
             <Select

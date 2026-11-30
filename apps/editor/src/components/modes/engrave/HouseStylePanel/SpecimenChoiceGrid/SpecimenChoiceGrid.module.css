@@ -4,7 +4,8 @@
 }
 
 .button {
-  height: 84px;
+  /* Callers with taller specimens set this on the grid. */
+  height: var(--specimen-choice-height, 84px);
 }
 
 .content {
@@ -22,7 +23,8 @@
   display: flex;
   justify-content: center;
   line-height: 1;
-  min-height: 42px;
+  /* Callers whose specimens must not be squeezed set this on the grid. */
+  min-height: var(--specimen-min-height, 42px);
   white-space: nowrap;
 }
 

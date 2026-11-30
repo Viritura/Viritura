@@ -82,7 +82,7 @@ export function StartCenter(props: StartCenterProps) {
     <Dialog open={open} onClose={handleClose} size="xwide">
       <div className={styles.content ?? ""}>
         {/* Hide title visually but expose it for screen readers. */}
-        <RadixDialog.Title style={srOnly}>Welcome to Viritura</RadixDialog.Title>
+        <RadixDialog.Title className="vi-visually-hidden">Welcome to Viritura</RadixDialog.Title>
 
         <aside className={styles.sidebar}>
           <div className={styles.brand}>
@@ -190,15 +190,3 @@ export function StartCenter(props: StartCenterProps) {
     </Dialog>
   );
 }
-
-const srOnly = {
-  position: "absolute" as const,
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clip: "rect(0,0,0,0)",
-  whiteSpace: "nowrap" as const,
-  border: 0,
-};

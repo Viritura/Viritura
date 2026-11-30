@@ -110,7 +110,7 @@ export default function DocsCodeBlock({ source, fence, host }: DocsCodeBlockProp
       <button type="button" className="docs-code-copy" onClick={copy} aria-label="Copy code">
         {copied ? "Copied" : "Copy"}
       </button>
-      <span className="visually-hidden" role="status" aria-live="polite">
+      <span className="vi-visually-hidden" role="status" aria-live="polite">
         {copied ? "Code copied to clipboard" : ""}
       </span>
     </div>

@@ -27,8 +27,8 @@ import styles from "./PanelHeader.module.css";
 import { withTooltip } from "../Tooltip/withTooltip";
 
 export interface PanelHeaderProps {
-  /** Primary panel title. */
-  title: ReactNode;
+  /** Primary panel title. Omit for a header that only carries actions or a close button. */
+  title?: ReactNode;
   /** Optional second-line description / status. */
   subtitle?: ReactNode;
   /** Optional small icon shown to the left of the title. */
@@ -49,7 +49,7 @@ export function PanelHeader({ title, subtitle, icon, actions, onClose, closeIcon
       <div className={styles.row}>
         <span className={styles.titleGroup}>
           {icon && <span className={styles.icon}>{icon}</span>}
-          <span className={styles.title}>{title}</span>
+          {title !== undefined && <span className={styles.title}>{title}</span>}
         </span>
         {(actions || onClose) && (
           <span className={styles.actions}>
