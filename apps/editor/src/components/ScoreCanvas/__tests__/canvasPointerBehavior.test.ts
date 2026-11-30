@@ -6,6 +6,7 @@ import {
   handleCanvasClickImpl,
   handleCanvasMouseDownImpl,
   handleCanvasMouseUpImpl,
+  handleCanvasMouseMoveImpl,
   handleCanvasPointerCancelImpl,
   type CanvasHandlerCtx,
 } from "../canvasHandlers";
@@ -61,6 +62,21 @@ function context() {
     textExpressionDragRef: { current: null },
     interactionModeRef: { current: "write" },
     selectedSlurIdRef: { current: null },
+    pageSetupRef: { current: { margins: { left: 10 } } },
+    partIdByIndexRef: { current: ["visible"] },
+    engraveAdornmentsRef: { current: undefined },
+    engraveBarlineHoverRef: { current: null },
+    engraveEyeHoverIdRef: { current: null },
+    engraveGhostRailHoverIdRef: { current: null },
+    hoverSlurHandleKeyRef: { current: null },
+    repaintRef: { current: vi.fn() },
+    onEngraveStaffEyeClickRef: { current: vi.fn() },
+    onOpenGhostRailPopoverRef: { current: vi.fn() },
+    onEngraveEmptyClickRef: { current: vi.fn() },
+    onEngraveBarlineHoverRef: { current: vi.fn() },
+    startEngraveHoverFade: vi.fn(),
+    setEngraveHoverCursor: vi.fn(),
+    setSelectedSlurId: vi.fn(),
     docScoreRef: { current: null },
     clearSelection,
     selectMeasure,
@@ -82,6 +98,50 @@ function pointerEvent(
 }
 
 describe("ScoreCanvas pointer behavior", () => {
+  it.each([
+    { isMulti: false, radius: 16 },
+    { isMulti: true, radius: 26 },
+  ])("agrees on ghost rail hover/click boundaries (multi: $isMulti)", ({ isMulti, radius }) => {
+    const { ctx } = context();
+    ctx.interactionModeRef.current = "engrave";
+    ctx.displayListRef.current!.measureBounds![0]!.measureId = "m2";
+    ctx.engraveAdornmentsRef.current = {
+      ghostRailGroupProvider: () => [
+        {
+          id: "rail",
+          partIds: isMulti ? ["hidden1", "hidden2"] : ["hidden1"],
+          aboveVisiblePartId: "visible",
+          belowVisiblePartId: null,
+        },
+      ],
+    };
+    // Margin centre = 60; visible staff bottom + fallback rail gap = 178.
+    for (const [dx, dy, inside] of [
+      [radius, radius, true],
+      [-radius, -radius, true],
+      [radius + 0.01, 0, false],
+      [0, -radius - 0.01, false],
+    ] as const) {
+      vi.mocked(ctx.onEngraveStaffEyeClickRef.current!).mockClear();
+      vi.mocked(ctx.onOpenGhostRailPopoverRef.current!).mockClear();
+      const event = {
+        clientX: 60 + dx,
+        clientY: 178 + dy,
+        shiftKey: false,
+        ctrlKey: false,
+        metaKey: false,
+      } as React.PointerEvent<HTMLCanvasElement>;
+      handleCanvasMouseMoveImpl(event, ctx);
+      expect(ctx.engraveGhostRailHoverIdRef.current).toBe(inside ? "rail" : null);
+      handleCanvasClickImpl(event, ctx);
+      expect(
+        vi.mocked(ctx.onEngraveStaffEyeClickRef.current!).mock.calls.length +
+          vi.mocked(ctx.onOpenGhostRailPopoverRef.current!).mock.calls.length,
+      ).toBe(inside ? 1 : 0);
+      expect(ctx.onOpenGhostRailPopoverRef.current).toHaveBeenCalledTimes(inside && isMulti ? 1 : 0);
+    }
+  });
+
   it("captures and releases a middle-button pan pointer without starting selection", () => {
     const { ctx, selectMeasure } = context();
     const target = {

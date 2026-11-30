@@ -4,30 +4,24 @@ import {
   raiseStaffEraseFrames,
   paintCommand,
   paintPaperPage,
-  paintSelectionOverlay,
-  paintMeasureSelectionOverlay,
   paintSpannerDragPreview,
   splitCommandsByPage,
   type DisplayList,
   type GlyphAtlas,
-  type SpatialIndex,
 } from "@viritura/renderer";
 import { useLayoutDebugStore } from "../../debug/layoutDebugStore";
 import { paintScoreDebug, usePaginationDebugStore } from "../../debug/pagination";
 import { getPaperPattern } from "./paperPattern";
 import { PAGE_STACK_GAP, computePagePlacements, placementCommandOffset } from "./viewportGeometry";
 import { suppressElementCommands } from "./dragPreviewSuppression";
+import { paintCanvasSelection, type CanvasSelectionOverlay } from "./selectionOverlays";
 
-export interface RepaintCanvasArgs {
+export interface RepaintCanvasArgs extends CanvasSelectionOverlay {
   canvas: HTMLCanvasElement;
-  displayList: DisplayList;
   scrollX: number;
   scrollY: number;
   zoom: number;
   glyphAtlas?: GlyphAtlas | null;
-  spatialIndex?: SpatialIndex | null;
-  selectedIds?: ReadonlySet<string>;
-  selectionVoiceIndex?: number;
   dragPreview?: {
     bbox: { x: number; y: number; width: number; height: number };
     handle: "start" | "end";
@@ -35,7 +29,6 @@ export interface RepaintCanvasArgs {
     snapPoints?: Array<{ x: number; beat: number; measureIndex: number; active?: boolean }>;
   } | null;
   viewMode?: "page" | "spread" | "spread-h" | "horizon";
-  measureSelection?: { startMeasure: number; endMeasure: number; startPart: number; endPart: number } | null;
   /** Element whose engine-rendered ink is replaced by a live drag preview. */
   suppressedElementId?: string;
   bare?: boolean;
@@ -122,6 +115,7 @@ export function repaintCanvas(args: RepaintCanvasArgs): void {
     glyphAtlas,
     spatialIndex,
     selectedIds,
+    selectionVoiceIndex,
     dragPreview,
     measureSelection,
     zoom,
@@ -195,21 +189,7 @@ export function repaintCanvas(args: RepaintCanvasArgs): void {
         if (entry) {
           paintCommandsCulled(ctx, entry.commands, glyphAtlas ?? null, visX1, visX2, visY1 - dy, visY2 - dy);
         }
-        if (measureSelection && displayList.measureBounds) {
-          paintMeasureSelectionOverlay(
-            ctx,
-            displayList.measureBounds,
-            measureSelection.startMeasure,
-            measureSelection.endMeasure,
-            measureSelection.startPart,
-            measureSelection.endPart,
-          );
-        } else if (spatialIndex && selectedIds && selectedIds.size > 0) {
-          paintSelectionOverlay(ctx, spatialIndex, selectedIds, displayList, undefined, selectionVoiceIndex);
-        }
-        if (dragPreview) {
-          paintSpannerDragPreview(ctx, dragPreview.bbox, dragPreview.handle, dragPreview.dragX, dragPreview.snapPoints);
-        }
+        paintInteractionOverlays(ctx, frame);
         paintLayoutDebugIfEnabled(ctx, displayList, zoom, {
           minX: visX1,
           minY: visY1 - dy,
@@ -233,24 +213,7 @@ export function repaintCanvas(args: RepaintCanvasArgs): void {
     paintCommandsCulled(ctx, displayList.commands, glyphAtlas ?? null, visX1, visX2, visY1, visY2);
   }
 
-  // Paint selection overlay
-  if (measureSelection && displayList.measureBounds) {
-    paintMeasureSelectionOverlay(
-      ctx,
-      displayList.measureBounds,
-      measureSelection.startMeasure,
-      measureSelection.endMeasure,
-      measureSelection.startPart,
-      measureSelection.endPart,
-    );
-  } else if (spatialIndex && selectedIds && selectedIds.size > 0) {
-    paintSelectionOverlay(ctx, spatialIndex, selectedIds, displayList, undefined, selectionVoiceIndex);
-  }
-
-  // Paint spanner drag preview
-  if (dragPreview) {
-    paintSpannerDragPreview(ctx, dragPreview.bbox, dragPreview.handle, dragPreview.dragX, dragPreview.snapPoints);
-  }
+  paintInteractionOverlays(ctx, frame);
 
   // Paint vertical-spacing debug overlay (when enabled)
   paintLayoutDebugIfEnabled(ctx, displayList, zoom, {
@@ -315,13 +278,9 @@ function paintRetainedHorizonLayers(ctx: CanvasRenderingContext2D, frame: FrameP
 }
 
 /** Shared per-frame paint state passed to the view-mode sub-painters. */
-interface FramePaintCtx {
-  displayList: DisplayList;
+interface FramePaintCtx extends CanvasSelectionOverlay {
   glyphAtlas?: GlyphAtlas | null;
-  spatialIndex?: SpatialIndex | null;
-  selectedIds?: ReadonlySet<string>;
   dragPreview?: RepaintCanvasArgs["dragPreview"];
-  measureSelection?: RepaintCanvasArgs["measureSelection"];
   zoom: number;
   paperFill: string | CanvasPattern;
   bare: boolean;
@@ -331,9 +290,17 @@ interface FramePaintCtx {
   visY2: number;
 }
 
-// eslint-disable-next-line max-statements, complexity -- spread-view (open-book) painter: paper-card loop with binding-gutter gradients → per-page clip+translate command paint → selection/measure overlays → debug overlay. Already a single coherent sub-concept extracted from repaintCanvas; the remaining length is the gutter-gradient detail, not separable logic.
+function paintInteractionOverlays(ctx: CanvasRenderingContext2D, frame: FramePaintCtx): void {
+  paintCanvasSelection(ctx, frame);
+  const { dragPreview } = frame;
+  if (dragPreview) {
+    paintSpannerDragPreview(ctx, dragPreview.bbox, dragPreview.handle, dragPreview.dragX, dragPreview.snapPoints);
+  }
+}
+
+// eslint-disable-next-line max-statements -- spread-view (open-book) painter: paper-card loop with binding-gutter gradients → per-page clip+translate command paint → selection/measure overlays → debug overlay. Already a single coherent sub-concept extracted from repaintCanvas; the remaining length is the gutter-gradient detail, not separable logic.
 function paintSpreadView(ctx: CanvasRenderingContext2D, viewMode: "spread" | "spread-h", c: FramePaintCtx): void {
-  const { displayList, glyphAtlas, spatialIndex, selectedIds, dragPreview, measureSelection, zoom, paperFill } = c;
+  const { displayList, glyphAtlas, zoom, paperFill } = c;
   const { visX1, visY1, visX2, visY2 } = c;
   const PAGE_W = displayList.width;
   const pages = displayList.pages!;
@@ -430,19 +397,7 @@ function paintSpreadView(ctx: CanvasRenderingContext2D, viewMode: "spread" | "sp
     // Cull to this page's visible band (in command/engine coordinates).
     paintCommandsCulled(ctx, displayList.commands, glyphAtlas ?? null, visX1 - dx, visX2 - dx, visY1 - dy, visY2 - dy);
 
-    // Paint selection overlays within this page's context
-    if (measureSelection && displayList.measureBounds) {
-      paintMeasureSelectionOverlay(
-        ctx,
-        displayList.measureBounds,
-        measureSelection.startMeasure,
-        measureSelection.endMeasure,
-        measureSelection.startPart,
-        measureSelection.endPart,
-      );
-    } else if (spatialIndex && selectedIds && selectedIds.size > 0) {
-      paintSelectionOverlay(ctx, spatialIndex, selectedIds, displayList);
-    }
+    paintInteractionOverlays(ctx, c);
 
     // Vertical-spacing debug overlay (per spread page)
     paintLayoutDebugIfEnabled(ctx, displayList, zoom, {
@@ -453,11 +408,6 @@ function paintSpreadView(ctx: CanvasRenderingContext2D, viewMode: "spread" | "sp
     });
 
     ctx.restore();
-  }
-
-  // Paint spanner drag preview (in original coordinates for now)
-  if (dragPreview) {
-    paintSpannerDragPreview(ctx, dragPreview.bbox, dragPreview.handle, dragPreview.dragX, dragPreview.snapPoints);
   }
 }
 

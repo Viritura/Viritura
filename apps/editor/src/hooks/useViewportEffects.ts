@@ -7,7 +7,8 @@
  */
 
 import { useEffect, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
-import { clampZoom, zoomAtPoint, ZOOM_STEP, SCROLL_SPEED, type ViewportState } from "../viewport";
+import { clampZoom, ZOOM_STEP, SCROLL_SPEED, type ViewportState } from "../viewport";
+import { getTouchDistance, getTouchCenter, zoomViewportAt } from "./viewportGestures";
 
 type ClampScroll = (scroll: number, contentSize: number, viewportSize: number, zoom: number) => number;
 type SetVP = Dispatch<SetStateAction<ViewportState>>;
@@ -119,12 +120,14 @@ export function useViewportWheel(deps: ViewportEffectDeps) {
         const delta = -e.deltaY * ZOOM_STEP * 0.01;
         setViewport((prev) => {
           const newZoom = clampZoom(prev.zoom * (1 + delta));
-          const next = zoomAtPoint(prev, vx, vy, newZoom);
-          return {
-            scrollX: clampScrollX(next.scrollX, contentWidth, el.clientWidth, next.zoom),
-            scrollY: clampScrollY(next.scrollY, contentHeight, el.clientHeight, next.zoom),
-            zoom: next.zoom,
-          };
+          return zoomViewportAt(prev, vx, vy, newZoom, {
+            contentWidth,
+            contentHeight,
+            clientWidth: el.clientWidth,
+            clientHeight: el.clientHeight,
+            clampScrollX,
+            clampScrollY,
+          });
         });
         return;
       }
@@ -167,21 +170,6 @@ export function useViewportWheel(deps: ViewportEffectDeps) {
   }, [contentWidth, contentHeight]);
 }
 
-function getTouchDistance(touches: TouchList): number {
-  const t0 = touches.item(0)!;
-  const t1 = touches.item(1)!;
-  return Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
-}
-
-function getTouchCenter(touches: TouchList, rect: DOMRect): { x: number; y: number } {
-  const t0 = touches.item(0)!;
-  const t1 = touches.item(1)!;
-  return {
-    x: (t0.clientX + t1.clientX) / 2 - rect.left,
-    y: (t0.clientY + t1.clientY) / 2 - rect.top,
-  };
-}
-
 /** Two-finger pinch-to-zoom on touch devices. */
 export function useViewportPinch(deps: ViewportEffectDeps) {
   const {
@@ -220,12 +208,14 @@ export function useViewportPinch(deps: ViewportEffectDeps) {
         const rect = el.getBoundingClientRect();
         const center = getTouchCenter(e.touches, rect);
         setViewport((prev) => {
-          const next = zoomAtPoint(prev, center.x, center.y, newZoom);
-          return {
-            scrollX: clampScrollX(next.scrollX, contentWidth, el.clientWidth, next.zoom),
-            scrollY: clampScrollY(next.scrollY, contentHeight, el.clientHeight, next.zoom),
-            zoom: next.zoom,
-          };
+          return zoomViewportAt(prev, center.x, center.y, newZoom, {
+            contentWidth,
+            contentHeight,
+            clientWidth: el.clientWidth,
+            clientHeight: el.clientHeight,
+            clampScrollX,
+            clampScrollY,
+          });
         });
       }
     };
