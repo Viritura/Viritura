@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { PalettePanel } from "../components/PalettePanel";
 import { DocumentProvider, useDocumentStore } from "../store/DocumentContext";
+import { resetNoteInputStore, useNoteInputStore } from "../store/noteInputStore";
 import { resetSelectionStore, useSelectionStore, type Selection } from "../store/selectionStore";
 import { setChordSymbolPopover, useOverlayStore } from "../store/overlayStore";
 
@@ -65,6 +66,7 @@ const SCORE: Score = {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  resetNoteInputStore();
   resetSelectionStore();
   setChordSymbolPopover(null);
   localStorage.removeItem("viritura.palettes.order.v1");
@@ -677,6 +679,28 @@ describe("PalettePanel", () => {
     for (const name of ["Fermata", "Local fermata"]) {
       expect(await screen.findByRole("button", { name })).toBeTruthy();
     }
+  });
+
+  it("adds a caesura at a selected barline during note entry", async () => {
+    useNoteInputStore.setState({ active: true });
+    useSelectionStore.setState({
+      selection: { kind: "single", elementId: "m1/barline", elementType: "barline" },
+    });
+    render(
+      <TooltipPrimitives.Provider delayDuration={0}>
+        <DocumentProvider>
+          <WithScore>
+            <PalettePanel />
+          </WithScore>
+        </DocumentProvider>
+      </TooltipPrimitives.Provider>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Caesura", exact: true }));
+
+    const updated = JSON.parse(screen.getByTestId("score").textContent ?? "{}") as Score;
+    expect(updated.global.measures[0]?.caesura).toEqual({});
+    expect(updated.global.measures[1]?.caesura).toBeUndefined();
   });
 
   it("applies an arpeggio to a selected chord", async () => {

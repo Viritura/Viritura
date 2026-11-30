@@ -101,6 +101,8 @@ export function PalettePanel({
   });
   const markingActions = usePaletteMarkingActions({
     selectedScoreIndex,
+    store,
+    updateScore,
     applySelectionScore: editorActions.applySelectionScore,
   });
   const connectionActions = usePaletteConnectionActions({ active, selectedScoreIndex, store, updateScore });

@@ -11,16 +11,25 @@ import {
 } from "../../radialMenu/applyToSelection";
 import { applyBreathFermata } from "../../radialMenu/radialMenuActions";
 import { applyNoteMarkingToSelection, type NoteMarkingChange } from "../../radialMenu/noteMarkingSelection";
+import { useDocumentStoreApi } from "../../store/DocumentContext";
+import { useSelectionStore } from "../../store/selectionStore";
 import type { BowDirection } from "@viritura/core";
 import type { ArpeggioMarkKind, ArticulationType } from "../../commands/articulationCommands";
-import type { PaletteSelectionTransform } from "./types";
+import type { PaletteSelectionTransform, PaletteUpdateScore } from "./types";
 
 interface PaletteMarkingActionOptions {
   selectedScoreIndex: number;
+  store: ReturnType<typeof useDocumentStoreApi>;
+  updateScore: PaletteUpdateScore;
   applySelectionScore: (transform: PaletteSelectionTransform) => void;
 }
 
-export function usePaletteMarkingActions({ selectedScoreIndex, applySelectionScore }: PaletteMarkingActionOptions) {
+export function usePaletteMarkingActions({
+  selectedScoreIndex,
+  store,
+  updateScore,
+  applySelectionScore,
+}: PaletteMarkingActionOptions) {
   const handleArticulation = useCallback(
     (articulation: ArticulationType) => () =>
       applySelectionScore((score, selection) =>
@@ -69,13 +78,13 @@ export function usePaletteMarkingActions({ selectedScoreIndex, applySelectionSco
     [applySelectionScore, selectedScoreIndex],
   );
 
-  const handleSetCaesura = useCallback(
-    () =>
-      applySelectionScore((score, selection) =>
-        applyBreathFermata(score, selection, { kind: "caesura" }, selectedScoreIndex),
-      ),
-    [applySelectionScore, selectedScoreIndex],
-  );
+  const handleSetCaesura = useCallback(() => {
+    const score = store.getState().score;
+    const selection = useSelectionStore.getState().selection;
+    if (!score) return;
+    const nextScore = applyBreathFermata(score, selection, { kind: "caesura" }, selectedScoreIndex);
+    if (nextScore) updateScore(nextScore);
+  }, [selectedScoreIndex, store, updateScore]);
 
   const handleOrnament = useCallback(
     (ornament: string) => () =>
