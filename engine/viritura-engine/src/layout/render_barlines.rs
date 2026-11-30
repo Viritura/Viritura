@@ -242,8 +242,9 @@ pub(crate) fn leading_barline_advance(
     barline_right_extent(&kind, config, sp) + 0.5 * sp
 }
 
-/// Barline drawn at this measure's trailing boundary when the following
-/// measure continues the system. Mirrors [`measure_start_barline_kind`].
+/// Barline drawn at this measure's trailing boundary: the following measure's
+/// start barline (see [`measure_start_barline_kind`]), or the final barline
+/// that ends the score.
 fn trailing_boundary_kind(rm: &ResolvedMeasure) -> BarlineKind {
     if rm.next_has_key_change_repeat {
         return BarlineKind::at_boundary(
@@ -260,7 +261,11 @@ fn trailing_boundary_kind(rm: &ResolvedMeasure) -> BarlineKind {
             .barline
             .as_ref()
             .map(|barline| &barline.barline_type),
-        BarlineType::Regular,
+        if rm.ends_score {
+            BarlineType::Final
+        } else {
+            BarlineType::Regular
+        },
     )
 }
 

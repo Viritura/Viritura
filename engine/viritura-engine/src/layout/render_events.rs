@@ -42,7 +42,7 @@ fn stem_tip_y(note_edge_pos: f64, stem_up: bool, staff_y: f64, sp: f64, stem_len
 /// down-stem to the highest (min). For shaped drum noteheads (X, triangle,
 /// diamond, slash) the per-shape anchor differs from the oval default — see
 /// `smufl::stem_anchors`. `cp_at` returns the per-note glyph codepoint.
-pub(super) fn extreme_stem_anchor(
+pub(crate) fn extreme_stem_anchor(
     note_positions: &[f64],
     stem_up: bool,
     cp_at: impl Fn(usize) -> u32,
