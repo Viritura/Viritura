@@ -67,6 +67,7 @@ volumes described below.
 | Run the VST probe tests                             | `pnpm test:vst-probe`                 |
 | Run the .NET solution tests                         | `pnpm test:dotnet`                    |
 | Run the complete lint gate                          | `pnpm lint`                           |
+| Audit code unused by production entry points        | `pnpm lint:dead:production`           |
 | Run all non-browser release checks                  | `pnpm validate`                       |
 | Run functional browser tests                        | `pnpm e2e`                            |
 | Run the required browser smoke subset               | `pnpm e2e:smoke`                      |
@@ -82,6 +83,9 @@ volumes described below.
 | Build a VSIX                                        | `pnpm build:vsix`                     |
 | Assemble the deployable static site                 | `pnpm build:site`                     |
 | Build all core language ecosystems                  | `pnpm build:all`                      |
+
+See [the production-only dead code audit](dead-code.md) for how to interpret
+knip findings without deleting test support, prototypes, or build tooling.
 
 `pnpm test` covers the JavaScript and TypeScript workspace only. Run
 `pnpm validate` before opening a pull request to include strict Rust and .NET

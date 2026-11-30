@@ -392,3 +392,19 @@ pub(crate) fn collect_all_beamed_event_ids(
     }
     ids
 }
+
+pub(crate) fn measure_beams(
+    ml: &MeasureLayout,
+    explicit_beamed_ids: &HashSet<String>,
+    use_beams: bool,
+) -> Vec<Beam> {
+    let mut beams = ml.resolved.part.beams.clone().unwrap_or_default();
+    if !use_beams {
+        beams.extend(auto_beam_groups(
+            &ml.voice_layouts,
+            ml.resolved.effective_beat_meter(),
+            explicit_beamed_ids,
+        ));
+    }
+    beams
+}

@@ -6,7 +6,7 @@
  * (MeasureRhythmicPosition.measure). This module ensures measures have
  * stable IDs and derives correct start/end info from the current selection.
  */
-import type { Score, MeasureRhythmicPosition, RhythmicPosition } from "@viritura/core";
+import { reduceFraction, type Score, type MeasureRhythmicPosition, type RhythmicPosition } from "@viritura/core";
 import type { Selection } from "../store/selectionStore";
 import { resolveSelectionMeasureRange } from "../store/selectionUtils";
 import { resolveEventLocation } from "./ElementPath";
@@ -56,18 +56,6 @@ export function ensureMeasureIdsInRange(score: Score, startIndex: number, endInd
 // ═══════════════════════════════════════════
 
 /**
- * Greatest common divisor for fraction reduction.
- */
-function gcd(a: number, b: number): number {
-  a = Math.abs(a);
-  b = Math.abs(b);
-  while (b) {
-    [a, b] = [b, a % b];
-  }
-  return a || 1;
-}
-
-/**
  * Compute the rhythmic position (fraction of a whole note) of an event at
  * a given index within a sequence, by summing the durations of all preceding
  * content items.
@@ -89,10 +77,7 @@ function computeEventPosition(
 
   // MNX positions are fractions of a whole note.
   // A quarter note = 1 beat = 1/4 of a whole note.
-  const numerator = Math.round(beatSum * 256);
-  const denominator = 1024;
-  const g = gcd(numerator, denominator);
-  return { fraction: [numerator / g, denominator / g] };
+  return { fraction: reduceFraction(Math.round(beatSum * 256), 1024) };
 }
 
 /**
@@ -113,10 +98,7 @@ function computeEventEndPosition(
     beatSum += sequenceContentBeats(sequence.content[i]!);
   }
 
-  const numerator = Math.round(beatSum * 256);
-  const denominator = 1024;
-  const g = gcd(numerator, denominator);
-  return { fraction: [numerator / g, denominator / g] };
+  return { fraction: reduceFraction(Math.round(beatSum * 256), 1024) };
 }
 
 // ═══════════════════════════════════════════

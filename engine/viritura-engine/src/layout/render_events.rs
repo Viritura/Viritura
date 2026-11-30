@@ -26,7 +26,13 @@ pub(crate) use note_chord::{notehead_for_note, render_note_chord, NoteChordInput
 
 /// Compute the stem tip Y, ensuring stems on ledger-line notes extend at least
 /// to the middle staff line (standard engraving rule).
-fn stem_tip_y(note_edge_pos: f64, stem_up: bool, staff_y: f64, sp: f64, stem_length: f64) -> f64 {
+pub(crate) fn stem_tip_y(
+    note_edge_pos: f64,
+    stem_up: bool,
+    staff_y: f64,
+    sp: f64,
+    stem_length: f64,
+) -> f64 {
     let middle_y = staff_y + MIDDLE_LINE_POS * sp * 0.5;
     if stem_up {
         let tip = staff_y + note_edge_pos * sp * 0.5 - stem_length * sp;
@@ -42,7 +48,7 @@ fn stem_tip_y(note_edge_pos: f64, stem_up: bool, staff_y: f64, sp: f64, stem_len
 /// down-stem to the highest (min). For shaped drum noteheads (X, triangle,
 /// diamond, slash) the per-shape anchor differs from the oval default — see
 /// `smufl::stem_anchors`. `cp_at` returns the per-note glyph codepoint.
-pub(super) fn extreme_stem_anchor(
+pub(crate) fn extreme_stem_anchor(
     note_positions: &[f64],
     stem_up: bool,
     cp_at: impl Fn(usize) -> u32,

@@ -1,24 +1,18 @@
 import {
   useRef,
   useMemo,
-  useState,
   useCallback,
   useEffect,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { ScoreView, useScoreView } from "@viritura/score-viewer-react";
-import {
-  detectStaves,
-  SpatialIndex,
-  getElementType,
-  paintSelectionOverlay,
-  type ElementBBox,
-} from "@viritura/renderer";
-import { drumKitPreviewLayout } from "./drumKitPreviewLayout";
+import { useScoreView } from "@viritura/score-viewer-react";
+import { paintSelectionOverlay, type ElementBBox } from "@viritura/renderer";
 import type { KitComponentEdit } from "./types";
-import { buildKitSliceMnx, orderedSliceComponents, slicePageWidth, SLICE_SPATIUM } from "./drumKitSlice";
+import { buildKitSliceMnx, orderedSliceComponents, slicePageWidth } from "./drumKitSlice";
 import { staffPositionFromDlY } from "./drumKitStaffInteraction";
+import { useKitSliceContent, useKitSliceCrop, useObservedContentBox, type KitSliceBoundsHandler } from "./kitSliceCrop";
+import { KitSliceScore } from "./KitSliceScore";
 import styles from "./DrumKitStaff.module.css";
 
 export interface DrumKitStaffProps {
@@ -34,14 +28,9 @@ export interface DrumKitStaffProps {
 
 /** Movement (px) beyond which a pointer gesture counts as a drag, not a click. */
 const DRAG_THRESHOLD = 3;
-/** Vertical padding (display-list px) kept around the music when cropping. */
-const CROP_PAD = 8;
 /** Extra wrap height so a horizontal scrollbar (wide kit) doesn't clip the
  *  lowest note. Harmless when no scrollbar is shown. */
 const SCROLLBAR_ALLOWANCE = 14;
-
-/** Don't paint a page fill — the music blends into the dialog surface. */
-const PAGE_STYLE: CSSProperties = { boxShadow: "none", background: "transparent" };
 
 /**
  * Interactive percussion staff. The staff, clef and noteheads are rendered by
@@ -57,33 +46,12 @@ export function DrumKitStaff({ rows, selectedId, onAdd, onMove, onSelect }: Drum
   const sliceMnx = useMemo(() => buildKitSliceMnx(rows), [rows]);
   const orderedIds = useMemo(() => orderedSliceComponents(rows).map((c) => c.id), [rows]);
   const pageWidth = useMemo(() => slicePageWidth(rows.length), [rows.length]);
-  const [crop, setCrop] = useState<{ top: number; height: number; left: number; width: number } | null>(null);
+  const { crop, onContentBounds } = useKitSliceCrop();
 
   // Width of the wrap's content box (excludes padding/border) — used to center
   // the cropped staff horizontally when it's narrower than the available space.
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const [wrapWidth, setWrapWidth] = useState(0);
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver((entries) => {
-      const cr = entries[0]?.contentRect;
-      if (cr) setWrapWidth(cr.width);
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const handleBounds = useCallback((top: number, bottom: number, left: number, right: number) => {
-    const cropTop = Math.max(0, top - CROP_PAD);
-    const cropLeft = Math.max(0, left - CROP_PAD);
-    setCrop({
-      top: cropTop,
-      height: bottom + CROP_PAD - cropTop,
-      left: cropLeft,
-      width: right + CROP_PAD - cropLeft,
-    });
-  }, []);
+  const wrapWidth = useObservedContentBox(wrapRef).width;
 
   const wrapStyle = useMemo<CSSProperties | undefined>(
     () => (crop ? { height: crop.height + SCROLLBAR_ALLOWANCE } : undefined),
@@ -99,18 +67,7 @@ export function DrumKitStaff({ rows, selectedId, onAdd, onMove, onSelect }: Drum
 
   return (
     <div ref={wrapRef} className={styles.wrap} style={wrapStyle}>
-      <ScoreView
-        mnx={sliceMnx}
-        pageWidth={pageWidth}
-        spatium={SLICE_SPATIUM}
-        viewMode="page"
-        className={styles.score}
-        style={scoreStyle}
-        pageBackground="transparent"
-        bare
-        pageStyle={PAGE_STYLE}
-        loadingFallback={<div className={styles.loading}>Loading staff…</div>}
-      >
+      <KitSliceScore mnx={sliceMnx} pageWidth={pageWidth} style={scoreStyle}>
         <StaffInteractionOverlay
           mnx={sliceMnx}
           pageWidth={pageWidth}
@@ -119,9 +76,9 @@ export function DrumKitStaff({ rows, selectedId, onAdd, onMove, onSelect }: Drum
           onAdd={onAdd}
           onMove={onMove}
           onSelect={onSelect}
-          onContentBounds={handleBounds}
+          onContentBounds={onContentBounds}
         />
-      </ScoreView>
+      </KitSliceScore>
     </div>
   );
 }
@@ -137,7 +94,7 @@ interface OverlayProps {
   /** Report the music's content extent (display-list px) — vertical (top,
    *  bottom) for height crop, and the left/right edges for the horizontal
    *  crop + centering. */
-  readonly onContentBounds: (top: number, bottom: number, left: number, right: number) => void;
+  readonly onContentBounds: KitSliceBoundsHandler;
 }
 
 interface DragState {
@@ -162,21 +119,12 @@ function StaffInteractionOverlay({
   onSelect,
   onContentBounds,
 }: OverlayProps) {
-  const { displayList, zoom, pagePositions } = useScoreView();
+  const { zoom, pagePositions } = useScoreView();
   const ref = useRef<HTMLDivElement | null>(null);
   const selCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
 
-  const preview = useMemo(
-    () => (displayList ? drumKitPreviewLayout(mnx, pageWidth) : null),
-    [displayList, mnx, pageWidth],
-  );
-  const staff = useMemo(() => (preview ? detectStaves(preview)[0] : undefined), [preview]);
-  const index = useMemo(() => (preview ? SpatialIndex.fromDisplayList(preview) : null), [preview]);
-  const eventBoxes = useMemo<ElementBBox[]>(
-    () => (index ? index.all.filter((e) => getElementType(e.id) === "event").sort((a, b) => a.x - b.x) : []),
-    [index],
-  );
+  const { staff, index, eventBoxes } = useKitSliceContent(mnx, pageWidth, onContentBounds);
 
   // Map each component id to its EVENT-level bbox by the bbox's last path
   // segment (the slice tags every event with `id = componentId`, so the bbox
@@ -192,23 +140,6 @@ function StaffInteractionOverlay({
     }
     return m;
   }, [eventBoxes, componentIds]);
-
-  // Report content bounds so the host crops the page margins: top/bottom for
-  // the height, and the staff's left/right edges for the horizontal crop +
-  // centering — an explicit pageWidth gives the slice a large fixed margin we
-  // don't want.
-  useEffect(() => {
-    if (!staff) return;
-    let top = staff.y;
-    let bottom = staff.y + staff.height;
-    let right = staff.xEnd;
-    for (const b of eventBoxes) {
-      top = Math.min(top, b.y);
-      bottom = Math.max(bottom, b.y + b.height);
-      right = Math.max(right, b.x + b.width);
-    }
-    onContentBounds(top, bottom, staff.x, right);
-  }, [staff, eventBoxes, onContentBounds]);
 
   const page = pagePositions[0];
 

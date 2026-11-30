@@ -92,6 +92,7 @@ fn generate_mnx_core() -> Result<()> {
          #![allow(\n    clippy::all,\n    clippy::pedantic,\n    clippy::nursery,\n    clippy::cargo,\n    dead_code,\n    non_camel_case_types,\n    non_snake_case,\n    unused_imports,\n    missing_docs,\n)]\n\n",
     )?;
     rewrite_dynamic_groups_item(&out_path)?;
+    rewrite_formatted_text_item(&out_path)?;
 
     // Copy the schema next to raw.rs so viritura-engine's validator module
     // can embed it via include_str! without reaching outside the crate.
@@ -178,6 +179,55 @@ impl<'de> ::serde::Deserialize<'de> for DynamicGroupsItem {
             other => Err(<D::Error as ::serde::de::Error>::custom(format!(
                 "unsupported dynamic group type: {other}"
             ))),
+        }
+    }
+}
+"#;
+    source.replace_range(start..end, replacement);
+    fs::write(path, source)
+        .with_context(|| format!("failed to write generated types at {}", path.display()))?;
+    Ok(())
+}
+
+/// Flattened optional text variants consume each other's shared fields.
+/// Select the MNX variant before deserializing its complete object instead.
+fn rewrite_formatted_text_item(path: &Path) -> Result<()> {
+    let mut source = fs::read_to_string(path)
+        .with_context(|| format!("failed to read generated types at {}", path.display()))?;
+    let start_marker =
+        "#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]\npub struct FormattedTextItem";
+    let end_marker = "///`Fraction`";
+    let start = source
+        .find(start_marker)
+        .context("generated FormattedTextItem declaration not found")?;
+    let end = source[start..]
+        .find(end_marker)
+        .map(|offset| start + offset)
+        .context("generated Fraction declaration not found")?;
+    let replacement = r#"#[derive(::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum FormattedTextItem {
+    Text(TextChunkText),
+    Smufl(TextChunkSmufl),
+}
+impl<'de> ::serde::Deserialize<'de> for FormattedTextItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        let value = <::serde_json::Value as ::serde::Deserialize>::deserialize(deserializer)?;
+        match value.get("type").map(::serde_json::Value::as_str) {
+            None | Some(Some("text")) => {
+                ::serde_json::from_value(value)
+                    .map(Self::Text)
+                    .map_err(<D::Error as ::serde::de::Error>::custom)
+            }
+            Some(Some("smufl")) => {
+                ::serde_json::from_value(value)
+                    .map(Self::Smufl)
+                    .map_err(<D::Error as ::serde::de::Error>::custom)
+            }
+            _ => Err(<D::Error as ::serde::de::Error>::custom("unsupported formatted text chunk type")),
         }
     }
 }

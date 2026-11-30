@@ -3,6 +3,17 @@ use super::super::full_score::{FlatStaff, GroupRange};
 use super::super::types::MeasureLayout;
 use crate::model::{MultiStaffPlacement, Score, SequenceContent};
 
+/// Whether a measure has a top-level event with at least one lyric line.
+pub(super) fn measure_has_lyrics(layout: &MeasureLayout) -> bool {
+    layout.resolved.part.sequences.iter().any(|sequence| {
+        sequence.content.iter().any(|content| {
+            matches!(content, SequenceContent::Event(event)
+                if event.lyrics.as_ref().is_some_and(|lyrics|
+                    lyrics.lines.as_ref().is_some_and(|lines| !lines.is_empty())))
+        })
+    })
+}
+
 fn has_between_annotation(layouts: &[&MeasureLayout]) -> bool {
     layouts.iter().any(|layout| {
         let has_between_dynamic = layout
@@ -130,15 +141,9 @@ pub(super) fn compute_staff_y_offsets_memoized(
                 &all_staff_layouts[staff_index],
             ) && (has_between_annotation(&all_staff_layouts[staff_index - 1])
                 || has_between_annotation(&all_staff_layouts[staff_index]));
-        let has_lyrics = all_staff_layouts[staff_index - 1].iter().any(|layout| {
-            layout.resolved.part.sequences.iter().any(|sequence| {
-                sequence.content.iter().any(|content| {
-                    matches!(content, SequenceContent::Event(event)
-                        if event.lyrics.as_ref().is_some_and(|lyrics|
-                            lyrics.lines.as_ref().is_some_and(|lines| !lines.is_empty())))
-                })
-            })
-        });
+        let has_lyrics = all_staff_layouts[staff_index - 1]
+            .iter()
+            .any(|layout| measure_has_lyrics(layout));
         if has_between_annotations {
             // Standard engraving practice: an inter-staff direction reserves a
             // shared lane large enough for the glyph and clearance on both

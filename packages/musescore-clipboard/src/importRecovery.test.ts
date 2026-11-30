@@ -724,6 +724,8 @@ describe("recovery cannot guess invalid rhythmic structure", () => {
     ["oversized tuplet ratio", tuplet().replace("<actualNotes>3", "<actualNotes>129"), "invalid-timing"],
     ["missing tuplet base", tuplet().replace("<baseNote>eighth</baseNote>", ""), "invalid-structure"],
     ["unknown tuplet base", tuplet("", "unknown"), "unsupported-content"],
+    ["inherited duration name", chord("", "", "constructor"), "unsupported-content"],
+    ["inherited tuplet base", tuplet("", "toString"), "unsupported-content"],
     ["tuplet internal gap", tuplet() + "<location><fractions>1/8</fractions></location>", "unsupported-content"],
     ["hidden rhythm in chord decoration", chord(`<Lyrics>${rest()}</Lyrics>`), "invalid-structure"],
     ["hidden rhythm in note decoration", chord("", `<Fingering>${chord()}</Fingering>`), "invalid-structure"],

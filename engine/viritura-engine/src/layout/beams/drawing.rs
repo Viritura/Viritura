@@ -44,16 +44,7 @@ pub(super) fn render_between_staff_beam(
     for (index, event) in beam_events.iter().enumerate() {
         let event_y = event_ys[index];
         let stem_up = (event_y - lower_staff_y).abs() <= (event_y - upper_staff_y).abs();
-        let top = event
-            .note_positions
-            .iter()
-            .copied()
-            .fold(f64::INFINITY, f64::min);
-        let bottom = event
-            .note_positions
-            .iter()
-            .copied()
-            .fold(f64::NEG_INFINITY, f64::max);
+        let (top, bottom) = event.staff_position_span();
         let anchors = crate::layout::render_events::event_stem_anchors(
             event,
             stem_up,

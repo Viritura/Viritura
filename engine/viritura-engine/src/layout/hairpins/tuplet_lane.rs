@@ -59,4 +59,5 @@ pub(crate) fn render_hairpins(
         offsets,
         true,
     );
+    super::dynamic_chains::align_dynamic_chains(dl, layouts, part_index, command_start, sp);
 }

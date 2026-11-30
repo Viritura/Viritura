@@ -37,11 +37,13 @@ mod natural_widths;
 mod page_geometry;
 #[path = "full_score/system_chrome.rs"]
 mod system_chrome;
+mod system_prefix;
 
 pub(super) use labels::FlatLabel;
 use natural_widths::compute_natural_widths_grid;
 use page_geometry::{compute_full_score_page_layout, compute_inter_staff_gap, FullScorePageLayout};
 use system_chrome::render_system_chrome;
+use system_prefix::continuation_prefix_extra;
 
 /// Compute a compound hash for full-layout caching in multi-part mode.
 /// Includes measure content, forced width, shared spacing, and prefix width
@@ -279,22 +281,6 @@ pub(super) fn layout_full_score_with_config_cached(
     for (sys_idx, sys_measures) in systems.iter().enumerate() {
         let system_y_base = system_y_positions[sys_idx];
 
-        let natural_total: f64 = sys_measures.iter().map(|&mi| max_widths[mi]).sum();
-        let avail_w = content_width.unwrap_or(natural_total);
-        let scale = if natural_total > 0.0 && config.page_width.is_some() {
-            if sys_idx == system_count - 1 && natural_total < avail_w * 0.65 && system_count > 1 {
-                1.0
-            } else {
-                avail_w / natural_total
-            }
-        } else {
-            1.0
-        };
-
-        let staff_y_offsets: Vec<f64> = (0..visual_staff_count)
-            .map(|i| system_y_base + i as f64 * (staff_height + justified_gaps[sys_idx]))
-            .collect();
-
         let (merged_spacings, max_prefix_widths) = compute_system_spacing(
             &all_resolved,
             sys_measures,
@@ -303,6 +289,22 @@ pub(super) fn layout_full_score_with_config_cached(
             config,
             None,
         );
+        let natural_total: f64 = sys_measures.iter().map(|&mi| max_widths[mi]).sum();
+        let continuation_prefix_extra =
+            continuation_prefix_extra(&all_resolved, sys_measures, &max_prefix_widths, sp, config);
+        let avail_w = content_width.unwrap_or(natural_total);
+        let scale = scale_for_system_prefix(
+            natural_total,
+            continuation_prefix_extra,
+            avail_w,
+            config.page_width.is_some(),
+            sys_idx + 1 == system_count,
+            system_count,
+        );
+
+        let staff_y_offsets: Vec<f64> = (0..visual_staff_count)
+            .map(|i| system_y_base + i as f64 * (staff_height + justified_gaps[sys_idx]))
+            .collect();
 
         let mut all_sys_layouts = build_system_measure_layouts(
             &all_resolved,
@@ -414,7 +416,7 @@ pub(super) fn layout_full_score_with_config_cached(
         config,
         false,
     );
-    super::render_annotations::push_fermatas_clear_of_curves(&mut dl, 0, 0, sp);
+    super::render_annotations::push_marks_outside_curves(&mut dl, 0, 0, sp);
 
     dl.pages = pages;
 
@@ -450,6 +452,8 @@ fn build_system_measure_layouts(
         next_measure_index,
         config,
     );
+    let continuation_prefix_extra =
+        continuation_prefix_extra(all_resolved, sys_measures, max_prefix_widths, sp, config);
     let natural_total: f64 = sys_measures.iter().map(|&mi| max_widths[mi]).sum();
     let scale = courtesy_signatures::scale_with_suffix(scale, natural_total, &end_measures, sp);
     let mut all_sys_layouts: Vec<Vec<MeasureLayout>> = Vec::new();
@@ -466,7 +470,13 @@ fn build_system_measure_layouts(
             } else {
                 &resolved[mi]
             };
-            let fw = max_widths[mi] * scale + courtesy_signatures::clef_slot_width(rm, sp);
+            let fw = max_widths[mi] * scale
+                + if si == 0 {
+                    continuation_prefix_extra
+                } else {
+                    0.0
+                }
+                + courtesy_signatures::clef_slot_width(rm, sp);
             let content_hash = if is_last {
                 super::cache::measure_content_hash(rm)
             } else {
@@ -741,12 +751,7 @@ fn render_one_staff_for_system(
         Some(staff_y_offsets),
         staff_shape_start,
     );
-    super::render_annotations::push_fermatas_clear_of_curves(
-        dl,
-        staff_cmd_start,
-        slur_geom_start,
-        sp,
-    );
+    super::render_annotations::push_marks_outside_curves(dl, staff_cmd_start, slur_geom_start, sp);
     super::render_annotations::flow_above_staff_dependents(
         dl,
         staff_cmd_start,
@@ -800,10 +805,7 @@ fn render_one_staff_for_system(
     // in different systems (or pages).
     slur_bounds.insert(
         (sys_idx, actual_part_index, actual_staff_idx),
-        SystemSlurBounds {
-            left_x: margin_left,
-            right_x: x_end,
-        },
+        SystemSlurBounds::from_measure_layouts(measure_layouts, margin_left, x_end, sp),
     );
     collect_global_slur_events(
         measure_layouts,
@@ -886,6 +888,15 @@ impl FlatStaff {
                 .iter()
                 .any(|previous| previous.part_index != source.part_index)
         }) && self.sources.iter().all(|s| s.stem_direction.is_none())
+    }
+
+    /// Whether any source staff carries lyrics anywhere in its part.
+    pub(crate) fn has_lyrics(&self, score: &Score) -> bool {
+        self.sources.iter().any(|source| {
+            score.parts.get(source.part_index).is_some_and(|part| {
+                super::resolve::part_staff_has_lyrics(part, source.staff_number.unwrap_or(1))
+            })
+        })
     }
 }
 

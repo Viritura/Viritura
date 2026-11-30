@@ -62,17 +62,8 @@ internal static class McpEndpoint
         McpSessionRegistry registry,
         FrontendOriginPolicy origins)
     {
-        if (!context.WebSockets.IsWebSocketRequest)
+        if (await WebSocketOriginGate.TryRejectAsync(context, origins))
         {
-            context.Response.StatusCode = StatusCodes.Status400BadRequest;
-            await context.Response.WriteAsync("WebSocket upgrade required.");
-            return;
-        }
-
-        var originValue = context.Request.Headers.Origin.ToString();
-        if (!Uri.TryCreate(originValue, UriKind.Absolute, out var origin) || !origins.IsAllowed(origin))
-        {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
         }
 
@@ -92,10 +83,7 @@ internal static class McpEndpoint
 
     internal static IResult StopHost(HttpContext context, string sessionId, McpSessionRegistry registry)
     {
-        var authorization = context.Request.Headers.Authorization.ToString();
-        var token = authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
-            ? authorization["Bearer ".Length..]
-            : null;
+        var token = ReadBearerToken(context.Request);
         if (string.IsNullOrEmpty(token))
         {
             return Results.Unauthorized();
@@ -103,13 +91,15 @@ internal static class McpEndpoint
         return registry.Stop(sessionId, token) ? Results.NoContent() : Results.Unauthorized();
     }
 
-    internal static IResult HostStatus(HttpContext context, string sessionId, McpSessionRegistry registry)
+    internal static IResult HostStatus(HttpContext context, string sessionId, McpSessionRegistry registry) =>
+        registry.CanResumeHost(sessionId, ReadBearerToken(context.Request)) ? Results.NoContent() : Results.NotFound();
+
+    private static string? ReadBearerToken(HttpRequest request)
     {
-        var authorization = context.Request.Headers.Authorization.ToString();
-        var token = authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+        var authorization = request.Headers.Authorization.ToString();
+        return authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
             ? authorization["Bearer ".Length..]
             : null;
-        return registry.CanResumeHost(sessionId, token) ? Results.NoContent() : Results.NotFound();
     }
 
     internal static async Task<IResult> HandleMcpAsync(

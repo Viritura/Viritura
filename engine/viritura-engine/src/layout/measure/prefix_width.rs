@@ -20,6 +20,7 @@ use super::super::spacing::{
 };
 use crate::model::*;
 use crate::render::smufl::smufl;
+use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet};
 
 /// Ink-to-ink clearance between a key signature and a following time signature.
@@ -31,6 +32,14 @@ pub(crate) struct AlignedPrefix {
     pub(crate) width: f64,
     pub(crate) first_onset_padding: f64,
     pub(crate) time_signature_reserve: f64,
+}
+
+impl AlignedPrefix {
+    pub(crate) fn reserve_first_onset_padding(&mut self, padding: f64) {
+        let extra = (padding - self.first_onset_padding).max(0.0);
+        self.width += extra;
+        self.first_onset_padding += extra;
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -358,6 +367,69 @@ pub(crate) fn compute_max_prefix_width<'a>(
     }
 }
 
+pub(crate) fn system_start_continuation_padding<R: Borrow<ResolvedMeasure>>(
+    resolved: &[R],
+    measure_index: usize,
+    sp: f64,
+    config: &LayoutConfig,
+) -> f64 {
+    if measure_index == 0 || (config.page_width.is_none() && config.horizon_chunk_width.is_some()) {
+        return 0.0;
+    }
+    let Some(measure) = resolved.get(measure_index) else {
+        return 0.0;
+    };
+    let measure = measure.borrow();
+    let first_events: Vec<_> = measure
+        .part
+        .sequences
+        .iter()
+        .flat_map(|sequence| collect_flat_events(&sequence.content, 0.0, 1.0))
+        .filter(|(beat, event)| *beat <= 0.001 && !event.notes().is_empty())
+        .map(|(_, event)| event)
+        .collect();
+    let event_ids: HashSet<_> = first_events
+        .iter()
+        .filter_map(|event| event.id.as_deref())
+        .collect();
+    let note_ids: HashSet<_> = first_events
+        .iter()
+        .flat_map(|event| event.notes())
+        .filter_map(|note| note.id.as_deref())
+        .collect();
+    let has_continuation = resolved[..measure_index].iter().any(|previous| {
+        previous.borrow().part.sequences.iter().any(|sequence| {
+            collect_flat_events(&sequence.content, 0.0, 1.0)
+                .iter()
+                .any(|(_, event)| {
+                    event
+                        .slurs
+                        .iter()
+                        .flatten()
+                        .any(|slur| event_ids.contains(slur.target.as_str()))
+                        || event.notes().iter().any(|note| {
+                            note.ties.iter().flatten().any(|tie| {
+                                tie.target
+                                    .as_deref()
+                                    .is_some_and(|target| note_ids.contains(target))
+                            })
+                        })
+                })
+        })
+    });
+    if !has_continuation {
+        return 0.0;
+    }
+    // Standard engraving practice: reserve space for the broken curve rather
+    // than shortening it into the repeated signature. Allow for a stem-side
+    // tie endpoint tucked left of the first note.
+    let approach = super::super::ties::INCOMING_CONTINUATION_REACH_SP
+        + 0.5
+        + super::super::ties::TIE_STEM_INWARD_TUCK_SP
+        - PREFIX_TO_ONSET_GAP_SP;
+    (first_onset_ink_padding_sp(measure, config, true) + approach) * sp
+}
+
 /// Fixed system-start furniture beyond the prefix in the natural measure budget.
 pub(crate) fn compute_system_start_prefix_extra<'a>(
     measures: impl IntoIterator<Item = &'a ResolvedMeasure>,
@@ -367,6 +439,41 @@ pub(crate) fn compute_system_start_prefix_extra<'a>(
 ) -> f64 {
     let natural_prefix = compute_max_prefix_width(measures, sp, false, config);
     (system_prefix.width - natural_prefix.width).max(0.0)
+}
+
+pub(crate) fn system_start_prefix_extra_for_measure(
+    all_resolved: &[Vec<ResolvedMeasure>],
+    measure_index: usize,
+    system_prefix: AlignedPrefix,
+    sp: f64,
+    config: &LayoutConfig,
+) -> f64 {
+    compute_system_start_prefix_extra(
+        all_resolved
+            .iter()
+            .filter_map(|resolved| resolved.get(measure_index)),
+        system_prefix,
+        sp,
+        config,
+    )
+}
+
+pub(crate) fn scale_for_system_prefix(
+    natural_width: f64,
+    prefix_extra: f64,
+    available_width: f64,
+    has_page_width: bool,
+    is_last_system: bool,
+    system_count: usize,
+) -> f64 {
+    if natural_width <= 0.0 || !has_page_width {
+        return 1.0;
+    }
+    if is_last_system && natural_width + prefix_extra < available_width * 0.65 && system_count > 1 {
+        1.0
+    } else {
+        ((available_width - prefix_extra) / natural_width).max(0.0)
+    }
 }
 
 /// Preserve rhythmic width when independently aligned prefix regions make the

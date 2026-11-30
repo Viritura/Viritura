@@ -45,5 +45,6 @@ export {
 } from "./slotFactory";
 export { createEditorProfileStore } from "./profilePersistence";
 export { useComposedSoundProfileRegistry } from "./composedSoundProfileRegistry";
+export { useInstrumentProfiles } from "./useInstrumentProfiles";
 export { createVstTransport, invalidateVstHostMirror, ensureFxChainLoaded } from "./vstTransport";
 export { assignAllPartsToProfile } from "./assignAllToProfile";

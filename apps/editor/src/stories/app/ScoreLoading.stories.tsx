@@ -6,7 +6,7 @@ import { ScoreLoading } from "../../components/ScoreLoading";
 const workspaceStyle: CSSProperties = { display: "flex", flexDirection: "column", height: "100vh" };
 const canvasStyle: CSSProperties = { position: "relative", flex: 1 };
 
-const meta = {
+const meta: Meta<typeof ScoreLoading> = {
   title: "App/Score Loading",
   component: ScoreLoading,
   parameters: { layout: "fullscreen" },
@@ -21,7 +21,7 @@ const meta = {
       </div>
     ),
   ],
-} satisfies Meta<typeof ScoreLoading>;
+};
 
 export default meta;
 type Story = StoryObj<typeof meta>;

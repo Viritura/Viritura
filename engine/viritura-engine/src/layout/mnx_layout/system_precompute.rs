@@ -317,6 +317,18 @@ pub(super) fn precompute_system_layouts(
             .to_bits()
             .hash(&mut sys_sig_hasher);
         chunked.hash(&mut sys_sig_hasher);
+        if let Some(&first_measure) = sys_measure_indices.first() {
+            for resolved in all_staff_resolved {
+                super::super::measure::system_start_continuation_padding(
+                    resolved,
+                    first_measure,
+                    sp,
+                    config,
+                )
+                .to_bits()
+                .hash(&mut sys_sig_hasher);
+            }
+        }
         if sys_measure_indices.iter().any(|&mi| {
             all_staff_resolved
                 .first()

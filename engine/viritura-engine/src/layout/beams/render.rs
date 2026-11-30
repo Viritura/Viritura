@@ -650,7 +650,7 @@ pub(crate) fn compute_quantized_beam(
 /// For each beam group, finds matching EventLayout entries, computes beam
 /// angle from notehead contour with slope damping, and emits DrawPolygon
 /// commands for each beam level. Beam thickness = 0.5*sp, beam gap = 0.25*sp.
-/// When `use_beams` is true, no auto-beaming is performed.
+/// Groups are selected by `measure_beams` before rendering.
 #[allow(clippy::too_many_lines)] // single per-measure beam-group render pass; cohesive pipeline stage
 pub(crate) fn render_beams(
     dl: &mut DisplayList,
@@ -658,20 +658,9 @@ pub(crate) fn render_beams(
     staff_y: f64,
     sp: f64,
     config: &LayoutConfig,
-    explicit_beamed_ids: &HashSet<String>,
-    use_beams: bool,
+    beams_to_use: &[Beam],
     staff_y_offsets: Option<&[f64]>,
 ) {
-    let mut beams_to_use = ml.resolved.part.beams.clone().unwrap_or_default();
-    if !use_beams {
-        // Explicit groups claim only their own events. Keep them intact, then
-        // supply default meter-based beams for newly entered, unclaimed notes.
-        beams_to_use.extend(auto_beam_groups(
-            &ml.voice_layouts,
-            ml.resolved.effective_beat_meter(),
-            explicit_beamed_ids,
-        ));
-    }
     if beams_to_use.is_empty() {
         return;
     }
@@ -841,16 +830,7 @@ pub(crate) fn render_beams(
             .iter()
             .zip(&stem_anchors)
             .map(|(el, anchors)| {
-                let top_pos = el
-                    .note_positions
-                    .iter()
-                    .cloned()
-                    .fold(f64::INFINITY, f64::min);
-                let bottom_pos = el
-                    .note_positions
-                    .iter()
-                    .cloned()
-                    .fold(f64::NEG_INFINITY, f64::max);
+                let (top_pos, bottom_pos) = el.staff_position_span();
                 // Use effective staff_y so cross-staff events anchor to the target staff.
                 let eff_y =
                     super::super::render_measure::cross_staff_y(el, staff_y, staff_y_offsets);
@@ -885,16 +865,7 @@ pub(crate) fn render_beams(
         for (i, el) in beam_events.iter().enumerate() {
             let (stem_x, _) = stem_tips[i];
             let beam_y_at_stem = first.1 + slope * (stem_x - first.0);
-            let top_pos = el
-                .note_positions
-                .iter()
-                .cloned()
-                .fold(f64::INFINITY, f64::min);
-            let bottom_pos = el
-                .note_positions
-                .iter()
-                .cloned()
-                .fold(f64::NEG_INFINITY, f64::max);
+            let (top_pos, bottom_pos) = el.staff_position_span();
 
             let eff_y = super::super::render_measure::cross_staff_y(el, staff_y, staff_y_offsets);
             if stem_up {

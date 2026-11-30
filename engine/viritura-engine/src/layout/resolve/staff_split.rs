@@ -172,15 +172,7 @@ pub(super) fn split_part_measure_by_staff_count(
 pub(crate) fn default_clef_for_staff(staff_num: u32) -> PositionedClef {
     if staff_num <= 1 {
         PositionedClef {
-            clef: Clef {
-                sign: ClefSign::G,
-                staff_position: -2,
-                color: None,
-                glyph: None,
-                octave: None,
-                show_octave: None,
-                hide: None,
-            },
+            clef: Clef::treble(),
             position: None,
             staff: Some(staff_num),
         }
@@ -284,6 +276,8 @@ pub(crate) fn resolve_measures_for_staff(
                 repeat_glissandos: rm.repeat_glissandos,
                 measure_repeat_covered: rm.measure_repeat_covered,
                 next_has_repeat_start: rm.next_has_repeat_start,
+                next_has_key_change_repeat: rm.next_has_key_change_repeat,
+                ends_score: rm.ends_score,
                 prev_barline_type: rm.prev_barline_type,
                 prev_has_repeat_end: rm.prev_has_repeat_end,
                 active_time: rm.active_time,

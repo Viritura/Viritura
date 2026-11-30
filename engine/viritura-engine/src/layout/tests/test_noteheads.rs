@@ -320,3 +320,65 @@ fn beamed_slash_stems_attach_where_unbeamed_ones_do() {
         );
     }
 }
+
+#[test]
+fn last_slash_notehead_clears_the_barline() {
+    let slash = |id: &str, base: &str| {
+        format!(
+            r#"{{"id": "{id}", "duration": {{"base": "{base}"}}, "notes": [{{"pitch": {{"step": "E", "octave": 4}}, "notehead": {{"shape": "slash"}}}}]}}"#
+        )
+    };
+    let content = [
+        slash("quarter", "quarter"),
+        slash("first", "eighth"),
+        slash("last", "eighth"),
+    ]
+    .join(",");
+    let score = parse_mnx(&format!(
+        r#"{{
+            "mnx": {{"version": 1}},
+            "global": {{"measures": [{{"time": {{"count": 2, "unit": 4}}}}]}},
+            "parts": [{{"measures": [{{
+                "clefs": [{{"clef": {{"sign": "G", "staffPosition": -2}}}}],
+                "beams": [{{"events": ["first", "last"]}}],
+                "sequences": [{{"content": [{content}]}}]
+            }}]}}]
+        }}"#
+    ))
+    .unwrap();
+
+    let config = LayoutConfig::default();
+    let sp = config.sp;
+    let display_list = layout_score(&score, 0, &config);
+    let notehead_right = display_list
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawGlyph { x, codepoint, .. } if smufl::is_notehead(*codepoint) => {
+                let (left, _, width, _) = smufl::glyph_bbox(*codepoint);
+                Some(x + (left + width) * sp)
+            }
+            _ => None,
+        })
+        .fold(f64::NEG_INFINITY, f64::max);
+    let barline_left = display_list
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawLine {
+                x1,
+                y1,
+                x2,
+                y2,
+                width,
+                ..
+            } if x1 == x2 && ((y2 - y1).abs() - 4.0 * sp).abs() < 1e-6 => Some(x1 - width * 0.5),
+            _ => None,
+        })
+        .fold(f64::INFINITY, f64::min);
+
+    assert!(
+        notehead_right < barline_left,
+        "notehead ends at {notehead_right}, barline starts at {barline_left}"
+    );
+}

@@ -1,14 +1,15 @@
 //! Page-turn-aware pagination (auto page breaks).
 //!
 //! Public surface for the page-turn optimizer. The pipeline has three stages
-//! (see `docs/plans/auto-page-breaks.md`):
+//! (see `docs/spec/page-layout.md` §4):
 //!
 //! 1. **Analysis** ([`analysis`]) — per-measure rest profiles → tempo-aware
 //!    turn windows at every boundary.
-//! 2. **Optimization** ([`optimizer`]) — a parity-aware DP choosing page
+//! 2. **Optimization** — the joint system/page planner ([`natural_geometry`])
+//!    and the parity-aware DP ([`optimizer`]) choose system boundaries and page
 //!    starts that balance page density against turn quality.
-//! 3. **Integration** — the chosen `page_starts` are converted to system
-//!    indices and fed to the existing packer as `forced_page_starts`.
+//! 3. **Integration** — the chosen page starts are fed to the existing packer,
+//!    and measured overflow is re-optimized from the first diverging page.
 //!
 //! Stages are pure functions; this module's [`plan_page_turns`] wires them
 //! together from the score model plus the layout's system→measure mapping.

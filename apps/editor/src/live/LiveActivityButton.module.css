@@ -1,12 +1,3 @@
-.trigger {
-  position: relative;
-  color: var(--text-muted);
-}
-
-.trigger[aria-pressed="true"] {
-  color: var(--accent);
-}
-
 .statusDot {
   position: absolute;
   bottom: 6px;
@@ -22,14 +13,5 @@
 
 .popover {
   padding: var(--space-3);
-  border-radius: 10px;
-  composes: vi-glass-floating from global;
-  box-shadow: var(--elevation-2);
-  color: var(--text);
-  z-index: 1200;
   max-width: min(360px, calc(100vw - 24px));
-}
-
-.arrow {
-  fill: var(--surface-raised);
 }

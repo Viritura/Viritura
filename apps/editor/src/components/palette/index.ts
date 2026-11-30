@@ -26,6 +26,7 @@ export { BarlineGlyph, ClefGlyph, KeySigGlyph, TimeSigGlyph, TimeSignatureStaffP
 export { parseTimeSignatureInput, parseTimeSignatureInputWithError, TIME_SIGNATURE_UNITS } from "./timeSignatureInput";
 export { eventPositionFraction, resolveSpannerPositions, withSpannerStaff } from "./spannerPositions";
 export type { SpannerTarget } from "./spannerPositions";
+export { applyPaletteTuplet } from "./tupletPalette";
 export { SortablePaletteSection } from "./SortablePaletteSection";
 export {
   panelStyle,

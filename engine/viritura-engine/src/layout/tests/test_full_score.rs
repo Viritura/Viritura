@@ -390,6 +390,94 @@ fn test_full_score_page_breaks_multi_system() {
     );
 }
 
+fn incoming_continuation_budget_score(staves: usize) -> crate::model::Score {
+    let lower_sequence = if staves > 1 {
+        r#", {"staff":2,"content":[{"duration":{"base":"whole"},"rest":{}}]}"#
+    } else {
+        ""
+    };
+    let clefs = if staves > 1 {
+        r#"[{"staff":1,"clef":{"sign":"G","staffPosition":-2}},
+            {"staff":2,"clef":{"sign":"F","staffPosition":2}}]"#
+    } else {
+        r#"[{"staff":1,"clef":{"sign":"G","staffPosition":-2}}]"#
+    };
+    let json = format!(
+        r#"{{
+            "mnx":{{"version":1}},
+            "global":{{"measures":[
+                {{"id":"before","time":{{"count":4,"unit":4}},"key":{{"fifths":7}}}},
+                {{"id":"after","barline":{{"type":"regular"}}}}
+            ]}},
+            "parts":[{{"id":"part","name":"Piano","staves":{staves},"measures":[
+                {{"clefs":{clefs},"sequences":[
+                    {{"staff":1,"content":[{{"id":"source-event","duration":{{"base":"whole"}},
+                     "notes":[{{"id":"source-note","pitch":{{"step":"B","octave":4}},
+                     "ties":[{{"target":"target-note"}}]}}]}}]}}{lower_sequence}
+                ]}},
+                {{"sequences":[
+                    {{"staff":1,"content":[
+                        {{"id":"target-event","duration":{{"base":"quarter"}},
+                         "notes":[{{"id":"target-note","pitch":{{"step":"B","octave":4}}}}]}},
+                        {{"duration":{{"base":"dotted-half"}},"rest":{{}}}}
+                    ]}}{lower_sequence}
+                ]}}
+            ]}}],
+            "layouts":[{{"id":"L","content":[
+                {{"type":"staff","sources":[{{"part":"part","staff":1}}]}}
+            ]}}],
+            "scores":[{{"name":"Piano","layout":"L"}}]
+        }}"#
+    );
+    parse_mnx(&json).unwrap()
+}
+
+#[test]
+fn incoming_continuation_prefix_fits_paged_full_and_grand_staff_layouts() {
+    for staves in [1, 2] {
+        let score = incoming_continuation_budget_score(staves);
+        let mut found_system_start = false;
+        for page_width in (120..=400).step_by(5) {
+            let config = LayoutConfig {
+                page_width: Some(f64::from(page_width)),
+                page_margin_left: 0.0,
+                page_margin_right: 0.0,
+                ..LayoutConfig::default()
+            };
+            let display = if staves == 1 {
+                layout_full_score(&score, &config)
+            } else {
+                layout_score(&score, 0, &config)
+            };
+            let source = display
+                .measure_bounds
+                .iter()
+                .find(|bound| bound.index == 0 && bound.staff_index == 0)
+                .unwrap();
+            let target = display
+                .measure_bounds
+                .iter()
+                .find(|bound| bound.index == 1 && bound.staff_index == 0)
+                .unwrap();
+            if source.system_index != target.system_index {
+                if target.prefix_width + 3.0 * config.sp >= f64::from(page_width) {
+                    continue;
+                }
+                found_system_start = true;
+                assert!(
+                    target.x + target.width <= f64::from(page_width) + 0.01,
+                    "{staves} staff(s), page width {page_width}: incoming continuation prefix pushed the system past the page edge ({:?})",
+                    target
+                );
+            }
+        }
+        assert!(
+            found_system_start,
+            "fixture must place the incoming continuation at a system start"
+        );
+    }
+}
+
 #[test]
 fn test_beam_valid_position_rejects_floater() {
     use crate::layout::beams::is_valid_beam_position;

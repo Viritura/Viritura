@@ -114,6 +114,7 @@ export const TripletBracketClearsArticulations: StoryObj = {
                     content: [
                       {
                         type: "tuplet",
+                        bracket: "yes",
                         inner: { multiple: 3, duration: { base: "eighth" } },
                         outer: { multiple: 2, duration: { base: "eighth" } },
                         content: [

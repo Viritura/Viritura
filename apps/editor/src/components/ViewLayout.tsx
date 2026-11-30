@@ -18,6 +18,7 @@ const MAIN_AREA_BARE_STYLE: CSSProperties = { position: "absolute", inset: 0, zI
 import type { PanelImperativeHandle } from "react-resizable-panels";
 import { Panel, Tabs, WorkspaceShell, type TabDef } from "@viritura/ui";
 import { useStoredWidth } from "../hooks/useStoredWidth";
+import { useStatusBarReveal } from "../hooks/useStatusBarReveal";
 import { usePanelToggleRequest } from "../keyboard/panelToggle";
 
 // ═══════════════════════════════════════════
@@ -111,24 +112,6 @@ function useStoredCollapsed(key: string): [boolean, (c: boolean) => void] {
 // ═══════════════════════════════════════════
 // Component
 // ═══════════════════════════════════════════
-
-function useStatusVisible(enabled: boolean): boolean {
-  const [statusVisible, setStatusVisible] = useState(false);
-  useEffect(() => {
-    if (!enabled) return;
-    const onMove = (e: MouseEvent) => {
-      setStatusVisible(window.innerHeight - e.clientY < 120);
-    };
-    const onLeave = () => setStatusVisible(false);
-    window.addEventListener("mousemove", onMove);
-    document.addEventListener("mouseleave", onLeave);
-    return () => {
-      window.removeEventListener("mousemove", onMove);
-      document.removeEventListener("mouseleave", onLeave);
-    };
-  }, [enabled]);
-  return statusVisible;
-}
 
 function useBridgedCollapsed(
   externalRef: RefObject<PanelImperativeHandle | null> | undefined,
@@ -314,7 +297,7 @@ export function ViewLayout({
     else if (rightPanel) setRightCollapsed(false);
   });
 
-  const statusVisible = useStatusVisible(Boolean(statusBar));
+  const statusVisible = useStatusBarReveal(Boolean(statusBar));
   const collapsibleLeftPanel = leftPanel ? { ...leftPanel, onCollapse: () => setLeftCollapsed(true) } : undefined;
 
   return (

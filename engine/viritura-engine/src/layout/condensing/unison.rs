@@ -33,10 +33,7 @@ pub(crate) fn find_unison_onset_beat(part_measures: &[&PartMeasure]) -> Option<f
         .collect();
 
     // Filter each timeline to note events only (ignore rests for rhythm comparison)
-    let active: Vec<Vec<&BeatEvent>> = timelines
-        .iter()
-        .map(|t| t.iter().filter(|e| e.has_notes).collect::<Vec<_>>())
-        .collect();
+    let active: Vec<Vec<&BeatEvent>> = timelines.iter().map(|t| sounding_events(t)).collect();
 
     // All active timelines must have the same number of note events (same rhythm skeleton)
     let n = active[0].len();
@@ -55,20 +52,7 @@ pub(crate) fn find_unison_onset_beat(part_measures: &[&PartMeasure]) -> Option<f
         let ref0 = active[0][i];
         for src in active.iter().skip(1) {
             let ev = src[i];
-            if (ref0.beat - ev.beat).abs() > BEAT_EPSILON {
-                break 'outer;
-            }
-            if (ref0.duration_beats - ev.duration_beats).abs() > BEAT_EPSILON {
-                break 'outer;
-            }
-            let mut pa = ref0.pitches.clone();
-            let mut pb = ev.pitches.clone();
-            pa.sort_by_key(|p| p.diatonic_position());
-            pb.sort_by_key(|p| p.diatonic_position());
-            if pa != pb {
-                break 'outer;
-            }
-            if ref0.markings != ev.markings || !note_slides_match(ref0, ev) {
+            if !same_unison_event(ref0, ev) {
                 break 'outer;
             }
         }
@@ -108,10 +92,7 @@ pub(crate) fn find_partial_unison_onset_beat(part_measures: &[&PartMeasure]) -> 
         .iter()
         .map(|pm| extract_beat_events(pm))
         .collect();
-    let active: Vec<Vec<&BeatEvent>> = timelines
-        .iter()
-        .map(|t| t.iter().filter(|e| e.has_notes).collect::<Vec<_>>())
-        .collect();
+    let active: Vec<Vec<&BeatEvent>> = timelines.iter().map(|t| sounding_events(t)).collect();
 
     if active.iter().any(|t| t.is_empty()) {
         return None;
@@ -152,20 +133,7 @@ pub(crate) fn find_partial_unison_onset_beat(part_measures: &[&PartMeasure]) -> 
         let ref0 = active[0][indices[0] + k];
         for (i, src) in active.iter().enumerate().skip(1) {
             let ev = src[indices[i] + k];
-            if (ref0.beat - ev.beat).abs() > BEAT_EPSILON {
-                return None;
-            }
-            if (ref0.duration_beats - ev.duration_beats).abs() > BEAT_EPSILON {
-                return None;
-            }
-            let mut pa = ref0.pitches.clone();
-            let mut pb = ev.pitches.clone();
-            pa.sort_by_key(|p| p.diatonic_position());
-            pb.sort_by_key(|p| p.diatonic_position());
-            if pa != pb {
-                return None;
-            }
-            if ref0.markings != ev.markings || !note_slides_match(ref0, ev) {
+            if !same_unison_event(ref0, ev) {
                 return None;
             }
         }

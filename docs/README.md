@@ -22,6 +22,7 @@ guides, and operational runbooks.
 
 - **New to Viritura:** read [overview/project-overview.md](overview/project-overview.md) → [overview/architecture.md](overview/architecture.md).
 - **Setting up and validating a local checkout:** read [setup/development.md](setup/development.md).
+- **Handling duplicate code reports on PRs:** read [setup/duplicate-code.md](setup/duplicate-code.md).
 - **Setting up local GitHub auth:** read [setup/github-dev.md](setup/github-dev.md).
 - **Configuring production auth and early access:** read [setup/production-auth.md](setup/production-auth.md).
 - **Managing production configuration and secrets:** read [setup/production-secrets.md](setup/production-secrets.md).
@@ -106,7 +107,7 @@ animation stops as soon as a reader focuses or interacts with the control.
 | [mnx-converter-coverage](spec/mnx-converter-coverage.md)                              | MusicXML→MNX converter coverage matrix                                                                                                                              |
 | [denigma-musx-vendor-gap-architecture](plans/denigma-musx-vendor-gap-architecture.md) | Proposed Denigma/NotationRef conversion-gap catalog, source evidence, and vendor-shim ownership model                                                               |
 | [dynamics](spec/dynamics.md)                                                          | Dynamic groups: storage, validation, encoding policy, engraving, and playback                                                                                       |
-| [score-and-parts](plans/score-and-parts.md)                                           | Competitive analysis + long-term architecture for condensing & part prep                                                                                            |
+| [score-and-parts](plans/score-and-parts.md)                                           | Competitive analysis + architecture for condensing & part prep (page turns shipped; cue notes pending)                                                              |
 | [condensing-and-doubling](spec/condensing-and-doubling.md)                            | Canonical condensing & doubling spec: multi-source staves, merge analysis, routing                                                                                  |
 | [page-layout](spec/page-layout.md)                                                    | Horizontal/vertical spacing, the page packer, and the page-turn-aware pagination DP                                                                                 |
 | [slur-engraving](spec/slur-engraving.md)                                              | Slur endpoint, obstacle, continuation, candidate-scoring, collision-band, and taper contract                                                                        |

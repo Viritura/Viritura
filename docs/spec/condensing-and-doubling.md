@@ -497,6 +497,12 @@ Before implementing this, replace the provisional whole-measure override shape
 described below so manual and automatic transitions use the same positional
 model.
 
+Acceptance should cover unison-to-divisi and divisi-to-unison transitions within
+one measure, including automatic beam breaks, player labels, and conflicting
+markings. Confirm that edits in the condensed view still reach the intended
+source parts and that parts remain unchanged by layout-only transitions.
+Retain measure-level behavior for passages with no within-measure transition.
+
 ### Position-bearing condensing changes
 
 Manual overrides currently live on
@@ -511,6 +517,10 @@ popover mutation updates, fixture migration, and corresponding updates to
 [viritura-extensions.md](viritura-extensions.md). Group-wide UI actions should
 emit one entry per staff rather than complicating the wire format with a second
 scope.
+
+The new shape is planned, not a supported extension yet. Migration must preserve
+existing whole-measure overrides and their behavior when older documents are
+opened. Add round-trip and old-document migration tests before switching writes.
 
 ### Mid-system staff-count changes
 

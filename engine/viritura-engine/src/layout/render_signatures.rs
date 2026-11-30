@@ -385,17 +385,11 @@ pub(crate) fn key_signature_prefix_x(
 
 /// Resolve the full-size clef that precedes the key signature in the prefix.
 fn prefix_clef(ml: &MeasureLayout, is_mmr: bool) -> Option<&Clef> {
-    let clefs = ml.resolved.part.clefs.as_ref()?;
+    let part = &ml.resolved.part;
     if is_mmr {
-        return clefs.first().map(|pc| &pc.clef);
+        return part.clefs.as_deref()?.first().map(|pc| &pc.clef);
     }
-    clefs
-        .iter()
-        .find(|c| match &c.position {
-            None => true,
-            Some(p) => p.fraction.0 == 0,
-        })
-        .map(|pc| &pc.clef)
+    part.start_clef().map(|pc| &pc.clef)
 }
 
 pub(crate) fn render_key_signature(

@@ -101,21 +101,6 @@ impl TrailingSpace {
     }
 }
 
-/// Extract a measure's clef changes as `(beat, Clef)` pairs, sorted by beat,
-/// for the accidental ledger-extent reservation. Returns an empty vector when
-/// the measure declares no clefs (callers treat that as "no clef context").
-fn clef_changes_for_part_measure(part_measure: &PartMeasure) -> Vec<(f64, Clef)> {
-    let mut clef_changes: Vec<(f64, Clef)> = Vec::new();
-    if let Some(clefs) = &part_measure.clefs {
-        for pc in clefs {
-            let beat = pc.position.as_ref().map_or(0.0, |pos| pos.beats());
-            clef_changes.push((beat, pc.clef.clone()));
-        }
-    }
-    clef_changes.sort_by(|a, b| a.0.total_cmp(&b.0));
-    clef_changes
-}
-
 fn displaced_notehead_gap_floor(config: &LayoutConfig) -> f64 {
     let normal_extent = 2.0 * config.notehead_rx;
     let displaced_extent = 2.0 * normal_extent;
@@ -168,7 +153,7 @@ pub(crate) fn build_log_spacing_for_part_measure(
     active_key: &KeySignature,
 ) -> LogSpacing {
     let arpeggio_set = build_standard_arpeggio_set(&[part_measure]);
-    let clef_changes = clef_changes_for_part_measure(part_measure);
+    let clef_changes = part_measure.clef_changes();
     let beamed_ids = super::super::beams::collect_beamed_event_ids(part_measure);
     let suppressed_note_ids = HashSet::new();
     build_log_spacing_with_arpeggios(
@@ -197,7 +182,7 @@ pub(crate) fn build_log_spacing_for_resolved_measure(
     is_system_start: bool,
 ) -> LogSpacing {
     let arpeggio_set = build_standard_arpeggio_set(&[&measure.part]);
-    let clef_changes = clef_changes_for_part_measure(&measure.part);
+    let clef_changes = measure.part.clef_changes();
     let beamed_ids = super::super::beams::collect_resolved_beamed_event_ids(measure);
     let auto_beamed_indices =
         super::super::measure::auto_beamed_event_indices_for_spacing(measure, config, total_beats);
@@ -285,10 +270,8 @@ pub(crate) fn build_merged_log_spacing_for_part_measures(
         .map(|pm| pm.sequences.as_slice())
         .collect();
     let arpeggio_set = build_standard_arpeggio_set(part_measures);
-    let clef_change_lists: Vec<Vec<(f64, Clef)>> = part_measures
-        .iter()
-        .map(|pm| clef_changes_for_part_measure(pm))
-        .collect();
+    let clef_change_lists: Vec<Vec<(f64, Clef)>> =
+        part_measures.iter().map(|pm| pm.clef_changes()).collect();
     let clef_refs: Vec<Option<&[(f64, Clef)]>> = clef_change_lists
         .iter()
         .map(|c| Some(c.as_slice()))
@@ -301,7 +284,7 @@ pub(crate) fn build_merged_log_spacing_for_part_measures(
     let suppressed_note_ids = vec![HashSet::new(); part_measures.len()];
     let transpositions = vec![None; part_measures.len()];
     let staff_ratios = vec![1.0; part_measures.len()];
-    build_merged_log_spacing_with_arpeggios(
+    build_spacing_from_sequences(
         &all_sequences,
         &staff_ratios,
         total_beats,
@@ -350,7 +333,7 @@ pub(crate) fn build_merged_log_spacing_for_resolved_measures(
     let arpeggio_set = build_standard_arpeggio_set(&part_measures);
     let clef_change_lists: Vec<Vec<(f64, Clef)>> = measures
         .iter()
-        .map(|measure| clef_changes_for_part_measure(&measure.part))
+        .map(|measure| measure.part.clef_changes())
         .collect();
     let clef_refs: Vec<Option<&[(f64, Clef)]>> = clef_change_lists
         .iter()
@@ -380,7 +363,7 @@ pub(crate) fn build_merged_log_spacing_for_resolved_measures(
             }
         })
         .collect();
-    build_merged_log_spacing_with_arpeggios(
+    build_spacing_from_sequences(
         &all_sequences,
         &staff_ratios,
         total_beats,
@@ -402,40 +385,6 @@ pub(crate) fn build_merged_log_spacing_for_resolved_measures(
             .map(|measure| TrailingSpace::for_measure(measure, config))
             .reduce(TrailingSpace::merge)
             .unwrap_or_else(|| TrailingSpace::regular(config)),
-    )
-}
-
-fn build_merged_log_spacing_with_arpeggios(
-    all_sequences: &[&[Sequence]],
-    staff_ratios: &[f64],
-    total_beats: f64,
-    common_shortest_beats: f64,
-    config: &LayoutConfig,
-    active_keys: &[&KeySignature],
-    transpositions: &[Option<(i32, i32)>],
-    clef_changes: &[Option<&[(f64, Clef)]>],
-    standard_arpeggio_set: &HashSet<BeatKey>,
-    beamed_event_ids: &[HashSet<String>],
-    auto_beamed_indices: &[HashSet<(usize, usize)>],
-    suppressed_note_ids: &[HashSet<String>],
-    kits: &[Option<&HashMap<String, KitComponent>>],
-    trailing_space: TrailingSpace,
-) -> LogSpacing {
-    build_spacing_from_sequences(
-        all_sequences,
-        staff_ratios,
-        total_beats,
-        common_shortest_beats,
-        config,
-        active_keys,
-        transpositions,
-        clef_changes,
-        standard_arpeggio_set,
-        beamed_event_ids,
-        auto_beamed_indices,
-        suppressed_note_ids,
-        kits,
-        trailing_space,
     )
 }
 
@@ -595,7 +544,7 @@ fn build_spacing_from_sequences(
     if snapshot.onsets.is_empty() {
         return LogSpacing {
             mapping: vec![(0.0, 0.0)],
-            total_width: config.shortest_duration_space,
+            total_width: log_duration_width(total_beats, common_shortest_beats, config),
             rigid_widths: vec![0.0],
             rigid_total: 0.0,
             minimum_widths: vec![0.0],
@@ -616,6 +565,7 @@ fn build_spacing_from_sequences(
     let mut cum_minimum: f64 = 0.0;
     for (index, &beat_key) in snapshot.onsets.iter().enumerate() {
         let onset = beat_key.beats();
+        let rigid_before_onset = cum_rigid;
         // A leading Space can make a positive-beat clef target the first visible
         // onset. There is no preceding rhythmic gap to consume, so reserve its
         // column directly before that onset.
@@ -633,17 +583,6 @@ fn build_spacing_from_sequences(
             cum_width += pad;
             cum_rigid += pad;
         }
-        if let Some(&width) = snapshot.accidental_extents.get(&beat_key) {
-            let pad = accidental_padding_sp(width);
-            if index > 0 {
-                cum_rigid += pad;
-                cum_rigid += 2.0 * config.notehead_rx;
-                let previous_key = snapshot.onsets[index - 1];
-                if snapshot.second_onsets.contains(&previous_key) {
-                    cum_rigid += 2.0 * config.notehead_rx;
-                }
-            }
-        }
         if let Some(&width) = snapshot.fermata_widths.get(&beat_key) {
             cum_width += fermata_left_overhang_sp(width, config);
         }
@@ -657,7 +596,7 @@ fn build_spacing_from_sequences(
             cum_rigid += constraint.rigid_floor;
         }
 
-        cum_minimum = cum_minimum.max(cum_rigid);
+        cum_minimum += cum_rigid - rigid_before_onset;
         mapping.push((onset, cum_width));
         rigid_widths.push(cum_rigid);
         minimum_widths.push(cum_minimum);
@@ -719,11 +658,17 @@ fn build_spacing_from_sequences(
         }
         cum_width += gap_advance;
         // The clef column is physical ink clearance and must survive system
-        // compression; only the surrounding rhythmic spring is elastic.
-        cum_rigid += clef_column.min(gap_advance);
-        cum_rigid += (clearance.accidental_ink_floor - clearance.accidental_floor)
-            .max(0.0)
-            .min(gap_advance);
+        // compression; only the surrounding rhythmic spring is elastic. The
+        // target's accidental column sits between the clef and its notehead, so
+        // it is fixed too: change-clef placement reads this rigid delta.
+        let clef_accidental_column = if clef_column > 0.0 {
+            clearance
+                .accidental_floor
+                .max(clearance.accidental_ink_floor)
+        } else {
+            0.0
+        };
+        cum_rigid += (clef_column + clef_accidental_column).min(gap_advance);
         if clearance.displaced_floor > 0.0
             && next_key.is_none_or(|key| !snapshot.accidental_extents.contains_key(&key))
         {
@@ -734,12 +679,18 @@ fn build_spacing_from_sequences(
         // After-grace ink and a following change clef occupy consecutive columns,
         // so compression must preserve their sum rather than their maximum.
         cum_rigid += (gap_rigid.max(grace_after_rigid + clef_column) - existing_gap_rigid).max(0.0);
+        // Accidental clearance is a stretchable gap floor; a change clef
+        // occupies a separate column after the preceding ink.
+        let ink_gap_floor = clearance
+            .accidental_floor
+            .max(clearance.accidental_ink_floor)
+            .max(clearance.grace_after_floor);
         extend_minimum_width(
             &mut cum_minimum,
             rigid_before_gap,
             cum_rigid,
             clearance.rhythmic_ink_floor,
-            gap_rigid,
+            gap_rigid.max(ink_gap_floor + clef_column),
         );
     }
 

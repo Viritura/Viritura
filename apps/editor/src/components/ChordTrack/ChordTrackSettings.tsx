@@ -24,7 +24,7 @@ interface ChordTrackSettingsProps {
   onPositionChange?: (position: "above" | "below") => void;
 }
 
-export function ChordTrackSettings({
+function ChordTrackSettings({
   panelId = "chord-settings-panel",
   grid,
   onGridChange,

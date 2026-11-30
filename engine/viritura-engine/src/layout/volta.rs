@@ -43,11 +43,22 @@ fn ending_label(ending: &Ending) -> String {
     )
 }
 
+fn following_rehearsal_measure(last: &MeasureLayout, score: &Score) -> Option<usize> {
+    let index = last.resolved.index + last.multimeasure_rest_count.unwrap_or(1) as usize;
+    score
+        .global
+        .measures
+        .get(index)?
+        .rehearsal_mark()
+        .map(|_| index)
+}
+
 /// Collision geometry from both fresh and retained chunks for one staff.
 #[derive(Default)]
 pub(crate) struct VoltaSkyline {
     shapes: Vec<ElementShape>,
     rest_counts: Vec<ElementShape>,
+    rehearsal_marks: Vec<ElementShape>,
 }
 
 impl VoltaSkyline {
@@ -61,7 +72,8 @@ impl VoltaSkyline {
     ) {
         for shape in &display.element_shapes[shape_range] {
             let is_rest_count = shape.element_id.ends_with("/mmrcount");
-            if !is_volta_obstacle(shape.kind) && !is_rest_count {
+            let is_rehearsal = shape.kind == ElementKind::RehearsalMark;
+            if !is_volta_obstacle(shape.kind) && !is_rest_count && !is_rehearsal {
                 continue;
             }
             let mut shape = shape.clone();
@@ -91,7 +103,9 @@ impl VoltaSkyline {
                 }
             }
             if shape.bbox(&[]).is_some_and(|bbox| bbox.y < staff_y) {
-                if is_rest_count {
+                if is_rehearsal {
+                    self.rehearsal_marks.push(shape);
+                } else if is_rest_count {
                     self.rest_counts.push(shape);
                 } else {
                     self.shapes.push(shape);
@@ -112,6 +126,30 @@ impl VoltaSkyline {
             ),
             DisplayList::skyline_top_in(&self.rest_counts, &[], x_min, x_max, staff_y, |_| true),
         )
+    }
+
+    fn ending_right_before_rehearsal(
+        &self,
+        measure: usize,
+        x_left: f64,
+        x_right: f64,
+        tip_y: Range<f64>,
+        clearance: f64,
+    ) -> f64 {
+        let rehearsal_id = element_id::rehearsal(measure);
+        let mut right = x_right;
+        for shape in &self.rehearsal_marks {
+            if shape.element_id != rehearsal_id {
+                continue;
+            }
+            if let Some(bbox) = shape.bbox(&[]) {
+                if bbox.y < tip_y.end && bbox.y + bbox.height > tip_y.start {
+                    // Clear the actual frame, including manual placement.
+                    right = right.min(bbox.x - clearance);
+                }
+            }
+        }
+        right.max(x_left)
     }
 }
 
@@ -136,8 +174,14 @@ pub(crate) fn render_volta_brackets(
         staff_y,
         config.sp,
         score,
-        |_, _, starts_here, ends_here| !chunked || (starts_here && ends_here),
-        |_, x_min, x_max, y_ref| skyline.top(x_min, x_max, y_ref),
+        |_, end, starts_here, ends_here| {
+            !chunked
+                || (starts_here
+                    && ends_here
+                    && (end + 1 < measure_layouts.len()
+                        || following_rehearsal_measure(&measure_layouts[end], score).is_none()))
+        },
+        &skyline,
     );
 }
 
@@ -159,8 +203,15 @@ pub(crate) fn render_volta_brackets_across_chunks(
         staff_y,
         sp,
         score,
-        |start, end, _, _| chunked_measures[start].0 != chunked_measures[end].0,
-        |_, x_min, x_max, y_ref| skyline.top(x_min, x_max, y_ref),
+        |start, end, _, ends_here| {
+            chunked_measures[start].0 != chunked_measures[end].0
+                || (ends_here
+                    && following_rehearsal_measure(chunked_measures[end].1, score).is_some()
+                    && chunked_measures
+                        .get(end + 1)
+                        .is_some_and(|next| next.0 != chunked_measures[end].0))
+        },
+        skyline,
     );
 }
 
@@ -179,8 +230,48 @@ pub(crate) fn ending_dependency_hash(score: &Score, context_hash: u64) -> u64 {
         if measure.repeat_end.is_some() {
             index.hash(&mut hasher);
         }
+        if let Some(mark) = measure.rehearsal_mark() {
+            index.hash(&mut hasher);
+            serde_json::to_string(mark)
+                .expect("rehearsal mark serializes")
+                .hash(&mut hasher);
+        }
     }
     hasher.finish()
+}
+
+struct VoltaSpan {
+    x_left: f64,
+    x_right: f64,
+    is_open: bool,
+    color: String,
+    label: String,
+    starts_here: bool,
+    local_bracket_y: f64,
+    measure_index: usize,
+    following_measure: Option<usize>,
+}
+
+impl VoltaSpan {
+    fn right(
+        &self,
+        skyline: &VoltaSkyline,
+        bracket_y: f64,
+        hook_length: f64,
+        line_width: f64,
+        sp: f64,
+    ) -> f64 {
+        self.following_measure.map_or(self.x_right, |measure| {
+            skyline.ending_right_before_rehearsal(
+                measure,
+                self.x_left,
+                self.x_right,
+                bracket_y - line_width * 0.5
+                    ..bracket_y + if self.is_open { 0.0 } else { hook_length } + line_width * 0.5,
+                0.5 * sp + line_width,
+            )
+        })
+    }
 }
 
 fn render_volta_brackets_filtered<M: Borrow<MeasureLayout>>(
@@ -190,7 +281,7 @@ fn render_volta_brackets_filtered<M: Borrow<MeasureLayout>>(
     sp: f64,
     score: &Score,
     should_render: impl Fn(usize, usize, bool, bool) -> bool,
-    skyline_top: impl Fn(&DisplayList, f64, f64, f64) -> (Option<f64>, Option<f64>),
+    skyline: &VoltaSkyline,
 ) {
     // Alternate-ending brackets are system furniture: draw once on the same
     // top-level staff that owns tempo and rehearsal marks.
@@ -210,17 +301,6 @@ fn render_volta_brackets_filtered<M: Borrow<MeasureLayout>>(
     let min_clearance = 1.0 * sp;
     // Closed endings without a repeat barline retain a full-space setback.
     let closed_end_gap = 1.0 * sp;
-
-    struct VoltaSpan {
-        x_left: f64,
-        x_right: f64,
-        is_open: bool,
-        color: String,
-        label: String,
-        starts_here: bool,
-        local_bracket_y: f64,
-        measure_index: usize,
-    }
 
     let mut spans: Vec<VoltaSpan> = Vec::new();
 
@@ -301,7 +381,7 @@ fn render_volta_brackets_filtered<M: Borrow<MeasureLayout>>(
             // Also clear articulations/fermatas/ornaments/tremolos already
             // registered on this staff (e.g. a staccato dot above a note)
             // — the manual note/stem scan above doesn't know their glyph extent.
-            let (sky_top, count_top) = skyline_top(dl, x_left, natural_x_right, staff_y);
+            let (sky_top, count_top) = skyline.top(x_left, natural_x_right, staff_y);
             if let Some(sky_top) = sky_top {
                 highest_y = highest_y.min(sky_top);
             }
@@ -326,7 +406,7 @@ fn render_volta_brackets_filtered<M: Borrow<MeasureLayout>>(
                         true,
                     );
                     if let (_, Some(top)) =
-                        skyline_top(dl, label_left, label_left + label_width, staff_y)
+                        skyline.top(label_left, label_left + label_width, staff_y)
                     {
                         local_bracket_y = local_bracket_y.min(top - min_clearance - label_depth);
                     }
@@ -342,6 +422,9 @@ fn render_volta_brackets_filtered<M: Borrow<MeasureLayout>>(
                 starts_here,
                 local_bracket_y,
                 measure_index,
+                following_measure: ends_here
+                    .then(|| following_rehearsal_measure(last_ml, score))
+                    .flatten(),
             });
         }
     }
@@ -357,6 +440,7 @@ fn render_volta_brackets_filtered<M: Borrow<MeasureLayout>>(
         let bracket_y = shared_bracket_y;
         let color = span.color.as_str();
         let cmd_start = dl.commands.len();
+        let x_right = span.right(skyline, bracket_y, hook_length, line_width, sp);
 
         if span.starts_here {
             dl.push(RenderCommand::DrawLine {
@@ -375,7 +459,7 @@ fn render_volta_brackets_filtered<M: Borrow<MeasureLayout>>(
             // a pinhole where two centerline-terminated strokes meet.
             x1: span.x_left - line_width * 0.5,
             y1: bracket_y,
-            x2: span.x_right + line_width * 0.5,
+            x2: x_right + line_width * 0.5,
             y2: bracket_y,
             width: line_width,
             color: color.into(),
@@ -384,9 +468,9 @@ fn render_volta_brackets_filtered<M: Borrow<MeasureLayout>>(
         // Right vertical hook (only for closed endings)
         if !span.is_open {
             dl.push(RenderCommand::DrawLine {
-                x1: span.x_right,
+                x1: x_right,
                 y1: bracket_y,
-                x2: span.x_right,
+                x2: x_right,
                 y2: bracket_y + hook_length,
                 width: line_width,
                 color: color.into(),
@@ -414,7 +498,7 @@ fn render_volta_brackets_filtered<M: Borrow<MeasureLayout>>(
         }
 
         // Bounding box for the volta bracket
-        let bbox_w = span.x_right - span.x_left;
+        let bbox_w = x_right - span.x_left;
         let bbox_top = bracket_y - line_width * 0.5;
         let bbox_h = hook_length.max(text_y_offset + text_size) + line_width;
         dl.push_element_bbox_with_shape(ElementBBox {

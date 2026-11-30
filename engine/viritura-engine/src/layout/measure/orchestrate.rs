@@ -10,7 +10,7 @@ use super::super::types::*;
 use super::beam_stems::normalize_beam_group_stem_directions;
 use super::cross_staff::*;
 use super::helpers::*;
-use super::prefix_width::{compute_max_prefix_width, prefix_layout, AlignedPrefix, PrefixContext};
+use super::prefix_width::*;
 use super::rest_conflicts::resolve_voice_rest_conflicts;
 use super::stem_direction::{contesting_voice_count, StemContext};
 use crate::model::*;
@@ -151,13 +151,36 @@ pub(crate) fn layout_measure(
     resolved_ottavas: &[ResolvedOttavaRange],
     common_shortest_beats: f64,
 ) -> MeasureLayout {
+    layout_measure_with_prefix(
+        rm,
+        sp,
+        start_x,
+        config,
+        forced_width,
+        resolved_ottavas,
+        common_shortest_beats,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)] // Measure context plus an independently measured system prefix.
+pub(crate) fn layout_measure_with_prefix(
+    rm: &ResolvedMeasure,
+    sp: f64,
+    start_x: f64,
+    config: &LayoutConfig,
+    forced_width: Option<f64>,
+    resolved_ottavas: &[ResolvedOttavaRange],
+    common_shortest_beats: f64,
+    forced_prefix: Option<AlignedPrefix>,
+) -> MeasureLayout {
     layout_measure_inner(
         rm,
         sp,
         start_x,
         config,
         forced_width,
-        None,
+        forced_prefix,
         resolved_ottavas,
         common_shortest_beats,
         None,
@@ -262,7 +285,7 @@ pub(crate) fn compute_system_spacing<R: AsRef<[ResolvedMeasure]>>(
         .enumerate()
         .map(|(si, &mi)| {
             let is_system_start = si == 0;
-            compute_max_prefix_width(
+            let mut prefix = compute_max_prefix_width(
                 all_resolved
                     .iter()
                     .enumerate()
@@ -271,7 +294,19 @@ pub(crate) fn compute_system_spacing<R: AsRef<[ResolvedMeasure]>>(
                 sp,
                 is_system_start,
                 config,
-            )
+            );
+            if is_system_start {
+                let continuation_padding = all_resolved
+                    .iter()
+                    .enumerate()
+                    .filter(|(pi, _)| part_shown(*pi))
+                    .map(|(_, resolved)| {
+                        system_start_continuation_padding(resolved.as_ref(), mi, sp, config)
+                    })
+                    .fold(0.0_f64, f64::max);
+                prefix.reserve_first_onset_padding(continuation_padding);
+            }
+            prefix
         })
         .collect();
 
@@ -473,6 +508,16 @@ pub(super) fn apply_multi_voice_horizontal_offsets(
     }
 }
 
+/// The sequence's sole event when it is a rest filling the whole measure.
+fn whole_bar_rest(seq: &Sequence, total_beats: f64) -> Option<&Event> {
+    match seq.content.as_slice() {
+        [only] => only
+            .as_event()
+            .filter(|event| event.is_rest() && event.duration.total_beats() >= total_beats - 1e-9),
+        _ => None,
+    }
+}
+
 /// Lay out a single voice (sequence) within a measure, producing a `VoiceLayout`.
 /// Handles full-measure rests, single-rest measures, and general sequence content;
 /// also positions grace notes and applies stem-direction optical correction.
@@ -546,36 +591,25 @@ pub(super) fn layout_voice_for_measure(
             sequence_staff: seq_staff,
             beat_position: 0.0,
         });
-    } else if rm.measure_repeat_covered
-        && seq.content.len() == 1
-        && seq.content[0].as_event().is_some_and(|event| {
-            event.is_rest() && event.duration.total_beats() >= total_beats - 1e-9
-        })
-    {
+    } else if rm.measure_repeat_covered && whole_bar_rest(seq, total_beats).is_some() {
         // Explicit whole-bar rest: the repeat sign is the sole visible content.
-    } else if seq.content.len() == 1
-        && seq.content[0].as_event().is_some_and(|event| {
-            event.is_rest() && event.duration.total_beats() >= total_beats - 1e-9
-        })
-    {
+    } else if let Some(event) = whole_bar_rest(seq, total_beats) {
         // Single rest filling the measure — center it like a fullMeasure rest
-        if let Some(event) = seq.content[0].as_event() {
-            events.push(EventLayout {
-                x: bar_rest_center_x,
-                event: event.clone(),
-                note_positions: vec![],
-                note_x_offsets: vec![],
-                shared_noteheads: vec![],
-                shared_rest: false,
-                display_pitches: vec![],
-                stem_up: true,
-                id: event_layout_id(event, rm.index, vi, events.len()),
-                grace_notes: Vec::new(),
-                num_voices,
-                sequence_staff: seq_staff,
-                beat_position: 0.0,
-            });
-        }
+        events.push(EventLayout {
+            x: bar_rest_center_x,
+            event: event.clone(),
+            note_positions: vec![],
+            note_x_offsets: vec![],
+            shared_noteheads: vec![],
+            shared_rest: false,
+            display_pitches: vec![],
+            stem_up: true,
+            id: event_layout_id(event, rm.index, vi, events.len()),
+            grace_notes: Vec::new(),
+            num_voices,
+            sequence_staff: seq_staff,
+            beat_position: 0.0,
+        });
     } else {
         let mut pending_grace: Vec<GraceNoteLayout> = Vec::new();
         let voice_ottavas: Vec<_> = resolved_ottavas
@@ -672,32 +706,10 @@ pub(super) fn layout_measure_inner(
 
     // For pickup bar 0, spacing should reflect only notated anacrusis duration.
     let total_beats = layout_total_beats(rm);
-    let mut clef_changes: Vec<(f64, Clef)> = Vec::new();
-    if let Some(clefs) = &rm.part.clefs {
-        for pc in clefs {
-            let beat = if let Some(ref pos) = pc.position {
-                pos.beats()
-            } else {
-                0.0
-            };
-            clef_changes.push((beat, pc.clef.clone()));
-        }
-    }
+    let mut clef_changes = rm.part.clef_changes();
     if clef_changes.is_empty() {
-        clef_changes.push((
-            0.0,
-            Clef {
-                sign: ClefSign::G,
-                staff_position: -2,
-                color: None,
-                glyph: None,
-                octave: None,
-                show_octave: None,
-                hide: None,
-            },
-        ));
+        clef_changes.push((0.0, Clef::treble()));
     }
-    clef_changes.sort_by(|a, b| a.0.total_cmp(&b.0));
 
     // The shared spacing map already carries the system-wide conditional clef
     // clearance. Keep the beat union here only to place glyphs on owning staves.

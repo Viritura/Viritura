@@ -7,7 +7,6 @@ vi.mock("@viritura/renderer", () => ({
   loadMusicFont: vi.fn(async () => undefined),
   isWasmReady: vi.fn(),
   GlyphAtlas: vi.fn(),
-  PageCache: vi.fn(),
 }));
 
 afterEach(() => vi.restoreAllMocks());
@@ -27,7 +26,6 @@ it.each([false, true])("reports bootstrap failures only while mounted (disposed=
     atlasFontSize: 64,
     backendRef: { current: null },
     glyphAtlasRef: { current: null },
-    pageCacheRef: { current: null },
     emitLayoutDebug: false,
     keepLayoutBackendAlive: false,
     setWasmReady: vi.fn(),

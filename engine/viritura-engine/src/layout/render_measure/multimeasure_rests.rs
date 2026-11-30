@@ -73,20 +73,11 @@ pub(crate) fn multimeasure_rest_prefix(
     let rm = &ml.resolved;
     let at_start = rm.index == 0 || ml.is_first_on_system;
     let defer_repeat = defers_repeat_start(rm, ml.is_first_on_system);
-    let leading_barline = BarlineKind::at_boundary(
-        !ml.is_first_on_system && rm.prev_has_repeat_end,
-        rm.global.repeat_start.is_some() && !defer_repeat,
-        if defer_repeat {
-            None
-        } else {
-            rm.prev_barline_type.as_ref()
-        },
-        if defer_repeat {
-            BarlineType::NoBarline
-        } else {
-            BarlineType::Regular
-        },
-    );
+    let leading_barline = if at_start {
+        BarlineKind::NoBarline
+    } else {
+        measure_start_barline_kind(rm)
+    };
     let barline_advance = if at_start {
         0.0
     } else {
@@ -360,14 +351,7 @@ fn render_multimeasure_rest_prefix(
     let needs_key_render = (is_key_change || at_start)
         && (ml.resolved.active_key.accidental_count() != 0 || key_cancel_count > 0);
     if needs_key_render {
-        let clef_sign = ml
-            .resolved
-            .part
-            .clefs
-            .as_ref()
-            .and_then(|c| c.first())
-            .map(|pc| &pc.clef.sign)
-            .unwrap_or(&ClefSign::G);
+        let clef_sign = ml.resolved.part.first_clef_sign_or_treble();
         let cancel_prev = if key_cancel_count > 0 {
             Some(cancel_from)
         } else {

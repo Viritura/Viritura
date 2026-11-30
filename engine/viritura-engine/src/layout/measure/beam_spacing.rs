@@ -3,7 +3,7 @@ use super::orchestrate::layout_voice_for_measure;
 use crate::layout::beams::{auto_beam_groups, collect_resolved_beamed_event_ids};
 use crate::layout::spacing::LogSpacing;
 use crate::layout::{grace::GraceSpacingContext, LayoutConfig};
-use crate::model::{Clef, ClefSign, ResolvedMeasure, SequenceContent};
+use crate::model::{ResolvedMeasure, SequenceContent};
 use std::collections::{HashMap, HashSet};
 
 fn content_has_beamable_event(content: &[SequenceContent]) -> bool {
@@ -50,21 +50,7 @@ pub(crate) fn auto_beamed_event_indices_for_spacing(
         suppressed_note_ids: None,
         config,
     };
-    let active_clef = measure
-        .part
-        .clefs
-        .as_ref()
-        .and_then(|clefs| clefs.first())
-        .map(|clef| clef.clef.clone())
-        .unwrap_or(Clef {
-            sign: ClefSign::G,
-            staff_position: -2,
-            color: None,
-            glyph: None,
-            octave: None,
-            show_octave: None,
-            hide: None,
-        });
+    let active_clef = measure.part.first_clef_or_treble();
     let clef_changes = [(0.0, active_clef)];
     let num_voices = measure.part.sequences.len();
     let contesting_voices = contesting_voice_count(&measure.part.sequences);

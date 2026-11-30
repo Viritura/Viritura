@@ -1,9 +1,8 @@
 /**
  * useNotePreview — React hook for auditory note feedback.
  *
- * Listens to selection changes and plays the selected note's pitch via
- * the Web Audio oscillator engine (NotePreviewEngine). Also exposes
- * `previewPitch` for immediate playback during note input.
+ * Listens to selection changes and plays the selected note through the
+ * active playback preview. Also exposes `previewPitch` for note input.
  */
 
 import { useEffect, useCallback, useRef } from "react";
@@ -35,8 +34,7 @@ interface NotePreviewResult {
  * 1. A note or event is selected by clicking
  * 2. A specific notehead is selected within a chord
  *
- * Uses the active sampler (SF2) from PlaybackContext when available,
- * falls back to oscillator engine otherwise.
+ * Uses the active playback preview, including its configured sampler.
  */
 export function useNotePreview(): NotePreviewResult {
   const selection = useSelection();

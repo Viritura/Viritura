@@ -683,6 +683,106 @@ fn test_volta_collapsed_rest_ending_stops_before_adjoining_ending() {
 }
 
 #[test]
+fn test_volta_pulls_back_before_rehearsal_frame_after_collapsed_rests() {
+    for open in [true, false] {
+        for offset in [[0.0, 0.0], [-0.5, 0.0], [0.0, 8.0]] {
+            let mut score = resting_volta_test_score();
+            score.global.measures[12].repeat_end = None;
+            score.global.measures[13].ending = None;
+            let ending = score.global.measures[1].ending.as_mut().unwrap();
+            ending.duration = 1;
+            ending.numbers = vec![2];
+            ending.open = Some(open);
+            score.global.measures[7].extensions = Some(
+                serde_json::from_value(serde_json::json!({"viritura": {
+                    "rehearsalMark": {"text": [{"text": "I"}], "manualOffset": offset}
+                }}))
+                .unwrap(),
+            );
+            for page_width in [None, Some(800.0)] {
+                let config = LayoutConfig {
+                    page_width,
+                    horizon_chunk_width: Some(300.0),
+                    multimeasure_rests: true,
+                    ..LayoutConfig::default()
+                };
+                let mut cache = crate::layout::cache::LayoutCache::new();
+                for (path, display) in [
+                    layout_with_mnx_scores(&score, &config, 0),
+                    layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache)),
+                    layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache)),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let rest = display
+                        .measure_bounds
+                        .iter()
+                        .find(|bound| bound.index == 1 && bound.staff_index == 0)
+                        .unwrap();
+                    assert!(
+                        display.element_bboxes.iter().any(|bbox| bbox.element_id
+                            == crate::layout::element_id::multimeasure_count(1)),
+                        "missing MMR: path={path}, page_width={page_width:?}"
+                    );
+                    let mark = display
+                        .element_bboxes
+                        .iter()
+                        .find(|bbox| bbox.element_id == crate::layout::element_id::rehearsal(7))
+                        .unwrap();
+                    let (right, top, bottom) = volta_commands(&display)
+                        .iter()
+                        .find_map(|command| match command {
+                            RenderCommand::DrawLine {
+                                x1,
+                                x2,
+                                y1,
+                                y2,
+                                width,
+                                ..
+                            } if x2 > x1 && (y1 - y2).abs() < 1e-9 => Some((
+                                x2 + width * 0.5,
+                                y1 - width * 0.5,
+                                y1 + width * 0.5 + if open { 0.0 } else { 1.2 * config.sp },
+                            )),
+                            _ => None,
+                        })
+                        .unwrap();
+                    if top < mark.bbox.y + mark.bbox.height && bottom > mark.bbox.y {
+                        assert!(
+                            mark.bbox.x - right >= 0.5 * config.sp - 0.01,
+                            "ending ink must stop 0.5sp before rehearsal ink: right={right}, mark={:?}",
+                            mark.bbox
+                        );
+                    } else {
+                        let expected = rest.x + rest.width - if open { 0.0 } else { config.sp }
+                            + 0.16 * config.sp;
+                        assert!((right - expected).abs() < 0.01);
+                    }
+                }
+                let mut edited = score.clone();
+                edited.global.measures[7].extensions = Some(
+                    serde_json::from_value(serde_json::json!({"viritura": {
+                        "rehearsalMark": {"text": [{"text": "Wide I"}]}
+                    }}))
+                    .unwrap(),
+                );
+                cache.set_pending_dirty_region(Some(
+                    crate::layout::cache::DirtyRegion::local_part_measures(7, 7, vec![true]),
+                ));
+                let warm = layout_with_mnx_scores_cached(&edited, &config, 0, Some(&mut cache));
+                let cold = layout_with_mnx_scores(&edited, &config, 0);
+                assert_eq!(
+                    serde_json::to_value(volta_commands(&warm)).unwrap(),
+                    serde_json::to_value(volta_commands(&cold)).unwrap(),
+                    "editing the following mark must update retained ending extenders"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn test_volta_leaves_one_space_above_multimeasure_rest_counts() {
     use crate::layout::cache::LayoutCache;
     for count in [7, 12] {
@@ -2195,7 +2295,7 @@ fn test_measure_repeat_hides_authored_bar_rest() {
 #[test]
 fn test_key_change_precedes_mid_system_repeat_start() {
     // Standard engraving practice: a start repeat that coincides with a key
-    // change follows the new signature, with no extra barline before the key.
+    // change follows the new signature, with a double barline before the key.
     // Transposing staves must agree on the repeat position.
     let notes = |octave: u32| {
         serde_json::json!({"sequences": [{"content": [{"duration": {"base": "whole"},
@@ -2261,12 +2361,23 @@ fn test_key_change_precedes_mid_system_repeat_start() {
                 repeat_xs.iter().all(|x| (x - repeat_xs[0]).abs() < 1e-6),
                 "repeat starts must align across transposing staves: {repeat_xs:?}"
             );
-            for command in &boundary {
-                let bbox = command.bbox().unwrap();
+            let double_strokes: Vec<_> = boundary
+                .iter()
+                .filter_map(|command| match command {
+                    RenderCommand::DrawLine { x1, .. } if *x1 < repeat_xs[0] => command.bbox(),
+                    _ => None,
+                })
+                .collect();
+            let expected_strokes = if staves == 2 { 6 } else { 2 };
+            assert_eq!(
+                double_strokes.len(),
+                expected_strokes,
+                "two strokes per staff and connected gap must precede the key"
+            );
+            for x in &repeat_xs {
                 assert!(
-                    bbox.x >= key_right + 0.5 * sp - 1e-6,
-                    "{barline}: no boundary ink may precede the key change (x={}, key right={key_right})",
-                    bbox.x
+                    *x >= key_right + 0.5 * sp - 1e-6,
+                    "{barline}: the repeat must follow the key change"
                 );
             }
             let boundary_x = display
@@ -2282,10 +2393,16 @@ fn test_key_change_precedes_mid_system_repeat_start() {
                 .map(|bbox| bbox.x)
                 .fold(f64::INFINITY, f64::min);
             assert!(
-                (key_left - boundary_x - 0.5 * sp).abs() < 1e-6,
-                "{barline}: the key must clear only the boundary anchor: gap={}sp",
+                (key_left - boundary_x - (0.2 + config.barline_width) * sp - 0.5 * sp).abs() < 1e-6,
+                "{barline}: the key must clear the double barline's right ink: gap={}sp",
                 (key_left - boundary_x) / sp
             );
+            for bbox in double_strokes {
+                assert!(
+                    bbox.x + bbox.width <= key_left - 0.5 * sp + 1e-6,
+                    "every double-barline stroke must clear the key signature"
+                );
+            }
         }
     }
 }
@@ -2403,7 +2520,7 @@ fn repeat_return_restores_key_meter_and_clef_before_the_repeat_mark() {
             {"type": "staff", "sources": [{"part": "p1"}]}
         ]}],
         "scores": [{"name": "Score", "layout": "L", "pages": [
-            {"systems": [{"measure": "m0"}, {"measure": "m1"}]}
+            {"systems": [{"measure": "m0"}]}
         ]}]
     }"#,
     )
@@ -2412,6 +2529,31 @@ fn repeat_return_restores_key_meter_and_clef_before_the_repeat_mark() {
     assert_eq!(
         resolved[1].repeat_key_restatement_from,
         Some(resolved[2].active_key.clone())
+    );
+    assert!(resolved[0].next_has_key_change_repeat);
+    assert_eq!(
+        crate::layout::render_barlines::measure_start_barline_kind(&resolved[1]),
+        crate::layout::render_barlines::BarlineKind::Double
+    );
+    let config = LayoutConfig::default();
+    let expected_trailing_reserve = crate::layout::render_barlines::barline_left_extent(
+        &crate::layout::render_barlines::BarlineKind::Double,
+        &config,
+        config.sp,
+    ) - crate::layout::render_barlines::barline_left_extent(
+        &crate::layout::render_barlines::BarlineKind::Regular,
+        &config,
+        config.sp,
+    );
+    assert!(
+        (crate::layout::render_barlines::trailing_barline_extra_width(
+            &resolved[0],
+            &config,
+            config.sp,
+        ) - expected_trailing_reserve)
+            .abs()
+            < 1e-9,
+        "the preceding measure must reserve the left ink of the restored-key double barline"
     );
     assert_eq!(
         resolved[1].displayed_time_signature(),
@@ -2432,6 +2574,19 @@ fn repeat_return_restores_key_meter_and_clef_before_the_repeat_mark() {
         layout_score(&score, 0, &LayoutConfig::default()),
         layout_with_mnx_scores(&score, &LayoutConfig::default(), 0),
     ] {
+        let double_strokes = display
+            .commands
+            .iter()
+            .zip(&display.element_ids)
+            .filter(|(command, id)| {
+                id.as_deref() == Some("m1/barline")
+                    && matches!(command, RenderCommand::DrawLine { .. })
+            })
+            .count();
+        assert_eq!(
+            double_strokes, 2,
+            "a restored key at a mid-system repeat needs a preceding double barline"
+        );
         let tagged_bounds = |fragment: &str| {
             display
                 .commands
@@ -2453,8 +2608,16 @@ fn repeat_return_restores_key_meter_and_clef_before_the_repeat_mark() {
             .iter()
             .map(|bbox| bbox.x + bbox.width)
             .fold(f64::NEG_INFINITY, f64::max);
-        let repeat_left = tagged_bounds("m1/barline")
+        let repeat_left = display
+            .commands
             .iter()
+            .enumerate()
+            .filter(|(index, command)| {
+                display.element_ids[*index].as_deref() == Some("m1/barline")
+                    && matches!(command, RenderCommand::DrawGlyph { codepoint, .. }
+                        if *codepoint == smufl::REPEAT_LEFT)
+            })
+            .filter_map(|(_, command)| command.bbox())
             .map(|bbox| bbox.x)
             .fold(f64::INFINITY, f64::min);
         assert!(key_right.is_finite(), "the restored key must be rendered");

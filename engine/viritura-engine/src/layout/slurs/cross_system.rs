@@ -6,7 +6,7 @@ use super::broken_segments::{
 };
 use super::continuation_dependents::resolve_cross_system_slur_dependents;
 use super::global_endpoints::{GlobalSlurEvent, SystemSlurBounds};
-use super::obstacle_shapes::{collect_indexed_seam_span_tie_obstacles, ShapeObstacleIndex};
+use super::obstacle_shapes::{collect_span_tie_obstacles, ShapeObstacleIndex};
 use super::participation::*;
 use super::participation_roles::compute_slur_direction;
 use super::render::*;
@@ -582,17 +582,16 @@ pub(super) fn emit_cross_system_slur(
 
     // ── Inner endpoint X ───────────────────────────────────────────────
     // The source (outgoing) half trails off toward the right margin (0.5sp
-    // inset). The target (incoming) half, however, must *not* sweep in from
-    // the system start across the clef/key signature — standard engraving
-    // practice draws the continuation from an imaginary hanger before the
-    // first event on the new system. A fixed reach alone can land directly on
+    // inset). The target half starts before the first event on the new system,
+    // but not across its repeated clef/key prefix. The shared left bound is
+    // the content edge after that prefix. A fixed reach alone can land on
     // an intervening tied continuation when the slur targets the next note,
     // making the slur appear to originate from that notehead.
     const CONTINUATION_REACH_SP: f64 = 3.0;
-    let src_end_x = (src_piece.bounds.right_x - 0.5 * sp).max(src_x + 2.0 * sp);
+    let src_end_x = src_piece.bounds.right_x - 0.5 * sp;
     let first_target_event_x = all_events[tgt_piece.first_event_idx].x;
     let tgt_start_x = (tgt_x - CONTINUATION_REACH_SP * sp)
-        .min(first_target_event_x - 0.5 * sp)
+        .min(first_target_event_x - 0.75 * sp)
         .max(tgt_piece.bounds.left_x + 0.5 * sp);
 
     // Standard engraving practice: broken slurs retain the phrase's contour.
@@ -676,7 +675,7 @@ pub(super) fn emit_cross_system_slur(
         // sweep the published tie bands across this span and give the endpoints
         // the same lane the in-system pass would have applied. Without this a
         // seam-spanning slur has no idea it encloses a tie.
-        let (src_tips, tgt_tips) = collect_indexed_seam_span_tie_obstacles(
+        let (src_tips, tgt_tips) = collect_span_tie_obstacles(
             dl,
             shape_index,
             &mut obstacles,
@@ -695,6 +694,7 @@ pub(super) fn emit_cross_system_slur(
         let default_shoulder = default_shoulder_for_chord(chord_len, sp, config);
         let cp_indent = default_cp_indent_for_chord(chord_len, sp, config);
         let (mut shoulder, mut apex_shift) = (default_shoulder, 0.0);
+        let mut handles = None;
         if shape.is_none() {
             let collision = compute_shoulder_and_apex(
                 src_x_e,
@@ -716,7 +716,7 @@ pub(super) fn emit_cross_system_slur(
             apex_shift = collision.apex_shift_frac;
             stitched_y1 = collision.y1;
             stitched_y2 = collision.y2;
-            let selected = select_slur_candidate(&SlurShapeInput {
+            let shape_input = SlurShapeInput {
                 x1: src_x_e,
                 y1: stitched_y1,
                 x2: tgt_x_e,
@@ -733,9 +733,18 @@ pub(super) fn emit_cross_system_slur(
                 source_event_id: &src.event_id,
                 target_event_id: &tgt.event_id,
                 has_manual_shape: false,
-            });
+            };
+            let selected = select_slur_candidate(&shape_input);
             shoulder = selected.candidate.shoulder;
             apex_shift = selected.candidate.apex_shift;
+            handles = super::tie_clearance::tie_shape_handles(
+                &shape_input,
+                shoulder,
+                apex_shift,
+                thickness,
+                endpoint_thickness,
+                None,
+            );
         }
         let (cmd, spine) = compute_slur_bezier(
             src_x_e,
@@ -749,7 +758,7 @@ pub(super) fn emit_cross_system_slur(
             thickness,
             endpoint_thickness,
             line_style,
-            None,
+            handles,
         );
         publish_cross_system_segment(
             dl,

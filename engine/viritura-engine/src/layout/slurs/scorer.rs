@@ -74,27 +74,24 @@ pub(super) struct ScoredSlurCandidate {
 }
 
 fn candidate_spine(input: &SlurShapeInput<'_>, candidate: SlurCandidate) -> [(f64, f64); 4] {
-    let dx = input.x2 - input.x1;
-    let dy = input.y2 - input.y1;
-    let chord_len = dx.hypot(dy).max(0.01);
-    let ux = dx / chord_len;
-    let uy = dy / chord_len;
-    let px = -uy * input.curve_dir;
-    let py = ux * input.curve_dir;
-    let max_shift = (0.5 - input.cp_indent - 0.02).max(0.0);
-    let shift = candidate.apex_shift.clamp(-max_shift, max_shift);
-    let f1 = input.cp_indent + shift;
-    let f2 = 1.0 - input.cp_indent + shift;
+    let (_, (cx1, cy1, cx2, cy2)) = super::render::compute_slur_bezier(
+        input.x1,
+        input.y1,
+        input.x2,
+        input.y2,
+        input.curve_dir,
+        candidate.shoulder,
+        input.cp_indent,
+        candidate.apex_shift,
+        0.001,
+        0.001,
+        0,
+        None,
+    );
     [
         (input.x1, input.y1),
-        (
-            input.x1 + ux * chord_len * f1 + px * candidate.shoulder,
-            input.y1 + uy * chord_len * f1 + py * candidate.shoulder,
-        ),
-        (
-            input.x1 + ux * chord_len * f2 + px * candidate.shoulder,
-            input.y1 + uy * chord_len * f2 + py * candidate.shoulder,
-        ),
+        (cx1, cy1),
+        (cx2, cy2),
         (input.x2, input.y2),
     ]
 }

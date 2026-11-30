@@ -4,7 +4,6 @@ import { parseChordSymbolText, pitchToMidi } from "@viritura/core";
 import type { Score } from "@viritura/core";
 import { resolveEventFromSubElement, getNoteEventAtLocation, extractNoteIndex } from "../../score/ElementPath";
 import { parseElementType } from "../../score/elementTypes";
-import { midiToFrequency } from "../../hooks/NotePreviewEngine";
 import { resetSelectionStore, useSelectionStore } from "../../store/selectionStore";
 import { useNotePreview } from "../useNotePreview";
 
@@ -24,7 +23,7 @@ vi.mock("@viritura/playback", () => ({
 
 /**
  * Tests for the note preview resolution logic:
- * element ID → event location → note pitch → MIDI → frequency.
+ * element ID → event location → note pitch → MIDI.
  *
  * This validates the full pipeline that useNotePreview uses
  * to determine what sound to play when a note is clicked.
@@ -214,37 +213,6 @@ describe("Note preview resolution pipeline", () => {
         pitchToMidi({ step: "G", octave: 4 }),
       ];
       expect(midiNotes).toEqual([60, 64, 67]);
-    });
-  });
-
-  describe("full pipeline: element ID → frequency", () => {
-    it("clicking single note → correct frequency", () => {
-      const loc = resolveEventFromSubElement("p0/m0/s0/ev1", score);
-      const event = getNoteEventAtLocation(score, loc!);
-      const midi = pitchToMidi(event!.notes![0]!.pitch);
-      const freq = midiToFrequency(midi);
-      expect(midi).toBe(60);
-      expect(freq).toBeCloseTo(261.63, 1);
-    });
-
-    it("clicking notehead in chord → correct single frequency", () => {
-      const elementId = "p0/m0/s0/ev2/n1"; // E4
-      const noteIdx = extractNoteIndex(elementId);
-      const loc = resolveEventFromSubElement(elementId, score);
-      const event = getNoteEventAtLocation(score, loc!);
-      const midi = pitchToMidi(event!.notes![noteIdx!]!.pitch);
-      const freq = midiToFrequency(midi);
-      expect(midi).toBe(64); // E4
-      expect(freq).toBeCloseTo(329.63, 1);
-    });
-
-    it("clicking chord → all frequencies", () => {
-      const loc = resolveEventFromSubElement("p0/m0/s0/ev2", score);
-      const event = getNoteEventAtLocation(score, loc!);
-      const freqs = event!.notes!.map((n) => midiToFrequency(pitchToMidi(n.pitch)));
-      expect(freqs[0]).toBeCloseTo(261.63, 1); // C4
-      expect(freqs[1]).toBeCloseTo(329.63, 1); // E4
-      expect(freqs[2]).toBeCloseTo(392.0, 1); // G4
     });
   });
 });

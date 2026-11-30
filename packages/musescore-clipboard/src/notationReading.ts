@@ -4,7 +4,7 @@ import { MuseScoreConversionError, unsupported } from "./errors";
 import { tuple, type Fraction } from "./fractions";
 import type { ReadPolicy } from "./readPolicy";
 import type { MuseScoreClipboardDynamic } from "./types";
-import { children, requiredText } from "./xml";
+import { children, rejectTextChildren, requiredText } from "./xml";
 
 const STYLE_PROPERTIES = new Set([
   "color",
@@ -128,11 +128,7 @@ export function validateContainer(element: Element, attributes: readonly string[
       );
     }
   }
-  for (const node of Array.from(element.childNodes)) {
-    if ((node.nodeType === 3 || node.nodeType === 4) && node.textContent?.trim()) {
-      throw new MuseScoreConversionError("invalid-structure", `unexpected ${element.tagName} text`, path);
-    }
-  }
+  rejectTextChildren(element, path);
 }
 
 function validateTextContent(element: Element, path: string): void {

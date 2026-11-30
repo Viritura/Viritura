@@ -132,8 +132,8 @@ pub(crate) struct TupletGroup {
     pub(crate) display_number: u32,
     /// The outer multiple (e.g. 2 for a 3:2 tuplet), used when show_number=Both
     pub(crate) outer_number: u32,
-    /// Whether to show the bracket (resolved from MNX `bracket`)
-    pub(crate) show_bracket: bool,
+    /// MNX bracket intent; Auto is resolved against the rendered primary beams.
+    pub(crate) bracket: TupletBracket,
     /// What number(s) to display (resolved from MNX `showNumber`)
     pub(crate) show_number: TupletShowNumber,
     /// Vertical placement override (MNX `placement`, above/below/auto) —
@@ -213,6 +213,31 @@ pub(crate) struct GraceNoteLayout {
     pub(crate) id: Option<String>,
     /// Optional rendering color from the parent Grace container (MNX `color`).
     pub(crate) color: Option<String>,
+}
+
+/// Highest (smallest) and lowest (largest) staff positions of a chord, as
+/// `(top, bottom)`. An empty chord yields `(INFINITY, NEG_INFINITY)`, which
+/// callers use as the "no noteheads" sentinel.
+pub(crate) fn staff_position_span(note_positions: &[f64]) -> (f64, f64) {
+    note_positions
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(top, bottom), &pos| {
+            (top.min(pos), bottom.max(pos))
+        })
+}
+
+impl EventLayout {
+    /// See [`staff_position_span`].
+    pub(crate) fn staff_position_span(&self) -> (f64, f64) {
+        staff_position_span(&self.note_positions)
+    }
+}
+
+impl GraceNoteLayout {
+    /// See [`staff_position_span`].
+    pub(crate) fn staff_position_span(&self) -> (f64, f64) {
+        staff_position_span(&self.note_positions)
+    }
 }
 
 impl VoiceLayout {

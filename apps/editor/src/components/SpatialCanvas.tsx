@@ -500,11 +500,8 @@ interface PartDotProps {
 function PartDot({ part, position, isDragging, isHovered, isGroupParent, toScreen }: PartDotProps) {
   if (!position) return null;
   const { sx, sy } = toScreen(position.x, position.y);
-  // Constant outer size = drag size; CSS transform inside
-  // Sphere scales it down at rest and lifts smoothly.
   const rMax = 17;
-  const lift = isDragging ? 1 : isHovered ? 0.5 : 0;
-  const r = rMax * (0.78 + lift * 0.22); // visual radius for hit ring
+  const r = sphereRingRadius(rMax, isDragging, isHovered);
   return (
     <g style={G_GRAB_STYLE}>
       {isGroupParent && (
@@ -519,25 +516,7 @@ function PartDot({ part, position, isDragging, isHovered, isGroupParent, toScree
           opacity={0.5}
         />
       )}
-      <foreignObject
-        x={sx - rMax * 2}
-        y={sy - rMax * 2}
-        width={rMax * 4}
-        height={rMax * 4}
-        style={FOREIGN_OBJECT_STYLE}
-      >
-        <div style={sphereWrapStyle(rMax)}>
-          <Sphere color={part.color} size={rMax * 2} lift={lift} />
-        </div>
-      </foreignObject>
-      <circle
-        cx={sx}
-        cy={sy}
-        r={r}
-        fill="transparent"
-        stroke={isDragging ? "#fff" : isHovered ? "rgba(255,255,255,0.6)" : "none"}
-        strokeWidth={isDragging ? 2 : 1}
-      />
+      <SphereNode sx={sx} sy={sy} rMax={rMax} color={part.color} isDragging={isDragging} isHovered={isHovered} />
       <text
         x={sx}
         y={sy - r - 5}
@@ -565,29 +544,10 @@ interface ChildNodeDotProps {
 function ChildNodeDot({ childNode: cn, color, isDragging, isHovered, toScreen }: ChildNodeDotProps) {
   const { sx, sy } = toScreen(cn.position.x, cn.position.y);
   const rMax = 12;
-  const lift = isDragging ? 1 : isHovered ? 0.5 : 0;
-  const r = rMax * (0.78 + lift * 0.22);
+  const r = sphereRingRadius(rMax, isDragging, isHovered);
   return (
     <g style={G_GRAB_STYLE}>
-      <foreignObject
-        x={sx - rMax * 2}
-        y={sy - rMax * 2}
-        width={rMax * 4}
-        height={rMax * 4}
-        style={FOREIGN_OBJECT_STYLE}
-      >
-        <div style={sphereWrapStyle(rMax, true)}>
-          <Sphere color={color} size={rMax * 2} lift={lift} />
-        </div>
-      </foreignObject>
-      <circle
-        cx={sx}
-        cy={sy}
-        r={r}
-        fill="transparent"
-        stroke={isDragging ? "#fff" : isHovered ? "rgba(255,255,255,0.6)" : "none"}
-        strokeWidth={isDragging ? 2 : 1}
-      />
+      <SphereNode sx={sx} sy={sy} rMax={rMax} color={color} isDragging={isDragging} isHovered={isHovered} translucent />
       <text
         x={sx}
         y={sy - r - 3}
@@ -613,10 +573,44 @@ interface ListenerDotProps {
 function ListenerDot({ listener, isDragging, toScreen }: ListenerDotProps) {
   const { sx, sy } = toScreen(listener.x, listener.y);
   const rMax = 18;
-  const lift = isDragging ? 1 : 0;
-  const r = rMax * (0.78 + lift * 0.22);
+  const r = sphereRingRadius(rMax, isDragging, false);
   return (
     <g style={G_GRAB_STYLE}>
+      <SphereNode sx={sx} sy={sy} rMax={rMax} color="var(--accent)" isDragging={isDragging} isHovered={false} />
+      <text x={sx} y={sy + r + 18} textAnchor="middle" fill="var(--text-muted)" fontSize={13}>
+        Listener
+      </text>
+    </g>
+  );
+}
+
+function sphereLift(isDragging: boolean, isHovered: boolean): number {
+  return isDragging ? 1 : isHovered ? 0.5 : 0;
+}
+
+/** Visual radius of the lifted sphere, used for the highlight ring and label offsets. */
+function sphereRingRadius(rMax: number, isDragging: boolean, isHovered: boolean): number {
+  return rMax * (0.78 + sphereLift(isDragging, isHovered) * 0.22);
+}
+
+interface SphereNodeProps {
+  sx: number;
+  sy: number;
+  rMax: number;
+  color: string;
+  isDragging: boolean;
+  isHovered: boolean;
+  translucent?: boolean;
+}
+
+/**
+ * Sphere plus its drag/hover highlight ring. The foreignObject keeps a constant outer size
+ * (the drag size); the CSS transform inside `Sphere` scales it down at rest and lifts smoothly.
+ */
+function SphereNode({ sx, sy, rMax, color, isDragging, isHovered, translucent = false }: SphereNodeProps) {
+  const lift = sphereLift(isDragging, isHovered);
+  return (
+    <>
       <foreignObject
         x={sx - rMax * 2}
         y={sy - rMax * 2}
@@ -624,15 +618,19 @@ function ListenerDot({ listener, isDragging, toScreen }: ListenerDotProps) {
         height={rMax * 4}
         style={FOREIGN_OBJECT_STYLE}
       >
-        <div style={sphereWrapStyle(rMax)}>
-          <Sphere color="var(--accent)" size={rMax * 2} lift={lift} />
+        <div style={sphereWrapStyle(rMax, translucent)}>
+          <Sphere color={color} size={rMax * 2} lift={lift} />
         </div>
       </foreignObject>
-      <circle cx={sx} cy={sy} r={r} fill="transparent" stroke={isDragging ? "#fff" : "none"} strokeWidth={2} />
-      <text x={sx} y={sy + r + 18} textAnchor="middle" fill="var(--text-muted)" fontSize={13}>
-        Listener
-      </text>
-    </g>
+      <circle
+        cx={sx}
+        cy={sy}
+        r={sphereRingRadius(rMax, isDragging, isHovered)}
+        fill="transparent"
+        stroke={isDragging ? "#fff" : isHovered ? "rgba(255,255,255,0.6)" : "none"}
+        strokeWidth={isDragging ? 2 : 1}
+      />
+    </>
   );
 }
 

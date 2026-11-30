@@ -132,9 +132,11 @@ or page start. These automatic marks affect only the display and do not change
 the notes. When no accidental key is selected, note input inherits the
 alteration already in force for that pitch in the current measure.
 
-At repeat boundaries, clef, key, and time signatures are placed so they follow
-the repeat marks when they apply to the following music. A signature changed in
-a first ending is shown in brackets at the start of the second ending when it
+At repeat boundaries, clef, key, and time signatures follow an end-repeat mark
+when they apply to the following music, but precede a start-repeat mark.
+A mid-system key change before a start-repeat mark is preceded by a double
+barline, unless an end-repeat mark is already present. A signature changed in a
+first ending is shown in brackets at the start of the second ending when it
 continues there.
 
 ## Ties, slurs, and grace notes

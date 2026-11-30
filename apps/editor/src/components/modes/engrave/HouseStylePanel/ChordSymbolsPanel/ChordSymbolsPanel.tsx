@@ -8,6 +8,7 @@ import {
   chordSymbolSettings,
   compactChordSymbolStyle,
 } from "./chordSymbolStyleModel";
+import { SpecimenChoiceGrid, type SpecimenChoice } from "../SpecimenChoiceGrid";
 import styles from "./ChordSymbolsPanel.module.css";
 
 const GLYPH = {
@@ -19,11 +20,7 @@ const GLYPH = {
   minor: "\uE874",
 } as const;
 
-interface Choice<T extends string> {
-  value: T;
-  label: string;
-  preview: ReactNode;
-}
+type Choice<T extends string> = SpecimenChoice<T>;
 
 function Glyph({ children }: { children: ReactNode }) {
   return <span className={styles.bravura}>{children}</span>;
@@ -47,24 +44,15 @@ function ChoiceGrid<T extends string>({
   return (
     <div className={styles.choiceSection}>
       <span className={styles.choiceLabel}>{label}</span>
-      <div className={styles.choiceGrid} role="radiogroup" aria-label={label}>
-        {choices.map((choice) => (
-          <PaletteButton
-            key={choice.value}
-            shape="vertical"
-            selectionMode="radio"
-            active={value === choice.value}
-            title={choice.label}
-            onClick={() => onChange(choice.value)}
-            className={styles.choiceButton}
-          >
-            <span className={styles.choiceContent}>
-              <span className={styles.choiceSpecimen}>{choice.preview}</span>
-              <span className={styles.choiceButtonLabel}>{choice.label}</span>
-            </span>
-          </PaletteButton>
-        ))}
-      </div>
+      <SpecimenChoiceGrid
+        aria-label={label}
+        value={value}
+        choices={choices}
+        onChange={onChange}
+        className={styles.choiceGrid}
+        specimenClassName={styles.choiceSpecimen}
+        labelClassName={styles.choiceButtonLabel}
+      />
     </div>
   );
 }

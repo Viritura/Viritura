@@ -1,7 +1,6 @@
 import { useCallback, useRef, useState } from "react";
-import { DEMO_VIDEO_SOURCES, VIDEO_FILE_ACCEPT, useVideoSyncActions, useVideoSyncState } from "@viritura/video-sync";
+import { DemoClipButtons, VIDEO_FILE_ACCEPT, useVideoFileInput, useVideoSyncState } from "@viritura/video-sync";
 import {
-  Button,
   Dialog,
   DialogActions,
   DialogBody,
@@ -21,7 +20,6 @@ export interface PictureSetupDialogProps {
 
 export function PictureSetupDialog({ open, onClose }: PictureSetupDialogProps) {
   const state = useVideoSyncState();
-  const actions = useVideoSyncActions();
   const [timingEditing, setTimingEditing] = useState(false);
   const [timingEditorKey, setTimingEditorKey] = useState(0);
   const videoSectionRef = useRef<HTMLElement | null>(null);
@@ -30,14 +28,7 @@ export function PictureSetupDialog({ open, onClose }: PictureSetupDialogProps) {
     onClose();
   }, [onClose]);
 
-  const handleFile = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.currentTarget.files?.[0];
-      event.currentTarget.value = "";
-      if (file) void actions.attachFile(file);
-    },
-    [actions],
-  );
+  const handleFile = useVideoFileInput();
 
   const hasClip = state.mediaName !== null;
 
@@ -72,17 +63,7 @@ export function PictureSetupDialog({ open, onClose }: PictureSetupDialogProps) {
               <FormInput type="file" accept={VIDEO_FILE_ACCEPT} className={styles.fileInput} onChange={handleFile} />
               <span>{hasClip ? "Relink" : "Choose video"}</span>
             </label>
-            {!hasClip &&
-              DEMO_VIDEO_SOURCES.map((source) => (
-                <Button
-                  key={source.id}
-                  variant="ghost"
-                  size="sm"
-                  label="Try demo clip"
-                  tooltip={`${source.title} — ${source.description}`}
-                  onClick={() => void actions.attachDemo(source)}
-                />
-              ))}
+            {!hasClip && <DemoClipButtons />}
           </div>
           {state.errorMessage && (
             <p className={styles.error} role="alert">

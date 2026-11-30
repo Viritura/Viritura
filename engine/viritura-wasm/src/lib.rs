@@ -715,10 +715,13 @@ mod grouping_display_patch_tests {
             "the incremental display list must contain the updated grouping annotation"
         );
 
-        let cache_stats = engine.cache_stats();
+        let width_span = engine.cache.last_width_span();
+        let full_width_span = engine.cache.last_width_full_span();
         assert!(
-            cache_stats[0] > 0,
-            "unaffected measures must continue using the retained layout cache"
+            engine.cache.last_mmr_plan_reused()
+                && full_width_span > 0
+                && width_span < full_width_span,
+            "unaffected measures must retain their width budget (recomputed {width_span}/{full_width_span})"
         );
     }
 }
@@ -1058,6 +1061,71 @@ fn record_page_fit(display_list: &mut DisplayList, config: &LayoutConfig) {
     display_list.page_overflows = viritura_engine::layout::page_overflows(display_list, config);
 }
 
+/// Parse MNX JSON into a reconciled score ready for layout.
+fn parse_reconciled_score(mnx_json: &str) -> Result<Score, JsValue> {
+    let mut score =
+        parse_mnx(mnx_json).map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
+    reconcile_score(&mut score);
+    Ok(score)
+}
+
+/// Serialize a display list for the JSON bindings.
+fn display_list_json(display_list: &DisplayList) -> Result<String, JsValue> {
+    serde_json::to_string(display_list)
+        .map_err(|e| JsValue::from_str(&format!("Serialization error: {}", e)))
+}
+
+/// Pack a display list for the binary (`Float32Array`) bindings.
+fn display_list_binary(display_list: &DisplayList) -> js_sys::Float32Array {
+    js_sys::Float32Array::from(display_list.to_binary().as_slice())
+}
+
+/// Stateless layout shared by the JSON and binary exports: parse, reconcile,
+/// lay out with `layout`, and record page overflow. Nothing is cached.
+fn layout_mnx_json(
+    mnx_json: &str,
+    spatium: f64,
+    page_width: f64,
+    page_setup_json: Option<&str>,
+    layout: impl FnOnce(&Score, &LayoutConfig) -> DisplayList,
+) -> Result<DisplayList, JsValue> {
+    let score = parse_reconciled_score(mnx_json)?;
+    let config = build_config(spatium, page_width, page_setup_json);
+    let mut display_list = layout(&score, &config);
+    record_page_fit(&mut display_list, &config);
+    Ok(display_list)
+}
+
+/// Uncached full-score export: the first MNX score definition when present,
+/// otherwise every part stacked. Unlike the retained-score paths there is no
+/// single-part branch.
+fn layout_full_score_export(score: &Score, config: &LayoutConfig) -> DisplayList {
+    if !score.scores.is_empty() {
+        layout_with_mnx_scores(score, config, 0)
+    } else {
+        layout_full_score(score, config)
+    }
+}
+
+/// Lay out a retained score through the measure cache: the selected MNX score
+/// definition when present, else the sole part, else every part stacked.
+fn layout_retained_score(
+    score: &Score,
+    config: &LayoutConfig,
+    score_index: Option<usize>,
+    cache: &mut LayoutCache,
+) -> DisplayList {
+    let mut display_list = if !score.scores.is_empty() {
+        layout_with_mnx_scores_cached(score, config, score_index.unwrap_or(0), Some(cache))
+    } else if score.parts.len() == 1 {
+        layout_score_cached(score, 0, config, Some(cache))
+    } else {
+        layout_full_score_cached(score, config, Some(cache))
+    };
+    record_page_fit(&mut display_list, config);
+    display_list
+}
+
 /// Layout a score from MNX JSON and return a DisplayList as JSON.
 #[wasm_bindgen]
 pub fn compute_layout(
@@ -1067,17 +1135,14 @@ pub fn compute_layout(
     page_width: f64,
     page_setup_json: Option<String>,
 ) -> Result<String, JsValue> {
-    let mut score =
-        parse_mnx(mnx_json).map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
-    reconcile_score(&mut score);
-
-    let config = build_config(spatium, page_width, page_setup_json.as_deref());
-
-    let mut display_list = layout_score(&score, part_index, &config);
-    record_page_fit(&mut display_list, &config);
-
-    serde_json::to_string(&display_list)
-        .map_err(|e| JsValue::from_str(&format!("Serialization error: {}", e)))
+    let display_list = layout_mnx_json(
+        mnx_json,
+        spatium,
+        page_width,
+        page_setup_json.as_deref(),
+        |score, config| layout_score(score, part_index, config),
+    )?;
+    display_list_json(&display_list)
 }
 
 /// Layout a score from MNX JSON and return a binary display list as Float32Array.
@@ -1089,17 +1154,14 @@ pub fn compute_layout_binary(
     page_width: f64,
     page_setup_json: Option<String>,
 ) -> Result<js_sys::Float32Array, JsValue> {
-    let mut score =
-        parse_mnx(mnx_json).map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
-    reconcile_score(&mut score);
-
-    let config = build_config(spatium, page_width, page_setup_json.as_deref());
-
-    let mut display_list = layout_score(&score, part_index, &config);
-    record_page_fit(&mut display_list, &config);
-    let binary = display_list.to_binary();
-
-    Ok(js_sys::Float32Array::from(binary.as_slice()))
+    let display_list = layout_mnx_json(
+        mnx_json,
+        spatium,
+        page_width,
+        page_setup_json.as_deref(),
+        |score, config| layout_score(score, part_index, config),
+    )?;
+    Ok(display_list_binary(&display_list))
 }
 
 /// Parse an MNX JSON string and return score metadata as JSON.
@@ -1151,21 +1213,14 @@ pub fn compute_full_score_layout(
     page_width: f64,
     page_setup_json: Option<String>,
 ) -> Result<String, JsValue> {
-    let mut score =
-        parse_mnx(mnx_json).map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
-    reconcile_score(&mut score);
-
-    let config = build_config(spatium, page_width, page_setup_json.as_deref());
-
-    let mut display_list = if !score.scores.is_empty() {
-        layout_with_mnx_scores(&score, &config, 0)
-    } else {
-        layout_full_score(&score, &config)
-    };
-    record_page_fit(&mut display_list, &config);
-
-    serde_json::to_string(&display_list)
-        .map_err(|e| JsValue::from_str(&format!("Serialization error: {}", e)))
+    let display_list = layout_mnx_json(
+        mnx_json,
+        spatium,
+        page_width,
+        page_setup_json.as_deref(),
+        layout_full_score_export,
+    )?;
+    display_list_json(&display_list)
 }
 
 /// Layout a score using a specific MNX score definition index.
@@ -1177,17 +1232,14 @@ pub fn compute_mnx_score_layout(
     score_index: usize,
     page_setup_json: Option<String>,
 ) -> Result<String, JsValue> {
-    let mut score =
-        parse_mnx(mnx_json).map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
-    reconcile_score(&mut score);
-
-    let config = build_config(spatium, page_width, page_setup_json.as_deref());
-
-    let mut display_list = layout_with_mnx_scores(&score, &config, score_index);
-    record_page_fit(&mut display_list, &config);
-
-    serde_json::to_string(&display_list)
-        .map_err(|e| JsValue::from_str(&format!("Serialization error: {}", e)))
+    let display_list = layout_mnx_json(
+        mnx_json,
+        spatium,
+        page_width,
+        page_setup_json.as_deref(),
+        |score, config| layout_with_mnx_scores(score, config, score_index),
+    )?;
+    display_list_json(&display_list)
 }
 
 /// Layout all parts of a score and return a binary display list as Float32Array.
@@ -1198,21 +1250,14 @@ pub fn compute_full_score_layout_binary(
     page_width: f64,
     page_setup_json: Option<String>,
 ) -> Result<js_sys::Float32Array, JsValue> {
-    let mut score =
-        parse_mnx(mnx_json).map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
-    reconcile_score(&mut score);
-
-    let config = build_config(spatium, page_width, page_setup_json.as_deref());
-
-    let mut display_list = if !score.scores.is_empty() {
-        layout_with_mnx_scores(&score, &config, 0)
-    } else {
-        layout_full_score(&score, &config)
-    };
-    record_page_fit(&mut display_list, &config);
-    let binary = display_list.to_binary();
-
-    Ok(js_sys::Float32Array::from(binary.as_slice()))
+    let display_list = layout_mnx_json(
+        mnx_json,
+        spatium,
+        page_width,
+        page_setup_json.as_deref(),
+        layout_full_score_export,
+    )?;
+    Ok(display_list_binary(&display_list))
 }
 
 /// Layout a score using a specific MNX score definition and return a binary display list.
@@ -1224,17 +1269,14 @@ pub fn compute_mnx_score_layout_binary(
     score_index: usize,
     page_setup_json: Option<String>,
 ) -> Result<js_sys::Float32Array, JsValue> {
-    let mut score =
-        parse_mnx(mnx_json).map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
-    reconcile_score(&mut score);
-
-    let config = build_config(spatium, page_width, page_setup_json.as_deref());
-
-    let mut display_list = layout_with_mnx_scores(&score, &config, score_index);
-    record_page_fit(&mut display_list, &config);
-    let binary = display_list.to_binary();
-
-    Ok(js_sys::Float32Array::from(binary.as_slice()))
+    let display_list = layout_mnx_json(
+        mnx_json,
+        spatium,
+        page_width,
+        page_setup_json.as_deref(),
+        |score, config| layout_with_mnx_scores(score, config, score_index),
+    )?;
+    Ok(display_list_binary(&display_list))
 }
 
 /// Convert a DisplayList (JSON) to per-page SVG strings using font data for glyph outlines.
@@ -1492,20 +1534,7 @@ impl LayoutEngine {
 
         let config = build_config(spatium, page_width, page_setup_json.as_deref());
 
-        let mut display_list = if !score.scores.is_empty() {
-            layout_with_mnx_scores_cached(
-                score,
-                &config,
-                score_index.unwrap_or(0),
-                Some(&mut self.cache),
-            )
-        } else if score.parts.len() == 1 {
-            layout_score_cached(score, 0, &config, Some(&mut self.cache))
-        } else {
-            layout_full_score_cached(score, &config, Some(&mut self.cache))
-        };
-
-        record_page_fit(&mut display_list, &config);
+        let display_list = layout_retained_score(score, &config, score_index, &mut self.cache);
 
         if timing {
             let now = js_sys::Date::now();
@@ -1609,9 +1638,7 @@ impl LayoutEngine {
         page_width: f64,
         page_setup_json: Option<String>,
     ) -> Result<String, JsValue> {
-        let mut score = parse_mnx(mnx_json)
-            .map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
-        reconcile_score(&mut score);
+        let score = parse_reconciled_score(mnx_json)?;
         if part_index >= score.parts.len() {
             return Err(JsValue::from_str(&format!(
                 "Part index {part_index} is out of bounds for a score with {} parts",
@@ -1625,8 +1652,7 @@ impl LayoutEngine {
         self.score = Some(score);
 
         record_page_fit(&mut display_list, &config);
-        serde_json::to_string(&display_list)
-            .map_err(|e| JsValue::from_str(&format!("Serialization error: {}", e)))
+        display_list_json(&display_list)
     }
 
     /// Layout all parts (full score) with cache. Returns DisplayList JSON.
@@ -1647,8 +1673,7 @@ impl LayoutEngine {
             score_index,
         )?;
 
-        serde_json::to_string(&display_list)
-            .map_err(|e| JsValue::from_str(&format!("Serialization error: {}", e)))
+        display_list_json(&display_list)
     }
 
     /// Binary sibling of [`Self::compute_full_score_layout_cached`]. Returns the
@@ -1684,9 +1709,7 @@ impl LayoutEngine {
         page_setup_json: Option<String>,
         score_index: Option<usize>,
     ) -> Result<DisplayList, JsValue> {
-        let mut score = parse_mnx(mnx_json)
-            .map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
-        reconcile_score(&mut score);
+        let score = parse_reconciled_score(mnx_json)?;
         if self.score.as_ref().is_some_and(|previous| {
             previous.layouts != score.layouts || previous.scores != score.scores
         }) {
@@ -1734,8 +1757,7 @@ impl LayoutEngine {
             score_index,
         )?;
 
-        serde_json::to_string(&display_list)
-            .map_err(|e| JsValue::from_str(&format!("Serialization error: {}", e)))
+        display_list_json(&display_list)
     }
 
     /// Binary sibling of [`Self::relayout_retained_score_cached`]. Returns the
@@ -1754,8 +1776,7 @@ impl LayoutEngine {
             page_setup_json,
             score_index,
         )?;
-        let binary = display_list.to_binary();
-        Ok(js_sys::Float32Array::from(binary.as_slice()))
+        Ok(display_list_binary(&display_list))
     }
 
     fn relayout_retained_score_display_list(
@@ -1772,21 +1793,12 @@ impl LayoutEngine {
 
         let config = build_config(spatium, page_width, page_setup_json.as_deref());
 
-        let mut display_list = if !score.scores.is_empty() {
-            layout_with_mnx_scores_cached(
-                score,
-                &config,
-                score_index.unwrap_or(0),
-                Some(&mut self.cache),
-            )
-        } else if score.parts.len() == 1 {
-            layout_score_cached(score, 0, &config, Some(&mut self.cache))
-        } else {
-            layout_full_score_cached(score, &config, Some(&mut self.cache))
-        };
-
-        record_page_fit(&mut display_list, &config);
-        Ok(display_list)
+        Ok(layout_retained_score(
+            score,
+            &config,
+            score_index,
+            &mut self.cache,
+        ))
     }
 
     /// Apply a measure/root-settings patch and re-layout incrementally.
@@ -1819,8 +1831,7 @@ impl LayoutEngine {
             score_index,
         )?;
 
-        serde_json::to_string(&display_list)
-            .map_err(|e| JsValue::from_str(&format!("Serialization error: {}", e)))
+        display_list_json(&display_list)
     }
 
     /// Apply a measure-level patch and return a binary display list.
@@ -1839,8 +1850,7 @@ impl LayoutEngine {
             page_setup_json,
             score_index,
         )?;
-        let binary = display_list.to_binary();
-        Ok(js_sys::Float32Array::from(binary.as_slice()))
+        Ok(display_list_binary(&display_list))
     }
 
     /// Apply a measure-level patch and return a PATCH-FRAME delta when the
@@ -1905,9 +1915,7 @@ impl LayoutEngine {
         page_setup_json: Option<String>,
         score_index: Option<usize>,
     ) -> Result<String, JsValue> {
-        let mut score = parse_mnx(mnx_json)
-            .map_err(|e| JsValue::from_str(&format!("MNX parse error: {}", e)))?;
-        reconcile_score(&mut score);
+        let score = parse_reconciled_score(mnx_json)?;
 
         let config = build_config(spatium, page_width, page_setup_json.as_deref());
 
@@ -1925,8 +1933,7 @@ impl LayoutEngine {
         self.score = Some(score);
 
         record_page_fit(&mut display_list, &config);
-        serde_json::to_string(&display_list)
-            .map_err(|e| JsValue::from_str(&format!("Serialization error: {}", e)))
+        display_list_json(&display_list)
     }
 
     /// Invalidate the entire layout cache (e.g. after a config change).

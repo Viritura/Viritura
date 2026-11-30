@@ -3,6 +3,7 @@
 use super::config::LayoutConfig;
 use super::element_id;
 use super::types::*;
+use crate::model::{Beam, TupletBracket};
 use crate::render::smufl::smufl;
 use crate::render::*;
 
@@ -36,6 +37,7 @@ pub(crate) fn render_tuplet_brackets(
     config: &LayoutConfig,
     artic_boxes: &[super::render_annotations::ArticBox],
     staff_y_offsets: Option<&[f64]>,
+    beams: &[Beam],
 ) -> Vec<super::render_annotations::ArticBox> {
     let notehead_w = config.notehead_rx * 2.0 * sp;
     let bracket_offset = 1.5 * sp; // distance from outermost note to bracket
@@ -73,8 +75,9 @@ pub(crate) fn render_tuplet_brackets(
                 TupletShowNumber::None
             };
 
+            let show_bracket = show_tuplet_bracket(tg, &events, beams);
             // Skip entirely if both bracket and number are hidden
-            if !tg.show_bracket && show_number == TupletShowNumber::None {
+            if !show_bracket && show_number == TupletShowNumber::None {
                 continue;
             }
 
@@ -125,16 +128,7 @@ pub(crate) fn render_tuplet_brackets(
                 |(ext, ext_sy), i| {
                     let el = &events[i];
                     let eff_y = super::render_measure::cross_staff_y(el, staff_y, staff_y_offsets);
-                    let top_pos = el
-                        .note_positions
-                        .iter()
-                        .cloned()
-                        .fold(f64::INFINITY, f64::min);
-                    let bottom_pos = el
-                        .note_positions
-                        .iter()
-                        .cloned()
-                        .fold(f64::NEG_INFINITY, f64::max);
+                    let (top_pos, bottom_pos) = el.staff_position_span();
 
                     if bracket_above {
                         let stem_tip_y = eff_y + top_pos * sp * 0.5 - config.stem_length * sp;
@@ -241,7 +235,7 @@ pub(crate) fn render_tuplet_brackets(
             // notehead-span midpoint lands ~half a notehead left of the beam
             // centre (and a stem-down group is shifted the other way). Centre on
             // the stem-span midpoint so the digit is optically under the beam.
-            let number_center_x = if tg.show_bracket {
+            let number_center_x = if show_bracket {
                 center_x
             } else {
                 let stem_w = config.stem_width * sp;
@@ -261,7 +255,7 @@ pub(crate) fn render_tuplet_brackets(
             };
 
             // Draw bracket lines only if bracket is shown
-            if tg.show_bracket {
+            if show_bracket {
                 let hook_dir = if bracket_above { 1.0 } else { -1.0 };
                 if is_span_start {
                     dl.push(RenderCommand::DrawLine {
@@ -359,6 +353,41 @@ pub(crate) fn render_tuplet_brackets(
         }
     }
     bracket_boxes
+}
+
+fn show_tuplet_bracket(tg: &TupletGroup, events: &[EventLayout], beams: &[Beam]) -> bool {
+    match tg.bracket {
+        TupletBracket::Yes => return true,
+        TupletBracket::No => return false,
+        TupletBracket::Auto => {}
+    }
+    // Standard engraving practice: a primary beam replaces the bracket only
+    // when it identifies the complete tuplet, not a subgroup or a larger run.
+    // Linked fragments still need a bracket to identify their logical span.
+    let members = &events[tg.first_event_idx..=tg.last_event_idx];
+    if tg.span.is_some()
+        || members.first().is_none_or(|ev| ev.event.is_rest())
+        || members.last().is_none_or(|ev| ev.event.is_rest())
+        || members
+            .iter()
+            .any(|ev| ev.event.duration.base.flag_count() == 0)
+    {
+        return true;
+    }
+    let notes: Vec<Option<&str>> = members
+        .iter()
+        .filter(|ev| !ev.event.is_rest())
+        .map(|ev| ev.id.as_deref())
+        .collect();
+    !beams.iter().any(|beam| {
+        notes.len() >= 2
+            && beam.events.len() == notes.len()
+            && beam
+                .events
+                .iter()
+                .map(|id| Some(id.as_str()))
+                .eq(notes.iter().copied())
+    })
 }
 
 /// Union of the ink extents of the tuplet commands in `dl.commands[start..end]`

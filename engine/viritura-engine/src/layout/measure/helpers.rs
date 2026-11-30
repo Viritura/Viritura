@@ -285,16 +285,6 @@ pub(crate) fn layout_sequence_content(
                 // Record tuplet group if any events were added
                 let last_idx = events.len();
                 if last_idx > first_idx {
-                    // Resolve bracket: default is auto (show bracket always for now;
-                    // a full "auto" implementation would hide when all notes are beamed).
-                    // Ref: standard engraving practice — bracket suppressed when
-                    // all notes share a beam group. standard engraving practice.
-                    let show_bracket = match &tuplet.bracket {
-                        Some(TupletBracket::No) => false,
-                        Some(TupletBracket::Yes) => true,
-                        _ => true, // auto or absent: default to showing bracket
-                    };
-
                     // Resolve showNumber: default is inner
                     let show_number = match &tuplet.show_number {
                         Some(TupletDisplaySetting::NoNumber) => TupletShowNumber::None,
@@ -307,7 +297,7 @@ pub(crate) fn layout_sequence_content(
                         last_event_idx: last_idx - 1,
                         display_number: tuplet.inner.multiple,
                         outer_number: tuplet.outer.multiple,
-                        show_bracket,
+                        bracket: tuplet.bracket.clone().unwrap_or(TupletBracket::Auto),
                         show_number,
                         placement: tuplet.placement,
                         span: tuplet.span.clone(),

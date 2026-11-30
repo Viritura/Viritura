@@ -637,11 +637,7 @@ public sealed class AuthController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Logout()
     {
-        try
-        {
-            await antiforgery.ValidateRequestAsync(HttpContext);
-        }
-        catch (AntiforgeryValidationException)
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext))
         {
             return BadRequest(new { error = "Antiforgery token is missing or invalid." });
         }
@@ -666,11 +662,7 @@ public sealed class AuthController(
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> LogoutEverywhere()
     {
-        try
-        {
-            await antiforgery.ValidateRequestAsync(HttpContext);
-        }
-        catch (AntiforgeryValidationException)
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext))
         {
             return BadRequest(new { error = "Antiforgery token is missing or invalid." });
         }

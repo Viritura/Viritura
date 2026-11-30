@@ -57,38 +57,10 @@ pub(super) fn build_cross_staff_clef_map(
         let (part_idx, staff_num) = visual_staves[vi];
         for ml in measure_layouts.iter() {
             let measure_index = ml.resolved.index;
-            let mut clef_changes: Vec<(f64, Clef)> = Vec::new();
-            if let Some(clefs) = &ml.resolved.part.clefs {
-                for pc in clefs {
-                    let beat = pc.position.as_ref().map_or(0.0, |pos| pos.beats());
-                    clef_changes.push((beat, pc.clef.clone()));
-                }
-            }
+            let mut clef_changes = ml.resolved.part.clef_changes();
             if clef_changes.is_empty() {
-                let default_clef = if staff_num <= 1 {
-                    Clef {
-                        sign: ClefSign::G,
-                        staff_position: -2,
-                        color: None,
-                        glyph: None,
-                        octave: None,
-                        show_octave: None,
-                        hide: None,
-                    }
-                } else {
-                    Clef {
-                        sign: ClefSign::F,
-                        staff_position: 2,
-                        color: None,
-                        glyph: None,
-                        octave: None,
-                        show_octave: None,
-                        hide: None,
-                    }
-                };
-                clef_changes.push((0.0, default_clef));
+                clef_changes.push((0.0, default_clef_for_staff(staff_num).clef));
             }
-            clef_changes.sort_by(|a, b| a.0.total_cmp(&b.0));
             clef_map.insert((part_idx, staff_num, measure_index), clef_changes);
         }
     }

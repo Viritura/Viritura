@@ -150,12 +150,7 @@ fn render_measure_prefix(
     // Detect a start-of-measure clef. In MNX, explicit start clefs have
     // position=None. Carried-forward clefs injected by the resolver have
     // position=(0,1) which also represents beat 0.
-    let start_clef = rm.part.clefs.as_ref().and_then(|clefs| {
-        clefs.iter().find(|c| match &c.position {
-            None => true,
-            Some(p) => p.fraction.0 == 0,
-        })
-    });
+    let start_clef = rm.part.start_clef();
     // Explicit clef changes (position=None) — only these trigger change clefs.
     let explicit_clef_change = rm
         .part
@@ -191,7 +186,8 @@ fn render_measure_prefix(
     // with a key or time change, is deferred: the clef and signatures come first,
     // with the start-repeat barline drawn immediately before the music (see
     // below). Its 1.5sp slot is reserved at the end of the prefix region, and
-    // no ordinary barline is drawn before a mid-system key change.
+    // a double barline precedes a mid-system key change unless an end repeat
+    // already marks that boundary.
     let defer_repeat_start = prefix.defer_repeat_start;
     if !is_first && !ml.is_first_on_system {
         let start_bt = measure_start_barline_kind(rm);
@@ -386,45 +382,65 @@ pub(crate) fn collect_measure_notehead_obstacles(
     config: &LayoutConfig,
     out: &mut Vec<AccidentalObstacle>,
 ) {
+    out.extend(
+        measure_notehead_extents(ml, staff_y, staff_y_offsets, sp, config).map(
+            |(_, _, visual_staff, cy, left, right)| AccidentalObstacle {
+                visual_staff,
+                top: cy - 0.5 * sp,
+                bottom: cy + 0.5 * sp,
+                left,
+                right,
+                is_accidental: false,
+                alter: None,
+            },
+        ),
+    );
+}
+
+/// Every rendered notehead in a measure as
+/// `(voice_idx, event_idx, visual_staff, center_y, x_left, x_right)` in
+/// absolute pixels: cross-staff y, displaced-second offsets, and noteheads
+/// shared with another voice skipped.
+fn measure_notehead_extents<'a>(
+    ml: &'a MeasureLayout,
+    staff_y: f64,
+    staff_y_offsets: Option<&'a [f64]>,
+    sp: f64,
+    config: &LayoutConfig,
+) -> impl Iterator<Item = (usize, usize, u32, f64, f64, f64)> + 'a {
     let nh_offset_unit = config.notehead_rx * 2.0 * sp;
-    for vl in ml.voice_layouts.iter() {
-        let ev = &vl.events;
-        for ej in 0..ev.len() {
-            if ev.event(ej).is_rest() {
-                continue;
-            }
-            let sy = cross_staff_y_scalar(
-                ev.event(ej).staff,
-                ev.sequence_staff(ej),
-                staff_y,
-                staff_y_offsets,
-            );
-            let vstaff = ev.event(ej).staff.unwrap_or(ev.sequence_staff(ej));
-            let ex = ev.x(ej);
-            let glyph = smufl::notehead_glyph(&ev.event(ej).duration.base);
-            let gw = smufl::notehead_width(glyph) * sp;
-            let positions = ev.note_positions(ej);
-            let offsets = ev.note_x_offsets(ej);
-            let shared = ev.shared_noteheads(ej);
-            for (k, &posk) in positions.iter().enumerate() {
-                if shared.get(k).copied().unwrap_or(false) {
-                    continue;
-                }
-                let off = offsets.get(k).copied().unwrap_or(0.0);
-                let xl = ex + off * nh_offset_unit;
-                let cy = sy + posk * sp * 0.5;
-                out.push(AccidentalObstacle {
-                    visual_staff: vstaff,
-                    top: cy - 0.5 * sp,
-                    bottom: cy + 0.5 * sp,
-                    left: xl,
-                    right: xl + gw,
-                    is_accidental: false,
-                    alter: None,
-                });
-            }
-        }
-    }
+    ml.voice_layouts
+        .iter()
+        .enumerate()
+        .flat_map(move |(vidx, vl)| {
+            let ev = &vl.events;
+            (0..ev.len())
+                .filter(move |&ej| !ev.event(ej).is_rest())
+                .flat_map(move |ej| {
+                    let sy = cross_staff_y_scalar(
+                        ev.event(ej).staff,
+                        ev.sequence_staff(ej),
+                        staff_y,
+                        staff_y_offsets,
+                    );
+                    let vstaff = ev.event(ej).staff.unwrap_or(ev.sequence_staff(ej));
+                    let ex = ev.x(ej);
+                    let glyph = smufl::notehead_glyph(&ev.event(ej).duration.base);
+                    let gw = smufl::notehead_width(glyph) * sp;
+                    let offsets = ev.note_x_offsets(ej);
+                    let shared = ev.shared_noteheads(ej);
+                    ev.note_positions(ej)
+                        .iter()
+                        .enumerate()
+                        .filter(move |&(k, _)| !shared.get(k).copied().unwrap_or(false))
+                        .map(move |(k, &posk)| {
+                            let off = offsets.get(k).copied().unwrap_or(0.0);
+                            let xl = ex + off * nh_offset_unit;
+                            let cy = sy + posk * sp * 0.5;
+                            (vidx, ej, vstaff, cy, xl, xl + gw)
+                        })
+                })
+        })
 }
 
 #[allow(clippy::too_many_lines)] // single per-measure render pass (barline→prefix→events→annotations); cohesive pipeline stage
@@ -568,41 +584,8 @@ pub(crate) fn render_measure(
     // measure has multiple voices OR any accidentals are shown — cheap guard
     // that skips the common monophonic-no-accidental case.
     // Tuple: (voice_idx, event_idx, visual_staff, center_y, x_left, x_right).
-    let all_noteheads: Vec<(usize, usize, u32, f64, f64, f64)> = {
-        let nh_offset_unit = config.notehead_rx * 2.0 * sp;
-        let mut v = Vec::new();
-        for (vidx, vl2) in ml.voice_layouts.iter().enumerate() {
-            let ev = &vl2.events;
-            for ej in 0..ev.len() {
-                if ev.event(ej).is_rest() {
-                    continue;
-                }
-                let sy = cross_staff_y_scalar(
-                    ev.event(ej).staff,
-                    ev.sequence_staff(ej),
-                    staff_y,
-                    shared_lane_staff_y_offsets,
-                );
-                let vstaff = ev.event(ej).staff.unwrap_or(ev.sequence_staff(ej));
-                let ex = ev.x(ej);
-                let glyph = smufl::notehead_glyph(&ev.event(ej).duration.base);
-                let gw = smufl::notehead_width(glyph) * sp;
-                let positions = ev.note_positions(ej);
-                let offsets = ev.note_x_offsets(ej);
-                let shared = ev.shared_noteheads(ej);
-                for (k, &posk) in positions.iter().enumerate() {
-                    if shared.get(k).copied().unwrap_or(false) {
-                        continue;
-                    }
-                    let off = offsets.get(k).copied().unwrap_or(0.0);
-                    let xl = ex + off * nh_offset_unit;
-                    let cy = sy + posk * sp * 0.5;
-                    v.push((vidx, ej, vstaff, cy, xl, xl + gw));
-                }
-            }
-        }
-        v
-    };
+    let all_noteheads: Vec<(usize, usize, u32, f64, f64, f64)> =
+        measure_notehead_extents(ml, staff_y, shared_lane_staff_y_offsets, sp, config).collect();
 
     // Cross-event accidental clearance (companion to `all_noteheads`). Two
     // chords at the SAME onset on one staff (e.g. an upper and a lower voice)
@@ -888,16 +871,8 @@ pub(crate) fn render_measure(
     }
 
     // Render beam groups
-    render_beams(
-        dl,
-        ml,
-        staff_y,
-        sp,
-        config,
-        explicit_beamed_ids,
-        use_beams,
-        staff_y_offsets,
-    );
+    let beams = measure_beams(ml, explicit_beamed_ids, use_beams);
+    render_beams(dl, ml, staff_y, sp, config, &beams, staff_y_offsets);
 
     // Render beam groups for grace notes
     render_grace_beams(dl, ml, staff_y, sp, config, use_beams);
@@ -914,6 +889,7 @@ pub(crate) fn render_measure(
         config,
         &tuplet_artic_boxes,
         staff_y_offsets,
+        &beams,
     );
 
     // Render multi-note tremolo slashes between paired events
@@ -922,6 +898,15 @@ pub(crate) fn render_measure(
     // Render dynamics markings below staff
     let mut artic_boxes = super::render_annotations::collect_articulation_boxes(
         &dl.commands[measure_event_cmd_start..],
+    );
+    // Beam stacks and tremolos extend beyond estimated stem tips. Use their
+    // emitted ink as obstacles in the same outward-placement pass.
+    artic_boxes.extend(
+        dl.commands[measure_event_cmd_start..]
+            .iter()
+            .filter(|command| matches!(command, RenderCommand::DrawPolygon { .. }))
+            .filter_map(RenderCommand::bbox)
+            .map(|bbox| (bbox.x, bbox.x + bbox.width, bbox.y, bbox.y + bbox.height)),
     );
     // Tuplet brackets are obstacles too: a below-staff dynamic must clear a
     // below-staff bracket (and vice versa) rather than collide with it.

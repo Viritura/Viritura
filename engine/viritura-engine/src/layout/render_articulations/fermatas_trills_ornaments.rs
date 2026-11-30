@@ -405,15 +405,28 @@ pub(crate) fn render_trills(
                 ty = ty.min(obstacle_top - config.artic_distance_head * sp - (gy + gh) * sp);
             }
 
-            dl.push(RenderCommand::DrawGlyph {
-                x: tx,
-                y: ty,
-                codepoint,
-                font: "Bravura".into(),
-                size: glyph_size,
-                color: "#000000".into(),
-                rotation: 0.0,
-            });
+            // Tagged with the canonical trill id so the post-slur clearance
+            // pass can lift the mark (and its accidental) outside the slur.
+            let trill_id = element_id::trill_bbox(&element_id::event(
+                vl.part_index_override.unwrap_or(ml.part_index),
+                ml.resolved.index,
+                vl.seq_index_override.unwrap_or(vl.voice_index),
+                &element_id::event_suffix(el.id.as_deref(), ei),
+            ));
+            dl.push_selectable_command(
+                RenderCommand::DrawGlyph {
+                    x: tx,
+                    y: ty,
+                    codepoint,
+                    font: "Bravura".into(),
+                    size: glyph_size,
+                    color: "#000000".into(),
+                    rotation: 0.0,
+                },
+                trill_id.clone(),
+                ElementKind::Trill,
+                HitPolicy::Ink,
+            );
 
             // Render optional accidental above the trill symbol
             if let Some(alter) = trill.accidental {
@@ -431,15 +444,18 @@ pub(crate) fn render_trills(
                     let trill_top = ty + trill_bbox_y * sp;
                     let acc_bottom_extent = (acc_bbox_y + acc_bbox_h) * acc_scale * sp;
                     let ay = trill_top - acc_bottom_extent - 0.25 * sp;
-                    dl.push(RenderCommand::DrawGlyph {
-                        x: ax,
-                        y: ay,
-                        codepoint: acc_cp,
-                        font: "Bravura".into(),
-                        size: acc_size,
-                        color: "#000000".into(),
-                        rotation: 0.0,
-                    });
+                    dl.push_tagged(
+                        RenderCommand::DrawGlyph {
+                            x: ax,
+                            y: ay,
+                            codepoint: acc_cp,
+                            font: "Bravura".into(),
+                            size: acc_size,
+                            color: "#000000".into(),
+                            rotation: 0.0,
+                        },
+                        trill_id.clone(),
+                    );
                 }
             }
         }

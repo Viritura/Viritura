@@ -4,7 +4,8 @@ mod repeat_signatures;
 
 use super::super::cache::LayoutCache;
 use super::super::condensing::{
-    first_sounding_position, label_for_mode_styled, LabelStyle, MergeMode,
+    condensing_label_expression, first_sounding_position, label_for_mode_styled, LabelStyle,
+    MergeMode,
 };
 use super::super::config::LayoutConfig;
 use super::super::full_score::{compute_system_object_staves, FlatStaff, GroupRange};
@@ -528,23 +529,10 @@ pub(super) fn build_explicit_system_layouts<'a>(
                             .as_ref()
                             .map_or(1.0, |meter| meter.ratio_to_global.as_f64());
                         let position = first_sounding_position(&virtual_part, ratio);
-                        virtual_part.expressions.get_or_insert_with(Vec::new).push(
-                            TextExpression {
-                                text: text.into(),
-                                id: None,
-                                text_type: crate::model::PositionedTextType::Expression,
-                                frame: None,
-                                position,
-                                placement: Some(ExpressionPlacement::Above),
-                                staff: None,
-                                voice: None,
-                                source_part_index: None,
-                                source_expression_index: None,
-                                instrument_reminder: false,
-                                manual_offset: None,
-                                avoid_collisions: None,
-                            },
-                        );
+                        virtual_part
+                            .expressions
+                            .get_or_insert_with(Vec::new)
+                            .push(condensing_label_expression(text, position));
                     }
                 }
                 changed && previous_condensing.is_some()
@@ -599,11 +587,10 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 transposition,
                 key_fifths_flip_at,
             );
-            let (prev_barline_type, prev_has_repeat_end, next_has_repeat_start) =
-                crate::layout::resolve::measure_barline_context(
-                    &score.global.measures,
-                    measure_index,
-                );
+            let barlines = crate::layout::resolve::measure_barline_context(
+                &score.global.measures,
+                measure_index,
+            );
             virtual_resolved.push(ResolvedMeasure {
                 system_end: Default::default(),
                 use_beams: super::super::support_flags::engraving_flags(score).0,
@@ -623,9 +610,11 @@ pub(super) fn build_explicit_system_layouts<'a>(
                         )
                     })
                 }),
-                next_has_repeat_start,
-                prev_barline_type,
-                prev_has_repeat_end,
+                next_has_repeat_start: barlines.next_has_repeat_start,
+                next_has_key_change_repeat: barlines.next_has_key_change_repeat,
+                ends_score: barlines.ends_score,
+                prev_barline_type: barlines.prev_barline_type,
+                prev_has_repeat_end: barlines.prev_has_repeat_end,
                 active_time: active_time.clone(),
                 active_key: display_key.clone(),
                 repeat_key_restatement_from: repeat_signature
@@ -658,19 +647,13 @@ pub(super) fn build_explicit_system_layouts<'a>(
                     .first()
                     .and_then(|source| score.parts.get(source.part_index))
                     .and_then(|part| part.kit.clone()),
-                staff_has_lyrics: effective_staff.sources.iter().any(|source| {
-                    score.parts.get(source.part_index).is_some_and(|part| {
-                        crate::layout::resolve::part_staff_has_lyrics(
-                            part,
-                            source.staff_number.unwrap_or(1),
-                        )
-                    })
-                }),
+                staff_has_lyrics: effective_staff.has_lyrics(score),
                 effective_staff_meter: meter_state.effective,
             });
             previous_display_key = display_key;
         }
 
+        crate::layout::resolve::mark_next_key_restatement_boundaries(&mut virtual_resolved);
         if let Some(last) = virtual_resolved.last_mut() {
             if let Some(end) = system_ends[staff_index].as_ref() {
                 last.system_end = end.system_end.clone();

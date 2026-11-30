@@ -1,5 +1,7 @@
 import {
+  HARMONY_KIND_CHORDS,
   formatChordSymbolText,
+  harmonyKindChord,
   mergeGlobalChordSymbols,
   parseChordSymbolText,
   resolveChordSymbol,
@@ -21,39 +23,6 @@ import {
   type JsonRecord,
 } from "./types";
 import { isAdaptedDenigmaGap, type NormalizedGap } from "./normalizeReport";
-
-interface ChordMapping {
-  quality: ChordSymbol["quality"];
-  extension?: ChordSymbol["extension"];
-}
-
-const CHORD_QUALITY_MAP: Readonly<Record<string, ChordMapping>> = {
-  major: { quality: "major" },
-  minor: { quality: "minor" },
-  augmented: { quality: "augmented" },
-  diminished: { quality: "diminished" },
-  dominant: { quality: "dominant", extension: 7 },
-  "augmented-seventh": { quality: "augmented", extension: 7 },
-  "major-seventh": { quality: "major", extension: 7 },
-  "minor-seventh": { quality: "minor", extension: 7 },
-  "diminished-seventh": { quality: "diminished", extension: 7 },
-  "half-diminished": { quality: "half-diminished", extension: 7 },
-  "major-minor": { quality: "minor-major", extension: 7 },
-  "major-sixth": { quality: "major", extension: 6 },
-  "minor-sixth": { quality: "minor", extension: 6 },
-  "dominant-ninth": { quality: "dominant", extension: 9 },
-  "major-ninth": { quality: "major", extension: 9 },
-  "minor-ninth": { quality: "minor", extension: 9 },
-  "dominant-11th": { quality: "dominant", extension: 11 },
-  "major-11th": { quality: "major", extension: 11 },
-  "minor-11th": { quality: "minor", extension: 11 },
-  "dominant-13th": { quality: "dominant", extension: 13 },
-  "major-13th": { quality: "major", extension: 13 },
-  "minor-13th": { quality: "minor", extension: 13 },
-  power: { quality: "power" },
-  "suspended-second": { quality: "suspended2" },
-  "suspended-fourth": { quality: "suspended4" },
-};
 
 function chordPitch(pitch: ChordPayload["root"]): ChordRoot {
   const step = pitch.step.toUpperCase();
@@ -310,7 +279,7 @@ function toChordSymbol(
   const text =
     chordPitchText(pitches.root!) + chord.suffix.suffixText + (pitches.bass ? `/${chordPitchText(pitches.bass)}` : "");
   const parsed = parseChordSymbolText(text, position);
-  const mapping = chord.suffix.quality ? CHORD_QUALITY_MAP[chord.suffix.quality] : undefined;
+  const mapping = chord.suffix.quality ? harmonyKindChord(chord.suffix.quality) : undefined;
   const symbol: ChordSymbol = {
     ...pitches,
     quality: mapping?.quality ?? "other",
@@ -344,7 +313,7 @@ function assertStoredChord(value: unknown): asserts value is ChordSymbol {
     (value["bass"] !== undefined && !isStoredRoot(value["bass"])) ||
     (value["quality"] !== undefined &&
       value["quality"] !== "other" &&
-      !Object.values(CHORD_QUALITY_MAP).some((mapping) => mapping.quality === value["quality"])) ||
+      !Object.values(HARMONY_KIND_CHORDS).some((mapping) => mapping.quality === value["quality"])) ||
     (value["extension"] !== undefined && ![6, 7, 9, 11, 13].includes(value["extension"] as number)) ||
     ["rawText", "kindText", "textOverride"].some((key) => value[key] !== undefined && typeof value[key] !== "string")
   ) {
