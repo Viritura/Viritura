@@ -15,7 +15,6 @@ import type { ContextMenuState, MenuItemDef } from "@viritura/ui";
 
 import { findNearbyElement, pointerToBarline, pointerToMeasure, pointerToMeasureStaff } from "./hitTesting";
 import {
-  ENGRAVE_EYE_SIZE,
   findMarkerHit,
   findStaffEyeHit,
   deriveEngraveAnchors,
@@ -830,13 +829,7 @@ export function handleCanvasMouseMoveImpl(e: React.PointerEvent<HTMLCanvasElemen
         const eyeHit = findStaffEyeHit(scoreX, scoreY, eyes, dl.measureBounds, pageMarginLeftPx);
         if (eyeHit) nextEyeId = eyeHit.id;
       }
-      const r = ENGRAVE_EYE_SIZE / 2 + 4;
-      for (const rail of rails) {
-        if (scoreX >= rail.cx - r && scoreX <= rail.cx + r && scoreY >= rail.cy - r && scoreY <= rail.cy + r) {
-          nextRailId = rail.id;
-          break;
-        }
-      }
+      nextRailId = findGhostRailHitFull(scoreX, scoreY, rails)?.id ?? null;
     }
   }
   if (nextEyeId !== ctx.engraveEyeHoverIdRef.current || nextRailId !== ctx.engraveGhostRailHoverIdRef.current) {

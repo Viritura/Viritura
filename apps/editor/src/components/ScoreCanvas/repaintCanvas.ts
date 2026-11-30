@@ -122,6 +122,7 @@ export function repaintCanvas(args: RepaintCanvasArgs): void {
     glyphAtlas,
     spatialIndex,
     selectedIds,
+    selectionVoiceIndex,
     dragPreview,
     measureSelection,
     zoom,
@@ -320,6 +321,7 @@ interface FramePaintCtx {
   glyphAtlas?: GlyphAtlas | null;
   spatialIndex?: SpatialIndex | null;
   selectedIds?: ReadonlySet<string>;
+  selectionVoiceIndex?: number;
   dragPreview?: RepaintCanvasArgs["dragPreview"];
   measureSelection?: RepaintCanvasArgs["measureSelection"];
   zoom: number;
@@ -333,7 +335,17 @@ interface FramePaintCtx {
 
 // eslint-disable-next-line max-statements, complexity -- spread-view (open-book) painter: paper-card loop with binding-gutter gradients → per-page clip+translate command paint → selection/measure overlays → debug overlay. Already a single coherent sub-concept extracted from repaintCanvas; the remaining length is the gutter-gradient detail, not separable logic.
 function paintSpreadView(ctx: CanvasRenderingContext2D, viewMode: "spread" | "spread-h", c: FramePaintCtx): void {
-  const { displayList, glyphAtlas, spatialIndex, selectedIds, dragPreview, measureSelection, zoom, paperFill } = c;
+  const {
+    displayList,
+    glyphAtlas,
+    spatialIndex,
+    selectedIds,
+    selectionVoiceIndex,
+    dragPreview,
+    measureSelection,
+    zoom,
+    paperFill,
+  } = c;
   const { visX1, visY1, visX2, visY2 } = c;
   const PAGE_W = displayList.width;
   const pages = displayList.pages!;
@@ -441,7 +453,10 @@ function paintSpreadView(ctx: CanvasRenderingContext2D, viewMode: "spread" | "sp
         measureSelection.endPart,
       );
     } else if (spatialIndex && selectedIds && selectedIds.size > 0) {
-      paintSelectionOverlay(ctx, spatialIndex, selectedIds, displayList);
+      paintSelectionOverlay(ctx, spatialIndex, selectedIds, displayList, undefined, selectionVoiceIndex);
+    }
+    if (dragPreview) {
+      paintSpannerDragPreview(ctx, dragPreview.bbox, dragPreview.handle, dragPreview.dragX, dragPreview.snapPoints);
     }
 
     // Vertical-spacing debug overlay (per spread page)
@@ -453,11 +468,6 @@ function paintSpreadView(ctx: CanvasRenderingContext2D, viewMode: "spread" | "sp
     });
 
     ctx.restore();
-  }
-
-  // Paint spanner drag preview (in original coordinates for now)
-  if (dragPreview) {
-    paintSpannerDragPreview(ctx, dragPreview.bbox, dragPreview.handle, dragPreview.dragX, dragPreview.snapPoints);
   }
 }
 
