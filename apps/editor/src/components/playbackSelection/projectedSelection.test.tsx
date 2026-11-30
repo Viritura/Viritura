@@ -233,6 +233,41 @@ async function project(
   });
 }
 
+it("does not reuse an older score after chord visibility changes in a filtered Setup preview", async () => {
+  const source = structuredClone(score);
+  source.parts[0]!.chordSymbolVisibility = "hide";
+  source.global.measures[0]!.chordSymbols = [{ position: { fraction: [0, 1] }, root: { step: "C" } }];
+  const retained = new wasm.LayoutEngine();
+  const engine = createEngine(retained);
+  const hasChord = (displayList: DisplayList) => displayList.elementIds!.some((id) => id?.startsWith("m0/chord0"));
+  try {
+    expect(hasChord(await project(source, 0, undefined, undefined, { engine }))).toBe(false);
+    await project(source, 0, ["wind.flutes.flute"], undefined, { engine });
+    const relayoutArgs = {
+      scoreIdx: 0,
+      viewMode: "horizon" as const,
+      selectedPartIds: undefined,
+      expandedCondensingStaves: undefined,
+      engine,
+      pageSetupRef: { current: DEFAULT_PAGE_SETUP },
+    };
+    expect(await tryRelayoutScoreView({ ...relayoutArgs, score: source })).not.toBeNull();
+    const updated = structuredClone(source);
+    updated.parts[0]!.chordSymbolVisibility = "show";
+    expect(hasChord(await project(updated, 0, ["wind.flutes.flute"], undefined, { engine }))).toBe(true);
+    const relayout = await tryRelayoutScoreView({
+      ...relayoutArgs,
+      score: updated,
+    });
+    expect(relayout).toBeNull();
+    for (const showHiddenItems of [true, false]) {
+      expect(hasChord(await project(updated, 0, undefined, undefined, { engine, showHiddenItems }))).toBe(true);
+    }
+  } finally {
+    retained.free();
+  }
+});
+
 it("reveals gray selectable hidden items in Write mode and removes them again for engraving", async () => {
   const source = structuredClone(score);
   source.parts[0]!.chordSymbolVisibility = "show";

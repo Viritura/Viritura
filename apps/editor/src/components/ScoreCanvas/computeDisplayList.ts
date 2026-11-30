@@ -12,6 +12,8 @@ import { recordRenderedStaffSources } from "./renderedStaffSources";
 import { sourcePartMnx } from "./sourcePartProjection";
 import { scorePitchMnx } from "./scorePitchProjection";
 
+const retainedSourceScores = new WeakMap<LayoutBackend, Score | null>();
+
 interface ComputeDisplayListArgs {
   mnxJson: string;
   info: ScoreInfo;
@@ -108,6 +110,7 @@ export function tryRelayoutScoreView(args: {
     useWrittenOverride,
   } = args;
   if (!engine || !engine.hasRetainedScore()) return Promise.resolve(null);
+  if (retainedSourceScores.get(engine) !== score) return Promise.resolve(null);
   if (sourcePartIndex !== undefined) return Promise.resolve(null);
   if (useWrittenOverride !== undefined) return Promise.resolve(null);
   if (scoreHasHiddenItems(score)) return Promise.resolve(null);
@@ -159,6 +162,7 @@ export async function prewarmPatchChain(args: {
 }): Promise<void> {
   const { scoreIdx, viewMode, selectedPartIds, expandedCondensingStaves, score, engine, pageSetupRef } = args;
   if (!engine || !engine.hasRetainedScore()) return;
+  if (retainedSourceScores.get(engine) !== score) return;
   if (scoreHasHiddenItems(score)) return;
   if (selectedPartIds && selectedPartIds.length >= 1) return;
   if (expandedCondensingStaves && expandedCondensingStaves.size > 0) return;
@@ -231,6 +235,18 @@ export function computeDisplayListImpl(args: ComputeDisplayListArgs): Promise<Di
     pageSetupOverride,
   );
   if (!engine) return Promise.reject(new Error("Layout backend not ready"));
+
+  const stateless =
+    sourcePartIndex !== undefined ||
+    useWrittenOverride !== undefined ||
+    (selectedPartIds?.length ?? 0) > 0 ||
+    (expandedCondensingStaves?.size ?? 0) > 0;
+  // A projected preview does not update the retained document. Edits made
+  // there must not leave an older score available for relayout or patching.
+  if (stateless && engine.hasRetainedScore() && retainedSourceScores.get(engine) !== score) {
+    retainedSourceScores.delete(engine);
+    engine.invalidateCache();
+  }
 
   const layoutJson = projectLayoutJson(args);
   const layoutPatchInfo =
@@ -305,6 +321,9 @@ export function computeDisplayListImpl(args: ComputeDisplayListArgs): Promise<Di
       patchInfo: layoutPatchInfo,
       perfTracker,
       setLayoutPerfDebug,
+    }).then((displayList) => {
+      retainedSourceScores.set(engine, score);
+      return displayList;
     }),
   );
 }

@@ -913,6 +913,8 @@ load, the editor may fill a missing identity from a recognized catalog name.
 This policy persists wherever the source part appears. It is not a per-layout
 or per-chord switch, and it does not mute chord playback. Explicit `show` and
 `hide` settings override the automatic policy.
+Changes in Setup, including filtered instrument previews, carry through to
+Write and Engrave without reloading the document.
 
 The decoded TypeScript field is `Part.chordSymbolVisibility`; serialization
 stores it under the source part's `_x.viritura`, not as a top-level MNX field.
