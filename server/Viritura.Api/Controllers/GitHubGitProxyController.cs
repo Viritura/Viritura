@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 
@@ -101,6 +102,10 @@ public sealed class GitHubGitProxyController(
 
                 using var httpClient = httpClientFactory.CreateClient();
                 using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                if (response.StatusCode == HttpStatusCode.Unauthorized)
+                {
+                    await installationStore.DeleteAsync(userId, cancellationToken);
+                }
                 CopyResponseHeaders(response);
                 await response.Content.CopyToAsync(Response.Body, cancellationToken);
                 return new EmptyResult();
