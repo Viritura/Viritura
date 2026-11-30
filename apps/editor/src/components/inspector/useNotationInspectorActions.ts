@@ -49,12 +49,7 @@ import {
 } from "../../commands/articulationCommands";
 import { setEventNotehead, getEventNotehead } from "../../commands/drumKitCommands";
 import type { NoteheadShape } from "@viritura/core";
-import {
-  hiddenRestPlaceholderId,
-  restMetadataLosses,
-  setRestHiddenInScore,
-  setRestStaffPositionInScore,
-} from "../../score/ScoreMutations";
+import { hiddenRestPlaceholderId, setRestHiddenInScore, setRestStaffPositionInScore } from "../../score/ScoreMutations";
 import { useSelectionActions } from "../../store/selectionStore";
 
 interface SelectionArgs {
@@ -124,17 +119,6 @@ export function useRestVisibilityHandler({ score, target, updateScore }: Selecti
         tupletIndex: target.tupletIndex,
         contentPath: target.contentPath,
       };
-      if (hidden) {
-        const event = selectedContent(score, target);
-        if (event?.type !== "event") return;
-        const losses = restMetadataLosses(event);
-        if (
-          losses.length > 0 &&
-          !window.confirm(`A space cannot store this rest's ${losses.join(", ")}. Hide it and remove that metadata?`)
-        ) {
-          return;
-        }
-      }
       const nextScore = setRestHiddenInScore(score, location, hidden);
       if (nextScore === score) return;
       updateScore(nextScore);
