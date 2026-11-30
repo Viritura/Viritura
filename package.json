@@ -51,7 +51,7 @@
     "lint:dead:production": "knip --production",
     "lint:dead:files": "knip --include files",
     "lint:duplicates": "jscpd . --reporters console,html",
-    "lint:duplicates:new": "jscpd . --baseline-from-ref origin/main --reporters console",
+    "lint:duplicates:new": "node scripts/check-new-clones.ts",
     "lint:duplicates:test": "node --test scripts/report-new-clones.test.ts",
     "lint:rust": "pnpm lint:rust:size && tsx scripts/check-rust-security-apis.ts && cd engine && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cd .. && pnpm gen:raw:rust:check",
     "lint:rust:size": "tsx scripts/check-rust-source-size.ts",

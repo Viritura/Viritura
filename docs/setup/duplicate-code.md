@@ -20,11 +20,11 @@ Treat each entry as a question, not a failure.
 
 ## Local commands
 
-| Command                     | Purpose                                                                    |
-| --------------------------- | -------------------------------------------------------------------------- |
-| `pnpm lint:duplicates:new`  | Clones your branch adds relative to `origin/main` (run `git fetch` first). |
-| `pnpm lint:duplicates`      | Every clone in the tree, with an HTML report in `test-results/jscpd/`.     |
-| `pnpm lint:duplicates:test` | Tests for the PR comment formatter.                                        |
+| Command                               | Purpose                                                                                                                                                                                                       |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint:duplicates:new [base-ref]` | Same selection as the PR comment: new clones that touch a file changed since the merge base with `base-ref` (default `origin/main`; run `git fetch` first). Uncommitted and untracked files count as changed. |
+| `pnpm lint:duplicates`                | Every clone in the tree, with an HTML report in `test-results/jscpd/`.                                                                                                                                        |
+| `pnpm lint:duplicates:test`           | Tests for the PR comment formatter.                                                                                                                                                                           |
 
 ## Configuration
 
