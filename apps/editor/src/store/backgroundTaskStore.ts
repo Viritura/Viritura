@@ -6,7 +6,7 @@
  * notification while it runs. Tasks are registered with a human-readable label
  * and removed when the work finishes; a separate toaster component watches this
  * store. Nonblocking tasks show a delayed toast; blocking score operations show
- * an immediate loading panel and suppress editor input.
+ * an immediate canvas-local loading panel and suppress score input.
  */
 
 import { create } from "zustand";

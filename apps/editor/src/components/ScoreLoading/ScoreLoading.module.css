@@ -1,3 +1,17 @@
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+}
+
+.title {
+  font-size: 18px;
+  color: var(--text);
+}
+
 .content {
   padding: 32px 24px;
   text-align: center;

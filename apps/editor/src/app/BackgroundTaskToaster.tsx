@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useBackgroundTaskStore } from "../store/backgroundTaskStore";
-import { ScoreLoading } from "../components/ScoreLoading";
 
 /**
  * Delay before a background task surfaces a progress toast. Mirrors VS Code's
@@ -25,7 +24,7 @@ interface TrackedTask {
  * {@link TOAST_DELAY_MS}; the toast is dismissed as soon as the task finishes,
  * and its text is refreshed in place whenever the task's label changes (so a
  * task can report live progress, e.g. "Loading Opus (3/11)").
- * Blocking tasks instead render a score-loading dialog immediately.
+ * Score tasks instead render loading feedback inside the score canvas.
  */
 export function BackgroundTaskToaster() {
   const tasks = useBackgroundTaskStore((s) => s.tasks);
@@ -75,6 +74,5 @@ export function BackgroundTaskToaster() {
     };
   }, []);
 
-  const loadingTask = tasks.find((task) => task.blocking);
-  return loadingTask ? <ScoreLoading label={loadingTask.label} /> : null;
+  return null;
 }

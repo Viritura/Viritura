@@ -199,11 +199,11 @@ describe("ScoreCanvas playback lifecycle", () => {
     mounted.rerender(<ScoreCanvas viewMode="page" />);
     await waitFor(() => expect(mocks.computeDisplayList).toHaveBeenCalledTimes(2));
     await act(async () => stale.resolve(displayList(2)));
-    expect(screen.getByText("Loading score...")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Laying out score");
     expect(latestOverlay().displayList).toBeNull();
     const finalLayout = displayList(3);
     await act(async () => current.resolve(finalLayout));
-    expect(screen.queryByText("Loading score...")).toBeNull();
+    expect(screen.getByLabelText("Interactive music score").style.display).not.toBe("none");
     expect(latestOverlay().displayList).toBe(finalLayout);
   });
 
@@ -220,7 +220,7 @@ describe("ScoreCanvas playback lifecycle", () => {
     mocks.playback.playheadPosition = { measureIndex: 6, beat: 2 };
     const returned = render(<ScoreCanvas viewMode="page" />);
     await waitFor(() => expect(mocks.computeDisplayList).toHaveBeenCalledTimes(2));
-    expect(screen.getByText("Loading score...")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Laying out score");
     expect(latestOverlay().displayList).toBeNull();
     expect(latestOverlay().playheadPosition).toBeNull();
 
@@ -229,7 +229,7 @@ describe("ScoreCanvas playback lifecycle", () => {
     expect(latestOverlay().playheadPosition).toBeNull();
     await act(async () => pendingLayout.resolve(returningLayout));
 
-    expect(screen.queryByText("Loading score...")).toBeNull();
+    expect(screen.getByLabelText("Interactive music score").style.display).not.toBe("none");
     expect(latestOverlay().displayList).toBe(returningLayout);
     expect(latestOverlay().playheadPosition).toBe(mocks.playback.playheadPosition);
     expectUnchangedViewport();
@@ -283,7 +283,7 @@ describe("ScoreCanvas playback lifecycle", () => {
       const mounted = render(
         <ScoreCanvas viewMode="page" onPageCountChange={onPageCountChange} onViewportChange={onViewportChange} />,
       );
-      await waitFor(() => expect(screen.getByText("Loading score...")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("Laying out score")).toBeTruthy());
       expect(onPageCountChange).toHaveBeenLastCalledWith(0);
       onViewportChange.mockClear();
 
@@ -371,7 +371,7 @@ describe("ScoreCanvas playback lifecycle", () => {
     await act(async () => pendingLayout.reject(new Error("Layout unavailable")));
 
     expect(screen.getByText("Error loading score: Layout unavailable")).toBeTruthy();
-    expect(screen.queryByText("Loading score...")).toBeNull();
+    expect(screen.queryByText("Laying out score")).toBeNull();
     expect(latestOverlay().playheadPosition).toBeNull();
   });
 });

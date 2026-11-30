@@ -212,6 +212,14 @@ edit about 2.7 to 4.1 s down to about 400 ms. Part view: about 80 ms.
 
 #### Recompute-versus-change audit (YOASOBI horizon)
 
+Score-loading feedback is canvas-local, not a modal dialog: score interaction
+is inert while loading, but the surrounding view selectors remain available.
+Each view switch owns an `AbortController`. A newer switch retires the old
+loading task immediately and skips obsolete queued layouts. Running WASM calls
+finish off-thread to preserve retained-engine and patch-frame state, but stale
+results never commit. The latest request waits only for running work, not for
+every intermediate selection.
+
 `PROBE_AUDIT=1` rebuilds each full frame exactly as `PatchReconstructor` does
 (reuse offsets are relative to a segment's last Fresh position) and classifies
 about 91,700 commands per edit against the previous frame. `PROBE_ORACLE=1`

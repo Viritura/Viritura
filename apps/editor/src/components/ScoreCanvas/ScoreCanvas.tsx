@@ -16,7 +16,6 @@ import {
   GlyphAtlas,
   PageCache,
   SpatialIndex,
-  isWasmReady,
   isTileCacheDisabled,
   TileCache,
   getGlobalPerfTracker,
@@ -70,7 +69,6 @@ import {
   ATLAS_FONT_SIZE,
   SCORE_CANVAS_WRAP_STYLE,
   SCORE_ERROR_STYLE,
-  SCORE_LOADING_STYLE,
   SCORE_ROOT_STYLE,
   SCREEN_READER_ONLY_STYLE,
   scoreCanvasElementStyle,
@@ -94,7 +92,13 @@ import { runInitialLoad, contentSizeForMode, scoreViewRelayoutKey } from "./init
 import { computeDisplayListImpl, prewarmPatchChain } from "./computeDisplayList";
 import { initWasmAndFont } from "./initWasmAndFont";
 import type { LayoutBackend } from "./layoutBackend";
-import { beginBackgroundTask, endBackgroundTask, runBackgroundTask } from "../../store/backgroundTaskStore";
+import {
+  beginBackgroundTask,
+  endBackgroundTask,
+  runBackgroundTask,
+  useBackgroundTaskStore,
+} from "../../store/backgroundTaskStore";
+import { ScoreLoading } from "../ScoreLoading";
 import { usePublishRenderedPageCount } from "../textFrames";
 import { useEngraveHoverFade } from "./useEngraveHoverFade";
 import { useFastLayoutCallback, runSecondaryRelayout, useScoreViewRelayout } from "./relayoutEffects";
@@ -174,6 +178,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     const displayListRef = useRef<DisplayList | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
+    const loadingTask = useBackgroundTaskStore((state) => [...state.tasks].reverse().find((task) => task.blocking));
     const [scoreInfo, setScoreInfo] = useState<string>("");
     const [wasmReady, setWasmReady] = useState(false);
     const backendRef = useRef<LayoutBackend | null>(null);
@@ -1527,12 +1532,22 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     }, []);
 
     const rootStyle = interactionMode === "click" ? { ...SCORE_ROOT_STYLE, background: "#fff" } : SCORE_ROOT_STYLE;
+    const loadingStyle = {
+      left: safeArea?.left ?? 0,
+      right: safeArea?.right ?? 0,
+      top: safeArea?.top ?? 0,
+      bottom: safeArea?.bottom ?? 0,
+    };
     return (
       <div ref={containerRef} style={rootStyle}>
-        {!wasmReady && !isWasmReady() && <div style={SCORE_LOADING_STYLE}>Loading WASM engine...</div>}
-        {loading && wasmReady && <div style={SCORE_LOADING_STYLE}>Loading score...</div>}
+        {!printPreview && !error && (loadingTask || loading) && (
+          <ScoreLoading
+            label={loadingTask?.label ?? (!wasmReady ? "Loading notation engine" : "Loading score")}
+            style={loadingStyle}
+          />
+        )}
         {error && <div style={SCORE_ERROR_STYLE}>Error loading score: {error}</div>}
-        <div style={SCORE_CANVAS_WRAP_STYLE}>
+        <div style={SCORE_CANVAS_WRAP_STYLE} inert={!printPreview && Boolean(loadingTask || loading)}>
           <canvas
             ref={canvasRef}
             tabIndex={0}
