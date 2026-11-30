@@ -1464,7 +1464,7 @@ describe("NotationInspector", () => {
         ).parts[0]!.measures[0]!.sequences[1]!.content[0],
       ).toEqual({ type: "space", duration: [1, 1] });
     });
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("identifier"));
+    expect(confirm).not.toHaveBeenCalled();
 
     const shownHidden = (await screen.findByRole("checkbox", { name: "Hidden" })) as HTMLInputElement;
     expect(shownHidden.checked).toBe(true);
@@ -1480,10 +1480,6 @@ describe("NotationInspector", () => {
 
   it("records hidden-rest conversion in undo and redo history", async () => {
     const user = userEvent.setup();
-    vi.stubGlobal(
-      "confirm",
-      vi.fn(() => true),
-    );
     render(withProviders(<HistoryHarness elementId="p0/m0/s1/rest1" />));
 
     await user.click(await screen.findByRole("checkbox", { name: "Hidden" }));
