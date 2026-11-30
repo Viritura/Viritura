@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { PalettePanel } from "../components/PalettePanel";
 import { DocumentProvider, useDocumentStore } from "../store/DocumentContext";
+import { resetNoteInputStore, useNoteInputStore } from "../store/noteInputStore";
 import { resetSelectionStore, useSelectionStore, type Selection } from "../store/selectionStore";
 import { setChordSymbolPopover, useOverlayStore } from "../store/overlayStore";
 
@@ -65,6 +66,7 @@ const SCORE: Score = {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  resetNoteInputStore();
   resetSelectionStore();
   setChordSymbolPopover(null);
   localStorage.removeItem("viritura.palettes.order.v1");
@@ -506,10 +508,15 @@ describe("PalettePanel", () => {
   });
 
   it.each([
-    { range: false, button: "8vb below", field: "ottavas" as const },
-    { range: true, button: "8vb below", field: "ottavas" as const },
-    { range: true, button: "Sustain pedal", field: "pedals" as const },
-  ])("persists the endpoint measure ID for $button (range: $range)", async ({ range, button, field }) => {
+    { range: false, button: "8va above", field: "ottavas" as const, value: 1 },
+    { range: false, button: "8vb below", field: "ottavas" as const, value: -1 },
+    { range: false, button: "15ma above", field: "ottavas" as const, value: 2 },
+    { range: false, button: "15mb below", field: "ottavas" as const, value: -2 },
+    { range: false, button: "22ma above", field: "ottavas" as const, value: 3 },
+    { range: false, button: "22mb below", field: "ottavas" as const, value: -3 },
+    { range: true, button: "8vb below", field: "ottavas" as const, value: -1 },
+    { range: true, button: "Sustain pedal", field: "pedals" as const, value: undefined },
+  ])("authors $button and persists its endpoint (range: $range)", async ({ range, button, field, value }) => {
     const initialScore = structuredClone(SCORE);
     initialScore.parts[0]!.staves = 2;
     for (const measure of initialScore.parts[0]!.measures) {
@@ -543,7 +550,7 @@ describe("PalettePanel", () => {
     expect(updated.global.measures[0]!.id).toBe("m1");
     expect(initialScore.global.measures[1]!.id).toBeUndefined();
     if (field === "ottavas") {
-      expect(updated.parts[0]!.measures[range ? 0 : 1]!.ottavas![0]!.value).toBe(-1);
+      expect(updated.parts[0]!.measures[range ? 0 : 1]!.ottavas![0]!.value).toBe(value);
     }
   });
 
@@ -677,6 +684,28 @@ describe("PalettePanel", () => {
     for (const name of ["Fermata", "Local fermata"]) {
       expect(await screen.findByRole("button", { name })).toBeTruthy();
     }
+  });
+
+  it("adds a caesura at a selected barline during note entry", async () => {
+    useNoteInputStore.setState({ active: true });
+    useSelectionStore.setState({
+      selection: { kind: "single", elementId: "m1/barline", elementType: "barline" },
+    });
+    render(
+      <TooltipPrimitives.Provider delayDuration={0}>
+        <DocumentProvider>
+          <WithScore>
+            <PalettePanel />
+          </WithScore>
+        </DocumentProvider>
+      </TooltipPrimitives.Provider>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Caesura", exact: true }));
+
+    const updated = JSON.parse(screen.getByTestId("score").textContent ?? "{}") as Score;
+    expect(updated.global.measures[0]?.caesura).toEqual({});
+    expect(updated.global.measures[1]?.caesura).toBeUndefined();
   });
 
   it("applies an arpeggio to a selected chord", async () => {
