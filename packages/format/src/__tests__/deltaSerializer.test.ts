@@ -34,19 +34,19 @@ function firstNoteEvent(score: Score): { partIndex: number; measureIndex: number
 }
 
 /**
- * Recolor the first note of the first event in one part-measure, cloning only
+ * Raise the first note of the first event in one part-measure by an octave, cloning only
  * the path from the Score root down to that measure (structural sharing — the
  * way Immer produces edits, so the DeltaSerializer's ref checks see exactly one
  * changed measure).
  */
-function recolorFirstNote(score: Score, partIndex: number, measureIndex: number, color: string): Score {
+function raiseFirstNote(score: Score, partIndex: number, measureIndex: number): Score {
   const part = score.parts[partIndex]!;
   const measure = part.measures[measureIndex]!;
   const seq = measure.sequences[0]!;
   const ev = seq.content.find((c) => c.type === "event") as NoteEvent;
   const note0 = ev.notes![0]!;
 
-  const newNote = { ...note0, color };
+  const newNote = { ...note0, pitch: { ...note0.pitch, octave: note0.pitch.octave + 1 } };
   const newEv: NoteEvent = { ...ev, notes: [newNote, ...ev.notes!.slice(1)] };
   const newContent = seq.content.map((c) => (c === ev ? newEv : c));
   const newSeq = { ...seq, content: newContent };
@@ -78,7 +78,7 @@ describe("DeltaSerializer incremental assembly", () => {
     const delta = new DeltaSerializer();
     expect(delta.serialize(source).json).toBe(JSON.stringify(serializeMnx(source)));
     const project = vi.spyOn(core, "materializeGlobalFermataMeasure");
-    const edited = recolorFirstNote(source, 0, 1, "#123456");
+    const edited = raiseFirstNote(source, 0, 1);
     const prepared = delta.prepare(edited);
     const patch = JSON.parse(delta.buildPatch(prepared.changedGlobalMeasures, prepared.changedPartMeasures));
 
@@ -102,7 +102,7 @@ describe("DeltaSerializer incremental assembly", () => {
       parts: [{ ...score.parts[0]!, measures: [measure, ...score.parts[0]!.measures.slice(1)] }, score.parts[1]!],
     };
     expect(delta.serialize(score).json).toBe(JSON.stringify(serializeMnx(score)));
-    score = recolorFirstNote(score, 0, 1, "#abcdef");
+    score = raiseFirstNote(score, 0, 1);
     expect(delta.serialize(score).json).toBe(JSON.stringify(serializeMnx(score)));
     score = {
       ...score,
@@ -163,7 +163,7 @@ describe("DeltaSerializer incremental assembly", () => {
       },
     };
     expect(delta.serialize(score).json).toBe(JSON.stringify(serializeMnx(score)));
-    score = recolorFirstNote(score, 0, 1, "#987654");
+    score = raiseFirstNote(score, 0, 1);
     expect(delta.serialize(score).json).toBe(JSON.stringify(serializeMnx(score)));
     score = { ...score, parts: [...score.parts].reverse() };
     expect(delta.serialize(score).json).toBe(JSON.stringify(serializeMnx(score)));
@@ -239,8 +239,8 @@ describe("DeltaSerializer incremental assembly", () => {
     const delta = new DeltaSerializer();
     delta.serialize(score); // prime cache
 
-    // Mutate one note's color in one measure (structural sharing).
-    score = recolorFirstNote(score, loc!.partIndex, loc!.measureIndex, "#ff0000");
+    // Mutate one note's pitch in one measure (structural sharing).
+    score = raiseFirstNote(score, loc!.partIndex, loc!.measureIndex);
 
     const result = delta.serialize(score);
     expect(result.json).toBe(JSON.stringify(serializeMnx(score)));
@@ -257,12 +257,33 @@ describe("DeltaSerializer incremental assembly", () => {
     const delta = new DeltaSerializer();
     delta.serialize(score);
 
-    score = recolorFirstNote(score, loc.partIndex, loc.measureIndex, "#123456");
+    score = raiseFirstNote(score, loc.partIndex, loc.measureIndex);
     const prepared = delta.prepare(score);
     const patch = delta.buildPatch(prepared.changedGlobalMeasures, prepared.changedPartMeasures);
 
     expect(JSON.parse(patch).partMeasures?.[String(loc.partIndex)]?.[String(loc.measureIndex)]).toBeDefined();
     expect(delta.assemble(score)).toBe(JSON.stringify(serializeMnx(score)));
+  });
+
+  it("ignores model key-order differences when a snapshot is re-parsed", () => {
+    const raw = fs.readFileSync(path.join(scoresDir, "c-major-scale.mnx"), "utf-8");
+    const score = parseMnx(JSON.parse(raw));
+    const delta = new DeltaSerializer();
+    delta.serialize(score);
+
+    const reordered = structuredClone(score);
+    const loc = firstNoteEvent(reordered)!;
+    const measure = reordered.parts[loc.partIndex]!.measures[loc.measureIndex]!;
+    reordered.parts[loc.partIndex]!.measures[loc.measureIndex] = Object.fromEntries(
+      Object.entries(measure).reverse(),
+    ) as typeof measure;
+    const globalMeasure = reordered.global.measures[0]!;
+    reordered.global.measures[0] = Object.fromEntries(Object.entries(globalMeasure).reverse()) as typeof globalMeasure;
+
+    const result = delta.serialize(reordered);
+    expect(result.changedGlobalMeasures).toEqual([]);
+    expect(result.changedPartMeasures.size).toBe(0);
+    expect(result.json).toBe(JSON.stringify(serializeMnx(score)));
   });
 
   it("buildPatch emits only the changed measures' MNX JSON", () => {
@@ -273,7 +294,7 @@ describe("DeltaSerializer incremental assembly", () => {
     const delta = new DeltaSerializer();
     delta.serialize(score);
 
-    score = recolorFirstNote(score, loc.partIndex, loc.measureIndex, "#00ff00");
+    score = raiseFirstNote(score, loc.partIndex, loc.measureIndex);
 
     const result = delta.serialize(score);
     const patch = JSON.parse(delta.buildPatch(result.changedGlobalMeasures, result.changedPartMeasures)) as {

@@ -413,9 +413,14 @@ export class DeltaSerializer {
       if (gm === this.globalMeasureRefs[mi]) continue;
       const json = JSON.stringify(gm);
       if (mi >= this.globalMeasureCache.length || this.globalMeasureCache[mi] !== json) {
-        changed.push(mi);
+        const mnx = JSON.stringify(serializeGlobalMeasureObj(gm));
+        // Re-parsed snapshots (undo/redo) can order model keys differently;
+        // only a change in the engine-facing MNX output is a real change.
+        if (mi >= this.globalMeasureMnxCache.length || this.globalMeasureMnxCache[mi] !== mnx) {
+          changed.push(mi);
+          this.globalMeasureMnxCache[mi] = mnx;
+        }
         this.globalMeasureCache[mi] = json;
-        this.globalMeasureMnxCache[mi] = JSON.stringify(serializeGlobalMeasureObj(gm));
       }
       this.globalMeasureRefs[mi] = gm;
     }
@@ -451,10 +456,13 @@ export class DeltaSerializer {
         if (pm === refs[mi]) continue;
         const json = JSON.stringify(pm);
         if (mi >= cache.length || cache[mi] !== json) {
-          if (!changed.has(pi)) changed.set(pi, []);
-          changed.get(pi)!.push(mi);
+          const mnx = JSON.stringify(serializePartMeasureObj(pm));
+          if (mi >= mnxCache.length || mnxCache[mi] !== mnx) {
+            if (!changed.has(pi)) changed.set(pi, []);
+            changed.get(pi)!.push(mi);
+            mnxCache[mi] = mnx;
+          }
           cache[mi] = json;
-          mnxCache[mi] = JSON.stringify(serializePartMeasureObj(pm));
         }
         refs[mi] = pm;
       }
