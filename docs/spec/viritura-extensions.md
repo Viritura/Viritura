@@ -2265,6 +2265,12 @@ Text attached grammatically to a dynamic uses the standard dynamic-group
 
 User-specified condensing-mode override for a part-measure on a condensed staff. Forces the engine to render this measure in the named mode instead of the auto-computed merge analysis (see [`spec/condensing-and-doubling.md`](./condensing-and-doubling.md)).
 
+This is the currently supported whole-measure representation. A
+position-bearing, layout-staff-scoped replacement is planned in
+[Condensing & Instrument Doubling](condensing-and-doubling.md#position-bearing-condensing-changes);
+it is not yet part of the extension schema. Existing overrides must remain
+readable and retain their behavior during migration.
+
 | Value        | Meaning                                                                         |
 | ------------ | ------------------------------------------------------------------------------- |
 | `unison`     | Force **a2** rendering even if pitches/markings differ                          |
