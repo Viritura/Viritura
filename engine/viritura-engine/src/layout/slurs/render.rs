@@ -1075,14 +1075,13 @@ pub(super) fn compute_slur_bezier(
     // (p0_delta, p1_delta, p2_delta, p3_delta).
     handle_deltas: Option<HandleDeltas>,
 ) -> (RenderCommand, (f64, f64, f64, f64)) {
-    // Chord vector and perpendicular
-    let dx = x2 - x1;
-    let dy = y2 - y1;
-    let chord_len = (dx * dx + dy * dy).sqrt().max(0.01);
-    let ux = dx / chord_len;
-    let uy = dy / chord_len;
-    let px = -uy * curve_dir;
-    let py = ux * curve_dir;
+    let crate::layout::curves::ChordFrame {
+        chord_len,
+        ux,
+        uy,
+        px,
+        py,
+    } = crate::layout::curves::ChordFrame::new(x1, y1, x2, y2, curve_dir);
 
     // Apply apex shift to both CP fractions in the same direction. The shift
     // is clamped so the inner spacing (1 - 2*cp_indent) stays positive AND

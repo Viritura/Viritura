@@ -643,8 +643,6 @@ fn render_ottava_segment<M: Borrow<MeasureLayout>>(
     // Stem length in half-spaces (3.5sp = 7 half-spaces)
     let stem_half_spaces: f64 = 7.0;
 
-    let total_beats = ml.resolved.active_time.measure_beats();
-    let content_width = super::render_barlines::rhythmic_content_width(ml, sp);
     let x_origin = ml.beat_one_x();
     let above = match ott.placement {
         Some(crate::model::Placement::Above) => true,
@@ -660,26 +658,8 @@ fn render_ottava_segment<M: Borrow<MeasureLayout>>(
     let start_beat = segment.start_beat;
     // Look up the nearest event's X position for alignment
     let start_x = if segment.show_label {
-        let proportional_x = x_origin + (start_beat / total_beats) * content_width;
-        // Only snap to an event if it's within a small beat tolerance
-        let snap_tolerance = 0.1;
-        let mut best_x = proportional_x;
-        let mut best_dist = snap_tolerance;
-        for vl in &ml.voice_layouts {
-            if vl.is_centered_bar_rest(total_beats) {
-                continue;
-            }
-            let mut beat_cursor = 0.0_f64;
-            for el in 0..vl.events.len() {
-                let dist = (beat_cursor - start_beat).abs();
-                if dist < best_dist {
-                    best_dist = dist;
-                    best_x = vl.events.x(el);
-                }
-                beat_cursor += vl.events.event(el).duration.total_beats();
-            }
-        }
-        best_x
+        let voice_index = super::beat_anchors::named_voice_index(ml, ott.voice.as_deref());
+        super::beat_anchors::event_x_at_beat(ml, sp, start_beat, voice_index)
     } else {
         x_origin
     };

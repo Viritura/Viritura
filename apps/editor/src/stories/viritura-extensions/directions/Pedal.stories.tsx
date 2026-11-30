@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ScorePreview } from "../../storyFixtures/ScorePreview";
 import { buildMnx } from "../../storyFixtures/buildMnx";
+import tupletSpanners from "../../../../../../packages/format/fixtures/mnx/tuplet-spanner-snapping.mnx?raw";
 
 const meta: Meta = {
   title: "Viritura Extensions/Techniques & Ornaments/Pedal Marks",
@@ -8,6 +9,11 @@ const meta: Meta = {
 };
 
 export default meta;
+
+export const TupletSpannerSnapping: StoryObj = {
+  name: "Pedal and ottava aligned inside a triplet",
+  render: () => <ScorePreview mnxJson={tupletSpanners} />,
+};
 
 /** All pedal types: sustain (text), sostenuto, una corda in one multi-measure view. */
 export const AllPedalTypes: StoryObj = {

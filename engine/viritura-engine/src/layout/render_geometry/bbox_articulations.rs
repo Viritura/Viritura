@@ -131,67 +131,22 @@ pub(super) fn stack_articulations(
             || is_staccatissimo_codepoint(cp)
     });
     let use_slur_side = slur_role.is_some_and(|r| !r.mixed_stems);
-    let slope_extra: f64 = match slur_role {
-        Some(r) if r.is_boundary && use_slur_side => {
-            if let Some(partner_top) = r.partner_top_pos {
-                let my_top = el
-                    .note_positions
-                    .iter()
-                    .cloned()
-                    .fold(f64::INFINITY, f64::min);
-                if my_top.is_finite() {
-                    let delta = match r.side {
-                        super::super::slurs::SlurSide::Above => partner_top - my_top,
-                        super::super::slurs::SlurSide::Below => my_top - partner_top,
-                    };
-                    if delta > 0.0 {
-                        (delta * 0.10).min(0.5)
-                    } else {
-                        0.0
-                    }
-                } else {
-                    0.0
-                }
-            } else {
-                0.0
-            }
-        }
-        _ => 0.0,
-    };
-    let boundary_extra: f64 = match slur_role {
-        Some(r) if r.is_boundary && has_outside_glyph && use_slur_side => 1.0 + slope_extra,
-        _ => 0.0,
-    };
-
-    let head_offset = (config.artic_distance_head + config.notehead_ry) * 2.0;
-
-    let mut cur_pos = if place_below {
-        let from_head = bottom_pos + head_offset + boundary_extra;
-        let from_stem = if el.event.duration.base.has_stem() && !el.stem_up {
-            stem_tip_pos + config.artic_distance_stem * 2.0
-        } else {
-            from_head
-        };
-        let start = from_head.max(from_stem);
-        if start <= 8.0 {
-            snap_to_space(start, true)
-        } else {
-            start
-        }
-    } else {
-        let from_head = top_pos - head_offset - boundary_extra;
-        let from_stem = if el.event.duration.base.has_stem() && el.stem_up {
-            stem_tip_pos - config.artic_distance_stem * 2.0
-        } else {
-            from_head
-        };
-        let start = from_head.min(from_stem);
-        if start >= 0.0 {
-            snap_to_space(start, false)
-        } else {
-            start
-        }
-    };
+    let boundary_extra = super::super::render_articulations::articulation_boundary_clearance(
+        top_pos,
+        slur_role,
+        has_outside_glyph,
+        use_slur_side,
+    );
+    let mut cur_pos = super::super::render_articulations::articulation_stack_start(
+        top_pos,
+        bottom_pos,
+        stem_tip_pos,
+        el.event.duration.base.has_stem(),
+        el.stem_up,
+        place_below,
+        boundary_extra,
+        config,
+    );
 
     let mut artic_combined: Option<BoundingBox> = None;
     let mut prev_far_edge: Option<f64> = None;

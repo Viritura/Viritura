@@ -2099,6 +2099,12 @@ Array of piano pedal markings.
 
 **SMuFL glyphs**: U+E650 (Ped), U+E655 (\*), U+E659 (Sost.)
 
+Pedal endpoints snap to nearby event onsets using performed tuplet timing, not
+nominal note durations. A named `voice` restricts snapping to that sequence.
+Positions without a nearby onset retain proportional rhythmic placement.
+Ottava labels use the same onset lookup; their end hooks retain proportional
+placement so the line spans the written rhythmic interval.
+
 ### `harpPedals`
 
 Full seven-pedal snapshots for a double-action harp, shared by all voices and

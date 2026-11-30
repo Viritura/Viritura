@@ -6,6 +6,40 @@ use crate::layout::{layout_score, layout_with_mnx_scores};
 use crate::render::*;
 use std::collections::HashSet;
 
+#[test]
+fn test_ottava_start_snaps_to_tuplet_onset() {
+    let score = crate::parse::parse_mnx(include_str!(
+        "../../../../../packages/format/fixtures/mnx/tuplet-spanner-snapping.mnx"
+    ))
+    .unwrap();
+    let dl = layout_score(&score, 0, &LayoutConfig::default());
+    let head_x = dl
+        .commands
+        .iter()
+        .zip(&dl.element_ids)
+        .find_map(|(cmd, id)| match cmd {
+            RenderCommand::DrawGlyph {
+                x,
+                codepoint: 0xE0A4,
+                ..
+            } if id.as_deref().is_some_and(|id| id.contains("t1")) => Some(*x),
+            _ => None,
+        })
+        .unwrap();
+    let ottava_x = dl
+        .commands
+        .iter()
+        .zip(&dl.element_ids)
+        .find_map(|(cmd, id)| match cmd {
+            RenderCommand::DrawGlyph { x, .. } if id.as_deref() == Some("p0/m0/ottava0") => {
+                Some(*x)
+            }
+            _ => None,
+        })
+        .unwrap();
+    assert!((ottava_x - head_x).abs() < 1e-9);
+}
+
 fn piano_ottava_score(value: i32, end_measure: usize) -> crate::model::Score {
     let upper = serde_json::json!({
         "staff": 1,
