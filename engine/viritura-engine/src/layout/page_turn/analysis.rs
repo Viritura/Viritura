@@ -1,6 +1,6 @@
 //! Per-measure rest profiles and turn-window analysis.
 //!
-//! Stage 1 of the page-turn pipeline (see `docs/plans/auto-page-breaks.md`):
+//! Stage 1 of the page-turn pipeline (see `docs/spec/page-layout.md`):
 //! convert the score's musical content at each potential page boundary into a
 //! "how many seconds of rest does the player get to turn the page" figure,
 //! tempo-aware and conservative.

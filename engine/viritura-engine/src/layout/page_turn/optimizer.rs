@@ -6,7 +6,7 @@
 //!
 //! The optimizer is a pure function of its inputs; it produces a set of page
 //! start system indices which the caller feeds to the existing packer as
-//! `forced_page_starts`. See `docs/plans/auto-page-breaks.md`.
+//! `forced_page_starts`. See `docs/spec/page-layout.md`.
 
 use crate::layout::page_turn::analysis::{TurnAnnotation, TurnQuality, TurnWindow};
 use crate::layout::page_turn::config::{PageTurnConfig, TitlePagePolicy};

@@ -1,6 +1,6 @@
 //! Configuration for page-turn-aware pagination.
 //!
-//! See `docs/plans/auto-page-breaks.md`. All knobs live here so the optimizer
+//! See `docs/spec/page-layout.md`. All knobs live here so the optimizer
 //! and analysis stay pure functions of `(inputs, PageTurnConfig)`.
 
 use serde::{Deserialize, Serialize};

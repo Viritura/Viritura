@@ -698,3 +698,125 @@ fn test_trill_ignores_accent_on_a_different_staff() {
         solo_relative
     );
 }
+
+fn trill_slur_score(trill_extension: bool) -> String {
+    let extension = if trill_extension {
+        r#""extension": {"target": "ts2"}"#
+    } else {
+        ""
+    };
+    format!(
+        r#"{{
+        "mnx": {{"version": 1}},
+        "global": {{"measures": [{{"time": {{"count": 4, "unit": 4}}}}]}},
+        "parts": [{{"measures": [{{
+            "clefs": [{{"clef": {{"sign": "G", "staffPosition": -2}}}}],
+            "sequences": [{{"content": [
+                {{"id": "ts1", "duration": {{"base": "half"}}, "stemDirection": "down",
+                 "notes": [{{"pitch": {{"step": "C", "octave": 6}}}}],
+                 "markings": {{"_x": {{"viritura": {{"trill": {{{extension}}}}}}}}},
+                 "slurs": [{{"target": "ts2", "side": "up"}}]}},
+                {{"id": "ts2", "duration": {{"base": "quarter"}}, "stemDirection": "down",
+                 "notes": [{{"pitch": {{"step": "F", "octave": 6}}}}]}},
+                {{"duration": {{"base": "quarter"}}, "rest": {{}}}}
+            ]}}]
+        }}]}}]
+    }}"#
+    )
+}
+
+fn trill_glyph_box(dl: &DisplayList) -> (f64, BoundingBox) {
+    dl.commands
+        .iter()
+        .zip(&dl.element_ids)
+        .find_map(|(command, id)| match command {
+            RenderCommand::DrawGlyph {
+                y,
+                codepoint: smufl::ORNAMENT_TRILL,
+                ..
+            } if id.as_deref().is_some_and(|id| id.ends_with("/trill")) => {
+                Some((*y, command.bbox().unwrap()))
+            }
+            _ => None,
+        })
+        .expect("trill glyph tagged with its canonical id")
+}
+
+fn first_slur(dl: &DisplayList) -> &RenderCommand {
+    dl.commands
+        .iter()
+        .find(|command| matches!(command, RenderCommand::DrawFilledBezier { .. }))
+        .expect("slur")
+}
+
+/// Highest slur outer edge across `[left, right]`, or `None` without overlap.
+fn slur_top_over(slur: &RenderCommand, left: f64, right: f64) -> Option<f64> {
+    let RenderCommand::DrawFilledBezier { x1, x2, .. } = slur else {
+        unreachable!()
+    };
+    let (lo, hi) = (left.max(x1.min(*x2)), right.min(x1.max(*x2)));
+    (lo < hi).then(|| {
+        (0..=16)
+            .map(|i| lo + (hi - lo) * i as f64 / 16.0)
+            .map(|x| super::test_helpers::bezier_outer_y_at_x(slur, x))
+            .fold(f64::INFINITY, f64::min)
+    })
+}
+
+#[test]
+fn test_trill_at_slur_start_sits_outside_slur() {
+    let config = LayoutConfig::default();
+    let sp = config.sp;
+    let dl = layout_score(&parse_mnx(&trill_slur_score(false)).unwrap(), 0, &config);
+    let (_, trill) = trill_glyph_box(&dl);
+    let slur_top = slur_top_over(first_slur(&dl), trill.x, trill.x + trill.width)
+        .expect("slur must pass under the trill mark");
+    assert!(
+        trill.y + trill.height <= slur_top - 0.29 * sp,
+        "trill bottom={:.3} must clear the slur edge={slur_top:.3}",
+        trill.y + trill.height
+    );
+    let hitbox = dl
+        .element_bboxes
+        .iter()
+        .find(|bbox| bbox.element_id.ends_with("/trill"))
+        .expect("trill hitbox");
+    assert!(
+        (hitbox.bbox.y - trill.y).abs() < 1.0e-6,
+        "hitbox must follow the moved trill glyph"
+    );
+}
+
+#[test]
+fn test_trill_extension_moves_with_trill_clear_of_slur() {
+    let config = LayoutConfig::default();
+    let sp = config.sp;
+    let dl = layout_score(&parse_mnx(&trill_slur_score(true)).unwrap(), 0, &config);
+    let (trill_y, _) = trill_glyph_box(&dl);
+    let slur = first_slur(&dl);
+    let wiggles: Vec<_> = dl
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawGlyph {
+                y,
+                codepoint: smufl::WIGGLE_TRILL,
+                ..
+            } => Some((*y, command.bbox().unwrap())),
+            _ => None,
+        })
+        .collect();
+    assert!(!wiggles.is_empty(), "expected a trill extension");
+    for (y, bbox) in wiggles {
+        assert!(
+            (y - trill_y).abs() < 1.0e-6,
+            "extension baseline {y:.3} must stay level with the trill mark {trill_y:.3}"
+        );
+        if let Some(slur_top) = slur_top_over(slur, bbox.x, bbox.x + bbox.width) {
+            assert!(
+                bbox.y + bbox.height <= slur_top - 0.29 * sp,
+                "extension must clear the slur"
+            );
+        }
+    }
+}

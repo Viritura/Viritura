@@ -12,6 +12,12 @@ while retaining the notehead attachments. Explicitly edited slur shapes remain
 under the author's control. Clearance is best-effort when tightly constrained
 endpoints do not leave enough room for full separation.
 
+For an automatic same-system slur, candidate scoring uses the curve after its
+departure-angle limits. If that rendered outline still intersects interior
+noteheads, both unpinned endpoints move outward enough to clear them. Grace,
+note-targeted, manually shaped, and tie- or articulation-pinned endpoints
+retain their attachment rules.
+
 For mixed stem directions, the stem-side tip moves from the stem end toward its
 notehead so the slur does not tilt against the pitch contour (Gould, _Behind
 Bars_ p.111). It starts just clear of the notehead and floats outward along the
@@ -49,6 +55,26 @@ Deterministic tie-breaking prefers the baseline heuristic when scores are equal.
 ## Cross-system behavior
 
 A real system or page break produces continuation segments. Each segment publishes the same spine and sampled connector-band geometry as a same-system slur, so dependent markings clear it consistently.
+
+Automatic note-bound halves use a horizontal tangent at the free continuation
+end, at least 0.5 staff spaces outside the staff. They do not curl back toward
+the staff like independent complete arches. The outgoing half ends inside the
+system's right edge even when its final note leaves only a short approach.
+Authored handle offsets are preserved and bypass automatic free-end reshaping.
+
+When a tie or slur arrives on the first onset of a new system, the aligned
+prefix reserves horizontal approach space before that onset. Incoming ties
+retain their 2.5-staff-space continuation length; slurs have at least that much
+room for a readable continuation. The free end stays at least 0.5 staff spaces
+past the repeated signature furniture. This is fixed prefix space, not a
+stretchable rhythmic gap, and only systems with an arriving curve need it.
+Changing a curve in the preceding system invalidates the receiving system's
+spacing cache.
+
+References: [ties across breaks and minimum system-start length](https://www.steinberg.help/r/dorico-pro/6.2/en/dorico/topics/notation_reference/notation_reference_ties/notation_reference_ties_non_standard_types_c.html)
+and [slur continuation ends and phrase contour](https://www.steinberg.help/r/dorico-se/6.2/en/dorico/topics/notation_reference/notation_reference_slurs/notation_reference_slurs_system_frame_breaks_c.html).
+The numerical approach length is Viritura's engraving policy, not a universal
+minimum stated by those references.
 
 A retained Horizon chunk boundary is not a musical break. A slur crossing such a boundary remains one continuous command and one continuous band, using bounded event and obstacle slices from both retained chunks. Cached and freshly computed overlays preserve stable element identity.
 

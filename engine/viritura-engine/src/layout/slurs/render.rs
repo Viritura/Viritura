@@ -6,9 +6,10 @@ use super::boundary_dependents::resolve_outside_boundary_dependents;
 pub(super) use super::collision_apex::*;
 use super::direction::*;
 use super::endpoint_spring::{
-    apply_beam_tip_clearance, correct_mixed_tilt, endpoint_note_position,
-    grace_source_needs_stem_escape, level_note_targeted_stem_pair, notehead_y_offset,
-    snap_tip_off_staff_line, stem_contained_x, uses_stem_side, uses_stem_side_x, MixedStemContour,
+    apply_beam_tip_clearance, apply_staff_line_clearance, correct_mixed_tilt,
+    endpoint_note_position, grace_source_needs_stem_escape, level_note_targeted_stem_pair,
+    notehead_y_offset, snap_tip_off_staff_line, stem_contained_x, uses_stem_side, uses_stem_side_x,
+    MixedStemContour,
 };
 use super::obstacle_shapes::collect_shape_obstacles;
 use super::participation::*;
@@ -227,38 +228,6 @@ pub(crate) fn render_slurs(
 
 /// Nudge a stem-side endpoint Y away from staff lines
 ///
-/// A slur tip must never land ON a staff line — the silhouette merges with
-/// the line and the terminus becomes ambiguous. Notehead-side endpoints
-/// already encode this via the on-line/in-space parity in
-/// `notehead_side_offset`. Stem-side endpoints (after contour-aware drop)
-/// can land anywhere, so this pass corrects them: if the final endpoint
-/// falls within `STAFF_LINE_SNAP_TOLERANCE_SP` of a staff line, nudge it
-/// outward (in the curve's direction) to `STAFF_LINE_NUDGE_SP` past the
-/// nearest line.
-///
-/// Endpoints outside staff bounds (well into ledger-line territory) are
-/// left untouched — they don't conflict with staff lines.
-pub(super) fn apply_staff_line_clearance(y: f64, dir: f64, eff_y: f64, sp: f64) -> f64 {
-    // 5 staff lines at eff_y + k*sp, k = 0..=4.
-    let mut best_dist = f64::INFINITY;
-    let mut nearest_line = y;
-    for k in 0..=4 {
-        let ly = eff_y + (k as f64) * sp;
-        let d = (y - ly).abs();
-        if d < best_dist {
-            best_dist = d;
-            nearest_line = ly;
-        }
-    }
-    if y < eff_y - 0.5 * sp || y > eff_y + 4.0 * sp + 0.5 * sp {
-        return y;
-    }
-    if best_dist >= tuning::STAFF_LINE_SNAP_TOLERANCE_SP * sp {
-        return y;
-    }
-    nearest_line + dir * tuning::STAFF_LINE_NUDGE_SP * sp
-}
-
 /// Result of `compute_shoulder_and_apex` — the full S4 collision-avoidance
 /// pipeline output: the final required shoulder height, the apex-shift
 pub(super) fn compute_stem_side_tip_drop(
@@ -946,7 +915,7 @@ pub(super) fn emit_slur_bezier(
     // ties. Alternatives vary only shoulder height or bounded apex bias, are
     // scored against the same exact obstacle slice, and are disabled entirely
     // when engrave-mode handles express hard author intent.
-    let shape_input = SlurShapeInput {
+    let mut shape_input = SlurShapeInput {
         x1,
         y1,
         x2,
@@ -990,6 +959,22 @@ pub(super) fn emit_slur_bezier(
     let eid = element_id::slur(authored_src_event_id, &slur.target);
     let thickness = config.slur_thickness * sp;
     let endpoint_thickness = (config.slur_endpoint_thickness * sp).clamp(0.001, thickness);
+    if !(endpoints_pinned || s_curve || grace_slur || src_targets_note || tgt_targets_note)
+        && slur.shape.is_none()
+    {
+        let shift = super::notehead_clearance::endpoint_shift(
+            &shape_input,
+            needed_shoulder,
+            apex_shift_frac,
+            thickness,
+            endpoint_thickness,
+            config.notehead_rx * sp,
+        );
+        y1 += shift;
+        y2 += shift;
+        shape_input.y1 = y1;
+        shape_input.y2 = y2;
+    }
     let handles = super::tie_clearance::tie_shape_handles(
         &shape_input,
         needed_shoulder,

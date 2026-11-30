@@ -155,6 +155,55 @@ fn global_caesura_matches_local_top_line_and_barline_clearance() {
 }
 
 #[test]
+fn change_clef_before_barline_clears_global_caesura() {
+    let value = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"time": {"count": 4, "unit": 4}},
+            {"caesura": {}, "barline": {"type": "double"}},
+            {}
+        ]},
+        "parts": [{"id": "sax", "measures": [
+            {"clefs": [{"clef": {"sign": "F", "staffPosition": 2}}],
+             "sequences": [{"content": [{"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 3}}]}]}]},
+            {"sequences": [{"content": [{"id": "r", "duration": {"base": "whole"}, "rest": {}}]}]},
+            {"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+             "sequences": [{"content": [{"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 5}}]}]}]}
+        ]}]
+    });
+    let config = LayoutConfig::default();
+    let dl = layout_score(&parse_mnx(&value.to_string()).unwrap(), 0, &config);
+    let bbox = |id: &str| {
+        dl.commands
+            .iter()
+            .zip(&dl.element_ids)
+            .filter(|(_, eid)| eid.as_deref() == Some(id))
+            .filter_map(|(command, _)| command.bbox())
+            .reduce(|a, b| {
+                let (left, top) = (a.x.min(b.x), a.y.min(b.y));
+                let right = (a.x + a.width).max(b.x + b.width);
+                let bottom = (a.y + a.height).max(b.y + b.height);
+                BoundingBox::new(left, top, right - left, bottom - top)
+            })
+            .unwrap_or_else(|| panic!("missing {id}"))
+    };
+    let (pause, clef, rest) = (bbox("m1/caesura"), bbox("p0/m2/clef"), bbox("p0/m1/s0/r"));
+    let barline = dl.measure_bounds.iter().find(|b| b.index == 2).unwrap();
+    assert!(
+        (barline.x - pause.x - pause.width - 0.25 * config.sp).abs() < 1e-6,
+        "caesura must stay just before the barline"
+    );
+    assert!(
+        clef.x + clef.width < pause.x,
+        "change clef must clear the caesura: clef={clef:?}, caesura={pause:?}"
+    );
+    assert!(
+        clef.x > rest.x + rest.width,
+        "change clef must clear the bar rest"
+    );
+}
+
+#[test]
 fn global_caesura_stays_on_the_staff_line_and_remains_an_obstacle() {
     use crate::layout::placement_metrics::PlacementTable;
     use crate::layout::render_annotations::flow_above_staff_dependents;

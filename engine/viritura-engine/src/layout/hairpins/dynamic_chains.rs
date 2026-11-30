@@ -1,0 +1,359 @@
+//! System-scoped alignment of connected dynamics and hairpins.
+//!
+//! Standard engraving practice: a continuous run of dynamics and hairpins
+//! (`p < f > p`) reads as one line, so every member shares the vertical
+//! position of its outermost member. Members connect when a hairpin starts or
+//! ends at the same rhythmic point as a dynamic or another hairpin; a hairpin
+//! that stops on a barline connects to a marking on the next bar's downbeat.
+//! Chains never cross a system break because each staff pass only sees the
+//! measures of one system.
+
+use super::super::element_id;
+use super::super::render_annotations::{dynamic_places_above, placed_dynamic_midline};
+use super::super::types::MeasureLayout;
+use crate::model::DynamicGroup;
+use crate::render::{DisplayList, RenderCommand, ShapeGeom};
+use std::collections::HashMap;
+
+const TIME_EPSILON: f64 = 1e-9;
+
+/// Rhythmic point within the current system: measure slot and beat offset.
+#[derive(Clone, Copy)]
+struct TimePoint {
+    measure: usize,
+    beats: f64,
+}
+
+impl TimePoint {
+    fn same(self, other: Self) -> bool {
+        self.measure == other.measure && (self.beats - other.beats).abs() < TIME_EPSILON
+    }
+}
+
+enum MemberKind {
+    Dynamic,
+    Hairpin,
+}
+
+struct Member {
+    eid: String,
+    kind: MemberKind,
+    above: bool,
+    voice: Option<String>,
+    start: TimePoint,
+    end: Option<TimePoint>,
+    /// Glyph optical midline for dynamics, spine for hairpins.
+    y: f64,
+}
+
+/// Align every connected dynamic/hairpin chain on this staff to its outermost
+/// member. Pinned markings (manual offset, disabled collision avoidance,
+/// grand-staff `between`, or cross-staff wedges) do not participate.
+pub(super) fn align_dynamic_chains(
+    dl: &mut DisplayList,
+    layouts: &[MeasureLayout],
+    part_index: usize,
+    command_start: usize,
+    sp: f64,
+) {
+    let members = collect_members(dl, layouts, part_index, command_start, sp);
+    if members.len() < 2 {
+        return;
+    }
+    let mut parent: Vec<usize> = (0..members.len()).collect();
+    for (a, first) in members.iter().enumerate() {
+        for (b, second) in members.iter().enumerate().skip(a + 1) {
+            if connected(first, second) {
+                union(&mut parent, a, b);
+            }
+        }
+    }
+    let mut chains: HashMap<usize, Vec<usize>> = HashMap::new();
+    for index in 0..members.len() {
+        let root = find(&mut parent, index);
+        chains.entry(root).or_default().push(index);
+    }
+    for chain in chains.values().filter(|chain| chain.len() > 1) {
+        let above = members[chain[0]].above;
+        let target = chain
+            .iter()
+            .map(|&index| members[index].y)
+            .reduce(if above { f64::min } else { f64::max })
+            .expect("non-empty chain");
+        for &index in chain {
+            let member = &members[index];
+            let dy = target - member.y;
+            if dy.abs() < 1e-6 {
+                continue;
+            }
+            match member.kind {
+                MemberKind::Dynamic => {
+                    let baseline = member.y + 0.5 * sp;
+                    let mut riders =
+                        colocated_expressions(dl, command_start, &member.eid, baseline);
+                    riders.push(member.eid.clone());
+                    for eid in riders {
+                        super::super::render_annotations::shift_marking(
+                            dl,
+                            command_start,
+                            &eid,
+                            -dy,
+                        );
+                    }
+                }
+                MemberKind::Hairpin => shift_hairpin(dl, command_start, &member.eid, dy),
+            }
+        }
+    }
+}
+
+fn connected(a: &Member, b: &Member) -> bool {
+    if a.above != b.above || a.voice != b.voice {
+        return false;
+    }
+    let touches = |hairpin: &Member, other: &Member| {
+        let Some(end) = hairpin.end else {
+            return false;
+        };
+        match other.kind {
+            MemberKind::Dynamic => hairpin.start.same(other.start) || end.same(other.start),
+            MemberKind::Hairpin => {
+                end.same(other.start)
+                    || other
+                        .end
+                        .is_some_and(|other_end| other_end.same(hairpin.start))
+            }
+        }
+    };
+    match (&a.kind, &b.kind) {
+        (MemberKind::Dynamic, MemberKind::Dynamic) => false,
+        (MemberKind::Hairpin, _) => touches(a, b),
+        (MemberKind::Dynamic, MemberKind::Hairpin) => touches(b, a),
+    }
+}
+
+fn collect_members(
+    dl: &DisplayList,
+    layouts: &[MeasureLayout],
+    part_index: usize,
+    command_start: usize,
+    sp: f64,
+) -> Vec<Member> {
+    let measure_slots: HashMap<&str, usize> = layouts
+        .iter()
+        .enumerate()
+        .filter_map(|(slot, layout)| layout.resolved.global.id.as_deref().map(|id| (id, slot)))
+        .collect();
+    let mut members = Vec::new();
+    for (slot, layout) in layouts.iter().enumerate() {
+        let Some(dynamics) = layout.resolved.part.dynamics.as_ref() else {
+            continue;
+        };
+        for dynamic in dynamics.iter().filter(|dynamic| is_movable(dynamic)) {
+            let start = normalize(layouts, slot, dynamic.position.beats());
+            let voice = dynamic.voice.clone();
+            let above = dynamic_places_above(layout, dynamic);
+            let source_part = dynamic.source_part_index.unwrap_or(layout.part_index);
+            if dynamic.is_gradual() {
+                if dynamic.staff_end.is_some() || dynamic.wedge_type.is_none() {
+                    continue;
+                }
+                let eid = element_id::hairpin(
+                    dynamic.source_part_index.unwrap_or(part_index),
+                    layout.resolved.index,
+                    &dynamic.id,
+                );
+                let Some(y) = hairpin_spine(dl, command_start, &eid) else {
+                    continue;
+                };
+                let end = dynamic.end.as_ref().and_then(|end| {
+                    let end_slot = *measure_slots.get(end.measure.as_str())?;
+                    Some(normalize(layouts, end_slot, end.position.beats()))
+                });
+                members.push(Member {
+                    eid,
+                    kind: MemberKind::Hairpin,
+                    above,
+                    voice,
+                    start,
+                    end,
+                    y,
+                });
+            } else if dynamic.has_printed_marking() {
+                let eid = element_id::dynamic(source_part, layout.resolved.index, &dynamic.id);
+                let Some(y) = placed_dynamic_midline(dl, command_start, &eid, sp) else {
+                    continue;
+                };
+                members.push(Member {
+                    eid,
+                    kind: MemberKind::Dynamic,
+                    above,
+                    voice,
+                    start,
+                    end: None,
+                    y,
+                });
+            }
+        }
+    }
+    members
+}
+
+fn is_movable(dynamic: &DynamicGroup) -> bool {
+    dynamic.avoid_collisions != Some(false)
+        && dynamic
+            .manual_offset
+            .is_none_or(|offset| offset == [0.0, 0.0])
+        && dynamic.placement != Some(crate::model::MultiStaffPlacement::Between)
+}
+
+/// A point at the end of a bar is the same point as the next bar's downbeat.
+fn normalize(layouts: &[MeasureLayout], slot: usize, beats: f64) -> TimePoint {
+    let measure_beats = layouts[slot].resolved.active_time.measure_beats();
+    if slot + 1 < layouts.len() && beats >= measure_beats - TIME_EPSILON {
+        TimePoint {
+            measure: slot + 1,
+            beats: 0.0,
+        }
+    } else {
+        TimePoint {
+            measure: slot,
+            beats,
+        }
+    }
+}
+
+/// A connected downbeat marking anchors the wedge beyond signature spacing.
+/// Without a matching marking, keep the authored barline endpoint.
+pub(super) fn connected_end_position(
+    layouts: &[MeasureLayout],
+    slot: usize,
+    beats: f64,
+    hairpin: &DynamicGroup,
+    above: bool,
+) -> (usize, f64) {
+    let point = normalize(layouts, slot, beats);
+    let layout = &layouts[point.measure];
+    let connects = point.measure != slot
+        && layout
+            .resolved
+            .part
+            .dynamics
+            .as_ref()
+            .is_some_and(|dynamics| {
+                dynamics.iter().any(|dynamic| {
+                    dynamic.has_printed_marking()
+                        && dynamic.voice == hairpin.voice
+                        && dynamic_places_above(layout, dynamic) == above
+                        && (dynamic.position.beats() - point.beats).abs() < TIME_EPSILON
+                })
+            });
+    if connects {
+        (point.measure, point.beats)
+    } else {
+        (slot, beats)
+    }
+}
+
+/// Text expressions in the dynamic's measure that sit on its glyph baseline
+/// (a `cresc.` or `subito` beside the letters) ride along with it.
+fn colocated_expressions(
+    dl: &DisplayList,
+    command_start: usize,
+    dynamic_eid: &str,
+    baseline: f64,
+) -> Vec<String> {
+    let Some(measure_prefix) = dynamic_eid.rfind("/dyn").map(|end| &dynamic_eid[..=end]) else {
+        return Vec::new();
+    };
+    let mut riders: Vec<String> = Vec::new();
+    for index in command_start..dl.commands.len() {
+        let Some(eid) = dl.element_ids.get(index).and_then(Option::as_deref) else {
+            continue;
+        };
+        let Some(rest) = eid.strip_prefix(measure_prefix) else {
+            continue;
+        };
+        if !rest.starts_with("expr") {
+            continue;
+        }
+        if let RenderCommand::DrawText { y, .. } = dl.commands[index] {
+            if (y - baseline).abs() < 1e-6 && !riders.iter().any(|rider| rider == eid) {
+                riders.push(eid.to_owned());
+            }
+        }
+    }
+    riders
+}
+
+/// Mean of the wedge lines' start points: the closed tip of a crescendo, or
+/// the centre of a decrescendo's open end. Both equal the spine for level
+/// wedges.
+fn hairpin_spine(dl: &DisplayList, command_start: usize, eid: &str) -> Option<f64> {
+    let starts: Vec<f64> = (command_start..dl.commands.len())
+        .filter(|&index| dl.element_ids.get(index).and_then(Option::as_deref) == Some(eid))
+        .filter_map(|index| match dl.commands[index] {
+            RenderCommand::DrawLine { y1, .. } => Some(y1),
+            _ => None,
+        })
+        .collect();
+    (starts.len() == 2).then(|| (starts[0] + starts[1]) * 0.5)
+}
+
+/// Translate a hairpin's ink, selection box, and wedge-band shape by `dy`
+/// (canvas units, positive = down), keeping its band collision geometry.
+fn shift_hairpin(dl: &mut DisplayList, command_start: usize, eid: &str, dy: f64) {
+    for index in command_start..dl.commands.len() {
+        if dl.element_ids.get(index).and_then(Option::as_deref) != Some(eid) {
+            continue;
+        }
+        if let RenderCommand::DrawLine { y1, y2, .. } = &mut dl.commands[index] {
+            *y1 += dy;
+            *y2 += dy;
+        }
+    }
+    for bbox in dl
+        .element_bboxes
+        .iter_mut()
+        .filter(|bbox| bbox.element_id == eid)
+    {
+        bbox.bbox.y += dy;
+    }
+    for shape in dl
+        .element_shapes
+        .iter_mut()
+        .filter(|shape| shape.element_id == eid)
+    {
+        match &mut shape.geom {
+            ShapeGeom::Band { samples } => {
+                for sample in samples {
+                    sample.1 += dy;
+                    sample.2 += dy;
+                }
+            }
+            ShapeGeom::Rect { bbox } => bbox.y += dy,
+            ShapeGeom::Cmd { .. } => {}
+        }
+    }
+}
+
+fn find(parent: &mut [usize], index: usize) -> usize {
+    let mut root = index;
+    while parent[root] != root {
+        root = parent[root];
+    }
+    let mut cursor = index;
+    while parent[cursor] != root {
+        let next = parent[cursor];
+        parent[cursor] = root;
+        cursor = next;
+    }
+    root
+}
+
+fn union(parent: &mut [usize], a: usize, b: usize) {
+    let (ra, rb) = (find(parent, a), find(parent, b));
+    if ra != rb {
+        parent[rb] = ra;
+    }
+}

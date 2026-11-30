@@ -144,6 +144,61 @@ fn test_first_measure_rests_center_in_rhythmic_space_after_prefix() {
 }
 
 #[test]
+fn test_full_measure_rest_spacing_matches_explicit_bar_rest_after_key_change() {
+    for (count, duration) in [
+        (3, r#"{"base": "half", "dots": 1}"#),
+        (4, r#"{"base": "whole"}"#),
+        (6, r#"{"base": "whole", "dots": 1}"#),
+    ] {
+        let mut layouts = Vec::new();
+        for sequence in [
+            r#"{"content": [], "fullMeasure": {"visualDuration": {"base": "whole"}}}"#.to_owned(),
+            format!(r#"{{"content": [{{"duration": {duration}, "rest": {{}}}}]}}"#),
+        ] {
+            let json = format!(
+                r#"{{
+                    "mnx": {{"version": 1}},
+                    "global": {{"measures": [
+                        {{"time": {{"count": {count}, "unit": 4}}}},
+                        {{"key": {{"fifths": 1}}, "_x": {{"viritura": {{
+                            "rehearsalMark": {{"text": [{{"text": "E"}}]}}
+                        }}}}}}
+                    ]}},
+                    "parts": [{{"measures": [
+                        {{"clefs": [{{"clef": {{"sign": "G", "staffPosition": -2}}}}],
+                          "sequences": [{{"content": [], "fullMeasure": {{
+                              "visualDuration": {{"base": "whole"}}
+                          }}}}]}},
+                        {{"sequences": [{sequence}]}}
+                    ]}}]
+                }}"#
+            );
+            let score = parse_mnx(&json).unwrap();
+            let config = LayoutConfig::default();
+            let resolved = resolve_measures(&score, 0);
+            let ml = layout_measure(&resolved[1], config.sp, 37.0, &config, None, &[], 1.0);
+            let content_width = ml.width
+                - ml.prefix_width
+                - MEASURE_TRAILING_PADDING_SP * config.sp
+                - ml.trailing_barline_extra;
+            assert!(
+                (ml.voice_layouts[0].events.x(0) - (ml.x + ml.prefix_width + content_width * 0.5))
+                    .abs()
+                    < 1e-9,
+                "bar rest must remain centered after the key signature"
+            );
+            layouts.push(ml);
+        }
+        assert!(
+            (layouts[0].width - layouts[1].width).abs() < 1e-9,
+            "{count}/4 fullMeasure width {} must match explicit bar-rest width {}",
+            layouts[0].width,
+            layouts[1].width,
+        );
+    }
+}
+
+#[test]
 fn test_full_measure_rest_staff_position() {
     // Full-measure rest with explicit staffPosition should override default Y position.
     // MNX staffPosition: 0 = middle line, positive = up, negative = down.

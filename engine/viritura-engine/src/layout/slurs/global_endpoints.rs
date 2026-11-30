@@ -1,4 +1,5 @@
 use super::super::config::LayoutConfig;
+use super::super::measure::PREFIX_TO_ONSET_GAP_SP;
 use super::super::types::MeasureLayout;
 use super::endpoint_articulation_relation;
 use super::participation::{endpoint_snapshot, EndpointSnapshot};
@@ -40,10 +41,35 @@ impl DerefMut for GlobalSlurEvent {
 }
 
 /// Horizontal content extent for one rendered system/staff.
+///
+/// The left edge clears system-start furniture while leaving its onset gap
+/// available for broken continuations before the first note.
 #[derive(Clone, Copy)]
 pub(crate) struct SystemSlurBounds {
     pub left_x: f64,
     pub right_x: f64,
+}
+
+impl SystemSlurBounds {
+    pub(crate) fn from_measure_layouts(
+        measure_layouts: &[MeasureLayout],
+        fallback_left_x: f64,
+        right_x: f64,
+        sp: f64,
+    ) -> Self {
+        let left_x = measure_layouts
+            .iter()
+            .find(|measure| measure.is_first_on_system)
+            .or_else(|| measure_layouts.first())
+            .map(|measure| {
+                (measure.x + measure.prefix_width
+                    - measure.first_onset_padding
+                    - PREFIX_TO_ONSET_GAP_SP * sp)
+                    .max(measure.x)
+            })
+            .unwrap_or(fallback_left_x);
+        Self { left_x, right_x }
+    }
 }
 
 #[allow(clippy::too_many_arguments)] // render-scope identifiers accompany one endpoint collection pass
