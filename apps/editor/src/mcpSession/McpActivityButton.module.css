@@ -1,12 +1,3 @@
-.trigger {
-  position: relative;
-  color: var(--text-muted);
-}
-
-.trigger[aria-pressed="true"] {
-  color: var(--accent);
-}
-
 .error {
   color: var(--error);
 }
@@ -25,15 +16,6 @@
 }
 
 .popover {
-  z-index: 1200;
   width: min(360px, calc(100vw - 24px));
   overflow: hidden;
-  border-radius: 10px;
-  composes: vi-glass-floating from global;
-  color: var(--text);
-  box-shadow: var(--elevation-2);
-}
-
-.arrow {
-  fill: var(--surface-raised);
 }

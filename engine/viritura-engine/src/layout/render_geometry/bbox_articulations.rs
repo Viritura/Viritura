@@ -104,16 +104,7 @@ pub(super) fn stack_articulations(
     glyph_size: f64,
 ) {
     let notehead_center_x = el.x + notehead_w * 0.5;
-    let top_pos = el
-        .note_positions
-        .iter()
-        .cloned()
-        .fold(f64::INFINITY, f64::min);
-    let bottom_pos = el
-        .note_positions
-        .iter()
-        .cloned()
-        .fold(f64::NEG_INFINITY, f64::max);
+    let (top_pos, bottom_pos) = el.staff_position_span();
     let stem_tip_pos = if el.stem_up {
         top_pos - config.stem_length * 2.0
     } else {

@@ -20,7 +20,7 @@ export { decodeFrame, decodePatchFrame, PatchReconstructor } from "./patchFrame"
 export type { DecodedFrame, PatchFrame, Placement } from "./patchFrame";
 export { GlyphAtlas, COMMON_GLYPHS } from "./glyphAtlas";
 export type { GlyphAtlasConfig } from "./glyphAtlas";
-export { PageCache, splitCommandsByPage } from "./pageCache";
+export { splitCommandsByPage } from "./pageCommandSplit";
 export {
   SpatialIndex,
   paintSelectionOverlay,

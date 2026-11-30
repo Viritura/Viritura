@@ -58,16 +58,7 @@ pub(super) fn bbox_event_notes_or_rest(
     }
 
     if event.duration.base.has_stem() && !el.note_positions.is_empty() {
-        let top_pos = el
-            .note_positions
-            .iter()
-            .cloned()
-            .fold(f64::INFINITY, f64::min);
-        let bottom_pos = el
-            .note_positions
-            .iter()
-            .cloned()
-            .fold(f64::NEG_INFINITY, f64::max);
+        let (top_pos, bottom_pos) = el.staff_position_span();
         let stem_w = config.stem_width * sp;
         // Unbeamed flagged notes render a LENGTHENED stem (so the flag clears
         // the notehead) plus a flag glyph; the bbox must enclose both, else the
@@ -205,16 +196,7 @@ pub(super) fn bbox_event_grace_notes(
         }
 
         if gn.event.duration.base.has_stem() && !gn.note_positions.is_empty() {
-            let top_pos = gn
-                .note_positions
-                .iter()
-                .cloned()
-                .fold(f64::INFINITY, f64::min);
-            let bottom_pos = gn
-                .note_positions
-                .iter()
-                .cloned()
-                .fold(f64::NEG_INFINITY, f64::max);
+            let (top_pos, bottom_pos) = gn.staff_position_span();
             let stem_len = config.stem_length * sp * grace_scale;
 
             if gn.stem_up {

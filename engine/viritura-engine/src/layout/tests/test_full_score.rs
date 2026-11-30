@@ -407,7 +407,7 @@ fn incoming_continuation_budget_score(staves: usize) -> crate::model::Score {
             "mnx":{{"version":1}},
             "global":{{"measures":[
                 {{"id":"before","time":{{"count":4,"unit":4}},"key":{{"fifths":7}}}},
-                {{"id":"after"}}
+                {{"id":"after","barline":{{"type":"regular"}}}}
             ]}},
             "parts":[{{"id":"part","name":"Piano","staves":{staves},"measures":[
                 {{"clefs":{clefs},"sequences":[

@@ -79,6 +79,25 @@ describe("section dynamics inference", () => {
     expect(score.parts[1]!.measures[3]!.dynamics).toBeUndefined();
   });
 
+  it("places a rejoining entry after rests of the shortest MNX note values", () => {
+    const score = scoreWithGroup({
+      first: ["f", "p", undefined, undefined],
+      second: ["f", undefined, undefined, undefined],
+      firstRests: [false, false, true, false],
+      secondRests: [false, true, true, false],
+    });
+    for (const part of score.parts) {
+      const [entry] = part.measures[3]!.sequences[0]!.content;
+      part.measures[3]!.sequences[0]!.content = [
+        { type: "event", id: `${part.id}-pickup-rest`, duration: { base: "2048th" }, rest: {} },
+        entry!,
+      ];
+    }
+
+    const analyzed = analyzeImpliedSectionDynamics(score);
+    expect(analyzed.get(1)).toContainEqual(expect.objectContaining({ value: "p", position: [1, 2048] }));
+  });
+
   it("does not guess when active players explicitly conflict", () => {
     const score = scoreWithGroup({
       first: ["p"],

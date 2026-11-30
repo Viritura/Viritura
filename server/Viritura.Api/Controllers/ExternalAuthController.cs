@@ -126,7 +126,7 @@ public sealed class ExternalAuthController(
                 await signInManager.SignInAsync(current, isPersistent: true);
                 if (addLink.Succeeded)
                 {
-                    await NotifyAsync(current, (sender, mailbox) =>
+                    await virituraEmailSender.NotifyConfirmedMailboxAsync(current, (sender, mailbox) =>
                         sender.SendExternalLoginAddedNotificationAsync(current, mailbox, "Google"));
                 }
                 return LocalRedirectOrHome(returnTo);
@@ -195,13 +195,6 @@ public sealed class ExternalAuthController(
         return LocalRedirectOrHome(returnTo);
     }
 
-    private async Task NotifyAsync(
-        AppUser user,
-        Func<IVirituraEmailSender, string, Task> send)
-    {
-        if (string.IsNullOrEmpty(user.Email) || !user.EmailConfirmed) return;
-        await send(virituraEmailSender, user.Email);
-    }
 
     private string BuildLinkRequiredUrl(string provider, string email)
     {

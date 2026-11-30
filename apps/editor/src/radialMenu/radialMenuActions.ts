@@ -4,7 +4,13 @@
  */
 
 import type { DynamicGroup, FermataSymbol, Score, RhythmicPosition, TextExpression } from "@viritura/core";
-import { createDynamicGroup, createRelativeDynamicGroup, generateId, textContentFromPlain } from "@viritura/core";
+import {
+  createDynamicGroup,
+  createRelativeDynamicGroup,
+  generateId,
+  reduceFraction,
+  textContentFromPlain,
+} from "@viritura/core";
 import {
   getEventAtLocation,
   resolveEventLocation,
@@ -40,31 +46,18 @@ import { applyGlobalFermata } from "../commands/globalFermatas";
 // Position helpers
 // ═══════════════════════════════════════════
 
-function gcd(a: number, b: number): number {
-  a = Math.abs(a);
-  b = Math.abs(b);
-  while (b) {
-    [a, b] = [b, a % b];
-  }
-  return a || 1;
-}
-
 function fractionValue(position: RhythmicPosition): number {
   const [numerator, denominator] = position.fraction;
   return denominator === 0 ? 0 : numerator / denominator;
 }
 
 function rhythmicPosition(value: number): RhythmicPosition {
-  const denominator = 65536;
-  const numerator = Math.round(value * denominator);
-  const divisor = gcd(numerator, denominator);
-  return { fraction: [numerator / divisor, denominator / divisor] };
+  return { fraction: reduceFraction(Math.round(value * 65536), 65536) };
 }
 
 function measureDurationPosition(score: Score, measureIndex: number): RhythmicPosition {
   const time = getActiveTimeSignature(score, measureIndex);
-  const divisor = gcd(time.count, time.unit);
-  return { fraction: [time.count / divisor, time.unit / divisor] };
+  return { fraction: reduceFraction(time.count, time.unit) };
 }
 
 function relativeValueForQualifier(prefix: string | undefined, spelling: string): "louder" | "softer" | undefined {

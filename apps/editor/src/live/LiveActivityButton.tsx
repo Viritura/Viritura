@@ -14,9 +14,8 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import * as Popover from "@radix-ui/react-popover";
 import { Radio } from "lucide-react";
-import { IconButton, Tooltip } from "@viritura/ui";
+import { ActivityRailPopover } from "../components/ActivityRailPopover";
 import { useLocalIdentity } from "./LiveSessionProvider";
 import { LivePanel } from "./LivePanel";
 import { useLiveSessionStore } from "./liveSessionStore";
@@ -49,38 +48,21 @@ export function LiveActivityButton({ scoreId }: LiveActivityButtonProps) {
   const label = isActive ? "Live session — open panel" : "Start live session";
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      {/* Opens to the right: the activity bar is a vertical strip, so a
-       *  bottom-opening tooltip would cover the next button down. Suppressed
-       *  while the popover is open, or it would sit over the panel. */}
-      <Tooltip content={label} side="right" open={open ? false : undefined}>
-        <Popover.Trigger asChild>
-          <IconButton
-            size="rail"
-            variant="ghost"
-            className={styles.trigger}
-            active={isActive}
-            tooltipSide="right"
-            aria-label={label}
-          >
-            <Radio size={20} aria-hidden="true" />
-            {isActive ? <span className={styles.statusDot} aria-hidden="true" /> : null}
-          </IconButton>
-        </Popover.Trigger>
-      </Tooltip>
-      <Popover.Portal>
-        <Popover.Content
-          className={styles.popover}
-          side="right"
-          align="end"
-          sideOffset={8}
-          collisionPadding={12}
-          aria-label="Live session panel"
-        >
-          <LivePanel identity={identity} scoreId={scoreId} />
-          <Popover.Arrow className={styles.arrow} />
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <ActivityRailPopover
+      open={open}
+      onOpenChange={setOpen}
+      label={label}
+      active={isActive}
+      icon={
+        <>
+          <Radio size={20} aria-hidden="true" />
+          {isActive ? <span className={styles.statusDot} aria-hidden="true" /> : null}
+        </>
+      }
+      popoverClassName={styles.popover}
+      panelLabel="Live session panel"
+    >
+      <LivePanel identity={identity} scoreId={scoreId} />
+    </ActivityRailPopover>
   );
 }

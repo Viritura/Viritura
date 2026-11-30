@@ -304,9 +304,23 @@ export async function resendVirituraVerification(email: string, apiBaseUrl = get
 }
 
 export async function logoutVirituraAccount(apiBaseUrl = getVirituraAuthBaseUrl()): Promise<void> {
+  await postSignOut("/auth/logout", apiBaseUrl);
+}
+
+/**
+ * Signs the user out of *every* device by rolling the server-side security stamp. Other
+ * sessions are invalidated the next time `SecurityStampValidator` rechecks them (default:
+ * every 30 minutes). The current session is also signed out. Pair with a password change
+ * when responding to a credential compromise.
+ */
+export async function logoutVirituraEverywhere(apiBaseUrl = getVirituraAuthBaseUrl()): Promise<void> {
+  await postSignOut("/auth/logout-everywhere", apiBaseUrl);
+}
+
+async function postSignOut(path: string, apiBaseUrl: string): Promise<void> {
   const csrf = await getCsrfToken(apiBaseUrl);
   try {
-    await jsonFetch<void>(`${apiBaseUrl}/auth/logout`, {
+    await jsonFetch<void>(`${apiBaseUrl}${path}`, {
       method: "POST",
       headers: { [csrf.headerName]: csrf.token },
     });
@@ -318,30 +332,6 @@ export async function logoutVirituraAccount(apiBaseUrl = getVirituraAuthBaseUrl(
     throw error;
   } finally {
     // Antiforgery cookie rotates after a successful POST; bust the cache so the next call refetches.
-    cachedCsrf = null;
-    invalidateMeCache();
-  }
-}
-
-/**
- * Signs the user out of *every* device by rolling the server-side security stamp. Other
- * sessions are invalidated the next time `SecurityStampValidator` rechecks them (default:
- * every 30 minutes). The current session is also signed out. Pair with a password change
- * when responding to a credential compromise.
- */
-export async function logoutVirituraEverywhere(apiBaseUrl = getVirituraAuthBaseUrl()): Promise<void> {
-  const csrf = await getCsrfToken(apiBaseUrl);
-  try {
-    await jsonFetch<void>(`${apiBaseUrl}/auth/logout-everywhere`, {
-      method: "POST",
-      headers: { [csrf.headerName]: csrf.token },
-    });
-  } catch (error) {
-    if (error instanceof AuthApiError && error.status === 401) {
-      return;
-    }
-    throw error;
-  } finally {
     cachedCsrf = null;
     invalidateMeCache();
   }

@@ -830,16 +830,7 @@ pub(crate) fn render_beams(
             .iter()
             .zip(&stem_anchors)
             .map(|(el, anchors)| {
-                let top_pos = el
-                    .note_positions
-                    .iter()
-                    .cloned()
-                    .fold(f64::INFINITY, f64::min);
-                let bottom_pos = el
-                    .note_positions
-                    .iter()
-                    .cloned()
-                    .fold(f64::NEG_INFINITY, f64::max);
+                let (top_pos, bottom_pos) = el.staff_position_span();
                 // Use effective staff_y so cross-staff events anchor to the target staff.
                 let eff_y =
                     super::super::render_measure::cross_staff_y(el, staff_y, staff_y_offsets);
@@ -874,16 +865,7 @@ pub(crate) fn render_beams(
         for (i, el) in beam_events.iter().enumerate() {
             let (stem_x, _) = stem_tips[i];
             let beam_y_at_stem = first.1 + slope * (stem_x - first.0);
-            let top_pos = el
-                .note_positions
-                .iter()
-                .cloned()
-                .fold(f64::INFINITY, f64::min);
-            let bottom_pos = el
-                .note_positions
-                .iter()
-                .cloned()
-                .fold(f64::NEG_INFINITY, f64::max);
+            let (top_pos, bottom_pos) = el.staff_position_span();
 
             let eff_y = super::super::render_measure::cross_staff_y(el, staff_y, staff_y_offsets);
             if stem_up {

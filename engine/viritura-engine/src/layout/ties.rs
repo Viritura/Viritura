@@ -218,11 +218,7 @@ fn chord_tie_dir(note_pos: f64, all_positions: &[f64], stem_up: bool, multi_voic
             -1.0
         }
     } else {
-        let min_pos = all_positions.iter().cloned().fold(f64::INFINITY, f64::min);
-        let max_pos = all_positions
-            .iter()
-            .cloned()
-            .fold(f64::NEG_INFINITY, f64::max);
+        let (min_pos, max_pos) = staff_position_span(all_positions);
         if (note_pos - min_pos).abs() < 0.01 {
             // Top note (lowest staff position = highest on staff) → curve above
             -1.0
@@ -244,11 +240,7 @@ fn is_inner_chord_note(note_pos: f64, all_positions: &[f64]) -> bool {
     if all_positions.len() < 3 {
         return false;
     }
-    let min_pos = all_positions.iter().copied().fold(f64::INFINITY, f64::min);
-    let max_pos = all_positions
-        .iter()
-        .copied()
-        .fold(f64::NEG_INFINITY, f64::max);
+    let (min_pos, max_pos) = staff_position_span(all_positions);
     (note_pos - min_pos).abs() >= 0.01 && (note_pos - max_pos).abs() >= 0.01
 }
 

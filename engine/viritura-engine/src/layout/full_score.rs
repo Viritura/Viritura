@@ -889,6 +889,15 @@ impl FlatStaff {
                 .any(|previous| previous.part_index != source.part_index)
         }) && self.sources.iter().all(|s| s.stem_direction.is_none())
     }
+
+    /// Whether any source staff carries lyrics anywhere in its part.
+    pub(crate) fn has_lyrics(&self, score: &Score) -> bool {
+        self.sources.iter().any(|source| {
+            score.parts.get(source.part_index).is_some_and(|part| {
+                super::resolve::part_staff_has_lyrics(part, source.staff_number.unwrap_or(1))
+            })
+        })
+    }
 }
 
 /// A group range for rendering brackets/braces.

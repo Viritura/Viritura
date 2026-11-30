@@ -1,4 +1,5 @@
-import { DURATION_BEATS, type Duration, type Note, type SequenceContent, type Tie } from "@viritura/core";
+import type { Duration, Note, SequenceContent, Tie } from "@viritura/core";
+import { durationAsWhole } from "./durations";
 import { MuseScoreConversionError, unsupported } from "./errors";
 import { ZERO, add, compare, fraction, fromTuple, multiply, type Fraction } from "./fractions";
 import { midiFromPitch } from "./pitch";
@@ -45,18 +46,12 @@ export function orderedMuseScoreNotes(notes: readonly Note[]): Note[] {
     .map(({ note }) => note);
 }
 
-function durationAsWhole(duration: Duration, path: string): Fraction {
+function validDurationAsWhole(duration: Duration, path: string): Fraction {
   const dots = duration?.dots ?? 0;
   if (!duration || !Number.isSafeInteger(dots) || dots < 0) {
     throw new MuseScoreConversionError("invalid-timing", "invalid note duration", path);
   }
-  let result = fraction(DURATION_BEATS[duration.base] * 1024, 4096, path);
-  let dot = result;
-  for (let index = 0; index < dots; index++) {
-    dot = fraction(dot.numerator, dot.denominator * 2, path);
-    result = add(result, dot);
-  }
-  return result;
+  return durationAsWhole(duration, path);
 }
 
 function nonnegative(value: Fraction, path: string): Fraction {
@@ -87,8 +82,8 @@ function indexNote(index: NoteIndex, entry: IndexedNote): void {
 }
 
 function tupletScale(item: Extract<SequenceContent, { type: "tuplet" }>, path: string): Fraction {
-  const inner = multiply(durationAsWhole(item.inner.duration, path), fraction(item.inner.multiple));
-  const outer = multiply(durationAsWhole(item.outer.duration, path), fraction(item.outer.multiple));
+  const inner = multiply(validDurationAsWhole(item.inner.duration, path), fraction(item.inner.multiple));
+  const outer = multiply(validDurationAsWhole(item.outer.duration, path), fraction(item.outer.multiple));
   if (compare(inner, ZERO) <= 0 || compare(outer, ZERO) <= 0) {
     throw new MuseScoreConversionError("invalid-timing", "tuplet totals must be positive", path);
   }
@@ -127,7 +122,7 @@ function indexContent(
             path: `${itemPath}/Note[${ordinal}]`,
           });
         }
-        if (!grace) time = add(time, multiply(durationAsWhole(item.duration, itemPath), scale));
+        if (!grace) time = add(time, multiply(validDurationAsWhole(item.duration, itemPath), scale));
         break;
       }
       case "space":

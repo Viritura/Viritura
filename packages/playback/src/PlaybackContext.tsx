@@ -81,7 +81,7 @@ import type {
 } from "@viritura/audio";
 import { usePercussionPreview } from "./usePercussionPreview";
 import { useMelodicPreview } from "./useMelodicPreview";
-import { generateTimeline, getChordPlaybackPart, type MidiTimeline as ScoreMidiTimeline } from "@viritura/midi";
+import { getChordPlaybackPart, type MidiTimeline as ScoreMidiTimeline } from "@viritura/midi";
 import { buildClickTrack, countInLeadSeconds } from "./clickTrack";
 import type { ClickSessionSource } from "./clickSession";
 import { getMetronomeSound, subscribeMetronomeSound } from "./metronomeSettingsStore";
@@ -92,6 +92,7 @@ import { useSoundfontBuffer } from "./useSoundfontBuffer";
 import { createPublishedChordPreview } from "./chordPreview";
 import { createMixerIdentity, playbackPartIds } from "./mixerIdentity";
 import { applyMasterVolume } from "./masterVolume";
+import { createScorePlaybackTimeline } from "./playbackTimeline";
 import {
   AIR_EQ_FREQUENCY,
   LIMITER_ATTACK_SECONDS,
@@ -1409,26 +1410,10 @@ export function PlaybackProvider({
     debounceRef.current = setTimeout(() => {
       debounceRef.current = null;
       try {
-        const resolvedParts = resolveScorePlaybackParts(score, soundProfileRegistryRef.current);
-        const partPrograms = resolvedParts.map(
-          (resolved) => requireSf2Sound(resolved.part.name, resolved.sf2).primary.program,
-        );
-        const instrumentPrograms = new Map(
-          resolvedParts.map((part) => [
-            part.index,
-            new Map(
-              (part.instruments ?? []).map(({ key, resolved }) => [
-                key,
-                requireSf2Sound(resolved.part.name, resolved.sf2).primary.program,
-              ]),
-            ),
-          ]),
-        );
-        const midiTimeline = generateTimeline(score, {
-          partPrograms,
-          instrumentPrograms,
-          includeGlobalChords: true,
-          onDiagnostic: (diagnostic) => {
+        const { midiTimeline, timeline } = createScorePlaybackTimeline(
+          score,
+          soundProfileRegistryRef.current,
+          (diagnostic) => {
             if (diagnostic.code === "glissando-playback-unsupported") {
               toast.warning("Glissando playback unavailable", {
                 description: diagnostic.message,
@@ -1436,19 +1421,7 @@ export function PlaybackProvider({
               });
             }
           },
-        });
-        const timeline: EngineMidiTimeline = {
-          chasePartIndices: getChordPlaybackPart(score) ? [score.parts.length] : [],
-          events: midiTimeline.events,
-          duration: midiTimeline.duration,
-          tempoMap: midiTimeline.tempoMap.map((e) => ({
-            measureIndex: e.measureIndex,
-            beat: e.beatInMeasure,
-            time: e.timeSeconds,
-            bpm: e.bpm,
-          })),
-          measureStartTimes: midiTimeline.measureStartTimes,
-        };
+        );
         timelineRef.current = timeline;
         scoreTimelinePositionRef.current = midiTimeline;
 

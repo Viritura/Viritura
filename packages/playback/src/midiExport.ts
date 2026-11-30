@@ -1,23 +1,12 @@
 import type { Score } from "@viritura/core";
 import { generateTimeline, writeMidiFile } from "@viritura/midi";
-import { requireSf2Sound, resolveScorePlaybackParts } from "./soundProfileRuntime";
+import { requireSf2Sound, resolvePlaybackPrograms, resolveScorePlaybackParts } from "./soundProfileRuntime";
 
 export function exportScoreMidi(score: Score): { bytes: Uint8Array; warnings: string[] } {
   const parts = resolveScorePlaybackParts(score).slice(0, score.parts.length);
-  const programs = parts.map((part) => requireSf2Sound(part.part.name, part.sf2).primary.program);
-  const instrumentPrograms = new Map(
-    parts.map((part) => [
-      part.index,
-      new Map(
-        (part.instruments ?? []).map(({ key, resolved }) => [
-          key,
-          requireSf2Sound(resolved.part.name, resolved.sf2).primary.program,
-        ]),
-      ),
-    ]),
-  );
+  const { partPrograms, instrumentPrograms } = resolvePlaybackPrograms(parts);
   const timeline = generateTimeline(score, {
-    partPrograms: programs,
+    partPrograms,
     instrumentPrograms,
     includeGlobalChords: false,
     humanizeTiming: false,
@@ -42,7 +31,7 @@ export function exportScoreMidi(score: Score): { bytes: Uint8Array; warnings: st
     bytes: writeMidiFile(
       timeline,
       score.parts.map((part) => part.name),
-      programs,
+      partPrograms,
     ),
     warnings: [...warnings],
   };

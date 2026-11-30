@@ -508,6 +508,16 @@ pub(super) fn apply_multi_voice_horizontal_offsets(
     }
 }
 
+/// The sequence's sole event when it is a rest filling the whole measure.
+fn whole_bar_rest(seq: &Sequence, total_beats: f64) -> Option<&Event> {
+    match seq.content.as_slice() {
+        [only] => only
+            .as_event()
+            .filter(|event| event.is_rest() && event.duration.total_beats() >= total_beats - 1e-9),
+        _ => None,
+    }
+}
+
 /// Lay out a single voice (sequence) within a measure, producing a `VoiceLayout`.
 /// Handles full-measure rests, single-rest measures, and general sequence content;
 /// also positions grace notes and applies stem-direction optical correction.
@@ -581,36 +591,25 @@ pub(super) fn layout_voice_for_measure(
             sequence_staff: seq_staff,
             beat_position: 0.0,
         });
-    } else if rm.measure_repeat_covered
-        && seq.content.len() == 1
-        && seq.content[0].as_event().is_some_and(|event| {
-            event.is_rest() && event.duration.total_beats() >= total_beats - 1e-9
-        })
-    {
+    } else if rm.measure_repeat_covered && whole_bar_rest(seq, total_beats).is_some() {
         // Explicit whole-bar rest: the repeat sign is the sole visible content.
-    } else if seq.content.len() == 1
-        && seq.content[0].as_event().is_some_and(|event| {
-            event.is_rest() && event.duration.total_beats() >= total_beats - 1e-9
-        })
-    {
+    } else if let Some(event) = whole_bar_rest(seq, total_beats) {
         // Single rest filling the measure — center it like a fullMeasure rest
-        if let Some(event) = seq.content[0].as_event() {
-            events.push(EventLayout {
-                x: bar_rest_center_x,
-                event: event.clone(),
-                note_positions: vec![],
-                note_x_offsets: vec![],
-                shared_noteheads: vec![],
-                shared_rest: false,
-                display_pitches: vec![],
-                stem_up: true,
-                id: event_layout_id(event, rm.index, vi, events.len()),
-                grace_notes: Vec::new(),
-                num_voices,
-                sequence_staff: seq_staff,
-                beat_position: 0.0,
-            });
-        }
+        events.push(EventLayout {
+            x: bar_rest_center_x,
+            event: event.clone(),
+            note_positions: vec![],
+            note_x_offsets: vec![],
+            shared_noteheads: vec![],
+            shared_rest: false,
+            display_pitches: vec![],
+            stem_up: true,
+            id: event_layout_id(event, rm.index, vi, events.len()),
+            grace_notes: Vec::new(),
+            num_voices,
+            sequence_staff: seq_staff,
+            beat_position: 0.0,
+        });
     } else {
         let mut pending_grace: Vec<GraceNoteLayout> = Vec::new();
         let voice_ottavas: Vec<_> = resolved_ottavas
@@ -707,32 +706,10 @@ pub(super) fn layout_measure_inner(
 
     // For pickup bar 0, spacing should reflect only notated anacrusis duration.
     let total_beats = layout_total_beats(rm);
-    let mut clef_changes: Vec<(f64, Clef)> = Vec::new();
-    if let Some(clefs) = &rm.part.clefs {
-        for pc in clefs {
-            let beat = if let Some(ref pos) = pc.position {
-                pos.beats()
-            } else {
-                0.0
-            };
-            clef_changes.push((beat, pc.clef.clone()));
-        }
-    }
+    let mut clef_changes = rm.part.clef_changes();
     if clef_changes.is_empty() {
-        clef_changes.push((
-            0.0,
-            Clef {
-                sign: ClefSign::G,
-                staff_position: -2,
-                color: None,
-                glyph: None,
-                octave: None,
-                show_octave: None,
-                hide: None,
-            },
-        ));
+        clef_changes.push((0.0, Clef::treble()));
     }
-    clef_changes.sort_by(|a, b| a.0.total_cmp(&b.0));
 
     // The shared spacing map already carries the system-wide conditional clef
     // clearance. Keep the beat union here only to place glyphs on owning staves.

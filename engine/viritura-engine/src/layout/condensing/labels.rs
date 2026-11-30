@@ -101,6 +101,43 @@ pub(crate) fn first_sounding_position(part: &PartMeasure, ratio: f64) -> Rhythmi
     }
 }
 
+/// A synthesized condensing player label ("a 2", "1.", "div.") placed above
+/// the staff at `position`.
+pub(crate) fn condensing_label_expression(
+    text: impl Into<TextContent>,
+    position: RhythmicPosition,
+) -> TextExpression {
+    TextExpression {
+        text: text.into(),
+        id: None,
+        text_type: PositionedTextType::Expression,
+        frame: None,
+        position,
+        placement: Some(ExpressionPlacement::Above),
+        staff: None,
+        voice: None,
+        source_part_index: None,
+        source_expression_index: None,
+        instrument_reminder: false,
+        manual_offset: None,
+        avoid_collisions: None,
+    }
+}
+
+/// Mid-measure unison onset as a thousandths fraction of the measure length.
+pub(crate) fn unison_onset_position(
+    onset_beat: f64,
+    active_time: &TimeSignature,
+) -> RhythmicPosition {
+    let total_beats = active_time.count as f64 * 4.0 / active_time.unit as f64;
+    RhythmicPosition {
+        fraction: (
+            (onset_beat * 1000.0).round() as u32,
+            (total_beats * 1000.0).round() as u32,
+        ),
+    }
+}
+
 /// Analyze the music from multiple source part-measures to determine the merge mode.
 ///
 /// N-way correct: with 3+ sources, all pairs are compared. The merge mode is

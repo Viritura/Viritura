@@ -1,9 +1,9 @@
 import {
   formatChordSymbolText,
+  harmonyKindChord,
   parseChordSymbolText,
   resolveChordSymbol,
   transposeChordSymbol,
-  type ChordQuality,
   type ChordRoot,
   type ChordSymbol,
   type Interval,
@@ -14,39 +14,6 @@ import { Fraction } from "../fraction";
 import { childText, findChild, findChildren } from "../xmlHelpers";
 import { durationFraction } from "./durationFraction";
 import { extractFretboard } from "./fretboards";
-
-interface ChordKindMapping {
-  quality: ChordQuality;
-  extension?: ChordSymbol["extension"];
-}
-
-export const CHORD_KIND_MAP: Readonly<Record<string, ChordKindMapping>> = {
-  major: { quality: "major" },
-  minor: { quality: "minor" },
-  augmented: { quality: "augmented" },
-  diminished: { quality: "diminished" },
-  dominant: { quality: "dominant", extension: 7 },
-  "major-seventh": { quality: "major", extension: 7 },
-  "minor-seventh": { quality: "minor", extension: 7 },
-  "diminished-seventh": { quality: "diminished", extension: 7 },
-  "augmented-seventh": { quality: "augmented", extension: 7 },
-  "half-diminished": { quality: "half-diminished", extension: 7 },
-  "major-minor": { quality: "minor-major", extension: 7 },
-  "major-sixth": { quality: "major", extension: 6 },
-  "minor-sixth": { quality: "minor", extension: 6 },
-  "dominant-ninth": { quality: "dominant", extension: 9 },
-  "major-ninth": { quality: "major", extension: 9 },
-  "minor-ninth": { quality: "minor", extension: 9 },
-  "dominant-11th": { quality: "dominant", extension: 11 },
-  "major-11th": { quality: "major", extension: 11 },
-  "minor-11th": { quality: "minor", extension: 11 },
-  "dominant-13th": { quality: "dominant", extension: 13 },
-  "major-13th": { quality: "major", extension: 13 },
-  "minor-13th": { quality: "minor", extension: 13 },
-  power: { quality: "power" },
-  "suspended-second": { quality: "suspended2" },
-  "suspended-fourth": { quality: "suspended4" },
-};
 
 function readNumber(text: string, label: string): number {
   const number = Number(text);
@@ -148,7 +115,7 @@ function extractChordSymbol(harmony: Element, position: RhythmicPosition, interv
   const root = rootElement ? readRoot(rootElement, "root") : undefined;
   const sourceKind = kindElement.textContent?.trim() ?? "";
   if (!sourceKind) throw new Error("Invalid MusicXML harmony: empty kind");
-  const kind = CHORD_KIND_MAP[sourceKind];
+  const kind = harmonyKindChord(sourceKind);
   const bassElement = findChild(harmony, "bass");
   const bass = bassElement ? readRoot(bassElement, "bass") : undefined;
   const degrees = degreeText(harmony);

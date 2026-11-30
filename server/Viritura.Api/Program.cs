@@ -435,17 +435,8 @@ app.MapControllers();
 // live-collab model where the share link is the capability).
 app.Map("/live/signal", async (HttpContext context, SignalingHub hub, FrontendOriginPolicy origins) =>
 {
-    if (!context.WebSockets.IsWebSocketRequest)
+    if (await WebSocketOriginGate.TryRejectAsync(context, origins))
     {
-        context.Response.StatusCode = StatusCodes.Status400BadRequest;
-        await context.Response.WriteAsync("WebSocket upgrade required.");
-        return;
-    }
-
-    var originValue = context.Request.Headers.Origin.ToString();
-    if (!Uri.TryCreate(originValue, UriKind.Absolute, out var origin) || !origins.IsAllowed(origin))
-    {
-        context.Response.StatusCode = StatusCodes.Status403Forbidden;
         return;
     }
 

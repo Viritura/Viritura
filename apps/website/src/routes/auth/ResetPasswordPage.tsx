@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { AuthApiError, resetPassword } from "../../api/auth";
 import { PASSWORD_MIN_LENGTH, PASSWORD_PATTERN, PASSWORD_TITLE } from "../../api/passwordPolicy";
 import { PasswordHints } from "./PasswordHints";
+import { AuthRedirectNotice } from "./AuthRedirectNotice";
 import { clearSensitiveLinkUrl } from "./sensitiveLink";
 
 /**
@@ -62,13 +63,9 @@ export function ResetPasswordPage({ uid, token, appUrl }: ResetPasswordPageProps
 
   if (done) {
     return (
-      <section className="auth-card">
-        <h1>Password updated</h1>
-        <p className="auth-success">You&apos;re signed in. Redirecting you to the editor…</p>
-        <p className="auth-footer-link">
-          Not redirected? <a href={appUrl}>Open the editor</a>
-        </p>
-      </section>
+      <AuthRedirectNotice title="Password updated" appUrl={appUrl}>
+        You&apos;re signed in. Redirecting you to the editor…
+      </AuthRedirectNotice>
     );
   }
 

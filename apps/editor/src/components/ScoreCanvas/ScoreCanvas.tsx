@@ -14,10 +14,8 @@ import {
 import { toast } from "sonner";
 import {
   GlyphAtlas,
-  PageCache,
   SpatialIndex,
   isWasmReady,
-  isTileCacheDisabled,
   TileCache,
   getGlobalPerfTracker,
   detectStaves,
@@ -97,6 +95,7 @@ import type { LayoutBackend } from "./layoutBackend";
 import { runBackgroundTask } from "../../store/backgroundTaskStore";
 import { usePublishRenderedPageCount } from "../textFrames";
 import { useEngraveHoverFade } from "./useEngraveHoverFade";
+import { useCanvasRepaint } from "./useCanvasRepaint";
 import { useFastLayoutCallback, runSecondaryRelayout, useScoreViewRelayout } from "./relayoutEffects";
 import { usePlayPauseShortcut } from "./usePlayPauseShortcut";
 import { useInputCursorViewportFollow } from "./useInputCursorViewportFollow";
@@ -179,7 +178,6 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     const backendRef = useRef<LayoutBackend | null>(null);
     const [contentSize, setContentSize] = useState({ width: 0, height: 0 });
     const glyphAtlasRef = useRef<GlyphAtlas | null>(null);
-    const pageCacheRef = useRef<PageCache | null>(null);
     const [scoreDefinitions, setScoreDefinitions] = useState<string[]>([]);
     const [containerWidth, setContainerWidth] = useState(0);
     const resizeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -610,7 +608,6 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           atlasFontSize: ATLAS_FONT_SIZE,
           backendRef,
           glyphAtlasRef,
-          pageCacheRef,
           emitLayoutDebug: useLayoutDebugStore.getState().enabled || usePaginationDebugStore.getState().enabled,
           keepLayoutBackendAlive,
           setWasmReady,
@@ -715,8 +712,6 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     // editor-side paint/commit is async, so completion order isn't guaranteed.)
     const viewSwitchTokenRef = useRef(0);
 
-    // Repaint debounce/rAF refs (used by fast-layout path + paintNow scheduling).
-    const rafRef = useRef(0);
     const handleDisplayListCommit = useCallback(() => {
       setDisplayListVersion((version) => version + 1);
       setLoading(false);
@@ -1134,8 +1129,6 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     // Repaint on viewport or content changes
     /** Track previous zoom to detect active zooming and bypass tiles. */
     const prevZoomRef = useRef(viewport.zoom);
-    /** Timer for deferred tile warm-up after zoom gesture ends. */
-    const zoomTileTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const performanceOverlayEnabled = useDebugSettingsStore((s) => s.performanceOverlay);
     const hitboxOverlayEnabled = useDebugSettingsStore((s) => s.hitboxOverlay);
     const tileCacheDisabled = useDebugSettingsStore((s) => s.tileCacheDisabled);
@@ -1240,65 +1233,15 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       if (!loading && displayListRef.current) paintNow();
     }, [loading, paintNow]);
 
-    /** Schedule a repaint on the next animation frame (for scroll/zoom/selection changes). */
-    const repaint = useCallback(() => {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = requestAnimationFrame(() => {
-        markPerformance("viritura:raf-callback");
-        try {
-          measurePerformance("viritura:raf-wait", "viritura:repaint-call", "viritura:raf-callback");
-        } catch {
-          /* ignore */
-        }
-        paintNow();
-
-        // After zoom gesture ends, warm up tiles with a debounced follow-up.
-        // During active zooming, paintNow uses direct render (zoomChanged=true),
-        // so tiles aren't built. Once zoom stabilizes, this timer fires to
-        // pre-render tiles for smooth subsequent scrolling.
-        clearTimeout(zoomTileTimerRef.current);
-        zoomTileTimerRef.current = setTimeout(() => {
-          if (!isTileCacheDisabled()) {
-            // Trigger a non-forced repaint to build tiles at the settled zoom
-            cancelAnimationFrame(rafRef.current);
-            rafRef.current = requestAnimationFrame(() => {
-              paintNowRef.current();
-              const renderPending = () => {
-                if (!isTileCacheDisabled() && tileCacheRef.current.hasPendingTiles) {
-                  rafRef.current = requestAnimationFrame(() => {
-                    paintNowRef.current();
-                    renderPending();
-                  });
-                }
-              };
-              renderPending();
-            });
-          }
-        }, 150);
-
-        // Continue rendering pending tiles across subsequent frames
-        const renderPending = () => {
-          if (!isTileCacheDisabled() && tileCacheRef.current.hasPendingTiles) {
-            rafRef.current = requestAnimationFrame(() => {
-              paintNowRef.current();
-              renderPending();
-            });
-          }
-        };
-        renderPending();
-      });
-    }, [paintNow]);
+    const { repaint, cancelRepaint } = useCanvasRepaint(paintNow, paintNowRef, tileCacheRef);
     repaintRef.current = repaint;
 
     useEffect(() => {
       if (!loading && displayListRef.current) {
         repaint();
       }
-      return () => {
-        cancelAnimationFrame(rafRef.current);
-        clearTimeout(zoomTileTimerRef.current);
-      };
-    }, [loading, repaint, selectedIds]);
+      return cancelRepaint;
+    }, [loading, repaint, selectedIds, cancelRepaint]);
 
     // Repaint when theme changes so workspace background and tile cache refresh
     const theme = useThemeStore((s) => s.theme);

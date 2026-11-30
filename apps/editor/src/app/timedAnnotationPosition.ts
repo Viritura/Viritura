@@ -1,5 +1,5 @@
-import type { Sequence, SequenceContent } from "@viritura/core";
-import { durationToBeats, sequenceContentBeats } from "../commands/noteCommands";
+import { tupletTimeScale, type Sequence, type SequenceContent } from "@viritura/core";
+import { sequenceContentBeats } from "../commands/noteCommands";
 
 export interface TimedAnnotationTarget {
   eventIndex: number;
@@ -36,9 +36,7 @@ export function eventBeatPosition(sequence: Sequence, target: TimedAnnotationTar
     return beat + (sequenceContentBeats(container) * target.eventIndex) / container.content.length;
   }
   if (container?.type !== "tuplet") return beat;
-  const outerBeats = container.outer.multiple * durationToBeats(container.outer.duration);
-  const innerBeats = container.inner.multiple * durationToBeats(container.inner.duration);
-  const scale = innerBeats > 0 ? outerBeats / innerBeats : 1;
+  const scale = tupletTimeScale(container);
   beat += container.content
     .slice(0, target.eventIndex)
     .reduce((sum, content) => sum + sequenceContentBeats(content) * scale, 0);
@@ -60,10 +58,7 @@ export function eventEndBeatPosition(sequence: Sequence, target: TimedAnnotation
   if (container?.type !== "tuplet") return start;
   const event = container.content[target.eventIndex];
   if (!event) return start;
-  const outerBeats = container.outer.multiple * durationToBeats(container.outer.duration);
-  const innerBeats = container.inner.multiple * durationToBeats(container.inner.duration);
-  const scale = innerBeats > 0 ? outerBeats / innerBeats : 1;
-  return start + sequenceContentBeats(event) * scale;
+  return start + sequenceContentBeats(event) * tupletTimeScale(container);
 }
 
 export function beatPositionToFraction(beat: number): [number, number] {

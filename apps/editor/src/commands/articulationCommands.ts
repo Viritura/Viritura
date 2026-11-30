@@ -14,7 +14,14 @@ import type {
   EventLocator,
   MeasurePath,
 } from "@viritura/core";
-import { createDynamicGroup, dynamicSpelling, isRest, patch, type AuthoredDynamicValue } from "@viritura/core";
+import {
+  createDynamicGroup,
+  dynamicSpelling,
+  isRest,
+  patch,
+  reduceFraction,
+  type AuthoredDynamicValue,
+} from "@viritura/core";
 import { durationToBeats, generateNoteId, sequenceContentBeats } from "./noteCommands";
 import { dynamicStaffAtLocation } from "./dynamicStaff";
 
@@ -630,22 +637,9 @@ function computeEventPosition(
   // Convert beats to a fraction with denominator 1 (beats are in quarter-note units)
   // Use [numerator * 4, denominator * 4] to express as fraction of whole note
   // MNX uses fractions of a whole note: 1 quarter = 1/4
-  const numerator = Math.round(beatSum * 256);
-  const denominator = 1024;
-  const g = gcd(numerator, denominator);
-
   return {
-    fraction: [numerator / g, denominator / g],
+    fraction: reduceFraction(Math.round(beatSum * 256), 1024),
   };
-}
-
-function gcd(a: number, b: number): number {
-  a = Math.abs(a);
-  b = Math.abs(b);
-  while (b) {
-    [a, b] = [b, a % b];
-  }
-  return a || 1;
 }
 
 function ensureIdSpan(firstNote: { id?: string }, lastNote: { id?: string }): { start: string; end: string } {

@@ -34,7 +34,7 @@ public sealed class RecentAuthController(
     public async Task<IActionResult> Password([FromBody] RecentAuthPasswordRequest request)
     {
         Response.Headers.CacheControl = "no-store";
-        if (!await ValidateAntiforgeryAsync()) return BadRequest(new { error = "Antiforgery token missing or invalid." });
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext)) return BadRequest(new { error = "Antiforgery token missing or invalid." });
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
         if (!TryParseAction(request.Action, out var action)) return BadRequest(new { error = "Unknown recent-auth action." });
 
@@ -48,17 +48,10 @@ public sealed class RecentAuthController(
         {
             return Unauthorized(new { error = "The current password is incorrect." });
         }
-        if (await userManager.GetTwoFactorEnabledAsync(user))
+        if (await userManager.GetTwoFactorEnabledAsync(user)
+            && !await userManager.VerifyAuthenticatorCodeAsync(user, request.Code ?? string.Empty))
         {
-            var code = request.Code?.Replace(" ", string.Empty, StringComparison.Ordinal) ?? string.Empty;
-            var validCode = await userManager.VerifyTwoFactorTokenAsync(
-                user,
-                userManager.Options.Tokens.AuthenticatorTokenProvider,
-                code);
-            if (!validCode)
-            {
-                return Unauthorized(new { error = "A current authenticator code is required." });
-            }
+            return Unauthorized(new { error = "A current authenticator code is required." });
         }
 
         recentAuth.Issue(Response, user, action, "password");
@@ -118,18 +111,5 @@ public sealed class RecentAuthController(
         }
         provider = string.Empty;
         return false;
-    }
-
-    private async Task<bool> ValidateAntiforgeryAsync()
-    {
-        try
-        {
-            await antiforgery.ValidateRequestAsync(HttpContext);
-            return true;
-        }
-        catch (AntiforgeryValidationException)
-        {
-            return false;
-        }
     }
 }

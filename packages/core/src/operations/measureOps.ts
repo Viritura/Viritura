@@ -19,6 +19,7 @@ import type { StaffMeter, StaffMeterChange, StaffMeterSynchronization } from "..
 import type { KeySignature } from "../model/key";
 import type { Barline } from "../model/barline";
 import type { Clef, PositionedClef } from "../model/clef";
+import { reduceFraction } from "../model/fraction";
 import { generateId, collectScoreIds } from "../id";
 import { removeGlobalMeasures } from "./measureDeletion";
 
@@ -34,6 +35,22 @@ function createEmptyPartMeasure(): PartMeasure {
       },
     ],
   };
+}
+
+/** Replace one global measure, sharing every untouched measure and part. */
+function withGlobalMeasure(score: Score, index: number, measure: GlobalMeasure): Score {
+  const measures = [...score.global.measures.slice(0, index), measure, ...score.global.measures.slice(index + 1)];
+  return { ...score, global: { ...score.global, measures } };
+}
+
+/** Replace one part measure; callers validate both indices first. */
+function withPartMeasure(score: Score, partIndex: number, measureIndex: number, measure: PartMeasure): Score {
+  const part = score.parts[partIndex]!;
+  const newPart: Part = {
+    ...part,
+    measures: [...part.measures.slice(0, measureIndex), measure, ...part.measures.slice(measureIndex + 1)],
+  };
+  return { ...score, parts: [...score.parts.slice(0, partIndex), newPart, ...score.parts.slice(partIndex + 1)] };
 }
 
 /**
@@ -156,16 +173,7 @@ export function setTimeSignature(score: Score, index: number, time: TimeSignatur
     newMeasure.time = time;
   }
 
-  const newGlobalMeasures = [
-    ...score.global.measures.slice(0, index),
-    newMeasure,
-    ...score.global.measures.slice(index + 1),
-  ];
-
-  return {
-    ...score,
-    global: { ...score.global, measures: newGlobalMeasures },
-  };
+  return withGlobalMeasure(score, index, newMeasure);
 }
 
 /**
@@ -239,16 +247,7 @@ export function setRepeatStart(score: Score, index: number, repeatStart: RepeatS
     newMeasure.repeatStart = repeatStart;
   }
 
-  const newGlobalMeasures = [
-    ...score.global.measures.slice(0, index),
-    newMeasure,
-    ...score.global.measures.slice(index + 1),
-  ];
-
-  return {
-    ...score,
-    global: { ...score.global, measures: newGlobalMeasures },
-  };
+  return withGlobalMeasure(score, index, newMeasure);
 }
 
 /**
@@ -282,14 +281,7 @@ export function setMeasureRepeat(
   if (measureRepeat === null) delete newMeasure.measureRepeat;
   else newMeasure.measureRepeat = measureRepeat;
 
-  const newPart = {
-    ...part,
-    measures: [...part.measures.slice(0, measureIndex), newMeasure, ...part.measures.slice(measureIndex + 1)],
-  };
-  return {
-    ...score,
-    parts: [...score.parts.slice(0, partIndex), newPart, ...score.parts.slice(partIndex + 1)],
-  };
+  return withPartMeasure(score, partIndex, measureIndex, newMeasure);
 }
 
 /**
@@ -313,16 +305,7 @@ export function setBarline(score: Score, index: number, barline: Barline | null)
     newMeasure.barline = barline;
   }
 
-  const newGlobalMeasures = [
-    ...score.global.measures.slice(0, index),
-    newMeasure,
-    ...score.global.measures.slice(index + 1),
-  ];
-
-  return {
-    ...score,
-    global: { ...score.global, measures: newGlobalMeasures },
-  };
+  return withGlobalMeasure(score, index, newMeasure);
 }
 
 /**
@@ -346,16 +329,7 @@ export function setRepeatEnd(score: Score, index: number, repeatEnd: RepeatEnd |
     newMeasure.repeatEnd = repeatEnd;
   }
 
-  const newGlobalMeasures = [
-    ...score.global.measures.slice(0, index),
-    newMeasure,
-    ...score.global.measures.slice(index + 1),
-  ];
-
-  return {
-    ...score,
-    global: { ...score.global, measures: newGlobalMeasures },
-  };
+  return withGlobalMeasure(score, index, newMeasure);
 }
 
 /**
@@ -379,16 +353,7 @@ export function setEnding(score: Score, index: number, ending: Ending | null): S
     newMeasure.ending = ending;
   }
 
-  const newGlobalMeasures = [
-    ...score.global.measures.slice(0, index),
-    newMeasure,
-    ...score.global.measures.slice(index + 1),
-  ];
-
-  return {
-    ...score,
-    global: { ...score.global, measures: newGlobalMeasures },
-  };
+  return withGlobalMeasure(score, index, newMeasure);
 }
 
 /**
@@ -401,28 +366,6 @@ export interface SetClefOptions {
   position?: { fraction: [number, number] };
   /** Optional staff number for multi-staff parts. */
   staff?: number;
-}
-
-function gcd(a: number, b: number): number {
-  let x = Math.abs(a);
-  let y = Math.abs(b);
-  while (y !== 0) {
-    const r = x % y;
-    x = y;
-    y = r;
-  }
-  return x || 1;
-}
-
-function reduceFraction(numerator: number, denominator: number): [number, number] {
-  if (denominator === 0) {
-    return [0, 1];
-  }
-  const sign = denominator < 0 ? -1 : 1;
-  const n = numerator * sign;
-  const d = Math.abs(denominator);
-  const g = gcd(n, d);
-  return [n / g, d / g];
 }
 
 function fractionCompare(a: [number, number], b: [number, number]): number {
@@ -496,21 +439,7 @@ export function setClef(
     newMeasure.clefs = merged;
   }
 
-  const newPart: Part = {
-    ...targetPart,
-    measures: [
-      ...targetPart.measures.slice(0, measureIndex),
-      newMeasure,
-      ...targetPart.measures.slice(measureIndex + 1),
-    ],
-  };
-
-  const newParts = [...score.parts.slice(0, partIndex), newPart, ...score.parts.slice(partIndex + 1)];
-
-  return {
-    ...score,
-    parts: newParts,
-  };
+  return withPartMeasure(score, partIndex, measureIndex, newMeasure);
 }
 
 /**
@@ -557,19 +486,7 @@ export function setGroupingDisplayOverride(
     delete newMeasure.groupingDisplayOverrides;
   }
 
-  const newPart: Part = {
-    ...targetPart,
-    measures: [
-      ...targetPart.measures.slice(0, measureIndex),
-      newMeasure,
-      ...targetPart.measures.slice(measureIndex + 1),
-    ],
-  };
-
-  return {
-    ...score,
-    parts: [...score.parts.slice(0, partIndex), newPart, ...score.parts.slice(partIndex + 1)],
-  };
+  return withPartMeasure(score, partIndex, measureIndex, newMeasure);
 }
 
 /**
@@ -613,19 +530,7 @@ export function setStaffMeter(
 
   const newMeasure: PartMeasure = { ...oldMeasure, staffMeters: nextChanges };
 
-  const newPart: Part = {
-    ...targetPart,
-    measures: [
-      ...targetPart.measures.slice(0, measureIndex),
-      newMeasure,
-      ...targetPart.measures.slice(measureIndex + 1),
-    ],
-  };
-
-  return {
-    ...score,
-    parts: [...score.parts.slice(0, partIndex), newPart, ...score.parts.slice(partIndex + 1)],
-  };
+  return withPartMeasure(score, partIndex, measureIndex, newMeasure);
 }
 
 /**
@@ -668,17 +573,5 @@ export function setStaffMeterToGlobal(
     delete newMeasure.staffMeters;
   }
 
-  const newPart: Part = {
-    ...targetPart,
-    measures: [
-      ...targetPart.measures.slice(0, measureIndex),
-      newMeasure,
-      ...targetPart.measures.slice(measureIndex + 1),
-    ],
-  };
-
-  return {
-    ...score,
-    parts: [...score.parts.slice(0, partIndex), newPart, ...score.parts.slice(partIndex + 1)],
-  };
+  return withPartMeasure(score, partIndex, measureIndex, newMeasure);
 }

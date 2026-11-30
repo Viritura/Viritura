@@ -151,16 +151,7 @@ fn render_fragment(
     let continues_after = last_member + 1 < spanning.beam.events.len();
 
     let extent = |el: &EventLayout| {
-        let top = el
-            .note_positions
-            .iter()
-            .copied()
-            .fold(f64::INFINITY, f64::min);
-        let bottom = el
-            .note_positions
-            .iter()
-            .copied()
-            .fold(f64::NEG_INFINITY, f64::max);
+        let (top, bottom) = el.staff_position_span();
         (top, bottom)
     };
     let note_info: Vec<(f64, f64)> = present

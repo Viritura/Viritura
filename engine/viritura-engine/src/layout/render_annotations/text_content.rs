@@ -492,6 +492,34 @@ mod tests {
     }
 
     #[test]
+    fn emits_turn_glyph_in_formatted_text() {
+        let content = TextContent(vec![TextContentChunk::Glyph(crate::model::GlyphRun {
+            glyphs: vec!["ornamentTurn".into()],
+            style: None,
+            smufl_style: None,
+        })]);
+        let mut display_list = DisplayList::new(200.0, 100.0);
+
+        emit_content(
+            &mut display_list,
+            &content,
+            10.0,
+            40.0,
+            20.0,
+            "serif",
+            "#000000",
+            TextAlign::Left,
+            TextBaseline::Alphabetic,
+        );
+
+        assert!(matches!(
+            &display_list.commands[..],
+            [RenderCommand::DrawGlyph { codepoint, font, .. }]
+                if *codepoint == 0xE567 && font == "Bravura"
+        ));
+    }
+
+    #[test]
     fn uses_visible_fallback_for_unmapped_glyph_names() {
         let content = TextContent(vec![TextContentChunk::Glyph(crate::model::GlyphRun {
             glyphs: vec!["notInEngineGlyphMap".into()],

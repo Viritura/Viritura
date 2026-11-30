@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { AlertCircle, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Button, FormField, FormInput } from "@viritura/ui";
@@ -14,9 +14,10 @@ import {
 import type { VirituraUser } from "./api";
 import type { VirituraAccountState } from "./useVirituraAccount";
 import { TwoFactorRow } from "./TwoFactorSection";
-import { getInitials, isPlaceholderEmail, pickAvatarUrl } from "./accountIdentity";
-import { PASSWORD_FORM_STYLE, unpackAuthError } from "./accountFormShared";
-import { PasswordFormActions } from "./PasswordFormActions";
+import { PASSWORD_FORM_STYLE, reportAuthFieldError, unpackAuthError } from "./accountFormShared";
+import { InlineFormActions } from "./InlineFormActions";
+import { AccountIdentityHeader } from "./AccountIdentityHeader";
+import { NewPasswordField } from "./CredentialFields";
 import { RecentAuthPanel } from "./RecentAuthPanel";
 import { DeleteAccountRow, DisplayNameRow, EmailRow } from "./accountManagementRows";
 import { GitHubAdvancedUnlink, GoogleAdvancedUnlink } from "./accountUnlinkPanels";
@@ -37,9 +38,6 @@ export interface AccountDetailsProps {
  * configured provider rows, security controls, and sign-out actions.
  */
 export function AccountDetails({ account, github, user }: AccountDetailsProps) {
-  const displayLabel = user.displayName?.trim() || user.email;
-  const avatarUrl = pickAvatarUrl(user, github);
-  const initials = getInitials(user);
   const capabilities = useAuthCapabilities(true);
   const hasGitHubLogin = user.externalLogins.some((login) => login.provider === "GitHub");
   const hasGoogleLogin = user.externalLogins.some((login) => login.provider === "Google");
@@ -48,13 +46,7 @@ export function AccountDetails({ account, github, user }: AccountDetailsProps) {
 
   return (
     <>
-      <header className={styles.identity}>
-        <AvatarBubble avatarUrl={avatarUrl} initials={initials} size={36} />
-        <div className={styles.identityText}>
-          <div className={styles.identityName}>{displayLabel}</div>
-          {!isPlaceholderEmail(user.email) && <div className={styles.identityEmail}>{user.email}</div>}
-        </div>
-      </header>
+      <AccountIdentityHeader user={user} github={github} avatarSize={36} />
 
       {account.status === "error" && (
         <div className={styles.notice}>
@@ -474,18 +466,8 @@ function ChangePasswordForm({ onCancel, onDone }: { readonly onCancel: () => voi
           disabled={submitting}
         />
       </FormField>
-      <FormField label="New password (at least 12 characters)" error={errors.next}>
-        <FormInput
-          type="password"
-          autoComplete="new-password"
-          value={next}
-          onChange={(e) => setNext(e.target.value)}
-          minLength={12}
-          required
-          disabled={submitting}
-        />
-      </FormField>
-      <PasswordFormActions onCancel={onCancel} submitting={submitting} submitLabel="Update password" />
+      <NewPasswordField value={next} onChange={setNext} error={errors.next} disabled={submitting} />
+      <InlineFormActions onCancel={onCancel} submitting={submitting} submitLabel="Update password" />
     </form>
   );
 }
@@ -504,32 +486,14 @@ function SetPasswordForm({ onCancel, onDone }: { readonly onCancel: () => void; 
         toast.success("Password set");
         onDone();
       })
-      .catch((err: unknown) => {
-        const { fieldErrors, message } = unpackAuthError(err);
-        const fieldError = fieldErrors.newPassword?.[0];
-        if (fieldError) {
-          setError(fieldError);
-        } else {
-          toast.error(message);
-        }
-      })
+      .catch((err: unknown) => reportAuthFieldError(err, ["newPassword"], setError))
       .finally(() => setSubmitting(false));
   };
 
   return (
     <form onSubmit={submit} style={PASSWORD_FORM_STYLE}>
-      <FormField label="New password (at least 12 characters)" error={error}>
-        <FormInput
-          type="password"
-          autoComplete="new-password"
-          value={next}
-          onChange={(e) => setNext(e.target.value)}
-          minLength={12}
-          required
-          disabled={submitting}
-        />
-      </FormField>
-      <PasswordFormActions onCancel={onCancel} submitting={submitting} submitLabel="Set password" />
+      <NewPasswordField value={next} onChange={setNext} error={error} disabled={submitting} />
+      <InlineFormActions onCancel={onCancel} submitting={submitting} submitLabel="Set password" />
     </form>
   );
 }
@@ -548,15 +512,7 @@ function RemovePasswordForm({ onCancel, onDone }: { readonly onCancel: () => voi
         toast.success("Password removed");
         onDone();
       })
-      .catch((err: unknown) => {
-        const { fieldErrors, message } = unpackAuthError(err);
-        const fieldError = fieldErrors.currentPassword?.[0];
-        if (fieldError) {
-          setError(fieldError);
-        } else {
-          toast.error(message);
-        }
-      })
+      .catch((err: unknown) => reportAuthFieldError(err, ["currentPassword"], setError))
       .finally(() => setSubmitting(false));
   };
 
@@ -575,39 +531,8 @@ function RemovePasswordForm({ onCancel, onDone }: { readonly onCancel: () => voi
           disabled={submitting}
         />
       </FormField>
-      <PasswordFormActions onCancel={onCancel} submitting={submitting} submitLabel="Remove password" danger />
+      <InlineFormActions onCancel={onCancel} submitting={submitting} submitLabel="Remove password" danger />
     </form>
-  );
-}
-
-export function AvatarBubble({
-  avatarUrl,
-  initials,
-  size,
-}: {
-  readonly avatarUrl: string | null;
-  readonly initials: string;
-  readonly size: number;
-}) {
-  // Dynamic per-call size — must be inline style (CSS modules can't parameterize length values per render).
-  // Bound to a named variable so it isn't an object literal at the JSX site.
-  const avatarStyle = useMemo<CSSProperties>(
-    () => ({ width: size, height: size, fontSize: Math.round(size * 0.42) }),
-    [size],
-  );
-  return (
-    <span className={styles.avatar} style={avatarStyle}>
-      {avatarUrl ? (
-        // crossOrigin + referrerPolicy let cross-origin avatars (Google's
-        // lh3.googleusercontent.com in particular) pass the editor's
-        // Cross-Origin-Embedder-Policy: require-corp gate. Google serves
-        // Access-Control-Allow-Origin: * but does NOT send a CORP header, so
-        // without crossOrigin the browser blocks the response under COEP.
-        <img src={avatarUrl} alt="" draggable={false} crossOrigin="anonymous" referrerPolicy="no-referrer" />
-      ) : (
-        <span>{initials}</span>
-      )}
-    </span>
   );
 }
 

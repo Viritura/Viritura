@@ -1,11 +1,10 @@
-import { initWasm, isWasmReady, loadMusicFont, GlyphAtlas, PageCache } from "@viritura/renderer";
+import { initWasm, isWasmReady, loadMusicFont, GlyphAtlas } from "@viritura/renderer";
 import { createLayoutBackend, type LayoutBackend } from "./layoutBackend";
 
 interface InitArgs {
   atlasFontSize: number;
   backendRef: { current: LayoutBackend | null };
   glyphAtlasRef: { current: GlyphAtlas | null };
-  pageCacheRef: { current: PageCache | null };
   /** Initial layout-debug sidecar flag (mirrors the layout debug store). */
   emitLayoutDebug: boolean;
   /** Reuse the worker across brief unmount/remount gaps, such as Storybook navigation. */
@@ -50,19 +49,11 @@ function releaseSharedBackend(): void {
 /**
  * Mount-time bootstrap: initialise the main-thread WASM engine (for export /
  * diff / fallback), load the SMuFL font, create the layout backend (worker by
- * default, synchronous fallback otherwise), and build the glyph atlas + page
- * cache. Returns a cleanup function that disposes the backend.
+ * default, synchronous fallback otherwise), and build the glyph atlas.
+ * Returns a cleanup function that disposes the backend.
  */
 export function initWasmAndFont(args: InitArgs): () => void {
-  const {
-    atlasFontSize,
-    backendRef,
-    glyphAtlasRef,
-    pageCacheRef,
-    emitLayoutDebug,
-    keepLayoutBackendAlive,
-    setWasmReady,
-  } = args;
+  const { atlasFontSize, backendRef, glyphAtlasRef, emitLayoutDebug, keepLayoutBackendAlive, setWasmReady } = args;
   let disposed = false;
   let sharedBackendAcquired = false;
   void Promise.all([initWasm(), loadMusicFont()]).then(async () => {
@@ -94,9 +85,6 @@ export function initWasmAndFont(args: InitArgs): () => void {
         });
         atlas.build();
         glyphAtlasRef.current = atlas;
-
-        const cache = new PageCache(atlas);
-        pageCacheRef.current = cache;
       } catch {
         // OffscreenCanvas not supported — fall back to direct rendering
       }

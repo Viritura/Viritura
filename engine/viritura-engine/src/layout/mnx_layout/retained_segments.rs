@@ -393,13 +393,7 @@ pub(super) fn compute_chunked_global_offsets(
                     .dynamics
                     .as_ref()
                     .is_some_and(|dynamics| !dynamics.is_empty());
-                has_lyrics |= measure.resolved.part.sequences.iter().any(|sequence| {
-                    sequence.content.iter().any(|content| {
-                        matches!(content, SequenceContent::Event(event)
-                            if event.lyrics.as_ref().is_some_and(|lyrics|
-                                lyrics.lines.as_ref().is_some_and(|lines| !lines.is_empty())))
-                    })
-                });
+                has_lyrics |= super::staff_placement::measure_has_lyrics(measure);
             }
         }
         if has_dynamics {

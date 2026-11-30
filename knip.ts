@@ -4,6 +4,12 @@ import type { KnipConfig } from "knip";
 const mdxCompiler = (text: string): string =>
   (text.match(/^\s*import\s[\s\S]+?from\s+['"][^'"]+['"];?/gm) ?? []).join("\n");
 
+const sourceProject = [
+  "src/**/*.{ts,tsx,mdx}!",
+  "!src/**/*.{test,spec,bench,stories}.{ts,tsx}!",
+  "!src/**/{__tests__,__mocks__,stories}/**!",
+];
+
 const config: KnipConfig = {
   // Generated files: the codegen produces the full schema-derived type
   // universe, but only a subset is consumed at any given time. Excluding
@@ -39,7 +45,7 @@ const config: KnipConfig = {
     },
     "apps/editor": {
       entry: [
-        "index.html",
+        "index.html!",
         "buildAssets.ts",
         "src/stories/**/*.stories.@(ts|tsx)",
         ".storybook/*.@(ts|tsx)",
@@ -54,39 +60,43 @@ const config: KnipConfig = {
         // the API declared while the UI that will call it is still in flight.
         "src/instrumentProfiles/index.ts",
       ],
-      project: ["buildAssets.ts", "pwa/**/*.ts", ".storybook-mnx/**/*.ts", "scripts/**/*.ts", "src/**/*.{ts,tsx,mdx}"],
+      project: ["buildAssets.ts", "pwa/**/*.ts", ".storybook-mnx/**/*.ts", "scripts/**/*.ts", ...sourceProject],
     },
     "packages/ui": {
-      entry: ["src/**/*.stories.@(ts|tsx)", "src/**/*.mdx", ".storybook/*.@(ts|tsx)"],
-      project: ["src/**/*.{ts,tsx,mdx}"],
+      entry: ["src/index.ts!", "src/**/*.stories.@(ts|tsx)", "src/**/*.mdx", ".storybook/*.@(ts|tsx)"],
+      project: sourceProject,
     },
     "apps/vscode-mnx-viewer": {
       // The extension host lives under src/; the webview lives under webview/
       // and is bundled by a separate Vite build.
-      entry: ["src/extension.ts", "webview/viewer.tsx", "scripts/*.ts"],
-      project: ["src/**/*.{ts,tsx}", "webview/**/*.{ts,tsx}"],
+      entry: ["src/extension.ts!", "webview/viewer.tsx!", "scripts/*.ts"],
+      project: [...sourceProject, "webview/**/*.{ts,tsx}!"],
       // scripts/prepare-assets.ts stages the engine's WASM and fonts by
       // resolving its package directory, which knip cannot see as an import.
       ignoreDependencies: ["@viritura/score-engine"],
     },
     "apps/server-ui": {
-      entry: ["src/main.tsx"],
-      project: ["src/**/*.{ts,tsx}"],
+      entry: ["src/main.tsx!"],
+      project: sourceProject,
+      // Knip 6.44 marks Vite's library entry as development-only, overriding
+      // the production entry above. This app has one explicit entry and no aliases.
+      vite: false,
     },
     "apps/website": {
-      entry: ["src/main.tsx", "src/entry-static.tsx"],
-      project: ["scripts/**/*.ts", "src/**/*.{ts,tsx}"],
+      entry: ["src/main.tsx!", "src/entry-static.tsx!"],
+      project: ["scripts/**/*.ts", ...sourceProject],
     },
     "packages/score-viewer-react": {
       // `vite-env.d.ts` references `vite/client` types; vite itself is the
       // build tool (declared upstream) so just include the env file as entry.
-      entry: ["src/index.ts", "src/vite-env.d.ts"],
-      project: ["src/**/*.{ts,tsx}"],
+      entry: ["src/index.ts!", "src/vite-env.d.ts!"],
+      project: sourceProject,
     },
     "packages/*": {
-      // Reusable package entries are auto-discovered from package.json
-      // "main"/"exports"; deployable application workspaces are explicit above.
-      project: ["src/**/*.{ts,tsx}"],
+      // Mark package barrels as production roots; package metadata supplies
+      // additional exports. Deployable applications are explicit above.
+      entry: ["src/index.ts!"],
+      project: sourceProject,
     },
   },
   compilers: {

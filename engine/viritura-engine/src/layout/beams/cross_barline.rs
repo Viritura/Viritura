@@ -368,16 +368,7 @@ fn render_complete_cross_barline_beams(
             for (i, el) in beam_events.iter().enumerate() {
                 let (stem_x, _) = stem_tips[i];
                 let beam_y_at_stem = first.1 + slope * (stem_x - first.0);
-                let top_pos = el
-                    .note_positions
-                    .iter()
-                    .cloned()
-                    .fold(f64::INFINITY, f64::min);
-                let bottom_pos = el
-                    .note_positions
-                    .iter()
-                    .cloned()
-                    .fold(f64::NEG_INFINITY, f64::max);
+                let (top_pos, bottom_pos) = el.staff_position_span();
 
                 if stem_up {
                     let stem_bottom =
@@ -502,16 +493,7 @@ fn stem_attachments(
         .iter()
         .zip(stem_anchors)
         .map(|(el, anchors)| {
-            let top_pos = el
-                .note_positions
-                .iter()
-                .cloned()
-                .fold(f64::INFINITY, f64::min);
-            let bottom_pos = el
-                .note_positions
-                .iter()
-                .cloned()
-                .fold(f64::NEG_INFINITY, f64::max);
+            let (top_pos, bottom_pos) = el.staff_position_span();
             if stem_up {
                 (
                     el.x + anchors.up_se.0 * sp - stem_w * 0.5,
@@ -548,16 +530,7 @@ pub(super) fn draw_grace_beam_stems(
     for (i, gn) in beam_graces.iter().enumerate() {
         let (stem_x, _) = stem_tips[i];
         let beam_y_at_stem = first.1 + slope * (stem_x - first.0);
-        let top_pos = gn
-            .note_positions
-            .iter()
-            .cloned()
-            .fold(f64::INFINITY, f64::min);
-        let bottom_pos = gn
-            .note_positions
-            .iter()
-            .cloned()
-            .fold(f64::NEG_INFINITY, f64::max);
+        let (top_pos, bottom_pos) = gn.staff_position_span();
 
         if stem_up {
             let stem_bottom =
@@ -798,16 +771,7 @@ pub(crate) fn render_grace_beams(
             .iter()
             .zip(&stem_anchors)
             .map(|(gn, anchors)| {
-                let top_pos = gn
-                    .note_positions
-                    .iter()
-                    .cloned()
-                    .fold(f64::INFINITY, f64::min);
-                let bottom_pos = gn
-                    .note_positions
-                    .iter()
-                    .cloned()
-                    .fold(f64::NEG_INFINITY, f64::max);
+                let (top_pos, bottom_pos) = gn.staff_position_span();
                 if stem_up {
                     (
                         gn.x + anchors.up_se.0 * sp * grace_scale - stem_w * 0.5,

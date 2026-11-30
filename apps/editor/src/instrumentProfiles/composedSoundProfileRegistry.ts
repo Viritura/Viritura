@@ -1,7 +1,7 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { createVstInstrumentProfile } from "@viritura/instrument-profiles";
 import { createSoundProfileRegistry, virituraSoundsProfile, type SoundProfileRegistry } from "@viritura/sound-profiles";
-import { loadInstrumentProfiles, useInstrumentProfileStore } from "./instrumentProfileStore";
+import { useInstrumentProfiles } from "./useInstrumentProfiles";
 import { orderSlotsByScoreOrder } from "./profileSections";
 
 /**
@@ -11,12 +11,7 @@ import { orderSlotsByScoreOrder } from "./profileSections";
  * is selectable in the Mixer without opening Settings first.
  */
 export function useComposedSoundProfileRegistry(): SoundProfileRegistry {
-  const profiles = useInstrumentProfileStore((state) => state.profiles);
-  const loaded = useInstrumentProfileStore((state) => state.loaded);
-
-  useEffect(() => {
-    if (!loaded) void loadInstrumentProfiles();
-  }, [loaded]);
+  const profiles = useInstrumentProfiles();
 
   return useMemo(
     () =>

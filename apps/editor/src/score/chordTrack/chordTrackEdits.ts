@@ -48,7 +48,7 @@ export function removeChordTrackChord(score: Score, point: TrackPoint): Score {
   });
 }
 
-export function moveTrackChordChanges(
+function moveTrackChordChanges(
   chords: readonly TimedChord[],
   source: TimedChord,
   target: TrackPoint,

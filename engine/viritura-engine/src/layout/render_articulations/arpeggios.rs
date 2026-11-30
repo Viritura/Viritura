@@ -207,16 +207,7 @@ pub(super) fn render_legacy_event_arpeggios(
                 continue;
             }
 
-            let top_pos = el
-                .note_positions
-                .iter()
-                .cloned()
-                .fold(f64::INFINITY, f64::min);
-            let bottom_pos = el
-                .note_positions
-                .iter()
-                .cloned()
-                .fold(f64::NEG_INFINITY, f64::max);
+            let (top_pos, bottom_pos) = el.staff_position_span();
             let min_x = notehead_x_range(&el, sp).map(|(x, _)| x).unwrap_or(el.x);
             let span = RenderedNoteSpan {
                 min_x,

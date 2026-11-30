@@ -111,7 +111,7 @@ public sealed class AccountController(
     [HttpPost("unlink")]
     public async Task<IActionResult> Unlink([FromBody] UnlinkRequest request)
     {
-        if (!await ValidateAntiforgeryAsync())
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext))
         {
             return BadRequest(new { error = "Antiforgery token missing or invalid." });
         }
@@ -141,18 +141,17 @@ public sealed class AccountController(
         // Re-auth gate when a password is set: unlinking changes the user's sign-in surface,
         // so a stolen cookie alone should not be enough. OAuth-only accounts skip the gate
         // (cookie + antiforgery + the orphan check above are the gate).
-        if (hasPassword)
+        var reauthFailure = await this.RequireCurrentPasswordOrRecentAuthAsync(
+            userManager,
+            recentAuth,
+            user,
+            hasPassword,
+            request.CurrentPassword,
+            nameof(UnlinkRequest.CurrentPassword),
+            RecentAuthAction.UnlinkLogin);
+        if (reauthFailure is not null)
         {
-            if (string.IsNullOrEmpty(request.CurrentPassword)
-                || !await userManager.CheckPasswordAsync(user, request.CurrentPassword))
-            {
-                ModelState.AddModelError(nameof(UnlinkRequest.CurrentPassword), "Incorrect password.");
-                return ValidationProblem(ModelState);
-            }
-        }
-        else if (!recentAuth.TryConsume(Request, Response, user, RecentAuthAction.UnlinkLogin))
-        {
-            return RecentAuthRequired();
+            return reauthFailure;
         }
 
         var result = await userManager.RemoveLoginAsync(user, request.Provider, request.ProviderKey);
@@ -162,7 +161,7 @@ public sealed class AccountController(
         }
 
         await signInManager.RefreshSignInAsync(user);
-        await NotifyAsync(user, (sender, mailbox) =>
+        await virituraEmailSender.NotifyConfirmedMailboxAsync(user, (sender, mailbox) =>
             sender.SendExternalLoginRemovedNotificationAsync(user, mailbox, request.Provider));
         return NoContent();
     }
@@ -174,7 +173,7 @@ public sealed class AccountController(
     [HttpPost("password")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
     {
-        if (!await ValidateAntiforgeryAsync())
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext))
         {
             return BadRequest(new { error = "Antiforgery token missing or invalid." });
         }
@@ -211,7 +210,7 @@ public sealed class AccountController(
         }
 
         await signInManager.RefreshSignInAsync(user);
-        await NotifyAsync(user, (sender, mailbox) =>
+        await virituraEmailSender.NotifyConfirmedMailboxAsync(user, (sender, mailbox) =>
             sender.SendPasswordChangedNotificationAsync(user, mailbox));
         return NoContent();
     }
@@ -225,7 +224,7 @@ public sealed class AccountController(
     [HttpPost("password/set")]
     public async Task<IActionResult> SetPassword([FromBody] SetPasswordRequest request)
     {
-        if (!await ValidateAntiforgeryAsync())
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext))
         {
             return BadRequest(new { error = "Antiforgery token missing or invalid." });
         }
@@ -248,7 +247,7 @@ public sealed class AccountController(
 
         if (!recentAuth.TryConsume(Request, Response, user, RecentAuthAction.SetPassword))
         {
-            return RecentAuthRequired();
+            return this.RecentAuthRequired();
         }
 
         var result = await userManager.AddPasswordAsync(user, request.NewPassword);
@@ -262,7 +261,7 @@ public sealed class AccountController(
         }
 
         await signInManager.RefreshSignInAsync(user);
-        await NotifyAsync(user, (sender, mailbox) =>
+        await virituraEmailSender.NotifyConfirmedMailboxAsync(user, (sender, mailbox) =>
             sender.SendPasswordSetNotificationAsync(user, mailbox));
         return NoContent();
     }
@@ -274,7 +273,7 @@ public sealed class AccountController(
     [HttpPost("password/remove")]
     public async Task<IActionResult> RemovePassword([FromBody] RemovePasswordRequest request)
     {
-        if (!await ValidateAntiforgeryAsync())
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext))
         {
             return BadRequest(new { error = "Antiforgery token missing or invalid." });
         }
@@ -316,7 +315,7 @@ public sealed class AccountController(
         }
 
         await signInManager.RefreshSignInAsync(user);
-        await NotifyAsync(user, (sender, mailbox) =>
+        await virituraEmailSender.NotifyConfirmedMailboxAsync(user, (sender, mailbox) =>
             sender.SendPasswordRemovedNotificationAsync(user, mailbox));
         return NoContent();
     }
@@ -330,7 +329,7 @@ public sealed class AccountController(
     [HttpPost("delete")]
     public async Task<IActionResult> Delete([FromBody] DeleteAccountRequest request)
     {
-        if (!await ValidateAntiforgeryAsync())
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext))
         {
             return BadRequest(new { error = "Antiforgery token missing or invalid." });
         }
@@ -341,18 +340,17 @@ public sealed class AccountController(
             return Unauthorized();
         }
 
-        if (await userManager.HasPasswordAsync(user))
+        var reauthFailure = await this.RequireCurrentPasswordOrRecentAuthAsync(
+            userManager,
+            recentAuth,
+            user,
+            await userManager.HasPasswordAsync(user),
+            request.CurrentPassword,
+            nameof(DeleteAccountRequest.CurrentPassword),
+            RecentAuthAction.DeleteAccount);
+        if (reauthFailure is not null)
         {
-            if (string.IsNullOrEmpty(request.CurrentPassword)
-                || !await userManager.CheckPasswordAsync(user, request.CurrentPassword))
-            {
-                ModelState.AddModelError(nameof(DeleteAccountRequest.CurrentPassword), "Incorrect password.");
-                return ValidationProblem(ModelState);
-            }
-        }
-        else if (!recentAuth.TryConsume(Request, Response, user, RecentAuthAction.DeleteAccount))
-        {
-            return RecentAuthRequired();
+            return reauthFailure;
         }
 
         // Sign out first so the cookie is cleared even if Delete fails (no orphan cookie pointing
@@ -384,7 +382,7 @@ public sealed class AccountController(
     [HttpPost("email")]
     public async Task<IActionResult> ChangeEmail([FromBody] ChangeEmailRequest request)
     {
-        if (!await ValidateAntiforgeryAsync())
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext))
         {
             return BadRequest(new { error = "Antiforgery token missing or invalid." });
         }
@@ -400,18 +398,17 @@ public sealed class AccountController(
             return Unauthorized();
         }
 
-        if (await userManager.HasPasswordAsync(user))
+        var reauthFailure = await this.RequireCurrentPasswordOrRecentAuthAsync(
+            userManager,
+            recentAuth,
+            user,
+            await userManager.HasPasswordAsync(user),
+            request.CurrentPassword,
+            nameof(ChangeEmailRequest.CurrentPassword),
+            RecentAuthAction.ChangeEmail);
+        if (reauthFailure is not null)
         {
-            if (string.IsNullOrEmpty(request.CurrentPassword)
-                || !await userManager.CheckPasswordAsync(user, request.CurrentPassword))
-            {
-                ModelState.AddModelError(nameof(ChangeEmailRequest.CurrentPassword), "Incorrect password.");
-                return ValidationProblem(ModelState);
-            }
-        }
-        else if (!recentAuth.TryConsume(Request, Response, user, RecentAuthAction.ChangeEmail))
-        {
-            return RecentAuthRequired();
+            return reauthFailure;
         }
 
         // Same address (case-insensitive) — nothing to do. Treat as success so the UI doesn't
@@ -446,10 +443,8 @@ public sealed class AccountController(
         // for a free target address by picking ones that happen to be registered. Skipped when
         // the current mailbox is unconfirmed \u2014 there's no proof the address is owned by anyone,
         // and the notification could be sent to a typo'd / abandoned address.
-        if (!string.IsNullOrEmpty(user.Email) && user.EmailConfirmed)
-        {
-            await virituraEmailSender.SendEmailChangeNotificationAsync(user, user.Email, request.NewEmail);
-        }
+        await virituraEmailSender.NotifyConfirmedMailboxAsync(user, (sender, mailbox) =>
+            sender.SendEmailChangeNotificationAsync(user, mailbox, request.NewEmail));
 
         return NoContent();
     }
@@ -464,7 +459,7 @@ public sealed class AccountController(
     [HttpPost("profile")]
     public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileRequest request)
     {
-        if (!await ValidateAntiforgeryAsync())
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext))
         {
             return BadRequest(new { error = "Antiforgery token missing or invalid." });
         }
@@ -492,40 +487,5 @@ public sealed class AccountController(
         }
 
         return NoContent();
-    }
-
-    private async Task<bool> ValidateAntiforgeryAsync()
-    {
-        try
-        {
-            await antiforgery.ValidateRequestAsync(HttpContext);
-            return true;
-        }
-        catch (AntiforgeryValidationException)
-        {
-            return false;
-        }
-    }
-
-    private ObjectResult RecentAuthRequired() =>
-        StatusCode(StatusCodes.Status403Forbidden, new
-        {
-            error = "Recent authentication with an existing sign-in method is required.",
-            requiresRecentAuth = true
-        });
-
-    /// <summary>
-    /// Helper for the security-event notifications fired after credential-surface mutations
-    /// (password set/change/remove, external login add/remove). Skipped when the user has no
-    /// confirmed mailbox — we have no proof anyone reads that inbox, and sending to an
-    /// unconfirmed pre-registration could leak the account's existence. Fired after the action
-    /// succeeds and never blocks the response.
-    /// </summary>
-    private async Task NotifyAsync(
-        AppUser user,
-        Func<IVirituraEmailSender, string, Task> send)
-    {
-        if (string.IsNullOrEmpty(user.Email) || !user.EmailConfirmed) return;
-        await send(virituraEmailSender, user.Email);
     }
 }

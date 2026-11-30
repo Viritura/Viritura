@@ -58,7 +58,7 @@ public sealed class TwoFactorController(
     public async Task<IActionResult> Setup()
     {
         Response.Headers.CacheControl = "no-store";
-        if (!await ValidateAntiforgeryAsync()) return BadRequestCsrf();
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext)) return BadRequestCsrf();
 
         var user = await userManager.GetUserAsync(User);
         if (user is null) return Unauthorized();
@@ -114,27 +114,21 @@ public sealed class TwoFactorController(
     public async Task<IActionResult> Enable([FromBody] TwoFactorCodeRequest request)
     {
         Response.Headers.CacheControl = "no-store";
-        if (!await ValidateAntiforgeryAsync()) return BadRequestCsrf();
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext)) return BadRequestCsrf();
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var user = await userManager.GetUserAsync(User);
         if (user is null) return Unauthorized();
 
-        var code = request.Code.Replace(" ", string.Empty, StringComparison.Ordinal);
-        var verified = await userManager.VerifyTwoFactorTokenAsync(
-            user,
-            userManager.Options.Tokens.AuthenticatorTokenProvider,
-            code);
-        if (!verified)
+        if (!await userManager.VerifyAuthenticatorCodeAsync(user, request.Code))
         {
-            ModelState.AddModelError(nameof(TwoFactorCodeRequest.Code), "Invalid authenticator code.");
-            return ValidationProblem(ModelState);
+            return InvalidAuthenticatorCode();
         }
 
         await userManager.SetTwoFactorEnabledAsync(user, true);
         var codes = await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
         await signInManager.RefreshSignInAsync(user);
-        await NotifyAsync(user, (sender, mailbox) =>
+        await virituraEmailSender.NotifyConfirmedMailboxAsync(user, (sender, mailbox) =>
             sender.SendTwoFactorEnabledNotificationAsync(user, mailbox));
         return Ok(new TwoFactorRecoveryCodesResponse((codes ?? Array.Empty<string>()).ToList()));
     }
@@ -148,7 +142,7 @@ public sealed class TwoFactorController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Disable([FromBody] TwoFactorCodeRequest request)
     {
-        if (!await ValidateAntiforgeryAsync()) return BadRequestCsrf();
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext)) return BadRequestCsrf();
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var user = await userManager.GetUserAsync(User);
@@ -159,21 +153,15 @@ public sealed class TwoFactorController(
             return Conflict(new { error = "Two-factor authentication is not enabled." });
         }
 
-        var code = request.Code.Replace(" ", string.Empty, StringComparison.Ordinal);
-        var verified = await userManager.VerifyTwoFactorTokenAsync(
-            user,
-            userManager.Options.Tokens.AuthenticatorTokenProvider,
-            code);
-        if (!verified)
+        if (!await userManager.VerifyAuthenticatorCodeAsync(user, request.Code))
         {
-            ModelState.AddModelError(nameof(TwoFactorCodeRequest.Code), "Invalid authenticator code.");
-            return ValidationProblem(ModelState);
+            return InvalidAuthenticatorCode();
         }
 
         await userManager.SetTwoFactorEnabledAsync(user, false);
         await userManager.ResetAuthenticatorKeyAsync(user);
         await signInManager.RefreshSignInAsync(user);
-        await NotifyAsync(user, (sender, mailbox) =>
+        await virituraEmailSender.NotifyConfirmedMailboxAsync(user, (sender, mailbox) =>
             sender.SendTwoFactorDisabledNotificationAsync(user, mailbox));
         return NoContent();
     }
@@ -194,7 +182,7 @@ public sealed class TwoFactorController(
     public async Task<IActionResult> RegenerateRecoveryCodes([FromBody] TwoFactorCodeRequest request)
     {
         Response.Headers.CacheControl = "no-store";
-        if (!await ValidateAntiforgeryAsync()) return BadRequestCsrf();
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext)) return BadRequestCsrf();
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
 
         var user = await userManager.GetUserAsync(User);
@@ -205,35 +193,15 @@ public sealed class TwoFactorController(
             return Conflict(new { error = "Two-factor authentication is not enabled." });
         }
 
-        var code = request.Code.Replace(" ", string.Empty, StringComparison.Ordinal);
-        var verified = await userManager.VerifyTwoFactorTokenAsync(
-            user,
-            userManager.Options.Tokens.AuthenticatorTokenProvider,
-            code);
-        if (!verified)
+        if (!await userManager.VerifyAuthenticatorCodeAsync(user, request.Code))
         {
-            ModelState.AddModelError(nameof(TwoFactorCodeRequest.Code), "Invalid authenticator code.");
-            return ValidationProblem(ModelState);
+            return InvalidAuthenticatorCode();
         }
 
         var codes = await userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
-        await NotifyAsync(user, (sender, mailbox) =>
+        await virituraEmailSender.NotifyConfirmedMailboxAsync(user, (sender, mailbox) =>
             sender.SendRecoveryCodesRegeneratedNotificationAsync(user, mailbox));
         return Ok(new TwoFactorRecoveryCodesResponse((codes ?? Array.Empty<string>()).ToList()));
-    }
-
-    /// <summary>
-    /// Helper for the security-event notifications. Skipped when the user has no confirmed
-    /// mailbox on file — we have no proof anyone reads that inbox, and sending could leak the
-    /// account's existence to an attacker who picked an unconfirmed pre-registration. Fired
-    /// after the action succeeds; never blocks the response.
-    /// </summary>
-    private async Task NotifyAsync(
-        AppUser user,
-        Func<IVirituraEmailSender, string, Task> send)
-    {
-        if (string.IsNullOrEmpty(user.Email) || !user.EmailConfirmed) return;
-        await send(virituraEmailSender, user.Email);
     }
 
     private string BuildOtpAuthUri(string email, string secret)
@@ -251,17 +219,10 @@ public sealed class TwoFactorController(
         return sb.ToString();
     }
 
-    private async Task<bool> ValidateAntiforgeryAsync()
+    private ActionResult InvalidAuthenticatorCode()
     {
-        try
-        {
-            await antiforgery.ValidateRequestAsync(HttpContext);
-            return true;
-        }
-        catch (AntiforgeryValidationException)
-        {
-            return false;
-        }
+        ModelState.AddModelError(nameof(TwoFactorCodeRequest.Code), "Invalid authenticator code.");
+        return ValidationProblem(ModelState);
     }
 
     private BadRequestObjectResult BadRequestCsrf() =>

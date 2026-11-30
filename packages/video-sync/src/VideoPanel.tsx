@@ -11,9 +11,10 @@
 import { useCallback, useState } from "react";
 import { Button, Collapsible, SectionLabel, SettingsRow, Switch, Tooltip } from "@viritura/ui";
 import { AlertTriangle, PictureInPicture2, RefreshCw, Crosshair } from "lucide-react";
-import { DEMO_VIDEO_SOURCES } from "./demoSources";
+import { DemoClipButtons } from "./DemoClipButtons";
 import { VIDEO_FILE_ACCEPT } from "./mediaBinding";
 import { formatClockTime, parseClockTime } from "./timecode";
+import { useVideoFileInput } from "./useVideoFileInput";
 import { useVideoSyncActions, useVideoSyncState } from "./videoSyncStore";
 import styles from "./VideoPanel.module.css";
 
@@ -26,16 +27,7 @@ export function VideoPanel({ onConfigure }: VideoPanelProps) {
   const state = useVideoSyncState();
   const actions = useVideoSyncActions();
 
-  const handleFile = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.currentTarget.files?.[0];
-      // Clear the input so re-picking the same file still fires a change event
-      // (the relink case: same name, possibly a new cut).
-      event.currentTarget.value = "";
-      if (file) void actions.attachFile(file);
-    },
-    [actions],
-  );
+  const handleFile = useVideoFileInput();
 
   const hasMedia = state.attachment === "ready" || state.attachment === "loading";
 
@@ -61,18 +53,7 @@ export function VideoPanel({ onConfigure }: VideoPanelProps) {
           </label>
         )}
 
-        {!onConfigure &&
-          !state.mediaName &&
-          DEMO_VIDEO_SOURCES.map((source) => (
-            <Button
-              key={source.id}
-              variant="ghost"
-              size="sm"
-              label="Try demo clip"
-              tooltip={`${source.title} — ${source.description}`}
-              onClick={() => void actions.attachDemo(source)}
-            />
-          ))}
+        {!onConfigure && !state.mediaName && <DemoClipButtons />}
 
         {hasMedia && (
           <Button

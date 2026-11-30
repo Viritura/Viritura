@@ -36,6 +36,16 @@ export const DURATION_BEATS: Record<NoteValueBase, number> = {
   "4096th": 0.0009765625,
 };
 
+/** Every MNX note value base, longest first. */
+export const NOTE_VALUE_BASES_DESCENDING: readonly NoteValueBase[] = Object.freeze(
+  (Object.keys(DURATION_BEATS) as NoteValueBase[]).sort((left, right) => DURATION_BEATS[right] - DURATION_BEATS[left]),
+);
+
+/** Whether an untrusted value names an MNX note value base. */
+export function isNoteValueBase(value: unknown): value is NoteValueBase {
+  return typeof value === "string" && Object.hasOwn(DURATION_BEATS, value);
+}
+
 // ═══════════════════════════════════════════
 // MIDI pitch mapping
 // ═══════════════════════════════════════════

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 
@@ -59,11 +60,7 @@ public sealed class GitHubGitProxyController(
         // and skips the check.
         if (HttpMethods.IsPost(Request.Method))
         {
-            try
-            {
-                await antiforgery.ValidateRequestAsync(HttpContext);
-            }
-            catch (AntiforgeryValidationException)
+            if (!await antiforgery.TryValidateRequestAsync(HttpContext))
             {
                 return StatusCode(StatusCodes.Status403Forbidden, new { error = "Antiforgery token is missing or invalid." });
             }
@@ -85,44 +82,35 @@ public sealed class GitHubGitProxyController(
             return Unauthorized();
         }
 
-        var installation = await installationStore.FindAsync(userId, cancellationToken);
-        if (installation is null)
-        {
-            return Unauthorized(new { error = "No Viritura GitHub installation is linked to this account." });
-        }
-
-        GitHubSessionEnvelope refreshed;
-        try
-        {
-            refreshed = await refresher.RefreshAsync(installation, cancellationToken);
-        }
-        catch (GitHubSessionExpiredException)
-        {
-            await installationStore.DeleteAsync(userId, cancellationToken);
-            return Unauthorized(new { error = "The Viritura GitHub session has expired. Sign in again." });
-        }
-        catch (HttpRequestException)
-        {
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "GitHub is temporarily unavailable." });
-        }
-
-        using var request = new HttpRequestMessage(new HttpMethod(Request.Method), githubUri);
-        CopyRequestHeaders(request, refreshed.TokenBundle.AccessToken);
-
-        if (HttpMethods.IsPost(Request.Method))
-        {
-            request.Content = new StreamContent(Request.Body);
-            if (!string.IsNullOrWhiteSpace(Request.ContentType))
+        // Unlike the JSON GitHub endpoints, the proxy maps every refresh HttpRequestException to 503.
+        var session = new GitHubInstallationSession(installationStore, refresher, userId);
+        return await session.WithAccessTokenAsync(
+            anyRefreshFailureIsUnavailable: true,
+            async accessToken =>
             {
-                request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(Request.ContentType);
-            }
-        }
+                using var request = new HttpRequestMessage(new HttpMethod(Request.Method), githubUri);
+                CopyRequestHeaders(request, accessToken);
 
-        using var httpClient = httpClientFactory.CreateClient();
-        using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        CopyResponseHeaders(response);
-        await response.Content.CopyToAsync(Response.Body, cancellationToken);
-        return new EmptyResult();
+                if (HttpMethods.IsPost(Request.Method))
+                {
+                    request.Content = new StreamContent(Request.Body);
+                    if (!string.IsNullOrWhiteSpace(Request.ContentType))
+                    {
+                        request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(Request.ContentType);
+                    }
+                }
+
+                using var httpClient = httpClientFactory.CreateClient();
+                using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                if (response.StatusCode == HttpStatusCode.Unauthorized)
+                {
+                    await installationStore.DeleteAsync(userId, cancellationToken);
+                }
+                CopyResponseHeaders(response);
+                await response.Content.CopyToAsync(Response.Body, cancellationToken);
+                return new EmptyResult();
+            },
+            cancellationToken);
     }
 
     private static bool TryBuildGitHubUri(string? target, string method, string? queryString, out Uri uri)

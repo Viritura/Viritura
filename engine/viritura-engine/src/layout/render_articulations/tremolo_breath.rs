@@ -53,11 +53,7 @@ pub(crate) fn render_tremolo(
     };
 
     let notehead_w = config.notehead_rx * 2.0 * sp;
-    let top_pos = note_positions.iter().cloned().fold(f64::INFINITY, f64::min);
-    let bottom_pos = note_positions
-        .iter()
-        .cloned()
-        .fold(f64::NEG_INFINITY, f64::max);
+    let (top_pos, bottom_pos) = staff_position_span(note_positions);
 
     let has_stem = event.duration.base.has_stem();
 

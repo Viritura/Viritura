@@ -136,6 +136,8 @@ export {
 // React surface
 export { VideoSyncProvider, type VideoSyncProviderProps } from "./VideoSyncProvider";
 export { VideoPanel, type VideoPanelProps } from "./VideoPanel";
+export { DemoClipButtons } from "./DemoClipButtons";
+export { useVideoFileInput } from "./useVideoFileInput";
 export { VideoStage, type VideoStageProps } from "./VideoStage";
 export { PictureWindow, type PictureWindowProps } from "./PictureWindow";
 export { PictureSurface, type PictureSurfaceProps } from "./PictureSurface";
