@@ -1,4 +1,13 @@
-import type { DynamicGroup, DynamicValue, LayoutContent, PartMeasure, Score, SequenceContent } from "@viritura/core";
+import {
+  DURATION_BEATS,
+  isNoteValueBase,
+  type DynamicGroup,
+  type DynamicValue,
+  type LayoutContent,
+  type PartMeasure,
+  type Score,
+  type SequenceContent,
+} from "@viritura/core";
 
 interface ExplicitState {
   value: DynamicValue;
@@ -44,25 +53,8 @@ function sectionGroups(score: Score): number[][] {
   ];
 }
 
-const WHOLE_DURATIONS: Record<string, number> = {
-  maxima: 8,
-  longa: 4,
-  breve: 2,
-  whole: 1,
-  half: 1 / 2,
-  quarter: 1 / 4,
-  eighth: 1 / 8,
-  "16th": 1 / 16,
-  "32nd": 1 / 32,
-  "64th": 1 / 64,
-  "128th": 1 / 128,
-  "256th": 1 / 256,
-  "512th": 1 / 512,
-  "1024th": 1 / 1024,
-};
-
 function durationValue(duration: { base: string; dots?: number }): number {
-  const base = WHOLE_DURATIONS[duration.base] ?? 0;
+  const base = isNoteValueBase(duration.base) ? DURATION_BEATS[duration.base] / 4 : 0;
   let value = base;
   for (let dot = 0; dot < (duration.dots ?? 0); dot++) value += base / 2 ** (dot + 1);
   return value;

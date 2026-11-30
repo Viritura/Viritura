@@ -36,6 +36,11 @@ export const DURATION_BEATS: Record<NoteValueBase, number> = {
   "4096th": 0.0009765625,
 };
 
+/** Whether an untrusted value names an MNX note value base. */
+export function isNoteValueBase(value: unknown): value is NoteValueBase {
+  return typeof value === "string" && Object.hasOwn(DURATION_BEATS, value);
+}
+
 // ═══════════════════════════════════════════
 // MIDI pitch mapping
 // ═══════════════════════════════════════════
