@@ -177,6 +177,17 @@ fn trailing_boundary_kind(rm: &ResolvedMeasure) -> BarlineKind {
     rm.trailing_barline_kind
 }
 
+/// Ink the closing barline draws left of its anchor. Standard engraving
+/// practice: marks set "just before the barline" clear its leftmost stroke or
+/// repeat dots, not the anchor.
+pub(crate) fn trailing_barline_left_extent(
+    rm: &ResolvedMeasure,
+    config: &LayoutConfig,
+    sp: f64,
+) -> f64 {
+    barline_left_extent(&trailing_boundary_kind(rm), config, sp)
+}
+
 pub(crate) fn resolve_trailing_boundary_kind(
     global: &GlobalMeasure,
     next_has_repeat_start: bool,

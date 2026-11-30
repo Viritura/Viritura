@@ -214,10 +214,12 @@ pub(crate) fn render_caesuras(
     ml: &MeasureLayout,
     staff_y: f64,
     sp: f64,
-    _config: &LayoutConfig,
+    config: &LayoutConfig,
 ) {
     let glyph_size = 4.0 * sp;
     let right_padding = CAESURA_RIGHT_PAD_SP * sp;
+    let barline_ink_x = ml.x + ml.width
+        - super::super::render_barlines::trailing_barline_left_extent(&ml.resolved, config, sp);
 
     for vl in &ml.voice_layouts {
         for i in 0..vl.events.len() {
@@ -242,7 +244,7 @@ pub(crate) fn render_caesuras(
             } else {
                 next_event_after(ml, vl.events.beat_position(i))
             };
-            let next_x = next.as_ref().map(|ev| ev.x).unwrap_or(ml.x + ml.width);
+            let next_x = next.as_ref().map_or(barline_ink_x, |ev| ev.x);
 
             // The caesura sits in the gap before the next event. That next event
             // may carry an accidental column drawn to the LEFT of its notehead;

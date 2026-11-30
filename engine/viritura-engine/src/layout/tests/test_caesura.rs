@@ -3,6 +3,7 @@
 
 use super::test_helpers::is_beam_polygon;
 use crate::layout::config::LayoutConfig;
+use crate::layout::render_barlines::{barline_left_extent, BarlineKind};
 use crate::layout::{layout_score, layout_with_mnx_scores};
 use crate::parse::parse_mnx;
 use crate::render::smufl::smufl;
@@ -54,8 +55,12 @@ fn full_measure_caesura_stays_at_the_end_and_clears_another_voice() {
             .bbox;
         let bound = &dl.measure_bounds[0];
         assert!(
-            (bound.x + bound.width - pause.x - pause.width - 0.25 * config.sp).abs() < 1e-6,
-            "caesura must be anchored to the barline: {pause:?}"
+            (caesura_right_before(bound.x + bound.width, BarlineKind::Final, &config)
+                - pause.x
+                - pause.width)
+                .abs()
+                < 1e-6,
+            "caesura must clear the final barline's thin stroke: {pause:?}"
         );
         assert!(
             pause.x - last.x - last.width >= 0.3 * config.sp - 1e-6,
@@ -93,18 +98,31 @@ fn global_caesura_system_final_barline_anchor() {
             .filter(|b| b.element_id == id)
             .collect();
         assert_eq!(copies.len(), 3);
+        let barline_id = format!("m{}/barline", measure + 1);
+        // Each closing barline appears once, aligned across the system's staves.
+        let barline_left = dl
+            .commands
+            .iter()
+            .zip(&dl.element_ids)
+            .filter(|(_, eid)| eid.as_deref() == Some(barline_id.as_str()))
+            .filter_map(|(command, _)| command.bbox())
+            .map(|b| b.x)
+            .reduce(f64::min)
+            .unwrap_or_else(|| panic!("missing {barline_id} ink"));
         for copy in copies {
-            let right = copy.bbox.x + copy.bbox.width;
+            let gap = barline_left - copy.bbox.x - copy.bbox.width;
+            let sp = LayoutConfig::default().sp;
             assert!(
-                dl.measure_bounds.iter().any(|bound| {
-                    bound.index == measure
-                        && (bound.x + bound.width - right - 0.25 * LayoutConfig::default().sp).abs()
-                            < 1e-6
-                }),
-                "global caesura ink must end a quarter-space before the ending barline"
+                gap >= 0.25 * sp - 1e-6 && gap <= 0.3 * sp,
+                "global caesura ink must end a quarter-space before {barline_id}'s ink: gap={gap}"
             );
         }
     }
+}
+
+/// Expected right edge of a caesura set just before a barline anchored at `anchor_x`.
+fn caesura_right_before(anchor_x: f64, kind: BarlineKind, config: &LayoutConfig) -> f64 {
+    anchor_x - barline_left_extent(&kind, config, config.sp) - 0.25 * config.sp
 }
 
 #[test]
@@ -147,7 +165,7 @@ fn global_caesura_matches_local_top_line_and_barline_clearance() {
                 });
             let right = copy.bbox.x + copy.bbox.width;
             assert!(
-                (bound.x - right - 0.25 * config.sp).abs() < 1e-6,
+                (caesura_right_before(bound.x, BarlineKind::Regular, &config) - right).abs() < 1e-6,
                 "caesura must sit just before the visible incoming barline"
             );
         }
@@ -190,8 +208,10 @@ fn change_clef_before_barline_clears_global_caesura() {
     let (pause, clef, rest) = (bbox("m1/caesura"), bbox("p0/m2/clef"), bbox("p0/m1/s0/r"));
     let barline = dl.measure_bounds.iter().find(|b| b.index == 2).unwrap();
     assert!(
-        (barline.x - pause.x - pause.width - 0.25 * config.sp).abs() < 1e-6,
-        "caesura must stay just before the barline"
+        (caesura_right_before(barline.x, BarlineKind::Double, &config) - pause.x - pause.width)
+            .abs()
+            < 1e-6,
+        "caesura must stay just before the double barline's left stroke"
     );
     assert!(
         clef.x + clef.width < pause.x,
