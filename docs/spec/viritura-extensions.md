@@ -915,6 +915,8 @@ or per-chord switch, and it does not mute chord playback. Explicit `show` and
 `hide` settings override the automatic policy.
 Changes in Setup, including filtered instrument previews, carry through to
 Write and Engrave without reloading the document.
+The Horizon chord track is an additional concert-pitch editing lane; enabling
+it does not suppress eligible staff chord symbols or their selection targets.
 
 The decoded TypeScript field is `Part.chordSymbolVisibility`; serialization
 stores it under the source part's `_x.viritura`, not as a top-level MNX field.

@@ -75,6 +75,8 @@ export interface EditorScorePreviewProps {
   expandCondensingSources?: boolean;
   /** Reveal hidden notation in gray, as in Write mode. */
   showHiddenItems?: boolean;
+  /** Show the Horizon chord editing lane alongside staff chord symbols. */
+  showChordTrack?: boolean;
   /** Optional children to render below the canvas */
   children?: ReactNode;
 }
@@ -90,6 +92,7 @@ function EditorScorePreviewInner({
   fitToWidth,
   expandCondensingSources = false,
   showHiddenItems = false,
+  showChordTrack = false,
 }: EditorScorePreviewProps) {
   const { loadScore } = useDocumentActions();
   const { mnxJson: _currentJson } = useDocument();
@@ -190,6 +193,7 @@ function EditorScorePreviewInner({
           fitToWidth={fitToWidth ?? viewMode === "horizon"}
           expandedCondensingStaves={expandedPaths}
           showHiddenItems={showHiddenItems}
+          showChordTrack={showChordTrack}
         />
       </ErrorBoundary>
     </div>

@@ -53,6 +53,10 @@ export const WriteMode: StoryObj<typeof EditorScorePreview> = {
   args: { mnxJson, showHiddenItems: true },
 };
 
+export const WithChordTrack: StoryObj<typeof EditorScorePreview> = {
+  args: { mnxJson, showHiddenItems: true, showChordTrack: true },
+};
+
 export const Engraving: StoryObj<typeof EditorScorePreview> = {
   args: { mnxJson, showHiddenItems: false },
 };
