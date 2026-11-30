@@ -1,4 +1,5 @@
 import {
+  HARMONY_KIND_CHORDS,
   formatChordSymbolText,
   parseChordSymbolText,
   resolveChordSymbol,
@@ -9,11 +10,10 @@ import {
   type Interval,
 } from "@viritura/core";
 import { node, type XmlContext, type XmlElement } from "./xml";
-import { CHORD_KIND_MAP } from "../convert";
 import { exportableFretboard, fretboardElement } from "./fretboards";
 
 const KINDS = new Map(
-  Object.entries(CHORD_KIND_MAP).map(([kind, chord]) => [
+  Object.entries(HARMONY_KIND_CHORDS).map(([kind, chord]) => [
     chord.extension === undefined ? chord.quality : `${chord.quality}:${chord.extension}`,
     kind,
   ]),
@@ -45,7 +45,7 @@ function chordDegrees(context: XmlContext, chord: ChordSymbol, kind: string): Xm
       node(context, "degree-type", type),
     ]);
   const degrees: XmlElement[] = [];
-  const mapping = CHORD_KIND_MAP[kind]!;
+  const mapping = HARMONY_KIND_CHORDS[kind]!;
   const base = resolveChordSymbolDegrees({ position: chord.position, root: { step: "C" }, ...mapping });
   const target = resolveChordSymbolDegrees(chord);
   for (const value of base.keys()) if (!target.has(value)) degrees.push(degree(value, 0, "subtract"));
