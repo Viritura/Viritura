@@ -660,26 +660,21 @@ fn render_ottava_segment<M: Borrow<MeasureLayout>>(
     let start_beat = segment.start_beat;
     // Look up the nearest event's X position for alignment
     let start_x = if segment.show_label {
-        let proportional_x = x_origin + (start_beat / total_beats) * content_width;
-        // Only snap to an event if it's within a small beat tolerance
-        let snap_tolerance = 0.1;
-        let mut best_x = proportional_x;
-        let mut best_dist = snap_tolerance;
-        for vl in &ml.voice_layouts {
-            if vl.is_centered_bar_rest(total_beats) {
-                continue;
-            }
-            let mut beat_cursor = 0.0_f64;
-            for el in 0..vl.events.len() {
-                let dist = (beat_cursor - start_beat).abs();
-                if dist < best_dist {
-                    best_dist = dist;
-                    best_x = vl.events.x(el);
-                }
-                beat_cursor += vl.events.event(el).duration.total_beats();
-            }
-        }
-        best_x
+        let voice_index = ott.voice.as_deref().and_then(|voice| {
+            ml.resolved
+                .part
+                .sequences
+                .iter()
+                .position(|sequence| sequence.voice.as_deref() == Some(voice))
+        });
+        super::hairpins::find_event_x(
+            ml,
+            x_origin,
+            content_width,
+            total_beats,
+            start_beat,
+            voice_index,
+        )
     } else {
         x_origin
     };

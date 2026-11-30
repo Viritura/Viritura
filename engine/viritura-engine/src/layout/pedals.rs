@@ -2,6 +2,7 @@
 
 use super::config::LayoutConfig;
 use super::element_id;
+use super::hairpins::find_event_x;
 use super::text_styles::TextRole;
 use super::types::*;
 use crate::model::*;
@@ -49,7 +50,21 @@ pub(crate) fn render_pedals(
         for (pi, ped) in pedals.iter().enumerate() {
             // Compute start x
             let start_beat = ped.position.beats();
-            let start_x = find_event_x(ml, x_origin, content_width, total_beats, start_beat);
+            let voice_index = ped.voice.as_deref().and_then(|voice| {
+                ml.resolved
+                    .part
+                    .sequences
+                    .iter()
+                    .position(|sequence| sequence.voice.as_deref() == Some(voice))
+            });
+            let start_x = find_event_x(
+                ml,
+                x_origin,
+                content_width,
+                total_beats,
+                start_beat,
+                voice_index,
+            );
 
             // Compute end x from measure-rhythmic-position
             // Cross-system pedals are emitted by the dedicated post-pass once
@@ -62,12 +77,21 @@ pub(crate) fn render_pedals(
             let end_content_width = super::render_barlines::rhythmic_content_width(end_ml, sp);
             let end_x_origin = end_ml.x + end_ml.prefix_width;
             let end_beat = ped.end.position.beats();
+            let end_voice_index = ped.voice.as_deref().and_then(|voice| {
+                end_ml
+                    .resolved
+                    .part
+                    .sequences
+                    .iter()
+                    .position(|sequence| sequence.voice.as_deref() == Some(voice))
+            });
             let end_x = find_event_x(
                 end_ml,
                 end_x_origin,
                 end_content_width,
                 end_total_beats,
                 end_beat,
+                end_voice_index,
             );
 
             // Compute Y position: below staff, below dynamics/hairpins
@@ -230,38 +254,6 @@ fn render_bracket_pedal(
         width: line_width,
         color: "#000000".into(),
     });
-}
-
-/// Find the x coordinate for a beat position, snapping to the nearest event.
-fn find_event_x(
-    ml: &MeasureLayout,
-    x_origin: f64,
-    content_width: f64,
-    total_beats: f64,
-    target_beat: f64,
-) -> f64 {
-    let proportional_x = x_origin + (target_beat / total_beats) * content_width;
-
-    // Only snap to an event if it's within a small beat tolerance
-    let snap_tolerance = 0.1;
-    let mut best_x = proportional_x;
-    let mut best_dist = snap_tolerance;
-
-    for vl in &ml.voice_layouts {
-        if vl.is_centered_bar_rest(total_beats) {
-            continue;
-        }
-        let mut beat_cursor = 0.0_f64;
-        for i in 0..vl.events.len() {
-            let dist = (beat_cursor - target_beat).abs();
-            if dist < best_dist {
-                best_dist = dist;
-                best_x = vl.events.x(i);
-            }
-            beat_cursor += vl.events.event(i).duration.total_beats();
-        }
-    }
-    best_x
 }
 
 /// Compute the Y position for a pedal marking, below dynamics and hairpins.

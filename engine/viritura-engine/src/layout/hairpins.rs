@@ -656,7 +656,7 @@ fn compute_hairpin_y_above(
 /// Find the x coordinate for a beat position.
 /// If an event exists at (or very near) the target beat, snap to its x position.
 /// Otherwise use proportional placement within the measure.
-fn find_event_x(
+pub(super) fn find_event_x(
     ml: &MeasureLayout,
     x_origin: f64,
     content_width: f64,
