@@ -196,10 +196,17 @@ fn perf_split_rhapsody_scoped() {
     });
     cache.set_system_layout_reuse_enabled(true);
     cache.set_patch_frame_enabled(true);
+    let t = Instant::now();
     let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
     let _ = cache.take_pending_patch();
+    let cold_ms = t.elapsed().as_secs_f64() * 1000.0;
+    let t = Instant::now();
     let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
     let _ = cache.take_pending_patch();
+    eprintln!(
+        "cold layout (cache build): {cold_ms:.1} ms; unchanged relayout: {:.1} ms",
+        t.elapsed().as_secs_f64() * 1000.0
+    );
 
     const ITERS: usize = 20;
     let candidates = pitched_measure_indices(&score);
