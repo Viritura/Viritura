@@ -36,6 +36,7 @@ import {
   type Ref,
 } from "react";
 import styles from "./Panel.module.css";
+import { PanelHeader } from "../PanelHeader/PanelHeader";
 
 const COLLAPSE_DRAG_THRESHOLD = 32;
 
@@ -153,25 +154,15 @@ export function Panel({
     <div className={joinClasses(styles.panel, className)} style={rootStyle}>
       <div className={styles.chrome}>
         {hasHeader && (
-          <div className={joinClasses(styles.header, styles.gutter)}>
-            <div className={styles.headerRow}>
-              <span className={styles.titleGroup}>
-                {icon !== undefined && <span className={styles.icon}>{icon}</span>}
-                {title !== undefined && <span className={styles.title}>{title}</span>}
-              </span>
-              {(actions !== undefined || onClose !== undefined) && (
-                <span className={styles.headerActions}>
-                  {actions}
-                  {onClose !== undefined && (
-                    <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Close panel">
-                      {closeIcon ?? "✕"}
-                    </button>
-                  )}
-                </span>
-              )}
-            </div>
-            {subtitle !== undefined && <div className={styles.subtitle}>{subtitle}</div>}
-          </div>
+          <PanelHeader
+            className={joinClasses(styles.header, styles.gutter)}
+            title={title}
+            subtitle={subtitle}
+            icon={icon}
+            actions={actions}
+            onClose={onClose}
+            closeIcon={closeIcon}
+          />
         )}
         {hasHeader || footer !== undefined || scrollBody ? <div className={bodyClass}>{children}</div> : children}
         {footer !== undefined && <PanelFooter>{footer}</PanelFooter>}

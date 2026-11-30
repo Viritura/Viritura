@@ -25,20 +25,7 @@
 
 /* Menu item */
 .menuItem {
-  align-items: center;
-  background: transparent;
-  border: none;
-  color: var(--text);
-  cursor: pointer;
-  display: flex;
-  font-family: inherit;
-  font-size: var(--type-small-size);
-  justify-content: space-between;
-  line-height: 22px;
-  padding: var(--space-1) var(--space-5) var(--space-1) var(--space-3);
-  text-align: left;
-  white-space: nowrap;
-  width: 100%;
+  composes: vi-menu-item from global;
 }
 
 .menuItem:hover:not(:disabled) {
@@ -51,15 +38,11 @@
 }
 
 .shortcut {
-  color: var(--text-muted);
-  font-size: var(--type-eyebrow-size);
-  margin-left: var(--space-6);
+  composes: vi-menu-shortcut from global;
 }
 
 .submenuArrow {
-  color: var(--text-muted);
-  font-size: var(--type-eyebrow-size);
-  margin-left: var(--space-4);
+  composes: vi-menu-submenu-arrow from global;
 }
 
 .separator {
