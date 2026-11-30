@@ -222,11 +222,7 @@ public sealed class GitHubAuthController(
     [Authorize]
     public async Task<IActionResult> Unlink([FromBody] UnlinkRequest? request, CancellationToken cancellationToken)
     {
-        try
-        {
-            await antiforgery.ValidateRequestAsync(HttpContext);
-        }
-        catch (AntiforgeryValidationException)
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext))
         {
             return BadRequest(new { error = "Antiforgery token is missing or invalid." });
         }
@@ -240,23 +236,17 @@ public sealed class GitHubAuthController(
         // Re-auth gate when a password is set: unlinking changes the user's sign-in surface,
         // so a stolen cookie alone should not be enough. OAuth-only accounts skip the gate
         // (cookie + antiforgery + the existing orphan check at step 4 are the gate).
-        if (await userManager.HasPasswordAsync(user))
+        var reauthFailure = await this.RequireCurrentPasswordOrRecentAuthAsync(
+            userManager,
+            recentAuth,
+            user,
+            await userManager.HasPasswordAsync(user),
+            request?.CurrentPassword,
+            nameof(UnlinkRequest.CurrentPassword),
+            RecentAuthAction.UnlinkLogin);
+        if (reauthFailure is not null)
         {
-            var currentPassword = request?.CurrentPassword;
-            if (string.IsNullOrEmpty(currentPassword)
-                || !await userManager.CheckPasswordAsync(user, currentPassword))
-            {
-                ModelState.AddModelError(nameof(UnlinkRequest.CurrentPassword), "Incorrect password.");
-                return ValidationProblem(ModelState);
-            }
-        }
-        else if (!recentAuth.TryConsume(Request, Response, user, RecentAuthAction.UnlinkLogin))
-        {
-            return StatusCode(StatusCodes.Status403Forbidden, new
-            {
-                error = "Recent authentication with an existing sign-in method is required.",
-                requiresRecentAuth = true
-            });
+            return reauthFailure;
         }
 
         // 1. Revoke the OAuth grant on GitHub (best-effort: don't fail the unlink if GitHub is unreachable).
@@ -289,7 +279,7 @@ public sealed class GitHubAuthController(
 
         if (removedAny)
         {
-            await NotifyAsync(user, (sender, mailbox) =>
+            await virituraEmailSender.NotifyConfirmedMailboxAsync(user, (sender, mailbox) =>
                 sender.SendExternalLoginRemovedNotificationAsync(user, mailbox, "GitHub"));
         }
 
@@ -420,7 +410,7 @@ public sealed class GitHubAuthController(
             new UserLoginInfo("GitHub", providerKey, session.Viewer.Login));
         if (result.Succeeded)
         {
-            await NotifyAsync(user, (sender, mailbox) =>
+            await virituraEmailSender.NotifyConfirmedMailboxAsync(user, (sender, mailbox) =>
                 sender.SendExternalLoginAddedNotificationAsync(user, mailbox, "GitHub"));
         }
     }
@@ -471,20 +461,6 @@ public sealed class GitHubAuthController(
             "GitHub OAuth: email backfill SetEmailAsync failed for user {UserId}: {ErrorCodes}",
             userId,
             string.Join("; ", result.Errors.Select(error => error.Code)));
-
-    /// <summary>
-    /// Helper for the security-event notifications fired after credential-surface mutations
-    /// (external login add/remove). Skipped when the user has no confirmed mailbox — we have
-    /// no proof anyone reads that inbox, and sending could leak the account's existence.
-    /// Fired after the action succeeds and never blocks the response.
-    /// </summary>
-    private async Task NotifyAsync(
-        AppUser user,
-        Func<IVirituraEmailSender, string, Task> send)
-    {
-        if (string.IsNullOrEmpty(user.Email) || !user.EmailConfirmed) return;
-        await send(virituraEmailSender, user.Email);
-    }
 
     private static CookieOptions CreateStateCookieOptions(IHostEnvironment environment) => new()
     {
