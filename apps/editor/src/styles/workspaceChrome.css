@@ -3,7 +3,7 @@
 
    Extracted from PublishView so every view (Write, Engrave, Play,
    Review, Publish) shares the same "floating glass panels
-   over a mesh-gradient workspace + dark command pill" chrome.
+   over a mesh-gradient workspace" chrome.
 
    Apply classes:
      .workspace-bg          → the strip/area that hosts the panels.
@@ -17,12 +17,7 @@
                               blur+saturate, rounded corners, layered
                               shadows, accent-tinted border.
 
-     .workspace-status-pill → the bottom status bar. Inverted dark
-                              "command pill" — readable over any
-                              surface, including white paper pages.
-
    Mesh gradient = Editorial Cool palette (slate + bone + viridian).
-   Status pill   = dark indigo-black command tool.
    ═══════════════════════════════════════════════════════════════ */
 
 /* ── Workspace background (mesh gradient + grain) ─────────────── */
@@ -106,9 +101,7 @@
   height: 100%;
   overflow: hidden;
   /* Layout: caller decides width / position. We provide visual.
-     Flex column so child header/body/footer (whether the new
-     workspace-panel__* slots or a caller's own equivalent like
-     PublishView's .panelHeader/.panelBody/.panelFooter) can use
+     Flex column so a caller's body can use
      `flex: 1; min-height: 0; overflow: auto` to size + scroll. */
   position: relative;
   /* Above the noise overlay. */
@@ -155,10 +148,8 @@
 .workspace-panel .parts-row:hover {
   background: rgba(var(--accent-rgb, 33, 94, 78), 0.08);
 }
-/* ── Slot system: header / body / footer ──────────────────────
-   Opt-in via <WorkspacePanel header={…} footer={…} scrollBody>.
-   Visual reference is PublishView's .panelHeader/.panelBody/.panelFooter;
-   these classes replace those so every activity gets identical chrome. */
+/* ── Panel header ─────────────────────────────────────────────
+   Uppercase label row with an optional actions cluster. */
 
 .workspace-panel__header {
   align-items: center;
@@ -182,124 +173,6 @@
 .workspace-panel__header-actions {
   display: inline-flex;
   gap: 4px;
-}
-
-.workspace-panel__body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.workspace-panel__body--scroll {
-  overflow-x: hidden;
-  overflow-y: auto;
-  /* `overlay` (Chromium) makes the scrollbar float over the content
-     instead of consuming horizontal space, so the right margin stays
-     constant whether or not the panel is scrollable. Firefox falls
-     back to `auto` automatically — the next declaration wins where
-     supported. */
-  overflow-y: overlay;
-  padding: 0 12px 12px;
-}
-
-/* ── Scrollbar styling: see @viritura/ui/reset.css ────────────
-   We deliberately do NOT redeclare scrollbar styling here. The
-   global `*::-webkit-scrollbar-*` rules in reset.css apply the
-   viridian overlay thumb (hidden until container-hover) to EVERY
-   scroll container — including `.viritura-scroll` and
-   `.workspace-panel__body--scroll` callers. Adding the standard
-   `scrollbar-width` / `scrollbar-color` properties here would
-   trigger Chromium-on-Windows' legacy classic scrollbar (with
-   up/down arrow buttons) AND disable the global webkit rules.
-   The classes are kept in markup as semantic hooks only.
-   ────────────────────────────────────────────────────────────── */
-
-.workspace-panel__footer {
-  border-top: 1px solid rgba(20, 20, 28, 0.06);
-  color: var(--text-muted);
-  flex-shrink: 0;
-  font-size: 0.7rem;
-  line-height: 1.5;
-  padding: 12px 20px 18px;
-}
-
-[data-theme="dark"] .workspace-panel__footer,
-[data-theme="midnight"] .workspace-panel__footer {
-  border-top-color: rgba(255, 255, 255, 0.06);
-}
-
-/* ── Resize handle (col-resize edge catcher) ──────────────────
-   Opt-in via <WorkspacePanel resize={…}>. data-side controls which
-   edge it sits on; protrudes 6px outside the panel so the hit zone
-   covers the rounded corner area. */
-.workspace-panel__resize {
-  bottom: 0;
-  cursor: col-resize;
-  position: absolute;
-  top: 0;
-  touch-action: none;
-  width: 12px;
-  z-index: 3;
-}
-.workspace-panel__resize[data-side="right"] {
-  right: -6px;
-}
-.workspace-panel__resize[data-side="left"] {
-  left: -6px;
-}
-
-/* ── Dark command-pill status bar ─────────────────────────────── */
-
-.workspace-status-pill {
-  /* Inverted "command pill" — brings its own contrast so it works
-     equally well over the gradient or directly on top of a page.
-     Its near-opaque fill avoids a redundant backdrop compositor layer. */
-  background: rgba(28, 30, 42, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 14px;
-  box-shadow:
-    0 1px 1px rgba(0, 0, 0, 0.25),
-    0 8px 24px rgba(0, 0, 0, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.85);
-}
-
-/* ── Peek-on-hover status zone ────────────────────────────────── */
-
-/* Pinned to the bottom of the workspace. Fully hidden at rest — the
-   parent toggles .workspace-status-zone--visible when the cursor
-   approaches the bottom edge (matches PublishView's reveal pattern).
-   No translucent "peek" state: at rest the bar is invisible so the
-   bottom strip of the workspace is fully reclaimed for the score. */
-.workspace-status-zone {
-  align-items: flex-end;
-  bottom: 0;
-  display: flex;
-  height: 56px;
-  justify-content: center;
-  left: 0;
-  padding-bottom: 10px;
-  pointer-events: none;
-  position: absolute;
-  right: 0;
-  z-index: 10;
-}
-
-.workspace-status-zone > * {
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(18px);
-  transition:
-    opacity var(--motion-base) var(--ease-enter),
-    transform var(--motion-base) var(--ease-enter);
-}
-
-.workspace-status-zone--visible > *,
-.workspace-status-zone:focus-within > * {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateY(0);
 }
 
 /* ═══════════════════════════════════════════════════════════════
