@@ -1,0 +1,757 @@
+{
+  "findings": [
+    {
+      "id": "F230",
+      "category": "extract",
+      "group": "auth-redirect-notice",
+      "note": "Same post-success redirect copy and fallback editor link across auth pages."
+    },
+    {
+      "id": "F231",
+      "category": "extract",
+      "group": "auth-redirect-notice",
+      "note": "Same redirect notice; trailing error heading overlap is incidental."
+    },
+    {
+      "id": "F232",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Form error line and submit button with page-specific labels."
+    },
+    {
+      "id": "F233",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Common useState trio and link-clearing effect; trivial component glue."
+    },
+    {
+      "id": "F234",
+      "category": "extract",
+      "group": "auth-redirect-notice",
+      "note": "Same redirect notice and editor fallback link after success."
+    },
+    {
+      "id": "F235",
+      "category": "uncertain",
+      "group": null,
+      "note": "Identical markdown table splitter in website route and audit script; cross app/script home unclear."
+    },
+    {
+      "id": "F236",
+      "category": "uncertain",
+      "group": null,
+      "note": "Both parse same coverage table rows; shared parser would need neutral home owner picks."
+    },
+    {
+      "id": "F237",
+      "category": "uncertain",
+      "group": null,
+      "note": "Same status column mapping; row shapes differ (notes vs partialGap)."
+    },
+    {
+      "id": "F616",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Three-line lease renewal repeated inside a wider locked block."
+    },
+    {
+      "id": "F617",
+      "category": "extract",
+      "group": "composite-sampler-controls",
+      "note": "Identical optional capability fan-out across composite samplers."
+    },
+    {
+      "id": "F618",
+      "category": "extract",
+      "group": "playback-engine-scheduler-factory",
+      "note": "Identical Scheduler construction in play and seek paths."
+    },
+    {
+      "id": "F619",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Type declaration file; self-overlapping alias/interface run."
+    },
+    {
+      "id": "F620",
+      "category": "extract",
+      "group": "chord-altered-normalization",
+      "note": "Same dedupe-and-sort of altered chord degrees in sibling modules."
+    },
+    {
+      "id": "F621",
+      "category": "extract",
+      "group": "measure-ops-replacement",
+      "note": "Immutable global measure replacement repeated across setters."
+    },
+    {
+      "id": "F622",
+      "category": "extract",
+      "group": "measure-ops-replacement",
+      "note": "Immutable global measure replacement repeated across setters."
+    },
+    {
+      "id": "F623",
+      "category": "extract",
+      "group": "measure-ops-replacement",
+      "note": "Immutable global measure replacement repeated across setters."
+    },
+    {
+      "id": "F624",
+      "category": "extract",
+      "group": "measure-ops-replacement",
+      "note": "Immutable global measure replacement repeated across setters."
+    },
+    {
+      "id": "F625",
+      "category": "extract",
+      "group": "measure-ops-replacement",
+      "note": "Immutable part measure replacement repeated across part setters."
+    },
+    {
+      "id": "F626",
+      "category": "extract",
+      "group": "measure-ops-replacement",
+      "note": "Immutable part measure replacement repeated across part setters."
+    },
+    {
+      "id": "F627",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Per-function range checks with function-specific error messages."
+    },
+    {
+      "id": "F628",
+      "category": "extract",
+      "group": "schema-codegen",
+      "note": "Identical $defs ref rewriting in sibling schema codegen scripts."
+    },
+    {
+      "id": "F629",
+      "category": "extract",
+      "group": "schema-codegen",
+      "note": "Same alias section assembly and output write in both generators."
+    },
+    {
+      "id": "F630",
+      "category": "extract",
+      "group": "schema-codegen",
+      "note": "Identical toPascalCase alias naming; aliases must stay consistent."
+    },
+    {
+      "id": "F631",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Per-schema-object unknown-key scans; keys differ and may diverge."
+    },
+    {
+      "id": "F632",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Per-type recursive content scan in dispatch ladder; readable as is."
+    },
+    {
+      "id": "F633",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Per-type recursive content scan in dispatch ladder; readable as is."
+    },
+    {
+      "id": "F634",
+      "category": "extract",
+      "group": "mnx-json-narrowing",
+      "note": "Identical asObject/asObjects JSON narrowing in same folder."
+    },
+    {
+      "id": "F635",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Two-line textFrames lookup in two validators."
+    },
+    {
+      "id": "F636",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Visitor preamble with different per-item dispatch."
+    },
+    {
+      "id": "F637",
+      "category": "extract",
+      "group": "validator-tuplet-walk",
+      "note": "Same parts/measures/sequences recursive tuplet walk in two validators."
+    },
+    {
+      "id": "F638",
+      "category": "extract",
+      "group": "note-value-wholes",
+      "note": "Duplicates core DURATION_BEATS knowledge as whole-note fractions."
+    },
+    {
+      "id": "F639",
+      "category": "extract",
+      "group": "note-value-wholes",
+      "note": "Duplicates core DURATION_BEATS; this copy adds 2048th/4096th."
+    },
+    {
+      "id": "F640",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Small typed listener on/off pair in two managers."
+    },
+    {
+      "id": "F641",
+      "category": "extract",
+      "group": "midi-tuplet-ratio",
+      "note": "Same tuplet ratio math in two MIDI traversals that must agree."
+    },
+    {
+      "id": "F642",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Twin binary searches on different knot fields; clear as is."
+    },
+    {
+      "id": "F643",
+      "category": "extract",
+      "group": "midi-kit-hit-events",
+      "note": "Same kit noteOn/noteOff event pair built in normal and roll paths."
+    },
+    {
+      "id": "F644",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Two small theme/options effects in sibling Monaco wrappers."
+    },
+    {
+      "id": "F645",
+      "category": "extract",
+      "group": "musescore-reject-text-children",
+      "note": "Same stray text-node rejection and error in two readers."
+    },
+    {
+      "id": "F646",
+      "category": "extract",
+      "group": "musescore-duration-names",
+      "note": "Reader and writer encode the same MuseScore duration vocabulary."
+    },
+    {
+      "id": "F647",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "MuseScore vs MusicXML duration vocabularies differ (long, maxima)."
+    },
+    {
+      "id": "F648",
+      "category": "extract",
+      "group": "musicxml-harmony-kind-map",
+      "note": "Identical MusicXML harmony kind to ChordSymbol quality table."
+    },
+    {
+      "id": "F649",
+      "category": "extract",
+      "group": "text-content-edge-trim",
+      "note": "Identical TextContent edge trimming in two importers."
+    },
+    {
+      "id": "F650",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Clef vs staff-details loops with different payloads and ordering."
+    },
+    {
+      "id": "F651",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Two tiny DOM child iterators; filtering variant is trivial."
+    },
+    {
+      "id": "F652",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Dedupe predicates compare different identity keys."
+    },
+    {
+      "id": "F653",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "SVG path literals for key outline vs front lip geometry."
+    },
+    {
+      "id": "F654",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Two overlay rects with different fills and heights."
+    },
+    {
+      "id": "F655",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "WebGL VAO setup lines; per-VAO instance layouts differ."
+    },
+    {
+      "id": "F657",
+      "category": "extract",
+      "group": "playhead-system-y-range",
+      "note": "Same system Y range from measureBounds in renderer and playback overlay."
+    },
+    {
+      "id": "F658",
+      "category": "extract",
+      "group": "section-synth-entry",
+      "note": "Same reverb send, predelay, synth wiring and SectionEntry build."
+    },
+    {
+      "id": "F659",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Sequential wire-field reads for distinct glyph command types."
+    },
+    {
+      "id": "F660",
+      "category": "extract",
+      "group": "binary-filled-bezier-geom",
+      "note": "Decode and paint read identical 16-float filled bezier wire layout."
+    },
+    {
+      "id": "F661",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Paint fast path uses colorFast and sets ctx between reads."
+    },
+    {
+      "id": "F662",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Sequential wire-field reads in glyph paint fast paths."
+    },
+    {
+      "id": "F663",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Bezier vs quadratic stroke fast paths; trivial canvas calls."
+    },
+    {
+      "id": "F664",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "Same dashed/dotted line-style dash pattern in binary and JSON painters."
+    },
+    {
+      "id": "F665",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "pageCache re-implements displayListPainter line painting."
+    },
+    {
+      "id": "F666",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "pageCache re-implements displayListPainter ellipse painting."
+    },
+    {
+      "id": "F667",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "pageCache re-implements glyph rotation painting; null check differs."
+    },
+    {
+      "id": "F668",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "pageCache re-implements displayListPainter quadratic painting."
+    },
+    {
+      "id": "F669",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "Same dashed filled-bezier midline stroke in pageCache and painter."
+    },
+    {
+      "id": "F670",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "pageCache re-implements displayListPainter polygon painting."
+    },
+    {
+      "id": "F671",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "Polygon path tracing shared by fill and selection halo stroke."
+    },
+    {
+      "id": "F672",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Three-line bezier trace; halo uses different width rules."
+    },
+    {
+      "id": "F673",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Three-line quadratic trace; halo uses different width rules."
+    },
+    {
+      "id": "F674",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Above/below ledger loops with different ranges in one function."
+    },
+    {
+      "id": "F675",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Padded fill/stroke rect with per-kind colors and widths."
+    },
+    {
+      "id": "F676",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Shared cull-bounds arithmetic in two private tile paint methods."
+    },
+    {
+      "id": "F677",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Escape-to-close key handler preamble; remaining dispatch differs."
+    },
+    {
+      "id": "F678",
+      "category": "extract",
+      "group": "status-bar-concert-pitch-toggle",
+      "note": "Identical concert/written toggle in two status bars."
+    },
+    {
+      "id": "F679",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "View mode options differ per surface (horizon only in write mode)."
+    },
+    {
+      "id": "F680",
+      "category": "extract",
+      "group": "video-sync-media-teardown",
+      "note": "Same media detach and release sequence in two controller paths."
+    },
+    {
+      "id": "F681",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Small gitCommit helper in standalone build scripts."
+    },
+    {
+      "id": "F682",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Standard node imports and repo root resolution in scripts."
+    },
+    {
+      "id": "F683",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Standard node imports and repo root resolution in lint scripts."
+    },
+    {
+      "id": "F684",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Standard node imports and repo root resolution in lint scripts."
+    },
+    {
+      "id": "F685",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Standalone profiling scripts loading cpuprofile samples."
+    }
+  ],
+  "groups": [
+    {
+      "group": "auth-redirect-notice",
+      "title": "Shared auth success redirect notice",
+      "helper": "AuthRedirectNotice component (children for success message, appUrl prop)",
+      "home": "apps/website/src/routes/auth/AuthRedirectNotice.tsx",
+      "sites": [
+        "apps/website/src/routes/auth/ConfirmEmailChangePage.tsx:79",
+        "apps/website/src/routes/auth/ResetPasswordPage.tsx:67",
+        "apps/website/src/routes/auth/VerifyEmailPage.tsx:90",
+        "apps/website/src/routes/auth/TwoFactorRecoveryPage.tsx:73"
+      ],
+      "preserve": "Per-page h1 and success text (ConfirmEmailChange embeds newEmail in strong); auth-success and auth-footer-link classes.",
+      "risk": "low",
+      "tests": "Website auth route tests if present; visual check of auth pages.",
+      "findings": ["F230", "F231", "F234"]
+    },
+    {
+      "group": "composite-sampler-controls",
+      "title": "Composite sampler optional control fan-out",
+      "helper": "fanOutSamplerControls(samplers) returning optional setPlaybackMuted/cancelScheduledNotes",
+      "home": "packages/audio/src/samplerFanOut.ts",
+      "sites": ["packages/audio/src/LayeredSampler.ts:42", "packages/audio/src/SamplerGroup.ts:29"],
+      "preserve": "Only define each method when every child sampler supports it; LayeredSampler includes primary plus layer samplers.",
+      "risk": "low",
+      "tests": "packages/audio unit tests for LayeredSampler/SamplerGroup.",
+      "findings": ["F617"]
+    },
+    {
+      "group": "playback-engine-scheduler-factory",
+      "title": "PlaybackEngine scheduler construction",
+      "helper": "private createScheduler(startingNoteParts): Scheduler",
+      "home": "packages/audio/src/PlaybackEngine.ts",
+      "sites": ["packages/audio/src/PlaybackEngine.ts:203", "packages/audio/src/PlaybackEngine.ts:272"],
+      "preserve": "Different start() arguments (play passes clamped resume offset, seek does not); seek stops old scheduler first.",
+      "risk": "low",
+      "tests": "packages/audio PlaybackEngine tests.",
+      "findings": ["F618"]
+    },
+    {
+      "group": "chord-altered-normalization",
+      "title": "Altered chord degree dedupe and sort",
+      "helper": "normalizeAlteredDegrees(altered)",
+      "home": "packages/core/src/operations/chordSymbols/modifiers.ts",
+      "sites": [
+        "packages/core/src/operations/chordSymbols/modifiers.ts:37",
+        "packages/core/src/operations/chordSymbols/text.ts:240"
+      ],
+      "preserve": "modifiers.ts omits altered when absent; text.ts always emits array.",
+      "risk": "low",
+      "tests": "packages/core/src/__tests__/chordSymbols.test.ts",
+      "findings": ["F620"]
+    },
+    {
+      "group": "measure-ops-replacement",
+      "title": "Immutable measure replacement in measureOps",
+      "helper": "replaceGlobalMeasure(score, index, measure) and replacePartMeasure(score, partIndex, measureIndex, measure)",
+      "home": "packages/core/src/operations/measureOps.ts (private)",
+      "sites": [
+        "packages/core/src/operations/measureOps.ts:159",
+        "packages/core/src/operations/measureOps.ts:242",
+        "packages/core/src/operations/measureOps.ts:316",
+        "packages/core/src/operations/measureOps.ts:349",
+        "packages/core/src/operations/measureOps.ts:382",
+        "packages/core/src/operations/measureOps.ts:560",
+        "packages/core/src/operations/measureOps.ts:616",
+        "packages/core/src/operations/measureOps.ts:671"
+      ],
+      "preserve": "Structural sharing of untouched measures/parts; existing range validation and error messages stay in callers.",
+      "risk": "low",
+      "tests": "packages/core/src/__tests__/measureOps.test.ts",
+      "findings": ["F621", "F622", "F623", "F624", "F625", "F626"]
+    },
+    {
+      "group": "schema-codegen",
+      "title": "Shared JSON-schema to TS codegen steps",
+      "helper": "rewriteDefsRefs, toPascalCase, writeGeneratedTypes",
+      "home": "packages/format/scripts/schemaCodegen.ts",
+      "sites": [
+        "packages/format/scripts/generate-raw-types.ts:37",
+        "packages/format/scripts/generate-raw-types.ts:101",
+        "packages/format/scripts/generate-raw-types.ts:120",
+        "packages/format/scripts/generate-viritura-types.ts:32",
+        "packages/format/scripts/generate-viritura-types.ts:83",
+        "packages/format/scripts/generate-viritura-types.ts:94"
+      ],
+      "preserve": "Raw generator also strips root $schema/$id and copies the schema JSON; banner and alias comment text differ.",
+      "risk": "low",
+      "tests": "Run pnpm gen:raw and confirm generated raw.ts/raw-viritura.ts unchanged.",
+      "findings": ["F628", "F629", "F630"]
+    },
+    {
+      "group": "mnx-json-narrowing",
+      "title": "MNX JSON object narrowing",
+      "helper": "asObject/asObjects",
+      "home": "packages/format/src/mnx/jsonObject.ts",
+      "sites": ["packages/format/src/mnx/sequenceRecovery.ts:56", "packages/format/src/mnx/validator.ts:153"],
+      "preserve": "Arrays are not objects; asObjects drops non-objects.",
+      "risk": "low",
+      "tests": "packages/format/src/__tests__/validator.test.ts and sequence recovery tests.",
+      "findings": ["F634"]
+    },
+    {
+      "group": "validator-tuplet-walk",
+      "title": "Validator tuplet traversal",
+      "helper": "forEachRawTuplet(document, visit(tuplet, pointer, {partIndex, measureIndex, sequenceIndex}))",
+      "home": "packages/format/src/mnx/validator.ts (or a tupletWalk.ts sibling)",
+      "sites": ["packages/format/src/mnx/validator.ts:375", "packages/format/src/mnx/validator.ts:503"],
+      "preserve": "Span validator resets its span map per part and evaluates after each part; recursion into nested content including tuplets; pointer format.",
+      "risk": "med",
+      "tests": "packages/format/src/__tests__/validator.test.ts, standaloneValidatorParity.test.ts",
+      "findings": ["F637"]
+    },
+    {
+      "group": "note-value-wholes",
+      "title": "Reuse core note value durations",
+      "helper": "Derive from DURATION_BEATS (core) divided by 4, or add noteValueWholes(base) to core constants",
+      "home": "packages/core/src/constants.ts",
+      "sites": [
+        "packages/format/src/mnx/validator.ts:441",
+        "packages/midi/src/sectionDynamics/index.ts:47",
+        "packages/musx-import/src/gapAdapters/targetIndex.ts:30"
+      ],
+      "preserve": "Validator returns undefined for unknown bases; midi defaults to 0; local tables lack duplexMaxima and (two of them) 2048th/4096th, so unknown-base handling may change. All packages already depend on core (no new edge).",
+      "risk": "low",
+      "tests": "format validator.test.ts; midi sectionDynamics tests; musx-import gapAdapters tests.",
+      "findings": ["F638", "F639"]
+    },
+    {
+      "group": "midi-tuplet-ratio",
+      "title": "MIDI tuplet time ratio",
+      "helper": "tupletRatio(tuplet, parentRatio)",
+      "home": "packages/midi/src/timeline.ts (exported internally) or a tupletTiming.ts sibling",
+      "sites": ["packages/midi/src/performanceEvents.ts:379", "packages/midi/src/timeline.ts:1607"],
+      "preserve": "Both return outerBeats * parentRatio after traversal; processContentItem signatures differ.",
+      "risk": "low",
+      "tests": "packages/midi timeline and performanceEvents tests.",
+      "findings": ["F641"]
+    },
+    {
+      "group": "midi-kit-hit-events",
+      "title": "Kit hit noteOn/noteOff pair",
+      "helper": "pushKitHitEvents(out, ctx, hit)",
+      "home": "packages/midi/src/timeline.ts",
+      "sites": ["packages/midi/src/timeline.ts:1037", "packages/midi/src/timeline.ts:1246"],
+      "preserve": "Normal path scales noteOff by durationScale and clamps start; roll path remaps through KIT_ROLL_MIDI; conditional scoreBeat on noteOff.",
+      "risk": "med",
+      "tests": "packages/midi timeline tests covering drum kits and rolls.",
+      "findings": ["F643"]
+    },
+    {
+      "group": "musescore-reject-text-children",
+      "title": "MuseScore stray text rejection",
+      "helper": "rejectTextChildren(element, path)",
+      "home": "packages/musescore-clipboard/src/notationReading.ts (exported to noteReading.ts)",
+      "sites": [
+        "packages/musescore-clipboard/src/notationReading.ts:131",
+        "packages/musescore-clipboard/src/noteReading.ts:95"
+      ],
+      "preserve": "Throws invalid-structure with element tag name; text and CDATA nodes only, whitespace ignored.",
+      "risk": "low",
+      "tests": "packages/musescore-clipboard reader tests.",
+      "findings": ["F645"]
+    },
+    {
+      "group": "musescore-duration-names",
+      "title": "MuseScore duration vocabulary",
+      "helper": "MUSESCORE_DURATION_TYPES list with derived read/write maps",
+      "home": "packages/musescore-clipboard/src/durationNames.ts",
+      "sites": ["packages/musescore-clipboard/src/reader.ts:84", "packages/musescore-clipboard/src/writer.ts:59"],
+      "preserve": "Reader maps string to NoteValueBase; writer maps base to string; both exclude maxima.",
+      "risk": "low",
+      "tests": "packages/musescore-clipboard round-trip tests.",
+      "findings": ["F646"]
+    },
+    {
+      "group": "musicxml-harmony-kind-map",
+      "title": "MusicXML harmony kind to chord quality",
+      "helper": "HARMONY_KIND_QUALITIES table (or chordQualityFromHarmonyKind)",
+      "home": "packages/core/src/operations/chordSymbols/ (exported via core barrel)",
+      "sites": [
+        "packages/musicxml/src/convert/chordSymbols.ts:23",
+        "packages/musx-import/src/gapAdapters/chordSymbols.ts:30"
+      ],
+      "preserve": "musx-import also checks membership via Object.values; musicxml exports CHORD_KIND_MAP publicly (keep alias). Both already depend on core.",
+      "risk": "low",
+      "tests": "packages/musicxml/src/__tests__/chordSymbols.test.ts; packages/musx-import/src/gapAdapters/chordSymbols.test.ts",
+      "findings": ["F648"]
+    },
+    {
+      "group": "text-content-edge-trim",
+      "title": "TextContent edge trimming",
+      "helper": "trimTextContentEdges(chunks)",
+      "home": "packages/core/src/model/text.ts",
+      "sites": ["packages/musicxml/src/convert/textRuns.ts:103", "packages/musx-import/src/gapAdapters/textRuns.ts:50"],
+      "preserve": "Copies chunks, trims only first/last text runs, drops emptied text runs, returns undefined when empty. Both already depend on core.",
+      "risk": "low",
+      "tests": "musicxml textRuns tests; musx-import gapAdapters text tests.",
+      "findings": ["F649"]
+    },
+    {
+      "group": "playhead-system-y-range",
+      "title": "System Y range from measure bounds",
+      "helper": "systemYRangeFromMeasureBounds(measureBounds, systemIndex)",
+      "home": "packages/renderer/src/playheadPainter.ts (export via renderer index.ts)",
+      "sites": ["packages/renderer/src/playheadPainter.ts:306", "packages/playback/src/PlayheadOverlay.tsx:233"],
+      "preserve": "Returns undefined when no finite range; playback already imports findSystemYExtent from renderer barrel (no new edge).",
+      "risk": "low",
+      "tests": "renderer playheadPainter tests; playback PlayheadOverlay tests.",
+      "findings": ["F657"]
+    },
+    {
+      "group": "section-synth-entry",
+      "title": "Section synth entry wiring",
+      "helper": "createSectionEntry({ctx, sf2Buffer, gainNode, reverb, sendLevel, predelaySeconds, position, refDistance})",
+      "home": "packages/playback/src/playbackSamplerHelpers.ts",
+      "sites": [
+        "packages/playback/src/playbackSamplerHelpers.ts:319",
+        "packages/playback/src/playbackSamplerHelpers.ts:395"
+      ],
+      "preserve": "Distance-based send/predelay vs fixed 0.25/0; gain routing target (EQ bus vs masterOut) stays in callers.",
+      "risk": "low",
+      "tests": "packages/playback sampler setup tests.",
+      "findings": ["F658"]
+    },
+    {
+      "group": "binary-filled-bezier-geom",
+      "title": "Binary filled bezier wire reader",
+      "helper": "readFilledBezierGeom(r): FilledBezierGeom",
+      "home": "packages/renderer/src/binaryDisplayListCommands.ts",
+      "sites": [
+        "packages/renderer/src/binaryDisplayListCommands.ts:235",
+        "packages/renderer/src/binaryDisplayListCommands.ts:539"
+      ],
+      "preserve": "Read order of 16 floats; decode then reads color(), paint reads colorFast().",
+      "risk": "low",
+      "tests": "packages/renderer/src/__tests__/binaryDisplayList.test.ts",
+      "findings": ["F660"]
+    },
+    {
+      "group": "canvas-painting",
+      "title": "Canvas painting consolidation",
+      "helper": "Reuse displayListPainter per-command painters (paintLine, paintEllipse, paintQuadratic, paintPolygon, glyph painter) plus applyCurveLineStyle(ctx, lineStyle, strokeWidth) and tracePolygon(ctx, pts)",
+      "home": "packages/renderer/src/displayListPainter.ts",
+      "sites": [
+        "packages/renderer/src/pageCache.ts:309",
+        "packages/renderer/src/pageCache.ts:340",
+        "packages/renderer/src/pageCache.ts:354",
+        "packages/renderer/src/pageCache.ts:388",
+        "packages/renderer/src/pageCache.ts:422",
+        "packages/renderer/src/pageCache.ts:438",
+        "packages/renderer/src/displayListPainter.ts:153",
+        "packages/renderer/src/displayListPainter.ts:322",
+        "packages/renderer/src/displayListPainter.ts:345",
+        "packages/renderer/src/binaryDisplayListCommands.ts:517",
+        "packages/renderer/src/selectionHighlight.ts:319"
+      ],
+      "preserve": "pageCache glyph rotation check (!== 0 vs != null); glyph atlas path in pageCache; binary fast path must not allocate per command; selection halo strokes instead of fills.",
+      "risk": "med",
+      "tests": "renderer displayListPainter.test.ts, pageCache.test.ts, binaryDisplayList.test.ts; visual render comparison.",
+      "findings": ["F664", "F665", "F666", "F667", "F668", "F669", "F670", "F671"]
+    },
+    {
+      "group": "status-bar-concert-pitch-toggle",
+      "title": "Concert/written pitch toggle",
+      "helper": "ConcertPitchToggle component",
+      "home": "packages/ui/src/StatusBar/ConcertPitchToggle.tsx",
+      "sites": [
+        "packages/ui/src/StatusBar/PreviewStatusBar.tsx:71",
+        "packages/ui/src/StatusBar/WriteStatusBar.tsx:116"
+      ],
+      "preserve": "Rendered only when onConcertPitchToggle is provided; labels and value mapping.",
+      "risk": "low",
+      "tests": "packages/ui StatusBar stories/tests.",
+      "findings": ["F678"]
+    },
+    {
+      "group": "video-sync-media-teardown",
+      "title": "Video sync media teardown",
+      "helper": "private releaseAttachedMedia()",
+      "home": "packages/video-sync/src/videoSyncController.ts",
+      "sites": [
+        "packages/video-sync/src/videoSyncController.ts:104",
+        "packages/video-sync/src/videoSyncController.ts:557"
+      ],
+      "preserve": "Generation bump, abort order, binding release, video src reset; subsequent state patches differ per caller.",
+      "risk": "low",
+      "tests": "packages/video-sync controller tests.",
+      "findings": ["F680"]
+    }
+  ]
+}

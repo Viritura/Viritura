@@ -1,0 +1,1572 @@
+{
+  "findings": [
+    {
+      "id": "F15",
+      "category": "extract",
+      "group": "stage-lock",
+      "note": "Identical mkdir-lock staging guard in editor build and audio asset staging."
+    },
+    {
+      "id": "F17",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "WriteStatusBar prop plumbing differs per mode."
+    },
+    {
+      "id": "F19",
+      "category": "extract",
+      "group": "staff-text-popover-open",
+      "note": "Jump bar re-implements onAddStaffText; pass the keyboard-wiring callback instead."
+    },
+    {
+      "id": "F20",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Void-wrapping clipboard handlers in two command tables."
+    },
+    {
+      "id": "F21",
+      "category": "extract",
+      "group": "apply-selection-result",
+      "note": "Same SelectionState-to-store dispatch hook body in two action hooks."
+    },
+    {
+      "id": "F22",
+      "category": "extract",
+      "group": "export-display-list",
+      "note": "PDF and SVG export repeat score, page setup and display list preparation."
+    },
+    {
+      "id": "F23",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Two-line snapshot and read-only guard; trivial."
+    },
+    {
+      "id": "F24",
+      "category": "extract",
+      "group": "file-save-as-flow",
+      "note": "Save fallback and Save As share picker, markSaved and handle bookkeeping."
+    },
+    {
+      "id": "F25",
+      "category": "extract",
+      "group": "folder-picker-open",
+      "note": "Directory picker availability, open and AbortError handling repeated in same hook."
+    },
+    {
+      "id": "F27",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Long deps object passed then destructured; prop plumbing."
+    },
+    {
+      "id": "F31",
+      "category": "extract",
+      "group": "score-layout-id",
+      "note": "Layout id resolution for a score index repeated in three handlers."
+    },
+    {
+      "id": "F32",
+      "category": "extract",
+      "group": "score-layout-id",
+      "note": "Layout id resolution for a score index repeated in three handlers."
+    },
+    {
+      "id": "F33",
+      "category": "extract",
+      "group": "empty-part-measures",
+      "note": "buildEmptyMeasures duplicated; instrumentMutations version adds staffConfigs."
+    },
+    {
+      "id": "F34",
+      "category": "extract",
+      "group": "empty-part-measures",
+      "note": "buildEmptyMeasures duplicated; instrumentMutations version adds staffConfigs."
+    },
+    {
+      "id": "F35",
+      "category": "extract",
+      "group": "fraction-reduction",
+      "note": "Private gcd/reduceFraction copies; core should export one."
+    },
+    {
+      "id": "F36",
+      "category": "extract",
+      "group": "account-identity-header",
+      "note": "Avatar plus name/email identity header duplicated in menu and details."
+    },
+    {
+      "id": "F37",
+      "category": "extract",
+      "group": "auth-form-fields",
+      "note": "New-password field with 12-char policy duplicated across password forms."
+    },
+    {
+      "id": "F38",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "useState triple plus submit preamble; plain form plumbing."
+    },
+    {
+      "id": "F39",
+      "category": "extract",
+      "group": "auth-field-error-reporting",
+      "note": "Field error else toast fallback repeated across auth forms."
+    },
+    {
+      "id": "F40",
+      "category": "extract",
+      "group": "two-factor-reuse-form-shared",
+      "note": "TwoFactorSection copies PasswordFormActions and unpackAuthError instead of importing."
+    },
+    {
+      "id": "F41",
+      "category": "extract",
+      "group": "auth-field-error-reporting",
+      "note": "Field error else toast fallback repeated across auth forms."
+    },
+    {
+      "id": "F42",
+      "category": "extract",
+      "group": "auth-field-error-reporting",
+      "note": "Field error else toast fallback repeated across auth forms."
+    },
+    {
+      "id": "F43",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "useState triple plus submit preamble; plain form plumbing."
+    },
+    {
+      "id": "F44",
+      "category": "extract",
+      "group": "auth-form-fields",
+      "note": "Authenticator code input config duplicated in 2FA forms."
+    },
+    {
+      "id": "F45",
+      "category": "extract",
+      "group": "two-factor-reuse-form-shared",
+      "note": "TwoFactorSection copies PasswordFormActions and unpackAuthError instead of importing."
+    },
+    {
+      "id": "F46",
+      "category": "extract",
+      "group": "advanced-unlink-disclosure",
+      "note": "GitHub and Google unlink panels share state, error handling and disclosure JSX."
+    },
+    {
+      "id": "F47",
+      "category": "extract",
+      "group": "advanced-unlink-disclosure",
+      "note": "GitHub and Google unlink panels share state, error handling and disclosure JSX."
+    },
+    {
+      "id": "F48",
+      "category": "extract",
+      "group": "advanced-unlink-disclosure",
+      "note": "GitHub and Google unlink panels share state, error handling and disclosure JSX."
+    },
+    {
+      "id": "F49",
+      "category": "extract",
+      "group": "auth-sign-out-post",
+      "note": "Logout and logout-everywhere share CSRF POST, 401 tolerance and cache busting."
+    },
+    {
+      "id": "F50",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Auth and GitHub fetch wrappers map errors to different error types."
+    },
+    {
+      "id": "F51",
+      "category": "uncertain",
+      "group": null,
+      "note": "Post-stop reset duplicated but error semantics differ; owner call."
+    },
+    {
+      "id": "F52",
+      "category": "extract",
+      "group": "time-signature-at-measure",
+      "note": "Inline effective time signature scan; getEffectiveTimeSignature already exists."
+    },
+    {
+      "id": "F53",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Different loop bounds and filters over parts and measures."
+    },
+    {
+      "id": "F54",
+      "category": "extract",
+      "group": "measure-selection-bounds",
+      "note": "Normalized measure selection bounds recomputed in many modules."
+    },
+    {
+      "id": "F55",
+      "category": "extract",
+      "group": "time-signature-at-measure",
+      "note": "Inline effective time signature scan; getEffectiveTimeSignature already exists."
+    },
+    {
+      "id": "F56",
+      "category": "extract",
+      "group": "arpeggio-target",
+      "note": "Arpeggio mutation and patch plan resolve the same event, span and position."
+    },
+    {
+      "id": "F57",
+      "category": "extract",
+      "group": "dynamic-placement-target",
+      "note": "Dynamic mutation and patch plan share voice, staff and existing-dynamic match."
+    },
+    {
+      "id": "F58",
+      "category": "extract",
+      "group": "dynamic-placement-target",
+      "note": "Dynamic mutation and patch plan share voice, staff and existing-dynamic match."
+    },
+    {
+      "id": "F59",
+      "category": "extract",
+      "group": "sequence-event-lookup",
+      "note": "Hand-rolled tuplet/grace event lookup; ElementPath has getEventAtLocation."
+    },
+    {
+      "id": "F60",
+      "category": "extract",
+      "group": "sequence-event-lookup",
+      "note": "Hand-rolled tuplet/grace event lookup; ElementPath has getEventAtLocation."
+    },
+    {
+      "id": "F61",
+      "category": "extract",
+      "group": "fraction-reduction",
+      "note": "Private gcd/reduceFraction copies; core should export one."
+    },
+    {
+      "id": "F62",
+      "category": "extract",
+      "group": "fraction-reduction",
+      "note": "Private gcd/reduceFraction copies; core should export one."
+    },
+    {
+      "id": "F63",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Patch applier and legacy mutator have different arpeggio clearing semantics."
+    },
+    {
+      "id": "F64",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Patch applier and legacy mutator have different arpeggio clearing semantics."
+    },
+    {
+      "id": "F65",
+      "category": "extract",
+      "group": "sequence-event-lookup",
+      "note": "Hand-rolled tuplet/grace event lookup; ElementPath has getEventAtLocation."
+    },
+    {
+      "id": "F66",
+      "category": "extract",
+      "group": "playable-event-marking-target",
+      "note": "Plan functions repeat locator plus playable-event guard."
+    },
+    {
+      "id": "F67",
+      "category": "extract",
+      "group": "playable-event-marking-target",
+      "note": "Plan functions repeat locator plus playable-event guard."
+    },
+    {
+      "id": "F68",
+      "category": "extract",
+      "group": "playable-event-marking-target",
+      "note": "Plan functions repeat locator plus playable-event guard."
+    },
+    {
+      "id": "F69",
+      "category": "extract",
+      "group": "playable-event-marking-target",
+      "note": "Plan functions repeat locator plus playable-event guard."
+    },
+    {
+      "id": "F70",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Breath and fermata plans map symbols to different fields."
+    },
+    {
+      "id": "F71",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Measure path and sequence guard prelude."
+    },
+    {
+      "id": "F72",
+      "category": "extract",
+      "group": "tuplet-time-scale",
+      "note": "Tuplet outer/inner beat scale recomputed in many walkers."
+    },
+    {
+      "id": "F73",
+      "category": "extract",
+      "group": "tuplet-time-scale",
+      "note": "Tuplet outer/inner beat scale recomputed in many walkers."
+    },
+    {
+      "id": "F74",
+      "category": "uncertain",
+      "group": null,
+      "note": "Barline overflow fragmenting shared, but changeDuration interleaves mutation."
+    },
+    {
+      "id": "F75",
+      "category": "extract",
+      "group": "beam-selection-probe",
+      "note": "Clone-probe all selected events then apply pattern repeated for beam levels."
+    },
+    {
+      "id": "F76",
+      "category": "extract",
+      "group": "command-sequence-lookup",
+      "note": "Part/measure/voice require-or-throw preamble repeated across note commands."
+    },
+    {
+      "id": "F77",
+      "category": "extract",
+      "group": "command-sequence-lookup",
+      "note": "Part/measure/voice require-or-throw preamble repeated across note commands."
+    },
+    {
+      "id": "F78",
+      "category": "extract",
+      "group": "command-sequence-lookup",
+      "note": "Part/measure/voice require-or-throw preamble repeated across note commands."
+    },
+    {
+      "id": "F79",
+      "category": "extract",
+      "group": "command-sequence-lookup",
+      "note": "Part/measure/voice require-or-throw preamble repeated across note commands."
+    },
+    {
+      "id": "F80",
+      "category": "extract",
+      "group": "command-sequence-lookup",
+      "note": "Part/measure/voice require-or-throw preamble repeated across note commands."
+    },
+    {
+      "id": "F81",
+      "category": "extract",
+      "group": "command-sequence-lookup",
+      "note": "Part/measure/voice require-or-throw preamble repeated across note commands."
+    },
+    {
+      "id": "F82",
+      "category": "extract",
+      "group": "command-sequence-lookup",
+      "note": "Part/measure/voice require-or-throw preamble repeated across note commands."
+    },
+    {
+      "id": "F83",
+      "category": "extract",
+      "group": "command-sequence-lookup",
+      "note": "Part/measure/voice require-or-throw preamble repeated across note commands."
+    },
+    {
+      "id": "F84",
+      "category": "extract",
+      "group": "command-sequence-lookup",
+      "note": "Part/measure/voice require-or-throw preamble repeated across note commands."
+    },
+    {
+      "id": "F87",
+      "category": "extract",
+      "group": "measure-beat-validation",
+      "note": "Full-score and range validation duplicate the per-measure beat check."
+    },
+    {
+      "id": "F89",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Three-line primary-note guard."
+    },
+    {
+      "id": "F90",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Inspector guard plus produce wrapper around different mutators."
+    },
+    {
+      "id": "F91",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Inspector guard plus produce wrapper around different mutators."
+    },
+    {
+      "id": "F92",
+      "category": "extract",
+      "group": "sequence-event-lookup",
+      "note": "Hand-rolled tuplet/grace event lookup; ElementPath has getEventAtLocation."
+    },
+    {
+      "id": "F93",
+      "category": "extract",
+      "group": "sequence-event-lookup",
+      "note": "Hand-rolled tuplet/grace event lookup; ElementPath has getEventAtLocation."
+    },
+    {
+      "id": "F94",
+      "category": "extract",
+      "group": "command-sequence-lookup",
+      "note": "Part/measure/voice require-or-throw preamble repeated across note commands."
+    },
+    {
+      "id": "F95",
+      "category": "extract",
+      "group": "beat-insertion-targeting",
+      "note": "addNote and addRest duplicate target search, gap fill, rest consumption, pre-portion."
+    },
+    {
+      "id": "F96",
+      "category": "extract",
+      "group": "beat-insertion-targeting",
+      "note": "addNote and addRest duplicate target search, gap fill, rest consumption, pre-portion."
+    },
+    {
+      "id": "F97",
+      "category": "extract",
+      "group": "beat-insertion-targeting",
+      "note": "addNote and addRest duplicate target search, gap fill, rest consumption, pre-portion."
+    },
+    {
+      "id": "F98",
+      "category": "extract",
+      "group": "beat-insertion-targeting",
+      "note": "addNote and addRest duplicate target search, gap fill, rest consumption, pre-portion."
+    },
+    {
+      "id": "F99",
+      "category": "extract",
+      "group": "beat-insertion-targeting",
+      "note": "addNote and addRest duplicate target search, gap fill, rest consumption, pre-portion."
+    },
+    {
+      "id": "F100",
+      "category": "extract",
+      "group": "note-value-base-order",
+      "note": "Same descending NoteValueBase list declared twice."
+    },
+    {
+      "id": "F101",
+      "category": "extract",
+      "group": "sequence-event-lookup",
+      "note": "Hand-rolled tuplet/grace event lookup; ElementPath has getEventAtLocation."
+    },
+    {
+      "id": "F102",
+      "category": "extract",
+      "group": "command-sequence-lookup",
+      "note": "Part/measure/voice require-or-throw preamble repeated across note commands."
+    },
+    {
+      "id": "F172",
+      "category": "extract",
+      "group": "lcs-table",
+      "note": "Same LCS dynamic-programming table built in two diff modules."
+    },
+    {
+      "id": "F173",
+      "category": "extract",
+      "group": "key-signature-label",
+      "note": "Identical fifths-to-major-key name table in two diff modules."
+    },
+    {
+      "id": "F174",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Index-paired diff loop scaffolding over different node types."
+    },
+    {
+      "id": "F175",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Index-paired diff loop scaffolding over different node types."
+    },
+    {
+      "id": "F176",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "LCS alignment iteration scaffolding over different node types."
+    },
+    {
+      "id": "F177",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "LCS alignment iteration scaffolding over different node types."
+    },
+    {
+      "id": "F178",
+      "category": "extract",
+      "group": "gist-share-url",
+      "note": "Gist share URL encoding (revision query, id fragment) built twice."
+    },
+    {
+      "id": "F179",
+      "category": "extract",
+      "group": "git-upstream-tracking",
+      "note": "Branch remote and merge config written identically after push and fetch."
+    },
+    {
+      "id": "F180",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Path split and parent resolution prelude in fs adapter methods."
+    },
+    {
+      "id": "F181",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Path split and parent resolution prelude in fs adapter methods."
+    },
+    {
+      "id": "F182",
+      "category": "extract",
+      "group": "event-content-path",
+      "note": "contentPath fallback from tuplet/event indices repeated in four modules."
+    },
+    {
+      "id": "F183",
+      "category": "extract",
+      "group": "viewport-gesture-math",
+      "note": "Touch math and zoom-at-point clamping duplicated across viewport hooks."
+    },
+    {
+      "id": "F184",
+      "category": "extract",
+      "group": "viewport-gesture-math",
+      "note": "Touch math and zoom-at-point clamping duplicated across viewport hooks."
+    },
+    {
+      "id": "F185",
+      "category": "extract",
+      "group": "viewport-gesture-math",
+      "note": "Touch math and zoom-at-point clamping duplicated across viewport hooks."
+    },
+    {
+      "id": "F186",
+      "category": "extract",
+      "group": "viewport-gesture-math",
+      "note": "Touch math and zoom-at-point clamping duplicated across viewport hooks."
+    },
+    {
+      "id": "F187",
+      "category": "extract",
+      "group": "viewport-gesture-math",
+      "note": "Touch math and zoom-at-point clamping duplicated across viewport hooks."
+    },
+    {
+      "id": "F188",
+      "category": "extract",
+      "group": "viewport-gesture-math",
+      "note": "Touch math and zoom-at-point clamping duplicated across viewport hooks."
+    },
+    {
+      "id": "F189",
+      "category": "extract",
+      "group": "viewport-gesture-math",
+      "note": "Touch math and zoom-at-point clamping duplicated across viewport hooks."
+    },
+    {
+      "id": "F190",
+      "category": "extract",
+      "group": "viewport-gesture-math",
+      "note": "Touch math and zoom-at-point clamping duplicated across viewport hooks."
+    },
+    {
+      "id": "F191",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Plugin picker dialog prop wiring."
+    },
+    {
+      "id": "F192",
+      "category": "extract",
+      "group": "local-storage-settings",
+      "note": "Same guarded localStorage JSON load/save in three settings stores."
+    },
+    {
+      "id": "F193",
+      "category": "extract",
+      "group": "clef-at-measure",
+      "note": "Clef-in-effect lookup duplicated; noteInputShared adds staff normalization."
+    },
+    {
+      "id": "F194",
+      "category": "extract",
+      "group": "sequence-event-lookup",
+      "note": "Hand-rolled tuplet/grace event lookup; ElementPath has getEventAtLocation."
+    },
+    {
+      "id": "F195",
+      "category": "extract",
+      "group": "score-event-walk",
+      "note": "Nested part/measure/sequence event walks to locate by id."
+    },
+    {
+      "id": "F196",
+      "category": "extract",
+      "group": "score-event-walk",
+      "note": "Nested part/measure/sequence event walks to locate by id."
+    },
+    {
+      "id": "F197",
+      "category": "extract",
+      "group": "score-event-walk",
+      "note": "Nested part/measure/sequence event walks to locate by id."
+    },
+    {
+      "id": "F198",
+      "category": "extract",
+      "group": "selection-focus-id",
+      "note": "Focus element id from selection kind repeated in navigation handlers."
+    },
+    {
+      "id": "F199",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Legacy slur mutation and patch planner; patch migration path."
+    },
+    {
+      "id": "F200",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Selection kind dispatch in keyboard handler arms."
+    },
+    {
+      "id": "F201",
+      "category": "extract",
+      "group": "optimistic-insert-preview",
+      "note": "Both insert paths emit identical optimistic note-input preview."
+    },
+    {
+      "id": "F202",
+      "category": "extract",
+      "group": "note-input-step",
+      "note": "Current input duration to beats computed twice for cursor steps."
+    },
+    {
+      "id": "F203",
+      "category": "extract",
+      "group": "activity-rail-popover",
+      "note": "Live and MCP rail buttons share tooltip, trigger and popover chrome."
+    },
+    {
+      "id": "F204",
+      "category": "extract",
+      "group": "activity-rail-popover",
+      "note": "Live and MCP rail buttons share tooltip, trigger and popover chrome."
+    },
+    {
+      "id": "F205",
+      "category": "extract",
+      "group": "live-room-url",
+      "note": "Live room id fragment encoding duplicated in setter and share URL."
+    },
+    {
+      "id": "F206",
+      "category": "extract",
+      "group": "mcp-review-header",
+      "note": "MCP review dialogs share title, summary and accept/reject header."
+    },
+    {
+      "id": "F207",
+      "category": "extract",
+      "group": "nav-index-event-scan",
+      "note": "Navigation finders repeat entry lookup and same-voice event scan."
+    },
+    {
+      "id": "F208",
+      "category": "extract",
+      "group": "nav-index-event-scan",
+      "note": "Navigation finders repeat entry lookup and same-voice event scan."
+    },
+    {
+      "id": "F209",
+      "category": "extract",
+      "group": "nav-index-event-scan",
+      "note": "Navigation finders repeat entry lookup and same-voice event scan."
+    },
+    {
+      "id": "F210",
+      "category": "extract",
+      "group": "nav-direction-cycle",
+      "note": "Next/prev cycling functions differ only by step direction."
+    },
+    {
+      "id": "F211",
+      "category": "extract",
+      "group": "nav-direction-cycle",
+      "note": "Next/prev cycling functions differ only by step direction."
+    },
+    {
+      "id": "F212",
+      "category": "extract",
+      "group": "nav-direction-cycle",
+      "note": "Next/prev cycling functions differ only by step direction."
+    },
+    {
+      "id": "F213",
+      "category": "extract",
+      "group": "beam-event-remap",
+      "note": "filterBeam and remapBeam share nested beam pruning rule."
+    },
+    {
+      "id": "F214",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Switcher popover JSX with different labels."
+    },
+    {
+      "id": "F215",
+      "category": "extract",
+      "group": "expression-preview-layout",
+      "note": "Glyph-only expression layout is a subset of mixed expression layout."
+    },
+    {
+      "id": "F216",
+      "category": "extract",
+      "group": "annotation-manual-offset",
+      "note": "manualOffset write with zero-clearing repeated in two mutations."
+    },
+    {
+      "id": "F217",
+      "category": "extract",
+      "group": "instrument-layout-node",
+      "note": "Identical instrument layout node builder in two score modules."
+    },
+    {
+      "id": "F218",
+      "category": "extract",
+      "group": "slur-by-endpoints",
+      "note": "Slur lookup by source and target written for read and draft."
+    },
+    {
+      "id": "F219",
+      "category": "extract",
+      "group": "event-position-fraction",
+      "note": "Start and end position share beats-to-fraction quantization."
+    },
+    {
+      "id": "F220",
+      "category": "extract",
+      "group": "hidden-staff-run-flush",
+      "note": "Hidden-run group push repeated inside and after loop."
+    },
+    {
+      "id": "F221",
+      "category": "extract",
+      "group": "local-storage-settings",
+      "note": "Same guarded localStorage JSON load/save in three settings stores."
+    },
+    {
+      "id": "F222",
+      "category": "extract",
+      "group": "local-storage-settings",
+      "note": "Same guarded localStorage JSON load/save in three settings stores."
+    },
+    {
+      "id": "F223",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Generic nested score loops with different bodies."
+    },
+    {
+      "id": "F224",
+      "category": "extract",
+      "group": "selection-reducer-builders",
+      "note": "Single-element and single-measure selection literals repeated in reducer."
+    },
+    {
+      "id": "F225",
+      "category": "extract",
+      "group": "selection-reducer-builders",
+      "note": "Single-element and single-measure selection literals repeated in reducer."
+    },
+    {
+      "id": "F226",
+      "category": "extract",
+      "group": "selection-event-enumeration",
+      "note": "Two selection-to-event enumerators share multi, range and measure arms."
+    },
+    {
+      "id": "F227",
+      "category": "extract",
+      "group": "selection-event-enumeration",
+      "note": "Two selection-to-event enumerators share multi, range and measure arms."
+    },
+    {
+      "id": "F228",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Tie matcher is note-level, generic spanner matcher event-level."
+    },
+    {
+      "id": "F229",
+      "category": "extract",
+      "group": "vite-container-server",
+      "note": "Container-aware Vite dev server options duplicated in editor and website."
+    }
+  ],
+  "groups": [
+    {
+      "group": "stage-lock",
+      "title": "Asset staging directory lock",
+      "helper": "withStageLock(stageLock, sync)",
+      "home": "a shared Node build-tooling module (e.g. infra/dev/stageLock.ts or an @viritura/audio node export); owner to choose",
+      "sites": ["apps/editor/buildAssets.ts:77", "packages/audio/src/assetStaging.ts:56"],
+      "preserve": "Each caller keeps its own lock path; retry count and wait interval; module-level SharedArrayBuffer waiter.",
+      "risk": "med",
+      "tests": "Build scripts only; verify with pnpm build:ts and concurrent dev:stack staging.",
+      "findings": ["F15"]
+    },
+    {
+      "group": "staff-text-popover-open",
+      "title": "Single add-staff-text handler",
+      "helper": "reuse onAddStaffText from useAppKeyboardWiring (pass into useJumpBarActions)",
+      "home": "apps/editor/src/app/useAppKeyboardWiring.ts",
+      "sites": ["apps/editor/src/app/useAppKeyboardWiring.ts:417", "apps/editor/src/app/useJumpBarActions.ts:210"],
+      "preserve": "Mouse-position snapshot at invocation time.",
+      "risk": "low",
+      "tests": "Jump bar and keyboard staff-text tests if any; manual popover check.",
+      "findings": ["F19"]
+    },
+    {
+      "group": "apply-selection-result",
+      "title": "Apply command result selection",
+      "helper": "useApplySelectionResult(selectElement, selectRange)",
+      "home": "apps/editor/src/app/useApplySelectionResult.ts",
+      "sites": [
+        "apps/editor/src/app/useChordDistributionActions.ts:54",
+        "apps/editor/src/app/useClipboardActions.ts:88"
+      ],
+      "preserve": "Ignore null and non single/range/multi kinds.",
+      "risk": "low",
+      "tests": "Clipboard and chord distribution action tests.",
+      "findings": ["F21"]
+    },
+    {
+      "group": "export-display-list",
+      "title": "Export display list preparation",
+      "helper": "prepareExportDisplayList(store) returning score, page setup, display list and base font options",
+      "home": "apps/editor/src/app/useExportActions.ts (local function)",
+      "sites": ["apps/editor/src/app/useExportActions.ts:15", "apps/editor/src/app/useExportActions.ts:52"],
+      "preserve": "PDF adds pdfText font variants; workingScore precedence; spPixels factor.",
+      "risk": "low",
+      "tests": "Export action tests; manual PDF/SVG export.",
+      "findings": ["F22"]
+    },
+    {
+      "group": "file-save-as-flow",
+      "title": "Save to new file flow",
+      "helper": "saveToNewFile(json, name, generation, successMessage)",
+      "home": "apps/editor/src/app/useFileSaveActions.ts (local)",
+      "sites": ["apps/editor/src/app/useFileSaveActions.ts:158", "apps/editor/src/app/useFileSaveActions.ts:181"],
+      "preserve": "Different success toasts; download fallback still marks saved without handle.",
+      "risk": "low",
+      "tests": "useFileSaveActions tests if present.",
+      "findings": ["F24"]
+    },
+    {
+      "group": "folder-picker-open",
+      "title": "Pick and open project folder",
+      "helper": "pickAndOpenFolder()",
+      "home": "apps/editor/src/app/useFolderOpen.ts (local)",
+      "sites": ["apps/editor/src/app/useFolderOpen.ts:287", "apps/editor/src/app/useFolderOpen.ts:303"],
+      "preserve": "handleOpenProject clears file error first; track flow clears banner after open; per-caller error logging.",
+      "risk": "low",
+      "tests": "useFolderOpen tests if present.",
+      "findings": ["F25"]
+    },
+    {
+      "group": "score-layout-id",
+      "title": "Resolve layout id for a score",
+      "helper": "scoreLayoutId(score, scoreIndex)",
+      "home": "apps/editor/src/score/layoutBuilder.ts",
+      "sites": [
+        "apps/editor/src/app/useScoreListActions.ts:266",
+        "apps/editor/src/app/useScoreListActions.ts:282",
+        "apps/editor/src/app/useScoreListActions.ts:311"
+      ],
+      "preserve": "Fallback to first page/system layout.",
+      "risk": "low",
+      "tests": "Score list action tests.",
+      "findings": ["F31", "F32"]
+    },
+    {
+      "group": "empty-part-measures",
+      "title": "Empty measures for a new part",
+      "helper": "buildEmptyMeasures(staves, measureCount, inst, {staffConfigs})",
+      "home": "apps/editor/src/score/instrumentMutations.ts (export)",
+      "sites": ["apps/editor/src/app/useScoreListActions.ts:508", "apps/editor/src/score/instrumentMutations.ts:166"],
+      "preserve": "instrumentMutations adds staffConfigs on bar one; argument order differs; verify whether score-list path should also get staffConfigs.",
+      "risk": "med",
+      "tests": "instrumentMutations and add-instrument tests.",
+      "findings": ["F33", "F34"]
+    },
+    {
+      "group": "fraction-reduction",
+      "title": "Shared gcd and fraction reduction",
+      "helper": "gcd / reduceFraction exported from @viritura/core",
+      "home": "packages/core/src (fraction concept module) via barrel",
+      "sites": [
+        "apps/editor/src/app/useSignatureActions.ts:31",
+        "packages/core/src/operations/measureOps.ts:406",
+        "apps/editor/src/commands/articulationCommands.ts:642",
+        "apps/editor/src/score/spanUtils.ts:61",
+        "apps/editor/src/radialMenu/radialMenuActions.ts:43"
+      ],
+      "preserve": "gcd(0,0) behavior; sign normalization in reduceFraction; zero-denominator handling. Other gcd copies exist repo-wide.",
+      "risk": "low",
+      "tests": "core operations tests, signature action tests.",
+      "findings": ["F35", "F61", "F62"]
+    },
+    {
+      "group": "account-identity-header",
+      "title": "Account identity header",
+      "helper": "AccountIdentityHeader component",
+      "home": "apps/editor/src/auth/AccountIdentityHeader.tsx",
+      "sites": ["apps/editor/src/auth/AccountDetails.tsx:51", "apps/editor/src/auth/AccountMenu.tsx:25"],
+      "preserve": "Avatar size 36 vs 32; placeholder email hiding.",
+      "risk": "low",
+      "tests": "Auth component tests/stories.",
+      "findings": ["F36"]
+    },
+    {
+      "group": "auth-form-fields",
+      "title": "Reusable auth inputs",
+      "helper": "NewPasswordField and AuthenticatorCodeField components",
+      "home": "apps/editor/src/auth/ (concept-named .tsx files)",
+      "sites": [
+        "apps/editor/src/auth/AccountDetails.tsx:477",
+        "apps/editor/src/auth/AccountDetails.tsx:521",
+        "apps/editor/src/auth/TwoFactorSection.tsx:259",
+        "apps/editor/src/auth/TwoFactorSection.tsx:313"
+      ],
+      "preserve": "12-char minLength and label text; one-time-code autocomplete, numeric inputMode, placeholder.",
+      "risk": "low",
+      "tests": "Auth form tests.",
+      "findings": ["F37", "F44"]
+    },
+    {
+      "group": "auth-field-error-reporting",
+      "title": "Auth field error or toast",
+      "helper": "reportAuthError(err, fieldKeys, setFieldError, fallback?)",
+      "home": "apps/editor/src/auth/accountFormShared.ts",
+      "sites": [
+        "apps/editor/src/auth/AccountDetails.tsx:508",
+        "apps/editor/src/auth/AccountDetails.tsx:552",
+        "apps/editor/src/auth/TwoFactorSection.tsx:177",
+        "apps/editor/src/auth/TwoFactorSection.tsx:242",
+        "apps/editor/src/auth/TwoFactorSection.tsx:291"
+      ],
+      "preserve": "2FA checks Code then code keys; per-form field keys and fallback messages.",
+      "risk": "low",
+      "tests": "Auth form tests.",
+      "findings": ["F39", "F41", "F42"]
+    },
+    {
+      "group": "two-factor-reuse-form-shared",
+      "title": "2FA uses shared form pieces",
+      "helper": "import PasswordFormActions (or a neutral InlineFormActions) and unpackAuthError",
+      "home": "apps/editor/src/auth/PasswordFormActions.tsx, apps/editor/src/auth/accountFormShared.ts",
+      "sites": ["apps/editor/src/auth/TwoFactorSection.tsx:376", "apps/editor/src/auth/TwoFactorSection.tsx:393"],
+      "preserve": "ACTIONS_STYLE vs PASSWORD_FORM_ACTIONS_STYLE values must match before swap.",
+      "risk": "low",
+      "tests": "TwoFactorSection tests.",
+      "findings": ["F40", "F45"]
+    },
+    {
+      "group": "advanced-unlink-disclosure",
+      "title": "Advanced provider unlink disclosure",
+      "helper": "AdvancedUnlinkDisclosure component (+ unlink-confirmation hook in a .ts sibling)",
+      "home": "apps/editor/src/auth/accountUnlinkPanels.tsx",
+      "sites": ["apps/editor/src/auth/accountUnlinkPanels.tsx:24", "apps/editor/src/auth/accountUnlinkPanels.tsx:153"],
+      "preserve": "Provider label and prompt copy; GitHub unlink call vs external-login unlink plus account.refresh; recent-auth gating; 'Unlink failed' fallback.",
+      "risk": "low",
+      "tests": "Account unlink tests/stories.",
+      "findings": ["F46", "F47", "F48"]
+    },
+    {
+      "group": "auth-sign-out-post",
+      "title": "Sign-out POST",
+      "helper": "postSignOut(path, apiBaseUrl)",
+      "home": "apps/editor/src/auth/api.ts (local)",
+      "sites": ["apps/editor/src/auth/api.ts:306", "apps/editor/src/auth/api.ts:332"],
+      "preserve": "401 treated as success; CSRF and me-cache invalidation in finally.",
+      "risk": "low",
+      "tests": "auth api tests.",
+      "findings": ["F49"]
+    },
+    {
+      "group": "time-signature-at-measure",
+      "title": "Effective time signature at measure",
+      "helper": "getEffectiveTimeSignature(score, measureIndex) moved to a meter-concept module (editor score/ or core)",
+      "home": "apps/editor/src/score (meter concept) or packages/core",
+      "sites": [
+        "apps/editor/src/clipboard/buildClipboardSelection.ts:456",
+        "apps/editor/src/commands/clipboardCommands.ts:648",
+        "apps/editor/src/clipboard/computeRepeatResult.ts:61",
+        "apps/editor/src/commands/tupletCommands.ts:221",
+        "apps/editor/src/commands/noteCommands.ts:1051"
+      ],
+      "preserve": "Default 4/4; clipboard variant bounds index by measures length. About 14 inline copies exist repo-wide.",
+      "risk": "low",
+      "tests": "Clipboard, tuplet, repeat tests.",
+      "findings": ["F52", "F55"]
+    },
+    {
+      "group": "measure-selection-bounds",
+      "title": "Normalized measure selection bounds",
+      "helper": "measureSelectionBounds(selection) returning startPart, endPart, startMeasure, endMeasure",
+      "home": "apps/editor/src/store/selectionUtils.ts",
+      "sites": [
+        "apps/editor/src/clipboard/buildClipboardSelection.ts:792",
+        "apps/editor/src/store/selectionUtils.ts:475",
+        "apps/editor/src/store/selectionUtils.ts:581"
+      ],
+      "preserve": "Pure min/max normalization; many more inline copies exist.",
+      "risk": "low",
+      "tests": "selectionUtils and clipboard tests.",
+      "findings": ["F54"]
+    },
+    {
+      "group": "arpeggio-target",
+      "title": "Arpeggio target resolution",
+      "helper": "resolveArpeggioTarget(score, loc, kind)",
+      "home": "apps/editor/src/commands/articulationCommands.ts (local)",
+      "sites": [
+        "apps/editor/src/commands/articulationCommands.ts:406",
+        "apps/editor/src/commands/articulationCommands.ts:953"
+      ],
+      "preserve": "Mutation generates missing note ids; patch plan requires existing ids and resolves measurePath.",
+      "risk": "med",
+      "tests": "articulationCommands arpeggio tests.",
+      "findings": ["F56"]
+    },
+    {
+      "group": "dynamic-placement-target",
+      "title": "Dynamic placement target",
+      "helper": "resolveDynamicPlacement(score, loc) + matchesDynamicSlot(d, voice, staff, position)",
+      "home": "apps/editor/src/commands/articulationCommands.ts (local)",
+      "sites": [
+        "apps/editor/src/commands/articulationCommands.ts:492",
+        "apps/editor/src/commands/articulationCommands.ts:910"
+      ],
+      "preserve": "Mutation path passes tupletIndex; plan path does not.",
+      "risk": "med",
+      "tests": "Dynamics command tests.",
+      "findings": ["F57", "F58"]
+    },
+    {
+      "group": "sequence-event-lookup",
+      "title": "Event lookup by location",
+      "helper": "getEventAtLocation / content-array lookup (extend for grace containers)",
+      "home": "apps/editor/src/score/ElementPath.ts",
+      "sites": [
+        "apps/editor/src/commands/articulationCommands.ts:562",
+        "apps/editor/src/commands/articulationCommands.ts:725",
+        "apps/editor/src/commands/slurTieCommands.ts:329",
+        "apps/editor/src/commands/slurTieCommands.ts:398",
+        "apps/editor/src/commands/slurTieCommands.ts:490",
+        "apps/editor/src/commands/noteCommands.ts:212",
+        "apps/editor/src/commands/noteCommands.ts:301",
+        "apps/editor/src/commands/noteCommands.ts:338",
+        "apps/editor/src/keyboard/flipSelection.ts:135",
+        "apps/editor/src/score/restPositionMutations.ts:13"
+      ],
+      "preserve": "Some sites reject tremolo containers while ElementPath accepts them; grace container support; per-site post-guards (notes, id, slurs).",
+      "risk": "med",
+      "tests": "articulation, slur/tie, note command, flip and rest-position tests.",
+      "findings": ["F59", "F60", "F65", "F92", "F93", "F101", "F194"]
+    },
+    {
+      "group": "playable-event-marking-target",
+      "title": "Playable event marking target",
+      "helper": "resolvePlayableMarkingTarget(score, loc) returning locator and event",
+      "home": "apps/editor/src/commands/articulationCommands.ts (local)",
+      "sites": [
+        "apps/editor/src/commands/articulationCommands.ts:755",
+        "apps/editor/src/commands/articulationCommands.ts:802",
+        "apps/editor/src/commands/articulationCommands.ts:833",
+        "apps/editor/src/commands/articulationCommands.ts:854"
+      ],
+      "preserve": "Breath and fermata plans skip the playable check.",
+      "risk": "low",
+      "tests": "articulation plan tests.",
+      "findings": ["F66", "F67", "F68", "F69"]
+    },
+    {
+      "group": "tuplet-time-scale",
+      "title": "Tuplet time scale",
+      "helper": "tupletTimeScale(tuplet)",
+      "home": "apps/editor/src/score (rhythm concept module) or packages/core",
+      "sites": [
+        "apps/editor/src/commands/autoBeaming.ts:162",
+        "apps/editor/src/commands/autoBeaming.ts:206",
+        "apps/editor/src/commands/autoTieCommands.ts:34",
+        "apps/editor/src/commands/cursorCommands.ts:264"
+      ],
+      "preserve": "autoBeaming multiplies by outer scale; others use inner/outer durations; fallback 1. Many more copies repo-wide.",
+      "risk": "low",
+      "tests": "autoBeaming, autoTie, cursor tests.",
+      "findings": ["F72", "F73"]
+    },
+    {
+      "group": "beam-selection-probe",
+      "title": "Probe-then-apply beam edits",
+      "helper": "applyToSelectedEvents(score, selection, edit)",
+      "home": "apps/editor/src/commands/beamCommands.ts (local)",
+      "sites": ["apps/editor/src/commands/beamCommands.ts:677", "apps/editor/src/commands/beamCommands.ts:714"],
+      "preserve": "Different level guards and single-event requirement for beamlets.",
+      "risk": "low",
+      "tests": "beamCommands tests.",
+      "findings": ["F75"]
+    },
+    {
+      "group": "command-sequence-lookup",
+      "title": "Require part measure voice",
+      "helper": "requireSequence(score, {partIndex, measureIndex, voice}) and ensureVoiceSequence(partMeasure, voice, staff?)",
+      "home": "apps/editor/src/commands (sequence-location concept module)",
+      "sites": [
+        "apps/editor/src/commands/changeDurationCommand.ts:112",
+        "apps/editor/src/commands/chordGraceCommands.ts:25",
+        "apps/editor/src/commands/chordGraceCommands.ts:205",
+        "apps/editor/src/commands/noteCommands.ts:386",
+        "apps/editor/src/commands/noteCommands.ts:692",
+        "apps/editor/src/commands/noteCommands.ts:865",
+        "apps/editor/src/commands/noteCommands.ts:943",
+        "apps/editor/src/commands/tupletCommands.ts:208",
+        "apps/editor/src/commands/tupletCommands.ts:274"
+      ],
+      "preserve": "Exact error messages (tests may assert); padding variants assign staff numbers in addNote/addRest only; part.id requirement in patch planner.",
+      "risk": "low",
+      "tests": "noteCommands, chordGrace, tuplet, changeDuration tests.",
+      "findings": ["F76", "F77", "F78", "F79", "F80", "F81", "F82", "F83", "F84", "F94", "F102"]
+    },
+    {
+      "group": "measure-beat-validation",
+      "title": "Measure beat validation scan",
+      "helper": "validateMeasureRange(score, start, end)",
+      "home": "apps/editor/src/commands/measureValidation.ts",
+      "sites": [
+        "apps/editor/src/commands/measureValidation.ts:42",
+        "apps/editor/src/commands/measureValidation.ts:106"
+      ],
+      "preserve": "Range variant pre-scans active time before start; pickup and senza misura skips.",
+      "risk": "low",
+      "tests": "measureValidation tests.",
+      "findings": ["F87"]
+    },
+    {
+      "group": "beat-insertion-targeting",
+      "title": "Beat-position insertion primitives",
+      "helper": "findInsertionTarget, fillGapToBeat, consumeFollowingRests, preOffsetContent",
+      "home": "apps/editor/src/commands (insertion concept module next to noteCommands)",
+      "sites": [
+        "apps/editor/src/commands/noteCommands.ts:405",
+        "apps/editor/src/commands/noteCommands.ts:457",
+        "apps/editor/src/commands/noteCommands.ts:492",
+        "apps/editor/src/commands/noteCommands.ts:536",
+        "apps/editor/src/commands/noteCommands.ts:570",
+        "apps/editor/src/commands/noteCommands.ts:707",
+        "apps/editor/src/commands/noteCommands.ts:742",
+        "apps/editor/src/commands/noteCommands.ts:778"
+      ],
+      "preserve": "Onset tolerance; no crossing tuplet boundaries; rest-specific merge and authored rest decomposition in addRest.",
+      "risk": "med",
+      "tests": "noteCommands addNote/addRest tests.",
+      "findings": ["F95", "F96", "F97", "F98", "F99"]
+    },
+    {
+      "group": "note-value-base-order",
+      "title": "Note value ordering constant",
+      "helper": "NOTE_VALUE_BASES_DESCENDING",
+      "home": "apps/editor/src/commands/noteCommandsDurations.ts (module constant)",
+      "sites": [
+        "apps/editor/src/commands/noteCommandsDurations.ts:28",
+        "apps/editor/src/commands/noteCommandsDurations.ts:57"
+      ],
+      "preserve": "Descending order.",
+      "risk": "low",
+      "tests": "duration helper tests.",
+      "findings": ["F100"]
+    },
+    {
+      "group": "lcs-table",
+      "title": "LCS table",
+      "helper": "buildLcsTable(a, b) exported from measureAlign",
+      "home": "apps/editor/src/diff/measureAlign.ts",
+      "sites": ["apps/editor/src/diff/lcsAlign.ts:26", "apps/editor/src/diff/measureAlign.ts:44"],
+      "preserve": "Equality on hashes.",
+      "risk": "low",
+      "tests": "diff tests.",
+      "findings": ["F172"]
+    },
+    {
+      "group": "key-signature-label",
+      "title": "Key signature label",
+      "helper": "keySignatureLabel(fifths)",
+      "home": "apps/editor/src/diff/semanticDiffHelpers.ts (export)",
+      "sites": ["apps/editor/src/diff/measureDiff.ts:260", "apps/editor/src/diff/semanticDiffHelpers.ts:131"],
+      "preserve": "Fallback '<n> fifths' text.",
+      "risk": "low",
+      "tests": "diff tests.",
+      "findings": ["F173"]
+    },
+    {
+      "group": "gist-share-url",
+      "title": "Gist share URL encoding",
+      "helper": "encodeGistShare(url, gistId, revision)",
+      "home": "apps/editor/src/gistShare/source.ts (local)",
+      "sites": ["apps/editor/src/gistShare/source.ts:84", "apps/editor/src/gistShare/source.ts:94"],
+      "preserve": "Different paths and open param; lowercase ids; must match the reader.",
+      "risk": "low",
+      "tests": "gistShare source tests.",
+      "findings": ["F178"]
+    },
+    {
+      "group": "git-upstream-tracking",
+      "title": "Upstream tracking config",
+      "helper": "private setUpstream(branch, remote, remoteBranch)",
+      "home": "apps/editor/src/git/GitProjectAdapter.ts",
+      "sites": ["apps/editor/src/git/GitProjectAdapter.ts:394", "apps/editor/src/git/GitProjectAdapter.ts:418"],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "GitProjectAdapter tests.",
+      "findings": ["F179"]
+    },
+    {
+      "group": "event-content-path",
+      "title": "Event content path",
+      "helper": "eventContentPath(location)",
+      "home": "apps/editor/src/score/ElementPath.ts",
+      "sites": [
+        "apps/editor/src/harpPedals/harpPedalTarget.ts:23",
+        "apps/editor/src/tempoRamps/selection.ts:38",
+        "apps/editor/src/commands/globalFermatas/index.ts:82",
+        "apps/editor/src/commands/navigationMarkers/index.ts:67"
+      ],
+      "preserve": "Prefer explicit contentPath.",
+      "risk": "low",
+      "tests": "harp pedal, tempo ramp, fermata tests.",
+      "findings": ["F182"]
+    },
+    {
+      "group": "viewport-gesture-math",
+      "title": "Viewport zoom gesture math",
+      "helper": "getTouchDistance, getTouchCenter, zoomViewportAt(prev, x, y, zoom, clamp)",
+      "home": "apps/editor/src/hooks/viewportGestures.ts",
+      "sites": [
+        "apps/editor/src/hooks/useSyncedViewport.ts:92",
+        "apps/editor/src/hooks/useSyncedViewportEffects.ts:29",
+        "apps/editor/src/hooks/useSyncedViewportEffects.ts:71",
+        "apps/editor/src/hooks/useSyncedViewportEffects.ts:130",
+        "apps/editor/src/hooks/useSyncedViewportEffects.ts:159",
+        "apps/editor/src/hooks/useViewportEffects.ts:113",
+        "apps/editor/src/hooks/useViewportEffects.ts:170",
+        "apps/editor/src/hooks/useViewportEffects.ts:202"
+      ],
+      "preserve": "Synced uses clampScroll with shared container size; single uses clampScrollX/Y with element size, user-positioned ref and onUserInteract.",
+      "risk": "med",
+      "tests": "Viewport hook tests; manual pinch/wheel check.",
+      "findings": ["F183", "F184", "F185", "F186", "F187", "F188", "F189", "F190"]
+    },
+    {
+      "group": "local-storage-settings",
+      "title": "Persisted settings storage",
+      "helper": "readPersistedObject<T>(key) / writePersistedObject(key, value)",
+      "home": "apps/editor/src/store/persistedSettings.ts",
+      "sites": [
+        "apps/editor/src/instrumentProfiles/scanFoldersStore.ts:56",
+        "apps/editor/src/store/debugSettingsStore.ts:37",
+        "apps/editor/src/store/importSettingsStore.ts:28"
+      ],
+      "preserve": "SSR guard; swallow storage errors; object-shape check.",
+      "risk": "low",
+      "tests": "Settings store tests.",
+      "findings": ["F192", "F221", "F222"]
+    },
+    {
+      "group": "clef-at-measure",
+      "title": "Clef in effect at measure",
+      "helper": "resolveClefAtMeasure (export from noteInputShared)",
+      "home": "apps/editor/src/keyboard/noteInputShared.ts",
+      "sites": ["apps/editor/src/keyboard/flipSelection.ts:71", "apps/editor/src/keyboard/noteInputShared.ts:57"],
+      "preserve": "noteInputShared normalizes part-local staff index; flip uses raw index.",
+      "risk": "low",
+      "tests": "flipSelection and note input tests.",
+      "findings": ["F193"]
+    },
+    {
+      "group": "score-event-walk",
+      "title": "Score-wide event walk",
+      "helper": "walkScoreEvents(score) yielding event with part/measure/sequence indices",
+      "home": "apps/editor/src/score (event-walk concept module)",
+      "sites": [
+        "apps/editor/src/keyboard/flipSelection.ts:154",
+        "apps/editor/src/score/condensedWriteback/index.ts:285",
+        "apps/editor/src/score/condensedWriteback/index.ts:306"
+      ],
+      "preserve": "Sanitized id matching in condensedWriteback.",
+      "risk": "low",
+      "tests": "flip and condensed writeback tests.",
+      "findings": ["F195", "F196", "F197"]
+    },
+    {
+      "group": "selection-focus-id",
+      "title": "Selection focus element",
+      "helper": "selectionFocusElementId(selection)",
+      "home": "apps/editor/src/keyboard/navigationHandlers.ts (local)",
+      "sites": [
+        "apps/editor/src/keyboard/navigationHandlers.ts:45",
+        "apps/editor/src/keyboard/navigationHandlers.ts:87"
+      ],
+      "preserve": "Range uses end, multi uses last.",
+      "risk": "low",
+      "tests": "navigation handler tests.",
+      "findings": ["F198"]
+    },
+    {
+      "group": "optimistic-insert-preview",
+      "title": "Insert preview emission",
+      "helper": "emitInsertPreview(ctx, entryCtx, plan, writtenPitch, percussion)",
+      "home": "apps/editor/src/keyboard/noteEntryHandler.ts (local)",
+      "sites": ["apps/editor/src/keyboard/noteEntryHandler.ts:601", "apps/editor/src/keyboard/noteEntryHandler.ts:636"],
+      "preserve": "Percussion preview staff position and null accidental.",
+      "risk": "low",
+      "tests": "note entry tests.",
+      "findings": ["F201"]
+    },
+    {
+      "group": "note-input-step",
+      "title": "Current input step beats",
+      "helper": "currentInputStepBeats(noteInput)",
+      "home": "apps/editor/src/keyboard/noteInputHandlers.ts (local)",
+      "sites": [
+        "apps/editor/src/keyboard/noteInputHandlers.ts:167",
+        "apps/editor/src/keyboard/noteInputHandlers.ts:190"
+      ],
+      "preserve": "Dots omitted when zero.",
+      "risk": "low",
+      "tests": "note input handler tests.",
+      "findings": ["F202"]
+    },
+    {
+      "group": "activity-rail-popover",
+      "title": "Activity rail popover button",
+      "helper": "ActivityRailPopoverButton component",
+      "home": "apps/editor/src/components (activity rail folder)",
+      "sites": [
+        "apps/editor/src/live/LiveActivityButton.tsx:49",
+        "apps/editor/src/mcpSession/McpActivityButton.tsx:17"
+      ],
+      "preserve": "Icons, labels, error class and status-dot conditions differ.",
+      "risk": "low",
+      "tests": "Activity button stories/tests.",
+      "findings": ["F203", "F204"]
+    },
+    {
+      "group": "live-room-url",
+      "title": "Live room URL",
+      "helper": "urlWithLiveRoom(roomId)",
+      "home": "apps/editor/src/live/liveUrl.ts (local)",
+      "sites": ["apps/editor/src/live/liveUrl.ts:34", "apps/editor/src/live/liveUrl.ts:62"],
+      "preserve": "Setter replaces history; share URL fallback string.",
+      "risk": "low",
+      "tests": "liveUrl tests.",
+      "findings": ["F205"]
+    },
+    {
+      "group": "mcp-review-header",
+      "title": "MCP review header",
+      "helper": "McpProposalReviewHeader component",
+      "home": "apps/editor/src/mcpSession/McpProposalReviewHeader.tsx",
+      "sites": [
+        "apps/editor/src/mcpSession/McpDocumentReviewDialog.tsx:21",
+        "apps/editor/src/mcpSession/McpPatchReviewDialog.tsx:17"
+      ],
+      "preserve": "Different titles; test ids.",
+      "risk": "low",
+      "tests": "MCP review dialog tests.",
+      "findings": ["F206"]
+    },
+    {
+      "group": "nav-index-event-scan",
+      "title": "Navigation index event scan",
+      "helper": "scanEvents(navIndex, currentId, step, match)",
+      "home": "apps/editor/src/navigation/NavigationIndex.ts (local)",
+      "sites": [
+        "apps/editor/src/navigation/NavigationIndex.ts:73",
+        "apps/editor/src/navigation/NavigationIndex.ts:95",
+        "apps/editor/src/navigation/NavigationIndex.ts:142",
+        "apps/editor/src/navigation/NavigationIndex.ts:169",
+        "apps/editor/src/navigation/NavigationIndex.ts:226"
+      ],
+      "preserve": "Early stop past voice; prev-measure keeps scanning for first event of previous measure.",
+      "risk": "med",
+      "tests": "NavigationIndex tests.",
+      "findings": ["F207", "F208", "F209"]
+    },
+    {
+      "group": "nav-direction-cycle",
+      "title": "Directional sibling cycling",
+      "helper": "cycleSibling(list, index, step) and stepAtPosition(navIndex, id, step)",
+      "home": "apps/editor/src/navigation (cycling concept module)",
+      "sites": [
+        "apps/editor/src/navigation/NavigationIndex.ts:411",
+        "apps/editor/src/navigation/NavigationIndex.ts:448",
+        "apps/editor/src/navigation/annotationNav.ts:401",
+        "apps/editor/src/navigation/annotationNav.ts:421",
+        "apps/editor/src/navigation/annotationNav.ts:467",
+        "apps/editor/src/navigation/annotationNav.ts:480"
+      ],
+      "preserve": "Chord-copy id retention; global entry matching.",
+      "risk": "low",
+      "tests": "navigation tests.",
+      "findings": ["F210", "F211", "F212"]
+    },
+    {
+      "group": "beam-event-remap",
+      "title": "Beam event remapping",
+      "helper": "remapBeamEvents(beam, mapId)",
+      "home": "apps/editor/src/orchestralStaffSplit/transform.ts (local)",
+      "sites": [
+        "apps/editor/src/orchestralStaffSplit/transform.ts:193",
+        "apps/editor/src/orchestralStaffSplit/transform.ts:684"
+      ],
+      "preserve": "Drop beams under two events without nested beams.",
+      "risk": "low",
+      "tests": "orchestral staff split tests.",
+      "findings": ["F213"]
+    },
+    {
+      "group": "expression-preview-layout",
+      "title": "Expression preview layout",
+      "helper": "measureMixedExpression as the single layout; derive glyph-only result",
+      "home": "apps/editor/src/radialMenu/dynamicExpressionParser.ts",
+      "sites": [
+        "apps/editor/src/radialMenu/dynamicExpressionParser.ts:241",
+        "apps/editor/src/radialMenu/dynamicExpressionParser.ts:381"
+      ],
+      "preserve": "Gap and hairpin advance constants; output shapes differ.",
+      "risk": "low",
+      "tests": "dynamicExpressionParser tests.",
+      "findings": ["F215"]
+    },
+    {
+      "group": "annotation-manual-offset",
+      "title": "Manual offset write",
+      "helper": "writeManualOffset(target, next)",
+      "home": "apps/editor/src/score/annotationOffsetMutations.ts (local)",
+      "sites": [
+        "apps/editor/src/score/annotationOffsetMutations.ts:89",
+        "apps/editor/src/score/annotationOffsetMutations.ts:104"
+      ],
+      "preserve": "Drag also pins avoidCollisions; zero threshold.",
+      "risk": "low",
+      "tests": "annotation offset tests.",
+      "findings": ["F216"]
+    },
+    {
+      "group": "instrument-layout-node",
+      "title": "Instrument layout node",
+      "helper": "buildInstrumentLayoutNode (single export from layoutBuilder)",
+      "home": "apps/editor/src/score/layoutBuilder.ts",
+      "sites": ["apps/editor/src/score/instrumentMutations.ts:333", "apps/editor/src/score/layoutBuilder.ts:14"],
+      "preserve": "layoutBuilder tolerates undefined instrument.",
+      "risk": "low",
+      "tests": "layoutBuilder and instrumentMutations tests.",
+      "findings": ["F217"]
+    },
+    {
+      "group": "slur-by-endpoints",
+      "title": "Slur lookup by endpoints",
+      "helper": "findSlurByEndpoints(score, src, target)",
+      "home": "apps/editor/src/score/slurShapeMutations.ts (local)",
+      "sites": ["apps/editor/src/score/slurShapeMutations.ts:70", "apps/editor/src/score/slurShapeMutations.ts:95"],
+      "preserve": "Works on immer draft.",
+      "risk": "low",
+      "tests": "slur shape tests.",
+      "findings": ["F218"]
+    },
+    {
+      "group": "event-position-fraction",
+      "title": "Beats to rhythmic position",
+      "helper": "beatsToPositionFraction(beats)",
+      "home": "apps/editor/src/score/spanUtils.ts (local)",
+      "sites": ["apps/editor/src/score/spanUtils.ts:86", "apps/editor/src/score/spanUtils.ts:112"],
+      "preserve": "1/1024 quantization; end-position default.",
+      "risk": "low",
+      "tests": "spanUtils tests.",
+      "findings": ["F219"]
+    },
+    {
+      "group": "hidden-staff-run-flush",
+      "title": "Hidden staff run grouping",
+      "helper": "local flushRun(belowVisiblePartId)",
+      "home": "apps/editor/src/score/staffVisibilityMutations.ts",
+      "sites": [
+        "apps/editor/src/score/staffVisibilityMutations.ts:272",
+        "apps/editor/src/score/staffVisibilityMutations.ts:287"
+      ],
+      "preserve": "Trailing run has null below part.",
+      "risk": "low",
+      "tests": "staff visibility tests.",
+      "findings": ["F220"]
+    },
+    {
+      "group": "selection-reducer-builders",
+      "title": "Selection literal builders",
+      "helper": "singleElementSelection(action) and singleMeasureSelection(action)",
+      "home": "apps/editor/src/store/selectionStore.ts (local)",
+      "sites": [
+        "apps/editor/src/store/selectionStore.ts:163",
+        "apps/editor/src/store/selectionStore.ts:217",
+        "apps/editor/src/store/selectionStore.ts:299",
+        "apps/editor/src/store/selectionStore.ts:374"
+      ],
+      "preserve": "Optional measureAnchor and local staff spread.",
+      "risk": "low",
+      "tests": "selectionStore tests.",
+      "findings": ["F224", "F225"]
+    },
+    {
+      "group": "selection-event-enumeration",
+      "title": "Selection event enumeration",
+      "helper": "forEachSelectionEvent(selection, score, visit(loc, fromRange))",
+      "home": "apps/editor/src/store/selectionUtils.ts",
+      "sites": ["apps/editor/src/store/selectionUtils.ts:453", "apps/editor/src/store/selectionUtils.ts:559"],
+      "preserve": "Second enumerator flags range/measure origin; single arm may differ.",
+      "risk": "low",
+      "tests": "selectionUtils tests.",
+      "findings": ["F226", "F227"]
+    },
+    {
+      "group": "vite-container-server",
+      "title": "Container-aware Vite server",
+      "helper": "containerDevServer(containerHost, port)",
+      "home": "infra/dev/viteWatch.ts (or sibling infra/dev module)",
+      "sites": ["apps/editor/vite.config.ts:154", "apps/website/vite.config.ts:53"],
+      "preserve": "Editor adds COOP/COEP headers; different ports.",
+      "risk": "low",
+      "tests": "pnpm dev:stack up ui smoke.",
+      "findings": ["F229"]
+    }
+  ]
+}

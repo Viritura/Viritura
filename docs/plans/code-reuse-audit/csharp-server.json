@@ -1,0 +1,390 @@
+{
+  "findings": [
+    {
+      "id": "F686",
+      "category": "extract",
+      "group": "email-throttle-antiforgery",
+      "note": "Antiforgery + ModelState + current-user prelude repeated across AccountController endpoints."
+    },
+    {
+      "id": "F687",
+      "category": "extract",
+      "group": "email-throttle-antiforgery",
+      "note": "Antiforgery + ModelState + current-user prelude repeated across AccountController endpoints."
+    },
+    {
+      "id": "F688",
+      "category": "extract",
+      "group": "email-throttle-antiforgery",
+      "note": "Antiforgery + ModelState + current-user prelude repeated across AccountController endpoints."
+    },
+    {
+      "id": "F689",
+      "category": "extract",
+      "group": "email-throttle-antiforgery",
+      "note": "Antiforgery + ModelState + current-user prelude repeated across AccountController endpoints."
+    },
+    {
+      "id": "F690",
+      "category": "extract",
+      "group": "email-throttle-antiforgery",
+      "note": "Antiforgery + ModelState + current-user prelude repeated across AccountController endpoints."
+    },
+    {
+      "id": "F691",
+      "category": "extract",
+      "group": "password-or-recent-auth-gate",
+      "note": "Current-password-or-recent-auth re-auth gate duplicated; security-sensitive."
+    },
+    {
+      "id": "F692",
+      "category": "extract",
+      "group": "confirmed-mailbox-notify",
+      "note": "NotifyAsync confirmed-mailbox gate copied into four controllers; security notification policy."
+    },
+    {
+      "id": "F693",
+      "category": "extract",
+      "group": "confirmed-mailbox-notify",
+      "note": "NotifyAsync confirmed-mailbox gate copied into four controllers; security notification policy."
+    },
+    {
+      "id": "F698",
+      "category": "extract",
+      "group": "confirmed-mailbox-notify",
+      "note": "NotifyAsync confirmed-mailbox gate copied into four controllers; security notification policy."
+    },
+    {
+      "id": "F699",
+      "category": "extract",
+      "group": "confirmed-mailbox-notify",
+      "note": "NotifyAsync confirmed-mailbox gate copied into four controllers; security notification policy."
+    },
+    {
+      "id": "F694",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Anonymous email-link prelude; per-flow error messages differ, little logic shared."
+    },
+    {
+      "id": "F695",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Anonymous email-link prelude; per-flow error messages differ, little logic shared."
+    },
+    {
+      "id": "F696",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Anonymous email-link prelude; per-flow error messages differ, little logic shared."
+    },
+    {
+      "id": "F697",
+      "category": "extract",
+      "group": "email-throttle-antiforgery",
+      "note": "Inline antiforgery try/catch in AuthController and GitHubAuthController; CSRF check."
+    },
+    {
+      "id": "F700",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Using directives and controller attribute/constructor header."
+    },
+    {
+      "id": "F701",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Using directives and controller attribute/constructor header."
+    },
+    {
+      "id": "F702",
+      "category": "extract",
+      "group": "email-throttle-antiforgery",
+      "note": "Inline antiforgery returning 403 in Gists and Repositories Create; CSRF check."
+    },
+    {
+      "id": "F703",
+      "category": "extract",
+      "group": "github-installation-session",
+      "note": "Resolve installation, refresh token, map expiry/transient errors; repeated per GitHub endpoint."
+    },
+    {
+      "id": "F704",
+      "category": "extract",
+      "group": "github-installation-session",
+      "note": "Resolve installation, refresh token, map expiry/transient errors; repeated per GitHub endpoint."
+    },
+    {
+      "id": "F706",
+      "category": "extract",
+      "group": "github-installation-session",
+      "note": "Resolve installation, refresh token, map expiry/transient errors; repeated per GitHub endpoint."
+    },
+    {
+      "id": "F707",
+      "category": "extract",
+      "group": "github-installation-session",
+      "note": "Resolve installation, refresh token, map expiry/transient errors; repeated per GitHub endpoint."
+    },
+    {
+      "id": "F708",
+      "category": "extract",
+      "group": "github-installation-session",
+      "note": "Resolve installation, refresh token, map expiry/transient errors; repeated per GitHub endpoint."
+    },
+    {
+      "id": "F709",
+      "category": "extract",
+      "group": "github-installation-session",
+      "note": "Resolve installation, refresh token, map expiry/transient errors; repeated per GitHub endpoint."
+    },
+    {
+      "id": "F710",
+      "category": "extract",
+      "group": "github-installation-session",
+      "note": "Resolve installation, refresh token, map expiry/transient errors; repeated per GitHub endpoint."
+    },
+    {
+      "id": "F711",
+      "category": "extract",
+      "group": "github-installation-session",
+      "note": "Resolve installation, refresh token, map expiry/transient errors; repeated per GitHub endpoint."
+    },
+    {
+      "id": "F712",
+      "category": "extract",
+      "group": "github-installation-session",
+      "note": "Resolve installation, refresh token, map expiry/transient errors; repeated per GitHub endpoint."
+    },
+    {
+      "id": "F705",
+      "category": "extract",
+      "group": "github-installation-session",
+      "note": "Shared GitHub HTTP error mapping (401 purge, 429, transient 503) catch ladder."
+    },
+    {
+      "id": "F713",
+      "category": "extract",
+      "group": "email-throttle-antiforgery",
+      "note": "TwoFactor endpoint antiforgery + ModelState + current-user prelude."
+    },
+    {
+      "id": "F714",
+      "category": "extract",
+      "group": "totp-code-verification",
+      "note": "Authenticator code normalize + verify + model error copied in three endpoints; security."
+    },
+    {
+      "id": "F715",
+      "category": "extract",
+      "group": "totp-code-verification",
+      "note": "2FA-enabled check plus TOTP verify duplicated in Disable and Regenerate."
+    },
+    {
+      "id": "F716",
+      "category": "uncertain",
+      "group": null,
+      "note": "Live-token predicate duplicated in two EF queries; extracting needs translatable expression."
+    },
+    {
+      "id": "F717",
+      "category": "extract",
+      "group": "websocket-origin-gate",
+      "note": "WebSocket upgrade + Origin allowlist check duplicated for MCP host and signaling; security."
+    },
+    {
+      "id": "F718",
+      "category": "extract",
+      "group": "mcp-bearer-token",
+      "note": "Bearer token header parsing duplicated in StopHost and HostStatus; auth parsing."
+    },
+    {
+      "id": "F719",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Repeated JSON schema property declarations in MCP tool catalog."
+    },
+    {
+      "id": "F720",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Repeated JSON schema property declarations in MCP tool catalog."
+    },
+    {
+      "id": "F721",
+      "category": "extract",
+      "group": "email-throttle-antiforgery",
+      "note": "Identical per-email fixed-window throttle class; rate-limit logic."
+    },
+    {
+      "id": "F722",
+      "category": "extract",
+      "group": "email-throttle-antiforgery",
+      "note": "Identical per-email fixed-window throttle class; rate-limit logic."
+    },
+    {
+      "id": "F723",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Cookie options; SameSite and lifetimes differ per scheme. Security config, keep explicit."
+    },
+    {
+      "id": "F724",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Cookie options; SameSite and lifetimes differ per scheme. Security config, keep explicit."
+    },
+    {
+      "id": "F725",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Subscribe/unsubscribe loop heads share validation only; bodies differ."
+    },
+    {
+      "id": "F726",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Standard HttpClient send/EnsureSuccess/JsonDocument idiom; optional SendJsonAsync helper."
+    },
+    {
+      "id": "F727",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Standard HttpClient send/EnsureSuccess/JsonDocument idiom; optional SendJsonAsync helper."
+    },
+    {
+      "id": "F728",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Standard HttpClient send/EnsureSuccess/JsonDocument idiom; optional SendJsonAsync helper."
+    },
+    {
+      "id": "F729",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Standard HttpClient send/EnsureSuccess/JsonDocument idiom; optional SendJsonAsync helper."
+    },
+    {
+      "id": "F730",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Standard HttpClient send/EnsureSuccess/JsonDocument idiom; optional SendJsonAsync helper."
+    }
+  ],
+  "groups": [
+    {
+      "group": "email-throttle-antiforgery",
+      "title": "Email throttles and antiforgery cleanup (already identified)",
+      "helper": "PerEmailFixedWindowThrottle base (or single class keyed by purpose) used by the three throttle types; shared antiforgery check, e.g. ControllerBase extension TryValidateAntiforgeryAsync(IAntiforgery) plus a SignedInMutationPrelude/AntiforgeryFailure result factory",
+      "home": "server/Viritura.Api/PerEmailThrottle.cs and server/Viritura.Api/Controllers/AntiforgeryValidation.cs",
+      "sites": [
+        "server/Viritura.Api/PasswordResetEmailThrottle.cs:27",
+        "server/Viritura.Api/TwoFactorRecoveryEmailThrottle.cs:28",
+        "server/Viritura.Api/VerificationEmailThrottle.cs:18",
+        "server/Viritura.Api/Controllers/AccountController.cs:497",
+        "server/Viritura.Api/Controllers/AccountController.cs:175",
+        "server/Viritura.Api/Controllers/AccountController.cs:226",
+        "server/Viritura.Api/Controllers/AccountController.cs:275",
+        "server/Viritura.Api/Controllers/AccountController.cs:385",
+        "server/Viritura.Api/Controllers/AccountController.cs:465",
+        "server/Viritura.Api/Controllers/TwoFactorController.cs:114",
+        "server/Viritura.Api/Controllers/TwoFactorController.cs:151",
+        "server/Viritura.Api/Controllers/TwoFactorController.cs:194",
+        "server/Viritura.Api/Controllers/AuthController.cs:667",
+        "server/Viritura.Api/Controllers/GitHubAuthController.cs:223",
+        "server/Viritura.Api/Controllers/GitHubGistsController.cs:48",
+        "server/Viritura.Api/Controllers/GitHubRepositoriesController.cs:143",
+        "server/Viritura.Api/Controllers/RecentAuthController.cs:123"
+      ],
+      "preserve": "Throttles: keep distinct DI-registered types/config keys (Program.cs:287-301), permits per hour, key normalization (Trim+ToUpperInvariant, empty denied), 50k size limit, 2h sliding eviction, limiter disposal on eviction. Antiforgery: status and message differ (400 'missing or invalid' in Account/TwoFactor, 400 'is missing or invalid' in Auth/GitHubAuth, 403 in Gists/Repositories); Cache-Control no-store ordering in TwoFactor/GitHub endpoints; Delete skips ModelState check.",
+      "risk": "med",
+      "tests": "server/Viritura.Api.Tests: AccountControllerTests, AccountPasswordTests, TwoFactorTests, TwoFactorRateLimitTests, TwoFactorRecoveryByEmailTests, GitHubGistsControllerTests, GitHubRepositoriesControllerTests",
+      "findings": ["F686", "F687", "F688", "F689", "F690", "F697", "F702", "F713", "F721", "F722"]
+    },
+    {
+      "group": "confirmed-mailbox-notify",
+      "title": "Security-event notification gated on confirmed mailbox",
+      "helper": "IVirituraEmailSender extension NotifyConfirmedMailboxAsync(AppUser user, Func<IVirituraEmailSender,string,Task> send)",
+      "home": "server/Viritura.Api/SecurityNotifications.cs (next to IVirituraEmailSender)",
+      "sites": [
+        "server/Viritura.Api/Controllers/AccountController.cs:524",
+        "server/Viritura.Api/Controllers/GitHubAuthController.cs:481",
+        "server/Viritura.Api/Controllers/TwoFactorController.cs:231",
+        "server/Viritura.Api/Controllers/ExternalAuthController.cs:198"
+      ],
+      "preserve": "Skip when Email empty or not EmailConfirmed (anti-enumeration); fire after the action succeeds; awaited inline (no change to exception behavior).",
+      "risk": "low",
+      "tests": "AccountControllerTests, AccountPasswordTests, TwoFactorTests (notification assertions)",
+      "findings": ["F692", "F693", "F698", "F699"]
+    },
+    {
+      "group": "password-or-recent-auth-gate",
+      "title": "Current-password or recent-auth re-auth gate",
+      "helper": "ReauthGate.CheckAsync(userManager, recentAuth, request, response, user, currentPassword, RecentAuthAction) returning a typed outcome (Ok, IncorrectPassword, RecentAuthRequired)",
+      "home": "server/Viritura.Api/Controllers/ReauthGate.cs (alongside RecentAuth service)",
+      "sites": [
+        "server/Viritura.Api/Controllers/AccountController.cs:344",
+        "server/Viritura.Api/Controllers/AccountController.cs:403",
+        "server/Viritura.Api/Controllers/GitHubAuthController.cs:243"
+      ],
+      "preserve": "Model error key is per-request nameof(...CurrentPassword); RecentAuthAction differs per site (DeleteAccount, ChangeEmail, UnlinkLogin); 403 body with requiresRecentAuth=true; TryConsume consumes the recent-auth grant only on the no-password branch.",
+      "risk": "med",
+      "tests": "AccountControllerTests, AccountPasswordTests, GitHub unlink tests if present",
+      "findings": ["F691"]
+    },
+    {
+      "group": "github-installation-session",
+      "title": "GitHub installation lookup, token refresh and error mapping",
+      "helper": "GitHubSessionGate.ExecuteAsync(userId, missingInstallationMessage, Func<string accessToken, Task<IActionResult>>, extra status mappings) or a ResolveSessionAsync returning envelope-or-IActionResult plus a shared MapGitHubFailure(HttpRequestException)",
+      "home": "server/Viritura.Api/Controllers/GitHubSessionGate.cs",
+      "sites": [
+        "server/Viritura.Api/Controllers/GitHubRepositoriesController.cs:29",
+        "server/Viritura.Api/Controllers/GitHubRepositoriesController.cs:73",
+        "server/Viritura.Api/Controllers/GitHubRepositoriesController.cs:138",
+        "server/Viritura.Api/Controllers/GitHubGistsController.cs:45",
+        "server/Viritura.Api/Controllers/GitHubGitProxyController.cs:82"
+      ],
+      "preserve": "Deletes stored installation on GitHubSessionExpiredException and upstream 401 (token purge, security-sensitive); per-controller messages differ (Gists 'Connect GitHub before creating a Gist', 'Sign in with GitHub again'); GitProxy maps any HttpRequestException on refresh to 503 rather than only transient; endpoint-specific 403/422/429 mappings; IsTransient definition (duplicated in Gists and Repositories) should move with it.",
+      "risk": "med",
+      "tests": "GitHubRepositoriesControllerTests, GitHubGistsControllerTests, git proxy tests",
+      "findings": ["F703", "F704", "F705", "F706", "F707", "F708", "F709", "F710", "F711", "F712"]
+    },
+    {
+      "group": "totp-code-verification",
+      "title": "Authenticator code verification in TwoFactorController",
+      "helper": "private Task<bool> VerifyAuthenticatorCodeAsync(AppUser user, string rawCode) that strips spaces, verifies with AuthenticatorTokenProvider and adds the Code model error",
+      "home": "server/Viritura.Api/Controllers/TwoFactorController.cs",
+      "sites": [
+        "server/Viritura.Api/Controllers/TwoFactorController.cs:123",
+        "server/Viritura.Api/Controllers/TwoFactorController.cs:162",
+        "server/Viritura.Api/Controllers/TwoFactorController.cs:208"
+      ],
+      "preserve": "Enable does not require 2FA already enabled (others return 409); space stripping is ordinal; error message 'Invalid authenticator code.' keyed to Code.",
+      "risk": "low",
+      "tests": "TwoFactorTests, TwoFactorRateLimitTests",
+      "findings": ["F714", "F715"]
+    },
+    {
+      "group": "websocket-origin-gate",
+      "title": "WebSocket upgrade and Origin allowlist check",
+      "helper": "WebSocketOriginGate.TryRejectAsync(HttpContext, FrontendOriginPolicy) returning true when a 400/403 response was written",
+      "home": "server/Viritura.Api/WebSocketOriginGate.cs",
+      "sites": ["server/Viritura.Api/Mcp/McpEndpoint.cs:65", "server/Viritura.Api/Program.cs:438"],
+      "preserve": "400 with 'WebSocket upgrade required.' body; 403 with no body on missing/invalid/disallowed Origin; checks run before session lookup / IP accounting.",
+      "risk": "low",
+      "tests": "McpEndpointTests, SignalingHubTests",
+      "findings": ["F717"]
+    },
+    {
+      "group": "mcp-bearer-token",
+      "title": "Bearer token extraction for MCP host endpoints",
+      "helper": "private static string? ReadBearerToken(HttpRequest request)",
+      "home": "server/Viritura.Api/Mcp/McpEndpoint.cs",
+      "sites": ["server/Viritura.Api/Mcp/McpEndpoint.cs:95", "server/Viritura.Api/Mcp/McpEndpoint.cs:108"],
+      "preserve": "Case-insensitive 'Bearer ' prefix; StopHost returns 401 on empty token while HostStatus passes null through to CanResumeHost (404).",
+      "risk": "low",
+      "tests": "McpEndpointTests",
+      "findings": ["F718"]
+    }
+  ]
+}

@@ -1,0 +1,1247 @@
+{
+  "findings": [
+    {
+      "id": "F344",
+      "category": "extract",
+      "group": "curve-chord-frame",
+      "note": "Same chord vector and perpendicular derivation; comment says identical to compute_filled_bezier."
+    },
+    {
+      "id": "F362",
+      "category": "extract",
+      "group": "curve-chord-frame",
+      "note": "Grace and slur curves repeat the same chord frame math."
+    },
+    {
+      "id": "F363",
+      "category": "extract",
+      "group": "measure-id-index",
+      "note": "Identical measure id to index map built in hairpins and pedals."
+    },
+    {
+      "id": "F364",
+      "category": "extract",
+      "group": "beat-snapped-event-x",
+      "note": "Measure rhythmic frame setup feeding duplicated find_event_x."
+    },
+    {
+      "id": "F365",
+      "category": "extract",
+      "group": "beat-snapped-event-x",
+      "note": "End-measure rhythmic frame setup feeding duplicated find_event_x."
+    },
+    {
+      "id": "F366",
+      "category": "extract",
+      "group": "dynamic-manual-placement",
+      "note": "Start and end linked-dynamic movability predicate repeated."
+    },
+    {
+      "id": "F367",
+      "category": "extract",
+      "group": "dynamic-manual-placement",
+      "note": "Same explicit-placement predicate for dynamics in hairpins and expressions."
+    },
+    {
+      "id": "F368",
+      "category": "extract",
+      "group": "below-staff-note-extent",
+      "note": "compute_hairpin_y and compute_pedal_y share identical note and stem walk."
+    },
+    {
+      "id": "F369",
+      "category": "uncertain",
+      "group": null,
+      "note": "Ottava extent uses per-note stem_half_spaces rule; owner decides whether to share hairpin walk."
+    },
+    {
+      "id": "F370",
+      "category": "extract",
+      "group": "below-staff-note-extent",
+      "note": "Same skyline-bottom fold; only exclusion list differs."
+    },
+    {
+      "id": "F372",
+      "category": "extract",
+      "group": "lyric-measure-range",
+      "note": "First and last measure index min/max computed twice in lyric_extenders."
+    },
+    {
+      "id": "F373",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Wrapper and callee share parameter lists."
+    },
+    {
+      "id": "F455",
+      "category": "extract",
+      "group": "beat-snapped-event-x",
+      "note": "Pedal find_event_x and inline volta copy; hairpin version is tuplet-correct."
+    },
+    {
+      "id": "F456",
+      "category": "extract",
+      "group": "marking-translate",
+      "note": "shift_marking and shift_marking_x are one translate by (dx, dy)."
+    },
+    {
+      "id": "F457",
+      "category": "extract",
+      "group": "horizontal-dodge-search",
+      "note": "Same dodge envelope setup in slur and box variants."
+    },
+    {
+      "id": "F458",
+      "category": "extract",
+      "group": "horizontal-dodge-search",
+      "note": "Identical alternating step search; only the clears predicate differs."
+    },
+    {
+      "id": "F459",
+      "category": "extract",
+      "group": "rehearsal-frame-pinned",
+      "note": "Same rehearsal-mark avoid_collisions lookup repeated."
+    },
+    {
+      "id": "F460",
+      "category": "extract",
+      "group": "cubic-span-extreme",
+      "note": "Same sampled cubic extreme over span loop."
+    },
+    {
+      "id": "F461",
+      "category": "extract",
+      "group": "cubic-span-extreme",
+      "note": "Slur upper and lower edge sampling identical except sign and min/max."
+    },
+    {
+      "id": "F462",
+      "category": "extract",
+      "group": "cubic-span-extreme",
+      "note": "Tie upper and lower edge samplers identical except min/max."
+    },
+    {
+      "id": "F463",
+      "category": "extract",
+      "group": "cubic-span-extreme",
+      "note": "Tie upper and lower cubic sampling bodies identical."
+    },
+    {
+      "id": "F464",
+      "category": "extract",
+      "group": "cubic-span-extreme",
+      "note": "Tie and slur lower edge samplers share cubic evaluation loop."
+    },
+    {
+      "id": "F465",
+      "category": "extract",
+      "group": "tie-command-scan",
+      "note": "Upper and lower tie obstacle scans destructure same tie bezier commands."
+    },
+    {
+      "id": "F466",
+      "category": "extract",
+      "group": "tie-command-scan",
+      "note": "Same span filter on tie commands; only arch-side test differs."
+    },
+    {
+      "id": "F468",
+      "category": "extract",
+      "group": "measure-note-stem-extent",
+      "note": "Expression baseline reimplements substrate lowest_point_in_measure walk."
+    },
+    {
+      "id": "F469",
+      "category": "extract",
+      "group": "measure-note-stem-extent",
+      "note": "below_expression_baseline duplicates lowest_point_in_measure exactly."
+    },
+    {
+      "id": "F470",
+      "category": "extract",
+      "group": "measure-note-stem-extent",
+      "note": "Same down-stem tip fold as lowest_point_in_measure."
+    },
+    {
+      "id": "F471",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Above-expression walk also tracks has_obstacle_above flag; differs from highest_point_in_range."
+    },
+    {
+      "id": "F472",
+      "category": "extract",
+      "group": "start-clef",
+      "note": "Start-of-measure clef finder repeated in render_measure."
+    },
+    {
+      "id": "F473",
+      "category": "extract",
+      "group": "start-clef",
+      "note": "prefix_clef repeats measure_numbers::start_clef lookup."
+    },
+    {
+      "id": "F475",
+      "category": "extract",
+      "group": "stem-tip-y",
+      "note": "stem_tip_y defined identically in two modules."
+    },
+    {
+      "id": "F476",
+      "category": "extract",
+      "group": "tempo-flow-width",
+      "note": "Same tempo width plus rehearsal clearance for one global measure."
+    },
+    {
+      "id": "F477",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Matching parameter lists of caller and wrapper."
+    },
+    {
+      "id": "F478",
+      "category": "extract",
+      "group": "text-run-weight",
+      "note": "Two implementations of run bold resolution with equal semantics."
+    },
+    {
+      "id": "F481",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Sibling module import blocks."
+    },
+    {
+      "id": "F488",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Sibling module import blocks."
+    },
+    {
+      "id": "F493",
+      "category": "extract",
+      "group": "articulation-glyph-emit",
+      "note": "Same articulation glyph emission and far-edge update in two stackers."
+    },
+    {
+      "id": "F495",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Trivial chord top/bottom position folds."
+    },
+    {
+      "id": "F496",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Trivial chord top/bottom position folds."
+    },
+    {
+      "id": "F499",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Shared renderer signature and glyph size prologue."
+    },
+    {
+      "id": "F500",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Shared renderer signature and glyph size prologue."
+    },
+    {
+      "id": "F501",
+      "category": "extract",
+      "group": "ornament-stem-clearance",
+      "note": "Ornament and trill-line share highest note or stem tip clearance rule."
+    },
+    {
+      "id": "F503",
+      "category": "extract",
+      "group": "event-element-id",
+      "note": "Same event base element id construction in fingerings and breath marks."
+    },
+    {
+      "id": "F504",
+      "category": "extract",
+      "group": "barline-thin-thick",
+      "note": "Final and repeat-end draw identical thin plus thick pair."
+    },
+    {
+      "id": "F506",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Similar long parameter lists."
+    },
+    {
+      "id": "F507",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Same nested note iteration with different bodies."
+    },
+    {
+      "id": "F518",
+      "category": "extract",
+      "group": "key-signature-cancellation",
+      "note": "Key change and cancellation count rule duplicated."
+    },
+    {
+      "id": "F519",
+      "category": "extract",
+      "group": "notehead-extents",
+      "note": "Same notehead box enumeration in two places of render_measure."
+    },
+    {
+      "id": "F520",
+      "category": "extract",
+      "group": "notehead-extents",
+      "note": "Identical per-notehead x/y extent computation; output shape differs."
+    },
+    {
+      "id": "F521",
+      "category": "extract",
+      "group": "grace-note-emit",
+      "note": "Pre and post grace emission plus tagging identical."
+    },
+    {
+      "id": "F525",
+      "category": "extract",
+      "group": "skyline-breakpoints",
+      "note": "Merged breakpoint collection repeated in merge and distance."
+    },
+    {
+      "id": "F526",
+      "category": "extract",
+      "group": "skyline-breakpoints",
+      "note": "Same interval midpoint iteration over merged breakpoints."
+    },
+    {
+      "id": "F527",
+      "category": "extract",
+      "group": "slur-segment-obstacles",
+      "note": "Same obstacle plus tie-tip collection in two broken-segment paths."
+    },
+    {
+      "id": "F528",
+      "category": "extract",
+      "group": "slur-geometry-registration",
+      "note": "SlurGeometry push duplicated for whole and broken slurs."
+    },
+    {
+      "id": "F529",
+      "category": "extract",
+      "group": "slur-geometry-registration",
+      "note": "Slur band sampling and push duplicated."
+    },
+    {
+      "id": "F531",
+      "category": "extract",
+      "group": "slur-obstacle-intrusion",
+      "note": "Obstacle intrusion computation repeated in both apex passes."
+    },
+    {
+      "id": "F534",
+      "category": "extract",
+      "group": "note-shows-accidental",
+      "note": "Same shows-accidental predicate twice in participation."
+    },
+    {
+      "id": "F535",
+      "category": "extract",
+      "group": "slur-endpoints-pinned",
+      "note": "preserve_endpoint_positions equals direction flag or endpoints_pinned."
+    },
+    {
+      "id": "F536",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Shared function signatures."
+    },
+    {
+      "id": "F543",
+      "category": "extract",
+      "group": "tie-curve-params",
+      "note": "Tie FilledBezierParams build and emit repeated."
+    },
+    {
+      "id": "F544",
+      "category": "extract",
+      "group": "tie-curve-params",
+      "note": "Tie params and emit repeated; height_inf source differs."
+    },
+    {
+      "id": "F545",
+      "category": "extract",
+      "group": "tie-curve-params",
+      "note": "Cross-jump tie builds same config-derived params."
+    },
+    {
+      "id": "F546",
+      "category": "extract",
+      "group": "tie-direction-override",
+      "note": "Same tie side override to curve_dir resolution."
+    },
+    {
+      "id": "F547",
+      "category": "extract",
+      "group": "time-sig-digit-run",
+      "note": "Additive row repeats single digit-run emission per group."
+    },
+    {
+      "id": "F548",
+      "category": "extract",
+      "group": "time-sig-numerator-groups",
+      "note": "Same numerator group selection in two layouts."
+    },
+    {
+      "id": "F549",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Ottava above vs below branches mirror each other with different stem side."
+    },
+    {
+      "id": "F550",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Ottava above vs below mirror loops; merging needs direction parameter."
+    },
+    {
+      "id": "F1",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Lock-and-iterate strips loop with different bodies."
+    },
+    {
+      "id": "F2",
+      "category": "extract",
+      "group": "playback-seek-all",
+      "note": "start and seek share identical seek-all-slots loop."
+    },
+    {
+      "id": "F3",
+      "category": "extract",
+      "group": "playback-host-request",
+      "note": "Running-host sender lookup and request roundtrip repeated."
+    },
+    {
+      "id": "F4",
+      "category": "extract",
+      "group": "playback-host-request",
+      "note": "Running-host sender lookup and request roundtrip repeated."
+    },
+    {
+      "id": "F5",
+      "category": "extract",
+      "group": "playback-host-request",
+      "note": "Running-host sender lookup and request roundtrip repeated."
+    },
+    {
+      "id": "F6",
+      "category": "extract",
+      "group": "playback-host-request",
+      "note": "Running-host sender lookup and request roundtrip repeated."
+    },
+    {
+      "id": "F7",
+      "category": "extract",
+      "group": "playback-host-request",
+      "note": "Running-host sender lookup and request roundtrip repeated."
+    },
+    {
+      "id": "F8",
+      "category": "extract",
+      "group": "playback-host-request",
+      "note": "Running-host sender lookup and request roundtrip repeated."
+    },
+    {
+      "id": "F9",
+      "category": "extract",
+      "group": "playback-host-request",
+      "note": "Running-host sender lookup and request roundtrip repeated."
+    },
+    {
+      "id": "F12",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Win32 message pump in app vs standalone diagnostic tool crate."
+    },
+    {
+      "id": "F14",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Text vs binary optional read; trivial NotFound mapping."
+    },
+    {
+      "id": "F238",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Embedded generated serde source templates."
+    },
+    {
+      "id": "F239",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Codegen template tail and write boilerplate."
+    },
+    {
+      "id": "F552",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Note struct literal; test could use Default."
+    },
+    {
+      "id": "F553",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Serde id/class/extensions field boilerplate."
+    },
+    {
+      "id": "F554",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Serde struct field boilerplate."
+    },
+    {
+      "id": "F555",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Serde struct field boilerplate."
+    },
+    {
+      "id": "F556",
+      "category": "extract",
+      "group": "pitch-step-index",
+      "note": "Step letter to index match duplicated in Pitch."
+    },
+    {
+      "id": "F566",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Match arms over distinct generated raw variant types."
+    },
+    {
+      "id": "F567",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Match arms over distinct generated raw variant types."
+    },
+    {
+      "id": "F568",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Match arms over distinct generated raw variant types."
+    },
+    {
+      "id": "F569",
+      "category": "extract",
+      "group": "sequence-content-promotion",
+      "note": "Same content JSON array promotion in tuplet and sequence."
+    },
+    {
+      "id": "F570",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Field mapping into distinct SlideIn and SlideOut types."
+    },
+    {
+      "id": "F572",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Rest Event literal; test fixture boilerplate."
+    },
+    {
+      "id": "F573",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Rest Event literal; test fixture boilerplate."
+    },
+    {
+      "id": "F576",
+      "category": "extract",
+      "group": "binary-id-encoding",
+      "note": "Element id codepoint wire encoding repeated."
+    },
+    {
+      "id": "F577",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Wire encoding arms for distinct commands, intentionally same layout."
+    },
+    {
+      "id": "F578",
+      "category": "extract",
+      "group": "glyph-bbox",
+      "note": "Glyph bbox is stretched bbox with scale_x 1."
+    },
+    {
+      "id": "F579",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "SVG format strings for different shapes."
+    },
+    {
+      "id": "F584",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Validator prologue boilerplate."
+    },
+    {
+      "id": "F585",
+      "category": "extract",
+      "group": "raw-score-semantic-errors",
+      "note": "Semantic validator list duplicated; must change together."
+    },
+    {
+      "id": "F605",
+      "category": "extract",
+      "group": "wasm-parse-and-serialize",
+      "note": "Parse plus reconcile with same error text repeated."
+    },
+    {
+      "id": "F606",
+      "category": "extract",
+      "group": "wasm-parse-and-serialize",
+      "note": "Parse, reconcile, config, serialize repeated across exports."
+    },
+    {
+      "id": "F607",
+      "category": "extract",
+      "group": "wasm-parse-and-serialize",
+      "note": "Parse, reconcile, config, serialize repeated across exports."
+    },
+    {
+      "id": "F608",
+      "category": "extract",
+      "group": "wasm-parse-and-serialize",
+      "note": "Parse plus reconcile plus config repeated."
+    },
+    {
+      "id": "F609",
+      "category": "extract",
+      "group": "wasm-parse-and-serialize",
+      "note": "JSON and binary variants share parse and layout prologue."
+    },
+    {
+      "id": "F610",
+      "category": "extract",
+      "group": "wasm-parse-and-serialize",
+      "note": "Parse, reconcile, config repeated across binary exports."
+    },
+    {
+      "id": "F611",
+      "category": "extract",
+      "group": "wasm-parse-and-serialize",
+      "note": "Parse, reconcile, config repeated across binary exports."
+    },
+    {
+      "id": "F612",
+      "category": "extract",
+      "group": "wasm-parse-and-serialize",
+      "note": "Full-score dispatch repeated in JSON and binary exports."
+    },
+    {
+      "id": "F613",
+      "category": "extract",
+      "group": "wasm-parse-and-serialize",
+      "note": "MNX score layout repeated in JSON and binary exports."
+    },
+    {
+      "id": "F614",
+      "category": "extract",
+      "group": "wasm-cached-layout-dispatch",
+      "note": "Cached layout dispatch (mnx scores / single part / full) repeated."
+    },
+    {
+      "id": "F615",
+      "category": "extract",
+      "group": "wasm-parse-and-serialize",
+      "note": "record_page_fit plus JSON serialization tail repeated."
+    }
+  ],
+  "groups": [
+    {
+      "group": "curve-chord-frame",
+      "title": "Shared curve chord frame",
+      "helper": "ChordFrame::new(x1,y1,x2,y2,curve_dir) -> {chord_len,ux,uy,px,py}",
+      "home": "engine/viritura-engine/src/layout/curves.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/curves.rs:46",
+        "engine/viritura-engine/src/layout/curves.rs:116",
+        "engine/viritura-engine/src/layout/grace.rs:160",
+        "engine/viritura-engine/src/layout/slurs/render.rs:1079"
+      ],
+      "preserve": "Keep 0.01 min chord length; filled_bezier_band must stay identical to compute_filled_bezier midline.",
+      "risk": "low",
+      "tests": "Rust layout tests for ties, slurs, grace (layout/tests).",
+      "findings": ["F344", "F362"]
+    },
+    {
+      "group": "measure-id-index",
+      "title": "Measure id to layout index map",
+      "helper": "measure_index_by_id(measure_layouts) -> HashMap<String,usize>",
+      "home": "engine/viritura-engine/src/layout/measure_lookup.rs (or existing measure layout module)",
+      "sites": ["engine/viritura-engine/src/layout/hairpins.rs:59", "engine/viritura-engine/src/layout/pedals.rs:31"],
+      "preserve": "Last-wins insertion for duplicate ids.",
+      "risk": "low",
+      "tests": "hairpin and pedal layout tests.",
+      "findings": ["F363"]
+    },
+    {
+      "group": "beat-snapped-event-x",
+      "title": "Beat to event x snapping",
+      "helper": "event_x_at_beat(ml, beat, voice_index: Option<usize>) computing origin, width, total beats internally",
+      "home": "engine/viritura-engine/src/layout/beat_position.rs (concept module)",
+      "sites": [
+        "engine/viritura-engine/src/layout/hairpins.rs:659",
+        "engine/viritura-engine/src/layout/pedals.rs:236",
+        "engine/viritura-engine/src/layout/volta.rs:663",
+        "engine/viritura-engine/src/layout/hairpins.rs:81",
+        "engine/viritura-engine/src/layout/pedals.rs:44"
+      ],
+      "preserve": "Hairpin uses tuplet-correct beat_position and voice filter; pedals/volta sum nominal durations (likely tuplet bug). Adopting beat_position changes pedal/volta output in tuplets.",
+      "risk": "med",
+      "tests": "hairpin, pedal, ottava/volta tests; add tuplet case.",
+      "findings": ["F364", "F365", "F455"]
+    },
+    {
+      "group": "dynamic-manual-placement",
+      "title": "Dynamic manual placement predicate",
+      "helper": "DynamicGroup::has_manual_position() (offset nonzero or avoid_collisions false) and has_explicit_placement() adding Above/Below",
+      "home": "engine/viritura-engine/src/model (DynamicGroup impl)",
+      "sites": [
+        "engine/viritura-engine/src/layout/hairpins.rs:184",
+        "engine/viritura-engine/src/layout/hairpins.rs:239",
+        "engine/viritura-engine/src/layout/hairpins.rs:369",
+        "engine/viritura-engine/src/layout/render_annotations/expressions.rs:247"
+      ],
+      "preserve": "Movable = !has_manual_position; explicit also counts Above/Below placement.",
+      "risk": "low",
+      "tests": "dynamics and hairpin layout tests.",
+      "findings": ["F366", "F367"]
+    },
+    {
+      "group": "below-staff-note-extent",
+      "title": "Below-staff note and stem extent for spanners",
+      "helper": "lowest_note_or_stem_in_span(measure_layouts, mi range, x range, staff_y, sp, stem_length, floor)",
+      "home": "engine/viritura-engine/src/layout/spanner_clearance.rs (concept module)",
+      "sites": [
+        "engine/viritura-engine/src/layout/hairpins.rs:697",
+        "engine/viritura-engine/src/layout/pedals.rs:268",
+        "engine/viritura-engine/src/layout/hairpins.rs:756",
+        "engine/viritura-engine/src/layout/pedals.rs:322"
+      ],
+      "preserve": "Exclusion lists differ (hairpin vs pedal); clearance and min distance differ; keep raw stem_length (no middle-line clamp).",
+      "risk": "low",
+      "tests": "hairpin and pedal placement tests.",
+      "findings": ["F368", "F370"]
+    },
+    {
+      "group": "lyric-measure-range",
+      "title": "Lyric extender measure index range",
+      "helper": "measure_index_span(measure_layouts) -> (first,last)",
+      "home": "engine/viritura-engine/src/layout/lyric_extenders.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/lyric_extenders.rs:424",
+        "engine/viritura-engine/src/layout/lyric_extenders.rs:570"
+      ],
+      "preserve": "Default first 0, last defaults to first.",
+      "risk": "low",
+      "tests": "lyric extender tests.",
+      "findings": ["F372"]
+    },
+    {
+      "group": "marking-translate",
+      "title": "Translate marking commands",
+      "helper": "translate_marking(dl, start, eid, dx, dy) replacing shift_marking and shift_marking_x",
+      "home": "engine/viritura-engine/src/layout/render_annotations.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_annotations.rs:146",
+        "engine/viritura-engine/src/layout/render_annotations.rs:493"
+      ],
+      "preserve": "shift_marking subtracts dy (upward positive); authored bounds translated with (0,-dy) vs (dx,0); zero early return; sync_marking_geometry after.",
+      "risk": "low",
+      "tests": "annotation collision tests.",
+      "findings": ["F456"]
+    },
+    {
+      "group": "horizontal-dodge-search",
+      "title": "Minimal horizontal dodge search",
+      "helper": "nearest_clearing_shift(dx_lo, dx_hi, sp, clears: impl Fn(f64)->bool) -> Option<f64>",
+      "home": "engine/viritura-engine/src/layout/render_annotations.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_annotations.rs:418",
+        "engine/viritura-engine/src/layout/render_annotations.rs:477"
+      ],
+      "preserve": "Box variant first checks clears(0.0) and filters blockers; keep 0.25 sp step, negative-first order, 1e-6 epsilons.",
+      "risk": "low",
+      "tests": "annotation dodge tests.",
+      "findings": ["F457", "F458"]
+    },
+    {
+      "group": "rehearsal-frame-pinned",
+      "title": "Rehearsal frame pinned check",
+      "helper": "rehearsal_frame_is_pinned(measure_layouts, frame) -> bool",
+      "home": "engine/viritura-engine/src/layout/render_annotations.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_annotations.rs:600",
+        "engine/viritura-engine/src/layout/render_annotations.rs:984"
+      ],
+      "preserve": "avoid_collisions == Some(false) only.",
+      "risk": "low",
+      "tests": "rehearsal mark tests.",
+      "findings": ["F459"]
+    },
+    {
+      "group": "cubic-span-extreme",
+      "title": "Sampled cubic edge over span",
+      "helper": "cubic_extreme_over_span(p0,c1,c2,p3,x_lo,x_hi,y_offset,Extreme::Top|Bottom) -> Option<f64>",
+      "home": "engine/viritura-engine/src/layout/render_annotations/curve_clearance.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_annotations/curve_clearance.rs:18",
+        "engine/viritura-engine/src/layout/render_annotations/curve_clearance.rs:48",
+        "engine/viritura-engine/src/layout/render_annotations/curve_clearance.rs:78",
+        "engine/viritura-engine/src/layout/render_annotations/curve_clearance.rs:218"
+      ],
+      "preserve": "64 samples inclusive; slur variants offset by +/- thickness/2, tie variants none.",
+      "risk": "low",
+      "tests": "curve clearance and annotation tests.",
+      "findings": ["F460", "F461", "F462", "F463", "F464"]
+    },
+    {
+      "group": "tie-command-scan",
+      "title": "Tie bezier command scan",
+      "helper": "tie_beziers_in_span(dl, cmd_start, x_lo, x_hi) iterator of (p0,c1,c2,p3)",
+      "home": "engine/viritura-engine/src/layout/render_annotations/curve_clearance.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_annotations/curve_clearance.rs:120",
+        "engine/viritura-engine/src/layout/render_annotations/curve_clearance.rs:173"
+      ],
+      "preserve": "Arch-side filter (ocy1 < y1 vs > y1) stays at call site.",
+      "risk": "low",
+      "tests": "curve clearance tests.",
+      "findings": ["F465", "F466"]
+    },
+    {
+      "group": "measure-note-stem-extent",
+      "title": "Reuse lowest_point_in_measure",
+      "helper": "Call substrate_obstacles::lowest_point_in_measure from below_expression_baseline",
+      "home": "engine/viritura-engine/src/layout/render_annotations/substrate_obstacles.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_annotations/expressions.rs:54",
+        "engine/viritura-engine/src/layout/render_annotations/substrate_obstacles.rs:305"
+      ],
+      "preserve": "Identical behavior; pass config.stem_length.",
+      "risk": "low",
+      "tests": "text expression tests.",
+      "findings": ["F468", "F469", "F470"]
+    },
+    {
+      "group": "start-clef",
+      "title": "Start-of-measure clef lookup",
+      "helper": "ResolvedPart/ResolvedMeasure::start_clef() returning positioned clef",
+      "home": "engine/viritura-engine/src/layout/resolve (resolved measure impl)",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_annotations/measure_numbers.rs:146",
+        "engine/viritura-engine/src/layout/render_measure.rs:153",
+        "engine/viritura-engine/src/layout/render_signatures.rs:392"
+      ],
+      "preserve": "render_measure needs the positioned clef, others the Clef; prefix_clef keeps MMR first-clef branch.",
+      "risk": "low",
+      "tests": "clef and measure number tests.",
+      "findings": ["F472", "F473"]
+    },
+    {
+      "group": "stem-tip-y",
+      "title": "Single stem tip rule",
+      "helper": "stem_tip_y (middle-line clamp) defined once",
+      "home": "engine/viritura-engine/src/layout/render_events.rs (pub(crate)) or a stem module",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_annotations/substrate_obstacles.rs:11",
+        "engine/viritura-engine/src/layout/render_events.rs:29"
+      ],
+      "preserve": "None, bodies identical.",
+      "risk": "low",
+      "tests": "stem and annotation tests.",
+      "findings": ["F475"]
+    },
+    {
+      "group": "tempo-flow-width",
+      "title": "Tempo flow width",
+      "helper": "tempo_flow_width(global_measure, config, sp) -> f64",
+      "home": "engine/viritura-engine/src/layout/render_annotations/tempo.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_annotations/tempo.rs:168",
+        "engine/viritura-engine/src/layout/render_annotations/tempo.rs:340"
+      ],
+      "preserve": "Zero when no tempo width; rehearsal clearance added otherwise.",
+      "risk": "low",
+      "tests": "tempo spacing tests.",
+      "findings": ["F476"]
+    },
+    {
+      "group": "text-run-weight",
+      "title": "Text run bold resolution",
+      "helper": "run_is_bold(style, default_bold) -> bool",
+      "home": "engine/viritura-engine/src/layout/render_annotations/text_content.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_annotations/text_content.rs:139",
+        "engine/viritura-engine/src/layout/render_annotations/text_content.rs:243"
+      ],
+      "preserve": "Bold true, Normal false, numeric >= 600 bold; default when no weight.",
+      "risk": "low",
+      "tests": "text content tests.",
+      "findings": ["F478"]
+    },
+    {
+      "group": "articulation-glyph-emit",
+      "title": "Articulation glyph emission",
+      "helper": "push_articulation_glyph(dl, x_center, y, codepoint, size, ids, ...) plus far-edge update",
+      "home": "engine/viritura-engine/src/layout/render_articulations/articulations.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_articulations/articulations.rs:407",
+        "engine/viritura-engine/src/layout/render_articulations/articulations.rs:519"
+      ],
+      "preserve": "Positioning (snap, staccatissimo) stays at call sites.",
+      "risk": "low",
+      "tests": "articulation tests.",
+      "findings": ["F493"]
+    },
+    {
+      "group": "ornament-stem-clearance",
+      "title": "Ornament note/stem clearance",
+      "helper": "ornament_clearance_y(el, staff_y, sp, config) -> Option<f64>",
+      "home": "engine/viritura-engine/src/layout/render_articulations/fermatas_trills_ornaments.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_articulations/fermatas_trills_ornaments.rs:507",
+        "engine/viritura-engine/src/layout/trill_lines.rs:51"
+      ],
+      "preserve": "Trill line applies default_y.min; ornaments use default when no notes. Verify ornament path min behavior.",
+      "risk": "low",
+      "tests": "ornament and trill line tests.",
+      "findings": ["F501"]
+    },
+    {
+      "group": "event-element-id",
+      "title": "Event base element id",
+      "helper": "event_base_id(ml, vl, event_index, event) -> String",
+      "home": "engine/viritura-engine/src/layout/element_id.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_articulations/fingerings.rs:71",
+        "engine/viritura-engine/src/layout/render_articulations/tremolo_breath.rs:179"
+      ],
+      "preserve": "Fallback id format e{index}; part and seq overrides.",
+      "risk": "low",
+      "tests": "element id tests.",
+      "findings": ["F503"]
+    },
+    {
+      "group": "barline-thin-thick",
+      "title": "Thin-thick barline pair",
+      "helper": "draw_thin_thick(dl, x, y_top, y_bottom, thin, thick, sep)",
+      "home": "engine/viritura-engine/src/layout/render_barlines.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_barlines.rs:514",
+        "engine/viritura-engine/src/layout/render_barlines.rs:568"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "barline tests.",
+      "findings": ["F504"]
+    },
+    {
+      "group": "key-signature-cancellation",
+      "title": "Key change cancellation count",
+      "helper": "key_cancellation(rm) -> (is_change, cancel_count)",
+      "home": "engine/viritura-engine/src/layout/render_signatures.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_measure.rs:284",
+        "engine/viritura-engine/src/layout/render_signatures.rs:316"
+      ],
+      "preserve": "Restatement source overrides prev_key.",
+      "risk": "low",
+      "tests": "key signature tests.",
+      "findings": ["F518"]
+    },
+    {
+      "group": "notehead-extents",
+      "title": "Measure notehead extents",
+      "helper": "iterator notehead_extents(ml, staff_y, offsets, sp, config) yielding (voice, event, staff, cy, xl, xr)",
+      "home": "engine/viritura-engine/src/layout/render_measure.rs (or notehead_extents.rs)",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_measure.rs:391",
+        "engine/viritura-engine/src/layout/render_measure.rs:575"
+      ],
+      "preserve": "Different staff offset tables passed; shared noteheads skipped; consumers map to different outputs.",
+      "risk": "low",
+      "tests": "accidental and cross-staff tests.",
+      "findings": ["F519", "F520"]
+    },
+    {
+      "group": "grace-note-emit",
+      "title": "Tagged grace emission",
+      "helper": "render_tagged_grace(dl, gn, gi, ids, ...)",
+      "home": "engine/viritura-engine/src/layout/render_measure.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_measure.rs:642",
+        "engine/viritura-engine/src/layout/render_measure.rs:855"
+      ],
+      "preserve": "Before vs after main filter stays at call site.",
+      "risk": "low",
+      "tests": "grace note tests.",
+      "findings": ["F521"]
+    },
+    {
+      "group": "skyline-breakpoints",
+      "title": "Merged skyline intervals",
+      "helper": "merged_intervals(a, b) -> iterator of (x0,x1,mid)",
+      "home": "engine/viritura-engine/src/layout/skyline.rs",
+      "sites": ["engine/viritura-engine/src/layout/skyline.rs:76", "engine/viritura-engine/src/layout/skyline.rs:191"],
+      "preserve": "1e-10 dedup and zero-width skip.",
+      "risk": "low",
+      "tests": "skyline unit tests.",
+      "findings": ["F525", "F526"]
+    },
+    {
+      "group": "slur-segment-obstacles",
+      "title": "Broken segment obstacles",
+      "helper": "segment_obstacles(dl, events, piece, x1, x2, sp, config) -> (obstacles, start_tips, end_tips)",
+      "home": "engine/viritura-engine/src/layout/slurs/broken_segments.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/slurs/broken_segments.rs:105",
+        "engine/viritura-engine/src/layout/slurs/broken_segments.rs:274"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "broken slur tests.",
+      "findings": ["F527"]
+    },
+    {
+      "group": "slur-geometry-registration",
+      "title": "Register slur geometry and band",
+      "helper": "register_slur_shape(dl, eid, endpoints, spine, thickness, curve_dir, sp, system, staff)",
+      "home": "engine/viritura-engine/src/layout/slurs/render.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/slurs/broken_segments.rs:347",
+        "engine/viritura-engine/src/layout/slurs/render.rs:1014"
+      ],
+      "preserve": "Broken segments pass system/staff indices, whole slurs pass None.",
+      "risk": "low",
+      "tests": "slur tests.",
+      "findings": ["F528", "F529"]
+    },
+    {
+      "group": "slur-obstacle-intrusion",
+      "title": "Slur obstacle intrusion",
+      "helper": "obstacle_intrusion(obs, chord_y, curve_above, clearances) -> f64",
+      "home": "engine/viritura-engine/src/layout/slurs/collision_apex.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/slurs/collision_apex.rs:122",
+        "engine/viritura-engine/src/layout/slurs/collision_apex.rs:203"
+      ],
+      "preserve": "Bezier factor differs per pass and stays at call sites.",
+      "risk": "low",
+      "tests": "slur collision tests.",
+      "findings": ["F531"]
+    },
+    {
+      "group": "note-shows-accidental",
+      "title": "Note shows accidental",
+      "helper": "note_shows_accidental(note) -> bool",
+      "home": "engine/viritura-engine/src/layout/slurs/participation.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/slurs/participation.rs:339",
+        "engine/viritura-engine/src/layout/slurs/participation.rs:483"
+      ],
+      "preserve": "show flag or nonzero alter.",
+      "risk": "low",
+      "tests": "slur participation tests.",
+      "findings": ["F534"]
+    },
+    {
+      "group": "slur-endpoints-pinned",
+      "title": "Slur endpoints pinned",
+      "helper": "Compute endpoints_pinned first; preserve = direction flag || endpoints_pinned",
+      "home": "engine/viritura-engine/src/layout/slurs/render.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/slurs/render.rs:803",
+        "engine/viritura-engine/src/layout/slurs/render.rs:816"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "slur tests.",
+      "findings": ["F535"]
+    },
+    {
+      "group": "tie-curve-params",
+      "title": "Tie bezier params and emit",
+      "helper": "tie_bezier_params(x1,y1,x2,y2,curve_dir,height_inf,config,sp) and emit_tie_curve(dl, params, eid)",
+      "home": "engine/viritura-engine/src/layout/ties.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/ties.rs:385",
+        "engine/viritura-engine/src/layout/ties.rs:478",
+        "engine/viritura-engine/src/layout/ties.rs:821",
+        "engine/viritura-engine/src/layout/ties/cross_jump.rs:95"
+      ],
+      "preserve": "height_inf from clearance vs config.tie_height_inf.",
+      "risk": "low",
+      "tests": "tie tests.",
+      "findings": ["F543", "F544", "F545"]
+    },
+    {
+      "group": "tie-direction-override",
+      "title": "Tie side override",
+      "helper": "resolve_tie_curve_dir(side_override, src) -> f64",
+      "home": "engine/viritura-engine/src/layout/ties.rs",
+      "sites": ["engine/viritura-engine/src/layout/ties.rs:771", "engine/viritura-engine/src/layout/ties.rs:882"],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "tie direction tests.",
+      "findings": ["F546"]
+    },
+    {
+      "group": "time-sig-digit-run",
+      "title": "Time signature digit run",
+      "helper": "push_digit_run(out, digits, text, x, y, size, sp) -> next x",
+      "home": "engine/viritura-engine/src/layout/time_signatures.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/time_signatures.rs:165",
+        "engine/viritura-engine/src/layout/time_signatures.rs:214"
+      ],
+      "preserve": "Non-digit chars skipped.",
+      "risk": "low",
+      "tests": "time signature tests.",
+      "findings": ["F547"]
+    },
+    {
+      "group": "time-sig-numerator-groups",
+      "title": "Numerator group selection",
+      "helper": "numerator_groups(ts, groups, mode) -> Vec<u32>",
+      "home": "engine/viritura-engine/src/layout/time_signatures.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/time_signatures.rs:447",
+        "engine/viritura-engine/src/layout/time_signatures.rs:534"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "time signature tests.",
+      "findings": ["F548"]
+    },
+    {
+      "group": "playback-seek-all",
+      "title": "Seek all slots",
+      "helper": "seek_all_slots(&mut self, seconds) used by start and seek",
+      "home": "apps/desktop/src-tauri/src/playback_host/engine.rs",
+      "sites": [
+        "apps/desktop/src-tauri/src/playback_host/engine.rs:719",
+        "apps/desktop/src-tauri/src/playback_host/engine.rs:788"
+      ],
+      "preserve": "start also calls set_playing(true) per strip.",
+      "risk": "low",
+      "tests": "desktop playback host tests if any; cargo check desktop.",
+      "findings": ["F2"]
+    },
+    {
+      "group": "playback-host-request",
+      "title": "Request to running playback host",
+      "helper": "request_if_running(host, |reply| HostCommand) -> Result<(), String>",
+      "home": "apps/desktop/src-tauri/src/playback_host/mod.rs",
+      "sites": [
+        "apps/desktop/src-tauri/src/playback_host/mod.rs:189",
+        "apps/desktop/src-tauri/src/playback_host/mod.rs:252",
+        "apps/desktop/src-tauri/src/playback_host/mod.rs:304",
+        "apps/desktop/src-tauri/src/playback_host/mod.rs:342",
+        "apps/desktop/src-tauri/src/playback_host/mod.rs:363",
+        "apps/desktop/src-tauri/src/playback_host/mod.rs:385",
+        "apps/desktop/src-tauri/src/playback_host/mod.rs:414",
+        "apps/desktop/src-tauri/src/playback_host/mod.rs:477"
+      ],
+      "preserve": "release_if_running skips host.operation() gate; preview validates before send.",
+      "risk": "low",
+      "tests": "pnpm build:desktop / cargo check.",
+      "findings": ["F3", "F4", "F5", "F6", "F7", "F8", "F9"]
+    },
+    {
+      "group": "pitch-step-index",
+      "title": "Pitch step index",
+      "helper": "Pitch::step_index() -> i32",
+      "home": "engine/viritura-engine/src/model/pitch.rs",
+      "sites": ["engine/viritura-engine/src/model/pitch.rs:18", "engine/viritura-engine/src/model/pitch.rs:57"],
+      "preserve": "Unknown step maps to 0.",
+      "risk": "low",
+      "tests": "pitch unit tests.",
+      "findings": ["F556"]
+    },
+    {
+      "group": "sequence-content-promotion",
+      "title": "Sequence content promotion",
+      "helper": "promote_sequence_content(content_json) -> Result<Vec<_>,_>",
+      "home": "engine/viritura-engine/src/promote/event.rs",
+      "sites": ["engine/viritura-engine/src/promote/event.rs:233", "engine/viritura-engine/src/promote/event.rs:353"],
+      "preserve": "Non-array content becomes empty.",
+      "risk": "low",
+      "tests": "promote and parse tests.",
+      "findings": ["F569"]
+    },
+    {
+      "group": "binary-id-encoding",
+      "title": "Binary element id encoding",
+      "helper": "push_element_id(buf, id)",
+      "home": "engine/viritura-engine/src/render/binary.rs",
+      "sites": ["engine/viritura-engine/src/render/binary.rs:222", "engine/viritura-engine/src/render/binary.rs:235"],
+      "preserve": "Length then codepoints as f32; must match TS decoder.",
+      "risk": "low",
+      "tests": "binary roundtrip tests; renderer decoder.",
+      "findings": ["F576"]
+    },
+    {
+      "group": "glyph-bbox",
+      "title": "Glyph bounding box",
+      "helper": "glyph_bbox_scaled(x, y, codepoint, size, scale_x) -> Option<BoundingBox>",
+      "home": "engine/viritura-engine/src/render/command.rs",
+      "sites": ["engine/viritura-engine/src/render/command.rs:314", "engine/viritura-engine/src/render/command.rs:328"],
+      "preserve": "Plain glyph uses scale_x 1.0; empty bbox returns None.",
+      "risk": "low",
+      "tests": "render command bbox tests.",
+      "findings": ["F578"]
+    },
+    {
+      "group": "raw-score-semantic-errors",
+      "title": "Raw score error collection",
+      "helper": "collect_raw_score_errors(value) -> Vec<_>",
+      "home": "engine/viritura-engine/src/validator.rs",
+      "sites": ["engine/viritura-engine/src/validator.rs:474", "engine/viritura-engine/src/validator.rs:521"],
+      "preserve": "Schema errors first, then semantic validators in order.",
+      "risk": "low",
+      "tests": "validator tests.",
+      "findings": ["F585"]
+    },
+    {
+      "group": "wasm-parse-and-serialize",
+      "title": "WASM score parse and display list serialize",
+      "helper": "parse_reconciled_score(mnx_json) and display_list_json(&dl) (plus display_list_binary)",
+      "home": "engine/viritura-wasm/src/lib.rs",
+      "sites": [
+        "engine/viritura-wasm/src/lib.rs:1063",
+        "engine/viritura-wasm/src/lib.rs:1085",
+        "engine/viritura-wasm/src/lib.rs:1148",
+        "engine/viritura-wasm/src/lib.rs:1173",
+        "engine/viritura-wasm/src/lib.rs:1195",
+        "engine/viritura-wasm/src/lib.rs:1220",
+        "engine/viritura-wasm/src/lib.rs:1602",
+        "engine/viritura-wasm/src/lib.rs:1906"
+      ],
+      "preserve": "Exact error strings; cached variants retain score after layout; part bounds check in cached path.",
+      "risk": "low",
+      "tests": "wasm build and editor smoke; wasm tests.",
+      "findings": ["F605", "F606", "F607", "F608", "F609", "F610", "F611", "F612", "F613", "F615"]
+    },
+    {
+      "group": "wasm-cached-layout-dispatch",
+      "title": "WASM cached layout dispatch",
+      "helper": "layout_retained_score(score, config, score_index, cache)",
+      "home": "engine/viritura-wasm/src/lib.rs",
+      "sites": ["engine/viritura-wasm/src/lib.rs:1491", "engine/viritura-wasm/src/lib.rs:1771"],
+      "preserve": "Uncached full-score export lacks single-part branch; keep that difference explicit.",
+      "risk": "low",
+      "tests": "wasm build; incremental layout tests.",
+      "findings": ["F614"]
+    }
+  ]
+}

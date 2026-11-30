@@ -1,0 +1,1545 @@
+{
+  "findings": [
+    {
+      "id": "F240",
+      "category": "extract",
+      "group": "page-aware-horizontal-margins",
+      "note": "page_margin vs margin selection repeated across layout entry points."
+    },
+    {
+      "id": "F241",
+      "category": "extract",
+      "group": "page-aware-horizontal-margins",
+      "note": "page_margin vs margin selection repeated across layout entry points."
+    },
+    {
+      "id": "F242",
+      "category": "extract",
+      "group": "beam-command-tagging",
+      "note": "Same tag_command plus push_shape_cmd loop over DrawPolygon after beam rendering."
+    },
+    {
+      "id": "F243",
+      "category": "extract",
+      "group": "beam-command-tagging",
+      "note": "Same tag_command plus push_shape_cmd loop over DrawPolygon after beam rendering."
+    },
+    {
+      "id": "F245",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F246",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Event collection loop; consumers differ."
+    },
+    {
+      "id": "F247",
+      "category": "extract",
+      "group": "beam-stem-redraw",
+      "note": "Stem anchors and stem-to-beam drawing duplicated between normal and cross-barline beams."
+    },
+    {
+      "id": "F248",
+      "category": "extract",
+      "group": "beam-stem-redraw",
+      "note": "Stem anchors and stem-to-beam drawing duplicated between normal and cross-barline beams."
+    },
+    {
+      "id": "F249",
+      "category": "extract",
+      "group": "note-position-extent",
+      "note": "Repeated min/max fold over note_positions; one span method on layout types."
+    },
+    {
+      "id": "F250",
+      "category": "extract",
+      "group": "note-position-extent",
+      "note": "Repeated min/max fold over note_positions; one span method on layout types."
+    },
+    {
+      "id": "F251",
+      "category": "extract",
+      "group": "note-position-extent",
+      "note": "Repeated min/max fold over note_positions; one span method on layout types."
+    },
+    {
+      "id": "F252",
+      "category": "extract",
+      "group": "note-position-extent",
+      "note": "Repeated min/max fold over note_positions; one span method on layout types."
+    },
+    {
+      "id": "F253",
+      "category": "extract",
+      "group": "note-position-extent",
+      "note": "Repeated min/max fold over note_positions; one span method on layout types."
+    },
+    {
+      "id": "F254",
+      "category": "extract",
+      "group": "beam-segment-drawing",
+      "note": "Full/Hook BeamSegment polygon math duplicated for normal and grace cross-barline beams."
+    },
+    {
+      "id": "F255",
+      "category": "extract",
+      "group": "beam-segment-drawing",
+      "note": "Full/Hook BeamSegment polygon math duplicated for normal and grace cross-barline beams."
+    },
+    {
+      "id": "F256",
+      "category": "extract",
+      "group": "beam-segment-drawing",
+      "note": "Full/Hook BeamSegment polygon math duplicated for normal and grace cross-barline beams."
+    },
+    {
+      "id": "F257",
+      "category": "extract",
+      "group": "beam-command-tagging",
+      "note": "Same tag_command plus push_shape_cmd loop over DrawPolygon after beam rendering."
+    },
+    {
+      "id": "F258",
+      "category": "extract",
+      "group": "note-position-extent",
+      "note": "Repeated min/max fold over note_positions; one span method on layout types."
+    },
+    {
+      "id": "F259",
+      "category": "extract",
+      "group": "note-position-extent",
+      "note": "Repeated min/max fold over note_positions; one span method on layout types."
+    },
+    {
+      "id": "F260",
+      "category": "extract",
+      "group": "note-position-extent",
+      "note": "Repeated min/max fold over note_positions; one span method on layout types."
+    },
+    {
+      "id": "F261",
+      "category": "extract",
+      "group": "note-position-extent",
+      "note": "Repeated min/max fold over note_positions; one span method on layout types."
+    },
+    {
+      "id": "F262",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F263",
+      "category": "extract",
+      "group": "beam-group-flush",
+      "note": "Repeated push-if-len>=2, clear, reset-flags sequence in beam grouping."
+    },
+    {
+      "id": "F264",
+      "category": "extract",
+      "group": "beam-group-flush",
+      "note": "Repeated push-if-len>=2, clear, reset-flags sequence in beam grouping."
+    },
+    {
+      "id": "F265",
+      "category": "extract",
+      "group": "beam-group-flush",
+      "note": "Repeated push-if-len>=2, clear, reset-flags sequence in beam grouping."
+    },
+    {
+      "id": "F266",
+      "category": "extract",
+      "group": "beam-group-flush",
+      "note": "Repeated push-if-len>=2, clear, reset-flags sequence in beam grouping."
+    },
+    {
+      "id": "F267",
+      "category": "extract",
+      "group": "beam-group-flush",
+      "note": "Repeated push-if-len>=2, clear, reset-flags sequence in beam grouping."
+    },
+    {
+      "id": "F268",
+      "category": "extract",
+      "group": "beam-group-flush",
+      "note": "Repeated push-if-len>=2, clear, reset-flags sequence in beam grouping."
+    },
+    {
+      "id": "F269",
+      "category": "extract",
+      "group": "note-position-extent",
+      "note": "Repeated min/max fold over note_positions; one span method on layout types."
+    },
+    {
+      "id": "F270",
+      "category": "extract",
+      "group": "note-position-extent",
+      "note": "Repeated min/max fold over note_positions; one span method on layout types."
+    },
+    {
+      "id": "F271",
+      "category": "extract",
+      "group": "note-position-extent",
+      "note": "Repeated min/max fold over note_positions; one span method on layout types."
+    },
+    {
+      "id": "F277",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F278",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F280",
+      "category": "extract",
+      "group": "beat-event-from-event",
+      "note": "Identical BeatEvent construction in two timeline builders."
+    },
+    {
+      "id": "F281",
+      "category": "extract",
+      "group": "condensing-timeline-comparison",
+      "note": "Same has_notes filter, length check, beat alignment and diatonic pitch sorting in condensing predicates."
+    },
+    {
+      "id": "F282",
+      "category": "extract",
+      "group": "condensing-timeline-comparison",
+      "note": "Same has_notes filter, length check, beat alignment and diatonic pitch sorting in condensing predicates."
+    },
+    {
+      "id": "F283",
+      "category": "extract",
+      "group": "condensing-timeline-comparison",
+      "note": "Same has_notes filter, length check, beat alignment and diatonic pitch sorting in condensing predicates."
+    },
+    {
+      "id": "F286",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Struct literal field initialization; no reusable knowledge."
+    },
+    {
+      "id": "F290",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Struct literal field initialization; no reusable knowledge."
+    },
+    {
+      "id": "F341",
+      "category": "extract",
+      "group": "condensing-timeline-comparison",
+      "note": "Same has_notes filter, length check, beat alignment and diatonic pitch sorting in condensing predicates."
+    },
+    {
+      "id": "F342",
+      "category": "extract",
+      "group": "condensing-timeline-comparison",
+      "note": "Same has_notes filter, length check, beat alignment and diatonic pitch sorting in condensing predicates."
+    },
+    {
+      "id": "F343",
+      "category": "extract",
+      "group": "condensing-timeline-comparison",
+      "note": "Same has_notes filter, length check, beat alignment and diatonic pitch sorting in condensing predicates."
+    },
+    {
+      "id": "F346",
+      "category": "extract",
+      "group": "cached-full-measure-layout",
+      "note": "Cache lookup, MeasureLayout rebuild, set_full_layout and cache key hashing repeated in three orchestrators."
+    },
+    {
+      "id": "F347",
+      "category": "extract",
+      "group": "engraving-support-flags",
+      "note": "Inline copy of existing support_flags::engraving_flags."
+    },
+    {
+      "id": "F348",
+      "category": "extract",
+      "group": "multi-staff-measure-widths",
+      "note": "Common shortest duration and per-measure max width alignment duplicated."
+    },
+    {
+      "id": "F349",
+      "category": "extract",
+      "group": "multi-staff-measure-widths",
+      "note": "Common shortest duration and per-measure max width alignment duplicated."
+    },
+    {
+      "id": "F350",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "system_end_measures call; continuation prefix differs."
+    },
+    {
+      "id": "F351",
+      "category": "extract",
+      "group": "cached-full-measure-layout",
+      "note": "Cache lookup, MeasureLayout rebuild, set_full_layout and cache key hashing repeated in three orchestrators."
+    },
+    {
+      "id": "F352",
+      "category": "extract",
+      "group": "cached-full-measure-layout",
+      "note": "Cache lookup, MeasureLayout rebuild, set_full_layout and cache key hashing repeated in three orchestrators."
+    },
+    {
+      "id": "F353",
+      "category": "extract",
+      "group": "cached-full-measure-layout",
+      "note": "Cache lookup, MeasureLayout rebuild, set_full_layout and cache key hashing repeated in three orchestrators."
+    },
+    {
+      "id": "F354",
+      "category": "extract",
+      "group": "cached-full-measure-layout",
+      "note": "Cache lookup, MeasureLayout rebuild, set_full_layout and cache key hashing repeated in three orchestrators."
+    },
+    {
+      "id": "F355",
+      "category": "extract",
+      "group": "staff-bracket-drawing",
+      "note": "bracketTop glyph, rect and bracketBottom glyph sequence duplicated."
+    },
+    {
+      "id": "F356",
+      "category": "extract",
+      "group": "inter-staff-barline-connectors",
+      "note": "Connector, repeat-start deferral and final barline logic copied between full score and grand staff."
+    },
+    {
+      "id": "F357",
+      "category": "extract",
+      "group": "inter-staff-barline-connectors",
+      "note": "Connector, repeat-start deferral and final barline logic copied between full score and grand staff."
+    },
+    {
+      "id": "F358",
+      "category": "extract",
+      "group": "inter-staff-barline-connectors",
+      "note": "Connector, repeat-start deferral and final barline logic copied between full score and grand staff."
+    },
+    {
+      "id": "F359",
+      "category": "extract",
+      "group": "inter-staff-barline-connectors",
+      "note": "Connector, repeat-start deferral and final barline logic copied between full score and grand staff."
+    },
+    {
+      "id": "F360",
+      "category": "extract",
+      "group": "inter-staff-barline-connectors",
+      "note": "Connector, repeat-start deferral and final barline logic copied between full score and grand staff."
+    },
+    {
+      "id": "F374",
+      "category": "extract",
+      "group": "default-treble-clef",
+      "note": "Same implicit treble-clef fallback written out at several sites."
+    },
+    {
+      "id": "F375",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F376",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F378",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Visual staff iteration patterns with different per-site work."
+    },
+    {
+      "id": "F379",
+      "category": "extract",
+      "group": "measure-clef-changes",
+      "note": "Inline duplicate of clef_changes_for_part_measure."
+    },
+    {
+      "id": "F380",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Visual staff iteration patterns with different per-site work."
+    },
+    {
+      "id": "F381",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Visual staff iteration patterns with different per-site work."
+    },
+    {
+      "id": "F382",
+      "category": "extract",
+      "group": "tuplet-time-scale",
+      "note": "Tuplet ratio and tremolo per-event beat math repeated."
+    },
+    {
+      "id": "F383",
+      "category": "extract",
+      "group": "tuplet-time-scale",
+      "note": "Tuplet ratio and tremolo per-event beat math repeated."
+    },
+    {
+      "id": "F384",
+      "category": "extract",
+      "group": "tuplet-time-scale",
+      "note": "Tuplet ratio and tremolo per-event beat math repeated."
+    },
+    {
+      "id": "F385",
+      "category": "extract",
+      "group": "whole-bar-rest-predicate",
+      "note": "Duplicated whole-bar rest condition."
+    },
+    {
+      "id": "F386",
+      "category": "extract",
+      "group": "key-signature-prefix-advance",
+      "note": "Key signature and cancel width math duplicated between prefix width and MMR."
+    },
+    {
+      "id": "F387",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F388",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F393",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Small measure id map built at two sites; trivial."
+    },
+    {
+      "id": "F394",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Accumulator declarations only."
+    },
+    {
+      "id": "F395",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F396",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F397",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F398",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F399",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F400",
+      "category": "extract",
+      "group": "page-aware-horizontal-margins",
+      "note": "page_margin vs margin selection repeated across layout entry points."
+    },
+    {
+      "id": "F401",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F402",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Struct literal field initialization; no reusable knowledge."
+    },
+    {
+      "id": "F403",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Struct literal field initialization; no reusable knowledge."
+    },
+    {
+      "id": "F404",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Struct literal field initialization; no reusable knowledge."
+    },
+    {
+      "id": "F405",
+      "category": "extract",
+      "group": "condensing-label-expression",
+      "note": "Same TextExpression Above label construction in four places."
+    },
+    {
+      "id": "F406",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Struct literal field initialization; no reusable knowledge."
+    },
+    {
+      "id": "F407",
+      "category": "extract",
+      "group": "flat-staff-has-lyrics",
+      "note": "Identical lyric presence scan for flattened staves."
+    },
+    {
+      "id": "F408",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Label field assignments; trivial glue."
+    },
+    {
+      "id": "F409",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Field-by-field hashing of different inputs."
+    },
+    {
+      "id": "F410",
+      "category": "extract",
+      "group": "ink-profile-staff-placement",
+      "note": "Same staff placement block in two ink profile builders."
+    },
+    {
+      "id": "F411",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F412",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F413",
+      "category": "extract",
+      "group": "natural-measure-width",
+      "note": "Four near-identical layout_measure calls differing in one or two flags."
+    },
+    {
+      "id": "F414",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F415",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Function signature parameter lists only."
+    },
+    {
+      "id": "F416",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F417",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F418",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F419",
+      "category": "extract",
+      "group": "reuse-prior-staff-snapshot",
+      "note": "Adjacent identical snapshot reuse blocks."
+    },
+    {
+      "id": "F420",
+      "category": "extract",
+      "group": "carry-forward-start-clef",
+      "note": "Start-clef carry-forward logic duplicated in condensing resolve."
+    },
+    {
+      "id": "F421",
+      "category": "extract",
+      "group": "condensing-label-expression",
+      "note": "Same TextExpression Above label construction in four places."
+    },
+    {
+      "id": "F422",
+      "category": "extract",
+      "group": "measure-has-lyrics",
+      "note": "Identical lyric presence scan."
+    },
+    {
+      "id": "F424",
+      "category": "extract",
+      "group": "system-extras-cache-reuse",
+      "note": "Two identical cache reuse blocks in one module."
+    },
+    {
+      "id": "F425",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Function signature parameter lists only."
+    },
+    {
+      "id": "F426",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Function signature parameter lists only."
+    },
+    {
+      "id": "F427",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Function signature parameter lists only."
+    },
+    {
+      "id": "F428",
+      "category": "extract",
+      "group": "staff-ink-vertical-extents",
+      "note": "Same vertical extent computation twice."
+    },
+    {
+      "id": "F429",
+      "category": "extract",
+      "group": "cached-full-measure-layout",
+      "note": "Cache lookup, MeasureLayout rebuild, set_full_layout and cache key hashing repeated in three orchestrators."
+    },
+    {
+      "id": "F430",
+      "category": "extract",
+      "group": "cached-full-measure-layout",
+      "note": "Cache lookup, MeasureLayout rebuild, set_full_layout and cache key hashing repeated in three orchestrators."
+    },
+    {
+      "id": "F431",
+      "category": "extract",
+      "group": "bar-number-ink-protrusion",
+      "note": "Same bar-number protrusion calculation in two geometry paths."
+    },
+    {
+      "id": "F432",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Function signature parameter lists only."
+    },
+    {
+      "id": "F433",
+      "category": "extract",
+      "group": "title-block-metadata",
+      "note": "Same title/subtitle/composer extraction for inline title and title page."
+    },
+    {
+      "id": "F434",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Inline title vs title page; alignment and gaps differ by design."
+    },
+    {
+      "id": "F435",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Inline title vs title page; alignment and gaps differ by design."
+    },
+    {
+      "id": "F436",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Repeated title page text pushes with differing fields."
+    },
+    {
+      "id": "F438",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Box edge line pushes; trivial drawing glue."
+    },
+    {
+      "id": "F439",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Box edge line pushes; trivial drawing glue."
+    },
+    {
+      "id": "F440",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Function signature parameter lists only."
+    },
+    {
+      "id": "F441",
+      "category": "extract",
+      "group": "turn-window-analysis",
+      "note": "Identical turn window scan in two functions."
+    },
+    {
+      "id": "F443",
+      "category": "extract",
+      "group": "page-content-height",
+      "note": "Identical function defined twice."
+    },
+    {
+      "id": "F444",
+      "category": "extract",
+      "group": "physical-page-numbering",
+      "note": "Logical to physical page index mapping repeated across page-turn modules."
+    },
+    {
+      "id": "F446",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Function signature parameter lists only."
+    },
+    {
+      "id": "F447",
+      "category": "extract",
+      "group": "split-candidate-selection",
+      "note": "Same candidate scoring loop twice."
+    },
+    {
+      "id": "F448",
+      "category": "extract",
+      "group": "physical-page-numbering",
+      "note": "Logical to physical page index mapping repeated across page-turn modules."
+    },
+    {
+      "id": "F449",
+      "category": "uncertain",
+      "group": null,
+      "note": "Spread start/split/end computation similar but rules may diverge; owner judgment."
+    },
+    {
+      "id": "F452",
+      "category": "extract",
+      "group": "optimizer-turn-iteration",
+      "note": "Same turn boundary iteration in two optimizer scoring passes."
+    },
+    {
+      "id": "F453",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Function signature parameter lists only."
+    },
+    {
+      "id": "F454",
+      "category": "extract",
+      "group": "spread-page-fill",
+      "note": "Left/right page capacity and content accumulation repeated."
+    },
+    {
+      "id": "F467",
+      "category": "uncertain",
+      "group": null,
+      "note": "Voice sequence lookup with vN fallback; bounds checks differ, unclear if intentional."
+    },
+    {
+      "id": "F474",
+      "category": "extract",
+      "group": "stem-tip-y",
+      "note": "Identical stem tip function defined twice."
+    },
+    {
+      "id": "F489",
+      "category": "extract",
+      "group": "glyph-vertical-offsets",
+      "note": "Identical function defined twice."
+    },
+    {
+      "id": "F490",
+      "category": "extract",
+      "group": "articulation-stack-start",
+      "note": "Articulation stacking and staff-space snapping duplicated between render and bbox paths."
+    },
+    {
+      "id": "F491",
+      "category": "extract",
+      "group": "articulation-stack-start",
+      "note": "Articulation stacking and staff-space snapping duplicated between render and bbox paths."
+    },
+    {
+      "id": "F492",
+      "category": "extract",
+      "group": "articulation-stack-start",
+      "note": "Articulation stacking and staff-space snapping duplicated between render and bbox paths."
+    },
+    {
+      "id": "F494",
+      "category": "extract",
+      "group": "articulation-stack-start",
+      "note": "Articulation stacking and staff-space snapping duplicated between render and bbox paths."
+    },
+    {
+      "id": "F513",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Import block overlap; no shared logic."
+    },
+    {
+      "id": "F517",
+      "category": "extract",
+      "group": "default-treble-clef",
+      "note": "Same implicit treble-clef fallback written out at several sites."
+    },
+    {
+      "id": "F522",
+      "category": "extract",
+      "group": "visible-clef-change-predicate",
+      "note": "Same position-none, not-hidden clef predicate at four sites."
+    },
+    {
+      "id": "F523",
+      "category": "extract",
+      "group": "visible-clef-change-predicate",
+      "note": "Same position-none, not-hidden clef predicate at four sites."
+    },
+    {
+      "id": "F524",
+      "category": "extract",
+      "group": "tie-target-collection",
+      "note": "Event and tremolo arms repeat the same tie target loop."
+    },
+    {
+      "id": "F530",
+      "category": "extract",
+      "group": "slur-event-obstacle",
+      "note": "Notehead, stem, beam obstacle construction identical in broken and cross-system slurs."
+    },
+    {
+      "id": "F532",
+      "category": "extract",
+      "group": "grace-slur-direction",
+      "note": "Grace collision direction predicate copied into cross-system slurs."
+    },
+    {
+      "id": "F533",
+      "category": "extract",
+      "group": "slur-line-style",
+      "note": "Same SlurLineType to style code mapping."
+    },
+    {
+      "id": "F537",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Function signature parameter lists only."
+    },
+    {
+      "id": "F538",
+      "category": "extract",
+      "group": "merged-spacing-forwarder",
+      "note": "Wrapper forwards an identical 14-parameter list unchanged."
+    },
+    {
+      "id": "F539",
+      "category": "extract",
+      "group": "merged-spacing-forwarder",
+      "note": "Wrapper forwards an identical 14-parameter list unchanged."
+    },
+    {
+      "id": "F540",
+      "category": "extract",
+      "group": "system-line-breaking",
+      "note": "Single-width breaker is the dual-width breaker with equal widths."
+    },
+    {
+      "id": "F541",
+      "category": "extract",
+      "group": "system-line-breaking",
+      "note": "Single-width breaker is the dual-width breaker with equal widths."
+    },
+    {
+      "id": "F542",
+      "category": "extract",
+      "group": "system-line-breaking",
+      "note": "Single-width breaker is the dual-width breaker with equal widths."
+    }
+  ],
+  "groups": [
+    {
+      "group": "note-position-extent",
+      "title": "Staff-position span of a chord",
+      "helper": "EventLayout::staff_position_span() and GraceNoteLayout::staff_position_span() returning (top, bottom)",
+      "home": "engine/viritura-engine/src/layout/types.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/beams/cross_barline.rs:371",
+        "engine/viritura-engine/src/layout/beams/cross_barline.rs:505",
+        "engine/viritura-engine/src/layout/beams/cross_barline.rs:551",
+        "engine/viritura-engine/src/layout/beams/cross_barline.rs:801",
+        "engine/viritura-engine/src/layout/beams/render.rs:833",
+        "engine/viritura-engine/src/layout/beams/render.rs:877",
+        "engine/viritura-engine/src/layout/render_geometry/bbox_articulations.rs:107",
+        "engine/viritura-engine/src/layout/render_geometry/helpers.rs:116",
+        "engine/viritura-engine/src/layout/tuplets.rs:131",
+        "engine/viritura-engine/src/layout/render_articulations/arpeggios.rs:210",
+        "engine/viritura-engine/src/layout/render_geometry/bbox_notes.rs:61",
+        "engine/viritura-engine/src/layout/render_geometry/bbox_notes.rs:208"
+      ],
+      "preserve": "Empty note list must still yield (INFINITY, NEG_INFINITY); callers relying on that sentinel stay unchanged.",
+      "risk": "low",
+      "tests": "tests/test_beams.rs, test_grace.rs, test_tuplets.rs, test_arpeggios.rs",
+      "findings": ["F249", "F250", "F251", "F252", "F253", "F258", "F259", "F260", "F261", "F269", "F270", "F271"]
+    },
+    {
+      "group": "beam-stem-redraw",
+      "title": "Beam stem anchor collection and stem redraw to beam",
+      "helper": "collect_beam_stem_anchors() plus draw_stem_to_beam()",
+      "home": "engine/viritura-engine/src/layout/beams/drawing.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/beams/cross_barline.rs:348",
+        "engine/viritura-engine/src/layout/beams/render.rs:819",
+        "engine/viritura-engine/src/layout/beams/render.rs:887"
+      ],
+      "preserve": "render.rs uses cross_staff_y (eff_y) per event; cross_barline uses staff_y. Pass the effective staff y in.",
+      "risk": "med",
+      "tests": "tests/test_beams.rs, test_cross_staff.rs",
+      "findings": ["F247", "F248"]
+    },
+    {
+      "group": "beam-command-tagging",
+      "title": "Tag beam polygons with element ids",
+      "helper": "tag_beam_commands(dl, cmd_start, id)",
+      "home": "engine/viritura-engine/src/layout/beams/drawing.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/beams/continuation.rs:275",
+        "engine/viritura-engine/src/layout/beams/cross_barline.rs:476",
+        "engine/viritura-engine/src/layout/beams/cross_barline.rs:876",
+        "engine/viritura-engine/src/layout/beams/render.rs:938"
+      ],
+      "preserve": "Grace beams use element_id::grace_beam; normal beams use the beam id builder.",
+      "risk": "low",
+      "tests": "tests/test_beams.rs, test_grace.rs",
+      "findings": ["F242", "F243", "F257"]
+    },
+    {
+      "group": "beam-segment-drawing",
+      "title": "Full and hook beam segment drawing",
+      "helper": "draw_beam_segment(dl, segment, geometry)",
+      "home": "engine/viritura-engine/src/layout/beams/drawing.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/beams/cross_barline.rs:418",
+        "engine/viritura-engine/src/layout/beams/cross_barline.rs:646"
+      ],
+      "preserve": "Stem-down offset of -beam_thickness; grace stem half-width differs from normal stem half-width.",
+      "risk": "med",
+      "tests": "tests/test_beams.rs, test_grace.rs",
+      "findings": ["F254", "F255", "F256"]
+    },
+    {
+      "group": "beam-group-flush",
+      "title": "Flush pending beam group",
+      "helper": "flush_beam_group(groups, current, flags) closure or local fn",
+      "home": "engine/viritura-engine/src/layout/beams/grouping.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/beams/grouping.rs:135",
+        "engine/viritura-engine/src/layout/beams/grouping.rs:236"
+      ],
+      "preserve": "Some sites also reset has_pending_rest; keep that flag reset per site or as a parameter.",
+      "risk": "low",
+      "tests": "tests/test_beams.rs",
+      "findings": ["F263", "F264", "F265", "F266", "F267", "F268"]
+    },
+    {
+      "group": "beat-event-from-event",
+      "title": "BeatEvent construction",
+      "helper": "BeatEvent::from_event(...)",
+      "home": "engine/viritura-engine/src/layout/condensing/conflicts.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/condensing/conflicts.rs:43",
+        "engine/viritura-engine/src/layout/condensing/conflicts.rs:79"
+      ],
+      "preserve": "None beyond identical field mapping.",
+      "risk": "low",
+      "tests": "tests/test_condensing.rs",
+      "findings": ["F280"]
+    },
+    {
+      "group": "condensing-timeline-comparison",
+      "title": "Aligned sounding-event comparison for condensing",
+      "helper": "for_each_aligned_sounding_pair() plus sorted_diatonic_pitches()",
+      "home": "engine/viritura-engine/src/layout/condensing/conflicts.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/condensing/conflicts.rs:rhythms_match",
+        "engine/viritura-engine/src/layout/condensing/conflicts.rs:pitches_identical",
+        "engine/viritura-engine/src/layout/condensing/conflicts.rs:event_markings_match",
+        "engine/viritura-engine/src/layout/condensing/conflicts.rs:slurs_conflict",
+        "engine/viritura-engine/src/layout/condensing/unison.rs"
+      ],
+      "preserve": "slurs_conflict returns false on count mismatch (opposite polarity to the match predicates).",
+      "risk": "med",
+      "tests": "tests/test_condensing.rs",
+      "findings": ["F281", "F282", "F283", "F341", "F342", "F343"]
+    },
+    {
+      "group": "page-aware-horizontal-margins",
+      "title": "Page-aware left/right margins",
+      "helper": "LayoutConfig::horizontal_margins(page_mode) -> (left, right)",
+      "home": "engine/viritura-engine/src/layout/config.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/layout.rs:159",
+        "engine/viritura-engine/src/layout/mnx_layout/break_planning.rs:235",
+        "engine/viritura-engine/src/layout/orchestration/grand_staff.rs:664",
+        "engine/viritura-engine/src/layout/full_score/page_geometry.rs:179",
+        "engine/viritura-engine/src/layout/mnx_layout/explicit.rs:583"
+      ],
+      "preserve": "explicit.rs keeps right margin in staff-space units; convert at call site.",
+      "risk": "low",
+      "tests": "tests/test_page_system.rs, test_layouts.rs",
+      "findings": ["F240", "F241", "F400"]
+    },
+    {
+      "group": "engraving-support-flags",
+      "title": "Reuse engraving support flags",
+      "helper": "support_flags::engraving_flags(score) (existing)",
+      "home": "engine/viritura-engine/src/layout/support_flags.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/full_score.rs:117",
+        "engine/viritura-engine/src/layout/orchestration/grand_staff.rs:566"
+      ],
+      "preserve": "None; existing helper already returns (use_beams, use_accidental_display).",
+      "risk": "low",
+      "tests": "tests/test_grand_staff.rs",
+      "findings": ["F347"]
+    },
+    {
+      "group": "multi-staff-measure-widths",
+      "title": "Aligned multi-staff measure widths",
+      "helper": "aligned_measure_widths(...)",
+      "home": "engine/viritura-engine/src/layout/measure_widths.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/full_score.rs:166",
+        "engine/viritura-engine/src/layout/orchestration/grand_staff.rs:616"
+      ],
+      "preserve": "Staff iteration source differs (parts vs grand-staff staves); pass sequences in.",
+      "risk": "med",
+      "tests": "tests/test_grand_staff.rs, test_layouts.rs",
+      "findings": ["F348", "F349"]
+    },
+    {
+      "group": "cached-full-measure-layout",
+      "title": "Rebuild MeasureLayout from full-layout cache",
+      "helper": "MeasureLayout::from_cached_full_layout(...)",
+      "home": "engine/viritura-engine/src/layout/system_layout.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/full_score.rs:494",
+        "engine/viritura-engine/src/layout/orchestration/grand_staff.rs:100",
+        "engine/viritura-engine/src/layout/system_layout.rs:253",
+        "engine/viritura-engine/src/layout/full_score.rs:55",
+        "engine/viritura-engine/src/layout/mnx_layout/cache_hashing.rs:14"
+      ],
+      "preserve": "cache_hashing also hashes mid-clef beats; unify on the richer key so full_score and grand_staff gain it.",
+      "risk": "med",
+      "tests": "tests/test_layouts.rs, test_grand_staff.rs",
+      "findings": ["F351", "F352", "F353", "F354", "F429", "F430", "F346"]
+    },
+    {
+      "group": "inter-staff-barline-connectors",
+      "title": "System barline connectors and final barline",
+      "helper": "render_system_barline_connectors(...)",
+      "home": "engine/viritura-engine/src/layout/full_score/system_chrome.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/full_score/system_chrome.rs:124",
+        "engine/viritura-engine/src/layout/orchestration/grand_staff.rs:458"
+      ],
+      "preserve": "Repeat-start deferral, system-end courtesy handling, final barline tagging and bbox must match exactly.",
+      "risk": "med",
+      "tests": "tests/test_grand_staff.rs, test_repeats.rs",
+      "findings": ["F356", "F357", "F358", "F359", "F360"]
+    },
+    {
+      "group": "staff-bracket-drawing",
+      "title": "SMuFL bracket drawing",
+      "helper": "draw_staff_bracket(dl, x, top, bottom, sp)",
+      "home": "engine/viritura-engine/src/layout/staff_brace.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/full_score/system_chrome.rs:63",
+        "engine/viritura-engine/src/layout/mnx_layout/staff_grouping.rs:83"
+      ],
+      "preserve": "bracket_x computation differs (brace_margin vs nested levels); compute x at call site.",
+      "risk": "low",
+      "tests": "tests/test_grand_staff.rs",
+      "findings": ["F355"]
+    },
+    {
+      "group": "measure-clef-changes",
+      "title": "Reuse per-measure clef change lookup",
+      "helper": "clef_changes_for_part_measure (existing)",
+      "home": "engine/viritura-engine/src/layout/spacing/onset_spacing.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/measure/cross_staff.rs:61",
+        "engine/viritura-engine/src/layout/spacing/onset_spacing.rs:107"
+      ],
+      "preserve": "onset_spacing sorts results; confirm cross_staff tolerates sorted order.",
+      "risk": "low",
+      "tests": "tests/test_cross_staff.rs",
+      "findings": ["F379"]
+    },
+    {
+      "group": "default-treble-clef",
+      "title": "Default treble clef fallback",
+      "helper": "Clef::treble_default() and PartMeasure::first_clef_sign_or_treble()",
+      "home": "engine/viritura-engine/src/layout/model clef type / resolve.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/measure/beam_spacing.rs:59",
+        "engine/viritura-engine/src/layout/resolve/spanning_beams.rs:291",
+        "engine/viritura-engine/src/layout/render_geometry/helpers.rs:355",
+        "engine/viritura-engine/src/layout/render_measure/multimeasure_rests.rs:354"
+      ],
+      "preserve": "None; same G-clef fallback.",
+      "risk": "low",
+      "tests": "tests/test_signatures.rs, test_mmr.rs",
+      "findings": ["F374", "F517"]
+    },
+    {
+      "group": "tuplet-time-scale",
+      "title": "Tuplet time scale and tremolo beat share",
+      "helper": "tuplet_time_scale(tuplet) and tremolo_event_beats(tremolo)",
+      "home": "engine/viritura-engine/src/layout/measure/helpers.rs (move to measure/tuplet_timing.rs)",
+      "sites": [
+        "engine/viritura-engine/src/layout/measure/helpers.rs:689",
+        "engine/viritura-engine/src/layout/measure/helpers.rs:782"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "tests/test_tuplets.rs",
+      "findings": ["F382", "F383", "F384"]
+    },
+    {
+      "group": "whole-bar-rest-predicate",
+      "title": "Whole-bar rest predicate",
+      "helper": "is_whole_bar_rest(...)",
+      "home": "engine/viritura-engine/src/layout/measure/orchestrate.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/measure/orchestrate.rs:585",
+        "engine/viritura-engine/src/layout/measure/orchestrate.rs:595"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "tests/test_layouts.rs",
+      "findings": ["F385"]
+    },
+    {
+      "group": "key-signature-prefix-advance",
+      "title": "Key signature prefix advance",
+      "helper": "key_signature_advance(key, prev, is_key_change, sp)",
+      "home": "engine/viritura-engine/src/layout/measure/prefix_width.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/measure/prefix_width.rs:224",
+        "engine/viritura-engine/src/layout/render_measure/multimeasure_rests.rs:122"
+      ],
+      "preserve": "Gating conditions differ; helper takes is_key_change/at_start and returns width only.",
+      "risk": "med",
+      "tests": "tests/test_signatures.rs, test_mmr.rs",
+      "findings": ["F386"]
+    },
+    {
+      "group": "condensing-label-expression",
+      "title": "Condensing label text expression",
+      "helper": "condensing_label_expression(text, beat)",
+      "home": "engine/viritura-engine/src/layout/condensing/labels.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/mnx_layout/explicit_system_layouts.rs:531",
+        "engine/viritura-engine/src/layout/mnx_layout/resolve_condensing.rs:812",
+        "engine/viritura-engine/src/layout/mnx_layout/resolve_condensing.rs:847",
+        "engine/viritura-engine/src/layout/mnx_layout/shared.rs:723"
+      ],
+      "preserve": "Placement Above and positioning fields must stay identical.",
+      "risk": "low",
+      "tests": "tests/test_condensing.rs",
+      "findings": ["F405", "F421"]
+    },
+    {
+      "group": "flat-staff-has-lyrics",
+      "title": "Flat staff lyric detection",
+      "helper": "flat_staff_has_lyrics(...)",
+      "home": "engine/viritura-engine/src/layout/mnx_layout/resolve_condensing.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/mnx_layout/explicit_system_layouts.rs:662",
+        "engine/viritura-engine/src/layout/mnx_layout/resolve_condensing.rs:727"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "tests/test_condensing.rs",
+      "findings": ["F407"]
+    },
+    {
+      "group": "measure-has-lyrics",
+      "title": "Measure lyric detection",
+      "helper": "measure_has_lyrics(...)",
+      "home": "engine/viritura-engine/src/layout/mnx_layout/staff_placement.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/mnx_layout/retained_segments.rs:396",
+        "engine/viritura-engine/src/layout/mnx_layout/staff_placement.rs:101"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "tests/test_layouts.rs",
+      "findings": ["F422"]
+    },
+    {
+      "group": "ink-profile-staff-placement",
+      "title": "Ink profile staff placement",
+      "helper": "staff_ink_placement(...)",
+      "home": "engine/viritura-engine/src/layout/mnx_layout/measure_ink_profile.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/mnx_layout/measure_ink_profile.rs:74",
+        "engine/viritura-engine/src/layout/mnx_layout/measure_ink_profile.rs:170"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "tests/test_page_system.rs",
+      "findings": ["F410"]
+    },
+    {
+      "group": "natural-measure-width",
+      "title": "Natural measure width call",
+      "helper": "natural_measure_width(...)",
+      "home": "engine/viritura-engine/src/layout/mnx_layout/measure_widths.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/mnx_layout/measure_widths.rs:201",
+        "engine/viritura-engine/src/layout/mnx_layout/measure_widths.rs:253"
+      ],
+      "preserve": "Argument variants per call (first-on-system flags); keep as parameters.",
+      "risk": "low",
+      "tests": "tests/test_layouts.rs",
+      "findings": ["F413"]
+    },
+    {
+      "group": "reuse-prior-staff-snapshot",
+      "title": "Reuse prior staff snapshot",
+      "helper": "reuse_prior_snapshot(...)",
+      "home": "engine/viritura-engine/src/layout/mnx_layout/resolve_condensing.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/mnx_layout/resolve_condensing.rs:154",
+        "engine/viritura-engine/src/layout/mnx_layout/resolve_condensing.rs:168"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "tests/test_condensing.rs",
+      "findings": ["F419"]
+    },
+    {
+      "group": "carry-forward-start-clef",
+      "title": "Carry forward start clef",
+      "helper": "carry_forward_start_clef(...)",
+      "home": "engine/viritura-engine/src/layout/resolve.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/mnx_layout/resolve_condensing.rs:630",
+        "engine/viritura-engine/src/layout/resolve.rs:396"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "tests/test_condensing.rs, test_signatures.rs",
+      "findings": ["F420"]
+    },
+    {
+      "group": "system-extras-cache-reuse",
+      "title": "System extras cache reuse",
+      "helper": "cached_system_extras(...)",
+      "home": "engine/viritura-engine/src/layout/mnx_layout/system_extras.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/mnx_layout/system_extras.rs:79",
+        "engine/viritura-engine/src/layout/mnx_layout/system_extras.rs:115"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "tests/test_page_system.rs",
+      "findings": ["F424"]
+    },
+    {
+      "group": "staff-ink-vertical-extents",
+      "title": "Staff ink vertical extents",
+      "helper": "staff_ink_extents(...)",
+      "home": "engine/viritura-engine/src/layout/mnx_layout/system_ink.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/mnx_layout/system_ink.rs:99",
+        "engine/viritura-engine/src/layout/mnx_layout/system_ink.rs:163"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "tests/test_page_system.rs",
+      "findings": ["F428"]
+    },
+    {
+      "group": "bar-number-ink-protrusion",
+      "title": "Bar number ink protrusion",
+      "helper": "bar_number_protrusion(settings, top, bottom)",
+      "home": "engine/viritura-engine/src/layout/render_annotations/measure_numbers/locations.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/orchestration/grand_staff/page_geometry.rs:52",
+        "engine/viritura-engine/src/layout/system_spacing.rs:56"
+      ],
+      "preserve": "Bottom edge differs: offsets.last+staff_height vs 4*sp; pass bottom in.",
+      "risk": "low",
+      "tests": "tests/test_page_system.rs, test_grand_staff.rs",
+      "findings": ["F431"]
+    },
+    {
+      "group": "title-block-metadata",
+      "title": "Title block metadata extraction",
+      "helper": "title_block_metadata(score)",
+      "home": "engine/viritura-engine/src/layout/page.rs",
+      "sites": ["engine/viritura-engine/src/layout/page.rs:643", "engine/viritura-engine/src/layout/page.rs:771"],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "tests/test_text_frames.rs",
+      "findings": ["F433"]
+    },
+    {
+      "group": "turn-window-analysis",
+      "title": "Page-turn window analysis",
+      "helper": "turn_window(...)",
+      "home": "engine/viritura-engine/src/layout/page_turn.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/page_turn.rs:274",
+        "engine/viritura-engine/src/layout/page_turn.rs:305"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "page_turn inline tests",
+      "findings": ["F441"]
+    },
+    {
+      "group": "page-content-height",
+      "title": "Page content height",
+      "helper": "content_height (single definition)",
+      "home": "engine/viritura-engine/src/layout/page_turn/natural_geometry.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/page_turn/natural_geometry.rs:141",
+        "engine/viritura-engine/src/layout/page_turn/spread_casting.rs:7"
+      ],
+      "preserve": "None; functions are identical.",
+      "risk": "low",
+      "tests": "page_turn inline tests",
+      "findings": ["F443"]
+    },
+    {
+      "group": "physical-page-numbering",
+      "title": "Physical page numbering",
+      "helper": "physical_page_number(index, title_page)",
+      "home": "engine/viritura-engine/src/layout/page_turn/natural_geometry.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/page_turn/natural_geometry.rs:193",
+        "engine/viritura-engine/src/layout/page_turn/plan_ranking.rs:18",
+        "engine/viritura-engine/src/layout/page_turn/sparse_page_rebalancing.rs:137",
+        "engine/viritura-engine/src/layout/page_turn/spread_casting.rs:176"
+      ],
+      "preserve": "Title-page offset must remain identical across ranking and casting.",
+      "risk": "med",
+      "tests": "page_turn inline tests",
+      "findings": ["F444", "F448"]
+    },
+    {
+      "group": "optimizer-turn-iteration",
+      "title": "Optimizer turn iteration",
+      "helper": "page_turn_boundaries(plan)",
+      "home": "engine/viritura-engine/src/layout/page_turn/optimizer.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/page_turn/optimizer.rs:368",
+        "engine/viritura-engine/src/layout/page_turn/optimizer.rs:421"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "page_turn inline tests",
+      "findings": ["F452"]
+    },
+    {
+      "group": "split-candidate-selection",
+      "title": "Split candidate selection",
+      "helper": "best_split_candidate(...)",
+      "home": "engine/viritura-engine/src/layout/page_turn/sparse_page_rebalancing.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/page_turn/sparse_page_rebalancing.rs:105",
+        "engine/viritura-engine/src/layout/page_turn/sparse_page_rebalancing.rs:206"
+      ],
+      "preserve": "Tie-break prefers the later split.",
+      "risk": "low",
+      "tests": "page_turn inline tests",
+      "findings": ["F447"]
+    },
+    {
+      "group": "spread-page-fill",
+      "title": "Spread page fill",
+      "helper": "spread_page_fill(...)",
+      "home": "engine/viritura-engine/src/layout/page_turn/spread_casting.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/page_turn/spread_casting.rs:70",
+        "engine/viritura-engine/src/layout/page_turn/spread_casting.rs:118"
+      ],
+      "preserve": "Left and right page capacity rules must stay distinct inputs.",
+      "risk": "med",
+      "tests": "page_turn inline tests",
+      "findings": ["F454"]
+    },
+    {
+      "group": "stem-tip-y",
+      "title": "Stem tip y",
+      "helper": "stem_tip_y (single definition)",
+      "home": "engine/viritura-engine/src/layout/render_geometry stem geometry module",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_annotations/substrate_obstacles.rs:11",
+        "engine/viritura-engine/src/layout/render_geometry/helpers.rs:26"
+      ],
+      "preserve": "None; functions identical.",
+      "risk": "low",
+      "tests": "tests/test_slurs.rs, test_beams.rs",
+      "findings": ["F474"]
+    },
+    {
+      "group": "glyph-vertical-offsets",
+      "title": "Glyph vertical offsets",
+      "helper": "glyph_vertical_offsets (single definition)",
+      "home": "engine/viritura-engine/src/layout/render_articulations/articulations.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_articulations/articulations.rs:21",
+        "engine/viritura-engine/src/layout/render_geometry/helpers.rs:234"
+      ],
+      "preserve": "None; functions identical.",
+      "risk": "low",
+      "tests": "tests/test_articulations.rs",
+      "findings": ["F489"]
+    },
+    {
+      "group": "articulation-stack-start",
+      "title": "Articulation stacking placement",
+      "helper": "stack_articulation_position(...)",
+      "home": "engine/viritura-engine/src/layout/render_articulations/articulations.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_articulations/articulations.rs:480",
+        "engine/viritura-engine/src/layout/render_geometry/bbox_articulations.rs:190"
+      ],
+      "preserve": "Render uses effective_gap and cur_pos-based anchor; bbox uses min_gap and anchor_edge. Rendered and bbox geometry must agree.",
+      "risk": "med",
+      "tests": "tests/test_articulations.rs",
+      "findings": ["F490", "F491", "F492", "F494"]
+    },
+    {
+      "group": "visible-clef-change-predicate",
+      "title": "Visible barline clef change predicate",
+      "helper": "PartMeasure::has_visible_barline_clef_change()",
+      "home": "engine/viritura-engine/src/layout/render_measure/clef_changes.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/render_measure/clef_changes.rs:77",
+        "engine/viritura-engine/src/layout/render_measure/clef_changes.rs:101",
+        "engine/viritura-engine/src/layout/render_measure/multimeasure_rests.rs:105",
+        "engine/viritura-engine/src/layout/render_signatures.rs:364"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "tests/test_signatures.rs, test_mmr.rs",
+      "findings": ["F522", "F523"]
+    },
+    {
+      "group": "tie-target-collection",
+      "title": "Next-note tie target collection",
+      "helper": "push_next_note_tie_targets(event, targets)",
+      "home": "engine/viritura-engine/src/layout/resolve.rs",
+      "sites": ["engine/viritura-engine/src/layout/resolve.rs:184", "engine/viritura-engine/src/layout/resolve.rs:201"],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "tests/test_slurs.rs (ties)",
+      "findings": ["F524"]
+    },
+    {
+      "group": "slur-event-obstacle",
+      "title": "Slur obstacle for a note event",
+      "helper": "event_slur_obstacles(event, sp, config)",
+      "home": "engine/viritura-engine/src/layout/slurs obstacle module",
+      "sites": [
+        "engine/viritura-engine/src/layout/slurs/broken_segments.rs:405",
+        "engine/viritura-engine/src/layout/slurs/cross_system.rs:270"
+      ],
+      "preserve": "Articulation extent obstacle that follows should move too; verify identical tail.",
+      "risk": "low",
+      "tests": "tests/test_slurs.rs",
+      "findings": ["F530"]
+    },
+    {
+      "group": "grace-slur-direction",
+      "title": "Grace slur collision direction",
+      "helper": "grace_collision_above(src, tgt)",
+      "home": "engine/viritura-engine/src/layout/slurs/direction.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/slurs/cross_system.rs:413",
+        "engine/viritura-engine/src/layout/slurs/direction.rs:45"
+      ],
+      "preserve": "cross_system lacks multi-voice and lower-grace rules; share only the predicate.",
+      "risk": "low",
+      "tests": "tests/test_slurs.rs, test_grace.rs",
+      "findings": ["F532"]
+    },
+    {
+      "group": "slur-line-style",
+      "title": "Slur line style code",
+      "helper": "slur_line_style(line_type) -> u8",
+      "home": "engine/viritura-engine/src/layout/slurs/render.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/slurs/cross_system.rs:444",
+        "engine/viritura-engine/src/layout/slurs/render.rs:420"
+      ],
+      "preserve": "None.",
+      "risk": "low",
+      "tests": "tests/test_slurs.rs",
+      "findings": ["F533"]
+    },
+    {
+      "group": "merged-spacing-forwarder",
+      "title": "Redundant spacing forwarder",
+      "helper": "Call build_spacing_from_sequences directly (remove pass-through wrapper)",
+      "home": "engine/viritura-engine/src/layout/spacing/onset_spacing.rs",
+      "sites": [
+        "engine/viritura-engine/src/layout/spacing/onset_spacing.rs:408",
+        "engine/viritura-engine/src/layout/spacing/onset_spacing.rs:564"
+      ],
+      "preserve": "Confirm wrapper adds no argument transformation before removal.",
+      "risk": "low",
+      "tests": "tests/test_spacing.rs",
+      "findings": ["F538", "F539"]
+    },
+    {
+      "group": "system-line-breaking",
+      "title": "Greedy system line breaking",
+      "helper": "break_into_systems delegates to break_into_systems_dual_width(w, avail, avail)",
+      "home": "engine/viritura-engine/src/layout/system.rs",
+      "sites": ["engine/viritura-engine/src/layout/system.rs:49", "engine/viritura-engine/src/layout/system.rs:104"],
+      "preserve": "Identical algorithm when first and rest widths are equal; keep sparse-last-line redistribution.",
+      "risk": "low",
+      "tests": "tests/test_page_system.rs, test_layouts.rs",
+      "findings": ["F540", "F541", "F542"]
+    }
+  ]
+}

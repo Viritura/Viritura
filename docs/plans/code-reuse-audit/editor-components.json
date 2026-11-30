@@ -1,0 +1,860 @@
+{
+  "findings": [
+    {
+      "id": "F18",
+      "category": "extract",
+      "group": "chord-symbol-preview",
+      "note": "Identical unsupported-chord resolution preview renderer in popover and chord track prototype."
+    },
+    {
+      "id": "F26",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Hook argument prop plumbing; identical names passed through."
+    },
+    {
+      "id": "F29",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Callback dependency list and prop plumbing."
+    },
+    {
+      "id": "F30",
+      "category": "extract",
+      "group": "status-bar-reveal",
+      "note": "Same 120px bottom-proximity status reveal listener in two hooks."
+    },
+    {
+      "id": "F85",
+      "category": "extract",
+      "group": "tuplet-time-scale",
+      "note": "Tuplet outer/inner beat ratio recomputed inline; repeated in ~15 editor sites."
+    },
+    {
+      "id": "F86",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Active time-signature walk loop; different per-measure work in validation vs drag snapping."
+    },
+    {
+      "id": "F88",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Generic measure/sequence iteration scaffolding."
+    },
+    {
+      "id": "F103",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "JSX hover/focus handler props on hit buttons."
+    },
+    {
+      "id": "F104",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "JSX hover/focus handler props on hit buttons."
+    },
+    {
+      "id": "F105",
+      "category": "extract",
+      "group": "monaco-json-viewer-options",
+      "note": "Identical read-only JSON DiffEditor options object."
+    },
+    {
+      "id": "F106",
+      "category": "extract",
+      "group": "monaco-json-viewer-options",
+      "note": "Identical read-only JSON Editor options for added/removed snippets."
+    },
+    {
+      "id": "F107",
+      "category": "extract",
+      "group": "kit-slice-crop",
+      "note": "Same slice MNX, page width and crop state setup."
+    },
+    {
+      "id": "F108",
+      "category": "extract",
+      "group": "kit-slice-crop",
+      "note": "ResizeObserver wrap-size effect; width-only vs width+height."
+    },
+    {
+      "id": "F109",
+      "category": "extract",
+      "group": "kit-slice-crop",
+      "note": "Identical content-bounds to crop rectangle conversion."
+    },
+    {
+      "id": "F110",
+      "category": "extract",
+      "group": "kit-slice-crop",
+      "note": "Same ScoreView slice configuration; children differ."
+    },
+    {
+      "id": "F111",
+      "category": "extract",
+      "group": "kit-slice-crop",
+      "note": "Same preview layout, staff detection, spatial index memo chain."
+    },
+    {
+      "id": "F112",
+      "category": "extract",
+      "group": "kit-slice-crop",
+      "note": "Identical staff content-bounds reporting effect."
+    },
+    {
+      "id": "F113",
+      "category": "extract",
+      "group": "lyric-advance",
+      "note": "Advance-to-next-note or exit-with-toast block duplicated in LyricInput."
+    },
+    {
+      "id": "F114",
+      "category": "extract",
+      "group": "instrument-profile-loading",
+      "note": "Same store selectors plus lazy load effect for instrument profiles."
+    },
+    {
+      "id": "F115",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Canvas/spatial index guard and screenToEngine preamble."
+    },
+    {
+      "id": "F116",
+      "category": "extract",
+      "group": "engrave-adornment-hit",
+      "note": "Click and hover both derive engrave anchors and staff-eye hit; rail tests drift."
+    },
+    {
+      "id": "F117",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "Line/ellipse painting duplicated; lineCap and ellipse stroke ratio differ."
+    },
+    {
+      "id": "F118",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "Ellipse painting duplicated; stroke width factor 0.2 vs 0.05."
+    },
+    {
+      "id": "F119",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "Rect/circle painting arms duplicated with renderer pageCache."
+    },
+    {
+      "id": "F120",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "Rect/circle painting arms duplicated with displayListPainter."
+    },
+    {
+      "id": "F121",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "Circle painting arm duplicated with pageCache."
+    },
+    {
+      "id": "F122",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "Stretched glyph and bezier arms duplicated with pageCache."
+    },
+    {
+      "id": "F123",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "Stretched glyph painting duplicated with displayListPainter."
+    },
+    {
+      "id": "F124",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "Bezier stroke painting duplicated with displayListPainter."
+    },
+    {
+      "id": "F125",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Selection halo strokes bezier with added halo width; different purpose."
+    },
+    {
+      "id": "F126",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "Filled-bezier rounded tip cap geometry duplicated; renderer exports traceFilledBezier."
+    },
+    {
+      "id": "F127",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "Filled-bezier path tracing duplicated; reuse traceFilledBezier."
+    },
+    {
+      "id": "F128",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "Atlas-or-fallback glyph dispatch; renderer also checks rotation === 0."
+    },
+    {
+      "id": "F129",
+      "category": "extract",
+      "group": "canvas-painting",
+      "note": "Atlas-or-fallback glyph dispatch duplicated with tileCache."
+    },
+    {
+      "id": "F130",
+      "category": "extract",
+      "group": "measure-pointer-hit",
+      "note": "pointerToMeasure variants differ only by vertical padding."
+    },
+    {
+      "id": "F131",
+      "category": "extract",
+      "group": "measure-pointer-hit",
+      "note": "Identical nearest-center measure hit construction in both variants."
+    },
+    {
+      "id": "F132",
+      "category": "extract",
+      "group": "note-input-commit-advance",
+      "note": "updateScore plus advanceCursorAfterEntry block repeated four times."
+    },
+    {
+      "id": "F133",
+      "category": "extract",
+      "group": "engrave-icon-pill",
+      "note": "Pill background fill/stroke painting repeated for break markers and staff eyes."
+    },
+    {
+      "id": "F134",
+      "category": "extract",
+      "group": "engrave-icon-pill",
+      "note": "Lucide icon-in-pill transform and stroke repeated for eyes and ghost rails."
+    },
+    {
+      "id": "F135",
+      "category": "extract",
+      "group": "paper-fill",
+      "note": "Paper pattern resolution and paper-ready event dispatch duplicated."
+    },
+    {
+      "id": "F136",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Canvas clear and DPR/atlas preamble; diff engine paints different content."
+    },
+    {
+      "id": "F137",
+      "category": "extract",
+      "group": "score-selection-overlays",
+      "note": "Measure/selection/drag overlay sequence repeated per paint path."
+    },
+    {
+      "id": "F138",
+      "category": "extract",
+      "group": "score-selection-overlays",
+      "note": "Same overlay sequence in spread path; spread omits selectionVoiceIndex."
+    },
+    {
+      "id": "F139",
+      "category": "extract",
+      "group": "spatial-sphere-node",
+      "note": "Sphere foreignObject markup repeated for part and child nodes."
+    },
+    {
+      "id": "F140",
+      "category": "extract",
+      "group": "spatial-sphere-node",
+      "note": "Sphere foreignObject markup repeated for part and listener."
+    },
+    {
+      "id": "F141",
+      "category": "extract",
+      "group": "spatial-sphere-node",
+      "note": "Sphere plus ring circle markup repeated for part and child."
+    },
+    {
+      "id": "F142",
+      "category": "extract",
+      "group": "spatial-sphere-node",
+      "note": "Sphere markup repeated for part and listener."
+    },
+    {
+      "id": "F143",
+      "category": "extract",
+      "group": "spatial-sphere-node",
+      "note": "Lift/radius formula and sphere markup repeated for child and listener."
+    },
+    {
+      "id": "F144",
+      "category": "extract",
+      "group": "dot-count-selection",
+      "note": "Apply dot count to selected notes duplicated in Toolbar."
+    },
+    {
+      "id": "F145",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "JSX number input markup for fraction denominators."
+    },
+    {
+      "id": "F146",
+      "category": "uncertain",
+      "group": null,
+      "note": "Draft input commit-on-blur/Enter pattern; possible packages/ui DraftInput primitive."
+    },
+    {
+      "id": "F147",
+      "category": "uncertain",
+      "group": null,
+      "note": "Same draft input commit pattern on hex colour field."
+    },
+    {
+      "id": "F148",
+      "category": "leave-parallel",
+      "group": null,
+      "note": "Tree walker loops compute offset vs boundary; different semantics."
+    },
+    {
+      "id": "F149",
+      "category": "extract",
+      "group": "inspector-meter-context",
+      "note": "effectiveTimeSignatureAt copied with explicit mirror comment."
+    },
+    {
+      "id": "F150",
+      "category": "extract",
+      "group": "inspector-meter-context",
+      "note": "selectionMeasureAnchor and selectedPartIndex copied verbatim."
+    },
+    {
+      "id": "F151",
+      "category": "extract",
+      "group": "selection-target-content",
+      "note": "Content-path event lookup copied; tremolo support differs."
+    },
+    {
+      "id": "F152",
+      "category": "extract",
+      "group": "selection-target-content",
+      "note": "Same content-path lookup in inspector selection; null vs undefined."
+    },
+    {
+      "id": "F153",
+      "category": "extract",
+      "group": "selection-target-content",
+      "note": "Same content-path traversal in immer replace variant."
+    },
+    {
+      "id": "F154",
+      "category": "extract",
+      "group": "annotation-placement-handlers",
+      "note": "Tempo offset handler duplicates generic annotation offset handler."
+    },
+    {
+      "id": "F155",
+      "category": "extract",
+      "group": "annotation-placement-handlers",
+      "note": "Tempo placement reset duplicates generic annotation reset."
+    },
+    {
+      "id": "F156",
+      "category": "extract",
+      "group": "annotation-placement-handlers",
+      "note": "Tempo avoid-collisions handler duplicates generic one."
+    },
+    {
+      "id": "F157",
+      "category": "extract",
+      "group": "selected-expression-draft",
+      "note": "Expression or system text draft lookup duplicated in two handlers."
+    },
+    {
+      "id": "F158",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Guard and produce preamble; mutations differ."
+    },
+    {
+      "id": "F159",
+      "category": "extract",
+      "group": "clipboard-menu-items",
+      "note": "Cut/Copy/Paste/Paste and Merge items and shortcuts duplicated."
+    },
+    {
+      "id": "F160",
+      "category": "extract",
+      "group": "vst-chain-group",
+      "note": "VST reverb and master chain groups differ only in chain and summary."
+    },
+    {
+      "id": "F161",
+      "category": "extract",
+      "group": "vst-chain-group",
+      "note": "Identical chain summary row markup."
+    },
+    {
+      "id": "F162",
+      "category": "extract",
+      "group": "house-style-choice-grid",
+      "note": "Identical specimen radio choice grid in two house style panels."
+    },
+    {
+      "id": "F163",
+      "category": "uncertain",
+      "group": null,
+      "note": "Draft number input Enter-blur/Escape-revert; overlaps F146 pattern, owner call."
+    },
+    {
+      "id": "F164",
+      "category": "extract",
+      "group": "video-attach-controls",
+      "note": "Identical video file input handler with relink reset."
+    },
+    {
+      "id": "F165",
+      "category": "extract",
+      "group": "video-attach-controls",
+      "note": "Identical demo clip buttons in editor dialog and video panel."
+    },
+    {
+      "id": "F166",
+      "category": "leave-boilerplate",
+      "group": null,
+      "note": "Source label and close handler glue in timecode setting rows."
+    },
+    {
+      "id": "F167",
+      "category": "extract",
+      "group": "slur-per-voice",
+      "note": "One-slur-per-voice creation duplicated in palette and keyboard handlers."
+    },
+    {
+      "id": "F168",
+      "category": "extract",
+      "group": "palette-staff-lines",
+      "note": "Five-line staff SVG markup repeated in glyph renderers."
+    },
+    {
+      "id": "F169",
+      "category": "extract",
+      "group": "palette-staff-lines",
+      "note": "Five-line staff SVG markup repeated in clef renderer."
+    },
+    {
+      "id": "F170",
+      "category": "extract",
+      "group": "spatial-node-hit",
+      "note": "Child and part hit radii duplicated between click and hover hit tests."
+    },
+    {
+      "id": "F171",
+      "category": "extract",
+      "group": "text-attachment-choice",
+      "note": "TextAttachmentError catch and change handling duplicated in two fields."
+    }
+  ],
+  "groups": [
+    {
+      "group": "canvas-painting",
+      "title": "Share render command painting between editor canvasPainter and renderer",
+      "helper": "Export per-command painters (paintEllipse, paintBezier, paintStretchedGlyph, traceFilledBezier, atlas glyph dispatch) from @viritura/renderer barrel",
+      "home": "packages/renderer/src/displayListPainter.ts",
+      "sites": [
+        "apps/editor/src/components/ScoreCanvas/canvasPainter.ts:14",
+        "packages/renderer/src/pageCache.ts:336",
+        "packages/renderer/src/displayListPainter.ts:142",
+        "packages/renderer/src/tileCache.ts:219"
+      ],
+      "preserve": "Editor uses lineCap round for DrawLine and ellipse stroke 0.2*rx; renderer uses butt and 0.05*rx. displayListPainter skips atlas for rotated glyphs; editor and tileCache do not (likely bug). Decide whether differences are intentional.",
+      "risk": "med",
+      "tests": "apps/editor/src/__tests__/canvasPainter.test.ts; packages/renderer/src/__tests__/displayListPainter.test.ts, pageCache.test.ts, tileCacheHorizon.test.ts",
+      "findings": ["F117", "F118", "F119", "F120", "F121", "F122", "F123", "F124", "F126", "F127", "F128", "F129"]
+    },
+    {
+      "group": "chord-symbol-preview",
+      "title": "Shared chord symbol resolution preview",
+      "helper": "ChordSymbolResolutionPreview component (or renderChordSymbolPreview in a .ts sibling)",
+      "home": "apps/editor/src/app/chordSymbolEntry/",
+      "sites": [
+        "apps/editor/src/app/chordSymbolEntry/ChordSymbolEntryPopover.tsx:87",
+        "apps/editor/src/components/ChordTrackPrototype/ChordTrackPrototype.tsx:510"
+      ],
+      "preserve": "Same output; prototype may be removed later, which would make this moot.",
+      "risk": "low",
+      "tests": "ChordTrackPrototype.test.tsx",
+      "findings": ["F18"]
+    },
+    {
+      "group": "status-bar-reveal",
+      "title": "Bottom-edge status bar reveal hook",
+      "helper": "useStatusBarReveal(enabled) with STATUS_REVEAL_DISTANCE_PX",
+      "home": "apps/editor/src/app/useStatusBarReveal.ts",
+      "sites": ["apps/editor/src/app/useMouseTracking.ts:22", "apps/editor/src/components/ViewLayout.tsx:115"],
+      "preserve": "useMouseTracking also records mousePositionRef; ViewLayout gates on enabled.",
+      "risk": "low",
+      "tests": "apps/editor/src/__tests__/ViewLayout.test.tsx",
+      "findings": ["F30"]
+    },
+    {
+      "group": "tuplet-time-scale",
+      "title": "Single tuplet time-scale function",
+      "helper": "tupletTimeScale(tuplet) returning outer/inner beat ratio (default 1)",
+      "home": "packages/core (promote private tupletScale from model/harp/pedalAnalysis.ts) or apps/editor/src/commands",
+      "sites": [
+        "apps/editor/src/commands/cursorCommands.ts:263",
+        "apps/editor/src/components/inputCursorHelpers.ts:184",
+        "apps/editor/src/components/inputCursorHelpers.ts:105"
+      ],
+      "preserve": "Zero inner beats yields 1 here; some other sites (noteCommandsDurations, articulationCommands) yield 0 and must not be blindly converted.",
+      "risk": "low",
+      "tests": "apps/editor/src/__tests__/cursorCommands.test.ts, inputCursorTuplet.test.ts",
+      "findings": ["F85"]
+    },
+    {
+      "group": "monaco-json-viewer-options",
+      "title": "Read-only JSON Monaco option constants",
+      "helper": "READ_ONLY_JSON_DIFF_OPTIONS and READ_ONLY_JSON_VIEW_OPTIONS constants",
+      "home": "apps/editor/src/components/jsonViewerOptions.ts",
+      "sites": [
+        "apps/editor/src/components/DiffPreviewModal.tsx:61",
+        "apps/editor/src/components/DiffTreeView.tsx:260",
+        "apps/editor/src/components/DiffTreeView.tsx:292",
+        "apps/editor/src/components/DiffTreeView.tsx:326"
+      ],
+      "preserve": "Single-editor options add renderLineHighlight none and folding; keep fontSize comment.",
+      "risk": "low",
+      "tests": "apps/editor/src/__tests__/diffTreeView.test.ts",
+      "findings": ["F105", "F106"]
+    },
+    {
+      "group": "kit-slice-crop",
+      "title": "Drum kit slice crop and content bounds",
+      "helper": "useKitSliceCrop(rows) hook plus useStaffContentBounds(mnx,pageWidth,onContentBounds)",
+      "home": "apps/editor/src/components/DrumKitDialog/kitSliceCrop.ts",
+      "sites": [
+        "apps/editor/src/components/DrumKitDialog/DrumKitStaff.tsx:56",
+        "apps/editor/src/components/DrumKitDialog/DrumKitStaff.tsx:165",
+        "apps/editor/src/components/DrumKitDialog/KitMappingPreview.tsx:37",
+        "apps/editor/src/components/DrumKitDialog/KitMappingPreview.tsx:105"
+      ],
+      "preserve": "DrumKitStaff centers horizontally using width only; preview zoom-fits with width+height. Staff sorts eventBoxes by x and reuses index for interaction.",
+      "risk": "low",
+      "tests": "apps/editor/src/__tests__/drumKitSlice.test.ts",
+      "findings": ["F107", "F108", "F109", "F110", "F111", "F112"]
+    },
+    {
+      "group": "lyric-advance",
+      "title": "Lyric advance-or-exit step",
+      "helper": "Local advanceToNextNoteOrExit() inside LyricInput",
+      "home": "apps/editor/src/components/LyricInput.tsx",
+      "sites": ["apps/editor/src/components/LyricInput.tsx:227", "apps/editor/src/components/LyricInput.tsx:255"],
+      "preserve": "Callers set continuingWordRef differently before advancing.",
+      "risk": "low",
+      "tests": "apps/editor/src/__tests__/lyricInput.test.tsx",
+      "findings": ["F113"]
+    },
+    {
+      "group": "instrument-profile-loading",
+      "title": "Lazily loaded instrument profile list",
+      "helper": "useInstrumentProfiles() hook returning profiles and triggering load",
+      "home": "apps/editor/src/instrumentProfiles/",
+      "sites": [
+        "apps/editor/src/components/MixerPanel.tsx:33",
+        "apps/editor/src/instrumentProfiles/composedSoundProfileRegistry.ts:13"
+      ],
+      "preserve": "Registry hook memoizes composition over profiles.",
+      "risk": "low",
+      "tests": "none known",
+      "findings": ["F114"]
+    },
+    {
+      "group": "engrave-adornment-hit",
+      "title": "Unified engrave adornment hit testing",
+      "helper": "hitEngraveAdornment(ctx, dl, scoreX, scoreY) returning eye or rail hit",
+      "home": "apps/editor/src/components/ScoreCanvas/",
+      "sites": [
+        "apps/editor/src/components/ScoreCanvas/canvasHandlers.ts:240",
+        "apps/editor/src/components/ScoreCanvas/canvasHandlers.ts:821"
+      ],
+      "preserve": "Click uses findGhostRailHitFull with multi-rail popover; hover uses inline ENGRAVE_EYE_SIZE/2+4 box. Confirm hover/click hit areas should match.",
+      "risk": "med",
+      "tests": "components/ScoreCanvas/__tests__/hitTesting.test.ts",
+      "findings": ["F116"]
+    },
+    {
+      "group": "measure-pointer-hit",
+      "title": "Parameterize measure pointer hit by padding",
+      "helper": "closestMeasureHit(scoreX, scoreY, bounds, verticalPadding)",
+      "home": "apps/editor/src/components/ScoreCanvas/hitTesting.ts",
+      "sites": [
+        "apps/editor/src/components/ScoreCanvas/hitTesting.ts:30",
+        "apps/editor/src/components/ScoreCanvas/hitTesting.ts:57"
+      ],
+      "preserve": "pointerToMeasure pads by one staff height; pointerToMeasureStaff pads 0. Keep both exported names.",
+      "risk": "low",
+      "tests": "components/ScoreCanvas/__tests__/hitTesting.test.ts",
+      "findings": ["F130", "F131"]
+    },
+    {
+      "group": "note-input-commit-advance",
+      "title": "Commit note entry and advance cursor",
+      "helper": "Local commitAndAdvance(score, {rememberPitch}) closure in click handler",
+      "home": "apps/editor/src/components/ScoreCanvas/noteInputClickHandler.ts",
+      "sites": [
+        "apps/editor/src/components/ScoreCanvas/noteInputClickHandler.ts:494",
+        "apps/editor/src/components/ScoreCanvas/noteInputClickHandler.ts:508",
+        "apps/editor/src/components/ScoreCanvas/noteInputClickHandler.ts:747",
+        "apps/editor/src/components/ScoreCanvas/noteInputClickHandler.ts:761"
+      ],
+      "preserve": "setLastPitch/clearExplicitAccidental unconditional in some branches, gated on insertedChordPitch in others; ordering relative to setCursor varies.",
+      "risk": "low",
+      "tests": "noteInputClickStaff.test.ts, noteInputClickPercussion.test.ts",
+      "findings": ["F132"]
+    },
+    {
+      "group": "engrave-icon-pill",
+      "title": "Paint icon pill adornment",
+      "helper": "paintIconPill(ctx, cx, cy, r, fill, icon, size)",
+      "home": "apps/editor/src/components/ScoreCanvas/paintEngraveAdornments.ts",
+      "sites": [
+        "apps/editor/src/components/ScoreCanvas/paintEngraveAdornments.ts:210",
+        "apps/editor/src/components/ScoreCanvas/paintEngraveAdornments.ts:283",
+        "apps/editor/src/components/ScoreCanvas/paintEngraveAdornments.ts:358"
+      ],
+      "preserve": "Marker size vs eye size scale; marker hover ring drawn separately; save/restore placement.",
+      "risk": "low",
+      "tests": "components/modes/engrave/BreakToolbar.test.tsx (indirect); visual check",
+      "findings": ["F133", "F134"]
+    },
+    {
+      "group": "paper-fill",
+      "title": "Resolve page paper fill",
+      "helper": "resolvePaperFill(ctx) returning fill and dispatching viritura:paper-ready",
+      "home": "apps/editor/src/components/ScoreCanvas/ (next to getPaperPattern)",
+      "sites": [
+        "apps/editor/src/components/ScoreCanvas/paintScoreFrame.ts:349",
+        "apps/editor/src/components/ScoreCanvas/repaintCanvas.ts:95"
+      ],
+      "preserve": "Event name and cream fallback.",
+      "risk": "low",
+      "tests": "none known",
+      "findings": ["F135"]
+    },
+    {
+      "group": "score-selection-overlays",
+      "title": "Paint selection overlays once",
+      "helper": "paintScoreOverlays(ctx, overlayArgs, cullRect)",
+      "home": "apps/editor/src/components/ScoreCanvas/repaintCanvas.ts",
+      "sites": [
+        "apps/editor/src/components/ScoreCanvas/repaintCanvas.ts:198",
+        "apps/editor/src/components/ScoreCanvas/repaintCanvas.ts:237",
+        "apps/editor/src/components/ScoreCanvas/repaintCanvas.ts:434"
+      ],
+      "preserve": "Spread path omits selectionVoiceIndex and drag preview (verify if bug); cull rect offsets differ per path.",
+      "risk": "low",
+      "tests": "none known; visual check page/spread/scroll views",
+      "findings": ["F137", "F138"]
+    },
+    {
+      "group": "spatial-sphere-node",
+      "title": "Spatial canvas sphere node component",
+      "helper": "SphereNode component (foreignObject sphere + ring) in SpatialCanvas",
+      "home": "apps/editor/src/components/SpatialCanvas.tsx",
+      "sites": [
+        "apps/editor/src/components/SpatialCanvas.tsx:522",
+        "apps/editor/src/components/SpatialCanvas.tsx:572",
+        "apps/editor/src/components/SpatialCanvas.tsx:620"
+      ],
+      "preserve": "rMax 12/18/part size, child wrap flag, listener ring stroke 2 without hover, label placement and colours.",
+      "risk": "low",
+      "tests": "none known",
+      "findings": ["F139", "F140", "F141", "F142", "F143"]
+    },
+    {
+      "group": "dot-count-selection",
+      "title": "Apply dot count to selection",
+      "helper": "applyDotCountToSelection(editSelectedNote, count) in a .ts sibling",
+      "home": "apps/editor/src/components/toolbarDurationEdits.ts",
+      "sites": ["apps/editor/src/components/Toolbar.tsx:261", "apps/editor/src/components/Toolbar.tsx:459"],
+      "preserve": "Tuplet/tremolo children skipped; caller-specific state updates stay outside.",
+      "risk": "low",
+      "tests": "apps/editor/src/__tests__/toolbar.test.tsx",
+      "findings": ["F144"]
+    },
+    {
+      "group": "inspector-meter-context",
+      "title": "Shared inspector meter and selection context",
+      "helper": "effectiveTimeSignatureAt, selectionMeasureAnchor, selectedPartIndex in one module",
+      "home": "apps/editor/src/components/inspector/inspectorMeterContext.ts",
+      "sites": [
+        "apps/editor/src/components/inspector/useGroupingDisplayInspector.ts:15",
+        "apps/editor/src/components/inspector/useStaffMeterInspector.ts:17"
+      ],
+      "preserve": "staffDisplayLabel differs in fallback (staffIndex vs staff); keep separate or parameterize.",
+      "risk": "low",
+      "tests": "useGroupingDisplayInspector.test.ts, useStaffMeterInspector.test.ts",
+      "findings": ["F149", "F150"]
+    },
+    {
+      "group": "selection-target-content",
+      "title": "Resolve selected event content by target",
+      "helper": "resolveTargetContent(sequence, target) plus draft replacement variant",
+      "home": "apps/editor/src/score/ (selection target content module)",
+      "sites": [
+        "apps/editor/src/components/inspector/useNotationInspectorActions.ts:146",
+        "apps/editor/src/components/inspector/useNotationInspectorSelection.ts:22",
+        "apps/editor/src/score/hiddenRestMutations.ts:16",
+        "apps/editor/src/score/hiddenRestMutations.ts:35"
+      ],
+      "preserve": "Inspector accepts tremolo containers for tupletIndex, hiddenRest does not; null vs undefined return; optional sequence/event indices.",
+      "risk": "med",
+      "tests": "apps/editor/src/__tests__/hiddenRestMutations.test.ts",
+      "findings": ["F151", "F152", "F153"]
+    },
+    {
+      "group": "annotation-placement-handlers",
+      "title": "Reuse annotation placement handlers for tempo",
+      "helper": "useAnnotationPlacementHandlers(score, target, updateScore)",
+      "home": "apps/editor/src/components/inspector/",
+      "sites": [
+        "apps/editor/src/components/inspector/useNotationInspectorActions.ts:273",
+        "apps/editor/src/components/inspector/useNotationInspectorActions.ts:468"
+      ],
+      "preserve": "Returned names (handleTempoOffset* vs handleAnnotationOffset*) consumed by panels.",
+      "risk": "low",
+      "tests": "none known",
+      "findings": ["F154", "F155", "F156"]
+    },
+    {
+      "group": "selected-expression-draft",
+      "title": "Locate selected expression in draft",
+      "helper": "findSelectedExpression(draft, target, expressionMatch, isSystemText)",
+      "home": "apps/editor/src/components/inspector/useNotationInspectorActions.ts",
+      "sites": [
+        "apps/editor/src/components/inspector/useNotationInspectorActions.ts:433",
+        "apps/editor/src/components/inspector/useNotationInspectorActions.ts:450"
+      ],
+      "preserve": "Frame change lacks markPerformance call.",
+      "risk": "low",
+      "tests": "none known",
+      "findings": ["F157"]
+    },
+    {
+      "group": "clipboard-menu-items",
+      "title": "Shared clipboard menu items",
+      "helper": "clipboardMenuItems(callbacks, hasSelection)",
+      "home": "apps/editor/src/components/clipboardMenuItems.ts",
+      "sites": [
+        "apps/editor/src/components/menuBarItems.ts:166",
+        "apps/editor/src/components/selectionContextMenuItems.ts:40"
+      ],
+      "preserve": "hasSelection computed differently by each caller; context menu inserts SEPARATOR before Delete.",
+      "risk": "low",
+      "tests": "menuBarScopes.test.ts, selectionContextMenuItems.test.ts, MenuBar.test.tsx",
+      "findings": ["F159"]
+    },
+    {
+      "group": "vst-chain-group",
+      "title": "Parameterized VST FX chain group",
+      "helper": "VstChainGroup({chain, icon, title, summarize})",
+      "home": "apps/editor/src/components/mixer/MasterFX.tsx",
+      "sites": [
+        "apps/editor/src/components/mixer/MasterFX.tsx:141",
+        "apps/editor/src/components/mixer/MasterFX.tsx:168"
+      ],
+      "preserve": "Summary text differs (first name +N vs N effects); confirm whether intentional.",
+      "risk": "low",
+      "tests": "none known",
+      "findings": ["F160", "F161"]
+    },
+    {
+      "group": "house-style-choice-grid",
+      "title": "House style specimen choice grid",
+      "helper": "SpecimenChoiceGrid component",
+      "home": "apps/editor/src/components/modes/engrave/HouseStylePanel/SpecimenChoiceGrid/",
+      "sites": [
+        "apps/editor/src/components/modes/engrave/HouseStylePanel/BarNumbersPanel/BarNumberStyleChoices.tsx:16",
+        "apps/editor/src/components/modes/engrave/HouseStylePanel/ChordSymbolsPanel/ChordSymbolsPanel.tsx:47"
+      ],
+      "preserve": "Outer wrapper: FormField vs labelled span with aria-label on radiogroup.",
+      "risk": "low",
+      "tests": "none known",
+      "findings": ["F162"]
+    },
+    {
+      "group": "video-attach-controls",
+      "title": "Shared video attach controls",
+      "helper": "useVideoFileInput() and DemoClipButtons exported from @viritura/video-sync barrel",
+      "home": "packages/video-sync/src/",
+      "sites": [
+        "apps/editor/src/components/modes/picture/PictureSetupDialog.tsx:33",
+        "packages/video-sync/src/VideoPanel.tsx:29"
+      ],
+      "preserve": "Label copy differs (VideoPanel uses ellipsis labels that violate action copy rule); FormInput vs raw input; onConfigure gating.",
+      "risk": "med",
+      "tests": "none known",
+      "findings": ["F164", "F165"]
+    },
+    {
+      "group": "slur-per-voice",
+      "title": "Add one slur per voice",
+      "helper": "addSlursPerVoice(score, events): boolean",
+      "home": "apps/editor/src/commands/ (slur commands)",
+      "sites": [
+        "apps/editor/src/components/palette-panel/usePaletteConnectionActions.ts:112",
+        "apps/editor/src/keyboard/normalModeHandlers.ts:519"
+      ],
+      "preserve": "Keyboard path tries patch plan first, uses clone and swallows addSlur errors; palette uses immer and does not catch.",
+      "risk": "med",
+      "tests": "apps/editor/src/__tests__/selectionUtils.test.ts (groupEventsByVoice); keyboard slur tests if present",
+      "findings": ["F167"]
+    },
+    {
+      "group": "palette-staff-lines",
+      "title": "Palette staff lines SVG",
+      "helper": "PaletteStaffLines component",
+      "home": "apps/editor/src/components/palette/GlyphRenderers.tsx",
+      "sites": [
+        "apps/editor/src/components/palette/GlyphRenderers.tsx:29",
+        "apps/editor/src/components/palette/GlyphRenderers.tsx:143",
+        "apps/editor/src/components/palette/GlyphRenderers.tsx:434"
+      ],
+      "preserve": "Line spacing, padTop and width per renderer.",
+      "risk": "low",
+      "tests": "components/palette/GlyphRenderers.test.tsx",
+      "findings": ["F168", "F169"]
+    },
+    {
+      "group": "spatial-node-hit",
+      "title": "Spatial node hit radii",
+      "helper": "hitSpatialNode(spatial, wx, wy, {includeListener}) with named radii",
+      "home": "apps/editor/src/components/spatialCanvasInteraction.ts",
+      "sites": [
+        "apps/editor/src/components/spatialCanvasInteraction.ts:30",
+        "apps/editor/src/components/spatialCanvasInteraction.ts:58"
+      ],
+      "preserve": "Hover ignores listener; result shapes differ.",
+      "risk": "low",
+      "tests": "none known",
+      "findings": ["F170"]
+    },
+    {
+      "group": "text-attachment-choice",
+      "title": "Text attachment change with error capture",
+      "helper": "useTextAttachmentChange(onChange) returning handler and error",
+      "home": "apps/editor/src/components/textFrames/",
+      "sites": [
+        "apps/editor/src/components/textFrames/TextPositioningField.tsx:33",
+        "apps/editor/src/components/textFrames/TextPositioningField.tsx:69"
+      ],
+      "preserve": "Allowed value sets differ (page vs system).",
+      "risk": "low",
+      "tests": "none known",
+      "findings": ["F171"]
+    }
+  ]
+}
