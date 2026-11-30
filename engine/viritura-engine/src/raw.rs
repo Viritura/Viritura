@@ -3772,23 +3772,30 @@ impl ::std::convert::From<::std::vec::Vec<FormattedTextItem>> for FormattedText 
 ///}
 /// ```
 /// </details>
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-pub struct FormattedTextItem {
-    #[serde(flatten, default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub subtype_0: ::std::option::Option<TextChunkText>,
-    #[serde(flatten, default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub subtype_1: ::std::option::Option<TextChunkSmufl>,
+#[derive(::serde::Serialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum FormattedTextItem {
+    Text(TextChunkText),
+    Smufl(TextChunkSmufl),
 }
-impl ::std::convert::From<&FormattedTextItem> for FormattedTextItem {
-    fn from(value: &FormattedTextItem) -> Self {
-        value.clone()
-    }
-}
-impl ::std::default::Default for FormattedTextItem {
-    fn default() -> Self {
-        Self {
-            subtype_0: Default::default(),
-            subtype_1: Default::default(),
+impl<'de> ::serde::Deserialize<'de> for FormattedTextItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: ::serde::Deserializer<'de>,
+    {
+        let value = <::serde_json::Value as ::serde::Deserialize>::deserialize(deserializer)?;
+        match value.get("type").map(::serde_json::Value::as_str) {
+            None | Some(Some("text")) => {
+                ::serde_json::from_value(value)
+                    .map(Self::Text)
+                    .map_err(<D::Error as ::serde::de::Error>::custom)
+            }
+            Some(Some("smufl")) => {
+                ::serde_json::from_value(value)
+                    .map(Self::Smufl)
+                    .map_err(<D::Error as ::serde::de::Error>::custom)
+            }
+            _ => Err(<D::Error as ::serde::de::Error>::custom("unsupported formatted text chunk type")),
         }
     }
 }

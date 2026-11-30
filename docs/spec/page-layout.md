@@ -376,20 +376,26 @@ turn at the **bottom-right (recto)** page of each spread. The conductor score
 paginates for density; a part must paginate for **playability** — every physical
 turn should land in enough rest for the player to actually turn the page.
 
-This is an **opt-in, part-only** replacement for the greedy packer's _choice of
-starts_ (the packer itself is unchanged). It is gated on
-`PageTurnConfig.enabled` and lives in
-[`engine/viritura-engine/src/layout/page_turn/`](../../engine/viritura-engine/src/layout/page_turn).
-The pipeline is three pure stages wired by `plan_page_turns`
-([page_turn.rs](../../engine/viritura-engine/src/layout/page_turn.rs)):
+This is a **part-only** replacement for the greedy packer's _choice of system
+and page starts_ (the packer itself is unchanged). It is gated on
+`PageTurnConfig.enabled`, which defaults to `false` in the engine. The built-in
+**part** page-setup profile (`DEFAULT_PART_PAGE_SETUP`) turns it on with the
+`relaxed` preset, so every part-role score view plans turns unless a profile or
+view override disables it. Full scores, Horizon layout, and authored pagination
+never use this path, and the planner only runs for a single-player part in paged
+layout. The implementation lives in
+[`engine/viritura-engine/src/layout/page_turn/`](../../engine/viritura-engine/src/layout/page_turn)
+and is wired into automatic flow by
+[`page_turn_planning.rs`](../../engine/viritura-engine/src/layout/mnx_layout/page_turn_planning.rs):
 
 ```mermaid
 flowchart LR
-    A[part measures + tempo] --> B["Stage 1 — analysis<br/>rest seconds per boundary"]
-    A --> C["Stage 2 — optimizer<br/>parity-aware DP"]
-    B --> C
-    C --> D[page_starts + title-page choice]
-    D --> E["Stage 3 — packer<br/>forced_page_starts"]
+    A[part measures + tempo<br/>+ navigation] --> B["Stage 1: analysis<br/>rest seconds per boundary"]
+    G[greedy casting<br/>target system count] --> C
+    B --> C["Stage 2: joint planner<br/>systems + pages, parity-aware"]
+    C --> D["page starts, title page,<br/>blank parity pages"]
+    D --> E["Stage 3: packer +<br/>page sequence"]
+    E --> F["measured re-check,<br/>warnings + hints"]
 ```
 
 ### 4.1 Stage 1 — turn-window analysis
@@ -451,7 +457,39 @@ timeline — the analysis needs only the one beats→seconds formula.
 Analysis is **single-line**: a boundary is restful only when _every_ voice of
 the part is silent across it. We do not model "one hand free" on a grand staff.
 
-### 4.2 Stage 2 — the optimizer (DP)
+### 4.2 Stage 2: the joint planner and optimizer (DP)
+
+The greedy score caster supplies only the **target system count**. The joint
+planner (`optimize_natural_part` in
+[natural_geometry.rs](../../engine/viritura-engine/src/layout/page_turn/natural_geometry.rs))
+keeps that count fixed and, over the retained whole-part natural-width horizon,
+evaluates alternative **real** system boundaries together with page boundaries.
+It never inserts synthetic systems or splits the baseline casting
+destructively. Candidate system heights come from a per-measure ink profile
+([system_height.rs](../../engine/viritura-engine/src/layout/page_turn/natural_geometry/system_height.rs))
+that applies the same staff placement and content-aware gap rules as the
+measured packer. Plans are ranked first by turn playability, counted as
+`(bad, non_comfortable)` physical turns, and only then by cost. A printed
+multimeasure rest of four or more bars makes a turn playable regardless of the
+tempo estimate, but only timing can make it comfortable. Systems whose tempo
+markings would not fit are rejected so that measured layout never recasts them.
+
+After selection, the plan is finished in three passes:
+
+- **Spread casting**
+  ([spread_casting.rs](../../engine/viritura-engine/src/layout/page_turn/spread_casting.rs))
+  balances the systems within each facing pair of dense pages. Sparse spreads
+  keep natural first-fit flow instead of producing two equally sparse pages.
+- **Sparse-page and turn rebalancing** moves a boundary later when a page below
+  the vertical-justification floor can borrow systems from the next page
+  without introducing an impossible turn.
+- **Measured repagination.** If measured engraving overflows the planned page
+  membership, the pages before the first divergence are kept. The remainder is
+  re-optimized from actual system heights and skyline gaps, preserving the
+  title-page choice and spread parity.
+
+The page-boundary search inside these steps is still the parity-aware DP
+described below.
 
 Pagination is framed as: **partition the ordered system list into pages,
 minimizing a global additive cost.** `run_dp`
@@ -530,17 +568,35 @@ penalty, so the DP correctly keeps the "time" turn.
 #### Title-page parity
 
 The single biggest lever on turn parity is **whether the part opens with a
-dedicated title page** — it shifts every subsequent page's recto/verso parity by
+dedicated title page**. It shifts every subsequent page's recto/verso parity by
 one. The binding itself is fixed (a bound volume opens on a recto, so physical
 turns fall after even-indexed pages); the title page is the legitimate lever that
-flips parity, at the cost of `weights.title_page` (0.6). `optimize` runs the DP
+flips parity, at the cost of `weights.title_page` (default `0.0`, so turn
+quality and density decide). `optimize` runs the DP
 for each candidate (`TitlePagePolicy::Auto` tries both with/without; `Always` /
-`Never` pin it) and keeps the cheapest. A dedicated title page also frees the
-inline title-block height on the first music page.
+`Never` pin it) and keeps the cheapest. `Auto` resolves to `Never` when the
+score has no title, subtitle, composer, lyricist, arranger, or copyright text,
+because there would be nothing to print on the title page. A dedicated title
+page also frees the inline title-block height on the first music page.
 
-In Engrave mode, select a part and open **Layout > Page turns > Page sequence >
-Title page** to set this policy for that layout. **Auto**, **Always**, and
-**Never** explicitly select `auto`, `always`, and `never`. Auto compares both
+#### Intentional blank pages
+
+When `allow_intentional_blanks` is on, the DP may also insert an empty parity
+page before a music page. Of the two page boundaries around a blank page,
+exactly one is a physical turn, and both fall in the same rest window, so the
+blank costs `weights.blank_page` (0.8) plus that turn's cost. Blank pages are
+inserted as empty pages (`insert_blank_pages_before_systems` in
+[turn_sequence.rs](../../engine/viritura-engine/src/layout/page/turn_sequence.rs))
+and carry no "this page intentionally left blank" caption. They are never
+inserted for full scores or authored pagination.
+
+In Engrave mode, open **Page turns** in a score view's Layout style panel (or
+in a house-style profile) to edit every `PageTurnConfig` field: the
+optimization switch, turn windows, fallback tempo, page density and
+vertical-justification thresholds, partial and blank pages, title-page policy,
+first-page binding, V.S./"time" marks, and objective weights. The **Title page**
+selector maps **Auto**, **Always**, and **Never** to `auto`, `always`, and
+`never`. Auto compares both
 title-page alternatives; Always and Never rerun the joint system/page planner
 with the title page required or excluded, respectively. They do not merely add
 or remove a cover from an already chosen plan. The constraint can still leave
@@ -548,55 +604,70 @@ unavoidable unsafe turns, which remain flagged. The setting can be edited at
 any time, but the automatic part planner is bypassed for full scores, disabled
 page-turn optimization, and authored pagination.
 
-The override is stored in the score definition's
-`_x.viritura.pageSetup.pageTurns.titlePage`, without copying page dimensions,
-margins, staff size, or system breaks. Page-turn fields inherit the corresponding
-project defaults individually; selecting Automatic stores `auto` rather than
-inheriting a forced title-page policy. Other part-specific settings are preserved.
-Updating project defaults keeps turn-only overrides
-following the new geometry unless custom layouts are explicitly replaced.
+Overrides are stored sparsely in the score definition's
+`_x.viritura.pageSetup.pageTurns` (or in a layout profile), without copying
+page dimensions, margins, staff size, or system breaks. Page-turn fields
+inherit the corresponding profile and built-in defaults individually; selecting
+Automatic stores `auto` rather than inheriting a forced title-page policy. Other
+part-specific settings are preserved. Updating project defaults keeps turn-only
+overrides following the new geometry unless custom layouts are explicitly
+replaced.
 
-### 4.3 Stage 3 — packer integration
+### 4.3 Stage 3: packer integration
 
-`plan_forced_starts` ([page_turn.rs](../../engine/viritura-engine/src/layout/page_turn.rs))
+In automatic flow, `position_auto_flow_pages`
+([page_turn_planning.rs](../../engine/viritura-engine/src/layout/mnx_layout/page_turn_planning.rs))
+packs the measured systems while preserving the planned page membership. It
+then prepends the dedicated title page, inserts any blank parity pages, and
+describes warnings and hints for the final page sequence. Copyright moves to
+the foot of the title page when one is present (see
+[engrave-mode.md](engrave-mode.md)).
+
+The older single-pass entry point, `plan_forced_starts`
+([page_turn.rs](../../engine/viritura-engine/src/layout/page_turn.rs)),
 converts the DP's chosen `page_starts` (system indices) into the packer's
 `forced_page_starts` and reports whether a title page was elected. When the call
 site cannot paint a cover page (`allow_title_page = false`), the optimizer is
-forbidden from reserving one — otherwise its parity (and every turn decision)
+forbidden from reserving one; otherwise its parity, and every turn decision,
 would be offset by an unrendered page. The packer then produces final geometry
-exactly as in §3. After the prior skyline-gap alignment work, the optimizer's
-planned `page_starts` equal the rendered pages (the packer adds no extra overflow
-breaks), so the DP's plan is faithful to what renders.
+exactly as in §3.
 
 ### 4.4 Configuration
 
 `PageTurnConfig`
-([config.rs](../../engine/viritura-engine/src/layout/page_turn/config.rs)),
-default `enabled = false`:
+([config.rs](../../engine/viritura-engine/src/layout/page_turn/config.rs)) has
+engine default `enabled = false`; the built-in part profile enables it with the
+`relaxed` preset:
 
-| Field                      | Default | Meaning                                                                               |
-| -------------------------- | ------- | ------------------------------------------------------------------------------------- |
-| `comfortable_secs`         | 5.0     | upper band edge — relaxed turn                                                        |
-| `vs_secs`                  | 3.0     | lower edge of the V.S. band                                                           |
-| `min_acceptable_secs`      | 3.0     | turn-quality floor before density stops yielding                                      |
-| `target_fill_fraction`     | 0.9     | comfort anchor the in-band pull targets                                               |
-| `min_fill_fraction`        | 0.75    | lower edge of the acceptable fill band                                                |
-| `allow_partial_pages`      | true    | may end a page below the band to win a turn                                           |
-| `allow_intentional_blanks` | true    | _(config present; blank-page insertion deferred)_                                     |
-| `title_page`               | `Auto`  | `auto \| always \| never`                                                             |
-| `first_page_recto`         | `None`  | override the standard recto-first binding                                             |
-| `emit_vs_marks`            | true    | compute V.S./"time" annotations                                                       |
-| `default_bpm`              | 90      | tempo fallback                                                                        |
-| `weights`                  | —       | `density 1.0, turn 1.0, sparse 6.0, title_page 0.6, blank_page 0.8, time_marking 1.0` |
+| Field                        | Default | Meaning                                                                               |
+| ---------------------------- | ------- | ------------------------------------------------------------------------------------- |
+| `comfortable_secs`           | 5.0     | upper band edge (relaxed turn)                                                        |
+| `vs_secs`                    | 3.0     | lower edge of the V.S. band                                                           |
+| `min_acceptable_secs`        | 3.0     | turn-quality floor before density stops yielding                                      |
+| `target_fill_fraction`       | 0.9     | comfort anchor the in-band pull targets                                               |
+| `min_fill_fraction`          | 0.75    | lower edge of the acceptable fill band                                                |
+| `vertical_justify_threshold` | 0.65    | fill at or above which a turn-driven partial page is vertically justified             |
+| `allow_partial_pages`        | true    | may end a page below the band to win a turn                                           |
+| `allow_intentional_blanks`   | true    | may insert an empty parity page (§4.2)                                                |
+| `title_page`                 | `Auto`  | `auto \| always \| never`                                                             |
+| `first_page_recto`           | `None`  | override the standard recto-first binding                                             |
+| `emit_vs_marks`              | true    | compute turn annotations and paint the "time" courtesy hint (§4.5)                    |
+| `default_bpm`                | 90      | tempo fallback                                                                        |
+| `weights`                    | -       | `density 1.0, turn 1.0, sparse 6.0, title_page 0.0, blank_page 0.8, time_marking 1.0` |
 
 The `EngravingPreset` convenience flips several at once: **Relaxed** (target 0.9,
-floor 0.75, relief valves on) vs **Professional** (target 0.95, floor 0.85,
-relief valves off — no sparse or blank pages, accept a tighter V.S. before
-wasting paper).
+floor 0.75, justification 0.65, relief valves on) vs **Professional** (target
+0.95, floor 0.85, justification 0.85, relief valves off: no sparse or blank
+pages, accept a tighter V.S. before wasting paper). Explicit fields override
+the preset.
 
-Settings round-trip through MNX as `_x.viritura.pageSetup.pageTurns`
-(`{ enabled, preset, defaultBpm }`) — see
-[parseLayout.ts](../../packages/format/src/mnx/parseLayout.ts) /
+Every field round-trips through MNX as `_x.viritura.pageSetup.pageTurns` using
+camelCase names (`enabled`, `preset`, `comfortableSecs`, `vsSecs`,
+`minAcceptableSecs`, `targetFillFraction`, `minFillFraction`,
+`verticalJustifyThreshold`, `allowPartialPages`, `allowIntentionalBlanks`,
+`titlePage`, `firstPageRecto`, `emitVsMarks`, `defaultBpm`, and `weights`). See
+the `page-turn-settings` schema definition,
+[parseLayout.ts](../../packages/format/src/mnx/parseLayout.ts), and
 [serializeLayout.ts](../../packages/format/src/mnx/serializeLayout.ts).
 
 ### 4.5 Output & warnings
@@ -604,10 +675,16 @@ Settings round-trip through MNX as `_x.viritura.pageSetup.pageTurns`
 The layout result carries `pageTurnWarnings` (mirrored to the display list and
 normalized in [wasm.ts](../../packages/renderer/src/wasm.ts)), one per flagged
 physical turn with `kind ∈ { tight, impossible, structural, fermata }` and the
-available `turn_seconds`. These are surfaced to the TS layer but **not yet
-painted** as an overlay, and the printed **V.S.** / **"time"** marks are computed
-internally but **not yet emitted** as render commands — see
-[Deferred work](#deferred-work).
+available `turn_seconds`. These reach the TS layer but are **not yet painted**
+as an editor overlay.
+
+For a "time" turn, where the rest follows the turn, the engine paints a
+courtesy hint `⊢N⊣` in the bottom-right margin of the outgoing page. Here `N` is
+the number of rest bars that open the next page (`render_page_turn_hints` in
+[render_measure.rs](../../engine/viritura-engine/src/layout/render_measure.rs)).
+It uses tack characters rather than a miniature multimeasure-rest symbol so it
+can't be misread as a performance direction. A literal printed **V.S.** mark for
+turns that rest before the page ends is computed but not emitted.
 
 ---
 
@@ -616,18 +693,19 @@ internally but **not yet emitted** as render commands — see
 Not yet implemented:
 
 - **MMR splitting.** Cutting a long multimeasure rest at any internal bar (even
-  mid-system) to land a turn exactly inside the rest. The cheapest relief valve
-  the packer could have; no `mmr_split` candidate boundaries are generated today.
+  mid-system) to land a turn exactly inside the rest. The joint planner moves
+  real system boundaries but generates no `mmr_split` candidates inside a
+  collapsed rest.
 - **MMR elastic stretch.** A higher horizontal stretch ceiling for MMRs so
   justification widens long rests before smearing note groups (§1.3).
-- **Intentional blank pages.** `allow_intentional_blanks` / `blank_page` weight
-  exist in config, but the optimizer does not insert "this page intentionally
-  left blank" parity pages — only the title-page lever is wired.
-- **Printed V.S. / "time" marks & the warnings overlay.** Annotations and
+- **Blank-page caption.** Parity blank pages are inserted empty; there is no
+  "this page intentionally left blank" text.
+- **Printed V.S. mark and the warnings overlay.** The V.S. annotation and
   `pageTurnWarnings` are computed but not rendered (§4.5).
 - **Materializing accepted turns to `score.pages[]`** so a chosen pagination
   locks and round-trips, plus engrave-mode lock/unlock and "find a better turn"
-  affordances.
+  affordances. Until then the plan is recomputed from the current layout, so an
+  edit can move later turns.
 - **Debounced auto-reflow** while editing in paged view (today: lazy/explicit
   recompute).
 
