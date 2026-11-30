@@ -20,7 +20,7 @@ export interface CatalogPartResult {
 }
 
 /** Build the measure-start staff configuration supplied by the instrument catalog. */
-export function buildInitialStaffConfigs(instrument: CatalogInstrument): PositionedStaffConfig[] | undefined {
+function buildInitialStaffConfigs(instrument: CatalogInstrument): PositionedStaffConfig[] | undefined {
   const staves = instrument.staves ?? 1;
   const configs = Object.entries(instrument.staffLines ?? {})
     .map(([staffValue, lines]) => ({ staff: Number.parseInt(staffValue, 10), lines }))
@@ -64,8 +64,13 @@ export function persistedPartNames(
   };
 }
 
-function buildEmptyMeasures(instrument: CatalogInstrument, measureCount: number): Part["measures"] {
-  const staves = instrument.staves ?? 1;
+/**
+ * Build empty full-measure-rest measures for a new part. Bar 1 carries the
+ * catalog instrument's clefs and staff configuration; without an instrument
+ * the part gets a single staff and no initial clef.
+ */
+export function buildEmptyMeasures(instrument: CatalogInstrument | undefined, measureCount: number): Part["measures"] {
+  const staves = instrument?.staves ?? 1;
   return Array.from({ length: measureCount }, (_, measureIndex) => {
     const measure: Part["measures"][number] = {
       sequences: Array.from({ length: staves }, (_, staffIndex) => ({
@@ -74,7 +79,7 @@ function buildEmptyMeasures(instrument: CatalogInstrument, measureCount: number)
         ...(staves > 1 ? { staff: staffIndex + 1 } : {}),
       })),
     };
-    if (measureIndex === 0) {
+    if (measureIndex === 0 && instrument) {
       measure.clefs = Array.from({ length: staves }, (_, staffIndex) => {
         const staff = staffIndex + 1;
         const definition = instrument.clefs[staff];

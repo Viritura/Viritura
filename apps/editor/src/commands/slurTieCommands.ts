@@ -9,6 +9,7 @@ import type { Note, NoteEvent, Score, Sequence, SequenceContent, Space } from "@
 import { walkSequenceEvents } from "@viritura/core";
 import { iterAllEvents } from "../keyboard/normalModeDeleteHelpers";
 import type { EventLocation } from "../score/ElementPath";
+import { resolveTargetEvent } from "../score/contentTarget";
 import { generateNoteId } from "./noteCommands";
 
 // ═══════════════════════════════════════════
@@ -325,18 +326,8 @@ export function addTie(score: Score, params: AddTieParams): Score | null {
  * Remove all ties from the notes in the given event.
  */
 export function removeTies(score: Score, params: AddTieParams): Score | null {
-  const { partIndex, measureIndex, sequenceIndex, eventIndex, tupletIndex } = params;
-  const seq = score.parts[partIndex]?.measures[measureIndex]?.sequences[sequenceIndex];
-  if (!seq) return null;
-  let ev: SequenceContent | undefined;
-  if (tupletIndex !== undefined) {
-    const t = seq.content[tupletIndex];
-    if (!t || t.type !== "tuplet") return null;
-    ev = t.content[eventIndex];
-  } else {
-    ev = seq.content[eventIndex];
-  }
-  if (!ev || ev.type !== "event" || !ev.notes) return null;
+  const ev = resolveTargetEvent(score, params);
+  if (!ev?.notes) return null;
 
   const notes = selectedTieNotes(ev.notes, params.noteIndex);
   if (notes.length === 0) return null;
@@ -394,22 +385,8 @@ function applyTieMutations(tie: TieRecord, params: SetTiePropertiesParams, score
  * Update advanced properties of a tie on a selected note.
  */
 export function setTieProperties(score: Score, params: SetTiePropertiesParams): Score | null {
-  const { partIndex, measureIndex, sequenceIndex, eventIndex, tupletIndex, graceContainerIndex } = params;
-  const seq = score.parts[partIndex]?.measures[measureIndex]?.sequences[sequenceIndex];
-  if (!seq) return null;
-  let event: SequenceContent | undefined;
-  if (graceContainerIndex !== undefined) {
-    const g = seq.content[graceContainerIndex];
-    if (!g || g.type !== "grace") return null;
-    event = g.content[eventIndex];
-  } else if (tupletIndex !== undefined) {
-    const t = seq.content[tupletIndex];
-    if (!t || t.type !== "tuplet") return null;
-    event = t.content[eventIndex];
-  } else {
-    event = seq.content[eventIndex];
-  }
-  if (!event || event.type !== "event" || !event.notes || event.notes.length === 0) return null;
+  const event = resolveTargetEvent(score, params, { grace: true });
+  if (!event?.notes || event.notes.length === 0) return null;
 
   const noteIndex = params.noteIndex ?? 0;
   const tieIndex = params.tieIndex ?? 0;
@@ -486,22 +463,8 @@ function applySlurEndpoints(slur: SlurRecord, params: SetSlurPropertiesParams, s
  * Update advanced properties of an existing slur on a selected event.
  */
 export function setSlurProperties(score: Score, params: SetSlurPropertiesParams): Score | null {
-  const { partIndex, measureIndex, sequenceIndex, eventIndex, tupletIndex, graceContainerIndex } = params;
-  const seq = score.parts[partIndex]?.measures[measureIndex]?.sequences[sequenceIndex];
-  if (!seq) return null;
-  let event: SequenceContent | undefined;
-  if (graceContainerIndex !== undefined) {
-    const g = seq.content[graceContainerIndex];
-    if (!g || g.type !== "grace") return null;
-    event = g.content[eventIndex];
-  } else if (tupletIndex !== undefined) {
-    const t = seq.content[tupletIndex];
-    if (!t || t.type !== "tuplet") return null;
-    event = t.content[eventIndex];
-  } else {
-    event = seq.content[eventIndex];
-  }
-  if (!event || event.type !== "event" || !event.slurs || event.slurs.length === 0) return null;
+  const event = resolveTargetEvent(score, params, { grace: true });
+  if (!event?.slurs || event.slurs.length === 0) return null;
 
   const slurIndex = params.slurIndex ?? 0;
   const slur = event.slurs[slurIndex];

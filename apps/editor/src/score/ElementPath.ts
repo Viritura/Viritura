@@ -13,6 +13,7 @@
  */
 
 import type { Score, Sequence, SequenceContent, NoteEvent } from "@viritura/core";
+import { targetContentSlot } from "./contentTarget";
 
 // ═══════════════════════════════════════════
 // ID Construction (mirrors Rust element_id.rs)
@@ -377,14 +378,9 @@ function findHiddenSpaceByPlaceholderId(sequence: Sequence, base: EventBase, evS
   const match = evSuffix.match(/^__viritura_hidden_space_t(\d+(?:_i\d+)*)$/);
   if (!match) return null;
   const path = match[1]!.split("_i").map((value) => Number.parseInt(value, 10));
-  let content = sequence.content;
-  for (let depth = 0; depth < path.length - 1; depth++) {
-    const container = content[path[depth]!];
-    if (container?.type !== "tuplet") return null;
-    content = container.content;
-  }
   const eventIndex = path[path.length - 1]!;
-  if (content[eventIndex]?.type !== "space") return null;
+  const slot = targetContentSlot(sequence, { eventIndex, contentPath: path }, { nested: true });
+  if (slot?.content[slot.index]?.type !== "space") return null;
   return {
     ...base,
     eventIndex,

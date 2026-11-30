@@ -26,6 +26,7 @@ import {
   type StaffTextFramePresentation,
 } from "@viritura/core";
 import { produce } from "../../score/scoreClone";
+import { resolveTargetContent } from "../../score/contentTarget";
 import { navigationMarker, navigationMarkerKind, type NavigationMarkerKind } from "./markerText";
 import { useDynamicGroupHandlers, type DynamicGroupHandlers } from "./useDynamicGroupHandlers";
 import { setClefHiddenForSelection } from "../../commands/clefCommands";
@@ -144,25 +145,9 @@ export function useRestVisibilityHandler({ score, target, updateScore }: Selecti
 }
 
 function selectedContent(score: Score, target: NotationSelectionTarget) {
-  if (target.sequenceIndex === undefined || target.eventIndex === undefined) return undefined;
-  const sequence = score.parts[target.partIndex]?.measures[target.measureIndex]?.sequences[target.sequenceIndex];
-  if (!sequence) return undefined;
-  if (target.contentPath) {
-    let content = sequence.content;
-    for (let depth = 0; depth < target.contentPath.length - 1; depth++) {
-      const container = content[target.contentPath[depth]!];
-      if (container?.type !== "tuplet") return undefined;
-      content = container.content;
-    }
-    return content[target.contentPath[target.contentPath.length - 1]!];
-  }
-  if (target.tupletIndex !== undefined) {
-    const container = sequence.content[target.tupletIndex];
-    return container?.type === "tuplet" || container?.type === "tremolo"
-      ? container.content[target.eventIndex]
-      : undefined;
-  }
-  return sequence.content[target.eventIndex];
+  const { sequenceIndex, eventIndex } = target;
+  if (sequenceIndex === undefined || eventIndex === undefined) return undefined;
+  return resolveTargetContent(score, { ...target, sequenceIndex, eventIndex }, { tremolo: true, nested: true });
 }
 
 function selectedRestPosition(score: Score, target: NotationSelectionTarget): number | undefined {

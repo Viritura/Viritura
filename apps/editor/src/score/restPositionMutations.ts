@@ -1,34 +1,13 @@
 import type { NoteEvent, Score } from "@viritura/core";
+import { resolveTargetEvent, type ContentTarget } from "./contentTarget";
 import { produce } from "./scoreClone";
 
-export interface RestPositionTarget {
-  partIndex: number;
-  measureIndex: number;
-  sequenceIndex: number;
-  eventIndex: number;
-  tupletIndex?: number;
-  graceContainerIndex?: number;
-}
+export type RestPositionTarget = ContentTarget;
+
+const REST_POSITION_SCOPE = { tremolo: true, grace: true } as const;
 
 function selectedEvent(score: Score, target: RestPositionTarget): NoteEvent | null {
-  const sequence = score.parts[target.partIndex]?.measures[target.measureIndex]?.sequences[target.sequenceIndex];
-  if (!sequence) return null;
-
-  if (target.graceContainerIndex !== undefined) {
-    const grace = sequence.content[target.graceContainerIndex];
-    const event = grace?.type === "grace" ? grace.content[target.eventIndex] : undefined;
-    return event?.type === "event" ? event : null;
-  }
-
-  if (target.tupletIndex !== undefined) {
-    const container = sequence.content[target.tupletIndex];
-    const event =
-      container?.type === "tuplet" || container?.type === "tremolo" ? container.content[target.eventIndex] : undefined;
-    return event?.type === "event" ? event : null;
-  }
-
-  const event = sequence.content[target.eventIndex];
-  return event?.type === "event" ? event : null;
+  return resolveTargetEvent(score, target, REST_POSITION_SCOPE);
 }
 
 export function setRestStaffPositionInScore(

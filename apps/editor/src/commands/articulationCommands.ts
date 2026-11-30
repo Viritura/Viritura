@@ -9,20 +9,15 @@ import type {
   OrnamentType,
   ArpeggioDirection,
   MultiNoteTremolo,
-  SequenceContent,
   ScorePatch,
   EventLocator,
   MeasurePath,
+  DynamicGroup,
 } from "@viritura/core";
-import {
-  createDynamicGroup,
-  dynamicSpelling,
-  isRest,
-  patch,
-  reduceFraction,
-  type AuthoredDynamicValue,
-} from "@viritura/core";
-import { durationToBeats, generateNoteId, sequenceContentBeats } from "./noteCommands";
+import { createDynamicGroup, dynamicSpelling, isRest, patch, type AuthoredDynamicValue } from "@viritura/core";
+import { generateNoteId } from "./noteCommands";
+import { computeEventPosition, samePosition } from "./eventOnset";
+import { resolveTargetEvent } from "../score/contentTarget";
 import { dynamicStaffAtLocation } from "./dynamicStaff";
 
 // ═══════════════════════════════════════════
@@ -410,20 +405,9 @@ export function setArpeggioMark(
   kind?: ArpeggioMarkKind,
   tupletIndex?: number,
 ): Score | null {
-  const partMeasure = score.parts[partIndex]?.measures[measureIndex];
-  const seq = partMeasure?.sequences[seqIndex];
-  if (!partMeasure || !seq) return null;
-
-  const ev = getEvent(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
-  if (!ev) return null;
-  const spanNotes = spannableNotes(ev);
-  if (kind !== undefined && spanNotes.length < 2) return null;
-
-  const position = computeEventPosition(seq.content as SequenceContent[], eventIndex, tupletIndex);
-  if (!position) return null;
-
-  const firstNote = spanNotes[0];
-  const lastNote = spanNotes[spanNotes.length - 1];
+  const target = resolveArpeggioTarget(score, partIndex, measureIndex, seqIndex, eventIndex, kind, tupletIndex);
+  if (!target) return null;
+  const { partMeasure, position, firstNote, lastNote } = target;
   const span = firstNote && lastNote ? ensureIdSpan(firstNote, lastNote) : undefined;
 
   clearArpeggioObjectsAt(partMeasure, position, span);
@@ -489,51 +473,21 @@ export function toggleDynamic(
   value: DynamicValue,
   tupletIndex?: number,
 ): Score | null {
-  const partMeasure = score.parts[partIndex]?.measures[measureIndex];
-  if (!partMeasure) return null;
-
-  const seq = partMeasure.sequences[seqIndex];
-  if (!seq) return null;
-
-  // Compute the rhythmic position of the event
-  const position = computeEventPosition(seq.content, eventIndex, tupletIndex);
-  if (!position) return null;
-  const voice = partMeasure.sequences.length > 1 ? (seq.voice ?? `v${seqIndex + 1}`) : undefined;
-  const staff = dynamicStaffAtLocation(score, {
-    partIndex,
-    measureIndex,
-    sequenceIndex: seqIndex,
-    eventIndex,
-    ...(tupletIndex === undefined ? {} : { tupletIndex }),
-  });
-  const applyScope = (group: ReturnType<typeof createDynamicGroup>): void => {
-    if (voice) group.voice = voice;
-    if (staff !== undefined) group.staff = staff;
-  };
+  const placement = resolveDynamicPlacement(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
+  if (!placement) return null;
+  const { partMeasure } = placement;
 
   if (!partMeasure.dynamics) {
     partMeasure.dynamics = [];
   }
 
   // Check for existing dynamic at same position
-  const existingIdx = partMeasure.dynamics.findIndex(
-    (d) =>
-      d.type !== "gradual" &&
-      d.voice === voice &&
-      d.staff === staff &&
-      d.position.fraction[0] === position.fraction[0] &&
-      d.position.fraction[1] === position.fraction[1],
-  );
+  const existingIdx = partMeasure.dynamics.findIndex((d) => occupiesDynamicPlacement(d, placement));
 
   if (existingIdx >= 0) {
     const existing = partMeasure.dynamics[existingIdx]!;
-    const replacement = createDynamicGroup(value, position, existing.id);
-    applyScope(replacement);
-    if (
-      existing.type === replacement.type &&
-      dynamicSpelling(existing) === dynamicSpelling(replacement) &&
-      JSON.stringify(existing.glyphs) === JSON.stringify(replacement.glyphs)
-    ) {
+    const replacement = placedDynamicGroup(value, placement, existing.id);
+    if (sameDynamicValue(existing, replacement)) {
       // Same value: remove it
       partMeasure.dynamics.splice(existingIdx, 1);
       if (partMeasure.dynamics.length === 0) {
@@ -545,9 +499,7 @@ export function toggleDynamic(
     }
   } else {
     // Add new dynamic
-    const dynamic = createDynamicGroup(value, position);
-    applyScope(dynamic);
-    partMeasure.dynamics.push(dynamic);
+    partMeasure.dynamics.push(placedDynamicGroup(value, placement));
   }
 
   return score;
@@ -566,18 +518,7 @@ function getEvent(
   eventIndex: number,
   tupletIndex?: number,
 ): NoteEvent | null {
-  const seq = score.parts[partIndex]?.measures[measureIndex]?.sequences[seqIndex];
-  if (!seq) return null;
-  let ev: SequenceContent | undefined;
-  if (tupletIndex !== undefined) {
-    const t = seq.content[tupletIndex];
-    if (!t || t.type !== "tuplet") return null;
-    ev = t.content[eventIndex];
-  } else {
-    ev = seq.content[eventIndex];
-  }
-  if (!ev || ev.type !== "event") return null;
-  return ev;
+  return resolveTargetEvent(score, { partIndex, measureIndex, sequenceIndex: seqIndex, eventIndex, tupletIndex });
 }
 
 /**
@@ -597,51 +538,6 @@ function updateMarkings(ev: NoteEvent, fn: (markings: Markings) => void): void {
   if (Object.keys(ev.markings).length === 0) delete ev.markings;
 }
 
-/**
- * Compute the rhythmic position (fraction) of an event at a given index
- * by summing durations of all preceding events.
- */
-function computeEventPosition(
-  content: readonly SequenceContent[],
-  eventIndex: number,
-  tupletIndex?: number,
-): RhythmicPosition | null {
-  if (eventIndex < 0) return null;
-
-  let beatSum = 0;
-
-  if (tupletIndex !== undefined) {
-    if (tupletIndex < 0 || tupletIndex >= content.length) return null;
-    for (let i = 0; i < tupletIndex; i++) {
-      const item = content[i];
-      if (item) beatSum += sequenceContentBeats(item);
-    }
-    const tuplet = content[tupletIndex];
-    if (!tuplet || tuplet.type !== "tuplet" || eventIndex >= tuplet.content.length) return null;
-    let innerBeatSum = 0;
-    for (let i = 0; i < eventIndex; i++) {
-      const item = tuplet.content[i];
-      if (item) innerBeatSum += sequenceContentBeats(item);
-    }
-    const innerBeats = tuplet.inner.multiple * durationToBeats(tuplet.inner.duration);
-    const outerBeats = tuplet.outer.multiple * durationToBeats(tuplet.outer.duration);
-    beatSum += innerBeats > 0 ? innerBeatSum * (outerBeats / innerBeats) : 0;
-  } else {
-    if (eventIndex >= content.length) return null;
-    for (let i = 0; i < eventIndex; i++) {
-      const item = content[i];
-      if (item) beatSum += sequenceContentBeats(item);
-    }
-  }
-
-  // Convert beats to a fraction with denominator 1 (beats are in quarter-note units)
-  // Use [numerator * 4, denominator * 4] to express as fraction of whole note
-  // MNX uses fractions of a whole note: 1 quarter = 1/4
-  return {
-    fraction: reduceFraction(Math.round(beatSum * 256), 1024),
-  };
-}
-
 function ensureIdSpan(firstNote: { id?: string }, lastNote: { id?: string }): { start: string; end: string } {
   firstNote.id ??= generateNoteId();
   lastNote.id ??= generateNoteId();
@@ -658,10 +554,6 @@ function ensureIdSpan(firstNote: { id?: string }, lastNote: { id?: string }): { 
  */
 function spannableNotes(ev: NoteEvent): { id?: string }[] {
   return [...(ev.notes ?? []), ...(ev.kitNotes ?? [])];
-}
-
-function samePosition(a: RhythmicPosition, b: RhythmicPosition): boolean {
-  return a.fraction[0] === b.fraction[0] && a.fraction[1] === b.fraction[1];
 }
 
 function sameSpan(a: { start: string; end: string }, b: { start: string; end: string }): boolean {
@@ -685,6 +577,94 @@ function clearArpeggioObjectsAt(
     );
     if (partMeasure.nonArpeggios.length === 0) delete partMeasure.nonArpeggios;
   }
+}
+
+type PartMeasure = NonNullable<Score["parts"][number]["measures"][number]>;
+
+/** Where a dynamic attached to an event lands: its measure, onset, and voice/staff scope. */
+interface DynamicPlacement {
+  partMeasure: PartMeasure;
+  position: RhythmicPosition;
+  voice?: string;
+  staff?: number;
+}
+
+function resolveDynamicPlacement(
+  score: Score,
+  partIndex: number,
+  measureIndex: number,
+  seqIndex: number,
+  eventIndex: number,
+  tupletIndex?: number,
+): DynamicPlacement | null {
+  const partMeasure = score.parts[partIndex]?.measures[measureIndex];
+  const seq = partMeasure?.sequences[seqIndex];
+  if (!partMeasure || !seq) return null;
+  const position = computeEventPosition(seq.content, eventIndex, tupletIndex);
+  if (!position) return null;
+  const voice = partMeasure.sequences.length > 1 ? (seq.voice ?? `v${seqIndex + 1}`) : undefined;
+  const staff = dynamicStaffAtLocation(score, {
+    partIndex,
+    measureIndex,
+    sequenceIndex: seqIndex,
+    eventIndex,
+    ...(tupletIndex === undefined ? {} : { tupletIndex }),
+  });
+  return { partMeasure, position, voice, staff };
+}
+
+/** True when an instantaneous dynamic already occupies the placement's voice, staff and onset. */
+function occupiesDynamicPlacement(dynamic: DynamicGroup, placement: DynamicPlacement): boolean {
+  return (
+    dynamic.type !== "gradual" &&
+    dynamic.voice === placement.voice &&
+    dynamic.staff === placement.staff &&
+    samePosition(dynamic.position, placement.position)
+  );
+}
+
+function placedDynamicGroup(value: DynamicValue, placement: DynamicPlacement, id?: string): DynamicGroup {
+  const group = createDynamicGroup(value, placement.position, id);
+  if (placement.voice) group.voice = placement.voice;
+  if (placement.staff !== undefined) group.staff = placement.staff;
+  return group;
+}
+
+function sameDynamicValue(a: DynamicGroup | undefined, b: DynamicGroup): boolean {
+  return (
+    a?.type === b.type &&
+    dynamicSpelling(a) === dynamicSpelling(b) &&
+    JSON.stringify(a.glyphs) === JSON.stringify(b.glyphs)
+  );
+}
+
+/** The measure, onset and outer noteheads an arpeggio mark on the event would span. */
+interface ArpeggioTarget {
+  partMeasure: PartMeasure;
+  position: RhythmicPosition;
+  firstNote?: { id?: string };
+  lastNote?: { id?: string };
+}
+
+function resolveArpeggioTarget(
+  score: Score,
+  partIndex: number,
+  measureIndex: number,
+  seqIndex: number,
+  eventIndex: number,
+  kind?: ArpeggioMarkKind,
+  tupletIndex?: number,
+): ArpeggioTarget | null {
+  const partMeasure = score.parts[partIndex]?.measures[measureIndex];
+  const seq = partMeasure?.sequences[seqIndex];
+  if (!partMeasure || !seq) return null;
+  const ev = getEvent(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
+  if (!ev) return null;
+  const spanNotes = spannableNotes(ev);
+  if (kind !== undefined && spanNotes.length < 2) return null;
+  const position = computeEventPosition(seq.content, eventIndex, tupletIndex);
+  if (!position) return null;
+  return { partMeasure, position, firstNote: spanNotes[0], lastNote: spanNotes[spanNotes.length - 1] };
 }
 
 // ═══════════════════════════════════════════
@@ -714,20 +694,41 @@ function resolveEventLocator(
   eventIndex: number,
   tupletIndex?: number,
 ): EventLocator | null {
-  const part = score.parts[partIndex];
-  if (!part?.id) return null;
-  const seq = part.measures[measureIndex]?.sequences[seqIndex];
-  if (!seq) return null;
-  let ev: SequenceContent | undefined;
-  if (tupletIndex !== undefined) {
-    const t = seq.content[tupletIndex];
-    if (!t || t.type !== "tuplet") return null;
-    ev = t.content[eventIndex];
-  } else {
-    ev = seq.content[eventIndex];
-  }
-  if (!ev || ev.type !== "event" || !ev.id) return null;
-  return { sequencePath: { partId: part.id, measureIndex, voice: seqIndex }, eventId: ev.id };
+  return resolveLocatedEvent(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex)?.locator ?? null;
+}
+
+interface LocatedEvent {
+  locator: EventLocator;
+  event: NoteEvent;
+}
+
+/** Resolve an event that has a stable id in a part that has a stable id. */
+function resolveLocatedEvent(
+  score: Score,
+  partIndex: number,
+  measureIndex: number,
+  seqIndex: number,
+  eventIndex: number,
+  tupletIndex?: number,
+): LocatedEvent | null {
+  const partId = score.parts[partIndex]?.id;
+  if (!partId) return null;
+  const event = getEvent(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
+  if (!event?.id) return null;
+  return { locator: { sequencePath: { partId, measureIndex, voice: seqIndex }, eventId: event.id }, event };
+}
+
+/** Resolve an addressable event that can carry a playable marking (not a rest). */
+function resolvePlayableMarkingTarget(
+  score: Score,
+  partIndex: number,
+  measureIndex: number,
+  seqIndex: number,
+  eventIndex: number,
+  tupletIndex?: number,
+): LocatedEvent | null {
+  const target = resolveLocatedEvent(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
+  return target && hasPlayableNotes(target.event) ? target : null;
 }
 
 /** Default-marking-object lookup so toggling matches the in-place mutator. */
@@ -746,10 +747,9 @@ export function planToggleArticulation(
   articulation: ArticulationType,
   tupletIndex?: number,
 ): ScorePatch[] | null {
-  const locator = resolveEventLocator(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
-  if (!locator) return null;
-  const ev = getEvent(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
-  if (!ev || !hasPlayableNotes(ev)) return null;
+  const target = resolvePlayableMarkingTarget(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
+  if (!target) return null;
+  const { locator, event: ev } = target;
   const present = ev.markings?.[articulation] !== undefined;
   return [patch.setEventMarking(locator, articulation, present ? undefined : defaultMarkingValue<ArticulationType>())];
 }
@@ -793,10 +793,15 @@ export function planSetSingleTremoloMarks(
   marks?: 1 | 2 | 3,
   tupletIndex?: number,
 ): ScorePatch[] | null {
-  const locator = resolveEventLocator(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
+  const locator = resolvePlayableMarkingTarget(
+    score,
+    partIndex,
+    measureIndex,
+    seqIndex,
+    eventIndex,
+    tupletIndex,
+  )?.locator;
   if (!locator) return null;
-  const ev = getEvent(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
-  if (!ev || !hasPlayableNotes(ev)) return null;
   return [patch.setEventMarking(locator, "tremolo", marks === undefined ? undefined : { marks })];
 }
 
@@ -824,10 +829,9 @@ export function planSetTrillAccidental(
   accidental?: -1 | 0 | 1 | null,
   tupletIndex?: number,
 ): ScorePatch[] | null {
-  const locator = resolveEventLocator(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
-  if (!locator) return null;
-  const ev = getEvent(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
-  if (!ev || !hasPlayableNotes(ev)) return null;
+  const target = resolvePlayableMarkingTarget(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
+  if (!target) return null;
+  const { locator, event: ev } = target;
   const value = accidental === undefined ? undefined : { ...(ev.markings?.trill ?? {}) };
   if (value) {
     if (accidental === null) delete value.accidental;
@@ -845,10 +849,15 @@ export function planSetOrnaments(
   ornaments?: OrnamentType[],
   tupletIndex?: number,
 ): ScorePatch[] | null {
-  const locator = resolveEventLocator(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
+  const locator = resolvePlayableMarkingTarget(
+    score,
+    partIndex,
+    measureIndex,
+    seqIndex,
+    eventIndex,
+    tupletIndex,
+  )?.locator;
   if (!locator) return null;
-  const ev = getEvent(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
-  if (!ev || !hasPlayableNotes(ev)) return null;
   const normalized = ornaments?.filter((orn): orn is OrnamentType => orn.length > 0) ?? [];
   return [patch.setEventMarking(locator, "ornaments", normalized.length === 0 ? undefined : normalized)];
 }
@@ -862,10 +871,15 @@ export function planSetFingerings(
   fingers?: readonly number[],
   tupletIndex?: number,
 ): ScorePatch[] | null {
-  const locator = resolveEventLocator(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
+  const locator = resolvePlayableMarkingTarget(
+    score,
+    partIndex,
+    measureIndex,
+    seqIndex,
+    eventIndex,
+    tupletIndex,
+  )?.locator;
   if (!locator) return null;
-  const ev = getEvent(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
-  if (!ev || !hasPlayableNotes(ev)) return null;
   const sanitized = (fingers ?? []).map((finger) => Math.trunc(finger)).filter((finger) => finger >= 0 && finger <= 5);
   const value = sanitized.length === 0 ? undefined : sanitized.map((finger) => ({ finger }));
   return [patch.setEventMarking(locator, "fingerings", value)];
@@ -898,33 +912,11 @@ export function planToggleDynamic(
 ): ScorePatch[] | null {
   const measurePath = resolveMeasurePath(score, partIndex, measureIndex);
   if (!measurePath) return null;
-  const partMeasure = score.parts[partIndex]?.measures[measureIndex];
-  const seq = partMeasure?.sequences[seqIndex];
-  if (!partMeasure || !seq) return null;
-  const position = computeEventPosition(seq.content, eventIndex);
-  if (!position) return null;
-  const voice = partMeasure.sequences.length > 1 ? (seq.voice ?? `v${seqIndex + 1}`) : undefined;
-  const staff = dynamicStaffAtLocation(score, {
-    partIndex,
-    measureIndex,
-    sequenceIndex: seqIndex,
-    eventIndex,
-  });
-  const existing = partMeasure.dynamics?.find(
-    (d) =>
-      d.type !== "gradual" &&
-      d.voice === voice &&
-      d.staff === staff &&
-      d.position.fraction[0] === position.fraction[0] &&
-      d.position.fraction[1] === position.fraction[1],
-  );
-  const next = createDynamicGroup(value, position, existing?.id);
-  if (voice) next.voice = voice;
-  if (staff !== undefined) next.staff = staff;
-  const same =
-    existing?.type === next.type &&
-    dynamicSpelling(existing) === dynamicSpelling(next) &&
-    JSON.stringify(existing.glyphs) === JSON.stringify(next.glyphs);
+  const placement = resolveDynamicPlacement(score, partIndex, measureIndex, seqIndex, eventIndex);
+  if (!placement) return null;
+  const existing = placement.partMeasure.dynamics?.find((d) => occupiesDynamicPlacement(d, placement));
+  const next = placedDynamicGroup(value, placement, existing?.id);
+  const same = sameDynamicValue(existing, next);
   return [patch.setMeasureDynamicGroup(measurePath, next.id, same ? undefined : next)];
 }
 
@@ -944,17 +936,9 @@ export function planSetArpeggioMark(
 ): ScorePatch[] | null {
   const measurePath = resolveMeasurePath(score, partIndex, measureIndex);
   if (!measurePath) return null;
-  const partMeasure = score.parts[partIndex]?.measures[measureIndex];
-  const seq = partMeasure?.sequences[seqIndex];
-  if (!partMeasure || !seq) return null;
-  const ev = getEvent(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
-  if (!ev) return null;
-  const spanNotes = spannableNotes(ev);
-  if (kind !== undefined && spanNotes.length < 2) return null;
-  const position = computeEventPosition(seq.content as SequenceContent[], eventIndex, tupletIndex);
-  if (!position) return null;
-  const firstNote = spanNotes[0];
-  const lastNote = spanNotes[spanNotes.length - 1];
+  const target = resolveArpeggioTarget(score, partIndex, measureIndex, seqIndex, eventIndex, kind, tupletIndex);
+  if (!target) return null;
+  const { position, firstNote, lastNote } = target;
   if (!firstNote?.id || !lastNote?.id) return null;
   const span = { start: firstNote.id, end: lastNote.id };
   return [patch.setMeasureArpeggio(measurePath, position, span, kind)];
