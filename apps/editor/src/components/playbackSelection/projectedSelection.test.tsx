@@ -268,11 +268,11 @@ it("does not reuse an older score after chord visibility changes in a filtered S
   }
 });
 
-it("reveals gray selectable hidden items in Write mode and removes them again for engraving", async () => {
+it("keeps a newly hidden chord gray and selectable through Write-mode patches, but omits it in engraving", async () => {
   const source = structuredClone(score);
   source.parts[0]!.chordSymbolVisibility = "show";
   source.global.measures[0]!.chordSymbols = [
-    { position: { fraction: [0, 1] }, root: { step: "C" }, hide: true },
+    { position: { fraction: [0, 1] }, root: { step: "C" } },
     { position: { fraction: [1, 4] }, root: { step: "D" } },
   ];
   source.parts[0]!.measures[0]!.sequences = [
@@ -283,11 +283,27 @@ it("reveals gray selectable hidden items in Write mode and removes them again fo
       ],
     },
   ];
-  const original = structuredClone(source);
   const retained = new wasm.LayoutEngine();
   try {
     const engine = await createWorkerEngine(retained);
-    const written = await project(source, 0, undefined, undefined, { engine, showHiddenItems: true });
+    const visible = await project(source, 0, undefined, undefined, { engine, showHiddenItems: true });
+    const visibleCommands = visible.commands.filter((_, index) => visible.elementIds![index]?.startsWith("m0/chord0"));
+    expect(visibleCommands.length).toBeGreaterThan(0);
+    expect(visibleCommands.every((command) => !("color" in command) || command.color !== HIDDEN_ITEM_COLOR)).toBe(true);
+    source.global.measures[0]!.chordSymbols![0]!.hide = true;
+    const original = structuredClone(source);
+    const written = await project(source, 0, undefined, undefined, {
+      engine,
+      showHiddenItems: true,
+      patchInfo: {
+        changedGlobalMeasures: [0],
+        changedPartMeasures: new Map(),
+        structuralChange: false,
+        prebuiltPatchJson: JSON.stringify({ globalMeasures: { 0: serializeMnx(source).global.measures[0] } }),
+        fallbackJson: () => JSON.stringify(serializeMnx(source)),
+      },
+    });
+    written.finalizeRetainedFrame?.();
     const hiddenIds = written.elementIds!.filter((id) => id?.startsWith("m0/chord0"));
     expect(hiddenIds.length).toBeGreaterThan(0);
     const hiddenCommands = written.commands.filter((_, index) => hiddenIds.includes(written.elementIds![index]!));

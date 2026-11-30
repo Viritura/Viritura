@@ -925,7 +925,8 @@ previous `hide` and revealing the entire progression rather than only the new
 event.
 
 The editor exposes **Chord Symbols** → **Automatic**, **Show**, or **Hide** in
-Setup and source-instrument visibility in chord Properties.
+Setup. Chord Properties instead controls the selected symbol's individual
+`hide` flag; it does not change source-instrument visibility.
 
 ```json
 {
@@ -1887,6 +1888,8 @@ and standard MNX spaces (hidden rests). Hidden items are revealed in the layout
 copy, colored gray, and retain selectable source locations. This does not change
 the saved `hide` flag, playback, or export. Engrave mode, print preview, PDF, and
 SVG continue to omit hidden notation. Source-part chord visibility still applies.
+Selecting **Hide** in chord Properties preserves the selected chord in gray in
+Write mode; **Show** restores its normal appearance.
 
 #### Fretboard diagrams
 
