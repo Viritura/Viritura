@@ -193,7 +193,7 @@ function paintEllipse(ctx: CanvasRenderingContext2D, cmd: CmdOfType<"DrawEllipse
   ctx.restore();
 }
 
-export function paintText(
+function paintText(
   ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   cmd: CmdOfType<"DrawText" | "DrawRotatedText">,
 ): void {

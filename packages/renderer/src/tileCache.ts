@@ -14,7 +14,7 @@
 
 import { paintAtlasGlyph, paintCommand } from "./displayListPainter";
 import { computeHorizonPaperGeometry, paintPaperPage, PAPER_SHADOW_MARGIN } from "./paperPagePainter";
-import { splitCommandsByPage } from "./pageCache";
+import { splitCommandsByPage } from "./pageCommandSplit";
 import type { DisplayList, RenderCommand, MeasureBounds } from "./wasm";
 import type { GlyphAtlas } from "./glyphAtlas";
 import { renderCommandBounds } from "./renderCommandBounds";
