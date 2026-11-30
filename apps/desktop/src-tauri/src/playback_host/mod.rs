@@ -168,18 +168,45 @@ impl PlaybackHost {
         *guard = Some(tx.clone());
         Ok(tx)
     }
+
+    /// Return the host thread's command sender only if the thread has already
+    /// started. The sender lock is released before the caller sends.
+    fn running_sender(&self) -> Result<Option<Sender<HostCommand>>, String> {
+        Ok(self.sender.lock().map_err(|_| DEAD.to_owned())?.clone())
+    }
 }
 
 const DEAD: &str = "the VST playback host is not running";
 
+/// Send one command to the host thread and block for its reply. A closed
+/// command or reply channel reports [`DEAD`]; the host's own error is returned
+/// unchanged. Callers own the operation gate, which must span the reply.
+fn request<T>(
+    sender: &Sender<HostCommand>,
+    command: impl FnOnce(Sender<Result<T, String>>) -> HostCommand,
+) -> Result<T, String> {
+    let (reply, rx) = mpsc::channel();
+    sender.send(command(reply)).map_err(|_| DEAD.to_owned())?;
+    rx.recv().map_err(|_| DEAD.to_owned())?
+}
+
+/// [`request`] on an already-started host thread; a no-op when the thread has
+/// not been spawned. Does not take the operation gate: callers hold it (or, for
+/// [`release_if_running`], capture's exclusive gate).
+fn request_if_running(
+    host: &PlaybackHost,
+    command: impl FnOnce(Sender<Result<(), String>>) -> HostCommand,
+) -> Result<(), String> {
+    match host.running_sender()? {
+        Some(sender) => request(&sender, command),
+        None => Ok(()),
+    }
+}
+
 /// Instantiate/refresh the referenced slots and load their precompiled MIDI.
 pub fn load(host: &PlaybackHost, slots: Vec<SlotSpec>) -> Result<(), String> {
     let _operation = host.operation()?;
-    let (reply, rx) = mpsc::channel();
-    host.sender()?
-        .send(HostCommand::Load { slots, reply })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request(&host.sender()?, |reply| HostCommand::Load { slots, reply })
 }
 
 /// Prune the loaded slot set to exactly `keys`, unloading any slot not listed.
@@ -188,61 +215,37 @@ pub fn load(host: &PlaybackHost, slots: Vec<SlotSpec>) -> Result<(), String> {
 /// voicing, which would otherwise keep sounding as a doubled voice.
 pub fn retain(host: &PlaybackHost, keys: Vec<String>) -> Result<(), String> {
     let _operation = host.operation()?;
-    let sender = {
-        let guard = host.sender.lock().map_err(|_| DEAD.to_owned())?;
-        match guard.as_ref() {
-            Some(sender) => sender.clone(),
-            None => return Ok(()),
-        }
-    };
-    let (reply, rx) = mpsc::channel();
-    sender
-        .send(HostCommand::Retain { keys, reply })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request_if_running(host, |reply| HostCommand::Retain { keys, reply })
 }
 
 /// Begin transport at `origin_seconds`; returns the new transport generation id.
 pub fn start(host: &PlaybackHost, origin_seconds: f64) -> Result<u64, String> {
     let _operation = host.operation()?;
-    let (reply, rx) = mpsc::channel();
-    host.sender()?
-        .send(HostCommand::Start {
-            origin_seconds,
-            reply,
-        })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request(&host.sender()?, |reply| HostCommand::Start {
+        origin_seconds,
+        reply,
+    })
 }
 
 /// Halt transport and flush all notes; instances stay loaded for the next play.
 pub fn stop(host: &PlaybackHost) -> Result<(), String> {
     let _operation = host.operation()?;
-    let (reply, rx) = mpsc::channel();
-    host.sender()?
-        .send(HostCommand::Stop { reply })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request(&host.sender()?, |reply| HostCommand::Stop { reply })
 }
 
 /// Move the transport to `seconds`; returns the new transport generation id.
 pub fn seek(host: &PlaybackHost, seconds: f64) -> Result<u64, String> {
     let _operation = host.operation()?;
-    let (reply, rx) = mpsc::channel();
-    host.sender()?
-        .send(HostCommand::Seek { seconds, reply })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request(&host.sender()?, |reply| HostCommand::Seek {
+        seconds,
+        reply,
+    })
 }
 
 /// Unload every plugin instance (e.g. on score close or profile change).
 pub fn release_all(host: &PlaybackHost) -> Result<(), String> {
     let _operation = host.operation()?;
-    let (reply, rx) = mpsc::channel();
-    host.sender()?
-        .send(HostCommand::ReleaseAll { reply })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request(&host.sender()?, |reply| HostCommand::ReleaseAll { reply })
 }
 
 /// Set which parts are muted, silencing their events at the host without a
@@ -251,18 +254,7 @@ pub fn release_all(host: &PlaybackHost) -> Result<(), String> {
 /// plays needn't spin up the audio host.
 pub fn set_muted(host: &PlaybackHost, parts: Vec<u32>) -> Result<(), String> {
     let _operation = host.operation()?;
-    let sender = {
-        let guard = host.sender.lock().map_err(|_| DEAD.to_owned())?;
-        match guard.as_ref() {
-            Some(sender) => sender.clone(),
-            None => return Ok(()),
-        }
-    };
-    let (reply, rx) = mpsc::channel();
-    sender
-        .send(HostCommand::SetMuted { parts, reply })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request_if_running(host, |reply| HostCommand::SetMuted { parts, reply })
 }
 
 /// Install, replace, or clear the reverb aux chain. An empty `plugins` list clears
@@ -274,26 +266,21 @@ pub fn set_reverb_chain(
     wet: f32,
 ) -> Result<(), String> {
     let _operation = host.operation()?;
-    let (reply, rx) = mpsc::channel();
-    host.sender()?
-        .send(HostCommand::SetReverbChain {
-            plugins,
-            wet,
-            reply,
-        })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request(&host.sender()?, |reply| HostCommand::SetReverbChain {
+        plugins,
+        wet,
+        reply,
+    })
 }
 
 /// Install or clear the master insert chain (an empty list is a passthrough).
 /// Spawns the host thread if needed so the chain can be configured before play.
 pub fn set_master_chain(host: &PlaybackHost, plugins: Vec<PluginSpec>) -> Result<(), String> {
     let _operation = host.operation()?;
-    let (reply, rx) = mpsc::channel();
-    host.sender()?
-        .send(HostCommand::SetMasterChain { plugins, reply })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request(&host.sender()?, |reply| HostCommand::SetMasterChain {
+        plugins,
+        reply,
+    })
 }
 
 /// Live-update the reverb send (all strips) and wet return without reloading.
@@ -303,18 +290,11 @@ pub fn set_master_chain(host: &PlaybackHost, plugins: Vec<PluginSpec>) -> Result
 /// values). This keeps a slider drag from spinning up the audio host.
 pub fn set_reverb_levels(host: &PlaybackHost, send: f32, wet: f32) -> Result<(), String> {
     let _operation = host.operation()?;
-    let sender = {
-        let guard = host.sender.lock().map_err(|_| DEAD.to_owned())?;
-        match guard.as_ref() {
-            Some(sender) => sender.clone(),
-            None => return Ok(()),
-        }
-    };
-    let (reply, rx) = mpsc::channel();
-    sender
-        .send(HostCommand::SetReverbLevels { send, wet, reply })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request_if_running(host, |reply| HostCommand::SetReverbLevels {
+        send,
+        wet,
+        reply,
+    })
 }
 
 /// Open the editor of one plugin in a channel's FX chain in a modeless window on
@@ -325,15 +305,11 @@ pub fn show_fx_editor(host: &PlaybackHost, channel: &str, index: usize) -> Resul
     let _operation = host.operation()?;
     let channel = fx_chain::FxChannel::from_tag(channel)
         .ok_or_else(|| format!("unknown FX channel '{channel}'"))?;
-    let (reply, rx) = mpsc::channel();
-    host.sender()?
-        .send(HostCommand::ShowFxEditor {
-            channel,
-            index,
-            reply,
-        })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request(&host.sender()?, |reply| HostCommand::ShowFxEditor {
+        channel,
+        index,
+        reply,
+    })
 }
 
 /// Close the open FX editor if any, persisting the plugin's edited state (the
@@ -341,18 +317,7 @@ pub fn show_fx_editor(host: &PlaybackHost, channel: &str, index: usize) -> Resul
 /// when the host thread has not started yet (nothing is open).
 pub fn close_fx_editor(host: &PlaybackHost) -> Result<(), String> {
     let _operation = host.operation()?;
-    let sender = {
-        let guard = host.sender.lock().map_err(|_| DEAD.to_owned())?;
-        match guard.as_ref() {
-            Some(sender) => sender.clone(),
-            None => return Ok(()),
-        }
-    };
-    let (reply, rx) = mpsc::channel();
-    sender
-        .send(HostCommand::CloseFxEditor { reply })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request_if_running(host, |reply| HostCommand::CloseFxEditor { reply })
 }
 
 /// Live-update one slot's output gain (a mixer fader move) without reloading.
@@ -362,44 +327,22 @@ pub fn close_fx_editor(host: &PlaybackHost) -> Result<(), String> {
 /// fader nudged before playback needn't spin up the audio host.
 pub fn set_gain(host: &PlaybackHost, slot_key: String, gain: f32) -> Result<(), String> {
     let _operation = host.operation()?;
-    let sender = {
-        let guard = host.sender.lock().map_err(|_| DEAD.to_owned())?;
-        match guard.as_ref() {
-            Some(sender) => sender.clone(),
-            None => return Ok(()),
-        }
-    };
-    let (reply, rx) = mpsc::channel();
-    sender
-        .send(HostCommand::SetGain {
-            slot_key,
-            gain,
-            reply,
-        })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request_if_running(host, |reply| HostCommand::SetGain {
+        slot_key,
+        gain,
+        reply,
+    })
 }
 
 /// Live-update one slot's stereo pan without reloading. Like [`set_gain`], no-op
 /// before the host starts: the next `load` spec carries the current value.
 pub fn set_pan(host: &PlaybackHost, slot_key: String, pan: f32) -> Result<(), String> {
     let _operation = host.operation()?;
-    let sender = {
-        let guard = host.sender.lock().map_err(|_| DEAD.to_owned())?;
-        match guard.as_ref() {
-            Some(sender) => sender.clone(),
-            None => return Ok(()),
-        }
-    };
-    let (reply, rx) = mpsc::channel();
-    sender
-        .send(HostCommand::SetPan {
-            slot_key,
-            pan,
-            reply,
-        })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request_if_running(host, |reply| HostCommand::SetPan {
+        slot_key,
+        pan,
+        reply,
+    })
 }
 
 /// Play one note immediately on a loaded slot (click-to-hear preview), releasing
@@ -414,25 +357,14 @@ pub fn preview(
 ) -> Result<(), String> {
     let _operation = host.operation()?;
     engine::validate_preview(&[note], velocity, duration_ms)?;
-    let sender = {
-        let guard = host.sender.lock().map_err(|_| DEAD.to_owned())?;
-        match guard.as_ref() {
-            Some(sender) => sender.clone(),
-            None => return Ok(()),
-        }
-    };
-    let (reply, rx) = mpsc::channel();
-    sender
-        .send(HostCommand::Preview {
-            slot_key,
-            part_index,
-            note,
-            velocity,
-            duration_ms,
-            reply,
-        })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request_if_running(host, |reply| HostCommand::Preview {
+        slot_key,
+        part_index,
+        note,
+        velocity,
+        duration_ms,
+        reply,
+    })
 }
 
 /// Atomically replace a loaded slot's audition chord. Never starts the host.
@@ -447,23 +379,16 @@ pub fn preview_chord(
     let _operation = host.operation()?;
     engine::validate_preview(&notes, velocity, duration_ms)?;
     let sender = host
-        .sender
-        .lock()
-        .map_err(|_| DEAD.to_owned())?
-        .clone()
+        .running_sender()?
         .ok_or_else(|| "preview slot is not loaded".to_owned())?;
-    let (reply, rx) = mpsc::channel();
-    sender
-        .send(HostCommand::PreviewChord {
-            slot_key,
-            part_index,
-            notes,
-            velocity,
-            duration_ms,
-            reply,
-        })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request(&sender, |reply| HostCommand::PreviewChord {
+        slot_key,
+        part_index,
+        notes,
+        velocity,
+        duration_ms,
+        reply,
+    })
 }
 
 /// Release all instances, but only if the host thread has already been started.
@@ -475,18 +400,7 @@ pub fn preview_chord(
 /// spawns the host thread just to tear it down — it is a no-op when nothing has
 /// played yet. Called only under capture's exclusive gate; must not reacquire it.
 fn release_if_running(host: &PlaybackHost) -> Result<(), String> {
-    let sender = {
-        let guard = host.sender.lock().map_err(|_| DEAD.to_owned())?;
-        match guard.as_ref() {
-            Some(sender) => sender.clone(),
-            None => return Ok(()),
-        }
-    };
-    let (reply, rx) = mpsc::channel();
-    sender
-        .send(HostCommand::ReleaseAll { reply })
-        .map_err(|_| DEAD.to_owned())?;
-    rx.recv().map_err(|_| DEAD.to_owned())?
+    request_if_running(host, |reply| HostCommand::ReleaseAll { reply })
 }
 
 #[cfg(test)]

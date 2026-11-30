@@ -716,21 +716,28 @@ impl Engine {
     fn start(&mut self, origin_seconds: f64) -> u64 {
         self.cancel_previews();
         self.generation += 1;
+        self.seek_all_slots(origin_seconds, true);
+        self.origin_seconds = origin_seconds;
+        self.start_instant = Some(Instant::now());
+        self.playing = true;
+        self.generation
+    }
+
+    /// Reconstruct every loaded slot's state at `seconds` under one mixer lock.
+    /// `mark_playing` also flags each strip as playing, since some plugins gate
+    /// rendering on transport-playing state.
+    fn seek_all_slots(&mut self, seconds: f64, mark_playing: bool) {
         let muted = &self.muted_parts;
         let mut core = self.mixer.lock();
         for (key, seq) in self.slots.iter_mut() {
             let Some(strip) = core.strip_mut(key) else {
                 continue;
             };
-            seek_slot(seq, strip, origin_seconds, muted);
-            // Some plugins gate rendering on transport-playing state.
-            strip.set_playing(true);
+            seek_slot(seq, strip, seconds, muted);
+            if mark_playing {
+                strip.set_playing(true);
+            }
         }
-        drop(core);
-        self.origin_seconds = origin_seconds;
-        self.start_instant = Some(Instant::now());
-        self.playing = true;
-        self.generation
     }
 
     /// Dispatch every event now within the look-ahead horizon onto its plugin.
@@ -785,15 +792,7 @@ impl Engine {
         }
         self.generation += 1;
         if self.playing {
-            let muted = &self.muted_parts;
-            let mut core = self.mixer.lock();
-            for (key, seq) in self.slots.iter_mut() {
-                let Some(strip) = core.strip_mut(key) else {
-                    continue;
-                };
-                seek_slot(seq, strip, seconds, muted);
-            }
-            drop(core);
+            self.seek_all_slots(seconds, false);
             self.start_instant = Some(Instant::now());
         }
         self.origin_seconds = seconds;
