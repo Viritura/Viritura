@@ -225,7 +225,8 @@ every intermediate selection.
 about 91,700 commands per edit against the previous frame. `PROBE_ORACLE=1`
 also compares every warm frame with a fresh-cache layout of the same score.
 Matching is by command shape, so repeated identical glyphs or staff lines can
-pair with a neighbour; treat small odd offsets as matching noise.
+pair with a neighbour; treat small odd offsets as matching noise. The oracle
+fails if the reconstructed and fresh command multisets differ at 0.01 px.
 
 Over 20 one-note edits:
 
@@ -240,14 +241,13 @@ Over 20 one-note edits:
   44 systems re-emitted, yet only about 600 commands changed; 68 to 97% moved
   only vertically and the rest were unchanged.
 
-Known bug found by the oracle: after the m112 Oboe edit, four beamed
-sixteenth rests in Tuba measures 45, 47, 49, and 51 sit 7.5 px higher in the
-warm frame than in a fresh layout. Fresh layouts are deterministic. The
-divergence persists through later scoped edits and disappears only when a
-spacing change re-emits every system. Disabling whole-system reuse, scoped
-resolve, or scoped precompute does not remove it; dropping the dirty region
-(`PROBE_UNSCOPED=1`) does. Some input to rest placement inside beams reaches
-beyond the edited part and measure, so the dirty region misses it.
+The oracle exposed four Tuba beamed rests that differed by 7.5 px after the
+m112 Oboe edit. The cache was not missing a cross-part dependency: the warm and
+fresh staff positions differed by less than 0.000000000001 px, placing an
+exact half-space snapping midpoint on opposite sides of a floating-point
+rounding boundary. Beamed-rest snapping now treats midpoint differences within
+coordinate precision consistently. A focused translation regression and the
+reconstructed-frame oracle cover the fix.
 
 ### MNX v46 authored-system regression verification
 

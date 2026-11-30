@@ -314,6 +314,10 @@ fn report_cold_oracle(
             }
         }
     }
+    assert!(
+        o.unchanged == o.total && frame.len() == cold_frame.len(),
+        "m{mi}: reconstructed warm frame differs from the fresh-cache layout"
+    );
 }
 /// Measure indices that contain at least one directly-authored pitched event.
 /// The scoped perf probe samples only from this set so every requested dirty

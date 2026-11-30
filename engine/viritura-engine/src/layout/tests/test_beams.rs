@@ -1450,6 +1450,90 @@ fn test_rest_repositioned_within_beam_group() {
 }
 
 #[test]
+fn beamed_rest_position_is_stable_under_tiny_staff_translation() {
+    for (clef, position, step, octave, margins, stem_up) in [
+        (
+            "F",
+            2,
+            "A",
+            1,
+            [272.86591323907066, 272.8659132390707],
+            true,
+        ),
+        (
+            "G",
+            -2,
+            "F",
+            5,
+            [269.9999999999983, 269.9999999999985],
+            false,
+        ),
+    ] {
+        let note = |id, base| {
+            serde_json::json!({
+                "id": id, "duration": {"base": base},
+                "notes": [{"pitch": {"step": step, "octave": octave}}]
+            })
+        };
+        let document = serde_json::json!({
+            "mnx": {"version": 1},
+            "global": {"measures": [{"time": {"count": 1, "unit": 4}}]},
+            "parts": [{"measures": [{
+                "clefs": [{"clef": {"sign": clef, "staffPosition": position}}],
+                "sequences": [{"content": [
+                    note("before", "eighth"),
+                    {"id": "rest", "duration": {"base": "16th"}, "rest": {}},
+                    note("after", "16th")
+                ]}]
+            }]}]
+        });
+        let score = parse_mnx(&document.to_string()).unwrap();
+        let relative_rest_y = |margin_top| {
+            let config = LayoutConfig {
+                sp: 15.0,
+                margin_top,
+                page_width: None,
+                ..LayoutConfig::default()
+            };
+            let display = layout_score(&score, 0, &config);
+            let staff_y = display
+                .commands
+                .iter()
+                .find_map(|command| match command {
+                    RenderCommand::DrawLine { y1, y2, .. } if y1 == y2 => Some(*y1),
+                    _ => None,
+                })
+                .expect("staff line");
+            let rest_y = display
+                .commands
+                .iter()
+                .find_map(|command| match command {
+                    RenderCommand::DrawGlyph { y, codepoint, .. }
+                        if *codepoint == smufl::REST_16TH =>
+                    {
+                        Some(*y)
+                    }
+                    _ => None,
+                })
+                .expect("beamed sixteenth rest");
+            rest_y - staff_y
+        };
+
+        let first = relative_rest_y(margins[0]);
+        let second = relative_rest_y(margins[1]);
+        assert!(
+            if stem_up { first > 30.0 } else { first < 30.0 },
+            "the beam must actually move the rest"
+        );
+        assert!(
+            (first - second).abs() < 1e-8,
+            "stem_up={stem_up}: a negligible staff shift changed the rest's relative position: \
+             {first} vs {second}"
+        );
+    }
+}
+
+#[test]
 fn test_rest_not_repositioned_when_not_in_beam_group() {
     // A standalone 16th rest (not within a beam group) should stay at the default position.
     let json = r#"{
