@@ -2110,7 +2110,7 @@ pub mod smufl {
     }
 
     /// Resolve a SMuFL glyph name to its Unicode codepoint.
-    /// Covers navigation, clef and dynamics glyph names from the SMuFL specification.
+    /// Covers selected navigation, clef, dynamics and ornament glyph names.
     /// Reference: https://w3c.github.io/smufl/latest/tables/clefs.html
     /// Reference: https://w3c.github.io/smufl/latest/tables/dynamics.html
     pub fn smufl_name_to_codepoint(name: &str) -> Option<u32> {
@@ -2122,6 +2122,7 @@ pub mod smufl {
             "accidentalFlat" => Some(ACCIDENTAL_FLAT),
             "accidentalNatural" => Some(ACCIDENTAL_NATURAL),
             "accidentalSharp" => Some(ACCIDENTAL_SHARP),
+            "ornamentTurn" => Some(ORNAMENT_TURN),
             "metNoteDoubleWhole" => Some(MET_NOTE_DOUBLE_WHOLE),
             "metNoteWhole" => Some(MET_NOTE_WHOLE),
             "metNoteHalfUp" => Some(MET_NOTE_HALF_UP),
