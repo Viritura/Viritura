@@ -47,54 +47,7 @@ pub(crate) fn should_preserve_natural_final_width(
 /// If the last system has only 1 measure and the previous system has 3+,
 /// redistributes to avoid a sparse final line.
 pub(crate) fn break_into_systems(measure_widths: &[f64], available_width: f64) -> Vec<Vec<usize>> {
-    if measure_widths.is_empty() {
-        return vec![];
-    }
-
-    let mut systems: Vec<Vec<usize>> = Vec::new();
-    let mut current_system: Vec<usize> = Vec::new();
-    let mut current_width: f64 = 0.0;
-
-    for (i, &w) in measure_widths.iter().enumerate() {
-        if !current_system.is_empty() && current_width + w > available_width {
-            // Decide: break here (stretch current) vs. include this measure
-            // (compress current+w). Pick whichever is closer to scale=1.
-            let stretch_badness = (available_width / current_width - 1.0).abs();
-            let include_total = current_width + w;
-            let overflow_ratio = include_total / available_width; // > 1
-            let compress_badness = 1.0 - 1.0 / overflow_ratio; // = (include_total - avail) / include_total
-
-            if overflow_ratio <= MAX_COMPRESSION_OVERFLOW && compress_badness < stretch_badness {
-                // Riding compression is closer to natural than stretching —
-                // include this measure and break after.
-                current_system.push(i);
-                systems.push(std::mem::take(&mut current_system));
-                current_width = 0.0;
-                continue;
-            }
-
-            systems.push(std::mem::take(&mut current_system));
-            current_width = 0.0;
-        }
-        current_system.push(i);
-        current_width += w;
-    }
-    if !current_system.is_empty() {
-        systems.push(current_system);
-    }
-
-    // Sparse last line redistribution: if last system has only 1 measure and
-    // second-to-last has 3+, move one measure from penultimate to last.
-    if systems.len() >= 2 {
-        let last_idx = systems.len() - 1;
-        let prev_idx = last_idx - 1;
-        if systems[last_idx].len() == 1 && systems[prev_idx].len() >= 3 {
-            let moved = systems[prev_idx].pop().unwrap();
-            systems[last_idx].insert(0, moved);
-        }
-    }
-
-    systems
+    break_into_systems_dual_width(measure_widths, available_width, available_width)
 }
 
 /// Like [`break_into_systems`] but the first system uses `first_width` and
@@ -121,11 +74,15 @@ pub(crate) fn break_into_systems_dual_width(
             rest_width
         };
         if !current_system.is_empty() && current_width + w > avail {
+            // Decide: break here (stretch current) vs. include this measure
+            // (compress current+w). Pick whichever is closer to scale=1.
             let stretch_badness = (avail / current_width - 1.0).abs();
             let include_total = current_width + w;
-            let overflow_ratio = include_total / avail;
-            let compress_badness = 1.0 - 1.0 / overflow_ratio;
+            let overflow_ratio = include_total / avail; // > 1
+            let compress_badness = 1.0 - 1.0 / overflow_ratio; // = (include_total - avail) / include_total
             if overflow_ratio <= MAX_COMPRESSION_OVERFLOW && compress_badness < stretch_badness {
+                // Riding compression is closer to natural than stretching;
+                // include this measure and break after.
                 current_system.push(i);
                 systems.push(std::mem::take(&mut current_system));
                 current_width = 0.0;
@@ -141,7 +98,8 @@ pub(crate) fn break_into_systems_dual_width(
         systems.push(current_system);
     }
 
-    // Sparse last line redistribution
+    // Sparse last line redistribution: if last system has only 1 measure and
+    // second-to-last has 3+, move one measure from penultimate to last.
     if systems.len() >= 2 {
         let last_idx = systems.len() - 1;
         let prev_idx = last_idx - 1;

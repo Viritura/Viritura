@@ -80,81 +80,37 @@ pub(in crate::layout) fn layout_grand_staff_system_measures(
             };
             // Grand-staff cache key: offset to avoid collision with other caches
             let cache_key = 2_000_000 + mi * 100 + si;
-            let compound_hash = {
-                let mut hasher = DefaultHasher::new();
-                content_hash.hash(&mut hasher);
-                fw.to_bits().hash(&mut hasher);
-                max_prefix_widths[smi].width.to_bits().hash(&mut hasher);
-                max_prefix_widths[smi]
-                    .first_onset_padding
-                    .to_bits()
-                    .hash(&mut hasher);
-                for &(beat, x) in &merged_spacings[smi].mapping {
-                    beat.to_bits().hash(&mut hasher);
-                    x.to_bits().hash(&mut hasher);
-                }
-                merged_spacings[smi].total_width.to_bits().hash(&mut hasher);
-                hasher.finish()
-            };
+            let compound_hash = cache::compound_layout_hash(
+                content_hash,
+                fw,
+                &merged_spacings[smi],
+                max_prefix_widths[smi],
+                &[],
+            );
 
-            let cached_hit = if let Some(ref c) = cache {
-                c.get_full_layout(cache_key, compound_hash)
-            } else {
-                None
-            };
-
-            let mut ml = if let Some(cached_layout) = cached_hit {
-                let mut ml = MeasureLayout {
-                    x: 0.0,
-                    width: cached_layout.width,
-                    resolved: rm.clone(),
-                    voice_layouts: cached_layout.voice_layouts,
-                    prefix_width: cached_layout.prefix_width,
-                    first_onset_padding: cached_layout.first_onset_padding,
-                    time_signature_x_offset: cached_layout.time_signature_x_offset,
-                    trailing_barline_extra:
-                        crate::layout::render_barlines::trailing_barline_extra_width(rm, config, sp),
-                    mid_clef_changes: cached_layout.mid_clef_changes,
-                    multimeasure_rest_count: None,
-                    multimeasure_rest_label: None,
-                    part_index: 0,
-                    is_first_on_system: false,
-                    show_system_objects: true,
-                    is_first_staff: true,
-                    is_last_staff: true,
-                };
-                ml.translate_x(sys_x);
-                ml
-            } else {
-                let ml = layout_measure_with_shared_spacing(
-                    rm,
-                    sp,
-                    0.0,
-                    config,
-                    Some(fw),
-                    &all_resolved_ottavas[si],
-                    common_shortest_beats,
-                    &merged_spacings[smi],
-                    Some(max_prefix_widths[smi]),
-                    &[],
-                    smi == 0,
-                );
-                if let Some(ref mut c) = cache {
-                    c.set_full_layout(
-                        cache_key,
-                        compound_hash,
-                        ml.width,
-                        &ml.voice_layouts,
-                        ml.prefix_width,
-                        ml.first_onset_padding,
-                        ml.time_signature_x_offset,
-                        &ml.mid_clef_changes,
-                    );
-                }
-                let mut ml = ml;
-                ml.translate_x(sys_x);
-                ml
-            };
+            let mut ml = cache::place_full_measure_layout(
+                cache.as_deref_mut(),
+                (cache_key, compound_hash),
+                rm,
+                config,
+                sp,
+                sys_x,
+                || {
+                    layout_measure_with_shared_spacing(
+                        rm,
+                        sp,
+                        0.0,
+                        config,
+                        Some(fw),
+                        &all_resolved_ottavas[si],
+                        common_shortest_beats,
+                        &merged_spacings[smi],
+                        Some(max_prefix_widths[smi]),
+                        &[],
+                        smi == 0,
+                    )
+                },
+            );
             ml.part_index = part_index;
             ml.is_first_on_system = smi == 0;
             sys_x += ml.width;
@@ -414,7 +370,6 @@ pub(in crate::layout) fn render_grand_staff_system_connectors(
     dl: &mut DisplayList,
     all_sys_layouts: &[Vec<MeasureLayout>],
     staff_y_offsets: &[f64],
-    num_staves: usize,
     margin_left: f64,
     staff_height: f64,
     barline_w: f64,
@@ -423,9 +378,9 @@ pub(in crate::layout) fn render_grand_staff_system_connectors(
     sp: f64,
     config: &LayoutConfig,
 ) {
-    let Some(top_layouts) = all_sys_layouts.first() else {
+    if all_sys_layouts.is_empty() {
         return;
-    };
+    }
     let system_top = staff_y_offsets[0];
     let system_bottom = staff_y_offsets.last().copied().unwrap_or(system_top) + staff_height;
 
@@ -454,102 +409,16 @@ pub(in crate::layout) fn render_grand_staff_system_connectors(
         color: "#000000".into(),
     });
 
-    // Inter-staff barlines at each measure boundary
-    for (mi, ml) in top_layouts.iter().enumerate() {
-        if defers_repeat_start(&ml.resolved, ml.is_first_on_system)
-            && ml.multimeasure_rest_count.is_none()
-        {
-            let barline_tag = element_id::barline(ml.resolved.index);
-            for gap_idx in 0..(num_staves - 1) {
-                render_tagged_barline_connector(
-                    dl,
-                    BarlineGap {
-                        x: super::super::render_measure::deferred_repeat_start_x(ml, sp),
-                        y_top: staff_y_offsets[gap_idx] + staff_height,
-                        y_bottom: staff_y_offsets[gap_idx + 1],
-                    },
-                    sp,
-                    config,
-                    &BarlineKind::RepeatStart,
-                    &barline_tag,
-                );
-            }
-        }
-        if mi > 0 {
-            let connector_bt = measure_start_barline_kind(&ml.resolved);
-            let barline_tag = element_id::barline(ml.resolved.index);
-            for gap_idx in 0..(num_staves - 1) {
-                render_tagged_barline_connector(
-                    dl,
-                    BarlineGap {
-                        x: ml.x,
-                        y_top: staff_y_offsets[gap_idx] + staff_height,
-                        y_bottom: staff_y_offsets[gap_idx + 1],
-                    },
-                    sp,
-                    config,
-                    &connector_bt,
-                    &barline_tag,
-                );
-            }
-        }
-    }
-
-    // Final barline connecting staves
     let is_last_system = sys_idx == system_count - 1;
-    if let Some(last_ml) = top_layouts.last() {
-        let end_x = last_ml.x + last_ml.width;
-
-        let barline_kind = system_end_barline_kind(&last_ml.resolved, is_last_system);
-        for (layouts, &staff_y) in all_sys_layouts.iter().zip(staff_y_offsets) {
-            if let Some(last) = layouts.last() {
-                courtesy_signatures::render_system_end_courtesy(
-                    dl,
-                    &last.resolved,
-                    end_x,
-                    staff_y,
-                    sp,
-                    config,
-                );
-            }
-        }
-
-        let barline_tag = element_id::barline(trailing_barline_index(last_ml));
-        let cmd_idx = dl.commands.len();
-        for &staff_y in staff_y_offsets {
-            render_barline(dl, end_x, staff_y, staff_height, sp, config, &barline_kind);
-        }
-        for ci in cmd_idx..dl.commands.len() {
-            dl.tag_command(ci, barline_tag.clone());
-        }
-
-        for gap_idx in 0..(num_staves - 1) {
-            render_tagged_barline_connector(
-                dl,
-                BarlineGap {
-                    x: end_x,
-                    y_top: staff_y_offsets[gap_idx] + staff_height,
-                    y_bottom: staff_y_offsets[gap_idx + 1],
-                },
-                sp,
-                config,
-                &barline_kind,
-                &barline_tag,
-            );
-        }
-
-        dl.push_element_bbox_with_shape(ElementBBox {
-            element_id: barline_tag,
-            bbox: BoundingBox::new(
-                end_x - barline_w * 0.5,
-                staff_y_offsets[0],
-                barline_w.max(1.0 * sp),
-                staff_height,
-            ),
-        });
-    }
-
-    render_repeat_counts(dl, top_layouts, staff_y_offsets[0], sp);
+    render_system_barline_connectors(
+        dl,
+        all_sys_layouts,
+        staff_y_offsets,
+        staff_height,
+        sp,
+        config,
+        |last_ml| system_end_barline_kind(&last_ml.resolved, is_last_system),
+    );
 }
 
 /// Layout a grand staff part (staves >= 2) and produce a DisplayList.
@@ -612,12 +481,8 @@ pub(in crate::layout) fn layout_grand_staff_score_cached(
         .map(|resolved| resolve_all_ottavas(resolved))
         .collect();
 
-    // Detect common shortest duration across all staves
-    let mut all_durations: Vec<f64> = Vec::new();
-    for resolved in &all_resolved {
-        all_durations.extend(collect_all_event_durations(resolved));
-    }
-    let common_shortest_beats = detect_common_shortest_duration(&all_durations);
+    let common_shortest_beats =
+        common_shortest_across_staves(all_resolved.iter().map(Vec::as_slice));
 
     let measure_count = all_resolved.iter().map(|r| r.len()).max().unwrap_or(0);
 
@@ -637,40 +502,19 @@ pub(in crate::layout) fn layout_grand_staff_score_cached(
         cache.as_deref_mut(),
     );
 
-    let max_widths: Vec<f64> = (0..measure_count)
-        .map(|mi| {
-            let natural_width = natural_widths_per_staff
-                .iter()
-                .filter_map(|pw| pw.get(mi))
-                .copied()
-                .fold(0.0f64, f64::max);
-            let included_prefix = all_resolved
-                .iter()
-                .filter_map(|resolved| resolved.get(mi))
-                .map(|measure| compute_prefix_width(measure, sp, false, config))
-                .fold(0.0f64, f64::max);
-            let aligned_prefix = compute_max_prefix_width(
-                all_resolved.iter().filter_map(|resolved| resolved.get(mi)),
-                sp,
-                false,
-                config,
-            );
-            natural_width_with_aligned_prefix(natural_width, included_prefix, aligned_prefix)
-        })
-        .collect();
+    let max_widths = aligned_staff_max_widths(
+        &natural_widths_per_staff,
+        &all_resolved,
+        measure_count,
+        sp,
+        config,
+    );
 
     // Extra left margin for brace
     let brace_margin = 2.0 * sp;
-    let base_margin_l = if config.page_width.is_some() {
-        config.page_margin_left * sp
-    } else {
-        config.margin_left * sp
-    };
-    let base_margin_r = if config.page_width.is_some() {
-        config.page_margin_right * sp
-    } else {
-        config.margin_right * sp
-    };
+    let (margin_l_sp, margin_r_sp) = config.horizontal_margins_sp();
+    let base_margin_l = margin_l_sp * sp;
+    let base_margin_r = margin_r_sp * sp;
     let margin_left = base_margin_l + brace_margin;
 
     // System breaks
@@ -837,7 +681,6 @@ pub(in crate::layout) fn layout_grand_staff_score_cached(
             &mut dl,
             all_sys_layouts,
             &staff_y_offsets,
-            num_staves,
             margin_left,
             staff_height,
             barline_w,

@@ -486,6 +486,59 @@ pub(crate) fn natural_width_with_aligned_prefix(
     natural_width + (aligned_prefix.width - included_prefix_width).max(0.0)
 }
 
+/// Widen a measure's natural width for the prefix aligned across `measures`,
+/// returning the widened width and the aligned prefix.
+pub(crate) fn widen_for_aligned_prefix<'a, I>(
+    natural_width: f64,
+    measures: I,
+    sp: f64,
+    is_system_start: bool,
+    config: &LayoutConfig,
+) -> (f64, AlignedPrefix)
+where
+    I: IntoIterator<Item = &'a ResolvedMeasure>,
+    I::IntoIter: Clone,
+{
+    let measures = measures.into_iter();
+    let included_prefix = measures
+        .clone()
+        .map(|measure| compute_prefix_width(measure, sp, is_system_start, config))
+        .fold(0.0_f64, f64::max);
+    let aligned_prefix = compute_max_prefix_width(measures, sp, is_system_start, config);
+    (
+        natural_width_with_aligned_prefix(natural_width, included_prefix, aligned_prefix),
+        aligned_prefix,
+    )
+}
+
+/// Per-measure width shared by staves laid out against one system grid: the
+/// widest staff-local natural width, widened for the aligned prefix.
+pub(crate) fn aligned_staff_max_widths(
+    natural_widths: &[Vec<f64>],
+    all_resolved: &[Vec<ResolvedMeasure>],
+    measure_count: usize,
+    sp: f64,
+    config: &LayoutConfig,
+) -> Vec<f64> {
+    (0..measure_count)
+        .map(|mi| {
+            let natural_width = natural_widths
+                .iter()
+                .filter_map(|widths| widths.get(mi))
+                .copied()
+                .fold(0.0_f64, f64::max);
+            widen_for_aligned_prefix(
+                natural_width,
+                all_resolved.iter().filter_map(|resolved| resolved.get(mi)),
+                sp,
+                false,
+                config,
+            )
+            .0
+        })
+        .collect()
+}
+
 pub(crate) fn compute_prefix_width(
     rm: &ResolvedMeasure,
     sp: f64,

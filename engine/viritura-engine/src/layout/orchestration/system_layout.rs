@@ -250,60 +250,26 @@ pub(in crate::layout) fn precompute_system_layouts(
                 }
                 hasher.finish()
             };
-            let cached_hit = if let Some(ref c) = cache {
-                c.get_full_layout(rm.index, compound_hash)
-            } else {
-                None
-            };
-            let mut ml = if let Some(cached_layout) = cached_hit {
-                let mut ml = MeasureLayout {
-                    x: 0.0,
-                    width: cached_layout.width,
-                    resolved: rm.clone(),
-                    voice_layouts: cached_layout.voice_layouts,
-                    prefix_width: cached_layout.prefix_width,
-                    first_onset_padding: cached_layout.first_onset_padding,
-                    time_signature_x_offset: cached_layout.time_signature_x_offset,
-                    trailing_barline_extra:
-                        crate::layout::render_barlines::trailing_barline_extra_width(rm, config, sp),
-                    mid_clef_changes: cached_layout.mid_clef_changes,
-                    multimeasure_rest_count: None,
-                    multimeasure_rest_label: None,
-                    part_index: 0,
-                    is_first_on_system: false,
-                    show_system_objects: true,
-                    is_first_staff: true,
-                    is_last_staff: true,
-                };
-                ml.translate_x(sys_x);
-                ml
-            } else {
-                let ml = layout_measure_with_prefix(
-                    rm,
-                    sp,
-                    0.0,
-                    config,
-                    Some(forced_w),
-                    resolved_ottavas,
-                    common_shortest_beats,
-                    forced_prefix,
-                );
-                if let Some(ref mut c) = cache {
-                    c.set_full_layout(
-                        rm.index,
-                        compound_hash,
-                        ml.width,
-                        &ml.voice_layouts,
-                        ml.prefix_width,
-                        ml.first_onset_padding,
-                        ml.time_signature_x_offset,
-                        &ml.mid_clef_changes,
-                    );
-                }
-                let mut ml = ml;
-                ml.translate_x(sys_x);
-                ml
-            };
+            let mut ml = cache::place_full_measure_layout(
+                cache.as_deref_mut(),
+                (rm.index, compound_hash),
+                rm,
+                config,
+                sp,
+                sys_x,
+                || {
+                    layout_measure_with_prefix(
+                        rm,
+                        sp,
+                        0.0,
+                        config,
+                        Some(forced_w),
+                        resolved_ottavas,
+                        common_shortest_beats,
+                        forced_prefix,
+                    )
+                },
+            );
             ml.part_index = part_index;
             ml.is_first_on_system = local_idx == 0;
             if let Some(&count) = mmr_start_map.get(&rm.index) {

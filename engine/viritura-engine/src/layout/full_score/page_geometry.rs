@@ -176,16 +176,9 @@ pub(super) fn compute_full_score_page_layout(
     } else {
         0.0
     };
-    let page_margin_l = if config.page_width.is_some() {
-        config.page_margin_left * sp
-    } else {
-        config.margin_left * sp
-    };
-    let page_margin_r = if config.page_width.is_some() {
-        config.page_margin_right * sp
-    } else {
-        config.margin_right * sp
-    };
+    let (margin_l_sp, margin_r_sp) = config.horizontal_margins_sp();
+    let page_margin_l = margin_l_sp * sp;
+    let page_margin_r = margin_r_sp * sp;
     let margin_left = page_margin_l + label_margin + brace_margin;
     let margin_top = config.margin_top * sp;
 

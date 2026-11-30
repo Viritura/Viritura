@@ -2,10 +2,7 @@
 
 use super::super::cache::{measure_content_hash, LayoutCache};
 use super::super::config::LayoutConfig;
-use super::super::measure::{
-    compute_max_prefix_width, compute_prefix_width, layout_measure,
-    natural_width_with_aligned_prefix,
-};
+use super::super::measure::{layout_measure, widen_for_aligned_prefix};
 use super::super::render_annotations::measure_above_label_reserved_width;
 use super::super::render_measure::multimeasure_rest_natural_width;
 use super::super::types::ResolvedOttavaRange;
@@ -103,12 +100,9 @@ pub(super) fn compute_explicit_max_widths(
                 .filter(|(part_index, _)| shown_parts.contains(part_index))
                 .filter_map(|(_, resolved)| resolved.get(measure_index))
         };
-        let included_prefix = shown_measures()
-            .map(|measure| compute_prefix_width(measure, sp, false, config))
-            .fold(0.0_f64, f64::max);
-        let aligned_prefix = compute_max_prefix_width(shown_measures(), sp, false, config);
-        *natural_width =
-            natural_width_with_aligned_prefix(*natural_width, included_prefix, aligned_prefix);
+        let (widened, aligned_prefix) =
+            widen_for_aligned_prefix(*natural_width, shown_measures(), sp, false, config);
+        *natural_width = widened;
         let measures: Vec<_> = shown_measures().collect();
         if measures.len() > 1 && !mmr_start_map.contains_key(&measure_index) {
             *natural_width = natural_width.max(merged_measure_natural_width(

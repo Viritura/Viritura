@@ -5,7 +5,6 @@ use super::page::render_title_block;
 
 use super::beams::*;
 use super::courtesy_signatures;
-use super::element_id;
 use super::glissando::*;
 use super::hairpins::*;
 use super::measure::*;
@@ -27,9 +26,6 @@ use crate::model::*;
 use crate::render::*;
 use std::collections::HashSet;
 
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
-
 mod labels;
 #[path = "full_score/natural_widths.rs"]
 mod natural_widths;
@@ -44,28 +40,6 @@ use natural_widths::compute_natural_widths_grid;
 use page_geometry::{compute_full_score_page_layout, compute_inter_staff_gap, FullScorePageLayout};
 use system_chrome::render_system_chrome;
 use system_prefix::continuation_prefix_extra;
-
-/// Compute a compound hash for full-layout caching in multi-part mode.
-/// Includes measure content, forced width, shared spacing, and prefix width
-/// so the cache correctly invalidates when any of these change.
-fn compound_layout_hash(
-    content_hash: u64,
-    forced_width: f64,
-    spacing: &LogSpacing,
-    prefix: AlignedPrefix,
-) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    content_hash.hash(&mut hasher);
-    forced_width.to_bits().hash(&mut hasher);
-    prefix.width.to_bits().hash(&mut hasher);
-    prefix.first_onset_padding.to_bits().hash(&mut hasher);
-    for &(beat, x) in &spacing.mapping {
-        beat.to_bits().hash(&mut hasher);
-        x.to_bits().hash(&mut hasher);
-    }
-    spacing.total_width.to_bits().hash(&mut hasher);
-    hasher.finish()
-}
 
 /// Layout all parts of a score stacked vertically and produce a single DisplayList.
 ///
@@ -162,12 +136,8 @@ pub(super) fn layout_full_score_with_config_cached(
         .map(|resolved| resolve_all_ottavas(resolved))
         .collect();
 
-    // Detect common shortest duration across all parts
-    let mut all_durations: Vec<f64> = Vec::new();
-    for resolved in &all_resolved {
-        all_durations.extend(collect_all_event_durations(resolved));
-    }
-    let common_shortest_beats = detect_common_shortest_duration(&all_durations);
+    let common_shortest_beats =
+        common_shortest_across_staves(all_resolved.iter().map(Vec::as_slice));
 
     let measure_count = all_resolved.iter().map(|r| r.len()).max().unwrap_or(0);
 
@@ -186,28 +156,8 @@ pub(super) fn layout_full_score_with_config_cached(
         cache.as_deref_mut(),
     );
 
-    // Compute max width per measure across all visual staves
-    let max_widths: Vec<f64> = (0..measure_count)
-        .map(|mi| {
-            let natural_width = natural_widths
-                .iter()
-                .filter_map(|pw| pw.get(mi))
-                .copied()
-                .fold(0.0f64, f64::max);
-            let included_prefix = all_resolved
-                .iter()
-                .filter_map(|resolved| resolved.get(mi))
-                .map(|measure| compute_prefix_width(measure, sp, false, config))
-                .fold(0.0f64, f64::max);
-            let aligned_prefix = compute_max_prefix_width(
-                all_resolved.iter().filter_map(|resolved| resolved.get(mi)),
-                sp,
-                false,
-                config,
-            );
-            natural_width_with_aligned_prefix(natural_width, included_prefix, aligned_prefix)
-        })
-        .collect();
+    let max_widths =
+        aligned_staff_max_widths(&natural_widths, &all_resolved, measure_count, sp, config);
 
     // Compute extra left margin for part name labels + potential brace, then
     // resolve all derived page/system dimensions in a single helper to keep
@@ -384,7 +334,6 @@ pub(super) fn layout_full_score_with_config_cached(
             system_count,
             &all_sys_layouts,
             &visual_staves,
-            visual_staff_count,
             &staff_y_offsets,
             margin_left,
             brace_margin,
@@ -484,72 +433,37 @@ fn build_system_measure_layouts(
             };
             // Use offset key space to avoid collision with single-part cache
             let cache_key = 1_000_000 + mi * 1000 + vi;
-            let compound_hash = compound_layout_hash(
+            let compound_hash = super::cache::compound_layout_hash(
                 content_hash,
                 fw,
                 &merged_spacings[si],
                 max_prefix_widths[si],
+                &[],
             );
 
-            let cached_hit = if let Some(ref c) = cache {
-                c.get_full_layout(cache_key, compound_hash)
-            } else {
-                None
-            };
-
-            let mut ml = if let Some(cached_layout) = cached_hit {
-                let mut ml = MeasureLayout {
-                    x: 0.0,
-                    width: cached_layout.width,
-                    resolved: rm.clone(),
-                    voice_layouts: cached_layout.voice_layouts,
-                    prefix_width: cached_layout.prefix_width,
-                    first_onset_padding: cached_layout.first_onset_padding,
-                    time_signature_x_offset: cached_layout.time_signature_x_offset,
-                    trailing_barline_extra:
-                        crate::layout::render_barlines::trailing_barline_extra_width(rm, config, sp),
-                    mid_clef_changes: cached_layout.mid_clef_changes,
-                    multimeasure_rest_count: None,
-                    multimeasure_rest_label: None,
-                    part_index: 0,
-                    is_first_on_system: false,
-                    show_system_objects: true,
-                    is_first_staff: true,
-                    is_last_staff: true,
-                };
-                ml.translate_x(sys_x);
-                ml
-            } else {
-                // Compute at x=0 for position-independent caching
-                let ml = layout_measure_with_shared_spacing(
-                    rm,
-                    sp,
-                    0.0,
-                    config,
-                    Some(fw),
-                    &all_resolved_ottavas[vi],
-                    common_shortest_beats,
-                    &merged_spacings[si],
-                    Some(max_prefix_widths[si]),
-                    &[],
-                    si == 0,
-                );
-                if let Some(ref mut c) = cache {
-                    c.set_full_layout(
-                        cache_key,
-                        compound_hash,
-                        ml.width,
-                        &ml.voice_layouts,
-                        ml.prefix_width,
-                        ml.first_onset_padding,
-                        ml.time_signature_x_offset,
-                        &ml.mid_clef_changes,
-                    );
-                }
-                let mut ml = ml;
-                ml.translate_x(sys_x);
-                ml
-            };
+            let mut ml = super::cache::place_full_measure_layout(
+                cache.as_deref_mut(),
+                (cache_key, compound_hash),
+                rm,
+                config,
+                sp,
+                sys_x,
+                || {
+                    layout_measure_with_shared_spacing(
+                        rm,
+                        sp,
+                        0.0,
+                        config,
+                        Some(fw),
+                        &all_resolved_ottavas[vi],
+                        common_shortest_beats,
+                        &merged_spacings[si],
+                        Some(max_prefix_widths[si]),
+                        &[],
+                        si == 0,
+                    )
+                },
+            );
             ml.part_index = visual_staves[vi].0;
             ml.is_first_on_system = si == 0;
             ml.is_first_staff = vi == 0;
