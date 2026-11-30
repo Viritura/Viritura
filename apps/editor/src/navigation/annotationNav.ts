@@ -22,6 +22,7 @@
  */
 
 import type { Score, Markings, PartMeasure, GlobalMeasure } from "@viritura/core";
+import { cycleSibling } from "./directionalCycle";
 import { projectGlobalFermata } from "@viritura/core";
 import {
   extractPartIndex,
@@ -399,19 +400,7 @@ export function findAnnotationBelow(score: Score, eventId: string): string | und
  * same type. Wraps around.
  */
 export function findNextAnnotation(score: Score, annotationId: string): string | undefined {
-  const parentId = getParentEventId(annotationId);
-  if (!parentId) {
-    // Measure-level annotation — find siblings of same type
-    return findNextMeasureAnnotation(score, annotationId);
-  }
-
-  const annotations = findAnnotationsForEvent(score, parentId);
-  const currentType = getAnnotationType(annotationId);
-  const sameType = annotations.filter((a) => a.type === currentType);
-
-  const idx = sameType.findIndex((a) => a.elementId === annotationId);
-  if (idx < 0 || sameType.length <= 1) return undefined;
-  return sameType[(idx + 1) % sameType.length]!.elementId;
+  return stepAnnotation(score, annotationId, 1);
 }
 
 /**
@@ -419,9 +408,13 @@ export function findNextAnnotation(score: Score, annotationId: string): string |
  * same type. Wraps around.
  */
 export function findPrevAnnotation(score: Score, annotationId: string): string | undefined {
+  return stepAnnotation(score, annotationId, -1);
+}
+
+function stepAnnotation(score: Score, annotationId: string, direction: 1 | -1): string | undefined {
   const parentId = getParentEventId(annotationId);
   if (!parentId) {
-    return findPrevMeasureAnnotation(score, annotationId);
+    return stepMeasureAnnotation(score, annotationId, direction);
   }
 
   const annotations = findAnnotationsForEvent(score, parentId);
@@ -429,8 +422,7 @@ export function findPrevAnnotation(score: Score, annotationId: string): string |
   const sameType = annotations.filter((a) => a.type === currentType);
 
   const idx = sameType.findIndex((a) => a.elementId === annotationId);
-  if (idx < 0 || sameType.length <= 1) return undefined;
-  return sameType[(idx - 1 + sameType.length) % sameType.length]!.elementId;
+  return cycleSibling(sameType, idx, direction)?.elementId;
 }
 
 /**
@@ -463,8 +455,7 @@ export function findAnnotationOtherSide(
 // Measure-level annotation navigation
 // ═══════════════════════════════════════════
 
-/** Find the next measure-level annotation of the same type. */
-function findNextMeasureAnnotation(score: Score, annotationId: string): string | undefined {
+function stepMeasureAnnotation(score: Score, annotationId: string, direction: 1 | -1): string | undefined {
   const measureIdx = extractMeasureIndex(annotationId);
   const partIdx = extractPartIndex(annotationId);
   if (measureIdx === undefined) return undefined;
@@ -472,21 +463,8 @@ function findNextMeasureAnnotation(score: Score, annotationId: string): string |
   const type = getAnnotationType(annotationId);
   const siblings = getMeasureLevelAnnotations(score, measureIdx, partIdx, type);
   const idx = siblings.indexOf(canonicalNavigationId(annotationId));
-  if (idx < 0 || siblings.length <= 1) return undefined;
-  return retainChordNavigationCopy(annotationId, siblings[(idx + 1) % siblings.length]!);
-}
-
-/** Find the previous measure-level annotation of the same type. */
-function findPrevMeasureAnnotation(score: Score, annotationId: string): string | undefined {
-  const measureIdx = extractMeasureIndex(annotationId);
-  const partIdx = extractPartIndex(annotationId);
-  if (measureIdx === undefined) return undefined;
-
-  const type = getAnnotationType(annotationId);
-  const siblings = getMeasureLevelAnnotations(score, measureIdx, partIdx, type);
-  const idx = siblings.indexOf(canonicalNavigationId(annotationId));
-  if (idx < 0 || siblings.length <= 1) return undefined;
-  return retainChordNavigationCopy(annotationId, siblings[(idx - 1 + siblings.length) % siblings.length]!);
+  const sibling = cycleSibling(siblings, idx, direction);
+  return sibling === undefined ? undefined : retainChordNavigationCopy(annotationId, sibling);
 }
 
 /** Find the annotation on the other side for a measure-level annotation. */

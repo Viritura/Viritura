@@ -229,45 +229,29 @@ function handleEngraveClick(
   si: SpatialIndex,
 ): boolean {
   const dl = ctx.displayListRef.current;
-  const ps = ctx.pageSetupRef.current;
-  const pageMarginLeftPx = ps.margins.left * PX_PER_MM;
-
   // 1. Staff-eye pill / single-staff ghost-rail. Both derive from the same
   // memoized anchor bundle (keyed on the display list) so a click pays no more
   // than the first paint already did.
-  const adornments = ctx.engraveAdornmentsRef.current;
-  if (dl?.measureBounds && (adornments?.staffEyeProvider || adornments?.ghostRailGroupProvider)) {
-    const { eyes, rails } = deriveEngraveAnchors(
-      dl.measureBounds,
-      ctx.partIdByIndexRef.current,
-      adornments?.staffEyeProvider,
-      adornments?.ghostRailGroupProvider,
-      pageMarginLeftPx,
-    );
-    if (eyes.length > 0) {
-      const eyeHit = findStaffEyeHit(scoreX, scoreY, eyes, dl.measureBounds, pageMarginLeftPx);
-      if (eyeHit) {
-        ctx.onEngraveStaffEyeClickRef.current?.(eyeHit);
-        return true;
-      }
+  const { eyeHit, railHit } = findEngraveStaffControlHits(ctx, dl, scoreX, scoreY);
+  if (eyeHit) {
+    ctx.onEngraveStaffEyeClickRef.current?.(eyeHit);
+    return true;
+  }
+  if (railHit) {
+    if (railHit.isMulti) {
+      // Multi-staff rails open a Radix popover (lifted into ScoreCanvas as a
+      // single controlled popover); the canvas no longer renders per-rail DOM.
+      ctx.onOpenGhostRailPopoverRef.current?.(railHit);
+    } else {
+      const partId = railHit.partIds[0]!;
+      ctx.onEngraveStaffEyeClickRef.current?.({
+        id: `ghost:${railHit.systemMeasureId}|${partId}`,
+        systemMeasureId: railHit.systemMeasureId,
+        partId,
+        visible: false,
+      });
     }
-    const railHit = findGhostRailHitFull(scoreX, scoreY, rails);
-    if (railHit) {
-      if (railHit.isMulti) {
-        // Multi-staff rails open a Radix popover (lifted into ScoreCanvas as a
-        // single controlled popover); the canvas no longer renders per-rail DOM.
-        ctx.onOpenGhostRailPopoverRef.current?.(railHit);
-      } else {
-        const partId = railHit.partIds[0]!;
-        ctx.onEngraveStaffEyeClickRef.current?.({
-          id: `ghost:${railHit.systemMeasureId}|${partId}`,
-          systemMeasureId: railHit.systemMeasureId,
-          partId,
-          visible: false,
-        });
-      }
-      return true;
-    }
+    return true;
   }
   // 2. Marker
   const markers = ctx.engraveAdornmentsRef.current?.markers ?? [];
@@ -811,27 +795,9 @@ export function handleCanvasMouseMoveImpl(e: React.PointerEvent<HTMLCanvasElemen
   // Eye-pill / single-staff ghost-rail hover. Runs on every mousemove, so it
   // shares the same memoized anchor bundle the painter uses — no per-move
   // re-walk of every (system, part).
-  let nextEyeId: string | null = null;
-  let nextRailId: string | null = null;
-  if (dl?.measureBounds) {
-    const ps = ctx.pageSetupRef.current;
-    const pageMarginLeftPx = ps.margins.left * PX_PER_MM;
-    const adornments = ctx.engraveAdornmentsRef.current;
-    if (adornments?.staffEyeProvider || adornments?.ghostRailGroupProvider) {
-      const { eyes, rails } = deriveEngraveAnchors(
-        dl.measureBounds,
-        ctx.partIdByIndexRef.current,
-        adornments?.staffEyeProvider,
-        adornments?.ghostRailGroupProvider,
-        pageMarginLeftPx,
-      );
-      if (eyes.length > 0) {
-        const eyeHit = findStaffEyeHit(scoreX, scoreY, eyes, dl.measureBounds, pageMarginLeftPx);
-        if (eyeHit) nextEyeId = eyeHit.id;
-      }
-      nextRailId = findGhostRailHitFull(scoreX, scoreY, rails)?.id ?? null;
-    }
-  }
+  const { eyeHit, railHit } = findEngraveStaffControlHits(ctx, dl, scoreX, scoreY);
+  const nextEyeId = eyeHit?.id ?? null;
+  const nextRailId = railHit?.id ?? null;
   if (nextEyeId !== ctx.engraveEyeHoverIdRef.current || nextRailId !== ctx.engraveGhostRailHoverIdRef.current) {
     ctx.engraveEyeHoverIdRef.current = nextEyeId;
     ctx.engraveGhostRailHoverIdRef.current = nextRailId;
@@ -880,6 +846,30 @@ export function handleCanvasMouseLeaveImpl(ctx: CanvasHandlerCtx): void {
   }
   ctx.setEngraveHoverCursor(false);
   if (dirty) ctx.repaintRef.current?.();
+}
+
+function findEngraveStaffControlHits(
+  ctx: CanvasHandlerCtx,
+  dl: DisplayList | null,
+  scoreX: number,
+  scoreY: number,
+): { eyeHit: StaffEyeHit | null; railHit: DerivedGhostRail | null } {
+  const adornments = ctx.engraveAdornmentsRef.current;
+  if (!dl?.measureBounds || !(adornments?.staffEyeProvider || adornments?.ghostRailGroupProvider)) {
+    return { eyeHit: null, railHit: null };
+  }
+  const pageMarginLeftPx = ctx.pageSetupRef.current.margins.left * PX_PER_MM;
+  const { eyes, rails } = deriveEngraveAnchors(
+    dl.measureBounds,
+    ctx.partIdByIndexRef.current,
+    adornments.staffEyeProvider,
+    adornments.ghostRailGroupProvider,
+    pageMarginLeftPx,
+  );
+  return {
+    eyeHit: eyes.length > 0 ? findStaffEyeHit(scoreX, scoreY, eyes, dl.measureBounds, pageMarginLeftPx) : null,
+    railHit: findGhostRailHitFull(scoreX, scoreY, rails),
+  };
 }
 
 function updateSlurHandleHover(
