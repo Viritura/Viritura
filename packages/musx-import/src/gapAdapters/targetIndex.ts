@@ -1,3 +1,4 @@
+import { DURATION_BEATS, isNoteValueBase } from "@viritura/core";
 import type { DenigmaGapAnchor, DenigmaGapPosition } from "../types";
 import { isRecord, type JsonRecord } from "./types";
 
@@ -27,31 +28,12 @@ export interface ScorePageTarget {
   pageIndex: number;
 }
 
-const BASE_DURATION: Readonly<Record<string, number>> = {
-  maxima: 8,
-  longa: 4,
-  breve: 2,
-  whole: 1,
-  half: 1 / 2,
-  quarter: 1 / 4,
-  eighth: 1 / 8,
-  "16th": 1 / 16,
-  "32nd": 1 / 32,
-  "64th": 1 / 64,
-  "128th": 1 / 128,
-  "256th": 1 / 256,
-  "512th": 1 / 512,
-  "1024th": 1 / 1024,
-  "2048th": 1 / 2048,
-  "4096th": 1 / 4096,
-};
-
 function durationValue(value: unknown): number {
   if (Array.isArray(value) && typeof value[0] === "number" && typeof value[1] === "number" && value[1] !== 0) {
     return value[0] / value[1];
   }
-  if (!isRecord(value) || typeof value["base"] !== "string") return 0;
-  let duration = BASE_DURATION[value["base"]] ?? 0;
+  if (!isRecord(value) || !isNoteValueBase(value["base"])) return 0;
+  let duration = DURATION_BEATS[value["base"]] / 4;
   const dots = typeof value["dots"] === "number" ? Math.max(0, Math.floor(value["dots"])) : 0;
   let increment = duration / 2;
   for (let index = 0; index < dots; index++) {

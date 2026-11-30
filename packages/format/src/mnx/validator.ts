@@ -14,7 +14,7 @@
 import type { ValidateFunction } from "ajv/dist/2020";
 import type { Root as RawScore } from "@viritura/core/raw";
 import type { MeasureGlobalExtensions } from "@viritura/core/raw-viritura";
-import { isSupportedDynamicGlyph, validateFretboard } from "@viritura/core";
+import { DURATION_BEATS, isNoteValueBase, isSupportedDynamicGlyph, validateFretboard } from "@viritura/core";
 import { diagnoseMnxSchemaErrors, normaliseErrors } from "./schemaDiagnostics";
 import { validateInstrumentChanges } from "./instrumentChangeValidation";
 import { validateHarpPedals } from "./harpPedalValidation";
@@ -438,30 +438,12 @@ function validateTupletSpans(document: unknown): RawScoreValidationError[] {
   return errors;
 }
 
-const NOTE_VALUE_WHOLES: Readonly<Record<string, number>> = {
-  maxima: 8,
-  longa: 4,
-  breve: 2,
-  whole: 1,
-  half: 1 / 2,
-  quarter: 1 / 4,
-  eighth: 1 / 8,
-  "16th": 1 / 16,
-  "32nd": 1 / 32,
-  "64th": 1 / 64,
-  "128th": 1 / 128,
-  "256th": 1 / 256,
-  "512th": 1 / 512,
-  "1024th": 1 / 1024,
-};
-
 function noteValueWholes(value: unknown): number | undefined {
   const duration = asObject(value);
   if (!duration) return undefined;
   const base = duration["base"];
-  if (typeof base !== "string") return undefined;
-  const baseValue = NOTE_VALUE_WHOLES[base];
-  if (baseValue === undefined) return undefined;
+  if (!isNoteValueBase(base)) return undefined;
+  const baseValue = DURATION_BEATS[base] / 4;
   const dots = typeof duration["dots"] === "number" ? duration["dots"] : 0;
   return baseValue * (2 - 1 / 2 ** dots);
 }

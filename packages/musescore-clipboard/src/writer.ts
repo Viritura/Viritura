@@ -1,5 +1,4 @@
 import {
-  DURATION_BEATS,
   type Duration,
   type Markings,
   type Note,
@@ -14,6 +13,7 @@ import type {
   MuseScoreClipboardWriteInput,
   MuseScoreClipboardWriteResult,
 } from "./types";
+import { MUSESCORE_DURATION_BASES, durationAsWhole, museScoreDurationBase } from "./durations";
 import { MuseScoreConversionError, unsupported } from "./errors";
 import {
   ZERO,
@@ -56,34 +56,8 @@ interface WriteState {
   time: Fraction;
 }
 
-const DURATION_NAMES: Partial<Record<Duration["base"], string>> = {
-  longa: "longa",
-  breve: "breve",
-  whole: "whole",
-  half: "half",
-  quarter: "quarter",
-  eighth: "eighth",
-  "16th": "16th",
-  "32nd": "32nd",
-  "64th": "64th",
-  "128th": "128th",
-  "256th": "256th",
-  "512th": "512th",
-  "1024th": "1024th",
-};
-
-function durationAsWhole(duration: Duration): Fraction {
-  let result = fraction(Math.round(DURATION_BEATS[duration.base] * 1024), 4096);
-  let dot = result;
-  for (let index = 0; index < (duration.dots ?? 0); index++) {
-    dot = fraction(dot.numerator, dot.denominator * 2);
-    result = add(result, dot);
-  }
-  return result;
-}
-
 function durationXml(duration: Duration, path: string): string {
-  const name = DURATION_NAMES[duration.base];
+  const name = museScoreDurationBase(duration.base);
   if (!name) unsupported(`duration "${duration.base}" is not supported by MuseScore clipboard export`, path);
   const dots = duration.dots ? `<dots>${duration.dots}</dots>` : "";
   return `<durationType>${name}</durationType>${dots}`;
@@ -97,16 +71,16 @@ function tupletSpec(
   const outerTotal = multiply(durationAsWhole(item.outer.duration), fraction(item.outer.multiple));
   const scale = multiply(outerTotal, fraction(innerTotal.denominator, innerTotal.numerator));
   const base = multiply(innerTotal, fraction(1, scale.denominator));
-  const baseDuration = Object.entries(DURATION_NAMES).find(([durationBase]) =>
-    isZero(subtract(durationAsWhole({ base: durationBase as Duration["base"] }), base)),
+  const baseName = MUSESCORE_DURATION_BASES.find((durationBase) =>
+    isZero(subtract(durationAsWhole({ base: durationBase }), base)),
   );
-  if (!baseDuration) {
+  if (!baseName) {
     unsupported("tuplet ratio cannot be represented by a MuseScore baseNote", path);
   }
   return {
     normal: scale.numerator,
     actual: scale.denominator,
-    baseName: baseDuration[1]!,
+    baseName,
     scale,
   };
 }

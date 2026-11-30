@@ -5,7 +5,7 @@
  */
 
 import type { Duration, Note, Score, Sequence } from "@viritura/core";
-import { appendMeasure, isRest, measureBeats } from "@viritura/core";
+import { appendMeasure, isRest, measureBeats, tupletTimeScale } from "@viritura/core";
 import {
   addNote,
   decomposeDuration,
@@ -31,9 +31,7 @@ function findNoteAtBeat(sequence: Sequence, beatPos: number): Note | undefined {
   let pos = 0;
   for (const item of sequence.content) {
     if (item.type === "tuplet") {
-      const innerBeats = durationToBeats(item.inner.duration) * item.inner.multiple;
-      const outerBeats = durationToBeats(item.outer.duration) * item.outer.multiple;
-      const scale = innerBeats > 0 ? outerBeats / innerBeats : 1;
+      const scale = tupletTimeScale(item);
       for (const ev of item.content) {
         if (ev.type === "event" && Math.abs(pos - beatPos) < 1e-9 && !isRest(ev) && ev.notes) {
           return ev.notes[ev.notes.length - 1];

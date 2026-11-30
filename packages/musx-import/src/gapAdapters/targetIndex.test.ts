@@ -45,4 +45,16 @@ describe("TargetIndex rhythmic positions", () => {
     expect(target && eventId(target.event)).toBe("principal");
     expect(eventId(index.event({ anchor: "grace" })!.event)).toBe("grace");
   });
+
+  it("advances past the longest MNX note value", () => {
+    const index = new TargetIndex(documentWithContent([event("duplex", "duplexMaxima"), event("after-duplex")]));
+
+    const target = index.event({
+      anchor: "P1.m1",
+      position: { numerator: 16, denominator: 1 },
+    });
+
+    expect(target?.edge).toBe("start");
+    expect(target && eventId(target.event)).toBe("after-duplex");
+  });
 });

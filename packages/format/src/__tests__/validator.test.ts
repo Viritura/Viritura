@@ -139,6 +139,24 @@ describe("MNX percussion semantic validation", () => {
       }
     });
 
+    it("diagnoses incomplete tuplets of the shortest MNX note values", () => {
+      const score = percussionScore();
+      score.parts[0]!.measures[0]!.sequences[0]!.content = [
+        {
+          type: "tuplet",
+          inner: { duration: { base: "2048th" }, multiple: 3 },
+          outer: { duration: { base: "2048th" }, multiple: 2 },
+          content: [{ duration: { base: "2048th" }, kitNotes: [{ kitComponent: "snare" }] }],
+        } as never,
+      ];
+
+      const result = validateRawScore(score);
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.errors).toContainEqual(expect.objectContaining({ keyword: "tupletDuration" }));
+      }
+    });
+
     it("validates a part-ID-keyed sound assignment and rejects malformed source choices", () => {
       const score = percussionScore() as ReturnType<typeof percussionScore> & {
         _x?: { viritura?: Record<string, unknown> };

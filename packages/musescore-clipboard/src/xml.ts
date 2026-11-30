@@ -86,6 +86,14 @@ export function child(parent: Element, tagName: string): Element | undefined {
   return children(parent, tagName)[0];
 }
 
+export function rejectTextChildren(element: Element, path: string): void {
+  for (const node of Array.from(element.childNodes)) {
+    if ((node.nodeType === 3 || node.nodeType === 4) && node.textContent?.trim()) {
+      throw new MuseScoreConversionError("invalid-structure", `unexpected ${element.tagName} text`, path);
+    }
+  }
+}
+
 export function text(parent: Element, tagName: string): string | undefined {
   return child(parent, tagName)?.textContent?.trim();
 }
