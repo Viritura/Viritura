@@ -724,13 +724,9 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     const lastDebugEnabledRef = useRef<boolean>(
       useLayoutDebugStore.getState().enabled || usePaginationDebugStore.getState().enabled,
     );
-    // Monotonic token for view-switch relayouts. Each switch increments it; a
-    // background relayout only commits its display list if its captured token is
-    // still the latest. This prevents a slower, older-selection relayout (e.g.
-    // the full score) from resolving last and clobbering the part the user
-    // actually switched to. (The layout worker is Comlink-serialized, but the
-    // editor-side paint/commit is async, so completion order isn't guaranteed.)
-    const viewSwitchTokenRef = useRef(0);
+    // The active secondary relayout owns commit eligibility. A newer view or
+    // debug relayout aborts this controller so stale results cannot publish.
+    const pendingRelayoutControllerRef = useRef<AbortController | null>(null);
 
     const handleDisplayListCommit = useCallback(() => {
       setDisplayListVersion((version) => version + 1);
@@ -998,7 +994,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       paintNowRef,
       lastRelayoutKeyRef: lastScoreDefinitionRelayoutKeyRef,
       lastRelayoutJsonRef: lastViewRelayoutJsonRef,
-      viewSwitchTokenRef,
+      pendingRelayoutControllerRef,
       setContentSize,
       setDisplayListVersion,
       blocking: !printPreview,
@@ -1051,7 +1047,9 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       // the engine re-runs (its measure cache is independent of the flag).
       backend.setEmitLayoutDebug(debugEnabled);
       backend.invalidateCache();
-      const token = ++viewSwitchTokenRef.current;
+      pendingRelayoutControllerRef.current?.abort();
+      const controller = new AbortController();
+      pendingRelayoutControllerRef.current = controller;
       void runSecondaryRelayout({
         mnxJson,
         selectedScoreIndex,
@@ -1066,8 +1064,18 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         paintNowRef,
         setDisplayListVersion, // no setContentSize for debug path
         forceDirectPaint: true,
-        isStale: () => viewSwitchTokenRef.current !== token,
-      }).catch((error: unknown) => console.error("[LayoutDebug] Could not update diagnostics:", error));
+        isStale: () => controller.signal.aborted,
+      })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            console.error("[LayoutDebug] Could not update diagnostics:", error);
+          }
+        })
+        .finally(() => {
+          if (pendingRelayoutControllerRef.current === controller) {
+            pendingRelayoutControllerRef.current = null;
+          }
+        });
     }, [
       debugEnabled,
       wasmReady,

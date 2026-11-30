@@ -400,7 +400,7 @@ describe("runSecondaryRelayout", () => {
         paintNowRef: { current: vi.fn() },
         lastRelayoutKeyRef: { current: "" },
         lastRelayoutJsonRef: { current: "" },
-        viewSwitchTokenRef: { current: 0 },
+        pendingRelayoutControllerRef: { current: null },
         setContentSize: vi.fn(),
         setDisplayListVersion: vi.fn(),
       };
@@ -408,8 +408,11 @@ describe("runSecondaryRelayout", () => {
         initialProps: { selectedScoreIndex: 0 },
       });
       await waitFor(() => expect(computeDisplayList).toHaveBeenCalledOnce());
+      const firstController = args.pendingRelayoutControllerRef.current;
+      expect(firstController).not.toBeNull();
       const firstTask = useBackgroundTaskStore.getState().tasks[0]!.id;
       hook.rerender({ selectedScoreIndex: 1 });
+      expect(firstController?.signal.aborted).toBe(true);
       hook.rerender({ selectedScoreIndex: 2 });
       expect(useBackgroundTaskStore.getState().tasks).toHaveLength(1);
       expect(useBackgroundTaskStore.getState().tasks[0]!.id).not.toBe(firstTask);
@@ -476,7 +479,7 @@ describe("runSecondaryRelayout", () => {
         paintNowRef: { current: vi.fn() },
         lastRelayoutKeyRef: { current: "" },
         lastRelayoutJsonRef: { current: "" },
-        viewSwitchTokenRef: { current: 0 },
+        pendingRelayoutControllerRef: { current: null },
         setContentSize: vi.fn(),
         setDisplayListVersion: vi.fn(),
       };
@@ -542,7 +545,7 @@ describe("runSecondaryRelayout", () => {
           paintNowRef: { current: vi.fn() },
           lastRelayoutKeyRef: { current: "0|paged|Score|||" },
           lastRelayoutJsonRef: { current: "{}" },
-          viewSwitchTokenRef: { current: 0 },
+          pendingRelayoutControllerRef: { current: null },
           setContentSize: vi.fn(),
           setDisplayListVersion: vi.fn(),
         }),

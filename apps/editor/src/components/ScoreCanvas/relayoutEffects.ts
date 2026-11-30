@@ -231,7 +231,7 @@ interface ScoreViewRelayoutArgs {
   paintNowRef: { current: (forceDirect?: boolean) => void };
   lastRelayoutKeyRef: { current: string };
   lastRelayoutJsonRef: { current: string };
-  viewSwitchTokenRef: { current: number };
+  pendingRelayoutControllerRef: { current: AbortController | null };
   setContentSize: (size: { width: number; height: number }) => void;
   setDisplayListVersion: (updater: (version: number) => number) => void;
   onLayoutCommitted?: (key: string) => void;
@@ -240,11 +240,11 @@ interface ScoreViewRelayoutArgs {
 }
 
 export function useScoreViewRelayout(args: ScoreViewRelayoutArgs): void {
-  const pendingSwitchRef = useRef<AbortController | null>(null);
   const switchQueueRef = useRef<Promise<void>>(Promise.resolve());
   useEffect(
     () => () => {
-      pendingSwitchRef.current?.abort();
+      args.pendingRelayoutControllerRef.current?.abort();
+      args.pendingRelayoutControllerRef.current = null;
       args.lastRelayoutKeyRef.current = "";
     },
     [],
@@ -272,7 +272,6 @@ export function useScoreViewRelayout(args: ScoreViewRelayoutArgs): void {
     paintNowRef,
     lastRelayoutKeyRef,
     lastRelayoutJsonRef,
-    viewSwitchTokenRef,
     setContentSize,
     setDisplayListVersion,
   } = args;
@@ -297,14 +296,10 @@ export function useScoreViewRelayout(args: ScoreViewRelayoutArgs): void {
       return;
     }
 
-    const relayoutToken = ++viewSwitchTokenRef.current;
-    pendingSwitchRef.current?.abort();
+    args.pendingRelayoutControllerRef.current?.abort();
     const controller = new AbortController();
-    pendingSwitchRef.current = controller;
-    const isStale = () =>
-      controller.signal.aborted ||
-      viewSwitchTokenRef.current !== relayoutToken ||
-      docScoreRef.current !== requestedScore;
+    args.pendingRelayoutControllerRef.current = controller;
+    const isStale = () => controller.signal.aborted || docScoreRef.current !== requestedScore;
     const requestedScore = docScoreRef.current;
     // Neither the published JSON nor the retained worker score is guaranteed
     // to include the coalescer's trailing edit yet.
@@ -371,14 +366,19 @@ export function useScoreViewRelayout(args: ScoreViewRelayoutArgs): void {
     });
     switchQueueRef.current = operation
       .catch((error: unknown) => {
-        if (controller.signal.aborted || viewSwitchTokenRef.current !== relayoutToken) return;
+        if (controller.signal.aborted) return;
         lastRelayoutKeyRef.current = "";
         const message = error instanceof Error ? error.message : String(error);
         console.error("[Layout] Score view switch failed:", error);
         toast.error("Could not switch score view", { description: message });
         args.onLayoutError?.(message);
       })
-      .finally(() => endBackgroundTask(task));
+      .finally(() => {
+        endBackgroundTask(task);
+        if (args.pendingRelayoutControllerRef.current === controller) {
+          args.pendingRelayoutControllerRef.current = null;
+        }
+      });
     lastRelayoutKeyRef.current = relayoutKey;
     lastRelayoutJsonRef.current = mnxJson;
   }, [
