@@ -10,7 +10,10 @@ import {
   remapScoreLyricExtenderTargets,
 } from "@viritura/core";
 import type { ScorePatch } from "@viritura/core";
+import { resolveTargetEvent } from "../score/contentTarget";
 import { splitEventDurations } from "../score/eventFragments";
+import { consumeFollowingRests, fillRestsUpToBeat, findInsertionTarget, getEventPositions } from "./beatInsertion";
+import { ensureVoiceSequence, requirePartMeasure, requireVoiceSequence } from "./sequenceLocation";
 import { mergeAdjacentRests } from "./restMerging";
 import { collectNoteIds, dropReferencesToNotes } from "./noteReferences";
 export { mergeAdjacentRests } from "./restMerging";
@@ -49,46 +52,6 @@ function preservedEventFragments(score: Score, event: NoteEvent, durations: read
     remapScoreLyricExtenderTargets(score, targets);
   }
   return pieces;
-}
-
-// ═══════════════════════════════════════════
-// Helper: compute beat position of events
-// ═══════════════════════════════════════════
-
-interface EventAtPosition {
-  event: NoteEvent;
-  /** Index in the content array (top-level, or inside a tuplet). */
-  index: number;
-  beatPosition: number;
-  /** If inside a tuplet, the index of the tuplet in the top-level content array. */
-  tupletIndex?: number;
-  /** Duration scaling factor for events inside tuplets (outer/inner). */
-  durationScale: number;
-}
-
-/** Get beat positions of all note events in a sequence, including inside tuplets. */
-function getEventPositions(sequence: Sequence): EventAtPosition[] {
-  const result: EventAtPosition[] = [];
-  let pos = 0;
-  for (let i = 0; i < sequence.content.length; i++) {
-    const item = sequence.content[i]!;
-    if (item.type === "tuplet") {
-      const innerBeats = durationToBeats(item.inner.duration) * item.inner.multiple;
-      const outerBeats = durationToBeats(item.outer.duration) * item.outer.multiple;
-      const scale = innerBeats > 0 ? outerBeats / innerBeats : 1;
-      for (let j = 0; j < item.content.length; j++) {
-        const ev = item.content[j]!;
-        if (ev.type === "event") {
-          result.push({ event: ev, index: j, beatPosition: pos, tupletIndex: i, durationScale: scale });
-        }
-        pos += sequenceContentBeats(ev) * scale;
-      }
-    } else if (item.type === "event") {
-      result.push({ event: item, index: i, beatPosition: pos, durationScale: 1 });
-      pos += durationToBeats(item.duration);
-    }
-  }
-  return result;
 }
 
 // ═══════════════════════════════════════════
@@ -209,17 +172,8 @@ interface NoteEditLocation {
 }
 
 function getEditableNote(score: Score, loc: NoteEditLocation): Note | null {
-  const seq = score.parts[loc.partIndex]?.measures[loc.measureIndex]?.sequences[loc.sequenceIndex];
-  if (!seq) return null;
-  const content =
-    loc.tupletIndex !== undefined
-      ? (() => {
-          const t = seq.content[loc.tupletIndex!];
-          return t?.type === "tuplet" ? t.content : null;
-        })()
-      : seq.content;
-  const event = content?.[loc.eventIndex];
-  if (!event || event.type !== "event" || !event.notes || event.notes.length === 0) {
+  const event = resolveTargetEvent(score, loc);
+  if (!event?.notes || event.notes.length === 0) {
     return null;
   }
   const note = event.notes[loc.noteIndex ?? 0];
@@ -298,17 +252,8 @@ const toggledRestNotes = new Map<string, Note[]>();
 export function toggleRestAtLocations(score: Score, locations: readonly EditEventLocation[]): boolean {
   let changed = false;
   for (const loc of locations) {
-    const seq = score.parts[loc.partIndex]?.measures[loc.measureIndex]?.sequences[loc.sequenceIndex];
-    if (!seq) continue;
-    const content =
-      loc.tupletIndex !== undefined
-        ? (() => {
-            const t = seq.content[loc.tupletIndex!];
-            return t?.type === "tuplet" ? t.content : null;
-          })()
-        : seq.content;
-    const event = content?.[loc.eventIndex];
-    if (!event || event.type !== "event") continue;
+    const event = resolveTargetEvent(score, loc);
+    if (!event) continue;
 
     const key = editLocationKey(loc);
     if (isRest(event)) {
@@ -335,17 +280,8 @@ export function toggleRestAtLocations(score: Score, locations: readonly EditEven
 export function toggleDotAtLocations(score: Score, locations: readonly EditEventLocation[]): boolean {
   let changed = false;
   for (const loc of locations) {
-    const seq = score.parts[loc.partIndex]?.measures[loc.measureIndex]?.sequences[loc.sequenceIndex];
-    if (!seq) continue;
-    const content =
-      loc.tupletIndex !== undefined
-        ? (() => {
-            const t = seq.content[loc.tupletIndex!];
-            return t?.type === "tuplet" ? t.content : null;
-          })()
-        : seq.content;
-    const event = content?.[loc.eventIndex];
-    if (!event || event.type !== "event") continue;
+    const event = resolveTargetEvent(score, loc);
+    if (!event) continue;
 
     const dots = event.duration.dots ?? 0;
     const newDuration =
@@ -379,25 +315,13 @@ export function toggleDotAtLocations(score: Score, locations: readonly EditEvent
  * - Adjusts surrounding rests to maintain measure duration.
  * Returns a new Score (immutable update).
  */
-// eslint-disable-next-line max-statements, complexity -- musical-event insertion is inherently branchy: two-pass onset/range targeting, gap-fill at end, rest-vs-note overwrite, tuplet-inner vs top-level splice, pre/post rest decomposition under metric grid. Each branch is a distinct musical case, not a dispatchable kind — splitting would scatter the splice arithmetic across helpers and obscure the invariant that measure beats are preserved.
+// eslint-disable-next-line max-statements -- musical-event insertion is inherently branchy: rest-vs-note overwrite, tuplet-inner vs top-level splice, and pre/post rest decomposition under the metric grid. Each branch is a distinct musical case, not a dispatchable kind; splitting would scatter the splice arithmetic and obscure the invariant that measure beats are preserved.
 export function addNote(score: Score, params: AddNoteParams): Score {
   const { pitch, duration, measureIndex, partIndex, voice, beatPosition, staffNumber } = params;
 
-  const part = score.parts[partIndex];
-  if (!part) throw new Error(`Part ${partIndex} not found`);
-
-  const partMeasure = part.measures[measureIndex];
-  if (!partMeasure) throw new Error(`Measure ${measureIndex} not found`);
-
-  // Ensure the voice (sequence) exists
-  while (partMeasure.sequences.length <= voice) {
-    const newSeq: import("@viritura/core").Sequence = { content: [] };
-    // Assign staff number if this is a multi-staff instrument
-    if (staffNumber != null) {
-      newSeq.staff = staffNumber;
-    }
-    partMeasure.sequences.push(newSeq);
-  }
+  const partMeasure = requirePartMeasure(score, partIndex, measureIndex);
+  // Ensure the voice (sequence) exists, on the target staff of a multi-staff instrument
+  ensureVoiceSequence(partMeasure, voice, staffNumber);
 
   ensureMeasureContent(score, measureIndex, partIndex, voice);
 
@@ -408,37 +332,8 @@ export function addNote(score: Score, params: AddNoteParams): Score {
   // beat boundaries stronger than themselves — see decomposeRestsAtPosition).
   const measureTs = getEffectiveTimeSignature(score, measureIndex);
 
-  // Find the event at or containing the beat position.
-  // Use two-pass matching: first look for an event whose onset matches the beat
-  // position (within rounding tolerance from buildSnapGrid), then fall back to
-  // range containment for mid-event placement.
-  let targetIdx = -1;
-  let targetBeatStart = 0;
-  const ONSET_TOL = 0.005; // handles Math.round(x*1000)/1000 rounding in snap grid
-
-  // Pass 1: exact onset match (handles tuplet beat boundaries where rounding
-  // causes the beat to land just inside the previous event's range)
-  for (let i = 0; i < positions.length; i++) {
-    const ep = positions[i]!;
-    if (Math.abs(beatPosition - ep.beatPosition) < ONSET_TOL) {
-      targetIdx = i;
-      targetBeatStart = ep.beatPosition;
-      break;
-    }
-  }
-
-  // Pass 2: range containment for clicks in the middle of an event
-  if (targetIdx === -1) {
-    for (let i = 0; i < positions.length; i++) {
-      const ep = positions[i]!;
-      const eventEnd = ep.beatPosition + durationToBeats(ep.event.duration) * ep.durationScale;
-      if (beatPosition >= ep.beatPosition + ONSET_TOL && beatPosition < eventEnd - 1e-9) {
-        targetIdx = i;
-        targetBeatStart = ep.beatPosition;
-        break;
-      }
-    }
-  }
+  const targetIdx = findInsertionTarget(positions, beatPosition);
+  const targetBeatStart = positions[targetIdx]?.beatPosition ?? 0;
 
   const newEvent: NoteEvent = params.kitComponent
     ? {
@@ -456,14 +351,7 @@ export function addNote(score: Score, params: AddNoteParams): Score {
 
   if (targetIdx === -1) {
     // Beat position is beyond existing content — fill gap with rests, then add note
-    const totalBeats = positions.reduce((sum, ep) => sum + durationToBeats(ep.event.duration) * ep.durationScale, 0);
-    const gap = beatPosition - totalBeats;
-    if (gap > 1e-9) {
-      const gapRests = decomposeRestsAtPosition(gap, totalBeats, measureTs);
-      for (const d of gapRests) {
-        sequence.content.push(createRest(d));
-      }
-    }
+    fillRestsUpToBeat(sequence, positions, beatPosition, measureTs);
     sequence.content.push(newEvent);
   } else {
     const targetPos = positions[targetIdx]!;
@@ -488,16 +376,12 @@ export function addNote(score: Score, params: AddNoteParams): Score {
         const noteStartBeat = targetBeatStart + offsetInTarget;
         const noteEndBeat = noteStartBeat + noteBeats;
 
-        let consumeEnd = targetIdx;
-        let consumedEndBeat = targetBeatStart + targetBeats;
-
-        while (consumedEndBeat < noteEndBeat - 1e-9 && consumeEnd + 1 < positions.length) {
-          const nextPos = positions[consumeEnd + 1]!;
-          if (!isRest(nextPos.event)) break;
-          if (nextPos.tupletIndex !== targetPos.tupletIndex) break; // don't cross tuplet boundaries
-          consumeEnd++;
-          consumedEndBeat = nextPos.beatPosition + durationToBeats(nextPos.event.duration) * nextPos.durationScale;
-        }
+        const { endIndex: consumeEnd, endBeat: consumedEndBeat } = consumeFollowingRests(
+          positions,
+          targetIdx,
+          targetBeatStart + targetBeats,
+          noteEndBeat,
+        );
 
         const newContent: NoteEvent[] = [];
 
@@ -566,16 +450,12 @@ export function addNote(score: Score, params: AddNoteParams): Score {
           sequence.content.splice(contentIdx, 1, ...newContent);
         } else if (noteBeats > targetBeatsVal - offsetInTarget + 1e-9) {
           // Longer: consume following rests
-          let consumeEnd = targetIdx;
-          let consumedEndBeat = targetBeatStart + targetBeatsVal;
-
-          while (consumedEndBeat < noteEndBeat - 1e-9 && consumeEnd + 1 < positions.length) {
-            const nextPos = positions[consumeEnd + 1]!;
-            if (!isRest(nextPos.event)) break;
-            if (nextPos.tupletIndex !== targetPos.tupletIndex) break;
-            consumeEnd++;
-            consumedEndBeat = nextPos.beatPosition + durationToBeats(nextPos.event.duration) * nextPos.durationScale;
-          }
+          const { endIndex: consumeEnd, endBeat: consumedEndBeat } = consumeFollowingRests(
+            positions,
+            targetIdx,
+            targetBeatStart + targetBeatsVal,
+            noteEndBeat,
+          );
 
           const postBeats = consumedEndBeat - noteEndBeat;
           if (postBeats > 1e-9) {
@@ -685,21 +565,11 @@ function _fillMeasureRests(score: Score, measureIndex: number, partIndex: number
  * Replaces whatever event is at that position with a rest.
  * Returns a new Score (immutable update).
  */
-// eslint-disable-next-line max-statements, complexity -- mirror of addNote for rest insertion (overwrite mode): same beat-targeting + tuplet/top-level + pre/post rest-decomposition branches, but with rest-specific merge semantics. The branching is musical case analysis, not a dispatchable kind.
 export function addRest(score: Score, params: AddRestParams): Score {
   const { duration, measureIndex, partIndex, voice, beatPosition, staffNumber } = params;
 
-  const part = score.parts[partIndex];
-  if (!part) throw new Error(`Part ${partIndex} not found`);
-
-  const partMeasure = part.measures[measureIndex];
-  if (!partMeasure) throw new Error(`Measure ${measureIndex} not found`);
-
-  while (partMeasure.sequences.length <= voice) {
-    const newSeq: import("@viritura/core").Sequence = { content: [] };
-    if (staffNumber != null) newSeq.staff = staffNumber;
-    partMeasure.sequences.push(newSeq);
-  }
+  const partMeasure = requirePartMeasure(score, partIndex, measureIndex);
+  ensureVoiceSequence(partMeasure, voice, staffNumber);
 
   ensureMeasureContent(score, measureIndex, partIndex, voice);
 
@@ -708,32 +578,8 @@ export function addRest(score: Score, params: AddRestParams): Score {
   const positions = getEventPositions(sequence);
   const measureTs = getEffectiveTimeSignature(score, measureIndex);
 
-  // Find the event at or containing the beat position.
-  // Two-pass: onset match first (handles tuplet rounding), then range containment.
-  let targetIdx = -1;
-  let targetBeatStart = 0;
-  const ONSET_TOL = 0.005;
-
-  for (let i = 0; i < positions.length; i++) {
-    const ep = positions[i]!;
-    if (Math.abs(beatPosition - ep.beatPosition) < ONSET_TOL) {
-      targetIdx = i;
-      targetBeatStart = ep.beatPosition;
-      break;
-    }
-  }
-
-  if (targetIdx === -1) {
-    for (let i = 0; i < positions.length; i++) {
-      const ep = positions[i]!;
-      const eventEnd = ep.beatPosition + durationToBeats(ep.event.duration) * ep.durationScale;
-      if (beatPosition >= ep.beatPosition + ONSET_TOL && beatPosition < eventEnd - 1e-9) {
-        targetIdx = i;
-        targetBeatStart = ep.beatPosition;
-        break;
-      }
-    }
-  }
+  const targetIdx = findInsertionTarget(positions, beatPosition);
+  const targetBeatStart = positions[targetIdx]?.beatPosition ?? 0;
 
   const authoredRestEvents = decomposeRestsAtPosition(restBeats, beatPosition, measureTs).map((restDuration) =>
     createRest(restDuration),
@@ -741,14 +587,7 @@ export function addRest(score: Score, params: AddRestParams): Score {
 
   if (targetIdx === -1) {
     // Beyond existing content — fill gap with rests, then add rest
-    const totalBeats = positions.reduce((sum, ep) => sum + durationToBeats(ep.event.duration) * ep.durationScale, 0);
-    const gap = beatPosition - totalBeats;
-    if (gap > 1e-9) {
-      const gapRests = decomposeRestsAtPosition(gap, totalBeats, measureTs);
-      for (const d of gapRests) {
-        sequence.content.push(createRest(d));
-      }
-    }
+    fillRestsUpToBeat(sequence, positions, beatPosition, measureTs);
     sequence.content.push(...authoredRestEvents);
   } else {
     const targetPos = positions[targetIdx]!;
@@ -772,16 +611,12 @@ export function addRest(score: Score, params: AddRestParams): Score {
       contentArray[targetPos.index] = innerRest;
     } else {
       // Top-level: original behavior — find consumed events, splice with pre/post rests
-      let consumeEnd = targetIdx;
-      let consumedEndBeat = targetBeatStart + targetBeatsVal;
-
-      while (consumedEndBeat < restEndBeat - 1e-9 && consumeEnd + 1 < positions.length) {
-        const nextPos = positions[consumeEnd + 1]!;
-        if (!isRest(nextPos.event)) break;
-        if (nextPos.tupletIndex !== targetPos.tupletIndex) break;
-        consumeEnd++;
-        consumedEndBeat = nextPos.beatPosition + durationToBeats(nextPos.event.duration) * nextPos.durationScale;
-      }
+      const { endIndex: consumeEnd, endBeat: consumedEndBeat } = consumeFollowingRests(
+        positions,
+        targetIdx,
+        targetBeatStart + targetBeatsVal,
+        restEndBeat,
+      );
 
       const newContent: NoteEvent[] = [];
 
@@ -862,14 +697,7 @@ function collapseRestOnlyTuplet(score: Score, sequence: Sequence, measureIndex: 
 export function deleteNote(score: Score, params: DeleteNoteParams, batchRemovedIds?: Set<string>): Score {
   const { measureIndex, partIndex, voice, eventIndex, tupletIndex } = params;
 
-  const part = score.parts[partIndex];
-  if (!part) throw new Error(`Part ${partIndex} not found`);
-
-  const partMeasure = part.measures[measureIndex];
-  if (!partMeasure) throw new Error(`Measure ${measureIndex} not found`);
-
-  const sequence = partMeasure.sequences[voice];
-  if (!sequence) throw new Error(`Voice ${voice} not found`);
+  const sequence = requireVoiceSequence(score, partIndex, measureIndex, voice);
 
   let contentArray: SequenceContent[];
   if (tupletIndex !== undefined) {

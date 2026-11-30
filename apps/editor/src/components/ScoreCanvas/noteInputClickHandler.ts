@@ -412,6 +412,24 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
 
   try {
     let insertedChordPitch = false;
+    const rememberPitch = (): void => {
+      setLastPitch(writtenPitch);
+      clearExplicitAccidental();
+    };
+    // Commit the entry and move the cursor past it; `remember` also keeps the pitch for the next entry.
+    const commitAndAdvance = (nextScore: Score, remember: boolean): void => {
+      updateScore(nextScore);
+      setCursor(
+        advanceCursorAfterEntry(
+          nextScore,
+          { measureIndex, beatPosition, partIndex, staffIndex: clickedStaffNumber - 1 },
+          lane,
+          noteBeats,
+          !noteInputState.currentGraceType,
+        ),
+      );
+      if (remember) rememberPitch();
+    };
     if (condensingStaff) {
       // Condensing staff: resolve edit targets based on routing mode.
       // Priority: explicit user routing > detected from current measure content.
@@ -474,8 +492,7 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
           }
         });
         updateScore(newScore);
-        setLastPitch(writtenPitch);
-        clearExplicitAccidental();
+        rememberPitch();
         return;
       } else {
         const resultScore = addNotesWithAutoTieImmutable(
@@ -491,34 +508,10 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
             kitComponent: kitComponentId ?? undefined,
           })),
         );
-        updateScore(resultScore);
-        setCursor(
-          advanceCursorAfterEntry(
-            resultScore,
-            { measureIndex, beatPosition, partIndex, staffIndex: clickedStaffNumber - 1 },
-            lane,
-            noteBeats,
-            !noteInputState.currentGraceType,
-          ),
-        );
-        setLastPitch(writtenPitch);
-        clearExplicitAccidental();
+        commitAndAdvance(resultScore, true);
         return;
       }
-      updateScore(newScore);
-      if (insertedChordPitch) {
-        setLastPitch(writtenPitch);
-        clearExplicitAccidental();
-      }
-      setCursor(
-        advanceCursorAfterEntry(
-          newScore,
-          { measureIndex, beatPosition, partIndex, staffIndex: clickedStaffNumber - 1 },
-          lane,
-          noteBeats,
-          !noteInputState.currentGraceType,
-        ),
-      );
+      commitAndAdvance(newScore, insertedChordPitch);
       return;
     }
 
@@ -595,8 +588,7 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
               });
             });
             updateScore(newScore);
-            setLastPitch(writtenPitch);
-            clearExplicitAccidental();
+            rememberPitch();
             return;
           }
           if (bp > beatPosition + ONSET_TOL) break;
@@ -648,8 +640,7 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
         });
       });
       updateScore(newScore);
-      setLastPitch(writtenPitch);
-      clearExplicitAccidental();
+      rememberPitch();
       return;
     } else {
       let resultScore = addNoteWithAutoTieImmutable(withLaneSequence(score), {
@@ -744,34 +735,10 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
         }
       }
 
-      updateScore(resultScore);
-      setCursor(
-        advanceCursorAfterEntry(
-          resultScore,
-          { measureIndex, beatPosition, partIndex, staffIndex: clickedStaffNumber - 1 },
-          lane,
-          noteBeats,
-          !noteInputState.currentGraceType,
-        ),
-      );
-      setLastPitch(writtenPitch);
-      clearExplicitAccidental();
+      commitAndAdvance(resultScore, true);
       return;
     }
-    updateScore(newScore);
-    if (insertedChordPitch) {
-      setLastPitch(writtenPitch);
-      clearExplicitAccidental();
-    }
-    setCursor(
-      advanceCursorAfterEntry(
-        newScore,
-        { measureIndex, beatPosition, partIndex, staffIndex: clickedStaffNumber - 1 },
-        lane,
-        noteBeats,
-        !noteInputState.currentGraceType,
-      ),
-    );
+    commitAndAdvance(newScore, insertedChordPitch);
   } catch (err) {
     console.error("Failed to add note:", err);
     toast.error("Failed to add note");

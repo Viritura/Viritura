@@ -3,6 +3,7 @@ import type { Score, NoteEvent, Note, Tie, Slur, Glissando, Sequence, SequenceCo
 import type { SelectionState } from "../../store/selectionStore";
 import type { NotationSelectionTarget } from "../../commands/notationInspectorCommands";
 import { extractNoteIndex } from "../../score/ElementPath";
+import { resolveTargetContent } from "../../score/contentTarget";
 
 export interface NotationInspectorSelection {
   selectedEvent: SequenceContent | null;
@@ -20,33 +21,15 @@ export interface NotationInspectorSelection {
 }
 
 function resolveSelectedEvent(score: Score, target: NotationSelectionTarget): SequenceContent | null {
-  if (target.sequenceIndex === undefined || target.eventIndex === undefined) return null;
-  const sequence = score.parts[target.partIndex]?.measures[target.measureIndex]?.sequences[target.sequenceIndex];
-  if (!sequence) return null;
-  if (target.contentPath) {
-    let content = sequence.content;
-    for (let depth = 0; depth < target.contentPath.length - 1; depth++) {
-      const container = content[target.contentPath[depth]!];
-      if (container?.type !== "tuplet") return null;
-      content = container.content;
-    }
-    return content[target.contentPath[target.contentPath.length - 1]!] ?? null;
-  }
-  if (target.graceContainerIndex !== undefined) {
-    const grace = sequence.content[target.graceContainerIndex];
-    if (grace?.type === "grace") {
-      return grace.content?.[target.eventIndex] ?? null;
-    }
-    return null;
-  }
-  if (target.tupletIndex !== undefined) {
-    const tuplet = sequence.content[target.tupletIndex];
-    if (tuplet?.type === "tuplet" || tuplet?.type === "tremolo") {
-      return tuplet.content?.[target.eventIndex] ?? null;
-    }
-    return null;
-  }
-  return sequence.content[target.eventIndex] ?? null;
+  const { sequenceIndex, eventIndex } = target;
+  if (sequenceIndex === undefined || eventIndex === undefined) return null;
+  return (
+    resolveTargetContent(
+      score,
+      { ...target, sequenceIndex, eventIndex },
+      { tremolo: true, grace: true, nested: true },
+    ) ?? null
+  );
 }
 
 function resolveNoteIndex(selection: SelectionState, target: NotationSelectionTarget | null): number {

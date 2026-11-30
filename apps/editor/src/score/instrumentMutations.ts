@@ -5,7 +5,7 @@
  * Extracted from ScoreMutations.ts to keep that file under the lint cap.
  */
 
-import type { ClefSign, LayoutContent, LayoutGroup, LayoutStaff, Part, Score, ScoreDefinition } from "@viritura/core";
+import type { LayoutContent, LayoutGroup, LayoutStaff, Part, Score, ScoreDefinition } from "@viritura/core";
 import { pruneFretboards, pruneMixerSettings, resolvePartDisplayNames } from "@viritura/core";
 import {
   type Player,
@@ -16,7 +16,7 @@ import {
   buildPartTransposition,
 } from "./InstrumentCatalog";
 import { buildLayouts, buildScoreDefinitions } from "./layoutBuilder";
-import { buildInitialStaffConfigs, createCatalogPart, persistedPartNames } from "./catalogPart";
+import { buildEmptyMeasures, createCatalogPart, persistedPartNames } from "./catalogPart";
 import { buildOrchestralLayoutGroups, orchestralInstrumentGroup } from "./layoutGrouping";
 import { preserveCondensedStaves } from "../app/condensedLayout";
 
@@ -162,49 +162,6 @@ export interface PlayerChange {
   originalPartIndices: number[];
 }
 
-/** Build initial empty measures (with optional first-bar clefs) for a new part. */
-function buildEmptyMeasures(
-  staves: number,
-  measureCount: number,
-  inst: ReturnType<typeof getCatalogInstrument> | undefined,
-): Part["measures"] {
-  const measures: Part["measures"] = [];
-  for (let m = 0; m < measureCount; m++) {
-    const mObj: Part["measures"][number] = { sequences: [] };
-
-    if (m === 0 && inst) {
-      const clefs = [];
-      for (let s = 1; s <= staves; s++) {
-        const clefDef = inst.clefs[s];
-        if (clefDef) {
-          clefs.push({
-            clef: {
-              sign: clefDef.sign as ClefSign,
-              staffPosition: clefDef.staffPosition,
-              ...(clefDef.glyph ? { glyph: clefDef.glyph } : {}),
-            },
-            ...(staves > 1 ? { staff: s } : {}),
-          });
-        }
-      }
-      mObj.clefs = clefs;
-      mObj.staffConfigs = buildInitialStaffConfigs(inst);
-    }
-
-    const sequences = [];
-    for (let s = 1; s <= staves; s++) {
-      sequences.push({
-        content: [],
-        fullMeasure: { visualDuration: { base: "whole" as const } },
-        ...(staves > 1 ? { staff: s } : {}),
-      });
-    }
-    mObj.sequences = sequences;
-    measures.push(mObj);
-  }
-  return measures;
-}
-
 /** Update fields on an existing Part while preserving its music data. */
 function updateExistingPart(existing: Part, player: Player, partId: string): Part {
   const inst = getCatalogInstrument(player.instrumentId);
@@ -231,7 +188,7 @@ export function buildNewPart(player: Player, partId: string, measureCount: numbe
     id: partId,
     name: player.displayName,
     ...(player.displayShortName ? { shortName: player.displayShortName } : {}),
-    measures: buildEmptyMeasures(staves, measureCount, inst),
+    measures: buildEmptyMeasures(inst, measureCount),
     ...(staves > 1 ? { staves } : {}),
     ...(inst?.transposition ? { transposition: buildPartTransposition(inst.transposition) } : {}),
   };
