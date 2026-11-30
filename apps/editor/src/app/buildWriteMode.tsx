@@ -129,7 +129,7 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
     onTogglePanels: args.onTogglePanels,
     canvasProps: {
       interactionMode: "write",
-      showHiddenRests: true,
+      showHiddenItems: true,
       showChordTrack: true,
       selectedPartIds: args.selectedPartIds,
       onToggleCondensedStaff: args.handleExpandCondensingStave,

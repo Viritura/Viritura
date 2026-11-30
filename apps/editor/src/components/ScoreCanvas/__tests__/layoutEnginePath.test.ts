@@ -112,7 +112,7 @@ describe("runLayoutEnginePath", () => {
           perfTracker: new PerfTracker(),
           setLayoutPerfDebug: vi.fn(),
           pageSetupRef: { current: DEFAULT_PART_PAGE_SETUP },
-          showHiddenRests: false,
+          showHiddenItems: false,
         });
         const call = vi.mocked(engine.computeMnxScoreLayout).mock.calls[0];
         expect(call).toBeDefined();
@@ -172,7 +172,7 @@ describe("runLayoutEnginePath", () => {
         perfTracker: new PerfTracker(),
         setLayoutPerfDebug: vi.fn(),
         pageSetupRef: { current: DEFAULT_PART_PAGE_SETUP },
-        showHiddenRests: false,
+        showHiddenItems: false,
       });
       expect(result.commands[0]).toMatchObject({ color: "#967500" });
       expect(displayList.commands[0]).toMatchObject({ color: "#000000" });
@@ -202,7 +202,7 @@ describe("runLayoutEnginePath", () => {
         perfTracker: new PerfTracker(),
         setLayoutPerfDebug: vi.fn(),
         pageSetupRef: { current: DEFAULT_PART_PAGE_SETUP },
-        showHiddenRests: false,
+        showHiddenItems: false,
       };
       expect(await tryRelayoutScoreView(args)).toBeNull();
       await computeDisplayListImpl(args);

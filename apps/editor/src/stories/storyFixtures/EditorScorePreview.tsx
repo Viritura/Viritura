@@ -73,6 +73,8 @@ export interface EditorScorePreviewProps {
    * condensed result.
    */
   expandCondensingSources?: boolean;
+  /** Reveal hidden notation in gray, as in Write mode. */
+  showHiddenItems?: boolean;
   /** Optional children to render below the canvas */
   children?: ReactNode;
 }
@@ -87,6 +89,7 @@ function EditorScorePreviewInner({
   scrollAnchor = "center",
   fitToWidth,
   expandCondensingSources = false,
+  showHiddenItems = false,
 }: EditorScorePreviewProps) {
   const { loadScore } = useDocumentActions();
   const { mnxJson: _currentJson } = useDocument();
@@ -186,6 +189,7 @@ function EditorScorePreviewInner({
           scrollAnchor={scrollAnchor}
           fitToWidth={fitToWidth ?? viewMode === "horizon"}
           expandedCondensingStaves={expandedPaths}
+          showHiddenItems={showHiddenItems}
         />
       </ErrorBoundary>
     </div>

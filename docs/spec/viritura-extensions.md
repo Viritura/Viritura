@@ -1878,6 +1878,12 @@ there. A hidden symbol is retained (so it round-trips) but takes no space and
 draws nothing. When imported harmony from several parts meets at one onset, a
 printed symbol wins over a hidden one before the topmost-part rule applies.
 
+Write mode uses a shared editor-only hidden-item presentation for these symbols
+and standard MNX spaces (hidden rests). Hidden items are revealed in the layout
+copy, colored gray, and retain selectable source locations. This does not change
+the saved `hide` flag, playback, or export. Engrave mode, print preview, PDF, and
+SVG continue to omit hidden notation. Source-part chord visibility still applies.
+
 #### Fretboard diagrams
 
 `fretboards` is a temporary, MusicXML `<frame>`-shaped extension. Each diagram

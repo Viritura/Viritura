@@ -142,7 +142,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       viewMode = "horizon",
       initialZoom,
       printPreview = false,
-      showHiddenRests = false,
+      showHiddenItems = false,
       showChordTrack = false,
       scrollAnchor,
       safeArea,
@@ -655,7 +655,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           setLayoutPerfDebug,
           pageSetupRef,
           pageSetupOverride,
-          showHiddenRests,
+          showHiddenItems: showHiddenItems && !printPreview,
         }),
       [
         partIndex,
@@ -665,7 +665,8 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         selectedPartIds,
         expandedCondensingStaves,
         docScoreRef,
-        showHiddenRests,
+        showHiddenItems,
+        printPreview,
         pageSetupOverride,
       ],
     );

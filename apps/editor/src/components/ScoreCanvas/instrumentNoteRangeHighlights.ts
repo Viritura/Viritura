@@ -6,7 +6,8 @@ import {
   type ActiveInstrumentState,
   type Score,
 } from "@viritura/core";
-import type { DisplayList, RenderCommand } from "@viritura/renderer";
+import type { DisplayList } from "@viritura/renderer";
+import { colorDisplayListElements } from "../../score/hiddenItems";
 import { sequenceEventTiming } from "../../commands/noteCommandsDurations";
 import { classifyCatalogNoteRange, getCatalogInstrument, type CatalogInstrument } from "../../score/InstrumentCatalog";
 
@@ -18,37 +19,8 @@ export function highlightOutOfRangeNoteheads(displayList: DisplayList, score: Sc
   const noteheadColors = collectNoteheadColors(score);
   if (noteheadColors.size === 0) return displayList;
 
-  const highlighted: DisplayList = { ...displayList };
-  applyHighlights(highlighted, displayList, noteheadColors);
-  const finalizeRetainedFrame = displayList.finalizeRetainedFrame;
-  if (finalizeRetainedFrame) {
-    Object.defineProperty(highlighted, "finalizeRetainedFrame", {
-      configurable: true,
-      writable: true,
-      value: () => {
-        finalizeRetainedFrame();
-        Object.assign(highlighted, displayList);
-        delete highlighted.finalizeRetainedFrame;
-        applyHighlights(highlighted, displayList, noteheadColors);
-      },
-    });
-  }
-  return highlighted;
-}
-
-function applyHighlights(target: DisplayList, source: DisplayList, noteheadColors: ReadonlyMap<string, string>): void {
-  target.commands = highlightCommands(source, noteheadColors);
-
-  if (!source.retainedRenderLayers) return;
-  const retainedRenderLayers = source.retainedRenderLayers.map((layer) => {
-    const layerCommands = highlightCommands(layer.displayList, noteheadColors);
-    if (layerCommands === layer.displayList.commands) return layer;
-    return { ...layer, displayList: { ...layer.displayList, commands: layerCommands } };
-  });
-  Object.defineProperty(target, "retainedRenderLayers", {
-    configurable: true,
-    writable: true,
-    value: retainedRenderLayers,
+  return colorDisplayListElements(displayList, (command, id) => {
+    return command.type === "DrawGlyph" ? noteheadColors.get(id) : undefined;
   });
 }
 
@@ -105,15 +77,4 @@ function collectNoteheadColors(score: Score): Map<string, string> {
     });
   });
   return colors;
-}
-
-function highlightCommands(displayList: DisplayList, noteheadColors: ReadonlyMap<string, string>): RenderCommand[] {
-  let changed = false;
-  const commands = displayList.commands.map((command, index) => {
-    const color = noteheadColors.get(displayList.elementIds?.[index] ?? "");
-    if (command.type !== "DrawGlyph" || !color) return command;
-    changed = true;
-    return { ...command, color };
-  });
-  return changed ? commands : displayList.commands;
 }

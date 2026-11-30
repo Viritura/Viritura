@@ -29,6 +29,7 @@ import {
   useRenderedStaffSources,
 } from "../ScoreCanvas/renderedStaffSources";
 import { SelectionPlaybackBridge } from "./SelectionPlaybackBridge";
+import { HIDDEN_ITEM_COLOR } from "../../score/hiddenItems";
 
 const playback = vi.hoisted(() => ({
   state: { status: "stopped" },
@@ -200,7 +201,12 @@ async function project(
   scoreIdx: number,
   selectedPartIds?: string[],
   expanded?: Set<string>,
-  options: { engine?: LayoutBackend; patchInfo?: PatchInfo; viewMode?: "horizon" | "page" } = {},
+  options: {
+    engine?: LayoutBackend;
+    patchInfo?: PatchInfo;
+    viewMode?: "horizon" | "page";
+    showHiddenItems?: boolean;
+  } = {},
 ) {
   return computeDisplayListImpl({
     mnxJson: JSON.stringify(serializeMnx(source)),
@@ -223,9 +229,65 @@ async function project(
     perfTracker: new PerfTracker(),
     setLayoutPerfDebug: vi.fn(),
     pageSetupRef: { current: DEFAULT_PAGE_SETUP },
-    showHiddenRests: false,
+    showHiddenItems: options.showHiddenItems ?? false,
   });
 }
+
+it("reveals gray selectable hidden items in Write mode and removes them again for engraving", async () => {
+  const source = structuredClone(score);
+  source.parts[0]!.chordSymbolVisibility = "show";
+  source.global.measures[0]!.chordSymbols = [
+    { position: { fraction: [0, 1] }, root: { step: "C" }, hide: true },
+    { position: { fraction: [1, 4] }, root: { step: "D" } },
+  ];
+  source.parts[0]!.measures[0]!.sequences = [
+    {
+      content: [
+        { type: "space", duration: [1, 4] },
+        { type: "event", duration: { base: "half" }, rest: {} },
+      ],
+    },
+  ];
+  const original = structuredClone(source);
+  const retained = new wasm.LayoutEngine();
+  try {
+    const engine = await createWorkerEngine(retained);
+    const written = await project(source, 0, undefined, undefined, { engine, showHiddenItems: true });
+    const hiddenIds = written.elementIds!.filter((id) => id?.startsWith("m0/chord0"));
+    expect(hiddenIds.length).toBeGreaterThan(0);
+    const hiddenCommands = written.commands.filter((_, index) => hiddenIds.includes(written.elementIds![index]!));
+    expect(hiddenCommands.every((command) => !("color" in command) || command.color === HIDDEN_ITEM_COLOR)).toBe(true);
+    expect(written.elementBboxes!.some((box) => hiddenIds.includes(box.elementId))).toBe(true);
+    expect(written.elementIds!.some((id) => id?.includes("__viritura_hidden_space_"))).toBe(true);
+    for (const prebuiltPatchJson of [
+      JSON.stringify({ globalMeasures: { 0: serializeMnx(source).global.measures[0] } }),
+      "{}",
+    ]) {
+      const patched = await project(source, 0, undefined, undefined, {
+        engine,
+        showHiddenItems: true,
+        patchInfo: {
+          changedGlobalMeasures: prebuiltPatchJson === "{}" ? [] : [0],
+          changedPartMeasures: new Map(),
+          structuralChange: false,
+          prebuiltPatchJson,
+          fallbackJson: () => JSON.stringify(serializeMnx(source)),
+        },
+      });
+      patched.finalizeRetainedFrame?.();
+      const commands = patched.commands.filter((_, index) => hiddenIds.includes(patched.elementIds![index]!));
+      expect(commands.length).toBeGreaterThan(0);
+      expect(commands.every((command) => !("color" in command) || command.color === HIDDEN_ITEM_COLOR)).toBe(true);
+    }
+    const engraved = await project(source, 0, undefined, undefined, { engine });
+    expect(engraved.elementIds!.some((id) => id?.startsWith("m0/chord0"))).toBe(false);
+    expect(engraved.elementIds!.some((id) => id?.includes("__viritura_hidden_space_"))).toBe(false);
+    expect(engraved.elementIds!.some((id) => id?.startsWith("m0/chord1"))).toBe(true);
+    expect(source).toEqual(original);
+  } finally {
+    retained.free();
+  }
+});
 
 function getRenderedStaffSources(displayList: DisplayList | null) {
   const measures = getMeasureSources(displayList);
