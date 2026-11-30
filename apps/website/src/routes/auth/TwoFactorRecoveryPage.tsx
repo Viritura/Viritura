@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { AuthApiError, disableTwoFactorByRecoveryToken } from "../../api/auth";
+import { AuthRedirectNotice } from "./AuthRedirectNotice";
 import { clearSensitiveLinkUrl } from "./sensitiveLink";
 
 /**
@@ -68,13 +69,9 @@ export function TwoFactorRecoveryPage({ uid, token, appUrl }: TwoFactorRecoveryP
 
   if (done) {
     return (
-      <section className="auth-card">
-        <h1>Two-factor authentication turned off</h1>
-        <p className="auth-success">You&apos;re signed in. Redirecting you to the editor…</p>
-        <p className="auth-footer-link">
-          Not redirected? <a href={appUrl}>Open the editor</a>
-        </p>
-      </section>
+      <AuthRedirectNotice title="Two-factor authentication turned off" appUrl={appUrl}>
+        You&apos;re signed in. Redirecting you to the editor…
+      </AuthRedirectNotice>
     );
   }
 
