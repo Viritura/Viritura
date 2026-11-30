@@ -45,11 +45,7 @@ public sealed class GitHubGistsController(
     public async Task<IActionResult> Create([FromBody] CreateGistRequest request, CancellationToken cancellationToken)
     {
         Response.Headers.CacheControl = "no-store";
-        try
-        {
-            await antiforgery.ValidateRequestAsync(HttpContext);
-        }
-        catch (AntiforgeryValidationException)
+        if (!await antiforgery.TryValidateRequestAsync(HttpContext))
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "Antiforgery token is missing or invalid." });
         }
@@ -59,62 +55,44 @@ public sealed class GitHubGistsController(
 
         var userId = userManager.GetUserId(User);
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
-        var installation = await installationStore.FindAsync(userId, cancellationToken);
-        if (installation is null)
-        {
-            return Unauthorized(new { error = "Connect GitHub before creating a Gist." });
-        }
 
-        GitHubSessionEnvelope refreshed;
-        try
-        {
-            refreshed = await refresher.RefreshAsync(installation, cancellationToken);
-        }
-        catch (GitHubSessionExpiredException)
-        {
-            await installationStore.DeleteAsync(userId, cancellationToken);
-            return Unauthorized(new { error = "The GitHub session expired. Sign in with GitHub again." });
-        }
-        catch (HttpRequestException exception) when (IsTransient(exception.StatusCode))
-        {
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "GitHub is temporarily unavailable." });
-        }
-
-        try
-        {
-            var gist = await oauthClient.CreateGistAsync(
-                refreshed.TokenBundle.AccessToken,
-                "Viritura click setlist",
-                request.Files,
-                cancellationToken);
-            return StatusCode(StatusCodes.Status201Created, gist);
-        }
-        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.Unauthorized)
-        {
-            await installationStore.DeleteAsync(userId, cancellationToken);
-            return Unauthorized(new { error = "The GitHub session expired. Sign in with GitHub again." });
-        }
-        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.Forbidden)
-        {
-            return StatusCode(
-                StatusCodes.Status403Forbidden,
-                new
+        var session = new GitHubInstallationSession(
+            installationStore,
+            refresher,
+            userId,
+            missingInstallationMessage: "Connect GitHub before creating a Gist.",
+            expiredMessage: "The GitHub session expired. Sign in with GitHub again.");
+        return await session.CallGitHubAsync(
+            async accessToken =>
+            {
+                try
                 {
-                    error = "GitHub denied Gist creation. Ensure the Viritura GitHub App has Gists read and write permission, then Reconnect GitHub."
-                });
-        }
-        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.UnprocessableEntity)
-        {
-            return BadRequest(new { error = "GitHub could not create this Gist. Check the file names and contents." });
-        }
-        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.TooManyRequests)
-        {
-            return StatusCode(StatusCodes.Status429TooManyRequests, new { error = "GitHub rate-limited the request. Try again later." });
-        }
-        catch (HttpRequestException exception) when (IsTransient(exception.StatusCode))
-        {
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "GitHub is temporarily unavailable." });
-        }
+                    var gist = await oauthClient.CreateGistAsync(
+                        accessToken,
+                        "Viritura click setlist",
+                        request.Files,
+                        cancellationToken);
+                    return StatusCode(StatusCodes.Status201Created, gist);
+                }
+                catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.Forbidden)
+                {
+                    return StatusCode(
+                        StatusCodes.Status403Forbidden,
+                        new
+                        {
+                            error = "GitHub denied Gist creation. Ensure the Viritura GitHub App has Gists read and write permission, then Reconnect GitHub."
+                        });
+                }
+                catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.UnprocessableEntity)
+                {
+                    return BadRequest(new { error = "GitHub could not create this Gist. Check the file names and contents." });
+                }
+                catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.TooManyRequests)
+                {
+                    return StatusCode(StatusCodes.Status429TooManyRequests, new { error = "GitHub rate-limited the request. Try again later." });
+                }
+            },
+            cancellationToken);
     }
 
     private static string? ValidateFiles(Dictionary<string, string> files)
@@ -167,9 +145,4 @@ public sealed class GitHubGistsController(
         return Convert.TryFromBase64String(content, buffer, out var written) &&
             written >= 2 && buffer[0] == 0x1f && buffer[1] == 0x8b;
     }
-
-    private static bool IsTransient(HttpStatusCode? statusCode) =>
-        statusCode is null or HttpStatusCode.RequestTimeout or HttpStatusCode.BadGateway or
-            HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout or
-            HttpStatusCode.InternalServerError;
 }
