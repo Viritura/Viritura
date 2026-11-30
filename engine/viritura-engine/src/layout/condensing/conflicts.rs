@@ -108,71 +108,74 @@ pub(super) fn extract_beat_events(pm: &PartMeasure) -> Vec<BeatEvent> {
     events
 }
 
+/// Note-bearing events of a timeline, ignoring rests.
+pub(super) fn sounding_events(timeline: &[BeatEvent]) -> Vec<&BeatEvent> {
+    timeline.iter().filter(|e| e.has_notes).collect()
+}
+
+/// Index-aligned pairs of note-bearing events, or `None` when the two
+/// timelines carry different numbers of sounding events.
+fn aligned_sounding_pairs<'a>(
+    a: &'a [BeatEvent],
+    b: &'a [BeatEvent],
+) -> Option<impl Iterator<Item = (&'a BeatEvent, &'a BeatEvent)>> {
+    let a_notes = sounding_events(a);
+    let b_notes = sounding_events(b);
+    (a_notes.len() == b_notes.len()).then(|| a_notes.into_iter().zip(b_notes))
+}
+
+/// True when both timelines have the same sounding-event count and every
+/// aligned pair shares a beat and satisfies `same`.
+fn all_aligned_sounding(
+    a: &[BeatEvent],
+    b: &[BeatEvent],
+    same: impl Fn(&BeatEvent, &BeatEvent) -> bool,
+) -> bool {
+    aligned_sounding_pairs(a, b)
+        .is_some_and(|mut pairs| pairs.all(|(ea, eb)| same_beat(ea, eb) && same(ea, eb)))
+}
+
+pub(super) fn same_beat(a: &BeatEvent, b: &BeatEvent) -> bool {
+    (a.beat - b.beat).abs() <= BEAT_EPSILON
+}
+
+fn same_duration(a: &BeatEvent, b: &BeatEvent) -> bool {
+    (a.duration_beats - b.duration_beats).abs() <= BEAT_EPSILON
+}
+
+/// Pitches ordered by diatonic staff position.
+fn sorted_pitches(event: &BeatEvent) -> Vec<Pitch> {
+    let mut pitches = event.pitches.clone();
+    pitches.sort_by_key(Pitch::diatonic_position);
+    pitches
+}
+
+fn same_sorted_pitches(a: &BeatEvent, b: &BeatEvent) -> bool {
+    sorted_pitches(a) == sorted_pitches(b)
+}
+
+fn same_markings(a: &BeatEvent, b: &BeatEvent) -> bool {
+    a.markings == b.markings && note_slides_match(a, b)
+}
+
+/// Whether two events agree on beat, duration, pitches, and markings.
+pub(super) fn same_unison_event(a: &BeatEvent, b: &BeatEvent) -> bool {
+    same_beat(a, b) && same_duration(a, b) && same_sorted_pitches(a, b) && same_markings(a, b)
+}
+
 /// Check if two timelines have the same rhythm (same beat positions and durations).
 pub(super) fn rhythms_match(a: &[BeatEvent], b: &[BeatEvent]) -> bool {
-    // Filter to note events only (ignore rests for rhythm comparison)
-    let a_notes: Vec<&BeatEvent> = a.iter().filter(|e| e.has_notes).collect();
-    let b_notes: Vec<&BeatEvent> = b.iter().filter(|e| e.has_notes).collect();
-
-    if a_notes.len() != b_notes.len() {
-        return false;
-    }
-
-    for (ea, eb) in a_notes.iter().zip(b_notes.iter()) {
-        if (ea.beat - eb.beat).abs() > BEAT_EPSILON {
-            return false;
-        }
-        if (ea.duration_beats - eb.duration_beats).abs() > BEAT_EPSILON {
-            return false;
-        }
-    }
-    true
+    all_aligned_sounding(a, b, same_duration)
 }
 
 /// Check if two timelines have identical pitches at each beat position.
 pub(super) fn pitches_identical(a: &[BeatEvent], b: &[BeatEvent]) -> bool {
-    let a_notes: Vec<&BeatEvent> = a.iter().filter(|e| e.has_notes).collect();
-    let b_notes: Vec<&BeatEvent> = b.iter().filter(|e| e.has_notes).collect();
-
-    if a_notes.len() != b_notes.len() {
-        return false;
-    }
-
-    for (ea, eb) in a_notes.iter().zip(b_notes.iter()) {
-        if (ea.beat - eb.beat).abs() > BEAT_EPSILON {
-            return false;
-        }
-        // Compare sorted pitch lists
-        let mut pa = ea.pitches.clone();
-        let mut pb = eb.pitches.clone();
-        pa.sort_by_key(|p| p.diatonic_position());
-        pb.sort_by_key(|p| p.diatonic_position());
-        if pa != pb {
-            return false;
-        }
-    }
-    true
+    all_aligned_sounding(a, b, same_sorted_pitches)
 }
 
 /// Check if per-event markings (articulations) match between two timelines.
 pub(super) fn event_markings_match(a: &[BeatEvent], b: &[BeatEvent]) -> bool {
-    let a_notes: Vec<&BeatEvent> = a.iter().filter(|e| e.has_notes).collect();
-    let b_notes: Vec<&BeatEvent> = b.iter().filter(|e| e.has_notes).collect();
-
-    if a_notes.len() != b_notes.len() {
-        return false;
-    }
-
-    for (ea, eb) in a_notes.iter().zip(b_notes.iter()) {
-        if (ea.beat - eb.beat).abs() > BEAT_EPSILON {
-            return false;
-        }
-        // Compare markings — both None is OK, both identical is OK
-        if ea.markings != eb.markings || !note_slides_match(ea, eb) {
-            return false;
-        }
-    }
-    true
+    all_aligned_sounding(a, b, same_markings)
 }
 
 pub(super) fn note_slides_match(a: &BeatEvent, b: &BeatEvent) -> bool {
@@ -241,22 +244,13 @@ pub(super) fn expressions_conflict(a: &PartMeasure, b: &PartMeasure) -> bool {
 /// Check if two timelines have conflicting slur patterns.
 /// Different slur start counts at any beat position → conflict.
 pub(super) fn slurs_conflict(a: &[BeatEvent], b: &[BeatEvent]) -> bool {
-    let a_notes: Vec<&BeatEvent> = a.iter().filter(|e| e.has_notes).collect();
-    let b_notes: Vec<&BeatEvent> = b.iter().filter(|e| e.has_notes).collect();
-
-    if a_notes.len() != b_notes.len() {
-        return false; // rhythm mismatch handled elsewhere
-    }
-
-    for (ea, eb) in a_notes.iter().zip(b_notes.iter()) {
-        if (ea.beat - eb.beat).abs() > BEAT_EPSILON {
-            return false;
-        }
-        if ea.slur_count != eb.slur_count {
-            return true;
-        }
-    }
-    false
+    // A count or beat mismatch is a rhythm difference reported elsewhere, not
+    // a slur conflict.
+    aligned_sounding_pairs(a, b).is_some_and(|pairs| {
+        pairs
+            .take_while(|&(ea, eb)| same_beat(ea, eb))
+            .any(|(ea, eb)| ea.slur_count != eb.slur_count)
+    })
 }
 
 #[cfg(test)]
