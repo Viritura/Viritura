@@ -1,6 +1,7 @@
-import type { CSSProperties, ReactNode } from "react";
-import { FormField, PaletteButton } from "@viritura/ui";
+import type { CSSProperties } from "react";
+import { FormField } from "@viritura/ui";
 import type { BarNumberSettings, ResolvedTextStyle } from "@viritura/core";
+import { SpecimenChoiceGrid, type SpecimenChoice } from "../SpecimenChoiceGrid";
 import styles from "./BarNumbersPanel.module.css";
 
 type Settings = Required<Pick<BarNumberSettings, "horizontalAlignment" | "enclosure">> &
@@ -9,31 +10,20 @@ type Settings = Required<Pick<BarNumberSettings, "horizontalAlignment" | "enclos
 interface PaletteChoiceProps<T extends string> {
   label: string;
   value: T;
-  choices: readonly { value: T; label: string; preview: ReactNode }[];
+  choices: readonly SpecimenChoice<T>[];
   onChange: (value: T) => void;
 }
 
 function PaletteChoice<T extends string>({ label, value, choices, onChange }: PaletteChoiceProps<T>) {
   return (
     <FormField label={label}>
-      <div className={styles.choiceGrid} role="radiogroup">
-        {choices.map((choice) => (
-          <PaletteButton
-            key={choice.value}
-            shape="vertical"
-            selectionMode="radio"
-            active={value === choice.value}
-            title={choice.label}
-            onClick={() => onChange(choice.value)}
-            className={styles.choiceButton}
-          >
-            <span className={styles.choiceContent}>
-              <span className={styles.choiceSpecimen}>{choice.preview}</span>
-              <span className={styles.choiceButtonLabel}>{choice.label}</span>
-            </span>
-          </PaletteButton>
-        ))}
-      </div>
+      <SpecimenChoiceGrid
+        value={value}
+        choices={choices}
+        onChange={onChange}
+        className={styles.choiceGrid}
+        specimenClassName={styles.choiceSpecimen}
+      />
     </FormField>
   );
 }

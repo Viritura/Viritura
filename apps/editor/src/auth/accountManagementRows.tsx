@@ -5,8 +5,8 @@ import { deleteVirituraAccount, getRecentAuthStatus, requestVirituraEmailChange,
 import type { VirituraUser } from "./api";
 import type { VirituraAccountState } from "./useVirituraAccount";
 import { isPlaceholderEmail } from "./accountIdentity";
-import { PASSWORD_FORM_STYLE, unpackAuthError } from "./accountFormShared";
-import { PasswordFormActions } from "./PasswordFormActions";
+import { PASSWORD_FORM_STYLE, reportAuthFieldError, unpackAuthError } from "./accountFormShared";
+import { InlineFormActions } from "./InlineFormActions";
 import { RecentAuthPanel } from "./RecentAuthPanel";
 import { AccountSettingsRow } from "./AccountSettingsRow";
 import styles from "./AccountButton.module.css";
@@ -110,7 +110,7 @@ export function EmailRow({ user }: { readonly user: VirituraUser }) {
               <span className={styles.confirmPrompt}>
                 We’ll email a confirmation link to the new address. Your account email won’t change until you click it.
               </span>
-              <PasswordFormActions
+              <InlineFormActions
                 onCancel={() => {
                   setOpen(false);
                   setErrors({});
@@ -168,14 +168,7 @@ export function DeleteAccountRow({
         // unauthenticated and the UI returns to the signed-out surface.
         void account.refresh();
       })
-      .catch((err: unknown) => {
-        const { fieldErrors, message } = unpackAuthError(err);
-        if (fieldErrors.currentPassword?.[0]) {
-          setError(fieldErrors.currentPassword[0]);
-        } else {
-          toast.error(message);
-        }
-      })
+      .catch((err: unknown) => reportAuthFieldError(err, ["currentPassword"], setError))
       .finally(() => setSubmitting(false));
   };
 
@@ -232,7 +225,7 @@ export function DeleteAccountRow({
                     />
                   </FormField>
                 )}
-                <PasswordFormActions onCancel={reset} submitting={submitting} submitLabel="Delete my account" danger />
+                <InlineFormActions onCancel={reset} submitting={submitting} submitLabel="Delete my account" danger />
               </form>
             )
           ) : (
@@ -277,14 +270,7 @@ export function DisplayNameRow({
         setOpen(false);
         void account.refresh();
       })
-      .catch((err: unknown) => {
-        const { fieldErrors, message } = unpackAuthError(err);
-        if (fieldErrors.displayName?.[0]) {
-          setError(fieldErrors.displayName[0]);
-        } else {
-          toast.error(message);
-        }
-      })
+      .catch((err: unknown) => reportAuthFieldError(err, ["displayName"], setError))
       .finally(() => setSubmitting(false));
   };
 
@@ -320,7 +306,7 @@ export function DisplayNameRow({
                 placeholder="How others see you"
               />
             </FormField>
-            <PasswordFormActions
+            <InlineFormActions
               submitLabel={submitting ? "Saving" : "Save"}
               submitting={submitting}
               onCancel={() => setOpen(false)}

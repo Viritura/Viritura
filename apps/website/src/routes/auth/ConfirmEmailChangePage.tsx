@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AuthApiError, confirmEmailChange } from "../../api/auth";
+import { AuthRedirectNotice } from "./AuthRedirectNotice";
 import { clearSensitiveLinkUrl } from "./sensitiveLink";
 
 /**
@@ -74,15 +75,9 @@ export function ConfirmEmailChangePage({ uid, newEmail, token, appUrl }: Confirm
 
   if (status === "success") {
     return (
-      <section className="auth-card">
-        <h1>Email updated.</h1>
-        <p className="auth-success">
-          Your Viritura account email is now <strong>{newEmail}</strong>. Redirecting you to the editor…
-        </p>
-        <p className="auth-footer-link">
-          Not redirected? <a href={appUrl}>Open the editor</a>
-        </p>
-      </section>
+      <AuthRedirectNotice title="Email updated." appUrl={appUrl}>
+        Your Viritura account email is now <strong>{newEmail}</strong>. Redirecting you to the editor…
+      </AuthRedirectNotice>
     );
   }
 

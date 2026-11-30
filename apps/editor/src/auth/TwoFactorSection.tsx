@@ -1,9 +1,8 @@
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { toast } from "sonner";
 import { QRCodeSVG } from "qrcode.react";
-import { Button, FormField, FormInput } from "@viritura/ui";
+import { Button } from "@viritura/ui";
 import {
-  AuthApiError,
   disableTwoFactor,
   enableTwoFactor,
   getRecentAuthStatus,
@@ -15,6 +14,9 @@ import {
   type VirituraUser,
 } from "./api";
 import { RecentAuthPanel } from "./RecentAuthPanel";
+import { reportAuthFieldError } from "./accountFormShared";
+import { AuthenticatorCodeField } from "./CredentialFields";
+import { InlineFormActions } from "./InlineFormActions";
 import { AccountSettingsRow } from "./AccountSettingsRow";
 import styles from "./AccountButton.module.css";
 
@@ -174,15 +176,7 @@ function TwoFactorSetupFlow({ onCancel, onDone }: { readonly onCancel: () => voi
         setRecoveryCodes(res.recoveryCodes);
         toast.success("Two-factor authentication enabled");
       })
-      .catch((err: unknown) => {
-        const { fieldErrors, message } = unpackAuthError(err);
-        const fieldError = fieldErrors.Code?.[0] ?? fieldErrors.code?.[0];
-        if (fieldError) {
-          setCodeError(fieldError);
-        } else {
-          toast.error(message);
-        }
-      })
+      .catch((err: unknown) => reportAuthFieldError(err, CODE_FIELD_KEYS, setCodeError))
       .finally(() => setSubmitting(false));
   };
 
@@ -205,19 +199,19 @@ function TwoFactorSetupFlow({ onCancel, onDone }: { readonly onCancel: () => voi
             <div style={SECRET_BOX_STYLE}>{setup.secret}</div>
           </div>
           <form onSubmit={submit} style={FORM_STYLE}>
-            <FormField label="Enter the current 6-digit code" error={codeError}>
-              <FormInput
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="123 456"
-                required
-                disabled={submitting}
-              />
-            </FormField>
-            <TwoFactorFormActions onCancel={onCancel} submitting={submitting} submitLabel="Enable 2FA" />
+            <AuthenticatorCodeField
+              label="Enter the current 6-digit code"
+              value={code}
+              onChange={setCode}
+              error={codeError}
+              disabled={submitting}
+            />
+            <InlineFormActions
+              style={ACTIONS_STYLE}
+              onCancel={onCancel}
+              submitting={submitting}
+              submitLabel="Enable 2FA"
+            />
           </form>
         </>
       )}
@@ -239,15 +233,7 @@ function TwoFactorDisableForm({ onCancel, onDone }: { readonly onCancel: () => v
         toast.success("Two-factor authentication disabled");
         onDone();
       })
-      .catch((err: unknown) => {
-        const { fieldErrors, message } = unpackAuthError(err);
-        const fieldError = fieldErrors.Code?.[0] ?? fieldErrors.code?.[0];
-        if (fieldError) {
-          setCodeError(fieldError);
-        } else {
-          toast.error(message);
-        }
-      })
+      .catch((err: unknown) => reportAuthFieldError(err, CODE_FIELD_KEYS, setCodeError))
       .finally(() => setSubmitting(false));
   };
 
@@ -256,19 +242,20 @@ function TwoFactorDisableForm({ onCancel, onDone }: { readonly onCancel: () => v
       <span className={styles.confirmPrompt}>
         Disabling 2FA removes the authenticator pairing and invalidates remaining recovery codes.
       </span>
-      <FormField label="Current authenticator code" error={codeError}>
-        <FormInput
-          type="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="123 456"
-          required
-          disabled={submitting}
-        />
-      </FormField>
-      <TwoFactorFormActions onCancel={onCancel} submitting={submitting} submitLabel="Disable 2FA" danger />
+      <AuthenticatorCodeField
+        label="Current authenticator code"
+        value={code}
+        onChange={setCode}
+        error={codeError}
+        disabled={submitting}
+      />
+      <InlineFormActions
+        style={ACTIONS_STYLE}
+        onCancel={onCancel}
+        submitting={submitting}
+        submitLabel="Disable 2FA"
+        danger
+      />
     </form>
   );
 }
@@ -288,15 +275,7 @@ function TwoFactorRegenerateFlow({ onCancel, onDone }: { readonly onCancel: () =
         setCodes(res.recoveryCodes);
         toast.success("New recovery codes issued");
       })
-      .catch((err: unknown) => {
-        const { fieldErrors, message } = unpackAuthError(err);
-        const fieldError = fieldErrors.Code?.[0] ?? fieldErrors.code?.[0];
-        if (fieldError) {
-          setCodeError(fieldError);
-        } else {
-          toast.error(message);
-        }
-      })
+      .catch((err: unknown) => reportAuthFieldError(err, CODE_FIELD_KEYS, setCodeError))
       .finally(() => setSubmitting(false));
   };
 
@@ -310,19 +289,19 @@ function TwoFactorRegenerateFlow({ onCancel, onDone }: { readonly onCancel: () =
         Generating new codes invalidates any unused codes from the previous batch. Confirm with your current
         authenticator code so a hijacked session alone can&rsquo;t silently rotate them.
       </span>
-      <FormField label="Current authenticator code" error={codeError}>
-        <FormInput
-          type="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="123 456"
-          required
-          disabled={submitting}
-        />
-      </FormField>
-      <TwoFactorFormActions onCancel={onCancel} submitting={submitting} submitLabel="Regenerate codes" />
+      <AuthenticatorCodeField
+        label="Current authenticator code"
+        value={code}
+        onChange={setCode}
+        error={codeError}
+        disabled={submitting}
+      />
+      <InlineFormActions
+        style={ACTIONS_STYLE}
+        onCancel={onCancel}
+        submitting={submitting}
+        submitLabel="Regenerate codes"
+      />
     </form>
   );
 }
@@ -361,44 +340,8 @@ function RecoveryCodesPanel({ codes, onDone }: { readonly codes: readonly string
   );
 }
 
-function TwoFactorFormActions({
-  onCancel,
-  submitting,
-  submitLabel,
-  danger,
-}: {
-  readonly onCancel: () => void;
-  readonly submitting: boolean;
-  readonly submitLabel: string;
-  readonly danger?: boolean;
-}) {
-  return (
-    <div style={ACTIONS_STYLE}>
-      {/* eslint-disable-next-line no-restricted-syntax -- inline cancel inside disclosure. */}
-      <button type="button" className={styles.linkAction} onClick={onCancel} disabled={submitting}>
-        <span>Cancel</span>
-      </button>
-      {/* eslint-disable-next-line no-restricted-syntax -- inline submit inside disclosure. */}
-      <button
-        type="submit"
-        className={danger ? styles.linkActionDanger : styles.linkActionPrimary}
-        disabled={submitting}
-      >
-        <span>{submitting ? "Saving" : submitLabel}</span>
-      </button>
-    </div>
-  );
-}
-
-function unpackAuthError(err: unknown): {
-  readonly fieldErrors: Readonly<Record<string, readonly string[]>>;
-  readonly message: string;
-} {
-  if (err instanceof AuthApiError) {
-    return { fieldErrors: err.fieldErrors ?? {}, message: err.message };
-  }
-  return { fieldErrors: {}, message: err instanceof Error ? err.message : "Request failed." };
-}
+// The server may report the code field as either "Code" or "code".
+const CODE_FIELD_KEYS = ["Code", "code"] as const;
 
 const PANEL_STYLE: CSSProperties = {
   display: "flex",

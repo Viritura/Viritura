@@ -1,7 +1,6 @@
 import { useState } from "react";
-import * as Popover from "@radix-ui/react-popover";
 import { Bot } from "lucide-react";
-import { IconButton, Tooltip } from "@viritura/ui";
+import { ActivityRailPopover } from "../components/ActivityRailPopover";
 import { McpSessionPanel } from "./McpSessionPanel";
 import { useMcpSessionStore } from "./sessionStore";
 import styles from "./McpActivityButton.module.css";
@@ -17,38 +16,22 @@ export function McpActivityButton() {
   const label = isActive ? "MCP client connected — open panel" : "Connect MCP client";
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      {/* Opens to the right: the activity bar is a vertical strip, so a
-       *  bottom-opening tooltip would cover the next button down. Suppressed
-       *  while the popover is open, or it would sit over the panel. */}
-      <Tooltip content={label} side="right" open={open ? false : undefined}>
-        <Popover.Trigger asChild>
-          <IconButton
-            size="rail"
-            variant="ghost"
-            className={`${styles.trigger} ${hasError ? styles.error : ""}`}
-            active={isActive}
-            tooltipSide="right"
-            aria-label={label}
-          >
-            <Bot size={20} aria-hidden="true" />
-            {isActive || hasError ? <span className={styles.statusDot} aria-hidden="true" /> : null}
-          </IconButton>
-        </Popover.Trigger>
-      </Tooltip>
-      <Popover.Portal>
-        <Popover.Content
-          className={styles.popover}
-          side="right"
-          align="end"
-          sideOffset={8}
-          collisionPadding={12}
-          aria-label="MCP client panel"
-        >
-          <McpSessionPanel />
-          <Popover.Arrow className={styles.arrow} />
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <ActivityRailPopover
+      open={open}
+      onOpenChange={setOpen}
+      label={label}
+      active={isActive}
+      triggerClassName={hasError ? styles.error : undefined}
+      icon={
+        <>
+          <Bot size={20} aria-hidden="true" />
+          {isActive || hasError ? <span className={styles.statusDot} aria-hidden="true" /> : null}
+        </>
+      }
+      popoverClassName={styles.popover}
+      panelLabel="MCP client panel"
+    >
+      <McpSessionPanel />
+    </ActivityRailPopover>
   );
 }

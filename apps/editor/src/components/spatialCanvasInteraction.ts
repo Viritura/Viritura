@@ -24,28 +24,41 @@ interface SpatialHitData {
   listener: { x: number; y: number };
 }
 
+/** World-unit hit radii per node kind. */
+const CHILD_HIT_RADIUS = 0.4;
+const LISTENER_HIT_RADIUS = 0.6;
+const PART_HIT_RADIUS = 0.5;
+
+/** Topmost (last-drawn) child node under the world point. */
+function hitChildNode(wx: number, wy: number, childNodes: readonly ChildNode[]): ChildNode | null {
+  for (let i = childNodes.length - 1; i >= 0; i--) {
+    const cn = childNodes[i]!;
+    if (Math.hypot(wx - cn.position.x, wy - cn.position.y) < CHILD_HIT_RADIUS) return cn;
+  }
+  return null;
+}
+
+/** Index of the topmost (last-drawn) part under the world point. */
+function hitPartIndex(wx: number, wy: number, positions: SpatialHitData["positions"]): number | null {
+  for (let i = positions.length - 1; i >= 0; i--) {
+    const pos = positions[i];
+    if (pos && Math.hypot(wx - pos.x, wy - pos.y) < PART_HIT_RADIUS) return i;
+  }
+  return null;
+}
+
 /**
  * Hit-test world coordinates against children (priority), listener, then parts.
  * Returns the drag target or null if nothing was hit.
  */
 export function findHitTarget(wx: number, wy: number, spatial: SpatialHitData): DragTarget | null {
-  for (let i = spatial.childNodes.length - 1; i >= 0; i--) {
-    const cn = spatial.childNodes[i]!;
-    if (Math.hypot(wx - cn.position.x, wy - cn.position.y) < 0.4) {
-      return { type: "child", childId: cn.id };
-    }
-  }
-  if (Math.hypot(wx - spatial.listener.x, wy - spatial.listener.y) < 0.6) {
+  const child = hitChildNode(wx, wy, spatial.childNodes);
+  if (child) return { type: "child", childId: child.id };
+  if (Math.hypot(wx - spatial.listener.x, wy - spatial.listener.y) < LISTENER_HIT_RADIUS) {
     return { type: "listener", index: -1 };
   }
-  for (let i = spatial.positions.length - 1; i >= 0; i--) {
-    const pos = spatial.positions[i];
-    if (!pos) continue;
-    if (Math.hypot(wx - pos.x, wy - pos.y) < 0.5) {
-      return { type: "part", index: i };
-    }
-  }
-  return null;
+  const part = hitPartIndex(wx, wy, spatial.positions);
+  return part === null ? null : { type: "part", index: part };
 }
 
 /**
@@ -56,20 +69,9 @@ export function findHoverTarget(
   wy: number,
   spatial: Pick<SpatialHitData, "childNodes" | "positions">,
 ): { hovered: number | null; hoveredChild: string | null } {
-  for (let i = spatial.childNodes.length - 1; i >= 0; i--) {
-    const cn = spatial.childNodes[i]!;
-    if (Math.hypot(wx - cn.position.x, wy - cn.position.y) < 0.4) {
-      return { hovered: null, hoveredChild: cn.id };
-    }
-  }
-  for (let i = spatial.positions.length - 1; i >= 0; i--) {
-    const pos = spatial.positions[i];
-    if (!pos) continue;
-    if (Math.hypot(wx - pos.x, wy - pos.y) < 0.5) {
-      return { hovered: i, hoveredChild: null };
-    }
-  }
-  return { hovered: null, hoveredChild: null };
+  const child = hitChildNode(wx, wy, spatial.childNodes);
+  if (child) return { hovered: null, hoveredChild: child.id };
+  return { hovered: hitPartIndex(wx, wy, spatial.positions), hoveredChild: null };
 }
 
 /**

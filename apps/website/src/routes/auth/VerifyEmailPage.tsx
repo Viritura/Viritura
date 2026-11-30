@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AuthApiError, resendVerification, verifyEmail } from "../../api/auth";
+import { AuthRedirectNotice } from "./AuthRedirectNotice";
 import { clearSensitiveLinkUrl } from "./sensitiveLink";
 
 /**
@@ -85,13 +86,9 @@ export function VerifyEmailPage({ uid, token, appUrl }: VerifyEmailPageProps) {
 
   if (status === "success") {
     return (
-      <section className="auth-card">
-        <h1>You&apos;re in.</h1>
-        <p className="auth-success">Email verified. Redirecting you to the editor…</p>
-        <p className="auth-footer-link">
-          Not redirected? <a href={appUrl}>Open the editor</a>
-        </p>
-      </section>
+      <AuthRedirectNotice title="You're in." appUrl={appUrl}>
+        Email verified. Redirecting you to the editor…
+      </AuthRedirectNotice>
     );
   }
 

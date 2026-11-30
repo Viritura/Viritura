@@ -9,6 +9,8 @@ import {
   useFxChainDialogStore,
   useFxChainStore,
   isDesktopHost,
+  type FxChannelId,
+  type FxPluginEntry,
 } from "../../instrumentProfiles";
 import styles from "../MixerPanel.module.css";
 
@@ -139,48 +141,55 @@ const FX_SUMMARY_STYLE: CSSProperties = {
 };
 
 function VstReverbGroup() {
-  const plugins = useFxChainStore((state) => state.config.reverb.plugins);
-  const openFxChain = useFxChainDialogStore((state) => state.openFxChain);
-  if (!isDesktopHost()) return null;
-
-  const summary =
-    plugins.length === 0
-      ? "No effects"
-      : plugins.length === 1
-        ? plugins[0]!.pluginName
-        : `${plugins[0]!.pluginName} +${plugins.length - 1}`;
-
   return (
-    <FxGroup icon={<Waves size={12} />} title="VST Reverb">
-      <div className={styles.fxRowSelect}>
-        <span className={styles.fxLabel}>Chain</span>
-        <span className={styles.readout} style={FX_SUMMARY_STYLE}>
-          {summary}
-        </span>
-        <Button variant="ghost" size="sm" onClick={() => openFxChain("reverb")}>
-          Fx
-        </Button>
-      </div>
-    </FxGroup>
+    <VstChainGroup
+      chain="reverb"
+      icon={<Waves size={12} />}
+      title="VST Reverb"
+      summarizeMany={(plugins) => `${plugins[0]!.pluginName} +${plugins.length - 1}`}
+    />
   );
 }
 
 function VstMasterGroup() {
-  const plugins = useFxChainStore((state) => state.config.master.plugins);
+  return (
+    <VstChainGroup
+      chain="master"
+      icon={<ShieldCheck size={12} />}
+      title="VST Master FX"
+      summarizeMany={(plugins) => `${plugins.length} effects`}
+    />
+  );
+}
+
+/** Desktop-only row summarizing one native FX chain, with a button opening its editor. */
+function VstChainGroup({
+  chain,
+  icon,
+  title,
+  summarizeMany,
+}: {
+  chain: FxChannelId;
+  icon: ReactNode;
+  title: string;
+  /** Summary for chains holding two or more plugins. */
+  summarizeMany: (plugins: readonly FxPluginEntry[]) => string;
+}) {
+  const plugins = useFxChainStore((state) => state.config[chain].plugins);
   const openFxChain = useFxChainDialogStore((state) => state.openFxChain);
   if (!isDesktopHost()) return null;
 
   const summary =
-    plugins.length === 0 ? "No effects" : plugins.length === 1 ? plugins[0]!.pluginName : `${plugins.length} effects`;
+    plugins.length === 0 ? "No effects" : plugins.length === 1 ? plugins[0]!.pluginName : summarizeMany(plugins);
 
   return (
-    <FxGroup icon={<ShieldCheck size={12} />} title="VST Master FX">
+    <FxGroup icon={icon} title={title}>
       <div className={styles.fxRowSelect}>
         <span className={styles.fxLabel}>Chain</span>
         <span className={styles.readout} style={FX_SUMMARY_STYLE}>
           {summary}
         </span>
-        <Button variant="ghost" size="sm" onClick={() => openFxChain("master")}>
+        <Button variant="ghost" size="sm" onClick={() => openFxChain(chain)}>
           Fx
         </Button>
       </div>

@@ -7,7 +7,7 @@ import {
   type VirituraUser,
 } from "./api";
 import { PASSWORD_FORM_STYLE, unpackAuthError } from "./accountFormShared";
-import { PasswordFormActions } from "./PasswordFormActions";
+import { InlineFormActions } from "./InlineFormActions";
 import styles from "./AccountButton.module.css";
 
 export function RecentAuthPanel({
@@ -71,7 +71,7 @@ export function RecentAuthPanel({
               disabled={submitting}
             />
           </FormField>
-          <PasswordFormActions onCancel={onCancel} submitting={submitting} submitLabel="Verify" />
+          <InlineFormActions onCancel={onCancel} submitting={submitting} submitLabel="Verify" />
         </form>
       ) : (
         <div className={styles.confirmActions}>

@@ -22,8 +22,7 @@
   height: 112px;
 }
 
-.presetContent,
-.choiceContent {
+.presetContent {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -77,19 +76,9 @@
   color: var(--text-secondary);
 }
 
-.choiceButton {
-  height: 84px;
-}
-
 .choiceSpecimen {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 42px;
   font-family: "Viritura Serif", serif;
   font-size: 20px;
-  line-height: 1;
-  white-space: nowrap;
 }
 
 .bravura {

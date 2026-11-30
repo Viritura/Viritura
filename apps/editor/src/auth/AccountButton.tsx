@@ -5,7 +5,7 @@ import { IconButton, Tooltip } from "@viritura/ui";
 import { useGitHubAccount, type GitHubAccountState } from "../github/useGitHubAccount";
 import { SignInDialog } from "./SignInDialog";
 import { useVirituraAccount, type VirituraAccountState } from "./useVirituraAccount";
-import { AvatarBubble } from "./AccountDetails";
+import { AvatarBubble } from "./AccountIdentityHeader";
 import { AccountMenu } from "./AccountMenu";
 import { getInitials, pickAvatarUrl } from "./accountIdentity";
 import { hasPendingTwoFactorChallenge } from "./api";

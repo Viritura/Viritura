@@ -4,8 +4,7 @@ import { toast } from "sonner";
 import type { GitHubAccountState } from "../github/useGitHubAccount";
 import type { VirituraAccountState } from "./useVirituraAccount";
 import type { VirituraUser } from "./api";
-import { AvatarBubble } from "./AccountDetails";
-import { getInitials, isPlaceholderEmail, pickAvatarUrl } from "./accountIdentity";
+import { AccountIdentityHeader } from "./AccountIdentityHeader";
 import styles from "./AccountButton.module.css";
 
 export function AccountMenu({
@@ -19,16 +18,9 @@ export function AccountMenu({
   user: VirituraUser;
   onOpenSettings: () => void;
 }) {
-  const displayLabel = user.displayName?.trim() || user.email;
   return (
     <>
-      <header className={styles.identity}>
-        <AvatarBubble avatarUrl={pickAvatarUrl(user, github)} initials={getInitials(user)} size={32} />
-        <div className={styles.identityText}>
-          <div className={styles.identityName}>{displayLabel}</div>
-          {!isPlaceholderEmail(user.email) && <div className={styles.identityEmail}>{user.email}</div>}
-        </div>
-      </header>
+      <AccountIdentityHeader user={user} github={github} avatarSize={32} />
       <div className={styles.compactActions}>
         <Button variant="utility-row" size="sm" fullWidth onClick={onOpenSettings}>
           <Settings size={15} />
