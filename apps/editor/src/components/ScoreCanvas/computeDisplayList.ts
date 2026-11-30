@@ -159,7 +159,9 @@ export async function prewarmPatchChain(args: {
 }): Promise<void> {
   const { scoreIdx, viewMode, selectedPartIds, expandedCondensingStaves, score, engine, pageSetupRef } = args;
   if (!engine || !engine.hasRetainedScore()) return;
-  if (scoreHasHiddenRests(score)) return;
+  // No hidden-rest guard: the empty patch leaves the retained (already
+  // projected) score untouched, and real edits use the patch chain for
+  // scores with hidden rests too.
   if (selectedPartIds && selectedPartIds.length >= 1) return;
   if (expandedCondensingStaves && expandedCondensingStaves.size > 0) return;
   const { sp, pageWidthPx, pageSetupJson } = resolvePageSetup(score, scoreIdx, viewMode, pageSetupRef);
