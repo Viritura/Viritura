@@ -1,8 +1,8 @@
 .controller {
-  position: fixed;
   inset: 0;
-  z-index: 20;
   pointer-events: none;
+  position: fixed;
+  z-index: 20;
 }
 
 /* Keep the shared canvas visible while hiding the app chrome during a take. */
@@ -11,10 +11,10 @@
 }
 
 .toolbar {
-  width: 100%;
+  container: click-toolbar / inline-size;
   height: 100%;
   min-width: 0;
-  container: click-toolbar / inline-size;
+  width: 100%;
 }
 
 .toolbar[hidden] {
@@ -27,8 +27,8 @@
 }
 
 .scorePicker {
-  width: clamp(64px, 35cqw, 300px);
   min-width: 0;
+  width: clamp(64px, 35cqw, 300px);
 }
 
 .filePicker {
@@ -43,17 +43,17 @@
 @container click-toolbar (max-width: 480px) {
   .scorePicker [role="status"] {
     left: auto;
-    right: 0;
     max-width: calc(100vw - 24px);
+    right: 0;
   }
 
   .tempo label {
-    position: absolute;
-    width: 1px;
+    clip-path: inset(50%);
     height: 1px;
     overflow: hidden;
-    clip-path: inset(50%);
+    position: absolute;
     white-space: nowrap;
+    width: 1px;
   }
 
   .toolbar .tempo input {
@@ -112,23 +112,23 @@
 
 .floatingTransport {
   --expanded-width: min(560px, calc(100% - 24px));
-  position: absolute;
-  z-index: 10;
-  right: calc((100% - var(--expanded-width)) / 2);
-  bottom: calc(var(--workspace-status-zone-height, 0px) + 12px);
-  width: var(--expanded-width);
-  max-height: calc(100% - 16px);
-  overflow: auto;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface);
+  bottom: calc(var(--workspace-status-zone-height, 0px) + 12px);
   box-shadow:
     0 0 0 2px color-mix(in srgb, var(--accent) var(--click-pulse, 0%), transparent),
     0 0 20px 4px color-mix(in srgb, var(--accent) calc(var(--click-pulse, 0%) * 0.45), transparent),
     0 8px 32px rgb(0 0 0 / 18%);
   cursor: grab;
-  user-select: none;
+  max-height: calc(100% - 16px);
+  overflow: auto;
   pointer-events: auto;
+  position: absolute;
+  right: calc((100% - var(--expanded-width)) / 2);
+  user-select: none;
+  width: var(--expanded-width);
+  z-index: 10;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -139,8 +139,8 @@
 }
 
 .dragSurface {
-  position: absolute;
   inset: 0;
+  position: absolute;
   /* Keep touch-action off the ancestor so each dial controls its own gestures. */
   touch-action: none;
 }
@@ -155,9 +155,9 @@
 }
 
 .transportContent {
-  position: relative;
   padding: 10px 12px 12px;
   pointer-events: none;
+  position: relative;
 }
 
 .transportContent
@@ -170,35 +170,35 @@
 }
 
 .navigation {
-  min-width: 0;
   cursor: auto;
+  min-width: 0;
 }
 
 .navigationGrid {
+  align-items: center;
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2);
   grid-template-areas:
     "meter rehearsal"
     "tempo bars";
-  align-items: center;
-  gap: var(--space-2);
+  grid-template-columns: max-content minmax(0, 1fr);
 }
 
 .startMeter {
-  grid-area: meter;
   display: flex;
+  grid-area: meter;
   justify-content: center;
 }
 
 .startTempo {
-  grid-area: tempo;
-  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
-  white-space: nowrap;
+  display: flex;
   font-size: var(--type-small-size);
   font-variant-numeric: tabular-nums;
+  gap: 2px;
+  grid-area: tempo;
+  justify-content: center;
+  white-space: nowrap;
 }
 
 .rehearsalTrack {
@@ -216,8 +216,8 @@
 }
 
 .controlStrip {
-  display: flex;
   align-items: flex-end;
+  display: flex;
   gap: var(--space-3);
 }
 
@@ -231,34 +231,34 @@
 }
 
 .countoff {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-2);
   margin-block: var(--space-2);
 }
 
 .tempo {
-  margin: 0;
-  border: 0;
-  padding: 0;
-  min-width: 0;
-  display: flex;
   align-items: center;
-  gap: var(--space-2);
-  white-space: nowrap;
+  border: 0;
+  display: flex;
   font-size: var(--type-small-size);
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+  white-space: nowrap;
 }
 
 .tempo input {
-  width: 120px;
-  min-height: 44px;
   accent-color: var(--accent);
+  min-height: 44px;
+  width: 120px;
 }
 
 .tempo output {
-  min-width: 4ch;
   font-variant-numeric: tabular-nums;
+  min-width: 4ch;
 }
 
 .transport {
@@ -268,28 +268,28 @@
 }
 
 .transport button {
-  min-width: 100px;
-  min-height: 56px;
   margin: 0;
+  min-height: 56px;
+  min-width: 100px;
 }
 
 .floatingTransport[data-compact="true"] {
-  width: max-content;
   max-width: calc(100% - 24px);
+  width: max-content;
 }
 
 .compactControls {
-  display: flex;
   align-items: center;
+  display: flex;
   gap: var(--space-3);
 }
 
 .currentBar {
   flex: 0 0 auto;
-  min-width: 1ch;
   font-size: 2rem;
-  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  min-width: 1ch;
   text-align: center;
 }
 
@@ -308,76 +308,76 @@
   }
 
   .transport {
-    width: 100%;
     justify-content: flex-end;
+    width: 100%;
   }
 }
 
 .srOnly {
-  position: absolute;
-  width: 1px;
+  border: 0;
+  clip: rect(0, 0, 0, 0);
   height: 1px;
   margin: -1px;
-  padding: 0;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  padding: 0;
+  position: absolute;
   white-space: nowrap;
-  border: 0;
+  width: 1px;
 }
 
 .error {
-  padding: var(--space-4);
   border: 1px solid currentColor;
   border-radius: var(--radius-md);
   color: var(--danger, #b42318);
   overflow-wrap: anywhere;
+  padding: var(--space-4);
 }
 
 .empty {
-  position: absolute;
-  top: 50%;
+  color: var(--text-muted);
   left: 50%;
-  transform: translate(-50%, -50%);
   margin: 0;
   padding: var(--space-5);
-  color: var(--text-muted);
-  text-align: center;
   pointer-events: none;
+  position: absolute;
+  text-align: center;
+  top: 50%;
+  transform: translate(-50%, -50%);
 }
 
 .detachedNote {
-  margin: 0;
-  max-width: 16ch;
   color: var(--text-muted);
   font-size: 0.85rem;
+  margin: 0;
+  max-width: 16ch;
 }
 
 .controllerNotice {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
 
 .controllerNotice p {
+  color: var(--text-muted);
   flex-basis: 100%;
   margin: 0;
-  color: var(--text-muted);
 }
 
 /* Root of the Document Picture-in-Picture window; it is the whole viewport there. */
 .pipController {
-  position: relative;
-  box-sizing: border-box;
-  min-height: 100vh;
-  overflow: auto;
-  padding: 12px;
   background: var(--surface);
   box-shadow:
     inset 0 0 0 2px color-mix(in srgb, var(--accent) var(--click-pulse, 0%), transparent),
     inset 0 0 20px 4px color-mix(in srgb, var(--accent) calc(var(--click-pulse, 0%) * 0.45), transparent);
+  box-sizing: border-box;
   color: var(--text);
+  min-height: 100vh;
+  overflow: auto;
+  padding: 12px;
+  position: relative;
   user-select: none;
 }
 

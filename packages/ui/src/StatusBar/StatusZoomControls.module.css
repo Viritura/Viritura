@@ -3,7 +3,7 @@
    primitives, so only the group layout lives here. */
 
 .group {
-  display: inline-flex;
   align-items: center;
+  display: inline-flex;
   gap: var(--space-1);
 }

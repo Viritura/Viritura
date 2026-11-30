@@ -11,17 +11,17 @@
    ═══════════════════════════════════════════ */
 
 .backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 9998;
   background: rgba(0, 0, 0, 0.12);
+  inset: 0;
+  position: fixed;
+  z-index: 9998;
 }
 
 .container {
+  animation: pieIn var(--motion-fast) var(--ease-enter);
+  pointer-events: auto;
   position: fixed;
   z-index: 9999;
-  pointer-events: auto;
-  animation: pieIn var(--motion-fast) var(--ease-enter);
 }
 
 @keyframes pieIn {
@@ -37,11 +37,11 @@
 
 .pie {
   display: block;
-  overflow: visible;
   /* Warm paper cast — same tonality as --paper-shadow but pie-scale.
      Two layers: tight contact + soft depth. drop-shadow can't
      stack like box-shadow so we chain two filters. */
   filter: drop-shadow(0 1px 2px rgba(80, 60, 30, 0.18)) drop-shadow(0 8px 22px rgba(120, 90, 40, 0.22));
+  overflow: visible;
 }
 
 /* ── Wedge (slice) ── */
@@ -68,41 +68,41 @@
 }
 
 .wedgeIcon {
-  font-size: 22px;
-  font-family: "Bravura", system-ui, sans-serif;
   fill: var(--text, #333);
+  font-family: "Bravura", system-ui, sans-serif;
+  font-size: 22px;
   pointer-events: none;
   user-select: none;
 }
 
 .wedgeIconForeign {
-  width: 100%;
-  height: 100%;
-  display: flex;
   align-items: center;
+  color: var(--text, #333);
+  display: flex;
+  height: 100%;
   justify-content: center;
   overflow: hidden;
   pointer-events: none;
-  color: var(--text, #333);
+  width: 100%;
 }
 
 /* Combined icon + label stack inside a single foreignObject */
 .wedgeIconStack {
-  width: 100%;
-  height: 100%;
+  align-items: center;
+  color: var(--text, #333);
   display: flex;
   flex-direction: column;
-  align-items: center;
+  height: 100%;
   justify-content: center;
   overflow: hidden;
   pointer-events: none;
-  color: var(--text, #333);
+  width: 100%;
 }
 
 .wedgeIconInner {
-  flex: 0 1 auto;
-  display: flex;
   align-items: center;
+  display: flex;
+  flex: 0 1 auto;
   justify-content: center;
   max-width: 100%;
   min-height: 0;
@@ -110,18 +110,18 @@
 }
 
 .wedgeLabelInner {
+  color: var(--text, #333);
   flex: 0 0 auto;
   font-size: 10px;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
-  color: var(--text, #333);
 }
 
 .wedgeLabel {
+  fill: var(--text, #333);
   font-size: 10px;
   font-weight: 600;
-  fill: var(--text, #333);
   pointer-events: none;
   user-select: none;
 }
@@ -129,36 +129,36 @@
 /* ── Page nav arrows (outside pie) ── */
 
 .pageIndicator {
-  position: fixed;
-  z-index: 10000;
-  transform: translateX(-50%);
-  padding: 2px 7px;
-  border-radius: 999px;
   background: var(--paper-bg);
+  border-radius: 999px;
   box-shadow: var(--paper-shadow);
   color: var(--text-muted);
   font-size: 9px;
   font-weight: 600;
+  padding: 2px 7px;
   pointer-events: none;
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 10000;
 }
 
 .pageArrow {
-  position: fixed;
-  z-index: 10000;
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 1px;
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: var(--radius-lg);
   background: var(--paper-bg);
   background-blend-mode: var(--paper-bg-blend);
+  border: none;
+  border-radius: var(--radius-lg);
   box-shadow: var(--paper-shadow);
   cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  height: 32px;
   padding: var(--space-1) 0 0;
+  position: fixed;
   transition: box-shadow var(--motion-fast) var(--ease-standard);
+  width: 32px;
+  z-index: 10000;
 }
 
 .pageArrow:hover {
@@ -167,55 +167,55 @@
 }
 
 .pageArrow:active {
-  transform: translateY(0);
   box-shadow: var(--paper-shadow);
+  transform: translateY(0);
 }
 
 .pageArrowIcon {
-  font-size: 14px;
-  line-height: 1;
   /* Text color (not accent) \u2014 the green sage reads as a UI button on
      glass, but on the paper substrate it looks pasted-on. Plain ink
      matches the wedge labels and feels like part of the paper. */
   color: var(--text);
+  font-size: 14px;
+  line-height: 1;
 }
 
 .pageArrowHint {
+  color: var(--text-muted, #999);
   font-size: 7px;
   font-weight: 600;
   line-height: 1;
-  color: var(--text-muted, #999);
 }
 
 /* ── Search bar (below pie) ── */
 
 .searchBar {
-  position: fixed;
-  z-index: 9999;
-  transform: translateX(-50%);
   pointer-events: auto;
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 9999;
 }
 
 .searchInput {
-  /* Paper index card you can write on. Border is the warm paper rim;
-     focus replaces it with the accent rim like other paper surfaces. */
-  width: 160px;
-  height: 28px;
-  border: 1px solid rgba(120, 100, 60, 0.28);
-  border-radius: 14px;
   background: var(--paper-bg);
   background-blend-mode: var(--paper-bg-blend);
+  border: 1px solid rgba(120, 100, 60, 0.28);
+  border-radius: 14px;
   box-shadow: var(--paper-shadow);
+  caret-color: rgb(var(--accent-rgb, 33, 94, 78));
   color: var(--text);
   font-size: 12px;
   font-weight: 500;
-  text-align: center;
+  height: 28px;
   outline: none;
   padding: 0 var(--space-2);
-  caret-color: rgb(var(--accent-rgb, 33, 94, 78));
+  text-align: center;
   transition:
     border-color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
+  /* Paper index card you can write on. Border is the warm paper rim;
+     focus replaces it with the accent rim like other paper surfaces. */
+  width: 160px;
 }
 
 .searchInputWide {
@@ -238,28 +238,28 @@
 /* ── Expression builder (center hub) ── */
 
 .expressionPillWrapper {
-  display: flex;
   align-items: center;
+  display: flex;
   justify-content: center;
   pointer-events: none;
 }
 
 .expressionPill {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: var(--space-1) var(--space-4);
-  border: 1px solid rgba(var(--accent-rgb, 33, 94, 78), 0.55);
-  border-radius: var(--radius-xl);
   background: var(--paper-bg);
   background-blend-mode: var(--paper-bg-blend);
+  border: 1px solid rgba(var(--accent-rgb, 33, 94, 78), 0.55);
+  border-radius: var(--radius-xl);
   box-shadow: var(--paper-shadow-hover);
+  color: var(--text);
+  display: inline-flex;
   font-family: "Bravura", system-ui, sans-serif;
   font-size: 24px;
-  color: var(--text);
-  white-space: nowrap;
+  justify-content: center;
+  padding: var(--space-1) var(--space-4);
   pointer-events: none;
   user-select: none;
+  white-space: nowrap;
 }
 
 /* ── Dark theme overrides ──

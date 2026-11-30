@@ -26,6 +26,8 @@ body,
 
 /* Body defaults */
 body {
+  background: var(--bg);
+  color: var(--text);
   font-family:
     system-ui,
     -apple-system,
@@ -36,8 +38,6 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.5;
-  color: var(--text);
-  background: var(--bg);
 }
 
 /* Inherit font-family on form elements */
@@ -58,8 +58,8 @@ a {
 }
 
 img {
-  max-width: 100%;
   display: block;
+  max-width: 100%;
 }
 
 /* ── Scrollbars: viridian thumb, hidden until hovered ──
@@ -73,25 +73,25 @@ img {
    buttons. Firefox falls back to its native thin scrollbar —
    acceptable. */
 *::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
   background: transparent;
+  height: 8px;
+  width: 8px;
 }
 /* Kill the up/down arrow buttons WebKit/Edge stick on the ends of
    the track — they break the "thin tinted thumb" overlay aesthetic. */
 *::-webkit-scrollbar-button {
   display: none;
-  width: 0;
   height: 0;
+  width: 0;
 }
 *::-webkit-scrollbar-track {
   background: transparent;
 }
 *::-webkit-scrollbar-thumb {
   background: transparent;
-  border-radius: 999px;
-  border: 2px solid transparent;
   background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
   transition: background-color var(--motion-fast, 120ms) var(--ease-standard, ease);
 }
 *:hover::-webkit-scrollbar-thumb {

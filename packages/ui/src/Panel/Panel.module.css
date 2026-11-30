@@ -42,15 +42,11 @@
 .chrome {
   /* Shared horizontal inset for the header, scroll body, and footer. */
   --panel-inset-inline: var(--space-3);
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  backdrop-filter: var(--glass-panel-filter);
   /* Translucent glass — refracts the workspace mesh underneath. */
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.35) 100%);
-  backdrop-filter: var(--glass-panel-filter);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 22px;
   /* Three-layer shadow — contact + medium + ambient — for honest depth.
      The crisp inner top stroke is the lit rim catching overhead light. */
   box-shadow:
@@ -58,7 +54,9 @@
     0 8px 24px rgba(20, 20, 28, 0.08),
     0 24px 64px rgba(20, 20, 28, 0.1),
     inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  inset: 0;
   /* Force the chrome onto its own compositor layer.
      Without this, Chromium occasionally fails to invalidate the
      backdrop-filter region when an adjacent element animates
@@ -70,13 +68,15 @@
      guarantee a dedicated layer so neighbouring paints can't bleed
      into the backdrop-filtered region. */
   isolation: isolate;
+  overflow: hidden;
+  position: absolute;
   will-change: backdrop-filter;
 }
 
 :global([data-theme="dark"]) .chrome,
 :global([data-theme="midnight"]) .chrome {
-  border-color: rgba(255, 255, 255, 0.1);
   background: linear-gradient(180deg, rgba(36, 36, 50, 0.82) 0%, rgba(22, 22, 34, 0.74) 100%);
+  border-color: rgba(255, 255, 255, 0.1);
   box-shadow:
     0 1px 1px rgba(0, 0, 0, 0.4),
     0 8px 24px rgba(0, 0, 0, 0.35),
@@ -107,13 +107,13 @@
 /* ── Header / body / footer slots ──────────────────────────── */
 
 .header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--panel-inset-inline, var(--space-3));
-  flex-shrink: 0;
   background: transparent;
   border-bottom: 1px solid rgba(20, 20, 28, 0.06);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--panel-inset-inline, var(--space-3));
 }
 
 :global([data-theme="dark"]) .header,
@@ -122,25 +122,25 @@
 }
 
 .headerRow {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
+  display: flex;
   gap: var(--space-2);
+  justify-content: space-between;
   min-height: 22px;
 }
 
 .titleGroup {
-  display: inline-flex;
   align-items: center;
+  display: inline-flex;
   gap: var(--space-2);
   min-width: 0;
 }
 
 .icon {
-  display: inline-flex;
   align-items: center;
-  flex-shrink: 0;
   color: #3a3a44;
+  display: inline-flex;
+  flex-shrink: 0;
 }
 :global([data-theme="dark"]) .icon,
 :global([data-theme="midnight"]) .icon {
@@ -148,19 +148,19 @@
 }
 
 .title {
+  color: var(--text);
   font-size: var(--type-small-size);
   font-weight: var(--type-heading-weight);
-  color: var(--text);
   letter-spacing: var(--type-title-tracking);
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .subtitle {
+  color: #3a3a44;
   font-size: var(--type-eyebrow-size);
   line-height: var(--type-small-lh);
-  color: #3a3a44;
 }
 :global([data-theme="dark"]) .subtitle,
 :global([data-theme="midnight"]) .subtitle {
@@ -168,30 +168,30 @@
 }
 
 .headerActions {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  display: inline-flex;
   flex-shrink: 0;
+  gap: var(--space-1);
 }
 
 .closeButton {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border-radius: var(--radius-pill);
-  border: 1px solid transparent;
   background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
   color: #3a3a44;
   cursor: pointer;
+  display: inline-flex;
   /* Icon glyph (×) — off the chrome scale by design. */
   font-size: 0.9rem;
+  height: 22px;
+  justify-content: center;
   line-height: 1;
+  padding: 0;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
+  width: 22px;
 }
 .closeButton:hover {
   background: rgba(20, 20, 28, 0.06);
@@ -207,10 +207,10 @@
 }
 
 .body {
-  flex: 1;
-  min-height: 0;
   display: flex;
+  flex: 1;
   flex-direction: column;
+  min-height: 0;
 }
 
 /* Scrollbar appearance (viridian overlay thumb, no arrows) is handled
@@ -220,12 +220,12 @@
 }
 
 .footer {
-  padding: var(--space-3) var(--panel-inset-inline, var(--space-3)) var(--space-4);
-  font-size: var(--type-eyebrow-size);
-  color: var(--text-muted);
-  line-height: var(--type-body-lh);
   border-top: 1px solid rgba(20, 20, 28, 0.06);
+  color: var(--text-muted);
   flex-shrink: 0;
+  font-size: var(--type-eyebrow-size);
+  line-height: var(--type-body-lh);
+  padding: var(--space-3) var(--panel-inset-inline, var(--space-3)) var(--space-4);
 }
 :global([data-theme="dark"]) .footer,
 :global([data-theme="midnight"]) .footer {
@@ -239,13 +239,13 @@
    into the inter-panel gap. The inboard inset is intentionally small
    to keep clear of the scrollbar that may live just inside the card. */
 .resize {
+  bottom: 0;
+  cursor: col-resize;
   position: absolute;
   top: 0;
-  bottom: 0;
-  width: 12px;
-  cursor: col-resize;
-  z-index: 3;
   touch-action: none;
+  width: 12px;
+  z-index: 3;
 }
 .resize[data-side="right"] {
   right: -10px;

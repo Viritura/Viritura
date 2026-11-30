@@ -1,15 +1,15 @@
 .header {
-  display: flex;
   align-items: center;
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--border);
   background: var(--surface-raised);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  padding: var(--space-2) var(--space-4);
 }
 
 .headerTitle {
-  margin: 0;
-  font-weight: var(--type-heading-weight);
   font-size: var(--type-body-size);
+  font-weight: var(--type-heading-weight);
+  margin: 0;
 }
 
 .headerActions {
@@ -19,14 +19,14 @@
 }
 
 .rejectButton {
-  padding: var(--space-1) var(--space-3);
+  background: var(--surface-raised);
   border: 1px solid var(--error);
   border-radius: var(--radius-sm);
-  background: var(--surface-raised);
   color: var(--error);
+  cursor: pointer;
   font-size: var(--type-small-size);
   font-weight: var(--type-heading-weight);
-  cursor: pointer;
+  padding: var(--space-1) var(--space-3);
 }
 
 .rejectButton:hover {
@@ -34,14 +34,14 @@
 }
 
 .acceptButton {
-  padding: var(--space-1) var(--space-3);
+  background: var(--accent);
   border: none;
   border-radius: var(--radius-sm);
-  background: var(--accent);
   color: #fff;
+  cursor: pointer;
   font-size: var(--type-small-size);
   font-weight: var(--type-heading-weight);
-  cursor: pointer;
+  padding: var(--space-1) var(--space-3);
 }
 
 .acceptButton:hover {
@@ -49,32 +49,32 @@
 }
 
 .labelRow {
-  display: flex;
-  border-bottom: 1px solid var(--border);
   background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-heading-weight);
 }
 
 .labelCurrent {
-  width: 50%;
-  padding: var(--space-1) var(--space-4);
-  color: var(--error);
   border-right: 1px solid var(--border);
+  color: var(--error);
+  padding: var(--space-1) var(--space-4);
+  width: 50%;
 }
 
 .labelProposed {
-  width: 50%;
-  padding: var(--space-1) var(--space-4);
   color: var(--accent);
+  padding: var(--space-1) var(--space-4);
+  width: 50%;
 }
 
 .stats {
-  padding: var(--space-1) var(--space-4);
-  border-top: 1px solid var(--border);
   background: var(--surface);
-  font-size: var(--type-eyebrow-size);
+  border-top: 1px solid var(--border);
   color: var(--text-muted);
   display: flex;
+  font-size: var(--type-eyebrow-size);
   gap: var(--space-5);
+  padding: var(--space-1) var(--space-4);
 }

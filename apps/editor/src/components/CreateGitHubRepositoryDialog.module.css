@@ -3,19 +3,19 @@
 }
 
 .repoOwnerRow {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-  padding: var(--space-1) var(--space-2);
-  border-radius: 8px;
   /* Opaque sunken well — this dialog is Tier-4 (opaque modal), so the
      pill uses the canonical opaque input-well recipe rather than the
      translucent --surface-input (which is for glass contexts). */
   background: var(--surface-sunken);
+  border-radius: 8px;
   box-shadow: var(--inset-soft);
   color: var(--text-muted);
+  display: inline-flex;
   font-size: var(--type-eyebrow-size);
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-1) var(--space-2);
 }
 
 .flowChoices {
@@ -24,39 +24,39 @@
 }
 
 .flowChoice {
-  display: flex;
   align-items: flex-start;
-  justify-content: flex-start;
-  gap: var(--space-3);
-  width: 100%;
-  height: auto;
-  min-height: 64px;
-  padding: var(--space-3);
+  background: var(--surface-raised);
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--surface-raised);
   color: var(--text);
-  text-align: left;
   cursor: pointer;
+  display: flex;
+  gap: var(--space-3);
+  height: auto;
+  justify-content: flex-start;
+  min-height: 64px;
+  padding: var(--space-3);
+  text-align: left;
+  width: 100%;
 }
 
 .flowChoice:hover {
-  border-color: var(--accent);
   background: var(--surface-hover);
+  border-color: var(--accent);
 }
 
 .flowChoice > svg {
+  color: var(--accent);
   flex: 0 0 auto;
   margin-top: 2px;
-  color: var(--accent);
 }
 
 .flowChoice > span {
-  display: flex;
   align-items: flex-start;
-  min-width: 0;
+  display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  min-width: 0;
   text-align: left;
 }
 
@@ -67,16 +67,16 @@
 }
 
 .installHint {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  max-width: 100%;
-  margin: 0 0 var(--space-3);
-  padding: var(--space-1) var(--space-2);
-  border-radius: 8px;
   background: rgba(var(--accent-rgb, 33, 94, 78), 0.11);
+  border-radius: 8px;
   color: var(--text);
+  display: inline-flex;
   font-size: var(--type-eyebrow-size);
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
   text-decoration: none;
 }
 
@@ -88,64 +88,64 @@
 }
 
 .stepDescription {
-  margin: 0 0 var(--space-3);
   color: var(--text-muted);
   font-size: var(--type-body-size);
   line-height: 1.4;
+  margin: 0 0 var(--space-3);
 }
 
 .detectedStatus {
-  display: flex;
   align-items: center;
+  background: rgba(38, 142, 92, 0.12);
+  border-radius: 8px;
+  color: var(--text);
+  display: flex;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
   padding: var(--space-3);
-  border-radius: 8px;
-  background: rgba(38, 142, 92, 0.12);
-  color: var(--text);
 }
 
 .detectedStatus > svg {
-  flex: 0 0 auto;
   color: rgb(38, 142, 92);
+  flex: 0 0 auto;
 }
 
 .detectedStatus > div {
   display: flex;
-  min-width: 0;
   flex-direction: column;
   gap: var(--space-1);
+  min-width: 0;
 }
 
 .detectedStatus span {
-  overflow: hidden;
   color: var(--text-muted);
   font-size: var(--type-eyebrow-size);
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .blockedStatus {
-  display: flex;
   align-items: flex-start;
+  background: rgba(180, 35, 24, 0.1);
+  border-radius: 8px;
+  color: var(--text);
+  display: flex;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
   padding: var(--space-3);
-  border-radius: 8px;
-  background: rgba(180, 35, 24, 0.1);
-  color: var(--text);
 }
 
 .blockedStatus > svg {
-  flex: 0 0 auto;
   color: var(--danger-text, #b42318);
+  flex: 0 0 auto;
 }
 
 .blockedStatus > div {
   display: flex;
-  min-width: 0;
   flex-direction: column;
   gap: var(--space-1);
+  min-width: 0;
 }
 
 .blockedStatus span {
@@ -155,22 +155,22 @@
 }
 
 .detectionError {
-  margin: var(--space-2) 0 0;
   color: var(--danger-text, #b42318);
   font-size: var(--type-eyebrow-size);
+  margin: var(--space-2) 0 0;
 }
 
 .createdLink {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  max-width: 100%;
-  margin-top: var(--space-3);
-  padding: var(--space-2) var(--space-2);
-  border-radius: 8px;
   background: rgba(38, 142, 92, 0.12);
+  border-radius: 8px;
   color: var(--text);
+  display: inline-flex;
   font-size: var(--type-eyebrow-size);
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  max-width: 100%;
+  padding: var(--space-2) var(--space-2);
   text-decoration: none;
 }
 

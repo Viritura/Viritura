@@ -1,16 +1,16 @@
 .root {
   display: flex;
-  min-height: 360px;
-  max-height: min(720px, 80vh);
   flex-direction: column;
+  max-height: min(720px, 80vh);
+  min-height: 360px;
 }
 
 .header {
-  display: flex;
   align-items: flex-start;
+  border-bottom: 1px solid var(--border);
+  display: flex;
   gap: var(--space-4);
   padding: var(--space-4);
-  border-bottom: 1px solid var(--border);
 }
 
 .header h2,
@@ -19,9 +19,9 @@
 }
 
 .header p {
-  margin-top: var(--space-1);
   color: var(--text-muted);
   font-size: var(--type-small-size);
+  margin-top: var(--space-1);
 }
 
 .actions {
@@ -32,25 +32,25 @@
 }
 
 .explanation {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
   background: color-mix(in srgb, var(--accent) 6%, transparent);
   color: var(--text-muted);
   font-size: var(--type-small-size);
   line-height: 1.45;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
 }
 
 .metrics {
-  width: 100%;
   border-collapse: collapse;
   font-size: var(--type-small-size);
+  width: 100%;
 }
 
 .metrics th,
 .metrics td {
+  border-bottom: 1px solid var(--border);
   padding: var(--space-2) var(--space-4);
   text-align: right;
-  border-bottom: 1px solid var(--border);
 }
 
 .metrics th:first-child,
@@ -64,6 +64,6 @@
 }
 
 .metrics tbody tr[data-changed="true"] td {
-  font-weight: 600;
   color: var(--text);
+  font-weight: 600;
 }

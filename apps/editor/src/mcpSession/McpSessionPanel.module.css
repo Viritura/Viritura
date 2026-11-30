@@ -1,25 +1,25 @@
 .root {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface-raised));
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--accent) 5%, var(--surface-raised));
-  color: var(--text);
   font-size: var(--type-small-size);
+  gap: var(--space-3);
   line-height: var(--type-small-lh);
+  padding: var(--space-3);
 }
 
 .heading {
-  display: flex;
   align-items: flex-start;
+  display: flex;
   gap: var(--space-2);
 }
 
 .heading svg {
+  color: var(--accent);
   flex: 0 0 auto;
   margin-top: 2px;
-  color: var(--accent);
 }
 
 .title {
@@ -34,24 +34,24 @@
 }
 
 .hint {
-  margin: 0;
   color: var(--text-muted);
   font-size: var(--type-eyebrow-size);
   line-height: var(--type-small-lh);
+  margin: 0;
 }
 
 .status {
-  display: flex;
   align-items: center;
+  display: flex;
   gap: var(--space-2);
 }
 
 .statusDot {
-  width: 8px;
-  height: 8px;
-  flex: 0 0 auto;
-  border-radius: 50%;
   background: var(--text-muted);
+  border-radius: 50%;
+  flex: 0 0 auto;
+  height: 8px;
+  width: 8px;
 }
 
 .status[data-status="waiting"] .statusDot,
@@ -69,22 +69,22 @@
 }
 
 .urlRow {
+  align-items: center;
   display: flex;
   gap: var(--space-2);
-  align-items: center;
 }
 
 .urlRow input {
-  min-width: 0;
   flex: 1;
   font-family: var(--font-mono, monospace);
   font-size: var(--type-eyebrow-size);
+  min-width: 0;
 }
 
 .error {
-  padding: var(--space-2);
-  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--error) 10%, transparent);
+  border-radius: var(--radius-sm);
   color: var(--error);
   font-size: var(--type-eyebrow-size);
+  padding: var(--space-2);
 }

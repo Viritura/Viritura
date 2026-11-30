@@ -1,11 +1,11 @@
 .page {
-  width: min(100% - 2rem, 35rem);
-  min-height: 100%;
-  margin: 0 auto;
-  padding: var(--space-6) 0;
-  display: grid;
   align-content: center;
+  display: grid;
   gap: var(--space-4);
+  margin: 0 auto;
+  min-height: 100%;
+  padding: var(--space-6) 0;
+  width: min(100% - 2rem, 35rem);
 }
 
 .logo {
@@ -13,13 +13,13 @@
 }
 
 .card {
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-  border-color: rgba(20, 20, 28, 0.12);
-  background: color-mix(in srgb, var(--surface-raised) 90%, transparent);
-  box-shadow: var(--elevation-3);
   backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--surface-raised) 90%, transparent);
+  border-color: rgba(20, 20, 28, 0.12);
+  box-shadow: var(--elevation-3);
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
 }
 
 .content {
@@ -27,20 +27,20 @@
 }
 
 .requestMark {
-  width: 2.75rem;
-  height: 2.75rem;
-  margin-bottom: var(--space-4);
-  display: grid;
-  place-items: center;
+  background: rgba(var(--accent-rgb), 0.1);
   border: 1px solid rgba(var(--accent-rgb), 0.22);
   border-radius: var(--radius-xl);
   color: var(--accent);
-  background: rgba(var(--accent-rgb), 0.1);
+  display: grid;
+  height: 2.75rem;
+  margin-bottom: var(--space-4);
+  place-items: center;
+  width: 2.75rem;
 }
 
 .requestMark svg {
-  width: 1.45rem;
   height: 1.45rem;
+  width: 1.45rem;
 }
 
 .eyebrow {
@@ -63,24 +63,24 @@
 }
 
 .permissionHeading {
-  margin: var(--space-5) 0 var(--space-2);
   font-weight: var(--type-heading-weight);
+  margin: var(--space-5) 0 var(--space-2);
 }
 
 .permissions {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
+  background: rgba(255, 255, 255, 0.35);
   border: 1px solid rgba(20, 20, 28, 0.08);
   border-radius: var(--radius-xl);
   list-style: none;
-  background: rgba(255, 255, 255, 0.35);
+  margin: 0;
+  overflow: hidden;
+  padding: 0;
 }
 
 .permission {
   display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr);
   gap: var(--space-3);
+  grid-template-columns: 2rem minmax(0, 1fr);
   padding: var(--space-3);
 }
 
@@ -93,18 +93,18 @@
 }
 
 .permissionIcon {
-  width: 2rem;
-  height: 2rem;
-  display: grid;
-  place-items: center;
+  background: rgba(var(--accent-rgb), 0.1);
   border-radius: var(--radius-lg);
   color: var(--accent);
-  background: rgba(var(--accent-rgb), 0.1);
+  display: grid;
+  height: 2rem;
+  place-items: center;
+  width: 2rem;
 }
 
 .permissionIcon svg {
-  width: 1.05rem;
   height: 1.05rem;
+  width: 1.05rem;
 }
 
 .permissionTitle,
@@ -122,27 +122,27 @@
 }
 
 .safetyNote {
-  margin: var(--space-4) 0 0;
-  display: flex;
   align-items: flex-start;
+  display: flex;
   gap: var(--space-2);
+  margin: var(--space-4) 0 0;
 }
 
 .safetyNote svg {
-  width: 1rem;
+  color: var(--accent);
+  flex: 0 0 auto;
   height: 1rem;
   margin-top: 2px;
-  flex: 0 0 auto;
-  color: var(--accent);
+  width: 1rem;
 }
 
 .actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border-top: 1px solid rgba(20, 20, 28, 0.1);
   background: rgba(20, 20, 28, 0.025);
+  border-top: 1px solid rgba(20, 20, 28, 0.1);
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+  padding: var(--space-4);
 }
 
 .form {
@@ -154,8 +154,8 @@
 }
 
 [data-theme="dark"] .permissions {
-  border-color: rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 [data-theme="dark"] .permission + .permission,
@@ -169,9 +169,9 @@
 
 @media (max-width: 32rem) {
   .page {
-    width: min(100% - 1.5rem, 35rem);
-    padding: var(--space-4) 0;
     align-content: start;
+    padding: var(--space-4) 0;
+    width: min(100% - 1.5rem, 35rem);
   }
 
   .content {

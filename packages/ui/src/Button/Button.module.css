@@ -2,34 +2,34 @@
    Replaces the previous neumorphic raised/inset shadow language. */
 
 .button {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-width: 2rem;
-  height: 2rem;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-lg);
-  border: 1px solid rgba(20, 20, 28, 0.12);
   background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(20, 20, 28, 0.12);
+  border-radius: var(--radius-lg);
+  color: #3a3a44;
   cursor: pointer;
+  display: inline-flex;
   font-family: inherit;
   font-size: var(--type-small-size);
+  gap: var(--space-2);
+  height: 2rem;
+  justify-content: center;
   line-height: var(--type-control-lh);
-  color: #3a3a44;
-  user-select: none;
+  min-width: 2rem;
   overflow: hidden;
+  padding: 0 var(--space-2);
   transition:
     background var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
+  user-select: none;
 }
 
 [data-theme="dark"] .button,
 [data-theme="midnight"] .button,
 [data-on-dark] .button {
-  border-color: rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
   color: var(--text);
 }
 
@@ -44,8 +44,8 @@
 }
 
 .button:focus-visible {
-  outline: none;
   box-shadow: var(--focus-ring-tight);
+  outline: none;
 }
 
 .button[aria-pressed="true"] {
@@ -62,47 +62,47 @@
 }
 
 .button:disabled {
-  opacity: 0.4;
   cursor: default;
+  opacity: 0.4;
 }
 
 /* ── Size variants ── */
 
 .xs {
+  border-radius: var(--radius-pill);
+  font-size: var(--type-eyebrow-size);
+  font-weight: var(--type-eyebrow-weight);
+  height: 18px;
+  letter-spacing: var(--type-eyebrow-tracking);
   /* xs only makes sense paired with shape="icon" (mixer M/S capsules).
      On a pill the dimensions still apply but the radius softens.
      Font-size and weight snap to the eyebrow token: this is the
      all-caps mini-label tier (badges, M/S capsules). */
   min-width: 18px;
-  height: 18px;
-  font-size: var(--type-eyebrow-size);
-  font-weight: var(--type-eyebrow-weight);
-  letter-spacing: var(--type-eyebrow-tracking);
   padding: 0 var(--space-1);
-  border-radius: var(--radius-pill);
 }
 
 .sm {
-  min-width: 1.5rem;
-  height: 1.5rem;
-  font-size: var(--type-eyebrow-size);
-  padding: 0 var(--space-2);
   border-radius: var(--radius-md);
+  font-size: var(--type-eyebrow-size);
+  height: 1.5rem;
+  min-width: 1.5rem;
+  padding: 0 var(--space-2);
 }
 
 .lg {
-  min-width: 2.5rem;
-  height: 2.5rem;
   font-size: var(--type-body-size);
+  height: 2.5rem;
+  min-width: 2.5rem;
   padding: 0 var(--space-3);
 }
 
 .rail {
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
-  padding: 0;
   border-radius: var(--radius-lg);
+  height: 40px;
+  min-width: 40px;
+  padding: 0;
+  width: 40px;
 }
 
 /* ── Shape: icon ──
@@ -110,77 +110,77 @@
    IconButton chrome. Default sizing matches IconButton's `lg` (44px). */
 
 .iconShape {
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  padding: 0;
   border-radius: 10px;
+  height: 36px;
   margin: 2px;
+  min-width: 36px;
+  padding: 0;
+  width: 36px;
 }
 
 .iconShape.xs {
-  width: 18px;
-  min-width: 18px;
+  border-radius: var(--radius-pill);
   height: 18px;
   margin: 0;
+  min-width: 18px;
   padding: 0;
-  border-radius: var(--radius-pill);
+  width: 18px;
 }
 
 .iconShape.sm {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  padding: 0;
   border-radius: var(--radius-lg);
+  height: 28px;
+  min-width: 28px;
+  padding: 0;
+  width: 28px;
 }
 
 .iconShape.lg {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  padding: 0;
   border-radius: 10px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  width: 44px;
 }
 
 .iconShape.rail {
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
-  padding: 0;
   border-radius: var(--radius-lg);
+  height: 40px;
+  min-width: 40px;
+  padding: 0;
+  width: 40px;
 }
 
 /* ── Visual variants ── */
 
 .defaultVariant {
-  padding-inline: var(--space-3);
-  border-color: rgba(20, 20, 28, 0.16);
   background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(20, 20, 28, 0.16);
   box-shadow: 0 1px 2px rgba(20, 20, 28, 0.1);
   color: var(--text);
   font-weight: var(--type-control-weight);
+  padding-inline: var(--space-3);
 }
 
 .defaultVariant:hover:not(:disabled):not([aria-pressed="true"]) {
-  border-color: rgba(20, 20, 28, 0.24);
   background: rgba(20, 20, 28, 0.08);
+  border-color: rgba(20, 20, 28, 0.24);
   box-shadow: 0 2px 4px rgba(20, 20, 28, 0.12);
 }
 
 [data-theme="dark"] .defaultVariant,
 [data-theme="midnight"] .defaultVariant,
 [data-on-dark] .defaultVariant {
-  border-color: rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.16);
   color: var(--text);
 }
 
 [data-theme="dark"] .defaultVariant:hover:not(:disabled):not([aria-pressed="true"]),
 [data-theme="midnight"] .defaultVariant:hover:not(:disabled):not([aria-pressed="true"]),
 [data-on-dark] .defaultVariant:hover:not(:disabled):not([aria-pressed="true"]) {
-  border-color: rgba(255, 255, 255, 0.26);
   background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.26);
 }
 
 .ghost {
@@ -246,30 +246,30 @@
    Unlike primary, it owns its typography and spacing so routine confirmations
    retain the established control treatment. */
 .button.cta {
-  height: 2.25rem;
-  min-width: 0;
-  padding-inline: var(--space-3);
+  background: rgb(var(--accent-rgb, 33, 94, 78));
   border-color: transparent;
   border-radius: var(--radius-lg);
-  background: rgb(var(--accent-rgb, 33, 94, 78));
   box-shadow: 0 1px 2px rgba(20, 20, 28, 0.14);
   color: var(--on-accent, #fff);
   font-size: var(--type-small-size);
   font-weight: var(--type-heading-weight);
+  height: 2.25rem;
   letter-spacing: -0.01em;
+  min-width: 0;
+  padding-inline: var(--space-3);
 }
 
 .cta:hover:not(:disabled):not([aria-pressed="true"]) {
-  border-color: transparent;
   background: rgba(var(--accent-rgb, 33, 94, 78), 0.9);
+  border-color: transparent;
   box-shadow: 0 2px 5px rgba(20, 20, 28, 0.18);
   color: var(--on-accent, #fff);
 }
 
 .cta:active:not(:disabled):not([aria-pressed="true"]),
 .cta[aria-pressed="true"] {
-  border-color: transparent;
   background: rgba(var(--accent-rgb, 33, 94, 78), 0.8);
+  border-color: transparent;
   box-shadow: none;
   color: var(--on-accent, #fff);
 }
@@ -279,9 +279,9 @@
 .link {
   background: transparent;
   border-color: transparent;
-  padding: 0 var(--space-1);
-  min-width: 0;
   color: var(--text-muted, #6c6c78);
+  min-width: 0;
+  padding: 0 var(--space-1);
   text-decoration: none;
 }
 
@@ -300,15 +300,15 @@
 }
 
 .link-row {
-  width: 100%;
-  min-width: 0;
-  min-height: 32px;
-  justify-content: flex-start;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
   backdrop-filter: none;
+  background: transparent;
+  border-color: transparent;
   color: var(--text-muted, #6c6c78);
+  justify-content: flex-start;
+  min-height: 32px;
+  min-width: 0;
+  padding: 0;
+  width: 100%;
 }
 
 .link-row > span {
@@ -317,31 +317,31 @@
 }
 
 .link-row:hover:not(:disabled) {
-  border-color: transparent;
   background: transparent;
+  border-color: transparent;
   color: var(--text);
 }
 
 .link-row[aria-pressed="true"] {
-  border-color: transparent;
   background: transparent;
+  border-color: transparent;
   color: rgb(var(--accent-rgb, 33, 94, 78));
 }
 
 .utility-row {
-  width: 100%;
-  min-width: 0;
-  min-height: 32px;
-  justify-content: flex-start;
-  padding: 0 var(--space-2);
-  border-color: transparent;
   background: transparent;
+  border-color: transparent;
   color: var(--text-muted, #6c6c78);
+  justify-content: flex-start;
+  min-height: 32px;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  width: 100%;
 }
 
 .utility-row:hover:not(:disabled) {
-  border-color: transparent;
   background: rgba(20, 20, 28, 0.05);
+  border-color: transparent;
   color: var(--text);
 }
 
@@ -352,8 +352,8 @@
 }
 
 .utility-row[aria-pressed="true"] {
-  border-color: transparent;
   background: rgba(var(--accent-rgb, 33, 94, 78), 0.1);
+  border-color: transparent;
   color: var(--text);
 }
 
@@ -398,9 +398,9 @@
 /* Expand a row control through the conventional --space-2 inner gutter while
    preserving the content's optical alignment with adjacent controls. */
 .bleedInline {
-  width: calc(100% + var(--space-4));
   margin-inline: calc(-1 * var(--space-2));
   padding-inline: var(--space-2);
+  width: calc(100% + var(--space-4));
 }
 
 /* ── Font override for music glyphs ──

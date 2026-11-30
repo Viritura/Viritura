@@ -13,10 +13,10 @@
 }
 
 .empty {
-  margin: 0;
-  padding: var(--space-4);
   color: var(--text-muted);
   font-size: var(--type-small-size);
+  margin: 0;
+  padding: var(--space-4);
 }
 
 .breakManagement {

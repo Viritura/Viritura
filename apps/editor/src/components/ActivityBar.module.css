@@ -1,21 +1,21 @@
 /* ActivityBar – vertical sidebar tabs */
 
 .bar {
-  width: 48px;
+  align-items: center;
   /* Background + edge treatment come from .app-chrome--side
      (see workspaceChrome.css). Keep this class for layout only. */
   display: flex;
   flex-direction: column;
-  align-items: center;
+  flex-shrink: 0;
   gap: var(--space-1);
   padding-top: 0;
-  flex-shrink: 0;
+  width: 48px;
 }
 
 .bottomActions {
+  align-items: center;
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: var(--space-1);
   margin-top: auto;
   padding-bottom: var(--space-1);

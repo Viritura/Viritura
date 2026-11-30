@@ -6,47 +6,47 @@
 }
 
 .fieldH {
-  display: flex;
   align-items: center;
+  display: flex;
   gap: var(--space-2);
   margin-bottom: var(--space-2);
 }
 
 .label {
+  color: var(--text-muted);
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-heading-weight);
-  color: var(--text-muted);
 }
 
 .labelRow {
-  display: flex;
   align-items: baseline;
-  justify-content: space-between;
+  display: flex;
   gap: var(--space-2);
+  justify-content: space-between;
 }
 
 .labelAction {
-  min-width: 0;
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-body-weight);
+  min-width: 0;
 }
 
 .labelH {
+  color: var(--text-muted);
+  flex-shrink: 0;
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-heading-weight);
-  color: var(--text-muted);
   width: 5.5rem;
-  flex-shrink: 0;
 }
 
 .input {
+  background: rgba(255, 255, 255, 0.55);
   border: 1px solid rgba(20, 20, 28, 0.14);
   border-radius: var(--radius-md);
-  padding: var(--space-2);
-  font-size: var(--type-small-size);
-  background: rgba(255, 255, 255, 0.55);
   color: var(--text);
   font-family: inherit;
+  font-size: var(--type-small-size);
+  padding: var(--space-2);
   transition:
     border-color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard),
@@ -55,8 +55,8 @@
 
 [data-theme="dark"] .input,
 [data-theme="midnight"] .input {
-  border-color: rgba(255, 255, 255, 0.12);
   background: rgba(0, 0, 0, 0.25);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 /* Explicit placeholder color so browsers don't apply their default
@@ -72,9 +72,9 @@
 }
 
 .input:focus {
-  outline: none;
   border-color: rgba(var(--accent-rgb, 33, 94, 78), 0.55);
   box-shadow: 0 0 0 3px rgba(var(--accent-rgb, 33, 94, 78), 0.18);
+  outline: none;
 }
 
 /* Keep native steppers available alongside typing and keyboard navigation. */
@@ -91,34 +91,34 @@
 
 /* Larger input variant for dialogs */
 .inputLg {
-  composes: input;
-  padding: var(--space-2);
-  font-size: var(--type-body-size);
   border-radius: var(--radius-lg);
+  composes: input;
+  font-size: var(--type-body-size);
+  padding: var(--space-2);
 }
 
 /* Textarea variant — same surface as input but multiline. */
 .textarea {
   composes: input;
+  line-height: 1.4;
   min-height: 4.5rem;
   resize: vertical;
-  line-height: 1.4;
 }
 
 .textareaLg {
   composes: inputLg;
+  line-height: 1.4;
   min-height: 6rem;
   resize: vertical;
-  line-height: 1.4;
 }
 
 .error {
-  font-size: var(--type-eyebrow-size);
   color: var(--error);
+  font-size: var(--type-eyebrow-size);
 }
 
 .message {
-  font-size: var(--type-eyebrow-size);
   color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
   line-height: 1.4;
 }

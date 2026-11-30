@@ -1,54 +1,54 @@
 @font-face {
+  font-display: swap;
   font-family: "Anybody Viritura";
-  src: url("/fonts/Anybody-700.ttf") format("truetype");
   font-style: normal;
   font-weight: 700;
-  font-display: swap;
+  src: url("/fonts/Anybody-700.ttf") format("truetype");
 }
 
 @font-face {
+  font-display: swap;
   font-family: "Bodoni Moda Viritura";
-  src: url("/fonts/BodoniModa-600.ttf") format("truetype");
   font-style: normal;
   font-weight: 600;
-  font-display: swap;
+  src: url("/fonts/BodoniModa-600.ttf") format("truetype");
 }
 
 @font-face {
+  font-display: swap;
   font-family: "Libertinus Viritura";
-  src: url("/fonts/LibertinusSerif-Regular.otf") format("opentype");
   font-style: normal;
   font-weight: 400;
-  font-display: swap;
+  src: url("/fonts/LibertinusSerif-Regular.otf") format("opentype");
 }
 
 @font-face {
+  font-display: swap;
   font-family: "Libertinus Viritura";
-  src: url("/fonts/LibertinusSerif-Bold.otf") format("opentype");
   font-style: normal;
   font-weight: 700;
-  font-display: swap;
+  src: url("/fonts/LibertinusSerif-Bold.otf") format("opentype");
 }
 
 .studio {
   --studio-ink: #161917;
   --studio-paper: #e9e8e2;
+  background: var(--studio-paper);
+  color: var(--studio-ink);
+  font-family: "Segoe UI", system-ui, sans-serif;
   min-width: 0;
   overflow: hidden;
-  color: var(--studio-ink);
-  background: var(--studio-paper);
-  font-family: "Segoe UI", system-ui, sans-serif;
 }
 
 .introduction {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(18rem, 0.45fr);
-  gap: clamp(3rem, 8vw, 8rem);
   align-items: end;
-  min-height: min(46rem, 88vh);
-  padding: clamp(3rem, 7vw, 7rem);
   background:
     linear-gradient(115deg, transparent 0 62%, rgba(33, 94, 78, 0.12) 62% 62.2%, transparent 62.2%), var(--studio-paper);
+  display: grid;
+  gap: clamp(3rem, 8vw, 8rem);
+  grid-template-columns: minmax(0, 1.55fr) minmax(18rem, 0.45fr);
+  min-height: min(46rem, 88vh);
+  padding: clamp(3rem, 7vw, 7rem);
 }
 
 .introCopy {
@@ -56,52 +56,52 @@
 }
 
 .introCopy h1 {
-  max-width: 12ch;
-  margin: 0;
   font-family: "Anybody Viritura", sans-serif;
   font-size: clamp(3.5rem, 8.2vw, 6rem);
   font-weight: 700;
-  line-height: 0.92;
   letter-spacing: -0.04em;
+  line-height: 0.92;
+  margin: 0;
+  max-width: 12ch;
   text-wrap: balance;
 }
 
 .introCopy p {
-  max-width: 61ch;
-  margin: clamp(2rem, 4vw, 3rem) 0 0;
   color: #424944;
   font-size: clamp(1.05rem, 1.5vw, 1.35rem);
   line-height: 1.55;
+  margin: clamp(2rem, 4vw, 3rem) 0 0;
+  max-width: 61ch;
 }
 
 .criteria {
-  display: grid;
-  gap: 0.65rem;
-  padding-top: 1.25rem;
   border-top: 2px solid var(--studio-ink);
   color: #444a46;
+  display: grid;
   font-size: 0.84rem;
+  gap: 0.65rem;
   line-height: 1.35;
+  padding-top: 1.25rem;
 }
 
 .criteria strong {
-  margin-bottom: 0.4rem;
   color: var(--studio-ink);
   font-size: 0.75rem;
   letter-spacing: 0.12em;
+  margin-bottom: 0.4rem;
   text-transform: uppercase;
 }
 
 .proposalNav {
-  position: sticky;
-  top: 0;
-  z-index: 5;
+  background: rgba(22, 25, 23, 0.94);
+  color: #fff;
   display: flex;
   gap: 0;
   overflow-x: auto;
-  background: rgba(22, 25, 23, 0.94);
-  color: #fff;
+  position: sticky;
   scrollbar-width: none;
+  top: 0;
+  z-index: 5;
 }
 
 .proposalNav::-webkit-scrollbar {
@@ -109,13 +109,13 @@
 }
 
 .proposalNav a {
-  flex: 1 0 auto;
-  padding: 0.95rem clamp(1rem, 2vw, 2rem);
   border-right: 1px solid rgba(255, 255, 255, 0.16);
   color: inherit;
+  flex: 1 0 auto;
   font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.08em;
+  padding: 0.95rem clamp(1rem, 2vw, 2rem);
   text-align: center;
   text-decoration: none;
   text-transform: uppercase;
@@ -133,21 +133,21 @@
 }
 
 .stage {
-  position: relative;
   display: grid;
-  place-items: center;
   min-height: clamp(31rem, 70vh, 48rem);
-  padding: clamp(3rem, 8vw, 8rem);
   overflow: hidden;
+  padding: clamp(3rem, 8vw, 8rem);
+  place-items: center;
+  position: relative;
 }
 
 .primaryLockup {
-  position: relative;
-  z-index: 1;
-  display: flex;
   align-items: center;
+  display: flex;
   gap: clamp(1.1rem, 2.5vw, 2.5rem);
   min-width: 0;
+  position: relative;
+  z-index: 1;
 }
 
 .wordmark {
@@ -160,18 +160,18 @@
   font-family: "Anybody Viritura", sans-serif;
   font-size: clamp(3.8rem, 8vw, 6rem);
   font-weight: 700;
-  line-height: 0.9;
   letter-spacing: -0.045em;
+  line-height: 0.9;
 }
 
 .mark {
+  aspect-ratio: 1;
   display: inline-grid;
   flex: 0 0 auto;
-  place-items: center;
-  width: clamp(4.2rem, 8vw, 7rem);
-  aspect-ratio: 1;
   font-size: clamp(2rem, 4.5vw, 4rem);
   line-height: 1;
+  place-items: center;
+  width: clamp(4.2rem, 8vw, 7rem);
 }
 
 .genericMark {
@@ -181,33 +181,33 @@
 }
 
 .smallMark {
-  width: 2rem;
   font-size: 1.05rem;
+  width: 2rem;
 }
 
 .scaleProof {
+  align-items: flex-end;
+  bottom: clamp(1.5rem, 4vw, 4rem);
+  display: flex;
+  gap: 0.75rem;
   position: absolute;
   right: clamp(1.5rem, 4vw, 4rem);
-  bottom: clamp(1.5rem, 4vw, 4rem);
   z-index: 1;
-  display: flex;
-  align-items: flex-end;
-  gap: 0.75rem;
 }
 
 .scaleProof > .mark:first-child {
-  width: 2.8rem;
   font-size: 1.4rem;
+  width: 2.8rem;
 }
 
 .faviconFrame {
+  aspect-ratio: 1;
+  background: currentColor;
+  border-radius: 0.45rem;
+  color: inherit;
   display: grid;
   place-items: center;
   width: 2.25rem;
-  aspect-ratio: 1;
-  color: inherit;
-  background: currentColor;
-  border-radius: 0.45rem;
 }
 
 .faviconFrame .mark {
@@ -216,32 +216,32 @@
 
 .proposalNotes {
   display: grid;
-  grid-template-columns: minmax(12rem, 0.7fr) minmax(20rem, 1fr) minmax(25rem, 1.3fr);
   gap: clamp(2rem, 5vw, 5rem);
+  grid-template-columns: minmax(12rem, 0.7fr) minmax(20rem, 1fr) minmax(25rem, 1.3fr);
   padding: clamp(2.5rem, 5vw, 5rem) clamp(2rem, 7vw, 7rem);
 }
 
 .proposalTitle h2 {
-  margin: 0;
   font-size: clamp(2.2rem, 4vw, 4rem);
-  line-height: 0.95;
   letter-spacing: -0.035em;
+  line-height: 0.95;
+  margin: 0;
 }
 
 .proposalTitle span {
   display: block;
-  margin-top: 0.85rem;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.12em;
+  margin-top: 0.85rem;
   text-transform: uppercase;
 }
 
 .thesis {
-  max-width: 40ch;
-  margin: 0;
   font-size: clamp(1.15rem, 2vw, 1.65rem);
   line-height: 1.4;
+  margin: 0;
+  max-width: 40ch;
   text-wrap: pretty;
 }
 
@@ -252,11 +252,11 @@
 }
 
 .proposalNotes dl > div {
-  display: grid;
-  grid-template-columns: 5rem 1fr;
-  gap: 1.25rem;
-  padding-top: 0.75rem;
   border-top: 1px solid currentColor;
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: 5rem 1fr;
+  padding-top: 0.75rem;
 }
 
 .proposalNotes dt {
@@ -267,25 +267,25 @@
 }
 
 .proposalNotes dd {
-  max-width: 50ch;
-  margin: 0;
   font-size: 0.88rem;
   line-height: 1.5;
+  margin: 0;
+  max-width: 50ch;
 }
 
 .applicationStrip {
-  display: grid;
-  grid-template-columns: minmax(13rem, 1fr) auto minmax(13rem, 1fr);
   align-items: center;
+  border-top: 1px solid currentColor;
+  display: grid;
+  font-size: 0.74rem;
+  grid-template-columns: minmax(13rem, 1fr) auto minmax(13rem, 1fr);
   min-height: 3.5rem;
   padding: 0.65rem 1rem;
-  border-top: 1px solid currentColor;
-  font-size: 0.74rem;
 }
 
 .appIdentity {
-  display: flex;
   align-items: center;
+  display: flex;
   gap: 0.65rem;
   min-width: 0;
 }
@@ -296,23 +296,23 @@
 
 .windowControls {
   display: flex;
-  justify-content: flex-end;
   gap: 0.8rem;
+  justify-content: flex-end;
 }
 
 .windowControls span {
-  width: 0.7rem;
-  height: 0.7rem;
   border: 1px solid currentColor;
   border-radius: 50%;
+  height: 0.7rem;
+  width: 0.7rem;
 }
 
 /* Legato */
 
 .legato {
   --favicon-ink: #d5eee3;
-  color: #153d32;
   background: #d5eee3;
+  color: #153d32;
 }
 
 .legato .stage {
@@ -320,12 +320,12 @@
 }
 
 .legatoWordmark {
-  position: relative;
   font-family: "Bodoni Moda Viritura", "Libertinus Serif", serif;
   font-size: clamp(4rem, 8vw, 6rem);
   font-weight: 600;
-  line-height: 0.82;
   letter-spacing: -0.04em;
+  line-height: 0.82;
+  position: relative;
 }
 
 .legatoWordmark > span {
@@ -333,13 +333,13 @@
 }
 
 .legatoWordmark::after {
+  background: currentColor;
+  bottom: -0.15em;
+  content: "";
+  height: 0.035em;
+  left: 48%;
   position: absolute;
   right: -0.03em;
-  bottom: -0.15em;
-  left: 48%;
-  height: 0.035em;
-  content: "";
-  background: currentColor;
   transform: skewX(-24deg);
   transform-origin: right;
 }
@@ -361,8 +361,8 @@
 
 .imprint {
   --favicon-ink: #dff3eb;
-  color: #dff3eb;
   background: #143c32;
+  color: #dff3eb;
 }
 
 .imprint .stage {
@@ -372,26 +372,26 @@
 }
 
 .imprint .stage::after {
-  position: absolute;
-  inset: clamp(2rem, 6vw, 6rem);
-  content: "";
   border: 1px solid rgba(188, 232, 214, 0.28);
   border-radius: 0.35rem;
   box-shadow:
     inset 0 1px 0 rgba(222, 246, 236, 0.16),
     0 1.5rem 3rem rgba(4, 27, 21, 0.28);
+  content: "";
+  inset: clamp(2rem, 6vw, 6rem);
   pointer-events: none;
+  position: absolute;
 }
 
 .imprint .primaryLockup {
-  padding: clamp(1.5rem, 4vw, 3rem) clamp(2rem, 6vw, 5rem);
+  background: rgba(9, 48, 38, 0.3);
   border: 1px solid rgba(202, 238, 223, 0.48);
   border-radius: 0.35rem;
-  background: rgba(9, 48, 38, 0.3);
   box-shadow:
     inset 0 1px 0 rgba(225, 247, 238, 0.18),
     inset 0 -1px 0 rgba(3, 28, 21, 0.4),
     0 0.75rem 1.5rem rgba(3, 26, 20, 0.2);
+  padding: clamp(1.5rem, 4vw, 3rem) clamp(2rem, 6vw, 5rem);
 }
 
 .imprintWordmark {
@@ -399,21 +399,21 @@
   font-family: "Anybody Viritura", sans-serif;
   font-size: clamp(3.8rem, 8vw, 6rem);
   font-weight: 700;
-  line-height: 0.88;
   letter-spacing: -0.045em;
+  line-height: 0.88;
   text-shadow:
     0 1px 0 rgba(255, 255, 255, 0.2),
     0 -1px 0 rgba(1, 25, 18, 0.75);
 }
 
 .imprintMark {
-  color: #143c32;
   background: #a9dbc7;
   border: 1px solid #dff3eb;
   border-radius: 0.2em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  color: #143c32;
   font-family: "Anybody Viritura", sans-serif;
   font-weight: 700;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .imprint .compact {
@@ -421,30 +421,30 @@
 }
 
 .recommendation {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(18rem, 0.6fr);
-  gap: clamp(3rem, 8vw, 8rem);
   align-items: end;
-  padding: clamp(4rem, 9vw, 9rem) clamp(2rem, 7vw, 7rem);
-  color: #f0f4f2;
   background: #17372f;
+  color: #f0f4f2;
+  display: grid;
+  gap: clamp(3rem, 8vw, 8rem);
+  grid-template-columns: minmax(0, 1.4fr) minmax(18rem, 0.6fr);
+  padding: clamp(4rem, 9vw, 9rem) clamp(2rem, 7vw, 7rem);
 }
 
 .recommendation h2 {
-  max-width: 10ch;
-  margin: 0 0 1.5rem;
   font-family: "Anybody Viritura", sans-serif;
   font-size: clamp(3rem, 7vw, 6rem);
-  line-height: 0.92;
   letter-spacing: -0.04em;
+  line-height: 0.92;
+  margin: 0 0 1.5rem;
+  max-width: 10ch;
 }
 
 .recommendation p {
-  max-width: 62ch;
-  margin: 0;
   color: #c9d8d2;
   font-size: 1rem;
   line-height: 1.6;
+  margin: 0;
+  max-width: 62ch;
 }
 
 .recommendation strong {
@@ -512,8 +512,8 @@
   }
 
   .scaleProof {
-    right: 1.25rem;
     bottom: 1.25rem;
+    right: 1.25rem;
   }
 
   .proposalNotes {
@@ -521,8 +521,8 @@
   }
 
   .proposalNotes dl > div {
-    grid-template-columns: 1fr;
     gap: 0.45rem;
+    grid-template-columns: 1fr;
   }
 
   .applicationStrip {
@@ -552,11 +552,11 @@
 
 @keyframes settle {
   from {
-    filter: blur(5px);
     clip-path: inset(0 100% 0 0);
+    filter: blur(5px);
   }
   to {
-    filter: blur(0);
     clip-path: inset(0);
+    filter: blur(0);
   }
 }

@@ -1,6 +1,7 @@
 .wrap {
-  position: relative;
-  width: 100%;
+  background: var(--surface-input-soft);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
   /* Height is set inline once the engine reports the music's content bounds
      (DrumKitStaff crops to them). Until then, a modest min-height holds space
      for the loading state. overflow-y:hidden crops the page margin we skip;
@@ -9,9 +10,8 @@
   overflow-x: auto;
   overflow-y: hidden;
   padding: var(--space-2);
-  background: var(--surface-input-soft);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
+  position: relative;
+  width: 100%;
 }
 
 /* Read-only preview (KitMappingPreview): the music is scaled to fit via a CSS
@@ -23,14 +23,14 @@
 }
 
 .score {
-  position: relative;
   background: transparent;
+  position: relative;
 }
 
 .loading {
-  padding: var(--space-4);
   color: var(--text-muted);
   font-size: var(--type-small-size);
+  padding: var(--space-4);
 }
 
 .overlay {

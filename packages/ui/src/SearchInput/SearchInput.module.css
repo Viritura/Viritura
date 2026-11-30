@@ -3,18 +3,18 @@
    and clear button sit visually inside the control. */
 
 .root {
-  display: flex;
   align-items: center;
-  gap: var(--space-2);
-  width: 100%;
+  background: rgba(255, 255, 255, 0.55);
   border: 1px solid var(--border-input);
   border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.55);
   color: var(--text);
+  display: flex;
+  gap: var(--space-2);
   transition:
     border-color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard),
     background var(--motion-fast) var(--ease-standard);
+  width: 100%;
 }
 
 .root:hover:not([data-disabled="true"]) {
@@ -39,20 +39,20 @@
 }
 
 .icon {
-  flex-shrink: 0;
   color: var(--text-muted);
+  flex-shrink: 0;
 }
 
 .input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
   background: none;
+  border: none;
   color: inherit;
+  flex: 1;
   font-family: inherit;
   font-size: var(--type-small-size);
   line-height: var(--type-small-lh);
+  min-width: 0;
+  outline: none;
 }
 
 .sm .input {
@@ -73,16 +73,16 @@
 }
 
 .clear {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  padding: 2px;
+  background: none;
   border: none;
   border-radius: var(--radius-sm);
-  background: none;
   color: var(--text-muted);
   cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
+  padding: 2px;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
@@ -94,8 +94,8 @@
 }
 
 .clear:focus-visible {
-  outline: none;
   box-shadow: var(--focus-ring-tight);
+  outline: none;
 }
 
 [data-theme="dark"] .root,

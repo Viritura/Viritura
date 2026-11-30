@@ -1,16 +1,16 @@
 /* Toolbar – note input toolbar */
 
 .toolbar {
-  display: flex;
   align-items: center;
+  display: flex;
   gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  width: max-content;
   max-width: 100%;
   overflow-x: auto;
+  padding: var(--space-1) var(--space-2);
   scrollbar-width: none;
-  user-select: none;
   transition: box-shadow var(--motion-base) var(--ease-standard);
+  user-select: none;
+  width: max-content;
 }
 
 .toolbar::-webkit-scrollbar {
@@ -18,24 +18,24 @@
 }
 
 .toolbarActive {
-  composes: toolbar;
   box-shadow:
     var(--shadow-toolbar),
     inset 0 -2px 0 var(--accent);
+  composes: toolbar;
 }
 
 .separator {
-  width: 2px;
-  height: 22px;
-  border-radius: 1px;
   background: var(--separator-v);
-  margin: 0 2px;
+  border-radius: 1px;
   flex-shrink: 0;
+  height: 22px;
+  margin: 0 2px;
+  width: 2px;
 }
 
 .group {
-  display: flex;
   align-items: center;
+  display: flex;
   gap: var(--space-1);
 }
 

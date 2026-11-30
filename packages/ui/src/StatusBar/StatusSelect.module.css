@@ -5,27 +5,27 @@
    the status bar without being clipped by the viewport bottom. */
 
 .trigger {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  height: 28px;
-  padding: 0 var(--space-2);
-  border-radius: 9px;
+  appearance: none;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
   color: rgba(255, 255, 255, 0.9);
-  font-size: var(--type-small-size);
-  font-weight: var(--type-control-weight);
+  cursor: pointer;
+  display: inline-flex;
   font-family:
     system-ui,
     -apple-system,
     sans-serif;
-  cursor: pointer;
+  font-size: var(--type-small-size);
+  font-weight: var(--type-control-weight);
+  gap: var(--space-1);
+  height: 28px;
+  padding: 0 var(--space-2);
   transition:
     background var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
-  appearance: none;
 }
 
 .trigger:hover {
@@ -35,9 +35,9 @@
 }
 
 .trigger:focus {
-  outline: none;
   border-color: rgba(var(--accent-rgb, 95, 201, 173), 0.7);
   box-shadow: 0 0 0 3px rgba(var(--accent-rgb, 95, 201, 173), 0.25);
+  outline: none;
 }
 
 .label {
@@ -55,26 +55,26 @@
 }
 
 .popup {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  right: 0;
-  min-width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: var(--space-1);
-  border-radius: 10px;
+  animation: popupIn var(--motion-fast) var(--ease-enter);
+  -webkit-backdrop-filter: var(--glass-floating-filter);
+  backdrop-filter: var(--glass-floating-filter);
   /* Tier 3 refraction, but this is a deliberately theme-independent dark pill
      primitive, so it keeps its own fill instead of --glass-floating-bg. */
   background: rgba(28, 30, 42, 0.82);
-  backdrop-filter: var(--glass-floating-filter);
-  -webkit-backdrop-filter: var(--glass-floating-filter);
   border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  bottom: calc(100% + 6px);
   box-shadow:
     0 10px 24px rgba(0, 0, 0, 0.35),
     0 2px 6px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 100%;
+  padding: var(--space-1);
+  position: absolute;
+  right: 0;
   z-index: 1000;
-  animation: popupIn var(--motion-fast) var(--ease-enter);
 }
 
 @keyframes popupIn {
@@ -89,29 +89,29 @@
 }
 
 .wrap {
-  position: relative;
   display: inline-flex;
+  position: relative;
 }
 
 .option {
   appearance: none;
-  border: none;
   background: transparent;
+  border: none;
+  border-radius: var(--radius-md);
   color: rgba(255, 255, 255, 0.88);
-  font-size: var(--type-small-size);
-  font-weight: var(--type-control-weight);
+  cursor: pointer;
   font-family:
     system-ui,
     -apple-system,
     sans-serif;
-  text-align: left;
+  font-size: var(--type-small-size);
+  font-weight: var(--type-control-weight);
   padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  white-space: nowrap;
+  text-align: left;
   transition:
     background var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
+  white-space: nowrap;
 }
 
 .option:hover {

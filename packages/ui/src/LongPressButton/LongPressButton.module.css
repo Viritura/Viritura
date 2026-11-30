@@ -2,25 +2,25 @@
    All button chrome and Bravura rendering lives in `Button` now. */
 
 .trigger {
-  position: relative;
   /* Slight extra right padding to keep the caret affordance from
      overlapping the glyph. */
   padding-right: var(--space-3);
+  position: relative;
 }
 
 .caret {
-  position: absolute;
-  bottom: 2px;
-  right: 3px;
-  width: 0;
-  height: 0;
+  border-color: currentColor transparent transparent transparent;
   border-style: solid;
   border-width: 4px 3px 0 3px;
-  border-color: currentColor transparent transparent transparent;
+  bottom: 2px;
+  height: 0;
   opacity: 0.5;
   pointer-events: none;
+  position: absolute;
+  right: 3px;
   /* Fade in on hover / open to match the Button's own hover affordance. */
   transition: opacity var(--motion-fast) var(--ease-standard);
+  width: 0;
 }
 
 .trigger:hover .caret,
@@ -30,15 +30,15 @@
 }
 
 .popup {
+  border: 1px solid rgba(20, 20, 28, 0.08);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(20, 20, 28, 0.12);
+  composes: vi-glass-floating from global;
   display: flex;
   gap: var(--space-1);
   padding: var(--space-1);
-  border-radius: 10px;
-  border: 1px solid rgba(20, 20, 28, 0.08);
-  composes: vi-glass-floating from global;
-  box-shadow: 0 8px 24px rgba(20, 20, 28, 0.12);
-  z-index: 100;
   white-space: nowrap;
+  z-index: 100;
 }
 
 [data-theme="dark"] .popup,

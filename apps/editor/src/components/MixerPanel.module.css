@@ -17,25 +17,25 @@
 /* ── Panel root ────────────────────────────────────────────── */
 
 .panel {
+  background: transparent;
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  background: transparent;
 }
 
 /* Scrollbar styling is shared via the global .viritura-scroll class
    (see workspaceChrome.css) — apply both classes in JSX. */
 .groupList {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-y: overlay;
-  overflow-x: hidden;
-  padding: var(--space-2) var(--space-2) var(--space-3);
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-3);
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-y: overlay;
+  padding: var(--space-2) var(--space-2) var(--space-3);
 }
 
 /* ── Group section ────────────────────────────────────────── */
@@ -49,13 +49,13 @@
 }
 
 .groupHeader {
-  display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) auto;
   align-items: center;
+  color: var(--text);
+  display: grid;
   gap: var(--space-1);
+  grid-template-columns: 14px minmax(0, 1fr) auto;
   padding: 0 var(--space-1) 0 0;
   width: 100%;
-  color: var(--text);
 }
 
 .group[data-dimmed="true"] {
@@ -71,13 +71,13 @@
 }
 
 .groupName {
+  color: var(--text);
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-heading-weight);
   letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -111,15 +111,15 @@
    column actually fills the row (with a plain `1fr` it collapses to
    the fader's intrinsic content width). */
 .track {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 3px var(--space-1);
-  padding: var(--space-1);
   background: rgba(255, 255, 255, 0.38);
   border: 1px solid rgba(20, 20, 28, 0.07);
   border-radius: var(--radius-lg);
+  display: grid;
+  gap: 3px var(--space-1);
+  grid-template-columns: minmax(0, 1fr) auto;
   min-height: 24px;
+  padding: var(--space-1);
   transition:
     opacity var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard);
@@ -135,9 +135,9 @@
 }
 
 .trackName {
+  color: var(--text);
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-control-weight);
-  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -145,11 +145,11 @@
 
 /* Right-aligned numeric gutter — monospaced for stable column. */
 .readout {
+  color: var(--text-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--type-eyebrow-size);
-  color: var(--text-muted);
-  text-align: right;
   letter-spacing: -0.02em;
+  text-align: right;
   white-space: nowrap;
 }
 
@@ -161,23 +161,23 @@
 }
 
 .channelControls {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
+  display: grid;
   gap: var(--space-1);
+  grid-column: 1 / -1;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   min-width: 0;
   padding: 0 var(--space-1);
 }
 
 .chordDiagnostic {
-  grid-column: 1 / -1;
-  display: flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1);
   color: var(--text-muted);
+  display: flex;
   font-size: var(--type-eyebrow-size);
+  gap: var(--space-1);
+  grid-column: 1 / -1;
+  padding: var(--space-1);
 }
 
 .chordDiagnostic svg {
@@ -191,17 +191,17 @@
 }
 
 .channelFader .faderLabel {
-  position: relative;
-  padding-block: var(--space-1);
   font-size: var(--type-small-size);
+  padding-block: var(--space-1);
+  position: relative;
 }
 
 .channelFader .faderName {
-  display: -webkit-box;
   -webkit-box-orient: vertical;
+  display: -webkit-box;
   -webkit-line-clamp: 2;
-  white-space: normal;
   overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .channelFader .readout {
@@ -227,23 +227,23 @@
        drag handle. This is the same trick Apple/Spotify use for
        their horizontal volume sliders. */
 .faderBar {
-  position: relative;
-  width: 100%;
-  height: 24px;
-  border-radius: 8px;
-  overflow: hidden;
   background: rgba(20, 20, 28, 0.05);
   border: 1px solid rgba(20, 20, 28, 0.08);
+  border-radius: 8px;
   box-shadow: inset 0 1px 1px rgba(20, 20, 28, 0.08);
   cursor: ew-resize;
-  user-select: none;
+  height: 24px;
   outline: none;
-  --fill: 0%;
-  --accent-tint: rgba(var(--accent-rgb, 33, 94, 78), 0.22);
-  --thumb-color: rgba(var(--accent-rgb, 33, 94, 78), 0.65);
+  overflow: hidden;
+  position: relative;
   transition:
     border-color var(--motion-fast) var(--ease-standard),
     background var(--motion-fast) var(--ease-standard);
+  user-select: none;
+  width: 100%;
+  --fill: 0%;
+  --accent-tint: rgba(var(--accent-rgb, 33, 94, 78), 0.22);
+  --thumb-color: rgba(var(--accent-rgb, 33, 94, 78), 0.65);
 }
 .faderBar:hover {
   border-color: rgba(var(--accent-rgb, 33, 94, 78), 0.35);
@@ -271,35 +271,35 @@
    thumb cap inside its right edge without needing an extra element.
    At fill=0% the cap is naturally hidden (zero-width box clips it). */
 .faderFill {
+  background: var(--accent-tint);
+  bottom: 0;
+  box-shadow: inset -3px 0 0 0 var(--thumb-color);
+  left: 0;
+  pointer-events: none;
   position: absolute;
   top: 0;
-  left: 0;
-  bottom: 0;
-  width: var(--fill);
-  background: var(--accent-tint);
-  box-shadow: inset -3px 0 0 0 var(--thumb-color);
   /* 60ms width transition is intentional: VU-meter smoothing. Faster than
      --motion-fast (100ms) so audio peaks don't visibly lag. Leave literal. */
   transition: width 60ms linear;
-  pointer-events: none;
+  width: var(--fill);
 }
 
 .faderLabel {
-  position: absolute;
-  inset: 0;
-  display: flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: 0 var(--space-2);
+  color: var(--text);
+  display: flex;
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-control-weight);
-  pointer-events: none;
-  user-select: none;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  gap: var(--space-1);
+  inset: 0;
   justify-content: space-between;
+  overflow: hidden;
+  padding: 0 var(--space-2);
+  pointer-events: none;
+  position: absolute;
+  text-overflow: ellipsis;
+  user-select: none;
+  white-space: nowrap;
 }
 
 .faderName {
@@ -313,10 +313,10 @@
   height: 28px;
 }
 .masterLabel {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  display: inline-flex;
   font-weight: var(--type-heading-weight);
+  gap: var(--space-1);
 }
 
 /* ── Master FX sliders ────────────────────────────────────
@@ -334,12 +334,12 @@
 /* ── Master section (pinned footer) ────────────────────────── */
 
 .master {
-  flex-shrink: 0;
   border-top: 1px solid rgba(20, 20, 28, 0.08);
-  padding: var(--space-2) var(--space-2) var(--space-3);
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-3);
 }
 [data-theme="dark"] .master,
 [data-theme="midnight"] .master {
@@ -349,31 +349,31 @@
 /* Master track row — no special card surface (the masterFader
    variant carries its own deeper border). */
 .masterTrack {
-  padding: 0;
   background: transparent;
   border: none;
   border-radius: 0;
+  padding: 0;
 }
 
 /* ── Master FX block ──────────────────────────────────────── */
 
 .fxToggle {
-  display: flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-1);
-  border: none;
   background: transparent;
+  border: none;
+  border-radius: var(--radius-lg);
   color: var(--text-muted);
   cursor: pointer;
-  border-radius: var(--radius-lg);
+  display: flex;
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-heading-weight);
+  gap: var(--space-1);
   letter-spacing: 0.08em;
-  text-transform: uppercase;
-  width: 100%;
+  padding: var(--space-1) var(--space-1);
   text-align: left;
+  text-transform: uppercase;
   transition: background var(--motion-fast) var(--ease-standard);
+  width: 100%;
 }
 .fxToggle:hover {
   background: rgba(var(--accent-rgb, 33, 94, 78), 0.06);
@@ -394,35 +394,35 @@
 }
 
 .fxGroupHeader {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  color: var(--text);
+  display: inline-flex;
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-heading-weight);
-  color: var(--text);
+  gap: var(--space-1);
 }
 .fxGroupHeader svg {
   color: var(--text-muted);
 }
 
 .fxRow {
-  display: grid;
-  grid-template-columns: 44px 1fr 44px;
   align-items: center;
+  display: grid;
   gap: var(--space-2);
+  grid-template-columns: 44px 1fr 44px;
 }
 
 .fxLabel {
-  font-size: var(--type-eyebrow-size);
   color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
   text-align: right;
   white-space: nowrap;
 }
 
 /* Reverb preset row uses the shared Select — span it across slider + readout. */
 .fxRowSelect {
-  display: grid;
-  grid-template-columns: 44px 1fr;
   align-items: center;
+  display: grid;
   gap: var(--space-2);
+  grid-template-columns: 44px 1fr;
 }

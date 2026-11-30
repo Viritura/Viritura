@@ -8,23 +8,23 @@
    crisp regardless of the wallpaper behind it. */
 
 .bar {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
+  background: #1c1e2a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 14px;
-  font-size: var(--type-small-size);
+  box-shadow: var(--shadow-floating-bar);
+  color: rgba(255, 255, 255, 0.86);
+  display: inline-flex;
   font-family:
     system-ui,
     -apple-system,
     sans-serif;
-  color: rgba(255, 255, 255, 0.86);
-  background: #1c1e2a;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: var(--shadow-floating-bar);
+  font-size: var(--type-small-size);
+  gap: var(--space-2);
+  max-width: calc(100vw - 40px);
+  padding: var(--space-1) var(--space-2);
   user-select: none;
   width: max-content;
-  max-width: calc(100vw - 40px);
 
   /* Override theme tokens locally so children that read from the cascade
      (e.g. Button .link, hover color rules using `var(--text)`) pick up
@@ -36,31 +36,31 @@
 }
 
 .left {
-  display: flex;
   align-items: center;
-  gap: var(--space-2);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  min-width: 0;
+  display: flex;
   flex-shrink: 1;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .center {
-  display: flex;
   align-items: center;
-  justify-content: center;
+  display: flex;
+  flex-shrink: 1;
   gap: var(--space-2);
+  justify-content: center;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
-  min-width: 0;
-  flex-shrink: 1;
 }
 
 .right {
-  display: flex;
   align-items: center;
-  justify-content: flex-end;
+  display: flex;
   gap: var(--space-2);
+  justify-content: flex-end;
   white-space: nowrap;
 }

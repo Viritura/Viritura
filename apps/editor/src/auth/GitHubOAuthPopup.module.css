@@ -1,10 +1,10 @@
 .root {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: var(--space-5);
   background: var(--surface-base);
   color: var(--text);
+  display: grid;
+  min-height: 100vh;
+  padding: var(--space-5);
+  place-items: center;
 }
 
 .status {
@@ -13,11 +13,11 @@
 }
 
 .status h1 {
-  margin: 0 0 var(--space-3);
   font-size: var(--type-title-size);
+  margin: 0 0 var(--space-3);
 }
 
 .status p {
-  margin: 0;
   color: var(--text-muted);
+  margin: 0;
 }
