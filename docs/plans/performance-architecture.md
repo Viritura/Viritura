@@ -210,6 +210,37 @@ about 450 ms; outliers of 2 to 3 s are edits that change vertical spacing and
 re-render every chunk. Production browser, full score: worker time per pitch
 edit about 2.7 to 4.1 s down to about 400 ms. Part view: about 80 ms.
 
+#### Recompute-versus-change audit (YOASOBI horizon)
+
+`PROBE_AUDIT=1` rebuilds each full frame exactly as `PatchReconstructor` does
+(reuse offsets are relative to a segment's last Fresh position) and classifies
+about 91,700 commands per edit against the previous frame. `PROBE_ORACLE=1`
+also compares every warm frame with a fresh-cache layout of the same score.
+Matching is by command shape, so repeated identical glyphs or staff lines can
+pair with a neighbour; treat small odd offsets as matching noise.
+
+Over 20 one-note edits:
+
+- 15 edits were local: 1 to 3 Fresh systems, about 1,500 to 7,800 commands
+  re-emitted, and only the edited notes changed.
+- 1 edit (m112) widened its measure by 5 px: 1 Fresh system, and the 24 later
+  systems reused with a horizontal offset. About 50,000 commands moved
+  sideways at no engraving cost. (`reused shifted x` counts systems whose
+  offset from their last Fresh render is nonzero, so it stays nonzero on later
+  edits that move nothing.)
+- 4 edits changed vertical staff spacing (about 1.1 to 2.6 s across runs): all
+  44 systems re-emitted, yet only about 600 commands changed; 68 to 97% moved
+  only vertically and the rest were unchanged.
+
+Known bug found by the oracle: after the m112 Oboe edit, four beamed
+sixteenth rests in Tuba measures 45, 47, 49, and 51 sit 7.5 px higher in the
+warm frame than in a fresh layout. Fresh layouts are deterministic. The
+divergence persists through later scoped edits and disappears only when a
+spacing change re-emits every system. Disabling whole-system reuse, scoped
+resolve, or scoped precompute does not remove it; dropping the dirty region
+(`PROBE_UNSCOPED=1`) does. Some input to rest placement inside beams reaches
+beyond the edited part and measure, so the dirty region misses it.
+
 ### MNX v46 authored-system regression verification
 
 The current Beethoven fixture has 26 measures and 23 parts. Its authored
