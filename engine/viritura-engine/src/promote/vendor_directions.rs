@@ -345,6 +345,7 @@ fn promote_chord_symbol(r: raw_viritura::ChordSymbol) -> Result<ModelChordSymbol
         extension: r.extension.and_then(|e| u32::try_from(*e).ok()),
         text_override: r.text_override,
         fretboards,
+        hide: r.hide,
     })
 }
 

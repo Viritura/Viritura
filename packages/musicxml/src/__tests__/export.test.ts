@@ -102,6 +102,17 @@ describe("MusicXML export", () => {
     expect(texts(convertScoreToMusicXml(source, { scoreIndex: 1 }).xml, "frame-strings")).toEqual(["6"]);
   });
 
+  it("round-trips hidden chord symbols as print-object=no", () => {
+    const source = score();
+    source.global.measures[0]!.chordSymbols = [
+      { position: { fraction: [0, 1] }, root: { step: "D" }, quality: "major" },
+      { position: { fraction: [1, 2] }, root: { step: "D" }, quality: "major", hide: true },
+    ];
+    const xml = convertScoreToMusicXml(source).xml;
+    const imported = parseMnx(convertMusicXmlToMnx(xml, { includeVendorExtensions: true }));
+    expect(imported.global.measures[0]!.chordSymbols).toEqual(source.global.measures[0]!.chordSymbols);
+  });
+
   it.each([
     ["circled", "circled"],
     ["slashed", "slashed"],

@@ -78,6 +78,7 @@ export function harmonyElement(
   const projected = interval ? transposeChordSymbol(original, interval) : original;
   const frame = exportableFretboard(original, partId, diagnostics);
   const resolution = resolveChordSymbol(projected);
+  const attributes = { "print-object": original.hide ? "no" : undefined };
   if (resolution.status === "unsupported") {
     if (frame)
       diagnostics.warn(
@@ -95,11 +96,16 @@ export function harmonyElement(
     ]);
   }
   if (resolution.status === "silent") {
-    return node(context, "harmony", [
-      node(context, "root", [node(context, "root-step", "C")]),
-      node(context, "kind", "none", { text: "N.C." }),
-      frame ? fretboardElement(context, frame) : undefined,
-    ]);
+    return node(
+      context,
+      "harmony",
+      [
+        node(context, "root", [node(context, "root-step", "C")]),
+        node(context, "kind", "none", { text: "N.C." }),
+        frame ? fretboardElement(context, frame) : undefined,
+      ],
+      attributes,
+    );
   }
   const chord = projected.root ? projected : parseChordSymbolText(projected.rawText!, projected.position);
   if (!chord.root) throw new Error("Resolved harmony has no root.");
@@ -109,19 +115,24 @@ export function harmonyElement(
   const seventhKind = extension !== undefined && extension >= 7 ? KINDS.get(`${quality}:7`) : undefined;
   const kind = KINDS.get(`${quality}:${extension}`) ?? seventhKind ?? KINDS.get(BASE_QUALITY[quality] ?? quality);
   if (!kind) throw new Error(`No MusicXML chord kind for ${quality}.`);
-  return node(context, "harmony", [
-    node(context, "root", [
-      node(context, "root-step", chord.root.step),
-      chord.root.alter ? node(context, "root-alter", chord.root.alter) : undefined,
-    ]),
-    node(context, "kind", kind, { text: chord.kindText }),
-    chord.bass
-      ? node(context, "bass", [
-          node(context, "bass-step", chord.bass.step),
-          chord.bass.alter ? node(context, "bass-alter", chord.bass.alter) : undefined,
-        ])
-      : undefined,
-    ...chordDegrees(context, chord, kind),
-    frame ? fretboardElement(context, frame) : undefined,
-  ]);
+  return node(
+    context,
+    "harmony",
+    [
+      node(context, "root", [
+        node(context, "root-step", chord.root.step),
+        chord.root.alter ? node(context, "root-alter", chord.root.alter) : undefined,
+      ]),
+      node(context, "kind", kind, { text: chord.kindText }),
+      chord.bass
+        ? node(context, "bass", [
+            node(context, "bass-step", chord.bass.step),
+            chord.bass.alter ? node(context, "bass-alter", chord.bass.alter) : undefined,
+          ])
+        : undefined,
+      ...chordDegrees(context, chord, kind),
+      frame ? fretboardElement(context, frame) : undefined,
+    ],
+    attributes,
+  );
 }
