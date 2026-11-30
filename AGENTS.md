@@ -64,6 +64,7 @@ docs/                       # Architecture documents
 - **Complete core polyglot build:** `pnpm build:all`
 - **Test:** `pnpm test`
 - **Lint:** `pnpm lint`
+- **CSS lint:** `pnpm lint:css` (`--fix` sorts properties; see `docs/setup/css-lint.md`)
 - **Rust build:** `pnpm build:rust`
 - **Rust test:** `pnpm test:rust` (process-locked to prevent concurrent full suites)
 - **WASM build:** `pnpm build:wasm` (`pnpm wasm:build` is preserved)

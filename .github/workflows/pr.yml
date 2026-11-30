@@ -138,6 +138,39 @@ jobs:
       - name: Test cross-platform orchestration
         run: node --experimental-strip-types --test infra/dev/worktree/*.test.ts
 
+  lint:
+    name: Format and lint (Prettier, Stylelint, ESLint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - id: install
+        name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prettier
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm format:check
+
+      - name: Stylelint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          pnpm lint:css
+          pnpm lint:css:test
+
+      - name: ESLint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm lint:eslint
+
   pnpm:
     name: pnpm build and test
     needs: changes
@@ -393,6 +426,7 @@ jobs:
     if: always()
     needs:
       - changes
+      - lint
       - pnpm
       - engine
       - dotnet
