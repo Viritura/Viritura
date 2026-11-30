@@ -1,5 +1,5 @@
 /* LeftPanel – tabbed sidebar.
- * The parent (.workspace-panel in App.tsx) already supplies the glass
+ * The parent Panel already supplies the glass
  * card (border, background, blur, shadow). Stacking another glass layer
  * here double-opaques the surface and the mesh gradient stops showing
  * through. So .container is now a pure layout shell.

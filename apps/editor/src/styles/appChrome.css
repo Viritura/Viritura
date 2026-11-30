@@ -1,0 +1,101 @@
+/* ═══════════════════════════════════════════════════════════════
+   App chrome — editor-wide globals outside the workspace dock.
+
+   The workspace mesh, grain, and glass panels live in @viritura/ui
+   (WorkspaceShell, Panel, and the vi-glass-panel material in tokens.css).
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Global: ScoreCanvas reads --canvas-bg from the document root, so the
+   workspace mesh shows through the canvas in every mode. */
+:root {
+  --canvas-bg: transparent;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   App chrome — top menu bar + left activity bar.
+
+   Shares the layered shadow recipe of the `vi-glass-panel` material
+   so chrome and floating panels read as one consistent elevation
+   tier. The L's inner corner is notched with a concave 22px
+   quarter-disc so the workspace panel's matching 22px convex corner
+   nestles into it.
+
+   The 48px offset in `.app-chrome--top`'s mask MUST stay in sync
+   with the activity-bar width in ActivityBar.module.css (`.bar { width: 48px }`).
+   ═══════════════════════════════════════════════════════════════ */
+
+.app-chrome {
+  /* Solid opaque chrome.
+     We previously used `backdrop-filter: blur(40px) saturate(180%)` here
+     to match the panel glass recipe, but git-bisected commit
+     f162d097 (May 2026) confirmed that adjacent backdrop-filter surfaces
+     (chrome + panel + per-button glass) trigger a Chromium-on-Windows
+     tile-compositor bug: hovering an IconButton inside the chrome runs a
+     paint transition that corrupts the panel's backdrop-filter tile,
+     leaving a faint stale vertical stripe of un-refracted mesh on the
+     panel's left edge. No layer-promotion hint (`isolation: isolate`,
+     `will-change`, `transform: translateZ(0)`) fully eliminated the
+     stripe. The robust fix is to drop the chrome's backdrop-filter
+     entirely — the chrome doesn't need to refract the mesh underneath,
+     it just needs to be a clean opaque surface separating chrome from
+     workspace. The pale `#eef0f3` (light) / `#25252e` (dark) tones
+     match the fillet `::after` pseudo so the L-corner reads as one
+     continuous surface. */
+  background: #eef0f3;
+  box-shadow:
+    0 1px 1px rgba(20, 20, 28, 0.04),
+    0 8px 24px rgba(20, 20, 28, 0.08),
+    0 24px 64px rgba(20, 20, 28, 0.1);
+  position: relative;
+  z-index: 100;
+}
+
+[data-theme="dark"] .app-chrome,
+[data-theme="midnight"] .app-chrome {
+  background: #25252e;
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.4),
+    0 8px 24px rgba(0, 0, 0, 0.35),
+    0 24px 64px rgba(0, 0, 0, 0.4);
+}
+
+/* Concave fillet at the L's inner corner.
+   The chrome bulges 22px into the workspace at the corner via a
+   pseudo-element on the activity bar. The pseudo is 22×22, anchored
+   at viewport (activityWidth, headerHeight), with the WORKSPACE-FACING
+   corner (bottom-right) carved into a quarter-circle by a radial-gradient
+   mask. Result: the chrome's inner-L edge follows a smooth concave arc
+   that mirrors the workspace panel's convex 22px corner.
+
+   No mask is applied to the chrome itself — masking the chrome carved
+   a CONVEX bulge into workspace (wrong direction). Adding chrome via
+   a pseudo carves a CONCAVE fillet (correct). */
+.app-chrome--side {
+  /* Make the bulge pseudo positionable relative to this element. */
+  overflow: visible;
+}
+
+.app-chrome--side::after {
+  /* `backdrop-filter` is dropped on this pseudo because combining mask
+     with backdrop-filter (and being nested inside a backdrop-filter
+     element) leaves the pseudo showing raw mesh while the chrome
+     around it shows blurred+saturated mesh — visible color mismatch.
+     Instead we use a flat opaque tint tuned to the chrome's apparent
+     color over the Editorial Cool mesh. */
+  background: #eef0f3;
+  content: "";
+  height: 22px;
+  left: 100%;
+  /* Carve a quarter-disc out of the bottom-right (workspace-facing)
+     corner — leaves a concave arc on the workspace side. */
+  mask: radial-gradient(circle 22px at 100% 100%, transparent 21.5px, #000 22.5px);
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  width: 22px;
+}
+
+[data-theme="dark"] .app-chrome--side::after,
+[data-theme="midnight"] .app-chrome--side::after {
+  background: #25252e;
+}

@@ -6,7 +6,7 @@
    ═══════════════════════════════════════════ */
 @import "@viritura/ui/tokens.css";
 @import "@viritura/ui/reset.css";
-@import "./styles/workspaceChrome.css";
+@import "./styles/appChrome.css";
 
 /* ── Editor-specific overrides ── */
 

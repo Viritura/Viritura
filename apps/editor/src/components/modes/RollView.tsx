@@ -30,47 +30,11 @@ import {
   usePianoRollViewport,
 } from "@viritura/piano-roll";
 import type { Score } from "@viritura/core";
+import { WorkspaceShell } from "@viritura/ui";
 import { ToolbarPortal } from "../AppShell";
 import { partFamilyColor } from "../../score/familyColors";
 import { getMixerMutedParts, useMixer } from "../../store/mixerStore";
-
-const ROOT_STYLE: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  display: "flex",
-  flexDirection: "column",
-  overflow: "hidden",
-  position: "relative",
-};
-
-const PANEL_STYLE: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  margin: 14,
-  display: "flex",
-  flexDirection: "column",
-};
-
-const PANEL_BODY_STYLE: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  display: "flex",
-  flexDirection: "column",
-  overflow: "hidden",
-  position: "relative",
-};
-
-const HEADER_ACTIONS_STYLE: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 8,
-  fontVariantNumeric: "tabular-nums",
-  color: "var(--text-muted)",
-  textTransform: "none",
-  letterSpacing: 0,
-  fontWeight: "var(--type-control-weight)",
-  fontSize: "var(--type-eyebrow-size)",
-};
+import styles from "./RollView.module.css";
 
 const EMPTY_OVERLAY_STYLE: CSSProperties = {
   position: "absolute",
@@ -160,18 +124,16 @@ function RollViewInner({ score }: { score: Score | null }) {
   const viewport = usePianoRollViewport();
 
   return (
-    <div className="workspace-bg" style={ROOT_STYLE}>
+    <WorkspaceShell>
       <ToolbarPortal>
         <TransportBar />
       </ToolbarPortal>
-      <div className="workspace-panel workspace-panel--canvas" style={PANEL_STYLE}>
-        <div className="workspace-panel__header">
-          <span className="workspace-panel__header-label">Piano Roll</span>
-          <span className="workspace-panel__header-actions" style={HEADER_ACTIONS_STYLE}>
-            {`${viewport.secondsAhead.toFixed(1)}s look-ahead`}
-          </span>
+      <div className={styles.card}>
+        <div className={styles.header}>
+          <span className={styles.headerLabel}>Piano Roll</span>
+          <span className={styles.lookAhead}>{`${viewport.secondsAhead.toFixed(1)}s look-ahead`}</span>
         </div>
-        <div style={PANEL_BODY_STYLE}>
+        <div className={styles.body}>
           <PianoRollCanvas notes={notes} playheadSeconds={playheadSeconds} partColors={partColors} />
           <RollKeyboard activeNotes={activeNotes} highlightColor={highlightColor} />
           {allNotes.length === 0 && (
@@ -180,7 +142,7 @@ function RollViewInner({ score }: { score: Score | null }) {
           {import.meta.env.DEV && <FpsCounter />}
         </div>
       </div>
-    </div>
+    </WorkspaceShell>
   );
 }
 

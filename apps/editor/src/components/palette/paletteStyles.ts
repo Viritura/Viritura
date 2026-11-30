@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 // ── Panel-level styles ──
-// Palette lives inside a .workspace-panel glass card. Anything we set
+// Palette lives inside a Panel glass card. Anything we set
 // here should layer on top of that glass without re-introducing the old
 // opaque neumorphic surface (which would defeat the backdrop blur and
 // make the panel look heavy + dated next to PublishView's chrome).
