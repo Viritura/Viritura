@@ -285,6 +285,7 @@ pub(crate) fn resolve_measures_for_staff(
                 measure_repeat_covered: rm.measure_repeat_covered,
                 next_has_repeat_start: rm.next_has_repeat_start,
                 next_has_key_change_repeat: rm.next_has_key_change_repeat,
+                ends_score: rm.ends_score,
                 prev_barline_type: rm.prev_barline_type,
                 prev_has_repeat_end: rm.prev_has_repeat_end,
                 active_time: rm.active_time,

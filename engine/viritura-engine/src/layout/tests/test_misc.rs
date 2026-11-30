@@ -966,7 +966,7 @@ fn test_first_measure_not_affected_by_post_barline_padding() {
 fn test_measure_tail_adds_half_sp_after_final_rhythmic_spring() {
     let json = r#"{
         "mnx": {"version": 1},
-        "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+        "global": {"measures": [{"time": {"count": 4, "unit": 4}, "barline": {"type": "regular"}}]},
         "parts": [{"measures": [{
             "clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
             "sequences": [{"content": [

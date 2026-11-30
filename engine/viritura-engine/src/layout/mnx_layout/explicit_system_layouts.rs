@@ -624,6 +624,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 }),
                 next_has_repeat_start: barlines.next_has_repeat_start,
                 next_has_key_change_repeat: barlines.next_has_key_change_repeat,
+                ends_score: barlines.ends_score,
                 prev_barline_type: barlines.prev_barline_type,
                 prev_has_repeat_end: barlines.prev_has_repeat_end,
                 active_time: active_time.clone(),
