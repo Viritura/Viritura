@@ -300,6 +300,23 @@ Paints the score to a Canvas 2D context. Manages the visual viewport and canvas 
    i. Collaboration cursors
 3. Blit off-screen pages from cache
 
+**Editor canvas interaction contracts:**
+
+- Ghost-rail hover and click share `findGhostRailHitFull`: inclusive half-boxes
+  of 16 layout pixels for a single hidden staff and 26 for a multi-staff rail.
+  Staff-eye clicks retain priority when controls overlap.
+- Page and spread selection overlays use the explicit source voice index, not
+  the first selected element's rendered voice. Measure selection takes priority
+  over element selection. Tile painting also passes the display-list version
+  so incremental edits invalidate selection ink.
+- Spread drag previews use the same page clip and engine-to-page translation
+  as notation and selection overlays. Page placement geometry is shared with
+  pointer coordinate conversion.
+- Viewport hooks share point-anchored zoom and two-touch geometry. The single
+  viewport retains safe-area clamps, horizontal trackpad scrolling, drag locks,
+  and user-interaction callbacks; synchronized viewports retain shared dimensions
+  and their existing gesture policy.
+
 #### 4. Audio Engine (`@viritura/audio`)
 
 Runs in an **AudioWorklet** for low-latency, glitch-free audio. Controlled from the main thread.

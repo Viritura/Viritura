@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from "react";
-import { clampScroll, zoomAtPoint, type ViewportState } from "../viewport";
+import { clampScroll, type ViewportState } from "../viewport";
 import { getLifeSizeZoom } from "../zoomScale";
 import { useSyncedReclamp, useSyncedWheel, useSyncedPinch, useSyncedMouseDrag } from "./useSyncedViewportEffects";
+import { zoomViewportAt } from "./viewportGestures";
 
 interface UseSyncedViewportOptions {
   leftContentWidth: number;
@@ -89,12 +90,12 @@ export function useSyncedViewport({
     (newZoom: number) => {
       const { clientWidth, clientHeight } = getContainerSize();
       setViewport((prev) => {
-        const next = zoomAtPoint(prev, clientWidth / 2, clientHeight / 2, newZoom);
-        return {
-          scrollX: clampScroll(next.scrollX, contentWidth, clientWidth, next.zoom),
-          scrollY: clampScroll(next.scrollY, contentHeight, clientHeight, next.zoom),
-          zoom: next.zoom,
-        };
+        return zoomViewportAt(prev, clientWidth / 2, clientHeight / 2, newZoom, {
+          contentWidth,
+          contentHeight,
+          clientWidth,
+          clientHeight,
+        });
       });
     },
     [contentWidth, contentHeight, getContainerSize],

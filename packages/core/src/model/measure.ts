@@ -450,6 +450,8 @@ export interface ChordSymbol {
   textOverride?: string;
   /** Authored physical voicings, one per instrument; not used for chord playback. */
   fretboards?: Fretboard[];
+  /** Kept in the score (for example to drive playback) but not engraved. MusicXML print-object="no". */
+  hide?: boolean;
 }
 
 // ═══════════════════════════════════════════

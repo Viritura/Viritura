@@ -20,11 +20,12 @@ Treat each entry as a question, not a failure.
 
 ## Local commands
 
-| Command                     | Purpose                                                                    |
-| --------------------------- | -------------------------------------------------------------------------- |
-| `pnpm lint:duplicates:new`  | Clones your branch adds relative to `origin/main` (run `git fetch` first). |
-| `pnpm lint:duplicates`      | Every clone in the tree, with an HTML report in `test-results/jscpd/`.     |
-| `pnpm lint:duplicates:test` | Tests for the PR comment formatter.                                        |
+| Command                               | Purpose                                                                                                                                                                                                       |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint:duplicates:new [base-ref]` | Same selection as the PR comment: new clones that touch a file changed since the merge base with `base-ref` (default `origin/main`; run `git fetch` first). Uncommitted and untracked files count as changed. |
+| `pnpm lint:duplicates`                | Every clone in the tree, with an HTML report in `test-results/jscpd/`.                                                                                                                                        |
+| `pnpm lint:duplicates:css`            | The Duplicate CSS comment for your branch against `origin/main` (pass `--base <ref>` to change). Uncommitted and untracked files count as changed.                                                            |
+| `pnpm lint:duplicates:test`           | Tests for both PR comment formatters.                                                                                                                                                                         |
 
 ## Configuration
 
@@ -42,3 +43,17 @@ The reporter also suppresses matches where both copied blocks consist only of im
 - jscpd matches exact token sequences. Renamed or restructured copies are not reported. For periodic cleanup reviews, also run jscpd with `--similarity` or Fallow with `--near`.
 - Source that does not parse, such as a pasted fragment with unbalanced braces, may produce no matches.
 - Files below the 50-token minimum are skipped. Run `jscpd . --min-tokens 1 --min-lines 1` to confirm the scan sees every tracked source.
+
+## CSS
+
+jscpd does not scan CSS: it compares token order, so it misses rules whose declarations are reordered and matches text that runs across rule boundaries. The [Duplicate CSS workflow](../../.github/workflows/duplicate-css.yml) runs on PRs that change stylesheets and keeps its own sticky comment, with the same fork and update behavior as above.
+
+[`scripts/report-css-duplicates.ts`](../../scripts/report-css-duplicates.ts) runs [Fallow](https://github.com/fallow-rs/fallow)'s `css-duplicate-block` analysis on CSS-only exports of the merge base and the working tree. Fallow groups rules with the same declaration set in any order. The reporter reads each rule with PostCSS to add its selector and enclosing at-rules, then lists a rule only when:
+
+- its group has at least 5 declarations;
+- it is in a file the PR changed;
+- the same path, selector, and context were not already in that group at the merge base. Moving lines or editing other rules in the file does not make an existing duplicate new, but renaming a duplicated selector does.
+
+Notes flag members in different `@media`, `@supports`, `@container`, or `@layer` contexts, where `composes` cannot share the block, and members whose repeated fallback properties appear in a different order, which can render differently.
+
+When acting on a CSS entry, prefer the existing `@viritura/ui` component or `composes` of the existing class. Copies in separately deployed apps such as the website, or under a different context, are often right to keep. Stylelint sorts declarations alphabetically (see [CSS lint](css-lint.md)), which keeps copied blocks easy to compare in review.

@@ -1,11 +1,11 @@
 .panel {
-  width: 100%;
   padding: var(--space-1) 0 var(--space-5);
+  width: 100%;
 }
 
 .status {
-  margin: 0;
-  padding: var(--space-3) 0;
   color: var(--text-muted);
   font-size: var(--type-small-size);
+  margin: 0;
+  padding: var(--space-3) 0;
 }

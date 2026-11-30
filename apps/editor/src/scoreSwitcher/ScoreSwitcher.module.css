@@ -1,8 +1,8 @@
 /* ScoreSwitcher — visible workspace context, not an ordinary toolbar action. */
 
 .root {
-  position: relative;
   flex-shrink: 0;
+  position: relative;
 }
 
 .trigger {
@@ -17,11 +17,11 @@
 }
 
 .popover {
-  min-width: 240px;
-  max-width: 320px;
-  composes: vi-glass-floating from global;
   border-radius: var(--radius-lg);
   box-shadow: var(--elevation-2);
+  composes: vi-glass-floating from global;
+  max-width: 320px;
+  min-width: 240px;
   padding: 6px;
   z-index: 60;
 }
@@ -36,49 +36,49 @@
 }
 
 .group + .group {
+  border-top: 1px solid var(--border, rgba(20, 20, 28, 0.08));
   margin-top: 6px;
   padding-top: 6px;
-  border-top: 1px solid var(--border, rgba(20, 20, 28, 0.08));
 }
 
 .groupLabel {
-  padding: 4px 8px 2px;
+  color: var(--text-muted);
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-heading-weight);
-  color: var(--text-muted);
-  text-transform: uppercase;
   letter-spacing: 0.05em;
+  padding: 4px 8px 2px;
+  text-transform: uppercase;
 }
 
 .check {
-  flex-shrink: 0;
   color: var(--accent);
+  flex-shrink: 0;
 }
 
 .empty {
-  padding: 10px 8px;
-  font-size: var(--type-small-size);
   color: var(--text-muted);
+  font-size: var(--type-small-size);
   font-style: italic;
+  padding: 10px 8px;
   text-align: center;
 }
 
 .coachmark {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  z-index: 59;
-  display: grid;
-  gap: 4px;
-  width: 250px;
-  padding: 10px 12px;
+  background: var(--surface-raised);
   border: 1px solid rgba(var(--accent-rgb, 33, 94, 78), 0.25);
   border-radius: var(--radius-lg);
-  background: var(--surface-raised);
   box-shadow: var(--elevation-2);
   color: var(--text);
+  display: grid;
   font-size: var(--type-small-size);
+  gap: 4px;
+  left: 0;
   line-height: 1.35;
+  padding: 10px 12px;
+  position: absolute;
+  top: calc(100% + 8px);
+  width: 250px;
+  z-index: 59;
 }
 
 .coachmark span {
@@ -86,15 +86,15 @@
 }
 
 .coachmarkDismiss {
-  justify-self: end;
-  padding: 3px 7px;
+  background: transparent;
   border: none;
   border-radius: var(--radius-sm);
-  background: transparent;
   color: rgb(var(--accent-rgb, 33, 94, 78));
+  cursor: pointer;
   font: inherit;
   font-weight: var(--type-control-weight);
-  cursor: pointer;
+  justify-self: end;
+  padding: 3px 7px;
 }
 
 .coachmarkDismiss:hover {
@@ -102,8 +102,8 @@
 }
 
 .coachmarkDismiss:focus-visible {
-  outline: none;
   box-shadow: var(--focus-ring);
+  outline: none;
 }
 
 .rowName {
@@ -115,7 +115,7 @@
 }
 
 .rowDetail {
+  color: var(--text-muted);
   display: block;
   font-size: var(--type-small-size);
-  color: var(--text-muted);
 }

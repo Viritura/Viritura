@@ -16,15 +16,11 @@ pub(super) fn pagination_turn_rank(
 ) -> (usize, usize) {
     let mut bad_turns = 0;
     let mut non_comfortable_turns = 0;
-    let mut physical_page = usize::from(plan.title_page);
-    for page in 0..plan.page_starts.len().saturating_sub(1) {
-        let next_start = plan.page_starts[page + 1];
-        let has_blank = plan.blank_pages_before.contains(&next_start);
-        if has_blank || is_physical_turn(physical_page % 2, plan.first_page_recto) {
-            let visible_end = plan.systems[..next_start]
-                .iter()
-                .map(Vec::len)
-                .sum::<usize>();
+    for boundary in plan.page_boundaries() {
+        if boundary.blank_before
+            || is_physical_turn(boundary.physical_page % 2, plan.first_page_recto)
+        {
+            let visible_end = plan.visible_end(boundary.next_start);
             let window =
                 boundary_after_visible_position(visible_indices, total_measures, visible_end)
                     .and_then(|boundary| window_at_boundary(windows, Some(boundary)));
@@ -32,7 +28,6 @@ pub(super) fn pagination_turn_rank(
             bad_turns += bad;
             non_comfortable_turns += non_comfortable;
         }
-        physical_page += 1 + usize::from(has_blank);
     }
     (bad_turns, non_comfortable_turns)
 }
@@ -68,14 +63,10 @@ pub(super) fn title_page_lacks_strong_turn(
         return false;
     }
 
-    let mut physical_page = 1;
-    for page in 0..plan.page_starts.len().saturating_sub(1) {
-        let next_start = plan.page_starts[page + 1];
-        if is_physical_turn(physical_page % 2, plan.first_page_recto) {
-            let visible_end = plan.systems[..next_start]
-                .iter()
-                .map(Vec::len)
-                .sum::<usize>();
+    for boundary in plan.page_boundaries() {
+        let next_start = boundary.next_start;
+        if is_physical_turn(boundary.physical_page % 2, plan.first_page_recto) {
+            let visible_end = plan.visible_end(next_start);
             let system_start = visible_end.saturating_sub(plan.systems[next_start - 1].len());
             let outgoing_system_has_strong_rest = visible_end < visible_indices.len()
                 && visible_indices[system_start..=visible_end]
@@ -85,7 +76,6 @@ pub(super) fn title_page_lacks_strong_turn(
                 return false;
             }
         }
-        physical_page += 1 + usize::from(plan.blank_pages_before.contains(&next_start));
     }
     true
 }
@@ -107,12 +97,7 @@ pub(super) fn pagination_sparse_page_count(
                 .get(page + 1)
                 .copied()
                 .unwrap_or(system_heights.len());
-            let capacity = geometry.usable_height
-                - if start == 0 && !plan.title_page {
-                    geometry.title_height
-                } else {
-                    0.0
-                };
+            let capacity = page_capacity(start, plan.title_page, geometry);
             page_content_height(
                 system_heights,
                 system_gaps,

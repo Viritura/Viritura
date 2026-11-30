@@ -1,17 +1,17 @@
 .panel {
   display: flex;
   flex-direction: column;
-  min-height: 0;
   height: 100%;
+  min-height: 0;
 }
 
 /* Sections run flush to the panel edge, matching the Write palette. */
 .body {
   display: flex;
   flex-direction: column;
-  padding-bottom: var(--space-5);
-  overflow-y: auto;
   min-height: 0;
+  overflow-y: auto;
+  padding-bottom: var(--space-5);
 }
 
 .layoutHeader {
@@ -22,8 +22,8 @@
 }
 
 .row {
-  display: flex;
   align-items: flex-end;
+  display: flex;
   gap: var(--space-2);
 }
 
@@ -38,12 +38,12 @@
 }
 
 .summary {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
   color: var(--text-muted);
+  display: flex;
   font-size: var(--type-small-size);
+  gap: var(--space-2);
+  justify-content: space-between;
 }
 
 .summaryActions {
@@ -52,10 +52,10 @@
 }
 
 .hint {
-  margin: 0;
   color: var(--text-muted);
   font-size: var(--type-small-size);
   line-height: 1.5;
+  margin: 0;
 }
 
 .sectionActions {
@@ -65,8 +65,8 @@
 }
 
 .field {
-  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--border);
+  padding: var(--space-2) 0;
 }
 
 .field:first-child {
@@ -74,8 +74,8 @@
 }
 
 .fieldHead {
-  display: flex;
   align-items: center;
+  display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-bottom: var(--space-1);
@@ -93,34 +93,34 @@
 }
 
 .trail {
-  display: flex;
   align-items: center;
+  display: flex;
   flex-wrap: wrap;
+  font-size: var(--type-eyebrow-size);
   gap: 2px;
+  list-style: none;
   margin: 0;
   padding: 0;
-  list-style: none;
-  font-size: var(--type-eyebrow-size);
 }
 
 .trail li {
-  display: flex;
   align-items: center;
+  display: flex;
 }
 
 .trail li + li::before {
-  content: "›";
   color: var(--text-muted);
-  opacity: 0.6;
+  content: "›";
   margin-right: 2px;
+  opacity: 0.6;
 }
 
 .trail .step {
+  font-size: inherit;
   height: auto;
+  line-height: 1.4;
   min-height: 0;
   padding: 1px 4px;
-  font-size: inherit;
-  line-height: 1.4;
   text-decoration: none;
 }
 
@@ -134,8 +134,8 @@
 }
 
 .trail .stepCurrent {
-  opacity: 1;
   cursor: default;
+  opacity: 1;
   outline: 1px solid var(--border);
 }
 
@@ -160,8 +160,8 @@
 }
 
 .controlPair {
-  display: flex;
   align-items: center;
+  display: flex;
   gap: var(--space-2);
 }
 
@@ -173,36 +173,36 @@
 
 .presetGrid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
   gap: var(--space-3);
+  grid-template-columns: repeat(2, 1fr);
   margin-block: var(--space-3);
 }
 
 .preset {
+  align-items: flex-start;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  padding: var(--space-3);
-  white-space: normal;
   height: auto;
   min-height: 0;
+  padding: var(--space-3);
+  text-align: left;
+  white-space: normal;
 }
 
 .preset span {
-  margin-top: var(--space-2);
   font-size: var(--type-small-size);
   font-weight: normal;
   line-height: 1.5;
+  margin-top: var(--space-2);
 }
 
 .warning {
-  margin: 0;
-  padding: var(--space-3);
-  font-size: var(--type-small-size);
-  line-height: 1.5;
   background: rgba(var(--accent-rgb), 0.08);
   border-left: 3px solid var(--accent);
+  font-size: var(--type-small-size);
+  line-height: 1.5;
+  margin: 0;
+  padding: var(--space-3);
 }
 
 .checkList {
@@ -217,10 +217,10 @@
 }
 
 .overrideRow {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
+  display: flex;
   gap: var(--space-3);
+  justify-content: space-between;
   margin-top: var(--space-2);
 }
 
@@ -229,9 +229,9 @@
 }
 
 .overrideRow p {
-  margin: 4px 0;
   color: var(--text-muted);
   font-size: var(--type-small-size);
+  margin: 4px 0;
 }
 
 .dialogForm {
@@ -243,10 +243,10 @@
 .houseIntro {
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-2) 0;
   /* Same balanced gutters as PanelSearchHeader, so this header shares the panel's horizontal grid. */
   overflow: hidden;
-  flex-shrink: 0;
+  padding: var(--space-2) var(--space-2) 0;
   scrollbar-gutter: stable both-edges;
 }

@@ -9,12 +9,12 @@
 }
 
 .clipsContainer {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
   background: transparent;
   color: var(--text);
+  display: flex;
+  flex-direction: column;
   font-size: var(--type-eyebrow-size);
+  height: 100%;
   overflow: hidden;
 }
 
@@ -25,10 +25,10 @@
 }
 
 .sectionHistory {
+  border-bottom: 1px solid rgba(20, 20, 28, 0.08);
   flex-shrink: 0;
   max-height: 45%;
   overflow-y: auto;
-  border-bottom: 1px solid rgba(20, 20, 28, 0.08);
   padding-bottom: var(--space-1);
 }
 
@@ -38,27 +38,27 @@
 }
 
 .sectionHeader {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-4) var(--space-2);
+  background: transparent;
+  color: var(--text-muted);
+  display: flex;
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-heading-weight);
+  justify-content: space-between;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  background: transparent;
+  padding: var(--space-3) var(--space-4) var(--space-2);
   position: sticky;
+  text-transform: uppercase;
   top: 0;
   z-index: 1;
 }
 
 .sectionCount {
+  color: var(--text-muted);
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-heading-weight);
-  color: var(--text-muted);
-  opacity: 0.6;
   letter-spacing: 0.04em;
+  opacity: 0.6;
 }
 
 .copiedFlash {

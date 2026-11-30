@@ -10,8 +10,8 @@
 }
 
 .noResults {
-  margin: var(--space-4) var(--space-2);
   color: var(--text-muted);
   font-size: var(--type-small-size);
   line-height: 1.45;
+  margin: var(--space-4) var(--space-2);
 }

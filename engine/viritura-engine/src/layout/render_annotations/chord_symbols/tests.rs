@@ -420,6 +420,88 @@ fn rendered_chord_commands(fields: serde_json::Value) -> Vec<RenderCommand> {
         .collect()
 }
 
+// Arrangers repeat a chord on every rhythm slash and hide the repeats (MusicXML
+// print-object="no") so a playback application strikes the chord on each beat.
+// The hidden repeats stay in the score but are not engraved.
+#[test]
+fn hidden_chord_symbols_are_kept_but_not_drawn() {
+    let slash = json!({
+        "duration": {"base": "quarter"},
+        "notes": [{"pitch": {"step": "B", "octave": 4}, "notehead": {"shape": "slash"}}]
+    });
+    let chords: Vec<_> = [[0, 1], [1, 4], [1, 2], [3, 4]]
+        .iter()
+        .enumerate()
+        .map(|(beat, fraction)| {
+            let mut chord = json!({"position": {"fraction": fraction}, "root": {"step": "D"}});
+            if beat > 0 {
+                chord["hide"] = json!(true);
+            }
+            chord
+        })
+        .collect();
+    let value = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [{
+            "time": {"count": 4, "unit": 4},
+            "_x": {"viritura": {"chordSymbols": chords}}
+        }]},
+        "parts": [{"_x": {"viritura": {"chordSymbolVisibility": "show"}}, "measures": [{
+            "sequences": [{"content": [slash, slash, slash, slash]}]
+        }]}]
+    });
+    let score = crate::parse::parse_mnx_strict_value(&value).unwrap();
+    let permissive = crate::parse::parse_mnx(&value.to_string()).unwrap();
+    for parsed in [&score, &permissive] {
+        let hidden: Vec<bool> = parsed.global.measures[0]
+            .chord_symbols()
+            .unwrap()
+            .iter()
+            .map(ChordSymbol::is_hidden)
+            .collect();
+        assert_eq!(hidden, [false, true, true, true]);
+    }
+    let dl = crate::layout::layout_score(&score, 0, &LayoutConfig::default());
+    let mut drawn: Vec<&str> = dl
+        .element_ids
+        .iter()
+        .flatten()
+        .map(String::as_str)
+        .filter(|id| id.starts_with("m0/chord"))
+        .collect();
+    drawn.dedup();
+    assert_eq!(drawn, ["m0/chord0"]);
+}
+
+// Drawn chord symbols keep their index in the score's list, so the editor maps
+// a drawn symbol back to the right chord even when a hidden one precedes it.
+#[test]
+fn visible_chord_after_hidden_chord_keeps_its_source_index() {
+    let value = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [{
+            "time": {"count": 4, "unit": 4},
+            "_x": {"viritura": {"chordSymbols": [
+                {"position": {"fraction": [0, 1]}, "root": {"step": "D"}, "hide": true},
+                {"position": {"fraction": [1, 2]}, "root": {"step": "G"}}
+            ]}}
+        }]},
+        "parts": [{"_x": {"viritura": {"chordSymbolVisibility": "show"}}, "measures": [{
+            "sequences": [{"content": [{"duration": {"base": "whole"}, "rest": {}}]}]
+        }]}]
+    });
+    let score = crate::parse::parse_mnx_strict_value(&value).unwrap();
+    let dl = crate::layout::layout_score(&score, 0, &LayoutConfig::default());
+    let ids: Vec<&str> = dl
+        .element_ids
+        .iter()
+        .flatten()
+        .map(String::as_str)
+        .collect();
+    assert!(!ids.contains(&"m0/chord0"));
+    assert!(ids.contains(&"m0/chord1"));
+}
+
 #[test]
 fn supported_chords_with_authored_spelling_draw_quality_glyphs_and_superscripts() {
     for (quality, raw, kind, glyph) in [

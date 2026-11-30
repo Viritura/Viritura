@@ -15,42 +15,42 @@
 }
 
 .avatar {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  border-radius: 50%;
   background: rgba(var(--accent-rgb, 33, 94, 78), 0.18);
+  border-radius: 50%;
   color: var(--accent, #215e4e);
-  font-weight: var(--type-heading-weight);
-  text-transform: uppercase;
-  overflow: hidden;
+  display: inline-flex;
   flex: 0 0 auto;
+  font-weight: var(--type-heading-weight);
+  justify-content: center;
+  overflow: hidden;
+  text-transform: uppercase;
 }
 
 .avatar img {
-  width: 100%;
   height: 100%;
   object-fit: cover;
+  width: 100%;
 }
 
 .popover {
-  width: min(320px, calc(100vw - 24px));
+  border-radius: 10px;
+  box-shadow: var(--elevation-2);
+  color: var(--text);
+  composes: vi-glass-floating from global;
   max-height: calc(100vh - 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-2);
-  border-radius: 10px;
-  composes: vi-glass-floating from global;
-  box-shadow: var(--elevation-2);
-  color: var(--text);
+  width: min(320px, calc(100vw - 24px));
   z-index: 1200;
 }
 
 .compactActions {
+  border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   padding-top: var(--space-1);
-  border-top: 1px solid var(--border);
 }
 
 .arrow {
@@ -58,45 +58,45 @@
 }
 
 .identity {
-  display: flex;
   align-items: center;
+  display: flex;
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-1) var(--space-1) var(--space-2);
 }
 
 .identityText {
-  min-width: 0;
   flex: 1;
+  min-width: 0;
 }
 
 .identityName {
-  font-weight: var(--type-heading-weight);
   font-size: var(--type-small-size);
+  font-weight: var(--type-heading-weight);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .identityEmail {
-  margin-top: 1px;
-  font-size: var(--type-eyebrow-size);
   color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
+  margin-top: 1px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .notice {
-  display: flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  margin-bottom: var(--space-2);
-  border-radius: 6px;
-  font-size: var(--type-eyebrow-size);
   background: rgba(180, 55, 55, 0.1);
+  border-radius: 6px;
   color: var(--text);
+  display: flex;
+  font-size: var(--type-eyebrow-size);
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+  padding: var(--space-1) var(--space-2);
 }
 
 .providers {
@@ -107,34 +107,34 @@
 }
 
 .providersLabel {
-  padding: 0 var(--space-1) var(--space-1);
+  color: var(--text-muted);
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-heading-weight);
   letter-spacing: 0.06em;
+  padding: 0 var(--space-1) var(--space-1);
   text-transform: uppercase;
-  color: var(--text-muted);
 }
 
 .accountManagementActions {
-  display: flex;
   align-items: center;
-  gap: var(--space-2);
+  display: flex;
   flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .linkAction,
 .linkActionPrimary {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: 0;
-  border: none;
   background: transparent;
+  border: none;
+  color: var(--accent, #215e4e);
+  cursor: pointer;
+  display: inline-flex;
   font: inherit;
   font-size: var(--type-eyebrow-size);
-  color: var(--accent, #215e4e);
+  gap: var(--space-1);
+  padding: 0;
   text-decoration: none;
-  cursor: pointer;
 }
 
 .linkAction:hover,
@@ -148,8 +148,8 @@
 
 .linkAction:disabled,
 .linkActionPrimary:disabled {
-  opacity: 0.5;
   cursor: default;
+  opacity: 0.5;
 }
 
 /**
@@ -158,16 +158,16 @@
  * sign-out action in the popover footer.
  */
 .advancedToggle {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: 0;
-  border: none;
   background: transparent;
-  font: inherit;
-  font-size: var(--type-eyebrow-size);
+  border: none;
   color: var(--text-muted, #888);
   cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: var(--type-eyebrow-size);
+  gap: var(--space-1);
+  padding: 0;
 }
 
 .advancedToggle:hover {
@@ -184,23 +184,23 @@
 }
 
 .advancedPanel {
+  border-top: 1px dashed var(--border-subtle, rgba(0, 0, 0, 0.08));
   flex-basis: 100%;
   margin-top: var(--space-1);
   padding-top: var(--space-1);
-  border-top: 1px dashed var(--border-subtle, rgba(0, 0, 0, 0.08));
 }
 
 .linkActionDanger {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: 0;
-  border: none;
   background: transparent;
-  font: inherit;
-  font-size: var(--type-eyebrow-size);
+  border: none;
   color: var(--danger, #c0392b);
   cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: var(--type-eyebrow-size);
+  gap: var(--space-1);
+  padding: 0;
 }
 
 .linkActionDanger:hover {
@@ -208,8 +208,8 @@
 }
 
 .linkActionDanger:disabled {
-  opacity: 0.5;
   cursor: default;
+  opacity: 0.5;
   text-decoration: none;
 }
 
@@ -224,13 +224,13 @@
 }
 
 .confirmPrompt {
-  font-size: var(--type-eyebrow-size);
   color: var(--text-muted, #666);
+  font-size: var(--type-eyebrow-size);
   line-height: 1.4;
 }
 
 .confirmActions {
-  display: flex;
   align-items: center;
+  display: flex;
   gap: var(--space-3);
 }

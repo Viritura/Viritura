@@ -5,19 +5,19 @@
 
 .control,
 .controlOpen {
-  display: flex;
   align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
+  background: var(--surface-input);
   border: 1px solid var(--border-input);
   border-radius: var(--radius-sm);
-  background: var(--surface-input);
   color: var(--text-muted);
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   transition:
     background var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
+  width: 100%;
 }
 
 .control:hover {
@@ -30,13 +30,13 @@
 }
 
 .input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
   background: transparent;
+  border: none;
   color: var(--text);
+  flex: 1;
   font: inherit;
+  min-width: 0;
+  outline: none;
 }
 
 .input::placeholder {
@@ -44,14 +44,14 @@
 }
 
 .popup {
-  position: fixed;
-  z-index: 10000;
-  padding: var(--space-1);
+  background: var(--surface-raised);
   border: 1px solid var(--border-input);
   border-radius: var(--radius-md);
-  background: var(--surface-raised);
   box-shadow: var(--elevation-2);
+  padding: var(--space-1);
   pointer-events: auto;
+  position: fixed;
+  z-index: 10000;
 }
 
 .list {
@@ -61,19 +61,19 @@
 
 .option,
 .optionActive {
-  display: grid;
-  grid-template-columns: 16px 16px minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  padding: 7px var(--space-2);
+  background: transparent;
   border: 0;
   border-radius: var(--radius-sm);
-  background: transparent;
   color: var(--text);
   cursor: pointer;
+  display: grid;
   font: inherit;
+  gap: var(--space-2);
+  grid-template-columns: 16px 16px minmax(0, 1fr) auto;
+  padding: 7px var(--space-2);
   text-align: left;
+  width: 100%;
 }
 
 .optionActive {
@@ -82,8 +82,8 @@
 
 .optionCheck,
 .optionIcon {
-  display: inline-flex;
   color: var(--accent);
+  display: inline-flex;
 }
 
 .optionName {
@@ -100,10 +100,10 @@
 
 .message,
 .error {
-  margin: 0;
-  padding: var(--space-3);
   color: var(--text-muted);
   font-size: var(--type-small-size);
+  margin: 0;
+  padding: var(--space-3);
   text-align: center;
 }
 

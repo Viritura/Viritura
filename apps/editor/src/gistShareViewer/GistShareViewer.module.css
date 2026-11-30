@@ -1,8 +1,8 @@
 .root,
 .statusRoot {
-  min-height: 100vh;
   background: var(--bg);
   color: var(--text);
+  min-height: 100vh;
 }
 
 .root {
@@ -13,20 +13,20 @@
 }
 
 .header {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
   gap: 20px;
+  justify-content: space-between;
   min-height: 64px;
   padding: 8px 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
 }
 
 .identity,
 .actions {
-  display: flex;
   align-items: center;
+  display: flex;
   gap: 16px;
 }
 
@@ -42,14 +42,14 @@
 .brand {
   color: var(--accent);
   font-weight: 700;
-  text-decoration: none;
   letter-spacing: 0.02em;
+  text-decoration: none;
 }
 
 .title,
 .composer {
-  overflow: hidden;
   margin: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -59,25 +59,25 @@
 }
 
 .composer {
-  margin-top: 2px;
   color: var(--text-muted);
   font-size: var(--type-small-size);
+  margin-top: 2px;
 }
 
 .actionButton {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 0 10px;
+  background: var(--surface-raised);
   border: 1px solid var(--border);
   border-radius: 7px;
-  background: var(--surface-raised);
   color: var(--text);
-  font: inherit;
-  text-decoration: none;
   cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 6px;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 10px;
+  text-decoration: none;
 }
 
 .actionButton:hover {
@@ -85,32 +85,32 @@
 }
 
 .notice {
-  position: relative;
-  display: flex;
   align-items: center;
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  display: flex;
+  font-size: var(--type-small-size);
   justify-content: center;
   padding: 6px 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-raised);
-  color: var(--text-muted);
-  font-size: var(--type-small-size);
+  position: relative;
   text-align: center;
 }
 
 .noticeClose {
-  position: absolute;
-  right: 8px;
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
+  background: transparent;
   border: 0;
   border-radius: 5px;
-  background: transparent;
   color: var(--text-muted);
   cursor: pointer;
+  display: inline-flex;
+  height: 26px;
+  justify-content: center;
+  padding: 0;
+  position: absolute;
+  right: 8px;
+  width: 26px;
 }
 
 .noticeClose:hover {
@@ -119,22 +119,22 @@
 }
 
 .volumeControl {
-  display: inline-flex;
   align-items: center;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text-muted);
+  display: inline-flex;
   gap: 6px;
   min-height: 34px;
   padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--surface-raised);
-  color: var(--text-muted);
 }
 
 .volumeValue {
-  min-width: 32px;
   color: var(--text);
   font-size: var(--type-small-size);
   font-variant-numeric: tabular-nums;
+  min-width: 32px;
   text-align: right;
 }
 
@@ -149,28 +149,28 @@
 
 .statusRoot {
   display: grid;
-  place-items: center;
   padding: 24px;
+  place-items: center;
 }
 
 .statusCard {
-  width: min(520px, 100%);
-  padding: 28px;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--surface);
   box-shadow: var(--elevation-1);
+  padding: 28px;
+  width: min(520px, 100%);
 }
 
 .statusCard h1 {
-  margin: 20px 0 8px;
   font-size: var(--type-display-size);
+  margin: 20px 0 8px;
 }
 
 .statusCard p {
-  margin: 0;
   color: var(--text-muted);
   line-height: 1.5;
+  margin: 0;
 }
 
 @media (max-width: 800px) {

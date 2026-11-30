@@ -4,11 +4,11 @@
 .paper {
   background: var(--paper-bg);
   background-blend-mode: var(--paper-bg-blend);
-  box-shadow: var(--paper-shadow);
-  border-radius: var(--radius-lg);
   /* Hairline paper-edge color stroke is included in --paper-shadow as
      the second inset shadow; no border needed. */
   border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--paper-shadow);
 }
 
 /* Interactive paper (palette tiles, library cards). Hover lifts it
@@ -24,8 +24,8 @@
 }
 
 .interactive:active:not(.pressed) {
-  transform: translateY(0.5px);
   box-shadow: var(--paper-shadow);
+  transform: translateY(0.5px);
 }
 
 /* Pressed / selected — paper sits flush with the surface beneath it,
@@ -45,10 +45,10 @@
 
 /* Reset native button chrome when Paper is rendered as a <button>. */
 .paper:where(button) {
-  font: inherit;
   color: inherit;
-  padding: 0;
+  font: inherit;
   outline: none;
+  padding: 0;
   -webkit-tap-highlight-color: transparent;
 }
 

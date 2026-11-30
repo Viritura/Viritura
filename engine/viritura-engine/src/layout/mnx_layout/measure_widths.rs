@@ -298,19 +298,14 @@ pub(super) fn compute_natural_measure_widths(
             // Preserve the rhythmic width already budgeted behind the largest
             // staff-local prefix when independently aligned prefix regions
             // make the shared prefix wider than every local prefix.
-            let included_prefix = all_staff_resolved
-                .iter()
-                .filter_map(|staff| staff.get(mi))
-                .map(|rm| compute_prefix_width(rm, sp, mi == 0, config))
-                .fold(0.0f64, f64::max);
-            let aligned_prefix = compute_max_prefix_width(
+            let (widened, aligned_prefix) = widen_for_aligned_prefix(
+                max_widths[mi],
                 all_staff_resolved.iter().filter_map(|staff| staff.get(mi)),
                 sp,
                 mi == 0,
                 config,
             );
-            max_widths[mi] =
-                natural_width_with_aligned_prefix(max_widths[mi], included_prefix, aligned_prefix);
+            max_widths[mi] = widened;
             let needed = merged_measure_natural_width(
                 &measures,
                 aligned_prefix,

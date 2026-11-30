@@ -711,27 +711,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                     .and_then(|cache| cache.get_full_layout(key, hash))
             });
             let mut layout = if let Some(cached) = cached {
-                MeasureLayout {
-                    x: 0.0,
-                    width: cached.width,
-                    resolved: measure.clone(),
-                    voice_layouts: cached.voice_layouts,
-                    prefix_width: cached.prefix_width,
-                    first_onset_padding: cached.first_onset_padding,
-                    time_signature_x_offset: cached.time_signature_x_offset,
-                    trailing_barline_extra:
-                        super::super::render_barlines::trailing_barline_extra_width(
-                            measure, config, sp,
-                        ),
-                    mid_clef_changes: cached.mid_clef_changes,
-                    multimeasure_rest_count: None,
-                    multimeasure_rest_label: None,
-                    part_index: 0,
-                    is_first_on_system: false,
-                    show_system_objects: true,
-                    is_first_staff: true,
-                    is_last_staff: true,
-                }
+                cached.into_measure_layout(measure, config, sp)
             } else {
                 let layout = layout_measure_with_shared_spacing(
                     measure,
@@ -751,16 +731,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                     local_index == 0,
                 );
                 if let (Some(cache), Some((key, hash))) = (cache.as_deref_mut(), retention_key) {
-                    cache.set_full_layout(
-                        key,
-                        hash,
-                        layout.width,
-                        &layout.voice_layouts,
-                        layout.prefix_width,
-                        layout.first_onset_padding,
-                        layout.time_signature_x_offset,
-                        &layout.mid_clef_changes,
-                    );
+                    cache.store_full_layout(key, hash, &layout);
                 }
                 layout
             };

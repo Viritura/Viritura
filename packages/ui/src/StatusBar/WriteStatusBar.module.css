@@ -4,9 +4,9 @@
    transient beat-count warning. */
 
 .warning {
-  color: var(--warning);
-  font-weight: var(--type-heading-weight);
-  display: flex;
   align-items: center;
+  color: var(--warning);
+  display: flex;
+  font-weight: var(--type-heading-weight);
   gap: var(--space-1);
 }

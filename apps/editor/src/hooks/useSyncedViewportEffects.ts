@@ -4,7 +4,8 @@
  */
 
 import { useEffect, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
-import { clampScroll, clampZoom, zoomAtPoint, ZOOM_STEP, SCROLL_SPEED, type ViewportState } from "../viewport";
+import { clampScroll, clampZoom, ZOOM_STEP, SCROLL_SPEED, type ViewportState } from "../viewport";
+import { getTouchDistance, getTouchCenter, zoomViewportAt } from "./viewportGestures";
 
 type SetVP = Dispatch<SetStateAction<ViewportState>>;
 
@@ -78,12 +79,7 @@ export function useSyncedWheel({
         setViewport((prev) => {
           const { clientWidth, clientHeight } = getContainerSize();
           const newZoom = clampZoom(prev.zoom * (1 + delta));
-          const next = zoomAtPoint(prev, vx, vy, newZoom);
-          return {
-            scrollX: clampScroll(next.scrollX, contentWidth, clientWidth, next.zoom),
-            scrollY: clampScroll(next.scrollY, contentHeight, clientHeight, next.zoom),
-            zoom: next.zoom,
-          };
+          return zoomViewportAt(prev, vx, vy, newZoom, { contentWidth, contentHeight, clientWidth, clientHeight });
         });
         return;
       }
@@ -127,21 +123,6 @@ export function useSyncedWheel({
   }, [leftRef, rightRef, contentWidth, contentHeight, getContainerSize, setViewport]);
 }
 
-function getTouchDistance(touches: TouchList): number {
-  const t0 = touches.item(0)!;
-  const t1 = touches.item(1)!;
-  return Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
-}
-
-function getTouchCenter(touches: TouchList, rect: DOMRect) {
-  const t0 = touches.item(0)!;
-  const t1 = touches.item(1)!;
-  return {
-    x: (t0.clientX + t1.clientX) / 2 - rect.left,
-    y: (t0.clientY + t1.clientY) / 2 - rect.top,
-  };
-}
-
 /** Pinch-to-zoom on both containers. */
 export function useSyncedPinch({
   leftRef,
@@ -177,12 +158,12 @@ export function useSyncedPinch({
         const center = getTouchCenter(e.touches, rect);
         setViewport((prev) => {
           const { clientWidth, clientHeight } = getContainerSize();
-          const next = zoomAtPoint(prev, center.x, center.y, newZoom);
-          return {
-            scrollX: clampScroll(next.scrollX, contentWidth, clientWidth, next.zoom),
-            scrollY: clampScroll(next.scrollY, contentHeight, clientHeight, next.zoom),
-            zoom: next.zoom,
-          };
+          return zoomViewportAt(prev, center.x, center.y, newZoom, {
+            contentWidth,
+            contentHeight,
+            clientWidth,
+            clientHeight,
+          });
         });
       }
     };

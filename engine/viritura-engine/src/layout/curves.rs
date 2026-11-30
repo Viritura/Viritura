@@ -6,6 +6,31 @@
 
 use crate::render::*;
 
+pub(super) struct ChordFrame {
+    pub(super) chord_len: f64,
+    pub(super) ux: f64,
+    pub(super) uy: f64,
+    pub(super) px: f64,
+    pub(super) py: f64,
+}
+
+impl ChordFrame {
+    pub(super) fn new(x1: f64, y1: f64, x2: f64, y2: f64, curve_dir: f64) -> Self {
+        let dx = x2 - x1;
+        let dy = y2 - y1;
+        let chord_len = (dx * dx + dy * dy).sqrt().max(0.01);
+        let ux = dx / chord_len;
+        let uy = dy / chord_len;
+        Self {
+            chord_len,
+            ux,
+            uy,
+            px: -uy * curve_dir,
+            py: ux * curve_dir,
+        }
+    }
+}
+
 /// Sample a cubic bezier spine into a thin vertical band: `~12` columns of
 /// `(x, y_top, y_bottom)`, with half-`thickness` applied symmetrically about
 /// the spine. Columns are returned sorted by ascending X (the cubic is
@@ -43,13 +68,13 @@ pub(crate) fn sample_cubic_band(
 pub(crate) fn filled_bezier_band(p: &FilledBezierParams) -> Vec<(f64, f64, f64)> {
     use std::f64::consts::PI;
     // Midline control points — identical derivation to `compute_filled_bezier`.
-    let dx = p.x2 - p.x1;
-    let dy = p.y2 - p.y1;
-    let chord_len = (dx * dx + dy * dy).sqrt().max(0.01);
-    let ux = dx / chord_len;
-    let uy = dy / chord_len;
-    let px = -uy * p.curve_dir;
-    let py = ux * p.curve_dir;
+    let ChordFrame {
+        chord_len,
+        ux,
+        uy,
+        px,
+        py,
+    } = ChordFrame::new(p.x1, p.y1, p.x2, p.y2, p.curve_dir);
     let w = chord_len / p.sp;
     let x_param = w * p.rise_rate / p.height_inf;
     let h_ss = p.height_inf * (2.0 / PI) * (PI * x_param / 2.0).atan();
@@ -112,15 +137,13 @@ pub(crate) struct FilledBezierParams {
 /// down for short curves (< 4 sp), producing natural tapering.
 pub(crate) fn compute_filled_bezier(p: &FilledBezierParams) -> RenderCommand {
     use std::f64::consts::PI;
-    // Chord vector and perpendicular
-    let dx = p.x2 - p.x1;
-    let dy = p.y2 - p.y1;
-    let chord_len = (dx * dx + dy * dy).sqrt().max(0.01);
-    let ux = dx / chord_len;
-    let uy = dy / chord_len;
-    // Perpendicular unit vector pointing in curve direction
-    let px = -uy * p.curve_dir;
-    let py = ux * p.curve_dir;
+    let ChordFrame {
+        chord_len,
+        ux,
+        uy,
+        px,
+        py,
+    } = ChordFrame::new(p.x1, p.y1, p.x2, p.y2, p.curve_dir);
 
     // Asymptotic height formula
     let w = chord_len / p.sp;
@@ -192,12 +215,8 @@ pub(crate) fn engrave_stroke(
     tip_thickness: f64,
     line_style: u8,
 ) -> RenderCommand {
-    let dx = spine.x2 - spine.x1;
-    let dy = spine.y2 - spine.y1;
-    let chord_len = (dx * dx + dy * dy).sqrt().max(0.01);
-    // Perpendicular to the chord, pointing the way the curve bulges.
-    let px = -(dy / chord_len) * spine.curve_dir;
-    let py = (dx / chord_len) * spine.curve_dir;
+    let ChordFrame { px, py, .. } =
+        ChordFrame::new(spine.x1, spine.y1, spine.x2, spine.y2, spine.curve_dir);
 
     let half_t = mid_thickness * 0.5;
     // Outer contour sits farther from the staff, inner contour closer.

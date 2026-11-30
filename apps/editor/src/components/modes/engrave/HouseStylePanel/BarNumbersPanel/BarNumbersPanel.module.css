@@ -17,8 +17,8 @@
 }
 
 .choiceGrid {
-  grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
 }
 
 .choiceSpecimen {
@@ -26,17 +26,17 @@
 }
 
 .alignmentSpecimen {
-  width: 64px;
-  height: 36px;
-  overflow: visible;
   fill: currentColor;
   font-size: 11px;
+  height: 36px;
+  overflow: visible;
+  width: 64px;
 }
 
 .staffLine {
+  opacity: 0.45;
   stroke: currentColor;
   stroke-width: 0.6;
-  opacity: 0.45;
 }
 
 .barline {
@@ -46,12 +46,12 @@
 
 .box,
 .circle {
-  display: inline-flex;
   align-items: center;
+  border: 1px solid currentColor;
+  display: inline-flex;
+  height: 1.9em;
   justify-content: center;
   min-width: 1.9em;
-  height: 1.9em;
-  border: 1px solid currentColor;
 }
 
 .circle {
@@ -59,7 +59,7 @@
 }
 
 .scopeNote {
-  margin: 0;
   color: var(--text-muted);
   font-size: var(--type-small-size);
+  margin: 0;
 }

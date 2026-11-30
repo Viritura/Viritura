@@ -452,6 +452,7 @@ function parseChordSymbol(raw: RawChordSymbol): ChordSymbol {
   if (raw.extension !== undefined) cs.extension = raw.extension;
   if (raw.textOverride !== undefined) cs.textOverride = raw.textOverride;
   if (raw.fretboards !== undefined) cs.fretboards = structuredClone(raw.fretboards);
+  if (raw.hide !== undefined) cs.hide = raw.hide;
   return cs;
 }
 

@@ -9,6 +9,93 @@ use crate::render::smufl::smufl;
 use crate::render::*;
 use std::collections::HashSet;
 
+#[test]
+fn test_pedal_voice_filter_and_unsnapped_tuplet_release() {
+    let mut score = parse_mnx(include_str!(
+        "../../../../../packages/format/fixtures/mnx/tuplet-spanner-snapping.mnx"
+    ))
+    .unwrap();
+    let part = &mut score.parts[0].measures[0];
+    let mut lower = part.sequences[0].clone();
+    lower.voice = Some("lower".into());
+    part.sequences.insert(0, lower);
+    let pedal = &mut part.pedals.as_mut().unwrap()[0];
+    pedal.voice = Some("upper".into());
+    pedal.end.position.fraction = (3, 4);
+    let config = LayoutConfig::default();
+    let resolved = crate::layout::resolve::resolve_measures(&score, 0);
+    let mut ml = crate::layout::measure::layout_measure(
+        &resolved[0],
+        config.sp,
+        0.0,
+        &config,
+        None,
+        &[],
+        1.0,
+    );
+    ml.voice_layouts[0].events.set_x(1, 1000.0);
+    ml.voice_layouts[1].events.set_x(1, 2000.0);
+    let expected_release = ml.x
+        + ml.prefix_width
+        + 0.75 * crate::layout::render_barlines::rhythmic_content_width(&ml, config.sp);
+    let mut dl = DisplayList::new(0.0, 0.0);
+    crate::layout::pedals::render_pedals(&mut dl, &[ml], 0.0, config.sp, &config, 0);
+    for (glyph, expected) in [
+        (smufl::KEYBOARD_PEDAL_PED, 2000.0),
+        (smufl::KEYBOARD_PEDAL_UP, expected_release),
+    ] {
+        let x = dl
+            .commands
+            .iter()
+            .find_map(|cmd| match cmd {
+                RenderCommand::DrawGlyph { x, codepoint, .. } if *codepoint == glyph => Some(*x),
+                _ => None,
+            })
+            .unwrap();
+        assert!((x - expected).abs() < 1e-9);
+    }
+}
+
+#[test]
+fn test_pedal_endpoints_snap_to_tuplet_onsets() {
+    let score = parse_mnx(include_str!(
+        "../../../../../packages/format/fixtures/mnx/tuplet-spanner-snapping.mnx"
+    ))
+    .unwrap();
+    let dl = layout_score(&score, 0, &LayoutConfig::default());
+    let head_x = |event: &str| {
+        dl.commands
+            .iter()
+            .zip(&dl.element_ids)
+            .find_map(|(cmd, id)| match cmd {
+                RenderCommand::DrawGlyph {
+                    x,
+                    codepoint: 0xE0A4,
+                    ..
+                } if id.as_deref().is_some_and(|id| id.contains(event)) => Some(*x),
+                _ => None,
+            })
+            .unwrap()
+    };
+    for (glyph, event) in [
+        (smufl::KEYBOARD_PEDAL_PED, "t1"),
+        (smufl::KEYBOARD_PEDAL_UP, "t2"),
+    ] {
+        let x = dl
+            .commands
+            .iter()
+            .find_map(|cmd| match cmd {
+                RenderCommand::DrawGlyph { x, codepoint, .. } if *codepoint == glyph => Some(*x),
+                _ => None,
+            })
+            .unwrap();
+        assert!(
+            (x - head_x(event)).abs() < 1e-9,
+            "pedal must snap to {event}"
+        );
+    }
+}
+
 // ═══════════════════════════════════════════
 // Piano pedal marking tests
 // ═══════════════════════════════════════════

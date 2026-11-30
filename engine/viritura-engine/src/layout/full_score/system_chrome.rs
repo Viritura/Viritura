@@ -29,7 +29,6 @@ pub(super) fn render_system_chrome(
     system_count: usize,
     all_sys_layouts: &[Vec<MeasureLayout>],
     visual_staves: &[(usize, u32)],
-    visual_staff_count: usize,
     staff_y_offsets: &[f64],
     margin_left: f64,
     brace_margin: f64,
@@ -120,103 +119,16 @@ pub(super) fn render_system_chrome(
     // TODO: Legacy path connects barlines across ALL staves because it has no
     // GroupRange info.  Use the MNX layout path (mnx_layout.rs) for group-aware
     // barline connectivity.
-    if let Some(first_layouts) = all_sys_layouts.first() {
-        for (mi, ml) in first_layouts.iter().enumerate() {
-            if defers_repeat_start(&ml.resolved, ml.is_first_on_system)
-                && ml.multimeasure_rest_count.is_none()
-            {
-                let barline_tag = element_id::barline(ml.resolved.index);
-                for gap_idx in 0..(visual_staff_count - 1) {
-                    render_tagged_barline_connector(
-                        dl,
-                        BarlineGap {
-                            x: super::super::render_measure::deferred_repeat_start_x(ml, sp),
-                            y_top: staff_y_offsets[gap_idx] + staff_height,
-                            y_bottom: staff_y_offsets[gap_idx + 1],
-                        },
-                        sp,
-                        config,
-                        &BarlineKind::RepeatStart,
-                        &barline_tag,
-                    );
-                }
-            }
-            if mi > 0 {
-                let connector_bt = measure_start_barline_kind(&ml.resolved);
-                let barline_tag = element_id::barline(ml.resolved.index);
-                for gap_idx in 0..(visual_staff_count - 1) {
-                    render_tagged_barline_connector(
-                        dl,
-                        BarlineGap {
-                            x: ml.x,
-                            y_top: staff_y_offsets[gap_idx] + staff_height,
-                            y_bottom: staff_y_offsets[gap_idx + 1],
-                        },
-                        sp,
-                        config,
-                        &connector_bt,
-                        &barline_tag,
-                    );
-                }
-            }
-        }
-
-        let is_last_system = sys_idx == system_count - 1;
-        if let Some(last_ml) = first_layouts.last() {
-            let end_x = last_ml.x + last_ml.width;
-
-            let barline_kind =
-                trailing_barline_kind(last_ml, &score.global.measures, is_last_system);
-            for (layouts, &staff_y) in all_sys_layouts.iter().zip(staff_y_offsets) {
-                if let Some(last) = layouts.last() {
-                    super::super::courtesy_signatures::render_system_end_courtesy(
-                        dl,
-                        &last.resolved,
-                        end_x,
-                        staff_y,
-                        sp,
-                        config,
-                    );
-                }
-            }
-
-            let barline_tag = element_id::barline(trailing_barline_index(last_ml));
-            let cmd_idx = dl.commands.len();
-            for &staff_y in staff_y_offsets {
-                render_barline(dl, end_x, staff_y, staff_height, sp, config, &barline_kind);
-            }
-            for ci in cmd_idx..dl.commands.len() {
-                dl.tag_command(ci, barline_tag.clone());
-            }
-
-            for gap_idx in 0..(visual_staff_count - 1) {
-                render_tagged_barline_connector(
-                    dl,
-                    BarlineGap {
-                        x: end_x,
-                        y_top: staff_y_offsets[gap_idx] + staff_height,
-                        y_bottom: staff_y_offsets[gap_idx + 1],
-                    },
-                    sp,
-                    config,
-                    &barline_kind,
-                    &barline_tag,
-                );
-            }
-
-            dl.push_element_bbox_with_shape(ElementBBox {
-                element_id: barline_tag,
-                bbox: BoundingBox::new(
-                    end_x - barline_w * 0.5,
-                    staff_y_offsets[0],
-                    barline_w.max(1.0 * sp),
-                    staff_height,
-                ),
-            });
-        }
-
-        render_repeat_counts(dl, first_layouts, staff_y_offsets[0], sp);
-    }
+    let is_last_system = sys_idx == system_count - 1;
+    render_system_barline_connectors(
+        dl,
+        all_sys_layouts,
+        staff_y_offsets,
+        staff_height,
+        sp,
+        config,
+        |last_ml| trailing_barline_kind(last_ml, &score.global.measures, is_last_system),
+    );
 
     // Part name labels — centered vertically across all staves of each part
     let measure_index = all_sys_layouts

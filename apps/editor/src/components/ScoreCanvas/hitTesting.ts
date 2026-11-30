@@ -32,25 +32,7 @@ export function pointerToMeasure(
   scoreY: number,
   measureBounds: readonly MeasureBounds[] | undefined,
 ): MeasureSelectionPoint | null {
-  if (!measureBounds?.length) return null;
-  let hit: MeasureSelectionPoint | null = null;
-  let bestDistance = Infinity;
-  for (const measure of measureBounds) {
-    if (scoreX < measure.x || scoreX > measure.x + measure.width) continue;
-    const padding = measure.height;
-    if (scoreY < measure.y - padding || scoreY > measure.y + measure.height + padding) continue;
-    const distance = Math.abs(scoreY - (measure.y + measure.height / 2));
-    if (distance >= bestDistance) continue;
-    bestDistance = distance;
-    hit = {
-      partIndex: measure.partIndex,
-      staffIndex: measure.staffIndex,
-      localStaffIndex: partLocalStaffIndex(measureBounds, measure.partIndex, measure.staffIndex),
-      measureIndex: measure.index,
-      isExpansion: measure.isExpansion,
-    };
-  }
-  return hit;
+  return closestMeasureHit(scoreX, scoreY, measureBounds, 1);
 }
 
 /** Resolve a pointer only when it lies inside a measure's actual staff body. */
@@ -59,17 +41,22 @@ export function pointerToMeasureStaff(
   scoreY: number,
   measureBounds: readonly MeasureBounds[] | undefined,
 ): MeasureSelectionPoint | null {
+  return closestMeasureHit(scoreX, scoreY, measureBounds, 0);
+}
+
+function closestMeasureHit(
+  scoreX: number,
+  scoreY: number,
+  measureBounds: readonly MeasureBounds[] | undefined,
+  paddingInStaffHeights: number,
+): MeasureSelectionPoint | null {
   if (!measureBounds?.length) return null;
   let hit: MeasureSelectionPoint | null = null;
   let bestDistance = Infinity;
   for (const measure of measureBounds) {
-    if (
-      scoreX < measure.x ||
-      scoreX > measure.x + measure.width ||
-      scoreY < measure.y ||
-      scoreY > measure.y + measure.height
-    )
-      continue;
+    if (scoreX < measure.x || scoreX > measure.x + measure.width) continue;
+    const padding = measure.height * paddingInStaffHeights;
+    if (scoreY < measure.y - padding || scoreY > measure.y + measure.height + padding) continue;
     const distance = Math.abs(scoreY - (measure.y + measure.height / 2));
     if (distance >= bestDistance) continue;
     bestDistance = distance;

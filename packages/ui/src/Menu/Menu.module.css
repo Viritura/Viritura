@@ -2,18 +2,18 @@
 
 /* Dropdown panel */
 .dropdown {
-  min-width: 220px;
   border: 1px solid rgba(20, 20, 28, 0.08);
   border-radius: 10px;
-  composes: vi-glass-floating from global;
   box-shadow: var(--elevation-2);
-  padding: var(--space-1) 0;
-  z-index: 1000;
   color: var(--text);
+  composes: vi-glass-floating from global;
+  min-width: 220px;
+  padding: var(--space-1) 0;
   /* Portaled to <body>, which a modal Radix Dialog sets to
    * `pointer-events: none`. Re-enable so the menu stays clickable when opened
    * from inside a modal dialog. */
   pointer-events: auto;
+  z-index: 1000;
 }
 
 /* The fill and elevation already resolve per theme through their tokens; only
@@ -25,20 +25,20 @@
 
 /* Menu item */
 .menuItem {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: var(--space-1) var(--space-5) var(--space-1) var(--space-3);
-  border: none;
   background: transparent;
-  font-size: var(--type-small-size);
-  line-height: 22px;
-  text-align: left;
-  white-space: nowrap;
-  font-family: inherit;
+  border: none;
   color: var(--text);
   cursor: pointer;
+  display: flex;
+  font-family: inherit;
+  font-size: var(--type-small-size);
+  justify-content: space-between;
+  line-height: 22px;
+  padding: var(--space-1) var(--space-5) var(--space-1) var(--space-3);
+  text-align: left;
+  white-space: nowrap;
+  width: 100%;
 }
 
 .menuItem:hover:not(:disabled) {
@@ -51,20 +51,20 @@
 }
 
 .shortcut {
-  margin-left: var(--space-6);
   color: var(--text-muted);
   font-size: var(--type-eyebrow-size);
+  margin-left: var(--space-6);
 }
 
 .submenuArrow {
-  margin-left: var(--space-4);
-  font-size: var(--type-eyebrow-size);
   color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
+  margin-left: var(--space-4);
 }
 
 .separator {
-  height: 1px;
   background: rgba(20, 20, 28, 0.08);
+  height: 1px;
   margin: var(--space-1) 0;
 }
 
@@ -75,14 +75,14 @@
 
 /* Submenu panel — same vocab as dropdown */
 .submenu {
-  min-width: 180px;
   border: 1px solid rgba(20, 20, 28, 0.08);
   border-radius: 10px;
-  composes: vi-glass-floating from global;
   box-shadow: 0 10px 28px rgba(20, 20, 28, 0.14);
+  color: var(--text);
+  composes: vi-glass-floating from global;
+  min-width: 180px;
   padding: var(--space-1) 0;
   z-index: 1001;
-  color: var(--text);
 }
 
 [data-theme="dark"] .submenu,

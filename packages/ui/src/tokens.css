@@ -516,7 +516,7 @@
    these are portaled above arbitrary content, including the score canvas,
    where a merely translucent fill lets staff lines read through. */
 .vi-glass-floating {
-  background: var(--glass-floating-bg);
-  backdrop-filter: var(--glass-floating-filter);
   -webkit-backdrop-filter: var(--glass-floating-filter);
+  backdrop-filter: var(--glass-floating-filter);
+  background: var(--glass-floating-bg);
 }

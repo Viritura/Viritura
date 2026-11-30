@@ -15,8 +15,8 @@
 }
 
 .grotesk {
-  color: #11372d;
   background: #f1f4ef;
+  color: #11372d;
 }
 
 .groteskStage {
@@ -27,21 +27,21 @@
   font-family: "Anybody Viritura", sans-serif;
   font-size: clamp(3.8rem, 8vw, 6rem);
   font-weight: 700;
-  line-height: 0.88;
   letter-spacing: -0.055em;
+  line-height: 0.88;
 }
 
 .groteskMark {
-  color: #f1f4ef;
   background: #215e4e;
   border-radius: 0.18em;
+  color: #f1f4ef;
   font-family: "Anybody Viritura", sans-serif;
   font-weight: 700;
 }
 
 .scoreline {
-  color: #163b32;
   background: #f7f5ed;
+  color: #163b32;
 }
 
 .scorelineStage {
@@ -49,28 +49,28 @@
 }
 
 .scorelineWordmark {
-  position: relative;
-  padding: 0 0.12em;
   background: #f7f5ed;
   font-family: "Anybody Viritura", sans-serif;
   font-size: clamp(3.8rem, 8vw, 6rem);
   font-weight: 700;
-  line-height: 0.9;
   letter-spacing: -0.04em;
+  line-height: 0.9;
+  padding: 0 0.12em;
+  position: relative;
 }
 
 .scorelineMark {
-  color: #215e4e;
   background: #f7f5ed;
   border: 2px solid currentColor;
   border-radius: 50%;
+  color: #215e4e;
   font-family: "Anybody Viritura", sans-serif;
   font-weight: 700;
 }
 
 .ligature {
-  color: #e8f4ef;
   background: #245f50;
+  color: #e8f4ef;
 }
 
 .ligatureStage {
@@ -82,8 +82,8 @@
   font-size: clamp(4rem, 8vw, 6rem);
   font-style: italic;
   font-weight: 600;
-  line-height: 0.86;
   letter-spacing: -0.085em;
+  line-height: 0.86;
   text-decoration: underline;
   text-decoration-color: #82d5b6;
   text-decoration-thickness: 0.04em;
@@ -98,8 +98,8 @@
 }
 
 .folio {
-  color: #15372f;
   background: #f0eee4;
+  color: #15372f;
 }
 
 .folioStage {
@@ -109,23 +109,23 @@
 .folioWordmark {
   font-family: "Libertinus Viritura", "Bodoni Moda Viritura", serif;
   font-size: clamp(4rem, 8vw, 6rem);
-  font-weight: 400;
-  line-height: 0.88;
-  letter-spacing: -0.025em;
   font-variant: small-caps;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 0.88;
 }
 
 .folioMark {
-  color: #215e4e;
-  border-top: 1px solid currentColor;
   border-bottom: 1px solid currentColor;
+  border-top: 1px solid currentColor;
+  color: #215e4e;
   font-family: "Libertinus Viritura", serif;
   font-weight: 400;
 }
 
 .folioText {
-  color: #15372f;
   background: #e5eee7;
+  color: #15372f;
 }
 
 .folioTextStage {
@@ -138,21 +138,21 @@
   font-family: "Libertinus Viritura", serif;
   font-size: clamp(3.7rem, 7.5vw, 5.8rem);
   font-weight: 700;
-  line-height: 0.92;
   letter-spacing: 0.005em;
+  line-height: 0.92;
 }
 
 .folioTextMark {
-  color: #e5eee7;
   background: #215e4e;
   border-radius: 0.12em;
+  color: #e5eee7;
   font-family: "Libertinus Viritura", serif;
   font-weight: 700;
 }
 
 .folioHybrid {
-  color: #15372f;
   background: #f3f0e8;
+  color: #15372f;
 }
 
 .folioHybridStage {
@@ -163,31 +163,31 @@
   font-family: "Libertinus Viritura", serif;
   font-size: clamp(3.8rem, 7.8vw, 6rem);
   font-weight: 700;
-  line-height: 0.9;
   letter-spacing: -0.018em;
+  line-height: 0.9;
 }
 
 .folioHybridInitial {
-  display: inline-block;
-  margin-right: 0.015em;
   color: #215e4e;
+  display: inline-block;
   font-family: "Bodoni Moda Viritura", serif;
   font-size: 1.08em;
   font-weight: 600;
+  margin-right: 0.015em;
   transform: translateY(0.01em);
 }
 
 .folioHybridMark {
-  color: #215e4e;
   border: 1px solid currentColor;
   border-radius: 50%;
+  color: #215e4e;
   font-family: "Bodoni Moda Viritura", serif;
   font-weight: 700;
 }
 
 .editorial {
-  color: #15372f;
   background: #f3f0e8;
+  color: #15372f;
 }
 
 .editorialStage {
@@ -198,13 +198,13 @@
   font-family: "Bodoni Moda Viritura", serif;
   font-size: clamp(4rem, 8vw, 6rem);
   font-weight: 600;
-  line-height: 0.86;
   letter-spacing: -0.04em;
+  line-height: 0.86;
 }
 
 .editorialMark {
-  color: #215e4e;
   border-bottom: 0.1em solid currentColor;
+  color: #215e4e;
   font-family: "Bodoni Moda Viritura", serif;
 }
 

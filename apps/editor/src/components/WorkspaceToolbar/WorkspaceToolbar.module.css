@@ -1,33 +1,33 @@
 .toolbar {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  width: 100%;
-  min-width: 0;
-  height: 100%;
-  padding: 0 var(--space-2);
   box-sizing: border-box;
+  display: grid;
   gap: var(--space-2);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  width: 100%;
 }
 
 .left,
 .center,
 .right,
 .group {
-  display: flex;
   align-items: center;
+  display: flex;
   min-width: 0;
 }
 
 .left {
-  justify-content: flex-start;
   gap: var(--space-1);
+  justify-content: flex-start;
 }
 
 .center {
+  container: notation-toolbar / inline-size;
   justify-content: center;
   overflow: hidden;
-  container: notation-toolbar / inline-size;
 }
 
 .right {

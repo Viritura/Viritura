@@ -1,5 +1,6 @@
 import type { SelectableElementType } from "../score/elementTypes";
 import { canonicalNavigationId, chordCopyPartIndex } from "./chordNavigationId";
+import { cycleSibling } from "./directionalCycle";
 
 /**
  * A single navigable entry in the score.
@@ -71,20 +72,8 @@ export function findEntryIndex(navIndex: NavigationIndex, elementId: string): nu
  * Only walks events (notes/rests) for backward compatibility.
  */
 export function findNextInVoice(navIndex: NavigationIndex, currentId: string): string | undefined {
-  const idx = findEntryIndex(navIndex, currentId);
-  if (idx < 0) return undefined;
-  const current = navIndex.entries[idx]!;
-
-  for (let i = idx + 1; i < navIndex.entries.length; i++) {
-    const entry = navIndex.entries[i]!;
-    if (!isEventEntry(entry)) continue;
-    if (entry.partIndex === current.partIndex && entry.sequenceIndex === current.sequenceIndex) {
-      return entry.elementId;
-    }
-    // Past our voice — stop searching
-    if (entry.partIndex > current.partIndex) break;
-  }
-  return undefined;
+  const idx = findVoiceEventIndex(navIndex, currentId, 1, () => true);
+  return navIndex.entries[idx]?.elementId;
 }
 
 /**
@@ -93,18 +82,33 @@ export function findNextInVoice(navIndex: NavigationIndex, currentId: string): s
  * Only walks events (notes/rests) for backward compatibility.
  */
 export function findPrevInVoice(navIndex: NavigationIndex, currentId: string): string | undefined {
+  const idx = findVoiceEventIndex(navIndex, currentId, -1, () => true);
+  return navIndex.entries[idx]?.elementId;
+}
+
+function findVoiceEventIndex(
+  navIndex: NavigationIndex,
+  currentId: string,
+  direction: 1 | -1,
+  match: (entry: NavigationEntry, current: NavigationEntry) => boolean,
+): number {
   const idx = findEntryIndex(navIndex, currentId);
-  if (idx < 0) return undefined;
+  if (idx < 0) return -1;
   const current = navIndex.entries[idx]!;
 
-  for (let i = idx - 1; i >= 0; i--) {
+  for (let i = idx + direction; i >= 0 && i < navIndex.entries.length; i += direction) {
     const entry = navIndex.entries[i]!;
     if (!isEventEntry(entry)) continue;
-    if (entry.partIndex === current.partIndex && entry.sequenceIndex === current.sequenceIndex) {
-      return entry.elementId;
+    if (
+      entry.partIndex === current.partIndex &&
+      entry.sequenceIndex === current.sequenceIndex &&
+      match(entry, current)
+    ) {
+      return i;
     }
+    if (direction > 0 && entry.partIndex > current.partIndex) break;
   }
-  return undefined;
+  return -1;
 }
 
 function findNoteInVoice(navIndex: NavigationIndex, currentId: string, direction: 1 | -1): string | undefined {
@@ -140,23 +144,13 @@ export function findPrevNoteInVoice(navIndex: NavigationIndex, currentId: string
  * Only walks events for backward compatibility.
  */
 export function findNextMeasure(navIndex: NavigationIndex, currentId: string): string | undefined {
-  const idx = findEntryIndex(navIndex, currentId);
-  if (idx < 0) return undefined;
-  const current = navIndex.entries[idx]!;
-
-  for (let i = idx + 1; i < navIndex.entries.length; i++) {
-    const entry = navIndex.entries[i]!;
-    if (!isEventEntry(entry)) continue;
-    if (
-      entry.partIndex === current.partIndex &&
-      entry.sequenceIndex === current.sequenceIndex &&
-      entry.measureIndex > current.measureIndex
-    ) {
-      return entry.elementId;
-    }
-    if (entry.partIndex > current.partIndex) break;
-  }
-  return undefined;
+  const idx = findVoiceEventIndex(
+    navIndex,
+    currentId,
+    1,
+    (entry, current) => entry.measureIndex > current.measureIndex,
+  );
+  return navIndex.entries[idx]?.elementId;
 }
 
 /**
@@ -164,40 +158,32 @@ export function findNextMeasure(navIndex: NavigationIndex, currentId: string): s
  * Only walks events for backward compatibility.
  */
 export function findPrevMeasure(navIndex: NavigationIndex, currentId: string): string | undefined {
-  const idx = findEntryIndex(navIndex, currentId);
+  const idx = findVoiceEventIndex(
+    navIndex,
+    currentId,
+    -1,
+    (entry, current) => entry.measureIndex < current.measureIndex,
+  );
   if (idx < 0) return undefined;
-  const current = navIndex.entries[idx]!;
+  const target = navIndex.entries[idx]!;
 
-  // Find first event in previous measure (same voice)
-  let result: string | undefined;
+  // Keep walking within the previous measure to return its first event,
+  // stopping at another event voice but skipping intervening annotations.
+  let result = target.elementId;
   for (let i = idx - 1; i >= 0; i--) {
     const entry = navIndex.entries[i]!;
     if (!isEventEntry(entry)) continue;
     if (
-      entry.partIndex === current.partIndex &&
-      entry.sequenceIndex === current.sequenceIndex &&
-      entry.measureIndex < current.measureIndex
+      entry.partIndex === target.partIndex &&
+      entry.sequenceIndex === target.sequenceIndex &&
+      entry.measureIndex === target.measureIndex
     ) {
       result = entry.elementId;
-      // Keep going back to find the first event of that measure
-      const targetMeasure = entry.measureIndex;
-      for (let j = i - 1; j >= 0; j--) {
-        const prev = navIndex.entries[j]!;
-        if (!isEventEntry(prev)) continue;
-        if (
-          prev.partIndex === current.partIndex &&
-          prev.sequenceIndex === current.sequenceIndex &&
-          prev.measureIndex === targetMeasure
-        ) {
-          result = prev.elementId;
-        } else {
-          break;
-        }
-      }
-      return result;
+    } else {
+      break;
     }
   }
-  return undefined;
+  return result;
 }
 
 /**
@@ -409,6 +395,18 @@ const BEAT_TOLERANCE = 0.001;
  * Global entries (partIndex -1) are included alongside part entries.
  */
 export function findNextAtPosition(navIndex: NavigationIndex, currentId: string): string | undefined {
+  return stepAtPosition(navIndex, currentId, 1);
+}
+
+/**
+ * Get the previous element in the same position group, wrapping within it.
+ * Global entries are included alongside part entries.
+ */
+export function findPrevAtPosition(navIndex: NavigationIndex, currentId: string): string | undefined {
+  return stepAtPosition(navIndex, currentId, -1);
+}
+
+function stepAtPosition(navIndex: NavigationIndex, currentId: string, direction: 1 | -1): string | undefined {
   const idx = findEntryIndex(navIndex, currentId);
   if (idx < 0) return undefined;
   const current = navIndex.entries[idx]!;
@@ -427,49 +425,8 @@ export function findNextAtPosition(navIndex: NavigationIndex, currentId: string)
     }
   }
 
-  if (atPosition.length <= 1) return undefined;
-
   // Find current entry's position within this group
   const currentIdx = atPosition.findIndex((e) => e.elementId === current.elementId);
-  if (currentIdx < 0) return undefined;
-
-  // Wrap around to next entry in the group
-  const nextIdx = (currentIdx + 1) % atPosition.length;
-  const next = atPosition[nextIdx];
+  const next = cycleSibling(atPosition, currentIdx, direction);
   return next && next.elementId !== current.elementId ? next.elementId : undefined;
-}
-
-/**
- * Find the previous element at the same beat position but different element type.
- * Used for Shift+Tab reverse-cycle navigation.
- * Wraps around within the position group.
- * Global entries (partIndex -1) are included alongside part entries.
- */
-export function findPrevAtPosition(navIndex: NavigationIndex, currentId: string): string | undefined {
-  const idx = findEntryIndex(navIndex, currentId);
-  if (idx < 0) return undefined;
-  const current = navIndex.entries[idx]!;
-  const partIndex = chordCopyPartIndex(currentId) ?? current.partIndex;
-
-  // Collect all entries at the same position (same measure, compatible part, ~same beat)
-  const atPosition: NavigationEntry[] = [];
-  for (const entry of navIndex.entries) {
-    if (
-      entry.measureIndex === current.measureIndex &&
-      (entry.partIndex === partIndex || entry.partIndex === -1 || partIndex === -1) &&
-      Math.abs(entry.sortKey - current.sortKey) < BEAT_TOLERANCE
-    ) {
-      atPosition.push(entry);
-    }
-  }
-
-  if (atPosition.length <= 1) return undefined;
-
-  const currentIdx = atPosition.findIndex((e) => e.elementId === current.elementId);
-  if (currentIdx < 0) return undefined;
-
-  // Wrap around to previous entry in the group
-  const prevIdx = (currentIdx - 1 + atPosition.length) % atPosition.length;
-  const prev = atPosition[prevIdx];
-  return prev && prev.elementId !== current.elementId ? prev.elementId : undefined;
 }

@@ -4,18 +4,18 @@
 
 .pedals {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: var(--space-1);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
 .pedal,
 .leftDivider {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-1);
-  min-width: 0;
   color: var(--text);
+  display: grid;
   font-size: var(--type-small-size);
+  gap: var(--space-1);
+  justify-items: center;
+  min-width: 0;
 }
 
 .leftDivider {
@@ -35,8 +35,8 @@
 .solutionPreview {
   display: grid;
   gap: var(--space-1);
+  margin: 0;
   max-height: 240px;
   overflow: auto;
-  margin: 0;
   padding-left: var(--space-5);
 }

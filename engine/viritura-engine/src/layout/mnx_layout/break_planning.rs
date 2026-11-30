@@ -232,16 +232,9 @@ pub(super) fn plan_system_breaks(
     };
     let first_label_margin = label_margin(true, first_policy);
     let subseq_label_margin = label_margin(false, subsequent_policy);
-    let base_margin_l = if config.page_width.is_some() {
-        config.page_margin_left * sp
-    } else {
-        config.margin_left * sp
-    };
-    let base_margin_r = if config.page_width.is_some() {
-        config.page_margin_right * sp
-    } else {
-        config.margin_right * sp
-    };
+    let (margin_l_sp, margin_r_sp) = config.horizontal_margins_sp();
+    let base_margin_l = margin_l_sp * sp;
+    let base_margin_r = margin_r_sp * sp;
     // First-system indent: when laying out a single part (every staff drawn
     // from the same part — an extracted part book, not a full score), the first
     // system is indented to signal the start of the music. Full scores get this

@@ -19,6 +19,7 @@ import {
   type AnnotationLocation,
   type EventLocation,
 } from "../score/ElementPath";
+import { resolveTargetEvent } from "../score/contentTarget";
 import { parseElementType } from "../score/elementTypes";
 import { cloneScore } from "../score/scoreClone";
 import { resolveSelectionEvents } from "../store/selectionUtils";
@@ -133,22 +134,9 @@ function computeEffectiveStemUp(
 }
 
 function getTargetEvent(score: Score, target: NotationSelectionTarget): NoteEvent | null {
-  if (target.sequenceIndex === undefined || target.eventIndex === undefined) return null;
-  const sequence = score.parts[target.partIndex]?.measures[target.measureIndex]?.sequences[target.sequenceIndex];
-  if (!sequence) return null;
-  if (target.graceContainerIndex !== undefined) {
-    const grace = sequence.content[target.graceContainerIndex];
-    const event = grace?.type === "grace" ? grace.content[target.eventIndex] : undefined;
-    return event?.type === "event" ? event : null;
-  }
-  if (target.tupletIndex !== undefined) {
-    const container = sequence.content[target.tupletIndex];
-    const event =
-      container?.type === "tuplet" || container?.type === "tremolo" ? container.content[target.eventIndex] : undefined;
-    return event?.type === "event" ? event : null;
-  }
-  const event = sequence.content[target.eventIndex];
-  return event?.type === "event" ? event : null;
+  const { sequenceIndex, eventIndex } = target;
+  if (sequenceIndex === undefined || eventIndex === undefined) return null;
+  return resolveTargetEvent(score, { ...target, sequenceIndex, eventIndex }, { tremolo: true, grace: true });
 }
 
 function findEventById(score: Score, eventId: string): LocatedEvent | null {

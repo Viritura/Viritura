@@ -1,9 +1,9 @@
 /* ProjectFileSwitcher: the open project's .mnx files, left of the score switcher. */
 
 .root {
-  position: relative;
   flex-shrink: 1;
   min-width: 0;
+  position: relative;
 }
 
 .trigger {
@@ -18,11 +18,11 @@
 }
 
 .popover {
-  min-width: 240px;
-  max-width: 360px;
-  composes: vi-glass-floating from global;
   border-radius: var(--radius-lg);
   box-shadow: var(--elevation-2);
+  composes: vi-glass-floating from global;
+  max-width: 360px;
+  min-width: 240px;
   padding: 6px;
   z-index: 60;
 }
@@ -43,20 +43,20 @@
 }
 
 .folder {
-  margin-left: 6px;
   color: var(--text-muted);
   font-size: var(--type-small-size);
+  margin-left: 6px;
 }
 
 .check {
-  flex-shrink: 0;
   color: var(--accent);
+  flex-shrink: 0;
 }
 
 .empty {
-  padding: 10px 8px;
-  font-size: var(--type-small-size);
   color: var(--text-muted);
+  font-size: var(--type-small-size);
   font-style: italic;
+  padding: 10px 8px;
   text-align: center;
 }

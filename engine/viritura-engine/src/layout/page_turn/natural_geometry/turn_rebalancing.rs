@@ -42,12 +42,7 @@ pub(super) fn rebalance_sparse_turn_pages(
             .get(page + 2)
             .copied()
             .unwrap_or(system_heights.len());
-        let left_capacity = geometry.usable_height
-            - if start == 0 && !plan.title_page {
-                geometry.title_height
-            } else {
-                0.0
-            };
+        let left_capacity = page_capacity(start, plan.title_page, geometry);
         let right_capacity = geometry.usable_height;
         if left_capacity <= 0.0 || right_capacity <= 0.0 {
             physical_page += 1 + usize::from(
