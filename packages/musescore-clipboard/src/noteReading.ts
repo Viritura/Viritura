@@ -13,7 +13,7 @@ import { validateDecoration } from "./notationReading";
 import { midiFromPitch, tpcFromPitch } from "./pitch";
 import type { ReadPolicy } from "./readPolicy";
 import { diatonicPosition, writtenPitchForNote } from "./transposition";
-import { child, children, integerText, requiredText } from "./xml";
+import { child, children, integerText, rejectTextChildren, requiredText } from "./xml";
 
 // MuseScore 4.7.5 (3654226c2e99289916916953a98e585a3d3b315a):
 // dom/accidental.cpp, dom/pitchspelling.h, types/typesconv.cpp, rw/read460/tread.cpp.
@@ -92,11 +92,7 @@ function validateProperties(
     }
     losses.push({ message: `${element.tagName} attributes are not supported`, path });
   }
-  for (const node of Array.from(element.childNodes)) {
-    if ((node.nodeType === 3 || node.nodeType === 4) && node.textContent?.trim()) {
-      throw new MuseScoreConversionError("invalid-structure", `unexpected ${element.tagName} text`, path);
-    }
-  }
+  rejectTextChildren(element, path);
   const seen = new Set<string>();
   for (const property of children(element)) {
     const name = property.tagName;
