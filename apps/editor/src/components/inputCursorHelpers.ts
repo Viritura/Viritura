@@ -11,6 +11,7 @@ import {
 } from "@viritura/renderer";
 import {
   noteheadEditorShape,
+  tupletTimeScale,
   type AccidentalType,
   type Part,
   type Score,
@@ -100,10 +101,7 @@ function collectTupletOnsets(
       onsets.push(beat);
       beat += durationToBeats(item.duration) * durationScale;
     } else if (item.type === "tuplet") {
-      const innerBeats = durationToBeats(item.inner.duration) * item.inner.multiple;
-      const outerBeats = durationToBeats(item.outer.duration) * item.outer.multiple;
-      const scale = innerBeats > 0 ? outerBeats / innerBeats : 1;
-      beat = collectTupletOnsets(item.content, beat, durationScale * scale, onsets);
+      beat = collectTupletOnsets(item.content, beat, durationScale * tupletTimeScale(item), onsets);
     } else {
       beat += sequenceContentBeats(item) * durationScale;
     }
@@ -182,11 +180,8 @@ export function buildBeatMap(
     let pos = 0;
     for (const item of seq.content) {
       if (item.type === "tuplet") {
-        const innerBeats = durationToBeats(item.inner.duration) * item.inner.multiple;
-        const outerBeats = durationToBeats(item.outer.duration) * item.outer.multiple;
-        const scale = innerBeats > 0 ? outerBeats / innerBeats : 1;
         const tupletOnsets: number[] = [];
-        pos = collectTupletOnsets(item.content, pos, scale, tupletOnsets);
+        pos = collectTupletOnsets(item.content, pos, tupletTimeScale(item), tupletOnsets);
         for (const onset of tupletOnsets) {
           const rounded = Math.round(onset * 1000) / 1000;
           if (!existingBeats.has(rounded)) {

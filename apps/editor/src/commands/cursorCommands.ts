@@ -1,5 +1,5 @@
 import type { Score, SequenceContent, TimeSignature } from "@viritura/core";
-import { measureBeats } from "@viritura/core";
+import { measureBeats, tupletTimeScale } from "@viritura/core";
 import { durationToBeats, sequenceContentBeats } from "./noteCommands";
 import type { CursorPosition } from "../store/noteInputStore";
 import { sequenceAt, type VoiceTarget } from "../voiceLanes";
@@ -168,10 +168,7 @@ export function getTupletScaleAt(
       // We treat the start boundary as inside (you're about to enter the
       // first slot), and the end boundary as outside.
       if (beatPosition >= pos - eps && beatPosition < pos + itemBeats - eps) {
-        const innerBeats = item.inner.multiple * durationToBeats(item.inner.duration);
-        const outerBeats = item.outer.multiple * durationToBeats(item.outer.duration);
-        if (innerBeats > 0) return outerBeats / innerBeats;
-        return 1;
+        return tupletTimeScale(item);
       }
     }
     pos += itemBeats;
@@ -216,9 +213,7 @@ function findEventTimingAtBeat(
     }
 
     if (item.type === "tuplet") {
-      const innerBeats = item.inner.multiple * durationToBeats(item.inner.duration);
-      const outerBeats = item.outer.multiple * durationToBeats(item.outer.duration);
-      const tupletScale = innerBeats > 0 ? (outerBeats / innerBeats) * durationScale : durationScale;
+      const tupletScale = tupletTimeScale(item) * durationScale;
       const event = findEventTimingAtBeat(item.content, position, tupletScale, beatPosition, true);
       if (event) return event;
     }
@@ -261,9 +256,7 @@ function eventStartBeats(score: Score, measureIndex: number, partIndex: number, 
   let beat = 0;
   for (const item of seq.content) {
     if (item.type === "tuplet") {
-      const innerBeats = durationToBeats(item.inner.duration) * item.inner.multiple;
-      const outerBeats = durationToBeats(item.outer.duration) * item.outer.multiple;
-      const scale = innerBeats > 0 ? outerBeats / innerBeats : 1;
+      const scale = tupletTimeScale(item);
       for (const ev of item.content) {
         if (ev.type === "event") {
           starts.push(beat);

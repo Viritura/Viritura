@@ -5,7 +5,7 @@
  */
 
 import type { Duration, NoteEvent, NoteValueBase, SequenceContent } from "@viritura/core";
-import { DURATION_BEATS, generateId, resolveMeter } from "@viritura/core";
+import { DURATION_BEATS, NOTE_VALUE_BASES_DESCENDING, generateId, resolveMeter } from "@viritura/core";
 import { primaryMetricBoundaries } from "./metricGrouping";
 
 // ═══════════════════════════════════════════
@@ -25,26 +25,7 @@ export function durationToBeats(d: Duration): number {
 
 /** Find the largest NoteValueBase that fits within the given beat count. */
 export function beatsToNoteValueBase(beats: number): NoteValueBase {
-  const bases: NoteValueBase[] = [
-    "duplexMaxima",
-    "maxima",
-    "longa",
-    "breve",
-    "whole",
-    "half",
-    "quarter",
-    "eighth",
-    "16th",
-    "32nd",
-    "64th",
-    "128th",
-    "256th",
-    "512th",
-    "1024th",
-    "2048th",
-    "4096th",
-  ];
-  for (const base of bases) {
+  for (const base of NOTE_VALUE_BASES_DESCENDING) {
     if (DURATION_BEATS[base] <= beats + 1e-9) {
       return base;
     }
@@ -54,26 +35,7 @@ export function beatsToNoteValueBase(beats: number): NoteValueBase {
 
 /** Express `beats` as one exact note value, including up to four dots. */
 export function beatsToDuration(beats: number): Duration | null {
-  const bases: NoteValueBase[] = [
-    "duplexMaxima",
-    "maxima",
-    "longa",
-    "breve",
-    "whole",
-    "half",
-    "quarter",
-    "eighth",
-    "16th",
-    "32nd",
-    "64th",
-    "128th",
-    "256th",
-    "512th",
-    "1024th",
-    "2048th",
-    "4096th",
-  ];
-  for (const base of bases) {
+  for (const base of NOTE_VALUE_BASES_DESCENDING) {
     let multiplier = 1;
     for (let dots = 0; dots <= 4; dots++) {
       if (Math.abs(DURATION_BEATS[base] * multiplier - beats) < 1e-9) {
@@ -115,33 +77,13 @@ function isCompoundMeter(beatStructure: readonly number[]): boolean {
   return beatStructure.length > 0 && beatStructure.every((group) => group === 3);
 }
 
-const UNDOTTED_REST_BASES: readonly NoteValueBase[] = [
-  "duplexMaxima",
-  "maxima",
-  "longa",
-  "breve",
-  "whole",
-  "half",
-  "quarter",
-  "eighth",
-  "16th",
-  "32nd",
-  "64th",
-  "128th",
-  "256th",
-  "512th",
-  "1024th",
-  "2048th",
-  "4096th",
-];
-
 function decomposeUndottedDuration(beats: number, startBeat: number): Duration[] {
   const result: Duration[] = [];
   let remaining = beats;
   let pos = startBeat;
   while (remaining > 1e-9) {
     const base =
-      UNDOTTED_REST_BASES.find((candidate) => {
+      NOTE_VALUE_BASES_DESCENDING.find((candidate) => {
         const duration = DURATION_BEATS[candidate];
         return duration <= remaining + 1e-9 && Math.abs(pos / duration - Math.round(pos / duration)) < 1e-9;
       }) ?? "4096th";

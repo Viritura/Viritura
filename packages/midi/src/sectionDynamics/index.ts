@@ -1,6 +1,7 @@
 import {
   DURATION_BEATS,
   isNoteValueBase,
+  reduceFraction,
   type DynamicGroup,
   type DynamicValue,
   type LayoutContent,
@@ -144,14 +145,7 @@ function positionValue(group: DynamicGroup): number {
 }
 
 function positionFraction(value: number): [number, number] {
-  const denominator = 65536;
-  const numerator = Math.round(value * denominator);
-  const gcd = (left: number, right: number): number => {
-    while (right !== 0) [left, right] = [right, left % right];
-    return Math.abs(left) || 1;
-  };
-  const divisor = gcd(numerator, denominator);
-  return [numerator / divisor, denominator / divisor];
+  return reduceFraction(Math.round(value * 65536), 65536);
 }
 
 function explicitStates(measure: PartMeasure | undefined, partIndex: number, measureIndex: number): ExplicitState[] {

@@ -12,6 +12,7 @@ import type {
   TimeSignature,
 } from "@viritura/core";
 import {
+  reduceFraction,
   setBarline,
   setClef,
   setEnding,
@@ -27,28 +28,6 @@ import { resolveCapabilityTargets, SCOPE_ACTION } from "../store/selectionCapabi
 import type { DocumentStore } from "../store/documentStore";
 import type { SelectionState } from "../store/selectionStore";
 import { signatureMeasureIndexFromSelection } from "../commands/signatureCommands";
-
-function gcd(a: number, b: number): number {
-  let x = Math.abs(a);
-  let y = Math.abs(b);
-  while (y !== 0) {
-    const r = x % y;
-    x = y;
-    y = r;
-  }
-  return x || 1;
-}
-
-function toReducedFraction(numerator: number, denominator: number): [number, number] {
-  if (denominator === 0) return [0, 1];
-  const sign = denominator < 0 ? -1 : 1;
-  let n = numerator * sign;
-  let d = Math.abs(denominator);
-  const g = gcd(n, d);
-  n /= g;
-  d /= g;
-  return [n, d];
-}
 
 /**
  * The 1-based staff number a selection resolves to, if any — the same
@@ -173,7 +152,7 @@ export function useSignatureActions(deps: SignatureActionsDeps): SignatureAction
 
             if (beatOffset > 0) {
               const scaledNumerator = Math.round(beatOffset * 1024);
-              const reduced = toReducedFraction(scaledNumerator, 4096);
+              const reduced = reduceFraction(scaledNumerator, 4096);
               position = { fraction: reduced };
             }
             staff = sequence.staff ?? staff;
