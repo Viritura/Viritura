@@ -9,14 +9,31 @@ import { engineInputsChanged } from "./engineInputs.ts";
 test("deploy releases compare engine inputs with the latest stable release", (t) => {
   const root = mkdtempSync(join(tmpdir(), "viritura-engine-release-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
+  const inheritedGitDir = process.env.GIT_DIR;
+  process.env.GIT_DIR = join(root, "not-the-repository");
+  t.after(() => {
+    if (inheritedGitDir === undefined) delete process.env.GIT_DIR;
+    else process.env.GIT_DIR = inheritedGitDir;
+  });
   const git = (...args: string[]): void => {
-    execFileSync("git", args, { cwd: root, stdio: "pipe" });
+    execFileSync("git", args, { cwd: root, stdio: "pipe", env });
   };
   const commit = (path: string, text: string): void => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
     git("add", ".");
-    git("-c", "user.name=Release Test", "-c", "user.email=release@example.invalid", "commit", "-m", "fixture");
+    git(
+      "-c",
+      "user.name=Release Test",
+      "-c",
+      "user.email=release@example.invalid",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-m",
+      "fixture",
+    );
   };
   git("init");
   commit("packages/score-engine/src/index.ts", "initial");

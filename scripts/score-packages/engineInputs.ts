@@ -21,7 +21,9 @@ const ENGINE_INPUTS = [
 ];
 
 function git(root: string, args: string[], allowDifference = false): SpawnSyncReturns<string> {
-  const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  // Git hooks export repository-local variables that would override the supplied root.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
+  const result = spawnSync("git", args, { cwd: root, encoding: "utf8", env });
   if (result.error) throw result.error;
   if (result.status === 0 || (allowDifference && result.status === 1)) return result;
   throw new Error(`git ${args.join(" ")} failed: ${result.stderr.trim()}`);
