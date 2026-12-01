@@ -13,7 +13,10 @@ use super::super::measure::{
     compute_system_spacing, compute_system_start_prefix_extra, fix_cross_staff_note_positions,
     layout_measure_with_shared_spacing,
 };
-use super::super::resolve::{attach_system_spanning_beams, resolve_all_ottavas};
+use super::super::render_barlines::end_barline_kind as closing_barline_kind;
+use super::super::resolve::{
+    attach_system_spanning_beams, measure_barline_context, resolve_all_ottavas,
+};
 use super::super::types::MeasureLayout;
 use super::cache_hashing::explicit_measure_layout_hash;
 use super::resolve_condensing::flat_staff_meter_states;
@@ -786,15 +789,15 @@ pub(super) fn build_explicit_system_layouts<'a>(
             layout.is_first_staff = staff_index == 0;
             layout.is_last_staff = staff_index + 1 == flat_staves.len();
             if let Some(&count) = mmr_start_map.get(&measure_index) {
-                let group_end = crate::layout::resolve::measure_barline_context(
-                    &score.global.measures,
-                    measure_index + count as usize - 1,
-                );
-                layout.collapse_to_multimeasure_rest(
-                    count,
-                    mmr_label_map.get(&measure_index).cloned(),
-                    group_end.trailing_barline_kind,
-                );
+                let globals = &score.global.measures;
+                let end_index = measure_index + count as usize - 1;
+                let trailing = if local_index + 1 == sys_measure_indices.len() {
+                    closing_barline_kind(&globals[end_index], is_last_system)
+                } else {
+                    measure_barline_context(globals, end_index).trailing_barline_kind
+                };
+                let label = mmr_label_map.get(&measure_index).cloned();
+                layout.collapse_to_multimeasure_rest(count, label, trailing);
             }
             measure_layouts.push(layout);
         }

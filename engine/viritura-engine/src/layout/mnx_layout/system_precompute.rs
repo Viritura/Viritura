@@ -761,10 +761,15 @@ pub(super) fn precompute_system_layouts(
 
                 if let Some(&count) = mmr.start_map.get(&mi) {
                     let group_end = &all_staff_resolved[staff_idx][mi + count as usize - 1];
+                    let trailing = if !chunked && si + 1 == sys_measure_indices.len() {
+                        system_end_barline_kind(group_end, sys_idx + 1 == system_count)
+                    } else {
+                        group_end.trailing_barline_kind
+                    };
                     ml.collapse_to_multimeasure_rest(
                         count,
                         mmr_label_map.get(&mi).cloned(),
-                        group_end.trailing_barline_kind,
+                        trailing,
                     );
                 }
                 ml.part_index = flat_staff.sources.first().map_or(0, |s| s.part_index);

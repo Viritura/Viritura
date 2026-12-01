@@ -125,7 +125,7 @@ pub(crate) fn system_end_barline_kind_at_boundary(
         .unwrap_or_else(|| system_end_barline_kind(rm, is_last_system))
 }
 
-fn end_barline_kind(global: &GlobalMeasure, is_last_system: bool) -> BarlineKind {
+pub(crate) fn end_barline_kind(global: &GlobalMeasure, is_last_system: bool) -> BarlineKind {
     let fallback = if is_last_system {
         BarlineType::Final
     } else {

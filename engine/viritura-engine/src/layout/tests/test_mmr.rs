@@ -1423,6 +1423,19 @@ fn multimeasure_rest_clears_its_trailing_repeat_barline() {
                 ((left + right) * 0.5 - (count.x + count.width * 0.5)).abs() < 1e-6,
                 "H-bar clearance must preserve the count's center"
             );
+            let measure = display
+                .measure_bounds
+                .iter()
+                .find(|bound| bound.index == 4)
+                .unwrap();
+            let leading_gap = left - measure.x - config.barline_width * config.sp * 0.5;
+            let trailing_gap = repeat.x - right;
+            assert!(
+                (leading_gap - trailing_gap).abs() < 0.05 * config.sp,
+                "H-bar must center on the rendered repeat ink: split={split_system}, combined={combined_repeat}, leading={}, trailing={}",
+                leading_gap / config.sp,
+                trailing_gap / config.sp,
+            );
         }
     }
 }

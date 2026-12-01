@@ -323,9 +323,16 @@ pub(in crate::layout) fn precompute_system_layouts(
             ml.part_index = part_index;
             ml.is_first_on_system = local_idx == 0;
             if let Some(&count) = mmr_start_map.get(&rm.index) {
-                let group_end =
-                    resolve::measure_barline_context(globals, rm.index + count as usize - 1);
-                ml.collapse_to_multimeasure_rest(count, None, group_end.trailing_barline_kind);
+                let end_index = rm.index + count as usize - 1;
+                let trailing = if local_idx + 1 == sys_measures.len() {
+                    crate::layout::render_barlines::end_barline_kind(
+                        &globals[end_index],
+                        sys_idx + 1 == system_count,
+                    )
+                } else {
+                    resolve::measure_barline_context(globals, end_index).trailing_barline_kind
+                };
+                ml.collapse_to_multimeasure_rest(count, None, trailing);
             }
             sys_x += ml.width;
             sys_measure_layouts.push(ml);
