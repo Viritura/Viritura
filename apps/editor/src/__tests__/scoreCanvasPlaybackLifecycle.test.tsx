@@ -8,6 +8,7 @@ import type { LayoutBackend } from "../components/ScoreCanvas/layoutBackend";
 import type { initWasmAndFont } from "../components/ScoreCanvas/initWasmAndFont";
 import { contentSizeForMode, scoreViewRelayoutKey } from "../components/ScoreCanvas/initialLoad";
 import { runSecondaryRelayout, useScoreViewRelayout } from "../components/ScoreCanvas/relayoutEffects";
+import { useBackgroundTaskStore } from "../store/backgroundTaskStore";
 
 const mocks = vi.hoisted(() => ({
   playback: {
@@ -185,6 +186,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  useBackgroundTaskStore.setState(useBackgroundTaskStore.getInitialState());
   vi.unstubAllGlobals();
 });
 
@@ -238,12 +240,16 @@ describe("ScoreCanvas playback lifecycle", () => {
   it.each(["paused", "stopped", "loading"] as const)(
     "passes null to the overlay and hides follow when %s retains a position",
     async (status) => {
+      vi.mocked(requestAnimationFrame).mockImplementation((callback) =>
+        window.setTimeout(() => callback(performance.now()), 0),
+      );
+      vi.mocked(cancelAnimationFrame).mockImplementation((frame) => window.clearTimeout(frame));
       const layout = displayList(2);
       mocks.computeDisplayList.mockResolvedValue(layout);
       const mounted = render(<ScoreCanvas viewMode="page" />);
       await waitFor(() => expect(latestOverlay().displayList).toBe(layout));
       expect(latestOverlay().playheadPosition).toBe(mocks.playback.playheadPosition);
-      expect(screen.queryByRole("button", { name: /follow/i })).not.toBeNull();
+      expect(await screen.findByRole("button", { name: /follow/i })).not.toBeNull();
 
       mocks.playback.status = status;
       mounted.rerender(<ScoreCanvas viewMode="page" />);
