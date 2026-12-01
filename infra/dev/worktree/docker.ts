@@ -1,4 +1,5 @@
 import type { CommandRunner } from "./commandRunner.ts";
+import type { StatePathEnvironment } from "./config.ts";
 
 export class DockerClient {
   readonly #runner: CommandRunner;
@@ -28,6 +29,22 @@ export class DockerClient {
         ? "Start Docker Engine or a compatible Docker service and retry."
         : "Start Docker Desktop or a compatible Docker service and retry.";
     throw new Error(`Docker is not available. ${guidance}`);
+  }
+
+  async requireWslCoordination(platform: NodeJS.Platform, environment: StatePathEnvironment): Promise<void> {
+    if (
+      platform !== "linux" ||
+      !environment.WSL_DISTRO_NAME ||
+      environment.VIRITURA_DEV_COORDINATION_ROOT !== undefined
+    )
+      return;
+    const operatingSystem = await this.output(["info", "--format", "{{.OperatingSystem}}"]);
+    if (/docker desktop/i.test(operatingSystem)) {
+      throw new Error(
+        "Docker Desktop is shared with Windows. Set VIRITURA_DEV_COORDINATION_ROOT to the Windows dev-stack state " +
+          "directory before starting or cleaning stacks; see infra/dev/README.md.",
+      );
+    }
   }
 
   async run(args: readonly string[], options: { capture?: boolean; allowFailure?: boolean } = {}) {

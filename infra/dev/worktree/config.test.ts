@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { deriveSlug, getProfiles, getStateRoot, needsWasm } from "./config.ts";
+import { deriveSlug, getCoordinationRoot, getProfiles, getStateRoot, needsWasm, useWslNativeWatch } from "./config.ts";
 
 test("uses native per-user state directories", () => {
   assert.equal(
@@ -10,6 +10,31 @@ test("uses native per-user state directories", () => {
   assert.equal(getStateRoot("darwin", {}, "/Users/dev"), "/Users/dev/Library/Application Support/Viritura/dev");
   assert.equal(getStateRoot("linux", { XDG_STATE_HOME: "/var/state/dev" }, "/home/dev"), "/var/state/dev/viritura/dev");
   assert.equal(getStateRoot("linux", {}, "/home/dev"), "/home/dev/.local/state/viritura/dev");
+});
+
+test("uses an explicitly shared coordination directory without changing the API state directory", () => {
+  const stateRoot = "/home/dev/.local/state/viritura/dev";
+  assert.equal(getCoordinationRoot("linux", {}, stateRoot), stateRoot);
+  assert.equal(
+    getCoordinationRoot("linux", { VIRITURA_DEV_COORDINATION_ROOT: "/mnt/c/Users/dev/state/" }, stateRoot),
+    "/mnt/c/Users/dev/state/",
+  );
+  assert.equal(
+    getCoordinationRoot("win32", { VIRITURA_DEV_COORDINATION_ROOT: "C:\\state\\" }, "C:\\local"),
+    "C:\\state\\",
+  );
+  assert.throws(() => getCoordinationRoot("linux", { VIRITURA_DEV_COORDINATION_ROOT: "" }, stateRoot), /absolute path/);
+  assert.throws(
+    () => getCoordinationRoot("linux", { VIRITURA_DEV_COORDINATION_ROOT: "relative/path" }, stateRoot),
+    /absolute path/,
+  );
+});
+
+test("native container watching is enabled only for WSL Linux filesystems", () => {
+  assert.equal(useWslNativeWatch("linux", { WSL_DISTRO_NAME: "Ubuntu" }, 0xef53), true);
+  assert.equal(useWslNativeWatch("linux", { WSL_DISTRO_NAME: "Ubuntu" }, 0x01021997), false);
+  assert.equal(useWslNativeWatch("linux", {}, 0xef53), false);
+  assert.equal(useWslNativeWatch("win32", {}, 0xef53), false);
 });
 
 test("derives a stable DNS-safe worktree slug", () => {
