@@ -135,9 +135,9 @@ The natural width contributed by the gap between two consecutive onsets is a
 **multiplicative power law** anchored at the quarter note
 (`log_duration_width` in `collectors.rs`):
 
-$$ w(\text{gap}) = \text{QUARTER_SPACE_SP} \cdot \left(\frac{\text{gap}}{\text{REFERENCE_BEATS}}\right)^{E} $$
+$$ w(\text{gap}) = \text{quarter_note_space} \cdot \left(\frac{\text{gap}}{\text{REFERENCE_BEATS}}\right)^{E} $$
 
-with `QUARTER_SPACE_SP = 3.5`, `REFERENCE_BEATS = 1.0` (a quarter), and
+with `quarter_note_space = 3.5` (a `LayoutConfig` setting), `REFERENCE_BEATS = 1.0` (a quarter), and
 `E = 0.585 = log2(1.5)`. A zero/negative gap contributes zero.
 
 Why a power law with `0 < E < 1`, and why anchored at a **fixed** quarter

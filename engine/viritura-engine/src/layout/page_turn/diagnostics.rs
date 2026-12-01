@@ -82,11 +82,8 @@ pub(crate) fn build_pagination_debug(input: PaginationDebugInputs<'_>) -> Pagina
             for (position, &system) in page.system_indices.iter().enumerate() {
                 content_height += input.heights[system];
                 if position > 0 {
-                    content_height += crate::layout::page::effective_system_gap(
-                        input.protrusions[system - 1].1,
-                        input.protrusions[system].0,
-                        c.sp,
-                    );
+                    content_height += crate::layout::page::SystemSpacing::new(c)
+                        .gap(input.protrusions[system - 1].1, input.protrusions[system].0);
                 }
             }
             PaginationPageDebug {

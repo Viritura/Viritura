@@ -27,7 +27,7 @@ pub(crate) use part_score_name::{part_score_name_height, resolve_part_score_name
 pub use packing::{
     compute_page_breaks, compute_page_breaks_with_extras, compute_page_breaks_with_forced,
 };
-pub(crate) use packing::{compute_page_breaks_preserving_membership, effective_system_gap};
+pub(crate) use packing::{compute_page_breaks_preserving_membership, SystemSpacing};
 pub use turn_sequence::{insert_blank_pages_before_systems, prepend_title_page};
 
 // ═══════════════════════════════════════════
@@ -270,7 +270,8 @@ pub fn compute_system_y_positions_with_ragged_pages(
     let sp = config.sp;
     let margin_top = config.page_margin_top * sp;
     let margin_bottom = config.page_margin_bottom * sp;
-    let default_inter_staff = 7.0 * sp;
+    let default_inter_staff = config.staff_gap();
+    let system_spacing = SystemSpacing::new(config);
     let default_clearance = config.default_intra_staff_clearance * sp;
     let min_squish_clearance = config.min_intra_staff_clearance * sp;
     // Minimum visible whitespace required between a system's lower skyline
@@ -427,7 +428,7 @@ pub fn compute_system_y_positions_with_ragged_pages(
             .map(|j| {
                 let (_, below_i) = extras_for(systems[j]);
                 let (above_next, _) = extras_for(systems[j + 1]);
-                (below_i + above_next + min_skyline_clearance).max(default_inter_staff)
+                system_spacing.white_space(below_i, above_next)
             })
             .fold(0.0f64, f64::max);
 
@@ -481,8 +482,9 @@ pub fn compute_system_y_positions_with_ragged_pages(
                 let intra_squish_per =
                     (-needed / total_intra_gap_count as f64).max(-default_inter_staff);
                 (intra_squish_per, 0.0, true)
-            } else if (!is_last_page && !intentionally_ragged)
-                || (is_last_page && natural_height >= LAST_PAGE_JUSTIFY_THRESHOLD * usable)
+            } else if config.vertical_justify
+                && ((!is_last_page && !intentionally_ragged)
+                    || (is_last_page && natural_height >= LAST_PAGE_JUSTIFY_THRESHOLD * usable))
             {
                 // JUSTIFY (spread): distribute all leftover between inter- and
                 // intra-staff gaps so the page bottom is flush with the bottom
