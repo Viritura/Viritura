@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DOMParser } from "@xmldom/xmldom";
 import { getPartsInfo } from "../convert/partsInfo";
 import { buildCondensedLayout, buildLayout, buildPartContent, numberedPartNames } from "../convert/layout";
-import type { MnxLayoutContent, MnxLayoutStaff, PartInfo } from "../types";
+import type { MnxLayoutContent, MnxLayoutStaff, MnxPart, PartInfo } from "../types";
 
 /** Flatten a layout tree to its staves (skipping group nodes). */
 function staves(content: MnxLayoutContent[]): MnxLayoutStaff[] {
@@ -17,6 +17,16 @@ function staves(content: MnxLayoutContent[]): MnxLayoutStaff[] {
 
 function part(id: string, name: string, stavesCount = 1): PartInfo {
   return { id, name, abbreviation: "", staves: stavesCount };
+}
+
+/** The converted MNX parts for `parts`, transposed by `halfSteps` where given. */
+function mnxParts(parts: PartInfo[], halfSteps: Record<string, number> = {}): MnxPart[] {
+  return parts.map(({ id }) => {
+    const steps = halfSteps[id];
+    return steps === undefined
+      ? { id, measures: [] }
+      : { id, measures: [], transposition: { interval: { halfSteps: steps, staffDistance: 0 } } };
+  });
 }
 
 function staffOrder(content: MnxLayoutContent[]): string[] {
@@ -107,7 +117,7 @@ describe("buildCondensedLayout — winds/brass condensing", () => {
       part("P6", "Horn 2"),
     ];
     const full = buildLayout(parts, []);
-    const { content, changed } = buildCondensedLayout(full, parts);
+    const { content, changed } = buildCondensedLayout(full, parts, mnxParts(parts, { P5: 7, P6: 7 }));
     expect(changed).toBe(true);
     const merged = staves(content);
     // Three condensed staves, each carrying two sources.
@@ -117,13 +127,28 @@ describe("buildCondensedLayout — winds/brass condensing", () => {
       ["P3", "P4"],
       ["P5", "P6"],
     ]);
-    expect(merged.map((s) => s.label)).toEqual(["Flute", "Oboe", "Horn"]);
+  });
+
+  it("lets the engine label condensed staves, so the label carries the key", () => {
+    const parts = [part("P1", "Clarinet"), part("P2", "Clarinet")];
+    const [merged] = staves(
+      buildCondensedLayout(buildLayout(parts, []), parts, mnxParts(parts, { P1: 2, P2: 2 })).content,
+    );
+    expect(merged).toMatchObject({ sources: [{ part: "P1" }, { part: "P2" }], labelRef: { ref: "auto" } });
+    expect(merged).not.toHaveProperty("label");
+  });
+
+  it("keeps like-named instruments in different keys on separate staves", () => {
+    const parts = [part("P1", "Clarinet"), part("P2", "Clarinet"), part("P3", "Clarinet")];
+    const full = buildLayout(parts, []);
+    const merged = staves(buildCondensedLayout(full, parts, mnxParts(parts, { P1: 2, P2: 3, P3: 3 })).content);
+    expect(merged.map((s) => s.sources.map((src) => src.part))).toEqual([["P1"], ["P2", "P3"]]);
   });
 
   it("leaves strings and percussion uncondensed", () => {
     const parts = [part("P1", "Violin I"), part("P2", "Violin II"), part("P3", "Viola")];
     const full = buildLayout(parts, []);
-    const { content, changed } = buildCondensedLayout(full, parts);
+    const { content, changed } = buildCondensedLayout(full, parts, mnxParts(parts));
     expect(changed).toBe(false);
     expect(staves(content).every((s) => s.sources.length === 1)).toBe(true);
   });
@@ -131,7 +156,7 @@ describe("buildCondensedLayout — winds/brass condensing", () => {
   it("keeps distinct base names separate (Piccolo not merged with Flutes)", () => {
     const parts = [part("P1", "Piccolo"), part("P2", "Flute 1"), part("P3", "Flute 2")];
     const full = buildLayout(parts, []);
-    const merged = staves(buildCondensedLayout(full, parts).content);
+    const merged = staves(buildCondensedLayout(full, parts, mnxParts(parts, { P1: -12 })).content);
     expect(merged.map((s) => s.sources.map((src) => src.part))).toEqual([["P1"], ["P2", "P3"]]);
   });
 
@@ -143,7 +168,8 @@ describe("buildCondensedLayout — winds/brass condensing", () => {
       part("P4", "Horn 4"),
       part("P5", "Trumpet 1"),
     ];
-    const merged = staves(buildCondensedLayout(buildLayout(parts, []), parts).content);
+    const transposed = mnxParts(parts, { P1: 7, P2: 7, P3: 7, P4: 7, P5: 2 });
+    const merged = staves(buildCondensedLayout(buildLayout(parts, []), parts, transposed).content);
     expect(merged.map((s) => s.sources.map((src) => src.part))).toEqual([["P1", "P2"], ["P3", "P4"], ["P5"]]);
   });
 });
@@ -164,12 +190,21 @@ describe("buildPartContent / numberedPartNames", () => {
 
   it("numbers duplicate part names and leaves unique ones alone", () => {
     const parts = [part("P1", "Flute"), part("P2", "Flute"), part("P3", "Oboe")];
-    expect(numberedPartNames(parts)).toEqual(["Flute 1", "Flute 2", "Oboe"]);
+    expect(numberedPartNames(parts, mnxParts(parts))).toEqual(["Flute 1", "Flute 2", "Oboe"]);
+  });
+
+  it("numbers like-named instruments separately per key", () => {
+    const parts = [part("P1", "Clarinet"), part("P2", "Clarinet"), part("P3", "Clarinet")];
+    expect(numberedPartNames(parts, mnxParts(parts, { P1: 2, P2: 2, P3: 3 }))).toEqual([
+      "Clarinet 1",
+      "Clarinet 2",
+      "Clarinet",
+    ]);
   });
 
   it("does not double-number already-numbered duplicates", () => {
     const parts = [part("P1", "Flute 1"), part("P2", "Flute 1")];
-    expect(numberedPartNames(parts)).toEqual(["Flute 1", "Flute 1"]);
+    expect(numberedPartNames(parts, mnxParts(parts))).toEqual(["Flute 1", "Flute 1"]);
   });
 
   it("never yields an empty name: falls back to abbreviation then 'Part N'", () => {
@@ -177,7 +212,7 @@ describe("buildPartContent / numberedPartNames", () => {
       { id: "P1", name: "", abbreviation: "Vln.", staves: 1 },
       { id: "P2", name: "   ", abbreviation: "", staves: 1 },
     ];
-    expect(numberedPartNames(parts)).toEqual(["Vln.", "Part 2"]);
+    expect(numberedPartNames(parts, mnxParts(parts))).toEqual(["Vln.", "Part 2"]);
   });
 });
 
@@ -196,6 +231,18 @@ describe("getPartsInfo — embedded transposition/number normalization", () => {
     const { parts } = getPartsInfo(parse(xml));
     expect(parts.map((p) => p.name)).toEqual(["Flute", "Flute", "Clarinet", "Clarinet", "Horn"]);
     expect(parts.map((p) => p.abbreviation)).toEqual(["Fl.", "Fl.", "Cl.", "Cl.", "Hn"]);
+  });
+
+  it("strips keys written after 'in', as MuseScore names transposing parts", () => {
+    const xml = `<score-partwise><part-list>
+      ${sp("P1", "Clarinet in Bb", "Cl. in Bb")}
+      ${sp("P2", "Trumpet in B♭ 2", "Tpt. in B♭ 2")}
+      ${sp("P3", "Horn in F", "Hn. in F")}
+      ${sp("P4", "Alto Saxophone in E Flat", "A. Sax. in E Flat")}
+    </part-list></score-partwise>`;
+    const { parts } = getPartsInfo(parse(xml));
+    expect(parts.map((p) => p.name)).toEqual(["Clarinet", "Trumpet", "Horn", "Alto Saxophone"]);
+    expect(parts.map((p) => p.abbreviation)).toEqual(["Cl.", "Tpt.", "Hn.", "A. Sax."]);
   });
 
   it("preserves Roman-numeral section markers and unqualified names", () => {

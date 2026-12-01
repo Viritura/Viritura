@@ -1,3 +1,4 @@
+import { transpositionKeyName } from "@viritura/core";
 import { classifyInstrument, FAMILY_ORDER } from "../constants";
 import type {
   GroupInfo,
@@ -17,9 +18,7 @@ function makeStaff(info: PartInfo, staffNum?: number): MnxLayoutStaff {
   if (staffNum !== undefined) source.staff = staffNum;
   // Reference the part's display name rather than hardcoding it, so the engine
   // auto-numbers like instruments (two "Flute" parts → "Flute 1"/"Flute 2")
-  // and derives the abbreviated label for subsequent systems. Condensed staves
-  // (multiple sources) keep an explicit `label` since labelRef resolves a
-  // single part only.
+  // and derives the abbreviated label for subsequent systems.
   return {
     type: "staff",
     sources: [source],
@@ -176,27 +175,25 @@ export function buildLayout(partsInfo: PartInfo[], groups: GroupInfo[]): MnxLayo
 
 /**
  * Strip a trailing part number from an instrument name so like instruments can
- * be matched: "Flute 1" → "Flute", "Horn 2" → "Horn", "Violin I" → "Violin".
- * Leaves transposition keys intact ("Trumpet in C" stays "Trumpet in C", and
- * "Trumpet in C 2" → "Trumpet in C").
+ * be matched: "Flute 1" → "Flute", "Horn 2" → "Horn", "Horn II" → "Horn".
  */
 function baseInstrumentName(name: string): string {
   const m = /^(.*?)\s+(\d+|[IVX]+)$/i.exec(name);
-  if (m) {
-    const base = m[1]!.trim();
-    // Don't strip when the trailing token is a key letter ("in C", "in F").
-    if (!/\bin$/i.test(base)) return base;
-  }
-  return name.trim();
+  return (m ? m[1]! : name).trim();
 }
 
 /**
  * A staff is condensable when it carries a single woodwind/brass part on a
- * single staff. Returns its base instrument name, or null if not condensable.
- * Multi-staff instruments (piano), strings, percussion and keyboards are never
- * condensed — only winds and brass, matching standard orchestral practice.
+ * single staff. Returns the instrument it plays (base name and transposition
+ * key), or null if not condensable. Multi-staff instruments (piano), strings,
+ * percussion and keyboards are never condensed — only winds and brass,
+ * matching standard orchestral practice.
  */
-function condensableBase(node: MnxLayoutContent, partsById: Map<string, PartInfo>): string | null {
+function condensableInstrument(
+  node: MnxLayoutContent,
+  partsById: Map<string, PartInfo>,
+  keys: Map<string, string>,
+): string | null {
   if (node.type !== "staff") return null;
   if (node.sources.length !== 1) return null;
   const src = node.sources[0]!;
@@ -205,35 +202,39 @@ function condensableBase(node: MnxLayoutContent, partsById: Map<string, PartInfo
   if (!info) return null;
   const family = classifyInstrument(info.name);
   if (family !== "woodwind" && family !== "brass") return null;
-  return baseInstrumentName(info.name);
+  return `${baseInstrumentName(info.name)}|${keys.get(info.id) ?? ""}`;
 }
 
 /**
  * Recursively merge runs of consecutive same-instrument wind/brass staves into
  * shared staves, paired two-by-two (e.g. Flute 1 + Flute 2 → one staff with two
  * sources; four Horns → two condensed staves). Groups are walked in place so
- * the bracket/brace structure is preserved.
+ * the bracket/brace structure is preserved. The engine labels each merged
+ * staff with the shared instrument name, its key and the stacked numbers.
  */
-function condenseContent(content: MnxLayoutContent[], partsById: Map<string, PartInfo>): MnxLayoutContent[] {
+function condenseContent(
+  content: MnxLayoutContent[],
+  partsById: Map<string, PartInfo>,
+  keys: Map<string, string>,
+): MnxLayoutContent[] {
   const out: MnxLayoutContent[] = [];
   let i = 0;
   while (i < content.length) {
     const node = content[i]!;
     if (node.type === "group") {
-      out.push({ ...node, content: condenseContent(node.content, partsById) });
+      out.push({ ...node, content: condenseContent(node.content, partsById, keys) });
       i++;
       continue;
     }
-    const base = condensableBase(node, partsById);
-    if (base === null) {
+    const instrument = condensableInstrument(node, partsById, keys);
+    if (instrument === null) {
       out.push(node);
       i++;
       continue;
     }
-    // Gather a run of consecutive staves sharing this base instrument name.
     const run: MnxLayoutStaff[] = [node as MnxLayoutStaff];
     let j = i + 1;
-    while (j < content.length && condensableBase(content[j]!, partsById) === base) {
+    while (j < content.length && condensableInstrument(content[j]!, partsById, keys) === instrument) {
       run.push(content[j] as MnxLayoutStaff);
       j++;
     }
@@ -243,7 +244,7 @@ function condenseContent(content: MnxLayoutContent[], partsById: Map<string, Par
       if (pair.length === 1) {
         out.push(pair[0]!);
       } else {
-        out.push({ type: "staff", label: base, sources: pair.flatMap((s) => s.sources) });
+        out.push({ type: "staff", sources: pair.flatMap((s) => s.sources), labelRef: { ref: "auto" } });
       }
     }
     i = j;
@@ -263,9 +264,10 @@ function hasMultiSourceStaff(content: MnxLayoutContent[]): boolean {
 export function buildCondensedLayout(
   fullContent: MnxLayoutContent[],
   partsInfo: PartInfo[],
+  mnxParts: MnxPart[],
 ): { content: MnxLayoutContent[]; changed: boolean } {
   const partsById = new Map(partsInfo.map((p) => [p.id, p]));
-  const content = condenseContent(fullContent, partsById);
+  const content = condenseContent(fullContent, partsById, transpositionKeys(mnxParts));
   return { content, changed: hasMultiSourceStaff(content) };
 }
 
@@ -286,19 +288,23 @@ export function buildPartContent(info: PartInfo): MnxLayoutContent[] {
  * Resolve display names for individual part scores. Falls back to the part
  * abbreviation, then to "Part N", so a part with an empty `<part-name>` never
  * yields an empty score name (the MNX engine requires a non-empty `name`).
- * When two parts share the same resolved name (the auto-numbering convention,
- * e.g. two parts both named "Flute"), number them sequentially → "Flute 1",
+ * When two parts are the same instrument (the auto-numbering convention, e.g.
+ * two parts both named "Flute"), number them sequentially → "Flute 1",
  * "Flute 2". Already-unique or already-numbered names are left untouched.
  */
-export function numberedPartNames(partsInfo: PartInfo[]): string[] {
-  const base = partsInfo.map((p, i) => p.name.trim() || p.abbreviation.trim() || `Part ${i + 1}`);
+export function numberedPartNames(partsInfo: PartInfo[], mnxParts: MnxPart[]): string[] {
+  const keys = transpositionKeys(mnxParts);
+  const parts = partsInfo.map((p, i) => {
+    const name = p.name.trim() || p.abbreviation.trim() || `Part ${i + 1}`;
+    return { name, instrument: `${name}|${keys.get(p.id) ?? ""}` };
+  });
   const counts = new Map<string, number>();
-  for (const name of base) counts.set(name, (counts.get(name) ?? 0) + 1);
+  for (const { instrument } of parts) counts.set(instrument, (counts.get(instrument) ?? 0) + 1);
   const running = new Map<string, number>();
-  return base.map((name) => {
-    if ((counts.get(name) ?? 0) <= 1) return name;
-    const n = (running.get(name) ?? 0) + 1;
-    running.set(name, n);
+  return parts.map(({ name, instrument }) => {
+    if ((counts.get(instrument) ?? 0) <= 1) return name;
+    const n = (running.get(instrument) ?? 0) + 1;
+    running.set(instrument, n);
     return /\d$/.test(name) ? name : `${name} ${n}`;
   });
 }
@@ -319,7 +325,7 @@ export function buildLayoutsAndScores(
   const layouts: MnxSystemLayout[] = [{ id: fullId, content: layoutContent }];
   const scores: MnxScore[] = [{ name: "Full score", layout: fullId }];
 
-  const condensed = buildCondensedLayout(layoutContent, partsInfo);
+  const condensed = buildCondensedLayout(layoutContent, partsInfo, mnxParts);
   if (condensed.changed) {
     layouts.push({ id: "condensed-score", content: condensed.content });
     scores.push({ name: "Condensed", layout: "condensed-score" });
@@ -327,7 +333,7 @@ export function buildLayoutsAndScores(
 
   // Individual parts (only worth emitting when there's more than one part).
   if (partsInfo.length > 1) {
-    const names = numberedPartNames(partsInfo);
+    const names = numberedPartNames(partsInfo, mnxParts);
     partsInfo.forEach((info, idx) => {
       const partId = `part-${info.id}`;
       layouts.push({ id: partId, content: buildPartContent(info) });
@@ -345,4 +351,14 @@ export function buildLayoutsAndScores(
   }
 
   return { layouts, scores };
+}
+
+/**
+ * Each part's transposition key ("B♭", or "" when it doesn't transpose), by
+ * part id. Like-named parts are the same instrument only when their keys match
+ * too, as `resolvePartDisplayNames` numbers them: a B♭ and an A clarinet are
+ * different instruments.
+ */
+function transpositionKeys(mnxParts: MnxPart[]): Map<string, string> {
+  return new Map(mnxParts.map((p) => [p.id, transpositionKeyName(p.transposition?.interval.halfSteps ?? 0) ?? ""]));
 }
