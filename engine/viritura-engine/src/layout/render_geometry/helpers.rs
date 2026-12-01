@@ -150,22 +150,29 @@ pub(crate) fn snap_glyph_to_space(
     space_center - ink_center_offset
 }
 
-/// Keep a staff-anchored articulation wholly outside the staff while centering
-/// it in the first outside space when no preceding stack pushes it farther.
+/// Keep an outside-staff articulation clear of the staff line's visible ink.
 pub(crate) fn keep_glyph_outside_staff(
     cur_pos: f64,
     glyph_top_off: f64,
     glyph_bottom_off: f64,
     place_below: bool,
+    config: &LayoutConfig,
 ) -> f64 {
     let ink_center_offset = (glyph_top_off + glyph_bottom_off) * 0.5;
+    let clearance = (config.artic_min_distance + config.staff_line_width * 0.5) * 2.0;
     if place_below {
         cur_pos
             .max(9.0 - ink_center_offset)
-            .max(8.0 - glyph_top_off)
+            .max(8.0 + clearance - glyph_top_off)
     } else {
-        cur_pos.min(-1.0 - ink_center_offset).min(-glyph_bottom_off)
+        cur_pos
+            .min(-1.0 - ink_center_offset)
+            .min(-clearance - glyph_bottom_off)
     }
+}
+
+pub(crate) fn is_accent_articulation(name: &str) -> bool {
+    matches!(name, "accent" | "accent.staccato" | "tenuto.accent")
 }
 
 pub(crate) fn is_staccatissimo_codepoint(codepoint: u32) -> bool {
