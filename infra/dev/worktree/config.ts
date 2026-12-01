@@ -49,6 +49,8 @@ const profileAliases: Readonly<Record<string, string>> = {
 export interface StatePathEnvironment {
   readonly [key: string]: string | undefined;
   readonly LOCALAPPDATA?: string;
+  readonly VIRITURA_DEV_COORDINATION_ROOT?: string;
+  readonly WSL_DISTRO_NAME?: string;
   readonly XDG_STATE_HOME?: string;
   readonly HOME?: string;
 }
@@ -71,6 +73,26 @@ export function getStateRoot(
     "viritura",
     "dev",
   );
+}
+
+export function getCoordinationRoot(
+  platform: NodeJS.Platform,
+  environment: StatePathEnvironment,
+  stateRoot: string,
+): string {
+  const override = environment.VIRITURA_DEV_COORDINATION_ROOT;
+  if (override === undefined) return stateRoot;
+  const path = platform === "win32" ? win32 : posix;
+  if (!path.isAbsolute(override)) throw new Error("VIRITURA_DEV_COORDINATION_ROOT must be an absolute path.");
+  return path.normalize(override);
+}
+
+export function useWslNativeWatch(
+  platform: NodeJS.Platform,
+  environment: StatePathEnvironment,
+  filesystemType: number | undefined,
+): boolean {
+  return platform === "linux" && Boolean(environment.WSL_DISTRO_NAME) && filesystemType === 0xef53;
 }
 
 export function deriveSlug(repositoryRoot: string, branch: string | undefined): string {

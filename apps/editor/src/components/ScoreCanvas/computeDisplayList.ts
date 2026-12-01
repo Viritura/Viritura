@@ -6,11 +6,13 @@ import { injectExpandedStaves, injectSyntheticLayout } from "./layoutHelpers";
 import { runLayoutEnginePath } from "./layoutEnginePath";
 import { PX_PER_MM } from "./constants";
 import type { WriteViewMode as ViewMode } from "@viritura/ui";
-import { projectHiddenRestsForWrite, scoreHasHiddenRests, tintHiddenRestPlaceholders } from "./hiddenRestProjection";
+import { projectHiddenItemsForWrite, scoreHasHiddenItems, tintHiddenItems } from "../../score/hiddenItems";
 import { highlightOutOfRangeNoteheads } from "./instrumentNoteRangeHighlights";
 import { recordRenderedStaffSources } from "./renderedStaffSources";
 import { sourcePartMnx } from "./sourcePartProjection";
 import { scorePitchMnx } from "./scorePitchProjection";
+
+const retainedSourceScores = new WeakMap<LayoutBackend, Score | null>();
 
 interface ComputeDisplayListArgs {
   mnxJson: string;
@@ -29,7 +31,7 @@ interface ComputeDisplayListArgs {
   setLayoutPerfDebug: (info: Record<string, unknown>) => void;
   pageSetupRef: { current: PageSetup };
   pageSetupOverride?: PageSetup;
-  showHiddenRests: boolean;
+  showHiddenItems: boolean;
 }
 
 /**
@@ -108,9 +110,10 @@ export function tryRelayoutScoreView(args: {
     useWrittenOverride,
   } = args;
   if (!engine || !engine.hasRetainedScore()) return Promise.resolve(null);
+  if (retainedSourceScores.get(engine) !== score) return Promise.resolve(null);
   if (sourcePartIndex !== undefined) return Promise.resolve(null);
   if (useWrittenOverride !== undefined) return Promise.resolve(null);
-  if (scoreHasHiddenRests(score)) return Promise.resolve(null);
+  if (scoreHasHiddenItems(score)) return Promise.resolve(null);
   if (selectedPartIds && selectedPartIds.length >= 1) return Promise.resolve(null);
   if (expandedCondensingStaves && expandedCondensingStaves.size > 0) return Promise.resolve(null);
   const { sp, pageWidthPx, pageSetupJson } = resolvePageSetup(
@@ -159,9 +162,8 @@ export async function prewarmPatchChain(args: {
 }): Promise<void> {
   const { scoreIdx, viewMode, selectedPartIds, expandedCondensingStaves, score, engine, pageSetupRef } = args;
   if (!engine || !engine.hasRetainedScore()) return;
-  // No hidden-rest guard: the empty patch leaves the retained (already
-  // projected) score untouched, and real edits use the patch chain for
-  // scores with hidden rests too.
+  if (retainedSourceScores.get(engine) !== score) return;
+  if (scoreHasHiddenItems(score)) return;
   if (selectedPartIds && selectedPartIds.length >= 1) return;
   if (expandedCondensingStaves && expandedCondensingStaves.size > 0) return;
   const { sp, pageWidthPx, pageSetupJson } = resolvePageSetup(score, scoreIdx, viewMode, pageSetupRef);
@@ -177,7 +179,7 @@ function projectLayoutJson(args: ComputeDisplayListArgs): string {
     useWrittenOverride,
     selectedPartIds,
     expandedCondensingStaves,
-    showHiddenRests,
+    showHiddenItems,
   } = args;
 
   // Incremental edits intentionally pass an empty `mnxJson`; their patch
@@ -196,7 +198,7 @@ function projectLayoutJson(args: ComputeDisplayListArgs): string {
     useWrittenOverride !== undefined && sourcePartIndex === undefined
       ? scorePitchMnx(sourceJson, scoreIdx, useWrittenOverride)
       : sourceJson;
-  return showHiddenRests ? projectHiddenRestsForWrite(pitchJson) : pitchJson;
+  return showHiddenItems ? projectHiddenItemsForWrite(pitchJson) : pitchJson;
 }
 
 /**
@@ -222,7 +224,7 @@ export function computeDisplayListImpl(args: ComputeDisplayListArgs): Promise<Di
     setLayoutPerfDebug,
     pageSetupRef,
     pageSetupOverride,
-    showHiddenRests,
+    showHiddenItems,
   } = args;
 
   const { sp, pageWidthPx, pageSetupJson } = resolvePageSetup(
@@ -234,23 +236,35 @@ export function computeDisplayListImpl(args: ComputeDisplayListArgs): Promise<Di
   );
   if (!engine) return Promise.reject(new Error("Layout backend not ready"));
 
+  const stateless =
+    sourcePartIndex !== undefined ||
+    useWrittenOverride !== undefined ||
+    (selectedPartIds?.length ?? 0) > 0 ||
+    (expandedCondensingStaves?.size ?? 0) > 0;
+  // A projected preview does not update the retained document. Edits made
+  // there must not leave an older score available for relayout or patching.
+  if (stateless && engine.hasRetainedScore() && retainedSourceScores.get(engine) !== score) {
+    retainedSourceScores.delete(engine);
+    engine.invalidateCache();
+  }
+
   const layoutJson = projectLayoutJson(args);
   const layoutPatchInfo =
-    showHiddenRests && patchInfo
+    showHiddenItems && patchInfo
       ? {
           ...patchInfo,
           prebuiltPatchJson: patchInfo.prebuiltPatchJson
-            ? projectHiddenRestsForWrite(patchInfo.prebuiltPatchJson)
+            ? projectHiddenItemsForWrite(patchInfo.prebuiltPatchJson)
             : undefined,
           fallbackJson: patchInfo.fallbackJson
-            ? () => projectHiddenRestsForWrite(patchInfo.fallbackJson!())
+            ? () => projectHiddenItemsForWrite(patchInfo.fallbackJson!())
             : undefined,
         }
       : patchInfo;
   const finish = (promise: Promise<DisplayList>) =>
     promise.then((displayList) =>
       recordRenderedStaffSources(
-        highlightOutOfRangeNoteheads(showHiddenRests ? tintHiddenRestPlaceholders(displayList) : displayList, score),
+        highlightOutOfRangeNoteheads(showHiddenItems ? tintHiddenItems(displayList, score) : displayList, score),
         score,
       ),
     );
@@ -262,7 +276,7 @@ export function computeDisplayListImpl(args: ComputeDisplayListArgs): Promise<Di
       const renderedScore = score && part ? { ...score, parts: [part] } : null;
       return recordRenderedStaffSources(
         highlightOutOfRangeNoteheads(
-          showHiddenRests ? tintHiddenRestPlaceholders(displayList) : displayList,
+          showHiddenItems ? tintHiddenItems(displayList, renderedScore) : displayList,
           renderedScore,
         ),
         renderedScore,
@@ -307,6 +321,9 @@ export function computeDisplayListImpl(args: ComputeDisplayListArgs): Promise<Di
       patchInfo: layoutPatchInfo,
       perfTracker,
       setLayoutPerfDebug,
+    }).then((displayList) => {
+      retainedSourceScores.set(engine, score);
+      return displayList;
     }),
   );
 }

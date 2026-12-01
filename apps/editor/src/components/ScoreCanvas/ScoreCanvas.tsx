@@ -120,7 +120,6 @@ import { selectionAnnouncement } from "./selectionAnnouncement";
 import { UnsupportedChordOverlay } from "./UnsupportedChordOverlay";
 import { ClickCanvasOverlays } from "./clickOverlays";
 import { ChordTrack, CHORD_TRACK_INSET, chordTrackScale } from "../ChordTrack";
-import { withoutStaffChordHits, withoutStaffChordInk } from "./chordTrackProjection";
 import { useViewStateStore } from "../../store/viewStateStore";
 import { produce } from "../../score/scoreClone";
 import { reanchoredSlurElementId, reanchorSlurInScore } from "../../score/ScoreMutations";
@@ -146,7 +145,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       viewMode = "horizon",
       initialZoom,
       printPreview = false,
-      showHiddenRests = false,
+      showHiddenItems = false,
       showChordTrack = false,
       scrollAnchor,
       safeArea,
@@ -195,7 +194,6 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     } | null>(null);
     const publishStaffSources = useRenderedStaffSources(displayListRef, displayListVersion, printPreview);
     const spatialIndexRef = useRef<SpatialIndex | null>(null);
-    const interactionSpatialIndexRef = useRef<SpatialIndex | null>(null);
     const chordTrackEnabled = useViewStateStore((state) => state.chordTrackEnabled);
     const chordTrackPosition = useViewStateStore((state) => state.chordTrackPosition);
     const chordTrackActive =
@@ -670,7 +668,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           setLayoutPerfDebug,
           pageSetupRef,
           pageSetupOverride,
-          showHiddenRests,
+          showHiddenItems: showHiddenItems && !printPreview,
         }),
       [
         partIndex,
@@ -680,7 +678,8 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         selectedPartIds,
         expandedCondensingStaves,
         docScoreRef,
-        showHiddenRests,
+        showHiddenItems,
+        printPreview,
         pageSetupOverride,
       ],
     );
@@ -1199,10 +1198,6 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         const canvas = canvasRef.current;
         const dl = displayListRef.current;
         if (!canvas || !dl) return;
-        const paintedList = chordTrackActive ? withoutStaffChordInk(dl) : dl;
-        interactionSpatialIndexRef.current = chordTrackActive
-          ? withoutStaffChordHits(spatialIndexRef.current)
-          : spatialIndexRef.current;
         publishStaffSources();
         const firstSelectedId = selectedIds?.values().next().value;
         markPerformance("viritura:paint-callback-ready");
@@ -1210,7 +1205,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           canvas,
           container: containerRef.current,
           score: docScoreRef.current,
-          displayList: paintedList,
+          displayList: dl,
           forceDirect,
           viewport,
           prevZoomRef,
@@ -1227,8 +1222,8 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           perfTracker: perfTrackerRef.current,
           tileCache: tileCacheRef.current,
           glyphAtlas: glyphAtlasRef.current,
-          spatialIndex: interactionSpatialIndexRef.current,
-          displayListVersion: displayListVersionRef.current * 2 + (chordTrackActive ? 1 : 0),
+          spatialIndex: spatialIndexRef.current,
+          displayListVersion: displayListVersionRef.current,
           pageSetup: pageSetupRef.current,
           engraveBarlineHover: engraveBarlineHoverRef.current,
           engraveAdornments: engraveAdornmentsRef.current,
@@ -1258,7 +1253,6 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         docScoreRef,
         partIdByIndexRef,
         safeArea?.left,
-        chordTrackActive,
       ],
     );
 
@@ -1359,7 +1353,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         selectedIds,
         performanceOverlayEnabled,
         canvasRef,
-        spatialIndexRef: interactionSpatialIndexRef,
+        spatialIndexRef,
         displayListRef,
         displayListVersionRef,
         perfTrackerRef,
@@ -1555,7 +1549,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           {!loading && wasmReady && !error && chordTrackActive && displayListRef.current && (
             <ChordTrack
               key={documentGeneration}
-              displayList={withoutStaffChordInk(displayListRef.current)}
+              displayList={displayListRef.current}
               viewport={viewport}
               playhead={playback.status === "playing" ? playback.playheadPosition : null}
               safeAreaLeft={safeArea?.left ?? 0}

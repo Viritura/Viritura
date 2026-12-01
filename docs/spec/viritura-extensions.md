@@ -913,6 +913,10 @@ load, the editor may fill a missing identity from a recognized catalog name.
 This policy persists wherever the source part appears. It is not a per-layout
 or per-chord switch, and it does not mute chord playback. Explicit `show` and
 `hide` settings override the automatic policy.
+Changes in Setup, including filtered instrument previews, carry through to
+Write and Engrave without reloading the document.
+The Horizon chord track is an additional concert-pitch editing lane; enabling
+it does not suppress eligible staff chord symbols or their selection targets.
 
 The decoded TypeScript field is `Part.chordSymbolVisibility`; serialization
 stores it under the source part's `_x.viritura`, not as a top-level MNX field.
@@ -921,7 +925,8 @@ previous `hide` and revealing the entire progression rather than only the new
 event.
 
 The editor exposes **Chord Symbols** → **Automatic**, **Show**, or **Hide** in
-Setup and source-instrument visibility in chord Properties.
+Setup. Chord Properties instead controls the selected symbol's individual
+`hide` flag; it does not change source-instrument visibility.
 
 ```json
 {
@@ -1877,6 +1882,14 @@ repeating a chord on every rhythm slash so another application strikes it
 there. A hidden symbol is retained (so it round-trips) but takes no space and
 draws nothing. When imported harmony from several parts meets at one onset, a
 printed symbol wins over a hidden one before the topmost-part rule applies.
+
+Write mode uses a shared editor-only hidden-item presentation for these symbols
+and standard MNX spaces (hidden rests). Hidden items are revealed in the layout
+copy, colored gray, and retain selectable source locations. This does not change
+the saved `hide` flag, playback, or export. Engrave mode, print preview, PDF, and
+SVG continue to omit hidden notation. Source-part chord visibility still applies.
+Selecting **Hide** in chord Properties preserves the selected chord in gray in
+Write mode; **Show** restores its normal appearance.
 
 #### Fretboard diagrams
 

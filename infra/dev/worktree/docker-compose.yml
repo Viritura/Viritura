@@ -33,6 +33,7 @@ x-public-environment: &public-environment
 x-node-environment: &node-environment
   <<: *public-environment
   UV_THREADPOOL_SIZE: "64"
+  VIRITURA_CONTAINER_NATIVE_WATCH: "${VIRITURA_CONTAINER_NATIVE_WATCH:-false}"
 x-managed-labels: &managed-labels
   com.viritura.dev.managed: "true"
 

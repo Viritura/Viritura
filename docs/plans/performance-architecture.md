@@ -134,6 +134,8 @@ highlights, rendered staff sources), building spatial-index entries lazily,
 and skipping duplicate per-edit overlay work. Headed production-Chrome
 edit-to-paint p50 moved from roughly **950 ms** to **96-101 ms** across those
 steps; optimistic pitch feedback stays near **1 ms**.
+These measurements predate the change that moved staff chord visibility into
+layout projection. The old canvas-only chord filter is no longer used.
 
 Engine work used the realistic native probe `perf_split_rhapsody_scoped`
 (local part dirty region). `lever1_scoped_render_loop_probe` marks every staff
@@ -285,7 +287,8 @@ the visible Bass staff all changed that part's pitches and repainted the score
 canvas. Their worker responses took **118 to 225 ms** on the shared host.
 The first edit after switching views published all 36 chunks; the following
 four each published one and reused 35. The idle pre-warm runs after the
-initial load, not after each view switch. This is a small correctness sample,
+initial load, not after each view switch, and skips scores with hidden notation
+or a stale retained source. This is a small correctness sample,
 not an authoritative paint-latency measurement or an isolated benchmark.
 A separate full-score Chrome run on the same production build reported
 **497 to 802 ms** worker responses while other local work was running.

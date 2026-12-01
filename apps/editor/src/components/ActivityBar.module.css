@@ -3,7 +3,7 @@
 .bar {
   align-items: center;
   /* Background + edge treatment come from .app-chrome--side
-     (see workspaceChrome.css). Keep this class for layout only. */
+     (see appChrome.css). Keep this class for layout only. */
   display: flex;
   flex-direction: column;
   flex-shrink: 0;

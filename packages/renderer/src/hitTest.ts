@@ -105,12 +105,12 @@ export class SpatialIndex {
   /** Construction-time id buckets in insertion order; sorted by x on first lookup. */
   private unsortedById: Map<string, ElementBBox[]> | undefined;
 
-  constructor(entries: ElementBBox[], presorted?: typeof PRESORTED) {
-    this.sortedEntries = presorted === PRESORTED ? entries : entries.slice().sort(byX);
+  constructor(entries: ElementBBox[]) {
+    this.sortedEntries = entries.slice().sort(byX);
   }
 
   private static deferred(source: DeferredEntries): SpatialIndex {
-    const index = new SpatialIndex([], PRESORTED);
+    const index = new SpatialIndex([]);
     index.sortedEntries = undefined;
     index.source = source;
     return index;
@@ -283,43 +283,6 @@ export class SpatialIndex {
     this.byId = byId;
     return byId;
   }
-
-  /**
-   * Index without the elements whose id matches `drop`. The predicate runs
-   * once per distinct id. A deferred index stays deferred.
-   */
-  withoutIds(drop: (id: string) => boolean): SpatialIndex {
-    const verdicts = new Map<string, boolean>();
-    const dropped = (id: string): boolean => {
-      let verdict = verdicts.get(id);
-      if (verdict === undefined) {
-        verdict = drop(id);
-        verdicts.set(id, verdict);
-      }
-      return verdict;
-    };
-    if (this.source) {
-      return SpatialIndex.deferred({
-        build: () => {
-          const kept = this.entries.filter((entry) => !dropped(entry.id));
-          return { entries: kept, sorted: true };
-        },
-        lookup: (id) => (dropped(id) ? [] : (this.bucket(id)?.slice() ?? [])),
-      });
-    }
-    const byId = this.entriesById();
-    const droppedIds = new Set<string>();
-    for (const id of byId.keys()) if (dropped(id)) droppedIds.add(id);
-    if (droppedIds.size === 0) return this;
-    const filtered = new SpatialIndex(
-      this.entries.filter((entry) => !droppedIds.has(entry.id)),
-      PRESORTED,
-    );
-    const keptById = new Map(byId);
-    for (const id of droppedIds) keptById.delete(id);
-    filtered.byId = keptById;
-    return filtered;
-  }
 }
 
 interface DeferredEntries {
@@ -327,7 +290,6 @@ interface DeferredEntries {
   lookup(id: string): ElementBBox[];
 }
 
-const PRESORTED: unique symbol = Symbol("presorted");
 const MAX_DEFERRED_LOOKUPS = 16;
 
 function byX(a: ElementBBox, b: ElementBBox): number {

@@ -114,23 +114,6 @@ describe("SpatialIndex", () => {
     });
   });
 
-  describe("withoutIds", () => {
-    it("drops matching ids while keeping hit order and lookups", () => {
-      const index = new SpatialIndex([
-        { id: "keep", x: 300, y: 0, width: 10, height: 10 },
-        { id: "drop", x: 100, y: 0, width: 10, height: 10 },
-        { id: "keep", x: 50, y: 0, width: 10, height: 10 },
-      ]);
-      const filtered = index.withoutIds((id) => id === "drop");
-      expect(filtered.all.map((entry) => entry.x)).toEqual([50, 300]);
-      expect(filtered.getBBox("drop")).toBeUndefined();
-      expect(filtered.getAllBBoxes("keep").map((entry) => entry.x)).toEqual([50, 300]);
-      expect(filtered.hitTest(105, 5)).toBeNull();
-      expect(index.getBBox("drop")).toBeDefined();
-      expect(index.withoutIds(() => false)).toBe(index);
-    });
-  });
-
   describe("fromDisplayList", () => {
     it.each([false, true])(
       "hits the centered glissando label on each staff (engine bboxes: %s)",
@@ -247,7 +230,6 @@ describe("SpatialIndex", () => {
       expect(resolvedEarly).toEqual(ids.map((id) => materialized.getAllBBoxes(id)));
       expect(resolvedEarly[0]!.map((bbox) => bbox.x)).toEqual([100, 120]);
       expect(resolvedEarly[1]![0]!.height).toBeGreaterThan(40);
-      expect(deferred.withoutIds((id) => id === "slur/a").getBBox("slur/a")).toBeUndefined();
       expect(deferred.hitTest(175, 31)).toBe("slur/a");
     });
 

@@ -57,7 +57,7 @@ interface Props {
   onExtensionChange: (extension: ChordSymbol["extension"]) => void;
   onBassStepChange: (step: string | undefined) => void;
   onBassAlterChange: (alter: number | undefined) => void;
-  onVisibilityChange: (visibility: NonNullable<Part["chordSymbolVisibility"]>) => void;
+  onHiddenChange: (hide: boolean) => void;
   onTextOverrideChange: (text: string) => void;
   onFretboardChange: (frame: Fretboard | undefined) => void;
 }
@@ -169,20 +169,17 @@ export function ChordSymbolSection(props: Props) {
           )}
         </>
       )}
-      {sourcePart && (
-        <label style={labelStyle}>
-          Chord visibility — {sourcePart.name}
-          <Select
-            value={sourcePart.chordSymbolVisibility ?? "auto"}
-            options={[
-              { value: "auto", label: "Auto" },
-              { value: "show", label: "Show" },
-              { value: "hide", label: "Hide" },
-            ]}
-            onValueChange={(value) => props.onVisibilityChange(value as NonNullable<Part["chordSymbolVisibility"]>)}
-          />
-        </label>
-      )}
+      <label style={labelStyle}>
+        Chord visibility
+        <Select
+          value={chord.hide === true ? "hide" : "show"}
+          options={[
+            { value: "show", label: "Show" },
+            { value: "hide", label: "Hide" },
+          ]}
+          onValueChange={(value) => props.onHiddenChange(value === "hide")}
+        />
+      </label>
       <label style={labelStyle}>
         Display override
         <ChordTextInput

@@ -21,23 +21,9 @@
 }
 
 .presetGrid {
-  display: grid;
-  gap: var(--space-2);
+  --specimen-choice-height: 124px;
+  --specimen-min-height: 84px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.presetButton {
-  height: 124px;
-}
-
-.presetCardContent {
-  align-items: stretch;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  height: 100%;
-  justify-content: space-between;
-  width: 100%;
 }
 
 .presetSpecimen {
@@ -45,15 +31,6 @@
   height: 84px;
   overflow: visible;
   width: 100%;
-}
-
-.presetLabel {
-  font-size: var(--type-eyebrow-size);
-  font-weight: var(--type-control-weight);
-  line-height: 1.2;
-  min-height: 2.4em;
-  text-align: center;
-  text-wrap: balance;
 }
 
 .advanced {
@@ -69,39 +46,21 @@
 }
 
 .numeralGrid {
-  display: grid;
-  gap: var(--space-2);
+  --specimen-choice-height: 104px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.numeralButton {
-  height: 104px;
-}
-
-.numeralCardContent {
-  align-items: stretch;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  height: 100%;
-  justify-content: space-between;
-  width: 100%;
+.cardLabel {
+  min-height: 2.4em;
 }
 
 .numeralSpecimen {
   display: block;
   height: 62px;
+  /* Shrinks with the card so the label row stays aligned across designs. */
+  max-height: 100%;
   overflow: visible;
   width: 100%;
-}
-
-.numeralLabel {
-  font-size: var(--type-eyebrow-size);
-  font-weight: var(--type-control-weight);
-  line-height: 1.2;
-  min-height: 2.4em;
-  text-align: center;
-  text-wrap: balance;
 }
 
 .scaleControl {

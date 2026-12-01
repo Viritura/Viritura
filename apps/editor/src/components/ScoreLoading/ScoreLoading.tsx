@@ -11,7 +11,7 @@ export function ScoreLoading({ label, style }: { label: string; style?: CSSPrope
           <span className={styles.sweep} />
         </div>
         <h2 className={styles.title}>Preparing your score</h2>
-        <p role="status" className={styles.srOnly}>
+        <p role="status" className="vi-visually-hidden">
           {label}
         </p>
         <p className={styles.hint}>Large scores can take a moment. Your score will appear when it is ready.</p>

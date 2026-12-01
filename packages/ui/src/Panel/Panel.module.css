@@ -1,7 +1,6 @@
 /* Panel — the single glass-card primitive used by every workspace activity
-   for its docked side panels. Extracted from the editor's
-   workspaceChrome.css so any storybook / app can render a panel without
-   pulling editor CSS in.
+   for its docked side panels. Lives in @viritura/ui so any storybook or app
+   can render a panel without pulling editor CSS in.
 
    Anatomy (top to bottom):
      ┌─────────────────────────────────────┐
@@ -15,8 +14,7 @@
    Plus an optional edge-resize handle (.panel__resize) anchored to
    side="left" or side="right".
 
-   Visual reference: was `.workspace-panel` in
-   apps/editor/src/styles/workspaceChrome.css. */
+   The glass itself is the shared `vi-glass-panel` material in tokens.css. */
 
 /* Positioning root — no overflow clip so the edge resize handle can sit
    fully outside the visible card without being chopped in half by the
@@ -36,24 +34,14 @@
   z-index: 1;
 }
 
-/* Glass card — the visible chrome. Owns border-radius, background blur,
-   shadows, and overflow:hidden (so header/footer borders meet the
-   rounded corners cleanly). */
+/* Glass card — the visible chrome. The Tier 1 glass material owns the
+   fill, border, radius, and shadows; this rule adds layout and
+   overflow:hidden (so header/footer borders meet the rounded corners
+   cleanly). */
 .chrome {
   /* Shared horizontal inset for the header, scroll body, and footer. */
   --panel-inset-inline: var(--space-3);
-  backdrop-filter: var(--glass-panel-filter);
-  /* Translucent glass — refracts the workspace mesh underneath. */
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.35) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 22px;
-  /* Three-layer shadow — contact + medium + ambient — for honest depth.
-     The crisp inner top stroke is the lit rim catching overhead light. */
-  box-shadow:
-    0 1px 1px rgba(20, 20, 28, 0.04),
-    0 8px 24px rgba(20, 20, 28, 0.08),
-    0 24px 64px rgba(20, 20, 28, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  composes: vi-glass-panel from global;
   display: flex;
   flex-direction: column;
   inset: 0;
@@ -71,17 +59,6 @@
   overflow: hidden;
   position: absolute;
   will-change: backdrop-filter;
-}
-
-:global([data-theme="dark"]) .chrome,
-:global([data-theme="midnight"]) .chrome {
-  background: linear-gradient(180deg, rgba(36, 36, 50, 0.82) 0%, rgba(22, 22, 34, 0.74) 100%);
-  border-color: rgba(255, 255, 255, 0.1);
-  box-shadow:
-    0 1px 1px rgba(0, 0, 0, 0.4),
-    0 8px 24px rgba(0, 0, 0, 0.35),
-    0 24px 64px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 /* ── Horizontal alignment contract ─────────────────────────────
@@ -107,103 +84,8 @@
 /* ── Header / body / footer slots ──────────────────────────── */
 
 .header {
-  background: transparent;
-  border-bottom: 1px solid rgba(20, 20, 28, 0.06);
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--panel-inset-inline, var(--space-3));
-}
-
-:global([data-theme="dark"]) .header,
-:global([data-theme="midnight"]) .header {
-  border-bottom-color: rgba(255, 255, 255, 0.06);
-}
-
-.headerRow {
-  align-items: center;
-  display: flex;
-  gap: var(--space-2);
-  justify-content: space-between;
-  min-height: 22px;
-}
-
-.titleGroup {
-  align-items: center;
-  display: inline-flex;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.icon {
-  align-items: center;
-  color: #3a3a44;
-  display: inline-flex;
-  flex-shrink: 0;
-}
-:global([data-theme="dark"]) .icon,
-:global([data-theme="midnight"]) .icon {
-  color: #c0c0c8;
-}
-
-.title {
-  color: var(--text);
-  font-size: var(--type-small-size);
-  font-weight: var(--type-heading-weight);
-  letter-spacing: var(--type-title-tracking);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.subtitle {
-  color: #3a3a44;
-  font-size: var(--type-eyebrow-size);
-  line-height: var(--type-small-lh);
-}
-:global([data-theme="dark"]) .subtitle,
-:global([data-theme="midnight"]) .subtitle {
-  color: #c0c0c8;
-}
-
-.headerActions {
-  align-items: center;
-  display: inline-flex;
-  flex-shrink: 0;
-  gap: var(--space-1);
-}
-
-.closeButton {
-  align-items: center;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  color: #3a3a44;
-  cursor: pointer;
-  display: inline-flex;
-  /* Icon glyph (×) — off the chrome scale by design. */
-  font-size: 0.9rem;
-  height: 22px;
-  justify-content: center;
-  line-height: 1;
-  padding: 0;
-  transition:
-    background-color var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard);
-  width: 22px;
-}
-.closeButton:hover {
-  background: rgba(20, 20, 28, 0.06);
-  color: var(--text);
-}
-:global([data-theme="dark"]) .closeButton,
-:global([data-theme="midnight"]) .closeButton {
-  color: #c0c0c8;
-}
-:global([data-theme="dark"]) .closeButton:hover,
-:global([data-theme="midnight"]) .closeButton:hover {
-  background: rgba(255, 255, 255, 0.08);
+  /* The header is a PanelHeader aligned with the panel's shared inline inset. */
+  --panel-header-inset-inline: var(--panel-inset-inline, var(--space-3));
 }
 
 .body {

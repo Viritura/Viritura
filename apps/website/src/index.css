@@ -353,32 +353,6 @@ main {
   min-width: 0;
 }
 
-.hero-badge,
-.section-kicker,
-.feature-eyebrow {
-  color: var(--site-green);
-  font-size: var(--site-type-micro-size);
-  font-weight: var(--site-type-hero-weight);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.hero-badge {
-  align-items: center;
-  background: var(--site-surface);
-  border: 1px solid var(--site-keyline);
-  border-radius: var(--site-radius-pill);
-  box-shadow: none;
-  color: var(--site-text-muted);
-  display: inline-flex;
-  gap: var(--site-space-2);
-  letter-spacing: 0;
-  margin-bottom: var(--site-space-5);
-  padding: var(--site-space-2) var(--site-space-3);
-  text-transform: none;
-}
-
-.hero-badge-dot,
 .status-dot {
   background: var(--site-green);
   border-radius: 50%;
@@ -2216,18 +2190,6 @@ main {
 
 .auth-hint-item.is-fail {
   color: var(--site-error);
-}
-
-.visually-hidden {
-  border: 0;
-  clip: rect(0, 0, 0, 0);
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  padding: 0;
-  position: absolute;
-  white-space: nowrap;
-  width: 1px;
 }
 
 /* ───────────────────────────────────────────────────────────────

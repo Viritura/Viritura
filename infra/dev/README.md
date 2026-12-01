@@ -27,6 +27,40 @@ pnpm dev:stack status
 The wrapper prints the worktree slug and routes. Chromium browsers resolve
 `*.localhost` automatically; no hosts-file entries are required.
 
+### Sharing Docker Desktop between Windows and WSL
+
+Windows and WSL use the same Docker volumes but normally keep their leases and
+locks in separate state directories. Before using both with Docker Desktop,
+update every participating checkout to a version with shared coordination.
+Older wrappers do not understand cross-platform locks and must not run alongside
+the updated wrappers.
+
+On WSL, set `VIRITURA_DEV_COORDINATION_ROOT` to the Windows state directory
+using its mounted Linux path. For example, add this to your shell profile,
+substituting your Windows user name:
+
+```bash
+export VIRITURA_DEV_COORDINATION_ROOT="/mnt/c/Users/<Windows-user>/AppData/Local/Viritura/dev"
+```
+
+Windows uses `%LOCALAPPDATA%\Viritura\dev` by default. If any checkout overrides
+the coordination directory, all checkouts sharing the Docker daemon must point
+to the same physical directory. The API secrets file remains in each operating
+system's own state directory and is not moved by this setting. Continue to run
+only one shared API across the Windows and WSL checkouts.
+
+The WSL wrapper requires this setting when Docker Desktop is detected. Lock
+recovery checks the owning operating system and fails closed if interop cannot
+verify an owner. Automatic recovery also requires matching Windows and WSL
+hostnames; otherwise, the lock is left untouched. If a lock times out, verify
+that its owner is no longer running before manually removing the reported lock
+or its `.recovery` file.
+
+For WSL worktrees on the Linux ext4 filesystem, the wrapper enables native
+filesystem events for the editor, website, and App Storybook Vite watchers.
+Windows-mounted worktrees retain polling. The optional Rust/WASM watcher still
+polls in either case.
+
 ## Stack targets
 
 Targets select Compose profiles and can be combined:
@@ -274,15 +308,13 @@ Git marker was already deleted require manual review, not this command.
 
 Bind mounts from a Windows or macOS host do not deliver inotify events into a
 Linux container, so a native file watcher sees nothing at all. The editor and
-website dev servers therefore poll whenever they detect a container
-(`server.watch.usePolling` in their `vite.config.ts`, keyed off
-`VIRITURA_CONTAINER_HOST`), and the API uses `dotnet watch` with polling for the
-same reason.
+website dev servers therefore poll for those worktrees. WSL worktrees on the
+Linux ext4 filesystem instead use native events; the API uses `dotnet watch`
+with polling in either case.
 
-App Storybook also sets `VIRITURA_CONTAINER_HOST`, uses the shared scoped polling
-settings, and routes its HMR WebSocket through Traefik on port 80. Other Storybook
-profiles have separate Vite configurations; check their watcher settings if
-updates do not appear.
+App Storybook uses the same watcher settings and routes its HMR WebSocket through
+Traefik on port 80. Other Storybook profiles have separate Vite configurations;
+check their watcher settings if updates do not appear.
 
 App Storybook prebundles the linked core, format, and UI packages to avoid hundreds of
 individual module requests on first load. The renderer stays unbundled so Vite
@@ -293,12 +325,12 @@ dependencies in the container's temporary cache.
 If you edit the prebundled packages,
 run `pnpm dev:stack rebuild storybook-app` so Vite refreshes its dependency bundle.
 
-The failure mode to know about: **if the checked-out tree does not enable
+For Windows-mounted worktrees, **if the checked-out tree does not enable
 polling, the dev server goes blind and silently serves stale code.** Vite reads
 its config at startup and again on every config change, so a `git stash`,
 `rebase`, `bisect` or branch switch that momentarily reverts a `vite.config.ts`
-will restart Vite without polling — after which it cannot even see the change
-that would restore it.
+will restart Vite without polling. It then cannot see the change that would
+restore it.
 
 Nothing in the logs indicates this; the server just keeps serving what it last
 transformed. To confirm, ask the server directly rather than trusting the file on
