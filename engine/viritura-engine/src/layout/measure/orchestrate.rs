@@ -889,6 +889,7 @@ pub(super) fn layout_measure_inner(
         mid_clef_changes: mid_clef_layouts,
         multimeasure_rest_count: None,
         multimeasure_rest_label: None,
+        multimeasure_rest_trailing_barline: None,
         part_index: 0,
         is_first_on_system: false,
         show_system_objects: true,

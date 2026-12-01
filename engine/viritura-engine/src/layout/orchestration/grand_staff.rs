@@ -107,6 +107,7 @@ pub(in crate::layout) fn layout_grand_staff_system_measures(
                     mid_clef_changes: cached_layout.mid_clef_changes,
                     multimeasure_rest_count: None,
                     multimeasure_rest_label: None,
+                    multimeasure_rest_trailing_barline: None,
                     part_index: 0,
                     is_first_on_system: false,
                     show_system_objects: true,
@@ -255,7 +256,6 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
             render_measure(
                 dl,
                 ml,
-                &score.global.measures,
                 render_measure::measure_repeat_span_right(layouts, i),
                 staff_y,
                 sp,

@@ -149,13 +149,6 @@ pub(crate) fn trailing_barline_kind(
     end_barline_kind(global, is_last_system)
 }
 
-pub(crate) fn mmr_trailing_barline_kind(
-    ml: &MeasureLayout,
-    globals: &[GlobalMeasure],
-) -> BarlineKind {
-    trailing_barline_kind(ml, globals, trailing_barline_index(ml) >= globals.len())
-}
-
 /// Standard engraving practice: signatures clear the barline's visible ink.
 pub(crate) fn leading_barline_advance(
     rm: &ResolvedMeasure,

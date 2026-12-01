@@ -511,6 +511,7 @@ fn build_system_measure_layouts(
                     mid_clef_changes: cached_layout.mid_clef_changes,
                     multimeasure_rest_count: None,
                     multimeasure_rest_label: None,
+                    multimeasure_rest_trailing_barline: None,
                     part_index: 0,
                     is_first_on_system: false,
                     show_system_objects: true,
@@ -664,7 +665,6 @@ fn render_one_staff_for_system(
         render_measure(
             dl,
             ml,
-            &score.global.measures,
             measure_repeat_span_right(measure_layouts, i),
             staff_y,
             sp,

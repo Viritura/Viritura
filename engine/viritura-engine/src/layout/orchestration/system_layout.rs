@@ -144,6 +144,7 @@ pub(in crate::layout) fn precompute_system_layouts(
     natural_widths: &[f64],
     text_demands: &[f64],
     visible_resolved: &[&ResolvedMeasure],
+    globals: &[GlobalMeasure],
     content_hashes: &[u64],
     content_width: Option<f64>,
     margin_left: f64,
@@ -283,6 +284,7 @@ pub(in crate::layout) fn precompute_system_layouts(
                     mid_clef_changes: cached_layout.mid_clef_changes,
                     multimeasure_rest_count: None,
                     multimeasure_rest_label: None,
+                    multimeasure_rest_trailing_barline: None,
                     part_index: 0,
                     is_first_on_system: false,
                     show_system_objects: true,
@@ -321,7 +323,9 @@ pub(in crate::layout) fn precompute_system_layouts(
             ml.part_index = part_index;
             ml.is_first_on_system = local_idx == 0;
             if let Some(&count) = mmr_start_map.get(&rm.index) {
-                ml.multimeasure_rest_count = Some(count);
+                let group_end =
+                    resolve::measure_barline_context(globals, rm.index + count as usize - 1);
+                ml.collapse_to_multimeasure_rest(count, None, group_end.trailing_barline_kind);
             }
             sys_x += ml.width;
             sys_measure_layouts.push(ml);

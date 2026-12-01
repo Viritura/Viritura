@@ -100,11 +100,10 @@ fn bar_number_alignment_and_distance_follow_measure_geometry() {
         ] {
             config.bar_numbers.horizontal_alignment = Some(alignment);
             let (x, align) = if mmr.is_some() {
-                let prefix = crate::layout::render_measure::multimeasure_rest_structural_prefix(
-                    &measure, config.sp, &config,
-                );
                 (
-                    measure.x + (prefix + measure.width) * 0.5,
+                    crate::layout::render_measure::multimeasure_rest_center_x(
+                        &measure, config.sp, &config,
+                    ),
                     TextAlign::Center,
                 )
             } else {

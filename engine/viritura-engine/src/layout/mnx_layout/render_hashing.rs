@@ -87,7 +87,7 @@ pub(super) fn system_render_hash(
             ml.multimeasure_rest_count.hash(&mut h);
             ml.multimeasure_rest_label.hash(&mut h);
             if ml.multimeasure_rest_count.is_some() {
-                mmr_trailing_barline_kind(ml, globals).hash(&mut h);
+                ml.trailing_barline_kind().hash(&mut h);
             }
         }
     }
@@ -153,7 +153,7 @@ pub(super) fn staff_content_render_hash(
         layout.multimeasure_rest_count.hash(&mut h);
         layout.multimeasure_rest_label.hash(&mut h);
         if layout.multimeasure_rest_count.is_some() {
-            mmr_trailing_barline_kind(layout, globals).hash(&mut h);
+            layout.trailing_barline_kind().hash(&mut h);
         }
     }
     if let Some(clef) = next_system_clef {

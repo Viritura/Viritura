@@ -734,6 +734,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                     mid_clef_changes: cached.mid_clef_changes,
                     multimeasure_rest_count: None,
                     multimeasure_rest_label: None,
+                    multimeasure_rest_trailing_barline: None,
                     part_index: 0,
                     is_first_on_system: false,
                     show_system_objects: true,
@@ -785,8 +786,15 @@ pub(super) fn build_explicit_system_layouts<'a>(
             layout.is_first_staff = staff_index == 0;
             layout.is_last_staff = staff_index + 1 == flat_staves.len();
             if let Some(&count) = mmr_start_map.get(&measure_index) {
-                layout.multimeasure_rest_count = Some(count);
-                layout.multimeasure_rest_label = mmr_label_map.get(&measure_index).cloned();
+                let group_end = crate::layout::resolve::measure_barline_context(
+                    &score.global.measures,
+                    measure_index + count as usize - 1,
+                );
+                layout.collapse_to_multimeasure_rest(
+                    count,
+                    mmr_label_map.get(&measure_index).cloned(),
+                    group_end.trailing_barline_kind,
+                );
             }
             measure_layouts.push(layout);
         }

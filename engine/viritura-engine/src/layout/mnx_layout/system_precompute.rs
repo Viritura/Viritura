@@ -721,6 +721,7 @@ pub(super) fn precompute_system_layouts(
                         mid_clef_changes: entry.mid_clef_changes,
                         multimeasure_rest_count: None,
                         multimeasure_rest_label: None,
+                        multimeasure_rest_trailing_barline: None,
                         part_index: 0,
                         is_first_on_system: false,
                         show_system_objects: true,
@@ -759,8 +760,12 @@ pub(super) fn precompute_system_layouts(
                 }
 
                 if let Some(&count) = mmr.start_map.get(&mi) {
-                    ml.multimeasure_rest_count = Some(count);
-                    ml.multimeasure_rest_label = mmr_label_map.get(&mi).cloned();
+                    let group_end = &all_staff_resolved[staff_idx][mi + count as usize - 1];
+                    ml.collapse_to_multimeasure_rest(
+                        count,
+                        mmr_label_map.get(&mi).cloned(),
+                        group_end.trailing_barline_kind,
+                    );
                 }
                 ml.part_index = flat_staff.sources.first().map_or(0, |s| s.part_index);
                 // On a stitched seam, the first measure is NOT a system start —

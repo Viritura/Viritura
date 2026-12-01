@@ -1428,6 +1428,63 @@ fn multimeasure_rest_clears_its_trailing_repeat_barline() {
 }
 
 #[test]
+fn multimeasure_rest_centers_between_repeat_ink() {
+    let mut source = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": (0..12).map(|index| {
+            let mut measure = serde_json::json!({"id": format!("m{index}")});
+            if index == 0 {
+                measure["time"] = serde_json::json!({"count": 4, "unit": 4});
+            }
+            measure
+        }).collect::<Vec<_>>()},
+        "parts": [{"id": "p", "measures": (0..12).map(|_| serde_json::json!({
+            "sequences": [{"content": [], "fullMeasure": {"visualDuration": {"base": "whole"}}}]
+        })).collect::<Vec<_>>()}],
+        "layouts": [{"id": "L", "content": [{"type": "staff", "sources": [{"part": "p"}]}]}],
+        "scores": [{"name": "Solo", "layout": "L", "multimeasureRests": [
+            {"start": "m0", "duration": 4}, {"start": "m4", "duration": 4},
+            {"start": "m8", "duration": 4}
+        ]}]
+    });
+    source["global"]["measures"][4]["repeatStart"] = serde_json::json!({});
+    source["global"]["measures"][7]["repeatEnd"] = serde_json::json!({});
+    let score = parse_mnx(&source.to_string()).unwrap();
+    let config = LayoutConfig {
+        multimeasure_rests: true,
+        ..LayoutConfig::default()
+    };
+    for display in [
+        layout_score(&score, 0, &config),
+        layout_with_mnx_scores(&score, &config, 0),
+    ] {
+        let glyph = |codepoint| {
+            display
+                .commands
+                .iter()
+                .find_map(|command| match command {
+                    RenderCommand::DrawGlyph { codepoint: c, .. } if *c == codepoint => {
+                        command.bbox()
+                    }
+                    _ => None,
+                })
+                .unwrap()
+        };
+        let start = glyph(smufl::REPEAT_LEFT);
+        let end = glyph(smufl::REPEAT_RIGHT);
+        let (left, right) = hbar_for_measure(&display, 4, config.sp);
+        let leading_gap = left - (start.x + start.width);
+        let trailing_gap = end.x - right;
+        assert!(
+            (leading_gap - trailing_gap).abs() < 0.05 * config.sp,
+            "H-bar must sit midway between the repeat dots: leading={}, trailing={}",
+            leading_gap / config.sp,
+            trailing_gap / config.sp
+        );
+    }
+}
+
+#[test]
 fn multimeasure_rest_trailing_barline_edits_invalidate_render_cache() {
     let mut score = four_bar_ending_score();
     let config = LayoutConfig {
@@ -2584,7 +2641,30 @@ fn test_multimeasure_rest_key_signature_uses_the_hbar_inset_once() {
             })
             .reduce(f64::max);
         assert_eq!(key_right.is_some(), fifths.is_some());
-        let gap = bar_left - key_right.unwrap_or(measure.x);
+        let prefix_right = key_right.unwrap_or_else(|| {
+            dl.commands
+                .iter()
+                .filter_map(|command| match command {
+                    RenderCommand::DrawLine {
+                        x1,
+                        x2,
+                        y1,
+                        y2,
+                        width,
+                        ..
+                    } if (*x1 - *x2).abs() < 1e-6
+                        && (*x1 - measure.x).abs() < sp
+                        && (*y1 - measure.y).abs() < 1e-6
+                        && (*y2 - measure.y - 4.0 * sp).abs() < 1e-6 =>
+                    {
+                        Some(x1 + width * 0.5)
+                    }
+                    _ => None,
+                })
+                .reduce(f64::max)
+                .expect("leading double-barline ink")
+        });
+        let gap = bar_left - prefix_right;
         assert!(
             (gap - 1.5 * sp).abs() < 1e-6,
             "{fifths:?}: H-bar should use its 1.5sp inset once, got {}sp",

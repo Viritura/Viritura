@@ -166,10 +166,9 @@ pub(crate) fn number_label(
         if start == 0 {
             return None;
         }
-        let prefix = render_measure::multimeasure_rest_structural_prefix(ml, sp, config);
         (
             format!("{start}\u{2013}{}", start + count as i32 - 1),
-            ml.x + (prefix + ml.width) * 0.5,
+            render_measure::multimeasure_rest_center_x(ml, sp, config),
             true,
         )
     } else {
