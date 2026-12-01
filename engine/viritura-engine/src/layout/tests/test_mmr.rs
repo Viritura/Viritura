@@ -1423,40 +1423,143 @@ fn multimeasure_rest_clears_its_trailing_repeat_barline() {
                 ((left + right) * 0.5 - (count.x + count.width * 0.5)).abs() < 1e-6,
                 "H-bar clearance must preserve the count's center"
             );
+            let measure = display
+                .measure_bounds
+                .iter()
+                .find(|bound| bound.index == 4)
+                .unwrap();
+            let leading_gap = left - measure.x - config.barline_width * config.sp * 0.5;
+            let trailing_gap = repeat.x - right;
+            assert!(
+                (leading_gap - trailing_gap).abs() < 0.05 * config.sp,
+                "H-bar must center on the rendered repeat ink: split={split_system}, combined={combined_repeat}, leading={}, trailing={}",
+                leading_gap / config.sp,
+                trailing_gap / config.sp,
+            );
         }
     }
 }
 
 #[test]
-fn multimeasure_rest_trailing_barline_edits_invalidate_render_cache() {
-    let mut score = four_bar_ending_score();
+fn multimeasure_rest_centers_between_repeat_ink() {
+    let mut source = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": (0..12).map(|index| {
+            let mut measure = serde_json::json!({"id": format!("m{index}")});
+            if index == 0 {
+                measure["time"] = serde_json::json!({"count": 4, "unit": 4});
+            }
+            measure
+        }).collect::<Vec<_>>()},
+        "parts": [{"id": "p", "measures": (0..12).map(|_| serde_json::json!({
+            "sequences": [{"content": [], "fullMeasure": {"visualDuration": {"base": "whole"}}}]
+        })).collect::<Vec<_>>()}],
+        "layouts": [{"id": "L", "content": [{"type": "staff", "sources": [{"part": "p"}]}]}],
+        "scores": [{"name": "Solo", "layout": "L", "multimeasureRests": [
+            {"start": "m0", "duration": 4}, {"start": "m4", "duration": 4},
+            {"start": "m8", "duration": 4}
+        ]}]
+    });
+    source["global"]["measures"][4]["repeatStart"] = serde_json::json!({});
+    source["global"]["measures"][7]["repeatEnd"] = serde_json::json!({});
+    let score = parse_mnx(&source.to_string()).unwrap();
     let config = LayoutConfig {
         multimeasure_rests: true,
         ..LayoutConfig::default()
     };
-    let mut cache = crate::layout::cache::LayoutCache::new();
-    let before = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
-    let repeat_end = score.global.measures[7].repeat_end.take();
-    let warm = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
-    let cold = layout_with_mnx_scores(&score, &config, 0);
-    let (before_left, before_right) = hbar_for_measure(&before, 4, config.sp);
-    let warm_bar = hbar_for_measure(&warm, 4, config.sp);
-    let cold_bar = hbar_for_measure(&cold, 4, config.sp);
-    assert!(
-        warm_bar.1 - warm_bar.0 > before_right - before_left,
-        "removing the repeat must restore the ordinary H-bar width"
-    );
-    assert!((warm_bar.0 - cold_bar.0).abs() < 1e-6);
-    assert!((warm_bar.1 - cold_bar.1).abs() < 1e-6);
+    for display in [
+        layout_score(&score, 0, &config),
+        layout_with_mnx_scores(&score, &config, 0),
+    ] {
+        let glyph = |codepoint| {
+            display
+                .commands
+                .iter()
+                .find_map(|command| match command {
+                    RenderCommand::DrawGlyph { codepoint: c, .. } if *c == codepoint => {
+                        command.bbox()
+                    }
+                    _ => None,
+                })
+                .unwrap()
+        };
+        let start = glyph(smufl::REPEAT_LEFT);
+        let end = glyph(smufl::REPEAT_RIGHT);
+        let (left, right) = hbar_for_measure(&display, 4, config.sp);
+        let leading_gap = left - (start.x + start.width);
+        let trailing_gap = end.x - right;
+        assert!(
+            (leading_gap - trailing_gap).abs() < 0.05 * config.sp,
+            "H-bar must sit midway between the repeat dots: leading={}, trailing={}",
+            leading_gap / config.sp,
+            trailing_gap / config.sp
+        );
+    }
+}
 
-    score.global.measures[7].repeat_end = repeat_end;
-    let restored =
-        crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
-    let cold = layout_with_mnx_scores(&score, &config, 0);
-    let restored_bar = hbar_for_measure(&restored, 4, config.sp);
-    let cold_bar = hbar_for_measure(&cold, 4, config.sp);
-    assert!((restored_bar.0 - cold_bar.0).abs() < 1e-6);
-    assert!((restored_bar.1 - cold_bar.1).abs() < 1e-6);
+#[test]
+fn multimeasure_rest_trailing_barline_edits_invalidate_render_cache() {
+    for system_reuse in [false, true] {
+        for page_width in [None, Some(1200.0)] {
+            let mut score = four_bar_ending_score();
+            let config = LayoutConfig {
+                multimeasure_rests: true,
+                page_width,
+                ..LayoutConfig::default()
+            };
+            let mut cache = crate::layout::cache::LayoutCache::new();
+            cache.set_system_layout_reuse_enabled(system_reuse);
+            let before =
+                crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let repeat_end = score.global.measures[7].repeat_end.take();
+            let warm =
+                crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let cold = layout_with_mnx_scores(&score, &config, 0);
+            let (before_left, before_right) = hbar_for_measure(&before, 4, config.sp);
+            let warm_bar = hbar_for_measure(&warm, 4, config.sp);
+            let cold_bar = hbar_for_measure(&cold, 4, config.sp);
+            assert!(
+                warm_bar.1 - warm_bar.0 > before_right - before_left,
+                "removing the repeat must restore the ordinary H-bar width: system_reuse={system_reuse}, page_width={page_width:?}"
+            );
+            assert!((warm_bar.0 - cold_bar.0).abs() < 1e-6);
+            assert!((warm_bar.1 - cold_bar.1).abs() < 1e-6);
+            assert_eq!(warm.to_binary(), cold.to_binary());
+
+            score.global.measures[7].barline = Some(crate::model::Barline {
+                barline_type: crate::model::BarlineType::Double,
+            });
+            let double =
+                crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            if page_width.is_none() {
+                assert_eq!(
+                    cache.system_extras_reuse_hits(),
+                    0,
+                    "the changed barline style must remeasure system ink: system_reuse={system_reuse}"
+                );
+            }
+            let cold = layout_with_mnx_scores(&score, &config, 0);
+            assert_eq!(double.to_binary(), cold.to_binary());
+
+            score.global.measures[7].barline = None;
+            score.global.measures[7].repeat_end = repeat_end;
+            let restored =
+                crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            if page_width.is_none() {
+                assert_eq!(
+                    cache.system_extras_reuse_hits(),
+                    0,
+                    "the restored MMR must remeasure system ink: system_reuse={system_reuse}"
+                );
+            }
+            let cold = layout_with_mnx_scores(&score, &config, 0);
+            let restored_bar = hbar_for_measure(&restored, 4, config.sp);
+            let cold_bar = hbar_for_measure(&cold, 4, config.sp);
+            assert!((restored_bar.0 - cold_bar.0).abs() < 1e-6);
+            assert!((restored_bar.1 - cold_bar.1).abs() < 1e-6);
+            assert_eq!(restored.to_binary(), cold.to_binary());
+        }
+    }
 }
 
 #[test]
@@ -2584,7 +2687,30 @@ fn test_multimeasure_rest_key_signature_uses_the_hbar_inset_once() {
             })
             .reduce(f64::max);
         assert_eq!(key_right.is_some(), fifths.is_some());
-        let gap = bar_left - key_right.unwrap_or(measure.x);
+        let prefix_right = key_right.unwrap_or_else(|| {
+            dl.commands
+                .iter()
+                .filter_map(|command| match command {
+                    RenderCommand::DrawLine {
+                        x1,
+                        x2,
+                        y1,
+                        y2,
+                        width,
+                        ..
+                    } if (*x1 - *x2).abs() < 1e-6
+                        && (*x1 - measure.x).abs() < sp
+                        && (*y1 - measure.y).abs() < 1e-6
+                        && (*y2 - measure.y - 4.0 * sp).abs() < 1e-6 =>
+                    {
+                        Some(x1 + width * 0.5)
+                    }
+                    _ => None,
+                })
+                .reduce(f64::max)
+                .expect("leading double-barline ink")
+        });
+        let gap = bar_left - prefix_right;
         assert!(
             (gap - 1.5 * sp).abs() < 1e-6,
             "{fifths:?}: H-bar should use its 1.5sp inset once, got {}sp",

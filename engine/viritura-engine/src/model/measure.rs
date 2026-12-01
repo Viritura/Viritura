@@ -370,15 +370,8 @@ pub struct ResolvedMeasure {
     /// This measure is represented by a measure-repeat sign at this index or an
     /// earlier index in the same part. Derived during resolution; never stored.
     pub measure_repeat_covered: bool,
-    /// Whether the following measure starts a repeat, used to resolve the
-    /// combined repeat-end/repeat-start barline at this measure's boundary.
-    pub next_has_repeat_start: bool,
-    /// The following measure defers its start repeat past a key change, so a
-    /// double barline marks this measure's end boundary.
-    pub(crate) next_has_key_change_repeat: bool,
-    /// The score ends at this measure's trailing boundary, which then defaults
-    /// to a final barline.
-    pub ends_score: bool,
+    /// Effective barline at this measure's trailing boundary.
+    pub(crate) trailing_barline_kind: super::barline::ResolvedBarlineKind,
     /// Previous measure's ending boundary, retained for prefix spacing.
     pub prev_barline_type: Option<super::barline::BarlineType>,
     pub prev_has_repeat_end: bool,

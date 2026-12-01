@@ -33,9 +33,7 @@ pub(crate) fn measure_content_hash(rm: &ResolvedMeasure) -> u64 {
         }
     }
     rm.measure_repeat_covered.hash(&mut hasher);
-    rm.next_has_repeat_start.hash(&mut hasher);
-    rm.next_has_key_change_repeat.hash(&mut hasher);
-    rm.ends_score.hash(&mut hasher);
+    rm.trailing_barline_kind.hash(&mut hasher);
     hash_json(&rm.prev_barline_type, &mut hasher, &mut buffer);
     rm.prev_has_repeat_end.hash(&mut hasher);
     hash_json(&rm.repeat_glissandos, &mut hasher, &mut buffer);

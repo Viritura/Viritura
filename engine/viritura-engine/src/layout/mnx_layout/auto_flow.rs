@@ -303,7 +303,6 @@ pub(super) fn layout_auto_flow_mnx_score(
     let natural_widths = &budget.natural_widths;
     let systems = &plan.systems;
     let forced_page_starts = forced_page_starts(layout_breaks, &measure_index_by_id, &plan, &mmr);
-    let margin_left_first = plan.margin_left_first;
     let margin_top = plan.margin_top;
     let galley_offset_y = margin_top;
     let base_margin_r = plan.base_margin_r;
@@ -360,6 +359,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         group_ranges,
         &precomp_layouts,
         &precomp_content_hashes,
+        &precomp_sys_signatures,
         sp,
         config,
         staff_height,
@@ -448,7 +448,7 @@ pub(super) fn layout_auto_flow_mnx_score(
 
     let page_w = config.page_width.unwrap_or_else(|| {
         let total_natural: f64 = natural_widths.iter().sum();
-        margin_left_first + total_natural + config.margin_right * sp
+        plan.margin_left_first + total_natural + config.margin_right * sp
     });
     let total_height = if config.page_width.is_some() && pages.len() > 1 {
         pages.last().map_or(0.0, |p| p.y_offset + p.height)

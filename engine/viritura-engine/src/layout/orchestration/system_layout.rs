@@ -144,6 +144,7 @@ pub(in crate::layout) fn precompute_system_layouts(
     natural_widths: &[f64],
     text_demands: &[f64],
     visible_resolved: &[&ResolvedMeasure],
+    globals: &[GlobalMeasure],
     content_hashes: &[u64],
     content_width: Option<f64>,
     margin_left: f64,
@@ -227,6 +228,20 @@ pub(in crate::layout) fn precompute_system_layouts(
             config,
             sp,
         );
+        let floors: Vec<f64> = measures
+            .iter()
+            .enumerate()
+            .map(|(local_idx, &rm)| {
+                let rm = if local_idx + 1 == measures.len() {
+                    &last_resolved
+                } else {
+                    rm
+                };
+                let prefix = (local_idx == 0).then_some(continuation_prefix).flatten();
+                crate::layout::measure::justified_width_floor(rm, sp, config, prefix, true)
+            })
+            .collect();
+        crate::layout::measure::redistribute_above_floors(&mut forced_sys_widths, &floors);
 
         let mut sys_x = margin_left;
         let mut sys_measure_layouts: Vec<MeasureLayout> = Vec::new();
@@ -273,7 +288,16 @@ pub(in crate::layout) fn precompute_system_layouts(
             ml.part_index = part_index;
             ml.is_first_on_system = local_idx == 0;
             if let Some(&count) = mmr_start_map.get(&rm.index) {
-                ml.multimeasure_rest_count = Some(count);
+                let end_index = rm.index + count as usize - 1;
+                let trailing = if local_idx + 1 == sys_measures.len() {
+                    crate::layout::render_barlines::end_barline_kind(
+                        &globals[end_index],
+                        sys_idx + 1 == system_count,
+                    )
+                } else {
+                    resolve::measure_barline_context(globals, end_index).trailing_barline_kind
+                };
+                ml.collapse_to_multimeasure_rest(count, None, trailing);
             }
             sys_x += ml.width;
             sys_measure_layouts.push(ml);

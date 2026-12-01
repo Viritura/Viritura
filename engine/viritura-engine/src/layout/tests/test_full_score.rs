@@ -460,7 +460,13 @@ fn incoming_continuation_prefix_fits_paged_full_and_grand_staff_layouts() {
                 .find(|bound| bound.index == 1 && bound.staff_index == 0)
                 .unwrap();
             if source.system_index != target.system_index {
-                if target.prefix_width + 3.0 * config.sp >= f64::from(page_width) {
+                // Pages narrower than the bar's preferred minimum content
+                // width cannot fit its ink, which widens past the page instead
+                // of colliding with the closing barline.
+                let minimum_right = target.x
+                    + target.prefix_width
+                    + (4.0 + crate::layout::measure::MEASURE_TRAILING_PADDING_SP) * config.sp;
+                if minimum_right >= f64::from(page_width) {
                     continue;
                 }
                 found_system_start = true;

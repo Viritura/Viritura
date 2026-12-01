@@ -52,6 +52,7 @@ impl TrailingSpace {
         };
         let caesura_buffer = super::super::measure::MEASURE_TRAILING_PADDING_SP
             + super::super::render_barlines::trailing_barline_extra_width(measure, config, 1.0)
+            - super::super::render_barlines::trailing_barline_left_extent(measure, config, 1.0)
             - width
             - super::super::render_articulations::CAESURA_RIGHT_PAD_SP;
         Self {

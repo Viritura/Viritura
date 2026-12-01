@@ -13,7 +13,10 @@ use super::super::measure::{
     compute_system_spacing, compute_system_start_prefix_extra, fix_cross_staff_note_positions,
     layout_measure_with_shared_spacing,
 };
-use super::super::resolve::{attach_system_spanning_beams, resolve_all_ottavas};
+use super::super::render_barlines::end_barline_kind as closing_barline_kind;
+use super::super::resolve::{
+    attach_system_spanning_beams, measure_barline_context, resolve_all_ottavas,
+};
 use super::super::types::MeasureLayout;
 use super::cache_hashing::explicit_measure_layout_hash;
 use super::resolve_condensing::flat_staff_meter_states;
@@ -356,6 +359,21 @@ pub(super) fn build_explicit_system_layouts<'a>(
             sp,
         );
     }
+    if let Some(first) = justified_widths.first_mut() {
+        *first += first_extra_prefix;
+    }
+    crate::layout::measure::floor_system_widths(
+        &mut justified_widths,
+        all_resolved
+            .iter()
+            .enumerate()
+            .filter(|(part_index, _)| shown_parts.contains(part_index))
+            .map(|(_, resolved)| resolved.as_slice()),
+        sys_measure_indices,
+        &max_prefixes,
+        sp,
+        config,
+    );
 
     for (staff_index, flat_staff) in flat_staves.iter().enumerate() {
         let use_written = score_def.use_written.unwrap_or(false);
@@ -610,9 +628,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                         )
                     })
                 }),
-                next_has_repeat_start: barlines.next_has_repeat_start,
-                next_has_key_change_repeat: barlines.next_has_key_change_repeat,
-                ends_score: barlines.ends_score,
+                trailing_barline_kind: barlines.trailing_barline_kind,
                 prev_barline_type: barlines.prev_barline_type,
                 prev_has_repeat_end: barlines.prev_has_repeat_end,
                 active_time: active_time.clone(),
@@ -678,11 +694,6 @@ pub(super) fn build_explicit_system_layouts<'a>(
         for (local_index, measure) in virtual_resolved.iter().enumerate() {
             let measure_index = sys_measure_indices[local_index];
             let forced_width = justified_widths[local_index]
-                + if local_index == 0 {
-                    first_extra_prefix
-                } else {
-                    0.0
-                }
                 + crate::layout::courtesy_signatures::clef_slot_width(measure, sp);
             let forced_prefix = max_prefixes.get(local_index).copied();
             let retention_key = cache.as_ref().and_then(|_| {
@@ -748,8 +759,15 @@ pub(super) fn build_explicit_system_layouts<'a>(
             layout.is_first_staff = staff_index == 0;
             layout.is_last_staff = staff_index + 1 == flat_staves.len();
             if let Some(&count) = mmr_start_map.get(&measure_index) {
-                layout.multimeasure_rest_count = Some(count);
-                layout.multimeasure_rest_label = mmr_label_map.get(&measure_index).cloned();
+                let globals = &score.global.measures;
+                let end_index = measure_index + count as usize - 1;
+                let trailing = if local_index + 1 == sys_measure_indices.len() {
+                    closing_barline_kind(&globals[end_index], is_last_system)
+                } else {
+                    measure_barline_context(globals, end_index).trailing_barline_kind
+                };
+                let label = mmr_label_map.get(&measure_index).cloned();
+                layout.collapse_to_multimeasure_rest(count, label, trailing);
             }
             measure_layouts.push(layout);
         }

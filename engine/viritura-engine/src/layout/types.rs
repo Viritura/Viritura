@@ -23,6 +23,10 @@ pub(crate) struct MeasureLayout {
     pub(crate) multimeasure_rest_count: Option<u32>,
     /// Optional display label override for multimeasure rests (from MNX `label` property).
     pub(crate) multimeasure_rest_label: Option<String>,
+    /// Barline closing a collapsed multimeasure rest: the boundary after its
+    /// last underlying measure rather than after `resolved`.
+    pub(crate) multimeasure_rest_trailing_barline:
+        Option<crate::model::barline::ResolvedBarlineKind>,
     /// Part index for element ID generation.
     pub(crate) part_index: usize,
     /// True when this measure is the first on its system (line).
@@ -40,6 +44,23 @@ impl MeasureLayout {
     /// Beat-one column after the clef, key, and time signatures, independent of centered rests.
     pub(crate) fn beat_one_x(&self) -> f64 {
         self.x + self.prefix_width
+    }
+
+    pub(crate) fn collapse_to_multimeasure_rest(
+        &mut self,
+        count: u32,
+        label: Option<String>,
+        trailing_barline: crate::model::barline::ResolvedBarlineKind,
+    ) {
+        self.multimeasure_rest_count = Some(count);
+        self.multimeasure_rest_label = label;
+        self.multimeasure_rest_trailing_barline = Some(trailing_barline);
+    }
+
+    /// Barline drawn at this layout's right edge.
+    pub(crate) fn trailing_barline_kind(&self) -> crate::model::barline::ResolvedBarlineKind {
+        self.multimeasure_rest_trailing_barline
+            .unwrap_or(self.resolved.trailing_barline_kind)
     }
 
     pub(crate) fn rhythmic_voice_layouts(&self) -> impl Iterator<Item = &VoiceLayout> {

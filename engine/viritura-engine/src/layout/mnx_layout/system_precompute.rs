@@ -34,6 +34,18 @@ pub(super) struct PrecomputedSystems {
     pub(super) sys_signatures: Vec<u64>,
 }
 
+fn multimeasure_rest_trailing_barline(
+    group_end: &ResolvedMeasure,
+    is_system_end: bool,
+    is_last_system: bool,
+) -> crate::model::barline::ResolvedBarlineKind {
+    if is_system_end {
+        system_end_barline_kind(group_end, is_last_system)
+    } else {
+        group_end.trailing_barline_kind
+    }
+}
+
 /// Pass 1 of the auto-flow pipeline.
 ///
 /// Pre-compute measure layouts for ALL systems so the caller can measure
@@ -485,6 +497,22 @@ pub(super) fn precompute_system_layouts(
                 sp,
             );
         }
+        for (si, &mi) in sys_measure_indices.iter().enumerate() {
+            justified_widths[si] += if si == 0 { first_extra_prefix } else { 0.0 }
+                + if start_clef_change_measures.contains(&mi) {
+                    1.2 * sp
+                } else {
+                    0.0
+                };
+        }
+        crate::layout::measure::floor_system_widths(
+            &mut justified_widths,
+            all_staff_resolved.iter().map(|staff| &staff[..]),
+            &sys_measure_indices,
+            &sys_prefix_widths,
+            sp,
+            config,
+        );
 
         // Step 4 (B-full): the whole-system layout signature. `sys_signature`
         // already folds the system's measure membership + per-measure content
@@ -505,6 +533,22 @@ pub(super) fn precompute_system_layouts(
             serde_json::to_string(&system_ends)
                 .expect("serializable system-end courtesies")
                 .hash(&mut h);
+            for (si, &mi) in sys_measure_indices.iter().enumerate() {
+                let count = mmr.start_map.get(&mi).copied();
+                count.hash(&mut h);
+                if let Some(count) = count {
+                    mmr_label_map.get(&mi).hash(&mut h);
+                    for staff in all_staff_resolved {
+                        let group_end = &staff[mi + count as usize - 1];
+                        multimeasure_rest_trailing_barline(
+                            group_end,
+                            !chunked && si + 1 == sys_measure_indices.len(),
+                            sys_idx + 1 == system_count,
+                        )
+                        .hash(&mut h);
+                    }
+                }
+            }
             seam_continuation.hash(&mut h);
             system_count.hash(&mut h);
             h.finish()
@@ -602,12 +646,6 @@ pub(super) fn precompute_system_layouts(
                     &all_staff_resolved[staff_idx][mi]
                 };
                 let forced_width = justified_widths[si]
-                    + if si == 0 { first_extra_prefix } else { 0.0 }
-                    + if start_clef_change_measures.contains(&mi) {
-                        1.2 * sp
-                    } else {
-                        0.0
-                    }
                     + crate::layout::courtesy_signatures::clef_slot_width(rm, sp);
                 let fw = Some(forced_width);
                 let fp = sys_prefix_widths.get(si).copied();
@@ -714,6 +752,7 @@ pub(super) fn precompute_system_layouts(
                         mid_clef_changes: entry.mid_clef_changes,
                         multimeasure_rest_count: None,
                         multimeasure_rest_label: None,
+                        multimeasure_rest_trailing_barline: None,
                         part_index: 0,
                         is_first_on_system: false,
                         show_system_objects: true,
@@ -752,8 +791,17 @@ pub(super) fn precompute_system_layouts(
                 }
 
                 if let Some(&count) = mmr.start_map.get(&mi) {
-                    ml.multimeasure_rest_count = Some(count);
-                    ml.multimeasure_rest_label = mmr_label_map.get(&mi).cloned();
+                    let group_end = &all_staff_resolved[staff_idx][mi + count as usize - 1];
+                    let trailing = multimeasure_rest_trailing_barline(
+                        group_end,
+                        !chunked && si + 1 == sys_measure_indices.len(),
+                        sys_idx + 1 == system_count,
+                    );
+                    ml.collapse_to_multimeasure_rest(
+                        count,
+                        mmr_label_map.get(&mi).cloned(),
+                        trailing,
+                    );
                 }
                 ml.part_index = flat_staff.sources.first().map_or(0, |s| s.part_index);
                 // On a stitched seam, the first measure is NOT a system start —

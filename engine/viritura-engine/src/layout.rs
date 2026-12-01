@@ -247,6 +247,7 @@ fn layout_score_with_config_cached(
         &natural_widths,
         &text_demands,
         &visible_resolved,
+        &score.global.measures,
         &content_hashes,
         content_width,
         margin_left,
@@ -870,7 +871,6 @@ fn render_system_contents(
         render_measure(
             dl,
             ml,
-            &score.global.measures,
             render_measure::measure_repeat_span_right(measure_layouts, i),
             staff_y,
             sp,

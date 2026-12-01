@@ -25,6 +25,7 @@ pub(super) fn compute_system_extras(
     group_ranges: &[GroupRange],
     precomp_layouts: &[Vec<Vec<MeasureLayout>>],
     precomp_content_hashes: &[Vec<Vec<u64>>],
+    precomp_sys_signatures: &[u64],
     sp: f64,
     config: &LayoutConfig,
     staff_height: f64,
@@ -36,9 +37,8 @@ pub(super) fn compute_system_extras(
     let mut above_staff_extras: Vec<f64> = Vec::with_capacity(system_count);
     let mut content_aware_intra_total: Vec<f64> = Vec::with_capacity(system_count);
 
-    // Phase T: per-system signature folds the content hashes of every
-    // (staff, measure) in the system plus the layout knobs the extras
-    // computation depends on. When this matches the prior pass's signature
+    // Phase T: per-system signature folds layout and content hashes plus the
+    // knobs the extras computation depends on. When it matches the prior signature
     // for the same `sys_idx`, the three extras values are byte-identical and
     // we reuse them without touching the underlying measure layouts \u2014 the
     // single biggest unscoped O(score) pass before this change.
@@ -96,6 +96,7 @@ pub(super) fn compute_system_extras(
         let signature: u64 = {
             let mut h = DefaultHasher::new();
             sig_knobs.hash(&mut h);
+            precomp_sys_signatures[sys_idx].hash(&mut h);
             if let Some(hashes) = sys_hashes {
                 hashes.len().hash(&mut h);
                 for staff in hashes {

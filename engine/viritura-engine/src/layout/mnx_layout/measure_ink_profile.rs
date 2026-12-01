@@ -143,9 +143,12 @@ fn isolated_measure_ink(inputs: &InkProfileInputs<'_>) -> Vec<MeasureInk> {
                         inputs.budget.common_shortest_beats,
                     );
                     if let Some(&count) = inputs.mmr.start_map.get(&measure_index) {
-                        layout.multimeasure_rest_count = Some(count);
-                        layout.multimeasure_rest_label =
-                            inputs.mmr_labels.get(&measure_index).cloned();
+                        let group_end = &staff[measure_index + count as usize - 1];
+                        layout.collapse_to_multimeasure_rest(
+                            count,
+                            inputs.mmr_labels.get(&measure_index).cloned(),
+                            group_end.trailing_barline_kind,
+                        );
                     }
                     layout.part_index = inputs
                         .flat_staves

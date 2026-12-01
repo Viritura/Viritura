@@ -184,17 +184,30 @@ pub(crate) fn multimeasure_rest_prefix(
     }
 }
 
-/// Structural clef/key/time/repeat prefix the H-bar must clear, in pixels. Unlike the
-/// measure's full `prefix_width`, this deliberately excludes the first-note
-/// approach and accidental clearance (the H-bar supplies its own inset), so
-/// the bar centers over the true inner width of the measure: full-width on a
-/// mid-system rest, and only past the clef/key/time on a system-start rest.
-pub(crate) fn multimeasure_rest_structural_prefix(
+/// Standard engraving practice centers the H-bar and its labels between the
+/// structural prefix (without note-approach padding) and the closing ink.
+fn hbar_area(
+    ml: &MeasureLayout,
+    prefix: &MultimeasureRestPrefix,
+    sp: f64,
+    config: &LayoutConfig,
+) -> (f64, f64) {
+    let left_ink = barline_right_extent(&prefix.leading_barline, config, sp);
+    let right_ink = barline_left_extent(&ml.trailing_barline_kind(), config, sp);
+    (
+        ml.x + prefix.width.max(left_ink),
+        ml.x + ml.width - right_ink,
+    )
+}
+
+/// Horizontal center shared by a multimeasure rest's H-bar, count, and range.
+pub(crate) fn multimeasure_rest_center_x(
     ml: &MeasureLayout,
     sp: f64,
     config: &LayoutConfig,
 ) -> f64 {
-    multimeasure_rest_prefix(ml, sp, config).width
+    let (left, right) = hbar_area(ml, &multimeasure_rest_prefix(ml, sp, config), sp, config);
+    (left + right) / 2.0
 }
 
 /// Horizontal extent and top Y of the count number a multimeasure rest draws
@@ -208,9 +221,7 @@ pub(crate) fn multimeasure_rest_number_extent(
 ) -> Option<(f64, f64, f64)> {
     let count = ml.multimeasure_rest_count?;
 
-    let hbar_area_left = ml.x + multimeasure_rest_structural_prefix(ml, sp, config);
-    let hbar_area_right = ml.x + ml.width;
-    let center_x = (hbar_area_left + hbar_area_right) / 2.0;
+    let center_x = multimeasure_rest_center_x(ml, sp, config);
     let count_y = staff_y - 1.5 * sp;
 
     let display_str = ml
@@ -436,31 +447,24 @@ pub(crate) fn render_multimeasure_rest(
     count: u32,
     render_count: bool,
     count_y_override: Option<f64>,
-    trailing_barline: BarlineKind,
 ) {
     let prefix = multimeasure_rest_prefix(ml, sp, config);
     let prev_has_repeat_end = !ml.is_first_on_system && ml.resolved.prev_has_repeat_end;
     render_multimeasure_rest_prefix(dl, ml, staff_y, sp, config, &prefix);
 
-    let measure_right = ml.x + ml.width;
-    let hbar_area_left = ml.x + prefix.width;
-    let hbar_area_right = measure_right;
+    let (hbar_area_left, hbar_area_right) = hbar_area(ml, &prefix, sp, config);
     let hbar_center = (hbar_area_left + hbar_area_right) / 2.0;
     let has_repeat_edge = prev_has_repeat_end
         || ml.resolved.global.repeat_start.is_some()
-        || ml.resolved.global.repeat_end.is_some();
+        || ml.resolved.global.repeat_end.is_some()
+        || matches!(
+            ml.trailing_barline_kind(),
+            BarlineKind::RepeatEnd | BarlineKind::RepeatBoth
+        );
     let edge_clearance = if has_repeat_edge { 1.0 * sp } else { 0.5 * sp };
     let vert_width = 0.16 * sp;
-    let trailing_clearance = if matches!(
-        trailing_barline,
-        BarlineKind::RepeatEnd | BarlineKind::RepeatBoth
-    ) {
-        barline_left_extent(&trailing_barline, config, sp) + 0.5 * sp + vert_width * 0.5
-    } else {
-        0.0
-    };
     let hbar_half_area = (hbar_area_right - hbar_area_left) / 2.0;
-    let hbar_max_half_span = (hbar_half_area - edge_clearance.max(trailing_clearance)).max(0.0);
+    let hbar_max_half_span = (hbar_half_area - edge_clearance).max(0.0);
     let hbar_half_span = (hbar_half_area - 1.5 * sp)
         .max(2.0 * sp)
         .min(hbar_max_half_span);

@@ -682,9 +682,7 @@ pub(super) fn resolve_one_measure_phase1(
                 crate::layout::resolve::measure_is_covered_by_repeat(&part.measures, mi)
             })
         }),
-        next_has_repeat_start: barlines.next_has_repeat_start,
-        next_has_key_change_repeat: barlines.next_has_key_change_repeat,
-        ends_score: barlines.ends_score,
+        trailing_barline_kind: barlines.trailing_barline_kind,
         prev_barline_type: barlines.prev_barline_type,
         prev_has_repeat_end: barlines.prev_has_repeat_end,
         active_time: state.active_time.clone(),

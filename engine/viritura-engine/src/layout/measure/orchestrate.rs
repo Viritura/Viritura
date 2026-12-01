@@ -13,6 +13,7 @@ use super::helpers::*;
 use super::prefix_width::*;
 use super::rest_conflicts::resolve_voice_rest_conflicts;
 use super::stem_direction::{contesting_voice_count, StemContext};
+use super::width_floor::{chord_symbol_content_width, compressed_content_floor};
 use crate::model::*;
 use crate::render::smufl::smufl;
 use crate::render::*;
@@ -28,15 +29,6 @@ pub(crate) fn mid_clef_column_width_sp(clef: &Clef) -> f64 {
     MID_CLEF_LEFT_PAD_SP
         + super::super::render_signatures::change_clef_width_sp(clef)
         + MID_CLEF_RIGHT_PAD_SP
-}
-
-fn chord_symbol_content_width(rm: &ResolvedMeasure, config: &LayoutConfig, sp: f64) -> f64 {
-    super::super::render_annotations::chord_symbols_min_content_width(
-        rm.chord_symbols.as_deref(),
-        rm.active_time.measure_beats(),
-        config.chord_symbol_style,
-        sp,
-    )
 }
 
 fn event_right_edge(
@@ -770,12 +762,14 @@ pub(super) fn layout_measure_inner(
         ));
     let content_width = if let Some(fw) = forced_width {
         // The forced width already includes structural barline overhead from
-        // the natural-width and system-justification passes.
-        (fw - fixed_width).max(min_content_width)
+        // the natural-width and system-justification passes. Justification
+        // keeps this floor; should a bar still fall short, it widens so the
+        // closing barline follows the content rather than cutting through it.
+        (fw - fixed_width).max(compressed_content_floor(rm, config, sp))
     } else {
         natural_content_width
     };
-    let measure_width = forced_width.unwrap_or(fixed_width + content_width);
+    let measure_width = fixed_width + content_width;
 
     let suppressed_note_ids = if is_system_start {
         HashSet::new()
@@ -895,6 +889,7 @@ pub(super) fn layout_measure_inner(
         mid_clef_changes: mid_clef_layouts,
         multimeasure_rest_count: None,
         multimeasure_rest_label: None,
+        multimeasure_rest_trailing_barline: None,
         part_index: 0,
         is_first_on_system: false,
         show_system_objects: true,

@@ -38,20 +38,16 @@ pub(in crate::layout) fn layout_grand_staff_system_measures(
         next_measure_index,
         config,
     );
-    let continuation_prefix_extra = sys_measures
-        .first()
-        .map(|&first| {
-            system_start_prefix_extra_for_measure(
-                all_resolved,
-                first,
-                max_prefix_widths[0],
-                sp,
-                config,
-            )
-        })
-        .unwrap_or(0.0);
     let natural_total: f64 = sys_measures.iter().map(|&mi| max_widths[mi]).sum();
     let scale = courtesy_signatures::scale_with_suffix(scale, natural_total, &end_measures, sp);
+    let sys_widths = crate::layout::measure::justified_system_widths(
+        all_resolved,
+        sys_measures,
+        max_prefix_widths,
+        |mi| max_widths[mi] * scale,
+        sp,
+        config,
+    );
     let mut all_sys_layouts: Vec<Vec<MeasureLayout>> = Vec::new();
     for (si, resolved) in all_resolved.iter().enumerate() {
         let mut sys_x = margin_left;
@@ -66,13 +62,7 @@ pub(in crate::layout) fn layout_grand_staff_system_measures(
             } else {
                 &resolved[mi]
             };
-            let fw = max_widths[mi] * scale
-                + if smi == 0 {
-                    continuation_prefix_extra
-                } else {
-                    0.0
-                }
-                + courtesy_signatures::clef_slot_width(rm, sp);
+            let fw = sys_widths[smi] + courtesy_signatures::clef_slot_width(rm, sp);
             let content_hash = if is_last {
                 measure_content_hash(rm)
             } else {
@@ -221,7 +211,6 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
             render_measure(
                 dl,
                 ml,
-                &score.global.measures,
                 render_measure::measure_repeat_span_right(layouts, i),
                 staff_y,
                 sp,

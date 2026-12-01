@@ -6,77 +6,9 @@ use crate::model::*;
 use crate::render::smufl::smufl;
 use crate::render::*;
 
+pub(crate) use crate::model::barline::ResolvedBarlineKind as BarlineKind;
 mod system_connectors;
 pub(crate) use system_connectors::render_system_barline_connectors;
-
-/// What to draw at a barline position. Combines the MNX `barline-type` enum
-/// (which describes the line/dash/heavy style of a barline) with the three
-/// repeat-marker kinds (`RepeatStart`, `RepeatEnd`, `RepeatBoth`) that MNX
-/// represents as separate `measure.repeatStart` / `measure.repeatEnd` sibling
-/// objects. This is a layout-internal type — the data model preserves the
-/// wire shape (see `crate::model::barline::BarlineType` and the per-measure
-/// repeat fields); the renderer takes the combined view.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum BarlineKind {
-    Regular,
-    Dotted,
-    Dashed,
-    Heavy,
-    Double,
-    Final,
-    HeavyLight,
-    HeavyHeavy,
-    Tick,
-    Short,
-    NoBarline,
-    RepeatStart,
-    RepeatEnd,
-    RepeatBoth,
-}
-
-impl From<BarlineType> for BarlineKind {
-    fn from(bt: BarlineType) -> Self {
-        match bt {
-            BarlineType::Regular => BarlineKind::Regular,
-            BarlineType::Dotted => BarlineKind::Dotted,
-            BarlineType::Dashed => BarlineKind::Dashed,
-            BarlineType::Heavy => BarlineKind::Heavy,
-            BarlineType::Double => BarlineKind::Double,
-            BarlineType::Final => BarlineKind::Final,
-            BarlineType::HeavyLight => BarlineKind::HeavyLight,
-            BarlineType::HeavyHeavy => BarlineKind::HeavyHeavy,
-            BarlineType::Tick => BarlineKind::Tick,
-            BarlineType::Short => BarlineKind::Short,
-            BarlineType::NoBarline => BarlineKind::NoBarline,
-        }
-    }
-}
-
-impl From<&BarlineType> for BarlineKind {
-    fn from(bt: &BarlineType) -> Self {
-        BarlineKind::from(*bt)
-    }
-}
-
-impl BarlineKind {
-    /// Resolve the barline to draw at a measure boundary, given the previous
-    /// measure's `repeat_end` presence, the next measure's `repeat_start`
-    /// presence, and the previous measure's wire `barline.type` (if any).
-    /// Falls back to the supplied default when no `barline` is set.
-    pub(crate) fn at_boundary(
-        prev_has_repeat_end: bool,
-        next_has_repeat_start: bool,
-        prev_barline_type: Option<&BarlineType>,
-        fallback: BarlineType,
-    ) -> Self {
-        match (prev_has_repeat_end, next_has_repeat_start) {
-            (true, true) => BarlineKind::RepeatBoth,
-            (true, false) => BarlineKind::RepeatEnd,
-            (false, true) => BarlineKind::RepeatStart,
-            (false, false) => BarlineKind::from(prev_barline_type.copied().unwrap_or(fallback)),
-        }
-    }
-}
 
 /// Horizontal distance (in pixels) a barline's ink extends to the LEFT of its
 /// anchor x. A preceding mid-system change clef is right-aligned against this
@@ -195,18 +127,13 @@ pub(crate) fn system_end_barline_kind_at_boundary(
         .unwrap_or_else(|| system_end_barline_kind(rm, is_last_system))
 }
 
-fn end_barline_kind(global: &GlobalMeasure, is_last_system: bool) -> BarlineKind {
+pub(crate) fn end_barline_kind(global: &GlobalMeasure, is_last_system: bool) -> BarlineKind {
     let fallback = if is_last_system {
         BarlineType::Final
     } else {
         BarlineType::Regular
     };
-    BarlineKind::at_boundary(
-        global.repeat_end.is_some(),
-        false,
-        global.barline.as_ref().map(|barline| &barline.barline_type),
-        fallback,
-    )
+    resolve_trailing_boundary_kind(global, false, false, fallback)
 }
 
 pub(crate) fn trailing_barline_index(ml: &MeasureLayout) -> usize {
@@ -222,13 +149,6 @@ pub(crate) fn trailing_barline_kind(
         .get(trailing_barline_index(ml) - 1)
         .unwrap_or(&ml.resolved.global);
     end_barline_kind(global, is_last_system)
-}
-
-pub(crate) fn mmr_trailing_barline_kind(
-    ml: &MeasureLayout,
-    globals: &[GlobalMeasure],
-) -> BarlineKind {
-    trailing_barline_kind(ml, globals, trailing_barline_index(ml) >= globals.len())
 }
 
 /// Standard engraving practice: signatures clear the barline's visible ink.
@@ -249,26 +169,43 @@ pub(crate) fn leading_barline_advance(
 /// start barline (see [`measure_start_barline_kind`]), or the final barline
 /// that ends the score.
 fn trailing_boundary_kind(rm: &ResolvedMeasure) -> BarlineKind {
-    if rm.next_has_key_change_repeat {
-        return BarlineKind::at_boundary(
-            rm.global.repeat_end.is_some(),
-            false,
-            None,
-            BarlineType::Double,
-        );
+    rm.trailing_barline_kind
+}
+
+/// Ink the closing barline draws left of its anchor. Standard engraving
+/// practice: marks set "just before the barline" clear its leftmost stroke or
+/// repeat dots, not the anchor.
+pub(crate) fn trailing_barline_left_extent(
+    rm: &ResolvedMeasure,
+    config: &LayoutConfig,
+    sp: f64,
+) -> f64 {
+    barline_left_extent(&trailing_boundary_kind(rm), config, sp)
+}
+
+pub(crate) fn resolve_trailing_boundary_kind(
+    global: &GlobalMeasure,
+    next_has_repeat_start: bool,
+    next_has_key_change_repeat: bool,
+    fallback: BarlineType,
+) -> BarlineKind {
+    if next_has_key_change_repeat {
+        return key_change_repeat_barline_kind(global);
     }
     BarlineKind::at_boundary(
-        rm.global.repeat_end.is_some(),
-        rm.next_has_repeat_start,
-        rm.global
-            .barline
-            .as_ref()
-            .map(|barline| &barline.barline_type),
-        if rm.ends_score {
-            BarlineType::Final
-        } else {
-            BarlineType::Regular
-        },
+        global.repeat_end.is_some(),
+        next_has_repeat_start,
+        global.barline.as_ref().map(|barline| &barline.barline_type),
+        fallback,
+    )
+}
+
+pub(crate) fn key_change_repeat_barline_kind(global: &GlobalMeasure) -> BarlineKind {
+    BarlineKind::at_boundary(
+        global.repeat_end.is_some(),
+        false,
+        None,
+        BarlineType::Double,
     )
 }
 
