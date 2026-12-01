@@ -431,7 +431,7 @@ fn test_lyric_extender_uses_staff_local_global_ratio_for_cross_staff_targets() {
 
 #[test]
 fn test_lyric_extender_remote_edits_match_cold_layout_with_retained_systems() {
-    use crate::layout::cache::LayoutCache;
+    use crate::layout::cache::{DirtyRegion, LayoutCache};
     use crate::layout::layout_with_mnx_scores_cached;
     use crate::model::{LyricExtender, LyricLine, Lyrics, SequenceContent};
 
@@ -481,6 +481,20 @@ fn test_lyric_extender_remote_edits_match_cold_layout_with_retained_systems() {
         cache.retained_segment_count() > 0,
         "must exercise retained systems"
     );
+    let patch_config = LayoutConfig {
+        page_width: None,
+        horizon_chunk_width: Some(1.0),
+        ..config.clone()
+    };
+    let mut patch_cache = LayoutCache::new();
+    patch_cache.set_patch_frame_enabled(true);
+    patch_cache.set_system_layout_reuse_enabled(true);
+    layout_with_mnx_scores_cached(&score, &patch_config, 0, Some(&mut patch_cache));
+    let seed = patch_cache
+        .take_pending_patch()
+        .expect("seed emits a patch");
+    assert!(seed.placements.len() > 1, "fixture must span systems");
+    let (_, mut segments) = super::test_patch_frame::reconstruct(&seed, &[]);
     let SequenceContent::Event(source) = &mut score.parts[0].measures[0].sequences[0].content[0]
     else {
         panic!()
@@ -501,7 +515,7 @@ fn test_lyric_extender_remote_edits_match_cold_layout_with_retained_systems() {
             },
         )])),
     });
-    for step in 0..5 {
+    for step in 0..6 {
         match step {
             1 => {
                 let SequenceContent::Event(target) =
@@ -535,13 +549,29 @@ fn test_lyric_extender_remote_edits_match_cold_layout_with_retained_systems() {
             4 => {
                 score.mnx.support.as_mut().unwrap().use_lyric_extenders = Some(true);
             }
+            5 => {
+                let SequenceContent::Event(event) =
+                    &mut score.parts[0].measures[7].sequences[0].content[0]
+                else {
+                    panic!()
+                };
+                event.notes.as_mut().unwrap()[0].pitch.step = "D".to_string();
+            }
             _ => {}
         }
-        cache.set_pending_dirty_range(Some(if step == 1 || step == 2 {
+        let dirty_range = if step == 1 || step == 2 || step == 5 {
             (7, 7)
         } else {
             (0, 0)
-        }));
+        };
+        let dirty = if step == 1 || step == 2 {
+            DirtyRegion::local_part_measures(dirty_range.0, dirty_range.1, vec![false, true])
+        } else if step == 3 || step == 4 {
+            DirtyRegion::all_staves(dirty_range.0, dirty_range.1)
+        } else {
+            DirtyRegion::local_part_measures(dirty_range.0, dirty_range.1, vec![true, false])
+        };
+        cache.set_pending_dirty_region(Some(dirty.clone()));
         let cached = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
         let cold = layout_with_mnx_scores_cached(&score, &config, 0, None);
         let bits = |list: &DisplayList| {
@@ -551,6 +581,25 @@ fn test_lyric_extender_remote_edits_match_cold_layout_with_retained_systems() {
                 .collect::<Vec<_>>()
         };
         assert_eq!(bits(&cached), bits(&cold), "lyric mutation step {step}");
+        patch_cache.set_pending_dirty_region(Some(dirty));
+        layout_with_mnx_scores_cached(&score, &patch_config, 0, Some(&mut patch_cache));
+        let patch = patch_cache
+            .take_pending_patch()
+            .expect("edit emits a patch");
+        if step == 5 {
+            assert!(
+                patch_cache.render_hash_skips() > 0,
+                "a pitch-only edit must retain unrelated lyric systems"
+            );
+        }
+        let (patched, next) = super::test_patch_frame::reconstruct(&patch, &segments);
+        segments = next;
+        let cold_patch_layout = layout_with_mnx_scores_cached(&score, &patch_config, 0, None);
+        assert_eq!(
+            bits(&patched),
+            bits(&cold_patch_layout),
+            "patch-frame lyric mutation step {step}"
+        );
         let lines = cached.commands.iter().filter(|command| matches!(
             command, RenderCommand::DrawLine { width, .. } if (*width - 0.12 * config.sp).abs() < 1e-6
         )).count();

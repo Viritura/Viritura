@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { useStore } from "zustand";
 
 import { StartCenter } from "../components/StartCenter";
+import { useBackgroundTaskStore } from "../store/backgroundTaskStore";
 import { SignInDialog } from "../auth";
 import { ModalFlowHost } from "../components/ModalFlowHost";
 import { CreateGitHubRepositoryDialog } from "../components/CreateGitHubRepositoryDialog";
@@ -255,6 +256,7 @@ export interface AppOverlaysProps {
 }
 
 export function AppOverlays(props: AppOverlaysProps) {
+  const loadingTask = useBackgroundTaskStore((state) => state.tasks.find((task) => task.blocking));
   const {
     store,
     selection,
@@ -306,7 +308,7 @@ export function AppOverlays(props: AppOverlaysProps) {
     <>
       <StartCenter
         key={startCenterView}
-        open={startCenterOpen}
+        open={startCenterOpen && !loadingTask}
         initialView={startCenterView}
         recentScores={recentScores}
         githubAccount={githubAccount}

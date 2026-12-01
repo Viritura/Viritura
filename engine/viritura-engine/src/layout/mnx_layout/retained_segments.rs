@@ -85,6 +85,24 @@ pub(super) fn splice_retained_slur_data(
     }
 }
 
+pub(super) fn capture_system_slur_data(
+    system_index: usize,
+    event_start: usize,
+    note_start: usize,
+    bounds: &HashMap<(usize, usize, usize), super::super::slurs::SystemSlurBounds>,
+    events: &[super::super::slurs::GlobalSlurEvent],
+    notes: &[super::super::ties::GlobalTieNote],
+) -> cache::RetainedSlurData {
+    cache::RetainedSlurData {
+        bounds: bounds
+            .iter()
+            .filter_map(|(&key, &value)| (key.0 == system_index).then_some((key, value)))
+            .collect(),
+        events: events[event_start..].to_vec(),
+        notes: notes[note_start..].to_vec(),
+    }
+}
+
 /// Reduce cross-system dependency snapshots to the graph nodes the overlay can
 /// actually query: spanner endpoints and the staff context of cross-system
 /// slurs. Those slurs also query boundary notes and intervening obstacles, so
@@ -200,11 +218,11 @@ pub(super) fn compact_cross_system_dependencies(
 /// even though the binary protocol omits them.
 pub(super) fn extract_overlay_segment(
     dl: &DisplayList,
-    marker: (usize, usize, usize, usize, usize, usize, usize),
+    marker: cache::DisplayListStoreMarker,
     width: f64,
     height: f64,
 ) -> DisplayList {
-    let (nc, _neid, nbb, nshape, ngroup, nslur, nmb) = marker;
+    let nc = marker.commands;
     let mut overlay = DisplayList::new(width, height);
     overlay.parts = dl.parts.clone();
     overlay.commands = dl.commands[nc..].to_vec();
@@ -214,11 +232,11 @@ pub(super) fn extract_overlay_segment(
     if dl.element_ids.len() == dl.commands.len() {
         overlay.element_ids = dl.element_ids[nc..].to_vec();
     }
-    overlay.element_bboxes = dl.element_bboxes[nbb..].to_vec();
-    overlay.selection_groups = dl.selection_groups[ngroup..].to_vec();
-    overlay.slur_geometries = dl.slur_geometries[nslur..].to_vec();
-    overlay.measure_bounds = dl.measure_bounds[nmb..].to_vec();
-    for sh in &dl.element_shapes[nshape..] {
+    overlay.element_bboxes = dl.element_bboxes[marker.element_bboxes..].to_vec();
+    overlay.selection_groups = dl.selection_groups[marker.selection_groups..].to_vec();
+    overlay.slur_geometries = dl.slur_geometries[marker.slur_geometries..].to_vec();
+    overlay.measure_bounds = dl.measure_bounds[marker.measure_bounds..].to_vec();
+    for sh in &dl.element_shapes[marker.element_shapes..] {
         let mut sh = sh.clone();
         if let ShapeGeom::Cmd { cmd_idx } = &mut sh.geom {
             *cmd_idx = cmd_idx.saturating_sub(nc as u32);

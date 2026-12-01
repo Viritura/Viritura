@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { EMPTY_LAYOUT_METRICS, PerfTracker, type DisplayList, type ScoreInfo } from "@viritura/renderer";
 import { runLayoutEnginePath } from "../layoutEnginePath";
-import { computeDisplayListImpl, tryRelayoutScoreView } from "../computeDisplayList";
+import { computeDisplayListImpl, prewarmPatchChain, tryRelayoutScoreView } from "../computeDisplayList";
 import type { LayoutBackend } from "../layoutBackend";
 import { DEFAULT_PART_PAGE_SETUP } from "@viritura/core";
 import { parseMnx, serializeMnx } from "@viritura/format";
@@ -61,6 +61,36 @@ async function runLayout(engine: LayoutBackend, info: ScoreInfo): Promise<void> 
 }
 
 describe("runLayoutEnginePath", () => {
+  it.each([false, true])(
+    "only prewarms the current retained score without hidden notation (hidden: %s)",
+    async (hidden) => {
+      const engine = createBackend();
+      const score = parseMnx(JSON.parse(multipleLayouts));
+      if (hidden) score.global.measures[0]!.chordSymbols = [{ type: "chordSymbol", root: { step: "C" }, hide: true }];
+      const args = {
+        engine,
+        mnxJson: JSON.stringify(serializeMnx(score)),
+        info: scoreInfo(score.parts.length),
+        scoreIdx: 0,
+        partIndex: 0,
+        viewMode: "horizon" as const,
+        selectedPartIds: undefined,
+        expandedCondensingStaves: undefined,
+        score,
+        perfTracker: new PerfTracker(),
+        setLayoutPerfDebug: vi.fn(),
+        pageSetupRef: { current: DEFAULT_PART_PAGE_SETUP },
+        showHiddenItems: true,
+      };
+      await computeDisplayListImpl(args);
+      vi.spyOn(engine, "hasRetainedScore").mockReturnValue(true);
+      await prewarmPatchChain({ ...args, score: structuredClone(score) });
+      expect(engine.applyPatchAndLayout).not.toHaveBeenCalled();
+      await prewarmPatchChain(args);
+      expect(engine.applyPatchAndLayout).toHaveBeenCalledTimes(hidden ? 0 : 1);
+    },
+  );
+
   it("uses full-score layout for a new score with no parts", async () => {
     const engine = createBackend();
 

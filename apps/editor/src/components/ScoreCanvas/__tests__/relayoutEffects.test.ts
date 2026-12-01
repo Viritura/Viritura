@@ -11,10 +11,12 @@ import {
   type ScoreInfo,
 } from "@viritura/renderer";
 import { DEFAULT_PART_PAGE_SETUP, type Score } from "@viritura/core";
+import { serializeMnx } from "@viritura/format";
 
 import { runFastLayoutAndPaint } from "../fastLayout";
 import { runSecondaryRelayout, useFastLayoutCallback, useScoreViewRelayout } from "../relayoutEffects";
 import type { LayoutBackend } from "../layoutBackend";
+import { useBackgroundTaskStore } from "../../../store/backgroundTaskStore";
 
 const SCORE_INFO = {
   partCount: 1,
@@ -79,6 +81,7 @@ function runNextFrame(callbacks: Array<FrameRequestCallback>): void {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  useBackgroundTaskStore.setState({ tasks: [] });
 });
 
 describe("runFastLayoutAndPaint", () => {
@@ -292,6 +295,34 @@ describe("useFastLayoutCallback", () => {
 });
 
 describe("runSecondaryRelayout", () => {
+  it("does not start layout when a switch is canceled while reading score metadata", async () => {
+    const info = deferred<ScoreInfo>();
+    const computeDisplayList = vi.fn();
+    const previous = displayList("previous", 80);
+    const displayListRef = { current: previous as DisplayList | null };
+    let canceled = false;
+    const operation = runSecondaryRelayout({
+      mnxJson: "{}",
+      selectedScoreIndex: 0,
+      viewMode: "page",
+      computeDisplayList,
+      getScoreInfo: () => info.promise,
+      cachedScoreInfoRef: { current: null },
+      displayListRef,
+      displayListVersionRef: { current: 0 },
+      spatialIndexRef: { current: null },
+      docScoreRef: { current: null },
+      paintNowRef: { current: vi.fn() },
+      setDisplayListVersion: vi.fn(),
+      isStale: () => canceled,
+    });
+    canceled = true;
+    info.resolve(SCORE_INFO);
+    await operation;
+    expect(computeDisplayList).not.toHaveBeenCalled();
+    expect(displayListRef.current).toBe(previous);
+  });
+
   it("clears stale targets, then rebuilds and repaints without a content-size update", async () => {
     const callbacks = installAnimationFrameQueue();
     const nextDisplayList = displayList("next", 240);
@@ -325,8 +356,153 @@ describe("runSecondaryRelayout", () => {
   });
 
   describe("useScoreViewRelayout", () => {
+    it("skips superseded queued switches and retires their loading tasks immediately", async () => {
+      const callbacks = installAnimationFrameQueue();
+      const first = deferred<DisplayList>();
+      const last = deferred<DisplayList>();
+      const computeDisplayList = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(last.promise);
+      const backend: LayoutBackend = {
+        isWorker: true,
+        isReady: () => true,
+        hasRetainedScore: () => false,
+        cacheStats: () => [0, 0],
+        layoutMetrics: () => ({ ...EMPTY_LAYOUT_METRICS }),
+        getScoreInfo: vi.fn(),
+        computeMnxScoreLayout: vi.fn(),
+        computeLayout: vi.fn(),
+        computeFullScoreLayout: vi.fn(),
+        relayoutRetainedScore: vi.fn(),
+        applyPatchAndLayout: vi.fn(),
+        fullLayout: vi.fn(),
+        invalidateCache: vi.fn(),
+        setEmitLayoutDebug: vi.fn(),
+        dispose: vi.fn(),
+      };
+      const previous = displayList("previous", 80);
+      const displayListRef = { current: previous as DisplayList | null };
+      const args = {
+        scoreDefinitions: ["Score", "Bass", "Piano"],
+        wasmReady: true,
+        mnxJson: "{}",
+        viewMode: "horizon" as const,
+        selectedPartIds: undefined,
+        expandedCondensingStaves: undefined,
+        computeDisplayList,
+        backendRef: { current: backend },
+        docScoreRef: { current: null },
+        publishedScore: null,
+        pageSetupRef: { current: DEFAULT_PART_PAGE_SETUP },
+        cachedScoreInfoRef: { current: SCORE_INFO },
+        displayListRef,
+        displayListVersion: 1,
+        displayListVersionRef: { current: 1 },
+        spatialIndexRef: { current: null },
+        paintNowRef: { current: vi.fn() },
+        lastRelayoutKeyRef: { current: "" },
+        lastRelayoutJsonRef: { current: "" },
+        pendingRelayoutControllerRef: { current: null },
+        setContentSize: vi.fn(),
+        setDisplayListVersion: vi.fn(),
+      };
+      const hook = renderHook(({ selectedScoreIndex }) => useScoreViewRelayout({ ...args, selectedScoreIndex }), {
+        initialProps: { selectedScoreIndex: 0 },
+      });
+      await waitFor(() => expect(computeDisplayList).toHaveBeenCalledOnce());
+      const firstController = args.pendingRelayoutControllerRef.current;
+      expect(firstController).not.toBeNull();
+      const firstTask = useBackgroundTaskStore.getState().tasks[0]!.id;
+      hook.rerender({ selectedScoreIndex: 1 });
+      expect(firstController?.signal.aborted).toBe(true);
+      hook.rerender({ selectedScoreIndex: 2 });
+      expect(useBackgroundTaskStore.getState().tasks).toHaveLength(1);
+      expect(useBackgroundTaskStore.getState().tasks[0]!.id).not.toBe(firstTask);
+      first.resolve(displayList("obsolete", 120));
+      await waitFor(() => expect(computeDisplayList).toHaveBeenCalledTimes(2));
+      expect(computeDisplayList.mock.calls.map((call) => call[2])).toEqual([0, 2]);
+      expect(displayListRef.current).toBe(previous);
+      const latest = displayList("latest", 240);
+      last.resolve(latest);
+      await waitFor(() => expect(displayListRef.current).toBe(latest));
+      await waitFor(() => expect(callbacks.length).toBeGreaterThan(0));
+      while (callbacks.length) runNextFrame(callbacks);
+      await waitFor(() => expect(useBackgroundTaskStore.getState().tasks).toEqual([]));
+    });
+
+    it("switches using all unpublished notes even when the worker retains an earlier edit", async () => {
+      const callbacks = installAnimationFrameQueue();
+      const publishedScore = scoreWithPart("bass");
+      const workingScore = scoreWithPart("bass");
+      workingScore.parts[0]!.measures[0]!.sequences[0]!.content = Array.from({ length: 8 }, (_, index) => ({
+        type: "event",
+        id: `note-${index}`,
+        duration: { base: "eighth" },
+        notes: [{ pitch: { step: "C", octave: 2 } }],
+      }));
+      const fullJson = JSON.stringify(serializeMnx(workingScore));
+      const next = displayList("latest-note", 240);
+      const layout = deferred<DisplayList>();
+      const computeDisplayList = vi.fn().mockReturnValue(layout.promise);
+      const backend: LayoutBackend = {
+        isWorker: true,
+        isReady: () => true,
+        hasRetainedScore: () => true,
+        cacheStats: () => [0, 0],
+        layoutMetrics: () => ({ ...EMPTY_LAYOUT_METRICS }),
+        getScoreInfo: vi.fn(),
+        computeMnxScoreLayout: vi.fn(),
+        computeLayout: vi.fn(),
+        computeFullScoreLayout: vi.fn(),
+        relayoutRetainedScore: vi.fn().mockResolvedValue(displayList("before-edit", 80)),
+        applyPatchAndLayout: vi.fn(),
+        fullLayout: vi.fn(),
+        invalidateCache: vi.fn(),
+        setEmitLayoutDebug: vi.fn(),
+        dispose: vi.fn(),
+      };
+      const displayListRef = { current: displayList("before-edit", 80) as DisplayList | null };
+      const args = {
+        selectedScoreIndex: 1,
+        scoreDefinitions: ["Score", "Bass"],
+        wasmReady: true,
+        viewMode: "horizon" as const,
+        selectedPartIds: undefined,
+        expandedCondensingStaves: undefined,
+        computeDisplayList,
+        backendRef: { current: backend },
+        docScoreRef: { current: workingScore },
+        pageSetupRef: { current: DEFAULT_PART_PAGE_SETUP },
+        cachedScoreInfoRef: { current: SCORE_INFO },
+        displayListRef,
+        displayListVersion: 1,
+        displayListVersionRef: { current: 1 },
+        spatialIndexRef: { current: null },
+        paintNowRef: { current: vi.fn() },
+        lastRelayoutKeyRef: { current: "" },
+        lastRelayoutJsonRef: { current: "" },
+        pendingRelayoutControllerRef: { current: null },
+        setContentSize: vi.fn(),
+        setDisplayListVersion: vi.fn(),
+      };
+      const hook = renderHook(
+        ({ publishedScore, mnxJson }) => useScoreViewRelayout({ ...args, publishedScore, mnxJson }),
+        { initialProps: { publishedScore, mnxJson: JSON.stringify(serializeMnx(publishedScore)) } },
+      );
+      await waitFor(() => expect(computeDisplayList).toHaveBeenCalledWith(fullJson, SCORE_INFO, 1));
+      expect(backend.relayoutRetainedScore).not.toHaveBeenCalled();
+      expect(displayListRef.current?.elementBboxes?.[0]?.elementId).toBe("before-edit");
+
+      // The trailing edit publishes while the new view's layout is still pending.
+      hook.rerender({ publishedScore: workingScore, mnxJson: fullJson });
+      layout.resolve(next);
+      await waitFor(() => expect(displayListRef.current).toBe(next));
+      expect(computeDisplayList).toHaveBeenCalledOnce();
+      await waitFor(() => expect(callbacks.length).toBeGreaterThan(0));
+      while (callbacks.length) runNextFrame(callbacks);
+      await waitFor(() => expect(useBackgroundTaskStore.getState().tasks).toEqual([]));
+    });
+
     it("recomputes the requested view without a retained backend score", async () => {
-      installAnimationFrameQueue();
+      const callbacks = installAnimationFrameQueue();
       const backend: LayoutBackend = {
         isWorker: true,
         isReady: () => true,
@@ -359,6 +535,7 @@ describe("runSecondaryRelayout", () => {
           computeDisplayList,
           backendRef: { current: backend },
           docScoreRef: { current: null },
+          publishedScore: null,
           pageSetupRef: { current: DEFAULT_PART_PAGE_SETUP },
           cachedScoreInfoRef: { current: SCORE_INFO },
           displayListRef,
@@ -368,7 +545,7 @@ describe("runSecondaryRelayout", () => {
           paintNowRef: { current: vi.fn() },
           lastRelayoutKeyRef: { current: "0|paged|Score|||" },
           lastRelayoutJsonRef: { current: "{}" },
-          viewSwitchTokenRef: { current: 0 },
+          pendingRelayoutControllerRef: { current: null },
           setContentSize: vi.fn(),
           setDisplayListVersion: vi.fn(),
         }),
@@ -376,6 +553,10 @@ describe("runSecondaryRelayout", () => {
       await waitFor(() => expect(displayListRef.current).toBe(next));
       expect(computeDisplayList).toHaveBeenCalledWith("{}", SCORE_INFO, 0);
       expect(backend.relayoutRetainedScore).not.toHaveBeenCalled();
+      expect(useBackgroundTaskStore.getState().tasks).toMatchObject([{ blocking: true }]);
+      await waitFor(() => expect(callbacks.length).toBeGreaterThan(0));
+      while (callbacks.length) runNextFrame(callbacks);
+      await waitFor(() => expect(useBackgroundTaskStore.getState().tasks).toEqual([]));
     });
   });
 

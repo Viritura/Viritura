@@ -9,6 +9,7 @@ import type { KeyboardHandlerContext } from "../keyboard/types";
 import { extractMeasureIndex } from "../score/ElementPath";
 import { selectionReducer, type Selection } from "../store/selectionStore";
 import { isSelectionIdValid } from "../store/useSelectionPruner";
+import { useViewStateStore } from "../store/viewStateStore";
 
 function note(id: string, step: "C" | "D" = "C"): NoteEvent {
   return {
@@ -264,6 +265,7 @@ describe("keyboard navigation handlers", () => {
     const score = scoreWithTempo();
     const selectElement = vi.fn();
     const ctx = {
+      getScore: () => score,
       getNavIndex: () => buildNavigationIndex(score),
       getSelection: () => ({ kind: "single", elementId: "p0/m0/s0/ev0/n0" }),
       selectElement,
@@ -272,6 +274,88 @@ describe("keyboard navigation handlers", () => {
     handleHomeEnd(keyboardEvent("End"), ctx);
 
     expect(selectElement).toHaveBeenCalledWith("p0/m0/s0/ev1");
+  });
+
+  it("uses only rendered sources for Home and End, even with a hidden shift anchor", () => {
+    const score = scoreWithTempo();
+    score.parts.push(
+      { id: "bass", measures: [{ sequences: [{ content: [note("bass")] }] }] },
+      { id: "flute", measures: [{ sequences: [{ content: [note("flute")] }] }] },
+    );
+    score.layouts = [
+      { id: "bass", content: [{ type: "staff", sources: [{ part: "bass" }] }] },
+      { id: "condensed", content: [{ type: "staff", sources: [{ part: "bass" }, { part: "flute" }] }] },
+    ];
+    score.scores = [{ name: "Full" }, { name: "Bass", layout: "bass" }, { name: "Condensed", layout: "condensed" }];
+    const selectElement = vi.fn();
+    const extendSelection = vi.fn();
+    const ctx = {
+      getScore: () => score,
+      getNavIndex: () => buildNavigationIndex(score),
+      getSelection: () => ({ kind: "single", elementId: "p0/m0/s0/ev0" }),
+      selectElement,
+      extendSelection,
+    } as unknown as KeyboardHandlerContext;
+    try {
+      useViewStateStore.setState({ selectedScoreIndex: 1, selectedPartIds: [] });
+      handleHomeEnd(keyboardEvent("Home", { shiftKey: true }), ctx);
+      handleHomeEnd(keyboardEvent("End"), ctx);
+      expect(selectElement.mock.calls).toEqual([["p1/m0/s0/bass"], ["p1/m0/s0/bass"]]);
+      expect(extendSelection).not.toHaveBeenCalled();
+
+      useViewStateStore.setState({ selectedScoreIndex: 2, selectedPartIds: ["bass"] });
+      handleHomeEnd(keyboardEvent("End"), ctx);
+      expect(selectElement).toHaveBeenLastCalledWith("p2/m0/s0/flute");
+
+      useViewStateStore.setState({ selectedScoreIndex: 0, selectedPartIds: [] });
+      handleHomeEnd(keyboardEvent("Home"), ctx);
+      expect(selectElement).toHaveBeenLastCalledWith("p0/m0/s0/ev0");
+    } finally {
+      useViewStateStore.setState({ selectedScoreIndex: 0, selectedPartIds: [] });
+    }
+  });
+
+  it("honors staff-specific sources and measure-local layout changes", () => {
+    const score = scoreWithTempo();
+    score.global.measures = [{ id: "first" }, { id: "second" }];
+    score.parts[0]!.staves = 2;
+    score.parts[0]!.measures = [
+      {
+        sequences: [
+          { staff: 1, content: [note("upper")] },
+          { staff: 2, content: [note("lower")] },
+        ],
+      },
+      { sequences: [{ staff: 1, content: [note("later")] }] },
+    ];
+    score.layouts = [
+      { id: "lower", content: [{ type: "staff", sources: [{ part: "part-1", staff: 2 }] }] },
+      { id: "upper", content: [{ type: "staff", sources: [{ part: "part-1", staff: 1 }] }] },
+    ];
+    score.scores = [
+      {
+        name: "Staff changes",
+        layout: "lower",
+        pages: [
+          { systems: [{ measure: "first", layoutChanges: [{ location: { measure: "second" }, layout: "upper" }] }] },
+        ],
+      },
+    ];
+    const selectElement = vi.fn();
+    const ctx = {
+      getScore: () => score,
+      getNavIndex: () => buildNavigationIndex(score),
+      getSelection: () => ({ kind: "none" }),
+      selectElement,
+    } as unknown as KeyboardHandlerContext;
+    try {
+      useViewStateStore.setState({ selectedScoreIndex: 0, selectedPartIds: [] });
+      handleHomeEnd(keyboardEvent("Home"), ctx);
+      handleHomeEnd(keyboardEvent("End"), ctx);
+      expect(selectElement.mock.calls).toEqual([["p0/m0/s1/lower"], ["p0/m1/s0/later"]]);
+    } finally {
+      useViewStateStore.setState({ selectedScoreIndex: 0, selectedPartIds: [] });
+    }
   });
 
   it("navigates to an adjacent staff from a clicked notehead", () => {

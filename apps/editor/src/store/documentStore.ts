@@ -98,8 +98,16 @@ export const SHARED_SETLIST_READ_ONLY = "Shared setlists are read-only. Save a c
 
 const READ_ONLY_TOAST_ID = "read-only-document";
 
+// Selectors evaluate this repeatedly for one published state, and comparing a
+// freshly serialized multi-megabyte document with the saved one is O(length).
+const unsavedByState = new WeakMap<DocumentStoreState, boolean>();
+
 export function hasUnsavedChanges(state: DocumentStoreState): boolean {
-  return state.mnxJson !== state.savedMnxJson || state.workingScore !== state.score;
+  const cached = unsavedByState.get(state);
+  if (cached !== undefined) return cached;
+  const unsaved = state.mnxJson !== state.savedMnxJson || state.workingScore !== state.score;
+  unsavedByState.set(state, unsaved);
+  return unsaved;
 }
 
 function changedGlobalHarmony(previous: Score | null, next: Score, indices: readonly number[]): boolean {
@@ -225,25 +233,54 @@ export function createDocumentStore() {
         // this, the first `serialize()` sees cold caches and reports EVERY measure
         // + structural field as changed → `structuralChange: true` → a full layout
         // on the first keystroke (which also reseeds the engine's patch state).
-        deltaSerializer.invalidate();
-        deltaSerializer.serialize(newScore);
-
         const perf = getGlobalPerfTracker();
+        // Undo/redo restores the same document the engine already retains. When
+        // the worker is idle, diff the restored snapshot against the serializer
+        // caches (its JSON fallback handles the fresh object identities) and
+        // patch only the changed measures instead of rebuilding every chunk.
+        // A busy coalescer may hold edits the engine has not seen yet, so that
+        // case keeps the full-layout reset below.
+        const restoreDelta =
+          preserveDocumentGeneration && perf.fastLayoutCallback && coalescer.idle
+            ? deltaSerializer.serialize(newScore)
+            : undefined;
+        if (!restoreDelta) {
+          deltaSerializer.invalidate();
+          deltaSerializer.serialize(newScore);
+        }
+        const restorePatchEligible =
+          restoreDelta !== undefined &&
+          !restoreDelta.structuralChange &&
+          (restoreDelta.changedGlobalMeasures.length > 0 ||
+            restoreDelta.changedPartMeasures.size > 0 ||
+            restoreDelta.timeSignatureSettingsChange);
+
         if (perf.fastLayoutCallback) {
           // Dispatch against the loaded model, just as updateScore dispatches
           // against workingScore before publishing its React-visible snapshot.
           set({ workingScore: newScore, scoreRevision });
-          // A new document supersedes any in-flight/pending coalesced layout;
-          // reset, then fire its full layout through the coalescer so a fast
-          // first edit during a slow cold load still coalesces behind it.
-          coalescer.reset();
-          coalescer.submit({
-            json,
-            changedGlobalMeasures: [],
-            changedPartMeasures: new Map(),
-            structuralChange: true,
-            timeSignatureSettingsChange: false,
-          });
+          if (restorePatchEligible) {
+            coalescer.submit({
+              json,
+              fallbackJson: () => json,
+              changedGlobalMeasures: restoreDelta.changedGlobalMeasures,
+              changedPartMeasures: restoreDelta.changedPartMeasures,
+              structuralChange: false,
+              timeSignatureSettingsChange: restoreDelta.timeSignatureSettingsChange,
+            });
+          } else {
+            // A new document supersedes any in-flight/pending coalesced layout;
+            // reset, then fire its full layout through the coalescer so a fast
+            // first edit during a slow cold load still coalesces behind it.
+            coalescer.reset();
+            coalescer.submit({
+              json,
+              changedGlobalMeasures: [],
+              changedPartMeasures: new Map(),
+              structuralChange: true,
+              timeSignatureSettingsChange: false,
+            });
+          }
         }
 
         set({

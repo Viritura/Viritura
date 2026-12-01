@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { deriveSlug, getCoordinationRoot, getProfiles, getStateRoot, needsWasm, useWslNativeWatch } from "./config.ts";
+import { runStackCommand } from "./stack.ts";
 
 test("uses native per-user state directories", () => {
   assert.equal(
@@ -47,6 +48,7 @@ test("derives a stable DNS-safe worktree slug", () => {
 test("normalizes and deduplicates stack profile aliases", () => {
   assert.deepEqual(getProfiles([]), ["app"]);
   assert.deepEqual(getProfiles(["core", "app", "web", "stories"]), ["app", "website", "storybook"]);
+  assert.deepEqual(getProfiles(["editor-production", "editor"]), ["editor"]);
   assert.throws(() => getProfiles(["unknown"]), /Unknown stack target/);
 });
 
@@ -54,4 +56,15 @@ test("builds WASM unless every target is backend-only", () => {
   assert.equal(needsWasm([]), true);
   assert.equal(needsWasm(["backend", "api"]), false);
   assert.equal(needsWasm(["backend", "editor"]), true);
+});
+
+test("production preview rejects the development WASM watcher before starting services", async () => {
+  await assert.rejects(
+    runStackCommand("watch", ["editor-production"], {
+      async run() {
+        throw new Error("No Git or Docker command should run for an invalid production watcher.");
+      },
+    }),
+    /Production preview cannot use the development WASM watcher/,
+  );
 });

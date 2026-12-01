@@ -20,6 +20,8 @@ import { isLiveSessionPinned } from "../projectFiles";
 import { useLiveSessionStore } from "../live/liveSessionStore";
 import type { Score } from "@viritura/core";
 import type { DocumentStore } from "../store/documentStore";
+import { waitForScoreLoadingPaint } from "./scoreOpening";
+import { runBackgroundTask } from "../store/backgroundTaskStore";
 
 export interface FolderOpenDeps {
   store: DocumentStore;
@@ -35,7 +37,7 @@ export interface FolderOpenDeps {
 
 export interface FolderOpenActions {
   openFolderHandle: (handle: FileSystemDirectoryHandle, options?: RecentFolderOptions) => Promise<boolean>;
-  handleOpenProject: () => Promise<void>;
+  handleOpenProject: () => Promise<boolean>;
   handleTrackWithGit: () => Promise<void>;
   /**
    * Load another score from the open project folder, replacing the current
@@ -107,6 +109,26 @@ async function chooseProjectScore(
   } catch (error) {
     console.warn("Could not read recent scores:", error);
     return scores[0]!;
+  }
+}
+
+async function openPickedProject(
+  openFolderHandle: FolderOpenActions["openFolderHandle"],
+  setFileError: FolderOpenDeps["setFileError"],
+): Promise<boolean> {
+  setFileError(null);
+  const picker = getDirectoryPicker();
+  if (!picker) {
+    toast.info(FOLDER_PROJECT_UNAVAILABLE_MESSAGE, { duration: 9000 });
+    return false;
+  }
+  try {
+    return await openFolderHandle(await picker({ mode: "readwrite" }));
+  } catch (err) {
+    if ((err as DOMException)?.name === "AbortError") return false;
+    console.error("Open folder failed:", err);
+    toast.error("Failed to open folder");
+    return false;
   }
 }
 
@@ -199,31 +221,37 @@ export function useFolderOpen(deps: FolderOpenDeps): FolderOpenActions {
       const chosen = await chooseProjectScore(handle, scores, options?.scorePath);
       if (!chosen) return false;
       const request: ProjectScoreRequest = { root: handle, score: chosen, handle: chosen.handle, scores };
-      try {
-        const file = await readValidScore(chosen.handle, mode === "plain");
-        if (!file) return false;
-        if (mode === "git") {
-          await loadVersionedScore(
-            request,
-            file,
-            hasGit
-              ? undefined
-              : { initialJson: file.json, initialMessage: "Initial draft", preserveExistingScore: true },
-          );
-          toast.success(hasGit ? `Opened project ${handle.name}` : `Initialised version history for ${handle.name}`);
-          if (!hasGit && canSetUpGitHubRepository) {
-            openDialog("projectGitHubSetup");
+      return runBackgroundTask(
+        `Opening ${handle.name}`,
+        async () => {
+          try {
+            await waitForScoreLoadingPaint();
+            const file = await readValidScore(chosen.handle, mode === "plain");
+            if (!file) return false;
+            if (mode === "git") {
+              await loadVersionedScore(
+                request,
+                file,
+                hasGit
+                  ? undefined
+                  : { initialJson: file.json, initialMessage: "Initial draft", preserveExistingScore: true },
+              );
+              if (!hasGit) {
+                toast.success(`Initialised version history for ${handle.name}`);
+                if (canSetUpGitHubRepository) openDialog("projectGitHubSetup");
+              }
+            } else {
+              if (!loadPlainScore(request, file)) return false;
+            }
+            return true;
+          } catch (err) {
+            console.error("Open folder failed:", err);
+            toast.error("Failed to open folder");
+            return false;
           }
-        } else {
-          if (!loadPlainScore(request, file)) return false;
-          toast.success(`Opened ${file.name}`);
-        }
-        return true;
-      } catch (err) {
-        console.error("Open folder failed:", err);
-        toast.error("Failed to open folder");
-        return false;
-      }
+        },
+        true,
+      );
     },
     [canSetUpGitHubRepository, loadVersionedScore, loadPlainScore],
   );
@@ -269,7 +297,6 @@ export function useFolderOpen(deps: FolderOpenDeps): FolderOpenActions {
         } else {
           if (!loadPlainScore(request, file)) return false;
         }
-        toast.success(`Opened ${score.name}`);
         return true;
       } catch (err) {
         console.error("Open project score failed:", err);
@@ -282,22 +309,10 @@ export function useFolderOpen(deps: FolderOpenDeps): FolderOpenActions {
     [loadVersionedScore, loadPlainScore, store],
   );
 
-  const handleOpenProject = useCallback(async () => {
-    setFileError(null);
-    const picker = getDirectoryPicker();
-    if (!picker) {
-      toast.info(FOLDER_PROJECT_UNAVAILABLE_MESSAGE, { duration: 9000 });
-      return;
-    }
-    try {
-      const handle = await picker({ mode: "readwrite" });
-      await openFolderHandle(handle);
-    } catch (err) {
-      if ((err as DOMException)?.name === "AbortError") return;
-      console.error("Open folder failed:", err);
-      toast.error("Failed to open folder");
-    }
-  }, [openFolderHandle, setFileError]);
+  const handleOpenProject = useCallback(
+    () => openPickedProject(openFolderHandle, setFileError),
+    [openFolderHandle, setFileError],
+  );
 
   const handleTrackWithGit = useCallback(async () => {
     const picker = getDirectoryPicker();

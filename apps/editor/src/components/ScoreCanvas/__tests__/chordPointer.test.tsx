@@ -8,6 +8,7 @@ import { getGlobalPerfTracker, type DisplayList } from "@viritura/renderer";
 import { DocumentProvider, useDocumentStoreApi } from "../../../store/DocumentContext";
 import type { DocumentStore } from "../../../store/documentStore";
 import { useSelectionStore } from "../../../store/selectionStore";
+import { beginBackgroundTask, endBackgroundTask } from "../../../store/backgroundTaskStore";
 import { useViewStateStore } from "../../../store/viewStateStore";
 import { useNotePreview } from "../../../hooks/useNotePreview";
 import { ScoreCanvas } from "../ScoreCanvas";
@@ -206,6 +207,22 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   useSelectionStore.setState(useSelectionStore.getInitialState());
+});
+
+it("hides the mounted score layer until a score view switch finishes", async () => {
+  const { canvas } = await mount();
+  let task!: string;
+  act(() => {
+    task = beginBackgroundTask("Switching score view", true);
+  });
+  try {
+    expect(screen.getByText("Preparing your score")).toBeTruthy();
+    expect(canvas.closest("[inert]")?.getAttribute("style")).toContain("visibility: hidden");
+    expect(screen.queryByRole("application")).toBeNull();
+  } finally {
+    act(() => endBackgroundTask(task));
+  }
+  expect(screen.getByRole("application")).toBe(canvas);
 });
 
 describe("ScoreCanvas chord pointer routing", () => {

@@ -13,7 +13,6 @@ export const SCORE_ROOT_STYLE: CSSProperties = {
   flexDirection: "column",
   height: "100%",
 };
-export const SCORE_LOADING_STYLE: CSSProperties = { padding: "2rem", color: "var(--text-muted)" };
 export const SCORE_ERROR_STYLE: CSSProperties = {
   padding: "1rem",
   background: "var(--surface-raised)",

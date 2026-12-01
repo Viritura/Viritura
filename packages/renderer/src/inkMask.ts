@@ -3,6 +3,22 @@ import type { DisplayList, RenderCommand } from "./wasm";
 type InkContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type EraseRect = Extract<RenderCommand, { type: "EraseRect" }>;
 
+const eraseRectPresence = new WeakMap<readonly RenderCommand[], { length: number; present: boolean }>();
+
+/** Published command arrays are never mutated after publication, and retained
+ * segment arrays persist across frames, so each is scanned once. */
+export function hasEraseRect(commands: readonly RenderCommand[]): boolean {
+  const cached = eraseRectPresence.get(commands);
+  if (cached && cached.length === commands.length) return cached.present;
+  const present = commands.some((command) => command.type === "EraseRect");
+  recordEraseRectPresence(commands, present);
+  return present;
+}
+
+export function recordEraseRectPresence(commands: readonly RenderCommand[], present: boolean): void {
+  eraseRectPresence.set(commands, { length: commands.length, present });
+}
+
 /** Retained system partitions precede the final overlay; normalize frame ink
  * only after they are assembled, just as the Rust full-frame path does. */
 export function raiseStaffEraseFrames(displayList: DisplayList): RenderCommand[] {
@@ -11,12 +27,12 @@ export function raiseStaffEraseFrames(displayList: DisplayList): RenderCommand[]
 
 export function normalizeErasingFrameOrder(displayList: DisplayList): Pick<DisplayList, "commands" | "elementIds"> {
   const { commands, elementIds = [] } = displayList;
-  const ids = new Set(
-    commands.flatMap((command, index) => {
-      const id = elementIds[index];
-      return command.type === "EraseRect" && (id?.includes("/expr") || id?.startsWith("harpPedal/")) ? [id] : [];
-    }),
-  );
+  const ids = new Set<string>();
+  for (let index = 0; index < commands.length; index++) {
+    if (commands[index]!.type !== "EraseRect") continue;
+    const id = elementIds[index];
+    if (id && (id.includes("/expr") || id.startsWith("harpPedal/"))) ids.add(id);
+  }
   if (ids.size === 0) return { commands, elementIds: displayList.elementIds };
   const pageStart = elementIds.findIndex((id) => id?.startsWith("text-frame/"));
   const end = pageStart < 0 ? commands.length : pageStart;
@@ -64,7 +80,11 @@ export function paintInkCommands(
   commands: readonly RenderCommand[],
   paint: (command: RenderCommand) => void,
 ): void {
-  const masks = commands.flatMap((command, index) => (command.type === "EraseRect" ? [{ command, index }] : []));
+  const masks: { command: EraseRect; index: number }[] = [];
+  for (let index = 0; index < commands.length; index++) {
+    const command = commands[index]!;
+    if (command.type === "EraseRect") masks.push({ command, index });
+  }
   if (masks.length === 0) {
     for (const command of commands) paint(command);
     return;

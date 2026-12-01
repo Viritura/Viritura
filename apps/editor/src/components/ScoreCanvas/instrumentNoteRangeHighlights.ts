@@ -4,9 +4,10 @@ import {
   pitchToMidi,
   walkSequenceEvents,
   type ActiveInstrumentState,
+  type PartMeasure,
   type Score,
 } from "@viritura/core";
-import type { DisplayList } from "@viritura/renderer";
+import type { DisplayList, RenderCommand } from "@viritura/renderer";
 import { colorDisplayListElements } from "../../score/hiddenItems";
 import { sequenceEventTiming } from "../../commands/noteCommandsDurations";
 import { classifyCatalogNoteRange, getCatalogInstrument, type CatalogInstrument } from "../../score/InstrumentCatalog";
@@ -14,14 +15,40 @@ import { classifyCatalogNoteRange, getCatalogInstrument, type CatalogInstrument 
 export const OUT_OF_RANGE_NOTE_COLOR = "#C62828";
 export const EXTENDED_RANGE_NOTE_COLOR = "#967500";
 
+interface CachedMeasureColors {
+  catalog: CatalogInstrument;
+  partIndex: number;
+  measureIndex: number;
+  colors: Map<string, string>;
+}
+
+const measureColors = new WeakMap<PartMeasure, CachedMeasureColors>();
+
+let previousColors: Map<string, string> | undefined;
+let previousColorForElement: ((command: RenderCommand, id: string) => string | undefined) | undefined;
+
+function stableColorForElement(colors: Map<string, string>) {
+  const previous = previousColors;
+  if (previous && previousColorForElement && previous.size === colors.size) {
+    let unchanged = true;
+    for (const [id, color] of colors) {
+      if (previous.get(id) !== color) {
+        unchanged = false;
+        break;
+      }
+    }
+    if (unchanged) return previousColorForElement;
+  }
+  previousColors = colors;
+  previousColorForElement = (command, id) => (command.type === "DrawGlyph" ? colors.get(id) : undefined);
+  return previousColorForElement;
+}
+
 export function highlightOutOfRangeNoteheads(displayList: DisplayList, score: Score | null): DisplayList {
   if (!score) return displayList;
-  const noteheadColors = collectNoteheadColors(score);
-  if (noteheadColors.size === 0) return displayList;
-
-  return colorDisplayListElements(displayList, (command, id) => {
-    return command.type === "DrawGlyph" ? noteheadColors.get(id) : undefined;
-  });
+  const collected = collectNoteheadColors(score);
+  if (collected.size === 0) return displayList;
+  return colorDisplayListElements(displayList, stableColorForElement(collected));
 }
 
 function collectNoteheadColors(score: Score): Map<string, string> {
@@ -47,6 +74,18 @@ function collectNoteheadColors(score: Score): Map<string, string> {
       }
       if (!currentCatalog && measureChanges.length === 0) return;
 
+      const cached = measureColors.get(measure);
+      if (
+        measureChanges.length === 0 &&
+        cached &&
+        cached.catalog === currentCatalog &&
+        cached.partIndex === partIndex &&
+        cached.measureIndex === measureIndex
+      ) {
+        for (const [id, color] of cached.colors) colors.set(id, color);
+        return;
+      }
+      const localColors = new Map<string, string>();
       measure.sequences.forEach((sequence, sequenceIndex) => {
         let eventIndex = 0;
         for (const { event, path } of walkSequenceEvents(sequence.content)) {
@@ -69,10 +108,17 @@ function collectNoteheadColors(score: Score): Map<string, string> {
             const range = classifyCatalogNoteRange(catalog, pitchToMidi(note.pitch));
             const color =
               range === "extension" ? EXTENDED_RANGE_NOTE_COLOR : range ? OUT_OF_RANGE_NOTE_COLOR : undefined;
-            if (color) colors.set(`p${partIndex}/m${measureIndex}/s${sequenceIndex}/${suffix}/n${noteIndex}`, color);
+            if (color)
+              localColors.set(`p${partIndex}/m${measureIndex}/s${sequenceIndex}/${suffix}/n${noteIndex}`, color);
           }
         }
       });
+      for (const [id, color] of localColors) colors.set(id, color);
+      // Stored scores use structural sharing. A replacement measure or changed
+      // incoming instrument must be classified again; mid-bar changes bypass reuse.
+      if (measureChanges.length === 0 && currentCatalog) {
+        measureColors.set(measure, { catalog: currentCatalog, partIndex, measureIndex, colors: localColors });
+      }
       if (measureChanges.length > 0) currentCatalog = measureChanges.at(-1)!.catalog;
     });
   });

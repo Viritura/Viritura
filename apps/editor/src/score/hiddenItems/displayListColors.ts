@@ -2,7 +2,15 @@ import type { DisplayList, RenderCommand } from "@viritura/renderer";
 
 type ElementColor = (command: RenderCommand, elementId: string) => string | undefined;
 
-/** Recolor immutable commands, including deferred patch-frame layers used by Horizon painting. */
+interface ColoredLayer {
+  elementIds: DisplayList["elementIds"];
+  commandCount: number;
+  commands: RenderCommand[];
+}
+
+const coloredLayers = new WeakMap<ElementColor, WeakMap<RenderCommand[], ColoredLayer>>();
+
+/** Recolor immutable commands. Stable callbacks allow retained layers to reuse their colors. */
 export function colorDisplayListElements(displayList: DisplayList, colorForElement: ElementColor): DisplayList {
   const colored: DisplayList = { ...displayList };
   applyColors(colored, displayList, colorForElement);
@@ -25,10 +33,24 @@ export function colorDisplayListElements(displayList: DisplayList, colorForEleme
 function applyColors(target: DisplayList, source: DisplayList, colorForElement: ElementColor): void {
   target.commands = colorCommands(source, colorForElement);
   if (!source.retainedRenderLayers) return;
+  let cache = coloredLayers.get(colorForElement);
+  if (!cache) {
+    cache = new WeakMap();
+    coloredLayers.set(colorForElement, cache);
+  }
+  const layerCache = cache;
   const retainedRenderLayers = source.retainedRenderLayers.map((layer) => {
-    const commands = colorCommands(layer.displayList, colorForElement);
-    if (commands === layer.displayList.commands) return layer;
-    return { ...layer, displayList: { ...layer.displayList, commands } };
+    const list = layer.displayList;
+    const cached = layerCache.get(list.commands);
+    let commands: RenderCommand[];
+    if (cached && cached.elementIds === list.elementIds && cached.commandCount === list.commands.length) {
+      commands = cached.commands;
+    } else {
+      commands = colorCommands(list, colorForElement);
+      layerCache.set(list.commands, { elementIds: list.elementIds, commandCount: list.commands.length, commands });
+    }
+    if (commands === list.commands) return layer;
+    return { ...layer, displayList: { ...list, commands } };
   });
   Object.defineProperty(target, "retainedRenderLayers", {
     configurable: true,
@@ -38,12 +60,17 @@ function applyColors(target: DisplayList, source: DisplayList, colorForElement: 
 }
 
 function colorCommands(displayList: DisplayList, colorForElement: ElementColor): RenderCommand[] {
-  let changed = false;
-  const commands = displayList.commands.map((command, index) => {
-    const color = colorForElement(command, displayList.elementIds?.[index] ?? "");
-    if (!color || !("color" in command)) return command;
-    changed = true;
-    return { ...command, color };
-  });
-  return changed ? commands : displayList.commands;
+  const { commands, elementIds } = displayList;
+  if (!elementIds) return commands;
+  let colored = commands;
+  for (let index = 0; index < commands.length; index++) {
+    const command = commands[index]!;
+    const id = elementIds[index];
+    if (!id || !("color" in command)) continue;
+    const color = colorForElement(command, id);
+    if (!color) continue;
+    if (colored === commands) colored = commands.slice();
+    colored[index] = { ...command, color };
+  }
+  return colored;
 }

@@ -94,8 +94,15 @@ impl ExplicitStaffRetention {
             RetainedSegment {
                 rendered_x0: 0.0,
                 rendered_y0: 0.0,
+                current_x0: 0.0,
+                current_y0: 0.0,
+                published_x0: 0.0,
+                published_y0: 0.0,
+                published_dependent_shifts: HashMap::new(),
                 segment: Arc::new(segment),
                 slur_data: None,
+                slur_data_x0: 0.0,
+                slur_data_y0: 0.0,
                 staff_content_layers: Some(vec![layer]),
             },
         );

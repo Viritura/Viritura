@@ -1,8 +1,7 @@
-import type { Fermata, GlobalFermata, Score } from "../model";
-import { generateId } from "../id";
+import type { Fermata, GlobalFermata, PartMeasure, Score } from "../model";
 import { DiagnosticCollector, ptr } from "../diagnostics";
 import { canonicalGlobalFermatas, fermataMultiplier, fermataPositionKey } from "./identity";
-import { collectScoreEventSpans, type FermataEventSpan } from "./projection";
+import { collectMeasureEventSpans, collectScoreEventSpans, type FermataEventSpan } from "./projection";
 
 function carrier(span: FermataEventSpan): { fermata?: Fermata } {
   const value = span.event ?? span.sequence.fullMeasure;
@@ -40,33 +39,56 @@ export function materializeGlobalFermatas(score: Score): Score {
   const output = structuredClone(score);
   const rows = collectScoreEventSpans(output);
   output.global.measures.forEach((measure, measureIndex) => {
-    const spans = rows[measureIndex]!;
-    for (const span of spans) {
-      const target = carrier(span);
-      if (target.fermata) {
-        target.fermata._x = {
-          ...target.fermata._x,
-          viritura: { ...vendor(target.fermata), localOnly: true },
-        };
-      }
-    }
     if (measure.fermatas) measure.fermatas = canonicalGlobalFermatas(measure.fermatas);
-    for (const fermata of measure.fermatas ?? []) {
-      const beat = (fermata.position.fraction[0] / fermata.position.fraction[1]) * 4;
-      for (const span of spans.filter((s) => s.onset <= beat + 1e-9 && s.end > beat + 1e-9)) {
-        const target = carrier(span);
-        const local = target.fermata;
-        target.fermata = {
-          ...(local ?? { duration: durationHint(fermata.multiplier ?? 2) }),
-          _x: {
-            ...local?._x,
-            viritura: { ...vendor(local), globalFermataId: fermata.id },
-          },
-        };
-      }
-    }
+    materializeSpans(rows[measureIndex]!, measure.fermatas ?? []);
   });
   return output;
+}
+
+/** An export copy of one part-measure, resolving its inherited global and staff meters. */
+export function materializeGlobalFermataMeasure(score: Score, partIndex: number, measureIndex: number): PartMeasure {
+  const part = score.parts[partIndex];
+  const source = part?.measures[measureIndex];
+  if (!part || !source) throw new RangeError("Fermata projection requires an existing part-measure.");
+  const measure = structuredClone(source);
+  const output: Score = {
+    ...score,
+    parts: [
+      {
+        ...part,
+        measures: part.measures.map((value, index) => (index === measureIndex ? measure : value)),
+      },
+    ],
+  };
+  const fermatas = canonicalGlobalFermatas(score.global.measures[measureIndex]?.fermatas ?? []);
+  materializeSpans(collectMeasureEventSpans(output, measureIndex), fermatas);
+  return measure;
+}
+
+function materializeSpans(spans: FermataEventSpan[], fermatas: GlobalFermata[]): void {
+  for (const span of spans) {
+    const target = carrier(span);
+    if (target.fermata) {
+      target.fermata._x = {
+        ...target.fermata._x,
+        viritura: { ...vendor(target.fermata), localOnly: true },
+      };
+    }
+  }
+  for (const fermata of fermatas) {
+    const beat = (fermata.position.fraction[0] / fermata.position.fraction[1]) * 4;
+    for (const span of spans.filter((s) => s.onset <= beat + 1e-9 && s.end > beat + 1e-9)) {
+      const target = carrier(span);
+      const local = target.fermata;
+      target.fermata = {
+        ...(local ?? { duration: durationHint(fermata.multiplier ?? 2) }),
+        _x: {
+          ...local?._x,
+          viritura: { ...vendor(local), globalFermataId: fermata.id },
+        },
+      };
+    }
+  }
 }
 
 function positionAt(beat: number): GlobalFermata["position"] {
@@ -75,6 +97,10 @@ function positionAt(beat: number): GlobalFermata["position"] {
     if (Math.abs((numerator / denominator) * 4 - beat) < 1e-9) return { fraction: [numerator, denominator] };
   }
   throw new RangeError("Imported fermata position cannot be represented on the rhythmic grid.");
+}
+
+function importedGlobalFermataId(measureIndex: number, position: GlobalFermata["position"]): string {
+  return `legacy-fermata:${measureIndex}:${fermataPositionKey(position)}`;
 }
 
 /** Promote strictly aligned legacy fermatas; retain intentional/non-aligned locals. */
@@ -112,7 +138,7 @@ export function mergeImportedFermatas(score: Score, diagnostics = new Diagnostic
         const existing = measure.fermatas?.find((f) => fermataPositionKey(f.position) === fermataPositionKey(position));
         const driver = [...group].sort((a, b) => a.duration - b.duration || a.partIndex - b.partIndex)[0]!;
         const fermata = existing ?? {
-          id: generateId(),
+          id: importedGlobalFermataId(measureIndex, position),
           position,
           multiplier: fermataMultiplier(carrier(driver).fermata),
         };

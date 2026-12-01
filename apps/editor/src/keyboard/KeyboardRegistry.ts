@@ -15,6 +15,8 @@
  *   Delete, Enter, Tab, F1–F12. Single chars match e.key case-insensitively.
  */
 
+import { hasBlockingBackgroundTask } from "../store/backgroundTaskStore";
+
 export type KeyboardContext = "global" | "normal" | "noteInput";
 
 export interface KeyBinding {
@@ -248,7 +250,7 @@ export class KeyboardRegistry {
   }
 
   private dispatch(e: KeyboardEvent, phase: "high" | "normal"): void {
-    if (e.defaultPrevented) return;
+    if (e.defaultPrevented || hasBlockingBackgroundTask()) return;
     const evCombo = eventToCombo(e);
     const ctx = this.getContextCallback();
     const isInput = this.isInputCallback();

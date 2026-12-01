@@ -65,19 +65,20 @@ polls in either case.
 
 Targets select Compose profiles and can be combined:
 
-| Target          | Services                                                            |
-| --------------- | ------------------------------------------------------------------- |
-| `app`           | Editor using the shared API (default)                               |
-| `core`          | Compatibility alias for `app`                                       |
-| `editor`        | Editor only                                                         |
-| `ui`            | Editor and marketing website                                        |
-| `website`       | Website using the shared API                                        |
-| `backend`       | Shared hot-reload API and server UI watcher (primary checkout only) |
-| `storybook-ui`  | UI design-system Storybook                                          |
-| `storybook-mnx` | MNX and Viritura extension Storybook                                |
-| `storybook-app` | Composed-app Storybook                                              |
-| `storybook`     | All three Storybooks                                                |
-| `full`          | All UI surfaces plus the shared backend (primary checkout only)     |
+| Target              | Services                                                            |
+| ------------------- | ------------------------------------------------------------------- |
+| `app`               | Editor using the shared API (default)                               |
+| `core`              | Compatibility alias for `app`                                       |
+| `editor`            | Editor only                                                         |
+| `editor-production` | Production-built editor preview using release WASM                  |
+| `ui`                | Editor and marketing website                                        |
+| `website`           | Website using the shared API                                        |
+| `backend`           | Shared hot-reload API and server UI watcher (primary checkout only) |
+| `storybook-ui`      | UI design-system Storybook                                          |
+| `storybook-mnx`     | MNX and Viritura extension Storybook                                |
+| `storybook-app`     | Composed-app Storybook                                              |
+| `storybook`         | All three Storybooks                                                |
+| `full`              | All UI surfaces plus the shared backend (primary checkout only)     |
 
 Use `pnpm dev:stack watch [targets]` instead of `up [targets]` when Rust/WASM
 changes should rebuild continuously. UI and API watching is enabled in both
@@ -88,6 +89,18 @@ files do not reliably deliver Linux filesystem events. For example:
 pnpm dev:stack watch full
 pnpm dev:stack watch storybook-mnx # MNX stories plus continuous Rust/WASM rebuilds
 ```
+
+For browser performance measurements, use `pnpm dev:stack up editor-production`.
+This builds the editor with Vite's production settings and serves the resulting
+assets at the usual editor route, replacing that worktree's development editor.
+Wait for the build to finish and the route to respond before measuring. Use
+`pnpm dev:stack up editor` to return to development mode. Production preview does
+not support `watch`, which would replace release WASM with development artifacts.
+Hard-refresh after changing modes. If the production PWA still serves an old
+bundle, unregister its service worker for this local editor origin in browser
+developer tools before refreshing.
+This is a local frontend preview against the development API, not a production
+backend deployment.
 
 Examples:
 

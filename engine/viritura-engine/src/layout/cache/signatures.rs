@@ -1,6 +1,8 @@
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
+use serde::Serialize;
+
 use crate::model::clef::PositionedClef;
 use crate::model::event::{Event, SequenceContent};
 use crate::model::key::KeySignature;
@@ -15,23 +17,16 @@ use std::collections::{HashMap, HashSet};
 /// transposition) via serde JSON serialization. Positional data is excluded.
 pub(crate) fn measure_content_hash(rm: &ResolvedMeasure) -> u64 {
     let mut hasher = DefaultHasher::new();
+    let mut buffer = Vec::new();
 
-    if let Ok(json) = serde_json::to_string(&rm.global) {
-        json.hash(&mut hasher);
-    }
-    if let Ok(json) = serde_json::to_string(&rm.part) {
-        json.hash(&mut hasher);
-    }
+    hash_json(&rm.global, &mut hasher, &mut buffer);
+    hash_json(&rm.part, &mut hasher, &mut buffer);
     // Derived (unserialized) context that changes how pedal changes print.
     for setting in rm.part.harp_pedals.iter().flatten() {
-        if let Ok(json) = serde_json::to_string(&setting.preceding_tuning) {
-            json.hash(&mut hasher);
-        }
+        hash_json(&setting.preceding_tuning, &mut hasher, &mut buffer);
     }
     if let Some(chords) = &rm.chord_symbols {
-        if let Ok(json) = serde_json::to_string(chords) {
-            json.hash(&mut hasher);
-        }
+        hash_json(chords, &mut hasher, &mut buffer);
         for chord in chords {
             chord.source_index.hash(&mut hasher);
             chord.source_part_index.hash(&mut hasher);
@@ -41,60 +36,59 @@ pub(crate) fn measure_content_hash(rm: &ResolvedMeasure) -> u64 {
     rm.next_has_repeat_start.hash(&mut hasher);
     rm.next_has_key_change_repeat.hash(&mut hasher);
     rm.ends_score.hash(&mut hasher);
-    if let Ok(json) = serde_json::to_string(&rm.prev_barline_type) {
-        json.hash(&mut hasher);
-    }
+    hash_json(&rm.prev_barline_type, &mut hasher, &mut buffer);
     rm.prev_has_repeat_end.hash(&mut hasher);
-    serde_json::to_string(&rm.repeat_glissandos)
-        .expect("resolved repeat glissandos must serialize")
-        .hash(&mut hasher);
-    serde_json::to_string(&rm.spanning_beams)
-        .expect("resolved spanning beams must serialize")
-        .hash(&mut hasher);
+    hash_json(&rm.repeat_glissandos, &mut hasher, &mut buffer);
+    hash_json(&rm.spanning_beams, &mut hasher, &mut buffer);
     rm.active_staff_lines.hash(&mut hasher);
-    if let Ok(json) = serde_json::to_string(&rm.active_time) {
-        json.hash(&mut hasher);
-    }
-    if let Ok(json) = serde_json::to_string(&rm.active_key) {
-        json.hash(&mut hasher);
-    }
-    if let Ok(json) = serde_json::to_string(&rm.system_end) {
-        json.hash(&mut hasher);
-    }
+    hash_json(&rm.active_time, &mut hasher, &mut buffer);
+    hash_json(&rm.active_key, &mut hasher, &mut buffer);
+    hash_json(&rm.system_end, &mut hasher, &mut buffer);
     rm.transposition.hash(&mut hasher);
     rm.written_diatonic_adjustment.hash(&mut hasher);
     rm.staff_has_lyrics.hash(&mut hasher);
     if let Some(ref kit) = rm.kit {
-        if let Ok(json) = serde_json::to_string(kit) {
-            json.hash(&mut hasher);
-        }
+        hash_json(kit, &mut hasher, &mut buffer);
     }
 
     // Slur shape is skipped by the parent model's serialization, so fold it in
     // explicitly to invalidate retained segments after an engrave-handle drag.
-    hash_slur_shapes(&rm.part, &mut hasher);
+    hash_slur_shapes(&rm.part, &mut hasher, &mut buffer);
     hasher.finish()
 }
 
-fn hash_slur_shapes(pm: &PartMeasure, hasher: &mut DefaultHasher) {
+fn hash_json(value: &impl Serialize, hasher: &mut DefaultHasher, buffer: &mut Vec<u8>) {
+    buffer.clear();
+    serde_json::to_writer(&mut *buffer, value)
+        .expect("resolved layout fingerprint inputs must serialize");
+    hasher.write(buffer);
+    // Match str::hash's terminator, retaining the existing cache signatures.
+    hasher.write_u8(0xff);
+}
+
+fn hash_slur_shapes(pm: &PartMeasure, hasher: &mut DefaultHasher, buffer: &mut Vec<u8>) {
     for seq in &pm.sequences {
-        hash_seq_content_slur_shapes(&seq.content, hasher);
+        hash_seq_content_slur_shapes(&seq.content, hasher, buffer);
     }
 }
 
-fn hash_seq_content_slur_shapes(content: &[SequenceContent], hasher: &mut DefaultHasher) {
+fn hash_seq_content_slur_shapes(
+    content: &[SequenceContent],
+    hasher: &mut DefaultHasher,
+    buffer: &mut Vec<u8>,
+) {
     for item in content {
         match item {
-            SequenceContent::Event(ev) => hash_event_slur_shapes(ev, hasher),
-            SequenceContent::Tuplet(t) => hash_seq_content_slur_shapes(&t.content, hasher),
+            SequenceContent::Event(ev) => hash_event_slur_shapes(ev, hasher, buffer),
+            SequenceContent::Tuplet(t) => hash_seq_content_slur_shapes(&t.content, hasher, buffer),
             SequenceContent::MultiNoteTremolo(t) => {
                 for ev in &t.content {
-                    hash_event_slur_shapes(ev, hasher);
+                    hash_event_slur_shapes(ev, hasher, buffer);
                 }
             }
             SequenceContent::Grace(g) => {
                 for ev in &g.content {
-                    hash_event_slur_shapes(ev, hasher);
+                    hash_event_slur_shapes(ev, hasher, buffer);
                 }
             }
             SequenceContent::Space(_) | SequenceContent::Other(_) => {}
@@ -102,7 +96,7 @@ fn hash_seq_content_slur_shapes(content: &[SequenceContent], hasher: &mut Defaul
     }
 }
 
-fn hash_event_slur_shapes(ev: &Event, hasher: &mut DefaultHasher) {
+fn hash_event_slur_shapes(ev: &Event, hasher: &mut DefaultHasher, buffer: &mut Vec<u8>) {
     let Some(slurs) = &ev.slurs else { return };
     for slur in slurs {
         let Some(shape) = &slur.shape else { continue };
@@ -110,9 +104,7 @@ fn hash_event_slur_shapes(ev: &Event, hasher: &mut DefaultHasher) {
             id.hash(hasher);
         }
         slur.target.hash(hasher);
-        if let Ok(json) = serde_json::to_string(shape) {
-            json.hash(hasher);
-        }
+        hash_json(shape, hasher, buffer);
     }
 }
 
@@ -136,15 +128,14 @@ pub(crate) fn boundary_state_fingerprint(
     key_fifths_flip_at: Option<i32>,
 ) -> u64 {
     let mut h = DefaultHasher::new();
+    let mut buffer = Vec::new();
     state.active_time.count.hash(&mut h);
     state.active_time.unit.hash(&mut h);
     match &state.active_time.display {
         None => 0u8.hash(&mut h),
         Some(display) => {
             1u8.hash(&mut h);
-            if let Ok(serialized) = serde_json::to_string(display) {
-                serialized.hash(&mut h);
-            }
+            hash_json(display, &mut h, &mut buffer);
         }
     }
     hash_key_signature(&state.active_key, &mut h);
@@ -153,9 +144,7 @@ pub(crate) fn boundary_state_fingerprint(
         None => 0u8.hash(&mut h),
         Some(clef) => {
             1u8.hash(&mut h);
-            if let Ok(serialized) = serde_json::to_string(clef) {
-                serialized.hash(&mut h);
-            }
+            hash_json(clef, &mut h, &mut buffer);
         }
     }
     state.active_staff_lines.hash(&mut h);
@@ -195,4 +184,64 @@ fn hash_key_signature(key: &KeySignature, hasher: &mut DefaultHasher) {
     key.fifths.hash(hasher);
     key.color.hash(hasher);
     key.atonal.hash(hasher);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn buffered_fingerprints_match_serialized_strings() {
+        let values = [
+            serde_json::json!(null),
+            serde_json::json!([]),
+            serde_json::json!({"notes": [{"pitch": {"step": "C", "octave": 4}}]}),
+            serde_json::json!({"text": "\u{e9}\u{1d11e}\n\"\\", "width": 12.345, "rest": false}),
+            serde_json::json!({"content": vec!["abcdefghijk"; 2048]}),
+        ];
+        let mut streamed = DefaultHasher::new();
+        let mut legacy = DefaultHasher::new();
+        let mut buffer = Vec::new();
+        for value in values {
+            hash_json(&value, &mut streamed, &mut buffer);
+            serde_json::to_string(&value).unwrap().hash(&mut legacy);
+            assert_eq!(streamed.finish(), legacy.finish());
+        }
+    }
+
+    #[test]
+    #[ignore = "manual fingerprint throughput comparison"]
+    fn fingerprint_throughput() {
+        use std::hint::black_box;
+        use std::time::Instant;
+
+        let value = serde_json::json!({
+            "sequences": [{"content": vec![
+                serde_json::json!({"duration": {"base": "eighth"}, "notes": [
+                    {"pitch": {"step": "C", "octave": 4, "alter": 1}},
+                    {"pitch": {"step": "G", "octave": 4}}
+                ]}); 16
+            ]}]
+        });
+        for streamed in [false, true, false, true] {
+            let start = Instant::now();
+            let mut checksum = 0;
+            let mut buffer = Vec::new();
+            for _ in 0..20_000 {
+                let mut hasher = DefaultHasher::new();
+                if streamed {
+                    hash_json(black_box(&value), &mut hasher, &mut buffer);
+                } else {
+                    serde_json::to_string(black_box(&value))
+                        .unwrap()
+                        .hash(&mut hasher);
+                }
+                checksum ^= black_box(hasher.finish());
+            }
+            println!(
+                "streamed={streamed}: {:?}, checksum={checksum}",
+                start.elapsed()
+            );
+        }
+    }
 }

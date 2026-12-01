@@ -412,7 +412,21 @@ pub(super) fn reposition_rests_under_beam(
             } else {
                 target_y.min(default_y)
             };
-            let final_y = staff_y + ((clamped_y - staff_y) / (0.5 * sp)).round() * 0.5 * sp;
+            let half_space = 0.5 * sp;
+            let position = (clamped_y - staff_y) / half_space;
+            let nearest_half = (2.0 * position).round() * 0.5;
+            let magnitude = staff_y.abs()
+                + beam_y.abs()
+                + clamped_y.abs()
+                + slope.abs() * (rest_x.abs() + first_x.abs());
+            let precision = 16.0 * f64::EPSILON * (magnitude / half_space).max(1.0);
+            // Treat a mathematical midpoint consistently despite rounding of absolute coordinates.
+            let position = if (position - nearest_half).abs() <= precision {
+                nearest_half
+            } else {
+                position
+            };
+            let final_y = staff_y + position.round() * half_space;
             for command in dl.commands[..cmd_start].iter_mut().rev() {
                 if let RenderCommand::DrawGlyph {
                     x, y, codepoint, ..

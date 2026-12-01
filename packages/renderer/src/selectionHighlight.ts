@@ -49,11 +49,24 @@ interface CommandIndex {
    * identity alone cannot tell a stale index from a fresh one.
    */
   version: number | undefined;
-  /** Commands tagged with exactly this element id. */
-  exact: Map<string, RenderCommand[]>;
+  /** Store arrays the index was built from; validates un-versioned lookups. */
+  commands: DisplayList["commands"];
+  commandCount: number;
+  elementIds: DisplayList["elementIds"];
+  /** Commands tagged with exactly this element id; built once lookups outgrow direct scans. */
+  exact: Map<string, RenderCommand[]> | null;
+  /** Direct scans answered for this frame before {@link exact} is built. */
+  scans: number;
   /** Memoised `exact` lookups widened to include descendant ids. */
   resolved: Map<string, RenderCommand[]>;
 }
+
+/**
+ * A fresh frame usually highlights one selected element. Answering the first
+ * few lookups with a direct scan keeps a full id → commands map off the
+ * edit-to-paint path; busier frames (multi-selection) build it once.
+ */
+const MAX_DIRECT_SCANS = 8;
 
 /**
  * Per-DisplayList command index, memoised against the list identity so the
@@ -83,10 +96,17 @@ export function commandsForElement(
   const memo = index.resolved.get(elementId);
   if (memo) return memo.length > 0 ? memo : undefined;
 
-  const collected = [...(index.exact.get(elementId) ?? [])];
-  const childPrefix = `${elementId}/`;
-  for (const [id, cmds] of index.exact) {
-    if (id.startsWith(childPrefix)) collected.push(...cmds);
+  let collected: RenderCommand[];
+  if (index.exact || index.scans >= MAX_DIRECT_SCANS) {
+    const exact = exactIndex(index, displayList);
+    collected = [...(exact.get(elementId) ?? [])];
+    const childPrefix = `${elementId}/`;
+    for (const [id, cmds] of exact) {
+      if (id.startsWith(childPrefix)) collected.push(...cmds);
+    }
+  } else {
+    index.scans++;
+    collected = scanElementCommands(displayList, elementId, true);
   }
   index.resolved.set(elementId, collected);
   return collected.length > 0 ? collected : undefined;
@@ -98,18 +118,78 @@ export function commandsForExactElement(
   elementId: string,
   version?: number,
 ): RenderCommand[] | undefined {
-  const commands = getIndex(displayList, version).exact.get(elementId);
+  const index = getIndex(displayList, version);
+  let commands: RenderCommand[] | undefined;
+  if (index.exact || index.scans >= MAX_DIRECT_SCANS) {
+    commands = exactIndex(index, displayList).get(elementId);
+  } else {
+    index.scans++;
+    commands = scanElementCommands(displayList, elementId, false);
+  }
   return commands && commands.length > 0 ? commands : undefined;
 }
 
 function getIndex(displayList: DisplayList, version: number | undefined): CommandIndex {
   const cached = indexCache.get(displayList);
-  // An undefined version never matches, so an un-versioned caller rebuilds
-  // every time rather than reading a stale index.
   if (cached && version !== undefined && cached.version === version) return cached;
-  const index: CommandIndex = { version, exact: buildExactIndex(displayList), resolved: new Map() };
+  // Store identity is the other validity signal: patch assembly installs
+  // freshly copied arrays when it finalizes a frame and never mutates
+  // published ones, so identity plus length detects change. This lets the
+  // versioned frame paint and the un-versioned direct repaint share one index.
+  if (
+    cached &&
+    cached.commands === displayList.commands &&
+    cached.commandCount === displayList.commands.length &&
+    cached.elementIds === displayList.elementIds
+  ) {
+    if (version !== undefined) cached.version = version;
+    return cached;
+  }
+  const index: CommandIndex = {
+    version,
+    commands: displayList.commands,
+    commandCount: displayList.commands.length,
+    elementIds: displayList.elementIds,
+    exact: null,
+    scans: 0,
+    resolved: new Map(),
+  };
   indexCache.set(displayList, index);
   return index;
+}
+
+function exactIndex(index: CommandIndex, displayList: DisplayList): Map<string, RenderCommand[]> {
+  index.exact ??= buildExactIndex(displayList);
+  return index.exact;
+}
+
+/**
+ * One pass equivalent to an {@link exactIndex} lookup: exact commands first,
+ * then descendants grouped by id in first-appearance order.
+ */
+function scanElementCommands(displayList: DisplayList, elementId: string, withDescendants: boolean): RenderCommand[] {
+  const ids = displayList.elementIds;
+  const own: RenderCommand[] = [];
+  if (!ids || ids.length === 0) return own;
+  const childPrefix = `${elementId}/`;
+  const descendants = withDescendants ? new Map<string, RenderCommand[]>() : null;
+  for (let i = 0; i < displayList.commands.length; i++) {
+    const id = ids[i];
+    if (!id) continue;
+    const isOwn = id === elementId;
+    if (!isOwn && !(descendants && id.startsWith(childPrefix))) continue;
+    const cmd = displayList.commands[i];
+    if (!cmd || cmd.type === "SetOpacity") continue;
+    if (isOwn) {
+      own.push(cmd);
+      continue;
+    }
+    const bucket = descendants!.get(id);
+    if (bucket) bucket.push(cmd);
+    else descendants!.set(id, [cmd]);
+  }
+  if (descendants) for (const cmds of descendants.values()) own.push(...cmds);
+  return own;
 }
 
 function buildExactIndex(displayList: DisplayList): Map<string, RenderCommand[]> {

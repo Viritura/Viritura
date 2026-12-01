@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::super::types::AccidentalObstacle;
@@ -7,8 +8,17 @@ use crate::render::{DisplayList, PageLayout, PageTurnWarning};
 pub(crate) struct RetainedSegment {
     pub rendered_x0: f64,
     pub rendered_y0: f64,
+    pub current_x0: f64,
+    pub current_y0: f64,
+    /// Reuse offsets are relative to the most recently published Fresh segment.
+    pub published_x0: f64,
+    pub published_y0: f64,
+    pub published_dependent_shifts: HashMap<String, f64>,
     pub segment: Arc<DisplayList>,
     pub slur_data: Option<RetainedSlurData>,
+    /// Dependency snapshots can be refreshed at a different segment origin.
+    pub slur_data_x0: f64,
+    pub slur_data_y0: f64,
     /// Compact ranges into `segment` for each staff's content pass.
     pub staff_content_layers: Option<Vec<RetainedStaffContentLayer>>,
 }

@@ -4,9 +4,9 @@
  * SpatialIndex stores flat bounding-box entries sorted by x.
  */
 
-import type { DisplayList, RenderCommand } from "./wasm";
+import type { DisplayList } from "./wasm";
 import { paintBeatRuler, type RulerTick } from "./beatRuler";
-import { renderCommandBounds } from "./renderCommandBounds";
+import { commandEntries, elementBBoxEntries, type ElementBBoxSource } from "./spatialIndexEntries";
 
 // ── Element type classification ──────────────────────────────────────
 
@@ -91,14 +91,29 @@ export interface ElementBBox {
  * spanners). Falls back to approximating bboxes from render commands.
  */
 export class SpatialIndex {
-  /** Entries sorted by x-coordinate for binary-search. */
-  private readonly entries: ElementBBox[];
+  /** Entries sorted by x-coordinate; undefined until a lazy index is materialized. */
+  private sortedEntries: ElementBBox[] | undefined;
+  /** Deferred entry source for indices built from a display list. */
+  private source: DeferredEntries | undefined;
+  /** Per-id results resolved before materialization. */
+  private deferredLookups: Map<string, ElementBBox[]> | undefined;
 
   /** Y coordinate of the most recent hit-test, used to disambiguate duplicate staves. */
   lastHitY = 0;
 
+  private byId: Map<string, ElementBBox[]> | undefined;
+  /** Construction-time id buckets in insertion order; sorted by x on first lookup. */
+  private unsortedById: Map<string, ElementBBox[]> | undefined;
+
   constructor(entries: ElementBBox[]) {
-    this.entries = entries.slice().sort((a, b) => a.x - b.x);
+    this.sortedEntries = entries.slice().sort(byX);
+  }
+
+  private static deferred(source: DeferredEntries): SpatialIndex {
+    const index = new SpatialIndex([]);
+    index.sortedEntries = undefined;
+    index.source = source;
+    return index;
   }
 
   /** Build a spatial index from a DisplayList.
@@ -106,171 +121,43 @@ export class SpatialIndex {
    * Prefers engine-provided `elementBboxes` (precise, from Rust layout engine).
    * Falls back to approximating bboxes from render commands when bboxes are
    * not available (e.g. older engine versions or JSON-only output).
+   *
+   * Engine-bbox indices are materialized on first spatial query: repainting
+   * an edit only needs the selected ids, which resolve without indexing the
+   * whole frame. The display list's stores must not be mutated afterwards.
    */
   static fromDisplayList(dl: DisplayList): SpatialIndex {
     // Prefer engine-provided element bboxes (precise, computed by Rust layout)
     if (dl.elementBboxes && dl.elementBboxes.length > 0) {
-      return SpatialIndex.fromElementBboxes(dl);
+      const source: ElementBBoxSource = {
+        elementBboxes: dl.elementBboxes,
+        commands: dl.commands,
+        elementIds: dl.elementIds,
+      };
+      return SpatialIndex.deferred({
+        build: () => {
+          const { entries, byId } = elementBBoxEntries(source);
+          return { entries, sorted: false, byId };
+        },
+        lookup: (id) => elementBBoxEntries(source, id).entries.sort(byX),
+      });
     }
-    return SpatialIndex.fromCommands(dl);
+    return new SpatialIndex(commandEntries(dl));
   }
 
-  /**
-   * Build from engine-provided element bounding boxes.
-   * These are precise bboxes computed during Rust layout (render_geometry.rs).
-   * Supplements with command-derived bboxes for tagged commands not covered
-   * by element_bboxes (e.g., spanners, text annotations).
-   */
-  private static fromElementBboxes(dl: DisplayList): SpatialIndex {
-    const entries: ElementBBox[] = [];
-    const seen = new Set<string>();
-    // Index entries by elementId so the same-staff lookup below is O(1) per
-    // bbox instead of a linear scan of `entries`. Without this the loop is
-    // O(n²) and a large orchestral score (100k+ bboxes) stalls the thread for
-    // tens of seconds. Each id maps to the (usually 1–2) entries already
-    // pushed for that element across staves.
-    const byId = new Map<string, ElementBBox[]>();
-
-    // Add all engine-provided bboxes
-    for (const eb of dl.elementBboxes!) {
-      // Find an existing entry with the same ID that's on the same staff
-      // (close in Y). Entries far apart in Y are on different staves and
-      // should remain separate (e.g. condensed + expansion staves).
-      const bucket = byId.get(eb.elementId);
-      const existing = bucket?.find((e) => Math.abs(e.y - eb.bbox.y) < 60);
-      if (!existing) {
-        seen.add(eb.elementId);
-        const entry: ElementBBox = {
-          id: eb.elementId,
-          x: eb.bbox.x,
-          y: eb.bbox.y,
-          width: eb.bbox.width,
-          height: eb.bbox.height,
-        };
-        entries.push(entry);
-        if (bucket) bucket.push(entry);
-        else byId.set(eb.elementId, [entry]);
-      } else {
-        // Merge bboxes for the same element on the same staff (e.g. multi-measure spanners)
-        mergeBBox(existing, eb.bbox.x, eb.bbox.y, eb.bbox.width, eb.bbox.height);
-      }
-    }
-
-    // Expand barline hitboxes:
-    // 1. Horizontal padding — barlines are thin and hard to click.
-    // 2. Vertical extension — each per-staff barline bbox extends to fill
-    //    the gap between staves so clicking between staves still hits the
-    //    barline. Each barline extends downward to the midpoint between its
-    //    bottom edge and the next staff's barline top edge, and upward to
-    //    the midpoint between its top and the previous staff's bottom.
-    const BARLINE_H_PAD = 3;
-    const barlineEntries = entries.filter((e) => e.id.endsWith("/barline"));
-    // Group by barline ID to find entries for the same barline across staves
-    const barlineGroups = new Map<string, ElementBBox[]>();
-    for (const be of barlineEntries) {
-      const group = barlineGroups.get(be.id) ?? [];
-      group.push(be);
-      barlineGroups.set(be.id, group);
-    }
-    for (const group of barlineGroups.values()) {
-      // Sort by Y position (top staff first)
-      group.sort((a, b) => a.y - b.y);
-      for (let i = 0; i < group.length; i++) {
-        const entry = group[i]!;
-        // Horizontal padding
-        (entry as { x: number }).x -= BARLINE_H_PAD;
-        (entry as { width: number }).width += BARLINE_H_PAD * 2;
-        // Vertical extension: extend to fill gaps between staves
-        if (i > 0) {
-          const prevBottom = group[i - 1]!.y + group[i - 1]!.height;
-          const mid = (prevBottom + entry.y) / 2;
-          const oldTop = entry.y;
-          (entry as { y: number }).y = mid;
-          (entry as { height: number }).height += oldTop - mid;
-        }
-        if (i < group.length - 1) {
-          const nextTop = group[i + 1]!.y;
-          const bottom = entry.y + entry.height;
-          const mid = (bottom + nextTop) / 2;
-          (entry as { height: number }).height = mid - entry.y;
-        }
-      }
-    }
-
-    SpatialIndex.appendTaggedCommandBBoxes(dl, entries, byId, new Set(seen));
-
-    return new SpatialIndex(entries);
+  /** Materialize a deferred index now, e.g. during idle time before the next click. */
+  prepare(): void {
+    void this.entries;
   }
 
-  private static appendTaggedCommandBBoxes(
-    dl: DisplayList,
-    entries: ElementBBox[],
-    byId: Map<string, ElementBBox[]>,
-    engineBBoxIds: ReadonlySet<string>,
-  ): void {
-    if (!dl.elementIds || dl.elementIds.length === 0) return;
-    for (let index = 0; index < dl.commands.length; index++) {
-      const engineId = dl.elementIds[index];
-      if (!engineId || engineBBoxIds.has(engineId)) continue;
-      const command = dl.commands[index];
-      if (!command) continue;
-      const bbox = commandBBox(command);
-      if (!bbox) continue;
-
-      const bucket = byId.get(engineId);
-      const existing = bucket?.find((entry) => Math.abs(entry.y - bbox.y) < 60);
-      if (existing) {
-        mergeBBox(existing, bbox.x, bbox.y, bbox.width, bbox.height);
-      } else {
-        const entry = { id: engineId, ...bbox };
-        entries.push(entry);
-        if (bucket) bucket.push(entry);
-        else byId.set(engineId, [entry]);
-      }
-    }
-  }
-
-  /**
-   * Build from render commands with element IDs (fallback when no element_bboxes).
-   * Approximates bboxes from command geometry.
-   */
-  private static fromCommands(dl: DisplayList): SpatialIndex {
-    const entries: ElementBBox[] = [];
-    const seen = new Set<string>();
-    const hasElementIds = dl.elementIds && dl.elementIds.length > 0;
-    // Map id → its entry so the merge branch is O(1), not a linear scan.
-    // Keeps the whole pass O(n) for large scores.
-    const byId = new Map<string, ElementBBox>();
-
-    for (let i = 0; i < dl.commands.length; i++) {
-      const cmd = dl.commands[i];
-      if (!cmd) continue;
-      const bbox = commandBBox(cmd);
-      if (!bbox) continue;
-
-      let id: string;
-      if (hasElementIds) {
-        const engineId = dl.elementIds![i];
-        if (!engineId) continue;
-        id = engineId;
-      } else {
-        id = `cmd/${i}`;
-      }
-
-      if (!seen.has(id)) {
-        seen.add(id);
-        const entry: ElementBBox = { id, ...bbox };
-        entries.push(entry);
-        byId.set(id, entry);
-      } else {
-        const existing = byId.get(id);
-        if (existing) {
-          mergeBBox(existing, bbox.x, bbox.y, bbox.width, bbox.height);
-        }
-      }
-    }
-
-    return new SpatialIndex(entries);
+  private get entries(): ElementBBox[] {
+    if (this.sortedEntries) return this.sortedEntries;
+    const { entries, sorted, byId } = this.source!.build();
+    this.sortedEntries = sorted ? entries : entries.sort(byX);
+    this.unsortedById = byId;
+    this.source = undefined;
+    this.deferredLookups = undefined;
+    return this.sortedEntries;
   }
 
   /** Return the number of entries in the index. */
@@ -346,7 +233,7 @@ export class SpatialIndex {
    * returns the first match.
    */
   getBBox(id: string): ElementBBox | undefined {
-    return this.entries.find((e) => e.id === id);
+    return this.bucket(id)?.[0];
   }
 
   /**
@@ -355,92 +242,58 @@ export class SpatialIndex {
    * (e.g. condensed staff + expansion staves).
    */
   getAllBBoxes(id: string): ElementBBox[] {
-    return this.entries.filter((e) => e.id === id);
+    return this.bucket(id)?.slice() ?? [];
+  }
+
+  private bucket(id: string): readonly ElementBBox[] | undefined {
+    const source = this.source;
+    if (source) {
+      const lookups = (this.deferredLookups ??= new Map());
+      const cached = lookups.get(id);
+      if (cached) return cached;
+      // Each deferred lookup scans the frame; large selections index it once.
+      if (lookups.size < MAX_DEFERRED_LOOKUPS) {
+        const found = source.lookup(id);
+        lookups.set(id, found);
+        return found;
+      }
+      this.prepare();
+    }
+    return this.entriesById().get(id);
+  }
+
+  // Selection overlays look up every selected id on each repaint; a linear
+  // scan per id is O(selection × entries) on large scores.
+  private entriesById(): Map<string, ElementBBox[]> {
+    if (this.byId) return this.byId;
+    const entries = this.entries;
+    let byId = this.unsortedById;
+    if (byId) {
+      // Match the stable x-order of `entries` within each id.
+      for (const bucket of byId.values()) if (bucket.length > 1) bucket.sort(byX);
+      this.unsortedById = undefined;
+    } else {
+      byId = new Map<string, ElementBBox[]>();
+      for (const entry of entries) {
+        const bucket = byId.get(entry.id);
+        if (bucket) bucket.push(entry);
+        else byId.set(entry.id, [entry]);
+      }
+    }
+    this.byId = byId;
+    return byId;
   }
 }
 
-// ── BBox merge helper ────────────────────────────────────────────────
-
-/** Merge another bbox into an existing mutable entry. */
-function mergeBBox(existing: ElementBBox, x: number, y: number, width: number, height: number): void {
-  const minX = Math.min(existing.x, x);
-  const minY = Math.min(existing.y, y);
-  const maxX = Math.max(existing.x + existing.width, x + width);
-  const maxY = Math.max(existing.y + existing.height, y + height);
-  (existing as { x: number }).x = minX;
-  (existing as { y: number }).y = minY;
-  (existing as { width: number }).width = maxX - minX;
-  (existing as { height: number }).height = maxY - minY;
+interface DeferredEntries {
+  build(): { entries: ElementBBox[]; sorted: boolean; byId?: Map<string, ElementBBox[]> };
+  lookup(id: string): ElementBBox[];
 }
 
-// ── Command BBox helpers ─────────────────────────────────────────────
+const MAX_DEFERRED_LOOKUPS = 16;
 
-/** Approximate bounding box for SpatialIndex command-based fallback. */
-function commandBBox(cmd: RenderCommand): { x: number; y: number; width: number; height: number } | null {
-  switch (cmd.type) {
-    case "DrawGlyph": {
-      const halfSize = (cmd.size * 1.3) / 4;
-      return {
-        x: cmd.x - halfSize * 0.1,
-        y: cmd.y - halfSize,
-        width: halfSize * 2,
-        height: halfSize * 2,
-      };
-    }
-    case "DrawEllipse":
-      return {
-        x: cmd.cx - cmd.rx,
-        y: cmd.cy - cmd.ry,
-        width: cmd.rx * 2,
-        height: cmd.ry * 2,
-      };
-    case "DrawRotatedText": {
-      const bounds = renderCommandBounds(cmd);
-      return bounds ? { x: bounds.x, y: bounds.y, width: bounds.x2 - bounds.x, height: bounds.y2 - bounds.y } : null;
-    }
-    case "DrawText": {
-      const approxWidth = cmd.text.length * cmd.size * 0.6;
-      const height = cmd.size * 1.5;
-      const x = cmd.x - (cmd.align === "center" ? approxWidth / 2 : cmd.align === "right" ? approxWidth : 0);
-      const y =
-        cmd.baseline === "top"
-          ? cmd.y
-          : cmd.y - (cmd.baseline === "middle" ? height / 2 : cmd.baseline === "bottom" ? height : cmd.size);
-      return {
-        x,
-        y,
-        width: approxWidth,
-        height,
-      };
-    }
-    case "DrawRect":
-      return { x: cmd.x, y: cmd.y, width: cmd.w, height: cmd.h };
-    case "DrawLine": {
-      const lw = cmd.width || 1;
-      return {
-        x: Math.min(cmd.x1, cmd.x2) - lw / 2,
-        y: Math.min(cmd.y1, cmd.y2) - lw / 2,
-        width: Math.abs(cmd.x2 - cmd.x1) + lw,
-        height: Math.abs(cmd.y2 - cmd.y1) + lw,
-      };
-    }
-    case "DrawFilledBezier": {
-      const minX = Math.min(cmd.x1, cmd.x2);
-      const minY = Math.min(cmd.y1, cmd.y2, cmd.ocy1, cmd.ocy2);
-      const maxX = Math.max(cmd.x1, cmd.x2);
-      const maxY = Math.max(cmd.y1, cmd.y2, cmd.ocy1, cmd.ocy2);
-      // Pad thin curves so the full rectangular region is clickable
-      const pad = 4;
-      return {
-        x: minX,
-        y: minY - pad,
-        width: maxX - minX,
-        height: Math.max(maxY - minY, 8) + pad * 2,
-      };
-    }
-    default:
-      return null;
-  }
+function byX(a: ElementBBox, b: ElementBBox): number {
+  return a.x - b.x;
 }
 
 // Selection overlay helpers have moved to selectionOverlay.ts and hitboxDebug.ts.

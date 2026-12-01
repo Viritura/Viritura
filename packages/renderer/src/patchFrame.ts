@@ -27,7 +27,7 @@
 
 import { decodeBinaryDisplayList } from "./binaryDisplayList";
 import { renderCommandBounds, type RenderBounds } from "./renderCommandBounds";
-import { normalizeErasingFrameOrder } from "./inkMask";
+import { hasEraseRect, normalizeErasingFrameOrder, recordEraseRectPresence } from "./inkMask";
 import type { DisplayList, PageLayout, RenderCommand, RetainedRenderLayer } from "./wasm";
 
 const PLACEMENT_REUSE = 0.0;
@@ -483,10 +483,8 @@ export class PatchReconstructor {
       if (
         canUpdateInPlace &&
         previousAssembled &&
-        !previousAssembled.commands.some((command) => command.type === "EraseRect") &&
-        ![patch.prefix, ...nextSegments, patch.overlay].some((segment) =>
-          segment.commands.some((command) => command.type === "EraseRect"),
-        ) &&
+        !hasEraseRect(previousAssembled.commands) &&
+        ![patch.prefix, ...nextSegments, patch.overlay].some((segment) => hasEraseRect(segment.commands)) &&
         sameStoreShapeAtRanges(
           patch.prefix,
           nextSegments,
@@ -499,6 +497,8 @@ export class PatchReconstructor {
       ) {
         copyFlattenedStores(assembled, previousAssembled);
         updateFlattenedStoresInPlace(assembled, patch.prefix, replaceSegmentRanges, nextSegments, patch.overlay);
+        // Every contributing range was just verified erase-free.
+        recordEraseRectPresence(assembled.commands, false);
       } else {
         const rebuilt: DisplayList = { commands: [], width: patch.width, height: patch.height };
         appendSegment(rebuilt, patch.prefix);

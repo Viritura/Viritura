@@ -27,6 +27,7 @@ const profileAliases: Readonly<Record<string, string>> = {
   core: "app",
   app: "app",
   editor: "editor",
+  "editor-production": "editor",
   ui: "ui",
   frontend: "ui",
   website: "website",
@@ -114,7 +115,7 @@ export function getProfiles(targets: readonly string[]): string[] {
     const profile = profileAliases[target.toLowerCase()];
     if (!profile) {
       throw new Error(
-        `Unknown stack target '${target}' (known: app, core, editor, ui, website, backend, storybook[-ui|-mnx|-app], full)`,
+        `Unknown stack target '${target}' (known: app, core, editor, editor-production, ui, website, backend, storybook[-ui|-mnx|-app], full)`,
       );
     }
     if (!profiles.includes(profile)) profiles.push(profile);

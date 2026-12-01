@@ -225,9 +225,47 @@ function isCoveredByLineStaff(bound: StaffInfo, lineStaves: readonly StaffInfo[]
  * back entirely to the line heuristic when a display list carries no measure
  * bounds (e.g. hand-built test fixtures).
  */
+interface CachedViewModeStaves {
+  commands: DisplayList["commands"];
+  commandCount: number;
+  measureBounds: DisplayList["measureBounds"];
+  viewMode: string;
+  staves: StaffInfo[];
+}
+
+// The input cursor and playhead both resolve staves for every new frame.
+// Store arrays are replaced (not mutated) once a frame is assembled, so
+// identity validation lets the second consumer skip a full command scan.
+const viewModeStavesCache = new WeakMap<DisplayList, CachedViewModeStaves>();
+
 export function detectStavesForViewMode(
   displayList: DisplayList,
   viewMode: "page" | "spread" | "spread-h" | "horizon" = "horizon",
+): StaffInfo[] {
+  const cached = viewModeStavesCache.get(displayList);
+  if (
+    cached &&
+    cached.commands === displayList.commands &&
+    cached.commandCount === displayList.commands.length &&
+    cached.measureBounds === displayList.measureBounds &&
+    cached.viewMode === viewMode
+  ) {
+    return cached.staves.slice();
+  }
+  const staves = resolveStavesForViewMode(displayList, viewMode);
+  viewModeStavesCache.set(displayList, {
+    commands: displayList.commands,
+    commandCount: displayList.commands.length,
+    measureBounds: displayList.measureBounds,
+    viewMode,
+    staves,
+  });
+  return staves.slice();
+}
+
+function resolveStavesForViewMode(
+  displayList: DisplayList,
+  viewMode: "page" | "spread" | "spread-h" | "horizon",
 ): StaffInfo[] {
   const lineStaves = detectStaves(displayList);
   const bounds = displayList.measureBounds;

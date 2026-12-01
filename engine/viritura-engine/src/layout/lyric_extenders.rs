@@ -204,13 +204,24 @@ pub(super) fn cache_dependency_hash(score: &Score) -> u64 {
         located.part_index.hash(&mut hasher);
         located.sequence_index.hash(&mut hasher);
         located.voice.hash(&mut hasher);
+        located.event_index.hash(&mut hasher);
         located.staff_number.hash(&mut hasher);
         located.measure_index.hash(&mut hasher);
         located.order.hash(&mut hasher);
+        located.measure_start_beat.to_bits().hash(&mut hasher);
         located.start_beat.to_bits().hash(&mut hasher);
         located.duration_beats.to_bits().hash(&mut hasher);
-        serde_json::to_string(located.event)
-            .expect("score events are serializable")
+        located.event.id.hash(&mut hasher);
+        located.event.is_rest().hash(&mut hasher);
+        located
+            .event
+            .lyrics
+            .as_ref()
+            .map(|lyrics| {
+                serde_json::to_value(lyrics)
+                    .expect("score lyrics are serializable")
+                    .to_string()
+            })
             .hash(&mut hasher);
     }
     hasher.finish()

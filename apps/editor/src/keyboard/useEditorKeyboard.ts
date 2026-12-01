@@ -13,14 +13,14 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
-import { pitchToMidi } from "@viritura/core";
+import { pitchToMidi, type Score } from "@viritura/core";
 import { useNoteInput } from "../store/noteInputStore";
 import { useSelection, useSelectionActions } from "../store/selectionStore";
 import { useDocument, useDocumentActions, useDocumentStoreApi } from "../store/DocumentContext";
 import { useHistoryStore } from "../store/historyStore";
 import { usePlaybackActions } from "@viritura/playback";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
-import { buildNavigationIndex } from "../navigation/NavigationIndex";
+import { buildNavigationIndex, type NavigationIndex } from "../navigation/NavigationIndex";
 import { selectAllRange } from "../store/selectionUtils";
 import type { KeyboardHandlerContext } from "./types";
 import { keyboardRegistry } from "./KeyboardRegistry";
@@ -216,9 +216,6 @@ export function useEditorKeyboard(config: EditorKeyboardConfig): EditorKeyboardA
   const redo = useHistoryStore((s) => s.redo);
   const { previewNote } = usePlaybackActions();
 
-  // ─── Navigation index ───────────────────────────
-  const navIndex = useMemo(() => (score ? buildNavigationIndex(score) : null), [score]);
-
   // ─── Refs (avoid stale closures) ────────────────
   const configRef = useRef(config);
   configRef.current = config;
@@ -232,8 +229,8 @@ export function useEditorKeyboard(config: EditorKeyboardConfig): EditorKeyboardA
   docScoreRef.current = score;
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
-  const navIndexRef = useRef(navIndex);
-  navIndexRef.current = navIndex;
+  // Built on the first navigation keystroke per score, not on every edit.
+  const navIndexRef = useRef<{ score: Score; index: NavigationIndex } | null>(null);
 
   const previewNoteRef = useRef(previewNote);
   previewNoteRef.current = previewNote;
@@ -244,7 +241,14 @@ export function useEditorKeyboard(config: EditorKeyboardConfig): EditorKeyboardA
     ctxRef.current = {
       getScore: () => documentStore.getState().workingScore,
       getSelection: () => selectionRef.current,
-      getNavIndex: () => navIndexRef.current,
+      getNavIndex: () => {
+        const current = docScoreRef.current;
+        if (!current) return null;
+        if (navIndexRef.current?.score !== current) {
+          navIndexRef.current = { score: current, index: buildNavigationIndex(current) };
+        }
+        return navIndexRef.current.index;
+      },
       getNoteInput: () => {
         const s = noteInputStateRef.current;
         return {

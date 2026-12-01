@@ -715,10 +715,13 @@ mod grouping_display_patch_tests {
             "the incremental display list must contain the updated grouping annotation"
         );
 
-        let cache_stats = engine.cache_stats();
+        let width_span = engine.cache.last_width_span();
+        let full_width_span = engine.cache.last_width_full_span();
         assert!(
-            cache_stats[0] > 0,
-            "unaffected measures must continue using the retained layout cache"
+            engine.cache.last_mmr_plan_reused()
+                && full_width_span > 0
+                && width_span < full_width_span,
+            "unaffected measures must retain their width budget (recomputed {width_span}/{full_width_span})"
         );
     }
 }
@@ -1522,7 +1525,9 @@ impl LayoutEngine {
         } else {
             match (changed_start, changed_end) {
                 (Some(s), Some(e)) => Some(DirtyRegion::local_part_measures(s, e, affected_parts)),
-                _ => None,
+                // An empty patch (the editor's patch-chain pre-warm) changes
+                // nothing, so every retained cache layer stays valid.
+                _ => Some(DirtyRegion::unchanged(score.parts.len())),
             }
         };
         self.cache.set_pending_dirty_region(dirty_region);

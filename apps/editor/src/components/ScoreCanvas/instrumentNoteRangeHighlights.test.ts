@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { produce } from "../../score/scoreClone";
 import type { Pitch, Score } from "@viritura/core";
 import { PatchReconstructor, type DisplayList, type DrawGlyph, type PatchFrame } from "@viritura/renderer";
 import {
@@ -82,6 +83,61 @@ function changeFluteToBassoon(score: Score, fraction: [number, number]): void {
 }
 
 describe("instrument note-range highlights", () => {
+  it("reclassifies replaced measures and changed instrument contexts without mutating older frames", () => {
+    const score = makeScore("wind.flutes.flute");
+    const original = highlightOutOfRangeNoteheads(displayList(), score);
+    const edited = produce(score, (draft) => {
+      const event = draft.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+      if (event.type === "event") event.notes![0]!.pitch = { step: "C", octave: 4 };
+    });
+    expect(highlightOutOfRangeNoteheads(displayList(), edited).commands[0]).toMatchObject({ color: "#000000" });
+    const instrumentEdit = produce(score, (draft) => {
+      draft.parts[0]!._x!.viritura!.instrumentId = "wind.reed.bassoon";
+    });
+    expect(instrumentEdit.parts[0]!.measures[0]).toBe(score.parts[0]!.measures[0]);
+    expect(highlightOutOfRangeNoteheads(displayList(), instrumentEdit).commands[0]).toMatchObject({ color: "#000000" });
+    expect(original.commands[0]).toMatchObject({ color: OUT_OF_RANGE_NOTE_COLOR });
+  });
+
+  it("does not walk note pitches again for an unchanged measure", () => {
+    const score = makeScore("wind.flutes.flute");
+    const event = score.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+    if (event.type !== "event") throw new Error("Expected an event");
+    const pitch = event.notes![0]!.pitch;
+    let reads = 0;
+    Object.defineProperty(event.notes![0], "pitch", {
+      get: () => {
+        reads++;
+        return pitch;
+      },
+    });
+    highlightOutOfRangeNoteheads(displayList(), score);
+    const initialReads = reads;
+    expect(initialReads).toBeGreaterThan(0);
+    highlightOutOfRangeNoteheads(displayList(), score);
+    expect(reads).toBe(initialReads);
+  });
+
+  it("invalidates a shared measure when it moves or its incoming instrument changes", () => {
+    const score = makeScore("wind.flutes.flute");
+    highlightOutOfRangeNoteheads(displayList(), score);
+    const moved = produce(score, (draft) => {
+      draft.parts[0]!.measures.unshift({ sequences: [] });
+    });
+    const movedDisplay = displayList();
+    movedDisplay.elementIds = movedDisplay.elementIds!.map((id) => id.replace("/m0/", "/m1/"));
+    expect(highlightOutOfRangeNoteheads(movedDisplay, moved).commands[0]).toMatchObject({
+      color: OUT_OF_RANGE_NOTE_COLOR,
+    });
+    const instrumentChange = produce(moved, (draft) => {
+      changeFluteToBassoon(draft, [0, 1]);
+    });
+    expect(instrumentChange.parts[0]!.measures[1]).toBe(moved.parts[0]!.measures[1]);
+    expect(highlightOutOfRangeNoteheads(movedDisplay, instrumentChange).commands[0]).toMatchObject({
+      color: "#000000",
+    });
+  });
+
   it("colors only noteheads outside the active catalog range, including retained layers", () => {
     const source = displayList();
     const retained = displayList();
@@ -499,6 +555,31 @@ describe("instrument note-range highlights", () => {
     source.elementIds = ["p0/m0/s0/__auto_m0_v0_e0/n0"];
 
     expect(highlightOutOfRangeNoteheads(source, score).commands[0]).toMatchObject({ color: OUT_OF_RANGE_NOTE_COLOR });
+  });
+
+  it("reuses an unchanged retained layer until the warning colors change", () => {
+    const retained = displayList();
+    const frame = (): DisplayList => ({
+      ...displayList(),
+      retainedRenderLayers: [{ displayList: retained, bounds: null, stateCommands: [] }],
+    });
+    const layerCommands = (list: DisplayList) => list.retainedRenderLayers![0]!.displayList.commands;
+    const score = makeScore("wind.flutes.flute");
+
+    const first = highlightOutOfRangeNoteheads(frame(), score);
+    const second = highlightOutOfRangeNoteheads(frame(), makeScore("wind.flutes.flute"));
+    expect(layerCommands(second)).toBe(layerCommands(first));
+
+    const swapped = makeScore("wind.flutes.flute", "event-1", [
+      { step: "C", octave: 4 },
+      { step: "C", octave: 3 },
+    ]);
+    const recolored = highlightOutOfRangeNoteheads(frame(), swapped);
+    expect(layerCommands(recolored).map((command) => ("color" in command ? command.color : null))).toEqual([
+      "#000000",
+      OUT_OF_RANGE_NOTE_COLOR,
+    ]);
+    expect(layerCommands(first)[0]).toMatchObject({ color: OUT_OF_RANGE_NOTE_COLOR });
   });
 
   it("applies highlights after a retained frame is finalized", () => {

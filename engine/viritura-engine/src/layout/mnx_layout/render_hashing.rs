@@ -100,10 +100,9 @@ pub(super) fn system_render_hash(
     h.finish()
 }
 
-/// Render identity for one staff-content pass. This is intentionally more
-/// conservative than the eventual per-staff dependency graph: every relative
-/// staff offset is included, so cross-staff geometry can never reuse across a
-/// changed gap. Absolute placement is excluded and replayed as a rigid shift.
+/// Render identity for one staff-content pass. Callers supply the complete
+/// offset vector unless they have proved a narrower dependency. Absolute
+/// placement is excluded and replayed as a rigid shift.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn staff_content_render_hash(
     measure_layouts: &[MeasureLayout],

@@ -1,9 +1,11 @@
 import { markPerformance, measurePerformance } from "@viritura/renderer";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { toast } from "sonner";
 import type { DisplayList, PatchInfo, PerfTracker, ScoreInfo, SpatialIndex } from "@viritura/renderer";
 import { buildEnrichedSpatialIndex } from "../../store/enrichSpatialIndex";
 import type { PageSetup, Score } from "@viritura/core";
-import { runBackgroundTask } from "../../store/backgroundTaskStore";
+import { serializeMnx } from "@viritura/format";
+import { beginBackgroundTask, endBackgroundTask } from "../../store/backgroundTaskStore";
 import { tryRelayoutScoreView } from "./computeDisplayList";
 import { runFastLayoutAndPaint } from "./fastLayout";
 import { contentSizeForMode, scoreViewRelayoutKey } from "./initialLoad";
@@ -177,7 +179,9 @@ export async function runSecondaryRelayout(args: SecondaryRelayoutArgs): Promise
     forceDirectPaint,
     precomputedDisplayList,
   } = args;
+  if (args.isStale?.()) return;
   const info = cachedScoreInfoRef.current ?? (await getScoreInfo(mnxJson));
+  if (args.isStale?.()) return;
   const displayList = precomputedDisplayList ?? (await computeDisplayList(mnxJson, info, selectedScoreIndex));
   // A newer view switch may have started while the worker was busy. Committing
   // this now would paint a stale layout (commonly snapping back to the full
@@ -214,6 +218,7 @@ interface ScoreViewRelayoutArgs {
   computeDisplayList: SecondaryRelayoutArgs["computeDisplayList"];
   backendRef: { current: LayoutBackend | null };
   docScoreRef: { current: Score | null };
+  publishedScore: Score | null;
   pageSetupRef: { current: PageSetup };
   pageSetupOverride?: PageSetup;
   sourcePartIndex?: number;
@@ -226,13 +231,24 @@ interface ScoreViewRelayoutArgs {
   paintNowRef: { current: (forceDirect?: boolean) => void };
   lastRelayoutKeyRef: { current: string };
   lastRelayoutJsonRef: { current: string };
-  viewSwitchTokenRef: { current: number };
+  pendingRelayoutControllerRef: { current: AbortController | null };
   setContentSize: (size: { width: number; height: number }) => void;
   setDisplayListVersion: (updater: (version: number) => number) => void;
   onLayoutCommitted?: (key: string) => void;
+  blocking?: boolean;
+  onLayoutError?: (message: string) => void;
 }
 
 export function useScoreViewRelayout(args: ScoreViewRelayoutArgs): void {
+  const switchQueueRef = useRef<Promise<void>>(Promise.resolve());
+  useEffect(
+    () => () => {
+      args.pendingRelayoutControllerRef.current?.abort();
+      args.pendingRelayoutControllerRef.current = null;
+      args.lastRelayoutKeyRef.current = "";
+    },
+    [],
+  );
   const {
     selectedScoreIndex,
     scoreDefinitions,
@@ -256,7 +272,6 @@ export function useScoreViewRelayout(args: ScoreViewRelayoutArgs): void {
     paintNowRef,
     lastRelayoutKeyRef,
     lastRelayoutJsonRef,
-    viewSwitchTokenRef,
     setContentSize,
     setDisplayListVersion,
   } = args;
@@ -281,41 +296,89 @@ export function useScoreViewRelayout(args: ScoreViewRelayoutArgs): void {
       return;
     }
 
-    const relayoutToken = ++viewSwitchTokenRef.current;
-    void runBackgroundTask("Switching view…", () =>
-      tryRelayoutScoreView({
-        scoreIdx: selectedScoreIndex,
-        viewMode,
-        selectedPartIds,
-        expandedCondensingStaves,
-        score: docScoreRef.current,
-        engine: backend,
-        pageSetupRef,
-        pageSetupOverride,
-        sourcePartIndex,
-        useWrittenOverride,
-      }).then((precomputedDisplayList) =>
-        runSecondaryRelayout({
-          mnxJson,
-          selectedScoreIndex,
-          viewMode,
-          computeDisplayList,
-          getScoreInfo: (json) => backend.getScoreInfo(json),
-          cachedScoreInfoRef,
-          displayListRef,
-          displayListVersionRef,
-          spatialIndexRef,
-          docScoreRef,
-          paintNowRef,
-          setContentSize,
-          setDisplayListVersion,
-          forceDirectPaint: true,
-          precomputedDisplayList,
-          isStale: () => viewSwitchTokenRef.current !== relayoutToken,
-          onLayoutCommitted: () => args.onLayoutCommitted?.(relayoutKey),
-        }),
-      ),
-    );
+    args.pendingRelayoutControllerRef.current?.abort();
+    const controller = new AbortController();
+    args.pendingRelayoutControllerRef.current = controller;
+    const isStale = () => controller.signal.aborted || docScoreRef.current !== requestedScore;
+    const requestedScore = docScoreRef.current;
+    // Neither the published JSON nor the retained worker score is guaranteed
+    // to include the coalescer's trailing edit yet.
+    const hasPendingEdits = requestedScore !== args.publishedScore;
+    const layoutJson = hasPendingEdits && requestedScore ? JSON.stringify(serializeMnx(requestedScore)) : mnxJson;
+    const task = beginBackgroundTask("Switching score view", args.blocking ?? true);
+    controller.signal.addEventListener("abort", () => endBackgroundTask(task), { once: true });
+    // Only the latest queued switch starts expensive work. An in-flight WASM
+    // call must finish so the retained engine and patch chain remain consistent.
+    const operation = switchQueueRef.current.then(async () => {
+      if (isStale()) return;
+      await (
+        hasPendingEdits
+          ? Promise.resolve(null)
+          : tryRelayoutScoreView({
+              scoreIdx: selectedScoreIndex,
+              viewMode,
+              selectedPartIds,
+              expandedCondensingStaves,
+              score: docScoreRef.current,
+              engine: backend,
+              pageSetupRef,
+              pageSetupOverride,
+              sourcePartIndex,
+              useWrittenOverride,
+            })
+      )
+        .then((precomputedDisplayList) => {
+          if (isStale()) return;
+          return runSecondaryRelayout({
+            mnxJson: layoutJson,
+            selectedScoreIndex,
+            viewMode,
+            computeDisplayList,
+            getScoreInfo: (json) => backend.getScoreInfo(json),
+            cachedScoreInfoRef,
+            displayListRef,
+            displayListVersionRef,
+            spatialIndexRef,
+            docScoreRef,
+            paintNowRef,
+            setContentSize,
+            setDisplayListVersion,
+            forceDirectPaint: true,
+            precomputedDisplayList,
+            isStale,
+            onLayoutCommitted: () => args.onLayoutCommitted?.(relayoutKey),
+          });
+        })
+        .then(() => {
+          if (isStale()) return;
+          return new Promise<void>((resolve) => {
+            const frame = requestAnimationFrame(() => {
+              controller.signal.removeEventListener("abort", cancel);
+              resolve();
+            });
+            const cancel = () => {
+              cancelAnimationFrame(frame);
+              resolve();
+            };
+            controller.signal.addEventListener("abort", cancel, { once: true });
+          });
+        });
+    });
+    switchQueueRef.current = operation
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        lastRelayoutKeyRef.current = "";
+        const message = error instanceof Error ? error.message : String(error);
+        console.error("[Layout] Score view switch failed:", error);
+        toast.error("Could not switch score view", { description: message });
+        args.onLayoutError?.(message);
+      })
+      .finally(() => {
+        endBackgroundTask(task);
+        if (args.pendingRelayoutControllerRef.current === controller) {
+          args.pendingRelayoutControllerRef.current = null;
+        }
+      });
     lastRelayoutKeyRef.current = relayoutKey;
     lastRelayoutJsonRef.current = mnxJson;
   }, [

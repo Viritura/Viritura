@@ -40,7 +40,10 @@ pub(super) fn timeline_salt(
         .hash(&mut hasher);
     for source in staves.iter().flat_map(|staff| &staff.sources) {
         let part = &score.parts[source.part_index];
-        serde_json::to_string(&part.instrument_extensions)
+        // `instruments` is a HashMap whose iteration order differs per parse;
+        // `Value` sorts keys so equal extensions always hash equally.
+        serde_json::to_value(&part.instrument_extensions)
+            .map(|value| value.to_string())
             .unwrap_or_default()
             .hash(&mut hasher);
         serde_json::to_string(&part.transposition)
@@ -58,22 +61,25 @@ pub(super) fn timeline_salt(
 pub(super) fn state_salt(score: &Score, staves: &[super::full_score::FlatStaff], salt: u64) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     timeline_salt(score, staves, salt).hash(&mut hasher);
+    // Advance reminders are the only instrument-change ink that depends on
+    // other measures: each anchors after the last sound before its change.
+    // Hash the resolved anchors so a note edit busts cached state only when a
+    // reminder actually moves.
     for source in staves.iter().flat_map(|staff| &staff.sources) {
         let part = &score.parts[source.part_index];
-        if part.measures.iter().any(|measure| {
-            measure.instrument_changes.iter().flatten().any(|change| {
-                change
+        for (measure_index, measure) in part.measures.iter().enumerate() {
+            for change in ordered_instrument_changes(measure) {
+                if change
                     .reminder
                     .as_ref()
-                    .is_none_or(|reminder| reminder.hidden != Some(true))
-            })
-        }) {
-            serde_json::to_string(&part.measures)
-                .unwrap_or_default()
-                .hash(&mut hasher);
-            serde_json::to_string(&score.global.measures)
-                .unwrap_or_default()
-                .hash(&mut hasher);
+                    .is_some_and(|reminder| reminder.hidden == Some(true))
+                {
+                    continue;
+                }
+                let anchor = reminders::anchor(score, part, measure_index, change)
+                    .map(|(index, position, staff)| (index, position.fraction, staff));
+                (source.part_index, measure_index, anchor).hash(&mut hasher);
+            }
         }
     }
     hasher.finish()

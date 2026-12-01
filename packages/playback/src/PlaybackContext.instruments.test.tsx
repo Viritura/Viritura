@@ -60,7 +60,7 @@ const synths: ReturnType<typeof recordingSynth>[] = [];
 const buffer = new TextEncoder().encode("RIFF0000sfbk").buffer;
 const actions = () => getPlaybackSnapshot().actions;
 
-async function publish(input: Score, host?: ReturnType<typeof nativeTransport>) {
+async function publish(input: Score, host?: ReturnType<typeof nativeTransport>, settle = true) {
   await act(async () => {
     root.render(
       <PlaybackProvider
@@ -74,6 +74,7 @@ async function publish(input: Score, host?: ReturnType<typeof nativeTransport>) 
     );
     await vi.advanceTimersByTimeAsync(0);
   });
+  if (!settle) return;
   await act(async () => {
     await vi.advanceTimersByTimeAsync(SCORE_CHANGE_DEBOUNCE_MS);
   });
@@ -275,6 +276,20 @@ describe("published instrument changes", () => {
     updated.parts[0]!.measures[1]!.instrumentChanges = [{ instrument: "violin" }];
     await publish(updated);
     clearNotes();
+    act(() => actions().seek(2));
+    await act(async () => {
+      await actions().play();
+    });
+    expect(soundingPrograms()).toContainEqual({ program: 40, note: 72 });
+    expect(soundingPrograms().some(({ program }) => program === 72)).toBe(false);
+  });
+
+  it("plays an edit published moments before Play instead of the previous timeline", async () => {
+    const input = score();
+    await publish(input);
+    const updated = structuredClone(input);
+    updated.parts[0]!.measures[1]!.instrumentChanges = [{ instrument: "violin" }];
+    await publish(updated, undefined, false);
     act(() => actions().seek(2));
     await act(async () => {
       await actions().play();

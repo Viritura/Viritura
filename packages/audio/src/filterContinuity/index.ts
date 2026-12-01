@@ -6,12 +6,16 @@ interface NoteSpan {
   end?: MidiEvent;
 }
 
+// Unit separator cannot appear in lane or instrument identifiers, so plain
+// concatenation stays collision-free without per-event JSON encoding.
+const SEP = "\u001f";
+
 function channelKey(event: MidiEvent): string {
-  return JSON.stringify([event.partIndex, event.playbackLaneId, event.channel]);
+  return `${event.partIndex}${SEP}${event.playbackLaneId ?? ""}${SEP}${event.channel ?? ""}`;
 }
 
-function noteKey(event: MidiEvent): string {
-  return JSON.stringify([channelKey(event), event.playbackInstrumentKey, event.midiNote, event.drumKitProgram]);
+function noteKey(channel: string, event: MidiEvent): string {
+  return `${channel}${SEP}${event.playbackInstrumentKey ?? ""}${SEP}${event.midiNote ?? ""}${SEP}${event.drumKitProgram ?? ""}`;
 }
 
 /** Logical note lifetimes include pedal sustain, independently of audible voices. */
@@ -21,6 +25,8 @@ function collectNotes(events: readonly MidiEvent[]): NoteSpan[] {
   const sustained = new Map<string, NoteSpan[]>();
   const pedal = new Set<string>();
   for (const event of events) {
+    const isPedal = event.type === "controlChange" && event.cc === 64;
+    if (!isPedal && event.type !== "noteOn" && event.type !== "noteOff") continue;
     const channel = channelKey(event);
     if (event.type === "controlChange" && event.cc === 64) {
       if ((event.value ?? 0) >= 64) {
@@ -33,12 +39,12 @@ function collectNotes(events: readonly MidiEvent[]): NoteSpan[] {
     } else if (event.type === "noteOn") {
       const note: NoteSpan = { on: event };
       notes.push(note);
-      const key = noteKey(event);
+      const key = noteKey(channel, event);
       const voices = held.get(key) ?? [];
       voices.push(note);
       held.set(key, voices);
     } else if (event.type === "noteOff") {
-      const note = held.get(noteKey(event))?.shift();
+      const note = held.get(noteKey(channel, event))?.shift();
       if (!note) continue;
       note.off = event;
       if (pedal.has(channel)) {
@@ -55,12 +61,17 @@ function collectNotes(events: readonly MidiEvent[]): NoteSpan[] {
 
 /** Tracks scheduler delivery separately from logical note lifetimes and visibility. */
 export class FilterContinuity {
-  private readonly notes: readonly NoteSpan[];
+  private pairedNotes: readonly NoteSpan[] | null = null;
   private readonly scheduled = new Map<MidiEvent, number>();
   private readonly deliveredAttacks = new Map<MidiEvent, number>();
 
-  constructor(events: readonly MidiEvent[]) {
-    this.notes = collectNotes(events);
+  // Pairing runs only on seek or filter restore, so timeline reloads after
+  // each edit do not pay for it.
+  constructor(private readonly events: readonly MidiEvent[]) {}
+
+  private get notes(): readonly NoteSpan[] {
+    this.pairedNotes ??= collectNotes(this.events);
+    return this.pairedNotes;
   }
 
   reset(): void {

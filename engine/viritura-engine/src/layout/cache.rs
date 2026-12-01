@@ -22,5 +22,5 @@ pub(crate) use signatures::{boundary_state_fingerprint, measure_content_hash, Bo
 pub use storage::LayoutCache;
 pub(crate) use storage::{
     CachedMmrPlan, CachedResolvedStaff, CachedSystemExtras, CachedSystemLayout,
-    CachedSystemSpacing, HorizonStaffExtent, RetainedMeasure,
+    CachedSystemSpacing, HorizonStaffExtent, NumberInkStaffMemo, RetainedMeasure, RetainedStaffY,
 };

@@ -118,11 +118,20 @@ fn render_single_staff_ink(
     staff: usize,
     groups: &[GroupRange],
 ) -> DisplayList {
+    // The staff renderer reads only its own staff's measures; the clef-change
+    // set is the one input spanning every staff, so only `staff` is cloned.
+    let clefs = super::super::render_measure::clef_change_measure_set_from_layouts(layouts);
     let layouts: Vec<Vec<MeasureLayout>> = layouts
         .iter()
-        .map(|staff| staff.iter().map(|measure| (*measure).clone()).collect())
+        .enumerate()
+        .map(|(index, measures)| {
+            if index == staff {
+                measures.iter().map(|measure| (*measure).clone()).collect()
+            } else {
+                Vec::new()
+            }
+        })
         .collect();
-    let clefs = super::super::render_measure::clef_change_measure_set_from_layouts(&layouts);
     let mut scratch = DisplayList::new(0.0, 0.0);
     render_system_staff_content(
         &mut scratch,

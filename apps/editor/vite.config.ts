@@ -173,6 +173,8 @@ export default defineConfig(({ command, mode }) => ({
   preview: {
     port: 3000,
     strictPort: true,
+    host: containerHost ? true : undefined,
+    allowedHosts: containerHost ? [".localhost"] : undefined,
     headers: {
       // Same cross-origin isolation as dev — the layout worker + SharedArrayBuffer
       // need these in the production preview too.

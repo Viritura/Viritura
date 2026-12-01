@@ -79,12 +79,17 @@ pub(super) fn resolve_staves_with_condensing_labels(
     // condensing staves still run a full per-staff resolve because their label
     // sequence depends on prior merge modes; unaffected condensing staves are
     // safe to reuse wholesale.
+    //
+    // Repeat navigation makes courtesy accidentals and signature restatements
+    // follow performed order, so an affected staff cannot restart mid-staff
+    // (`scoped_partial`). Each staff's repeat pass reads only its own measures
+    // and the global measures, so unaffected staves still reuse wholesale.
     let repeat_navigation = crate::layout::resolve::has_repeat_navigation(&score.global.measures);
     let scope_on = cache
         .as_deref()
         .map(|c| c.range_scope().scoped_resolve)
-        .unwrap_or(false)
-        && !repeat_navigation;
+        .unwrap_or(false);
+    let scoped_partial = scope_on && !repeat_navigation;
     let effective_range = cache::LayoutCache::effective_dirty_range(
         dirty_region.map(cache::DirtyRegion::measure_range),
         measure_count,
@@ -98,11 +103,13 @@ pub(super) fn resolve_staves_with_condensing_labels(
             resolve_staves_salt(flat_staves, use_written, measure_count),
         ),
     );
-    if repeat_navigation {
-        if let Some(cache) = cache.as_deref_mut() {
-            let _ = cache.take_resolved_staves(salt);
-        }
-    }
+    // Repeat-mode entries carry no boundary states, so they must never be
+    // handed to the partial path after repeats are removed.
+    let salt = if repeat_navigation {
+        salt ^ 0x9e37_79b9_7f4a_7c15
+    } else {
+        salt
+    };
     let resolved_content_unchanged =
         dirty_region.is_some_and(|region| !region.flags.contains(cache::DirtyFlags::CONTENT));
 
@@ -194,7 +201,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
         // at carried-state convergence. `Arc::make_mut` in the helper is
         // zero-copy here because the prior pass's consumer snapshot is gone and
         // the cache owns the sole strong reference.
-        if affected && !flat_staff.is_condensing() && prior_valid {
+        if scoped_partial && affected && !flat_staff.is_condensing() && prior_valid {
             let (dirty_start, dirty_end) = effective_range.expect("prior cache requires range");
             let prior = prior_owned.expect("valid prior checked");
             let (
@@ -254,7 +261,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
             use_written,
             measure_count,
             &initial_state,
-            scope_on,
+            scoped_partial,
         );
         if repeat_navigation {
             crate::layout::resolve::apply_repeat_signature_restatements(

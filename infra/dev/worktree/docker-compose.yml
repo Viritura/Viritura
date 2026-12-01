@@ -165,7 +165,15 @@ services:
   editor:
     <<: *node-service
     profiles: ["app", "editor", "ui", "full"]
-    command: ["pnpm", "--filter", "@viritura/editor", "dev", "--configLoader", "runner"]
+    command:
+      - pnpm
+      - --filter
+      - "@viritura/editor"
+      - ${VIRITURA_EDITOR_SCRIPT:-dev}
+      - --configLoader
+      - runner
+      - --port
+      - "5173"
     environment:
       <<: *node-environment
       VIRITURA_CONTAINER_HOST: editor.${VIRITURA_SLUG}.viritura.localhost
