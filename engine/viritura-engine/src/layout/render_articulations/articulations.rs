@@ -350,9 +350,14 @@ pub(super) fn render_close_to_note_articulations(
                 cur_pos = snap_glyph_to_space(cur_pos, glyph_top_off, glyph_bottom_off, false);
             }
         }
-        if is_staccatissimo_codepoint(codepoint) {
-            cur_pos =
-                keep_glyph_outside_staff(cur_pos, glyph_top_off, glyph_bottom_off, place_below);
+        if is_accent_articulation(g.name) || is_staccatissimo_codepoint(codepoint) {
+            cur_pos = keep_glyph_outside_staff(
+                cur_pos,
+                glyph_top_off,
+                glyph_bottom_off,
+                place_below,
+                config,
+            );
         }
 
         let artic_w = smufl::articulation_width(codepoint) * sp;
@@ -465,7 +470,13 @@ pub(super) fn render_staff_anchored_articulations(
                 cur_pos = snap_glyph_to_space(cur_pos, glyph_top_off, glyph_bottom_off, false);
             }
         }
-        cur_pos = keep_glyph_outside_staff(cur_pos, glyph_top_off, glyph_bottom_off, place_below);
+        cur_pos = keep_glyph_outside_staff(
+            cur_pos,
+            glyph_top_off,
+            glyph_bottom_off,
+            place_below,
+            config,
+        );
 
         let artic_x = notehead_center_x - artic_w * 0.5;
         let y = staff_y + cur_pos * sp * 0.5;
@@ -581,7 +592,8 @@ pub(super) fn render_bow_direction(
 ///
 /// **Pass 1** — Close-to-note articulations (staccato, tenuto, accent):
 ///   direction from stem side in multi-voice, opposite stem in single voice;
-///   snap to staff-line gaps; propertyDistanceStem ~0.5sp, propertyDistanceHead ~0.5sp.
+///   accents stay outside the staff, while small marks snap to staff-line gaps.
+///   propertyDistanceStem ~0.5sp, propertyDistanceHead ~0.5sp.
 ///
 /// **Pass 2** — Staff-anchored articulations (marcato, staccatissimo) stacked
 ///   outward from the staff edge with articulationMinDistance.

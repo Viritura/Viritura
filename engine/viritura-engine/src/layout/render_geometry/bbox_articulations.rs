@@ -174,9 +174,14 @@ pub(super) fn stack_articulations(
                 cur_pos = snap_glyph_to_space(cur_pos, glyph_top_off, glyph_bottom_off, false);
             }
         }
-        if is_staccatissimo_codepoint(cp) {
-            cur_pos =
-                keep_glyph_outside_staff(cur_pos, glyph_top_off, glyph_bottom_off, place_below);
+        if is_accent_articulation(name) || is_staccatissimo_codepoint(cp) {
+            cur_pos = keep_glyph_outside_staff(
+                cur_pos,
+                glyph_top_off,
+                glyph_bottom_off,
+                place_below,
+                config,
+            );
         }
 
         let artic_w = smufl::articulation_width(cp) * sp;

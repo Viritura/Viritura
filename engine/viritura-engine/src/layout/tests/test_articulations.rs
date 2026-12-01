@@ -1601,6 +1601,7 @@ fn test_staccatissimo_ink_never_enters_staff() {
     let sp = config.sp;
     let staff_top = config.margin_top * sp;
     let staff_bottom = staff_top + 4.0 * sp;
+    let line_clearance = (0.25 + config.staff_line_width * 0.5) * sp;
     let dl = layout_score(&parse_mnx(json).unwrap(), 0, &config);
     let glyphs: Vec<(u32, f64)> = dl
         .commands
@@ -1627,13 +1628,13 @@ fn test_staccatissimo_ink_never_enters_staff() {
             || codepoint == smufl::ARTIC_STACCATISSIMO_WEDGE_ABOVE;
         if is_above {
             assert!(
-                ink_bottom <= staff_top + 1.0e-6,
-                "above staccatissimo 0x{codepoint:04X} ink bottom {ink_bottom:.3} must stay above staff top {staff_top:.3}"
+                ink_bottom <= staff_top - line_clearance + 1.0e-6,
+                "above staccatissimo 0x{codepoint:04X} must clear the staff line: ink bottom {ink_bottom:.3}, staff top {staff_top:.3}"
             );
         } else {
             assert!(
-                ink_top >= staff_bottom - 1.0e-6,
-                "below staccatissimo 0x{codepoint:04X} ink top {ink_top:.3} must stay below staff bottom {staff_bottom:.3}"
+                ink_top >= staff_bottom + line_clearance - 1.0e-6,
+                "below staccatissimo 0x{codepoint:04X} must clear the staff line: ink top {ink_top:.3}, staff bottom {staff_bottom:.3}"
             );
         }
     }
@@ -1785,11 +1786,7 @@ fn test_articulations_tagged_with_element_ids() {
 }
 
 #[test]
-fn test_accent_does_not_straddle_staff_line() {
-    // C5 with a stem-down accent places the accent above the notehead, inside
-    // the staff. The accent wedge spans roughly a whole space, so snapping its
-    // lower edge to a space would still leave its body centred on a staff line.
-    // The glyph must be recentred so no staff line crosses its vertical extent.
+fn test_accents_are_placed_outside_staff() {
     let json = r#"{
         "mnx": {"version": 1},
         "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
@@ -1798,6 +1795,15 @@ fn test_accent_does_not_straddle_staff_line() {
             "sequences": [{"content": [
                 {"duration": {"base": "quarter"}, "stemDirection": "down",
                  "markings": {"accent": {}},
+                 "notes": [{"pitch": {"step": "C", "octave": 5}}]},
+                {"duration": {"base": "quarter"}, "stemDirection": "up",
+                 "markings": {"accent": {}},
+                 "notes": [{"pitch": {"step": "C", "octave": 5}}]},
+                {"duration": {"base": "quarter"}, "stemDirection": "down",
+                 "markings": {"accent": {}, "staccato": {}},
+                 "notes": [{"pitch": {"step": "C", "octave": 5}}]},
+                {"duration": {"base": "quarter"}, "stemDirection": "up",
+                 "markings": {"tenuto": {}, "accent": {}},
                  "notes": [{"pitch": {"step": "C", "octave": 5}}]}
             ]}]
         }]}]
@@ -1806,37 +1812,92 @@ fn test_accent_does_not_straddle_staff_line() {
     let config = LayoutConfig::default();
     let sp = config.sp;
     let staff_y = config.margin_top * sp;
+    let line_clearance = (0.25 + config.staff_line_width * 0.5) * sp;
     let dl = layout_score(&score, 0, &config);
 
-    let accent_y = dl
+    let accents: Vec<(u32, f64)> = dl
         .commands
         .iter()
-        .find_map(|cmd| match cmd {
+        .filter_map(|cmd| match cmd {
             RenderCommand::DrawGlyph { y, codepoint, .. }
-                if *codepoint == smufl::ARTIC_ACCENT_ABOVE =>
+                if matches!(
+                    *codepoint,
+                    smufl::ARTIC_ACCENT_ABOVE
+                        | smufl::ARTIC_ACCENT_BELOW
+                        | smufl::ARTIC_ACCENT_STACCATO_ABOVE
+                        | smufl::ARTIC_ACCENT_STACCATO_BELOW
+                        | smufl::ARTIC_TENUTO_ACCENT_ABOVE
+                        | smufl::ARTIC_TENUTO_ACCENT_BELOW
+                ) =>
             {
-                Some(*y)
+                Some((*codepoint, *y))
             }
             _ => None,
         })
-        .expect("Should render an accent-above glyph");
+        .collect();
 
-    // Glyph origin position in half-spaces (0 = top line, even = on a line).
-    let origin_pos = (accent_y - staff_y) / (sp * 0.5);
-    let (_, yoff, _, h) = smufl::glyph_bbox(smufl::ARTIC_ACCENT_ABOVE);
-    let body_top = origin_pos + yoff * 2.0;
-    let body_bottom = origin_pos + (yoff + h) * 2.0;
+    assert_eq!(accents.len(), 4, "each accent marking should render once");
+    for (codepoint, y) in accents {
+        let (_, bbox_y, _, bbox_h) = smufl::glyph_bbox(codepoint);
+        let ink_top = y + bbox_y * sp;
+        let ink_bottom = y + (bbox_y + bbox_h) * sp;
+        if matches!(
+            codepoint,
+            smufl::ARTIC_ACCENT_ABOVE
+                | smufl::ARTIC_ACCENT_STACCATO_ABOVE
+                | smufl::ARTIC_TENUTO_ACCENT_ABOVE
+        ) {
+            assert!(
+                ink_bottom <= staff_y - line_clearance + 1.0e-6,
+                "accent glyph 0x{codepoint:04X} must clear the top staff line: {ink_top}..{ink_bottom}"
+            );
+        } else {
+            let staff_bottom = staff_y + 4.0 * sp;
+            assert!(
+                ink_top >= staff_bottom + line_clearance - 1.0e-6,
+                "accent glyph 0x{codepoint:04X} must clear the bottom staff line: {ink_top}..{ink_bottom}"
+            );
+        }
+    }
+}
 
-    // No staff line (even integer half-space position) may fall strictly inside
-    // the accent's vertical extent.
-    let first = body_top.floor() as i32;
-    let last = body_bottom.ceil() as i32;
-    let straddles =
-        (first..=last).any(|p| p % 2 == 0 && (p as f64) > body_top && (p as f64) < body_bottom);
+#[test]
+fn test_soft_accent_keeps_its_own_placement_when_glyph_is_shared() {
+    let json = r#"{
+        "mnx": {"version": 1},
+        "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+        "parts": [{"measures": [{
+            "clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+            "sequences": [{"content": [
+                {"duration": {"base": "half"}, "stemDirection": "down",
+                 "markings": {"softAccent": {}},
+                 "notes": [{"pitch": {"step": "C", "octave": 5}}]},
+                {"duration": {"base": "half"}, "stemDirection": "down",
+                 "markings": {"tenuto": {}, "accent": {}},
+                 "notes": [{"pitch": {"step": "C", "octave": 5}}]}
+            ]}]
+        }]}]
+    }"#;
+    let config = LayoutConfig::default();
+    let staff_y = config.margin_top * config.sp;
+    let dl = layout_score(&parse_mnx(json).unwrap(), 0, &config);
+    let glyph_bbox = |name: &str| {
+        dl.element_shapes
+            .iter()
+            .find(|shape| shape.element_id.ends_with(name))
+            .and_then(|shape| shape.bbox(&dl.commands))
+            .expect("articulation glyph shape")
+    };
+    let soft = glyph_bbox("/art-softAccent");
+    let combo = glyph_bbox("/art-tenuto.accent");
     assert!(
-        !straddles,
-        "Accent body ({:.3}..{:.3} half-spaces) must not straddle a staff line",
-        body_top, body_bottom
+        soft.y + soft.height > staff_y,
+        "soft accent retains close-to-note placement"
+    );
+    assert!(
+        combo.y + combo.height
+            <= staff_y - (0.25 + config.staff_line_width * 0.5) * config.sp + 1.0e-6,
+        "tenuto-accent clears the staff despite sharing the soft-accent glyph"
     );
 }
 
@@ -1891,10 +1952,8 @@ fn test_staccato_ink_is_centered_in_staff_space() {
 
 #[test]
 fn test_accent_bbox_tracks_recentred_glyph() {
-    // Same scenario as `test_accent_does_not_straddle_staff_line`: the accent
-    // wedge is recentred off a staff line by `snap_glyph_to_space`. The
-    // selection bbox is computed on a separate path and must apply the *same*
-    // recentring, otherwise the hitbox floats away from the drawn glyph.
+    // The selection bbox is computed on a separate path and must apply the
+    // same outside-staff placement as the drawn glyph.
     let json = r#"{
         "mnx": {"version": 1},
         "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
