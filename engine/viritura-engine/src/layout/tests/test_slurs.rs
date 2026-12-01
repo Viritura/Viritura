@@ -5361,6 +5361,48 @@ fn test_slur_across_chunk_seam_stays_continuous_in_stitched_horizon() {
             .collect()
     };
 
+    let mut cached_events = events.clone();
+    cached_events.push(make("inside", 120.0, 0, vec![]));
+    cached_events.push(make("outside", 480.0, 1, vec![]));
+    let mut curve_cache = crate::layout::slurs::StitchedCurveCache::default();
+    let render_cached = |events: &[GlobalSlurEvent], cache: &mut _| {
+        let mut dl = DisplayList::new(600.0, 200.0);
+        crate::layout::slurs::render_cross_system_slurs_cached(
+            &mut dl,
+            events,
+            &bounds,
+            sp,
+            &config,
+            true,
+            Some(cache),
+        );
+        dl
+    };
+    let initial = render_cached(&cached_events, &mut curve_cache);
+    assert_eq!((curve_cache.reused, curve_cache.rebuilt), (0, 1));
+    cached_events[3].endpoint.articulation_extent = Some((55.0, 60.0));
+    let reused = render_cached(&cached_events, &mut curve_cache);
+    assert_eq!((curve_cache.reused, curve_cache.rebuilt), (1, 0));
+    assert_eq!(
+        serde_json::to_value(&initial.commands).unwrap(),
+        serde_json::to_value(&reused.commands).unwrap()
+    );
+    cached_events[2].endpoint.articulation_extent = Some((55.0, 60.0));
+    let rebuilt = render_cached(&cached_events, &mut curve_cache);
+    assert_eq!((curve_cache.reused, curve_cache.rebuilt), (0, 1));
+    let mut cold = DisplayList::new(600.0, 200.0);
+    render_cross_system_slurs(&mut cold, &cached_events, &bounds, sp, &config, true);
+    assert_eq!(
+        serde_json::to_value((
+            &rebuilt.commands,
+            &rebuilt.slur_geometries,
+            &rebuilt.element_shapes
+        ))
+        .unwrap(),
+        serde_json::to_value((&cold.commands, &cold.slur_geometries, &cold.element_shapes))
+            .unwrap()
+    );
+
     let stem_slur = Slur {
         target: "stem-tgt".to_string(),
         side: Some("up".to_string()),

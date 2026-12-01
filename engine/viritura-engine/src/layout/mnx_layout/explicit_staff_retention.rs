@@ -99,6 +99,7 @@ impl ExplicitStaffRetention {
                 published_x0: 0.0,
                 published_y0: 0.0,
                 published_dependent_shifts: HashMap::new(),
+                postpass_shapes: Default::default(),
                 segment: Arc::new(segment),
                 slur_data: None,
                 slur_data_x0: 0.0,

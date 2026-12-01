@@ -4,18 +4,20 @@ use super::broken_segments::{
     default_cp_indent_for_chord, default_shoulder_for_chord, emit_middle_segments,
     plan_broken_segments, project_continuation_y, shape_note_bound_segment,
 };
-use super::continuation_dependents::resolve_cross_system_slur_dependents;
 use super::global_endpoints::{GlobalSlurEvent, SystemSlurBounds};
-use super::obstacle_shapes::{collect_span_tie_obstacles, ShapeObstacleIndex};
+use super::obstacle_shapes::{append_span_tie_obstacles, ShapeObstacleIndex};
 use super::participation::*;
 use super::participation_roles::compute_slur_direction;
 use super::render::*;
 use super::scorer::{select_slur_candidate, SlurShapeInput};
+use super::stitched_curve_cache::StitchedCurveCache;
+use super::stitched_span::StitchedSpanIndex;
 use super::tie_chains::TieChainIndex;
 use super::tie_lanes::tie_endpoint_lane;
 use super::tuning;
 use crate::render::*;
-use std::collections::HashMap;
+use std::collections::{hash_map::DefaultHasher, HashMap};
+use std::hash::{Hash, Hasher};
 
 // ═══════════════════════════════════════════
 // Cross-system slur rendering
@@ -45,16 +47,23 @@ use std::collections::HashMap;
 /// a chunk seam is drawn as one continuous, obstacle-aware arc (NOT the two
 /// trailing half-curves used at real breaks). The bounded snapshot slice feeds
 /// the same encompass and candidate-scoring model as an ordinary slur.
-pub(crate) fn render_cross_system_slurs(
+pub(crate) fn emit_cross_system_slurs_cached(
     dl: &mut DisplayList,
     events: &[GlobalSlurEvent],
     bounds: &HashMap<(usize, usize, usize), SystemSlurBounds>,
     sp: f64,
     config: &LayoutConfig,
     stitched_horizon: bool,
-) -> HashMap<String, f64> {
+    mut curves: Option<&mut StitchedCurveCache>,
+) {
+    if let Some(cache) = curves.as_deref_mut() {
+        cache.begin();
+    }
     if events.iter().all(|event| event.slurs.is_empty()) {
-        return HashMap::new();
+        if let Some(cache) = curves {
+            cache.finish();
+        }
+        return;
     }
 
     let mut tie_chains = TieChainIndex::default();
@@ -141,8 +150,7 @@ pub(crate) fn render_cross_system_slurs(
     let mut note_map: HashMap<String, (f64, f64)> = HashMap::new();
     let mut note_map_built = false;
     let mut shape_index: Option<ShapeObstacleIndex> = None;
-    let dependent_shape_end = dl.element_shapes.len();
-    let slur_geometry_start = dl.slur_geometries.len();
+    let mut span_index = None;
 
     for src in events {
         for slur in &src.slurs {
@@ -231,6 +239,9 @@ pub(crate) fn render_cross_system_slurs(
             // Ties are already published and continuation segments are not
             // obstacle kinds, so one index serves every slur in this pass.
             let shape_index = shape_index.get_or_insert_with(|| ShapeObstacleIndex::build(dl));
+            let span_index = stitched_horizon.then(|| {
+                &*span_index.get_or_insert_with(|| StitchedSpanIndex::new(events, curves.is_some()))
+            });
             emit_cross_system_slur(
                 dl,
                 shape_index,
@@ -244,32 +255,26 @@ pub(crate) fn render_cross_system_slurs(
                 bounds,
                 sp,
                 config,
-                stitched_horizon,
+                span_index,
+                curves.as_deref_mut(),
             );
         }
     }
-    resolve_cross_system_slur_dependents(dl, dependent_shape_end, slur_geometry_start, sp)
+    if let Some(cache) = curves {
+        cache.finish();
+    }
 }
 
 fn stitched_span_obstacles(
-    events: &[GlobalSlurEvent],
+    events: &StitchedSpanIndex<'_>,
     source: &GlobalSlurEvent,
     target: &GlobalSlurEvent,
     sp: f64,
     config: &LayoutConfig,
 ) -> Vec<SlurObstacle> {
-    let x_lo = source.x.min(target.x);
-    let x_hi = source.x.max(target.x);
     let notehead_half_height = config.notehead_ry * sp;
     let mut obstacles = Vec::new();
-    for event in events {
-        if event.part_index != source.part_index
-            || event.staff_idx != source.staff_idx
-            || event.x <= x_lo
-            || event.x >= x_hi
-        {
-            continue;
-        }
+    for event in events.between(source, target) {
         let note_top = event.eff_staff_y + event.y_pos * sp * 0.5 - notehead_half_height;
         let note_bottom = event.eff_staff_y + event.y_pos_bottom * sp * 0.5 + notehead_half_height;
         let (mut top, mut bottom) = if event.stem_up {
@@ -383,7 +388,7 @@ fn publish_cross_system_segment(
 /// extremal-column Y with ~0.5 sp offset (-1.5 sp if stem matches slur
 /// direction).
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)] // one continuation-geometry pipeline
-pub(super) fn emit_cross_system_slur(
+fn emit_cross_system_slur(
     dl: &mut DisplayList,
     shape_index: &ShapeObstacleIndex,
     src: &GlobalSlurEvent,
@@ -396,7 +401,8 @@ pub(super) fn emit_cross_system_slur(
     bounds: &HashMap<(usize, usize, usize), SystemSlurBounds>,
     sp: f64,
     config: &LayoutConfig,
-    stitched_horizon: bool,
+    span_index: Option<&StitchedSpanIndex<'_>>,
+    mut curves: Option<&mut StitchedCurveCache>,
 ) {
     let pieces = plan_broken_segments(
         src.system_idx,
@@ -667,23 +673,55 @@ pub(super) fn emit_cross_system_slur(
     // chunk seam is a single arc from the source notehead to the target
     // notehead (NOT two trailing halves), shaped against the bounded global
     // event slice so retention seams use ordinary encompass semantics.
-    if stitched_horizon {
+    if let Some(span_index) = span_index {
         let mut stitched_y1 = src_y_e;
         let mut stitched_y2 = tgt_y_e;
-        let mut obstacles = stitched_span_obstacles(all_events, src, tgt, sp, config);
+        let staff_y = (src.eff_staff_y + tgt.eff_staff_y) * 0.5;
+        let ties = shape_index.span_ties(staff_y, src_x_e, tgt_x_e, sp);
+        let key = curves.as_ref().map(|_| {
+            let mut hash = DefaultHasher::new();
+            (
+                &eid,
+                &src.event_id,
+                &tgt.event_id,
+                src.system_idx,
+                src.staff_idx,
+            )
+                .hash(&mut hash);
+            [
+                src_x_e,
+                src_y_e,
+                tgt_x_e,
+                tgt_y_e,
+                staff_y,
+                curve_dir,
+                thickness,
+                endpoint_thickness,
+                sp,
+            ]
+            .map(f64::to_bits)
+            .hash(&mut hash);
+            (
+                line_style,
+                shape.is_some(),
+                span_index.fingerprint(src, tgt),
+            )
+                .hash(&mut hash);
+            ties.hash_geometry(&mut hash);
+            hash.finish()
+        });
+        if let Some((cache, key)) = curves.as_deref_mut().zip(key) {
+            if cache.append(key, dl) {
+                return;
+            }
+        }
+        let mut obstacles = stitched_span_obstacles(span_index, src, tgt, sp, config);
         // The global event slice carries noteheads and stems but no ties, so
         // sweep the published tie bands across this span and give the endpoints
         // the same lane the in-system pass would have applied. Without this a
         // seam-spanning slur has no idea it encloses a tie.
-        let (src_tips, tgt_tips) = collect_span_tie_obstacles(
-            dl,
-            shape_index,
-            &mut obstacles,
-            (src.eff_staff_y + tgt.eff_staff_y) * 0.5,
-            src_x_e,
-            tgt_x_e,
-            sp,
-        );
+        let (src_tips, tgt_tips) =
+            append_span_tie_obstacles(dl, &ties, &mut obstacles, src_x_e, tgt_x_e, sp);
         if shape.is_none() {
             stitched_y1 = tie_endpoint_lane(stitched_y1, src_tips, curve_dir, 0, sp);
             stitched_y2 = tie_endpoint_lane(stitched_y2, tgt_tips, curve_dir, 0, sp);
@@ -773,6 +811,9 @@ pub(super) fn emit_cross_system_slur(
             src.system_idx,
             src.staff_idx,
         );
+        if let Some((cache, key)) = curves.zip(key) {
+            cache.capture(key, dl);
+        }
         return;
     }
 

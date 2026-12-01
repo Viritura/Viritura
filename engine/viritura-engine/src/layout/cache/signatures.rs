@@ -107,7 +107,7 @@ fn hash_event_slur_shapes(ev: &Event, hasher: &mut DefaultHasher, buffer: &mut V
 }
 
 /// Per-staff carried state crossing a measure boundary in the resolve pass.
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub(crate) struct BoundaryState {
     pub active_time: TimeSignature,
     pub active_key: KeySignature,

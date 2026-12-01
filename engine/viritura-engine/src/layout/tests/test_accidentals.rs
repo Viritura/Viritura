@@ -1090,7 +1090,30 @@ fn test_repeat_courtesy_updates_before_an_edited_ending() {
     };
     assert_eq!(natural_count(&cold), 1);
     assert_eq!(natural_count(&cached), natural_count(&cold));
+    assert_eq!(
+        cache.last_resolved_span(),
+        2,
+        "visit only the edit and repeat target"
+    );
 
+    source["parts"][0]["measures"][2]["sequences"][0]["content"][0]["notes"][0]["pitch"]
+        .as_object_mut()
+        .unwrap()
+        .remove("alter");
+    let score = parse_mnx(&source.to_string()).unwrap();
+    cache.set_pending_dirty_region(Some(
+        crate::layout::cache::DirtyRegion::local_part_measures(2, 2, vec![true]),
+    ));
+    let cached = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    assert_eq!(cache.last_resolved_span(), 2);
+    assert_eq!(
+        natural_count(&cached),
+        0,
+        "undo removes the old courtesy glyph"
+    );
+
+    source["parts"][0]["measures"][2]["sequences"][0]["content"][0]["notes"][0]["pitch"]["alter"] =
+        serde_json::json!(1);
     source["global"]["measures"][2]
         .as_object_mut()
         .unwrap()
@@ -1142,7 +1165,7 @@ fn test_repeat_score_edit_reuses_unaffected_staves() {
     let score = parse_mnx(&source.to_string()).unwrap();
     let _ = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
 
-    // Edit the measure that follows the repeat in the second part only.
+    // Edit the start of the repeat in the second part only.
     source["parts"][1]["measures"][0]["sequences"][0]["content"][0]["notes"][0]["pitch"]
         .as_object_mut()
         .unwrap()
@@ -1155,8 +1178,8 @@ fn test_repeat_score_edit_reuses_unaffected_staves() {
     assert_eq!(cache.last_resolved_full_span(), 6);
     assert_eq!(
         cache.last_resolved_span(),
-        3,
-        "only the edited staff should be re-resolved in a score with repeats"
+        2,
+        "only the edit and its playback successor should be re-resolved"
     );
     assert!(cache.last_mmr_plan_reused());
     let cold = crate::layout::layout_with_mnx_scores(&score, &config, 0);

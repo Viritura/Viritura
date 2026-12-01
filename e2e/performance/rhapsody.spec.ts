@@ -96,71 +96,143 @@ async function resetEditMeasurements(page: Page): Promise<void> {
   }, MEASURE_NAMES);
 }
 
-async function readEditSample(page: Page, key: string): Promise<EditSample> {
-  await page.waitForFunction(() => performance.getEntriesByName("viritura:edit-to-paint", "measure").length > 0);
-  return page.evaluate(
-    ({ key, measureNames }) => {
-      const latest = (name: string): PerformanceEntry | null =>
-        performance.getEntriesByName(name, "measure").at(-1) ?? null;
-      const input = (
-        window as typeof window & {
-          __VIRITURA_PROOF_INPUT__?: { time: number; trusted: boolean };
-          __VIRITURA_LAYOUT_METRICS__?: LayoutMetrics;
-        }
-      ).__VIRITURA_PROOF_INPUT__;
-      const edit = latest("viritura:edit-to-paint");
-      if (!input || !edit)
-        throw new Error(
-          `Edit did not produce trusted input and authoritative-paint timing (input=${String(!!input)}, edit=${String(!!edit)}, href=${location.href}, title=${document.title})`,
-        );
-      const editEnd = edit.startTime + edit.duration;
-      const withinEdit = (name: string): PerformanceEntry | null =>
-        performance
-          .getEntriesByName(name, "measure")
-          .filter(
-            (entry) => entry.startTime >= edit.startTime - 0.01 && entry.startTime + entry.duration <= editEnd + 0.01,
-          )
-          .at(-1) ?? null;
-      const durations = Object.fromEntries(
-        measureNames.map((name) => [
-          name,
-          name === "viritura:optimistic-input-to-paint" || name === "viritura:command-processing"
-            ? (latest(name)?.duration ?? Number.NaN)
-            : (withinEdit(name)?.duration ?? Number.NaN),
-        ]),
-      );
-      return {
-        key,
-        trusted: input.trusted,
-        inputToPaintMs: edit.startTime + edit.duration - input.time,
-        editToPaintMs: durations["viritura:edit-to-paint"],
-        wasmLayoutMs: durations["viritura:wasm-layout"],
-        serializeMs: durations["viritura:serialize"],
-        canvasPaintMs: durations["viritura:canvas-paint"],
-        workerRpcMs: durations["viritura:worker-rpc"],
-        patchReconstructMs: durations["viritura:patch-reconstruct"],
-        baseScorePaintMs: durations["viritura:base-score-paint"],
-        stickyDeriveMs: durations["viritura:sticky-derive"],
-        stickyPaintMs: durations["viritura:sticky-paint"],
-        postScorePaintMs: durations["viritura:post-score-paint"],
-        engineOverlaysMs: durations["viritura:engine-overlays"],
-        stickyTotalMs: durations["viritura:sticky-total"],
-        commandProcessingMs: durations["viritura:command-processing"],
-        paintDispatchMs: durations["viritura:paint-dispatch"],
-        canvasSizeMs: durations["viritura:canvas-size"],
-        paintSetupMs: durations["viritura:paint-setup"],
-        paintCallbackDispatchMs: durations["viritura:paint-callback-dispatch"],
-        paintArgsMs: durations["viritura:paint-args"],
-        optimisticPaintMs: Number.isFinite(durations["viritura:optimistic-input-to-paint"])
-          ? durations["viritura:optimistic-input-to-paint"]
-          : null,
-        metrics:
-          (window as typeof window & { __VIRITURA_LAYOUT_METRICS__?: LayoutMetrics }).__VIRITURA_LAYOUT_METRICS__ ??
-          null,
+async function captureEditDiagnostics(page: Page, key: string): Promise<string> {
+  try {
+    const diagnostics = await page.evaluate((sampleKey) => {
+      const latest = (name: string, type: "mark" | "measure"): PerformanceEntry | null =>
+        performance.getEntriesByName(name, type).at(-1) ?? null;
+      const describe = (entry: PerformanceEntry | null) =>
+        entry
+          ? {
+              name: entry.name,
+              startTime: entry.startTime,
+              duration: entry.duration,
+              entryType: entry.entryType,
+            }
+          : null;
+      const pageWindow = window as typeof window & {
+        __VIRITURA_PROOF_INPUT__?: { time: number; trusted: boolean };
+        __VIRITURA_LAYOUT_METRICS__?: LayoutMetrics;
       };
-    },
-    { key, measureNames: MEASURE_NAMES },
+      return {
+        key: sampleKey,
+        href: location.href,
+        visibilityState: document.visibilityState,
+        trustedInput: pageWindow.__VIRITURA_PROOF_INPUT__ ?? null,
+        layout: {
+          start: describe(latest("viritura:wasm-layout-start", "mark")),
+          end: describe(latest("viritura:wasm-layout-end", "mark")),
+          measure: describe(latest("viritura:wasm-layout", "measure")),
+        },
+        baseScorePaint: {
+          start: describe(latest("viritura:base-score-paint-start", "mark")),
+          end: describe(latest("viritura:base-score-paint-end", "mark")),
+          measure: describe(latest("viritura:base-score-paint", "measure")),
+        },
+        paintEnd: describe(latest("viritura:paint-end", "mark")),
+        commandProcessing: describe(latest("viritura:command-processing", "measure")),
+        layoutMetrics: pageWindow.__VIRITURA_LAYOUT_METRICS__ ?? null,
+      };
+    }, key);
+    return JSON.stringify(diagnostics);
+  } catch (error) {
+    return JSON.stringify({
+      key,
+      diagnosticCaptureError: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+async function readEditSample(page: Page, key: string): Promise<EditSample> {
+  let result;
+  try {
+    result = await page.waitForFunction(
+      ({ key, measureNames }) => {
+        const latest = (name: string): PerformanceEntry | null =>
+          performance.getEntriesByName(name, "measure").at(-1) ?? null;
+        const input = (
+          window as typeof window & {
+            __VIRITURA_PROOF_INPUT__?: { time: number; trusted: boolean };
+          }
+        ).__VIRITURA_PROOF_INPUT__;
+        const layout = latest("viritura:wasm-layout");
+        const paint = latest("viritura:base-score-paint");
+        const paintEnd = performance.getEntriesByName("viritura:paint-end", "mark").at(-1)?.startTime;
+        // A selection or optimistic repaint can consume edit-start before the
+        // worker returns. Only sample a score paint that follows this edit's layout.
+        if (!input || !layout || !paint || paintEnd === undefined) return false;
+        if (layout.startTime < input.time || paint.startTime < layout.startTime + layout.duration - 0.01) return false;
+        const command = latest("viritura:command-processing");
+        const editStart =
+          command && command.startTime >= input.time - 0.01 ? command.startTime + command.duration : layout.startTime;
+        const editEnd = paintEnd;
+        const withinEdit = (name: string): PerformanceEntry | null =>
+          performance
+            .getEntriesByName(name, "measure")
+            .filter(
+              (entry) => entry.startTime >= editStart - 0.01 && entry.startTime + entry.duration <= editEnd + 0.01,
+            )
+            .at(-1) ?? null;
+        const durations = Object.fromEntries(
+          measureNames.map((name) => [
+            name,
+            name === "viritura:optimistic-input-to-paint" || name === "viritura:command-processing"
+              ? (latest(name)?.duration ?? Number.NaN)
+              : (withinEdit(name)?.duration ?? Number.NaN),
+          ]),
+        );
+        return {
+          key,
+          trusted: input.trusted,
+          inputToPaintMs: editEnd - input.time,
+          editToPaintMs: editEnd - editStart,
+          wasmLayoutMs: durations["viritura:wasm-layout"],
+          serializeMs: durations["viritura:serialize"],
+          canvasPaintMs: durations["viritura:canvas-paint"],
+          workerRpcMs: durations["viritura:worker-rpc"],
+          patchReconstructMs: durations["viritura:patch-reconstruct"],
+          baseScorePaintMs: durations["viritura:base-score-paint"],
+          stickyDeriveMs: durations["viritura:sticky-derive"],
+          stickyPaintMs: durations["viritura:sticky-paint"],
+          postScorePaintMs: durations["viritura:post-score-paint"],
+          engineOverlaysMs: durations["viritura:engine-overlays"],
+          stickyTotalMs: durations["viritura:sticky-total"],
+          commandProcessingMs: durations["viritura:command-processing"],
+          paintDispatchMs: durations["viritura:paint-dispatch"],
+          canvasSizeMs: durations["viritura:canvas-size"],
+          paintSetupMs: durations["viritura:paint-setup"],
+          paintCallbackDispatchMs: durations["viritura:paint-callback-dispatch"],
+          paintArgsMs: durations["viritura:paint-args"],
+          optimisticPaintMs: Number.isFinite(durations["viritura:optimistic-input-to-paint"])
+            ? durations["viritura:optimistic-input-to-paint"]
+            : null,
+        };
+      },
+      { key, measureNames: MEASURE_NAMES },
+      { timeout: 30_000 },
+    );
+  } catch (error) {
+    const diagnostics = await captureEditDiagnostics(page, key);
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}\nreadEditSample diagnostics: ${diagnostics}`,
+    );
+  }
+  const sample = await readAndDispose(result);
+  if (!sample) throw new Error(`Missing authoritative paint for ${key}`);
+  const metrics = await page.waitForFunction(
+    () => (window as typeof window & { __VIRITURA_LAYOUT_METRICS__?: LayoutMetrics }).__VIRITURA_LAYOUT_METRICS__,
+    undefined,
+    { timeout: 5_000 },
   );
+  return { ...sample, metrics: (await readAndDispose(metrics)) ?? null };
+}
+
+async function readAndDispose<T>(handle: import("@playwright/test").JSHandle<T>): Promise<T> {
+  try {
+    return await handle.jsonValue();
+  } finally {
+    await handle.dispose();
+  }
 }
 
 async function clearLayoutMetrics(page: Page): Promise<void> {
@@ -250,11 +322,8 @@ test.beforeEach(async ({ page }) => {
   await page.bringToFront();
   // The default sample is not Rhapsody; open it explicitly from the Start Center.
   await page.getByText("Rhapsody in Blue", { exact: true }).click();
-  await page.waitForFunction(
-    () => document.title.startsWith("Rhapsody in Blue") && !document.body.innerText.includes("Laying out score"),
-    undefined,
-    { timeout: 120_000 },
-  );
+  await expect(page).toHaveTitle(/^Rhapsody in Blue/, { timeout: 120_000 });
+  await expect(page.getByRole("application", { name: "Interactive music score" })).toBeVisible({ timeout: 120_000 });
   await page.evaluate(() => document.fonts.ready);
   await selectFirstEvent(page);
 });
@@ -372,9 +441,9 @@ test("Rhapsody trusted articulation edits remain local", async ({ page }, testIn
     samples.push(await performRadialEdit(page, "Shift+A", iteration % 2 === 0 ? "Staccato" : "Tenuto"));
   }
   expect(samples.every((sample) => sample.trusted)).toBe(true);
+  await attachResults(testInfo, "rhapsody-articulation", samples);
   expect(samples.every((sample) => sample.metrics?.patchFrame)).toBe(true);
   expect(samples.every((sample) => (sample.metrics?.resolvedCells ?? Infinity) <= 2)).toBe(true);
-  await attachResults(testInfo, "rhapsody-articulation", samples);
   expect(
     percentile(
       samples.map((sample) => sample.inputToPaintMs),

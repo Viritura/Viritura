@@ -317,30 +317,30 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
         }
 
         // ΓöÇΓöÇ Phase 3: render staff lines + per-staff contents + slur capture ΓöÇΓöÇ
-        // Precompute next-system courtesy clef per staff: look up the first
-        // visible measure of the next system in this staff's resolved measures.
-        let next_sys_mi: Option<usize> = if chunked {
-            // No courtesy clef at a stitched seam — the next chunk continues the
-            // same galley row.
-            None
-        } else {
-            systems
+        let collect_courtesy_clefs = || -> Vec<Option<&Clef>> {
+            // Stitched seams continue the same galley row without courtesy clefs.
+            if chunked {
+                return vec![None; flat_staves.len()];
+            }
+            let next_sys_mi = systems
                 .get(sys_idx + 1)
                 .and_then(|next_vis| next_vis.first())
-                .map(|&vi| visible_indices[vi])
-        };
-        let next_sys_clef_per_staff: Vec<Option<&Clef>> = (0..flat_staves.len())
-            .map(|staff_idx| {
-                next_sys_mi.and_then(|next_mi| {
-                    all_staff_resolved
-                        .get(staff_idx)
-                        .and_then(|rms| rms.get(next_mi))
-                        .and_then(|rm| rm.part.clefs.as_ref())
-                        .and_then(|clefs| clefs.iter().find(|c| c.position.is_none()))
-                        .map(|pc| &pc.clef)
+                .map(|&vi| visible_indices[vi]);
+            (0..flat_staves.len())
+                .map(|staff_idx| {
+                    next_sys_mi.and_then(|next_mi| {
+                        all_staff_resolved
+                            .get(staff_idx)
+                            .and_then(|rms| rms.get(next_mi))
+                            .and_then(|rm| rm.part.clefs.as_ref())
+                            .and_then(|clefs| clefs.iter().find(|c| c.position.is_none()))
+                            .map(|pc| &pc.clef)
+                    })
                 })
-            })
-            .collect();
+                .collect()
+        };
+        // Reusing the prior hash and segment needs no next-system clef lookup.
+        let courtesy_clefs = std::cell::OnceCell::new();
 
         // Phase 1 segmentation: render this system into its own segment, then
         // `dl.append(seg)`. `DisplayList::append` re-bases shape command
@@ -369,7 +369,7 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                     &precomp_content_hashes[sys_idx],
                     &score.global.measures,
                     &staff_y_offsets,
-                    &next_sys_clef_per_staff,
+                    courtesy_clefs.get_or_init(collect_courtesy_clefs),
                     margin_left,
                     sys_idx,
                     sys_idx == system_count - 1,
@@ -534,7 +534,7 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                 staves: flat_staves,
                 offsets: &staff_y_offsets,
                 number_rows: &number_staff_y,
-                next_clefs: &next_sys_clef_per_staff,
+                next_clefs: courtesy_clefs.get_or_init(collect_courtesy_clefs),
                 prior: prior_layers.map(Vec::as_slice),
                 margin_left,
                 current_x0,
@@ -755,21 +755,21 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
             }
         }
 
-        let measure_index = all_staff_layouts
-            .iter()
-            .flat_map(|staff| staff.first())
-            .map(|measure| measure.resolved.index)
-            .min()
-            .unwrap_or(0);
-        let active_groups =
-            super::instrument_labels::active_groups_at(group_ranges, score, measure_index);
-        let active_labels =
-            super::instrument_labels::active_staves_at(flat_staves, score, measure_index);
-        let name_policy = policy_for_system(instrument_name_display, sys_idx);
-        let label_x = margin_left - 2.8 * sp;
-
-        // Render group brackets and braces — suppressed at a stitched seam.
+        // Brackets, braces, and staff labels only appear at actual system starts.
         if !seam_continuation {
+            let measure_index = all_staff_layouts
+                .iter()
+                .flat_map(|staff| staff.first())
+                .map(|measure| measure.resolved.index)
+                .min()
+                .unwrap_or(0);
+            let active_groups =
+                super::instrument_labels::active_groups_at(group_ranges, score, measure_index);
+            let active_labels =
+                super::instrument_labels::active_staves_at(flat_staves, score, measure_index);
+            let name_policy = policy_for_system(instrument_name_display, sys_idx);
+            let label_x = margin_left - 2.8 * sp;
+
             render_group_brackets_and_braces(
                 &mut seg,
                 &active_labels,
@@ -783,10 +783,6 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                 sys_idx == 0,
                 name_policy,
             );
-        }
-
-        // Suppress labels at stitched seams, not at actual system starts.
-        if !seam_continuation {
             render_staff_labels(
                 &mut seg,
                 &active_labels,
@@ -836,6 +832,7 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                     published_y0: staff_y_offsets[0],
                     published_dependent_shifts: HashMap::new(),
                     segment: Arc::clone(&shared_segment),
+                    postpass_shapes: Default::default(),
                     // Phase M: carry the captured slur/tie data so the reuse
                     // path can splice it instead of re-collecting.
                     slur_data: fresh_slur_data,

@@ -11,6 +11,7 @@ use crate::render::DisplayList;
 
 pub(crate) use mmr_plan::CachedMmrPlan;
 
+mod horizon_chunks;
 mod mmr_plan;
 mod score_dependencies;
 mod staff_spanners;
@@ -228,6 +229,7 @@ pub struct LayoutCache {
     /// and measure_count) under which `resolved_staves` was built.
     /// Mismatch ⇒ drop.
     resolved_staves_salt: u64,
+    pub(crate) repeat_accidental_graph: Option<Arc<crate::layout::resolve::RepeatAccidentalGraph>>,
     /// Sum of `(converge_index - dirty_start)` across all staves on the most
     /// recent scoped resolve pass — the "resolved span." When `scoped_resolve`
     /// is on AND the cache was used, this records how few measures actually
@@ -271,6 +273,7 @@ pub struct LayoutCache {
     /// only to the patch-frame overlay, not this cache. Keyed by a complete
     /// hash of the global slur/tie snapshots, bounds, and seam mode.
     cached_overlay: Option<(u64, DisplayList)>,
+    pub(crate) stitched_curve_cache: crate::layout::slurs::StitchedCurveCache,
     last_paged_ottava_salt: Option<u64>,
     /// Exact config snapshot from the last layout pass. `LayoutConfig` has
     /// dozens of nested layout/render inputs; comparing the full value avoids
@@ -425,6 +428,7 @@ impl LayoutCache {
             range_scope: RangeScope::default(),
             resolved_staves: None,
             resolved_staves_salt: 0,
+            repeat_accidental_graph: None,
             last_resolved_span: 0,
             last_resolved_full_span: 0,
             last_width_span: 0,
@@ -433,6 +437,7 @@ impl LayoutCache {
             cached_system_extras: Vec::new(),
             cached_max_widths: Vec::new(),
             cached_overlay: None,
+            stitched_curve_cache: Default::default(),
             last_paged_ottava_salt: None,
             config_snapshot: None,
             time_signature_settings_prepared: false,
@@ -467,6 +472,7 @@ impl LayoutCache {
         self.pending_dirty_region = None;
         self.resolved_staves = None;
         self.resolved_staves_salt = 0;
+        self.repeat_accidental_graph = None;
         self.time_signature_settings_prepared = false;
         self.score_dependencies = Default::default();
     }
@@ -492,6 +498,7 @@ impl LayoutCache {
         self.cached_system_extras.clear();
         self.cached_max_widths.clear();
         self.cached_overlay = None;
+        self.stitched_curve_cache = Default::default();
         self.last_paged_ottava_salt = None;
         self.cached_staff_y_rel.clear();
         self.cached_system_gaps.clear();
@@ -1100,28 +1107,6 @@ impl LayoutCache {
 
     pub fn membership_reconvergence_reuses(&self) -> usize {
         self.membership_reconvergence_reuses
-    }
-
-    /// Reuse an established stitched-horizon partition when its non-width
-    /// identity matches. `candidate` is installed on cold/structural passes.
-    pub(crate) fn stabilize_horizon_chunks(
-        &mut self,
-        salt: u64,
-        candidate: Vec<Vec<usize>>,
-    ) -> Vec<Vec<usize>> {
-        if let Some((prior_salt, prior)) = &self.cached_horizon_chunks {
-            if *prior_salt == salt {
-                self.last_horizon_chunks_reused = true;
-                return prior.clone();
-            }
-        }
-        self.last_horizon_chunks_reused = false;
-        self.cached_horizon_chunks = Some((salt, candidate.clone()));
-        candidate
-    }
-
-    pub fn last_horizon_chunks_reused(&self) -> bool {
-        self.last_horizon_chunks_reused
     }
 
     pub(crate) fn take_horizon_staff_extents(&mut self) -> Vec<HorizonStaffExtent> {

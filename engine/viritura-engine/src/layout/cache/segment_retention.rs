@@ -1,3 +1,4 @@
+use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -15,12 +16,20 @@ pub(crate) struct RetainedSegment {
     pub published_y0: f64,
     pub published_dependent_shifts: HashMap<String, f64>,
     pub segment: Arc<DisplayList>,
+    pub postpass_shapes: OnceCell<super::slurs::PostpassShapeIndex>,
     pub slur_data: Option<RetainedSlurData>,
     /// Dependency snapshots can be refreshed at a different segment origin.
     pub slur_data_x0: f64,
     pub slur_data_y0: f64,
     /// Compact ranges into `segment` for each staff's content pass.
     pub staff_content_layers: Option<Vec<RetainedStaffContentLayer>>,
+}
+
+impl RetainedSegment {
+    pub(crate) fn postpass_shapes(&self) -> &super::slurs::PostpassShapeIndex {
+        self.postpass_shapes
+            .get_or_init(|| super::slurs::PostpassShapeIndex::new(&self.segment))
+    }
 }
 
 #[derive(Clone, Copy, Default)]

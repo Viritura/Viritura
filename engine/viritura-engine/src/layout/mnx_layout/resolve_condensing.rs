@@ -3,13 +3,17 @@
 use super::super::condensing::*;
 use super::super::*;
 use super::shared::*;
-use crate::layout::resolve::{barline_context_matches, measure_barline_context};
+use crate::layout::resolve::{
+    barline_context_matches, measure_barline_context, RepeatAccidentalGraph,
+};
 use crate::model::*;
 use crate::render::*;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+mod repeat_scope;
 mod staff_meter;
+use repeat_scope::{RepeatScopeResult, RepeatStaffEdit};
 use staff_meter::FlatStaffMeterState;
 pub(super) use staff_meter::{flat_staff_meter_states, has_incompatible_staff_meters};
 
@@ -52,6 +56,18 @@ pub(super) fn merge_duration_histogram(into: &mut DurationHistogram, from: &Dura
     }
 }
 
+fn update_duration_histogram(
+    total: &mut DurationHistogram,
+    old: &ResolvedMeasure,
+    new: &ResolvedMeasure,
+) {
+    let old_duration = collect_duration_histogram(std::slice::from_ref(old));
+    let new_duration = collect_duration_histogram(std::slice::from_ref(new));
+    for ((total, old), new) in total.iter_mut().zip(old_duration).zip(new_duration) {
+        *total = total.saturating_sub(old) + new;
+    }
+}
+
 #[allow(clippy::too_many_lines)] // single resolve pass; natural extent exceeds the 200-line threshold
 pub(super) fn resolve_staves_with_condensing_labels(
     score: &Score,
@@ -79,17 +95,11 @@ pub(super) fn resolve_staves_with_condensing_labels(
     // condensing staves still run a full per-staff resolve because their label
     // sequence depends on prior merge modes; unaffected condensing staves are
     // safe to reuse wholesale.
-    //
-    // Repeat navigation makes courtesy accidentals and signature restatements
-    // follow performed order, so an affected staff cannot restart mid-staff
-    // (`scoped_partial`). Each staff's repeat pass reads only its own measures
-    // and the global measures, so unaffected staves still reuse wholesale.
     let repeat_navigation = crate::layout::resolve::has_repeat_navigation(&score.global.measures);
     let scope_on = cache
         .as_deref()
         .map(|c| c.range_scope().scoped_resolve)
         .unwrap_or(false);
-    let scoped_partial = scope_on && !repeat_navigation;
     let effective_range = cache::LayoutCache::effective_dirty_range(
         dirty_region.map(cache::DirtyRegion::measure_range),
         measure_count,
@@ -103,8 +113,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
             resolve_staves_salt(flat_staves, use_written, measure_count),
         ),
     );
-    // Repeat-mode entries carry no boundary states, so they must never be
-    // handed to the partial path after repeats are removed.
+    // The carried accidental state has different semantics in repeat mode.
     let salt = if repeat_navigation {
         salt ^ 0x9e37_79b9_7f4a_7c15
     } else {
@@ -121,6 +130,24 @@ pub(super) fn resolve_staves_with_condensing_labels(
         } else {
             None
         };
+
+    let prior_cache = prior_cache.filter(|staves| {
+        !repeat_navigation
+            || effective_range.is_none_or(|(start, end)| {
+                staves.first().is_none_or(|staff| {
+                    (start..=end).all(|index| {
+                        staff
+                            .resolved
+                            .get(index)
+                            .is_some_and(|measure| measure.global == score.global.measures[index])
+                    })
+                })
+            })
+    });
+    let mut repeat_graph = cache
+        .as_deref_mut()
+        .and_then(|c| c.repeat_accidental_graph.take())
+        .filter(|_| repeat_navigation && prior_cache.is_some());
 
     // Phase O: convert `prior_cache` (Option<Vec<CachedResolvedStaff>>) into
     // a Vec<Option<...>> so we can `.take()` per-staff entries and pass them
@@ -147,7 +174,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
 
         // Decide scoped vs full for THIS staff. Scoped requires no condensing
         // for this staff AND a matching prior entry AND a surviving range.
-        let prior_owned: Option<cache::CachedResolvedStaff> = prior_cache_drain
+        let mut prior_owned: Option<cache::CachedResolvedStaff> = prior_cache_drain
             .get_mut(staff_idx)
             .and_then(|slot| slot.take());
         let prior_valid = prior_owned.is_some()
@@ -201,7 +228,43 @@ pub(super) fn resolve_staves_with_condensing_labels(
         // at carried-state convergence. `Arc::make_mut` in the helper is
         // zero-copy here because the prior pass's consumer snapshot is gone and
         // the cache owns the sole strong reference.
-        if scoped_partial && affected && !flat_staff.is_condensing() && prior_valid {
+        if repeat_navigation && affected && !flat_staff.is_condensing() && prior_valid {
+            if let (Some((start, end)), Some(prior), Some(graph)) = (
+                effective_range,
+                prior_owned.as_mut(),
+                repeat_graph.as_deref(),
+            ) {
+                let edit = RepeatStaffEdit {
+                    score,
+                    staff: flat_staff,
+                    use_written,
+                    dirty: start..=end,
+                    graph,
+                };
+                if let Some(RepeatScopeResult {
+                    visited,
+                    changed_outside_dirty,
+                }) = edit.resolve(prior)
+                {
+                    resolved_span += visited;
+                    if let Some((start, end)) = changed_outside_dirty {
+                        resolved_start =
+                            Some(resolved_start.map_or(start, |prior: usize| prior.min(start)));
+                        resolved_end =
+                            Some(resolved_end.map_or(end, |prior: usize| prior.max(end)));
+                    }
+                    all_staff_resolved.push(Arc::clone(&prior.resolved));
+                    all_staff_ottavas.push(Arc::clone(&prior.ottavas));
+                    merge_duration_histogram(&mut duration_histogram, &prior.duration_histogram);
+                    staff_aux_reuses += 1;
+                    fresh_cache
+                        .push(prior_owned.expect("scoped repeat resolve requires retained staff"));
+                    continue;
+                }
+            }
+        }
+
+        if !repeat_navigation && affected && !flat_staff.is_condensing() && prior_valid {
             let (dirty_start, dirty_end) = effective_range.expect("prior cache requires range");
             let prior = prior_owned.expect("valid prior checked");
             let (
@@ -253,6 +316,12 @@ pub(super) fn resolve_staves_with_condensing_labels(
         // Condensing labels depend on the complete merge-mode history, so the
         // conservative per-staff full pass is required until that history is
         // retained as a separate dependency node.
+        if repeat_navigation && repeat_graph.is_none() {
+            repeat_graph = Some(Arc::new(RepeatAccidentalGraph::new(
+                &score.global.measures,
+                measure_count,
+            )));
+        }
         let (mut resolved, boundary_states, boundary_fps, condensing_modes) = resolve_staff_full(
             score,
             flat_staff,
@@ -261,18 +330,9 @@ pub(super) fn resolve_staves_with_condensing_labels(
             use_written,
             measure_count,
             &initial_state,
-            scoped_partial,
+            scope_on && !flat_staff.is_condensing(),
+            repeat_graph.as_deref(),
         );
-        if repeat_navigation {
-            crate::layout::resolve::apply_repeat_signature_restatements(
-                &mut resolved,
-                &score.global.measures,
-            );
-            crate::layout::resolve::apply_repeat_courtesy_accidentals(
-                &mut resolved,
-                &score.global.measures,
-            );
-        }
         resolved_span += measure_count;
 
         // Phase 2: condensing labels. Skip entirely for non-condensing staves
@@ -338,6 +398,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
     if scope_on {
         if let Some(c) = cache {
             c.set_resolved_staves(salt, fresh_cache);
+            c.repeat_accidental_graph = repeat_graph;
             c.set_last_resolved_span(resolved_span, full_span);
             c.set_staff_aux_reuses(staff_aux_reuses);
         }
@@ -393,6 +454,7 @@ pub(super) fn resolve_staff_full(
     measure_count: usize,
     initial: &cache::BoundaryState,
     track_state: bool,
+    repeat_graph: Option<&RepeatAccidentalGraph>,
 ) -> (
     Vec<ResolvedMeasure>,
     Vec<cache::BoundaryState>,
@@ -400,16 +462,17 @@ pub(super) fn resolve_staff_full(
     Vec<Option<MergeMode>>,
 ) {
     let meter_states = flat_staff_meter_states(flat_staff, score, measure_count);
-    let repeat_navigation = crate::layout::resolve::has_repeat_navigation(&score.global.measures);
+    let repeat_navigation = repeat_graph.is_some();
     let mut state = initial.clone();
     let mut resolved = Vec::with_capacity(measure_count);
     let mut condensing_modes: Vec<Option<MergeMode>> = Vec::with_capacity(measure_count);
+    let mut repeat_accidental_states = Vec::new();
     let mut boundary_states: Vec<cache::BoundaryState> = if track_state {
         Vec::with_capacity(measure_count)
     } else {
         Vec::new()
     };
-    let mut boundary_fps: Vec<u64> = if track_state {
+    let mut boundary_fps: Vec<u64> = if track_state && !repeat_navigation {
         Vec::with_capacity(measure_count)
     } else {
         Vec::new()
@@ -426,8 +489,18 @@ pub(super) fn resolve_staff_full(
         );
         resolved.push(rm);
         condensing_modes.push(mode);
+        if repeat_navigation {
+            let accidentals = if track_state {
+                state.accidental_state.clone()
+            } else {
+                std::mem::take(&mut state.accidental_state)
+            };
+            repeat_accidental_states.push(accidentals);
+        }
         if track_state {
             boundary_states.push(state.clone());
+        }
+        if track_state && !repeat_navigation {
             boundary_fps.push(cache::boundary_state_fingerprint(
                 &state,
                 transposition,
@@ -436,6 +509,17 @@ pub(super) fn resolve_staff_full(
         }
     }
     crate::layout::resolve::attach_spanning_beams(&mut resolved);
+    if let Some(graph) = repeat_graph {
+        crate::layout::resolve::apply_repeat_signature_restatements(
+            &mut resolved,
+            &score.global.measures,
+        );
+        crate::layout::resolve::apply_repeat_courtesy_accidentals(
+            &mut resolved,
+            graph,
+            &repeat_accidental_states,
+        );
+    }
     (resolved, boundary_states, boundary_fps, condensing_modes)
 }
 
@@ -513,15 +597,7 @@ pub(super) fn resolve_staff_scoped(
             &meter_states[mi],
             false,
         );
-        let old_duration = collect_duration_histogram(std::slice::from_ref(&resolved_mut[mi]));
-        let new_duration = collect_duration_histogram(std::slice::from_ref(&rm));
-        for ((total, old), new) in duration_histogram
-            .iter_mut()
-            .zip(old_duration)
-            .zip(new_duration)
-        {
-            *total = total.saturating_sub(old) + new;
-        }
+        update_duration_histogram(&mut duration_histogram, &resolved_mut[mi], &rm);
         ottavas_unchanged &= resolved_mut[mi].part.ottavas == rm.part.ottavas;
         // Phase O: in-place overwrite of the cached entries for the re-run
         // range, instead of building parallel Vecs and clone-extending.

@@ -34,16 +34,58 @@ pub(crate) fn render_cross_system_curves(
     config: &LayoutConfig,
     stitched_horizon: bool,
 ) -> HashMap<String, f64> {
+    render_cross_system_curves_cached(
+        dl,
+        tie_notes,
+        slur_events,
+        bounds,
+        sp,
+        config,
+        stitched_horizon,
+        None,
+        super::slurs::resolve_cross_system_slur_dependents,
+    )
+}
+
+#[allow(clippy::too_many_arguments)] // shared connector inputs plus their caller-specific dependent solve
+pub(super) fn render_cross_system_curves_cached(
+    dl: &mut DisplayList,
+    tie_notes: &[GlobalTieNote],
+    slur_events: &[GlobalSlurEvent],
+    bounds: &HashMap<(usize, usize, usize), SystemSlurBounds>,
+    sp: f64,
+    config: &LayoutConfig,
+    stitched_horizon: bool,
+    cache: Option<&mut super::slurs::StitchedCurveCache>,
+    resolve_dependents: impl FnOnce(&mut DisplayList, usize, usize, f64) -> HashMap<String, f64>,
+) -> HashMap<String, f64> {
+    let timing = crate::timing::is_enabled();
+    let start = timing.then(crate::timing::now_ms);
     super::ties::render_cross_system_ties(dl, tie_notes, bounds, sp, config, stitched_horizon);
-    let shifts = super::slurs::render_cross_system_slurs(
+    if let Some(start) = start {
+        crate::timing::record_split("curves.ties", start);
+    }
+    let start = timing.then(crate::timing::now_ms);
+    let dependent_shape_end = dl.element_shapes.len();
+    let slur_geometry_start = dl.slur_geometries.len();
+    super::slurs::emit_cross_system_slurs_cached(
         dl,
         slur_events,
         bounds,
         sp,
         config,
         stitched_horizon,
+        cache,
     );
+    let shifts = resolve_dependents(dl, dependent_shape_end, slur_geometry_start, sp);
+    if let Some(start) = start {
+        crate::timing::record_split("curves.slurs_including_dependents", start);
+    }
+    let start = timing.then(crate::timing::now_ms);
     super::render_cross_system_glissandos(dl, slur_events, bounds, sp, config, stitched_horizon);
+    if let Some(start) = start {
+        crate::timing::record_split("curves.glissandos", start);
+    }
     shifts
 }
 

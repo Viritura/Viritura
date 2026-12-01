@@ -52,12 +52,39 @@ pub(super) fn forced_page_starts(
 
 /// Width each visible measure's tempo marking needs to the right of its
 /// left edge; zero for measures without one.
+pub(super) fn authored_break_positions<'a>(
+    score: &'a Score,
+    config: &LayoutConfig,
+    breaks: &[LayoutBreak],
+    mmr: &MmrPlan,
+) -> (Vec<usize>, HashMap<&'a str, usize>) {
+    if config.page_width.is_none() || breaks.is_empty() {
+        return (Vec::new(), HashMap::new());
+    }
+    let measure_indices: HashMap<_, _> = score
+        .global
+        .measures
+        .iter()
+        .enumerate()
+        .filter_map(|(index, measure)| measure.id.as_deref().map(|id| (id, index)))
+        .collect();
+    let forced = breaks
+        .iter()
+        .filter_map(|entry| measure_indices.get(entry.measure.as_str()))
+        .filter_map(|index| mmr.visible_indices.binary_search(index).ok())
+        .collect();
+    (forced, measure_indices)
+}
+
 pub(super) fn tempo_fit_demands(
     resolved: &[super::resolve_condensing::ResolvedStaffSnapshot],
     budget: &MeasureWidthBudget,
     mmr: &MmrPlan,
     config: &LayoutConfig,
 ) -> Vec<f64> {
+    if config.page_width.is_none() {
+        return Vec::new();
+    }
     let Some(staff) = resolved.first() else {
         return Vec::new();
     };
@@ -276,19 +303,22 @@ pub(super) fn plan_system_breaks(
         // suppressed downstream, so the rendered result is byte-identical to the
         // single-system galley below — chunking exists only so per-system
         // retention and viewport culling re-engage on heavy scores.
-        let candidate = stable_horizon_chunks(
-            mmr.visible_indices.len(),
-            chunk_w,
-            sp,
-            &budget.natural_widths,
-        );
-        let mut hasher = DefaultHasher::new();
-        chunk_w.to_bits().hash(&mut hasher);
-        mmr.visible_indices.hash(&mut hasher);
-        let salt = hasher.finish();
-        cache.map_or(candidate.clone(), |layout_cache| {
-            layout_cache.stabilize_horizon_chunks(salt, candidate)
-        })
+        let build = || {
+            stable_horizon_chunks(
+                mmr.visible_indices.len(),
+                chunk_w,
+                sp,
+                &budget.natural_widths,
+            )
+        };
+        if let Some(layout_cache) = cache {
+            let mut hasher = DefaultHasher::new();
+            chunk_w.to_bits().hash(&mut hasher);
+            mmr.visible_indices.hash(&mut hasher);
+            layout_cache.stabilize_horizon_chunks(hasher.finish(), build)
+        } else {
+            build()
+        }
     } else {
         vec![(0..mmr.visible_indices.len()).collect()]
     };

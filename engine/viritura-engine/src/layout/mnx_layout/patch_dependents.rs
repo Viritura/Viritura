@@ -1,77 +1,164 @@
 use super::super::cache::{RetainedSegment, SystemPlacement};
 use super::super::slurs::{
-    append_cross_system_dependencies, apply_cross_system_dependent_shifts, GlobalSlurEvent,
+    append_cross_system_dependencies, apply_cross_system_dependent_shifts,
+    resolve_cross_system_slur_dependents, translate_dependents, DependentScope,
+    DependentShiftSolver, GlobalSlurEvent, PostpassShapes,
 };
 use crate::model::Score;
 use crate::render::DisplayList;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-pub(super) fn append_postpass_context(
+fn append_postpass_context(
     display_list: &mut DisplayList,
     score: &Score,
     events: &[GlobalSlurEvent],
-    cached_overlay: Option<&DisplayList>,
     placements: &[SystemPlacement],
     order: &[u64],
     retained: &HashMap<u64, RetainedSegment>,
+    stitched: bool,
 ) {
-    let slurs = cached_overlay.map_or_else(
-        || events.iter().any(|event| !event.slurs.is_empty()),
-        |overlay| !overlay.slur_geometries.is_empty(),
-    );
-    let pedals = cached_overlay.is_none()
-        && score.parts.iter().any(|part| {
-            part.measures.iter().any(|measure| {
-                measure
-                    .pedals
-                    .as_ref()
-                    .is_some_and(|pedals| !pedals.is_empty())
-            })
-        });
+    let slurs = events.iter().any(|event| !event.slurs.is_empty());
+    let pedals = score.parts.iter().any(|part| {
+        part.measures.iter().any(|measure| {
+            measure
+                .pedals
+                .as_ref()
+                .is_some_and(|pedals| !pedals.is_empty())
+        })
+    });
     if !slurs && !pedals {
         return;
     }
+    let shapes = slurs.then_some(if stitched {
+        PostpassShapes::Stitched
+    } else {
+        PostpassShapes::Paged
+    });
+    let start = crate::timing::is_enabled().then(crate::timing::now_ms);
     assert_eq!(placements.len(), order.len(), "patch system order mismatch");
     for (placement, hash) in placements.iter().zip(order) {
         let system = retained.get(hash).expect("patch system is retained");
-        let (segment, dx, dy) = match placement {
-            SystemPlacement::Fresh { segment } => (segment.as_ref(), 0.0, 0.0),
-            SystemPlacement::Reuse { .. } => (
-                system.segment.as_ref(),
-                system.current_x0 - system.rendered_x0,
-                system.current_y0 - system.rendered_y0,
-            ),
-        };
-        append_cross_system_dependencies(display_list, segment, dx, dy, slurs, pedals);
+        let (segment, dx, dy) = postpass_segment(placement, system);
+        append_cross_system_dependencies(
+            display_list,
+            segment,
+            system.postpass_shapes(),
+            dx,
+            dy,
+            shapes,
+            pedals,
+        );
+    }
+    if let Some(start) = start {
+        crate::timing::record_split("curves.context_assembly", start);
     }
 }
 
-fn segment_shifts(segment: &DisplayList, shifts: &HashMap<String, f64>) -> HashMap<String, f64> {
-    let mut result = HashMap::new();
+fn postpass_segment<'a>(
+    placement: &'a SystemPlacement,
+    system: &'a RetainedSegment,
+) -> (&'a DisplayList, f64, f64) {
+    match placement {
+        SystemPlacement::Fresh { segment } => (segment.as_ref(), 0.0, 0.0),
+        SystemPlacement::Reuse { .. } => (
+            system.segment.as_ref(),
+            system.current_x0 - system.rendered_x0,
+            system.current_y0 - system.rendered_y0,
+        ),
+    }
+}
+
+pub(super) struct PatchDependentSources<'a> {
+    pub scoped: bool,
+    pub prefix_shape_end: usize,
+    pub placements: &'a [SystemPlacement],
+    pub order: &'a [u64],
+    pub retained: &'a HashMap<u64, RetainedSegment>,
+    pub stitched: bool,
+}
+
+impl PatchDependentSources<'_> {
+    pub(super) fn append_obstacles(
+        &self,
+        display_list: &mut DisplayList,
+        score: &Score,
+        events: &[GlobalSlurEvent],
+    ) {
+        if self.scoped {
+            append_postpass_context(
+                display_list,
+                score,
+                events,
+                self.placements,
+                self.order,
+                self.retained,
+                self.stitched,
+            );
+        }
+    }
+
+    pub(super) fn resolve(
+        &self,
+        display_list: &mut DisplayList,
+        scratch_shape_end: usize,
+        slur_geometry_start: usize,
+        sp: f64,
+    ) -> HashMap<String, f64> {
+        if !self.scoped {
+            return resolve_cross_system_slur_dependents(
+                display_list,
+                scratch_shape_end,
+                slur_geometry_start,
+                sp,
+            );
+        }
+        let geometries = &display_list.slur_geometries[slur_geometry_start..];
+        if geometries.is_empty() {
+            return HashMap::new();
+        }
+        let start = crate::timing::is_enabled().then(crate::timing::now_ms);
+        let scope = DependentScope::new(geometries, sp, self.stitched);
+        let mut solver = DependentShiftSolver::new(geometries, sp);
+        solver.visit_prefix(display_list, self.prefix_shape_end);
+        assert_eq!(
+            self.placements.len(),
+            self.order.len(),
+            "patch system order mismatch"
+        );
+        for (placement, hash) in self.placements.iter().zip(self.order) {
+            let system = self.retained.get(hash).expect("patch system is retained");
+            let (segment, dx, dy) = postpass_segment(placement, system);
+            solver.visit_segment(segment, system.postpass_shapes(), dx, dy, &scope);
+        }
+        let shifts = solver.finish();
+        if let Some(start) = start {
+            crate::timing::record_split("curves.dependents.solve", start);
+        }
+        let start = start.map(|_| crate::timing::now_ms());
+        translate_dependents(display_list, scratch_shape_end, &shifts);
+        if let Some(start) = start {
+            crate::timing::record_split("curves.dependents.apply", start);
+        }
+        shifts
+    }
+}
+
+fn shifts_by_owner(
+    order: &[u64],
+    retained: &HashMap<u64, RetainedSegment>,
+    shifts: &HashMap<String, f64>,
+) -> HashMap<u64, HashMap<String, f64>> {
+    let mut result = HashMap::<_, HashMap<_, _>>::new();
     if shifts.is_empty() {
         return result;
     }
-    let ids = segment
-        .element_ids
-        .iter()
-        .flatten()
-        .map(String::as_str)
-        .chain(
-            segment
-                .element_bboxes
-                .iter()
-                .map(|bbox| bbox.element_id.as_str()),
-        )
-        .chain(
-            segment
-                .element_shapes
-                .iter()
-                .map(|shape| shape.element_id.as_str()),
-        );
-    for id in ids {
-        if let Some(&dy) = shifts.get(id) {
-            result.insert(id.to_string(), dy);
+    for &hash in order {
+        let system = retained.get(&hash).expect("patch system is retained");
+        for id in system.postpass_shapes().dependent_ids() {
+            if let Some(&dy) = shifts.get(id) {
+                result.entry(hash).or_default().insert(id.to_owned(), dy);
+            }
         }
     }
     result
@@ -84,13 +171,15 @@ pub(super) fn publish_dependent_shifts(
     retained: &mut HashMap<u64, RetainedSegment>,
     shifts: &HashMap<String, f64>,
 ) {
+    let start = crate::timing::is_enabled().then(crate::timing::now_ms);
     if let Some(prefix) = prefix {
         apply_cross_system_dependent_shifts(prefix, shifts);
     }
+    let mut by_owner = shifts_by_owner(order, retained, shifts);
     assert_eq!(placements.len(), order.len(), "patch system order mismatch");
     for (placement, hash) in placements.iter_mut().zip(order) {
         let system = retained.get_mut(hash).expect("patch system is retained");
-        let current_shifts = segment_shifts(&system.segment, shifts);
+        let current_shifts = by_owner.remove(hash).unwrap_or_default();
         match placement {
             SystemPlacement::Fresh { segment } => {
                 if !current_shifts.is_empty() {
@@ -115,5 +204,8 @@ pub(super) fn publish_dependent_shifts(
         system.published_x0 = system.current_x0;
         system.published_y0 = system.current_y0;
         system.published_dependent_shifts = current_shifts;
+    }
+    if let Some(start) = start {
+        crate::timing::record_split("curves.dependents.publish", start);
     }
 }

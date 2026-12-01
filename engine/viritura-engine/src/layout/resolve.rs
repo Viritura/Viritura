@@ -8,7 +8,9 @@ pub(crate) use global_fermatas::project_on_staff as project_global_fermatas_on_s
 mod repeat_accidentals;
 mod repeat_signatures;
 mod spanning_beams;
-pub(crate) use repeat_accidentals::{apply_repeat_courtesy_accidentals, has_repeat_navigation};
+pub(crate) use repeat_accidentals::{
+    apply_repeat_courtesy_accidentals, has_repeat_navigation, RepeatAccidentalGraph,
+};
 pub(crate) use repeat_signatures::{
     apply_repeat_signature_restatements, mark_next_key_restatement_boundaries,
 };
@@ -302,6 +304,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
     let mut previous_accidental_state = AccidentalState::new();
     let empty_accidental_state = AccidentalState::new();
     let repeat_navigation = has_repeat_navigation(globals);
+    let mut repeat_accidental_states = Vec::new();
     for i in 0..count {
         let (transposition, key_fifths_flip_at) =
             ActiveInstrument::at(part, i, (0, 1)).display_transposition(use_written);
@@ -449,12 +452,17 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             staff_has_lyrics: part_has_lyrics,
             effective_staff_meter: staff_meter_table.get(i).and_then(|s| s.get(&1)).cloned(),
         });
-        previous_accidental_state = current_accidental_state;
+        if repeat_navigation {
+            repeat_accidental_states.push(current_accidental_state);
+        } else {
+            previous_accidental_state = current_accidental_state;
+        }
         prev_display_key = display_key;
     }
     if repeat_navigation {
         apply_repeat_signature_restatements(&mut result, globals);
-        apply_repeat_courtesy_accidentals(&mut result, globals);
+        let predecessors = RepeatAccidentalGraph::new(globals, result.len());
+        apply_repeat_courtesy_accidentals(&mut result, &predecessors, &repeat_accidental_states);
     }
     attach_spanning_beams(&mut result);
     result

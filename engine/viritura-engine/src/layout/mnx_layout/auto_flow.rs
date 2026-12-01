@@ -214,25 +214,8 @@ pub(super) fn layout_auto_flow_mnx_score(
     // Phase E: label-aware baseline casting. Auto-paginated single parts then
     // evaluate alternate real boundaries over the retained natural-width
     // horizon while keeping this baseline system count fixed.
-    let visible_position_by_measure: HashMap<usize, usize> = mmr
-        .visible_indices
-        .iter()
-        .enumerate()
-        .map(|(visible_position, &measure_index)| (measure_index, visible_position))
-        .collect();
-    let measure_index_by_id: HashMap<&str, usize> = score
-        .global
-        .measures
-        .iter()
-        .enumerate()
-        .filter_map(|(index, measure)| measure.id.as_deref().map(|id| (id, index)))
-        .collect();
-    let forced_system_starts: Vec<usize> = layout_breaks
-        .iter()
-        .filter_map(|entry| measure_index_by_id.get(entry.measure.as_str()))
-        .filter_map(|measure_index| visible_position_by_measure.get(measure_index))
-        .copied()
-        .collect();
+    let (forced_system_starts, measure_index_by_id) =
+        super::break_planning::authored_break_positions(score, config, layout_breaks, &mmr);
     let mut plan = plan_system_breaks(
         score,
         config,
@@ -866,28 +849,36 @@ pub(super) fn layout_auto_flow_mnx_score(
         .as_deref()
         .and_then(|c| overlay_signature.and_then(|sig| c.get_cached_overlay(sig).cloned()));
 
-    if patch_skip_append_safe && patch_valid {
-        super::patch_dependents::append_postpass_context(
-            &mut dl,
-            score,
-            &global_slur_events,
-            cached_overlay_hit.as_ref(),
-            &patch_placements,
-            &patch_order,
-            &new_retained,
-        );
+    let dependents = super::patch_dependents::PatchDependentSources {
+        scoped: patch_skip_append_safe && patch_valid,
+        prefix_shape_end: dl.element_shapes.len(),
+        placements: &patch_placements,
+        order: &patch_order,
+        retained: &new_retained,
+        stitched: chunked,
+    };
+    if cached_overlay_hit.is_none() {
+        dependents.append_obstacles(&mut dl, score, &global_slur_events);
     }
     // The scratch context precedes this marker and is never published.
     let overlay_marker = patch_valid.then(|| display_list_store_marker(&dl));
+    let resolve_dependents = |dl: &mut DisplayList, shape_end, slur_start, sp| {
+        dependents.resolve(dl, shape_end, slur_start, sp)
+    };
 
     let dependent_shifts = if let Some(overlay_dl) = cached_overlay_hit {
         // Splice only cached cross-system spanners. Current page-turn hints
         // are rendered below, exactly once.
-        let shifts = super::super::slurs::append_cross_system_overlay(&mut dl, overlay_dl, sp);
+        let shifts = super::super::slurs::append_cross_system_overlay(
+            &mut dl,
+            overlay_dl,
+            sp,
+            resolve_dependents,
+        );
         tick!("  overlay (cached)");
         shifts
     } else {
-        let shifts = super::super::cross_system::render_cross_system_curves(
+        let shifts = super::super::cross_system::render_cross_system_curves_cached(
             &mut dl,
             &global_tie_notes,
             &global_slur_events,
@@ -895,6 +886,11 @@ pub(super) fn layout_auto_flow_mnx_score(
             sp,
             config,
             chunked,
+            cache
+                .as_deref_mut()
+                .filter(|_| chunked)
+                .and_then(cache::LayoutCache::stitched_curves),
+            resolve_dependents,
         );
         tick!("  cross_system_curves");
         if let Some(placement) = &chunked_global_offsets {
