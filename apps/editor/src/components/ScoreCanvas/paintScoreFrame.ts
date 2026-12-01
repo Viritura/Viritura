@@ -1,7 +1,5 @@
 import { markPerformance, measurePerformance } from "@viritura/renderer";
 import {
-  paintSelectionOverlay,
-  paintMeasureSelectionOverlay,
   paintHitboxDebug,
   paintHitboxDebugLegend,
   paintSpannerDragPreview,
@@ -28,6 +26,7 @@ import type { PageSetup, Score } from "@viritura/core";
 import { PAGE_STACK_GAP, computePagePlacements, placementCommandOffset, drawMarginGuides } from "./viewportGeometry";
 import { getPaperPattern, PAPER_CREAM_FALLBACK } from "./paperPattern";
 import { repaintCanvas } from "./repaintCanvas";
+import { paintCanvasSelection } from "./selectionOverlays";
 import { harpPedalWarningGlyphs, paintHarpPedalWarningGlyphs } from "./harpPedalWarningOverlay";
 import { paintEngraveAdornments, paintWriteSlurHandles } from "./paintEngraveAdornments";
 import { resolveSelectedHiddenClefOverlay } from "./selectedHiddenClef";
@@ -403,18 +402,22 @@ export function paintScoreFrame(args: PaintScoreFrameArgs): void {
     const pageMultiStacked = viewMode === "page" && dl.pages && dl.pages.length > 1 && PAGE_STACK_GAP > 0;
     const paintEngineOverlays = (hitboxBounds?: { minX: number; minY: number; maxX: number; maxY: number }): void => {
       if (usedTileCache && !printPreview && spatialIndex && selectedIds && selectedIds.size > 0) {
-        if (selection.kind === "measure" && dl.measureBounds) {
-          paintMeasureSelectionOverlay(
-            ctx,
-            dl.measureBounds,
-            selection.startMeasure,
-            selection.endMeasure,
-            selection.startStaffIndex,
-            selection.endStaffIndex,
-          );
-        } else {
-          paintSelectionOverlay(ctx, spatialIndex, selectedIds, dl, displayListVersion, args.selectionVoiceIndex);
-        }
+        paintCanvasSelection(ctx, {
+          displayList: dl,
+          spatialIndex,
+          selectedIds,
+          displayListVersion,
+          selectionVoiceIndex: args.selectionVoiceIndex,
+          measureSelection:
+            selection.kind === "measure"
+              ? {
+                  startMeasure: selection.startMeasure,
+                  endMeasure: selection.endMeasure,
+                  startPart: selection.startStaffIndex,
+                  endPart: selection.endStaffIndex,
+                }
+              : null,
+        });
       }
 
       if (warningGlyphs.length > 0) paintHarpPedalWarningGlyphs(ctx, warningGlyphs);

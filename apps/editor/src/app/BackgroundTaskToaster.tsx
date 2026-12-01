@@ -24,17 +24,18 @@ interface TrackedTask {
  * {@link TOAST_DELAY_MS}; the toast is dismissed as soon as the task finishes,
  * and its text is refreshed in place whenever the task's label changes (so a
  * task can report live progress, e.g. "Loading Opus (3/11)").
- * Renders nothing.
+ * Score tasks instead render loading feedback inside the score canvas.
  */
-export function BackgroundTaskToaster(): null {
+export function BackgroundTaskToaster() {
   const tasks = useBackgroundTaskStore((s) => s.tasks);
   const trackedRef = useRef<Map<string, TrackedTask>>(new Map());
 
   useEffect(() => {
     const tracked = trackedRef.current;
-    const active = new Set(tasks.map((t) => t.id));
+    const active = new Set(tasks.filter((task) => !task.blocking).map((t) => t.id));
 
     for (const task of tasks) {
+      if (task.blocking) continue;
       const entry = tracked.get(task.id);
       if (!entry) {
         // Newly-registered task: schedule a delayed toast showing its label.

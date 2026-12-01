@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { patch, type Score } from "@viritura/core";
-import { getGlobalPerfTracker } from "@viritura/renderer";
-import { parseMnx } from "@viritura/format";
+import { getGlobalPerfTracker, type PatchInfo } from "@viritura/renderer";
+import { parseMnx, serializeMnx } from "@viritura/format";
+import { produce } from "immer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useMnxChangeReporter } from "../app/useMnxChangeReporter";
 import { createDocumentStore } from "../store/documentStore";
@@ -103,6 +104,60 @@ describe("useMnxChangeReporter", () => {
     expect(store.getState().documentGeneration).toBe(generation);
     expect(resetHistory).not.toHaveBeenCalled();
     expect(pushState).not.toHaveBeenCalled();
+  });
+
+  it("patches only the changed measures when undo restores a snapshot", async () => {
+    const base = makeScore("C");
+    base.global.measures.push({});
+    base.parts[0]!.measures.push(structuredClone(base.parts[0]!.measures[0]!));
+    const store = createDocumentStore();
+    // Real documents carry parser-minted IDs, so snapshots round-trip stably.
+    store.getState().loadScore(parseMnx(JSON.parse(JSON.stringify(serializeMnx(base)))));
+    const loaded = store.getState().workingScore!;
+    const history = createHistoryStore(store.getState().mnxJson, {
+      current: (mnxJson) => {
+        store.getState().loadScore(parseMnx(JSON.parse(mnxJson)), undefined, mnxJson, true);
+      },
+    });
+    renderHook(() => useMnxChangeReporter({ store, pushState: history.getState().pushState }));
+    const dispatched: Array<PatchInfo | undefined> = [];
+    getGlobalPerfTracker().fastLayoutCallback = (_json, patchInfo) => {
+      dispatched.push(patchInfo);
+    };
+
+    const edited = produce(loaded, (draft) => {
+      const event = draft.parts[0]!.measures[1]!.sequences[0]!.content[0];
+      if (event?.type === "event") event.notes![0]!.pitch.step = "D";
+    });
+    act(() => store.getState().updateScore(edited));
+    await waitFor(() => expect(history.getState().canUndo).toBe(true));
+    dispatched.length = 0;
+
+    act(() => {
+      history.getState().undo();
+    });
+
+    expect(dispatched).toHaveLength(1);
+    expect(dispatched[0]?.structuralChange).toBe(false);
+    expect(dispatched[0]?.changedGlobalMeasures).toEqual([]);
+    expect([...(dispatched[0]?.changedPartMeasures ?? [])]).toEqual([[0, [1]]]);
+    expect(dispatched[0]?.prebuiltPatchJson).toContain('"step":"C"');
+  });
+
+  it("keeps the full restore layout when undo arrives while a layout is in flight", async () => {
+    const store = createDocumentStore();
+    store.getState().loadScore(makeScore("C"));
+    const dispatched: Array<PatchInfo | undefined> = [];
+    getGlobalPerfTracker().fastLayoutCallback = (_json, patchInfo) => {
+      dispatched.push(patchInfo);
+      return new Promise<void>(() => {});
+    };
+
+    act(() => store.getState().updateScore(makeScore("D")));
+    act(() => store.getState().loadScore(makeScore("C"), undefined, undefined, true));
+
+    expect(dispatched).toHaveLength(2);
+    expect(dispatched[1]).toBeUndefined();
   });
 
   it("undoes a structural break before its asynchronous layout completes", async () => {

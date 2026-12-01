@@ -2,26 +2,26 @@
    previewing itself, expanding in place to its formatting controls. */
 
 .intro {
-  display: flex;
   align-items: flex-start;
-  justify-content: space-between;
+  display: flex;
   gap: var(--space-4);
+  justify-content: space-between;
   padding-bottom: var(--space-3);
 }
 
 .introText {
-  margin: 0;
+  color: var(--text-muted);
   font-size: var(--type-small-size);
   line-height: 1.45;
-  color: var(--text-muted);
+  margin: 0;
   text-wrap: pretty;
 }
 
 .empty {
+  color: var(--text-muted);
+  font-size: var(--type-small-size);
   margin: 0;
   padding: var(--space-4) 0;
-  font-size: var(--type-small-size);
-  color: var(--text-muted);
 }
 
 .list {
@@ -40,19 +40,19 @@
 }
 
 .rowHeader {
-  display: flex;
   align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  padding: var(--space-3) var(--space-2);
+  background: none;
   border: none;
   border-radius: var(--radius-md);
-  background: none;
   color: var(--text);
-  font-family: inherit;
-  text-align: left;
   cursor: pointer;
+  display: flex;
+  font-family: inherit;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-2);
+  text-align: left;
   transition: background-color var(--motion-fast) var(--ease-standard);
+  width: 100%;
 }
 
 .rowHeader:hover {
@@ -60,13 +60,13 @@
 }
 
 .rowHeader:focus-visible {
-  outline: none;
   box-shadow: var(--focus-ring);
+  outline: none;
 }
 
 .chevron {
-  flex-shrink: 0;
   color: var(--text-muted);
+  flex-shrink: 0;
   transition: transform var(--motion-fast) var(--ease-standard);
 }
 
@@ -76,9 +76,9 @@
 
 .rowText {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 2px;
-  flex: 1;
   min-width: 0;
 }
 
@@ -89,25 +89,25 @@
    Line-height is pinned so a large role doesn't shove the summary out of the
    row, and the box is clipped rather than growing the list unevenly. */
 .preview {
-  display: inline-block;
-  width: fit-content;
-  max-width: 100%;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
   background: #fdfdfa;
+  border-radius: var(--radius-sm);
   box-shadow: inset 0 0 0 1px rgba(20, 20, 28, 0.12);
+  display: inline-block;
   line-height: 1.25;
-  white-space: nowrap;
+  max-width: 100%;
   overflow: hidden;
+  padding: 2px 8px;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  width: fit-content;
 }
 
 .summary {
+  color: var(--text-muted);
   font-size: var(--type-eyebrow-size);
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
-  color: var(--text-muted);
 }
 
 .modifiedBadge {
@@ -115,15 +115,7 @@
 }
 
 .srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  composes: vi-visually-hidden from global;
 }
 
 .rowBody {
@@ -133,13 +125,13 @@
 /* ── Editor ──────────────────────────────────────────────────────────── */
 
 .editor {
+  background: rgba(20, 20, 28, 0.02);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  background: rgba(20, 20, 28, 0.02);
 }
 
 [data-theme="dark"] .editor,
@@ -148,18 +140,18 @@
 }
 
 .controlGrid {
+  align-items: flex-start;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
-  align-items: flex-start;
 }
 
 .colorRow {
-  display: flex;
   align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4);
+  display: flex;
   flex-wrap: wrap;
+  gap: var(--space-4);
+  justify-content: space-between;
 }
 
 .field {
@@ -170,31 +162,31 @@
 }
 
 .fieldLabel {
-  display: inline-flex;
   align-items: baseline;
-  gap: var(--space-1);
+  color: var(--text-muted);
+  display: inline-flex;
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-eyebrow-weight);
+  gap: var(--space-1);
   letter-spacing: var(--type-eyebrow-tracking);
   text-transform: var(--type-eyebrow-transform);
-  color: var(--text-muted);
 }
 
 /* A dot marks the fields this role overrides, so an expanded row shows at a
    glance which values are the score's own and which are inherited. */
 .field[data-changed="true"] .fieldLabel::after {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
   background: rgb(var(--accent-rgb, 33, 94, 78));
+  border-radius: 50%;
+  content: "";
+  height: 5px;
+  width: 5px;
 }
 
 .fieldHint {
   font-weight: 400;
   letter-spacing: 0;
-  text-transform: none;
   opacity: 0.75;
+  text-transform: none;
 }
 
 .familySelect {
@@ -213,10 +205,10 @@
 /* ── Colour ──────────────────────────────────────────────────────────── */
 
 .colorControl {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  display: inline-flex;
   flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .swatchRow {
@@ -228,14 +220,14 @@
    colour *is* the content — so the primitive's own padding and fill are
    stripped back to a plain chip. */
 .swatch {
-  width: 22px;
-  min-width: 22px;
-  height: 22px;
-  padding: 0;
   border: none;
   border-radius: var(--radius-sm);
   box-shadow: inset 0 0 0 1px rgba(20, 20, 28, 0.18);
+  height: 22px;
+  min-width: 22px;
+  padding: 0;
   transition: box-shadow var(--motion-fast) var(--ease-standard);
+  width: 22px;
 }
 
 .swatch:hover {
@@ -251,10 +243,10 @@
 }
 
 .swatch:focus-visible {
-  outline: none;
   box-shadow:
     inset 0 0 0 1px rgba(20, 20, 28, 0.18),
     var(--focus-ring);
+  outline: none;
 }
 
 [data-theme="dark"] .swatch,
@@ -263,8 +255,8 @@
 }
 
 .hexInput {
-  width: 7.5rem;
   font-family: var(--font-mono, monospace);
+  width: 7.5rem;
 }
 
 .hexInvalid {

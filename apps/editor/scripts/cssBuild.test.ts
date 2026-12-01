@@ -57,11 +57,19 @@ test("production CSS preserves floating glass filters and CSS Module composition
   assert.ok(background?.type === "decl");
   assert.equal(background.value, "var(--glass-floating-bg)");
   const filterRules: postcss.Rule[] = [];
+  let panelFilters = 0;
   css.walkDecls("backdrop-filter", (decl) => {
+    const rule = decl.parent?.type === "rule" ? decl.parent : undefined;
+    if (rule?.selector === ".vi-glass-panel") {
+      assert.equal(decl.value, "var(--glass-panel-filter)");
+      panelFilters++;
+      return;
+    }
     assert.equal(decl.value, "var(--glass-floating-filter)");
-    if (decl.parent?.type === "rule") filterRules.push(decl.parent);
+    if (rule) filterRules.push(rule);
   });
   assert.ok(filterRules.length >= 2, "both shared glass and status dropdown filters must survive");
+  assert.equal(panelFilters, 1, "the panel glass material filter must survive");
   const js = result.output
     .filter((item) => item.type === "chunk")
     .map((item) => item.code)

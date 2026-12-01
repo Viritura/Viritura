@@ -82,6 +82,8 @@ export async function runFastLayoutAndPaint(
   // A measure edit can move other systems/staves. Retained display lists also
   // mutate in place, so their "previous" measure bounds are not a before-image.
   // Index the authoritative frame rather than retaining stale hit regions.
+  // Engine-bbox indices defer the full sort until a spatial query or idle time,
+  // so the edited frame paints first.
   const spatialIndex = buildEnrichedSpatialIndex(displayList, docScoreRef.current);
   perfTracker.spatialIndexMs = performance.now() - s0;
   markPerformance("viritura:spatial-end");
@@ -99,4 +101,15 @@ export async function runFastLayoutAndPaint(
   markPerformance("viritura:raf-callback");
   markPerformance("viritura:repaint-call");
   paintNowRef.current(true);
+  prepareWhenIdle(spatialIndex, spatialIndexRef);
+}
+
+function prepareWhenIdle(index: SpatialIndex, spatialIndexRef: { current: SpatialIndex | null }): void {
+  if (typeof requestIdleCallback !== "function") return;
+  requestIdleCallback(
+    () => {
+      if (spatialIndexRef.current === index) index.prepare();
+    },
+    { timeout: 1000 },
+  );
 }

@@ -51,7 +51,7 @@ function StatusMessages({ hasError, loadError, markerCount, status }: StatusMess
   return (
     <>
       <span
-        className="visually-hidden"
+        className="vi-visually-hidden"
         aria-live="polite"
       >{`${hasError ? "Error: " : ""}${status}${diagnostics}`}</span>
       {loadError ? (

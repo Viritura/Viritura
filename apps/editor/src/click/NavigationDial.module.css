@@ -1,29 +1,29 @@
 .dial {
-  position: relative;
-  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  overflow: hidden;
+  position: relative;
 }
 
 .marker {
-  position: absolute;
-  z-index: 1;
-  top: 0;
+  background: rgba(var(--accent-rgb, 33, 94, 78), 0.1);
+  border-inline: 2px solid var(--accent);
   bottom: 0;
   left: 50%;
-  width: 80px;
-  transform: translateX(-50%);
-  border-inline: 2px solid var(--accent);
-  background: rgba(var(--accent-rgb, 33, 94, 78), 0.1);
   pointer-events: none;
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  width: 80px;
+  z-index: 1;
 }
 
 .viewport {
-  position: relative;
-  overflow: hidden;
-  touch-action: pan-y;
   cursor: grab;
   mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+  overflow: hidden;
+  position: relative;
+  touch-action: pan-y;
 }
 
 .viewport[aria-readonly="true"] {
@@ -44,8 +44,8 @@
 }
 
 .track {
-  position: relative;
   height: 60px;
+  position: relative;
   transition-property: transform;
   transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
   will-change: transform;
@@ -66,17 +66,17 @@
 }
 
 .track .entry {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  padding: 4px;
   border-radius: 0;
   cursor: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 100%;
+  justify-content: center;
   opacity: 1;
+  padding: 4px;
+  position: absolute;
+  top: 0;
 }
 
 .track .entry[aria-selected="true"] {
@@ -89,10 +89,10 @@
 }
 
 .label {
-  max-width: 100%;
-  overflow: hidden;
   font-size: 1.4rem;
   font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -103,17 +103,17 @@
 }
 
 .visit {
-  min-height: 1em;
-  max-width: 100%;
-  overflow: hidden;
   font-size: 0.7rem;
+  max-width: 100%;
+  min-height: 1em;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .dial:not([data-compact]) .visit {
-  position: absolute;
-  right: 4px;
   bottom: 4px;
   left: 4px;
+  position: absolute;
+  right: 4px;
 }

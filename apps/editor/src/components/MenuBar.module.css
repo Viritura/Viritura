@@ -1,42 +1,42 @@
 /* MenuBar – Radix Menubar + dropdown menus */
 
 .menuBar {
-  display: flex;
   align-items: center;
+  display: flex;
+  flex-shrink: 0;
   padding: 0;
   user-select: none;
-  flex-shrink: 0;
 }
 
 .appMark {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  margin-right: 2px;
   border-radius: var(--radius-md);
+  display: inline-flex;
   flex: 0 0 auto;
+  height: 48px;
+  justify-content: center;
+  margin-right: 2px;
+  width: 48px;
 }
 
 .appMark img {
-  width: 32px;
-  height: 32px;
   display: block;
+  height: 32px;
   pointer-events: none;
+  width: 32px;
 }
 
 /* Menu trigger button */
 .trigger {
-  padding: var(--space-1) var(--space-2);
-  border: none;
   background: transparent;
+  border: none;
+  border-radius: var(--radius-md);
+  color: var(--text);
+  cursor: pointer;
+  font-family: inherit;
   font-size: var(--type-small-size);
   line-height: 22px;
-  cursor: pointer;
-  border-radius: var(--radius-md);
-  font-family: inherit;
-  color: var(--text);
+  padding: var(--space-1) var(--space-2);
   transition: background var(--motion-fast) var(--ease-standard);
 }
 
@@ -47,31 +47,18 @@
 
 /* Dropdown panel */
 .dropdown {
-  min-width: 220px;
-  composes: vi-glass-floating from global;
   border: none;
   border-radius: 10px;
   box-shadow: var(--elevation-2);
+  composes: vi-glass-floating from global;
+  min-width: 220px;
   padding: var(--space-1) 0;
   z-index: 1000;
 }
 
 /* Menu item */
 .menuItem {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: var(--space-1) var(--space-5) var(--space-1) var(--space-3);
-  border: none;
-  background: transparent;
-  font-size: var(--type-small-size);
-  line-height: 22px;
-  text-align: left;
-  white-space: nowrap;
-  font-family: inherit;
-  color: var(--text);
-  cursor: pointer;
+  composes: vi-menu-item from global;
 }
 
 .menuItem[data-highlighted] {
@@ -85,15 +72,11 @@
 }
 
 .shortcut {
-  margin-left: var(--space-6);
-  color: var(--text-muted);
-  font-size: var(--type-eyebrow-size);
+  composes: vi-menu-shortcut from global;
 }
 
 .submenuArrow {
-  margin-left: var(--space-4);
-  font-size: var(--type-eyebrow-size);
-  color: var(--text-muted);
+  composes: vi-menu-submenu-arrow from global;
 }
 
 .checkIndicator {
@@ -101,18 +84,18 @@
 }
 
 .separator {
-  height: 1px;
   background: var(--separator-h);
+  height: 1px;
   margin: var(--space-1) 0;
 }
 
 /* Submenu panel */
 .submenu {
-  min-width: 180px;
-  composes: vi-glass-floating from global;
   border: none;
   border-radius: 10px;
   box-shadow: var(--elevation-2);
+  composes: vi-glass-floating from global;
+  min-width: 180px;
   padding: var(--space-1) 0;
   z-index: 1001;
 }

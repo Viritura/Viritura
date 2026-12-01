@@ -7,6 +7,8 @@ use crate::render::smufl::smufl;
 use crate::render::*;
 
 pub(crate) use crate::model::barline::ResolvedBarlineKind as BarlineKind;
+mod system_connectors;
+pub(crate) use system_connectors::render_system_barline_connectors;
 
 /// Horizontal distance (in pixels) a barline's ink extends to the LEFT of its
 /// anchor x. A preceding mid-system change clef is right-aligned against this

@@ -11,6 +11,7 @@ import {
   createRest,
   getEffectiveTimeSignature,
 } from "./noteCommands";
+import { ensureVoiceSequence, requirePartMeasure, requireVoiceSequence } from "./sequenceLocation";
 
 // ═══════════════════════════════════════════
 // Tuplet ratio helpers
@@ -205,17 +206,7 @@ export function createTuplet(score: Score, params: CreateTupletParams): Score {
     throw new Error(`Invalid tuplet beat position: ${beatPosition}`);
   }
 
-  const part = score.parts[partIndex];
-  if (!part) throw new Error(`Part ${partIndex} not found`);
-
-  const partMeasure = part.measures[measureIndex];
-  if (!partMeasure) throw new Error(`Measure ${measureIndex} not found`);
-
-  while (partMeasure.sequences.length <= voice) {
-    partMeasure.sequences.push({ content: [] });
-  }
-
-  const sequence = partMeasure.sequences[voice]!;
+  const sequence = ensureVoiceSequence(requirePartMeasure(score, partIndex, measureIndex), voice);
   const tuplet = buildTuplet(tupletNumber, outerMultiple, baseDuration);
   const totalTupletBeats = outerMultiple * durationToBeats(baseDuration);
   let time = { count: 4, unit: 4 };
@@ -271,14 +262,7 @@ export function createTupletFromEvent(score: Score, params: CreateTupletFromEven
     throw new Error(`Invalid tuplet number: ${tupletNumber}`);
   }
 
-  const part = score.parts[partIndex];
-  if (!part) throw new Error(`Part ${partIndex} not found`);
-
-  const partMeasure = part.measures[measureIndex];
-  if (!partMeasure) throw new Error(`Measure ${measureIndex} not found`);
-
-  const sequence = partMeasure.sequences[voice];
-  if (!sequence) throw new Error(`Voice ${voice} not found`);
+  const sequence = requireVoiceSequence(score, partIndex, measureIndex, voice);
 
   const event = sequence.content[eventIndex];
   if (!event || event.type !== "event") {

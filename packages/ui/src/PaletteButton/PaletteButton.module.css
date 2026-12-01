@@ -15,27 +15,27 @@
    stays off-scale to fit the 48×52 footprint. */
 
 .paletteButton {
-  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 52px;
-  border: 0;
-  border-radius: 10px;
   background: var(--paper-bg);
   background-blend-mode: var(--paper-bg-blend);
+  border: 0;
+  border-radius: 10px;
   box-shadow: var(--paper-shadow);
   color: var(--text);
   cursor: pointer;
+  display: flex;
   font-family: inherit;
   font-size: 22px;
-  padding: var(--space-1);
-  overflow: hidden;
+  height: 52px;
+  justify-content: center;
   outline: none;
+  overflow: hidden;
+  padding: var(--space-1);
   -webkit-tap-highlight-color: transparent;
   transition:
     box-shadow var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
+  width: 48px;
 }
 
 .paletteButton:hover:not(:disabled):not([aria-pressed="true"]):not([aria-checked="true"]) {
@@ -59,8 +59,8 @@
 }
 
 .paletteButton:disabled {
-  opacity: 0.4;
   cursor: default;
+  opacity: 0.4;
 }
 
 /* ── Shape variants ── */
@@ -70,19 +70,19 @@
 }
 
 .wide {
-  width: auto;
   font-size: 11px;
   font-weight: 500;
   grid-column: span 2;
+  width: auto;
 }
 
 .vertical {
-  width: 100%;
+  flex-direction: column;
+  font-size: var(--type-small-size);
   height: 112px;
   min-width: 0;
   padding: var(--space-2);
-  flex-direction: column;
-  font-size: var(--type-small-size);
+  width: 100%;
 }
 
 /* ── Bravura font modifier ── */
@@ -95,8 +95,8 @@
 /* Story specimen for the arbitrary-content vertical card API. */
 .storyVerticalContent {
   display: grid;
-  place-items: center;
   gap: var(--space-2);
+  place-items: center;
 }
 
 .storyVerticalGlyph {

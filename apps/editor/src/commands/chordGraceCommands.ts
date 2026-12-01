@@ -15,6 +15,7 @@ import {
   type AddPitchToChordParams,
   type NoteEventLocation,
 } from "./noteCommands";
+import { ensureVoiceSequence, requirePartMeasure, requireVoiceSequence } from "./sequenceLocation";
 
 // ═══════════════════════════════════════════
 // Chord entry: add pitch to existing event
@@ -22,12 +23,7 @@ import {
 
 function locateChordEvent(score: Score, params: AddPitchToChordParams): NoteEvent {
   const { measureIndex, partIndex, voice, eventIndex, tupletIndex } = params;
-  const part = score.parts[partIndex];
-  if (!part) throw new Error(`Part ${partIndex} not found`);
-  const partMeasure = part.measures[measureIndex];
-  if (!partMeasure) throw new Error(`Measure ${measureIndex} not found`);
-  const sequence = partMeasure.sequences[voice];
-  if (!sequence) throw new Error(`Voice ${voice} not found`);
+  const sequence = requireVoiceSequence(score, partIndex, measureIndex, voice);
 
   let contentArray: SequenceContent[];
   if (tupletIndex !== undefined) {
@@ -202,15 +198,7 @@ function findGraceTarget(
 export function addGraceNote(score: Score, params: AddGraceNoteParams): Score {
   const { pitch, duration, measureIndex, partIndex, voice, beatPosition, slash } = params;
 
-  const part = score.parts[partIndex];
-  if (!part) throw new Error(`Part ${partIndex} not found`);
-  const partMeasure = part.measures[measureIndex];
-  if (!partMeasure) throw new Error(`Measure ${measureIndex} not found`);
-
-  while (partMeasure.sequences.length <= voice) {
-    partMeasure.sequences.push({ content: [] });
-  }
-  const sequence = partMeasure.sequences[voice]!;
+  const sequence = ensureVoiceSequence(requirePartMeasure(score, partIndex, measureIndex), voice);
 
   const graceEvent = buildGraceEvent(pitch, duration, params.kitComponent);
   const target = findGraceTarget(sequence.content, beatPosition);

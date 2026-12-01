@@ -219,6 +219,37 @@ pub(super) fn system_break_plan_hash(
     hasher.finish()
 }
 
+pub(super) fn reusable_system_sources(
+    systems: &[Vec<usize>],
+    visible_indices: &[usize],
+    prior_system_indices: &[Option<usize>],
+    dirty_range: Option<(usize, usize)>,
+    allow_reuse: bool,
+) -> Vec<Option<usize>> {
+    systems
+        .iter()
+        .enumerate()
+        .map(|(system_index, system)| {
+            // System-end courtesy furniture announces the next opening measure.
+            let next_opening = systems
+                .get(system_index + 1)
+                .and_then(|next| next.first())
+                .copied();
+            let clean = allow_reuse
+                && dirty_range.is_some()
+                && !system
+                    .iter()
+                    .copied()
+                    .chain(next_opening)
+                    .any(|visible_index| {
+                        let measure_index = visible_indices[visible_index];
+                        matches!(dirty_range, Some((start, end)) if measure_index >= start && measure_index <= end)
+                    });
+            clean.then(|| prior_system_indices[system_index]).flatten()
+        })
+        .collect()
+}
+
 pub(super) fn dirty_system_flags(
     systems: &[Vec<usize>],
     visible_indices: &[usize],

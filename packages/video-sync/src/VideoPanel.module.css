@@ -1,12 +1,12 @@
 /* VideoPanel — picture attachment and offset controls. */
 
 .panel {
+  color: var(--text, #3a3832);
   display: flex;
   flex-direction: column;
+  font-size: var(--type-small-size, 12px);
   gap: var(--space-2, 8px);
   padding: var(--space-3, 12px);
-  color: var(--text, #3a3832);
-  font-size: var(--type-small-size, 12px);
 }
 
 .sectionLabel {
@@ -23,23 +23,23 @@
 
 .mediaName {
   overflow: hidden;
-  white-space: nowrap;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .health {
   color: var(--text-muted, #5a5850);
   font-size: var(--type-eyebrow-size, 10px);
-  text-transform: uppercase;
   letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .warning,
 .error {
-  display: flex;
-  gap: 4px;
   align-items: center;
+  display: flex;
   font-size: var(--type-eyebrow-size, 10px);
+  gap: 4px;
   line-height: 1.35;
 }
 
@@ -54,23 +54,23 @@
 /* ── Actions ──────────────────────────────────────────────── */
 
 .actions {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1, 4px);
-  align-items: center;
 }
 
 /* A styled <label> wrapping a hidden file input: the native control cannot be
    restyled, and a scripted click on a hidden input is blocked as a non-gesture
    in some browsers. */
 .fileButton {
-  display: inline-flex;
   align-items: center;
-  padding: 4px 10px;
+  background: var(--surface-raised, rgb(255 255 255 / 45%));
   border: 1px solid var(--border, #d0cdc6);
   border-radius: 999px;
   cursor: pointer;
-  background: var(--surface-raised, rgb(255 255 255 / 45%));
+  display: inline-flex;
+  padding: 4px 10px;
 }
 
 .fileButton:hover {
@@ -79,12 +79,7 @@
 }
 
 .fileInput {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  composes: vi-visually-hidden from global;
 }
 
 /* ── Controls ─────────────────────────────────────────────── */
@@ -96,41 +91,41 @@
 }
 
 .advanced {
-  margin: 0 calc(-1 * var(--space-2, 8px));
   border-top: 1px solid var(--border, #d0cdc6);
+  margin: 0 calc(-1 * var(--space-2, 8px));
 }
 
 .row {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1, 4px);
-  align-items: center;
 }
 
 .field {
+  align-items: center;
   display: flex;
   gap: var(--space-2, 8px);
-  align-items: center;
   justify-content: space-between;
 }
 
 .fieldLabel {
   color: var(--text, #3a3832);
-  font-weight: var(--type-control-weight);
   font-size: var(--type-small-size, 12px);
+  font-weight: var(--type-control-weight);
 }
 
 .input,
 .inputInvalid {
-  width: 11ch;
-  padding: 3px 6px;
+  background: var(--surface, #f2efe9);
   border: 1px solid var(--border, #d0cdc6);
   border-radius: 6px;
-  background: var(--surface, #f2efe9);
   color: inherit;
-  font-size: inherit;
   font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: inherit;
+  padding: 3px 6px;
   text-align: right;
+  width: 11ch;
 }
 
 .inputInvalid {

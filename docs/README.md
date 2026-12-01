@@ -23,6 +23,7 @@ guides, and operational runbooks.
 - **New to Viritura:** read [overview/project-overview.md](overview/project-overview.md) → [overview/architecture.md](overview/architecture.md).
 - **Setting up and validating a local checkout:** read [setup/development.md](setup/development.md).
 - **Handling duplicate code reports on PRs:** read [setup/duplicate-code.md](setup/duplicate-code.md).
+- **Fixing CSS lint errors:** read [setup/css-lint.md](setup/css-lint.md).
 - **Setting up local GitHub auth:** read [setup/github-dev.md](setup/github-dev.md).
 - **Configuring production auth and early access:** read [setup/production-auth.md](setup/production-auth.md).
 - **Managing production configuration and secrets:** read [setup/production-secrets.md](setup/production-secrets.md).

@@ -67,6 +67,7 @@ volumes described below.
 | Run the VST probe tests                             | `pnpm test:vst-probe`                 |
 | Run the .NET solution tests                         | `pnpm test:dotnet`                    |
 | Run the complete lint gate                          | `pnpm lint`                           |
+| Lint CSS (see [CSS lint](css-lint.md))              | `pnpm lint:css`                       |
 | Audit code unused by production entry points        | `pnpm lint:dead:production`           |
 | Run all non-browser release checks                  | `pnpm validate`                       |
 | Run functional browser tests                        | `pnpm e2e`                            |
@@ -381,6 +382,9 @@ formatting exclusions. Builds and test suites run in pull-request CI.
 `git push --no-verify` remains an explicit emergency bypass; it should not be
 part of the normal workflow.
 
+Prettier, Stylelint, and ESLint also run as a separate PR job in parallel with
+the builds.
+
 ## Production deployments
 
 Static production deployments run through the **Deploy Pages** GitHub Actions
@@ -388,6 +392,11 @@ workflow. Start it manually from `main` and choose `website`, `editor`, or
 `all`; website-only releases do not deploy `viritura-app`. Each selected target
 is uploaded to a SHA-specific Cloudflare Pages preview, smoke-tested there, and
 promoted to production only if its preview passes.
+
+Editor deploys also request a stable engine npm release using the selected
+`engine_bump` (`patch` by default). The follow-up publish workflow skips
+unchanged engine inputs; website-only deploys and merges to `main` do not
+publish packages. Choose `skip` to deploy without an engine release.
 
 The API still deploys through the manual **Deploy API** workflow in GitHub
 Actions. It builds and validates the API without deployment credentials, then

@@ -27,6 +27,7 @@ const profileAliases: Readonly<Record<string, string>> = {
   core: "app",
   app: "app",
   editor: "editor",
+  "editor-production": "editor",
   ui: "ui",
   frontend: "ui",
   website: "website",
@@ -48,6 +49,8 @@ const profileAliases: Readonly<Record<string, string>> = {
 export interface StatePathEnvironment {
   readonly [key: string]: string | undefined;
   readonly LOCALAPPDATA?: string;
+  readonly VIRITURA_DEV_COORDINATION_ROOT?: string;
+  readonly WSL_DISTRO_NAME?: string;
   readonly XDG_STATE_HOME?: string;
   readonly HOME?: string;
 }
@@ -72,6 +75,26 @@ export function getStateRoot(
   );
 }
 
+export function getCoordinationRoot(
+  platform: NodeJS.Platform,
+  environment: StatePathEnvironment,
+  stateRoot: string,
+): string {
+  const override = environment.VIRITURA_DEV_COORDINATION_ROOT;
+  if (override === undefined) return stateRoot;
+  const path = platform === "win32" ? win32 : posix;
+  if (!path.isAbsolute(override)) throw new Error("VIRITURA_DEV_COORDINATION_ROOT must be an absolute path.");
+  return path.normalize(override);
+}
+
+export function useWslNativeWatch(
+  platform: NodeJS.Platform,
+  environment: StatePathEnvironment,
+  filesystemType: number | undefined,
+): boolean {
+  return platform === "linux" && Boolean(environment.WSL_DISTRO_NAME) && filesystemType === 0xef53;
+}
+
 export function deriveSlug(repositoryRoot: string, branch: string | undefined): string {
   const source = branch && branch !== "HEAD" ? branch : basename(repositoryRoot);
   const normalized = source
@@ -92,7 +115,7 @@ export function getProfiles(targets: readonly string[]): string[] {
     const profile = profileAliases[target.toLowerCase()];
     if (!profile) {
       throw new Error(
-        `Unknown stack target '${target}' (known: app, core, editor, ui, website, backend, storybook[-ui|-mnx|-app], full)`,
+        `Unknown stack target '${target}' (known: app, core, editor, editor-production, ui, website, backend, storybook[-ui|-mnx|-app], full)`,
       );
     }
     if (!profiles.includes(profile)) profiles.push(profile);

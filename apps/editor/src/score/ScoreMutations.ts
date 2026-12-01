@@ -33,7 +33,9 @@ import { collectReferencedLayoutIds } from "./staffVisibilityMutations";
 export {
   addInstrumentToScore,
   applyPlayerChanges,
+  buildNewPart,
   extractPlayersFromScore,
+  nextUniquePartId,
   removeInstrumentFromScore,
   reorderInstrumentInScore,
   synchronizePartScoreDefinitions,
@@ -88,7 +90,7 @@ export {
   textFrameLocatorResolvesInView,
   textFramesForScore,
 } from "./textFrameMutations";
-export { hiddenRestPlaceholderId, restMetadataLosses, setRestHiddenInScore } from "./hiddenRestMutations";
+export { hiddenRestPlaceholderId, setRestHiddenInScore } from "./hiddenRestMutations";
 
 // ─── Score-definition edits (kept local — small, no complexity issues) ──
 

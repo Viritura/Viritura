@@ -3,7 +3,7 @@
  *
  * Bind mounts from a Windows or macOS host do not deliver inotify events into a
  * Linux container, so Vite's default watcher never fires and edits look like
- * they were ignored. Polling is the only thing that sees them.
+ * they were ignored. WSL worktrees on its Linux filesystem can use native events.
  *
  * Polling is not free, and left unscoped it is *ruinous*: chokidar walks and
  * `stat`s every path under the root on every interval. Measured on this repo
@@ -56,12 +56,15 @@ export const CONTAINER_WATCH_INTERVAL = 1000;
 /**
  * Vite `server.watch` for a container run, or `undefined` on the host.
  *
- * Host runs keep native watching, which is both faster and cheaper.
+ * WSL-native worktrees and host runs keep native watching, which is faster and cheaper.
  */
-export function containerWatchOptions(containerHost: string | undefined) {
+export function containerWatchOptions(
+  containerHost: string | undefined,
+  nativeWatch = process.env.VIRITURA_CONTAINER_NATIVE_WATCH === "true",
+) {
   if (!containerHost) return undefined;
   return {
-    usePolling: true,
+    usePolling: !nativeWatch,
     interval: CONTAINER_WATCH_INTERVAL,
     ignored: CONTAINER_WATCH_IGNORED,
   };

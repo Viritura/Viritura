@@ -48,6 +48,29 @@ Help dialog, so include the website target for those changes when applicable.
 Both targets build the editor and restore its Git LFS SoundFont to generate the
 PWA cache revision, even though production serves that asset from R2.
 
+For `editor` or `all`, choose `engine_bump` (`patch` by default, or `skip`,
+`minor`, `major`). After the entire deploy run succeeds and the editor's
+production smoke checks pass, **Publish npm packages** publishes a stable
+`@viritura/score-engine` release from that exact deployed commit. It skips
+publishing when the engine's source, bundled dependencies, fonts, and build
+inputs have not changed since the latest stable engine release. Website-only
+deploys never request an engine release, and merges to `main` no longer
+publish npm packages.
+
+Use `minor` for incompatible changes while the engine is `0.x`, and `major`
+for incompatible changes after `1.0`. Use the standalone **Publish npm
+packages** workflow for coordinated viewer releases or an explicit release
+even when engine inputs are unchanged. The website and VS Code extension
+keep their pinned npm versions until those dependencies are updated.
+
+The deploy hands the commit and bump to the publish workflow through the
+`editor-engine-release` artifact. Publishing stays in the existing
+`npm-publish.yml` workflow and protected `npm` Environment, so npm trusted
+publishing needs no configuration change. Check that follow-up workflow's
+result separately: a package publication failure does not roll back the editor.
+Older or divergent deploys cannot automatically publish over a newer engine
+release.
+
 Each target job:
 
 1. builds only its target artifact;

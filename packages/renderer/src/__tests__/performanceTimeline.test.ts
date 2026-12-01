@@ -18,4 +18,14 @@ describe("bounded performance timeline", () => {
     expect(performance.getEntriesByName("viritura:test-end", "mark")).toHaveLength(1);
     expect(performance.getEntriesByName("viritura:test-measure", "measure")).toHaveLength(1);
   });
+
+  it("keeps the previous measurement when a later one has no start mark", () => {
+    markPerformance("viritura:test-start");
+    markPerformance("viritura:test-end");
+    measurePerformance("viritura:test-measure", "viritura:test-start", "viritura:test-end");
+    performance.clearMarks("viritura:test-start");
+
+    expect(() => measurePerformance("viritura:test-measure", "viritura:test-start", "viritura:test-end")).toThrow();
+    expect(performance.getEntriesByName("viritura:test-measure", "measure")).toHaveLength(1);
+  });
 });

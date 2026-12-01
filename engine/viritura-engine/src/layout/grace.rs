@@ -156,14 +156,13 @@ pub(crate) fn render_grace_slur(
     let y1 = grace_y + y_offset;
     let y2 = main_y + y_offset;
 
-    // ── Chord vector and perpendicular ────────────────────────────
-    let dx = x2 - x1;
-    let dy = y2 - y1;
-    let chord_len = (dx * dx + dy * dy).sqrt().max(0.01);
-    let ux = dx / chord_len;
-    let uy = dy / chord_len;
-    let px = -uy * curve_dir;
-    let py = ux * curve_dir;
+    let super::curves::ChordFrame {
+        chord_len,
+        ux,
+        uy,
+        px,
+        py,
+    } = super::curves::ChordFrame::new(x1, y1, x2, y2, curve_dir);
 
     // ── Curve height: the asymptotic formula (scaled for grace) ──
     let h_inf: f64 = 1.5; // smaller asymptote for grace slurs

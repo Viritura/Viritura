@@ -25,6 +25,7 @@ import {
   type ChangeDurationParams,
 } from "./noteCommands";
 import { ensureMeasureContent } from "./autoTieCommands";
+import { requireVoiceSequence } from "./sequenceLocation";
 import { splitEventDurations } from "../score/eventFragments";
 
 /**
@@ -109,14 +110,7 @@ function consumeBeatsAt(
 export function changeDuration(score: Score, params: ChangeDurationParams): Score {
   const { measureIndex, partIndex, voice, eventIndex, newDuration } = params;
 
-  const part = score.parts[partIndex];
-  if (!part) throw new Error(`Part ${partIndex} not found`);
-
-  const partMeasure = part.measures[measureIndex];
-  if (!partMeasure) throw new Error(`Measure ${measureIndex} not found`);
-
-  const sequence = partMeasure.sequences[voice];
-  if (!sequence) throw new Error(`Voice ${voice} not found`);
+  const sequence = requireVoiceSequence(score, partIndex, measureIndex, voice);
 
   const event = sequence.content[eventIndex] as NoteEvent | undefined;
   if (!event) throw new Error(`Event ${eventIndex} not found`);

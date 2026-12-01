@@ -125,6 +125,46 @@ describe("global fermata interchange", () => {
     });
   });
 
+  it("keeps promoted legacy fermata identities stable across parses", () => {
+    const raw = {
+      mnx: { version: 1 },
+      global: { measures: [{ id: "global-1" }] },
+      parts: [
+        {
+          id: "part-1",
+          measures: [
+            {
+              sequences: [
+                {
+                  content: [
+                    {
+                      id: "event-1",
+                      duration: { base: "whole" },
+                      notes: [{ id: "note-1", pitch: { step: "C", octave: 4 } }],
+                      fermata: {},
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          id: "part-2",
+          measures: [{ sequences: [{ content: [], fullMeasure: { visualDuration: { base: "whole" } } }] }],
+        },
+      ],
+    };
+    const first = parseMnx(raw);
+    const second = parseMnx(raw);
+
+    expect(second.global.measures[0]!.fermatas).toEqual(first.global.measures[0]!.fermatas);
+
+    const delta = new DeltaSerializer();
+    delta.serialize(first);
+    expect(delta.serialize(second).changedGlobalMeasures).toEqual([]);
+  });
+
   it.each([0, -1, Infinity, NaN])("rejects invalid global multipliers %s", (multiplier) => {
     const input = score();
     input.global.measures[0]!.fermatas![0]!.multiplier = multiplier;

@@ -1,12 +1,14 @@
 import { useCallback } from "react";
 import { toast } from "sonner";
-import type { Score, ScoreDefinition, LayoutContent, LayoutStaff, Part } from "@viritura/core";
+import type { Score, ScoreDefinition, LayoutContent, LayoutStaff } from "@viritura/core";
 import { resolvePartDisplayName } from "@viritura/core";
 import { createPlayer, getCatalogInstrument, ENSEMBLE_TEMPLATES } from "../score/InstrumentCatalog";
 import {
   addInstrumentToScore,
   addEnsembleToScore,
+  buildNewPart,
   collectPartIdsInLayout,
+  nextUniquePartId,
   removeInstrumentFromScore,
   reorderInstrumentInScore,
   synchronizePartScoreDefinitions,
@@ -477,24 +479,8 @@ interface AddDoublingResult {
 
 function computeAddDoubling(score: Score, staffPath: number[], instrumentId: string): AddDoublingResult | null {
   const newPlayer = createPlayer(instrumentId);
-  const inst = getCatalogInstrument(instrumentId);
-  const newPartId = `P${score.parts.length + 1}`;
-  const staves = inst?.staves ?? 1;
-  const measures = buildEmptyMeasures(score.global.measures.length, staves, inst);
-  const newPart: Part = {
-    id: newPartId,
-    name: newPlayer.displayName,
-    ...(newPlayer.displayShortName ? { shortName: newPlayer.displayShortName } : {}),
-    measures,
-    ...(staves > 1 ? { staves } : {}),
-    ...(inst?.transposition
-      ? {
-          transposition: {
-            interval: { halfSteps: inst.transposition.halfSteps, staffDistance: inst.transposition.staffDistance ?? 0 },
-          },
-        }
-      : {}),
-  };
+  const newPartId = nextUniquePartId(score);
+  const newPart = buildNewPart(newPlayer, newPartId, score.global.measures.length);
   const newLayouts = (score.layouts ?? []).map((layout) => ({
     ...layout,
     content: addSourceToStaffAt(layout.content, staffPath, newPartId),
@@ -503,38 +489,4 @@ function computeAddDoubling(score: Score, staffPath: number[], instrumentId: str
     score: { ...score, parts: [...score.parts, newPart], layouts: newLayouts },
     displayName: newPlayer.displayName,
   };
-}
-
-function buildEmptyMeasures(
-  measureCount: number,
-  staves: number,
-  inst: ReturnType<typeof getCatalogInstrument>,
-): Part["measures"] {
-  const measures: Part["measures"] = [];
-  for (let m = 0; m < measureCount; m++) {
-    const mObj: Part["measures"][number] = { sequences: [] };
-    if (m === 0 && inst) {
-      const clefs = [];
-      for (let s = 1; s <= staves; s++) {
-        const clefDef = inst.clefs[s];
-        if (clefDef)
-          clefs.push({
-            clef: { sign: clefDef.sign as "G" | "F" | "C", staffPosition: clefDef.staffPosition },
-            ...(staves > 1 ? { staff: s } : {}),
-          });
-      }
-      mObj.clefs = clefs;
-    }
-    const sequences = [];
-    for (let s = 1; s <= staves; s++) {
-      sequences.push({
-        content: [],
-        fullMeasure: { visualDuration: { base: "whole" as const } },
-        ...(staves > 1 ? { staff: s } : {}),
-      });
-    }
-    mObj.sequences = sequences;
-    measures.push(mObj);
-  }
-  return measures;
 }

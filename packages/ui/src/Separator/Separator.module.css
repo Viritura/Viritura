@@ -1,15 +1,15 @@
 .vertical {
-  width: 2px;
-  height: 22px;
-  border-radius: 1px;
   background: var(--separator-v);
-  margin: 0 2px;
+  border-radius: 1px;
   flex-shrink: 0;
+  height: 22px;
+  margin: 0 2px;
+  width: 2px;
 }
 
 .horizontal {
-  height: 1px;
   background: var(--separator-h);
-  margin: var(--space-1) 0;
   flex-shrink: 0;
+  height: 1px;
+  margin: var(--space-1) 0;
 }

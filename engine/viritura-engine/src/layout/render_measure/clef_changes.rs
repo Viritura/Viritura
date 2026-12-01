@@ -89,12 +89,13 @@ pub(crate) fn clef_change_measure_set_resolved<R: AsRef<[ResolvedMeasure]>>(
 /// Measures carrying a start-of-measure clef change in laid-out shown staves.
 /// A restated clef with `hide: true` reserves no leading gap, consistent with
 /// its glyph being suppressed.
-pub(crate) fn clef_change_measure_set_from_layouts(
-    all_staff_layouts: &[Vec<MeasureLayout>],
+pub(crate) fn clef_change_measure_set_from_layouts<L: std::borrow::Borrow<MeasureLayout>>(
+    all_staff_layouts: &[Vec<L>],
 ) -> HashSet<usize> {
     let mut set = HashSet::new();
     for layouts in all_staff_layouts {
         for measure in layouts {
+            let measure = measure.borrow();
             if measure.resolved.index == 0 {
                 continue;
             }

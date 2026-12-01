@@ -412,3 +412,15 @@ impl Default for LayoutConfig {
         }
     }
 }
+
+impl LayoutConfig {
+    /// Left and right system margins in staff spaces: the printed page margins
+    /// in page mode, or the editor-only scrolling margins when unpaged.
+    pub(crate) fn horizontal_margins_sp(&self) -> (f64, f64) {
+        if self.page_width.is_some() {
+            (self.page_margin_left, self.page_margin_right)
+        } else {
+            (self.margin_left, self.margin_right)
+        }
+    }
+}

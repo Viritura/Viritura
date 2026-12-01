@@ -1,18 +1,18 @@
 .root {
-  position: absolute;
   inset: 0;
   pointer-events: none;
+  position: absolute;
 }
 
 .canvas {
-  width: 100%;
-  height: 100%;
   display: block;
+  height: 100%;
+  width: 100%;
 }
 
 .surface {
-  position: absolute;
   pointer-events: auto;
+  position: absolute;
 }
 
 .surface[data-pinned="true"],
@@ -22,55 +22,55 @@
 }
 
 .hit {
-  position: absolute;
-  pointer-events: auto;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  margin: 0;
+  background: transparent;
   border: 0;
   border-radius: 3px;
-  background: transparent;
   box-shadow: none;
+  margin: 0;
+  min-height: 0;
+  min-width: 0;
   opacity: 0;
+  padding: 0;
+  pointer-events: auto;
+  position: absolute;
 }
 
 .hit:focus-visible {
-  opacity: 1;
   background: transparent;
+  opacity: 1;
   outline: 2px solid var(--accent, #218b74);
   outline-offset: -2px;
 }
 
 .chord {
-  width: max-content;
   font:
     22px/1.2 "Viritura Serif",
     serif;
   overflow: hidden;
-  white-space: nowrap;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  width: max-content;
   z-index: 1;
 }
 
 .settingsButton {
-  pointer-events: auto;
-  min-width: 0;
   min-height: 0;
+  min-width: 0;
   padding: 0;
+  pointer-events: auto;
 }
 
 .trackHeader {
-  position: absolute;
-  pointer-events: auto;
-  z-index: 3;
   background: var(--surface, #f7f9f8);
+  pointer-events: auto;
+  position: absolute;
+  z-index: 3;
 }
 
 .headerRow {
-  position: absolute;
-  display: flex;
   align-items: center;
+  display: flex;
+  position: absolute;
 }
 
 .headerLabel {
@@ -84,13 +84,13 @@
 }
 
 .dragStatus {
-  position: absolute;
-  pointer-events: none;
-  padding: 4px 8px;
   background: var(--surface);
-  color: var(--text);
   border-radius: 4px;
+  color: var(--text);
   font-size: 12px;
+  padding: 4px 8px;
+  pointer-events: none;
+  position: absolute;
   z-index: 4;
 }
 

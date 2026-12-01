@@ -75,10 +75,10 @@ pub(super) fn resolve_mmr_grouping(
         skipped.hash(&mut hasher);
         hasher.finish()
     };
-    let cache_eligible = all_staff_resolved.len() <= 1;
+    let single_staff = all_staff_resolved.len() <= 1;
     if let (Some(first_staff), Some(layout_cache)) = (
         all_staff_resolved.first(),
-        cache.as_deref_mut().filter(|_| cache_eligible),
+        cache.as_deref_mut().filter(|_| single_staff),
     ) {
         if let Some(plan) = layout_cache.cached_mmr_plan(first_staff, input_signature) {
             return plan;
@@ -123,10 +123,12 @@ pub(super) fn resolve_mmr_grouping(
         skip_measures,
         visible_indices,
     });
-    if let (Some(first_staff), Some(layout_cache)) =
-        (all_staff_resolved.first(), cache.filter(|_| cache_eligible))
-    {
-        layout_cache.set_cached_mmr_plan(first_staff, input_signature, Arc::clone(&plan));
+    // The pointer fast path above only proves a single staff unchanged; a
+    // multi-staff plan is rebuilt and kept when identical to the prior one.
+    match (all_staff_resolved.first(), cache) {
+        (Some(first_staff), Some(layout_cache)) => {
+            layout_cache.set_cached_mmr_plan(first_staff, input_signature, plan)
+        }
+        _ => plan,
     }
-    plan
 }

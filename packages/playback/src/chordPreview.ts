@@ -124,12 +124,22 @@ interface ChordPreviewPublication {
   audition(chord: ChordSymbol): Promise<void>;
 }
 
-function publicationKey(value: unknown): string {
-  return JSON.stringify(value, (_key, item: unknown) =>
-    item && typeof item === "object" && !Array.isArray(item)
-      ? Object.fromEntries(Object.entries(item).sort(([left], [right]) => left.localeCompare(right)))
-      : item,
-  );
+/** JSON-equivalent content equality. Immer snapshots share unchanged subtrees,
+ * so identity short-circuits keep this proportional to the edited path rather
+ * than serializing the whole score on every publication. */
+function sameContent(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (!left || !right || typeof left !== "object" || typeof right !== "object") return false;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+    return left.every((item, index) => sameContent(item, right[index]));
+  }
+  const leftRecord = left as Record<string, unknown>;
+  const rightRecord = right as Record<string, unknown>;
+  const leftKeys = Object.keys(leftRecord).filter((key) => leftRecord[key] !== undefined);
+  const rightKeys = Object.keys(rightRecord).filter((key) => rightRecord[key] !== undefined);
+  if (leftKeys.length !== rightKeys.length) return false;
+  return leftKeys.every((key) => Object.hasOwn(rightRecord, key) && sameContent(leftRecord[key], rightRecord[key]));
 }
 
 /** Commit handlers run before React publishes the edited score. The editor
@@ -138,46 +148,54 @@ function publicationKey(value: unknown): string {
 export function createPublishedChordPreview() {
   const voice = createChordPreview();
   let publication: ChordPreviewPublication | undefined;
-  let pending: { chord: ChordSymbol; scoreKey: string } | undefined;
-  const expectedPublications = new Set<string>();
-  let scoreKey = publicationKey(null);
+  let pending: { chord: ChordSymbol; score: Score | null } | undefined;
+  let expectedPublications: (Score | null)[] = [];
+  let publishedScore: Score | null = null;
 
   const cancel = () => {
     pending = undefined;
-    expectedPublications.clear();
+    expectedPublications = [];
     return voice.cancel();
+  };
+
+  const takeExpected = (score: Score | null): boolean => {
+    const remaining = expectedPublications.filter((expected) => !sameContent(expected, score));
+    const found = remaining.length < expectedPublications.length;
+    expectedPublications = remaining;
+    return found;
   };
 
   const publish = (next: ChordPreviewPublication, invalidate?: () => void) => {
     const request = pending;
     const sameDevice = publication?.mode === next.mode && publication.transport === next.transport;
-    const nextKey = publicationKey(next.score ?? null);
+    const nextScore = next.score ?? null;
     publication = next;
     // Republishing parsed/immutable snapshots or refreshing callbacks is not
     // an audio lifetime boundary. Keep warming and sounding auditions alive.
-    if (sameDevice && nextKey === scoreKey) return;
-    scoreKey = nextKey;
+    if (sameDevice && sameContent(nextScore, publishedScore)) return;
+    publishedScore = nextScore;
     invalidate?.();
-    if (request && sameDevice && request.scoreKey !== scoreKey && expectedPublications.delete(scoreKey)) {
+    const requestMatches = request !== undefined && sameContent(request.score, publishedScore);
+    if (request && sameDevice && !requestMatches && takeExpected(publishedScore)) {
       // Deferred rendering can publish an earlier commit after a newer click.
       // Keep only the newest audition, but do not mistake this for a new document.
       void voice.cancel();
       return;
     }
     void cancel();
-    if (request && sameDevice && request.scoreKey === scoreKey) void next.audition(request.chord);
+    if (request && sameDevice && requestMatches) void next.audition(request.chord);
   };
 
   const request = (chord: ChordSymbol, updatedScore?: Score): Promise<void> => {
     pending = undefined;
-    const expected = updatedScore ? publicationKey(updatedScore) : scoreKey;
-    if (publication && expected === scoreKey) {
-      expectedPublications.clear();
+    const expected = updatedScore ?? publishedScore;
+    if (publication && sameContent(expected, publishedScore)) {
+      expectedPublications = [];
       return publication.audition(chord);
     }
     const cancelled = voice.cancel();
-    pending = { chord, scoreKey: expected };
-    expectedPublications.add(expected);
+    pending = { chord, score: expected };
+    expectedPublications.push(expected);
     return cancelled.then(() => {});
   };
 

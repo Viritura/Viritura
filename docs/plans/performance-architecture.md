@@ -11,6 +11,290 @@
 workload is **Rhapsody in Blue, 510 measures × 33 parts** in the editor's
 chunked-Horizon mode, using trusted keyboard input in headed production Chrome.
 
+### Large-score loading and repeated-edit work
+
+Measure fingerprints now serialize into one reusable byte buffer per fingerprint,
+rather than allocating a new JSON string for each field. The hashes remain
+compatible with the previous string hashes, including Unicode and escaped text.
+A serialization-only, repeated-buffer probe measured approximately **70 ms versus
+61 ms** for 20,000 iterations on the shared host. Direct streaming into the hasher
+was slower and was discarded. This is not an end-to-end layout speedup claim.
+
+The editor caches note-range classifications for structurally shared, unchanged
+measures. Replaced measures, changed incoming instruments, and measure/part
+reindexing invalidate reuse; mid-measure instrument changes are recalculated.
+Highlighting only copies command arrays when a command actually needs a color.
+Full compatibility-frame publication and spatial-index rebuilding still scale
+with score size.
+
+Scores with global fermatas no longer force complete score cloning and
+serialization on every note edit. Incremental full-JSON assembly retains
+projected measure strings and rematerializes only edited part-measures using the
+same core projection rules. Changes to global measures, inherited staff meters,
+or measure counts rebuild the projection cache. Identical projected/raw strings
+share storage; WASM patches retain their original, unmaterialized carriers.
+The serializer corpus and focused projection oracles passed **113 tests**.
+
+Start Center dismisses immediately when opening a sample, recent score, or
+native picker. A reduced-motion-aware loading animation appears inside the
+canvas during score preparation, initial layout, and score-view switching.
+The animation replaces separate opening progress and success notifications;
+errors, import warnings, and progress during file conversion remain visible.
+The loading panel covers the full canvas and hides the previous score layer.
+The canvas is inert while loading, but surrounding controls remain responsive
+and a newer view selection supersedes an older one. Cancelled or failed Start
+Center opens restore its previous view. Folder confirmation remains interactive
+before layout starts. Incremental note edits remain nonblocking so burst input
+can still coalesce.
+
+Loading tasks retire after layout publication and a paint opportunity, rather
+than merely when the engine returns. The focused opening, keyboard, lifecycle,
+bootstrap-error, and note-range batch passed **78 tests**:
+
+```powershell
+pnpm --filter @viritura/editor exec vitest run `
+  src\app\useFileMenuActions.test.ts src\app\useFolderOpen.test.ts `
+  src\components\ScoreCanvas\initialLoad.test.ts `
+  src\components\ScoreCanvas\initWasmAndFont.test.ts `
+  src\components\ScoreCanvas\__tests__\relayoutEffects.test.ts `
+  src\components\ScoreCanvas\instrumentNoteRangeHighlights.test.ts `
+  src\components\ScoreLoading\ScoreLoading.test.tsx `
+  src\__tests__\KeyboardRegistry.test.ts --maxWorkers=1
+```
+
+`pnpm test:rust` passed **2,206 tests**, with **9 ignored**. `pnpm lint:rust`,
+editor TypeScript checking, scoped ESLint, and the canonical
+`pnpm dev:stack wasm` build also passed. Browser UX checks confirmed immediate
+Start Center dismissal, the Rhapsody loading panel, and full-score/Piano view
+switching through loading completion.
+
+The final Node/direct-release-WASM performance batch passed **7 tests** and
+failed **3 unchanged timing gates**:
+
+```powershell
+pnpm --filter @viritura/editor exec vitest run `
+  src\__tests__\noteInput.perf.test.ts src\__tests__\pagedPatchFrame.perf.test.ts `
+  src\__tests__\noteInputClick.perf.test.ts src\__tests__\horizonVsPage.perf.test.ts `
+  --maxWorkers=1 --testTimeout=120000 --silent=false
+```
+
+The 21 MB Rhapsody serialize-plus-patch gate passed at **3.38 ms p50 /
+8.95 ms p95**, compared with a pre-fix warm run at **168.79 / 204.31 ms**.
+Intermediate post-fix runs varied, including **6.46 / 17.38 ms**, so the 16 ms
+ceiling was not met on every run. These are shared-host Node measurements, not
+a controlled hardware speedup or browser latency claim. Remaining failing
+gates measured Beethoven note layout at **106.56 ms p95** (80 ms budget),
+Beethoven click-layout at **210.9 ms p95** (180 ms), and Rhapsody paged patches
+at **1,621.97 ms p95** (500 ms). Retained patch transport remained correct;
+the full per-edit target is not yet achieved.
+
+For actual browser measurements, `pnpm dev:stack up editor-production` builds
+and serves production Vite assets with release WASM at the usual worktree route.
+Development editor UX checks and Vitest timings must not be presented as
+production end-to-end measurements. The preview uses the development API and
+does not permit the development WASM watcher.
+
+#### Production browser verification
+
+The opt-in preview built successfully in **31.61 seconds**. The browser served
+the minified `assets/index-B6AgfPFQ.js` entry rather than Vite's development
+client, with cross-origin isolation enabled and release WASM fingerprint
+`be1ccf5a13c6`.
+
+Measurements used the visible VS Code integrated browser (Electron 43,
+Chromium 150), Horizon mode, a **1251 x 768** viewport, and **1.5625 DPR**.
+Visibility stayed `visible` throughout the measured interactions. Earlier
+hidden-tab observations were discarded because background frame throttling
+distorts loading and painting times. The browser cache was warm; this was not
+a clean-cache download test or a controlled before/after comparison.
+
+- Opening Rhapsody from Start Center dismissed it and showed loading after
+  **19.97 ms**; loading retired after layout/paint completion at **6.62 seconds**.
+- Three full-score-to-Piano switches completed in **2.00, 1.38, and 1.47
+  seconds**. Three returns to full score took **3.21, 3.45, and 2.89 seconds**.
+  Loading appeared within **28-62 ms** of the native pointer event.
+- Ten trusted keyboard note-entry actions after two warmups measured
+  **1.54 seconds median**, ranging from **1.04 to 3.25 seconds**, from keydown
+  to the first completed layout paint. These entries were at the score's end
+  and included new-bar growth, not isolated existing-note pitch edits.
+  WASM/layout durations ranged from **0.87 to 2.80 seconds**; spatial-index
+  rebuilding took **40-116 ms**. The first entry, which appended a bar, took
+  **3.81 seconds** and was excluded from the warmed sample.
+
+These production observations confirm that substantial layout, structural
+update, and publication work remains despite the serialization improvement.
+They do not establish the project's per-edit target or 60 FPS.
+
+#### Existing-note edit follow-up
+
+A later iteration targeted isolated pitch edits on Rhapsody (34 staves,
+repeat navigation). The main thread was reduced by caching identity-stable
+derived data (harp pedal analysis, chord-track projection, note-range
+highlights, rendered staff sources), building spatial-index entries lazily,
+and skipping duplicate per-edit overlay work. Headed production-Chrome
+edit-to-paint p50 moved from roughly **950 ms** to **96-101 ms** across those
+steps; optimistic pitch feedback stays near **1 ms**.
+These measurements predate the change that moved staff chord visibility into
+layout projection. The old canvas-only chord filter is no longer used.
+
+Engine work used the realistic native probe `perf_split_rhapsody_scoped`
+(local part dirty region). `lever1_scoped_render_loop_probe` marks every staff
+dirty and overstates resolve cost on repeat scores, so it is not used for
+edit-latency claims.
+
+- Repeat navigation previously discarded the resolved-staff cache for every
+  staff. Unaffected staves now reuse wholesale under a repeat-specific cache
+  salt; affected staves still run a full staff resolve because repeat
+  courtesy accidentals and signature restatements follow performed order.
+- Broken cross-system slur segments rescanned every published element shape.
+  `ShapeObstacleIndex` now buckets obstacle shapes by vertical centre, owning
+  event for articulations, and ties, preserving original shape order. A
+  temporary full-scan oracle over every MNX fixture (470 layouts) produced
+  identical commands and shapes. `cross_system_curves` fell from **53 ms** to
+  **23 ms** per edit.
+- System-end courtesy computation cloned each staff's closing measure for every
+  system, including the ~502 of 504 systems that were then reused wholesale.
+  It now runs only for rebuilt systems; `pass1` fell from **32 ms** to
+  **1.7 ms**.
+
+The native probe p50 moved from **128 ms** to **88 ms** on a loaded host. In
+the browser worker, remaining per-edit cost is led by the affected staff's full
+resolve under repeats, `cross_system_curves`, the pass-3 render loop, and pass-2
+vertical allocation. Browser worker samples are bimodal (about 80 ms and
+300+ ms) on a shared host, so headed numbers above should be read as
+indicative rather than controlled.
+
+#### Rapid-entry view-switch handoff
+
+The published `score` and MNX JSON intentionally lag behind `workingScore`
+until the coalescer finishes. A part switch during a first rapid-entry burst
+could treat the still-clean published document as an initial load and overwrite
+the worker with its before-image. Cancelling the old view's final paint then
+left the edited model and the painted score out of sync.
+
+- The initial-load effect no longer reparses published JSON while a newer
+  working document is pending.
+- A view switch with unpublished edits serializes the working snapshot and
+  computes that view in full instead of trusting the worker's intermediate
+  retained score. Settled switches retain their existing fast path.
+- Secondary layouts reject results from a superseded working snapshot, and
+  a successful view commit clears any outstanding canvas loading state.
+
+A focused regression switches views with eight unpublished eighth notes and
+publishes the trailing edit while the new view is still computing. Browser
+verification also holds the first and final layout completions to exercise
+the race deterministically, checking model notes and painted noteheads rather
+than cursor movement or a loading-label change alone.
+
+The updated production build passed this replay on the YOASOBI score: all eight
+notes appeared in the Bass part before releasing the old view's final callback,
+with ink confirmed in each notehead's canvas pixels. They remained after that
+callback completed and after switching back to the full score. This was a
+headless correctness check, not a performance measurement.
+
+#### Bar-number ink and cache-salt follow-up
+
+YOASOBI reserves bar-number ink, which exposed three per-edit full passes:
+
+- Clean-system staff-Y reuse was disabled whenever bar-number ink was
+  reserved. Retained staff-Y now carries the number rows, relative to the
+  system base.
+- The instrument-change state salt serialized every measure, so each edit
+  invalidated all resolve and render caches. It now hashes only the resolved
+  reminder anchors. The timeline salt hashes extensions through
+  `serde_json::Value`, because the `HashMap` of instrument definitions
+  iterates in a different order per parse.
+- The editor's default continuous view (stitched horizon chunks) computes
+  one global staff placement. With bar-number ink it rendered every staff's
+  whole-score ink up to three times per staff pair, each probe cloning every
+  staff's layouts. Probes now clone only their own staff and are retained per
+  staff, keyed by the exact offset vector, while the staff's part is outside
+  the dirty region (`mnx_layout/number_ink_memo.rs`).
+
+Native YOASOBI horizon probe (`PROBE_HORIZON=1`): p50 about 7 s down to
+about 450 ms; outliers of 2 to 3 s are edits that change vertical spacing and
+re-render every chunk. Production browser, full score: worker time per pitch
+edit about 2.7 to 4.1 s down to about 400 ms. An earlier part-view timing is
+invalid: its Home shortcut selected a note in another part, so the subsequent
+edit did not affect the displayed part.
+
+#### Recompute-versus-change audit (YOASOBI horizon)
+
+Score-loading feedback is canvas-local, not a modal dialog: score interaction
+is inert while loading, but the surrounding view selectors remain available.
+Each view switch owns an `AbortController`. A newer switch retires the old
+loading task immediately and skips obsolete queued layouts. Running WASM calls
+finish off-thread to preserve retained-engine and patch-frame state, but stale
+results never commit. The latest request waits only for running work, not for
+every intermediate selection.
+
+`PROBE_AUDIT=1` rebuilds each full frame exactly as `PatchReconstructor` does
+(reuse offsets are relative to a segment's last Fresh position) and classifies
+about 91,700 commands per edit against the previous frame. `PROBE_ORACLE=1`
+now compares every warm frame with a non-patch cold layout of the same score.
+Matching is by command shape, so repeated identical glyphs or staff lines can
+pair with a neighbour; treat small odd offsets as matching noise. The oracle
+fails if the reconstructed and fresh command multisets differ at 0.01 px.
+
+The following 20-edit observations used the earlier fresh-cache,
+patch-enabled oracle, not the independent non-patch oracle:
+
+- 15 edits were local: 1 to 3 Fresh systems, about 1,500 to 7,800 commands
+  re-emitted, and only the edited notes changed.
+- 1 edit (m112) widened its measure by 5 px: 1 Fresh system, and the 24 later
+  systems reused with a horizontal offset. About 50,000 commands moved
+  sideways at no engraving cost. (`reused shifted x` counts systems whose
+  offset from their last Fresh render is nonzero, so it stays nonzero on later
+  edits that move nothing.)
+- 4 edits changed vertical staff spacing (about 1.1 to 2.6 s across runs): all
+  44 systems re-emitted, yet only about 600 commands changed; 68 to 97% moved
+  only vertically and the rest were unchanged.
+
+The oracle exposed four Tuba beamed rests that differed by 7.5 px after the
+m112 Oboe edit. The cache was not missing a cross-part dependency: the warm and
+fresh staff positions differed by less than 0.000000000001 px, placing an
+exact half-space snapping midpoint on opposite sides of a floating-point
+rounding boundary. Beamed-rest snapping now treats midpoint differences within
+coordinate precision consistently. A focused translation regression and the
+earlier reconstructed-frame oracle cover the fix.
+
+An independent pre-existing limitation also surfaced: pedal continuations
+spanning Horizon chunks can be omitted by the cold layout. Paged pedal
+continuations are tested separately.
+
+#### Independent staff retention and continuation correctness
+
+Horizon chunks can retain unchanged, single-source staff content when staff
+positions change. Reuse includes the neighboring gap, bar-number rows, shared
+horizontal layout, and accidental dependencies; shared-part and cross-staff
+cases retain more conservative dependencies. Spanner topology and break-plan
+changes invalidate compacted continuation snapshots. Cross-system post-passes
+receive the obstacle and measure context they need, and a reused segment is
+republished if a slur-dependent marking moves or its previous shift disappears.
+
+On the shared host, a release-mode YOASOBI Horizon run built its cache in
+**3.99 s**, relaid out the unchanged score in **129 ms**, and measured
+**246.5 ms** median across 20 note edits. The three spacing-changing edits
+took **1.03, 1.42, and 1.70 s**, reusing 635 to 938 staff-content layers
+but still publishing all 44 chunks. A non-patch cold oracle matched every
+reconstructed frame, including ordered commands, tags, and geometry metadata.
+A separate Rhapsody staff-reuse oracle passed byte-identical pitch and
+duration edits. These shared-host native measurements are not a controlled
+browser speedup claim, and the 16.6 ms target remains unmet.
+
+In a production-build headless Chrome check, five edits made after clicking
+the visible Bass staff all changed that part's pitches and repainted the score
+canvas. Their worker responses took **118 to 225 ms** on the shared host.
+The first edit after switching views published all 36 chunks; the following
+four each published one and reused 35. The idle pre-warm runs after the
+initial load, not after each view switch, and skips scores with hidden notation
+or a stale retained source. This is a small correctness sample,
+not an authoritative paint-latency measurement or an isolated benchmark.
+A separate full-score Chrome run on the same production build reported
+**497 to 802 ms** worker responses while other local work was running.
+Its edit-to-paint marks sometimes preceded worker completion, so they do not
+establish when authoritative ink appeared.
+
 ### MNX v46 authored-system regression verification
 
 The current Beethoven fixture has 26 measures and 23 parts. Its authored

@@ -1,5 +1,14 @@
-import { DURATION_BEATS, isRest, type Duration, type NoteEvent, type Score, type Space } from "@viritura/core";
+import {
+  DURATION_BEATS,
+  isRest,
+  reduceFraction,
+  type Duration,
+  type NoteEvent,
+  type Score,
+  type Space,
+} from "@viritura/core";
 import { beatsToDuration } from "../commands/noteCommands";
+import { resolveTargetContent, targetContentSlot } from "./contentTarget";
 import { produce } from "./scoreClone";
 
 export const HIDDEN_REST_ID_PREFIX = "__viritura_hidden_space_";
@@ -13,53 +22,14 @@ export interface HiddenRestTarget {
   contentPath?: readonly number[];
 }
 
-function selectedContent(score: Score, target: HiddenRestTarget) {
-  const sequence = score.parts[target.partIndex]?.measures[target.measureIndex]?.sequences[target.sequenceIndex];
-  if (!sequence) return undefined;
-  if (target.contentPath) {
-    let content = sequence.content;
-    for (let depth = 0; depth < target.contentPath.length - 1; depth++) {
-      const container = content[target.contentPath[depth]!];
-      if (container?.type !== "tuplet") return undefined;
-      content = container.content;
-    }
-    return content[target.contentPath[target.contentPath.length - 1]!];
-  }
-  if (target.tupletIndex !== undefined) {
-    const container = sequence.content[target.tupletIndex];
-    return container?.type === "tuplet" ? container.content[target.eventIndex] : undefined;
-  }
-  return sequence.content[target.eventIndex];
-}
+const HIDDEN_REST_SCOPE = { nested: true } as const;
 
 function replaceSelectedContent(score: Score, target: HiddenRestTarget, replacement: NoteEvent | Space): Score {
   return produce(score, (draft) => {
     const sequence = draft.parts[target.partIndex]?.measures[target.measureIndex]?.sequences[target.sequenceIndex];
-    if (!sequence) return;
-    if (target.contentPath) {
-      let content = sequence.content;
-      for (let depth = 0; depth < target.contentPath.length - 1; depth++) {
-        const container = content[target.contentPath[depth]!];
-        if (container?.type !== "tuplet") return;
-        content = container.content;
-      }
-      content[target.contentPath[target.contentPath.length - 1]!] = replacement;
-      return;
-    }
-    if (target.tupletIndex !== undefined) {
-      const container = sequence.content[target.tupletIndex];
-      if (container?.type === "tuplet") container.content[target.eventIndex] = replacement;
-      return;
-    }
-    sequence.content[target.eventIndex] = replacement;
+    const slot = sequence ? targetContentSlot(sequence, target, HIDDEN_REST_SCOPE) : null;
+    if (slot) slot.content[slot.index] = replacement;
   });
-}
-
-function reduceFraction(numerator: number, denominator: number): [number, number] {
-  let a = Math.abs(numerator);
-  let b = Math.abs(denominator);
-  while (b !== 0) [a, b] = [b, a % b];
-  return [numerator / a, denominator / a];
 }
 
 function durationToFraction(duration: Duration): [number, number] {
@@ -75,20 +45,6 @@ function durationToFraction(duration: Duration): [number, number] {
 export function fractionToDuration(fraction: readonly [number, number]): Duration | null {
   if (fraction[1] <= 0) return null;
   return beatsToDuration((fraction[0] / fraction[1]) * 4);
-}
-
-export function restMetadataLosses(event: NoteEvent): string[] {
-  const losses: string[] = [];
-  if (event.id !== undefined) losses.push("identifier");
-  if (event.rest?.staffPosition !== undefined) losses.push("staff position");
-  if (event.staff !== undefined) losses.push("staff assignment");
-  if (event.stemDirection !== undefined) losses.push("stem direction");
-  if (event.slurs?.length) losses.push("slurs");
-  if (event.glissandos?.length) losses.push("glissandos");
-  if (event.markings !== undefined) losses.push("markings");
-  if (event.fermata !== undefined) losses.push("fermata");
-  if (event.lyrics !== undefined) losses.push("lyrics");
-  return losses;
 }
 
 export function hiddenRestPlaceholderSuffix(
@@ -108,7 +64,7 @@ export function hiddenRestPlaceholderId(target: HiddenRestTarget): string {
 }
 
 export function setRestHiddenInScore(score: Score, target: HiddenRestTarget, hidden: boolean): Score {
-  const content = selectedContent(score, target);
+  const content = resolveTargetContent(score, target, HIDDEN_REST_SCOPE);
   if (hidden) {
     if (content?.type !== "event" || !isRest(content)) return score;
     return replaceSelectedContent(score, target, {

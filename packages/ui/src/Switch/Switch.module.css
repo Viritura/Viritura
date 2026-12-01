@@ -10,13 +10,13 @@
    equals its border box and every inset below stays a whole number. */
 
 .root {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  user-select: none;
-  font-size: var(--type-small-size);
-  line-height: var(--type-small-lh);
   color: var(--text);
+  display: inline-flex;
+  font-size: var(--type-small-size);
+  gap: var(--space-2);
+  line-height: var(--type-small-lh);
+  user-select: none;
 }
 
 .root[data-disabled="true"] {
@@ -29,39 +29,31 @@
 }
 
 .input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  border: 0;
-  white-space: nowrap;
+  composes: vi-visually-hidden from global;
 }
 
 .track {
-  position: relative;
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px var(--border-input);
+  cursor: pointer;
   display: inline-block;
   flex-shrink: 0;
-  cursor: pointer;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.6);
-  box-shadow: inset 0 0 0 1px var(--border-input);
+  position: relative;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .thumb {
-  position: absolute;
-  border-radius: 50%;
   background: #fff;
+  border-radius: 50%;
   /* Symmetric, offsetless shadow. A downward-offset shadow reads as the
      circle sitting low when the circle is only 10–12px across — the drop is
      nearly a tenth of its diameter — so the thumb looks vertically
      off-centre even when its geometry is exact. */
   box-shadow: 0 0 2px rgba(20, 20, 28, 0.3);
+  position: absolute;
   transition: transform var(--motion-fast) var(--ease-standard);
 }
 
@@ -71,15 +63,15 @@
    dimensions the same parity so that inset stays a whole number. */
 
 .md .track {
-  width: 32px;
   height: 18px;
+  width: 32px;
 }
 
 .md .thumb {
-  width: 12px;
   height: 12px;
-  top: 3px;
   left: 3px;
+  top: 3px;
+  width: 12px;
 }
 
 .md .input:checked ~ .track .thumb {
@@ -87,15 +79,15 @@
 }
 
 .sm .track {
-  width: 26px;
   height: 16px;
+  width: 26px;
 }
 
 .sm .thumb {
-  width: 10px;
   height: 10px;
-  top: 3px;
   left: 3px;
+  top: 3px;
+  width: 10px;
 }
 
 .sm .input:checked ~ .track .thumb {
@@ -126,8 +118,8 @@
 }
 
 .label {
-  cursor: pointer;
   color: inherit;
+  cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {

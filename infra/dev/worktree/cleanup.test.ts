@@ -6,7 +6,7 @@ import test from "node:test";
 import { cleanupManagedResources, selectCompilerCachesToEvict, type CompilerCache } from "./cleanup.ts";
 import type { CommandResult, CommandRunner } from "./commandRunner.ts";
 import { DockerClient } from "./docker.ts";
-import { writeLease } from "./leases.ts";
+import { withLeaseLock, writeLease } from "./leases.ts";
 
 function cache(index: number, protectedCache = false): CompilerCache {
   return { name: `cache-${index}`, project: `viritura-${index}`, lastUsedAt: index, protected: protectedCache };
@@ -170,6 +170,41 @@ test("a live lease protects a compiler environment without any container", async
       [["volume", "rm", "viritura-new-wasm-target"]],
     );
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("cleanup does not wait for a live build's project lock", async () => {
+  const root = mkdtempSync(join(tmpdir(), "viritura-live-build-lock-"));
+  const now = new Date();
+  writeLease(join(root, "leases", "viritura-project-0.json"), {
+    Project: "viritura-project-0",
+    Slug: "project-0",
+    Worktree: root,
+    ExpiresAt: new Date(now.getTime() + 3_600_000).toISOString(),
+    StoppedAt: null,
+  });
+  let releaseBuild = () => {};
+  let signalStarted = () => {};
+  const started = new Promise<void>((resolve) => {
+    signalStarted = resolve;
+  });
+  const build = withLeaseLock(join(root, "locks"), "viritura-project-0", async () => {
+    signalStarted();
+    await new Promise<void>((resolve) => {
+      releaseBuild = resolve;
+    });
+  });
+  await started;
+  const cleanup = cleanupManagedResources(new DockerClient(new CacheRunner(), root, {}), root, now);
+  try {
+    await Promise.race([
+      cleanup,
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Cleanup waited for a live build.")), 500)),
+    ]);
+  } finally {
+    releaseBuild();
+    await Promise.allSettled([build, cleanup]);
     rmSync(root, { recursive: true, force: true });
   }
 });

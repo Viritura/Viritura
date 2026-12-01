@@ -1,35 +1,8 @@
 //! Two-page spread casting for the natural part planner.
 
 use super::config::{PageTurnConfig, TitlePagePolicy};
-use super::natural_geometry::NaturalPartPlan;
+use super::natural_geometry::{page_capacity, page_content_height, NaturalPartPlan};
 use super::optimizer::{is_physical_turn, PageGeometry};
-
-fn page_content_height(
-    system_heights: &[f64],
-    system_gaps: &[f64],
-    start: usize,
-    end: usize,
-    fallback_gap: f64,
-) -> f64 {
-    let mut content = 0.0;
-    for (offset, &height) in system_heights[start..end].iter().enumerate() {
-        let system = start + offset;
-        if system > start {
-            content += system_gaps.get(system).copied().unwrap_or(fallback_gap);
-        }
-        content += height;
-    }
-    content
-}
-
-fn page_capacity(page_start: usize, title_page: bool, geometry: &PageGeometry) -> f64 {
-    geometry.usable_height
-        - if page_start == 0 && !title_page {
-            geometry.title_height
-        } else {
-            0.0
-        }
-}
 
 fn page_span_fits(
     system_heights: &[f64],
@@ -51,7 +24,7 @@ pub(super) fn pagination_density_cost(
     config: &PageTurnConfig,
 ) -> f64 {
     let mut cost = 0.0;
-    let physical_pages = physical_page_indices(plan);
+    let physical_pages = plan.physical_page_indices();
     let mut page = 0;
     while page + 1 < plan.page_starts.len() {
         let physical = physical_pages[page];
@@ -144,21 +117,6 @@ pub(super) fn pagination_density_cost(
     cost
 }
 
-fn physical_page_indices(plan: &NaturalPartPlan) -> Vec<usize> {
-    let mut physical = usize::from(plan.title_page);
-    plan.page_starts
-        .iter()
-        .enumerate()
-        .map(|(page, _)| {
-            if page > 0 {
-                physical +=
-                    1 + usize::from(plan.blank_pages_before.contains(&plan.page_starts[page]));
-            }
-            physical
-        })
-        .collect()
-}
-
 /// Cast the systems within each facing pair of music pages. Dense spreads are
 /// balanced; sparse spreads retain natural first-fit flow, leaving their second
 /// page light instead of manufacturing two equally sparse pages.
@@ -173,14 +131,7 @@ pub(super) fn cast_two_page_spreads(
         return;
     }
 
-    let mut physical_pages = Vec::with_capacity(plan.page_starts.len());
-    let mut physical_page = usize::from(plan.title_page);
-    for (page, _) in plan.page_starts.iter().enumerate() {
-        physical_pages.push(physical_page);
-        if let Some(&next_start) = plan.page_starts.get(page + 1) {
-            physical_page += 1 + usize::from(plan.blank_pages_before.contains(&next_start));
-        }
-    }
+    let physical_pages = plan.physical_page_indices();
 
     let mut page = 0;
     while page + 1 < plan.page_starts.len() {

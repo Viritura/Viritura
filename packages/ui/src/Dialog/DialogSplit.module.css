@@ -4,22 +4,22 @@
 
 .body {
   display: grid;
+  flex: 1;
   grid-template-columns: 224px minmax(0, 1fr);
   /* min-height: 0 lets the grid shrink inside the dialog's flex column;
      without it the panes size to content and the dialog itself scrolls. */
   min-height: 0;
-  flex: 1;
 }
 
 .aside {
+  background: rgba(20, 20, 28, 0.02);
+  border-right: 1px solid var(--border-hairline);
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-3) var(--space-2);
-  border-right: 1px solid var(--border-hairline);
-  background: rgba(20, 20, 28, 0.02);
 }
 
 .main {
@@ -29,24 +29,24 @@
 }
 
 .main:focus-visible {
-  outline: none;
   box-shadow: inset var(--focus-ring);
+  outline: none;
 }
 
 .mainHeader {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
   align-items: flex-start;
-  justify-content: space-between;
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--border-hairline);
+  display: flex;
   gap: var(--space-4);
+  justify-content: space-between;
   /* Full-bleed across the main pane's horizontal padding so the backdrop
      covers content scrolling underneath it, not just the text column. */
   margin: 0 calc(var(--space-5) * -1) var(--space-2);
   padding: var(--space-4) var(--space-5) var(--space-3);
-  background: var(--surface-raised);
-  border-bottom: 1px solid var(--border-hairline);
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 .mainHeaderText {
@@ -57,26 +57,26 @@
 }
 
 .mainTitle {
-  margin: 0;
-  font-size: var(--type-heading-size);
-  line-height: var(--type-heading-lh);
-  font-weight: var(--type-heading-weight);
   color: var(--text-bright);
+  font-size: var(--type-heading-size);
+  font-weight: var(--type-heading-weight);
+  line-height: var(--type-heading-lh);
+  margin: 0;
 }
 
 .mainDescription {
-  margin: 0;
+  color: var(--text-muted);
   font-size: var(--type-small-size);
   line-height: 1.45;
-  color: var(--text-muted);
+  margin: 0;
   text-wrap: pretty;
 }
 
 .mainActions {
-  display: flex;
   align-items: center;
-  gap: var(--space-2);
+  display: flex;
   flex-shrink: 0;
+  gap: var(--space-2);
 }
 
 [data-theme="dark"] .aside,
@@ -96,9 +96,9 @@
   }
 
   .aside {
-    max-height: 34vh;
-    border-right: none;
     border-bottom: 1px solid var(--border-hairline);
+    border-right: none;
+    max-height: 34vh;
   }
 
   .main {

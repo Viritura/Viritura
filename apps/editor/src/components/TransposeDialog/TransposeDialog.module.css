@@ -1,21 +1,21 @@
 .scope {
+  background: rgba(var(--accent-rgb, 33, 94, 78), 0.08);
+  border-radius: var(--radius-lg);
+  color: var(--text);
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  margin-bottom: var(--space-4);
-  border-radius: var(--radius-lg);
-  background: rgba(var(--accent-rgb, 33, 94, 78), 0.08);
-  color: var(--text);
   font-size: var(--type-small-size);
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3);
 }
 
 .scopeLabel {
   color: var(--text-muted);
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-heading-weight);
-  text-transform: uppercase;
   letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .scopeHint,

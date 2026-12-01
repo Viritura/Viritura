@@ -15,76 +15,76 @@
    ═══════════════════════════════════════════ */
 
 .display {
+  color: var(--type-display-color);
   font-size: var(--type-display-size);
   font-weight: var(--type-display-weight);
-  line-height: var(--type-display-lh);
   letter-spacing: var(--type-display-tracking);
-  color: var(--type-display-color);
+  line-height: var(--type-display-lh);
 }
 
 .title {
+  color: var(--type-title-color);
   font-size: var(--type-title-size);
   font-weight: var(--type-title-weight);
-  line-height: var(--type-title-lh);
   letter-spacing: var(--type-title-tracking);
-  color: var(--type-title-color);
+  line-height: var(--type-title-lh);
 }
 
 .heading {
+  color: var(--type-heading-color);
   font-size: var(--type-heading-size);
   font-weight: var(--type-heading-weight);
-  line-height: var(--type-heading-lh);
   letter-spacing: var(--type-heading-tracking);
-  color: var(--type-heading-color);
+  line-height: var(--type-heading-lh);
 }
 
 .body {
+  color: var(--type-body-color);
   font-size: var(--type-body-size);
   font-weight: var(--type-body-weight);
-  line-height: var(--type-body-lh);
   letter-spacing: var(--type-body-tracking);
-  color: var(--type-body-color);
+  line-height: var(--type-body-lh);
 }
 
 .control {
+  color: var(--type-control-color);
   font-size: var(--type-control-size);
   font-weight: var(--type-control-weight);
-  line-height: var(--type-control-lh);
   letter-spacing: var(--type-control-tracking);
-  color: var(--type-control-color);
+  line-height: var(--type-control-lh);
 }
 
 .small {
+  color: var(--type-small-color);
   font-size: var(--type-small-size);
   font-weight: var(--type-small-weight);
-  line-height: var(--type-small-lh);
   letter-spacing: var(--type-small-tracking);
-  color: var(--type-small-color);
+  line-height: var(--type-small-lh);
 }
 
 .eyebrow {
+  color: var(--type-eyebrow-color);
   font-size: var(--type-eyebrow-size);
   font-weight: var(--type-eyebrow-weight);
-  line-height: var(--type-eyebrow-lh);
   letter-spacing: var(--type-eyebrow-tracking);
+  line-height: var(--type-eyebrow-lh);
   text-transform: var(--type-eyebrow-transform);
-  color: var(--type-eyebrow-color);
 }
 
 .monoInline {
+  color: var(--type-mono-inline-color);
   font-family: var(--font-mono);
   font-size: var(--type-mono-inline-size);
   font-weight: var(--type-mono-inline-weight);
   line-height: var(--type-mono-inline-lh);
-  color: var(--type-mono-inline-color);
 }
 
 .monoBlock {
+  color: var(--type-mono-block-color);
   font-family: var(--font-mono);
   font-size: var(--type-mono-block-size);
   font-weight: var(--type-mono-block-weight);
   line-height: var(--type-mono-block-lh);
-  color: var(--type-mono-block-color);
 }
 
 /* Tone overrides — apply to any of the above via `<Text variant=… tone=muted>`

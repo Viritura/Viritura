@@ -76,6 +76,11 @@ export class LayoutCoalescer {
     private readonly dispatch: (json: string, patchInfo: PatchInfo | undefined) => void | Promise<void>,
   ) {}
 
+  /** True when no layout is in flight (and therefore none is pending). */
+  get idle(): boolean {
+    return !this.inFlight;
+  }
+
   /** Submit one edit. Fires immediately when idle, else folds into pending. */
   submit(input: CoalescerInput): Promise<void> {
     return new Promise((resolve) => {

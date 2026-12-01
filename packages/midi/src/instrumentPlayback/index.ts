@@ -58,9 +58,14 @@ export function instrumentSamplerKey(lane: string | number, instrument: string):
   return JSON.stringify([lane, instrument]);
 }
 
-export function playbackInstrumentKeyAt(part: Part, measureIndex: number, beatOffset = 0): string {
+export function playbackInstrumentKeyAt(
+  part: Part,
+  measureIndex: number,
+  beatOffset = 0,
+  changes = listInstrumentChanges(part),
+): string {
   let key = "initial";
-  for (const located of listInstrumentChanges(part)) {
+  for (const located of changes) {
     if (located.measureIndex > measureIndex) break;
     if (located.measureIndex === measureIndex && (located.position[0] / located.position[1]) * 4 > beatOffset) break;
     if (located.change.instrument !== undefined) key = `instrument:${located.change.instrument}`;
@@ -91,7 +96,8 @@ function boundariesForPart(
 ): InstrumentBoundary[] {
   const instruments = playbackInstruments(part);
   const definitions = new Map(instruments.map((instrument) => [instrument.key, instrument.part]));
-  const changes = listInstrumentChanges(part).filter((located) => located.change.instrument !== undefined);
+  const allChanges = listInstrumentChanges(part);
+  const changes = allChanges.filter((located) => located.change.instrument !== undefined);
   const boundaries: InstrumentBoundary[] = [];
   const add = (beat: number, key: string) => {
     const program =
@@ -112,7 +118,7 @@ function boundariesForPart(
     const start = timing.measureStartBeats[expandedIndex]!;
     // Resolve against written order, not the previously performed bar: repeats
     // and jumps restore the instrument that is active at their destination.
-    add(start, playbackInstrumentKeyAt(part, measureIndex));
+    add(start, playbackInstrumentKeyAt(part, measureIndex, 0, allChanges));
     for (const located of changes) {
       if (located.measureIndex !== measureIndex || located.position[0] === 0) continue;
       const [numerator, denominator] = located.position;

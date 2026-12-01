@@ -400,7 +400,7 @@
 
   /* Form-control surfaces — dark variant. Light-on-dark glass instead
      of the white-on-light recipe so inline-styled inputs remain visible
-     inside the dark `.workspace-panel` glass. */
+     inside the dark panel glass. */
   --surface-input: rgba(255, 255, 255, 0.06);
   --surface-input-soft: rgba(255, 255, 255, 0.05);
   --border-input: rgba(255, 255, 255, 0.14);
@@ -512,11 +512,90 @@
    components in any package compose against it.
    ═══════════════════════════════════════════ */
 
+/* Tier 1 (Panel) — docked panels and the canvas cards the user works in.
+   Translucent glass that refracts the workspace mesh, with a lit inner rim. */
+.vi-glass-panel {
+  backdrop-filter: var(--glass-panel-filter);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.35) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 22px;
+  box-shadow:
+    0 1px 1px rgba(20, 20, 28, 0.04),
+    0 8px 24px rgba(20, 20, 28, 0.08),
+    0 24px 64px rgba(20, 20, 28, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+[data-theme="dark"] .vi-glass-panel,
+[data-theme="midnight"] .vi-glass-panel {
+  background: linear-gradient(180deg, rgba(36, 36, 50, 0.82) 0%, rgba(22, 22, 34, 0.74) 100%);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.4),
+    0 8px 24px rgba(0, 0, 0, 0.35),
+    0 24px 64px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
 /* Tier 3 (Floating) — menus, dropdowns, popovers, tooltips. Live glass:
    these are portaled above arbitrary content, including the score canvas,
    where a merely translucent fill lets staff lines read through. */
 .vi-glass-floating {
-  background: var(--glass-floating-bg);
-  backdrop-filter: var(--glass-floating-filter);
   -webkit-backdrop-filter: var(--glass-floating-filter);
+  backdrop-filter: var(--glass-floating-filter);
+  background: var(--glass-floating-bg);
+}
+
+/* ═══════════════════════════════════════════
+   Shared component recipes
+
+   Same opt-in pattern as the materials above, for layout recipes that
+   components in different packages must keep identical. Interaction
+   states stay with each component because they differ by primitive
+   (Radix `[data-highlighted]` versus native `:hover` / `:disabled`).
+   ═══════════════════════════════════════════ */
+
+/* Hidden from sight, still announced by screen readers and still
+   focusable when the element is a native control. */
+.vi-visually-hidden {
+  border: 0;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+/* Dropdown and menubar rows: label left, shortcut or submenu arrow right. */
+.vi-menu-item {
+  align-items: center;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  font-family: inherit;
+  font-size: var(--type-small-size);
+  justify-content: space-between;
+  line-height: 22px;
+  padding: var(--space-1) var(--space-5) var(--space-1) var(--space-3);
+  text-align: left;
+  white-space: nowrap;
+  width: 100%;
+}
+
+.vi-menu-shortcut {
+  color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
+  margin-left: var(--space-6);
+}
+
+.vi-menu-submenu-arrow {
+  color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
+  margin-left: var(--space-4);
 }

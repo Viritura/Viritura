@@ -7,11 +7,13 @@
 use super::{config, slurs, spacing, ties, types};
 
 mod dirty_regions;
+mod full_measure_layouts;
 mod segment_retention;
 mod signatures;
 mod storage;
 
 pub use dirty_regions::{DirtyFlags, DirtyRegion, RangeScope, DEFAULT_RANGE_SCOPE_K};
+pub(crate) use full_measure_layouts::{compound_layout_hash, place_full_measure_layout};
 pub(crate) use segment_retention::{
     DisplayListStoreMarker, PatchFrame, RetainedSegment, RetainedSlurData,
     RetainedStaffContentLayer, SystemPlacement,
@@ -20,5 +22,5 @@ pub(crate) use signatures::{boundary_state_fingerprint, measure_content_hash, Bo
 pub use storage::LayoutCache;
 pub(crate) use storage::{
     CachedMmrPlan, CachedResolvedStaff, CachedSystemExtras, CachedSystemLayout,
-    CachedSystemSpacing, HorizonStaffExtent, RetainedMeasure,
+    CachedSystemSpacing, HorizonStaffExtent, NumberInkStaffMemo, RetainedMeasure, RetainedStaffY,
 };

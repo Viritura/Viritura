@@ -269,11 +269,11 @@ function deriveGhostRails(
 }
 
 /**
- * Hit-test a click against *any* ghost rail's ring (single- or multi-staff),
+ * Hit-test a pointer against *any* ghost rail's ring (single- or multi-staff),
  * returning the full descriptor. The canvas click handler uses this to decide
  * whether to toggle a single staff directly (`isMulti === false`) or open the
  * Radix popover (`isMulti === true`). The hit radius matches the per-rail ring
- * used by the hover loop so click and cursor stay consistent.
+ * used by hover and click so the cursor and action stay consistent.
  */
 export function findGhostRailHitFull(
   scoreX: number,

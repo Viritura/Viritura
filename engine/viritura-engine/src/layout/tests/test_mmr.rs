@@ -1499,34 +1499,67 @@ fn multimeasure_rest_centers_between_repeat_ink() {
 
 #[test]
 fn multimeasure_rest_trailing_barline_edits_invalidate_render_cache() {
-    let mut score = four_bar_ending_score();
-    let config = LayoutConfig {
-        multimeasure_rests: true,
-        ..LayoutConfig::default()
-    };
-    let mut cache = crate::layout::cache::LayoutCache::new();
-    let before = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
-    let repeat_end = score.global.measures[7].repeat_end.take();
-    let warm = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
-    let cold = layout_with_mnx_scores(&score, &config, 0);
-    let (before_left, before_right) = hbar_for_measure(&before, 4, config.sp);
-    let warm_bar = hbar_for_measure(&warm, 4, config.sp);
-    let cold_bar = hbar_for_measure(&cold, 4, config.sp);
-    assert!(
-        warm_bar.1 - warm_bar.0 > before_right - before_left,
-        "removing the repeat must restore the ordinary H-bar width"
-    );
-    assert!((warm_bar.0 - cold_bar.0).abs() < 1e-6);
-    assert!((warm_bar.1 - cold_bar.1).abs() < 1e-6);
+    for system_reuse in [false, true] {
+        for page_width in [None, Some(1200.0)] {
+            let mut score = four_bar_ending_score();
+            let config = LayoutConfig {
+                multimeasure_rests: true,
+                page_width,
+                ..LayoutConfig::default()
+            };
+            let mut cache = crate::layout::cache::LayoutCache::new();
+            cache.set_system_layout_reuse_enabled(system_reuse);
+            let before =
+                crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let repeat_end = score.global.measures[7].repeat_end.take();
+            let warm =
+                crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let cold = layout_with_mnx_scores(&score, &config, 0);
+            let (before_left, before_right) = hbar_for_measure(&before, 4, config.sp);
+            let warm_bar = hbar_for_measure(&warm, 4, config.sp);
+            let cold_bar = hbar_for_measure(&cold, 4, config.sp);
+            assert!(
+                warm_bar.1 - warm_bar.0 > before_right - before_left,
+                "removing the repeat must restore the ordinary H-bar width: system_reuse={system_reuse}, page_width={page_width:?}"
+            );
+            assert!((warm_bar.0 - cold_bar.0).abs() < 1e-6);
+            assert!((warm_bar.1 - cold_bar.1).abs() < 1e-6);
+            assert_eq!(warm.to_binary(), cold.to_binary());
 
-    score.global.measures[7].repeat_end = repeat_end;
-    let restored =
-        crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
-    let cold = layout_with_mnx_scores(&score, &config, 0);
-    let restored_bar = hbar_for_measure(&restored, 4, config.sp);
-    let cold_bar = hbar_for_measure(&cold, 4, config.sp);
-    assert!((restored_bar.0 - cold_bar.0).abs() < 1e-6);
-    assert!((restored_bar.1 - cold_bar.1).abs() < 1e-6);
+            score.global.measures[7].barline = Some(crate::model::Barline {
+                barline_type: crate::model::BarlineType::Double,
+            });
+            let double =
+                crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            if page_width.is_none() {
+                assert_eq!(
+                    cache.system_extras_reuse_hits(),
+                    0,
+                    "the changed barline style must remeasure system ink: system_reuse={system_reuse}"
+                );
+            }
+            let cold = layout_with_mnx_scores(&score, &config, 0);
+            assert_eq!(double.to_binary(), cold.to_binary());
+
+            score.global.measures[7].barline = None;
+            score.global.measures[7].repeat_end = repeat_end;
+            let restored =
+                crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            if page_width.is_none() {
+                assert_eq!(
+                    cache.system_extras_reuse_hits(),
+                    0,
+                    "the restored MMR must remeasure system ink: system_reuse={system_reuse}"
+                );
+            }
+            let cold = layout_with_mnx_scores(&score, &config, 0);
+            let restored_bar = hbar_for_measure(&restored, 4, config.sp);
+            let cold_bar = hbar_for_measure(&cold, 4, config.sp);
+            assert!((restored_bar.0 - cold_bar.0).abs() < 1e-6);
+            assert!((restored_bar.1 - cold_bar.1).abs() < 1e-6);
+            assert_eq!(restored.to_binary(), cold.to_binary());
+        }
+    }
 }
 
 #[test]

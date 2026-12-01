@@ -1,0 +1,78 @@
+.overlay {
+  background: var(--surface);
+  display: grid;
+  inset: 0;
+  place-items: center;
+  position: absolute;
+  z-index: 3;
+}
+
+.title {
+  color: var(--text);
+  font-size: 18px;
+}
+
+.content {
+  padding: 32px 24px;
+  text-align: center;
+}
+
+.staff {
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 11px,
+    var(--border) 11px,
+    var(--border) 12px
+  );
+  color: var(--accent);
+  display: grid;
+  height: 64px;
+  margin: 0 auto 24px;
+  overflow: hidden;
+  place-items: center;
+  position: relative;
+  width: 180px;
+}
+
+.note {
+  animation: pulse 1.6s ease-in-out infinite;
+  z-index: 1;
+}
+
+.sweep {
+  animation: sweep 1.8s ease-in-out infinite;
+  background: linear-gradient(90deg, transparent, var(--surface-raised), transparent);
+  inset: 0;
+  position: absolute;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note,
+  .sweep {
+    animation: none;
+  }
+}

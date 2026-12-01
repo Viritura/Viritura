@@ -1,14 +1,15 @@
 /* PanelHeader — see PanelHeader.tsx for the design rationale. */
 
 .header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  flex-shrink: 0;
   background: transparent;
   /* Hairline divider matching the rest of the editor. */
   border-bottom: 1px solid rgba(20, 20, 28, 0.06);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  /* Containers such as Panel align the header with their own inline inset. */
+  padding: var(--space-3) var(--panel-header-inset-inline, var(--space-4));
 }
 
 [data-theme="dark"] .header,
@@ -17,26 +18,26 @@
 }
 
 .row {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
+  display: flex;
   gap: var(--space-2);
+  justify-content: space-between;
   min-height: 22px;
 }
 
 .titleGroup {
-  display: inline-flex;
   align-items: center;
+  display: inline-flex;
   gap: var(--space-2);
   min-width: 0; /* lets the title ellipsis kick in inside flex */
 }
 
 .icon {
-  display: inline-flex;
   align-items: center;
-  flex-shrink: 0;
   /* Stronger than --text-muted so the icon stays readable on glass. */
   color: #3a3a44;
+  display: inline-flex;
+  flex-shrink: 0;
 }
 [data-theme="dark"] .icon,
 [data-theme="midnight"] .icon {
@@ -44,21 +45,21 @@
 }
 
 .title {
+  color: var(--text);
   font-size: var(--type-small-size);
   font-weight: var(--type-heading-weight);
-  color: var(--text);
   letter-spacing: var(--type-title-tracking);
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .subtitle {
-  font-size: var(--type-eyebrow-size);
-  line-height: var(--type-small-lh);
   /* Darker than --text-muted so the copy stays legible when the
      panel sits over the glass material background. */
   color: #3a3a44;
+  font-size: var(--type-eyebrow-size);
+  line-height: var(--type-small-lh);
   padding-left: 0;
 }
 [data-theme="dark"] .subtitle,
@@ -67,26 +68,26 @@
 }
 
 .actions {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  display: inline-flex;
   flex-shrink: 0;
+  gap: var(--space-1);
 }
 
 /* ── Action button capsule ───────────────────────────────────── */
 .actionButton {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--type-eyebrow-size);
-  font-weight: var(--type-control-weight);
-  font-family: inherit;
-  color: #3a3a44;
   background: transparent;
   border: 1px solid rgba(20, 20, 28, 0.18);
   border-radius: var(--radius-pill);
+  color: #3a3a44;
   cursor: pointer;
+  display: inline-flex;
+  font-family: inherit;
+  font-size: var(--type-eyebrow-size);
+  font-weight: var(--type-control-weight);
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
   transition:
     background-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard),
@@ -106,8 +107,8 @@
   background: rgba(var(--accent-rgb, 33, 94, 78), 0.18);
 }
 .actionButton:disabled {
-  opacity: 0.4;
   cursor: not-allowed;
+  opacity: 0.4;
 }
 
 /* Toggle-style active state — used when the button is part of a group
@@ -126,23 +127,23 @@
 
 /* ── Close icon button ───────────────────────────────────────── */
 .closeButton {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border-radius: var(--radius-pill);
-  border: 1px solid transparent;
   background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
   color: #3a3a44;
   cursor: pointer;
+  display: inline-flex;
   /* Icon glyph (×) — off the chrome scale by design. */
   font-size: 0.9rem;
+  height: 22px;
+  justify-content: center;
   line-height: 1;
+  padding: 0;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
+  width: 22px;
 }
 .closeButton:hover {
   background: rgba(20, 20, 28, 0.06);

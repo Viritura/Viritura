@@ -12,31 +12,31 @@
 }
 
 .levels {
+  border: 1px solid var(--fill);
+  border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--fill);
-  border-radius: var(--radius-lg);
 }
 
 .levelRow {
-  display: grid;
-  grid-template-columns: 3rem 1fr 2.5rem;
   align-items: center;
+  display: grid;
   gap: var(--space-3);
+  grid-template-columns: 3rem 1fr 2.5rem;
 }
 
 .levelLabel {
-  font-size: var(--type-small-size);
   color: var(--text-muted);
+  font-size: var(--type-small-size);
 }
 
 .levelReadout {
-  font-variant-numeric: tabular-nums;
-  text-align: right;
   color: var(--text-muted);
   font-size: var(--type-small-size);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .list {
@@ -46,12 +46,12 @@
 }
 
 .row {
-  display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--fill);
   border-radius: var(--radius-lg);
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   transition: background var(--motion-fast) var(--ease-standard);
 }
 
@@ -60,11 +60,11 @@
 }
 
 .rowIndex {
-  width: 1.5rem;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   font-size: var(--type-small-size);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  width: 1.5rem;
 }
 
 .rowName {
@@ -76,24 +76,24 @@
 }
 
 .rowActions {
-  display: flex;
   align-items: center;
-  gap: var(--space-1);
+  display: flex;
   flex-shrink: 0;
+  gap: var(--space-1);
 }
 
 .empty {
-  padding: var(--space-4);
-  text-align: center;
   color: var(--text-muted);
   font-size: var(--type-small-size);
+  padding: var(--space-4);
+  text-align: center;
 }
 
 .footer {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
+  display: flex;
   gap: var(--space-2);
+  justify-content: space-between;
 }
 
 .hint {

@@ -1,10 +1,18 @@
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, statfsSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cleanupManagedResources } from "./cleanup.ts";
 import type { CommandRunner } from "./commandRunner.ts";
-import { deriveSlug, getProfiles, getStateRoot, needsWasm, type WorktreeCommand } from "./config.ts";
+import {
+  deriveSlug,
+  getCoordinationRoot,
+  getProfiles,
+  getStateRoot,
+  needsWasm,
+  useWslNativeWatch,
+  type WorktreeCommand,
+} from "./config.ts";
 import { getApiRestoreInputs, getContentTag, getNodeDependencyInputs } from "./contentHash.ts";
 import { DockerClient } from "./docker.ts";
 import { withFileLock } from "./fileLock.ts";
@@ -73,7 +81,7 @@ async function gitOutput(runner: CommandRunner, args: readonly string[], cwd: st
   return (await runner.run("git", args, { capture: true, cwd })).stdout.trim();
 }
 
-async function createContext(runner: CommandRunner): Promise<StackContext> {
+async function createContext(runner: CommandRunner, productionEditor: boolean): Promise<StackContext> {
   const cwd = process.cwd();
   const repositoryRoot = await gitOutput(runner, ["rev-parse", "--show-toplevel"], cwd);
   const gitCommonDirectory = await gitOutput(
@@ -85,10 +93,14 @@ async function createContext(runner: CommandRunner): Promise<StackContext> {
   const branch = await gitOutput(runner, ["rev-parse", "--abbrev-ref", "HEAD"], repositoryRoot);
   const slug = deriveSlug(repositoryRoot, branch);
   const project = `viritura-${slug}`;
-  const stateRoot = getStateRoot(process.platform, process.env, homedir());
+  const apiStateRoot = getStateRoot(process.platform, process.env, homedir());
+  const stateRoot = getCoordinationRoot(process.platform, process.env, apiStateRoot);
   const dependencyHash = getContentTag(repositoryRoot, getNodeDependencyInputs(repositoryRoot));
   const apiRestoreHash = getContentTag(repositoryRoot, getApiRestoreInputs(repositoryRoot));
-  const apiEnvFile = join(stateRoot, "api.env");
+  const apiEnvFile = join(apiStateRoot, "api.env");
+  const filesystemType =
+    process.platform === "linux" && process.env.WSL_DISTRO_NAME ? statfsSync(repositoryRoot).type : undefined;
+  mkdirSync(apiStateRoot, { recursive: true, mode: 0o700 });
   mkdirSync(stateRoot, { recursive: true, mode: 0o700 });
   const env = {
     ...process.env,
@@ -97,6 +109,8 @@ async function createContext(runner: CommandRunner): Promise<StackContext> {
     VIRITURA_DEPENDENCY_HASH: dependencyHash,
     VIRITURA_NODE_IMAGE_TAG: dependencyHash,
     VIRITURA_API_IMAGE_TAG: apiRestoreHash,
+    VIRITURA_EDITOR_SCRIPT: productionEditor ? "preview:prod" : "dev",
+    VIRITURA_CONTAINER_NATIVE_WATCH: String(useWslNativeWatch(process.platform, process.env, filesystemType)),
   };
   const scriptDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   return {
@@ -191,6 +205,19 @@ async function renewLease(context: StackContext): Promise<void> {
   });
 }
 
+async function keepLeaseAlive(context: StackContext, runner: CommandRunner): Promise<void> {
+  if (
+    process.platform === "linux" &&
+    process.env.WSL_DISTRO_NAME &&
+    process.env.VIRITURA_DEV_COORDINATION_ROOT === undefined
+  ) {
+    const docker = new DockerClient(runner, context.repositoryRoot, context.env);
+    await docker.requireEngine();
+    await docker.requireWslCoordination(process.platform, process.env);
+  }
+  await renewLease(context);
+}
+
 async function markLeaseStopped(context: StackContext): Promise<void> {
   await withLeaseLock(context.lockDirectory, context.project, async () => {
     const now = new Date().toISOString();
@@ -264,12 +291,20 @@ async function prepareStack(docker: DockerClient, context: StackContext, targets
   }
 }
 
+function useProductionEditor(command: WorktreeCommand, targets: readonly string[]): boolean {
+  const productionEditor = targets.some((target) => target.toLowerCase() === "editor-production");
+  if (command === "watch" && productionEditor) {
+    throw new Error("Production preview cannot use the development WASM watcher. Use 'up editor-production'.");
+  }
+  return productionEditor;
+}
+
 export async function runStackCommand(
   command: WorktreeCommand,
   targets: readonly string[],
   runner: CommandRunner,
 ): Promise<void> {
-  const context = await createContext(runner);
+  const context = await createContext(runner, useProductionEditor(command, targets));
   if (["up", "watch", "restart", "rebuild"].includes(command)) {
     requirePrimaryCheckoutForBackend(context, targets);
   }
@@ -282,12 +317,15 @@ export async function runStackCommand(
     return;
   }
   if (command === "keepalive") {
-    await renewLease(context);
+    await keepLeaseAlive(context, runner);
     return;
   }
 
   const docker = new DockerClient(runner, context.repositoryRoot, context.env);
   await docker.requireEngine();
+  if (["up", "watch", "restart", "rebuild", "wasm", "cleanup", "stop", "down", "prune", "retire"].includes(command)) {
+    await docker.requireWslCoordination(process.platform, process.env);
+  }
   const composeBase = ["-f", context.worktreeCompose];
   if (["up", "watch", "restart", "rebuild", "wasm"].includes(command)) {
     await renewLease(context);

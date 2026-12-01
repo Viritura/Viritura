@@ -7,7 +7,6 @@ import {
   type ChordQuality,
   type ChordSymbol,
   type Fretboard,
-  type Part,
   type Score,
 } from "@viritura/core";
 import { usePlaybackActions } from "@viritura/playback";
@@ -133,6 +132,7 @@ export function useChordSymbolInspector({ score, target, updateScore }: Args) {
           ...parseChordSymbolText(text, chord.position),
           ...(chord.textOverride !== undefined && { textOverride: chord.textOverride }),
           ...(chord.fretboards !== undefined && { fretboards: chord.fretboards }),
+          ...(chord.hide !== undefined && { hide: chord.hide }),
         });
     },
     setRootStep: (step: string) =>
@@ -159,12 +159,8 @@ export function useChordSymbolInspector({ score, target, updateScore }: Args) {
       mutateChord((selected) => {
         if (selected.bass) selected.bass.alter = alter;
       }),
-    setVisibility: (visibility: NonNullable<Part["chordSymbolVisibility"]>) => {
-      if (!score || sourcePartIndex === undefined || !sourcePart) return;
-      const nextScore = produce(score, (draft) => {
-        draft.parts[sourcePartIndex]!.chordSymbolVisibility = visibility;
-      });
-      if (nextScore !== score) updateScore(nextScore);
+    setHidden: (hide: boolean) => {
+      if (chord) commit({ ...chord, hide }, false);
     },
     setTextOverride: (text: string) => {
       if (chord) commit({ ...chord, textOverride: text.trim() === "" ? undefined : text });

@@ -4,25 +4,27 @@
 }
 
 .button {
-  height: 84px;
+  /* Callers with taller specimens set this on the grid. */
+  height: var(--specimen-choice-height, 84px);
 }
 
 .content {
+  align-items: stretch;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  justify-content: space-between;
   gap: var(--space-1);
-  width: 100%;
   height: 100%;
+  justify-content: space-between;
+  width: 100%;
 }
 
 .specimen {
-  display: flex;
   align-items: center;
+  display: flex;
   justify-content: center;
-  min-height: 42px;
   line-height: 1;
+  /* Callers whose specimens must not be squeezed set this on the grid. */
+  min-height: var(--specimen-min-height, 42px);
   white-space: nowrap;
 }
 

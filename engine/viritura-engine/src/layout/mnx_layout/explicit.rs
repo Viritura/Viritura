@@ -580,16 +580,8 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
     // would clip content beyond the right page edge and ignore the
     // user-visible page margins (the condensed/parts paths already do
     // this via `base_margin_l`/`base_margin_r`).
-    let base_margin_l = if config.page_width.is_some() {
-        config.page_margin_left * sp
-    } else {
-        config.margin_left * sp
-    };
-    let base_margin_r_sp = if config.page_width.is_some() {
-        config.page_margin_right
-    } else {
-        config.margin_right
-    };
+    let (margin_l_sp, base_margin_r_sp) = config.horizontal_margins_sp();
+    let base_margin_l = margin_l_sp * sp;
     let max_margin_left = base_margin_l + first_label_margin.max(subsequent_label_margin);
     let margin_top = if config.page_width.is_some() {
         config.page_margin_top * sp
@@ -636,13 +628,13 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
 
     // Detect common shortest duration for logarithmic spacing (shown parts only,
     // matching the auto-flow path's per-staff scope).
-    let all_durations: Vec<f64> = all_resolved
-        .iter()
-        .enumerate()
-        .filter(|(pi, _)| shown_parts.contains(pi))
-        .flat_map(|(_, resolved)| collect_all_event_durations(resolved))
-        .collect();
-    let common_shortest_beats = detect_common_shortest_duration(&all_durations);
+    let common_shortest_beats = common_shortest_across_staves(
+        all_resolved
+            .iter()
+            .enumerate()
+            .filter(|(pi, _)| shown_parts.contains(pi))
+            .map(|(_, resolved)| resolved.as_slice()),
+    );
 
     // Compute max width per measure across the SHOWN parts (cache-aware).
     let max_widths = compute_explicit_max_widths(

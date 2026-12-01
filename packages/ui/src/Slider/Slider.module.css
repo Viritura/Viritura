@@ -10,12 +10,12 @@
 
 .slider {
   appearance: none;
-  width: 100%;
-  height: 18px;
   background: transparent;
   cursor: pointer;
+  height: 18px;
   margin: 0;
   vertical-align: middle;
+  width: 100%;
   --fill: 0%;
   --fill-start: 0%;
   --fill-end: 0%;
@@ -35,8 +35,6 @@
 /* WebKit track — gradient paints the fill band between
    --fill-start and --fill-end. */
 .slider::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: var(--radius-pill, 999px);
   background: linear-gradient(
     to right,
     var(--track-bg) 0%,
@@ -46,6 +44,8 @@
     var(--track-bg) var(--fill-end),
     var(--track-bg) 100%
   );
+  border-radius: var(--radius-pill, 999px);
+  height: 4px;
 }
 
 /* Bipolar center detent — 1px tick at center sits behind the fill so
@@ -69,31 +69,30 @@
       var(--track-bg) var(--fill-end),
       var(--track-bg) 100%
     );
-  background-size:
-    100% 8px,
-    100% 4px;
   background-position:
     0 -2px,
     0 0;
+  background-size:
+    100% 8px,
+    100% 4px;
 }
 
 /* WebKit thumb — slim vertical cap. */
 .slider::-webkit-slider-thumb {
   appearance: none;
-  appearance: none;
-  width: 4px;
-  height: 16px;
-  margin-top: -6px;
-  border-radius: 2px;
   background: var(--accent-color);
   border: none;
+  border-radius: 2px;
   box-shadow: 0 1px 2px rgba(20, 20, 28, 0.25);
   cursor: grab;
+  height: 16px;
+  margin-top: -6px;
   /* Hover scale + focus halo fade in. Width/height are excluded so the
      thumb's hit target snaps under drag rather than easing. */
   transition:
     transform var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
+  width: 4px;
 }
 
 .slider:hover::-webkit-slider-thumb {
@@ -122,28 +121,28 @@
    bipolar fall back to a full accent track — acceptable degradation
    since callers typically pair the slider with a numeric readout. */
 .slider::-moz-range-track {
-  height: 4px;
-  border-radius: var(--radius-pill, 999px);
   background: var(--track-bg);
+  border-radius: var(--radius-pill, 999px);
+  height: 4px;
 }
 
 .slider::-moz-range-progress {
-  height: 4px;
-  border-radius: var(--radius-pill, 999px);
   background: var(--accent-color);
+  border-radius: var(--radius-pill, 999px);
+  height: 4px;
 }
 
 .slider::-moz-range-thumb {
-  width: 4px;
-  height: 16px;
-  border-radius: 2px;
   background: var(--accent-color);
   border: none;
+  border-radius: 2px;
   box-shadow: 0 1px 2px rgba(20, 20, 28, 0.25);
   cursor: grab;
+  height: 16px;
   transition:
     transform var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
+  width: 4px;
 }
 
 .slider:hover::-moz-range-thumb {

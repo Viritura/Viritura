@@ -1,4 +1,4 @@
-import { renderCommandBounds } from "./renderCommandBounds";
+import { commandBoundsTable } from "./renderCommandBounds";
 import type { DisplayList } from "./wasm";
 
 /**
@@ -79,35 +79,53 @@ function inkBounds(displayList: DisplayList): InkBounds | null {
   let minY = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
   let maxY = Number.NEGATIVE_INFINITY;
-  const preciseElementIds = new Set<string>();
 
   for (const element of displayList.elementBboxes ?? []) {
-    preciseElementIds.add(element.elementId);
     minX = Math.min(minX, element.bbox.x);
     minY = Math.min(minY, element.bbox.y);
     maxX = Math.max(maxX, element.bbox.x + element.bbox.width);
     maxY = Math.max(maxY, element.bbox.y + element.bbox.height);
   }
 
+  // Glyph and text commands defer to their element's precise engine bbox.
+  // Ink already inside the running extent cannot move it, so only the few
+  // commands that would grow it need that membership check.
+  const table = commandBoundsTable(displayList.commands);
+  const elementIds = displayList.elementIds;
+  const deferred: number[] = [];
   for (let index = 0; index < displayList.commands.length; index++) {
-    const command = displayList.commands[index]!;
-    const elementId = displayList.elementIds?.[index];
-    const hasPreciseBounds = elementId != null && preciseElementIds.has(elementId);
+    const o = index * 4;
+    const x = table[o]!;
+    if (Number.isNaN(x)) continue;
+    if (x >= minX && table[o + 1]! >= minY && table[o + 2]! <= maxX && table[o + 3]! <= maxY) continue;
+    const type = displayList.commands[index]!.type;
     if (
-      hasPreciseBounds &&
-      (command.type === "DrawGlyph" ||
-        command.type === "DrawStretchedGlyph" ||
-        command.type === "DrawText" ||
-        command.type === "DrawRotatedText")
+      elementIds?.[index] != null &&
+      (type === "DrawGlyph" || type === "DrawStretchedGlyph" || type === "DrawText" || type === "DrawRotatedText")
     ) {
+      deferred.push(index);
       continue;
     }
-    const bounds = renderCommandBounds(command);
-    if (!bounds) continue;
-    minX = Math.min(minX, bounds.x);
-    minY = Math.min(minY, bounds.y);
-    maxX = Math.max(maxX, bounds.x2);
-    maxY = Math.max(maxY, bounds.y2);
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, table[o + 1]!);
+    maxX = Math.max(maxX, table[o + 2]!);
+    maxY = Math.max(maxY, table[o + 3]!);
+  }
+
+  if (deferred.length > 0) {
+    const candidates = new Set(deferred.map((index) => elementIds![index]!));
+    const precise = new Set<string>();
+    for (const element of displayList.elementBboxes ?? []) {
+      if (candidates.has(element.elementId)) precise.add(element.elementId);
+    }
+    for (const index of deferred) {
+      if (precise.has(elementIds![index]!)) continue;
+      const o = index * 4;
+      minX = Math.min(minX, table[o]!);
+      minY = Math.min(minY, table[o + 1]!);
+      maxX = Math.max(maxX, table[o + 2]!);
+      maxY = Math.max(maxY, table[o + 3]!);
+    }
   }
 
   return Number.isFinite(minX) && Number.isFinite(minY) && Number.isFinite(maxX) && Number.isFinite(maxY)
@@ -115,8 +133,49 @@ function inkBounds(displayList: DisplayList): InkBounds | null {
     : null;
 }
 
+interface CachedPaperGeometry {
+  commands: DisplayList["commands"];
+  commandCount: number;
+  elementIds: DisplayList["elementIds"];
+  elementBboxes: DisplayList["elementBboxes"];
+  width: number;
+  height: number;
+  geometry: HorizonPaperGeometry;
+}
+
+// Tiles, overlays, and scroll helpers all ask for the paper of the same
+// display list. Store arrays are replaced (not mutated) once a frame is
+// assembled, so identity validation keeps this from rescanning every command.
+const paperGeometryCache = new WeakMap<DisplayList, CachedPaperGeometry>();
+
 /** Size horizon paper around actual music ink rather than nominal engine height. */
 export function computeHorizonPaperGeometry(displayList: DisplayList): HorizonPaperGeometry {
+  const cached = paperGeometryCache.get(displayList);
+  if (
+    cached &&
+    cached.commands === displayList.commands &&
+    cached.commandCount === displayList.commands.length &&
+    cached.elementIds === displayList.elementIds &&
+    cached.elementBboxes === displayList.elementBboxes &&
+    cached.width === displayList.width &&
+    cached.height === displayList.height
+  ) {
+    return { ...cached.geometry };
+  }
+  const geometry = measureHorizonPaperGeometry(displayList);
+  paperGeometryCache.set(displayList, {
+    commands: displayList.commands,
+    commandCount: displayList.commands.length,
+    elementIds: displayList.elementIds,
+    elementBboxes: displayList.elementBboxes,
+    width: displayList.width,
+    height: displayList.height,
+    geometry,
+  });
+  return { ...geometry };
+}
+
+function measureHorizonPaperGeometry(displayList: DisplayList): HorizonPaperGeometry {
   const musicInk = inkBounds(displayList);
   if (!musicInk) {
     return {

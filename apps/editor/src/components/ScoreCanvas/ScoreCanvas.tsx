@@ -15,7 +15,6 @@ import { toast } from "sonner";
 import {
   GlyphAtlas,
   SpatialIndex,
-  isWasmReady,
   TileCache,
   getGlobalPerfTracker,
   detectStaves,
@@ -68,7 +67,6 @@ import {
   ATLAS_FONT_SIZE,
   SCORE_CANVAS_WRAP_STYLE,
   SCORE_ERROR_STYLE,
-  SCORE_LOADING_STYLE,
   SCORE_ROOT_STYLE,
   SCREEN_READER_ONLY_STYLE,
   scoreCanvasElementStyle,
@@ -92,7 +90,13 @@ import { runInitialLoad, contentSizeForMode, scoreViewRelayoutKey } from "./init
 import { computeDisplayListImpl, prewarmPatchChain } from "./computeDisplayList";
 import { initWasmAndFont } from "./initWasmAndFont";
 import type { LayoutBackend } from "./layoutBackend";
-import { runBackgroundTask } from "../../store/backgroundTaskStore";
+import {
+  beginBackgroundTask,
+  endBackgroundTask,
+  runBackgroundTask,
+  useBackgroundTaskStore,
+} from "../../store/backgroundTaskStore";
+import { ScoreLoading } from "../ScoreLoading";
 import { usePublishRenderedPageCount } from "../textFrames";
 import { useEngraveHoverFade } from "./useEngraveHoverFade";
 import { useCanvasRepaint } from "./useCanvasRepaint";
@@ -116,7 +120,6 @@ import { selectionAnnouncement } from "./selectionAnnouncement";
 import { UnsupportedChordOverlay } from "./UnsupportedChordOverlay";
 import { ClickCanvasOverlays } from "./clickOverlays";
 import { ChordTrack, CHORD_TRACK_INSET, chordTrackScale } from "../ChordTrack";
-import { withoutStaffChordHits, withoutStaffChordInk } from "./chordTrackProjection";
 import { useViewStateStore } from "../../store/viewStateStore";
 import { produce } from "../../score/scoreClone";
 import { reanchoredSlurElementId, reanchorSlurInScore } from "../../score/ScoreMutations";
@@ -142,7 +145,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       viewMode = "horizon",
       initialZoom,
       printPreview = false,
-      showHiddenRests = false,
+      showHiddenItems = false,
       showChordTrack = false,
       scrollAnchor,
       safeArea,
@@ -173,6 +176,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     const displayListRef = useRef<DisplayList | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
+    const loadingTask = useBackgroundTaskStore((state) => [...state.tasks].reverse().find((task) => task.blocking));
     const [scoreInfo, setScoreInfo] = useState<string>("");
     const [wasmReady, setWasmReady] = useState(false);
     const backendRef = useRef<LayoutBackend | null>(null);
@@ -190,7 +194,6 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     } | null>(null);
     const publishStaffSources = useRenderedStaffSources(displayListRef, displayListVersion, printPreview);
     const spatialIndexRef = useRef<SpatialIndex | null>(null);
-    const interactionSpatialIndexRef = useRef<SpatialIndex | null>(null);
     const chordTrackEnabled = useViewStateStore((state) => state.chordTrackEnabled);
     const chordTrackPosition = useViewStateStore((state) => state.chordTrackPosition);
     const chordTrackActive =
@@ -611,9 +614,19 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           emitLayoutDebug: useLayoutDebugStore.getState().enabled || usePaginationDebugStore.getState().enabled,
           keepLayoutBackendAlive,
           setWasmReady,
+          onError: (error) => {
+            setError(error instanceof Error ? error.message : String(error));
+            setLoading(false);
+          },
         }),
       [keepLayoutBackendAlive],
     );
+
+    useEffect(() => {
+      if (!mnxJson || !loading || printPreview) return;
+      const task = beginBackgroundTask("Preparing score", true);
+      return () => endBackgroundTask(task);
+    }, [mnxJson, loading, printPreview]);
 
     // Track container width for responsive resize (debounced)
     useEffect(() => {
@@ -655,7 +668,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           setLayoutPerfDebug,
           pageSetupRef,
           pageSetupOverride,
-          showHiddenRests,
+          showHiddenItems: showHiddenItems && !printPreview,
         }),
       [
         partIndex,
@@ -665,7 +678,8 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         selectedPartIds,
         expandedCondensingStaves,
         docScoreRef,
-        showHiddenRests,
+        showHiddenItems,
+        printPreview,
         pageSetupOverride,
       ],
     );
@@ -703,14 +717,15 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     // Last debug-enabled value actually applied. The debug-toggle effect depends
     // on viewMode/selectedScoreIndex (so a flip uses the current view), but those
     // changing must NOT trigger a relayout there — only an actual flag flip does.
-    const lastDebugEnabledRef = useRef<boolean | null>(null);
-    // Monotonic token for view-switch relayouts. Each switch increments it; a
-    // background relayout only commits its display list if its captured token is
-    // still the latest. This prevents a slower, older-selection relayout (e.g.
-    // the full score) from resolving last and clobbering the part the user
-    // actually switched to. (The layout worker is Comlink-serialized, but the
-    // editor-side paint/commit is async, so completion order isn't guaranteed.)
-    const viewSwitchTokenRef = useRef(0);
+    // Seeded with the flag the backend is created with (see initWasmAndFont), so
+    // the initial load is not mistaken for a flip that invalidates the engine
+    // cache, repeats the full layout, and skips the patch-chain pre-warm.
+    const lastDebugEnabledRef = useRef<boolean>(
+      useLayoutDebugStore.getState().enabled || usePaginationDebugStore.getState().enabled,
+    );
+    // The active secondary relayout owns commit eligibility. A newer view or
+    // debug relayout aborts this controller so stale results cannot publish.
+    const pendingRelayoutControllerRef = useRef<AbortController | null>(null);
 
     const handleDisplayListCommit = useCallback(() => {
       setDisplayListVersion((version) => version + 1);
@@ -788,6 +803,11 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       if (!isInitialLoad && perfTrackerRef.current.fastLayoutCallback) {
         return;
       }
+      // A view change must not reload the published before-image while the
+      // coalescer is still applying the newer working document.
+      if (documentStore.getState().workingScore !== documentStore.getState().score) {
+        return;
+      }
 
       // ── Fast path for incremental edits (fallback if callback wasn't registered) ──
       if (!isInitialLoad && cachedScoreInfoRef.current) {
@@ -839,45 +859,52 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       setLoading(true);
       setError(null);
 
-      void runBackgroundTask("Laying out score…", () =>
-        runInitialLoad({
-          mnxJson,
-          isStale: () => documentStore.getState().mnxJson !== mnxJson,
-          getScoreInfo: (j) => backend.getScoreInfo(j),
-          computeDisplayList,
-          viewMode,
-          containerWidth,
-          debugEnabled,
-          selectedScoreIndex: selectedScoreIndexRef.current,
-          selectedPartIds,
-          expandedCondensingStaves,
-          pageSetupOverride,
-          sourcePartIndex,
-          useWrittenOverride,
-          cachedScoreInfoRef,
-          displayListRef,
-          spatialIndexRef,
-          docScoreRef,
-          perfTracker: perfTrackerRef.current,
-          lastScoreDefinitionRelayoutKeyRef,
-          lastViewRelayoutJsonRef,
-          lastContainerWidthRelayoutRef,
-          lastDebugRelayoutKeyRef,
-          setScoreInfo,
-          setScoreDefinitions,
-          setContentSize,
-          clearSelection,
-          onLayoutCommitted: (key) => {
-            completedLayoutKeyRef.current = key;
-          },
-        }),
+      void runBackgroundTask(
+        "Laying out score",
+        () =>
+          runInitialLoad({
+            mnxJson,
+            isStale: () => documentStore.getState().mnxJson !== mnxJson,
+            getScoreInfo: (j) => backend.getScoreInfo(j),
+            computeDisplayList,
+            viewMode,
+            containerWidth,
+            debugEnabled,
+            selectedScoreIndex: selectedScoreIndexRef.current,
+            selectedPartIds,
+            expandedCondensingStaves,
+            pageSetupOverride,
+            sourcePartIndex,
+            useWrittenOverride,
+            cachedScoreInfoRef,
+            displayListRef,
+            spatialIndexRef,
+            docScoreRef,
+            perfTracker: perfTrackerRef.current,
+            lastScoreDefinitionRelayoutKeyRef,
+            lastViewRelayoutJsonRef,
+            lastContainerWidthRelayoutRef,
+            lastDebugRelayoutKeyRef,
+            setScoreInfo,
+            setScoreDefinitions,
+            setContentSize,
+            clearSelection,
+            onLayoutCommitted: (key) => {
+              completedLayoutKeyRef.current = key;
+            },
+          }).then(async () => {
+            if (documentStore.getState().mnxJson !== mnxJson) return;
+            setLoading(false);
+            // Publish the layout before retiring its blocking task.
+            displayListVersionRef.current += 1;
+            setDisplayListVersion(displayListVersionRef.current);
+            await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+            if (documentStore.getState().mnxJson === mnxJson) paintNowRef.current(true);
+          }),
+        !printPreview,
       )
         .then(() => {
           if (documentStore.getState().mnxJson !== mnxJson) return;
-          // Initial/remounted layouts must notify the same consumers as relayouts.
-          displayListVersionRef.current += 1;
-          setDisplayListVersion(displayListVersionRef.current);
-          setLoading(false);
           // Pre-warm the patch chain off the critical path: fire one throwaway
           // empty-patch re-seed so the user's first edit isn't the one paying
           // the ~1s order re-seed. Deferred to idle so it never delays the
@@ -939,6 +966,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       debugEnabled,
       docScoreRef,
       handleDisplayListCommit,
+      printPreview,
     ]);
 
     useScoreViewRelayout({
@@ -952,6 +980,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       computeDisplayList,
       backendRef,
       docScoreRef,
+      publishedScore: docScore,
       pageSetupRef,
       pageSetupOverride,
       sourcePartIndex,
@@ -964,10 +993,14 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       paintNowRef,
       lastRelayoutKeyRef: lastScoreDefinitionRelayoutKeyRef,
       lastRelayoutJsonRef: lastViewRelayoutJsonRef,
-      viewSwitchTokenRef,
+      pendingRelayoutControllerRef,
       setContentSize,
       setDisplayListVersion,
+      blocking: !printPreview,
+      onLayoutError: setError,
       onLayoutCommitted: (key) => {
+        setError(null);
+        setLoading(false);
         completedLayoutKeyRef.current = key;
       },
     });
@@ -1013,7 +1046,9 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       // the engine re-runs (its measure cache is independent of the flag).
       backend.setEmitLayoutDebug(debugEnabled);
       backend.invalidateCache();
-      const token = ++viewSwitchTokenRef.current;
+      pendingRelayoutControllerRef.current?.abort();
+      const controller = new AbortController();
+      pendingRelayoutControllerRef.current = controller;
       void runSecondaryRelayout({
         mnxJson,
         selectedScoreIndex,
@@ -1028,8 +1063,18 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         paintNowRef,
         setDisplayListVersion, // no setContentSize for debug path
         forceDirectPaint: true,
-        isStale: () => viewSwitchTokenRef.current !== token,
-      }).catch((error: unknown) => console.error("[LayoutDebug] Could not update diagnostics:", error));
+        isStale: () => controller.signal.aborted,
+      })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            console.error("[LayoutDebug] Could not update diagnostics:", error);
+          }
+        })
+        .finally(() => {
+          if (pendingRelayoutControllerRef.current === controller) {
+            pendingRelayoutControllerRef.current = null;
+          }
+        });
     }, [
       debugEnabled,
       wasmReady,
@@ -1153,10 +1198,6 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         const canvas = canvasRef.current;
         const dl = displayListRef.current;
         if (!canvas || !dl) return;
-        const paintedList = chordTrackActive ? withoutStaffChordInk(dl) : dl;
-        interactionSpatialIndexRef.current = chordTrackActive
-          ? withoutStaffChordHits(spatialIndexRef.current)
-          : spatialIndexRef.current;
         publishStaffSources();
         const firstSelectedId = selectedIds?.values().next().value;
         markPerformance("viritura:paint-callback-ready");
@@ -1164,7 +1205,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           canvas,
           container: containerRef.current,
           score: docScoreRef.current,
-          displayList: paintedList,
+          displayList: dl,
           forceDirect,
           viewport,
           prevZoomRef,
@@ -1181,8 +1222,8 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           perfTracker: perfTrackerRef.current,
           tileCache: tileCacheRef.current,
           glyphAtlas: glyphAtlasRef.current,
-          spatialIndex: interactionSpatialIndexRef.current,
-          displayListVersion: displayListVersionRef.current * 2 + (chordTrackActive ? 1 : 0),
+          spatialIndex: spatialIndexRef.current,
+          displayListVersion: displayListVersionRef.current,
           pageSetup: pageSetupRef.current,
           engraveBarlineHover: engraveBarlineHoverRef.current,
           engraveAdornments: engraveAdornmentsRef.current,
@@ -1212,7 +1253,6 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         docScoreRef,
         partIdByIndexRef,
         safeArea?.left,
-        chordTrackActive,
       ],
     );
 
@@ -1313,7 +1353,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         selectedIds,
         performanceOverlayEnabled,
         canvasRef,
-        spatialIndexRef: interactionSpatialIndexRef,
+        spatialIndexRef,
         displayListRef,
         displayListVersionRef,
         perfTrackerRef,
@@ -1437,12 +1477,27 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     }, []);
 
     const rootStyle = interactionMode === "click" ? { ...SCORE_ROOT_STYLE, background: "#fff" } : SCORE_ROOT_STYLE;
+    const canvasBusy = !printPreview && Boolean(loadingTask || loading);
+    const showLoading = canvasBusy && !error;
+    const loadingPadding = {
+      paddingLeft: safeArea?.left ?? 0,
+      paddingRight: safeArea?.right ?? 0,
+      paddingTop: safeArea?.top ?? 0,
+      paddingBottom: safeArea?.bottom ?? 0,
+    };
     return (
       <div ref={containerRef} style={rootStyle}>
-        {!wasmReady && !isWasmReady() && <div style={SCORE_LOADING_STYLE}>Loading WASM engine...</div>}
-        {loading && wasmReady && <div style={SCORE_LOADING_STYLE}>Loading score...</div>}
+        {showLoading && (
+          <ScoreLoading
+            label={loadingTask?.label ?? (!wasmReady ? "Loading notation engine" : "Loading score")}
+            style={loadingPadding}
+          />
+        )}
         {error && <div style={SCORE_ERROR_STYLE}>Error loading score: {error}</div>}
-        <div style={SCORE_CANVAS_WRAP_STYLE}>
+        <div
+          style={showLoading ? { ...SCORE_CANVAS_WRAP_STYLE, visibility: "hidden" } : SCORE_CANVAS_WRAP_STYLE}
+          inert={canvasBusy}
+        >
           <canvas
             ref={canvasRef}
             tabIndex={0}
@@ -1494,7 +1549,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           {!loading && wasmReady && !error && chordTrackActive && displayListRef.current && (
             <ChordTrack
               key={documentGeneration}
-              displayList={withoutStaffChordInk(displayListRef.current)}
+              displayList={displayListRef.current}
               viewport={viewport}
               playhead={playback.status === "playing" ? playback.playheadPosition : null}
               safeAreaLeft={safeArea?.left ?? 0}

@@ -1,3 +1,4 @@
+use super::super::cache::compound_layout_hash;
 use super::super::measure::AlignedPrefix;
 use super::super::spacing::LogSpacing;
 use super::super::types::ResolvedOttavaRange;
@@ -5,30 +6,6 @@ use crate::model::ResolvedMeasure;
 use crate::model::TimeSignatureSettings;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
-
-pub(super) fn compound_layout_hash(
-    content_hash: u64,
-    forced_width: f64,
-    spacing: &LogSpacing,
-    prefix: AlignedPrefix,
-    part_mid_clef_beats: &[f64],
-) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    content_hash.hash(&mut hasher);
-    forced_width.to_bits().hash(&mut hasher);
-    prefix.width.to_bits().hash(&mut hasher);
-    prefix.first_onset_padding.to_bits().hash(&mut hasher);
-    for &(beat, x) in &spacing.mapping {
-        beat.to_bits().hash(&mut hasher);
-        x.to_bits().hash(&mut hasher);
-    }
-
-    spacing.total_width.to_bits().hash(&mut hasher);
-    for &beat in part_mid_clef_beats {
-        beat.to_bits().hash(&mut hasher);
-    }
-    hasher.finish()
-}
 
 pub(super) fn time_signature_aware_hash(
     content_hash: u64,

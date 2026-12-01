@@ -80,6 +80,13 @@ impl DirtyRegion {
         Self::local_part_measures(measure_start, measure_end, Vec::new())
     }
 
+    /// A relayout of an unchanged score (for example an empty patch used to
+    /// seed the patch-frame order). No part is affected, so every retained
+    /// cache layer stays valid.
+    pub fn unchanged(part_count: usize) -> Self {
+        Self::local_part_measures(0, 0, vec![false; part_count])
+    }
+
     pub fn time_signature_settings(measure_start: usize, measure_end: usize) -> Self {
         Self {
             measure_start,

@@ -1,13 +1,13 @@
 .root {
-  display: flex;
   align-items: center;
+  border-bottom: 1px solid var(--border);
+  display: flex;
   flex-shrink: 0;
   gap: var(--space-2);
-  padding: var(--space-2);
-  border-bottom: 1px solid var(--border);
   /* Mirror PanelScrollArea's balanced gutters so the search field lines up
      with the scrolled content, even when that content does not overflow. */
   overflow: hidden;
+  padding: var(--space-2);
   scrollbar-gutter: stable both-edges;
 }
 
@@ -17,10 +17,10 @@
 }
 
 .inputWrap {
-  display: flex;
   align-items: center;
-  gap: var(--space-1);
+  display: flex;
   flex: 1;
+  gap: var(--space-1);
   min-width: 0;
 }
 

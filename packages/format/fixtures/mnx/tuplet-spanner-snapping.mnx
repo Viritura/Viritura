@@ -1,0 +1,36 @@
+{
+  "mnx": { "version": 1 },
+  "global": {
+    "measures": [{ "id": "m1", "time": { "count": 4, "unit": 4 } }]
+  },
+  "parts": [{
+    "name": "Tuplet spanner snapping",
+    "measures": [{
+      "clefs": [{ "clef": { "sign": "G", "staffPosition": -2 } }],
+      "ottavas": [{
+        "value": 1,
+        "voice": "upper",
+        "position": { "fraction": [1, 6] },
+        "end": { "measure": "m1", "position": { "fraction": [1, 2] } }
+      }],
+      "_x": { "viritura": { "pedals": [{
+        "type": "sustain",
+        "position": { "fraction": [1, 6] },
+        "end": { "measure": "m1", "position": { "fraction": [1, 3] } }
+      }] } },
+      "sequences": [{
+        "voice": "upper",
+        "content": [{
+          "type": "tuplet",
+          "inner": { "multiple": 3, "duration": { "base": "quarter" } },
+          "outer": { "multiple": 2, "duration": { "base": "quarter" } },
+          "content": [
+            { "id": "t0", "duration": { "base": "quarter" }, "notes": [{ "pitch": { "step": "C", "octave": 6 } }] },
+            { "id": "t1", "duration": { "base": "quarter" }, "notes": [{ "pitch": { "step": "D", "octave": 6 } }] },
+            { "id": "t2", "duration": { "base": "quarter" }, "notes": [{ "pitch": { "step": "E", "octave": 6 } }] }
+          ]
+        }, { "duration": { "base": "half" }, "notes": [{ "pitch": { "step": "F", "octave": 6 } }] }]
+      }]
+    }]
+  }]
+}

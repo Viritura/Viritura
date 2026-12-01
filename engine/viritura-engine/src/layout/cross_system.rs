@@ -33,10 +33,18 @@ pub(crate) fn render_cross_system_curves(
     sp: f64,
     config: &LayoutConfig,
     stitched_horizon: bool,
-) {
+) -> HashMap<String, f64> {
     super::ties::render_cross_system_ties(dl, tie_notes, bounds, sp, config, stitched_horizon);
-    super::slurs::render_cross_system_slurs(dl, slur_events, bounds, sp, config, stitched_horizon);
+    let shifts = super::slurs::render_cross_system_slurs(
+        dl,
+        slur_events,
+        bounds,
+        sp,
+        config,
+        stitched_horizon,
+    );
     super::render_cross_system_glissandos(dl, slur_events, bounds, sp, config, stitched_horizon);
+    shifts
 }
 
 /// Resolve a cross-system target among `candidates` (indices into the kind's

@@ -1,29 +1,29 @@
 /* LeftPanel – tabbed sidebar.
- * The parent (.workspace-panel in App.tsx) already supplies the glass
+ * The parent Panel already supplies the glass
  * card (border, background, blur, shadow). Stacking another glass layer
  * here double-opaques the surface and the mesh gradient stops showing
  * through. So .container is now a pure layout shell.
  */
 
 .container {
+  background: transparent;
   display: flex;
   flex-direction: column;
-  width: 100%;
   height: 100%;
-  background: transparent;
   overflow: hidden;
+  width: 100%;
 }
 
 .transportSection {
-  flex-shrink: 0;
-  border-top: 1px solid rgba(20, 20, 28, 0.08);
-  padding: var(--space-1);
   background: transparent;
+  border-top: 1px solid rgba(20, 20, 28, 0.08);
+  flex-shrink: 0;
+  padding: var(--space-1);
 }
 
 .content {
-  flex: 1;
-  overflow: hidden;
   display: flex;
+  flex: 1;
   flex-direction: column;
+  overflow: hidden;
 }

@@ -7,7 +7,8 @@ import { ScoreCanvas, type ScoreCanvasHandle } from "../components/ScoreCanvas";
 import type { LayoutBackend } from "../components/ScoreCanvas/layoutBackend";
 import type { initWasmAndFont } from "../components/ScoreCanvas/initWasmAndFont";
 import { contentSizeForMode, scoreViewRelayoutKey } from "../components/ScoreCanvas/initialLoad";
-import { useScoreViewRelayout } from "../components/ScoreCanvas/relayoutEffects";
+import { runSecondaryRelayout, useScoreViewRelayout } from "../components/ScoreCanvas/relayoutEffects";
+import { useBackgroundTaskStore } from "../store/backgroundTaskStore";
 
 const mocks = vi.hoisted(() => ({
   playback: {
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   overlay: vi.fn<(props: ComponentProps<typeof PlayheadOverlay>) => void>(),
   computeDisplayList: vi.fn<() => Promise<DisplayList>>(),
   initialize: vi.fn<typeof initWasmAndFont>(),
+  backend: null as LayoutBackend | null,
   setZoom: vi.fn(),
   setScroll: vi.fn(),
   resetViewport: vi.fn(),
@@ -161,6 +163,7 @@ beforeEach(() => {
     setEmitLayoutDebug: vi.fn(),
     dispose: vi.fn(),
   };
+  mocks.backend = backend;
   mocks.initialize.mockImplementation(({ backendRef, setWasmReady }) => {
     backendRef.current = backend;
     setWasmReady(true);
@@ -183,6 +186,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  useBackgroundTaskStore.setState(useBackgroundTaskStore.getInitialState());
   vi.unstubAllGlobals();
 });
 
@@ -197,11 +201,11 @@ describe("ScoreCanvas playback lifecycle", () => {
     mounted.rerender(<ScoreCanvas viewMode="page" />);
     await waitFor(() => expect(mocks.computeDisplayList).toHaveBeenCalledTimes(2));
     await act(async () => stale.resolve(displayList(2)));
-    expect(screen.getByText("Loading score...")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Laying out score");
     expect(latestOverlay().displayList).toBeNull();
     const finalLayout = displayList(3);
     await act(async () => current.resolve(finalLayout));
-    expect(screen.queryByText("Loading score...")).toBeNull();
+    expect(screen.getByLabelText("Interactive music score").style.display).not.toBe("none");
     expect(latestOverlay().displayList).toBe(finalLayout);
   });
 
@@ -218,7 +222,7 @@ describe("ScoreCanvas playback lifecycle", () => {
     mocks.playback.playheadPosition = { measureIndex: 6, beat: 2 };
     const returned = render(<ScoreCanvas viewMode="page" />);
     await waitFor(() => expect(mocks.computeDisplayList).toHaveBeenCalledTimes(2));
-    expect(screen.getByText("Loading score...")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Laying out score");
     expect(latestOverlay().displayList).toBeNull();
     expect(latestOverlay().playheadPosition).toBeNull();
 
@@ -227,7 +231,7 @@ describe("ScoreCanvas playback lifecycle", () => {
     expect(latestOverlay().playheadPosition).toBeNull();
     await act(async () => pendingLayout.resolve(returningLayout));
 
-    expect(screen.queryByText("Loading score...")).toBeNull();
+    expect(screen.getByLabelText("Interactive music score").style.display).not.toBe("none");
     expect(latestOverlay().displayList).toBe(returningLayout);
     expect(latestOverlay().playheadPosition).toBe(mocks.playback.playheadPosition);
     expectUnchangedViewport();
@@ -236,12 +240,16 @@ describe("ScoreCanvas playback lifecycle", () => {
   it.each(["paused", "stopped", "loading"] as const)(
     "passes null to the overlay and hides follow when %s retains a position",
     async (status) => {
+      vi.mocked(requestAnimationFrame).mockImplementation((callback) =>
+        window.setTimeout(() => callback(performance.now()), 0),
+      );
+      vi.mocked(cancelAnimationFrame).mockImplementation((frame) => window.clearTimeout(frame));
       const layout = displayList(2);
       mocks.computeDisplayList.mockResolvedValue(layout);
       const mounted = render(<ScoreCanvas viewMode="page" />);
       await waitFor(() => expect(latestOverlay().displayList).toBe(layout));
       expect(latestOverlay().playheadPosition).toBe(mocks.playback.playheadPosition);
-      expect(screen.queryByRole("button", { name: /follow/i })).not.toBeNull();
+      expect(await screen.findByRole("button", { name: /follow/i })).not.toBeNull();
 
       mocks.playback.status = status;
       mounted.rerender(<ScoreCanvas viewMode="page" />);
@@ -253,6 +261,24 @@ describe("ScoreCanvas playback lifecycle", () => {
     },
   );
 
+  it("does not mistake the initial load for a layout-debug toggle", async () => {
+    vi.mocked(mocks.backend!.getScoreInfo).mockResolvedValue({
+      ...SCORE_INFO,
+      scoreCount: 2,
+      scoreNames: ["Full score", "Piano"],
+    });
+    const layout = displayList(2);
+    mocks.computeDisplayList.mockResolvedValue(layout);
+    render(<ScoreCanvas viewMode="page" />);
+    await waitFor(() => expect(latestOverlay().displayList).toBe(layout));
+    await act(async () => {});
+
+    // A spurious debug flip invalidated the retained engine, repeated the
+    // multi-second full layout, and made the patch-chain pre-warm bail.
+    expect(runSecondaryRelayout).not.toHaveBeenCalled();
+    expect(mocks.backend?.invalidateCache).not.toHaveBeenCalled();
+  });
+
   it("reports loaded page counts on initial mount and remount without viewport events", async () => {
     const onPageCountChange = vi.fn();
     const onViewportChange = vi.fn();
@@ -263,7 +289,7 @@ describe("ScoreCanvas playback lifecycle", () => {
       const mounted = render(
         <ScoreCanvas viewMode="page" onPageCountChange={onPageCountChange} onViewportChange={onViewportChange} />,
       );
-      await waitFor(() => expect(screen.getByText("Loading score...")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("Laying out score")).toBeTruthy());
       expect(onPageCountChange).toHaveBeenLastCalledWith(0);
       onViewportChange.mockClear();
 
@@ -351,7 +377,7 @@ describe("ScoreCanvas playback lifecycle", () => {
     await act(async () => pendingLayout.reject(new Error("Layout unavailable")));
 
     expect(screen.getByText("Error loading score: Layout unavailable")).toBeTruthy();
-    expect(screen.queryByText("Loading score...")).toBeNull();
+    expect(screen.queryByText("Laying out score")).toBeNull();
     expect(latestOverlay().playheadPosition).toBeNull();
   });
 });

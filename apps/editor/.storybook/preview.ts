@@ -23,7 +23,7 @@ const preview: Preview = {
       values: [
         {
           name: "workspace",
-          // Mirrors `.workspace-bg` in apps/editor/src/styles/workspaceChrome.css
+          // Mirrors `.shell` in packages/ui/src/WorkspaceShell/WorkspaceShell.module.css
           // (Editorial Cool mesh — slate + bone + viridian) so translucent
           // surfaces (PanelHeader, GlassCard, etc.) render against the same
           // backdrop they live on in the app.
@@ -32,7 +32,7 @@ const preview: Preview = {
         },
         {
           name: "workspace-dark",
-          // Mirrors the [data-theme=dark] variant of .workspace-bg.
+          // Mirrors the [data-theme=dark] variant of that mesh.
           value:
             "radial-gradient(circle at 12% 18%, rgba(80,120,220,0.50), transparent 55%), radial-gradient(circle at 88% 82%, rgba(170,90,180,0.45), transparent 55%), radial-gradient(circle at 70% 12%, rgba(78,200,170,0.40), transparent 50%), radial-gradient(circle at 22% 90%, rgba(220,90,110,0.35), transparent 55%), linear-gradient(180deg, #1c1c24 0%, #16161e 100%)",
         },

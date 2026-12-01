@@ -15,14 +15,14 @@
  */
 
 .overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 20, 28, 0.55);
-  z-index: 1000;
-  display: flex;
   align-items: center;
-  justify-content: center;
   animation: overlayShow var(--motion-base) var(--ease-enter);
+  background: rgba(20, 20, 28, 0.55);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  position: fixed;
+  z-index: 1000;
 }
 
 /* Preserve the modal blur without sampling through a full-screen
@@ -37,21 +37,21 @@
  * supplies the three-stop drop shadow plus the lit top rim that sells
  * "raised object" against the dimmed overlay. */
 .content {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 1001;
+  animation: contentShow var(--motion-base) var(--ease-enter);
+  background: var(--surface-raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  background: var(--surface-raised);
   box-shadow: var(--elevation-3);
-  padding: var(--space-5);
-  width: 420px;
+  color: var(--text);
+  left: 50%;
   max-height: 90vh;
   overflow-y: auto;
-  color: var(--text);
-  animation: contentShow var(--motion-base) var(--ease-enter);
+  padding: var(--space-5);
+  position: fixed;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 420px;
+  z-index: 1001;
 }
 
 /* When .actions sits inside the padded default .content (not .contentWide
@@ -78,10 +78,10 @@
 }
 
 .contentCompact {
-  composes: content;
   box-sizing: border-box;
-  width: 400px;
+  composes: content;
   max-width: calc(100vw - 2 * var(--space-4));
+  width: 400px;
 }
 
 /* `.contentWide` / `.contentFull` already have `padding: 0`, so the bands
@@ -99,34 +99,34 @@
 
 .contentWide {
   composes: content;
-  width: 640px;
-  max-width: 90vw;
-  max-height: 80vh;
-  padding: 0;
   display: flex;
   flex-direction: column;
+  max-height: 80vh;
+  max-width: 90vw;
   overflow: hidden;
+  padding: 0;
+  width: 640px;
 }
 
 .contentXWide {
   composes: content;
-  width: 1040px;
-  max-width: 94vw;
-  max-height: 88vh;
-  padding: 0;
   display: flex;
   flex-direction: column;
+  max-height: 88vh;
+  max-width: 94vw;
   overflow: hidden;
+  padding: 0;
+  width: 1040px;
 }
 
 .contentFull {
   composes: content;
-  width: 90vw;
-  height: 80vh;
-  padding: 0;
   display: flex;
   flex-direction: column;
+  height: 80vh;
   overflow: hidden;
+  padding: 0;
+  width: 90vw;
 }
 
 /* A split dialog is fixed-height rather than content-height.
@@ -145,10 +145,10 @@
 }
 
 .title {
-  margin: 0 0 var(--space-4) 0;
+  color: var(--text-bright);
   font-size: var(--type-title-size);
   font-weight: var(--type-title-weight);
-  color: var(--text-bright);
+  margin: 0 0 var(--space-4) 0;
 }
 
 /* Header band — subtle tint on the opaque base. Uses neutral overlays
@@ -159,15 +159,15 @@
  * --elevation-3) shows through. Without this, the header background paints
  * over the rim and the dialog reads as flat against the dimmed overlay. */
 .header {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: var(--space-3) var(--space-4);
   background: rgba(0, 0, 0, 0.025);
   background-clip: padding-box;
-  border-top: 1px solid transparent;
   border-bottom: 1px solid var(--border);
+  border-top: 1px solid transparent;
+  display: flex;
   flex-shrink: 0;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
 }
 
 [data-theme="dark"] .header,
@@ -176,24 +176,24 @@
 }
 
 .headerTitle {
-  margin: 0;
+  color: var(--text-bright);
   font-size: var(--type-heading-size);
   font-weight: var(--type-heading-weight);
-  color: var(--text-bright);
+  margin: 0;
 }
 
 .closeButton {
-  border: none;
   background: transparent;
-  cursor: pointer;
-  font-size: var(--type-heading-size);
-  color: var(--text-muted);
-  padding: var(--space-1) var(--space-2);
+  border: none;
   border-radius: var(--radius-md);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--type-heading-size);
+  padding: var(--space-1) var(--space-2);
   transition:
     background var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
-  font-family: inherit;
 }
 
 .closeButton:hover {
@@ -202,28 +202,28 @@
 }
 
 .closeButton:focus-visible {
-  outline: none;
   box-shadow: var(--focus-ring);
+  outline: none;
 }
 
 .body {
-  padding: var(--space-4);
-  overflow: auto;
+  color: var(--text);
   flex: 1;
   font-size: var(--type-small-size);
   line-height: var(--type-body-lh);
-  color: var(--text);
+  overflow: auto;
+  padding: var(--space-4);
 }
 
 .actions {
-  display: flex;
-  justify-content: flex-end;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--border);
   background: transparent;
+  border-top: 1px solid var(--border);
+  display: flex;
   flex-shrink: 0;
+  gap: var(--space-2);
+  justify-content: flex-end;
+  padding: var(--space-3) var(--space-4);
 }
 
 [data-theme="dark"] .actions,
@@ -234,40 +234,40 @@
 /* ── Button trio: cancel (close), secondary (non-closing), primary ── */
 
 .btnBase {
-  display: inline-flex;
-  flex: 0 0 auto;
   align-items: center;
-  justify-content: center;
-  height: 2rem;
-  padding: 0 var(--space-3);
   border-radius: var(--radius-lg);
   cursor: pointer;
-  font-size: var(--type-small-size);
+  display: inline-flex;
+  flex: 0 0 auto;
   font-family: inherit;
+  font-size: var(--type-small-size);
   font-weight: var(--type-control-weight);
+  height: 2rem;
+  justify-content: center;
   line-height: var(--type-control-lh);
-  white-space: nowrap;
+  padding: 0 var(--space-3);
   transition:
     background var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
+  white-space: nowrap;
 }
 
 .btnBase:focus-visible {
-  outline: none;
   box-shadow: var(--focus-ring);
+  outline: none;
 }
 
 .btnBase:disabled {
-  opacity: 0.5;
   cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .btnCancel {
-  composes: btnBase;
-  border: 1px solid var(--border);
   background: var(--surface);
+  border: 1px solid var(--border);
   color: var(--text);
+  composes: btnBase;
 }
 
 .btnCancel:hover:not(:disabled) {
@@ -281,14 +281,14 @@
 }
 
 .btnPrimary {
-  composes: btnBase;
-  border: 1px solid rgb(var(--accent-rgb));
   background: rgb(var(--accent-rgb));
-  color: var(--on-accent, #fff);
-  font-weight: var(--type-heading-weight);
+  border: 1px solid rgb(var(--accent-rgb));
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.15),
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  color: var(--on-accent, #fff);
+  composes: btnBase;
+  font-weight: var(--type-heading-weight);
 }
 
 .btnPrimary:hover:not(:disabled) {

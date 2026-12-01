@@ -1620,3 +1620,71 @@ fn instrument_changes_saxophone_reminder_clears_rehearsal_at_multimeasure_rest()
         }
     }
 }
+
+fn scoped_cache(score: &Score, config: &LayoutConfig) -> crate::layout::cache::LayoutCache {
+    let mut cache = crate::layout::cache::LayoutCache::new();
+    cache.set_range_scope(crate::layout::cache::RangeScope {
+        scoped_resolve: true,
+        scoped_precompute: true,
+        ..Default::default()
+    });
+    cache.set_system_layout_reuse_enabled(true);
+    crate::layout::layout_with_mnx_scores_cached(score, config, 0, Some(&mut cache));
+    cache
+}
+
+fn scoped_edit(
+    cache: &mut crate::layout::cache::LayoutCache,
+    score: &Score,
+    config: &LayoutConfig,
+    measure: usize,
+) -> DisplayList {
+    cache.set_pending_dirty_region(Some(
+        crate::layout::cache::DirtyRegion::local_part_measures(measure, measure, vec![true, false]),
+    ));
+    crate::layout::layout_with_mnx_scores_cached(score, config, 0, Some(cache))
+}
+
+#[test]
+fn instrument_changes_reminders_keep_unrelated_edits_scoped() {
+    let mut value = document();
+    let mut other = value["parts"][0].clone();
+    other["id"] = json!("p2");
+    value["parts"].as_array_mut().unwrap().push(other);
+    value["layouts"][0]["content"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"type":"staff","sources":[{"part":"p2"}]}));
+    sounding_then_rest(&mut value, 2);
+    set_reminder(&mut value, 3, json!({}), json!({}));
+    let config = LayoutConfig {
+        page_width: Some(816.0),
+        ..LayoutConfig::default()
+    };
+    let mut cache = scoped_cache(&parse(&value), &config);
+
+    // A pitch edit far from the change leaves the reminder anchor in place, so
+    // the unaffected part keeps its cached resolve.
+    value["parts"][0]["measures"][0]["sequences"][0]["content"][0]["notes"][0]["pitch"]["step"] =
+        json!("D");
+    let score = parse(&value);
+    let display = scoped_edit(&mut cache, &score, &config, 0);
+    assert!(cache.last_resolved_span() < cache.last_resolved_full_span());
+    assert_eq!(
+        serde_json::to_value(&display).unwrap(),
+        serde_json::to_value(layout_with_mnx_scores(&score, &config, 0)).unwrap()
+    );
+
+    // Silencing the anchor bar moves the reminder to an earlier bar outside
+    // the dirty range; the cached layout must follow it.
+    value["parts"][0]["measures"][2]["sequences"] =
+        json!([{"content":[{"duration":{"base":"whole"},"rest":{}}]}]);
+    let score = parse(&value);
+    let display = scoped_edit(&mut cache, &score, &config, 2);
+    let fresh = layout_with_mnx_scores(&score, &config, 0);
+    assert!(texts(&fresh).contains(&"To Fl."));
+    assert_eq!(
+        serde_json::to_value(&display).unwrap(),
+        serde_json::to_value(fresh).unwrap()
+    );
+}

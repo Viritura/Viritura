@@ -15,7 +15,10 @@ interface OrchestralStaffSplitDialogProps {
 }
 
 export function OrchestralStaffSplitDialog({ open, score, onClose, onUpdateScore }: OrchestralStaffSplitDialogProps) {
-  const analysis = useMemo(() => analyzeOrchestralPartSplit(score), [score]);
+  // The dialog stays mounted while closed; the dry-run split clones the whole
+  // score, so only analyze while it is visible.
+  const analyzedScore = open ? score : null;
+  const analysis = useMemo(() => analyzeOrchestralPartSplit(analyzedScore), [analyzedScore]);
   const [applyFailure, setApplyFailure] = useState<{ readonly score: Score; readonly message: string } | null>(null);
 
   const handleClose = () => {

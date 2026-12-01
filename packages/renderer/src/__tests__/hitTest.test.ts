@@ -98,6 +98,20 @@ describe("SpatialIndex", () => {
       const index = new SpatialIndex(entries);
       expect(index.getBBox("nonexistent")).toBeUndefined();
     });
+
+    it("returns every duplicated staff copy in x order without exposing the lookup bucket", () => {
+      const index = new SpatialIndex([
+        { id: "dup", x: 300, y: 200, width: 10, height: 10 },
+        { id: "other", x: 50, y: 50, width: 10, height: 10 },
+        { id: "dup", x: 100, y: 50, width: 10, height: 10 },
+      ]);
+      const first = index.getAllBBoxes("dup");
+      expect(first.map((bbox) => bbox.x)).toEqual([100, 300]);
+      expect(index.getBBox("dup")?.x).toBe(100);
+      first.length = 0;
+      expect(index.getAllBBoxes("dup")).toHaveLength(2);
+      expect(index.getAllBBoxes("missing")).toEqual([]);
+    });
   });
 
   describe("fromDisplayList", () => {
@@ -189,6 +203,34 @@ describe("SpatialIndex", () => {
       const index = SpatialIndex.fromDisplayList(dl);
       // Without elementIds, all commands with computable bboxes become entries (including DrawLine now)
       expect(index.size).toBe(4);
+    });
+
+    it("resolves ids before indexing the frame exactly as the materialized index does", () => {
+      const line = (x: number, y: number) =>
+        ({ type: "DrawLine", x1: x, y1: y, x2: x + 40, y2: y, width: 1, color: "#000" }) as const;
+      const dl: DisplayList = {
+        commands: [line(150, 30), line(170, 32), line(10, 300)],
+        elementIds: ["slur/a", "slur/a", "p0/m0/v0/e0"],
+        width: 500,
+        height: 400,
+        elementBboxes: [
+          { elementId: "p0/m0/v0/e0", bbox: { x: 120, y: 300, width: 12, height: 35 } },
+          { elementId: "p0/m0/barline", bbox: { x: 200, y: 140, width: 1, height: 40 } },
+          { elementId: "p0/m0/v0/e0", bbox: { x: 100, y: 60, width: 12, height: 35 } },
+          { elementId: "p0/m0/barline", bbox: { x: 200, y: 40, width: 1, height: 40 } },
+          { elementId: "p0/m0/dyn0", bbox: { x: 100, y: 120, width: 20, height: 15 } },
+          { elementId: "p0/m0/dyn0", bbox: { x: 110, y: 125, width: 20, height: 15 } },
+        ],
+      };
+      const ids = ["p0/m0/v0/e0", "p0/m0/barline", "p0/m0/dyn0", "slur/a", "missing"];
+      const deferred = SpatialIndex.fromDisplayList(dl);
+      const resolvedEarly = ids.map((id) => deferred.getAllBBoxes(id));
+      const materialized = SpatialIndex.fromDisplayList(dl);
+      materialized.prepare();
+      expect(resolvedEarly).toEqual(ids.map((id) => materialized.getAllBBoxes(id)));
+      expect(resolvedEarly[0]!.map((bbox) => bbox.x)).toEqual([100, 120]);
+      expect(resolvedEarly[1]![0]!.height).toBeGreaterThan(40);
+      expect(deferred.hitTest(175, 31)).toBe("slur/a");
     });
 
     it("prefers engine elementBboxes over command approximation", () => {

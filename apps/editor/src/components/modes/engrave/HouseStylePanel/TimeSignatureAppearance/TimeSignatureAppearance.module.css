@@ -5,61 +5,38 @@
 }
 
 .previewHint {
-  margin: 0;
+  color: var(--text-muted);
   font-size: var(--type-eyebrow-size);
   line-height: 1.4;
-  color: var(--text-muted);
+  margin: 0;
   text-wrap: pretty;
 }
 
 .presetDescription {
-  margin: calc(-1 * var(--space-2)) 0 0;
+  color: var(--text-muted);
   font-size: var(--type-eyebrow-size);
   line-height: 1.4;
-  color: var(--text-muted);
+  margin: calc(-1 * var(--space-2)) 0 0;
   text-wrap: pretty;
 }
 
 .presetGrid {
-  display: grid;
+  --specimen-choice-height: 124px;
+  --specimen-min-height: 84px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.presetButton {
-  height: 124px;
-}
-
-.presetCardContent {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: var(--space-1);
-  width: 100%;
-  height: 100%;
 }
 
 .presetSpecimen {
   display: block;
-  width: 100%;
   height: 84px;
   overflow: visible;
-}
-
-.presetLabel {
-  min-height: 2.4em;
-  font-size: var(--type-eyebrow-size);
-  font-weight: var(--type-control-weight);
-  line-height: 1.2;
-  text-align: center;
-  text-wrap: balance;
+  width: 100%;
 }
 
 .advanced {
+  border-top: 1px solid var(--border-hairline);
   margin-top: var(--space-1);
   padding-top: var(--space-1);
-  border-top: 1px solid var(--border-hairline);
 }
 
 .advancedFields {
@@ -69,61 +46,43 @@
 }
 
 .numeralGrid {
-  display: grid;
+  --specimen-choice-height: 104px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
 }
 
-.numeralButton {
-  height: 104px;
-}
-
-.numeralCardContent {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: var(--space-1);
-  width: 100%;
-  height: 100%;
+.cardLabel {
+  min-height: 2.4em;
 }
 
 .numeralSpecimen {
   display: block;
-  width: 100%;
   height: 62px;
+  /* Shrinks with the card so the label row stays aligned across designs. */
+  max-height: 100%;
   overflow: visible;
-}
-
-.numeralLabel {
-  min-height: 2.4em;
-  font-size: var(--type-eyebrow-size);
-  font-weight: var(--type-control-weight);
-  line-height: 1.2;
-  text-align: center;
-  text-wrap: balance;
+  width: 100%;
 }
 
 .scaleControl {
-  display: flex;
   align-items: center;
+  display: flex;
   gap: var(--space-2);
 }
 
 .scaleInput {
-  width: 5.5rem;
   font-variant-numeric: tabular-nums;
+  width: 5.5rem;
 }
 
 .scaleSuffix {
-  font-size: var(--type-small-size);
   color: var(--text-muted);
+  font-size: var(--type-small-size);
 }
 
 .scaleHint {
+  color: var(--text-muted);
   display: block;
-  margin-top: var(--space-1);
   font-size: var(--type-eyebrow-size);
   line-height: 1.35;
-  color: var(--text-muted);
+  margin-top: var(--space-1);
 }

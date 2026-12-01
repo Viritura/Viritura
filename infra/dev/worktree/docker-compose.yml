@@ -33,6 +33,7 @@ x-public-environment: &public-environment
 x-node-environment: &node-environment
   <<: *public-environment
   UV_THREADPOOL_SIZE: "64"
+  VIRITURA_CONTAINER_NATIVE_WATCH: "${VIRITURA_CONTAINER_NATIVE_WATCH:-false}"
 x-managed-labels: &managed-labels
   com.viritura.dev.managed: "true"
 
@@ -164,7 +165,15 @@ services:
   editor:
     <<: *node-service
     profiles: ["app", "editor", "ui", "full"]
-    command: ["pnpm", "--filter", "@viritura/editor", "dev", "--configLoader", "runner"]
+    command:
+      - pnpm
+      - --filter
+      - "@viritura/editor"
+      - ${VIRITURA_EDITOR_SCRIPT:-dev}
+      - --configLoader
+      - runner
+      - --port
+      - "5173"
     environment:
       <<: *node-environment
       VIRITURA_CONTAINER_HOST: editor.${VIRITURA_SLUG}.viritura.localhost

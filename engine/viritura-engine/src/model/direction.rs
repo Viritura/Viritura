@@ -273,6 +273,16 @@ pub struct DynamicGroup {
 }
 
 impl DynamicGroup {
+    /// Zero-based sequence index for a positional `vN` voice reference, used
+    /// when the voice does not name a sequence.
+    pub(crate) fn positional_voice_index(&self) -> Option<usize> {
+        self.voice
+            .as_deref()?
+            .strip_prefix('v')
+            .and_then(|number| number.parse::<usize>().ok())
+            .and_then(|number| number.checked_sub(1))
+    }
+
     /// Written spelling of an accent dynamic, assembled from its structural
     /// parts. MNX encodes `sfz` as `{type: accent, value: f}` with the prefix
     /// and suffix defaulting to `s` and `z`; `fp` adds `residualValue: p` and

@@ -1,7 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import {
   clampScroll as clampScrollRaw,
-  zoomAtPoint,
   restScroll,
   type ViewportState,
   type ScrollAnchor,
@@ -9,6 +8,7 @@ import {
 } from "../viewport";
 import { getLifeSizeZoom } from "../zoomScale";
 import { useViewportReclamp, useViewportWheel, useViewportPinch, useViewportMouseDrag } from "./useViewportEffects";
+import { zoomViewportAt } from "./viewportGestures";
 
 interface UseViewportOptions {
   contentWidth: number;
@@ -174,12 +174,14 @@ export function useViewport({
       const vw = el.clientWidth;
       const vh = el.clientHeight;
       setViewport((prev) => {
-        const next = zoomAtPoint(prev, vw / 2, vh / 2, newZoom);
-        return {
-          scrollX: clampScrollX(next.scrollX, contentWidth, vw, next.zoom),
-          scrollY: clampScrollY(next.scrollY, contentHeight, vh, next.zoom),
-          zoom: next.zoom,
-        };
+        return zoomViewportAt(prev, vw / 2, vh / 2, newZoom, {
+          contentWidth,
+          contentHeight,
+          clientWidth: vw,
+          clientHeight: vh,
+          clampScrollX,
+          clampScrollY,
+        });
       });
     },
     [contentWidth, contentHeight, clampScrollX, clampScrollY],

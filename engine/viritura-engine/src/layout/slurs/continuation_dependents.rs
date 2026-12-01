@@ -1,5 +1,43 @@
+use super::obstacle_shapes::is_slur_obstacle_kind;
 use crate::render::{DisplayList, FieldRole, ShapeGeom, SlurGeometry};
 use std::collections::HashMap;
+
+/// Add only the system data queried by the cross-system post-pass.
+pub(crate) fn append_cross_system_dependencies(
+    display_list: &mut DisplayList,
+    segment: &DisplayList,
+    dx: f64,
+    dy: f64,
+    include_slurs: bool,
+    include_measure_bounds: bool,
+) {
+    let mut context = DisplayList::new(display_list.width, display_list.height);
+    if include_slurs {
+        for shape in &segment.element_shapes {
+            if !is_slur_obstacle_kind(shape.kind)
+                && shape.kind.field_role() != Some(FieldRole::Dependent)
+            {
+                continue;
+            }
+            let mut shape = shape.clone();
+            if let ShapeGeom::Cmd { cmd_idx } = &mut shape.geom {
+                let command = segment
+                    .commands
+                    .get(*cmd_idx as usize)
+                    .expect("retained shape references a valid command")
+                    .clone();
+                *cmd_idx = context.commands.len() as u32;
+                context.commands.push(command);
+            }
+            context.element_shapes.push(shape);
+        }
+    }
+    if include_measure_bounds {
+        context.measure_bounds.clone_from(&segment.measure_bounds);
+    }
+    context.translate(dx, dy);
+    display_list.append(context);
+}
 
 /// Append a retained continuation overlay and re-run the outward-only
 /// dependent solve against the newly appended connector geometries.
@@ -7,16 +45,11 @@ pub(crate) fn append_cross_system_overlay(
     display_list: &mut DisplayList,
     overlay: DisplayList,
     sp: f64,
-) {
+) -> HashMap<String, f64> {
     let dependent_shape_end = display_list.element_shapes.len();
     let slur_geometry_start = display_list.slur_geometries.len();
     display_list.append(overlay);
-    resolve_cross_system_slur_dependents(
-        display_list,
-        dependent_shape_end,
-        slur_geometry_start,
-        sp,
-    );
+    resolve_cross_system_slur_dependents(display_list, dependent_shape_end, slur_geometry_start, sp)
 }
 
 fn cubic_coordinate(values: [f64; 4], t: f64) -> f64 {
@@ -55,7 +88,7 @@ pub(crate) fn resolve_cross_system_slur_dependents(
     dependent_shape_end: usize,
     slur_geometry_start: usize,
     sp: f64,
-) {
+) -> HashMap<String, f64> {
     let geometries: Vec<_> = display_list
         .slur_geometries
         .iter()
@@ -63,7 +96,7 @@ pub(crate) fn resolve_cross_system_slur_dependents(
         .cloned()
         .collect();
     if geometries.is_empty() {
-        return;
+        return HashMap::new();
     }
 
     let mut shifts = HashMap::new();
@@ -110,8 +143,19 @@ pub(crate) fn resolve_cross_system_slur_dependents(
         }
     }
 
-    for (element_id, dy) in shifts {
-        translate_dependent(display_list, dependent_shape_end, &element_id, dy);
+    for (element_id, &dy) in &shifts {
+        translate_dependent(display_list, dependent_shape_end, element_id, dy);
+    }
+    shifts
+}
+
+pub(crate) fn apply_cross_system_dependent_shifts(
+    display_list: &mut DisplayList,
+    shifts: &HashMap<String, f64>,
+) {
+    let shape_end = display_list.element_shapes.len();
+    for (element_id, &dy) in shifts {
+        translate_dependent(display_list, shape_end, element_id, dy);
     }
 }
 

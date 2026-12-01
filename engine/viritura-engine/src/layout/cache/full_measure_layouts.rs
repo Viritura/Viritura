@@ -1,0 +1,119 @@
+//! Retained full measure layouts. Entries are stored at x = 0 so an unchanged
+//! measure can be placed anywhere on its system without being laid out again.
+
+use super::config::LayoutConfig;
+use super::spacing::LogSpacing;
+use super::storage::{CachedMeasureLayout, LayoutCache};
+use super::types::MeasureLayout;
+use crate::layout::measure::AlignedPrefix;
+use crate::model::measure::ResolvedMeasure;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+
+/// Retention hash for a measure laid out against shared system spacing:
+/// content, forced width, aligned prefix, spacing columns, and any mid-measure
+/// clef beats contributed by other staves of the part.
+pub(crate) fn compound_layout_hash(
+    content_hash: u64,
+    forced_width: f64,
+    spacing: &LogSpacing,
+    prefix: AlignedPrefix,
+    part_mid_clef_beats: &[f64],
+) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    content_hash.hash(&mut hasher);
+    forced_width.to_bits().hash(&mut hasher);
+    prefix.width.to_bits().hash(&mut hasher);
+    prefix.first_onset_padding.to_bits().hash(&mut hasher);
+    for &(beat, x) in &spacing.mapping {
+        beat.to_bits().hash(&mut hasher);
+        x.to_bits().hash(&mut hasher);
+    }
+    spacing.total_width.to_bits().hash(&mut hasher);
+    for &beat in part_mid_clef_beats {
+        beat.to_bits().hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
+impl CachedMeasureLayout {
+    /// Rebuild the measure layout at x = 0. System placement flags start at
+    /// their defaults; the caller assigns them for the measure's position.
+    pub(crate) fn into_measure_layout(
+        self,
+        resolved: &ResolvedMeasure,
+        config: &LayoutConfig,
+        sp: f64,
+    ) -> MeasureLayout {
+        MeasureLayout {
+            x: 0.0,
+            width: self.width,
+            resolved: resolved.clone(),
+            voice_layouts: self.voice_layouts,
+            prefix_width: self.prefix_width,
+            first_onset_padding: self.first_onset_padding,
+            time_signature_x_offset: self.time_signature_x_offset,
+            trailing_barline_extra: crate::layout::render_barlines::trailing_barline_extra_width(
+                resolved, config, sp,
+            ),
+            mid_clef_changes: self.mid_clef_changes,
+            multimeasure_rest_count: None,
+            multimeasure_rest_label: None,
+            multimeasure_rest_trailing_barline: None,
+            part_index: 0,
+            is_first_on_system: false,
+            show_system_objects: true,
+            is_first_staff: true,
+            is_last_staff: true,
+        }
+    }
+}
+
+impl LayoutCache {
+    /// Retain a measure layout computed at x = 0.
+    pub(crate) fn store_full_layout(
+        &mut self,
+        cache_key: usize,
+        hash: u64,
+        layout: &MeasureLayout,
+    ) {
+        self.set_full_layout(
+            cache_key,
+            hash,
+            layout.width,
+            &layout.voice_layouts,
+            layout.prefix_width,
+            layout.first_onset_padding,
+            layout.time_signature_x_offset,
+            &layout.mid_clef_changes,
+        );
+    }
+}
+
+/// Reuse the retained layout when the `(cache_key, hash)` entry matches,
+/// otherwise lay the measure out at x = 0 and retain it. Either way the
+/// result is placed at `x`.
+pub(crate) fn place_full_measure_layout(
+    cache: Option<&mut LayoutCache>,
+    (cache_key, hash): (usize, u64),
+    resolved: &ResolvedMeasure,
+    config: &LayoutConfig,
+    sp: f64,
+    x: f64,
+    layout_at_origin: impl FnOnce() -> MeasureLayout,
+) -> MeasureLayout {
+    let cached = cache
+        .as_deref()
+        .and_then(|cache| cache.get_full_layout(cache_key, hash));
+    let mut layout = if let Some(cached) = cached {
+        cached.into_measure_layout(resolved, config, sp)
+    } else {
+        let layout = layout_at_origin();
+        if let Some(cache) = cache {
+            cache.store_full_layout(cache_key, hash, &layout);
+        }
+        layout
+    };
+    layout.translate_x(x);
+    layout
+}

@@ -34,6 +34,18 @@ pub(super) struct PrecomputedSystems {
     pub(super) sys_signatures: Vec<u64>,
 }
 
+fn multimeasure_rest_trailing_barline(
+    group_end: &ResolvedMeasure,
+    is_system_end: bool,
+    is_last_system: bool,
+) -> crate::model::barline::ResolvedBarlineKind {
+    if is_system_end {
+        system_end_barline_kind(group_end, is_last_system)
+    } else {
+        group_end.trailing_barline_kind
+    }
+}
+
 /// Pass 1 of the auto-flow pipeline.
 ///
 /// Pre-compute measure layouts for ALL systems so the caller can measure
@@ -196,6 +208,49 @@ pub(super) fn precompute_system_layouts(
             .iter()
             .map(|&vi| mmr.visible_indices[vi])
             .collect();
+
+        // Membership has reconverged and no measure in this system belongs to
+        // the dirty island. Config changes invalidate the store before this
+        // point, so the prior whole-system layout can move back immediately —
+        // no staff/measure signature walk, spacing solve, or compound hashing.
+        // This runs before the system-end courtesy pass, which clones every
+        // staff's closing measure and is only consumed by a rebuilt system.
+        if sys_retain {
+            let prior_sys_idx = reusable_system_sources
+                .and_then(|sources| sources.get(sys_idx))
+                .copied()
+                .flatten();
+            if let Some(mut entry) = prior_sys_idx
+                .and_then(|index| old_sys_layouts.get_mut(index))
+                .and_then(Option::take)
+            {
+                let delta = margin_left - entry.margin_left;
+                if delta != 0.0 {
+                    for staff_layouts in &mut entry.all_staff_layouts {
+                        for measure_layout in staff_layouts {
+                            measure_layout.translate_x(delta);
+                        }
+                    }
+                }
+                if chunked {
+                    galley_x = entry
+                        .all_staff_layouts
+                        .iter()
+                        .filter_map(|staff| staff.last())
+                        .map(|measure| measure.x + measure.width)
+                        .fold(galley_x, f64::max);
+                }
+                sys_signatures.push(entry.signature);
+                if let Some(layout_cache) = cache.as_deref_mut() {
+                    layout_cache.bump_system_layout_reuse();
+                }
+                layouts.push(entry.all_staff_layouts);
+                content_hashes.push(entry.content_hashes);
+                restore_meta.push(entry.restore_meta);
+                continue;
+            }
+        }
+
         let next_mi = (!chunked)
             .then(|| {
                 plan.systems
@@ -242,46 +297,6 @@ pub(super) fn precompute_system_layouts(
             end_barline_kind,
         ) * sp;
         let system_ends: Vec<_> = end_courtesies.into_iter().map(|rm| rm.system_end).collect();
-
-        // Membership has reconverged and no measure in this system belongs to
-        // the dirty island. Config changes invalidate the store before this
-        // point, so the prior whole-system layout can move back immediately —
-        // no staff/measure signature walk, spacing solve, or compound hashing.
-        if sys_retain {
-            let prior_sys_idx = reusable_system_sources
-                .and_then(|sources| sources.get(sys_idx))
-                .copied()
-                .flatten();
-            if let Some(mut entry) = prior_sys_idx
-                .and_then(|index| old_sys_layouts.get_mut(index))
-                .and_then(Option::take)
-            {
-                let delta = margin_left - entry.margin_left;
-                if delta != 0.0 {
-                    for staff_layouts in &mut entry.all_staff_layouts {
-                        for measure_layout in staff_layouts {
-                            measure_layout.translate_x(delta);
-                        }
-                    }
-                }
-                if chunked {
-                    galley_x = entry
-                        .all_staff_layouts
-                        .iter()
-                        .filter_map(|staff| staff.last())
-                        .map(|measure| measure.x + measure.width)
-                        .fold(galley_x, f64::max);
-                }
-                sys_signatures.push(entry.signature);
-                if let Some(layout_cache) = cache.as_deref_mut() {
-                    layout_cache.bump_system_layout_reuse();
-                }
-                layouts.push(entry.all_staff_layouts);
-                content_hashes.push(entry.content_hashes);
-                restore_meta.push(entry.restore_meta);
-                continue;
-            }
-        }
 
         // Compute justified widths
         let natural_total: f64 = sys_measure_indices
@@ -518,6 +533,22 @@ pub(super) fn precompute_system_layouts(
             serde_json::to_string(&system_ends)
                 .expect("serializable system-end courtesies")
                 .hash(&mut h);
+            for (si, &mi) in sys_measure_indices.iter().enumerate() {
+                let count = mmr.start_map.get(&mi).copied();
+                count.hash(&mut h);
+                if let Some(count) = count {
+                    mmr_label_map.get(&mi).hash(&mut h);
+                    for staff in all_staff_resolved {
+                        let group_end = &staff[mi + count as usize - 1];
+                        multimeasure_rest_trailing_barline(
+                            group_end,
+                            !chunked && si + 1 == sys_measure_indices.len(),
+                            sys_idx + 1 == system_count,
+                        )
+                        .hash(&mut h);
+                    }
+                }
+            }
             seam_continuation.hash(&mut h);
             system_count.hash(&mut h);
             h.finish()
@@ -761,11 +792,11 @@ pub(super) fn precompute_system_layouts(
 
                 if let Some(&count) = mmr.start_map.get(&mi) {
                     let group_end = &all_staff_resolved[staff_idx][mi + count as usize - 1];
-                    let trailing = if !chunked && si + 1 == sys_measure_indices.len() {
-                        system_end_barline_kind(group_end, sys_idx + 1 == system_count)
-                    } else {
-                        group_end.trailing_barline_kind
-                    };
+                    let trailing = multimeasure_rest_trailing_barline(
+                        group_end,
+                        !chunked && si + 1 == sys_measure_indices.len(),
+                        sys_idx + 1 == system_count,
+                    );
                     ml.collapse_to_multimeasure_rest(
                         count,
                         mmr_label_map.get(&mi).cloned(),

@@ -45,3 +45,26 @@ test("Docker availability failures provide actionable guidance", async () => {
   assert.equal(runner.invocations[0]?.options.capture, true);
   assert.equal(runner.invocations[0]?.options.allowFailure, true);
 });
+
+test("WSL requires shared coordination when Docker Desktop is used", async () => {
+  const runner = new RecordingRunner();
+  runner.result = { status: 0, stdout: "Docker Desktop\n", stderr: "" };
+  const docker = new DockerClient(runner, "/workspace/repo", {});
+
+  await assert.rejects(
+    () => docker.requireWslCoordination("linux", { WSL_DISTRO_NAME: "Ubuntu" }),
+    /COORDINATION_ROOT/,
+  );
+  await docker.requireWslCoordination("linux", {
+    WSL_DISTRO_NAME: "Ubuntu",
+    VIRITURA_DEV_COORDINATION_ROOT: "/mnt/c/state",
+  });
+  await docker.requireWslCoordination("linux", {});
+  assert.deepEqual(
+    runner.invocations.map((call) => call.args),
+    [["info", "--format", "{{.OperatingSystem}}"]],
+  );
+
+  runner.result = { status: 0, stdout: "Ubuntu 24.04\n", stderr: "" };
+  await docker.requireWslCoordination("linux", { WSL_DISTRO_NAME: "Ubuntu" });
+});

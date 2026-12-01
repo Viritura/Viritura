@@ -64,6 +64,7 @@ docs/                       # Architecture documents
 - **Complete core polyglot build:** `pnpm build:all`
 - **Test:** `pnpm test`
 - **Lint:** `pnpm lint`
+- **CSS lint:** `pnpm lint:css` (`--fix` sorts properties; see `docs/setup/css-lint.md`)
 - **Rust build:** `pnpm build:rust`
 - **Rust test:** `pnpm test:rust` (process-locked to prevent concurrent full suites)
 - **WASM build:** `pnpm build:wasm` (`pnpm wasm:build` is preserved)
@@ -130,7 +131,7 @@ prints the external per-worktree API environment-file path under
 - **MNX extensions:** Features not in the MNX spec use `_x.viritura` vendor dicts (NOT top-level properties). See `docs/spec/viritura-extensions.md`.
 - **Testing:** Rust layout tests are split into `engine/viritura-engine/src/layout/tests/*.rs` by feature area (34 files). Add tests to the appropriate file.
 - **Storybook:** New engraving features require a story in `apps/editor/src/stories/mnx-spec/` or `viritura-extensions/` (shown in the MNX storybook). New UI primitives require a story in `packages/ui/src/<Name>/` (shown in the UI storybook). New composed app surfaces go under `apps/editor/src/stories/app/` (shown in the App storybook).
-- **Reuse before adding helpers:** Before writing a private helper, search for an existing implementation and import it if its module is the right owner. PRs get an advisory "Duplicate code" comment listing copied blocks; address or reply to each entry as described in `docs/setup/duplicate-code.md`. Keeping a copy is acceptable when the copies have different reasons to change.
+- **Reuse before adding helpers:** Before writing a private helper, search for an existing implementation and import it if its module is the right owner. PRs get an advisory "Duplicate code" comment listing copied blocks, and an advisory "Duplicate CSS" comment for repeated declaration blocks; address or reply to each entry as described in `docs/setup/duplicate-code.md`. Keeping a copy is acceptable when the copies have different reasons to change.
 - Commit and push frequently with descriptive messages. Never leave unpushed work.
 
 ## Module Structure

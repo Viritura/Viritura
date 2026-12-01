@@ -3,19 +3,19 @@
 }
 
 .statusDot {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
   background: currentcolor;
+  border-radius: 999px;
+  bottom: 6px;
   box-shadow:
     0 0 0 2px var(--surface-raised),
     0 0 0 4px color-mix(in srgb, currentcolor 30%, transparent);
+  height: 8px;
+  position: absolute;
+  right: 6px;
+  width: 8px;
 }
 
 .popover {
-  width: min(360px, calc(100vw - 24px));
   overflow: hidden;
+  width: min(360px, calc(100vw - 24px));
 }

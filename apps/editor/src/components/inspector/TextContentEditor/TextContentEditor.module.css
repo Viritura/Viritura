@@ -4,9 +4,9 @@
 }
 
 .toolbar {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-1);
 }
 
@@ -20,8 +20,8 @@
 }
 
 .roleSizeControl {
-  display: inline-flex;
   align-items: center;
+  display: inline-flex;
   gap: var(--space-1);
 }
 
@@ -36,29 +36,29 @@
 
 /* Layered on top of the shared form-input chrome from InputSurface. */
 .editor {
-  min-height: 2.25rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
   cursor: text;
+  min-height: 2.25rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .multiline {
-  min-height: 5rem;
   line-height: 1.5;
-  resize: vertical;
+  min-height: 5rem;
   overflow: auto;
+  resize: vertical;
 }
 
 .editor [data-glyph] {
   font-family: Bravura, serif;
-  font-weight: normal;
-  font-style: normal;
   font-size: 1.3em;
+  font-style: normal;
+  font-weight: normal;
 }
 
 .editor:empty::before {
-  content: attr(data-placeholder);
   color: var(--text-placeholder);
+  content: attr(data-placeholder);
   pointer-events: none;
 }
 
@@ -67,19 +67,19 @@
 }
 
 .glyphResults {
-  max-height: 12rem;
-  overflow: auto;
-  margin-top: var(--space-1);
-  padding: var(--space-1);
+  background: var(--surface-raised);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-md);
-  background: var(--surface-raised);
   box-shadow: var(--shadow-toolbar);
+  margin-top: var(--space-1);
+  max-height: 12rem;
+  overflow: auto;
+  padding: var(--space-1);
 }
 
 .glyphResult {
-  justify-content: flex-start;
   gap: var(--space-2);
+  justify-content: flex-start;
   text-align: left;
 }
 
@@ -87,13 +87,13 @@
 .glyph {
   font-family: Bravura, serif;
   font-size: 1.3em;
-  font-weight: normal;
   font-style: normal;
+  font-weight: normal;
 }
 
 .noGlyphs {
-  display: block;
-  padding: var(--space-2);
   color: var(--text-muted);
+  display: block;
   font-size: var(--type-small-size);
+  padding: var(--space-2);
 }

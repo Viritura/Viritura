@@ -251,6 +251,8 @@ export interface components {
             textOverride?: string;
             /** @description At most one authored diagram per source part. Physical fingerings are independent of display transposition and chord playback. */
             fretboards?: components["schemas"]["fretboard"][];
+            /** @description Whether the chord symbol is hidden: kept in the score (for example to drive playback) but not engraved. Corresponds to MusicXML print-object="no". Defaults to false. */
+            hide?: boolean;
         };
         /** @description Score-wide chord-symbol engraving choices. */
         "chord-symbol-style": {

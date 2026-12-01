@@ -4,52 +4,51 @@ import {
   pitchToMidi,
   walkSequenceEvents,
   type ActiveInstrumentState,
+  type PartMeasure,
   type Score,
 } from "@viritura/core";
 import type { DisplayList, RenderCommand } from "@viritura/renderer";
+import { colorDisplayListElements } from "../../score/hiddenItems";
 import { sequenceEventTiming } from "../../commands/noteCommandsDurations";
 import { classifyCatalogNoteRange, getCatalogInstrument, type CatalogInstrument } from "../../score/InstrumentCatalog";
 
 export const OUT_OF_RANGE_NOTE_COLOR = "#C62828";
 export const EXTENDED_RANGE_NOTE_COLOR = "#967500";
 
-export function highlightOutOfRangeNoteheads(displayList: DisplayList, score: Score | null): DisplayList {
-  if (!score) return displayList;
-  const noteheadColors = collectNoteheadColors(score);
-  if (noteheadColors.size === 0) return displayList;
-
-  const highlighted: DisplayList = { ...displayList };
-  applyHighlights(highlighted, displayList, noteheadColors);
-  const finalizeRetainedFrame = displayList.finalizeRetainedFrame;
-  if (finalizeRetainedFrame) {
-    Object.defineProperty(highlighted, "finalizeRetainedFrame", {
-      configurable: true,
-      writable: true,
-      value: () => {
-        finalizeRetainedFrame();
-        Object.assign(highlighted, displayList);
-        delete highlighted.finalizeRetainedFrame;
-        applyHighlights(highlighted, displayList, noteheadColors);
-      },
-    });
-  }
-  return highlighted;
+interface CachedMeasureColors {
+  catalog: CatalogInstrument;
+  partIndex: number;
+  measureIndex: number;
+  colors: Map<string, string>;
 }
 
-function applyHighlights(target: DisplayList, source: DisplayList, noteheadColors: ReadonlyMap<string, string>): void {
-  target.commands = highlightCommands(source, noteheadColors);
+const measureColors = new WeakMap<PartMeasure, CachedMeasureColors>();
 
-  if (!source.retainedRenderLayers) return;
-  const retainedRenderLayers = source.retainedRenderLayers.map((layer) => {
-    const layerCommands = highlightCommands(layer.displayList, noteheadColors);
-    if (layerCommands === layer.displayList.commands) return layer;
-    return { ...layer, displayList: { ...layer.displayList, commands: layerCommands } };
-  });
-  Object.defineProperty(target, "retainedRenderLayers", {
-    configurable: true,
-    writable: true,
-    value: retainedRenderLayers,
-  });
+let previousColors: Map<string, string> | undefined;
+let previousColorForElement: ((command: RenderCommand, id: string) => string | undefined) | undefined;
+
+function stableColorForElement(colors: Map<string, string>) {
+  const previous = previousColors;
+  if (previous && previousColorForElement && previous.size === colors.size) {
+    let unchanged = true;
+    for (const [id, color] of colors) {
+      if (previous.get(id) !== color) {
+        unchanged = false;
+        break;
+      }
+    }
+    if (unchanged) return previousColorForElement;
+  }
+  previousColors = colors;
+  previousColorForElement = (command, id) => (command.type === "DrawGlyph" ? colors.get(id) : undefined);
+  return previousColorForElement;
+}
+
+export function highlightOutOfRangeNoteheads(displayList: DisplayList, score: Score | null): DisplayList {
+  if (!score) return displayList;
+  const collected = collectNoteheadColors(score);
+  if (collected.size === 0) return displayList;
+  return colorDisplayListElements(displayList, stableColorForElement(collected));
 }
 
 function collectNoteheadColors(score: Score): Map<string, string> {
@@ -75,6 +74,18 @@ function collectNoteheadColors(score: Score): Map<string, string> {
       }
       if (!currentCatalog && measureChanges.length === 0) return;
 
+      const cached = measureColors.get(measure);
+      if (
+        measureChanges.length === 0 &&
+        cached &&
+        cached.catalog === currentCatalog &&
+        cached.partIndex === partIndex &&
+        cached.measureIndex === measureIndex
+      ) {
+        for (const [id, color] of cached.colors) colors.set(id, color);
+        return;
+      }
+      const localColors = new Map<string, string>();
       measure.sequences.forEach((sequence, sequenceIndex) => {
         let eventIndex = 0;
         for (const { event, path } of walkSequenceEvents(sequence.content)) {
@@ -97,23 +108,19 @@ function collectNoteheadColors(score: Score): Map<string, string> {
             const range = classifyCatalogNoteRange(catalog, pitchToMidi(note.pitch));
             const color =
               range === "extension" ? EXTENDED_RANGE_NOTE_COLOR : range ? OUT_OF_RANGE_NOTE_COLOR : undefined;
-            if (color) colors.set(`p${partIndex}/m${measureIndex}/s${sequenceIndex}/${suffix}/n${noteIndex}`, color);
+            if (color)
+              localColors.set(`p${partIndex}/m${measureIndex}/s${sequenceIndex}/${suffix}/n${noteIndex}`, color);
           }
         }
       });
+      for (const [id, color] of localColors) colors.set(id, color);
+      // Stored scores use structural sharing. A replacement measure or changed
+      // incoming instrument must be classified again; mid-bar changes bypass reuse.
+      if (measureChanges.length === 0 && currentCatalog) {
+        measureColors.set(measure, { catalog: currentCatalog, partIndex, measureIndex, colors: localColors });
+      }
       if (measureChanges.length > 0) currentCatalog = measureChanges.at(-1)!.catalog;
     });
   });
   return colors;
-}
-
-function highlightCommands(displayList: DisplayList, noteheadColors: ReadonlyMap<string, string>): RenderCommand[] {
-  let changed = false;
-  const commands = displayList.commands.map((command, index) => {
-    const color = noteheadColors.get(displayList.elementIds?.[index] ?? "");
-    if (command.type !== "DrawGlyph" || !color) return command;
-    changed = true;
-    return { ...command, color };
-  });
-  return changed ? commands : displayList.commands;
 }
