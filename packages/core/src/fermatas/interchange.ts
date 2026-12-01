@@ -1,5 +1,4 @@
 import type { Fermata, GlobalFermata, PartMeasure, Score } from "../model";
-import { generateId } from "../id";
 import { DiagnosticCollector, ptr } from "../diagnostics";
 import { canonicalGlobalFermatas, fermataMultiplier, fermataPositionKey } from "./identity";
 import { collectMeasureEventSpans, collectScoreEventSpans, type FermataEventSpan } from "./projection";
@@ -100,6 +99,10 @@ function positionAt(beat: number): GlobalFermata["position"] {
   throw new RangeError("Imported fermata position cannot be represented on the rhythmic grid.");
 }
 
+function importedGlobalFermataId(measureIndex: number, position: GlobalFermata["position"]): string {
+  return `legacy-fermata:${measureIndex}:${fermataPositionKey(position)}`;
+}
+
 /** Promote strictly aligned legacy fermatas; retain intentional/non-aligned locals. */
 export function mergeImportedFermatas(score: Score, diagnostics = new DiagnosticCollector()): void {
   const rows = collectScoreEventSpans(score);
@@ -135,7 +138,7 @@ export function mergeImportedFermatas(score: Score, diagnostics = new Diagnostic
         const existing = measure.fermatas?.find((f) => fermataPositionKey(f.position) === fermataPositionKey(position));
         const driver = [...group].sort((a, b) => a.duration - b.duration || a.partIndex - b.partIndex)[0]!;
         const fermata = existing ?? {
-          id: generateId(),
+          id: importedGlobalFermataId(measureIndex, position),
           position,
           multiplier: fermataMultiplier(carrier(driver).fermata),
         };

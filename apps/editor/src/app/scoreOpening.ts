@@ -25,11 +25,15 @@ export function useStartCenterPicker() {
   }, []);
 }
 
-export async function runScoreOpening(label: string, open: () => Promise<boolean>, blocking = true): Promise<boolean> {
+export async function runScoreOpening(
+  label: string,
+  open: () => Promise<boolean>,
+  showCanvasLoading = true,
+): Promise<boolean> {
   if (openingPending || hasBlockingBackgroundTask()) return false;
   openingPending = true;
   const { startCenterOpen, startCenterView } = useOnboardingStore.getState();
-  const task = beginBackgroundTask(label, blocking);
+  const task = showCanvasLoading ? beginBackgroundTask(label, true) : undefined;
   useOnboardingStore.getState().setStartCenterOpen(false);
   let opened = false;
   try {
@@ -39,7 +43,7 @@ export async function runScoreOpening(label: string, open: () => Promise<boolean
     if (opened) await waitForScoreLoadingPaint();
     return opened;
   } finally {
-    endBackgroundTask(task);
+    if (task) endBackgroundTask(task);
     openingPending = false;
     if (!opened && startCenterOpen) {
       useOnboardingStore.setState({ startCenterOpen: true, startCenterView });

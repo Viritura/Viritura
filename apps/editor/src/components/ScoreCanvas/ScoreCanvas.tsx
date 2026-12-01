@@ -1483,22 +1483,27 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     }, []);
 
     const rootStyle = interactionMode === "click" ? { ...SCORE_ROOT_STYLE, background: "#fff" } : SCORE_ROOT_STYLE;
-    const loadingStyle = {
-      left: safeArea?.left ?? 0,
-      right: safeArea?.right ?? 0,
-      top: safeArea?.top ?? 0,
-      bottom: safeArea?.bottom ?? 0,
+    const canvasBusy = !printPreview && Boolean(loadingTask || loading);
+    const showLoading = canvasBusy && !error;
+    const loadingPadding = {
+      paddingLeft: safeArea?.left ?? 0,
+      paddingRight: safeArea?.right ?? 0,
+      paddingTop: safeArea?.top ?? 0,
+      paddingBottom: safeArea?.bottom ?? 0,
     };
     return (
       <div ref={containerRef} style={rootStyle}>
-        {!printPreview && !error && (loadingTask || loading) && (
+        {showLoading && (
           <ScoreLoading
             label={loadingTask?.label ?? (!wasmReady ? "Loading notation engine" : "Loading score")}
-            style={loadingStyle}
+            style={loadingPadding}
           />
         )}
         {error && <div style={SCORE_ERROR_STYLE}>Error loading score: {error}</div>}
-        <div style={SCORE_CANVAS_WRAP_STYLE} inert={!printPreview && Boolean(loadingTask || loading)}>
+        <div
+          style={showLoading ? { ...SCORE_CANVAS_WRAP_STYLE, visibility: "hidden" } : SCORE_CANVAS_WRAP_STYLE}
+          inert={canvasBusy}
+        >
           <canvas
             ref={canvasRef}
             tabIndex={0}

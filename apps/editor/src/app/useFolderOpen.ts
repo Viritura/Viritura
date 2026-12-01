@@ -236,13 +236,12 @@ export function useFolderOpen(deps: FolderOpenDeps): FolderOpenActions {
                   ? undefined
                   : { initialJson: file.json, initialMessage: "Initial draft", preserveExistingScore: true },
               );
-              toast.success(
-                hasGit ? `Opened project ${handle.name}` : `Initialised version history for ${handle.name}`,
-              );
-              if (!hasGit && canSetUpGitHubRepository) openDialog("projectGitHubSetup");
+              if (!hasGit) {
+                toast.success(`Initialised version history for ${handle.name}`);
+                if (canSetUpGitHubRepository) openDialog("projectGitHubSetup");
+              }
             } else {
               if (!loadPlainScore(request, file)) return false;
-              toast.success(`Opened ${file.name}`);
             }
             return true;
           } catch (err) {
@@ -298,7 +297,6 @@ export function useFolderOpen(deps: FolderOpenDeps): FolderOpenActions {
         } else {
           if (!loadPlainScore(request, file)) return false;
         }
-        toast.success(`Opened ${score.name}`);
         return true;
       } catch (err) {
         console.error("Open project score failed:", err);

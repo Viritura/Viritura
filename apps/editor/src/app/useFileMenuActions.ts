@@ -133,7 +133,6 @@ export function useFileMenuActions(deps: FileMenuDeps): FileMenuActions {
         }
         const folderPickerAvailable = isFolderProjectSupported();
         setTrackBannerFile(!suppressTrackBanner && folderPickerAvailable && result.fileHandle ? result.filename : null);
-        toast.success(`Opened ${result.filename}`);
         return true;
       }),
     [suppressTrackBanner, setFileError, setOpenedFile],
@@ -164,8 +163,6 @@ export function useFileMenuActions(deps: FileMenuDeps): FileMenuActions {
         const warning = formatImportWarning(result);
         if (warning) {
           toast.warning(warning.message, { description: warning.description });
-        } else {
-          toast.success(`Imported ${result.filename}`);
         }
         return true;
       });
@@ -213,7 +210,6 @@ export function useFileMenuActions(deps: FileMenuDeps): FileMenuActions {
                 setTrackBannerFile(file.name);
               }
               setStartCenterOpen(false);
-              toast.success(`Opened ${file.name}`);
               try {
                 setRecentScores(await listRecentScores());
               } catch {

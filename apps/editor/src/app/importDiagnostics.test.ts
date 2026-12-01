@@ -145,7 +145,7 @@ describe.each(["menu", "start center", "drop"] as const)("%s import warnings", (
   );
 
   it.each([undefined, [], [{ severity: "info", message: "Converted successfully" }]] as const)(
-    "does not warn for a clean import (%j)",
+    "does not show a toast for a clean import (%j)",
     async (diagnostics) => {
       const file = imported(diagnostics ? [...diagnostics] : undefined);
       vi.mocked(importMusicFile).mockResolvedValue(file);
@@ -154,7 +154,7 @@ describe.each(["menu", "start center", "drop"] as const)("%s import warnings", (
       await act(run);
       expect(setOpenedFile).toHaveBeenCalledExactlyOnceWith(file);
       expect(toast.warning).not.toHaveBeenCalled();
-      if (route !== "drop") expect(toast.success).toHaveBeenCalledExactlyOnceWith("Imported Finale Score.mnx");
+      expect(toast.success).not.toHaveBeenCalled();
     },
   );
 

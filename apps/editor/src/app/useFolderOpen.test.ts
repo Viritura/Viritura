@@ -178,6 +178,7 @@ it("opens an existing repository without offering to initialize it again", async
   await open();
 
   expect(openFolderConfirm).not.toHaveBeenCalled();
+  expect(toast.success).not.toHaveBeenCalled();
   expect(bootProjectFromHandle).toHaveBeenCalledWith({
     rootHandle: root,
     scorePath: "one.mnx",

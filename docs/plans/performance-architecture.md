@@ -38,6 +38,9 @@ The serializer corpus and focused projection oracles passed **113 tests**.
 Start Center dismisses immediately when opening a sample, recent score, or
 native picker. A reduced-motion-aware loading animation appears inside the
 canvas during score preparation, initial layout, and score-view switching.
+The animation replaces separate opening progress and success notifications;
+errors, import warnings, and progress during file conversion remain visible.
+The loading panel covers the full canvas and hides the previous score layer.
 The canvas is inert while loading, but surrounding controls remain responsive
 and a newer view selection supersedes an older one. Cancelled or failed Start
 Center opens restore its previous view. Folder confirmation remains interactive

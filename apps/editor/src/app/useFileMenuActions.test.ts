@@ -154,7 +154,10 @@ describe("shared validated MNX opening", () => {
       },
     };
     const error = new RecentScorePermissionTimeoutError();
-    vi.mocked(ensureScorePermission).mockRejectedValueOnce(error);
+    vi.mocked(ensureScorePermission).mockImplementationOnce(async () => {
+      expect(useBackgroundTaskStore.getState().tasks).toEqual([]);
+      throw error;
+    });
     const warning = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await result.current.handleSelectRecent(entry);
@@ -184,6 +187,7 @@ describe("shared validated MNX opening", () => {
     };
     expect(await result.current.handleOpenFileResult(opened)).toBe(true);
     expect(deps.setOpenedFile).toHaveBeenCalledExactlyOnceWith(opened);
+    expect(toast.success).not.toHaveBeenCalled();
     expect(rememberScore).toHaveBeenCalledWith({ scoreName: "score.mnx", fileHandle: handle });
     expect(useOnboardingStore.getState().startCenterOpen).toBe(false);
   });
