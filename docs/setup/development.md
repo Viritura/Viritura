@@ -286,9 +286,9 @@ from completion; only bounded boundary probes were reviewed. Calibration
 recovered just one of nine known anchors, and whole-unit engine/editor semantic
 scans took about 89/150 minutes. Use local semantic mode only for focused,
 opt-in investigations, not scheduled or PR-wide checks. Keep configuration,
-raw reports, model artifacts and logs under ignored
-`test-results/jscpd-experiment/`; the committed CSV contains reviewed decisions,
-not raw scanner output. See the issue for measured results and validation.
+raw reports and logs under ignored `test-results/jscpd-experiment/`; never commit
+model cache artifacts. The committed CSV contains reviewed decisions, not raw
+scanner output. See the issue for measured results and validation.
 
 ### Rust dependency-audit exceptions
 
