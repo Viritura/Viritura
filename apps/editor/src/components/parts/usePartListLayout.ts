@@ -4,12 +4,11 @@ import {
   type LayoutDefinition,
   type LayoutGroup,
   type LayoutStaff,
-  type Part,
   type Score,
   type ScoreDefinition,
   type PartDisplayInfo,
-  resolvePartDisplayNames,
 } from "@viritura/core";
+import { buildPartDisplayMap } from "./partDisplayMap";
 import {
   type NodePath,
   cloneContent,
@@ -92,18 +91,6 @@ function setGroupProperty(
   if (prop === "symbol") node.symbol = value;
   else node.label = value;
   return tree;
-}
-
-function buildPartDisplayMap(
-  parts: readonly Pick<Part, "id" | "name" | "shortName" | "transposition">[],
-): Map<string, PartDisplayInfo> {
-  const map = new Map<string, PartDisplayInfo>();
-  const infos = resolvePartDisplayNames(parts);
-  for (let i = 0; i < parts.length; i++) {
-    const partId = parts[i]!.id;
-    if (partId) map.set(partId, infos[i]!);
-  }
-  return map;
 }
 
 function adjustDropPath(dragPath: NodePath, target: NodePath): NodePath {

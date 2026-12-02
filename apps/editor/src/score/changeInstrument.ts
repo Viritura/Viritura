@@ -3,6 +3,7 @@ import { getCatalogInstrument } from "./InstrumentCatalog";
 import { createCatalogPart, effectiveKitFor, persistedPartNames } from "./catalogPart";
 import { buildStaffNodeForPart, synchronizePartScoreDefinitions } from "./instrumentMutations";
 import { synchronizeInitialInstrument } from "../instrumentChanges";
+import { remapKitNoteRefs } from "./kitNoteRemapping";
 
 export interface InstrumentChangeAnalysis {
   allowed: boolean;
@@ -87,16 +88,6 @@ export function analyzeInstrumentChange(score: Score, partId: string, instrument
   return { allowed: true, ...(staffWarning ? { warning: staffWarning } : {}) };
 }
 
-function visitKitNotes(content: SequenceContent[], remap: ReadonlyMap<string, string>): void {
-  for (const item of content) {
-    if (item.type === "event") {
-      for (const note of item.kitNotes ?? []) note.kitComponent = remap.get(note.kitComponent) ?? note.kitComponent;
-    } else if (item.type === "tuplet" || item.type === "grace" || item.type === "tremolo") {
-      visitKitNotes(item.content, remap);
-    }
-  }
-}
-
 function remapPercussionNotes(oldPart: Part, nextPart: Part): void {
   const oldKit = oldPart.kit ?? {};
   const nextEntries = Object.entries(nextPart.kit ?? {});
@@ -114,9 +105,7 @@ function remapPercussionNotes(oldPart: Part, nextPart: Part): void {
     }
     remap.set(oldId, best[0]);
   }
-  for (const measure of nextPart.measures) {
-    for (const sequence of measure.sequences) visitKitNotes(sequence.content, remap);
-  }
+  remapKitNoteRefs(nextPart, remap);
 }
 
 function replaceInitialClefs(existing: Part, template: Part): void {

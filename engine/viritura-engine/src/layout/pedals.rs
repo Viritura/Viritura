@@ -277,41 +277,15 @@ fn compute_pedal_y(
     staff_bottom: f64,
     dl: &DisplayList,
 ) -> f64 {
-    let stem_length = config.stem_length;
-    let mi_lo = start_mi.min(end_mi);
-    let mi_hi = start_mi.max(end_mi);
-
-    // Find the lowest point of notes/stems below the staff
-    let mut lowest_y = staff_bottom;
-    let hi = mi_hi.min(measure_layouts.len() - 1);
-    for ml in &measure_layouts[mi_lo..=hi] {
-        for vl in &ml.voice_layouts {
-            for i in 0..vl.events.len() {
-                let ex = vl.events.x(i);
-                if ex < start_x - sp || ex > end_x + sp {
-                    continue;
-                }
-                let note_positions = vl.events.note_positions(i);
-                for &pos in note_positions {
-                    let note_y = staff_y + pos * sp * 0.5;
-                    if note_y > lowest_y {
-                        lowest_y = note_y;
-                    }
-                }
-                // Check down-stem tips
-                if !vl.events.stem_up(i) && !note_positions.is_empty() {
-                    let bottom_pos = note_positions
-                        .iter()
-                        .copied()
-                        .fold(f64::NEG_INFINITY, f64::max);
-                    let tip_y = staff_y + bottom_pos * sp * 0.5 + stem_length * sp;
-                    if tip_y > lowest_y {
-                        lowest_y = tip_y;
-                    }
-                }
-            }
-        }
-    }
+    let mut lowest_y = super::render_annotations::substrate_obstacles::lowest_point_for_connector(
+        measure_layouts,
+        (start_mi, end_mi),
+        (start_x, end_x),
+        staff_y,
+        staff_bottom,
+        sp,
+        config.stem_length,
+    );
 
     // Skyline pass: pedals sit below dynamics + hairpins by convention, so
     // include both as obstacles. Skip the note-cluster-core substrate that the

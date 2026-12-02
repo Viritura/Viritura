@@ -34,8 +34,8 @@ import { setStartCenterOpen } from "../store/onboardingStore";
 import type { StartCenterView } from "../store/onboardingStore";
 import { openSettings } from "../components/SettingsDialog";
 import { useGitHubAccount } from "../github/useGitHubAccount";
-import { getGitHubGitProxyUrl, type GitHubInstallationStatus } from "../github/api";
-import { connectAndPublishRemote } from "../git/connectAndPublishRemote";
+import type { GitHubInstallationStatus } from "../github/api";
+import { inspectGitHubRepository, publishGitHubRepository } from "../git/githubProjectConnection";
 import type { VirituraAccountState } from "../auth";
 import { defaultPageSetupForScore, type Score, type PageSetup } from "@viritura/core";
 import type { DocumentStore } from "../store/documentStore";
@@ -329,30 +329,10 @@ export function AppOverlays(props: AppOverlaysProps) {
         defaultRepositoryName={activeProjectStatus?.name ?? undefined}
         onClose={() => closeDialog("projectGitHubSetup")}
         onInspect={async (repository) => {
-          const adapter = useProjectStore.getState().adapter;
-          if (!adapter?.isVersioned()) {
-            throw new Error("Open a local project before setting up GitHub.");
-          }
-          return await adapter.inspectRemote({
-            url: repository.cloneUrl,
-            defaultBranch: repository.defaultBranch,
-            corsProxy: getGitHubGitProxyUrl(),
-          });
+          return await inspectGitHubRepository(useProjectStore.getState().adapter, repository);
         }}
         onConnect={async (request) => {
-          const adapter = useProjectStore.getState().adapter;
-          if (!adapter?.isVersioned()) {
-            throw new Error("Open a local project before setting up GitHub.");
-          }
-          if (!githubViewer?.login) {
-            throw new Error("Sign in with GitHub before connecting a repository.");
-          }
-          await connectAndPublishRemote(adapter, {
-            remote: "origin",
-            url: request.repository.cloneUrl,
-            compatibility: request.compatibility,
-            corsProxy: getGitHubGitProxyUrl(),
-          });
+          await publishGitHubRepository(useProjectStore.getState().adapter, githubViewer?.login, request);
           await useProjectStore.getState().refresh();
           toast.success(`Published project to ${request.repository.fullName}`);
         }}

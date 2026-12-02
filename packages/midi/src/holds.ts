@@ -28,7 +28,7 @@
  */
 
 import type { GlobalMeasure, Score, SequenceContent, Fermata, Duration, TimeSignature } from "@viritura/core";
-import { DURATION_BEATS } from "@viritura/core";
+import { durationBeats } from "./durationBeats";
 import { resolvePartStaffMeterTable, staffMeterRatioAt } from "./staffMeterTiming";
 
 /** What inserted a hold — determines whether carriers sustain (fermata) or the
@@ -90,14 +90,6 @@ function fermataMultiplier(fermata: Fermata | undefined): number {
 /** Caesura length in beats for a given style. */
 function caesuraBeats(style: string | undefined): number {
   return style === "short" ? CAESURA_SHORT_BEATS : CAESURA_BEATS;
-}
-
-/** Quarter-note beats for a Duration (base + dots). Local copy to avoid a
- *  circular import with the timeline module. */
-function durationBeats(d: Duration): number {
-  const base = DURATION_BEATS[d.base] ?? 1;
-  if (!d.dots) return base;
-  return base * (2 - Math.pow(2, -d.dots));
 }
 
 /** Resolve the active time signature at a global measure index. */

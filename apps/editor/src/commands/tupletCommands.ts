@@ -1,14 +1,13 @@
 import type { Score, Duration, NoteEvent, Tuplet, SequenceContent, TupletDuration } from "@viritura/core";
 import { isRest, measureBeats } from "@viritura/core";
 import type { EventLocation } from "../score/ElementPath";
+import { replaceTupletWithRests } from "./tupletRest";
 import {
   durationToBeats,
   beatsToDuration,
   generateEventId,
   sequenceContentBeats,
   decomposeDuration,
-  decomposeRestsAtPosition,
-  createRest,
   getEffectiveTimeSignature,
 } from "./noteCommands";
 
@@ -372,11 +371,8 @@ export function removeTuplet(score: Score, params: RemoveTupletParams): boolean 
 
   const tuplet = sequence.content[tupletIndex];
   if (!tuplet || tuplet.type !== "tuplet" || tuplet.span) return false;
-  const tupletBeats = sequenceContentBeats(tuplet);
-  const startBeat = sequence.content.slice(0, tupletIndex).reduce((sum, item) => sum + sequenceContentBeats(item), 0);
   const time = getEffectiveTimeSignature(score, params.measureIndex);
-  const rests = decomposeRestsAtPosition(tupletBeats, startBeat, time).map(createRest);
-  sequence.content.splice(tupletIndex, 1, ...rests);
+  replaceTupletWithRests(sequence, tupletIndex, tuplet, time);
   return true;
 }
 

@@ -7,13 +7,13 @@ export interface MeasureRepeatCommandResult {
   error?: string;
 }
 
-interface MeasureRepeatLocation {
+export interface MeasureRepeatLocation {
   partIndex: number;
   measureIndex: number;
   elementId: string;
 }
 
-function parseMeasureRepeatElementId(elementId: string): MeasureRepeatLocation | null {
+export function parseMeasureRepeatElementId(elementId: string): MeasureRepeatLocation | null {
   const match = elementId.match(/^p(\d+)\/m(\d+)\/measurerepeat$/);
   if (!match) return null;
   return {

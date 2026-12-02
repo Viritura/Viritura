@@ -1,4 +1,5 @@
 import type { LayoutContent, LayoutStaff, LayoutGroup } from "@viritura/core";
+import { collectPartIdsInLayout } from "../score/scoreMembership";
 
 // ─── Doubling layout helpers ──────────────────────────────────
 
@@ -55,13 +56,5 @@ export function getStaffNodeAt(layouts: { content: LayoutContent[] }[], path: nu
 
 /** Collect all part IDs referenced in layout content. */
 export function collectPartIds(content: LayoutContent[], ids: Set<string>): void {
-  for (const node of content) {
-    if (node.type === "staff") {
-      for (const src of node.sources) {
-        if (src.part) ids.add(src.part);
-      }
-    } else if (node.type === "group") {
-      collectPartIds(node.content, ids);
-    }
-  }
+  for (const id of collectPartIdsInLayout(content)) ids.add(id);
 }

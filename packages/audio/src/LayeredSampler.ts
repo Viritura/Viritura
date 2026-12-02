@@ -8,6 +8,7 @@
  */
 
 import type { ISampler } from "./types";
+import { createCompositeSamplerControls } from "./compositeSamplerControls";
 
 /** Configuration for a single layer added to the composite. */
 export interface LayerConfig {
@@ -33,16 +34,9 @@ export class LayeredSampler implements ISampler {
     this.primaryRatio = primaryRatio;
     this.layers = layers.map((l) => ({ ...l, enabled: true }));
     const samplers = [primary, ...layers.map((layer) => layer.sampler)];
-    if (samplers.every((sampler) => sampler.setPlaybackMuted)) {
-      this.setPlaybackMuted = (muted) => {
-        for (const sampler of samplers) sampler.setPlaybackMuted?.(muted);
-      };
-    }
-    if (samplers.every((sampler) => sampler.cancelScheduledNotes)) {
-      this.cancelScheduledNotes = (fromAudioTime) => {
-        for (const sampler of samplers) sampler.cancelScheduledNotes?.(fromAudioTime);
-      };
-    }
+    const controls = createCompositeSamplerControls(samplers);
+    this.setPlaybackMuted = controls.setPlaybackMuted;
+    this.cancelScheduledNotes = controls.cancelScheduledNotes;
   }
 
   noteOn(midiNote: number, velocity: number, time?: number, altKitProgram?: number): void {

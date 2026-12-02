@@ -143,6 +143,7 @@ import {
   TimeSigGlyph,
   KeySigGlyph,
   parseTimeSignatureInputWithError,
+  symbolicTimeSignatureGlyph,
   panelStyle,
   panelScrollStyle,
   gridStyle,
@@ -1458,14 +1459,7 @@ export function PalettePanel({ openSectionRequest }: PalettePanelProps = {}) {
       render: () => (
         <div style={wideGridStyle}>
           {TIME_SIG_PALETTE_ITEMS.map((p) => {
-            const symbolicGlyph =
-              p.time.display === "common"
-                ? SMUFL.timeSigCommon
-                : p.time.display === "cut"
-                  ? SMUFL.timeSigCut
-                  : p.time.display === "senzaMisura"
-                    ? SMUFL.timeSigOpenPenderecki
-                    : null;
+            const symbolicGlyph = symbolicTimeSignatureGlyph(p.time.display);
             if (symbolicGlyph !== null) {
               return (
                 <PaletteButton

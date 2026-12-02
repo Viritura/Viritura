@@ -243,6 +243,21 @@ pub enum ShapeGeom {
     Band { samples: Vec<(f64, f64, f64)> },
 }
 
+impl ShapeGeom {
+    pub(crate) fn translate_y(&mut self, dy: f64) {
+        match self {
+            Self::Cmd { .. } => {}
+            Self::Rect { bbox } => bbox.y += dy,
+            Self::Band { samples } => {
+                for (_, top, bottom) in samples {
+                    *top += dy;
+                    *bottom += dy;
+                }
+            }
+        }
+    }
+}
+
 /// Spatial entry in the per-page shape registry. The collision / engraving
 /// passes consume these instead of parsing render commands directly.
 ///
@@ -562,7 +577,7 @@ mod field_role_tests {
 
 #[cfg(test)]
 mod band_geometry_tests {
-    use super::{band_bbox, band_span_extent, ElementKind, ElementShape, ShapeGeom};
+    use super::{band_bbox, band_span_extent, BoundingBox, ElementKind, ElementShape, ShapeGeom};
 
     /// A shallow downward arc (slur): apex dips at the midpoint, endpoints high.
     /// Y grows downward, so a slur arching *under* notes has larger y at center.
@@ -642,5 +657,31 @@ mod band_geometry_tests {
             "local endpoint extent expected, got {bottom}"
         );
         assert!(top >= 0.0);
+    }
+
+    #[test]
+    fn translate_y_preserves_horizontal_and_command_geometry() {
+        let mut band = ShapeGeom::Band {
+            samples: vec![(3.0, 4.0, 5.0), (6.0, 7.0, 8.0)],
+        };
+        let mut rect = ShapeGeom::Rect {
+            bbox: BoundingBox::new(1.0, 2.0, 3.0, 4.0),
+        };
+        let mut command = ShapeGeom::Cmd { cmd_idx: 7 };
+        for shape in [&mut band, &mut rect, &mut command] {
+            shape.translate_y(-2.0);
+        }
+        let ShapeGeom::Band { samples } = band else {
+            panic!("expected band");
+        };
+        assert_eq!(samples, vec![(3.0, 2.0, 3.0), (6.0, 5.0, 6.0)]);
+        let ShapeGeom::Rect { bbox } = rect else {
+            panic!("expected rectangle");
+        };
+        assert_eq!(
+            (bbox.x, bbox.y, bbox.width, bbox.height),
+            (1.0, 0.0, 3.0, 4.0)
+        );
+        assert!(matches!(command, ShapeGeom::Cmd { cmd_idx: 7 }));
     }
 }

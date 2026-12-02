@@ -36,7 +36,8 @@ import type {
   Step,
   Octave,
 } from "@viritura/core";
-import { pitchToMidi, isRest, DURATION_BEATS, SHARP_ORDER, FLAT_ORDER } from "@viritura/core";
+import { pitchToMidi, isRest, SHARP_ORDER, FLAT_ORDER } from "@viritura/core";
+import { durationBeats } from "./durationBeats";
 import { detectToCodaMeasureIndex, expandMeasureOrder } from "./repeatExpansion";
 import { expandScoreMeasureRepeats } from "./measureRepeats";
 import { compileChordPlayback, chordMidiEvents } from "./chordPlayback";
@@ -53,6 +54,7 @@ import {
   type InstrumentPrograms,
 } from "./instrumentPlayback";
 export { expandMeasureOrder };
+export { durationBeats };
 
 /** GM percussion channel (0-based; channel 10 in 1-based MIDI numbering). */
 export const GM_DRUM_CHANNEL = 9;
@@ -93,13 +95,6 @@ const GRACE_NOTE_BEATS = 0.125;
 // ═══════════════════════════════════════════
 // Duration helpers
 // ═══════════════════════════════════════════
-
-/** Compute quarter-note beats for a Duration (base + dots). */
-export function durationBeats(d: Duration): number {
-  const base = DURATION_BEATS[d.base] ?? 1;
-  if (!d.dots) return base;
-  return base * (2 - Math.pow(2, -d.dots));
-}
 
 /** Convert a measure-relative fraction (of a whole note) to quarter-note beats. */
 export function fractionToBeats(frac: readonly [number, number]): number {

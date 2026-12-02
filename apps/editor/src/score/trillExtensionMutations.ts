@@ -1,33 +1,6 @@
-import { walkSequenceEvents, type NoteEvent, type Score } from "@viritura/core";
+import type { Score } from "@viritura/core";
 import { produce } from "./scoreClone";
-
-interface LocatedEvent {
-  event: NoteEvent;
-  partIndex: number;
-  measureIndex: number;
-  sequenceIndex: number;
-  order: number;
-}
-
-function findEventById(score: Score, eventId: string): LocatedEvent | null {
-  let sanitizedMatch: LocatedEvent | null = null;
-  for (let partIndex = 0; partIndex < score.parts.length; partIndex++) {
-    for (let measureIndex = 0; measureIndex < score.parts[partIndex]!.measures.length; measureIndex++) {
-      const measure = score.parts[partIndex]!.measures[measureIndex]!;
-      for (let sequenceIndex = 0; sequenceIndex < measure.sequences.length; sequenceIndex++) {
-        const sequence = measure.sequences[sequenceIndex]!;
-        let order = 0;
-        for (const { event } of walkSequenceEvents(sequence.content)) {
-          const located = { event, partIndex, measureIndex, sequenceIndex, order };
-          if (event.id === eventId) return located;
-          if (event.id?.replaceAll("/", "_") === eventId) sanitizedMatch ??= located;
-          order += 1;
-        }
-      }
-    }
-  }
-  return sanitizedMatch;
-}
+import { findEventById } from "./eventIdLookup";
 
 function parseTrillLineId(elementId: string): { sourceId: string; targetId: string } | null {
   if (!elementId.startsWith("trill-line/")) return null;

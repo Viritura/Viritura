@@ -25,6 +25,7 @@ import {
 import fontkit from "@pdf-lib/fontkit";
 import type { DisplayList } from "./wasm";
 import { isWasmReady, wasmExportSvg } from "./wasm";
+import { loadFontBytes } from "./fontBytes";
 
 // ─── Types ─────────────────────────────────────────────────────────
 
@@ -58,15 +59,6 @@ export interface PdfExportOptions {
 // ─── Constants ─────────────────────────────────────────────────────
 
 const MM_TO_PT = 72 / 25.4; // ≈ 2.8346
-
-// ─── Font loading ──────────────────────────────────────────────────
-
-async function loadFontBytes(source: string | ArrayBuffer): Promise<Uint8Array> {
-  if (source instanceof ArrayBuffer) return new Uint8Array(source);
-  const r = await fetch(source);
-  if (!r.ok) throw new Error(`Failed to fetch font: ${r.status} ${source}`);
-  return new Uint8Array(await r.arrayBuffer());
-}
 
 // ─── Color parsing ─────────────────────────────────────────────────
 

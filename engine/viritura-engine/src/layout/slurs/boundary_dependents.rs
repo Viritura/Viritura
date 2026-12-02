@@ -1,6 +1,6 @@
 use super::participation::EventRenderInfo;
 use super::EndpointArticulationRelation;
-use crate::render::{BoundingBox, DisplayList, RenderCommand, ShapeGeom, SlurGeometry};
+use crate::render::{BoundingBox, DisplayList, RenderCommand, SlurGeometry};
 
 const CLEARANCE_SP: f64 = 0.3;
 const SAMPLES: usize = 64;
@@ -141,16 +141,7 @@ fn shift_dependent_stack(
         if !element_ids.iter().any(|id| id == &shape.element_id) {
             continue;
         }
-        match &mut shape.geom {
-            ShapeGeom::Rect { bbox } => bbox.y += displacement,
-            ShapeGeom::Band { samples } => {
-                for (_, top, bottom) in samples {
-                    *top += displacement;
-                    *bottom += displacement;
-                }
-            }
-            ShapeGeom::Cmd { .. } => {}
-        }
+        shape.geom.translate_y(displacement);
     }
 }
 

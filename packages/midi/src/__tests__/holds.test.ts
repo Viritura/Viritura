@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Score } from "@viritura/core";
-import { generateTimeline } from "../timeline";
+import { durationBeats, generateTimeline } from "../timeline";
 import { buildHoldSchedule } from "../holds";
 
 type Step = "C" | "D" | "E" | "F" | "G" | "B" | "A";
@@ -51,6 +51,17 @@ function onsetTimes(tl: ReturnType<typeof generateTimeline>) {
 }
 
 describe("generateTimeline — fermata holds", () => {
+  it("uses the same double-dotted duration for the timeline and fermata schedule", () => {
+    const duration = { base: "quarter" as const, dots: 2 };
+    const score = buildScore([[note("C", 5, "quarter", { duration, fermata: {} })]]);
+    expect(durationBeats(duration)).toBe(1.75);
+    expect(buildHoldSchedule(score, [0], score.global.measures)[0]![0]).toMatchObject({
+      atBeat: 1.75,
+      extraBeats: 1.75,
+      kind: "fermata",
+    });
+  });
+
   it("max-merges coincident global/event caesuras across parts and both grand staves", () => {
     const score = buildScore(
       [[note("C", 4, "whole", { markings: { caesura: { style: "short", marks: 1 } } })]],

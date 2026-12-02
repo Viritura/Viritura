@@ -9,7 +9,7 @@
 
 import { walkSequenceEvents, type NoteEvent, type Score, type Slur } from "@viritura/core";
 import { produce } from "./scoreClone";
-import { iterateNoteEvents, parseSlurElementId } from "./slurShapeMutations";
+import { findSlurOn, iterateNoteEvents, parseSlurElementId } from "./slurShapeMutations";
 
 type SlurEntry = NonNullable<NoteEvent["slurs"]>[number];
 
@@ -39,19 +39,8 @@ export function reanchoredSlurElementId(
 export function findSlurAnchorInfo(score: Score, slurElementId: string): SlurAnchorInfo | null {
   const parsed = parseSlurElementId(slurElementId);
   if (!parsed) return null;
-  for (let p = 0; p < score.parts.length; p++) {
-    for (const pm of score.parts[p]!.measures) {
-      for (const seq of pm.sequences) {
-        for (const ev of iterateNoteEvents(seq)) {
-          if (ev.id !== parsed.src || !ev.slurs) continue;
-          if (ev.slurs.some((s) => s.target === parsed.target)) {
-            return { partIndex: p, sourceEventId: parsed.src, targetEventId: parsed.target };
-          }
-        }
-      }
-    }
-  }
-  return null;
+  const found = findSlurOn(score, parsed.src, parsed.target);
+  return found ? { partIndex: found.partIndex, sourceEventId: parsed.src, targetEventId: parsed.target } : null;
 }
 
 /** Drop a per-handle shape override that a re-anchor has invalidated. */

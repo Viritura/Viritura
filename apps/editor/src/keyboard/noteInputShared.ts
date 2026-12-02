@@ -53,7 +53,16 @@ export function resolveActiveClefForStaff(
   staffIndex: number,
   measureIndex: number,
 ): Clef {
-  const staffNumber = normalizePartLocalStaffIndex(score, partIndex, staffIndex) + 1;
+  return resolveClefForStaff(
+    score,
+    partIndex,
+    normalizePartLocalStaffIndex(score, partIndex, staffIndex),
+    measureIndex,
+  );
+}
+
+export function resolveClefForStaff(score: Score, partIndex: number, staffIndex: number, measureIndex: number): Clef {
+  const staffNumber = staffIndex + 1;
   const defaultClef: Clef = staffNumber >= 2 ? { sign: "F", staffPosition: 2 } : { sign: "G", staffPosition: -2 };
   const part = score.parts[partIndex];
   if (!part) return defaultClef;

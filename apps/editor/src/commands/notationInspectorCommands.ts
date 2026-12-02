@@ -12,6 +12,7 @@ import type { NoteValueBase, Octave, StemDirection, Step } from "@viritura/core"
 import { walkSequenceEvents } from "@viritura/core";
 import type { Selection } from "../store/selectionStore";
 import {
+  getNoteEventAtLocation,
   resolveEventLocation,
   resolveEventFromSubElement,
   resolveGraceLocation,
@@ -346,22 +347,15 @@ function locateNoteByModelId(score: Score, noteId: string): EventLoc | null {
 }
 
 function getEventAtLoc(score: Score, loc: EventLoc): NoteEvent | null {
-  const seq = score.parts[loc.partIndex]?.measures[loc.measureIndex]?.sequences[loc.sequenceIndex];
-  if (!seq) return null;
   if (loc.graceContainerIndex !== undefined) {
+    const seq = score.parts[loc.partIndex]?.measures[loc.measureIndex]?.sequences[loc.sequenceIndex];
+    if (!seq) return null;
     const g = seq.content[loc.graceContainerIndex];
     if (!g || g.type !== "grace" || !g.content) return null;
     const ev = g.content[loc.eventIndex];
     return ev?.type === "event" ? ev : null;
   }
-  if (loc.tupletIndex !== undefined) {
-    const t = seq.content[loc.tupletIndex];
-    if (!t || (t.type !== "tuplet" && t.type !== "tremolo") || !t.content) return null;
-    const ev = t.content[loc.eventIndex];
-    return ev?.type === "event" ? ev : null;
-  }
-  const ev = seq.content[loc.eventIndex];
-  return ev?.type === "event" ? ev : null;
+  return getNoteEventAtLocation(score, loc) ?? null;
 }
 
 export function setMeasureNumber(score: Score, target: NotationSelectionTarget, value: string): EditResult {
@@ -628,7 +622,7 @@ export function setFermataProperties(
   return { ok: true, score: nextScore };
 }
 
-function getSelectedEvent(score: Score, target: NotationSelectionTarget): NoteEvent | null {
+export function getSelectedEvent(score: Score, target: NotationSelectionTarget): NoteEvent | null {
   if (target.sequenceIndex === undefined || target.eventIndex === undefined) {
     return null;
   }

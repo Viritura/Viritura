@@ -34,7 +34,7 @@ import {
   type PlaybackState,
 } from "./playbackReducer";
 import { applyPartLevel, applySectionLevels, recomputeSectionGain, type PartLevelRefs } from "./partLevels";
-import { applyNativeMixer, applySamplerSettings, createMixerSettings } from "./mixerSettings";
+import { applyNativeMixer, applySamplerSettings, createMixerSettings, setEnsembleLayersEnabled } from "./mixerSettings";
 import {
   applyDetuneSpread,
   buildEqColorBuses,
@@ -948,11 +948,7 @@ export function PlaybackProvider({
   const setEnsembleLayer = useCallback((partIndex: number, enabled: boolean) => {
     mixerSettingsRef.current.ensembleEnabled.set(partIndex, enabled);
     const sampler = samplersRef.current.get(partIndex);
-    if (sampler && "setLayerEnabled" in sampler) {
-      const controls = sampler as { setLayerEnabled(index: number, enabled: boolean): void };
-      controls.setLayerEnabled(0, enabled);
-      controls.setLayerEnabled(1, enabled); // String Ensemble 2 (no-op if layer doesn't exist)
-    }
+    if (sampler) setEnsembleLayersEnabled(sampler, enabled);
   }, []);
 
   const setAirEQGain = useCallback((gainDb: number) => {

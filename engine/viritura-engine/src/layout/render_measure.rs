@@ -322,43 +322,8 @@ fn render_measure_prefix(
     // Key signature — render on key changes, at the start of the score, and
     // at the start of each system (continuation key signatures).
     // Ref:— key signatures repeat at every system start.
-    let is_key_change = rm.key_signature_changed();
-    let cancel_count = if is_key_change {
-        rm.prev_key.cancellation_count(&rm.active_key)
-    } else {
-        0
-    };
-    let needs_key_render = (is_key_change || is_first || ml.is_first_on_system)
-        && (rm.active_key.accidental_count() != 0 || cancel_count > 0);
-    if needs_key_render {
-        let clef_sign = rm
-            .part
-            .clefs
-            .as_ref()
-            .and_then(|c| c.first())
-            .map(|pc| &pc.clef.sign)
-            .unwrap_or(&ClefSign::G);
-        let cancel_prev = if cancel_count > 0 {
-            Some(&rm.prev_key)
-        } else {
-            None
-        };
-        let cmd_idx = dl.commands.len();
-        x_cursor += render_key_signature(
-            dl,
-            x_cursor,
-            staff_y,
-            sp,
-            &rm.active_key,
-            clef_sign,
-            cancel_prev,
-        );
-        // Tag every accidental, not just the first: the selection highlight
-        // re-inks an element's own commands, so an untagged accidental would
-        // stay black while its neighbours turned blue.
-        for ci in cmd_idx..dl.commands.len() {
-            dl.tag_command(ci, element_id::key_sig(ml.part_index, rm.index));
-        }
+    if let Some(advance) = render_measure_key_signature(dl, ml, x_cursor, staff_y, sp) {
+        x_cursor += advance;
     }
 
     // Time signature — align across staves by positioning relative to the

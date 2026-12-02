@@ -31,7 +31,19 @@
 //! | 12  | DrawStretchedGlyph | 8    |
 //! | 13  | EraseRect        | 5      |
 
-use super::{DisplayList, RenderCommand, TextAlign, TextBaseline};
+use super::{DisplayList, PageLayout, RenderCommand, TextAlign, TextBaseline};
+
+pub(crate) fn encode_pages(buf: &mut Vec<f32>, pages: &[PageLayout]) {
+    for page in pages {
+        buf.push(page.page_number as f32);
+        buf.push(page.system_indices.len() as f32);
+        for &index in &page.system_indices {
+            buf.push(index as f32);
+        }
+        buf.push(page.y_offset as f32);
+        buf.push(page.height as f32);
+    }
+}
 
 // Command type tags
 const TAG_DRAW_LINE: f32 = 1.0;
@@ -202,15 +214,7 @@ impl DisplayList {
         buf.push(self.slur_geometries.len() as f32);
 
         // Page data
-        for page in &self.pages {
-            buf.push(page.page_number as f32);
-            buf.push(page.system_indices.len() as f32);
-            for &idx in &page.system_indices {
-                buf.push(idx as f32);
-            }
-            buf.push(page.y_offset as f32);
-            buf.push(page.height as f32);
-        }
+        encode_pages(&mut buf, &self.pages);
 
         // Element bounding boxes: [id_len, ...id_codepoints, x, y, w, h]
         for eb in &self.element_bboxes {

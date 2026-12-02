@@ -73,7 +73,11 @@ pub(super) struct ScoredSlurCandidate {
     pub(super) score: SlurScore,
 }
 
-fn candidate_spine(input: &SlurShapeInput<'_>, candidate: SlurCandidate) -> [(f64, f64); 4] {
+pub(super) fn candidate_spine(
+    input: &SlurShapeInput<'_>,
+    shoulder: f64,
+    apex_shift: f64,
+) -> [(f64, f64); 4] {
     let dx = input.x2 - input.x1;
     let dy = input.y2 - input.y1;
     let chord_len = dx.hypot(dy).max(0.01);
@@ -82,18 +86,18 @@ fn candidate_spine(input: &SlurShapeInput<'_>, candidate: SlurCandidate) -> [(f6
     let px = -uy * input.curve_dir;
     let py = ux * input.curve_dir;
     let max_shift = (0.5 - input.cp_indent - 0.02).max(0.0);
-    let shift = candidate.apex_shift.clamp(-max_shift, max_shift);
+    let shift = apex_shift.clamp(-max_shift, max_shift);
     let f1 = input.cp_indent + shift;
     let f2 = 1.0 - input.cp_indent + shift;
     [
         (input.x1, input.y1),
         (
-            input.x1 + ux * chord_len * f1 + px * candidate.shoulder,
-            input.y1 + uy * chord_len * f1 + py * candidate.shoulder,
+            input.x1 + ux * chord_len * f1 + px * shoulder,
+            input.y1 + uy * chord_len * f1 + py * shoulder,
         ),
         (
-            input.x1 + ux * chord_len * f2 + px * candidate.shoulder,
-            input.y1 + uy * chord_len * f2 + py * candidate.shoulder,
+            input.x1 + ux * chord_len * f2 + px * shoulder,
+            input.y1 + uy * chord_len * f2 + py * shoulder,
         ),
         (input.x2, input.y2),
     ]
@@ -111,11 +115,11 @@ fn cubic_point(spine: &[(f64, f64); 4], t: f64) -> (f64, f64) {
     )
 }
 
-fn y_at_x(spine: &[(f64, f64); 4], x: f64) -> f64 {
+pub(super) fn y_at_x(spine: &[(f64, f64); 4], x: f64, sample_count: usize) -> f64 {
     let mut best = spine[0];
     let mut best_dx = (best.0 - x).abs();
-    for index in 1..=SAMPLE_COUNT {
-        let point = cubic_point(spine, index as f64 / SAMPLE_COUNT as f64);
+    for index in 1..=sample_count {
+        let point = cubic_point(spine, index as f64 / sample_count as f64);
         let distance = (point.0 - x).abs();
         if distance < best_dx {
             best = point;
@@ -126,7 +130,7 @@ fn y_at_x(spine: &[(f64, f64); 4], x: f64) -> f64 {
 }
 
 fn score_candidate(input: &SlurShapeInput<'_>, candidate: SlurCandidate) -> ScoredSlurCandidate {
-    let spine = candidate_spine(input, candidate);
+    let spine = candidate_spine(input, candidate.shoulder, candidate.apex_shift);
     let finite = spine
         .iter()
         .flat_map(|point| [point.0, point.1])
@@ -161,7 +165,7 @@ fn score_candidate(input: &SlurShapeInput<'_>, candidate: SlurCandidate) -> Scor
         {
             continue;
         }
-        let curve_y = y_at_x(&spine, obstacle.x);
+        let curve_y = y_at_x(&spine, obstacle.x, SAMPLE_COUNT);
         let deficit = if input.curve_dir < 0.0 {
             (curve_y - (obstacle.y_top - clearance)).max(0.0)
         } else {
@@ -273,6 +277,18 @@ fn candidate_rank(kind: SlurCandidateKind) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn curve_sampling_keeps_caller_resolution() {
+        let spine = [
+            (0.0, 0.0),
+            (1.0 / 3.0, 1.0 / 3.0),
+            (2.0 / 3.0, 2.0 / 3.0),
+            (1.0, 1.0),
+        ];
+        assert!((y_at_x(&spine, 0.3, 24) - 7.0 / 24.0).abs() < 1.0e-12);
+        assert!((y_at_x(&spine, 0.3, 64) - 19.0 / 64.0).abs() < 1.0e-12);
+    }
 
     fn input<'a>(obstacles: &'a [SlurObstacle], manual: bool) -> SlurShapeInput<'a> {
         SlurShapeInput {

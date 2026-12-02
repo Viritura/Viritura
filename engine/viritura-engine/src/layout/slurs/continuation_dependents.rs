@@ -1,4 +1,4 @@
-use crate::render::{DisplayList, FieldRole, ShapeGeom, SlurGeometry};
+use crate::render::{DisplayList, FieldRole, SlurGeometry};
 use std::collections::HashMap;
 
 /// Append a retained continuation overlay and re-run the outward-only
@@ -138,15 +138,6 @@ fn translate_dependent(
         if shape.element_id != element_id {
             continue;
         }
-        match &mut shape.geom {
-            ShapeGeom::Rect { bbox } => bbox.y += dy,
-            ShapeGeom::Band { samples } => {
-                for sample in samples {
-                    sample.1 += dy;
-                    sample.2 += dy;
-                }
-            }
-            ShapeGeom::Cmd { .. } => {}
-        }
+        shape.geom.translate_y(dy);
     }
 }

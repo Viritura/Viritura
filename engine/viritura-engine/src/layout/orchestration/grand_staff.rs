@@ -2,67 +2,8 @@ use super::super::trill_lines::render_trill_lines_for_system;
 use super::super::*;
 use crate::layout::volta::render_source_ottavas;
 
-mod measure_bounds;
+use crate::layout::cross_system::collect_staff_spanner_endpoints;
 use crate::layout::staff_brace::brace_geometry;
-mod spanner_endpoints;
-use measure_bounds::push_grand_staff_measure_bounds;
-use spanner_endpoints::collect_staff_spanner_endpoints;
-
-pub(in crate::layout) fn compute_grand_staff_natural_widths(
-    all_resolved: &[Vec<ResolvedMeasure>],
-    all_resolved_ottavas: &[Vec<ResolvedOttavaRange>],
-    sp: f64,
-    config: &LayoutConfig,
-    common_shortest_beats: f64,
-    mut cache: Option<&mut cache::LayoutCache>,
-) -> (Vec<Vec<f64>>, Vec<Vec<u64>>) {
-    let mut natural_widths_per_staff: Vec<Vec<f64>> = Vec::new();
-    let mut gs_content_hash_grid: Vec<Vec<u64>> = Vec::new();
-    for (si, resolved) in all_resolved.iter().enumerate() {
-        let mut widths = Vec::new();
-        let mut hashes = Vec::new();
-        for rm in resolved {
-            let content_hash = measure_content_hash(rm);
-            hashes.push(content_hash);
-            // Staff-specific cache key: combine measure index with staff index
-            let cache_key = rm.index * 100 + si;
-
-            let width = if let Some(ref mut c) = cache {
-                if let Some(cached_w) = c.get_natural_width(cache_key, content_hash) {
-                    cached_w
-                } else {
-                    let ml = layout_measure(
-                        rm,
-                        sp,
-                        0.0,
-                        config,
-                        None,
-                        &all_resolved_ottavas[si],
-                        common_shortest_beats,
-                    );
-                    c.set_natural_width(cache_key, content_hash, ml.width);
-                    ml.width
-                }
-            } else {
-                let ml = layout_measure(
-                    rm,
-                    sp,
-                    0.0,
-                    config,
-                    None,
-                    &all_resolved_ottavas[si],
-                    common_shortest_beats,
-                );
-                ml.width
-            };
-
-            widths.push(width);
-        }
-        natural_widths_per_staff.push(widths);
-        gs_content_hash_grid.push(hashes);
-    }
-    (natural_widths_per_staff, gs_content_hash_grid)
-}
 
 /// Grand-staff helper — layout every measure on every staff for one system
 /// (shared spacing already merged), honouring the layout cache.
@@ -97,81 +38,35 @@ pub(in crate::layout) fn layout_grand_staff_system_measures(
             let content_hash = gs_content_hash_grid[si][mi];
             // Grand-staff cache key: offset to avoid collision with other caches
             let cache_key = 2_000_000 + mi * 100 + si;
-            let compound_hash = {
-                let mut hasher = DefaultHasher::new();
-                content_hash.hash(&mut hasher);
-                fw.to_bits().hash(&mut hasher);
-                max_prefix_widths[smi].width.to_bits().hash(&mut hasher);
-                max_prefix_widths[smi]
-                    .first_onset_padding
-                    .to_bits()
-                    .hash(&mut hasher);
-                for &(beat, x) in &merged_spacings[smi].mapping {
-                    beat.to_bits().hash(&mut hasher);
-                    x.to_bits().hash(&mut hasher);
-                }
-                merged_spacings[smi].total_width.to_bits().hash(&mut hasher);
-                hasher.finish()
-            };
-
-            let cached_hit = if let Some(ref c) = cache {
-                c.get_full_layout(cache_key, compound_hash)
-            } else {
-                None
-            };
-
-            let mut ml = if let Some(cached_layout) = cached_hit {
-                let mut ml = MeasureLayout {
-                    x: 0.0,
-                    width: cached_layout.width,
-                    resolved: rm.clone(),
-                    voice_layouts: cached_layout.voice_layouts,
-                    prefix_width: cached_layout.prefix_width,
-                    first_onset_padding: cached_layout.first_onset_padding,
-                    time_signature_x_offset: cached_layout.time_signature_x_offset,
-                    trailing_barline_extra:
-                        crate::layout::render_barlines::trailing_barline_extra_width(rm, config, sp),
-                    mid_clef_changes: cached_layout.mid_clef_changes,
-                    multimeasure_rest_count: None,
-                    multimeasure_rest_label: None,
-                    part_index: 0,
-                    is_first_on_system: false,
-                    show_system_objects: true,
-                    is_first_staff: true,
-                    is_last_staff: true,
-                };
-                ml.translate_x(sys_x);
-                ml
-            } else {
-                let ml = layout_measure_with_shared_spacing(
-                    rm,
-                    sp,
-                    0.0,
-                    config,
-                    Some(fw),
-                    &all_resolved_ottavas[si],
-                    common_shortest_beats,
-                    &merged_spacings[smi],
-                    Some(max_prefix_widths[smi]),
-                    &[],
-                    smi == 0,
-                );
-                if let Some(ref mut c) = cache {
-                    c.set_full_layout(
-                        cache_key,
-                        compound_hash,
-                        ml.width,
-                        &ml.voice_layouts,
-                        ml.prefix_width,
-                        ml.first_onset_padding,
-                        ml.time_signature_x_offset,
-                        &ml.mid_clef_changes,
-                    );
-                }
-                let mut ml = ml;
-                ml.translate_x(sys_x);
-                ml
-            };
+            let compound_hash = cache::compound_layout_hash(
+                content_hash,
+                fw,
+                &merged_spacings[smi],
+                max_prefix_widths[smi],
+            );
+            let mut ml = cache::place_full_measure_layout(
+                cache.as_deref_mut(),
+                (cache_key, compound_hash),
+                rm,
+                config,
+                sp,
+                sys_x,
+                || {
+                    layout_measure_with_shared_spacing(
+                        rm,
+                        sp,
+                        0.0,
+                        config,
+                        Some(fw),
+                        &all_resolved_ottavas[si],
+                        common_shortest_beats,
+                        &merged_spacings[smi],
+                        Some(max_prefix_widths[smi]),
+                        &[],
+                        smi == 0,
+                    )
+                },
+            );
             ml.part_index = part_index;
             ml.is_first_on_system = smi == 0;
             sys_x += ml.width;
@@ -329,16 +224,18 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
             );
             dl.extend_element_bboxes_with_shapes(bboxes);
 
-            push_grand_staff_measure_bounds(
-                dl,
-                ml,
-                staff_y,
-                sp,
-                part_index,
-                si,
-                sys_idx,
-                &clef_change_measures,
-            );
+            dl.measure_bounds
+                .push(crate::layout::measure_bounds::build_measure_bounds(
+                    ml,
+                    staff_y,
+                    sp,
+                    part_index,
+                    dl.parts[0].id.clone(),
+                    si,
+                    sys_idx,
+                    false,
+                    &clef_change_measures,
+                ));
         }
 
         render_cross_barline_beams(dl, layouts, staff_y, sp, config);
@@ -636,14 +533,16 @@ pub(in crate::layout) fn layout_grand_staff_score_cached(
         c.reset_stats();
     }
 
-    let (natural_widths_per_staff, gs_content_hash_grid) = compute_grand_staff_natural_widths(
-        &all_resolved,
-        &all_resolved_ottavas,
-        sp,
-        config,
-        common_shortest_beats,
-        cache.as_deref_mut(),
-    );
+    let (natural_widths_per_staff, gs_content_hash_grid) =
+        crate::layout::natural_widths::compute_natural_widths_grid(
+            &all_resolved,
+            &all_resolved_ottavas,
+            sp,
+            config,
+            common_shortest_beats,
+            100,
+            cache.as_deref_mut(),
+        );
 
     let max_widths: Vec<f64> = (0..measure_count)
         .map(|mi| {

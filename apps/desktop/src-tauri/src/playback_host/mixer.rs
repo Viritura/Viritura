@@ -24,7 +24,7 @@ use vst3_host::audio::{AudioBackend, AudioBuffers, AudioConfig, AudioStream};
 use vst3_host::backends::CpalBackend;
 use vst3_host::plugin::Plugin;
 
-use super::fx_chain::{FxChain, FxChannel};
+use super::fx_chain::{ensure_frames, FxChain, FxChannel};
 use super::sf2::Sf2Voice;
 use super::{BLOCK_SIZE, OUTPUT_CHANNELS, SAMPLE_RATE};
 
@@ -151,7 +151,7 @@ impl Strip {
         let Self {
             source, scratch, ..
         } = self;
-        resize_scratch(scratch, frames);
+        ensure_frames(scratch, frames);
         for buf in scratch.outputs.iter_mut() {
             let n = frames.min(buf.len());
             buf[..n].fill(0.0);
@@ -399,23 +399,6 @@ impl MixerCore {
             }
         }
     }
-}
-
-/// Resize a scratch buffer's channels to exactly `frames` (clearing is done by the
-/// caller before each plugin renders). Mirrors the host crate's own handling of a
-/// device callback that requests a varying block size.
-fn resize_scratch(scratch: &mut AudioBuffers, frames: usize) {
-    for ch in &mut scratch.outputs {
-        if ch.len() != frames {
-            ch.resize(frames, 0.0);
-        }
-    }
-    for ch in &mut scratch.inputs {
-        if ch.len() != frames {
-            ch.resize(frames, 0.0);
-        }
-    }
-    scratch.block_size = frames;
 }
 
 /// Resize a deinterleaved signal buffer to `channels` × `frames`, clearing it.

@@ -1,6 +1,11 @@
 import type { DynamicGroup, Score, SequenceContent } from "@viritura/core";
 import type { AnnotationLocation, GraceLocation } from "../score/ElementPath";
-import { getEventAtLocation, resolveEventLocation, resolveAnnotationLocation } from "../score/ElementPath";
+import {
+  dynamicGroupIndex,
+  getEventAtLocation,
+  resolveEventLocation,
+  resolveAnnotationLocation,
+} from "../score/ElementPath";
 import { cloneScore } from "../score/scoreClone";
 import { condensedStaffSourcePartIndices } from "../score/condensedWriteback";
 import { canonicalNavigationId } from "../navigation";
@@ -236,22 +241,6 @@ export function expandCondensedDynamicLocations(
     unique.set(key, loc);
   }
   return [...unique.values()];
-}
-
-function dynamicGroupIndex(score: Score, loc: AnnotationLocation): number {
-  if (loc.partIndex === undefined) return -1;
-  const dynamics = score.parts[loc.partIndex]?.measures[loc.measureIndex]?.dynamics;
-  if (!dynamics) return -1;
-  if (loc.annotationId) return dynamics.findIndex((group) => group.id === loc.annotationId);
-  if (loc.annotationIndex === undefined) return -1;
-  if (loc.type === "hairpin") {
-    return (
-      dynamics.map((group, index) => ({ group, index })).filter(({ group }) => group.type === "gradual")[
-        loc.annotationIndex
-      ]?.index ?? -1
-    );
-  }
-  return loc.annotationIndex;
 }
 
 function annotationContainerKey(loc: AnnotationLocation): string {

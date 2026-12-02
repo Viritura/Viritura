@@ -16,6 +16,7 @@ export { SingleNoteTremoloIcon, TwoNoteTremoloIcon, NonArpeggioIcon } from "./pa
 export { resolveTwoNoteTremoloSelection } from "./tremoloSelection";
 export { BarlineGlyph, ClefGlyph, KeySigGlyph, TimeSigGlyph, TimeSignatureStaffPreview } from "./GlyphRenderers";
 export { parseTimeSignatureInput, parseTimeSignatureInputWithError, TIME_SIGNATURE_UNITS } from "./timeSignatureInput";
+export { symbolicTimeSignatureGlyph } from "./timeSignatureGlyph";
 export { eventPositionFraction, resolveSpannerPositions, withSpannerStaff } from "./spannerPositions";
 export type { SpannerTarget } from "./spannerPositions";
 export { SortablePaletteSection } from "./SortablePaletteSection";

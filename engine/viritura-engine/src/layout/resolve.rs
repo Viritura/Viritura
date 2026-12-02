@@ -37,19 +37,11 @@ pub(crate) fn resolve_display_key(
     }
 }
 
-fn display_pitch_for_accidental(note: &Note, transposition: Option<(i32, i32)>) -> Pitch {
+pub(super) fn display_pitch_for_note(note: &Note, transposition: Option<(i32, i32)>) -> Pitch {
     if note.kit_component.is_some() {
         return note.pitch.clone();
     }
-    if let Some((staff_distance, half_steps)) = transposition {
-        let delta = note
-            .written
-            .as_ref()
-            .and_then(|written| written.diatonic_delta)
-            .unwrap_or(0);
-        return note.pitch.transpose(staff_distance, half_steps, delta);
-    }
-    note.pitch.clone()
+    super::spacing::spacing_display_pitch(note, transposition)
 }
 
 fn apply_courtesy_to_event(
@@ -61,7 +53,7 @@ fn apply_courtesy_to_event(
     final_state: &mut AccidentalState,
 ) {
     for note in event.notes.as_mut().into_iter().flatten() {
-        let display_pitch = display_pitch_for_accidental(note, transposition);
+        let display_pitch = display_pitch_for_note(note, transposition);
         let state_key = (display_pitch.step.clone(), display_pitch.octave);
         let alter = display_pitch.alter.unwrap_or(0);
         let tied_continuation = note

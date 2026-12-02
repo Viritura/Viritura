@@ -4,6 +4,7 @@
  */
 
 import type { TextFrame } from "./textFrame";
+import { collectLayoutParts } from "./layoutPartIds";
 
 /**
  * Page dimensions.
@@ -194,21 +195,6 @@ export const DEFAULT_PART_PAGE_SETUP: PageSetup = {
   // conductor, rarely turned mid-performance) keep the greedy default.
   pageTurns: { enabled: true, preset: "relaxed" },
 };
-
-/**
- * Collect the unique part IDs referenced by a layout definition's content tree.
- */
-function collectLayoutParts(content: LayoutContent[]): Set<string> {
-  const parts = new Set<string>();
-  for (const node of content) {
-    if (node.type === "staff") {
-      for (const src of node.sources) parts.add(src.part);
-    } else {
-      for (const p of collectLayoutParts(node.content)) parts.add(p);
-    }
-  }
-  return parts;
-}
 
 /**
  * Determine whether a score definition represents a full score or a part

@@ -228,12 +228,6 @@ pub(crate) fn glyph_pixel_bbox(
     )
 }
 
-/// Convert glyph bbox to half-space offsets for articulation stacking.
-pub(super) fn glyph_vertical_offsets_half_spaces(codepoint: u32) -> (f64, f64) {
-    let (_, yoff, _, h) = smufl::glyph_bbox(codepoint);
-    (yoff * 2.0, (yoff + h) * 2.0)
-}
-
 /// Slack (in spaces) added around a key signature's accidental ink so the
 /// signature is comfortable to click. The accidentals are thin and separated by
 /// gaps, so the hitbox is the filled rectangle over the whole run rather than

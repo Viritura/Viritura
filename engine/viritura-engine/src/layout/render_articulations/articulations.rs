@@ -12,16 +12,15 @@ use super::super::types::*;
 use super::arpeggios::*;
 use super::fermatas_trills_ornaments::*;
 use super::fingerings::*;
+use super::stacking::{
+    articulation_boundary_clearance, articulation_stack_position, articulation_stack_start,
+    glyph_vertical_offsets_half_spaces,
+};
 use super::tremolo_breath::*;
 use crate::model::*;
 use crate::render::smufl::smufl;
 use crate::render::*;
 use std::collections::{HashMap, HashSet};
-
-pub(super) fn glyph_vertical_offsets_half_spaces(codepoint: u32) -> (f64, f64) {
-    let (_, yoff, _, h) = smufl::glyph_bbox(codepoint);
-    (yoff * 2.0, (yoff + h) * 2.0)
-}
 
 fn explicit_articulation_place_below(markings: &crate::model::event::Markings) -> Option<bool> {
     let placements = [
@@ -299,71 +298,18 @@ pub(super) fn render_close_to_note_articulations(
         .iter()
         .any(|glyph| glyph.endpoint_relation == EndpointArticulationRelation::Outside);
 
-    // Slope-aware extra clearance at the boundary: tiny residual bump
-    // (~0.10 hs per pitch step) capped at 0.5 hs so very steep slurs get
-    // a hair of extra clearance, but flat/moderate slurs don't.
-    let slope_extra: f64 = match slur_role {
-        Some(r) if r.is_boundary && use_slur_side => {
-            if let Some(partner_top) = r.partner_top_pos {
-                // `top_pos` is the chord's min note position (same as the old
-                // local recompute over `el.note_positions`).
-                let my_top = top_pos;
-                if my_top.is_finite() {
-                    let delta = match r.side {
-                        SlurSide::Above => partner_top - my_top,
-                        SlurSide::Below => my_top - partner_top,
-                    };
-                    if delta > 0.0 {
-                        (delta * 0.10).min(0.5)
-                    } else {
-                        0.0
-                    }
-                } else {
-                    0.0
-                }
-            } else {
-                0.0
-            }
-        }
-        _ => 0.0,
-    };
-    let boundary_extra: f64 = match slur_role {
-        Some(r) if r.is_boundary && has_outside_glyph && use_slur_side => 1.0 + slope_extra,
-        _ => 0.0,
-    };
-
-    // Per-note clearance: `artic_distance_head` (0.5 sp) is the gap from the
-    // notehead EDGE to the articulation centre; add `notehead_ry` to step out
-    // from the notehead centre line to its edge.
-    let head_offset = (config.artic_distance_head + config.notehead_ry) * 2.0;
-
-    let mut cur_pos = if place_below {
-        let from_head = bottom_pos + head_offset + boundary_extra;
-        let from_stem = if has_stem && !stem_up {
-            stem_tip_pos + config.artic_distance_stem * 2.0
-        } else {
-            from_head
-        };
-        let start = from_head.max(from_stem);
-        if start <= 8.0 {
-            snap_to_space(start, true)
-        } else {
-            start
-        }
-    } else {
-        let from_head = top_pos - head_offset - boundary_extra;
-        let from_stem = if has_stem && stem_up {
-            stem_tip_pos - config.artic_distance_stem * 2.0
-        } else {
-            from_head
-        };
-        let start = from_head.min(from_stem);
-        if start >= 0.0 {
-            snap_to_space(start, false)
-        } else {
-            start
-        }
-    };
+    let boundary_extra =
+        articulation_boundary_clearance(top_pos, slur_role, has_outside_glyph, use_slur_side);
+    let mut cur_pos = articulation_stack_start(
+        top_pos,
+        bottom_pos,
+        stem_tip_pos,
+        has_stem,
+        stem_up,
+        place_below,
+        boundary_extra,
+        config,
+    );
 
     let mut prev_far_edge: Option<f64> = None;
     let anchor_edge = cur_pos;
@@ -380,25 +326,14 @@ pub(super) fn render_close_to_note_articulations(
             }
         }
 
-        if place_below {
-            let desired_top = match prev_far_edge {
-                Some(prev_bottom) => prev_bottom + effective_gap,
-                None => anchor_edge,
-            };
-            cur_pos = desired_top - glyph_top_off;
-            if cur_pos <= 8.0 {
-                cur_pos = snap_glyph_to_space(cur_pos, glyph_top_off, glyph_bottom_off, true);
-            }
-        } else {
-            let desired_bottom = match prev_far_edge {
-                Some(prev_top) => prev_top - effective_gap,
-                None => anchor_edge,
-            };
-            cur_pos = desired_bottom - glyph_bottom_off;
-            if cur_pos >= 0.0 {
-                cur_pos = snap_glyph_to_space(cur_pos, glyph_top_off, glyph_bottom_off, false);
-            }
-        }
+        cur_pos = articulation_stack_position(
+            anchor_edge,
+            prev_far_edge,
+            effective_gap,
+            glyph_top_off,
+            glyph_bottom_off,
+            place_below,
+        );
         if is_staccatissimo_codepoint(codepoint) {
             cur_pos =
                 keep_glyph_outside_staff(cur_pos, glyph_top_off, glyph_bottom_off, place_below);
@@ -495,25 +430,20 @@ pub(super) fn render_staff_anchored_articulations(
         let artic_w = smufl::articulation_width(codepoint) * sp;
         let (glyph_top_off, glyph_bottom_off) = glyph_vertical_offsets_half_spaces(codepoint);
 
-        if place_below {
-            let desired_top = match prev_far_edge {
-                Some(prev_bottom) => prev_bottom + min_gap,
-                None => cur_pos + glyph_top_off,
+        let anchor_edge = cur_pos
+            + if place_below {
+                glyph_top_off
+            } else {
+                glyph_bottom_off
             };
-            cur_pos = desired_top - glyph_top_off;
-            if cur_pos <= 8.0 {
-                cur_pos = snap_glyph_to_space(cur_pos, glyph_top_off, glyph_bottom_off, true);
-            }
-        } else {
-            let desired_bottom = match prev_far_edge {
-                Some(prev_top) => prev_top - min_gap,
-                None => cur_pos + glyph_bottom_off,
-            };
-            cur_pos = desired_bottom - glyph_bottom_off;
-            if cur_pos >= 0.0 {
-                cur_pos = snap_glyph_to_space(cur_pos, glyph_top_off, glyph_bottom_off, false);
-            }
-        }
+        cur_pos = articulation_stack_position(
+            anchor_edge,
+            prev_far_edge,
+            min_gap,
+            glyph_top_off,
+            glyph_bottom_off,
+            place_below,
+        );
         cur_pos = keep_glyph_outside_staff(cur_pos, glyph_top_off, glyph_bottom_off, place_below);
 
         let artic_x = notehead_center_x - artic_w * 0.5;

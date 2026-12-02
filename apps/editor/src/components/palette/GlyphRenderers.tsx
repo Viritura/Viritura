@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
 import type { TimeSignatureRenderStyle } from "@viritura/core";
+import { standardClefGlyphKey } from "../clefGlyph";
+import { StaffLines } from "../StaffLines";
 import { SMUFL } from "./smuflGlyphs";
 
 const BLOCK_STYLE: CSSProperties = { display: "block" };
@@ -26,17 +28,7 @@ export function BarlineGlyph({ glyph }: { glyph: string }) {
       overflow="visible"
       style={BLOCK_STYLE}
     >
-      {[0, 1, 2, 3, 4].map((i) => (
-        <line
-          key={i}
-          x1={-lineExtend}
-          y1={padTop + i * sp}
-          x2={contentWidth + lineExtend}
-          y2={padTop + i * sp}
-          stroke="currentColor"
-          strokeWidth={0.5}
-        />
-      ))}
+      <StaffLines top={padTop} spacing={sp} width={contentWidth} extension={lineExtend} />
       <text
         x={contentWidth / 2}
         y={padTop + staffHeight}
@@ -69,24 +61,6 @@ const CLEF_BBOX: Record<string, [number, number]> = {
   unpitchedPercussionClef1: [1.0, -1.0],
 };
 
-function resolveClefKey(sign: string, octave?: number): string {
-  if (!octave) return sign === "G" ? "gClef" : sign === "F" ? "fClef" : "cClef";
-  if (sign === "G") {
-    if (octave === -1) return "gClef8vb";
-    if (octave === -2) return "gClef15mb";
-    if (octave === 1) return "gClef8va";
-    if (octave === 2) return "gClef15ma";
-  } else if (sign === "F") {
-    if (octave === -1) return "fClef8vb";
-    if (octave === -2) return "fClef15mb";
-    if (octave === 1) return "fClef8va";
-    if (octave === 2) return "fClef15ma";
-  } else if (sign === "C") {
-    if (octave === -1) return "cClef8vb";
-  }
-  return sign === "G" ? "gClef" : sign === "F" ? "fClef" : "cClef";
-}
-
 function resolveClefGlyph(key: string): string {
   return (SMUFL as Record<string, string>)[key] ?? SMUFL.gClef;
 }
@@ -96,7 +70,7 @@ const CLEF_SP = 5;
 function clefSvgDimensions(sign: string, staffPosition: number, octave?: number, glyphOverride?: string) {
   const sp = CLEF_SP;
   const staffHeight = sp * 4;
-  const key = glyphOverride ?? resolveClefKey(sign, octave);
+  const key = glyphOverride ?? standardClefGlyphKey(sign, octave) ?? "cClef";
   const baseYOffset = glyphOverride ? 2.0 : sign === "G" ? 3.0 : sign === "F" ? 1.0 : 2.0;
   const posShift = !glyphOverride && sign === "C" ? staffPosition * 0.5 : 0;
   const yOffset = baseYOffset - posShift;
@@ -140,17 +114,7 @@ export function ClefGlyph({
       overflow="visible"
       style={clefSvgStyle(contentWidth, svgHeight)}
     >
-      {[0, 1, 2, 3, 4].map((i) => (
-        <line
-          key={i}
-          x1={-lineExtend}
-          y1={padTop + i * sp}
-          x2={contentWidth + lineExtend}
-          y2={padTop + i * sp}
-          stroke="currentColor"
-          strokeWidth={0.5}
-        />
-      ))}
+      <StaffLines top={padTop} spacing={sp} width={contentWidth} extension={lineExtend} />
       <text
         x={contentWidth / 2}
         y={padTop + yOffset * sp}
@@ -426,17 +390,7 @@ export function KeySigGlyph({ fifths, atonal }: { fifths: number; atonal?: boole
       overflow="visible"
       style={BLOCK_STYLE}
     >
-      {[0, 1, 2, 3, 4].map((i) => (
-        <line
-          key={i}
-          x1={-lineExtend}
-          y1={padTop + i * sp}
-          x2={contentWidth + lineExtend}
-          y2={padTop + i * sp}
-          stroke="currentColor"
-          strokeWidth={0.5}
-        />
-      ))}
+      <StaffLines top={padTop} spacing={sp} width={contentWidth} extension={lineExtend} />
       {atonal && (
         <text
           x={contentWidth / 2}

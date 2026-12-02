@@ -1,5 +1,5 @@
 import { walkSequenceEvents, type Beam, type BeamHookDirection, type NoteEvent, type Score } from "@viritura/core";
-import type { EventLocation } from "../score/ElementPath";
+import { getNoteEventAtLocation, type EventLocation } from "../score/ElementPath";
 import type { Selection } from "../store/selectionStore";
 import { resolveSelectionEvents } from "../store/selectionUtils";
 import { planSelectionWriteback, resolveCondensedEventTargets } from "../score/condensedWriteback";
@@ -11,16 +11,7 @@ function cloneScore(score: Score): Score {
 }
 
 function eventAtLocation(score: Score, loc: EventLocation): NoteEvent | null {
-  const content = score.parts[loc.partIndex]?.measures[loc.measureIndex]?.sequences[loc.sequenceIndex]?.content;
-  if (!content) return null;
-  if (loc.tupletIndex === undefined) {
-    const item = content[loc.eventIndex];
-    return item?.type === "event" ? item : null;
-  }
-  const container = content[loc.tupletIndex];
-  if (container?.type !== "tuplet" && container?.type !== "tremolo") return null;
-  const item = container.content[loc.eventIndex];
-  return item?.type === "event" ? item : null;
+  return getNoteEventAtLocation(score, loc) ?? null;
 }
 
 function selectedTarget(score: Score, selection: Selection): { loc: EventLocation; event: NoteEvent } | null {

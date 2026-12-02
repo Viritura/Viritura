@@ -1,5 +1,3 @@
-using System.Threading.RateLimiting;
-
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Viritura.Api;
@@ -21,40 +19,15 @@ public sealed class TwoFactorRecoveryEmailThrottle : IDisposable
 {
     public const int DefaultPermitsPerHour = 3;
 
-    private readonly int _permitsPerHour;
-    private readonly MemoryCache _partitions;
+    private readonly PerEmailRateLimit _limiter;
     private static readonly TimeSpan PartitionIdleEviction = TimeSpan.FromHours(2);
 
     public TwoFactorRecoveryEmailThrottle(int permitsPerHour = DefaultPermitsPerHour)
     {
-        _permitsPerHour = permitsPerHour;
-        _partitions = new MemoryCache(new MemoryCacheOptions { SizeLimit = 50_000 });
+        _limiter = new PerEmailRateLimit(permitsPerHour, TimeSpan.FromHours(1), PartitionIdleEviction, rejectEmpty: true);
     }
 
-    public bool TryAcquire(string email)
-    {
-        var key = (email ?? string.Empty).Trim().ToUpperInvariant();
-        if (key.Length == 0) return false;
-        var limiter = _partitions.GetOrCreate(key, entry =>
-        {
-            entry.SlidingExpiration = PartitionIdleEviction;
-            entry.Size = 1;
-            entry.RegisterPostEvictionCallback(static (_, value, _, _) =>
-            {
-                if (value is IDisposable disposable) disposable.Dispose();
-            });
-            return new FixedWindowRateLimiter(new FixedWindowRateLimiterOptions
-            {
-                AutoReplenishment = true,
-                PermitLimit = _permitsPerHour,
-                QueueLimit = 0,
-                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                Window = TimeSpan.FromHours(1)
-            });
-        })!;
-        using var lease = limiter.AttemptAcquire();
-        return lease.IsAcquired;
-    }
+    public bool TryAcquire(string email) => _limiter.TryAcquire(email);
 
-    public void Dispose() => _partitions.Dispose();
+    public void Dispose() => _limiter.Dispose();
 }

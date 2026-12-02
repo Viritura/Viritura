@@ -190,7 +190,7 @@ pub(super) fn emit_glyph_marker(dl: &mut DisplayList, marker: GlyphMarker<'_>) -
         );
         let text_box = BoundingBox::new(text_left, baseline_y - height, text_w, height);
         row_box = Some(match row_box {
-            Some(glyph_box) => union(&glyph_box, &text_box),
+            Some(glyph_box) => glyph_box.union(&text_box),
             None => text_box,
         });
     }
@@ -216,12 +216,4 @@ fn glyph_ink(x: f64, y: f64, codepoint: u32, size: f64) -> BoundingBox {
         (ne_x - sw_x) * glyph_sp,
         (ne_y - sw_y) * glyph_sp,
     )
-}
-
-fn union(a: &BoundingBox, b: &BoundingBox) -> BoundingBox {
-    let left = a.x.min(b.x);
-    let top = a.y.min(b.y);
-    let right = (a.x + a.width).max(b.x + b.width);
-    let bottom = (a.y + a.height).max(b.y + b.height);
-    BoundingBox::new(left, top, right - left, bottom - top)
 }

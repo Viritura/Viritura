@@ -120,6 +120,27 @@ pub(crate) enum PrefixContext {
 }
 
 /// Compute the canonical prefix geometry used by measurement and rendering.
+pub(crate) fn key_signature_prefix_width(rm: &ResolvedMeasure, sp: f64, restates_key: bool) -> f64 {
+    let is_key_change = rm.key_signature_changed();
+    if !(is_key_change || restates_key && rm.active_key.accidental_count() != 0) {
+        return 0.0;
+    }
+    let cancel_count = if is_key_change {
+        rm.prev_key.cancellation_count(&rm.active_key)
+    } else {
+        0
+    };
+    let clef_sign = rm
+        .part
+        .clefs
+        .as_ref()
+        .and_then(|clefs| clefs.first())
+        .map(|pc| &pc.clef.sign)
+        .unwrap_or(&ClefSign::G);
+    let cancel_prev = (cancel_count > 0).then_some(&rm.prev_key);
+    key_signature_layout(0.0, 0.0, sp, &rm.active_key, clef_sign, cancel_prev).advance
+}
+
 pub(crate) fn prefix_layout(
     rm: &ResolvedMeasure,
     sp: f64,
@@ -178,27 +199,11 @@ pub(crate) fn prefix_layout(
         PrefixContext::Alignment => is_first || is_system_start,
         PrefixContext::MeasureLayout => is_first,
     };
-    if rm.key_signature_changed() || (restates_key && rm.active_key.accidental_count() != 0) {
-        let cancel_count = if rm.key_signature_changed() {
-            rm.prev_key.cancellation_count(&rm.active_key)
-        } else {
-            0
-        };
-        let clef_sign = rm
-            .part
-            .clefs
-            .as_ref()
-            .and_then(|clefs| clefs.first())
-            .map(|pc| &pc.clef.sign)
-            .unwrap_or(&ClefSign::G);
-        let cancel_prev = (cancel_count > 0).then_some(&rm.prev_key);
-        let key_width =
-            key_signature_layout(0.0, 0.0, sp, &rm.active_key, clef_sign, cancel_prev).advance;
-        if key_width > 0.0 {
-            prefix_width += key_width;
-            if rm.global.time.is_some() {
-                prefix_width += KEY_TO_TIME_GAP_SP * sp;
-            }
+    let key_width = key_signature_prefix_width(rm, sp, restates_key);
+    if key_width > 0.0 {
+        prefix_width += key_width;
+        if rm.global.time.is_some() {
+            prefix_width += KEY_TO_TIME_GAP_SP * sp;
         }
     }
 

@@ -1,11 +1,13 @@
 import { measureBeats, type Score, type TimeSignature } from "@viritura/core";
 import type { CapturedDynamic, ClipboardTrack } from "./ClipboardFragment";
 import type { AnnotationLocation } from "../score/ElementPath";
+import { dynamicGroupIndex } from "../score/ElementPath";
 import type { SelectionTrackRhythmicRange } from "../store/selectionStore";
 import { partStaffOffset } from "./clipboardTrackMapping";
 import {
   annotationInTrackRanges,
   beatsBetweenMeasures,
+  earlierCaptureOrigin,
   exactCaptureDifference,
   type CaptureOrigin,
 } from "./annotations";
@@ -41,25 +43,10 @@ export function assignDynamicsToTracks(
   }
 }
 
-function dynamicIndexAtLocation(score: Score, location: AnnotationLocation): number {
-  if (location.partIndex === undefined) return -1;
-  const dynamics = score.parts[location.partIndex]?.measures[location.measureIndex]?.dynamics ?? [];
-  if (location.annotationId) return dynamics.findIndex((dynamic) => dynamic.id === location.annotationId);
-  if (location.annotationIndex === undefined) return -1;
-  if (location.type !== "hairpin") return location.annotationIndex;
-  return (
-    dynamics.map((dynamic, index) => ({ dynamic, index })).filter(({ dynamic }) => dynamic.type === "gradual")[
-      location.annotationIndex
-    ]?.index ?? -1
-  );
-}
-
 export function dynamicStaffAtLocation(score: Score, location: AnnotationLocation): number | undefined {
   if (location.partIndex === undefined || (location.type !== "dyn" && location.type !== "hairpin")) return undefined;
   const dynamic =
-    score.parts[location.partIndex]?.measures[location.measureIndex]?.dynamics?.[
-      dynamicIndexAtLocation(score, location)
-    ];
+    score.parts[location.partIndex]?.measures[location.measureIndex]?.dynamics?.[dynamicGroupIndex(score, location)];
   return dynamic ? (dynamic.staff ?? 1) : undefined;
 }
 
@@ -71,15 +58,10 @@ export function selectedDynamicOrigin(
   return locations.reduce((origin, location) => {
     if (location.partIndex === undefined || (location.type !== "dyn" && location.type !== "hairpin")) return origin;
     const dynamic =
-      score.parts[location.partIndex]?.measures[location.measureIndex]?.dynamics?.[
-        dynamicIndexAtLocation(score, location)
-      ];
+      score.parts[location.partIndex]?.measures[location.measureIndex]?.dynamics?.[dynamicGroupIndex(score, location)];
     if (!dynamic || dynamic.position.fraction[1] <= 0) return origin;
     const beat = (dynamic.position.fraction[0] / dynamic.position.fraction[1]) * 4;
-    return location.measureIndex < origin.measureIndex ||
-      (location.measureIndex === origin.measureIndex && beat < origin.beat)
-      ? { measureIndex: location.measureIndex, beat }
-      : origin;
+    return earlierCaptureOrigin(origin, location.measureIndex, beat);
   }, firstNote);
 }
 
@@ -92,9 +74,7 @@ export function captureSelectedDynamics(
   return locations.flatMap((location) => {
     if (location.partIndex === undefined || (location.type !== "dyn" && location.type !== "hairpin")) return [];
     const dynamic =
-      score.parts[location.partIndex]?.measures[location.measureIndex]?.dynamics?.[
-        dynamicIndexAtLocation(score, location)
-      ];
+      score.parts[location.partIndex]?.measures[location.measureIndex]?.dynamics?.[dynamicGroupIndex(score, location)];
     if (!dynamic) return [];
     const key = `${location.partIndex}:${dynamic.staff ?? 1}:${location.measureIndex}:${dynamic.id}`;
     if (seen.has(key)) return [];

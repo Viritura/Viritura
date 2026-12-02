@@ -150,6 +150,35 @@ describe("applyDrumKitEdits — kit-note reference integrity", () => {
     expect(kitRefs(next)).toEqual(["kit-snare", "kit-snare"]);
   });
 
+  it("rebinds notes inside grace, tuplet and tremolo containers", () => {
+    const score = makePercussionScoreWithNotes();
+    const sequence = score.parts[0]!.measures[0]!.sequences[0]!;
+    const note = {
+      type: "event" as const,
+      duration: { base: "quarter" as const },
+      kitNotes: [{ kitComponent: "kit-crash" }],
+    };
+    const duration = { duration: { base: "quarter" as const }, multiple: 1 };
+    sequence.content = [
+      { type: "grace", content: [structuredClone(note)] },
+      { type: "tuplet", inner: duration, outer: duration, content: [structuredClone(note)] },
+      { type: "tremolo", marks: 1, outer: duration, content: [structuredClone(note), structuredClone(note)] },
+    ];
+    const next = applyDrumKitEdits(score, 0, [
+      { id: "kit-snare", name: "Snare", staffPosition: 2, notehead: "normal", drumKit: undefined, midiKey: 38 },
+    ]);
+    const contents = next.parts[0]!.measures[0]!.sequences[0]!.content;
+    for (const container of contents) {
+      if (container.type !== "grace" && container.type !== "tuplet" && container.type !== "tremolo")
+        throw new Error("expected event container");
+      for (const event of container.content) {
+        if (event.type !== "event") throw new Error("expected note event");
+        expect(event.kitNotes?.[0]?.kitComponent).toBe("kit-snare");
+      }
+    }
+    expect(sequence.content[0]).toMatchObject({ content: [{ kitNotes: [{ kitComponent: "kit-crash" }] }] });
+  });
+
   it("re-skins the kit on a preset-style replace (all new ids) by staff position", () => {
     const score = makePercussionScoreWithNotes();
     // Entirely new ids (as a preset would produce). snare@2 → nearest new is

@@ -1,4 +1,5 @@
 export {
+  collectContentLineIds,
   createLyricInputState,
   getLyricLineDisplay,
   getLyricLineIds,

@@ -1,5 +1,6 @@
 // Extracted from render_measure.rs — render_signatures
 
+use super::element_id;
 use super::types::MeasureLayout;
 use crate::layout::time_signatures::{render_time_signature_layout, time_signature_layout};
 use crate::model::clef::Clef;
@@ -287,6 +288,38 @@ pub(crate) fn key_signature_is_rendered(ml: &MeasureLayout) -> bool {
     };
     (is_key_change || rm.index == 0 || ml.is_first_on_system)
         && (rm.active_key.accidental_count() != 0 || cancel_count > 0)
+}
+
+pub(crate) fn render_measure_key_signature(
+    dl: &mut DisplayList,
+    ml: &MeasureLayout,
+    x: f64,
+    staff_y: f64,
+    sp: f64,
+) -> Option<f64> {
+    if !key_signature_is_rendered(ml) {
+        return None;
+    }
+    let rm = &ml.resolved;
+    let clef_sign = rm
+        .part
+        .clefs
+        .as_ref()
+        .and_then(|clefs| clefs.first())
+        .map(|clef| &clef.clef.sign)
+        .unwrap_or(&ClefSign::G);
+    let cancel_prev =
+        if rm.key_signature_changed() && rm.prev_key.cancellation_count(&rm.active_key) > 0 {
+            Some(&rm.prev_key)
+        } else {
+            None
+        };
+    let start = dl.commands.len();
+    let advance = render_key_signature(dl, x, staff_y, sp, &rm.active_key, clef_sign, cancel_prev);
+    for ci in start..dl.commands.len() {
+        dl.tag_command(ci, element_id::key_sig(ml.part_index, rm.index));
+    }
+    Some(advance)
 }
 
 /// X where this measure's key signature starts — the prefix cursor after the

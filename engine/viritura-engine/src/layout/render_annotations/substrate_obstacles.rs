@@ -336,3 +336,46 @@ pub(crate) fn lowest_point_in_measure(
     }
     lowest
 }
+
+pub(crate) fn lowest_point_for_connector(
+    measures: &[MeasureLayout],
+    measure_span: (usize, usize),
+    x_span: (f64, f64),
+    staff_y: f64,
+    staff_bottom: f64,
+    sp: f64,
+    stem_length: f64,
+) -> f64 {
+    let mi_lo = measure_span.0.min(measure_span.1);
+    let mi_hi = measure_span.0.max(measure_span.1);
+    let mut lowest_y = staff_bottom;
+    let hi = mi_hi.min(measures.len() - 1);
+    for ml in &measures[mi_lo..=hi] {
+        for vl in &ml.voice_layouts {
+            for i in 0..vl.events.len() {
+                let ex = vl.events.x(i);
+                if ex < x_span.0 - sp || ex > x_span.1 + sp {
+                    continue;
+                }
+                let note_positions = vl.events.note_positions(i);
+                for &pos in note_positions {
+                    let note_y = staff_y + pos * sp * 0.5;
+                    if note_y > lowest_y {
+                        lowest_y = note_y;
+                    }
+                }
+                if !vl.events.stem_up(i) && !note_positions.is_empty() {
+                    let bottom_pos = note_positions
+                        .iter()
+                        .copied()
+                        .fold(f64::NEG_INFINITY, f64::max);
+                    let tip_y = staff_y + bottom_pos * sp * 0.5 + stem_length * sp;
+                    if tip_y > lowest_y {
+                        lowest_y = tip_y;
+                    }
+                }
+            }
+        }
+    }
+    lowest_y
+}

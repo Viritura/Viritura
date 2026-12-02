@@ -1,4 +1,4 @@
-import { walkSequenceEvents, type LayoutContent, type Part, type Score, type Sound } from "@viritura/core";
+import { collectLayoutParts, walkSequenceEvents, type Part, type Score, type Sound } from "@viritura/core";
 import { VIRITURA_SOUNDS_PROFILE_ID, virituraSoundsSourceId } from "@viritura/sound-profiles";
 
 interface InstrumentPolicy {
@@ -221,23 +221,11 @@ function updateExtractedScoreNames(score: Score): void {
   for (const definition of score.scores ?? []) {
     const layout = definition.layout ? layouts.get(definition.layout) : undefined;
     if (!layout) continue;
-    const partIds = collectPartIds(layout.content);
+    const partIds = collectLayoutParts(layout.content);
     if (partIds.size !== 1) continue;
     const partName = names.get([...partIds][0]);
     if (partName) definition.name = partName;
   }
-}
-
-function collectPartIds(content: readonly LayoutContent[]): Set<string> {
-  const ids = new Set<string>();
-  for (const node of content) {
-    if (node.type === "group") {
-      for (const id of collectPartIds(node.content)) ids.add(id);
-    } else {
-      for (const source of node.sources) ids.add(source.part);
-    }
-  }
-  return ids;
 }
 
 function requirePart(score: Score, partId: string): Part {

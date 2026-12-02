@@ -144,19 +144,7 @@ export function useSignatureActions(deps: SignatureActionsDeps): SignatureAction
       // event: it carries the beat offset + staff of that note. Range/multi/
       // measure selections set the clef at the measure boundary.
       let position: { fraction: [number, number] } | undefined;
-      let staff: number | undefined;
-      if (
-        selection.kind === "measure" &&
-        selection.startLocalStaffIndex !== undefined &&
-        (selection.endLocalStaffIndex === undefined || selection.startLocalStaffIndex === selection.endLocalStaffIndex)
-      ) {
-        staff = selection.startLocalStaffIndex + 1;
-      } else if (
-        (selection.kind === "single" || selection.kind === "range") &&
-        selection.measureAnchor?.localStaffIndex !== undefined
-      ) {
-        staff = selection.measureAnchor.localStaffIndex + 1;
-      }
+      let staff = staffFromSelection(selection);
       if (selection.kind === "single" && selection.elementId) {
         const loc = resolveEventLocation(selection.elementId, score);
         if (loc) {

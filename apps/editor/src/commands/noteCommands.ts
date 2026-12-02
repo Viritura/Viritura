@@ -3,6 +3,7 @@ import type { Pitch } from "@viritura/core";
 import type { Duration, Note, NoteEvent, Sequence, SequenceContent } from "@viritura/core";
 import { applyPatchesToScore, isRest, measureBeats, patch } from "@viritura/core";
 import type { ScorePatch } from "@viritura/core";
+import { replaceTupletWithRests } from "./tupletRest";
 
 // ═══════════════════════════════════════════
 // Duration math + IDs + createRest (extracted to noteCommandsDurations.ts)
@@ -844,10 +845,8 @@ export function collapseRestOnlySequence(sequence: Sequence): void {
 function collapseRestOnlyTuplet(score: Score, sequence: Sequence, measureIndex: number, tupletIndex: number): void {
   const tuplet = sequence.content[tupletIndex];
   if (tuplet?.type !== "tuplet" || !tuplet.content.every((item) => item.type === "event" && isRest(item))) return;
-  const startBeat = sequence.content.slice(0, tupletIndex).reduce((sum, item) => sum + sequenceContentBeats(item), 0);
   const time = getEffectiveTimeSignature(score, measureIndex);
-  const rests = decomposeRestsAtPosition(sequenceContentBeats(tuplet), startBeat, time).map(createRest);
-  sequence.content.splice(tupletIndex, 1, ...rests);
+  replaceTupletWithRests(sequence, tupletIndex, tuplet, time);
   mergeAdjacentRests(sequence, undefined, time);
 }
 

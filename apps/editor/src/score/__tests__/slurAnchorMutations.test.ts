@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { NoteEvent, Score } from "@viritura/core";
 import { findSlurAnchorInfo, reanchoredSlurElementId, reanchorSlurInScore } from "../slurAnchorMutations";
+import { setSlurShapeInScore } from "../slurShapeMutations";
 
 function note(id: string, slurs?: NoteEvent["slurs"]): NoteEvent {
   return {
@@ -64,6 +65,18 @@ describe("findSlurAnchorInfo", () => {
     const score = makeScore();
     expect(findSlurAnchorInfo(score, "p0/m0/s0/e1")).toBeNull();
     expect(findSlurAnchorInfo(score, "slur/e1/e9")).toBeNull();
+  });
+
+  it("finds and edits a grace-note slur in its owning part", () => {
+    const score = makeScore();
+    const second = structuredClone(score.parts[0]!);
+    second.measures[0]!.sequences[0]!.content = [{ type: "grace", content: [note("g", [{ target: "end" }])] }];
+    score.parts.push(second);
+    expect(findSlurAnchorInfo(score, "slur/g/end")?.partIndex).toBe(1);
+    const next = setSlurShapeInScore(score, "slur/g/end", { p1: [1, 2] });
+    const grace = next.parts[1]!.measures[0]!.sequences[0]!.content[0]!;
+    expect(grace.type === "grace" && grace.content[0]!.slurs?.[0]?.shape).toEqual({ p1: [1, 2] });
+    expect(findSlurAnchorInfo(next, "slur/g/end")?.partIndex).toBe(1);
   });
 });
 

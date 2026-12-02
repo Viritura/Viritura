@@ -12,7 +12,11 @@ import {
   type Tuplet,
 } from "@viritura/core";
 
-import { resolveNotationSelectionTarget, type NotationSelectionTarget } from "../commands/notationInspectorCommands";
+import {
+  getSelectedEvent as getTargetEvent,
+  resolveNotationSelectionTarget,
+  type NotationSelectionTarget,
+} from "../commands/notationInspectorCommands";
 import {
   getEventAtLocation,
   resolveAnnotationLocation,
@@ -22,6 +26,7 @@ import {
 import { parseElementType } from "../score/elementTypes";
 import { cloneScore } from "../score/scoreClone";
 import { resolveSelectionEvents } from "../store/selectionUtils";
+import { resolveClefForStaff } from "./noteInputShared";
 import type { KeyboardHandlerContext } from "./types";
 
 interface LocatedEvent {
@@ -68,21 +73,6 @@ function isAutoSide(side: string | undefined): boolean {
   return side === undefined || side === "auto";
 }
 
-function resolveClefForFlip(score: Score, partIndex: number, staffIndex: number, measureIndex: number): Clef {
-  const staffNumber = staffIndex + 1;
-  const defaultClef: Clef = staffNumber >= 2 ? { sign: "F", staffPosition: 2 } : { sign: "G", staffPosition: -2 };
-  const part = score.parts[partIndex];
-  if (!part) return defaultClef;
-  for (let m = measureIndex; m >= 0; m--) {
-    const measure = part.measures[m];
-    if (measure?.clefs) {
-      const staffClef = measure.clefs.find((clef) => clef.staff === staffNumber || clef.staff == null);
-      if (staffClef) return staffClef.clef;
-    }
-  }
-  return defaultClef;
-}
-
 function staffPositionFromTop(diatonic: number, clef: Clef): number {
   const clefRef = clefReferencePitch(clef);
   const clefLine = clefLineFromBottom(clef);
@@ -125,30 +115,11 @@ function computeEffectiveStemUp(
   if (!event.notes?.length) return false;
 
   const staffIndex = (sequence.staff ?? 1) - 1;
-  const clef = resolveClefForFlip(score, partIndex, staffIndex, measureIndex);
+  const clef = resolveClefForStaff(score, partIndex, staffIndex, measureIndex);
   const averagePosition =
     event.notes.reduce((sum, note) => sum + staffPositionFromTop(diatonicPosition(note.pitch), clef), 0) /
     event.notes.length;
   return averagePosition > 4;
-}
-
-function getTargetEvent(score: Score, target: NotationSelectionTarget): NoteEvent | null {
-  if (target.sequenceIndex === undefined || target.eventIndex === undefined) return null;
-  const sequence = score.parts[target.partIndex]?.measures[target.measureIndex]?.sequences[target.sequenceIndex];
-  if (!sequence) return null;
-  if (target.graceContainerIndex !== undefined) {
-    const grace = sequence.content[target.graceContainerIndex];
-    const event = grace?.type === "grace" ? grace.content[target.eventIndex] : undefined;
-    return event?.type === "event" ? event : null;
-  }
-  if (target.tupletIndex !== undefined) {
-    const container = sequence.content[target.tupletIndex];
-    const event =
-      container?.type === "tuplet" || container?.type === "tremolo" ? container.content[target.eventIndex] : undefined;
-    return event?.type === "event" ? event : null;
-  }
-  const event = sequence.content[target.eventIndex];
-  return event?.type === "event" ? event : null;
 }
 
 function findEventById(score: Score, eventId: string): LocatedEvent | null {

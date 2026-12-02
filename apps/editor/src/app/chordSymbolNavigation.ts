@@ -8,6 +8,7 @@ import {
   findPrevMeasure,
 } from "../navigation/NavigationIndex";
 import { sequenceContentBeats } from "../commands/noteCommands";
+import { getActiveTimeSignature } from "../commands/cursorCommands";
 import type { ChordSymbolPopoverState } from "../store/overlayStore";
 import { resolveChordSymbolTarget } from "./useAppKeyboardWiring";
 import { beatPositionToFraction, eventBeatPosition } from "./timedAnnotationPosition";
@@ -31,14 +32,6 @@ function addPosition(position: RhythmicPosition, numerator: number, denominator:
 
 function comparePosition(left: RhythmicPosition, right: RhythmicPosition): number {
   return left.fraction[0] * right.fraction[1] - right.fraction[0] * left.fraction[1];
-}
-
-function activeTime(score: Score, measureIndex: number): TimeSignature {
-  for (let index = measureIndex; index >= 0; index--) {
-    const time = score.global.measures[index]?.time;
-    if (time) return time;
-  }
-  return { count: 4, unit: 4 };
 }
 
 function beatStep(time: TimeSignature): [number, number] {
@@ -119,7 +112,7 @@ function navigateBeat(
 ): ChordSymbolPopoverState | null {
   const position = currentPosition(score, current);
   if (!position || !current.anchorElementId) return null;
-  const time = activeTime(score, current.measureIndex);
+  const time = getActiveTimeSignature(score, current.measureIndex);
   const [stepNumerator, stepDenominator] = beatStep(time);
   const stepped = addPosition(position, direction * stepNumerator, stepDenominator);
   const end = measureEnd(score, current, time);
@@ -133,7 +126,7 @@ function navigateBeat(
   const adjacent = eventNavigationTarget(score, current, adjacentId, selectedScoreIndex);
   if (!adjacent) return null;
   if (direction > 0) return { ...adjacent, rhythmicPosition: fraction(0, 1) };
-  const previousTime = activeTime(score, adjacent.measureIndex);
+  const previousTime = getActiveTimeSignature(score, adjacent.measureIndex);
   const previousEnd = measureEnd(score, adjacent, previousTime);
   const [previousStepNumerator, previousStepDenominator] = beatStep(previousTime);
   const previousPosition = addPosition(previousEnd, -previousStepNumerator, previousStepDenominator);

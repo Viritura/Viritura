@@ -9,6 +9,7 @@
 
 import type { DisplayList } from "./wasm";
 import { isWasmReady, wasmExportSvg } from "./wasm";
+import { loadFontBytes } from "./fontBytes";
 
 // ─── Types ─────────────────────────────────────────────────────────
 
@@ -36,17 +37,6 @@ export interface SvgPage {
   widthMm: number;
   /** Height in mm. */
   heightMm: number;
-}
-
-// ─── Font loading ──────────────────────────────────────────────────
-
-async function loadFontBytes(source: string | ArrayBuffer): Promise<Uint8Array> {
-  if (source instanceof ArrayBuffer) {
-    return new Uint8Array(source);
-  }
-  const response = await fetch(source);
-  if (!response.ok) throw new Error(`Failed to fetch font: ${response.status} ${source}`);
-  return new Uint8Array(await response.arrayBuffer());
 }
 
 // ─── Main export functions ─────────────────────────────────────────

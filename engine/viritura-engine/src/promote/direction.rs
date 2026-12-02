@@ -9,7 +9,7 @@ use crate::model::direction::{
     Coda, DynamicGroup, DynamicGroupType, Fine, Jump, JumpType, MeasureRhythmicPosition, Ottava,
     Segno, Tempo, TempoNoteValue,
 };
-use crate::model::event::Placement;
+use crate::promote::articulation::promote_placement;
 use crate::promote::clef::promote_rhythmic_position;
 use crate::promote::duration::promote_note_value_base;
 use crate::promote::vendor_ext::read_viritura_ext;
@@ -309,14 +309,6 @@ pub(crate) fn promote_ottava(raw: raw::Ottava) -> Ottava {
         staff: raw.staff.map(|s| u32::try_from(s.0).unwrap_or(1)),
         voice: raw.voice.map(|v| v.0),
         placement: raw.placement.map(promote_placement),
-    }
-}
-
-pub(crate) fn promote_placement(raw: raw::Placement) -> Placement {
-    match raw {
-        raw::Placement::Above => Placement::Above,
-        raw::Placement::Below => Placement::Below,
-        raw::Placement::Auto => Placement::Auto,
     }
 }
 

@@ -393,7 +393,16 @@ function union(a: Bounds, b: Bounds): Bounds {
 function measureCommand(ctx: CanvasRenderingContext2D, cmd: RenderCommand): Bounds | null {
   switch (cmd.type) {
     case "DrawText":
-      return measureRun(ctx, cmd.text, cmd.x, cmd.y, cmd.size, textFont(cmd), cmd.align, cmd.baseline);
+      return measureRun(
+        ctx,
+        cmd.text,
+        cmd.x,
+        cmd.y,
+        cmd.size,
+        canvasTextFont(cmd.font, cmd.size),
+        cmd.align,
+        cmd.baseline,
+      );
     case "DrawGlyph":
       // A metronome mark mixes a note glyph with its text; measure both so the
       // box wraps the whole mark.
@@ -419,13 +428,6 @@ function measureCommand(ctx: CanvasRenderingContext2D, cmd: RenderCommand): Boun
     default:
       return null;
   }
-}
-
-function textFont(cmd: Extract<RenderCommand, { type: "DrawText" }>): string {
-  const fontParts = cmd.font.split(" ");
-  const fontFamily = fontParts[0] ?? "serif";
-  const fontStyle = fontParts.slice(1).join(" ");
-  return fontStyle ? `${fontStyle} ${cmd.size}px ${fontFamily}` : `${cmd.size}px ${fontFamily}`;
 }
 
 /**

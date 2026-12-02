@@ -1,6 +1,7 @@
-import { Check, X } from "lucide-react";
-import { Dialog, DialogCancelButton, DialogPrimaryButton, DialogTitle } from "@viritura/ui";
+import { Dialog } from "@viritura/ui";
 import type { McpProposal } from "./sessionStore";
+import { McpReviewHeader } from "./McpReviewHeader";
+import layout from "./McpReviewLayout.module.css";
 import styles from "./McpDocumentReviewDialog.module.css";
 
 interface McpDocumentReviewDialogProps {
@@ -17,22 +18,14 @@ export function McpDocumentReviewDialog({ proposal, onAccept, onReject }: McpDoc
   const metrics = proposal.document?.diff.metrics ?? [];
   return (
     <Dialog open onClose={onReject} size="wide">
-      <div className={styles.root} data-testid="mcp-document-review">
-        <header className={styles.header}>
-          <div>
-            <DialogTitle>Review whole-document MCP change</DialogTitle>
-            <p>{proposal.summary}</p>
-          </div>
-          <div className={styles.actions}>
-            <DialogCancelButton onClick={onReject} testId="mcp-proposal-reject">
-              <X size={14} /> Reject
-            </DialogCancelButton>
-            <DialogPrimaryButton onClick={onAccept} testId="mcp-proposal-accept">
-              <Check size={14} /> Accept
-            </DialogPrimaryButton>
-          </div>
-        </header>
-        <p className={styles.explanation}>
+      <div className={layout.root} data-testid="mcp-document-review">
+        <McpReviewHeader
+          title="Review whole-document MCP change"
+          summary={proposal.summary}
+          onAccept={onAccept}
+          onReject={onReject}
+        />
+        <p className={layout.explanation}>
           This proposal replaces the entire score with a validated MNX document. Review the structural summary below.
           Nothing changes until Accept is selected.
         </p>

@@ -33,6 +33,12 @@ interface LayerControls {
   setLayerPan?(index: number, pan: number): void;
 }
 
+export function setEnsembleLayersEnabled(sampler: ISampler, enabled: boolean): void {
+  const controls = sampler as ISampler & LayerControls;
+  controls.setLayerEnabled?.(0, enabled);
+  controls.setLayerEnabled?.(1, enabled);
+}
+
 export function applySamplerSettings(
   partIndex: number,
   sampler: ISampler,
@@ -43,10 +49,7 @@ export function applySamplerSettings(
   if (position) spatial?.setPosition(position.x, position.y);
   const controls = sampler as ISampler & LayerControls;
   const enabled = settings.ensembleEnabled.get(partIndex);
-  if (enabled !== undefined) {
-    controls.setLayerEnabled?.(0, enabled);
-    controls.setLayerEnabled?.(1, enabled);
-  }
+  if (enabled !== undefined) setEnsembleLayersEnabled(sampler, enabled);
   for (const [layer, pan] of settings.layerPans.get(partIndex) ?? []) {
     controls.setLayerPan?.(layer, pan);
   }

@@ -4,7 +4,7 @@
 
 import type { RadialMenuItem } from "@viritura/ui";
 import type { TimeSignature } from "@viritura/core";
-import { SMUFL } from "../components/palette/smuflGlyphs";
+import { symbolicTimeSignatureGlyph } from "../components/palette";
 import { TIME_SIG_PALETTE_ITEMS } from "../components/palette/paletteItems";
 import { TimeSigGlyph } from "../components/palette/GlyphRenderers";
 import { parseTimeSignatureInputWithError } from "../components/palette/timeSignatureInput";
@@ -30,17 +30,12 @@ export const TIME_SIGNATURE_ITEMS: RadialMenuItem[] = [
   ...TIME_SIG_PALETTE_ITEMS.map((p) => ({
     id: p.id,
     icon:
-      p.time.display === "common" ? (
-        SMUFL.timeSigCommon
-      ) : p.time.display === "cut" ? (
-        SMUFL.timeSigCut
-      ) : p.time.display === "senzaMisura" ? (
-        SMUFL.timeSigOpenPenderecki
-      ) : p.time.display === "note" ? (
+      symbolicTimeSignatureGlyph(p.time.display) ??
+      (p.time.display === "note" ? (
         <TimeSigGlyph count={p.time.count} unit={p.time.unit} numeralStyle="noteValue" />
       ) : (
         <TimeSigGlyph count={p.time.count} unit={p.time.unit} />
-      ),
+      )),
     label: p.label,
     ...keys(TIME_SIG_SEARCH, p.id),
   })),

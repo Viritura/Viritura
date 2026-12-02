@@ -20,6 +20,7 @@
  */
 
 import type { Score, LayoutContent, LayoutGroup, LayoutStaff, ScoreDefinition, Part } from "@viritura/core";
+import { collectLayoutParts } from "@viritura/core";
 import { buildOrchestralLayoutGroups, orchestralInstrumentGroup } from "./layoutGrouping";
 import { FAMILY_META, getCatalogInstrument, type InstrumentFamily } from "./InstrumentCatalog";
 import { appendStaffToFullScoreContent, buildStaffNodeForPart, removePartFromContent } from "./instrumentMutations";
@@ -54,14 +55,8 @@ function countStaves(content: readonly LayoutContent[]): number {
 
 /** Collect every part id referenced by a layout content tree. */
 export function collectPartIdsInLayout(content: readonly LayoutContent[]): Set<string> {
-  const ids = new Set<string>();
-  const walk = (nodes: readonly LayoutContent[]) => {
-    for (const node of nodes) {
-      if (node.type === "group") walk((node as LayoutGroup).content);
-      else for (const s of (node as LayoutStaff).sources) if (s.part) ids.add(s.part);
-    }
-  };
-  walk(content);
+  const ids = collectLayoutParts(content);
+  ids.delete("");
   return ids;
 }
 

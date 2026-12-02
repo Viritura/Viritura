@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { deriveHiddenLayout, ensureDerivedLayout, pruneUnusedDerivedLayouts } from "../model/derivedLayouts";
+import { DEFAULT_PAGE_SETUP, DEFAULT_PART_PAGE_SETUP, defaultPageSetupForScore } from "../model/layout";
+import { collectLayoutParts } from "../model/layoutPartIds";
 import type { LayoutDefinition } from "../model/layout";
 
 const UUID_V7_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -18,6 +20,14 @@ const baseLayout: LayoutDefinition = {
     { type: "staff", sources: [{ part: "P3" }] },
   ],
 };
+
+it("collects unique layout part IDs in first-seen order, including empty IDs", () => {
+  const content: readonly LayoutDefinition["content"][number][] = [
+    { type: "group", content: [{ type: "staff", sources: [{ part: "P1" }, { part: "" }] }] },
+    { type: "staff", sources: [{ part: "P1" }, { part: "P2" }] },
+  ];
+  expect([...collectLayoutParts(content)]).toEqual(["P1", "", "P2"]);
+});
 
 describe("deriveHiddenLayout", () => {
   it("returns the base content when nothing matches", () => {
@@ -47,6 +57,20 @@ describe("deriveHiddenLayout", () => {
   it("ignores hidden ids that don't exist in the layout", () => {
     const { effective } = deriveHiddenLayout(baseLayout, new Set(["P3", "Pmissing"]));
     expect(effective).toEqual(new Set(["P3"]));
+  });
+
+  it("counts unique parts across nested and multi-source staves for both layout consumers", () => {
+    const layout: LayoutDefinition = {
+      id: "nested",
+      content: [
+        { type: "group", content: [{ type: "staff", sources: [{ part: "P1" }, { part: "P2" }] }] },
+        { type: "staff", sources: [{ part: "P1" }] },
+      ],
+    };
+
+    expect(deriveHiddenLayout(layout, new Set(["P2", "missing"])).effective).toEqual(new Set(["P2"]));
+    expect(defaultPageSetupForScore([{ layout: "nested" }], 0, [layout], 2)).toBe(DEFAULT_PAGE_SETUP);
+    expect(defaultPageSetupForScore([{ layout: "nested" }], 0, [layout], 3)).toBe(DEFAULT_PART_PAGE_SETUP);
   });
 });
 

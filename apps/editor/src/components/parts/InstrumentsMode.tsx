@@ -2,7 +2,8 @@ import { useCallback, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { Button, ContextMenu, PanelFooter, SectionLabel, type ContextMenuState } from "@viritura/ui";
 import { InstrumentsEmptyState } from "./InstrumentsEmptyState";
-import { resolvePartDisplayNames, type Part, type PartDisplayInfo } from "@viritura/core";
+import type { Part } from "@viritura/core";
+import { buildPartDisplayMap } from "./partDisplayMap";
 import { useDocumentStore } from "../../store/DocumentContext";
 import { type CatalogInstrument } from "../../score/InstrumentCatalog";
 import { collectConductorScores, type ConductorScore } from "../../score/ScoreMutations";
@@ -79,14 +80,7 @@ export function InstrumentsMode({
   }, [score, expandedPartId]);
 
   const partDisplayMap = useMemo(() => {
-    const map = new Map<string, PartDisplayInfo>();
-    if (!score) return map;
-    const infos = resolvePartDisplayNames(score.parts);
-    for (let i = 0; i < score.parts.length; i++) {
-      const partId = score.parts[i]!.id;
-      if (partId) map.set(partId, infos[i]!);
-    }
-    return map;
+    return buildPartDisplayMap(score?.parts ?? []);
   }, [score]);
   const handleAdd = useCallback(
     (inst: CatalogInstrument) => {

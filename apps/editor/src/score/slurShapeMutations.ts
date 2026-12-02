@@ -62,18 +62,18 @@ function addDelta(
 }
 
 /** Locate a slur on a NoteEvent given source-event id + slur target id. */
-function findSlurOn(
+export function findSlurOn(
   score: Score,
   src: string,
   target: string,
-): { ev: NoteEvent; slur: NonNullable<NoteEvent["slurs"]>[number] } | null {
-  for (const part of score.parts) {
+): { ev: NoteEvent; slur: NonNullable<NoteEvent["slurs"]>[number]; partIndex: number } | null {
+  for (const [partIndex, part] of score.parts.entries()) {
     for (const pm of part.measures) {
       for (const seq of pm.sequences) {
         for (const ev of iterateNoteEvents(seq)) {
           if (ev.id !== src || !ev.slurs) continue;
           const slur = ev.slurs.find((s) => s.target === target);
-          if (slur) return { ev, slur };
+          if (slur) return { ev, slur, partIndex };
         }
       }
     }
@@ -82,8 +82,7 @@ function findSlurOn(
 }
 
 /**
- * Walk the produce draft and invoke `mutate` on the matching slur. Mirrors
- * `findSlurOn` but operates on the writable draft.
+ * Invoke `mutate` on the matching slur in the produce draft.
  */
 function mutateSlur(
   score: Score,
@@ -92,19 +91,8 @@ function mutateSlur(
   mutate: (slur: NonNullable<NoteEvent["slurs"]>[number]) => void,
 ): Score {
   return produce(score, (draft) => {
-    for (const part of draft.parts) {
-      for (const pm of part.measures) {
-        for (const seq of pm.sequences) {
-          for (const ev of iterateNoteEvents(seq)) {
-            if (ev.id !== src || !ev.slurs) continue;
-            const slur = ev.slurs.find((s) => s.target === target);
-            if (!slur) continue;
-            mutate(slur);
-            return;
-          }
-        }
-      }
-    }
+    const slur = findSlurOn(draft, src, target)?.slur;
+    if (slur) mutate(slur);
   });
 }
 

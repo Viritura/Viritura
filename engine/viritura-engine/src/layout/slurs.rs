@@ -302,6 +302,7 @@ pub(super) mod participation;
 mod participation_roles;
 mod render;
 mod scorer;
+mod shape_defaults;
 mod slant_reduction;
 mod tie_chains;
 mod tie_lanes;

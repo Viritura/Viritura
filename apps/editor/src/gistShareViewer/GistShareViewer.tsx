@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Download, ExternalLink, Volume2, X } from "lucide-react";
 import {
+  collectLayoutParts,
   defaultPageSetupForScore,
   formatStaffSizeLabel,
   PAGE_SIZE_PRESETS,
   RASTRAL_SPATIUM_MM,
-  type LayoutContent,
   type Score,
 } from "@viritura/core";
 import { PlaybackProvider, TransportBar, usePlaybackActions, usePlaybackState } from "@viritura/playback";
@@ -183,24 +183,12 @@ function defaultStaffSizeForScore(score: Score, scoreIndex: number): number {
   return defaultPageSetupForScore(score.scores, scoreIndex, score.layouts, score.parts.length).spatiumMm * PAGE_SCALE;
 }
 
-function collectPartIds(content: readonly LayoutContent[], result: Set<string>): void {
-  for (const node of content) {
-    if (node.type === "staff") {
-      for (const source of node.sources) result.add(source.part);
-    } else {
-      collectPartIds(node.content, result);
-    }
-  }
-}
-
 function visiblePartIdsForScore(score: Score, scoreIndex: number): string[] {
   if (scoreIndex === 0) return [];
   const scoreDefinition = score.scores?.[scoreIndex];
   const layout = score.layouts?.find((candidate) => candidate.id === scoreDefinition?.layout);
   if (!layout) return [];
-  const partIds = new Set<string>();
-  collectPartIds(layout.content, partIds);
-  return [...partIds];
+  return [...collectLayoutParts(layout.content)];
 }
 
 function SharedScorePlayhead() {

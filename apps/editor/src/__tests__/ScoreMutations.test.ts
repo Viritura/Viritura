@@ -177,6 +177,12 @@ describe("buildLayouts", () => {
     expect(layouts[1]!.id).toBe("L-P1");
     expect(layouts[2]!.id).toBe("L-P2");
   });
+
+  it("keeps an unknown instrument as a labeled single-staff layout", () => {
+    const player = { ...createPlayer("wind.flutes.flute"), instrumentId: "unknown" };
+    const layouts = buildLayouts([player], ["P1"]);
+    expect(layouts[1]!.content).toEqual([{ type: "staff", sources: [{ part: "P1", labelref: "name" }] }]);
+  });
 });
 
 describe("buildScoreDefinitions", () => {

@@ -89,28 +89,11 @@ pub(crate) fn multimeasure_rest_structural_prefix(ml: &MeasureLayout, sp: f64) -
         w += clef_advance * sp;
     }
 
-    let is_key_change = rm.key_signature_changed();
-    if is_key_change || (at_start && rm.active_key.accidental_count() != 0) {
-        let cancel_count = if is_key_change {
-            rm.prev_key.cancellation_count(&rm.active_key)
-        } else {
-            0
-        };
-        let clef_sign = rm
-            .part
-            .clefs
-            .as_ref()
-            .and_then(|clefs| clefs.first())
-            .map(|pc| &pc.clef.sign)
-            .unwrap_or(&ClefSign::G);
-        let cancel_prev = (cancel_count > 0).then_some(&rm.prev_key);
-        let key_width =
-            key_signature_layout(0.0, 0.0, sp, &rm.active_key, clef_sign, cancel_prev).advance;
-        if key_width > 0.0 {
-            w += key_width;
-            if rm.global.time.is_some() {
-                w += super::super::measure::KEY_TO_TIME_GAP_SP * sp;
-            }
+    let key_width = super::super::measure::key_signature_prefix_width(rm, sp, at_start);
+    if key_width > 0.0 {
+        w += key_width;
+        if rm.global.time.is_some() {
+            w += super::super::measure::KEY_TO_TIME_GAP_SP * sp;
         }
     }
 
@@ -202,44 +185,8 @@ pub(crate) fn render_multimeasure_rest(
             }
         }
     }
-    let is_key_change = ml.resolved.key_signature_changed();
-    let key_cancel_count = if is_key_change {
-        ml.resolved
-            .prev_key
-            .cancellation_count(&ml.resolved.active_key)
-    } else {
-        0
-    };
-    let needs_key_render = (is_key_change || at_start)
-        && (ml.resolved.active_key.accidental_count() != 0 || key_cancel_count > 0);
-    if needs_key_render {
-        let clef_sign = ml
-            .resolved
-            .part
-            .clefs
-            .as_ref()
-            .and_then(|c| c.first())
-            .map(|pc| &pc.clef.sign)
-            .unwrap_or(&ClefSign::G);
-        let cancel_prev = if key_cancel_count > 0 {
-            Some(&ml.resolved.prev_key)
-        } else {
-            None
-        };
-        let cmd_idx = dl.commands.len();
-        x_cursor += render_key_signature(
-            dl,
-            x_cursor,
-            staff_y,
-            sp,
-            &ml.resolved.active_key,
-            clef_sign,
-            cancel_prev,
-        );
-        // Tag every accidental so the whole signature highlights on selection.
-        for ci in cmd_idx..dl.commands.len() {
-            dl.tag_command(ci, element_id::key_sig(ml.part_index, ml.resolved.index));
-        }
+    if let Some(advance) = render_measure_key_signature(dl, ml, x_cursor, staff_y, sp) {
+        x_cursor += advance;
     }
     if let Some(ts) = ml.resolved.displayed_time_signature() {
         let settings = config.time_signature_settings;

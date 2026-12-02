@@ -47,6 +47,28 @@ fn glyph_codepoints(dl: &DisplayList) -> Vec<u32> {
 }
 
 #[test]
+fn display_pitch_keeps_kit_notes_untransposed() {
+    use crate::layout::resolve::display_pitch_for_note;
+    use crate::model::{Note, Written};
+
+    let pitched = Note {
+        written: Some(Written {
+            diatonic_delta: Some(1),
+        }),
+        ..Note::default()
+    };
+    let kit = Note {
+        kit_component: Some("kick".into()),
+        ..pitched.clone()
+    };
+    let written = display_pitch_for_note(&pitched, Some((1, 2)));
+    assert_eq!(written.step, "E");
+    assert_eq!(written.alter, Some(-2));
+    assert_eq!(display_pitch_for_note(&kit, Some((1, 2))), kit.pitch);
+    assert_eq!(display_pitch_for_note(&pitched, None), pitched.pitch);
+}
+
+#[test]
 fn test_percussion_clef_renders() {
     let score = parse_mnx(DRUM_KIT_MNX).unwrap();
     let dl = layout_score(&score, 0, &LayoutConfig::default());

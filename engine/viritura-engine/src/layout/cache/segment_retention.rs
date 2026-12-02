@@ -75,15 +75,7 @@ impl PatchFrame {
         ];
 
         buf.push(self.pages.len() as f32);
-        for page in &self.pages {
-            buf.push(page.page_number as f32);
-            buf.push(page.system_indices.len() as f32);
-            for &index in &page.system_indices {
-                buf.push(index as f32);
-            }
-            buf.push(page.y_offset as f32);
-            buf.push(page.height as f32);
-        }
+        crate::render::binary::encode_pages(&mut buf, &self.pages);
 
         let prefix = self.prefix.to_binary();
         buf.push(prefix.len() as f32);

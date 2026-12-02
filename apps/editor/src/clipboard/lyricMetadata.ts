@@ -1,22 +1,13 @@
-import type { GlobalLyrics, Score, SequenceContent } from "@viritura/core";
+import type { GlobalLyrics, Score } from "@viritura/core";
 import type { ClipboardSelection } from "../commands/clipboardCommands";
 import { isLyricId } from "../commands/lyricCommands";
+import { collectContentLineIds } from "../lyrics";
 import type { SelectionState } from "../store/selectionStore";
-
-function collectLyricLineIds(content: readonly SequenceContent[], lineIds: Set<string>): void {
-  for (const item of content) {
-    if (item.type === "event") {
-      for (const lineId of Object.keys(item.lyrics?.lines ?? {})) lineIds.add(lineId);
-    } else if (item.type === "tuplet" || item.type === "grace" || item.type === "tremolo") {
-      collectLyricLineIds(item.content, lineIds);
-    }
-  }
-}
 
 export function withClipboardLyricMetadata(score: Score, selection: ClipboardSelection): ClipboardSelection {
   const usedLineIds = new Set<string>();
-  collectLyricLineIds(selection.events, usedLineIds);
-  for (const track of selection.tracks ?? []) collectLyricLineIds(track.content, usedLineIds);
+  collectContentLineIds(selection.events, usedLineIds);
+  for (const track of selection.tracks ?? []) collectContentLineIds(track.content, usedLineIds);
   if (usedLineIds.size === 0) return selection;
 
   const source = score.global.lyrics;

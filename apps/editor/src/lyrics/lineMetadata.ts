@@ -3,7 +3,7 @@ import type { LyricInputState } from "../components/LyricInput";
 import { getEventAncestorId, getEventAtLocation, resolveEventFromSubElement } from "../score/ElementPath";
 import type { SelectionState } from "../store/selectionStore";
 
-function collectContentLineIds(content: readonly SequenceContent[], ids: Set<string>): void {
+export function collectContentLineIds(content: readonly SequenceContent[], ids: Set<string>): void {
   for (const item of content) {
     if (item.type === "event") {
       for (const id of Object.keys(item.lyrics?.lines ?? {})) ids.add(id);

@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { NoteheadShape } from "@viritura/core";
+import { StaffLines } from "../StaffLines";
 import { noteheadGlyph } from "./noteheadGlyphs";
 
 /**
@@ -95,18 +96,7 @@ export function KitNoteGlyph({ staffPosition, notehead }: KitNoteGlyphProps) {
       style={SVG_STYLE}
       aria-hidden
     >
-      {[0, 1, 2, 3, 4].map((i) => (
-        <line
-          key={i}
-          x1={-LINE_EXTEND}
-          y1={PAD_TOP + i * SP}
-          x2={CONTENT_WIDTH + LINE_EXTEND}
-          y2={PAD_TOP + i * SP}
-          stroke="currentColor"
-          strokeWidth={0.5}
-          opacity={0.55}
-        />
-      ))}
+      <StaffLines top={PAD_TOP} spacing={SP} width={CONTENT_WIDTH} extension={LINE_EXTEND} opacity={0.55} />
       {ledgerPositions(pos).map((e) => (
         <line
           key={`l${e}`}

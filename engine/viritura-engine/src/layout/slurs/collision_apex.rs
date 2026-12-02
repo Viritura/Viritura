@@ -1,5 +1,6 @@
 use super::super::config::LayoutConfig;
 use super::participation::*;
+use super::shape_defaults::default_shoulder_for_chord;
 use super::tuning;
 
 /// fraction along the chord, and the possibly cap-lifted endpoint Ys.
@@ -78,12 +79,7 @@ pub(super) fn compute_shoulder_and_apex(
     // Default shoulder height (perpendicular CP offset) from the asymptotic
     // formula. With both CPs at perpendicular height H, the cubic bezier
     // peak height is `0.75 * H`.
-    let w = chord_len / sp;
-    let x_param = w * config.slur_rise_rate / config.slur_height_inf;
-    let default_shoulder = config.slur_height_inf
-        * sp
-        * (2.0 / std::f64::consts::PI)
-        * (std::f64::consts::PI * x_param / 2.0).atan();
+    let default_shoulder = default_shoulder_for_chord(chord_len, sp, config);
 
     let (left_x, right_x) = if x1 < x2 { (x1, x2) } else { (x2, x1) };
     let mid_x = (left_x + right_x) * 0.5;
