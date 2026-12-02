@@ -1,10 +1,11 @@
 import type { Glissando, GlissandoStyle, NoteEvent, Score, SequenceContent } from "@viritura/core";
-import { hasEventNoteheads, walkSequenceEvents } from "@viritura/core";
+import { hasEventNoteheads } from "@viritura/core";
 import { eventBeatPosition } from "../app/timedAnnotationPosition";
 import { produce } from "../score/scoreClone";
 import { expandCondensedSpannerIds, resolveCondensedSelectionEvents } from "../score/condensedWriteback";
 import type { EventLocation } from "../score/ElementPath";
 import type { SelectionState } from "../store/selectionStore";
+import { findEventById, type LocatedEvent } from "../score/eventIdLookup";
 
 export type GlissandoKind = NonNullable<Glissando["kind"]>;
 
@@ -104,26 +105,6 @@ export interface SetGlissandoPropertiesParams {
   playbackType?: Glissando["playbackType"];
   text?: string | null;
   showText?: boolean;
-}
-
-interface LocatedEvent {
-  event: NoteEvent;
-  partIndex: number;
-}
-
-function findEventById(score: Score, eventId: string): LocatedEvent | null {
-  let sanitizedMatch: LocatedEvent | null = null;
-  for (let partIndex = 0; partIndex < score.parts.length; partIndex++) {
-    for (const measure of score.parts[partIndex]!.measures) {
-      for (const sequence of measure.sequences) {
-        for (const { event } of walkSequenceEvents(sequence.content)) {
-          if (event.id === eventId) return { event, partIndex };
-          if (event.id?.replaceAll("/", "_") === eventId) sanitizedMatch ??= { event, partIndex };
-        }
-      }
-    }
-  }
-  return sanitizedMatch;
 }
 
 function requireEndpoint(score: Score, eventId: string, name: "Source" | "Target"): LocatedEvent {

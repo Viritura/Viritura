@@ -8,13 +8,14 @@
 import type { LayoutContent, Score, ScoreDefinition, Sequence, SequenceContent } from "@viritura/core";
 import {
   applySnapshot,
+  collectLayoutParts,
   ensureDerivedLayout,
   extractSnapshot,
   isRest,
   pruneUnusedDerivedLayouts,
   sortSnapshot,
 } from "@viritura/core";
-import { measureOrder, withScoreDef } from "./scoreDefHelpers";
+import { measureOrder, withScoreDef, withSystemLayout } from "./scoreDefHelpers";
 
 /** Set of every layout id referenced anywhere in the score (across all score defs). */
 export function collectReferencedLayoutIds(score: Score): Set<string> {
@@ -64,18 +65,6 @@ function effectiveLayoutAtSystem(
 }
 
 /** Collect the set of part ids referenced by any staff node in `content`. */
-function collectPartIdsInLayout(content: LayoutContent[]): Set<string> {
-  const ids = new Set<string>();
-  const walk = (nodes: LayoutContent[]) => {
-    for (const n of nodes) {
-      if (n.type === "staff") for (const s of n.sources) ids.add(s.part);
-      else walk(n.content);
-    }
-  };
-  walk(content);
-  return ids;
-}
-
 /**
  * Compute the set of hidden parts on a system by diffing the system's
  * effective layout against the score's base layout. Returns an empty set
@@ -98,8 +87,8 @@ export function hiddenPartsOnSystem(score: Score, scoreIndex: number, systemMeas
   const effective = score.layouts?.find((l) => l.id === effectiveId);
   if (!base || !effective) return new Set();
 
-  const basePresent = collectPartIdsInLayout(base.content);
-  const effectivePresent = collectPartIdsInLayout(effective.content);
+  const basePresent = collectLayoutParts(base.content);
+  const effectivePresent = collectLayoutParts(effective.content);
   const hidden = new Set<string>();
   for (const id of basePresent) if (!effectivePresent.has(id)) hidden.add(id);
   return hidden;
@@ -301,7 +290,7 @@ export function ghostRailGroupsOnSystem(
 
 /** Returns true if hiding `nextHidden` would leave NO visible staves on this base layout. */
 function wouldEmptyTheSystem(baseLayout: { content: LayoutContent[] }, nextHidden: Set<string>): boolean {
-  const presentParts = collectPartIdsInLayout(baseLayout.content);
+  const presentParts = collectLayoutParts(baseLayout.content);
   const remaining = [...presentParts].filter((p) => !nextHidden.has(p));
   return remaining.length === 0;
 }
@@ -358,19 +347,9 @@ export function setStaffVisibilityInScore(
   // (even when it equals the base) — dropping it would let an upstream
   // `system.layout` override silently leak through via MNX inheritance, and
   // a "show this hidden staff" toggle would have no effect.
-  const newScores = score.scores!.map((s, i) => {
-    if (i !== scoreIndex) return s;
-    return {
-      ...s,
-      pages: s.pages!.map((page) => ({
-        ...page,
-        systems: page.systems.map((sys) => {
-          if (sys.measure !== systemMeasureId) return sys;
-          return { ...sys, layout: newLayoutId };
-        }),
-      })),
-    };
-  });
+  const newScores = score.scores!.map((s, i) =>
+    i === scoreIndex ? withSystemLayout(s, systemMeasureId, newLayoutId) : s,
+  );
 
   // Garbage-collect orphaned derived layouts. We must include refs from
   // ALL score definitions, not just the one we edited — `score.layouts`

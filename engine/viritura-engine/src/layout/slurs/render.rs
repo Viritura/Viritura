@@ -14,6 +14,7 @@ use super::endpoint_spring::{
 use super::obstacle_shapes::collect_shape_obstacles;
 use super::participation::*;
 use super::scorer::{select_slur_candidate, SlurShapeInput};
+use super::shape_defaults::{default_cp_indent_for_chord, default_shoulder_for_chord};
 use super::tie_chains::build_tie_chain_index;
 use super::tie_lanes::apply_tie_clearance;
 use super::tuning;
@@ -783,16 +784,7 @@ pub(super) fn emit_slur_bezier(
     let dx = x2 - x1;
     let dy = y2 - y1;
     let chord_len = (dx * dx + dy * dy).sqrt().max(0.01);
-    let d_sp = chord_len / sp;
-    let cp_indent: f64 = if d_sp < 2.0 {
-        0.20 // shoulderW = 0.60
-    } else if d_sp < 10.0 {
-        0.25 // shoulderW = 0.50 (most common range)
-    } else if d_sp < 18.0 {
-        0.20 // shoulderW = 0.60
-    } else {
-        config.slur_cp_indent.min(0.15) // very long: fall back to config (0.15)
-    };
+    let cp_indent = default_cp_indent_for_chord(chord_len, sp, config);
 
     // ── Collision avoidance + encompass + apex shift + cap ───────
     // Encapsulated in `compute_shoulder_and_apex` — runs the full S4
@@ -853,14 +845,7 @@ pub(super) fn emit_slur_bezier(
         shoulder_cap = shoulder_cap.max(needed_shoulder);
     }
     let mid_x = (x1.min(x2) + x1.max(x2)) * 0.5;
-    let default_shoulder = {
-        let w = chord_len / sp;
-        let x_param = w * config.slur_rise_rate / config.slur_height_inf;
-        config.slur_height_inf
-            * sp
-            * (2.0 / std::f64::consts::PI)
-            * (std::f64::consts::PI * x_param / 2.0).atan()
-    };
+    let default_shoulder = default_shoulder_for_chord(chord_len, sp, config);
 
     // ── S7: Nested slur clearance ────────────────────────────────
     // Encapsulated in `apply_nested_shoulder_adjust` — bumps the shoulder

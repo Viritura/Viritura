@@ -1,28 +1,30 @@
 use crate::layout::beat_anchors::build_beat_anchors;
 use crate::layout::render_measure;
 use crate::layout::types::MeasureLayout;
-use crate::render::DisplayList;
+use crate::render::MeasureBounds;
 use std::collections::HashSet;
 
-pub(super) fn push_grand_staff_measure_bounds(
-    dl: &mut DisplayList,
+#[allow(clippy::too_many_arguments)]
+pub(super) fn build_measure_bounds(
     ml: &MeasureLayout,
     staff_y: f64,
     sp: f64,
     part_index: usize,
+    part_id: String,
     staff_index: usize,
     system_index: usize,
+    is_expansion: bool,
     clef_change_measures: &HashSet<usize>,
-) {
+) -> MeasureBounds {
     let (total_beats, beat_anchors) = build_beat_anchors(ml);
     let leading_clef_gap = render_measure::measure_leading_clef_gap(ml, sp, clef_change_measures);
     let (x, width, prefix_width) = render_measure::measure_bounds_geometry(ml, leading_clef_gap);
     let (clef_sign, clef_changes) = render_measure::measure_clef_context(ml, sp);
-    dl.measure_bounds.push(crate::render::MeasureBounds {
+    MeasureBounds {
         index: ml.resolved.index,
         measure_id: ml.resolved.global.id.clone(),
         part_index,
-        part_id: dl.parts[0].id.clone(),
+        part_id,
         source_part_indices: Vec::new(),
         staff_index,
         system_index,
@@ -38,6 +40,6 @@ pub(super) fn push_grand_staff_measure_bounds(
         ghost_staff: false,
         is_hidden: false,
         has_music_hidden: false,
-        is_expansion: false,
-    });
+        is_expansion,
+    }
 }

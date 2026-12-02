@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DynamicGroup, NoteEvent, Score, Tuplet } from "@viritura/core";
 
 import { handleFlip } from "../keyboard/normalModeHandlers";
+import { resolveActiveClefForStaff, resolveClefForStaff } from "../keyboard/noteInputShared";
 import type { KeyboardHandlerContext } from "../keyboard/types";
 import { parseElementType } from "../score/elementTypes";
 import type { Selection } from "../store/selectionStore";
@@ -91,6 +92,18 @@ function sourceEvent(score: Score): NoteEvent {
 }
 
 describe("context-sensitive F flip", () => {
+  it("keeps flip staff resolution distinct from note-input staff normalization", () => {
+    const score = makeScore();
+    score.parts[0]!.measures[0]!.clefs = [
+      { staff: 1, clef: { sign: "G", staffPosition: -2 } },
+      { staff: 2, clef: { sign: "F", staffPosition: 2 } },
+    ];
+    expect(resolveClefForStaff(score, 0, 1, 0).sign).toBe("F");
+    expect(resolveActiveClefForStaff(score, 0, 1, 0).sign).toBe("G");
+    expect(resolveClefForStaff(score, 3, 1, 0).sign).toBe("F");
+    expect(resolveActiveClefForStaff(score, 3, 1, 0).sign).toBe("G");
+  });
+
   it("preserves stem flipping for selected events", () => {
     const { ctx, latest } = makeContext(makeScore(), single("p0/m0/s0/source"));
 

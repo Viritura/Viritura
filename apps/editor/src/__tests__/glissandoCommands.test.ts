@@ -387,4 +387,15 @@ describe("glissando commands", () => {
     expect(removed).not.toBeNull();
     expect(sourceEvent(removed!).glissandos).toBeUndefined();
   });
+
+  it("prefers an exact event ID over an earlier sanitized match", () => {
+    const score = buildScore();
+    sourceEvent(score).id = "source/1";
+    const target = score.parts[0]!.measures[0]!.sequences[1]!.content[0] as NoteEvent;
+    target.id = "source_1";
+    addGlissando(score, { sourceEventId: "source_1", targetEventId: "source/1" });
+
+    expect(target.glissandos?.[0]?.target).toBe("source/1");
+    expect(sourceEvent(score).glissandos).toBeUndefined();
+  });
 });

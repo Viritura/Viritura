@@ -1,6 +1,6 @@
-import { Check, X } from "lucide-react";
-import { Dialog, DialogCancelButton, DialogPrimaryButton, DialogTitle } from "@viritura/ui";
+import { Dialog } from "@viritura/ui";
 import type { McpProposal } from "./sessionStore";
+import { McpReviewHeader } from "./McpReviewHeader";
 import styles from "./McpPatchReviewDialog.module.css";
 import layout from "./mcpReviewDialogLayout.module.css";
 
@@ -15,20 +15,12 @@ export function McpPatchReviewDialog({ proposal, onAccept, onReject }: McpPatchR
   return (
     <Dialog open onClose={onReject} size="wide" dismissOnOutsideClick={false}>
       <div className={layout.root} data-testid="mcp-patch-review">
-        <header className={layout.header}>
-          <div>
-            <DialogTitle>Review MCP score changes</DialogTitle>
-            <p>{proposal.summary}</p>
-          </div>
-          <div className={layout.actions}>
-            <DialogCancelButton onClick={onReject} testId="mcp-proposal-reject">
-              <X size={14} /> Reject
-            </DialogCancelButton>
-            <DialogPrimaryButton onClick={onAccept} testId="mcp-proposal-accept">
-              <Check size={14} /> Accept
-            </DialogPrimaryButton>
-          </div>
-        </header>
+        <McpReviewHeader
+          title="Review MCP score changes"
+          summary={proposal.summary}
+          onAccept={onAccept}
+          onReject={onReject}
+        />
         <p className={layout.explanation}>
           This score is too large for a responsive whole-document diff. Review the exact typed patches below. Nothing
           changes until Accept is selected.

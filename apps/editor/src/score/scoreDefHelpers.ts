@@ -11,6 +11,16 @@ export function measureOrder(score: Score): string[] {
   return score.global.measures.map((m, i) => m.id ?? `m${i + 1}`);
 }
 
+export function withSystemLayout(sd: ScoreDefinition, measureId: string, layoutId: string): ScoreDefinition {
+  return {
+    ...sd,
+    pages: sd.pages?.map((page) => ({
+      ...page,
+      systems: page.systems.map((system) => (system.measure === measureId ? { ...system, layout: layoutId } : system)),
+    })),
+  };
+}
+
 /**
  * Functional update of `score.scores[scoreIndex]` that returns a new Score.
  * No-op when `scoreIndex` is out of range.

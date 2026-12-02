@@ -54,5 +54,23 @@ describe("resolveSelectedHiddenClefOverlay", () => {
     );
 
     expect(overlay).toEqual({ x: 160, y: 112, codepoint: 0xe062, size: 48 });
+
+    const clef = score.parts[0]!.measures[0]!.clefs![1]!.clef;
+    clef.octave = -1;
+    expect(
+      resolveSelectedHiddenClefOverlay(
+        score,
+        { kind: "single", elementId: "p0/m0/clef1", elementType: "clef" },
+        measureBounds,
+      )?.codepoint,
+    ).toBe(0xe064);
+    clef.glyph = "gClef15ma";
+    expect(
+      resolveSelectedHiddenClefOverlay(
+        score,
+        { kind: "single", elementId: "p0/m0/clef1", elementType: "clef" },
+        measureBounds,
+      )?.codepoint,
+    ).toBe(0xe054);
   });
 });

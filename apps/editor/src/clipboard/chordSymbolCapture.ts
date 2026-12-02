@@ -10,7 +10,7 @@ import {
   sequenceBoundaryFraction,
   subtractWholeFractions,
 } from "./clipboardTrackPlacement";
-import { annotationInTrackRanges, sourceStavesForPart, type CaptureOrigin } from "./annotations";
+import { annotationInTrackRanges, earlierCaptureOrigin, sourceStavesForPart, type CaptureOrigin } from "./annotations";
 import { getEventAtLocation } from "../score/ElementPath";
 import { resolveCondensedSelectionEvents } from "../score/condensedWriteback";
 
@@ -227,9 +227,7 @@ export function selectedChordSymbolOrigin(
 ): CaptureOrigin {
   return selectedChordSymbols(score, locations).reduce((origin, { measureIndex, chordSymbol }) => {
     const beat = (chordSymbol.position.fraction[0] / chordSymbol.position.fraction[1]) * 4;
-    return measureIndex < origin.measureIndex || (measureIndex === origin.measureIndex && beat < origin.beat)
-      ? { measureIndex, beat }
-      : origin;
+    return earlierCaptureOrigin(origin, measureIndex, beat);
   }, firstOrigin);
 }
 

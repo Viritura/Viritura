@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { LayoutContent, Score } from "@viritura/core";
+import { collectPartIds } from "../../app/layoutHelpers";
 import {
   addPartToScoreLayout,
   collectConductorScores,
@@ -59,6 +60,12 @@ describe("collectPartIdsInLayout", () => {
   it("collects part ids across nested groups", () => {
     const content = [group("Brass", [staff("tp"), staff("hn")]), staff("brass.tuba")];
     expect(collectPartIdsInLayout(content)).toEqual(new Set(["tp", "hn", "brass.tuba"]));
+  });
+
+  it("adds nonempty nested part ids to an existing set in visual order", () => {
+    const ids = new Set(["existing"]);
+    collectPartIds([staff(""), group("Brass", [staff("tp"), staff("tp"), staff("hn")])], ids);
+    expect([...ids]).toEqual(["existing", "tp", "hn"]);
   });
 });
 

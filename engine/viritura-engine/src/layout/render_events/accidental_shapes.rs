@@ -59,7 +59,7 @@ pub(super) fn tag_accidental(
         display_list.tag_command(command_index, id.clone());
         if let Some(bbox) = display_list.commands[command_index].bbox() {
             bounds = Some(match bounds {
-                Some(acc) => union(&acc, &bbox),
+                Some(acc) => acc.union(&bbox),
                 None => bbox,
             });
         }
@@ -70,15 +70,4 @@ pub(super) fn tag_accidental(
             bbox,
         });
     }
-}
-
-fn union(a: &BoundingBox, b: &BoundingBox) -> BoundingBox {
-    let x = a.x.min(b.x);
-    let y = a.y.min(b.y);
-    BoundingBox::new(
-        x,
-        y,
-        (a.x + a.width).max(b.x + b.width) - x,
-        (a.y + a.height).max(b.y + b.height) - y,
-    )
 }

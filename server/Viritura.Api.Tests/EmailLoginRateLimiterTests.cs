@@ -64,4 +64,24 @@ public sealed class EmailLoginRateLimiterTests
         Assert.True(limiter.TryAcquire(blank));
         Assert.False(limiter.TryAcquire(blank));
     }
+
+    [Fact]
+    public void EmailThrottles_KeepSeparateNormalizedBucketsAndRejectBlankRecipients()
+    {
+        using var login = new EmailLoginRateLimiter(permitsPerMinute: 1);
+        using var reset = new PasswordResetEmailThrottle(permitsPerHour: 1);
+        using var verification = new VerificationEmailThrottle(permitsPerHour: 1);
+        using var recovery = new TwoFactorRecoveryEmailThrottle(permitsPerHour: 1);
+
+        Assert.True(login.TryAcquire("User@Example.com"));
+        Assert.False(login.TryAcquire(" user@example.com "));
+
+        foreach (var acquire in new Func<string, bool>[] { reset.TryAcquire, verification.TryAcquire, recovery.TryAcquire })
+        {
+            Assert.False(acquire("  "));
+            Assert.True(acquire("User@Example.com"));
+            Assert.False(acquire(" user@example.com "));
+            Assert.True(acquire("other@example.com"));
+        }
+    }
 }

@@ -255,6 +255,41 @@ with its `@emnapi/core`: mixed 1.x and 2.x versions make `astro check` fail.
 Remove the extension once upstream supplies a compatible runtime, and verify
 with `pnpm --filter @viritura/website build`.
 
+### Clone discovery and source review
+
+[Issue #656](https://github.com/Viritura/Viritura/issues/656) records the
+jscpd configuration experiment and semantic follow-up to
+[PR #657](https://github.com/Viritura/Viritura/pull/657). The
+[semantic decision ledger](semantic-clone-audit.csv) preserves the source-review
+outcome for all 1,148 reported semantic pairs: 248 initial unit findings, 328
+whole-engine findings, and 572 whole-editor findings.
+
+Ledger paths and line numbers refer to frozen snapshot
+`460a406d96a30556e9763ee578edea8c87c53657`, not the current source tree.
+`source_id` is the original ledger ID for initial findings and the zero-based
+semantic-pair index for the engine/editor reports. `finding_id` is SHA-256 of
+compact JSON containing the snapshot and lexicographically sorted
+`[path, start, end]` tuples. Each row retains the source-specific decision and
+rationale. `fixed` counts findings addressed on the original review branch,
+not independent extractions. Subsequent changes on main superseded or altered
+some of those extractions, so this historical classification does not imply
+that each original fix was ported unchanged.
+`already-shared` records existing reuse; false positives and intentional
+separations do not warrant an abstraction. `obsolete` records removed
+implementations. The 16 `snapshot-only` findings have no justified current-tree
+change because at least one frozen implementation is absent; reassess them only
+on a checkout containing both implementations.
+
+This is a completed reported-match audit, not an exhaustive duplication census.
+Repository-wide cross-unit and cross-language coverage was explicitly excluded
+from completion; only bounded boundary probes were reviewed. Calibration
+recovered just one of nine known anchors, and whole-unit engine/editor semantic
+scans took about 89/150 minutes. Use local semantic mode only for focused,
+opt-in investigations, not scheduled or PR-wide checks. Keep configuration,
+raw reports, model artifacts and logs under ignored
+`test-results/jscpd-experiment/`; the committed CSV contains reviewed decisions,
+not raw scanner output. See the issue for measured results and validation.
+
 ### Rust dependency-audit exceptions
 
 `pnpm audit:rust` runs `cargo audit` against each Rust lockfile

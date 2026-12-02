@@ -303,6 +303,7 @@ pub(super) mod participation;
 mod participation_roles;
 mod render;
 mod scorer;
+mod shape_defaults;
 mod slant_reduction;
 mod stitched_curve_cache;
 mod stitched_span;

@@ -13,5 +13,5 @@ pub(crate) use arpeggios::*;
 pub(crate) use articulations::*;
 pub(crate) use fermatas_trills_ornaments::*;
 pub(crate) use fingerings::*;
-pub(crate) use stacking::{articulation_boundary_clearance, articulation_stack_start};
+pub(crate) use stacking::*;
 pub(crate) use tremolo_breath::*;

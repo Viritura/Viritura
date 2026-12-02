@@ -25,6 +25,8 @@ mod hairpins;
 mod instrument_changes;
 mod lyric_extenders;
 mod measure;
+mod measure_bounds;
+mod natural_widths;
 mod note_preview;
 mod orchestration;
 mod page;
@@ -76,6 +78,7 @@ pub use slur_preview::{
 use crate::model::*;
 use crate::render::*;
 use beams::*;
+#[cfg(test)]
 use beat_anchors::build_beat_anchors;
 use cache::measure_content_hash;
 use glissando::*;
@@ -904,36 +907,17 @@ fn render_system_contents(
         dl.extend_element_bboxes_with_shapes(bboxes);
 
         // Export measure layout bounds for cursor/ruler positioning
-        dl.measure_bounds.push({
-            let (total_beats, beat_anchors) = build_beat_anchors(ml);
-            let leading_clef_gap =
-                render_measure::measure_leading_clef_gap(ml, sp, clef_change_measures);
-            let (bounds_x, bounds_width, bounds_prefix) =
-                render_measure::measure_bounds_geometry(ml, leading_clef_gap);
-            let (clef_sign, clef_changes) = render_measure::measure_clef_context(ml, sp);
-            crate::render::MeasureBounds {
-                index: ml.resolved.index,
-                measure_id: ml.resolved.global.id.clone(),
-                part_index: part_idx,
-                part_id: score.stable_part_id(part_idx),
-                source_part_indices: Vec::new(),
-                staff_index: staff_idx.unwrap_or(part_idx),
-                system_index,
-                x: bounds_x,
-                width: bounds_width,
-                y: staff_y,
-                height: 4.0 * sp,
-                prefix_width: bounds_prefix,
-                total_beats,
-                beat_anchors,
-                clef_sign: Some(clef_sign),
-                clef_changes,
-                ghost_staff: false,
-                is_hidden: false,
-                has_music_hidden: false,
-                is_expansion,
-            }
-        });
+        dl.measure_bounds.push(measure_bounds::build_measure_bounds(
+            ml,
+            staff_y,
+            sp,
+            part_idx,
+            score.stable_part_id(part_idx),
+            staff_idx.unwrap_or(part_idx),
+            system_index,
+            is_expansion,
+            clef_change_measures,
+        ));
     }
 
     render_cross_barline_beams(dl, measure_layouts, staff_y, sp, config);

@@ -3,6 +3,10 @@
 use super::super::config::LayoutConfig;
 use super::super::element_id;
 use super::super::render_annotations::highest_point_in_range;
+use super::super::render_articulations::{
+    articulation_boundary_clearance, articulation_stack_position, articulation_stack_start,
+    glyph_vertical_offsets_half_spaces,
+};
 use super::super::render_barlines::render_barline;
 use super::super::render_measure::MIDDLE_LINE_POS;
 use super::super::resolve::*;
@@ -131,13 +135,9 @@ pub(super) fn stack_articulations(
             || is_staccatissimo_codepoint(cp)
     });
     let use_slur_side = slur_role.is_some_and(|r| !r.mixed_stems);
-    let boundary_extra = super::super::render_articulations::articulation_boundary_clearance(
-        top_pos,
-        slur_role,
-        has_outside_glyph,
-        use_slur_side,
-    );
-    let mut cur_pos = super::super::render_articulations::articulation_stack_start(
+    let boundary_extra =
+        articulation_boundary_clearance(top_pos, slur_role, has_outside_glyph, use_slur_side);
+    let mut cur_pos = articulation_stack_start(
         top_pos,
         bottom_pos,
         stem_tip_pos,
@@ -155,25 +155,14 @@ pub(super) fn stack_articulations(
     for &(cp, name) in artic_cps.iter() {
         let (glyph_top_off, glyph_bottom_off) = glyph_vertical_offsets_half_spaces(cp);
 
-        if place_below {
-            let desired_top = match prev_far_edge {
-                Some(prev_bottom) => prev_bottom + min_gap,
-                None => anchor_edge,
-            };
-            cur_pos = desired_top - glyph_top_off;
-            if cur_pos <= 8.0 {
-                cur_pos = snap_glyph_to_space(cur_pos, glyph_top_off, glyph_bottom_off, true);
-            }
-        } else {
-            let desired_bottom = match prev_far_edge {
-                Some(prev_top) => prev_top - min_gap,
-                None => anchor_edge,
-            };
-            cur_pos = desired_bottom - glyph_bottom_off;
-            if cur_pos >= 0.0 {
-                cur_pos = snap_glyph_to_space(cur_pos, glyph_top_off, glyph_bottom_off, false);
-            }
-        }
+        cur_pos = articulation_stack_position(
+            anchor_edge,
+            prev_far_edge,
+            min_gap,
+            glyph_top_off,
+            glyph_bottom_off,
+            place_below,
+        );
         if is_accent_articulation(name) || is_staccatissimo_codepoint(cp) {
             cur_pos = keep_glyph_outside_staff(
                 cur_pos,

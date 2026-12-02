@@ -106,9 +106,9 @@ function resolveStructured(chord: ChordSymbol): ChordSymbolResolution {
   if (!parsed) return unsupported();
   const description = { ...chord, quality: parsed.quality, extension: parsed.extension };
   const described = resolveBase(description);
-  if (!equivalent(base, described)) return unsupported();
+  if (!equivalentChordResolutions(base, described)) return unsupported();
   const result = resolveBase(chord, parsed.modifiers);
-  return equivalent(result, resolveBase(description, parsed.modifiers)) ? result : unsupported();
+  return equivalentChordResolutions(result, resolveBase(description, parsed.modifiers)) ? result : unsupported();
 }
 
 function resolveText(text: string, chord: ChordSymbol): ChordSymbolResolution {
@@ -116,7 +116,7 @@ function resolveText(text: string, chord: ChordSymbol): ChordSymbolResolution {
   return resolveStructured(parseChordSymbolText(text, chord.position));
 }
 
-function equivalent(a: ChordSymbolResolution, b: ChordSymbolResolution): boolean {
+export function equivalentChordResolutions(a: ChordSymbolResolution, b: ChordSymbolResolution): boolean {
   if (a.status === "silent" && b.status === "silent") return true;
   return (
     a.status === "supported" &&
@@ -138,7 +138,8 @@ export function resolveChordSymbol(chord: ChordSymbol): ChordSymbolResolution {
   let result: ChordSymbolResolution;
   if (chord.root) {
     result = resolveStructured(chord);
-    if (chord.rawText !== undefined && !equivalent(result, resolveText(chord.rawText, chord))) return unsupported();
+    if (chord.rawText !== undefined && !equivalentChordResolutions(result, resolveText(chord.rawText, chord)))
+      return unsupported();
   } else {
     if (
       chord.rawText === undefined ||
@@ -152,7 +153,7 @@ export function resolveChordSymbol(chord: ChordSymbol): ChordSymbolResolution {
 
     result = resolveText(chord.rawText, chord);
   }
-  if (chord.textOverride !== undefined && !equivalent(result, resolveText(chord.textOverride, chord)))
+  if (chord.textOverride !== undefined && !equivalentChordResolutions(result, resolveText(chord.textOverride, chord)))
     return unsupported();
   return result;
 }

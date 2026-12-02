@@ -2,14 +2,9 @@ use super::super::trill_lines::render_trill_lines_for_system;
 use super::super::*;
 use crate::layout::volta::render_source_ottavas;
 
-mod measure_bounds;
-mod measure_widths;
 mod page_geometry;
+use crate::layout::cross_system::collect_staff_spanner_endpoints;
 use crate::layout::staff_brace::brace_geometry;
-mod spanner_endpoints;
-use measure_bounds::push_grand_staff_measure_bounds;
-pub(in crate::layout) use measure_widths::compute_grand_staff_natural_widths;
-use spanner_endpoints::collect_staff_spanner_endpoints;
 
 /// Grand-staff helper — layout every measure on every staff for one system
 /// (shared spacing already merged), honouring the layout cache.
@@ -77,7 +72,6 @@ pub(in crate::layout) fn layout_grand_staff_system_measures(
                 max_prefix_widths[smi],
                 &[],
             );
-
             let mut ml = cache::place_full_measure_layout(
                 cache.as_deref_mut(),
                 (cache_key, compound_hash),
@@ -249,16 +243,18 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
             );
             dl.extend_element_bboxes_with_shapes(bboxes);
 
-            push_grand_staff_measure_bounds(
-                dl,
-                ml,
-                staff_y,
-                sp,
-                part_index,
-                si,
-                sys_idx,
-                &clef_change_measures,
-            );
+            dl.measure_bounds
+                .push(crate::layout::measure_bounds::build_measure_bounds(
+                    ml,
+                    staff_y,
+                    sp,
+                    part_index,
+                    dl.parts[0].id.clone(),
+                    si,
+                    sys_idx,
+                    false,
+                    &clef_change_measures,
+                ));
         }
 
         render_cross_barline_beams(dl, layouts, staff_y, sp, config);
@@ -482,14 +478,16 @@ pub(in crate::layout) fn layout_grand_staff_score_cached(
         c.reset_stats();
     }
 
-    let (natural_widths_per_staff, gs_content_hash_grid) = compute_grand_staff_natural_widths(
-        &all_resolved,
-        &all_resolved_ottavas,
-        sp,
-        config,
-        common_shortest_beats,
-        cache.as_deref_mut(),
-    );
+    let (natural_widths_per_staff, gs_content_hash_grid) =
+        crate::layout::natural_widths::compute_natural_widths_grid(
+            &all_resolved,
+            &all_resolved_ottavas,
+            sp,
+            config,
+            common_shortest_beats,
+            100,
+            cache.as_deref_mut(),
+        );
 
     let max_widths = aligned_staff_max_widths(
         &natural_widths_per_staff,

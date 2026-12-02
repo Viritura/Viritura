@@ -59,6 +59,16 @@ interface SelectionArgs {
   commitPatches?: (patches: readonly ScorePatch[]) => void;
 }
 
+function selectedDirectionText(score: Score, target: NotationSelectionTarget): TextExpression | SystemText | undefined {
+  if (target.elementType === "system-text" && target.systemTextId !== undefined) {
+    return score.global.measures[target.measureIndex]?.systemText?.find((text) => text.id === target.systemTextId);
+  }
+  const match = target.elementType.match(/^expr(\d+)$/);
+  return match
+    ? score.parts[target.partIndex]?.measures[target.measureIndex]?.expressions?.[Number(match[1])]
+    : undefined;
+}
+
 export interface MeasureRepeatHandlers {
   isMeasureRepeatSelected: boolean;
   selectedMeasureRepeat: MeasureRepeat | null;
@@ -357,14 +367,8 @@ export function useDirectionTextHandlers({ score, target, updateScore }: Selecti
 
   const selectedExpression = useMemo<TextExpression | SystemText | null>(() => {
     if (!isExpressionSelected || !score || !target) return null;
-    if (isSystemTextSelected) {
-      return (
-        score.global.measures[target.measureIndex]?.systemText?.find((text) => text.id === target.systemTextId) ?? null
-      );
-    }
-    const idx = parseInt(expressionMatch![1]!, 10);
-    return score.parts[target.partIndex]?.measures[target.measureIndex]?.expressions?.[idx] ?? null;
-  }, [isExpressionSelected, isSystemTextSelected, score, target, expressionMatch]);
+    return selectedDirectionText(score, target) ?? null;
+  }, [isExpressionSelected, score, target]);
 
   const selectedRehearsal = useMemo<RehearsalMark | null>(() => {
     if (!isRehearsalSelected || !score || !target) return null;
@@ -400,11 +404,7 @@ export function useDirectionTextHandlers({ score, target, updateScore }: Selecti
       if (!score || !target || (!expressionMatch && !isSystemTextSelected)) return;
       markPerformance("viritura:input-event");
       const nextScore = produce(score, (draft) => {
-        const expression = isSystemTextSelected
-          ? draft.global.measures[target.measureIndex]?.systemText?.find((text) => text.id === target.systemTextId)
-          : draft.parts[target.partIndex]?.measures[target.measureIndex]?.expressions?.[
-              parseInt(expressionMatch![1]!, 10)
-            ];
+        const expression = selectedDirectionText(draft, target);
         if (!expression) return;
         expression.text = text;
       });
@@ -417,11 +417,7 @@ export function useDirectionTextHandlers({ score, target, updateScore }: Selecti
     (frame: StaffTextFramePresentation | undefined) => {
       if (!score || !target || (!expressionMatch && !isSystemTextSelected)) return;
       const nextScore = produce(score, (draft) => {
-        const expression = isSystemTextSelected
-          ? draft.global.measures[target.measureIndex]?.systemText?.find((text) => text.id === target.systemTextId)
-          : draft.parts[target.partIndex]?.measures[target.measureIndex]?.expressions?.[
-              parseInt(expressionMatch![1]!, 10)
-            ];
+        const expression = selectedDirectionText(draft, target);
         if (!expression) return;
         if (frame) expression.frame = frame;
         else delete expression.frame;

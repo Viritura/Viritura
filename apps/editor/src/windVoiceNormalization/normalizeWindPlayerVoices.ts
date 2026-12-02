@@ -1,5 +1,4 @@
 import {
-  DURATION_BEATS,
   pitchToMidi,
   walkSequenceEvents,
   type Duration,
@@ -9,7 +8,7 @@ import {
   type Sequence,
   type SequenceContent,
 } from "@viritura/core";
-import { createRest, generateEventId } from "../commands/noteCommands";
+import { createRest, durationToBeats, generateEventId } from "../commands/noteCommands";
 import type { TimedNoteEvent, WindVoiceConflict, WindVoiceNormalizationResult } from "./types";
 
 export const TRITSCH_WIND_BRASS_PART_IDS = [
@@ -217,16 +216,16 @@ function collectTimedEvents(content: readonly SequenceContent[], start = 0, scal
   let onset = start;
   for (const item of content) {
     if (item.type === "event") {
-      const duration = durationBeats(item.duration) * scale;
+      const duration = durationToBeats(item.duration) * scale;
       events.push({ onset, duration, event: item });
       onset += duration;
     } else if (item.type === "tuplet") {
-      const innerBeats = durationBeats(item.inner.duration) * item.inner.multiple;
-      const outerBeats = durationBeats(item.outer.duration) * item.outer.multiple;
+      const innerBeats = durationToBeats(item.inner.duration) * item.inner.multiple;
+      const outerBeats = durationToBeats(item.outer.duration) * item.outer.multiple;
       events.push(...collectTimedEvents(item.content, onset, (scale * outerBeats) / innerBeats));
       onset += outerBeats * scale;
     } else if (item.type === "tremolo") {
-      const duration = durationBeats(item.outer.duration) * item.outer.multiple * scale;
+      const duration = durationToBeats(item.outer.duration) * item.outer.multiple * scale;
       events.push(...item.content.map((event) => ({ onset, duration, event })));
       onset += duration;
     } else if (item.type === "grace") {
@@ -236,16 +235,6 @@ function collectTimedEvents(content: readonly SequenceContent[], start = 0, scal
     }
   }
   return events;
-}
-
-function durationBeats(duration: Duration): number {
-  let beats = DURATION_BEATS[duration.base];
-  let addition = beats / 2;
-  for (let dot = 0; dot < (duration.dots ?? 0); dot += 1) {
-    beats += addition;
-    addition /= 2;
-  }
-  return beats;
 }
 
 function noteMidi(note: Note): number {
