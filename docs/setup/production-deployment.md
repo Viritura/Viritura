@@ -181,6 +181,13 @@ sudo systemctl reload nginx
 Do not use an application deployment workflow to distribute or activate host
 configuration changes.
 
+Updating the pinned ASP.NET Core runtime image in
+`deploy/api/Dockerfile.runtime` is a host configuration change. Merging it
+does not update production. Follow
+[Runtime base image updates](../../deploy/api/README.md#runtime-base-image-updates)
+to preserve a rollback image, install the reviewed Dockerfile, rebuild the API
+image, and recreate and health-check the container.
+
 ## Production runtime configuration
 
 Runtime configuration lives in `/etc/viritura/api.env`, owned by root with mode
