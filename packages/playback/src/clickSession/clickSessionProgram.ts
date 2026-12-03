@@ -171,14 +171,16 @@ function pushFermataClicks(events: ClickProgramEvent[], context: FermataClickCon
     const setting = clickSettingAt(resolution, tempoBeat);
     if (setting.subdivision === 0) continue;
     const localBeat = hold.beat - measureStartBeats[index]! + (playedSpans?.[index]?.startBeat ?? 0);
-    const pulses = holdPulses(
+    const change = resolution.changes.findLast((change) => change.atBeat <= tempoBeat);
+    const { pulses, delayQuarters } = holdPulses(
       setting,
       setting.grouping ? measureTimeSignatures[tempoIndex]! : meter,
       setting.grouping ? tempoBeat : localBeat,
+      change ? change.atBeat + localBeat - tempoBeat : 0,
     );
     const gapStart = model.timeAtBeat(hold.beat, "release") + offset;
     const gapEnd = gapStart + seconds;
-    let time = gapStart;
+    let time = gapStart + delayQuarters * model.spbAtBeat(hold.beat);
     for (let step = 0; time < gapEnd - 1e-9; step++) {
       const pulse = pulses[step % pulses.length]!;
       events.push({
@@ -194,7 +196,8 @@ function holdPulses(
   setting: ClickSetting,
   meter: TimeSignature,
   atBeat: number,
-): { quarters: number; level: ClickProgramEvent["level"] }[] {
+  fromBeat: number,
+): { delayQuarters: number; pulses: { quarters: number; level: ClickProgramEvent["level"] }[] } {
   const meterBoundaries = resolveMeter(meter).beatBoundaries;
   const boundaries = setting.grouping
     ? resolveClickGrouping(meter, setting.subdivision, setting.grouping)
@@ -208,18 +211,26 @@ function holdPulses(
   );
   if (!setting.grouping) {
     const quarters = (boundaries[index + 1]! - boundaries[index]!) / setting.subdivision;
-    return Array.from({ length: setting.subdivision }, (_, step) => ({
-      quarters,
-      level: step === 0 ? "beat" : "subdivision",
-    }));
-  }
-  return setting.grouping.map((_, step) => {
-    const pulse = (index + step) % setting.grouping!.length;
+    const origin = Math.abs(atBeat - boundaries[index + 1]!) < 1e-9 ? atBeat : Math.max(boundaries[index]!, fromBeat);
+    const firstStep = Math.ceil((atBeat - origin) / quarters - 1e-9);
     return {
-      quarters: boundaries[pulse + 1]! - boundaries[pulse]!,
-      level: meterBoundaries.some((beat) => Math.abs(beat - boundaries[pulse]!) < 1e-9) ? "beat" : "subdivision",
+      delayQuarters: Math.max(0, origin + firstStep * quarters - atBeat),
+      pulses: Array.from({ length: setting.subdivision }, (_, step) => ({
+        quarters,
+        level: (firstStep + step) % setting.subdivision === 0 ? "beat" : "subdivision",
+      })),
     };
-  });
+  }
+  return {
+    delayQuarters: 0,
+    pulses: setting.grouping.map((_, step) => {
+      const pulse = (index + step) % setting.grouping!.length;
+      return {
+        quarters: boundaries[pulse + 1]! - boundaries[pulse]!,
+        level: meterBoundaries.some((beat) => Math.abs(beat - boundaries[pulse]!) < 1e-9) ? "beat" : "subdivision",
+      };
+    }),
+  };
 }
 
 function resolveStartIndex(measureOrder: readonly number[], options: ClickSessionOptions): number {
