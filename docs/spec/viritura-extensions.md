@@ -1839,9 +1839,11 @@ pause behavior.
 
 `clickBehavior` defaults to `silent`. `keepClicking` continues the current
 metronome pulse/subdivision at the insertion tempo while musical position is
-held, then resumes the score grid. Session tempo scaling applies to both
-music and hold clicks. Explicit hold lengths and tap-to-resume are not
-implemented.
+held, then resumes the score grid. Ungrouped clicks keep the active pulse's
+phase and beat/subdivision accents when the insertion falls between pulses,
+rather than restarting the pulse at the insertion. Session tempo scaling
+applies to both music and hold clicks. Explicit hold lengths and tap-to-resume
+are not implemented.
 
 Equal measure/position entries are one fermata, including equivalent fractions.
 The lexicographically lowest id wins with its settings, independently of CRDT
