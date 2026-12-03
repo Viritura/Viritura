@@ -10,15 +10,17 @@ function humanizeToken(token: string): string {
     .join(" ");
 }
 
-// A parenthesized transposition key embedded in a part name, e.g. "(B Flat)",
-// "(F)", "(E♭)", "(Bb)". Content is a single pitch letter optionally followed
-// by an accidental word/symbol. Anything else in parentheses (e.g. "(divisi)")
-// is left untouched.
-const EMBEDDED_KEY_PAREN = /\s*\(\s*[A-G](?:\s*(?:flat|sharp|natural|♭|♯|b|#))?\s*\)/gi;
+// A transposition key embedded in a part name, either parenthesized as Dorico
+// writes it ("(B Flat)", "(F)", "(E♭)") or after "in" as MuseScore writes it
+// ("in Bb", "in F"). The key is a single pitch letter optionally followed by an
+// accidental word/symbol. Anything else in parentheses (e.g. "(divisi)") is
+// left untouched.
+const KEY = String.raw`[A-G](?:\s*(?:flat|sharp|natural|♭|♯|b|#))?`;
+const EMBEDDED_KEY = new RegExp(String.raw`\s*\(\s*${KEY}\s*\)|\s+in\s+${KEY}(?=\s|$)`, "gi");
 
 /**
  * Strip transposition and player-number tokens that exporters frequently bake
- * into the part name, e.g. "Clarinet (B Flat) 2" → "Clarinet", "Horn (F) 4" →
+ * into the part name, e.g. "Clarinet (B Flat) 2" → "Clarinet", "Horn in F 4" →
  * "Horn", "Flute 1" → "Flute". The MNX engine derives the "in B♭" suffix from
  * the structured `transposition` field and auto-numbers like-named parts —
  * stacking the player numbers in the condensed score — so these embedded
@@ -29,7 +31,7 @@ const EMBEDDED_KEY_PAREN = /\s*\(\s*[A-G](?:\s*(?:flat|sharp|natural|♭|♯|b|#
  * stand numbers, and are preserved.
  */
 function normalizeInstrumentName(name: string): string {
-  const withoutKey = name.replace(EMBEDDED_KEY_PAREN, "");
+  const withoutKey = name.replace(EMBEDDED_KEY, "");
   // Drop a trailing Arabic player number ("Flute 2" → "Flute"); keep Roman
   // numerals so "Violin II" stays a distinct section.
   const withoutNumber = withoutKey.replace(/\s+\d+\s*$/, "");
