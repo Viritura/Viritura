@@ -42,6 +42,61 @@ sudo bash deploy/api/install-host-config.sh /path/to/reviewed/repository
 This operator-only command installs the reviewed runtime files, API wrapper,
 and API-specific sudoers fragment. It is not called by any deployment workflow.
 
+## Runtime base image updates
+
+`Dockerfile.runtime` pins the official `mcr.microsoft.com/dotnet/aspnet` image
+by manifest-list digest. Merging a new pin does not change production: the
+host builds from its installed root-owned copy at
+`/opt/viritura-api/config/Dockerfile` until an operator replaces it. Until
+then, every **Deploy API** run keeps building on the previous runtime.
+
+Before changing the pin, confirm the digest's runtime version, for example
+`docker buildx imagetools inspect mcr.microsoft.com/dotnet/aspnet@sha256:<digest>`
+and its `ASPNET_VERSION` environment value for `linux/amd64`.
+
+After the change is merged, apply it from an authenticated host-administration
+session on the production API host, using a reviewed checkout of `main`:
+
+```bash
+# 1. Preserve the running image and the installed Dockerfile for rollback.
+sudo docker tag viritura-api:latest viritura-api:rollback-<previous-version>
+sudo cp -p /opt/viritura-api/config/Dockerfile \
+  /opt/viritura-api/config/Dockerfile.rollback
+
+# 2. Install the reviewed host configuration.
+sudo bash deploy/api/install-host-config.sh /path/to/reviewed/repository
+
+# 3. Rebuild the currently deployed binaries on the new runtime and recreate
+#    the container. --wait blocks until the Compose health check passes.
+sudo install -o root -g root -m 0755 /opt/viritura-api/config/docker-entrypoint.sh \
+  /opt/viritura-api/source/docker-entrypoint.sh
+sudo docker build --file /opt/viritura-api/config/Dockerfile \
+  --tag viritura-api:latest /opt/viritura-api/source
+sudo docker compose --project-name viritura-api \
+  --file /opt/viritura-api/config/compose.yaml up --detach --wait
+
+# 4. Verify the runtime version and health.
+sudo docker exec viritura-api dotnet --list-runtimes
+sudo /usr/local/sbin/viritura-api-manage status
+curl --fail --silent https://api.viritura.com/health
+```
+
+To roll back, restore the preserved image and Dockerfile, then recreate the
+container and repeat the checks:
+
+```bash
+sudo docker tag viritura-api:rollback-<previous-version> viritura-api:latest
+sudo install -o root -g root -m 0644 \
+  /opt/viritura-api/config/Dockerfile.rollback /opt/viritura-api/config/Dockerfile
+sudo docker compose --project-name viritura-api \
+  --file /opt/viritura-api/config/compose.yaml up --detach --wait
+```
+
+Restoring the Dockerfile keeps the next **Deploy API** run on the rollback
+runtime. Keep the rollback image until the new runtime has served production
+traffic without regressions, then remove it with `docker image rm`. A runtime
+patch update does not touch SQLite data or Data Protection keys.
+
 Backups run from root's daily cron at 11:10 UTC. Retention matches Moomie:
 seven daily backups, one weekly backup through day 35, and one monthly backup
 through one year. The allowlisted wrapper also provides `status`, `logs`, and
