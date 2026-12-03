@@ -1373,6 +1373,11 @@
           "type": "string",
           "enum": ["auto", "show", "hide"],
           "description": "Source-part display policy for the score-wide harmony track. Unset or auto uses automatic placement; show or hide explicitly controls this part. This is not a layout-staff or per-chord switch."
+        },
+        "transpositionInName": {
+          "type": "string",
+          "enum": ["auto", "show", "hide"],
+          "description": "Whether the part's automatic instrument name states its key (e.g. 'Trumpet in C'). Unset or auto follows instrument convention from the active `instrumentId`: instruments built in several keys (clarinet, trumpet, horn, cornet) always state it, single-key transposing instruments (saxophones, English horn, alto flute) omit it, and unknown instruments state it only when transposing. show always states the key, including 'in C'; hide never does."
         }
       },
       "additionalProperties": false

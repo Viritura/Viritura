@@ -15,7 +15,7 @@ Viritura extends the [MNX specification](https://mnx.formats.music/docs/) using 
 | -------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | [score (root)](#score-root-extensions)             | `_x.viritura`                                   | metadata, textStyles, barNumbers, chordSymbolStyle, timeSignatures, instrumentChangeStyle, soundProfile, mixer, videoSync, lyricWorkflow |
 | score definition                                   | `scores[]._x.viritura`                          | pageSetup, barNumbers, instrumentNameDisplay, layoutBreaks, textFrames                                                                   |
-| [source part](#source-part-extensions)             | `parts[]._x.viritura`                           | instrumentId, midiProgram, solo, family, spatial, chordSymbolVisibility, instruments, initialInstrument                                  |
+| [source part](#source-part-extensions)             | `parts[]._x.viritura`                           | instrumentId, midiProgram, solo, family, spatial, chordSymbolVisibility, transpositionInName, instruments, initialInstrument             |
 | [measure-global](#global-measure-extensions)       | `global.measures[]._x.viritura`                 | rehearsalMark, markerText, chordSymbols                                                                                                  |
 | [time signature](#time-signature-extensions)       | `global.measures[].time._x.viritura`            | beatStructure, groupingDisplay, display                                                                                                  |
 | [part-measure](#part-measure-extensions)           | `parts[].measures[]._x.viritura`                | pedals, harpPedals, condensingOverride, groupingDisplayOverrides, staffMeters, instrumentChanges                                         |
@@ -936,6 +936,52 @@ Setup. Chord Properties instead controls the selected symbol's individual
   "_x": {
     "viritura": {
       "chordSymbolVisibility": "show"
+    }
+  }
+}
+```
+
+### `transpositionInName`
+
+Controls whether the automatic score and part names for this source part state
+the instrument's key ("Trumpet in C", "Clarinet in B♭"):
+
+- `auto` (or omitted): follow standard engraving practice for the initial
+  instrument identity. Instruments built in several keys always state the key,
+  including "in C": `brass.cornet`, `brass.french-horn`, `brass.trumpet`,
+  `brass.wagner-tuba`, `wind.reed.basset-horn`, and `wind.reed.clarinet`.
+  Single-key transposing instruments never state it: `brass.baritone-horn`,
+  `brass.euphonium`, `brass.flugelhorn`, `wind.flutes.flute` (including alto
+  and bass flute), `wind.reed.clarinet.alto`, `wind.reed.clarinet.bass`,
+  `wind.reed.clarinet.contra-alto`, `wind.reed.clarinet.contrabass`,
+  `wind.reed.english-horn`, `wind.reed.oboe-da-caccia`,
+  `wind.reed.oboe-damore`, and `wind.reed.saxophone`. Each entry also matches
+  its dot-delimited descendants, and the longest match wins. Other and
+  unrecognized instruments state the key only when the part transposes by
+  something other than whole octaves.
+- `show`: always state the key, using "C" for concert-pitch or
+  octave-transposing parts.
+- `hide`: never state the key.
+
+The identity comes from the definition named by `initialInstrument` when
+present, otherwise from `instrumentId`. In the engraved score, the definition
+active at each system is used instead. The policy affects only derived
+names; it never edits `name` or `shortName`, and labels for parts with
+instrument changes still state each key.
+
+The decoded TypeScript field is `Part.transpositionInName`; serialization
+stores it under the source part's `_x.viritura`. The editor exposes **Key in
+name** → **Automatic**, **Show**, or **Hide** in Setup for pitched parts.
+
+```json
+{
+  "id": "trumpet",
+  "name": "Trumpet",
+  "measures": [],
+  "_x": {
+    "viritura": {
+      "instrumentId": "brass.trumpet.c",
+      "transpositionInName": "auto"
     }
   }
 }

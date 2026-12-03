@@ -120,4 +120,24 @@ describe("instrument identity enrichment", () => {
     expect(validateRawScore(serializeMnx(score)).ok).toBe(true);
     expect(enrichInstrumentIdentities(score)).toBe(0);
   });
+
+  it("distinguishes same-named instruments by transposition", () => {
+    const transposed = (halfSteps: number) => ({ interval: { halfSteps, staffDistance: 1 } });
+    const score: Score = {
+      mnx: { version: 1 },
+      global: { measures: [{}] },
+      parts: [
+        { name: "Trumpet", measures: [] },
+        { name: "Trumpet 2", measures: [], transposition: transposed(2) },
+        { name: "Clarinet", measures: [], transposition: transposed(3) },
+      ],
+    };
+
+    expect(enrichInstrumentIdentities(score)).toBe(3);
+    expect(score.parts.map((part) => part._x?.viritura?.instrumentId)).toEqual([
+      "brass.trumpet.c",
+      "brass.trumpet.bflat",
+      "wind.reed.clarinet.a",
+    ]);
+  });
 });

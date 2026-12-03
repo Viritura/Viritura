@@ -63,11 +63,12 @@ fn resolve_names(
                         .join("\n"),
                 ),
                 None,
+                None,
             );
         }
         if required.len() > 1 {
             let active = required_states::active_names(p, measure_index);
-            return (active.full, Some(active.short), None);
+            return (active.full, Some(active.short), None, None);
         }
         let state = crate::model::ActiveInstrument::at(p, measure_index, (0, 1));
         let half_steps = state.transposition.map(|t| t.interval.half_steps);
@@ -102,11 +103,12 @@ fn resolve_names(
                 .or_else(|| p.short_name.clone())
                 .map(active_name),
             half_steps,
+            super::name_key(p, state),
         )
     };
     // Number active instruments independently of their derived tuning labels.
     let group_key = |p: &Part| -> (String, String) {
-        let (name, _, hs) = active_names(p);
+        let (name, _, hs, _) = active_names(p);
         if !include_required {
             let state = crate::model::ActiveInstrument::at(p, measure_index, (0, 1));
             let name = state
@@ -133,23 +135,23 @@ fn resolve_names(
     parts
         .iter()
         .map(|p| {
-            let key = group_key(p);
-            let (name, short_name, hs) = active_names(p);
-            let total = counts.get(&key).copied().unwrap_or(1);
+            let group = group_key(p);
+            let (name, short_name, _, key) = active_names(p);
+            let total = counts.get(&group).copied().unwrap_or(1);
             let number = if total > 1 {
-                let idx = indices.entry(key).or_insert(0);
+                let idx = indices.entry(group).or_insert(0);
                 *idx += 1;
                 Some(*idx)
             } else {
                 None
             };
-            let base_name_str = build_display_name(&name, hs, None);
+            let base_name_str = build_display_name(&name, key, None);
             let short_base = short_name.unwrap_or_else(|| abbreviate_part_name(&name));
-            let base_short_name_str = build_display_name(&short_base, hs, None);
+            let base_short_name_str = build_display_name(&short_base, key, None);
             let numbered = |label: &str| {
                 label
                     .split('\n')
-                    .map(|line| build_display_name(line, hs, number))
+                    .map(|line| build_display_name(line, key, number))
                     .collect::<Vec<_>>()
                     .join("\n")
             };

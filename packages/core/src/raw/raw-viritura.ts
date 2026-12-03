@@ -677,6 +677,11 @@ export interface components {
              * @enum {string}
              */
             chordSymbolVisibility?: "auto" | "show" | "hide";
+            /**
+             * @description Whether the part's automatic instrument name states its key (e.g. 'Trumpet in C'). Unset or auto follows instrument convention from the active `instrumentId`: instruments built in several keys (clarinet, trumpet, horn, cornet) always state it, single-key transposing instruments (saxophones, English horn, alto flute) omit it, and unknown instruments state it only when transposing. show always states the key, including 'in C'; hide never does.
+             * @enum {string}
+             */
+            transpositionInName?: "auto" | "show" | "hide";
         };
         /** @description Viritura extensions on a standard MNX system-layout object. */
         "system-layout-extensions": {

@@ -722,22 +722,22 @@ fn test_build_display_name_no_transposition() {
 fn test_build_display_name_appends_key_suffix() {
     // Bb clarinet (halfSteps=2): should append "in B♭"
     assert_eq!(
-        build_display_name("Clarinet", Some(2), None),
+        build_display_name("Clarinet", Some("B\u{266d}"), None),
         "Clarinet in B\u{266d}"
     );
     // F horn (halfSteps=7): should append "in F"
-    assert_eq!(build_display_name("Horn", Some(7), None), "Horn in F");
+    assert_eq!(build_display_name("Horn", Some("F"), None), "Horn in F");
 }
 
 #[test]
 fn test_build_display_name_no_double_suffix_when_embedded() {
     // Name already has " in B♭" — must not append it again
     assert_eq!(
-        build_display_name("Clarinet in B\u{266d}", Some(2), None),
+        build_display_name("Clarinet in B\u{266d}", Some("B\u{266d}"), None),
         "Clarinet in B\u{266d}",
     );
     assert_eq!(
-        build_display_name("Horn 1 in F", Some(7), None),
+        build_display_name("Horn 1 in F", Some("F"), None),
         "Horn 1 in F",
     );
 }
@@ -745,10 +745,10 @@ fn test_build_display_name_no_double_suffix_when_embedded() {
 #[test]
 fn test_build_display_name_no_false_positive_infix() {
     // "violin" contains the letters "in" but should NOT suppress "in F"
-    assert_eq!(build_display_name("violin", Some(7), None), "violin in F");
+    assert_eq!(build_display_name("violin", Some("F"), None), "violin in F");
     // A name that contains "in" mid-word followed by F elsewhere must not match
     assert_eq!(
-        build_display_name("Violin I", Some(7), None),
+        build_display_name("Violin I", Some("F"), None),
         "Violin I in F"
     );
 }
@@ -756,12 +756,12 @@ fn test_build_display_name_no_false_positive_infix() {
 #[test]
 fn test_build_display_name_with_number() {
     assert_eq!(
-        build_display_name("Clarinet", Some(2), Some(1)),
+        build_display_name("Clarinet", Some("B\u{266d}"), Some(1)),
         "Clarinet in B\u{266d} 1"
     );
     // No double-suffix even when number is added
     assert_eq!(
-        build_display_name("Clarinet in B\u{266d}", Some(2), Some(1)),
+        build_display_name("Clarinet in B\u{266d}", Some("B\u{266d}"), Some(1)),
         "Clarinet in B\u{266d} 1",
     );
 }
@@ -843,6 +843,100 @@ fn test_augment_part_score_name_mixed_transpositions_unchanged() {
     // A multi-part header with disagreeing transpositions can't pick one suffix.
     let parts = vec![transposing_part("Trumpet", 2), transposing_part("Horn", 7)];
     assert_eq!(augment_part_score_name("Brass", &parts, &[0, 1]), "Brass");
+}
+
+// ═══════════════════════════════════════════
+// transpositionInName — whether automatic names state the key
+// ═══════════════════════════════════════════
+fn identified(
+    mut part: crate::model::part::Part,
+    instrument_id: Option<&str>,
+    policy: Option<crate::model::TranspositionInName>,
+) -> crate::model::part::Part {
+    part.instrument_extensions.instrument_id = instrument_id.map(str::to_string);
+    part.instrument_extensions.transposition_in_name = policy;
+    part
+}
+
+fn display_names(parts: &[crate::model::part::Part]) -> Vec<String> {
+    resolve_part_display_names(parts)
+        .into_iter()
+        .map(|info| info.display_name)
+        .collect()
+}
+
+#[test]
+fn test_multi_key_instruments_state_c() {
+    let parts = vec![
+        identified(concert_part("Trumpet"), Some("brass.trumpet.c"), None),
+        identified(concert_part("Clarinet"), Some("wind.reed.clarinet"), None),
+    ];
+    assert_eq!(display_names(&parts), ["Trumpet in C", "Clarinet in C"]);
+    assert_eq!(
+        augment_part_score_name("Trumpet 1", &parts, &[0]),
+        "Trumpet in C 1"
+    );
+}
+
+#[test]
+fn test_single_key_transposing_instruments_omit_key() {
+    let parts = vec![
+        identified(
+            transposing_part("Alto Saxophone", 9),
+            Some("wind.reed.saxophone.alto"),
+            None,
+        ),
+        // The longest prefix wins over the multi-key clarinet family.
+        identified(
+            transposing_part("Bass Clarinet", 14),
+            Some("wind.reed.clarinet.bass"),
+            None,
+        ),
+        identified(
+            transposing_part("Clarinet", 2),
+            Some("wind.reed.clarinet.bflat"),
+            None,
+        ),
+    ];
+    assert_eq!(
+        display_names(&parts),
+        ["Alto Saxophone", "Bass Clarinet", "Clarinet in B\u{266d}"]
+    );
+}
+
+#[test]
+fn test_unknown_instruments_state_key_only_when_transposing() {
+    let parts = vec![
+        transposing_part("Trumpet", 2),
+        concert_part("Trumpet"),
+        identified(
+            transposing_part("Clarinette d'amour", 5),
+            Some("wind.reed.clarinette-damour"),
+            None,
+        ),
+    ];
+    assert_eq!(
+        display_names(&parts),
+        ["Trumpet in B\u{266d}", "Trumpet", "Clarinette d'amour in G"]
+    );
+}
+
+#[test]
+fn test_explicit_transposition_in_name_overrides_convention() {
+    use crate::model::TranspositionInName::{Auto, Hide, Show};
+    let parts = vec![
+        identified(concert_part("Flute"), Some("wind.flutes.flute"), Some(Show)),
+        identified(
+            transposing_part("Clarinet", 2),
+            Some("wind.reed.clarinet.bflat"),
+            Some(Hide),
+        ),
+        identified(concert_part("Trumpet"), Some("brass.trumpet.c"), Some(Auto)),
+    ];
+    assert_eq!(
+        display_names(&parts),
+        ["Flute in C", "Clarinet", "Trumpet in C"]
+    );
 }
 
 #[test]

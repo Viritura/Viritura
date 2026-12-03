@@ -9,6 +9,7 @@ mod containment;
 mod copyright;
 mod ink;
 mod instrument_names;
+mod key_in_name;
 mod packing;
 mod part_score_name;
 mod turn_sequence;
@@ -36,6 +37,7 @@ pub use turn_sequence::{insert_blank_pages_before_systems, prepend_title_page};
 
 use crate::model::Part;
 use crate::render::PageLayout;
+use key_in_name::name_key;
 
 // ─── Part display name utilities ─────────────────────────────────
 
@@ -66,25 +68,19 @@ pub(crate) fn transposition_key_name(half_steps: i32) -> Option<&'static str> {
 }
 
 /// Build the full display name for a part given auto-numbering context.
-/// E.g., "Clarinet" + halfSteps=2 + number=1 → "Clarinet in B♭ 1"
-/// If `base` already contains the transposition suffix as a separate word
+/// E.g., "Clarinet" + key "B♭" + number=1 → "Clarinet in B♭ 1"
+/// If `base` already contains the key suffix as a separate word
 /// (e.g. "Clarinet 1 in B♭"), the suffix is not appended again.
-pub(crate) fn build_display_name(
-    base: &str,
-    half_steps: Option<i32>,
-    number: Option<usize>,
-) -> String {
+pub(crate) fn build_display_name(base: &str, key: Option<&str>, number: Option<usize>) -> String {
     let mut parts = vec![base.to_string()];
-    if let Some(hs) = half_steps {
-        if let Some(key) = transposition_key_name(hs) {
-            let suffix = format!("in {}", key);
-            // Require a space before "in" (or it must start the string) so we don't
-            // accidentally match "in" inside a word (e.g. "violin" would not match "in F").
-            let spaced = format!(" {}", suffix);
-            let already_present = base == suffix.as_str() || base.contains(spaced.as_str());
-            if !already_present {
-                parts.push(suffix);
-            }
+    if let Some(key) = key {
+        let suffix = format!("in {}", key);
+        // Require a space before "in" (or it must start the string) so we don't
+        // accidentally match "in" inside a word (e.g. "violin" would not match "in F").
+        let spaced = format!(" {}", suffix);
+        let already_present = base == suffix.as_str() || base.contains(spaced.as_str());
+        if !already_present {
+            parts.push(suffix);
         }
     }
     if let Some(n) = number {
@@ -93,32 +89,24 @@ pub(crate) fn build_display_name(
     parts.join(" ")
 }
 
-/// Augment a part-score header name with its transposition suffix.
+/// Augment a part-score header name with its key suffix.
 ///
 /// The part-score header uses the authored score-definition name (e.g.
-/// "Trumpet 1"), which omits the transposition that the full-score labels
-/// carry. Given the parts shown in this part-score, append " in <key>"
-/// (placed before any trailing number to match the "Trumpet in B♭ 1"
-/// convention) when those parts share a single transposing interval and the
-/// suffix isn't already present. The name is returned unchanged when the
-/// shown parts don't transpose, disagree on transposition, or already spell
-/// out the suffix.
+/// "Trumpet 1"), which omits the key that the full-score labels carry.
+/// Given the parts shown in this part-score, append " in <key>" (placed
+/// before any trailing number to match the "Trumpet in B♭ 1" convention)
+/// when those parts' names all state the same key and the suffix isn't
+/// already present. The name is returned unchanged when the shown parts'
+/// names state no key, disagree on it, or already spell out the suffix.
 pub(crate) fn augment_part_score_name(name: &str, parts: &[Part], shown: &[usize]) -> String {
-    // Collect the distinct transposition keys among the shown parts.
     let mut key: Option<&'static str> = None;
     for &idx in shown {
         let Some(part) = parts.get(idx) else { continue };
-        let hs = crate::model::ActiveInstrument::at(part, 0, (0, 1))
-            .transposition
-            .map(|t| t.interval.half_steps);
-        match hs.and_then(transposition_key_name) {
-            // A non-transposing (or pure-octave) part among the shown set means
-            // we can't attach a single unambiguous suffix.
+        match name_key(part, crate::model::ActiveInstrument::at(part, 0, (0, 1))) {
             None => return name.to_string(),
             Some(k) => match key {
                 None => key = Some(k),
                 Some(existing) if existing == k => {}
-                // Mixed transpositions — leave the authored name alone.
                 Some(_) => return name.to_string(),
             },
         }
