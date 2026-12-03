@@ -36,10 +36,6 @@ export interface DrumKitStaffProps {
 const DRAG_THRESHOLD = 3;
 /** Vertical padding (display-list px) kept around the music when cropping. */
 const CROP_PAD = 8;
-/** Extra wrap height so a horizontal scrollbar (wide kit) doesn't clip the
- *  lowest note. Harmless when no scrollbar is shown. */
-const SCROLLBAR_ALLOWANCE = 14;
-
 /** Don't paint a page fill — the music blends into the dialog surface. */
 const PAGE_STYLE: CSSProperties = { boxShadow: "none", background: "transparent" };
 
@@ -50,29 +46,14 @@ const PAGE_STYLE: CSSProperties = { boxShadow: "none", background: "transparent"
  * geometry (detected staff lines + element bounding boxes).
  *
  * The engine lays out a full page whose margins dwarf a one-line kit staff, so
- * the overlay reports the music's content bounds and we crop to them (negative
- * top margin + fixed height) — no page margin, no white paper, no shadow.
+ * the overlay reports the music's content bounds and a separate crop window
+ * hides the page margins without shrinking the viewer's own viewport.
  */
 export function DrumKitStaff({ rows, selectedId, onAdd, onMove, onSelect }: DrumKitStaffProps) {
   const sliceMnx = useMemo(() => buildKitSliceMnx(rows), [rows]);
   const orderedIds = useMemo(() => orderedSliceComponents(rows).map((c) => c.id), [rows]);
   const pageWidth = useMemo(() => slicePageWidth(rows.length), [rows.length]);
   const [crop, setCrop] = useState<{ top: number; height: number; left: number; width: number } | null>(null);
-
-  // Width of the wrap's content box (excludes padding/border) — used to center
-  // the cropped staff horizontally when it's narrower than the available space.
-  const wrapRef = useRef<HTMLDivElement | null>(null);
-  const [wrapWidth, setWrapWidth] = useState(0);
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver((entries) => {
-      const cr = entries[0]?.contentRect;
-      if (cr) setWrapWidth(cr.width);
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   const handleBounds = useCallback((top: number, bottom: number, left: number, right: number) => {
     const cropTop = Math.max(0, top - CROP_PAD);
@@ -85,43 +66,50 @@ export function DrumKitStaff({ rows, selectedId, onAdd, onMove, onSelect }: Drum
     });
   }, []);
 
-  const wrapStyle = useMemo<CSSProperties | undefined>(
-    () => (crop ? { height: crop.height + SCROLLBAR_ALLOWANCE } : undefined),
-    [crop],
+  const cropStyle = useMemo<CSSProperties>(
+    () => ({ width: crop?.width ?? pageWidth, height: crop?.height ?? 72 }),
+    [crop, pageWidth],
   );
-  // Left crop pulls the music to x=0; when the wrap is wider than the cropped
-  // staff, an extra offset centers it in the available space.
-  const scoreStyle = useMemo<CSSProperties>(() => {
-    if (!crop) return { marginTop: 0, marginLeft: 0 };
-    const centerOffset = Math.max(0, (wrapWidth - crop.width) / 2);
-    return { marginTop: -crop.top, marginLeft: -crop.left + centerOffset };
-  }, [crop, wrapWidth]);
+  // Keep the viewer page-sized so its internal scroll viewport cannot clip
+  // the music or add scrollbars before the outer crop is applied.
+  const scoreStyle = useMemo<CSSProperties>(
+    () => ({
+      position: "absolute",
+      width: pageWidth,
+      height: pageWidth * (297 / 210),
+      top: -(crop?.top ?? 0),
+      left: -(crop?.left ?? 0),
+    }),
+    [crop, pageWidth],
+  );
 
   return (
-    <div ref={wrapRef} className={styles.wrap} style={wrapStyle}>
-      <ScoreView
-        mnx={sliceMnx}
-        pageWidth={pageWidth}
-        spatium={SLICE_SPATIUM}
-        viewMode="page"
-        className={styles.score}
-        style={scoreStyle}
-        pageBackground="transparent"
-        bare
-        pageStyle={PAGE_STYLE}
-        loadingFallback={<div className={styles.loading}>Loading staff…</div>}
-      >
-        <StaffInteractionOverlay
+    <div className={styles.wrap}>
+      <div className={styles.crop} style={cropStyle}>
+        <ScoreView
           mnx={sliceMnx}
           pageWidth={pageWidth}
-          orderedIds={orderedIds}
-          selectedId={selectedId}
-          onAdd={onAdd}
-          onMove={onMove}
-          onSelect={onSelect}
-          onContentBounds={handleBounds}
-        />
-      </ScoreView>
+          spatium={SLICE_SPATIUM}
+          viewMode="page"
+          className={styles.score}
+          style={scoreStyle}
+          pageBackground="transparent"
+          bare
+          pageStyle={PAGE_STYLE}
+          loadingFallback={<div className={styles.loading}>Loading staff…</div>}
+        >
+          <StaffInteractionOverlay
+            mnx={sliceMnx}
+            pageWidth={pageWidth}
+            orderedIds={orderedIds}
+            selectedId={selectedId}
+            onAdd={onAdd}
+            onMove={onMove}
+            onSelect={onSelect}
+            onContentBounds={handleBounds}
+          />
+        </ScoreView>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,13 @@
 import type { CSSProperties } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, waitFor } from "storybook/test";
 import { useState } from "react";
-import { DrumKitDialog, type KitComponentEdit, type DrumKitTarget } from "../../components/DrumKitDialog";
+import {
+  DrumKitDialog,
+  KitMappingPreview,
+  type KitComponentEdit,
+  type DrumKitTarget,
+} from "../../components/DrumKitDialog";
 import { FULL_DRUM_KIT_COMPONENTS } from "../../score/percussionPresets";
 
 const PAGE_STYLE: CSSProperties = { padding: "1rem", color: "var(--text)", minHeight: "100vh" };
@@ -75,6 +81,42 @@ export default meta;
 
 type Story = StoryObj<typeof DrumKitDialog>;
 
+async function assertPreviewFits({ canvasElement }: { canvasElement: HTMLElement }) {
+  await waitFor(
+    () => {
+      const canvas = canvasElement.ownerDocument.querySelector<HTMLCanvasElement>("canvas[data-page='0']");
+      if (!canvas) throw new Error("Waiting for the percussion preview canvas");
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Percussion preview needs a 2D context");
+      const rect = canvas.getBoundingClientRect();
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let top = canvas.height;
+      let bottom = 0;
+      for (let y = 0; y < canvas.height; y++) {
+        for (let x = 0; x < canvas.width; x++) {
+          if (pixels[(y * canvas.width + x) * 4 + 3] === 0) continue;
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y + 1);
+        }
+      }
+      expect(bottom).toBeGreaterThan(top);
+      // The full page must fit its own viewport before the host crops the music.
+      const viewport = canvas.parentElement!.parentElement!.parentElement!;
+      expect(viewport.scrollWidth).toBeLessThanOrEqual(viewport.clientWidth);
+      expect(viewport.scrollHeight).toBeLessThanOrEqual(viewport.clientHeight);
+      const crop = viewport.parentElement!.parentElement!;
+      const cropRect = crop.getBoundingClientRect();
+      expect(rect.top + (top / canvas.height) * rect.height).toBeGreaterThanOrEqual(cropRect.top);
+      expect(rect.top + (bottom / canvas.height) * rect.height).toBeLessThanOrEqual(cropRect.bottom);
+      const wrap = crop.parentElement!;
+      if (crop.clientWidth <= wrap.clientWidth) {
+        expect(wrap.scrollWidth).toBeLessThanOrEqual(wrap.clientWidth);
+      }
+    },
+    { timeout: 15_000 },
+  );
+}
+
 function Harness({ target }: { target: DrumKitTarget | null }) {
   const [open, setOpen] = useState(true);
   const [applied, setApplied] = useState<readonly KitComponentEdit[] | null>(null);
@@ -103,10 +145,21 @@ function Harness({ target }: { target: DrumKitTarget | null }) {
 
 export const Default: Story = {
   render: () => <Harness target={SAMPLE_TARGET} />,
+  play: assertPreviewFits,
 };
 
 export const RhapsodyInBlue: Story = {
   render: () => <Harness target={RHAPSODY_TARGET} />,
+  play: assertPreviewFits,
+};
+
+export const MappingPreview: Story = {
+  render: () => (
+    <div style={PAGE_STYLE}>
+      <KitMappingPreview rows={SAMPLE_TARGET.components} />
+    </div>
+  ),
+  play: assertPreviewFits,
 };
 
 export const NoPercussionPart: Story = {

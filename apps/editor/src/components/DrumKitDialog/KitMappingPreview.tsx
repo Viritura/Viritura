@@ -64,14 +64,15 @@ export function KitMappingPreview({ rows }: KitMappingPreviewProps) {
   // single transform (origin top-left) over the page the engine laid out at its
   // natural margins.
   const scoreStyle = useMemo<CSSProperties>(() => {
+    const pageSize = { width: pageWidth, height: pageWidth * (297 / 210) };
     if (!crop || box.width <= 0 || box.height <= 0 || crop.width <= 0 || crop.height <= 0) {
-      return { marginTop: 0, marginLeft: 0 };
+      return pageSize;
     }
     const scale = Math.min(MAX_FIT_SCALE, box.width / crop.width, box.height / crop.height);
     const tx = Math.max(0, (box.width - crop.width * scale) / 2) - crop.left * scale;
     const ty = Math.max(0, (box.height - crop.height * scale) / 2) - crop.top * scale;
-    return { transform: `translate(${tx}px, ${ty}px) scale(${scale})`, transformOrigin: "top left" };
-  }, [crop, box]);
+    return { ...pageSize, transform: `translate(${tx}px, ${ty}px) scale(${scale})`, transformOrigin: "top left" };
+  }, [crop, box, pageWidth]);
 
   return (
     <div ref={wrapRef} className={styles.previewWrap} style={PREVIEW_WRAP_STYLE}>
