@@ -58,6 +58,45 @@ export const LaissezVibrer: StoryObj = {
   name: "Laissez vibrer (l.v.)",
 };
 
+export const PercussionLaissezVibrer: StoryObj = {
+  name: "Percussion laissez vibrer",
+  render: () => {
+    const mnx = JSON.stringify({
+      mnx: { version: 1 },
+      global: { measures: [{ time: { count: 4, unit: 4 } }] },
+      parts: [
+        {
+          name: "Drum Kit",
+          kit: {
+            kick: { name: "Kick", staffPosition: -4 },
+            crash: { name: "Crash", staffPosition: 4, notehead: { shape: "x" } },
+          },
+          measures: [
+            {
+              clefs: [{ clef: { sign: "P", staffPosition: 0 } }],
+              sequences: [
+                {
+                  content: [
+                    {
+                      duration: { base: "quarter" },
+                      kitNotes: [
+                        { kitComponent: "kick" },
+                        { id: "crash-note", kitComponent: "crash", ties: [{ lv: true }] },
+                      ],
+                    },
+                    { duration: { base: "half", dots: 1 }, rest: {} },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    return <ScorePreview mnxJson={mnx} />;
+  },
+};
+
 /**
  * Ties with explicit side control (up or down).
  */

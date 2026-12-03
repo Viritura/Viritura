@@ -77,6 +77,38 @@ function makeCtx(score: Score, selection: Selection): { ctx: KeyboardHandlerCont
 
 const noopEvent = { preventDefault() {} } as unknown as KeyboardEvent;
 
+describe("drum-kit l.v. tie deletion", () => {
+  it("deletes only the selected tie with the keyboard", () => {
+    const score = makeScore();
+    const event = eventAt(score, 0);
+    event.kitNotes = [
+      { id: "crash/note", kitComponent: "crash", ties: [{ target: "next-note" }, { lv: true }] },
+      { id: "other-note", kitComponent: "snare", ties: [{ lv: true }] },
+    ];
+    const { ctx, latest } = makeCtx(score, { kind: "single", elementId: "tie/crash_note/lv", elementType: "tie" });
+
+    handleDelete(noopEvent, false, ctx);
+
+    expect(eventAt(latest(), 0).kitNotes![0]!.ties).toEqual([{ target: "next-note" }]);
+    expect(eventAt(latest(), 0).kitNotes![1]!.ties).toEqual([{ lv: true }]);
+    expect(event.kitNotes[0]!.ties).toHaveLength(2);
+  });
+
+  it("prefers an exact note ID when sanitized IDs collide", () => {
+    const score = makeScore();
+    eventAt(score, 0).kitNotes = [
+      { id: "crash/note", kitComponent: "crash", ties: [{ lv: true }] },
+      { id: "crash_note", kitComponent: "snare", ties: [{ lv: true }] },
+    ];
+    const { ctx, latest } = makeCtx(score, { kind: "single", elementId: "tie/crash_note/lv", elementType: "tie" });
+
+    handleDelete(noopEvent, false, ctx);
+
+    expect(eventAt(latest(), 0).kitNotes![0]!.ties).toEqual([{ lv: true }]);
+    expect(eventAt(latest(), 0).kitNotes![1]!.ties).toBeUndefined();
+  });
+});
+
 describe("glissando connector deletion", () => {
   it.each(["glissando", "portamento"] as const)("deletes a %s in both keyboard and menu paths", (kind) => {
     const score = makeScore();

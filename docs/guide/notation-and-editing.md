@@ -54,6 +54,11 @@ The fastest commands act directly on the selection:
 | `Shift+X` | Add staff text                                |
 | `Delete`  | Replace selected rhythmic events with rests   |
 
+To let a cymbal or other note ring, select its notehead in normal mode and
+choose **Laissez vibrer tie** in the **Connections** palette. Choose it again
+to remove the tie. Pressing `T` instead ties to an immediately following
+matching note, or lets the selected note ring when there is no match.
+
 Pitch transposition follows one vertical-arrow grammar in normal and note-input
 modes:
 

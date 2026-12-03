@@ -1283,6 +1283,64 @@ describe("NotationInspector", () => {
     });
   });
 
+  it("edits the selected drum-kit l.v. tie in the inspector", async () => {
+    const initialScore = buildScore();
+    const event = initialScore.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+    if (event.type !== "event") throw new Error("Expected note event");
+    event.kitNotes = [{ id: "crash/note", kitComponent: "crash", ties: [{ lv: true }] }];
+    render(withProviders(<Harness elementId="tie/crash_note/lv" initialScore={initialScore} />));
+
+    const side = await screen.findByTestId("notation-tie-side");
+    fireEvent.change(side, { target: { value: "up" } });
+    await waitFor(() => {
+      const score = JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score;
+      const updated = score.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+      if (updated.type !== "event") throw new Error("Expected note event");
+      expect(updated.kitNotes![0]!.ties).toEqual([{ lv: true, side: "up" }]);
+      expect(updated.notes![0]!.ties).toEqual([{ target: "n2" }]);
+    });
+  });
+
+  it("prefers an exact note ID for a selected tie when sanitized IDs collide", async () => {
+    const initialScore = buildScore();
+    const event = initialScore.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+    if (event.type !== "event") throw new Error("Expected note event");
+    event.kitNotes = [
+      { id: "crash/note", kitComponent: "crash", ties: [{ lv: true }] },
+      { id: "crash_note", kitComponent: "snare", ties: [{ lv: true }] },
+    ];
+    render(withProviders(<Harness elementId="tie/crash_note/lv" initialScore={initialScore} />));
+
+    fireEvent.change(await screen.findByTestId("notation-tie-side"), { target: { value: "up" } });
+    await waitFor(() => {
+      const score = JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score;
+      const updated = score.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+      if (updated.type !== "event") throw new Error("Expected note event");
+      expect(updated.kitNotes![0]!.ties).toEqual([{ lv: true }]);
+      expect(updated.kitNotes![1]!.ties).toEqual([{ lv: true, side: "up" }]);
+    });
+  });
+
+  it("uses a sanitized source ID when the exact-ID note has no selected tie", async () => {
+    const initialScore = buildScore();
+    const event = initialScore.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+    if (event.type !== "event") throw new Error("Expected note event");
+    event.kitNotes = [
+      { id: "crash/note", kitComponent: "crash", ties: [{ lv: true }] },
+      { id: "crash_note", kitComponent: "snare" },
+    ];
+    render(withProviders(<Harness elementId="tie/crash_note/lv" initialScore={initialScore} />));
+
+    fireEvent.change(await screen.findByTestId("notation-tie-side"), { target: { value: "up" } });
+    await waitFor(() => {
+      const score = JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score;
+      const updated = score.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+      if (updated.type !== "event") throw new Error("Expected note event");
+      expect(updated.kitNotes![0]!.ties).toEqual([{ lv: true, side: "up" }]);
+      expect(updated.kitNotes![1]!.ties).toBeUndefined();
+    });
+  });
+
   it("edits layout override properties (stem direction)", async () => {
     const user = userEvent.setup();
     render(withProviders(<Harness elementId="p0/m0/s0/ev1" />));

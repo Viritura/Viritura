@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { getEventNoteheads, type Score } from "@viritura/core";
 import { toast } from "sonner";
 import { noteInputActions } from "../../store/noteInputStore";
 import { useSelectionStore } from "../../store/selectionStore";
@@ -7,7 +8,14 @@ import { resolveCondensedSelectionEvents, resolveCondensedSelectionNotes } from 
 import { groupEventsByVoice } from "../../store/selectionUtils";
 import { getEventAtLocation, type EventLocation } from "../../score/ElementPath";
 import { produce } from "../../score/scoreClone";
-import { addTie, addSlur, findForwardSlurTargetId, generateEventId, removeTies } from "../../commands/noteCommands";
+import {
+  addTie,
+  addSlur,
+  findForwardSlurTargetId,
+  generateEventId,
+  generateNoteId,
+  removeTies,
+} from "../../commands/noteCommands";
 import { addGlissando, resolveGlissandoSelectionEvents, type GlissandoKind } from "../../commands/glissandoCommands";
 import type { PaletteDocumentStore, PaletteUpdateScore } from "./types";
 
@@ -16,6 +24,15 @@ interface PaletteConnectionActionOptions {
   selectedScoreIndex: number;
   store: PaletteDocumentStore;
   updateScore: PaletteUpdateScore;
+}
+
+function selectedNoteheads(score: Score, targets: readonly EventLocation[]) {
+  return targets.flatMap((location) => {
+    const event = getEventAtLocation(score, location);
+    if (event?.type !== "event") return [];
+    const notes = getEventNoteheads(event);
+    return location.noteIndex === undefined ? notes : notes.slice(location.noteIndex, location.noteIndex + 1);
+  });
 }
 
 export function usePaletteConnectionActions({
@@ -71,13 +88,9 @@ export function usePaletteConnectionActions({
       const tieables: EventLocation[] = [];
       let anyUntied = false;
       for (const location of events) {
-        const event = getEventAtLocation(draft, location);
-        if (event?.type !== "event" || !event.notes?.length) continue;
+        const notes = selectedNoteheads(draft, [location]);
+        if (notes.length === 0) continue;
         tieables.push(location);
-        const notes =
-          location.noteIndex === undefined
-            ? event.notes
-            : event.notes.slice(location.noteIndex, location.noteIndex + 1);
         if (notes.some((note) => !note.ties?.some((tie) => !tie.lv))) anyUntied = true;
       }
       if (tieables.length === 0) return;
@@ -190,15 +203,12 @@ export function usePaletteConnectionActions({
     const score = store.getState().score;
     if (!score) return;
     const targets = resolveCondensedSelectionNotes(score, selection, selectedScoreIndex);
-    if (targets.length === 0) return;
+    if (selectedNoteheads(score, targets).length === 0) {
+      toast.error("Select a note or chord before adding a laissez vibrer tie.");
+      return;
+    }
     const nextScore = produce(score, (draft) => {
-      const notes = targets.flatMap((location) => {
-        const event = getEventAtLocation(draft, location);
-        if (event?.type !== "event" || !event.notes) return [];
-        return location.noteIndex === undefined
-          ? event.notes
-          : event.notes.slice(location.noteIndex, location.noteIndex + 1);
-      });
+      const notes = selectedNoteheads(draft, targets);
       const hasLv = notes.every((note) => note.ties?.some((tie) => tie.lv));
       for (const note of notes) {
         if (hasLv) {
@@ -207,6 +217,7 @@ export function usePaletteConnectionActions({
             if (note.ties.length === 0) delete note.ties;
           }
         } else {
+          note.id ??= generateNoteId();
           note.ties = [{ lv: true }];
         }
       }

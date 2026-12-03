@@ -14,7 +14,14 @@ import type {
   MeasurePath,
   DynamicGroup,
 } from "@viritura/core";
-import { createDynamicGroup, dynamicSpelling, isRest, patch, type AuthoredDynamicValue } from "@viritura/core";
+import {
+  createDynamicGroup,
+  dynamicSpelling,
+  getEventNoteheads,
+  isRest,
+  patch,
+  type AuthoredDynamicValue,
+} from "@viritura/core";
 import { generateNoteId } from "./noteCommands";
 import { computeEventPosition, samePosition } from "./eventOnset";
 import { resolveTargetEvent } from "../score/contentTarget";
@@ -544,18 +551,6 @@ function ensureIdSpan(firstNote: { id?: string }, lastNote: { id?: string }): { 
   return { start: firstNote.id, end: lastNote.id };
 }
 
-/**
- * Noteheads an arpeggio/non-arpeggio can span, in the engine's notehead order:
- * pitched `notes` first, then percussion `kitNotes` (matching `promote_event`).
- *
- * Kit notes carry an optional `id` that survives promotion into the model's
- * note list, so they can anchor a span exactly like pitched notes — which is
- * what lets a multi-drum percussion chord take an arpeggio or non-arpeggio.
- */
-function spannableNotes(ev: NoteEvent): { id?: string }[] {
-  return [...(ev.notes ?? []), ...(ev.kitNotes ?? [])];
-}
-
 function sameSpan(a: { start: string; end: string }, b: { start: string; end: string }): boolean {
   return a.start === b.start && a.end === b.end;
 }
@@ -660,7 +655,7 @@ function resolveArpeggioTarget(
   if (!partMeasure || !seq) return null;
   const ev = getEvent(score, partIndex, measureIndex, seqIndex, eventIndex, tupletIndex);
   if (!ev) return null;
-  const spanNotes = spannableNotes(ev);
+  const spanNotes = getEventNoteheads(ev);
   if (kind !== undefined && spanNotes.length < 2) return null;
   const position = computeEventPosition(seq.content, eventIndex, tupletIndex);
   if (!position) return null;

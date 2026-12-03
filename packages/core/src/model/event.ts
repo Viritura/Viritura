@@ -474,6 +474,13 @@ export function isNoteEvent(item: SequenceContent): item is NoteEvent {
   return item.type === "event";
 }
 
+/** Noteheads in engraving order: pitched notes followed by kit notes. */
+export function getEventNoteheads(event: NoteEvent): readonly (Note | KitNote)[] {
+  if (!event.notes?.length) return event.kitNotes ?? [];
+  if (!event.kitNotes?.length) return event.notes;
+  return [...event.notes, ...event.kitNotes];
+}
+
 /**
  * Helper: is this event a rest?
  */

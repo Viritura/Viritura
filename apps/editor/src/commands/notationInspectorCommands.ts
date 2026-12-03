@@ -3,6 +3,8 @@ import type {
   Fermata,
   Glissando,
   GlissandoStyle,
+  KitNote,
+  Note,
   Score,
   NoteEvent,
   SequenceContent,
@@ -11,7 +13,7 @@ import type {
   Placement,
 } from "@viritura/core";
 import type { NoteValueBase, Octave, StemDirection, Step } from "@viritura/core";
-import { walkSequenceEvents } from "@viritura/core";
+import { getEventNoteheads, walkSequenceEvents } from "@viritura/core";
 import type { Selection } from "../store/selectionStore";
 import {
   resolveEventLocation,
@@ -264,11 +266,14 @@ function resolveTieSelectionTarget(elementId: string, score: Score): NotationSel
   const tgtNoteId = parts[2];
   if (!srcNoteId || !tgtNoteId) return null;
   const isLv = tgtNoteId === "lv";
-  const loc = locateNoteByModelId(score, srcNoteId);
+  const loc = locateNoteByModelId(score, srcNoteId, tgtNoteId);
   if (!loc) return null;
   const event = getEventAtLoc(score, loc);
-  const note = event?.notes?.[loc.noteIndex ?? 0];
-  const tieIndex = note?.ties?.findIndex((t) => (isLv ? t.lv === true : t.target === tgtNoteId)) ?? -1;
+  const note = event ? getEventNoteheads(event)[loc.noteIndex ?? 0] : undefined;
+  let tieIndex = note?.ties?.findIndex((t) => (isLv ? t.lv === true : t.target === tgtNoteId)) ?? -1;
+  if (tieIndex < 0 && !isLv) {
+    tieIndex = note?.ties?.findIndex((t) => t.target?.replaceAll("/", "_") === tgtNoteId) ?? -1;
+  }
   if (tieIndex < 0) return null;
   return {
     elementId,
@@ -355,13 +360,18 @@ function locateEventByModelId(score: Score, eventId: string): EventLoc | null {
   return sanitizedMatch;
 }
 
-function locateNoteByModelId(score: Score, noteId: string): EventLoc | null {
+function locateNoteByModelId(score: Score, noteId: string, targetId: string): EventLoc | null {
+  let sanitizedMatch: EventLoc | null = null;
+  const hasSelectedTie = (note: Note | KitNote) =>
+    note.ties?.some((tie) => (targetId === "lv" ? tie.lv === true : tie.target?.replaceAll("/", "_") === targetId));
   for (const { event, loc } of iterScoreEvents(score)) {
-    if (!event.notes) continue;
-    const ni = event.notes.findIndex((n) => n.id === noteId);
+    const notes = getEventNoteheads(event);
+    const ni = notes.findIndex((n) => n.id === noteId && hasSelectedTie(n));
     if (ni >= 0) return { ...loc, noteIndex: ni };
+    const sanitizedIndex = notes.findIndex((n) => n.id?.replaceAll("/", "_") === noteId && hasSelectedTie(n));
+    if (sanitizedIndex >= 0) sanitizedMatch ??= { ...loc, noteIndex: sanitizedIndex };
   }
-  return null;
+  return sanitizedMatch;
 }
 
 function getEventAtLoc(score: Score, loc: EventLoc): NoteEvent | null {

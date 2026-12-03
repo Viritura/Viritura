@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { Score, NoteEvent, Note, Tie, Slur, Glissando, Sequence, SequenceContent, Fermata } from "@viritura/core";
+import { getEventNoteheads } from "@viritura/core";
 import type { SelectionState } from "../../store/selectionStore";
 import type { NotationSelectionTarget } from "../../commands/notationInspectorCommands";
 import { extractNoteIndex } from "../../score/ElementPath";
@@ -62,6 +63,12 @@ function resolveSelectedGlissando(event: NoteEvent | null, target: NotationSelec
   return event?.glissandos?.[target?.glissandoIndex ?? 0] ?? null;
 }
 
+function resolveSelectedTie(event: NoteEvent | null, noteIndex: number, tieIndex: number): Tie | null {
+  if (!event) return null;
+  const note = getEventNoteheads(event)[noteIndex] ?? event.notes?.[0];
+  return note?.ties?.[tieIndex] ?? null;
+}
+
 function buildSelection(
   selection: SelectionState,
   score: Score | null,
@@ -71,7 +78,7 @@ function buildSelection(
   const noteIndex = resolveNoteIndex(selection, target);
   const eventNode: NoteEvent | null = selectedEvent?.type === "event" ? (selectedEvent as NoteEvent) : null;
   const selectedNote: Note | null = eventNode ? (eventNode.notes?.[noteIndex] ?? eventNode.notes?.[0] ?? null) : null;
-  const selectedTie: Tie | null = selectedNote?.ties?.[target?.tieIndex ?? 0] ?? null;
+  const selectedTie = resolveSelectedTie(eventNode, noteIndex, target?.tieIndex ?? 0);
   const selectedSlur: Slur | null = eventNode ? (eventNode.slurs?.[target?.slurIndex ?? 0] ?? null) : null;
   const selectedGlissando = resolveSelectedGlissando(eventNode, target);
   const selectedTrill = eventNode ? (eventNode.markings?.trill ?? null) : null;

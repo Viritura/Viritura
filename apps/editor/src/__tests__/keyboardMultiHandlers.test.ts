@@ -199,6 +199,52 @@ describe("keyboard edit handlers — multi-aware", () => {
     expect(events[3]!.notes![0]!.ties).toBeUndefined();
   });
 
+  it("toggles l.v. on a selected drum notehead with T", () => {
+    const score = makeScore();
+    const event = contentAt(score, 0);
+    delete event.notes;
+    event.kitNotes = [{ kitComponent: "kick" }, { kitComponent: "crash" }];
+    const { ctx, latest } = makeCtx(score, {
+      kind: "single",
+      elementId: "p0/m0/s0/ev0/n1",
+      elementType: "note",
+    });
+
+    handleTieKey(noopEvent, ctx);
+    expect(contentAt(latest(), 0).kitNotes![0]!.ties).toBeUndefined();
+    expect(contentAt(latest(), 0).kitNotes![1]!.ties).toEqual([{ lv: true }]);
+    expect(contentAt(latest(), 0).kitNotes![1]!.id).toBeTruthy();
+
+    handleTieKey(noopEvent, ctx);
+    expect(contentAt(latest(), 0).kitNotes![1]!.ties).toBeUndefined();
+  });
+
+  it("ties matching drum components and lets unmatched components ring across a range", () => {
+    const score = makeScore();
+    const content = score.parts[0]!.measures[0]!.sequences[0]!.content;
+    content.splice(
+      0,
+      content.length,
+      { type: "event", id: "ev0", duration: { base: "quarter" }, kitNotes: [{ kitComponent: "crash" }] },
+      { type: "event", id: "ev1", duration: { base: "quarter" }, kitNotes: [{ kitComponent: "crash" }] },
+      { type: "event", id: "ev2", duration: { base: "quarter" }, kitNotes: [{ kitComponent: "snare" }] },
+    );
+    const { ctx, latest } = makeCtx(score, {
+      kind: "range",
+      startElementId: "p0/m0/s0/ev0",
+      endElementId: "p0/m0/s0/ev2",
+    });
+
+    handleTieKey(noopEvent, ctx);
+    expect(contentAt(latest(), 1).kitNotes![0]!.id).toBeTruthy();
+    expect(contentAt(latest(), 0).kitNotes![0]!.ties).toEqual([{ target: contentAt(latest(), 1).kitNotes![0]!.id }]);
+    expect(contentAt(latest(), 1).kitNotes![0]!.ties).toEqual([{ lv: true }]);
+    expect(contentAt(latest(), 2).kitNotes![0]!.ties).toBeUndefined();
+
+    handleTieKey(noopEvent, ctx);
+    expect([0, 1, 2].every((index) => contentAt(latest(), index).kitNotes![0]!.ties === undefined)).toBe(true);
+  });
+
   it("ties every note in a selected note-event chord", () => {
     const score = makeScore();
     score.parts[0]!.measures[0]!.sequences[0]!.content = [chord("ev0"), chord("ev1")];
