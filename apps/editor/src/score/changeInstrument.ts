@@ -3,6 +3,7 @@ import { getCatalogInstrument } from "./InstrumentCatalog";
 import { createCatalogPart, effectiveKitFor, persistedPartNames } from "./catalogPart";
 import { buildStaffNodeForPart, synchronizePartScoreDefinitions } from "./instrumentMutations";
 import { synchronizeInitialInstrument } from "../instrumentChanges";
+import { kitSoundIdsOfOtherParts } from "./kitSoundIds";
 
 export interface InstrumentChangeAnalysis {
   allowed: boolean;
@@ -223,6 +224,8 @@ export function changeInstrumentInScore(score: Score, partId: string, instrument
     persistedPartNames(instrument, { name: instrument.name, shortName: instrument.shortName }),
     score.global.measures.length,
     partIndex,
+    undefined,
+    kitSoundIdsOfOtherParts(score.parts, partIndex),
   );
   const oldPercussion = isPercussion(oldPart);
   const newPercussion = isPercussion(created.part);

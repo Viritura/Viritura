@@ -453,6 +453,8 @@ export function addInstrumentToScore(score: Score, instrumentId: string, targetL
     storedNames,
     measureCount,
     score.parts.length,
+    undefined,
+    new Set(Object.keys(score.global.sounds ?? {})),
   );
 
   const newParts = sortPartsInScoreOrder([...score.parts.map((p) => ({ ...p })), newPart]);

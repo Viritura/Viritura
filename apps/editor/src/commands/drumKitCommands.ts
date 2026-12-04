@@ -12,6 +12,7 @@
 
 import { produce } from "../score/scoreClone";
 import { isPercussionPart } from "../score/kitInput";
+import { allocateKitSoundId, kitSoundIdsOfOtherParts, kitSoundScope } from "../score/kitSoundIds";
 import { keyLabel, defaultDrumKitProgram } from "@viritura/audio";
 import {
   noteheadFromEditorShape,
@@ -66,9 +67,9 @@ export function resolveDrumKitTarget(score: Score, partIndex: number): DrumKitTa
 /**
  * Apply edited mapping rows to the score. The part's `kit` is rebuilt entirely
  * from `edits` so the visual editor and presets can add or remove components.
- * Each component gets a dedicated, part-scoped `snd-p<idx>-<id>` sound entry
- * carrying its MIDI key; sound entries no longer referenced by any kit
- * component (in any part) are pruned.
+ * Each component gets a dedicated, stable part-scoped sound entry carrying
+ * its MIDI key; sound entries no longer referenced by any kit component are
+ * pruned.
  *
  * When a component is *removed* (directly, or wholesale by a preset replace
  * whose ids never match the existing ones), any notes that referenced it would
@@ -87,9 +88,11 @@ export function applyDrumKitEdits(score: Score, partIndex: number, edits: readon
     // Snapshot the pre-edit kit so we can rebind notes whose component is gone.
     const oldKit = part.kit ?? {};
 
+    const takenSoundIds = kitSoundIdsOfOtherParts(draft.parts, partIndex);
+    const scope = kitSoundScope(part, partIndex);
     const newKit: NonNullable<typeof part.kit> = {};
     for (const edit of edits) {
-      const soundId = `snd-p${partIndex}-${edit.id}`;
+      const soundId = allocateKitSoundId(scope, edit.id, takenSoundIds);
       const comp: (typeof newKit)[string] = { staffPosition: edit.staffPosition, name: edit.name, sound: soundId };
       const previous = oldKit[edit.id]?.notehead;
       if (previous && noteheadEditorShape(previous) === edit.notehead) comp.notehead = previous;

@@ -93,6 +93,29 @@ describe("drumKitCommands", () => {
     const score = makePercussionScore();
     expect(applyDrumKitEdits(score, 0, [])).toBe(score);
   });
+
+  it("does not overwrite a sound another part's kit references", () => {
+    const score = {
+      parts: [
+        {
+          name: "Snare Drum",
+          kit: { "kit-1": { staffPosition: 0, name: "Snare", sound: "snd-p1-kit-1" } },
+          measures: [],
+        },
+        { name: "Orchestral Percussion", kit: {}, measures: [] },
+      ],
+      global: { measures: [], sounds: { "snd-p1-kit-1": { midiNumber: 38, name: "Acoustic Snare" } } },
+    } as unknown as Score;
+
+    const next = applyDrumKitEdits(score, 1, [
+      { id: "kit-1", name: "Shaker", staffPosition: 5, notehead: "normal", drumKit: undefined, midiKey: 82 },
+    ]);
+
+    expect(next.global!.sounds!["snd-p1-kit-1"]).toEqual({ midiNumber: 38, name: "Acoustic Snare" });
+    const shakerSound = next.parts[1]!.kit!["kit-1"]!.sound!;
+    expect(shakerSound).not.toBe("snd-p1-kit-1");
+    expect(next.global!.sounds![shakerSound]!.midiNumber).toBe(82);
+  });
 });
 
 /** A percussion score whose single measure plays one note per kit component,
