@@ -37,15 +37,19 @@ async function loadHostSoundfont(loader: SoundfontLoader, signal?: AbortSignal):
   }
 }
 
+export function getSoundfontUrl(): string {
+  const env = import.meta.env;
+  const configuredAssetBaseUrl = env?.VITE_VIRITURA_ASSET_BASE_URL?.trim();
+  const baseUrl = configuredAssetBaseUrl ? `${configuredAssetBaseUrl.replace(/\/+$/, "")}/` : (env?.BASE_URL ?? "/");
+  return `${baseUrl}sounds/Shan-SGM-Pro-15.sf2`;
+}
+
 export async function loadSoundfont(loader?: SoundfontLoader, signal?: AbortSignal): Promise<ArrayBuffer | null> {
   signal?.throwIfAborted();
   // A host source is authoritative, including failures: never fall through to a network download.
   if (loader) return loadHostSoundfont(loader, signal);
 
-  const env = import.meta.env;
-  const configuredAssetBaseUrl = env?.VITE_VIRITURA_ASSET_BASE_URL?.trim();
-  const baseUrl = configuredAssetBaseUrl ? `${configuredAssetBaseUrl.replace(/\/+$/, "")}/` : (env?.BASE_URL ?? "/");
-  const sf2Url = `${baseUrl}sounds/Shan-SGM-Pro-15.sf2`;
+  const sf2Url = getSoundfontUrl();
   try {
     const response = signal ? await fetch(sf2Url, { signal }) : await fetch(sf2Url);
     signal?.throwIfAborted();

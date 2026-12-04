@@ -2,12 +2,12 @@
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
-import { createHash } from "node:crypto";
 import { createContext, runInContext, runInNewContext } from "node:vm";
 import { build } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { describe, expect, it, vi } from "vitest";
 import { createPwaOptions, pwaOptions, stagePwaIcons } from "../../pwa";
+import { PLAYBACK_CACHE } from "./cacheNames";
 
 function workerCaches() {
   const stores = new Map<string, Map<string, Response>>();
@@ -126,7 +126,7 @@ async function startWorker(
 
 describe("production PWA assets", () => {
   it.each([undefined, " https://assets.viritura.com/// "])(
-    "precaches offline playback with asset base %s",
+    "installs and cold-launches without the optional SoundFont, then plays downloaded sounds with asset base %s",
     async (assetBaseUrl) => {
       const root = mkdtempSync(resolve(tmpdir(), "viritura-pwa-test-"));
       try {
@@ -164,12 +164,7 @@ describe("production PWA assets", () => {
         }
         const options = createPwaOptions(soundfontPath, assetBaseUrl);
         const sf2Url = `${assetBaseUrl ? "https://assets.viritura.com" : ""}/sounds/Shan-SGM-Pro-15.sf2`;
-        expect(options.workbox?.additionalManifestEntries).toEqual([
-          {
-            url: sf2Url,
-            revision: createHash("sha256").update(soundfont).digest("hex"),
-          },
-        ]);
+        expect(options.workbox?.additionalManifestEntries).toBeUndefined();
         expect(soundfont.length).toBeGreaterThan(options.workbox?.maximumFileSizeToCacheInBytes ?? 0);
         await build({ root, configFile: false, logLevel: "silent", plugins: [VitePWA(options)] });
         const dist = resolve(root, "dist");
@@ -196,7 +191,6 @@ describe("production PWA assets", () => {
           "sounds/viritura-sf2-processor.js",
           "sounds/spessasynth_processor.min.js",
           "sounds/ir/french-salon.wav",
-          sf2Url,
         ]) {
           expect(worker).toContain(asset);
         }
@@ -224,9 +218,8 @@ describe("production PWA assets", () => {
         const caches = workerCaches();
         const fetchAsset = vi.fn(async (request: Request) => {
           const url = new URL(request.url);
-          const path = url.pathname.endsWith(".sf2")
-            ? soundfontPath
-            : resolve(dist, ...url.pathname.slice(1).split("/"));
+          if (url.pathname.endsWith(".sf2")) throw new Error("SoundFont CDN unavailable");
+          const path = resolve(dist, ...url.pathname.slice(1).split("/"));
           return new Response(readFileSync(path), {
             headers: { "Cross-Origin-Resource-Policy": "cross-origin" },
           });
@@ -234,7 +227,7 @@ describe("production PWA assets", () => {
         const initial = await startWorker(dist, caches, fetchAsset);
         await initial.dispatch("install");
         await initial.dispatch("activate");
-        expect(fetchAsset.mock.calls.map(([request]) => new URL(request.url).pathname)).toContain(
+        expect(fetchAsset.mock.calls.map(([request]) => new URL(request.url).pathname)).not.toContain(
           "/sounds/Shan-SGM-Pro-15.sf2",
         );
         fetchAsset.mockClear();
@@ -245,7 +238,15 @@ describe("production PWA assets", () => {
         Object.defineProperty(navigation, "mode", { value: "navigate" });
         const shell = await relaunched.dispatch("fetch", navigation);
         expect(await shell?.text()).toContain("Viritura");
-        const cachedSf2 = await relaunched.dispatch("fetch", new Request(new URL(sf2Url, "https://app.viritura.test")));
+        const playbackCache = await caches.open(PLAYBACK_CACHE);
+        const soundfontRequest = new Request(new URL(sf2Url, "https://app.viritura.test"));
+        await playbackCache.put(
+          soundfontRequest,
+          new Response(soundfont, {
+            headers: { "Cross-Origin-Resource-Policy": "cross-origin" },
+          }),
+        );
+        const cachedSf2 = await relaunched.dispatch("fetch", soundfontRequest);
         expect(cachedSf2?.status).toBe(200);
         expect(cachedSf2?.headers.get("Cross-Origin-Resource-Policy")).toBe("cross-origin");
         expect(Buffer.from(await cachedSf2!.arrayBuffer())).toEqual(soundfont);

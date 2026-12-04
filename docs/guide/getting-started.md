@@ -36,6 +36,33 @@ folder and opens **Setup** with an empty ensemble. Setup is Viritura's
 score-creation workspace beside the live score, and its settings remain
 available throughout the project.
 
+## Use Viritura offline
+
+> [!NOTE]
+> **Availability: Web browsers with service workers and site storage**
+>
+> Open the editor online first and wait for the offline editing confirmation.
+> Installing the app alone does not finish this download. Private browsing,
+> storage restrictions, or clearing site data can remove offline availability.
+
+After that download, the editor can launch without an internet connection,
+in a browser tab or as an installed app. You can open, edit, and save local
+documents without signing in. Folder access still depends on the browser
+support described above.
+
+For offline playback, open **Settings > Playback** and choose **Download
+sounds** while online. Wait until it reports that sounds are downloaded.
+The sound library uses about 119 MiB of browser storage. Reverb recordings
+are already included with the offline editor. **Remove downloaded sounds**
+frees the library's space without removing documents or the cached editor.
+Keep documents saved as local files or project folders, not solely in browser
+storage.
+
+Signing in, opening remote shares, live collaboration, and GitHub
+synchronization still need an internet connection. Downloaded editor updates
+apply after all Viritura windows and tabs close, without interrupting an open
+editing session.
+
 ## Setup mode
 
 Setup stays beside the live score and contains project metadata, opening music,
