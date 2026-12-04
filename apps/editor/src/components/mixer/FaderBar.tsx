@@ -15,14 +15,15 @@ interface FaderBarProps {
   value: number;
   onChange: (value: number) => void;
   ariaLabel: string;
+  maxDb?: number;
   className?: string;
   children?: ReactNode;
 }
 
-export function FaderBar({ value, onChange, ariaLabel, className, children }: FaderBarProps) {
+export function FaderBar({ value, onChange, ariaLabel, maxDb = MIXER_MAX_DB, className, children }: FaderBarProps) {
   const ref = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
-  const percent = gainToFaderPercent(value);
+  const percent = gainToFaderPercent(value, maxDb);
   const style = { "--fill": `${percent}%` } as CSSProperties;
 
   const valueFromClientX = useCallback(
@@ -32,11 +33,11 @@ export function FaderBar({ value, onChange, ariaLabel, className, children }: Fa
       const rect = element.getBoundingClientRect();
       if (rect.width <= 0) return value;
       const fraction = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      const rawDb = MIXER_MIN_DB + fraction * (MIXER_MAX_DB - MIXER_MIN_DB);
+      const rawDb = MIXER_MIN_DB + fraction * (maxDb - MIXER_MIN_DB);
       const snappedDb = Math.round(rawDb / MIXER_DB_STEP) * MIXER_DB_STEP;
-      return dbToGain(snappedDb);
+      return dbToGain(Math.min(maxDb, snappedDb));
     },
-    [value],
+    [value, maxDb],
   );
 
   const handlePointerDown = useCallback(
@@ -86,15 +87,15 @@ export function FaderBar({ value, onChange, ariaLabel, className, children }: Fa
           nextDb = MIXER_MIN_DB;
           break;
         case "End":
-          nextDb = MIXER_MAX_DB;
+          nextDb = maxDb;
           break;
         default:
           return;
       }
       event.preventDefault();
-      onChange(dbToGain(nextDb));
+      onChange(dbToGain(Math.min(maxDb, nextDb)));
     },
-    [value, onChange],
+    [value, onChange, maxDb],
   );
 
   return withTooltip(
@@ -106,7 +107,7 @@ export function FaderBar({ value, onChange, ariaLabel, className, children }: Fa
       tabIndex={0}
       aria-label={ariaLabel}
       aria-valuemin={MIXER_MIN_DB}
-      aria-valuemax={MIXER_MAX_DB}
+      aria-valuemax={maxDb}
       aria-valuenow={gainToDb(value)}
       aria-valuetext={formatGainDb(value)}
       onPointerDown={handlePointerDown}

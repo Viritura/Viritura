@@ -143,8 +143,32 @@ function MixerGroupSync({
  *                   || (anyGroupSolo   && !group.solo)
  */
 function MixerEngineBridge({ partCount, chordsPartIndex }: { partCount: number; chordsPartIndex?: number }) {
-  const mixer = useMixer();
-  const { applyMix, setEnsembleLayer, setVstMutedParts } = usePlaybackActions();
+  const {
+    channels,
+    chordsPartIndex: mixerChordsPartIndex,
+    groups,
+    partGroups,
+    metronomeVolume,
+    masterVolume,
+    masterMuted,
+  } = useMixer();
+  const { applyMix, setEnsembleLayer, setMetronomeVolume, setVstMutedParts } = usePlaybackActions();
+  const mixer = useMemo(
+    () => ({
+      channels,
+      chordsPartIndex: mixerChordsPartIndex,
+      groups,
+      partGroups,
+      masterVolume,
+      masterMuted,
+    }),
+    [channels, mixerChordsPartIndex, groups, partGroups, masterVolume, masterMuted],
+  );
+
+  useEffect(() => {
+    setMetronomeVolume(metronomeVolume);
+  }, [metronomeVolume, setMetronomeVolume]);
+
   useEffect(() => {
     // Part sync runs in an effect too. Never apply an old roster to new indices.
     if (mixer.channels.length !== partCount || mixer.chordsPartIndex !== chordsPartIndex) return;

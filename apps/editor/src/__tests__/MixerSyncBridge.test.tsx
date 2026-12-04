@@ -11,6 +11,7 @@ const boundary = vi.hoisted(() => ({
   playback: {
     applyMix: vi.fn<(index: number, volume: number, pan: number, muted: boolean, stage: boolean) => void>(),
     setEnsembleLayer: vi.fn<(index: number, enabled: boolean) => void>(),
+    setMetronomeVolume: vi.fn<(volume: number) => void>(),
     setVstMutedParts: vi.fn<(parts: Set<number>) => void>(),
     stop: vi.fn(),
   },
@@ -81,6 +82,39 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+});
+
+describe("MixerSyncBridge metronome volume", () => {
+  it("syncs without a score and remains independent of instrument mute and solo", () => {
+    const state = observeMixer();
+    const view = render(<MixerSyncBridge />);
+    expect(boundary.playback.setMetronomeVolume).toHaveBeenLastCalledWith(1);
+    act(() => state.current.actions.setMetronomeVolume(0.25));
+    expect(boundary.playback.setMetronomeVolume).toHaveBeenLastCalledWith(0.25);
+
+    view.rerender(<MixerSyncBridge score={scoreWith()} />);
+    act(() => {
+      state.current.actions.toggleSolo(0);
+      state.current.actions.toggleMasterMute();
+      state.current.actions.setMasterVolume(0.5);
+    });
+    expect(boundary.playback.setMetronomeVolume).toHaveBeenLastCalledWith(0.25);
+    act(() => state.current.actions.reset());
+    expect(boundary.playback.setMetronomeVolume).toHaveBeenLastCalledWith(1);
+  });
+
+  it("does not resend instrument controls when only the metronome level changes", () => {
+    const state = observeMixer();
+    render(<MixerSyncBridge score={scoreWith()} />);
+    boundary.playback.applyMix.mockClear();
+    boundary.playback.setEnsembleLayer.mockClear();
+    boundary.playback.setVstMutedParts.mockClear();
+    act(() => state.current.actions.setMetronomeVolume(0.25));
+    expect(boundary.playback.setMetronomeVolume).toHaveBeenLastCalledWith(0.25);
+    expect(boundary.playback.applyMix).not.toHaveBeenCalled();
+    expect(boundary.playback.setEnsembleLayer).not.toHaveBeenCalled();
+    expect(boundary.playback.setVstMutedParts).not.toHaveBeenCalled();
+  });
 });
 
 describe("MixerSyncBridge derived Chords integration", () => {

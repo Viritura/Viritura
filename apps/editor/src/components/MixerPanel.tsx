@@ -6,7 +6,7 @@ import type { VstInstrumentProfile } from "@viritura/instrument-profiles";
 import { FxChainDialog, isDesktopHost, useAudioRenderModeStore, useInstrumentProfiles } from "../instrumentProfiles";
 import { useMixer, useMixerActions, useMixerPartSync } from "../store/mixerStore";
 import { extractFamilyGroups } from "../store/familyGroups";
-import { ChannelStrip, FamilySection, MasterFX, MasterStrip } from "./mixer";
+import { ChannelStrip, FamilySection, FaderBar, MasterFX, MasterStrip } from "./mixer";
 import type { MixerPanelProps } from "./mixer";
 import styles from "./MixerPanel.module.css";
 
@@ -95,6 +95,19 @@ export function MixerPanel({ parts, score, onSoundSourceChange, onAssignAllToPro
             />
           </div>
         )}
+        <div className={styles.groupTracks}>
+          <div className={styles.track}>
+            <FaderBar
+              className={styles.channelFader}
+              value={mixer.metronomeVolume}
+              onChange={actions.setMetronomeVolume}
+              ariaLabel="Volume Metronome"
+              maxDb={0}
+            >
+              Metronome
+            </FaderBar>
+          </div>
+        </div>
       </div>
 
       <div className={styles.master}>

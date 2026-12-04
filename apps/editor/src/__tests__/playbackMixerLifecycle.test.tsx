@@ -1,4 +1,4 @@
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { StrictMode, useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReverbEngine, Sf2Synth } from "@viritura/audio";
@@ -17,6 +17,10 @@ import {
   type SoundProfile,
   type SoundProfileRegistry,
 } from "@viritura/sound-profiles";
+import { TooltipPrimitives } from "@viritura/ui";
+import { MixerPanel } from "../components/MixerPanel";
+import { MixerSyncBridge } from "../components/MixerSyncBridge";
+import { dbToGain } from "../store/mixerGain";
 
 vi.mock("@viritura/audio", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@viritura/audio")>();
@@ -37,13 +41,6 @@ vi.mock("@viritura/audio", async (importOriginal) => {
         createSend = () => this.context.createGain();
       },
     ),
-    Metronome: vi.fn(
-      class {
-        setEnabled = vi.fn();
-        scheduleClick = vi.fn();
-        dispose = vi.fn();
-      },
-    ),
   };
 });
 
@@ -55,6 +52,7 @@ function audioParam(value = 0) {
       this.value = next;
     }),
     setTargetAtTime: vi.fn(),
+    exponentialRampToValueAtTime: vi.fn(),
   };
 }
 
@@ -63,6 +61,8 @@ function audioNode(context: object) {
     context,
     connect: vi.fn(),
     disconnect: vi.fn(),
+    start: vi.fn(),
+    stop: vi.fn(),
     gain: audioParam(1),
     frequency: audioParam(),
     Q: audioParam(),
@@ -79,11 +79,16 @@ function audioNode(context: object) {
 }
 
 class AudioDevice {
+  sampleRate = 48000;
   currentTime = 10;
   state = "running";
   destination = {};
   listener = {};
-  createGain = () => audioNode(this);
+  createGain = vi.fn(() => audioNode(this));
+  createBufferSource = vi.fn(() => audioNode(this));
+  createBuffer = (_channels: number, length: number) => ({
+    getChannelData: () => new Float32Array(length),
+  });
   createBiquadFilter = vi.fn(() => audioNode(this));
   createDynamicsCompressor = vi.fn(() => audioNode(this));
   createDelay = () => audioNode(this);
@@ -266,6 +271,88 @@ afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
   }
+});
+
+describe.each(["web", "native"] as const)("metronome mixer on %s playback", (mode) => {
+  it("applies the fader before and during playback and restores it after reopening", async () => {
+    const mixerActions = renderHook(useMixerActions).result;
+    act(() => mixerActions.current.reset());
+    const score = makeScore("Piano", 1);
+    const host = mode === "native" ? nativeTransport() : undefined;
+    const app = (showMixer: boolean) => (
+      <DocumentProvider>
+        <PlaybackProvider score={score} vstTransport={host} audioRenderMode={mode}>
+          <MixerSyncBridge score={score} />
+          {showMixer && (
+            <TooltipPrimitives.Provider delayDuration={0}>
+              <MixerPanel parts={[{ name: "Piano", index: 0 }]} score={score} onSoundSourceChange={vi.fn()} />
+            </TooltipPrimitives.Provider>
+          )}
+        </PlaybackProvider>
+      </DocumentProvider>
+    );
+    const view = render(app(true));
+    await flush(SCORE_CHANGE_DEBOUNCE_MS);
+    act(() => {
+      actions().stop();
+      if (getPlaybackSnapshot().state.metronomeEnabled) actions().toggleMetronome();
+      if (getPlaybackSnapshot().state.countInEnabled) actions().toggleCountIn();
+    });
+
+    const fader = screen.getByRole("slider", { name: "Volume Metronome" });
+    fireEvent.keyDown(fader, { key: "Home" });
+    act(() => {
+      actions().toggleMetronome();
+      actions().toggleCountIn();
+    });
+    await play();
+    const ctx = synths[0]!.context as unknown as AudioDevice;
+    const metronomeGain = ctx.createGain.mock.results[2]!.value;
+    expect(metronomeGain.connect).toHaveBeenCalledWith(ctx.createGain.mock.results[0]!.value);
+    expect(metronomeGain.gain.value).toBe(0);
+    expect(ctx.createBufferSource).toHaveBeenCalled();
+    expect(ctx.createBufferSource.mock.results[0]!.value.connect).toHaveBeenCalledWith(metronomeGain);
+
+    act(() => actions().toggleMetronome());
+    const clickCount = ctx.createBufferSource.mock.calls.length;
+    act(() => actions().seek(0));
+    expect(ctx.createBufferSource).toHaveBeenCalledTimes(clickCount);
+    fireEvent.keyDown(fader, { key: "End" });
+    expect(metronomeGain.gain.value).toBe(1);
+    expect(getPlaybackSnapshot().state.metronomeEnabled).toBe(false);
+    act(() => {
+      actions().toggleMetronome();
+      actions().seek(0);
+    });
+    expect(ctx.createBufferSource).toHaveBeenCalledTimes(clickCount + 1);
+    fireEvent.keyDown(fader, { key: "PageDown" });
+    expect(metronomeGain.gain.value).toBeCloseTo(dbToGain(-5));
+    expect(getPlaybackSnapshot().state.metronomeEnabled).toBe(true);
+
+    view.rerender(app(false));
+    act(() => actions().stop());
+    await play();
+    expect(metronomeGain.gain.value).toBeCloseTo(dbToGain(-5));
+    view.rerender(app(true));
+    expect(screen.getByRole("slider", { name: "Volume Metronome" }).getAttribute("aria-valuetext")).toBe("-5.0 dB");
+
+    act(() => actions().stop());
+    view.unmount();
+    render(app(true));
+    await flush(SCORE_CHANGE_DEBOUNCE_MS);
+    await play();
+    const restoredCtx = synths.at(-1)!.context as unknown as AudioDevice;
+    expect(restoredCtx).not.toBe(ctx);
+    expect(restoredCtx.createGain.mock.results[2]!.value.gain.value).toBeCloseTo(dbToGain(-5));
+    expect(restoredCtx.createBufferSource).toHaveBeenCalled();
+
+    act(() => {
+      actions().stop();
+      actions().toggleMetronome();
+      actions().toggleCountIn();
+      mixerActions.current.reset();
+    });
+  });
 });
 
 describe("PlaybackProvider web mixer lifecycle", () => {

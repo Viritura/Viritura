@@ -66,6 +66,8 @@ export interface MixerState {
   groups: Record<string, MixerGroupState>;
   /** Group id per part index ("" if a part is ungrouped). */
   partGroups: string[];
+  /** Metronome click gain, independent of instrument channels. */
+  metronomeVolume: number;
   /** Master output linear gain (0 = silent, 1 = 0 dB unity, up to +6 dB). */
   masterVolume: number;
   /** Master mute. */
@@ -73,7 +75,7 @@ export interface MixerState {
 }
 
 /** Resolve the same channel, group, solo, and master mask for audio and visualization. */
-export function getMixerMutedParts(mixer: MixerState): ReadonlySet<number> {
+export function getMixerMutedParts(mixer: Omit<MixerState, "metronomeVolume">): ReadonlySet<number> {
   const anyChannelSolo = mixer.channels.some((channel) => channel.solo);
   const anyGroupSolo = Object.values(mixer.groups).some((group) => group.solo);
   const muted = new Set<number>();
@@ -94,7 +96,7 @@ export function getMixerMutedParts(mixer: MixerState): ReadonlySet<number> {
 }
 
 /** Resolve the shared channel/group/master settings for playback and export. */
-export function getMixerPartMixes(mixer: MixerState) {
+export function getMixerPartMixes(mixer: Omit<MixerState, "metronomeVolume">) {
   const mutedParts = getMixerMutedParts(mixer);
   return mixer.channels.map((channel, index) => {
     const groupId = index === mixer.chordsPartIndex ? "" : (mixer.partGroups[index] ?? "");
@@ -124,6 +126,7 @@ export type MixerAction =
   | { type: "TOGGLE_GROUP_MUTE"; groupId: string }
   | { type: "TOGGLE_GROUP_SOLO"; groupId: string }
   | { type: "SYNC_GROUPS"; groupIds: string[]; partGroups: string[] }
+  | { type: "SET_METRONOME_VOLUME"; volume: number }
   | { type: "SET_MASTER_VOLUME"; volume: number }
   | { type: "TOGGLE_MASTER_MUTE" }
   | { type: "SYNC_PARTS"; partCount: number; hasChords?: boolean }
@@ -156,6 +159,7 @@ export function initialMixerState(): MixerState {
     chordsPartIndex: undefined,
     groups: {},
     partGroups: [],
+    metronomeVolume: 1.0,
     masterVolume: 1.0,
     masterMuted: false,
   };
@@ -190,6 +194,10 @@ function updateChannel(
 
 function channelReducer(state: MixerState, action: MixerAction): MixerState | null {
   switch (action.type) {
+    case "SET_METRONOME_VOLUME": {
+      const volume = clamp(action.volume, 0, 1);
+      return volume === state.metronomeVolume ? state : { ...state, metronomeVolume: volume };
+    }
     case "SET_VOLUME": {
       const volume = clamp(action.volume, 0, MIXER_MAX_GAIN);
       return { ...state, channels: updateChannel(state.channels, action.partIndex, { volume }) };
@@ -359,7 +367,7 @@ export function subscribeMixerEdits(listener: (state: MixerState) => void): () =
 }
 
 export function restoreMixerState(state: MixerState): void {
-  useMixerStore.setState(state);
+  useMixerStore.setState({ ...state, metronomeVolume: useMixerStore.getState().metronomeVolume });
 }
 
 /** Dispatch a mixer action from outside React (commands, bridges, tests). */
@@ -367,7 +375,13 @@ function dispatchMixer(action: MixerAction): void {
   const previous = useMixerStore.getState();
   useMixerStore.getState()._dispatch(action);
   const next = useMixerStore.getState();
-  if (next === previous || action.type === "SYNC_PARTS" || action.type === "SYNC_GROUPS") return;
+  if (
+    next === previous ||
+    action.type === "SYNC_PARTS" ||
+    action.type === "SYNC_GROUPS" ||
+    action.type === "SET_METRONOME_VOLUME"
+  )
+    return;
   for (const listener of editListeners) listener(next);
 }
 
@@ -382,6 +396,7 @@ interface MixerActionsValue {
   toggleSolo: (partIndex: number) => void;
   toggleEnsemble: (partIndex: number) => void;
   toggleSpatialMode: (partIndex: number) => void;
+  setMetronomeVolume: (volume: number) => void;
   setMasterVolume: (volume: number) => void;
   toggleMasterMute: () => void;
   setGroupVolume: (groupId: string, volume: number) => void;
@@ -398,6 +413,7 @@ const actions: MixerActionsValue = {
   toggleSolo: (partIndex) => dispatchMixer({ type: "TOGGLE_SOLO", partIndex }),
   toggleEnsemble: (partIndex) => dispatchMixer({ type: "TOGGLE_ENSEMBLE", partIndex }),
   toggleSpatialMode: (partIndex) => dispatchMixer({ type: "TOGGLE_SPATIAL_MODE", partIndex }),
+  setMetronomeVolume: (volume) => dispatchMixer({ type: "SET_METRONOME_VOLUME", volume }),
   setMasterVolume: (volume) => dispatchMixer({ type: "SET_MASTER_VOLUME", volume }),
   toggleMasterMute: () => dispatchMixer({ type: "TOGGLE_MASTER_MUTE" }),
   setGroupVolume: (groupId, volume) => dispatchMixer({ type: "SET_GROUP_VOLUME", groupId, volume }),
@@ -417,11 +433,12 @@ export function useMixer(): MixerState {
   const chordsPartIndex = useMixerStore((s) => s.chordsPartIndex);
   const groups = useMixerStore((s) => s.groups);
   const partGroups = useMixerStore((s) => s.partGroups);
+  const metronomeVolume = useMixerStore((s) => s.metronomeVolume);
   const masterVolume = useMixerStore((s) => s.masterVolume);
   const masterMuted = useMixerStore((s) => s.masterMuted);
   return useMemo(
-    () => ({ channels, chordsPartIndex, groups, partGroups, masterVolume, masterMuted }),
-    [channels, chordsPartIndex, groups, partGroups, masterVolume, masterMuted],
+    () => ({ channels, chordsPartIndex, groups, partGroups, metronomeVolume, masterVolume, masterMuted }),
+    [channels, chordsPartIndex, groups, partGroups, metronomeVolume, masterVolume, masterMuted],
   );
 }
 

@@ -24,6 +24,7 @@ vi.mock("@viritura/audio", async (importOriginal) => {
     Metronome: vi.fn(
       class {
         setEnabled = vi.fn();
+        setVolume = vi.fn();
         scheduleClick = vi.fn();
         dispose = vi.fn();
       },
