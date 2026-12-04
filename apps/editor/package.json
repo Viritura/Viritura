@@ -50,7 +50,7 @@
     "immer": "^11.2.9",
     "isomorphic-git": "1.44.15",
     "jszip": "^3.10.2",
-    "lucide-react": "^1.48.0",
+    "lucide-react": "^1.85.0",
     "pdf-lib": "^1.17.1",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
