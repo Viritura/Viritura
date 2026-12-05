@@ -123,9 +123,13 @@ function pushGlobalTempos(
 
 function collectGlobalEntries(score: Score, entries: NavigationEntry[]): void {
   for (let m = 0; m < score.global.measures.length; m++) {
-    const gm = score.global.measures[m];
-    if (!gm) continue;
+    collectGlobalMeasureEntries(score, m, entries);
+  }
+}
 
+function collectGlobalMeasureEntries(score: Score, m: number, entries: NavigationEntry[]): void {
+  const gm = score.global.measures[m];
+  if (gm) {
     if (gm.time) {
       pushNonEvent(entries, {
         elementId: timeSigId(m),
@@ -467,6 +471,26 @@ function sortEntries(entries: NavigationEntry[]): void {
     if (a.measureIndex !== b.measureIndex) return a.measureIndex - b.measureIndex;
     return a.sortKey - b.sortKey;
   });
+}
+
+/**
+ * Entries for one measure slice in index order. Part index -1 selects the
+ * global (score-wide) entries of that measure.
+ */
+export function collectMeasureNavigationEntries(score: Score, p: number, m: number): NavigationEntry[] {
+  const entries: NavigationEntry[] = [];
+  if (p < 0) {
+    collectGlobalMeasureEntries(score, m, entries);
+  } else {
+    const measure = score.parts[p]?.measures[m];
+    if (measure) {
+      collectPartHeaders(score, p, m, measure, entries);
+      collectEventEntries(p, m, measure, entries);
+      collectPartAnnotations(p, m, measure, entries);
+    }
+  }
+  sortEntries(entries);
+  return entries;
 }
 
 export function buildNavigationIndex(score: Score): NavigationIndex {

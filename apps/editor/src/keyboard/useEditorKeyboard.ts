@@ -20,7 +20,7 @@ import { useDocument, useDocumentActions, useDocumentStoreApi } from "../store/D
 import { useHistoryStore } from "../store/historyStore";
 import { usePlaybackActions } from "@viritura/playback";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
-import { buildNavigationIndex, type NavigationIndex } from "../navigation/NavigationIndex";
+import { buildNavigationIndex, reuseNavigationIndex, type NavigationIndex } from "../navigation/NavigationIndex";
 import { selectAllRange } from "../store/selectionUtils";
 import type { KeyboardHandlerContext } from "./types";
 import { keyboardRegistry } from "./KeyboardRegistry";
@@ -245,7 +245,10 @@ export function useEditorKeyboard(config: EditorKeyboardConfig): EditorKeyboardA
         const current = docScoreRef.current;
         if (!current) return null;
         if (navIndexRef.current?.score !== current) {
-          navIndexRef.current = { score: current, index: buildNavigationIndex(current) };
+          const prev = navIndexRef.current;
+          const index =
+            (prev && reuseNavigationIndex(prev.score, prev.index, current)) ?? buildNavigationIndex(current);
+          navIndexRef.current = { score: current, index };
         }
         return navIndexRef.current.index;
       },

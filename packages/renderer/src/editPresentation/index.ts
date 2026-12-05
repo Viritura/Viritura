@@ -22,6 +22,26 @@ export function whenEditsPresented(callback: () => void): () => void {
   };
 }
 
+/**
+ * Run optional warm-up work once pending edits are presented and the main
+ * thread is idle. Idle periods also occur while a layout worker computes an
+ * edit, so presentation is re-checked when the idle callback fires.
+ */
+export function whenPresentedAndIdle(callback: () => void): () => void {
+  let cancelled = false;
+  let cancelWait = whenEditsPresented(() => {
+    const run = () => {
+      if (!cancelled) cancelWait = whenEditsPresented(callback);
+    };
+    if (typeof requestIdleCallback === "function") requestIdleCallback(run);
+    else setTimeout(run, 0);
+  });
+  return () => {
+    cancelled = true;
+    cancelWait();
+  };
+}
+
 /** A task posted from rAF runs after that frame's rendering opportunity. */
 export function afterNextPaint(callback: () => void): void {
   requestAnimationFrame(() => {

@@ -22,6 +22,7 @@ import {
   paintOptimisticOverlay,
 } from "./inputCursorHelpers";
 import { useGlyphWarmup } from "./useGlyphWarmup";
+import { useDetectedStaves } from "./useDetectedStaves";
 import { useInputCursorPointer } from "./inputCursorPointer";
 
 function cursorCanvasStyle(active: boolean): CSSProperties {
@@ -83,6 +84,7 @@ export function InputCursor({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { state: inputState, toggleNoteInput } = useNoteInput();
   const stavesRef = useRef<StaffInfo[]>([]);
+  useDetectedStaves(stavesRef, displayList, viewMode, inputState.active);
   const mouseRef = useRef<{ x: number; y: number } | null>(null);
   const altKeyRef = useRef(false);
   const rafRef = useRef(0);
@@ -94,15 +96,6 @@ export function InputCursor({
   // down and rebind on every micro-move (the source of a passive-effect storm).
   // Updated in a layout effect below (refs must not be written during render).
   const viewportRef = useRef({ scrollX, scrollY, zoom, viewMode });
-
-  // Recompute staves when display list or view mode changes. Bounds-based
-  // detection (rather than counting 5 drawn staff lines) is required for any
-  // staff configured with a non-standard line count — e.g. single-line
-  // unpitched-percussion staves — or the cursor/click hit-testing below can
-  // never resolve a StaffInfo for that staff.
-  useLayoutEffect(() => {
-    stavesRef.current = inputState.active && displayList ? detectStavesForViewMode(displayList, viewMode) : [];
-  }, [displayList, viewMode, inputState.active]);
 
   // Paint overlay
   const paintOverlay = useCallback(() => {
@@ -175,7 +168,11 @@ export function InputCursor({
     (detail: OptimisticNoteInputDetail) => {
       const canvas = canvasRef.current;
       if (!canvas || (!inputState.active && !detail.optimisticOnly)) return;
-      if (!spatialIndex || !score || stavesRef.current.length === 0) return;
+      if (!spatialIndex || !score || !displayList) return;
+      if (stavesRef.current.length === 0) {
+        stavesRef.current = detectStavesForViewMode(displayList, viewportRef.current.viewMode);
+      }
+      if (stavesRef.current.length === 0) return;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
