@@ -1,17 +1,27 @@
-import { patch, type Score, type ScorePatch, type SlideInType, type SlideOutType } from "@viritura/core";
+import {
+  getEventNoteheads,
+  patch,
+  type BracketEnclosureSymbol,
+  type Score,
+  type ScorePatch,
+  type SlideInType,
+  type SlideOutType,
+} from "@viritura/core";
 import { useCallback } from "react";
 import type { SelectionState } from "../../store/selectionStore";
 import { useViewStateStore } from "../../store/viewStateStore";
 import { planSelectionWriteback } from "../../score/condensedWriteback";
 import { getEventAtLocation } from "../../score/ElementPath";
+import { produce } from "../../score/scoreClone";
 
 interface NoteMarkingHandlerArgs {
   score: Score | null;
   selection: SelectionState;
   commitPatches: (patches: readonly ScorePatch[]) => void;
+  updateScore: (score: Score) => void;
 }
 
-export function useNoteMarkingHandler({ score, selection, commitPatches }: NoteMarkingHandlerArgs) {
+export function useNoteMarkingHandler({ score, selection, commitPatches, updateScore }: NoteMarkingHandlerArgs) {
   const selectedScoreIndex = useViewStateStore((state) => state.selectedScoreIndex);
   const update = useCallback(
     (key: "slideIn" | "slideOut", type: SlideInType | SlideOutType | undefined) => {
@@ -39,5 +49,29 @@ export function useNoteMarkingHandler({ score, selection, commitPatches }: NoteM
 
   const setSlideIn = useCallback((type: SlideInType | undefined) => update("slideIn", type), [update]);
   const setSlideOut = useCallback((type: SlideOutType | undefined) => update("slideOut", type), [update]);
-  return { setSlideIn, setSlideOut };
+  const setEnclosure = useCallback(
+    (symbol: BracketEnclosureSymbol | undefined) => {
+      if (!score) return;
+      const sourceNotes = planSelectionWriteback(score, selection, selectedScoreIndex).sourceNotes;
+      if (sourceNotes.length === 0) return;
+      const nextScore = produce(score, (draft) => {
+        for (const target of sourceNotes) {
+          const event = getEventAtLocation(draft, target);
+          if (event?.type !== "event" || target.noteIndex === undefined) continue;
+          const notehead = getEventNoteheads(event)[target.noteIndex];
+          if (!notehead) continue;
+          if (notehead.markings?.enclosure?.symbol === symbol) continue;
+          if (symbol) {
+            (notehead.markings ??= {}).enclosure = { symbol };
+          } else if (notehead.markings?.enclosure) {
+            delete notehead.markings.enclosure;
+            if (Object.keys(notehead.markings).length === 0) delete notehead.markings;
+          }
+        }
+      });
+      if (nextScore !== score) updateScore(nextScore);
+    },
+    [score, selection, selectedScoreIndex, updateScore],
+  );
+  return { setSlideIn, setSlideOut, setEnclosure };
 }

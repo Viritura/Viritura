@@ -237,6 +237,138 @@ describe("shared system instruction Properties", () => {
   );
 });
 
+describe("note, rest, and expression positioning controls", () => {
+  afterEach(() => {
+    cleanup();
+    resetSelectionStore();
+  });
+
+  it("edits and clears an enclosure on a pitched note", async () => {
+    const user = userEvent.setup();
+    render(withProviders(<Harness elementId="p0/m0/s0/ev1/n0" />));
+
+    await user.click(await screen.findByRole("combobox", { name: "Note enclosure" }));
+    await user.click(screen.getByRole("option", { name: "Parentheses", exact: true }));
+    const currentScore = () => JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score;
+    await waitFor(() => {
+      expect(currentScore().parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes![0]!.markings?.enclosure).toEqual({
+        symbol: "parentheses",
+      });
+    });
+    const persisted = parseMnx(JSON.parse(screen.getByTestId("mnx-snapshot").textContent!));
+    expect(persisted.parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes![0]!.markings?.enclosure).toEqual({
+      symbol: "parentheses",
+    });
+
+    await user.click(screen.getByRole("combobox", { name: "Note enclosure" }));
+    await user.click(screen.getByRole("option", { name: "None", exact: true }));
+    await waitFor(() => {
+      expect(currentScore().parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes![0]!.markings).toBeUndefined();
+    });
+  });
+
+  it("edits an enclosure on a kit note without changing the pitched notes", async () => {
+    const user = userEvent.setup();
+    const initialScore = buildScore();
+    const event = initialScore.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+    if (event.type !== "event") throw new Error("Expected note event");
+    initialScore.parts[0]!.kit = { kick: { staffPosition: -4 } };
+    event.kitNotes = [{ id: "kick-hit", kitComponent: "kick" }];
+    render(withProviders(<Harness elementId="p0/m0/s0/ev1/n2" initialScore={initialScore} />));
+
+    await user.click(await screen.findByRole("combobox", { name: "Note enclosure" }));
+    await user.click(screen.getByRole("option", { name: "Brackets", exact: true }));
+    await waitFor(() => {
+      const updated = (JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score).parts[0]!.measures[0]!
+        .sequences[0]!.content[0]!;
+      if (updated.type !== "event") throw new Error("Expected note event");
+      expect(updated.kitNotes![0]!.markings?.enclosure).toEqual({ symbol: "brackets" });
+      expect(updated.notes![0]!.markings).toBeUndefined();
+    });
+    const persisted = parseMnx(JSON.parse(screen.getByTestId("mnx-snapshot").textContent!));
+    const persistedEvent = persisted.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+    if (persistedEvent.type !== "event") throw new Error("Expected note event");
+    expect(persistedEvent.kitNotes![0]!.markings?.enclosure).toEqual({ symbol: "brackets" });
+  });
+
+  it("edits enclosures on ordinary and full-measure rests", async () => {
+    const user = userEvent.setup();
+    const currentScore = () => JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score;
+
+    render(withProviders(<Harness elementId="p0/m0/s1/rest1" />));
+    await user.click(await screen.findByRole("combobox", { name: "Rest enclosure" }));
+    await user.click(screen.getByRole("option", { name: "Parentheses", exact: true }));
+    await waitFor(() => {
+      expect(currentScore().parts[0]!.measures[0]!.sequences[1]!.content[0]!.rest?.markings?.enclosure).toEqual({
+        symbol: "parentheses",
+      });
+    });
+    let persisted = parseMnx(JSON.parse(screen.getByTestId("mnx-snapshot").textContent!));
+    expect(persisted.parts[0]!.measures[0]!.sequences[1]!.content[0]!.rest?.markings?.enclosure).toEqual({
+      symbol: "parentheses",
+    });
+
+    cleanup();
+    resetSelectionStore();
+    const initialScore = buildScore();
+    initialScore.parts[0]!.measures[0]!.sequences[1]!.content = [];
+    initialScore.parts[0]!.measures[0]!.sequences[1]!.fullMeasure = {
+      visualDuration: { base: "whole" },
+    };
+    render(withProviders(<Harness elementId="p0/m0/s1/__auto_m0_v1_e0" initialScore={initialScore} />));
+    await user.click(await screen.findByRole("combobox", { name: "Rest enclosure" }));
+    await user.click(screen.getByRole("option", { name: "Brackets", exact: true }));
+    await waitFor(() => {
+      expect(currentScore().parts[0]!.measures[0]!.sequences[1]!.fullMeasure?.markings?.enclosure).toEqual({
+        symbol: "brackets",
+      });
+    });
+    persisted = parseMnx(JSON.parse(screen.getByTestId("mnx-snapshot").textContent!));
+    expect(persisted.parts[0]!.measures[0]!.sequences[1]!.fullMeasure?.markings?.enclosure).toEqual({
+      symbol: "brackets",
+    });
+  });
+
+  it("edits and resets expression placement, staff, and voice", async () => {
+    const user = userEvent.setup();
+    render(withProviders(<Harness elementId="p0/m0/expr0" />));
+    const currentExpression = () =>
+      (JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score).parts[0]!.measures[0]!.expressions![0]!;
+
+    await user.click(await screen.findByRole("combobox", { name: "Expression placement" }));
+    await user.click(screen.getByRole("option", { name: "Below", exact: true }));
+    await user.click(screen.getByRole("combobox", { name: "Expression staff" }));
+    await user.click(screen.getByRole("option", { name: "Staff 2", exact: true }));
+    await user.click(screen.getByRole("combobox", { name: "Expression voice" }));
+    await user.click(screen.getByRole("option", { name: "2", exact: true }));
+    await waitFor(() => {
+      expect(currentExpression()).toMatchObject({ placement: "below", staff: 2, voice: "2" });
+    });
+    let persisted = parseMnx(JSON.parse(screen.getByTestId("mnx-snapshot").textContent!));
+    expect(persisted.parts[0]!.measures[0]!.expressions![0]).toMatchObject({
+      placement: "below",
+      staff: 2,
+      voice: "2",
+    });
+
+    await user.click(screen.getByRole("combobox", { name: "Expression placement" }));
+    await user.click(screen.getByRole("option", { name: "Automatic", exact: true }));
+    await user.click(screen.getByRole("combobox", { name: "Expression staff" }));
+    await user.click(screen.getByRole("option", { name: "All staves", exact: true }));
+    await user.click(screen.getByRole("combobox", { name: "Expression voice" }));
+    await user.click(screen.getByRole("option", { name: "All voices", exact: true }));
+    await waitFor(() => {
+      expect(currentExpression()).not.toHaveProperty("placement");
+      expect(currentExpression()).not.toHaveProperty("staff");
+      expect(currentExpression()).not.toHaveProperty("voice");
+    });
+    persisted = parseMnx(JSON.parse(screen.getByTestId("mnx-snapshot").textContent!));
+    expect(persisted.parts[0]!.measures[0]!.expressions![0]).not.toHaveProperty("placement");
+    expect(persisted.parts[0]!.measures[0]!.expressions![0]).not.toHaveProperty("staff");
+    expect(persisted.parts[0]!.measures[0]!.expressions![0]).not.toHaveProperty("voice");
+  });
+});
+
 describe("staff text frame Properties", () => {
   afterEach(() => {
     cleanup();
