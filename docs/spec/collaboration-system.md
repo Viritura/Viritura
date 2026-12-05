@@ -199,6 +199,11 @@ The Yjs awareness protocol syncs ephemeral state between connected users — cur
 
 ### Awareness State Shape
 
+Guest display names are scoped to each tab and restored from `sessionStorage`
+on reload. The name remembered in `localStorage` is only an initial default for
+a new tab. Renaming one connected tab does not change another tab's identity.
+These names are unverified, not authenticated profiles.
+
 ```typescript
 interface AwarenessState {
   /** User identity */

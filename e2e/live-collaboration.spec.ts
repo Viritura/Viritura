@@ -117,14 +117,10 @@ async function openPeer(
     }
   });
   page.on("pageerror", (err) => console.log(`[${guestName} pageerror]`, err.message));
-  // Per-page init script: set the guest display name + suppress the
-  // Start Center modal. Tabs in the same context share localStorage, so
-  // each call clobbers the previous name — but each peer reads the
-  // value on first render before the next peer opens, so it sticks
-  // for the lifetime of its identity hook.
+  // Set the tab's name without changing another peer's remembered default.
   await page.addInitScript(
     ({ name }: { name: string }) => {
-      window.localStorage.setItem("viritura.live.guestName", name);
+      window.sessionStorage.setItem("viritura.live.guestName", name);
       window.localStorage.setItem("viritura.startCenter.suppress", "1");
     },
     { name: guestName },
@@ -294,11 +290,79 @@ test.describe("live collaboration: two peers awareness", () => {
       await hostPage.close();
 
       await expect(guestPage.getByText("Live session ended")).toBeVisible({
+        timeout: 6_000,
+      });
+      await expect(guestPage.getByText("Session ended", { exact: true })).toBeVisible({
+        timeout: 5_000,
+      });
+      await expect(guestPage.getByRole("button", { name: "Dismiss" })).toBeVisible({
         timeout: 5_000,
       });
       await expect(
         guestPage.getByRole("listitem").filter({ hasText: hostName }).filter({ hasNotText: "(you)" }),
       ).toHaveCount(0, { timeout: 5_000 });
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("anonymous guest can rename inline and remote peer sees the updated name", async ({ browser }) => {
+    const roomId = freshRoomId();
+    const context = await browser.newContext();
+
+    try {
+      const host = await openPeer(context, roomId, "Alice");
+
+      // Open a second peer with the default "Guest" name so it renders as an
+      // anonymous Bravura glyph identity with inline rename enabled.
+      const guest = await context.newPage();
+      await guest.addInitScript(() => {
+        window.sessionStorage.setItem("viritura.live.guestName", "Guest");
+        window.localStorage.setItem("viritura.startCenter.suppress", "1");
+      });
+      await guest.goto(`/?live=${roomId}&live-transport=broadcast-channel`);
+
+      const renameTrigger = guest.getByRole("button", { name: /Edit display name/i });
+      await expect(renameTrigger).toBeVisible({ timeout: 45_000 });
+
+      await renameTrigger.click();
+      const input = guest.getByRole("textbox", { name: "Edit display name" });
+      await input.fill("Clara");
+      await input.press("Enter");
+
+      await expect(host.getByRole("listitem").filter({ hasText: "Clara" }).filter({ hasNotText: "(you)" })).toBeVisible(
+        { timeout: 20_000 },
+      );
+      // Re-render Alice's identity after Clara changes the shared default.
+      await host.reload();
+      await expect(host.getByRole("listitem").filter({ hasText: /^Alice \(you\)/ })).toBeVisible({ timeout: 45_000 });
+      await expect(guest.getByRole("listitem").filter({ hasText: /^Clara \(you\)/ })).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("unreachable signaling surfaces failure alert, diagnostics, and Retry", async ({ browser }) => {
+    test.setTimeout(60_000);
+    const roomId = freshRoomId();
+    const context = await browser.newContext();
+
+    try {
+      const page = await context.newPage();
+      await page.addInitScript(() => {
+        window.sessionStorage.setItem("viritura.live.guestName", "Tester");
+        window.localStorage.setItem("viritura.startCenter.suppress", "1");
+      });
+      // Point at a closed local port so WebRTC signaling fails deterministically.
+      await page.goto(`/?live=${roomId}&live-signaling=ws://127.0.0.1:1`);
+
+      await expect(page.getByText("Connection failed")).toBeVisible({ timeout: 25_000 });
+      await expect(page.getByText("Relay unreachable")).toBeVisible({ timeout: 5_000 });
+      await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Dismiss" })).toBeVisible();
+
+      await page.getByRole("button", { name: "Toggle connection diagnostics" }).click();
+      await expect(page.getByText("WebRTC P2P")).toBeVisible();
     } finally {
       await context.close();
     }
