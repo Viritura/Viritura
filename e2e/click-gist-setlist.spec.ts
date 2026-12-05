@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 const GIST_ID = "0123456789abcdef0123456789abcdef";
 const REVISION = "0123456789abcdef0123456789abcdef01234567";
 const READ_ONLY = "Shared setlists are read-only. Save a copy, then open it to edit.";
-const fixture = (name: string) => resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", name);
+const fixture = (name: string) => resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", name);
 
 test("shared Gist setlists play and switch tracks but reject score edits", async ({ page }) => {
   const files = {
