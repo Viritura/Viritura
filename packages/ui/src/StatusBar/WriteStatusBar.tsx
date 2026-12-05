@@ -7,7 +7,7 @@
  * It holds only the active controls that the user reaches for:
  *
  *   - center: transient beat-count warning + repair/dismiss actions
- *   - right:  concert/written toggle, view-mode select, zoom/reset/fit controls
+ *   - right:  concert/written toggle, view-mode select, Responsive toggle and its settings, zoom/reset/fit controls
  *
  * Purely presentational: the caller pre-formats the zoom label and supplies
  * primitive props. Display-calibration and editor-specific Score wiring stay
@@ -54,6 +54,12 @@ export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | 
   viewMode?: ViewMode | undefined;
   /** Called when user toggles view mode */
   onViewModeChange?: ((mode: ViewMode) => void) | undefined;
+  /** Whether Responsive mode (pages sized to the window, reader overrides applied) is on. */
+  responsive?: boolean;
+  /** Called when the user toggles Responsive mode. Omit to hide the toggle. */
+  onResponsiveChange?: (responsive: boolean) => void;
+  /** Responsive view settings control (e.g. a `StatusPopover`), shown after the toggle only while `responsive` is on. */
+  viewSettings?: ReactNode;
   /** Whether written pitch is active (false = concert pitch) */
   useWritten?: boolean;
   /** Called when user toggles concert/written pitch */
@@ -106,6 +112,9 @@ export function WriteStatusBar({
   onDismissBeatCountWarnings,
   viewMode = "page",
   onViewModeChange,
+  responsive = false,
+  onResponsiveChange,
+  viewSettings,
   useWritten,
   onConcertPitchToggle,
   className,
@@ -137,6 +146,18 @@ export function WriteStatusBar({
           tooltip="View mode"
         />
       )}
+      {onResponsiveChange && (
+        <Button
+          variant="ghost"
+          size="sm"
+          label="Responsive"
+          onClick={() => onResponsiveChange(!responsive)}
+          tooltip="Size pages to the window and adjust staff size and spacing (this device only)"
+          ariaLabel="Responsive mode"
+          aria-pressed={responsive}
+        />
+      )}
+      {responsive && viewSettings}
       <StatusZoomControls
         zoom={zoom}
         zoomLabel={zoomLabel}

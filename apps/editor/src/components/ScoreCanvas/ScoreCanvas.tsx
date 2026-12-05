@@ -106,6 +106,7 @@ import { useInputCursorViewportFollow } from "./useInputCursorViewportFollow";
 import { useFitToViewZoom, useFitToWidthZoom, useParentNotifications } from "./parentEffects";
 import { useRenderedStaffSources } from "./renderedStaffSources";
 import { useDocumentScoreRefs } from "./documentScoreRefs";
+import { useReaderPageSetup } from "./readerPageSetup";
 import {
   handleCanvasClickImpl,
   handleCanvasMouseDownImpl,
@@ -154,7 +155,8 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       fitToWidth = false,
       interactionMode = "write",
       onClickMeasure,
-      pageSetupOverride,
+      pageSetupOverride: callerPageSetupOverride,
+      readerView,
       useWrittenOverride,
       fitToView,
       fitRequest,
@@ -385,6 +387,16 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         (printPreview ? "center" : viewMode === "horizon" ? { x: "start", y: "center" } : { x: "start", y: "start" }),
       safeArea,
       onUserInteract: handleUserInteract,
+    });
+    const pageSetupOverride = useReaderPageSetup({
+      readerView,
+      pageSetupOverride: callerPageSetupOverride,
+      score: docScore,
+      scoreIndex: selectedScoreIndex,
+      viewMode,
+      containerRef,
+      zoom: viewport.zoom,
+      safeArea,
     });
 
     const layoutKey = scoreViewRelayoutKey(

@@ -6,6 +6,7 @@ import { injectExpandedStaves, injectSyntheticLayout } from "./layoutHelpers";
 import { runLayoutEnginePath } from "./layoutEnginePath";
 import { PX_PER_MM } from "./constants";
 import type { WriteViewMode as ViewMode } from "@viritura/ui";
+import type { LayoutPageSetup } from "../../readerView";
 import { projectHiddenItemsForWrite, scoreHasHiddenItems, tintHiddenItems } from "../../score/hiddenItems";
 import { highlightOutOfRangeNoteheads } from "./instrumentNoteRangeHighlights";
 import { recordRenderedStaffSources } from "./renderedStaffSources";
@@ -30,7 +31,7 @@ interface ComputeDisplayListArgs {
   perfTracker: PerfTracker;
   setLayoutPerfDebug: (info: Record<string, unknown>) => void;
   pageSetupRef: { current: PageSetup };
-  pageSetupOverride?: PageSetup;
+  pageSetupOverride?: LayoutPageSetup;
   showHiddenItems: boolean;
 }
 
@@ -58,9 +59,9 @@ function resolvePageSetup(
   scoreIdx: number,
   viewMode: ViewMode,
   pageSetupRef: { current: PageSetup },
-  pageSetupOverride?: PageSetup,
+  pageSetupOverride?: LayoutPageSetup,
 ): { sp: number; pageWidthPx: number; pageSetupJson: string } {
-  const ps = pageSetupOverride ?? resolveScorePageSetup(score, scoreIdx);
+  const ps: LayoutPageSetup = pageSetupOverride ?? resolveScorePageSetup(score, scoreIdx);
   pageSetupRef.current = ps;
 
   const sp = ps.spatiumMm * PX_PER_MM;
@@ -71,6 +72,8 @@ function resolvePageSetup(
     page_margin_bottom: ps.margins.bottom / ps.spatiumMm,
     page_margin_left: ps.margins.left / ps.spatiumMm,
     page_margin_right: ps.margins.right / ps.spatiumMm,
+    ...(ps.spacing?.quarterNote !== undefined && { quarter_note_space: ps.spacing.quarterNote }),
+    ...(ps.spacing?.systems !== undefined && { system_spacing: ps.spacing.systems }),
     ...buildPageTurnsPayload(ps, viewMode),
   });
   return { sp, pageWidthPx, pageSetupJson };
@@ -93,7 +96,7 @@ export function tryRelayoutScoreView(args: {
   score: Score | null;
   engine: LayoutBackend | null;
   pageSetupRef: { current: PageSetup };
-  pageSetupOverride?: PageSetup;
+  pageSetupOverride?: LayoutPageSetup;
   sourcePartIndex?: number;
   useWrittenOverride?: boolean;
 }): Promise<DisplayList | null> {

@@ -5,6 +5,7 @@
  */
 import type { PageSetup, SlurShape } from "@viritura/core";
 import type { WriteViewMode as ViewMode, MenuItemDef } from "@viritura/ui";
+import type { ReaderViewSettings } from "../../readerView";
 import type { ScrollAnchor, ScrollAnchorAxes } from "../../viewport";
 
 export interface ViewportInfo {
@@ -170,6 +171,11 @@ export interface ScoreCanvasProps {
   viewMode?: ViewMode;
   /** Override page geometry for activity-specific score projections. */
   pageSetupOverride?: PageSetup;
+  /**
+   * Per-device reader overrides (fit pages to window, staff size, spacing).
+   * Applied on top of `pageSetupOverride` or the score's own page setup.
+   */
+  readerView?: ReaderViewSettings;
   /** Override displayed pitch without editing the authored score definition. */
   useWrittenOverride?: boolean;
   /** Keep the current page/spread, or Horizon staff height, fitted to the viewport. */
