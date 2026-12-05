@@ -23,6 +23,7 @@ mod render_hashing;
 mod render_setup;
 mod resolve_condensing;
 mod retained_segments;
+mod score_setup;
 mod spanner_topology;
 mod system_extras;
 mod system_ink;
@@ -55,3 +56,4 @@ mod system_connectors;
 
 pub(super) use chord_symbols::above_staff_protrusion;
 pub use entry::{layout_with_mnx_scores, layout_with_mnx_scores_cached};
+pub(super) use score_setup::CachedScoreSetup;

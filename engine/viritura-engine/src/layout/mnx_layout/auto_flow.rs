@@ -49,6 +49,7 @@ use super::system_precompute::*;
 use super::system_rendering::*;
 
 mod diagnostics;
+mod score_validity;
 
 /// Per-staff resolve pass: for every flat staff, walk the score's measures
 /// building [`ResolvedMeasure`]s (virtual part measures with clef carry-forward
@@ -74,6 +75,8 @@ pub(super) fn layout_auto_flow_mnx_score(
     part_score_name: Option<&str>,
     text_frames: &[TextFrame],
     mut dirty_region: Option<cache::DirtyRegion>,
+    reuse_timeline: bool,
+    reuse_repeat: bool,
     mut cache: Option<&mut cache::LayoutCache>,
 ) -> DisplayList {
     let sp = config.sp;
@@ -98,19 +101,15 @@ pub(super) fn layout_auto_flow_mnx_score(
     // [`LayoutCache::effective_dirty_range`] itself with the same `K` guard,
     // so a `None` here ⇒ full path everywhere.
 
-    // Phase A: hoist `check_config` to the top of the pass so a config change
-    // invalidates the resolve cache *before* resolve writes a fresh entry. The
-    // duplicate `check_config` inside `compute_natural_measure_widths` is a
-    // no-op after this (config_hash already matches).
-    if let Some(ref mut c) = cache {
-        c.check_config(config);
-        super::super::instrument_changes::revalidate(c, score, flat_staves, &mut dirty_region);
-        if c.check_repeat_glissandos(super::super::glissando::repeat_glissando_state_salt(
-            score, 0,
-        )) {
-            dirty_region = None;
-        }
-    }
+    // The caller checks the full config before this pass, so resolve never
+    // consumes caches created for different layout settings.
+    let (instrument_state, repeat_salt) = score_validity::prepare(
+        score,
+        flat_staves,
+        &mut dirty_region,
+        (reuse_timeline, reuse_repeat),
+        cache.as_deref_mut(),
+    );
 
     // Env-gated phase timing probe (no-op unless VIRITURA_LAYOUT_TIMING is set).
     // NOTE: `Instant::now()` panics on wasm32-unknown-unknown ("time not
@@ -175,6 +174,8 @@ pub(super) fn layout_auto_flow_mnx_score(
         score,
         flat_staves,
         use_written,
+        repeat_salt,
+        instrument_state,
         dirty_region.as_ref(),
         cache.as_deref_mut(),
     );
@@ -522,6 +523,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         flat_staves,
         group_ranges,
         instrument_name_display,
+        instrument_state,
         &mut cache,
     );
 

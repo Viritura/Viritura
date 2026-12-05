@@ -802,6 +802,65 @@ fn incompatible_staff_local_meters_render_on_distinct_staves_with_their_own_timi
 }
 
 #[test]
+fn cached_setup_tracks_condensed_staff_meter_topology() {
+    use super::test_helpers::{
+        assert_cached_mnx_matches_fresh, set_classified_measure_edit, setup_cache_with_scoped_reuse,
+    };
+    use crate::layout::cache::DirtyRegion;
+    use std::sync::Arc;
+
+    for page_width in [None, Some(360.0)] {
+        for classified in [false, true] {
+            let mut score = load_condensing_test();
+            score.scores[3].layout = Some(score.layouts[3].id.clone());
+            score.scores[3].pages.clear();
+            score.scores[0] = score.scores[3].clone();
+            let config = LayoutConfig {
+                page_width,
+                horizon_chunk_width: page_width.is_none().then_some(200.0),
+                ..LayoutConfig::default()
+            };
+            let mut cache = setup_cache_with_scoped_reuse();
+            assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+
+            for split in [true, false] {
+                let timeline = cache.instrument_timeline().unwrap();
+                let previous = score.parts[0].measures[0].clone();
+                score.parts[0].measures[0].staff_meters = split.then(|| {
+                    vec![StaffMeterChange::Set {
+                        staff: 1,
+                        meter: StaffMeter {
+                            count: 6,
+                            unit: 8,
+                            beat_structure: None,
+                        },
+                        synchronization: StaffMeterSynchronization::FitMeasure,
+                    }]
+                });
+                if classified {
+                    let changes = set_classified_measure_edit(&mut cache, &score, 0, 0, &previous);
+                    assert!(changes.staff_topology);
+                } else {
+                    cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                        0,
+                        0,
+                        vec![true, false],
+                    )));
+                }
+                assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+                if classified {
+                    assert!(Arc::ptr_eq(
+                        &timeline,
+                        &cache.instrument_timeline().unwrap()
+                    ));
+                }
+                assert_eq!(cache.resolved_staff_count(), if split { 2 } else { 1 });
+            }
+        }
+    }
+}
+
+#[test]
 fn manual_divisi_with_incompatible_staff_meters_uses_distinct_layout_staves() {
     let mut score = load_condensing_test();
     let config = default_config();

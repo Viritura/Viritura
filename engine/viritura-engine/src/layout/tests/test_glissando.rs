@@ -145,46 +145,136 @@ fn test_glissando_repeat_return_within_one_measure_and_implicit_start() {
 }
 
 #[test]
-fn test_glissando_repeat_return_survives_horizon_cache_edits() {
-    let fixture = repeat_glissando_fixture();
-    let mut score = parse_mnx(&fixture.to_string()).unwrap();
-    let config = LayoutConfig {
-        horizon_chunk_width: Some(200.0),
-        ..LayoutConfig::default()
+fn test_glissando_repeat_return_survives_cached_edits() {
+    use super::test_helpers::{
+        assert_cached_mnx_matches_fresh, set_classified_measure_edit, setup_cache_with_scoped_reuse,
     };
-    let mut cache = crate::layout::cache::LayoutCache::new();
-    let _ = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
-    let crate::model::SequenceContent::Event(event) =
-        &mut score.parts[0].measures[2].sequences[0].content[1]
-    else {
-        panic!("expected return source")
-    };
-    event.notes.as_mut().unwrap()[0].pitch.octave = 6;
-    cache.set_pending_dirty_region(Some(
-        crate::layout::cache::DirtyRegion::local_part_measures(2, 2, vec![true]),
-    ));
-    let cached = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
-    let fresh = crate::layout::layout_with_mnx_scores(&score, &config, 0);
-    let id = "gliss/return-source/downbeat";
-    let commands = tagged_glissando_commands(&cached, id);
-    assert!(!commands.is_empty());
-    assert_eq!(
-        serde_json::to_value(commands).unwrap(),
-        serde_json::to_value(tagged_glissando_commands(&fresh, id)).unwrap()
-    );
 
-    let crate::model::SequenceContent::Event(event) =
-        &mut score.parts[0].measures[2].sequences[0].content[1]
-    else {
-        panic!("expected return source")
+    for page_width in [None, Some(360.0)] {
+        let fixture = repeat_glissando_fixture();
+        let mut score = parse_mnx(&fixture.to_string()).unwrap();
+        let config = LayoutConfig {
+            page_width,
+            horizon_chunk_width: page_width.is_none().then_some(200.0),
+            ..LayoutConfig::default()
+        };
+        let mut cache = setup_cache_with_scoped_reuse();
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let previous_salt = cache.repeat_glissandos().unwrap();
+        let previous = score.parts[0].measures[2].clone();
+        let crate::model::SequenceContent::Event(event) =
+            &mut score.parts[0].measures[2].sequences[0].content[1]
+        else {
+            panic!("expected return source")
+        };
+        event.notes.as_mut().unwrap()[0].pitch.octave = 6;
+        let changes = set_classified_measure_edit(&mut cache, &score, 0, 2, &previous);
+        assert!(changes.repeat_glissandos);
+        let cached = assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert_ne!(previous_salt, cache.repeat_glissandos().unwrap());
+        let id = "gliss/return-source/downbeat";
+        assert!(!tagged_glissando_commands(&cached, id).is_empty());
+
+        let previous = score.parts[0].measures[2].clone();
+        let crate::model::SequenceContent::Event(event) =
+            &mut score.parts[0].measures[2].sequences[0].content[1]
+        else {
+            panic!("expected return source")
+        };
+        event.glissandos = None;
+        let changes = set_classified_measure_edit(&mut cache, &score, 0, 2, &previous);
+        assert!(changes.repeat_glissandos);
+        let removed = assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert!(tagged_glissando_commands(&removed, id).is_empty());
+    }
+}
+
+#[test]
+fn repeat_glissando_salt_is_computed_only_when_needed() {
+    let mut cache = crate::layout::cache::LayoutCache::new();
+    let mut calls = 0;
+    assert_eq!(
+        cache.repeat_glissando_state(true, || {
+            calls += 1;
+            1
+        }),
+        (1, false)
+    );
+    assert_eq!(
+        cache.repeat_glissando_state(true, || {
+            calls += 1;
+            2
+        }),
+        (1, false)
+    );
+    assert_eq!(
+        cache.repeat_glissando_state(false, || {
+            calls += 1;
+            2
+        }),
+        (2, true)
+    );
+    assert_eq!(calls, 2);
+}
+
+#[test]
+fn classified_edits_track_glissando_sources_before_repeat_boundaries() {
+    use super::test_helpers::{
+        assert_cached_mnx_matches_fresh, set_classified_measure_edit, setup_cache_with_scoped_reuse,
     };
-    event.glissandos = None;
-    cache.set_pending_dirty_region(Some(
-        crate::layout::cache::DirtyRegion::local_part_measures(2, 2, vec![true]),
-    ));
-    let removed =
-        crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
-    assert!(tagged_glissando_commands(&removed, id).is_empty());
+    use serde_json::json;
+
+    for page_width in [None, Some(360.0)] {
+        let mut fixture = repeat_glissando_fixture();
+        for (index, id) in [(1, "gap-a"), (2, "gap-b")] {
+            fixture["global"]["measures"]
+                .as_array_mut()
+                .unwrap()
+                .insert(index, json!({"id":id}));
+            fixture["parts"][0]["measures"]
+                .as_array_mut()
+                .unwrap()
+                .insert(
+                    index,
+                    json!({"sequences":[{"content":[{
+                        "duration":{"base":"whole"},"rest":{}
+                    }]}]}),
+                );
+        }
+        let config = LayoutConfig {
+            page_width,
+            horizon_chunk_width: page_width.is_none().then_some(200.0),
+            ..LayoutConfig::default()
+        };
+        let mut score = parse_mnx(&fixture.to_string()).unwrap();
+        let mut cache = setup_cache_with_scoped_reuse();
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let previous_salt = cache.repeat_glissandos().unwrap();
+
+        let previous = score.parts[0].measures[1].clone();
+        fixture["parts"][0]["measures"][1]["sequences"][0]["content"][0] = json!({
+            "duration":{"base":"whole"},
+            "notes":[{"pitch":{"step":"D","octave":4}}]
+        });
+        score = parse_mnx(&fixture.to_string()).unwrap();
+        let changes = set_classified_measure_edit(&mut cache, &score, 0, 1, &previous);
+        assert!(!changes.repeat_glissandos);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert_eq!(previous_salt, cache.repeat_glissandos().unwrap());
+
+        let previous = score.parts[0].measures[0].clone();
+        let crate::model::SequenceContent::Event(event) =
+            &mut score.parts[0].measures[0].sequences[0].content[0]
+        else {
+            panic!("expected first-entry source")
+        };
+        event.glissandos = None;
+        let changes = set_classified_measure_edit(&mut cache, &score, 0, 0, &previous);
+        assert!(changes.repeat_glissandos);
+        let display = assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert_ne!(previous_salt, cache.repeat_glissandos().unwrap());
+        assert!(!tagged_glissando_commands(&display, "gliss/return-source/downbeat").is_empty());
+    }
 }
 
 // ═══════════════════════════════════════════

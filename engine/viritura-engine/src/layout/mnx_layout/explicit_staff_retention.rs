@@ -1,6 +1,7 @@
 use super::super::cache::{LayoutCache, RetainedSegment, RetainedStaffContentLayer};
 use super::super::config::LayoutConfig;
 use super::super::full_score::{FlatStaff, GroupRange};
+use super::super::instrument_changes::{self, InstrumentTimeline};
 use super::super::slurs::{GlobalSlurEvent, SystemSlurBounds};
 use super::super::ties::GlobalTieNote;
 use super::super::types::{AccidentalObstacle, MeasureLayout};
@@ -15,17 +16,23 @@ use crate::render::DisplayList;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
-pub(super) struct ExplicitStaffRetention {
+pub(super) struct ExplicitStaffRetention<'a> {
     prior: HashMap<u64, RetainedSegment>,
     next: HashMap<u64, RetainedSegment>,
     reused: usize,
     score_dependency_hash: u64,
+    instrument_parts: &'a [OnceLock<InstrumentTimeline>],
+    instrument_states: HashMap<Vec<usize>, u64>,
 }
 
-impl ExplicitStaffRetention {
-    pub(super) fn new(cache: &mut LayoutCache, score: &Score) -> Self {
+impl<'a> ExplicitStaffRetention<'a> {
+    pub(super) fn new(
+        cache: &mut LayoutCache,
+        score: &Score,
+        instrument_parts: &'a [OnceLock<InstrumentTimeline>],
+    ) -> Self {
         let mut hasher = DefaultHasher::new();
         "authored-staff-content".hash(&mut hasher);
         super::super::lyric_extenders::cache_dependency_hash(score).hash(&mut hasher);
@@ -37,7 +44,21 @@ impl ExplicitStaffRetention {
             next: HashMap::new(),
             reused: 0,
             score_dependency_hash: hasher.finish(),
+            instrument_parts,
+            instrument_states: HashMap::new(),
         }
+    }
+
+    fn instrument_state(&mut self, score: &Score, staves: &[FlatStaff]) -> u64 {
+        let sources = staves
+            .iter()
+            .flat_map(|staff| staff.sources.iter().map(|source| source.part_index))
+            .collect();
+        let parts = self.instrument_parts;
+        *self.instrument_states.entry(sources).or_insert_with(|| {
+            let timeline = instrument_changes::timeline_from_parts(score, staves, parts);
+            instrument_changes::state(score, &timeline)
+        })
     }
 
     pub(super) fn finish(self, cache: &mut LayoutCache) {
@@ -133,7 +154,7 @@ pub(super) fn render_system_staves_and_contents(
     clef_change_measures: &HashSet<usize>,
     tie_maps_per_staff: Option<&[HashMap<String, bool>]>,
     group_ranges: &[GroupRange],
-    mut retention: Option<&mut ExplicitStaffRetention>,
+    mut retention: Option<&mut ExplicitStaffRetention<'_>>,
 ) {
     render_system_staff_lines(
         dl,
@@ -161,8 +182,9 @@ pub(super) fn render_system_staves_and_contents(
             group_ranges,
             None,
         );
-        let context_hash =
-            super::super::instrument_changes::state_salt(score, flat_staves, context_hash);
+        let retention = retention.as_deref_mut().expect("retention is enabled");
+        let instrument_state = retention.instrument_state(score, flat_staves);
+        let context_hash = instrument_changes::combine_salt(context_hash, instrument_state);
         let context_hash = super::instrument_labels::label_dependency_salt(
             score,
             flat_staves,
@@ -171,11 +193,7 @@ pub(super) fn render_system_staves_and_contents(
         );
         let mut hasher = DefaultHasher::new();
         context_hash.hash(&mut hasher);
-        retention
-            .as_ref()
-            .expect("retention is enabled")
-            .score_dependency_hash
-            .hash(&mut hasher);
+        retention.score_dependency_hash.hash(&mut hasher);
         hasher.finish()
     } else {
         0

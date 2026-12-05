@@ -16,9 +16,17 @@ pub(crate) fn state_salt(score: &Score, salt: u64) -> u64 {
             continue;
         }
         for part_index in 0..score.parts.len() {
-            serde_json::to_string(&resolve_repeat_glissandos(score, part_index, index))
-                .expect("resolved repeat glissandos must serialize")
-                .hash(&mut hasher);
+            let routes = resolve_repeat_glissandos(score, part_index, index);
+            routes.len().hash(&mut hasher);
+            for route in routes {
+                route.source.hash(&mut hasher);
+                route.glissando.hash(&mut hasher);
+                route.start_measure.hash(&mut hasher);
+                route.end_measure.hash(&mut hasher);
+                route.direction.to_bits().hash(&mut hasher);
+                route.pitch_steps.hash(&mut hasher);
+                route.target_has_forward_glissando.hash(&mut hasher);
+            }
         }
     }
     hasher.finish()

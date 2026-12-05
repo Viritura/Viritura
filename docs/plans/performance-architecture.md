@@ -938,8 +938,22 @@ display list:
   the paint path also re-checks currency after `await` and suppresses stale
   display-list/spatial-index commits.
 
-### Cache correctness invariants (audited July 2026)
+### Cache correctness invariants
 
+- **Score setup identity.** ID maps, flattened staves and groups, authored
+  systems, multimeasure-rest maps, and instrument regions are reused only when
+  the structural score identity matches and every replaced part measure has
+  been classified. Unknown changes rebuild setup and invalidate layout
+  products if the derived topology differs. Instrument-change and
+  staff-meter edits also rebuild staff topology.
+- **Patch-dependent validity.** Instrument timelines are retained across
+  ordinary part-measure edits, but changed timelines invalidate layout products
+  and reminder anchors are still checked against current notes. Authored
+  systems cache each displayed part's timeline independently so changing
+  visible staves does not require rehashing unchanged parts.
+  Repeat-glissando routes are recomputed once when a patch may affect them and
+  reused otherwise. Failed partial patches invalidate the retained layout
+  cache.
 - **Exact config identity.** `LayoutCache::check_config` compares a complete
   `LayoutConfig` snapshot, not a hand-maintained subset hash. The former hash
   covered only 25 of 70 fields and could retain stale geometry after changes to

@@ -42,6 +42,200 @@ fn parse(value: &Value) -> Score {
     parse_mnx(&value.to_string()).unwrap()
 }
 
+#[test]
+fn cached_setup_tracks_notes_instrument_changes_and_transposition() {
+    use super::test_helpers::{
+        assert_cached_mnx_matches_fresh, set_classified_measure_edit, setup_cache_with_scoped_reuse,
+    };
+    use crate::layout::cache::DirtyRegion;
+    use std::sync::Arc;
+
+    for page_width in [None, Some(360.0)] {
+        let config = LayoutConfig {
+            page_width,
+            horizon_chunk_width: page_width.is_none().then_some(200.0),
+            ..LayoutConfig::default()
+        };
+        let mut value = document();
+        let mut score = parse(&value);
+        let mut cache = setup_cache_with_scoped_reuse();
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let setup = Arc::clone(cache.score_setup.as_ref().unwrap());
+        let timeline = cache.instrument_timeline().unwrap();
+
+        let previous = score.parts[0].measures[1].clone();
+        value["parts"][0]["measures"][1]["sequences"][0]["content"][0]["notes"][0]["pitch"]
+            ["octave"] = json!(5);
+        score = parse(&value);
+        let changes = set_classified_measure_edit(&mut cache, &score, 0, 1, &previous);
+        assert!(!changes.staff_topology);
+        assert!(!changes.instrument_timeline);
+        assert!(!changes.repeat_glissandos);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert!(Arc::ptr_eq(&setup, cache.score_setup.as_ref().unwrap()));
+        assert!(Arc::ptr_eq(
+            &timeline,
+            &cache.instrument_timeline().unwrap()
+        ));
+
+        let previous = score.parts[0].measures[1].clone();
+        value["parts"][0]["measures"][1]["_x"] =
+            json!({"viritura":{"instrumentChanges":[{"instrument":"flute"}]}});
+        score = parse(&value);
+        let changes = set_classified_measure_edit(&mut cache, &score, 0, 1, &previous);
+        assert!(changes.instrument_timeline);
+        assert!(changes.staff_topology);
+        let changed = assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert!(texts(&changed).contains(&"Flute"));
+        assert!(!Arc::ptr_eq(&setup, cache.score_setup.as_ref().unwrap()));
+        assert!(!Arc::ptr_eq(
+            &timeline,
+            &cache.instrument_timeline().unwrap()
+        ));
+
+        let timeline = cache.instrument_timeline().unwrap();
+        value["parts"][0]["transposition"] = interval(7, 4);
+        score = parse(&value);
+        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(0, 0, vec![true])));
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert!(!Arc::ptr_eq(
+            &timeline,
+            &cache.instrument_timeline().unwrap()
+        ));
+
+        let timeline = cache.instrument_timeline().unwrap();
+        value["parts"][0]["_x"]["viritura"]["instruments"]["flute"]["name"] = json!("Piccolo");
+        score = parse(&value);
+        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(0, 0, vec![true])));
+        let changed = assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert!(texts(&changed).contains(&"Piccolo"));
+        assert!(!Arc::ptr_eq(
+            &timeline,
+            &cache.instrument_timeline().unwrap()
+        ));
+
+        let timeline = cache.instrument_timeline().unwrap();
+        value["parts"][0]["measures"][1]["_x"]["viritura"]["instrumentChanges"][0]
+            ["transposition"] = interval(-5, -3);
+        score = parse(&value);
+        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(1, 1, vec![true])));
+        let transposed = assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert_ne!(
+            serde_json::to_value(&changed).unwrap(),
+            serde_json::to_value(&transposed).unwrap()
+        );
+        assert!(!Arc::ptr_eq(
+            &timeline,
+            &cache.instrument_timeline().unwrap()
+        ));
+
+        let previous = score.parts[0].measures[2].clone();
+        let setup = Arc::clone(cache.score_setup.as_ref().unwrap());
+        let timeline = cache.instrument_timeline().unwrap();
+        value["parts"][0]["measures"][2]["_x"] = json!({"viritura":{"staffMeters":[{
+            "staff":1, "meter":{"count":2,"unit":2}, "synchronization":"sharedDuration"
+        }]}});
+        score = parse(&value);
+        let changes = set_classified_measure_edit(&mut cache, &score, 0, 2, &previous);
+        assert!(changes.staff_topology);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert!(!Arc::ptr_eq(&setup, cache.score_setup.as_ref().unwrap()));
+        assert!(Arc::ptr_eq(
+            &timeline,
+            &cache.instrument_timeline().unwrap()
+        ));
+
+        let setup = Arc::clone(cache.score_setup.as_ref().unwrap());
+        value["parts"][0]["measures"][2]
+            .as_object_mut()
+            .unwrap()
+            .remove("_x");
+        score = parse(&value);
+        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(2, 2, vec![true])));
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert!(!Arc::ptr_eq(&setup, cache.score_setup.as_ref().unwrap()));
+    }
+}
+
+#[test]
+fn cached_authored_timelines_follow_reminders_and_instrument_changes() {
+    use super::test_helpers::{set_classified_measure_edit, setup_cache_with_scoped_reuse};
+    use crate::layout::cache::{DirtyRegion, LayoutCache};
+    use std::sync::Arc;
+
+    for page_width in [None, Some(360.0)] {
+        let config = LayoutConfig {
+            page_width,
+            ..LayoutConfig::default()
+        };
+        let mut value = document();
+        value["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1"},{"measure":"m3"}]}]);
+        sounding_then_rest(&mut value, 2);
+        set_reminder(&mut value, 3, json!({}), json!({}));
+        let mut score = parse(&value);
+        let mut cache = setup_cache_with_scoped_reuse();
+        let compare = |score: &Score, cache: &mut LayoutCache| {
+            // Authored width paths can differ below the renderer's f32 precision.
+            let cached =
+                crate::layout::layout_with_mnx_scores_cached(score, &config, 0, Some(cache));
+            let fresh = layout_with_mnx_scores(score, &config, 0);
+            assert_eq!(cached.to_binary(), fresh.to_binary());
+            cached
+        };
+        let before = compare(&score, &mut cache);
+        assert!(texts(&before).contains(&"To Fl."));
+        assert!(reminder_expression(&resolve_measures(&score, 0)[2].part).is_some());
+        let setup = Arc::clone(cache.score_setup.as_ref().unwrap());
+        let timeline = setup.authored_part_timeline(0).unwrap();
+
+        let previous = score.parts[0].measures[2].clone();
+        value["parts"][0]["measures"][2]["sequences"] =
+            json!([{"content":[{"duration":{"base":"whole"},"rest":{}}]}]);
+        score = parse(&value);
+        let changes = set_classified_measure_edit(&mut cache, &score, 0, 2, &previous);
+        assert!(!changes.instrument_timeline);
+        let moved = compare(&score, &mut cache);
+        assert!(texts(&moved).contains(&"To Fl."));
+        let resolved = resolve_measures(&score, 0);
+        assert!(reminder_expression(&resolved[2].part).is_none());
+        assert!(reminder_expression(&resolved[1].part).is_some());
+        assert!(Arc::ptr_eq(&setup, cache.score_setup.as_ref().unwrap()));
+        assert!(std::ptr::eq(
+            timeline,
+            cache
+                .score_setup
+                .as_ref()
+                .unwrap()
+                .authored_part_timeline(0)
+                .unwrap()
+        ));
+
+        let previous = score.parts[0].measures[3].clone();
+        value["parts"][0]["measures"][3]["_x"]["viritura"]["instrumentChanges"][0]["instrument"] =
+            json!("horn");
+        score = parse(&value);
+        let changes = set_classified_measure_edit(&mut cache, &score, 0, 3, &previous);
+        assert!(changes.instrument_timeline);
+        let changed = compare(&score, &mut cache);
+        assert!(texts(&changed).contains(&"To Hn."));
+        let changed_setup = Arc::clone(cache.score_setup.as_ref().unwrap());
+        assert!(!Arc::ptr_eq(&setup, &changed_setup));
+        assert!(!std::ptr::eq(
+            timeline,
+            changed_setup.authored_part_timeline(0).unwrap()
+        ));
+
+        value["parts"][0]["transposition"] = interval(7, 4);
+        score = parse(&value);
+        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(0, 0, vec![true])));
+        compare(&score, &mut cache);
+        assert!(!Arc::ptr_eq(
+            &changed_setup,
+            cache.score_setup.as_ref().unwrap()
+        ));
+    }
+}
+
 fn texts(display: &DisplayList) -> Vec<&str> {
     display
         .commands
@@ -1490,11 +1684,17 @@ fn instrument_changes_cached_reminder_edits_and_release_moves_match_fresh_layout
         {"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"D","octave":4}}]},
         {"duration":{"base":"half","dots":1},"rest":{}}
     ]}]);
+    let timeline = cache.instrument_timeline().unwrap();
+    let previous = score.parts[0].measures[1].clone();
     score.parts[0].measures[1] = parse(&value).parts[0].measures[1].clone();
-    cache.set_pending_dirty_region(Some(
-        crate::layout::cache::DirtyRegion::local_part_measures(1, 1, vec![true, false]),
-    ));
+    let changes =
+        super::test_helpers::set_classified_measure_edit(&mut cache, &score, 0, 1, &previous);
+    assert!(!changes.instrument_timeline);
     let cached = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    assert!(std::sync::Arc::ptr_eq(
+        &timeline,
+        &cache.instrument_timeline().unwrap()
+    ));
     let resolved = resolve_measures(&score, 0);
     assert!(!has_reminder(&resolved[0].part));
     assert_eq!(
@@ -1622,13 +1822,7 @@ fn instrument_changes_saxophone_reminder_clears_rehearsal_at_multimeasure_rest()
 }
 
 fn scoped_cache(score: &Score, config: &LayoutConfig) -> crate::layout::cache::LayoutCache {
-    let mut cache = crate::layout::cache::LayoutCache::new();
-    cache.set_range_scope(crate::layout::cache::RangeScope {
-        scoped_resolve: true,
-        scoped_precompute: true,
-        ..Default::default()
-    });
-    cache.set_system_layout_reuse_enabled(true);
+    let mut cache = super::test_helpers::setup_cache_with_scoped_reuse();
     crate::layout::layout_with_mnx_scores_cached(score, config, 0, Some(&mut cache));
     cache
 }

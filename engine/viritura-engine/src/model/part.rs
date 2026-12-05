@@ -9,7 +9,7 @@ pub use crate::raw_viritura::PartExtensionsChordSymbolVisibility as ChordSymbolV
 /// MNX interval — chromatic + diatonic components.
 /// Convention: sounding pitch + interval = written pitch.
 /// Ref: MNX spec objects/interval
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
 pub struct Interval {
     /// Chromatic distance in semitones (signed).
@@ -20,7 +20,7 @@ pub struct Interval {
 
 /// MNX part-transposition — transposing instrument configuration.
 /// Ref: MNX spec objects/part-transposition
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
 pub struct Transposition {
     /// The sounding→written transposition interval.

@@ -73,6 +73,8 @@ pub(super) fn resolve_staves_with_condensing_labels(
     score: &Score,
     flat_staves: &[FlatStaff],
     use_written: bool,
+    repeat_salt: u64,
+    instrument_state: u64,
     dirty_region: Option<&cache::DirtyRegion>,
     mut cache: Option<&mut cache::LayoutCache>,
 ) -> ResolvedStaffSet {
@@ -105,14 +107,11 @@ pub(super) fn resolve_staves_with_condensing_labels(
         measure_count,
         cache::DEFAULT_RANGE_SCOPE_K,
     );
-    let salt = super::super::instrument_changes::state_salt(
-        score,
-        flat_staves,
-        super::super::glissando::repeat_glissando_state_salt(
-            score,
-            resolve_staves_salt(flat_staves, use_written, measure_count),
-        ),
-    );
+    let mut hasher = DefaultHasher::new();
+    resolve_staves_salt(flat_staves, use_written, measure_count).hash(&mut hasher);
+    repeat_salt.hash(&mut hasher);
+    let repeat_salt = hasher.finish();
+    let salt = super::super::instrument_changes::combine_salt(repeat_salt, instrument_state);
     // The carried accidental state has different semantics in repeat mode.
     let salt = if repeat_navigation {
         salt ^ 0x9e37_79b9_7f4a_7c15

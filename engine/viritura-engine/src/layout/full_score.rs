@@ -730,7 +730,7 @@ fn render_one_staff_for_system(
 // ═══════════════════════════════════════════
 
 /// A flattened staff derived from the layout content tree.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct FlatStaff {
     /// Part indices and optional staff/voice/stem constraints for this staff.
     pub(crate) sources: Vec<FlatSource>,
@@ -753,7 +753,7 @@ pub(super) struct FlatStaff {
     pub(crate) chord_symbol_transposition: Option<(i32, i32)>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct FlatSource {
     pub(crate) part_index: usize,
     pub(crate) staff_number: Option<u32>,
@@ -795,7 +795,7 @@ impl FlatStaff {
 }
 
 /// A group range for rendering brackets/braces.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct GroupRange {
     /// First staff index in this group (0-indexed into flat staves).
     pub(crate) first_staff: usize,

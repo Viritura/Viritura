@@ -5,7 +5,10 @@ use super::super::measure::AlignedPrefix;
 use super::config::LayoutConfig;
 use super::spacing::{DurationHistogram, LogSpacing};
 use super::types::{MeasureLayout, MidClefChange, ResolvedOttavaRange, VoiceLayout};
-use super::{BoundaryState, DirtyRegion, PatchFrame, RangeScope, RetainedSegment, SystemPlacement};
+use super::{
+    BoundaryState, DirtyRegion, PatchFrame, RangeScope, RetainedSegment, ScorePatchChanges,
+    SystemPlacement,
+};
 use crate::model::measure::ResolvedMeasure;
 use crate::render::DisplayList;
 
@@ -213,6 +216,8 @@ pub struct LayoutCache {
     /// a `globalMeasures` patch that can reflow every following system).
     /// Consumed + cleared by `layout_auto_flow_mnx_score`.
     pending_dirty_region: Option<DirtyRegion>,
+    pending_score_changes: Option<ScorePatchChanges>,
+    pub(in crate::layout) score_setup: Option<Arc<super::super::mnx_layout::CachedScoreSetup>>,
     /// Per-pass toggles for each range-scoped front-half pass. Default `false`
     /// for every pass so the engine behaves identically to today; flipped on
     /// per pass by the oracle (and eventually by Phase F once each phase is
@@ -425,6 +430,8 @@ impl LayoutCache {
             system_layout_reuse_enabled: false,
             pending_patch: None,
             pending_dirty_region: None,
+            pending_score_changes: None,
+            score_setup: None,
             range_scope: RangeScope::default(),
             resolved_staves: None,
             resolved_staves_salt: 0,
@@ -470,6 +477,8 @@ impl LayoutCache {
         self.invalidate_layout_products();
         self.cached_mmr_plan = None;
         self.pending_dirty_region = None;
+        self.pending_score_changes = None;
+        self.score_setup = None;
         self.resolved_staves = None;
         self.resolved_staves_salt = 0;
         self.repeat_accidental_graph = None;
@@ -929,13 +938,16 @@ impl LayoutCache {
     /// that can reflow every following system).
     pub fn set_pending_dirty_region(&mut self, region: Option<DirtyRegion>) {
         self.pending_dirty_region = region;
+        self.pending_score_changes = None;
     }
 
     /// Compatibility shim for range-only native callers. The resulting region
     /// deliberately affects all staves; production patch plumbing should call
     /// [`Self::set_pending_dirty_region`] with an explicit part mask.
     pub fn set_pending_dirty_range(&mut self, range: Option<(usize, usize)>) {
-        self.pending_dirty_region = range.map(|(start, end)| DirtyRegion::all_staves(start, end));
+        self.set_pending_dirty_region(
+            range.map(|(start, end)| DirtyRegion::all_staves(start, end)),
+        );
     }
 
     /// Consume the complete pending dependency island.
@@ -946,6 +958,7 @@ impl LayoutCache {
     /// Consume the pending dirty range, leaving `None` so a subsequent layout
     /// without a fresh `set_pending_dirty_range` correctly falls back to full.
     pub(crate) fn take_pending_dirty_range(&mut self) -> Option<(usize, usize)> {
+        self.pending_score_changes = None;
         self.take_pending_dirty_region()
             .map(|region| region.measure_range())
     }

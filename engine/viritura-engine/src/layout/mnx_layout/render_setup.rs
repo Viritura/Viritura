@@ -60,6 +60,7 @@ pub(super) fn prepare_render_retention(
     flat_staves: &[FlatStaff],
     group_ranges: &[GroupRange],
     instrument_name_display: Option<&InstrumentNameDisplaySettings>,
+    instrument_state: u64,
     cache: &mut Option<&mut cache::LayoutCache>,
 ) -> (u64, bool) {
     let context_hash = score_render_context_hash(
@@ -72,7 +73,7 @@ pub(super) fn prepare_render_retention(
         instrument_name_display,
     );
     let context_hash =
-        super::super::instrument_changes::state_salt(score, flat_staves, context_hash);
+        super::super::instrument_changes::combine_salt(context_hash, instrument_state);
     let context_hash = super::instrument_labels::label_dependency_salt(
         score,
         flat_staves,

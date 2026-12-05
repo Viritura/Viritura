@@ -3,6 +3,71 @@
 use crate::render::smufl::smufl;
 use crate::render::*;
 
+pub(super) fn setup_cache_with_scoped_reuse() -> crate::layout::cache::LayoutCache {
+    let mut cache = crate::layout::cache::LayoutCache::new();
+    cache.set_range_scope(crate::layout::cache::RangeScope {
+        scoped_resolve: true,
+        scoped_precompute: true,
+        ..Default::default()
+    });
+    cache.set_system_layout_reuse_enabled(true);
+    cache
+}
+
+pub(super) fn set_classified_measure_edit(
+    cache: &mut crate::layout::cache::LayoutCache,
+    score: &crate::model::Score,
+    part_index: usize,
+    measure_index: usize,
+    previous: &crate::model::PartMeasure,
+) -> crate::layout::cache::ScorePatchChanges {
+    let mut changes = crate::layout::cache::ScorePatchChanges::default();
+    changes.include_part_measure(
+        previous,
+        &score.parts[part_index].measures[measure_index],
+        measure_index,
+        &score.global.measures,
+    );
+    let mut parts = vec![false; score.parts.len()];
+    parts[part_index] = true;
+    cache.set_pending_classified_dirty_region(
+        crate::layout::cache::DirtyRegion::local_part_measures(measure_index, measure_index, parts),
+        changes.clone(),
+    );
+    changes
+}
+
+#[track_caller]
+pub(super) fn assert_cached_mnx_matches_fresh(
+    score: &crate::model::Score,
+    config: &crate::layout::LayoutConfig,
+    cache: &mut crate::layout::cache::LayoutCache,
+) -> DisplayList {
+    let cached = crate::layout::layout_with_mnx_scores_cached(score, config, 0, Some(cache));
+    let fresh = crate::layout::layout_with_mnx_scores(score, config, 0);
+    let cached_json = serde_json::to_value(&cached).unwrap();
+    let fresh_json = serde_json::to_value(&fresh).unwrap();
+    if cached_json != fresh_json {
+        let key = cached_json
+            .as_object()
+            .unwrap()
+            .keys()
+            .find(|key| cached_json[*key] != fresh_json[*key])
+            .expect("different display lists have a different field");
+        if let (Some(left), Some(right)) = (cached_json[key].as_array(), fresh_json[key].as_array())
+        {
+            if let Some(index) = left.iter().zip(right).position(|(a, b)| a != b) {
+                panic!(
+                    "cached {key}[{index}] differs: {:?} != {:?}",
+                    left[index], right[index]
+                );
+            }
+        }
+        panic!("cached {key} differs from fresh layout");
+    }
+    cached
+}
+
 pub(super) fn system_key_signature_ink_right(
     display: &DisplayList,
     measure: &MeasureBounds,

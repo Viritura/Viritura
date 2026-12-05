@@ -7,81 +7,156 @@
 
 use crate::model::*;
 use std::hash::{Hash, Hasher};
+use std::sync::{Arc, OnceLock};
 
 mod reminders;
+
+pub(super) struct InstrumentTimeline {
+    pub(super) salt: u64,
+    reminder_measures: Vec<(usize, usize)>,
+}
 
 pub(super) fn revalidate(
     cache: &mut super::cache::LayoutCache,
     score: &Score,
     staves: &[super::full_score::FlatStaff],
     dirty_region: &mut Option<super::cache::DirtyRegion>,
-) {
-    if cache.check_instrument_timeline(timeline_salt(score, staves, 0)) {
+    reuse: bool,
+) -> Arc<InstrumentTimeline> {
+    if reuse {
+        if let Some(timeline) = cache.instrument_timeline() {
+            return timeline;
+        }
+    }
+    let timeline = Arc::new(timeline(score, staves));
+    if cache.check_instrument_timeline(Arc::clone(&timeline)) {
         // A timeline edit changes written geometry beyond the patched bar.
         // Revalidate every system by content hash instead of trusting locality.
         *dirty_region = None;
     }
+    timeline
 }
 
-pub(super) fn timeline_salt(
+pub(super) fn timeline(
     score: &Score,
     staves: &[super::full_score::FlatStaff],
-    salt: u64,
-) -> u64 {
+) -> InstrumentTimeline {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    salt.hash(&mut hasher);
-    let style = score
+    instrument_change_style(score).hash(&mut hasher);
+    let mut reminder_measures = Vec::new();
+    for source in staves.iter().flat_map(|staff| &staff.sources) {
+        hash_part_timeline(
+            &score.parts[source.part_index],
+            source.part_index,
+            &mut hasher,
+            &mut reminder_measures,
+        );
+    }
+    InstrumentTimeline {
+        salt: hasher.finish(),
+        reminder_measures,
+    }
+}
+
+pub(super) fn timeline_from_parts(
+    score: &Score,
+    staves: &[super::full_score::FlatStaff],
+    parts: &[OnceLock<InstrumentTimeline>],
+) -> InstrumentTimeline {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    instrument_change_style(score).hash(&mut hasher);
+    let mut reminder_measures = Vec::new();
+    for source in staves.iter().flat_map(|staff| &staff.sources) {
+        let part = parts[source.part_index].get_or_init(|| {
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            let mut reminder_measures = Vec::new();
+            hash_part_timeline(
+                &score.parts[source.part_index],
+                source.part_index,
+                &mut hasher,
+                &mut reminder_measures,
+            );
+            InstrumentTimeline {
+                salt: hasher.finish(),
+                reminder_measures,
+            }
+        });
+        part.salt.hash(&mut hasher);
+        reminder_measures.extend_from_slice(&part.reminder_measures);
+    }
+    InstrumentTimeline {
+        salt: hasher.finish(),
+        reminder_measures,
+    }
+}
+
+fn instrument_change_style(score: &Score) -> Option<&InstrumentChangeStyle> {
+    score
         .vendor_ext
         .as_ref()
         .and_then(|x| x.viritura.as_ref())
-        .and_then(|v| v.instrument_change_style.as_ref());
-    serde_json::to_string(&style)
-        .unwrap_or_default()
-        .hash(&mut hasher);
-    for source in staves.iter().flat_map(|staff| &staff.sources) {
-        let part = &score.parts[source.part_index];
-        // `instruments` is a HashMap whose iteration order differs per parse;
-        // `Value` sorts keys so equal extensions always hash equally.
-        serde_json::to_value(&part.instrument_extensions)
-            .map(|value| value.to_string())
-            .unwrap_or_default()
-            .hash(&mut hasher);
-        serde_json::to_string(&part.transposition)
-            .unwrap_or_default()
-            .hash(&mut hasher);
-        for measure in &part.measures {
-            serde_json::to_string(&measure.instrument_changes)
-                .unwrap_or_default()
-                .hash(&mut hasher);
+        .and_then(|v| v.instrument_change_style.as_ref())
+}
+
+fn hash_part_timeline(
+    part: &Part,
+    part_index: usize,
+    hasher: &mut impl Hasher,
+    reminder_measures: &mut Vec<(usize, usize)>,
+) {
+    let extensions = &part.instrument_extensions;
+    extensions.instrument_id.hash(hasher);
+    extensions.transposition_in_name.hash(hasher);
+    extensions.initial_instrument.hash(hasher);
+    let mut instruments: Vec<_> = extensions.instruments.iter().collect();
+    instruments.sort_unstable_by(|left, right| left.0.cmp(right.0));
+    instruments.len().hash(hasher);
+    for (id, instrument) in instruments {
+        id.hash(hasher);
+        instrument.hash(hasher);
+    }
+    part.transposition.hash(hasher);
+    for (index, measure) in part.measures.iter().enumerate() {
+        measure.instrument_changes.hash(hasher);
+        if measure
+            .instrument_changes
+            .as_ref()
+            .is_some_and(|changes| !changes.is_empty())
+        {
+            reminder_measures.push((part_index, index));
+        }
+    }
+}
+
+pub(super) fn state(score: &Score, timeline: &InstrumentTimeline) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    timeline.salt.hash(&mut hasher);
+    // Advance reminders are the only instrument-change ink that depends on
+    // other measures: each anchors after the last sound before its change.
+    // Hash the resolved anchors so a note edit busts cached state only when a
+    // reminder actually moves.
+    for &(part_index, measure_index) in &timeline.reminder_measures {
+        let part = &score.parts[part_index];
+        for change in ordered_instrument_changes(&part.measures[measure_index]) {
+            if change
+                .reminder
+                .as_ref()
+                .is_some_and(|reminder| reminder.hidden == Some(true))
+            {
+                continue;
+            }
+            let anchor = reminders::anchor(score, part, measure_index, change)
+                .map(|(index, position, staff)| (index, position.fraction, staff));
+            (part_index, measure_index, anchor).hash(&mut hasher);
         }
     }
     hasher.finish()
 }
 
-pub(super) fn state_salt(score: &Score, staves: &[super::full_score::FlatStaff], salt: u64) -> u64 {
+pub(super) fn combine_salt(salt: u64, state: u64) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    timeline_salt(score, staves, salt).hash(&mut hasher);
-    // Advance reminders are the only instrument-change ink that depends on
-    // other measures: each anchors after the last sound before its change.
-    // Hash the resolved anchors so a note edit busts cached state only when a
-    // reminder actually moves.
-    for source in staves.iter().flat_map(|staff| &staff.sources) {
-        let part = &score.parts[source.part_index];
-        for (measure_index, measure) in part.measures.iter().enumerate() {
-            for change in ordered_instrument_changes(measure) {
-                if change
-                    .reminder
-                    .as_ref()
-                    .is_some_and(|reminder| reminder.hidden == Some(true))
-                {
-                    continue;
-                }
-                let anchor = reminders::anchor(score, part, measure_index, change)
-                    .map(|(index, position, staff)| (index, position.fraction, staff));
-                (source.part_index, measure_index, anchor).hash(&mut hasher);
-            }
-        }
-    }
+    salt.hash(&mut hasher);
+    state.hash(&mut hasher);
     hasher.finish()
 }
 
@@ -92,11 +167,7 @@ pub(super) fn append_instructions(
     source_part_index: usize,
     score: &Score,
 ) {
-    let style = score
-        .vendor_ext
-        .as_ref()
-        .and_then(|x| x.viritura.as_ref())
-        .and_then(|v| v.instrument_change_style.as_ref());
+    let style = instrument_change_style(score);
     let show_label = style.and_then(|s| s.show_change_label).unwrap_or(true);
     let show_reminder = style.and_then(|s| s.show_advance_reminder).unwrap_or(true);
     let Some(authored) = part.measures.get(measure_index) else {

@@ -5,6 +5,7 @@ use super::structure_flattening::flatten_layout_for_measures;
 use crate::model::{LayoutBreakKind, LayoutContent, Score, ScoreDefinition};
 use std::collections::{HashMap, HashSet};
 
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct InstrumentRegions {
     pub ranges: Vec<(usize, usize)>,
     pub staves: Vec<(Vec<FlatStaff>, Vec<GroupRange>)>,
