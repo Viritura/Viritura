@@ -202,6 +202,7 @@ fn fill_with_rests(
             notes: None,
             rest: Some(Rest {
                 staff_position: None,
+                markings: None,
             }),
             staff: None,
             slurs: None,
@@ -397,6 +398,7 @@ mod tests {
                 source_part_index: None,
                 source_event_id: None,
                 source_note_index: None,
+                tab: None,
             }]),
             rest: None,
             staff: None,
@@ -416,6 +418,7 @@ mod tests {
             notes: None,
             rest: Some(Rest {
                 staff_position: None,
+                markings: None,
             }),
             staff: None,
             slurs: None,
@@ -590,6 +593,7 @@ mod tests {
                 notes: None,
                 rest: Some(Rest {
                     staff_position: None,
+                    markings: None,
                 }),
                 staff: None,
                 slurs: None,
@@ -660,6 +664,7 @@ mod tests {
                 },
                 staff_position: None,
                 fermata: None,
+                markings: None,
                 caesura: None,
             }),
             staff: None,

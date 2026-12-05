@@ -1180,6 +1180,7 @@ fn instrument_changes_reminder_ink_follows_last_note_not_surrounding_rests() {
         &[],
         &[],
         None,
+        None,
     );
     let text_x = dl
         .commands
@@ -1487,6 +1488,7 @@ fn instrument_changes_initial_label_clears_stems_after_opening_rest() {
         &config,
         &[],
         &[],
+        None,
         None,
     );
     let baseline = dl

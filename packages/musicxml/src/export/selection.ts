@@ -1,4 +1,11 @@
-import type { DiagnosticCollector, LayoutContent, LayoutSource, Score, Sequence } from "@viritura/core";
+import type {
+  DiagnosticCollector,
+  LayoutContent,
+  LayoutSource,
+  Score,
+  Sequence,
+  SystemDefinition,
+} from "@viritura/core";
 import type { ExportPart, ExportSelection, MusicXmlExportOptions } from "./types";
 
 function collectSources(content: readonly LayoutContent[]): LayoutSource[] {
@@ -28,6 +35,26 @@ function selectedDefinition(score: Score, index: number | undefined) {
   return score.scores.at(index);
 }
 
+function reportLayoutReflow(
+  index: number | undefined,
+  layoutIds: readonly string[],
+  systems: readonly SystemDefinition[],
+  sources: readonly LayoutSource[],
+  diagnostics: DiagnosticCollector,
+): void {
+  if (
+    layoutIds.length > 1 ||
+    systems.some((system) => system.staffChanges?.length) ||
+    sources.some((source) => source.stem !== undefined)
+  ) {
+    diagnostics.info(
+      `/scores/${index}`,
+      "MusicXML retains the selected instruments and voices; changing staff groupings and condensing are reflowed by the receiving application.",
+      "musicxml-layout-reflow",
+    );
+  }
+}
+
 export function selectExport(
   score: Score,
   options: MusicXmlExportOptions,
@@ -40,7 +67,8 @@ export function selectExport(
   const systems = definition?.pages?.flatMap((page) => page.systems) ?? [];
   const layoutIds = [
     definition?.layout,
-    ...systems.flatMap((system) => [system.layout, ...(system.layoutChanges ?? []).map((change) => change.layout)]),
+    ...(definition?.pages ?? []).map((page) => page.layout),
+    ...systems.map((system) => system.layout),
   ].filter((id): id is string => id !== undefined && id !== "");
   const sources: LayoutSource[] = [];
   for (const id of new Set(layoutIds)) {
@@ -48,6 +76,7 @@ export function selectExport(
     if (!layout) throw new Error(`The selected score references missing layout "${id}".`);
     sources.push(...collectSources(layout.content));
   }
+  sources.push(...systems.flatMap((system) => (system.staffChanges ?? []).flatMap((change) => change.sources)));
   if (layoutIds.length === 0) {
     if (definition)
       diagnostics.warn(
@@ -101,13 +130,7 @@ export function selectExport(
   if (parts.some(({ part }) => part.measures.length !== score.global.measures.length)) {
     throw new Error("Instrument measures do not align with the document's measure list.");
   }
-  if (layoutIds.length > 1 || sources.some((source) => source.stem !== undefined)) {
-    diagnostics.info(
-      `/scores/${index}`,
-      "MusicXML retains the selected instruments and voices; changing staff groupings and condensing are reflowed by the receiving application.",
-      "musicxml-layout-reflow",
-    );
-  }
+  reportLayoutReflow(index, layoutIds, systems, sources, diagnostics);
   return {
     parts,
     definition,

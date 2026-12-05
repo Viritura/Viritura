@@ -7,7 +7,7 @@ import type {
   ScoreDefinition,
   StaffLabelRef,
 } from "@viritura/core";
-import { generateId } from "@viritura/core";
+import { cloneContentWithFreshIds, correspondingLayoutStaffIds, generateId } from "@viritura/core";
 import { collectPartIdsInLayout } from "../../score/ScoreMutations";
 import { scoreLayoutIds } from "../../score/scoreLayoutIds";
 
@@ -148,13 +148,16 @@ export function setScoreInstrumentNameDisplay(
     }
   });
   const replacements = new Map<string, string>();
+  const staffIds = new Map<string, Map<string, string>>();
   const nextLayouts = layouts.flatMap((layout) => {
     if (!layoutIds.has(layout.id)) return [layout];
     const updated = { ...layout, content: setInstrumentNameDisplay(layout.content, standardLabelRef) };
     if (!layoutsUsedByOtherScores.has(layout.id)) return [updated];
     const id = generateId();
     replacements.set(layout.id, id);
-    return [layout, { ...updated, id }];
+    const content = cloneContentWithFreshIds(updated.content);
+    staffIds.set(layout.id, correspondingLayoutStaffIds(updated.content, content)!);
+    return [layout, { ...updated, id, content }];
   });
   const usesStandardMnx =
     !layouts.some((layout) => layoutIds.has(layout.id) && hasInstrumentGroupLabel(layout.content)) &&
@@ -168,18 +171,20 @@ export function setScoreInstrumentNameDisplay(
   if (nextScore.layout) nextScore.layout = replacements.get(nextScore.layout) ?? nextScore.layout;
   nextScore.pages = nextScore.pages?.map((page) => ({
     ...page,
-    systems: page.systems.map((system) => ({
-      ...system,
-      ...(system.layout ? { layout: replacements.get(system.layout) ?? system.layout } : {}),
-      ...(system.layoutChanges
-        ? {
-            layoutChanges: system.layoutChanges.map((change) => ({
-              ...change,
-              layout: replacements.get(change.layout) ?? change.layout,
-            })),
-          }
-        : {}),
-    })),
+    ...(page.layout ? { layout: replacements.get(page.layout) ?? page.layout } : {}),
+    systems: page.systems.map((system) => {
+      const originalLayout = system.layout ?? page.layout ?? score.layout;
+      const ids = originalLayout ? staffIds.get(originalLayout) : undefined;
+      return {
+        ...system,
+        ...(system.layout ? { layout: replacements.get(system.layout) ?? system.layout } : {}),
+        staffChanges: system.staffChanges?.map((change) => ({
+          ...change,
+          staff: ids?.get(change.staff) ?? change.staff,
+          sources: change.sources.map(({ label: _label, labelRef: _labelRef, ...source }) => source),
+        })),
+      };
+    }),
   }));
   const nextScores = [...scores];
   nextScores[scoreIndex] = nextScore;

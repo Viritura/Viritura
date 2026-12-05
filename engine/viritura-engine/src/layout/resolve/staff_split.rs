@@ -10,14 +10,25 @@
 use crate::model::*;
 
 fn automatic_dynamic_staff(pm: &PartMeasure, group: &DynamicGroup, staff_count: u32) -> u32 {
-    if let Some(voice) = group.voice.as_deref() {
+    preferred_direction_staff(pm, group.voice.as_deref(), group.placement, staff_count)
+}
+
+pub(crate) fn preferred_direction_staff(
+    pm: &PartMeasure,
+    voice: Option<&str>,
+    placement: Option<MultiStaffPlacement>,
+    staff_count: u32,
+) -> u32 {
+    if let Some(voice) = voice {
         let sequence = pm
             .sequences
             .iter()
             .find(|sequence| sequence.voice.as_deref() == Some(voice))
             .or_else(|| {
-                group
-                    .positional_voice_index()
+                voice
+                    .strip_prefix('v')
+                    .and_then(|number| number.parse::<usize>().ok())
+                    .and_then(|number| number.checked_sub(1))
                     .and_then(|index| pm.sequences.get(index))
             });
         if let Some(sequence) = sequence {
@@ -25,7 +36,7 @@ fn automatic_dynamic_staff(pm: &PartMeasure, group: &DynamicGroup, staff_count: 
         }
     }
 
-    match group.placement {
+    match placement {
         Some(MultiStaffPlacement::Below) => staff_count,
         // Standard engraving practice: an unscoped keyboard dynamic belongs
         // in the uppermost available inter-staff lane, not on every staff.
@@ -42,7 +53,15 @@ fn automatic_dynamic_staff(pm: &PartMeasure, group: &DynamicGroup, staff_count: 
 /// default is provided: G clef for staff 1, F clef for staff 2+.
 #[allow(dead_code)] // Prepared for per-staff incremental resolution; current callers still use the whole-part path.
 pub(crate) fn split_part_measure_by_staff(pm: &PartMeasure, staff_num: u32) -> PartMeasure {
-    split_part_measure_by_staff_count(pm, staff_num, u32::MAX)
+    let staff_count = pm
+        .sequences
+        .iter()
+        .filter_map(|sequence| sequence.staff)
+        .chain(pm.clefs.iter().flatten().filter_map(|clef| clef.staff))
+        .max()
+        .unwrap_or(1)
+        .max(staff_num);
+    split_part_measure_by_staff_count(pm, staff_num, staff_count)
 }
 
 pub(super) fn split_part_measure_by_staff_count(
@@ -109,6 +128,14 @@ pub(super) fn split_part_measure_by_staff_count(
         // A simile sign is engraved on every staff of the part, like a
         // whole-measure rest.
         measure_repeat: pm.measure_repeat.clone(),
+        string_configs: (staff_num == 1)
+            .then(|| pm.string_configs.clone())
+            .flatten(),
+        projected_string_configs: if staff_num == 1 {
+            pm.projected_string_configs.clone()
+        } else {
+            Vec::new()
+        },
         staff_configs: pm.staff_configs.as_ref().and_then(|configs| {
             let filtered: Vec<_> = configs
                 .iter()
@@ -136,7 +163,16 @@ pub(super) fn split_part_measure_by_staff_count(
         expressions: pm.expressions.as_ref().and_then(|expressions| {
             let filtered: Vec<_> = expressions
                 .iter()
-                .filter(|expression| expression.staff.unwrap_or(1) == staff_num)
+                .filter(|expression| {
+                    expression.staff.unwrap_or_else(|| {
+                        preferred_direction_staff(
+                            pm,
+                            expression.voice.as_deref(),
+                            expression.placement,
+                            staff_count,
+                        )
+                    }) == staff_num
+                })
                 .cloned()
                 .collect();
             (!filtered.is_empty()).then_some(filtered)
@@ -287,9 +323,11 @@ pub(crate) fn resolve_measures_for_staff(
                 active_staff_lines: measure_staff_lines,
                 transposition: None,
                 written_diatonic_adjustment: 0,
+                source_transpositions: Default::default(),
                 condensing_change: rm.condensing_change,
                 kit: rm.kit.clone(),
                 staff_has_lyrics: super::part_staff_has_lyrics(&score.parts[part_index], staff_num),
+                staff_has_tablature: rm.staff_has_tablature,
                 effective_staff_meter: staff_meter_table
                     .get(rm.index)
                     .and_then(|staves| staves.get(&staff_num))

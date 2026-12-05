@@ -1,4 +1,4 @@
-// ─── MNX document output types (schema version 57) ──────────────────
+// ─── MNX document output types (schema version 60) ──────────────────
 
 import type {
   ChordSymbol,

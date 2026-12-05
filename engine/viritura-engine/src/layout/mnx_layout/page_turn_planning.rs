@@ -579,6 +579,9 @@ mod tests {
         )
         .expect("synthetic score parses");
         let flat_staves = vec![FlatStaff {
+            layout_staff_id: None,
+            layout_staff_slot: None,
+            source_spans: Vec::new(),
             sources: vec![FlatSource::whole_part(0)],
             label: None,
             short_label: None,

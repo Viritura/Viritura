@@ -85,6 +85,7 @@ fn note_preview_committed_grace_parity() {
                     preview.stem_direction = Some(direction);
                     let grace = GraceNoteLayout {
                         x: preview.x,
+                        source_grace_index: None,
                         event: Event {
                             duration: Duration {
                                 base: preview.duration.clone(),

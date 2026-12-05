@@ -33,6 +33,7 @@ mod system_rendering;
 
 mod authored_systems;
 mod cache_hashing;
+mod chord_merging;
 mod chord_symbols;
 mod empty_staves;
 mod entry;
@@ -48,6 +49,8 @@ mod instrument_regions;
 mod inter_staff_barlines;
 mod shared;
 mod slur_tie_collection;
+mod staff_changes;
+pub(super) use staff_changes::StaffSourceSpan;
 mod staff_content_retention;
 mod staff_grouping;
 mod staff_placement;

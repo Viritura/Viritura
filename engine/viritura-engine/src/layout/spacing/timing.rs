@@ -29,6 +29,8 @@ pub(crate) struct SpacingEvent<'a> {
     pub key: BeatKey,
     pub event: &'a Event,
     pub duration_beats: f64,
+    /// Exact written endpoint; BeatKey rounds onsets for shared-column identity.
+    pub end_beat: f64,
     pub stem: StemContext,
     pub sequence_index: usize,
     pub event_index: usize,
@@ -184,6 +186,7 @@ fn push_event<'a>(
         key,
         event,
         duration_beats,
+        end_beat: beat + duration_beats,
         stem,
         sequence_index,
         event_index,

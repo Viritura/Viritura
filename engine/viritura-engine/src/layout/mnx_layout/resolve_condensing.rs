@@ -210,6 +210,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
             last_clef: None,
             prev_display_key: KeySignature::default(),
             active_staff_lines: super::super::staff_lines::DEFAULT_STAFF_LINES,
+            active_string_config: None,
             effective_staff_meter: None,
             accidental_state: HashMap::new(),
             tie_targets: HashSet::new(),
@@ -440,6 +441,7 @@ pub(super) fn resolve_staves_salt(
             src.staff_number.hash(&mut hasher);
             src.voice_filter.hash(&mut hasher);
             src.stem_direction.hash(&mut hasher);
+            src.visible_part_staves.hash(&mut hasher);
         }
     }
     hasher.finish()
@@ -702,6 +704,7 @@ pub(super) fn resolve_one_measure_phase1(
     state.effective_staff_meter = meter_state.effective.clone();
     let (mut virtual_pm, condensing_mode) =
         build_virtual_part_measure(flat_staff, mi, score, !meter_state.compatible);
+    super::super::tablature::carry_string_configs(&mut virtual_pm, &mut state.active_string_config);
     meter_state.apply_authored_change(&mut virtual_pm);
     crate::layout::resolve::project_global_fermatas_on_staff(
         &mut virtual_pm,
@@ -785,6 +788,7 @@ pub(super) fn resolve_one_measure_phase1(
         active_staff_lines: measure_staff_lines,
         transposition,
         written_diatonic_adjustment: diatonic_adjustment,
+        source_transpositions: Default::default(),
         condensing_change: false, // set in Phase 2 (condensing staves only)
         kit: flat_staff
             .sources
@@ -792,6 +796,7 @@ pub(super) fn resolve_one_measure_phase1(
             .and_then(|s| score.parts.get(s.part_index))
             .and_then(|p| p.kit.clone()),
         staff_has_lyrics: flat_staff.has_lyrics(score),
+        staff_has_tablature: flat_staff.has_tablature(score),
         effective_staff_meter: meter_state.effective.clone(),
     };
     state.prev_display_key = display_key;

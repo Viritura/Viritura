@@ -3,7 +3,7 @@
 use super::super::full_score::{FlatLabel, FlatSource, FlatStaff, GroupRange};
 use super::super::page::resolve_part_display_names;
 use super::explicit_system_breaks::SystemLayoutChanges;
-use super::structure_flattening::{flatten_layout, flatten_layout_for_measures};
+use super::structure_flattening::flatten_layout_for_measures;
 use crate::model::{LayoutBreakKind, LayoutDefinition, Score, ScoreDefinition, SystemDefinition};
 use std::collections::{HashMap, HashSet};
 
@@ -21,7 +21,12 @@ pub(super) fn collect_authored_systems(
                 forced_page_measures.insert(system.measure.clone());
             }
         }
-        all_systems.extend(page.systems.iter().cloned());
+        all_systems.extend(page.systems.iter().cloned().map(|mut system| {
+            if system.layout.is_none() {
+                system.layout.clone_from(&page.layout);
+            }
+            system
+        }));
     }
     if !all_systems.is_empty() {
         for layout_break in &score_def.layout_breaks {
@@ -35,10 +40,23 @@ pub(super) fn collect_authored_systems(
                 .iter()
                 .any(|system| system.measure == layout_break.measure)
             {
+                let break_index = measure_id_map[&layout_break.measure];
+                let preceding = all_systems
+                    .iter()
+                    .filter_map(|system| {
+                        measure_id_map
+                            .get(&system.measure)
+                            .filter(|&&start| start < break_index)
+                            .map(|&start| (start, system))
+                    })
+                    .max_by_key(|(start, _)| *start)
+                    .map(|(_, system)| system);
                 all_systems.push(SystemDefinition {
-                    layout: None,
+                    layout: preceding.and_then(|system| system.layout.clone()),
                     measure: layout_break.measure.clone(),
-                    layout_changes: Vec::new(),
+                    staff_changes: preceding
+                        .map(|system| system.staff_changes.clone())
+                        .unwrap_or_default(),
                 });
             }
         }
@@ -61,8 +79,8 @@ pub(super) fn collect_authored_systems(
 
 /// Resolve per-system measure ranges, flattened staves, and layout changes.
 ///
-/// A `system.layout` override applies from its system until the next explicit
-/// override. The first authored anchor remains the start of an MNX excerpt.
+/// A system override applies only to that system; page and score layouts are
+/// its fallbacks. Artificial breaks retain their containing authored system.
 #[allow(clippy::too_many_arguments)] // Authored-system resolution requires the document lookup maps.
 pub(super) fn resolve_explicit_systems_and_layouts(
     score: &Score,
@@ -90,37 +108,19 @@ pub(super) fn resolve_explicit_systems_and_layouts(
 
     let mut system_flat_staves = Vec::new();
     let mut system_layout_changes = Vec::new();
-    let mut inherited_layout_id = None;
     for (index, system) in all_systems.iter().enumerate() {
-        if let Some(layout_id) = system.layout.as_deref() {
-            inherited_layout_id = Some(layout_id);
-        }
-        let layout_id = system
-            .layout
-            .as_deref()
-            .or(inherited_layout_id)
-            .or(score_def.layout.as_deref());
+        let layout_id = system.layout.as_deref().or(score_def.layout.as_deref());
         let (start, end) = system_measure_ranges[index];
-        system_flat_staves.push(resolve_layout(
-            layout_id,
+        let base = resolve_layout(layout_id, score, part_id_map, layout_map, start..end);
+        let changes = super::staff_changes::resolve_changes(
             score,
+            system,
+            &base,
             part_id_map,
-            layout_map,
+            measure_id_map,
             start..end,
-        ));
-
-        let mut changes = HashMap::new();
-        for change in &system.layout_changes {
-            if let (Some(&measure_index), Some(layout)) = (
-                measure_id_map.get(&change.location.measure),
-                layout_map.get(&change.layout),
-            ) {
-                changes.insert(
-                    measure_index,
-                    flatten_layout(&layout.content, part_id_map, score),
-                );
-            }
-        }
+        );
+        system_flat_staves.push(base);
         system_layout_changes.push(changes);
     }
 
@@ -151,6 +151,9 @@ fn default_flat_staves(score: &Score) -> StaffGroupLayout {
         .iter()
         .enumerate()
         .map(|(index, _part)| FlatStaff {
+            layout_staff_id: None,
+            layout_staff_slot: None,
+            source_spans: Vec::new(),
             sources: vec![FlatSource::whole_part(index)],
             label: Some(display_names[index].display_name.clone()),
             short_label: Some(display_names[index].display_short_name.clone()),

@@ -128,7 +128,13 @@ pub(super) fn compute_system_extras(
         let mut below = sys_layouts
             .last()
             .map(|bottom_staff| {
-                compute_below_staff_extra_from_layouts(bottom_staff, sp, config.stem_length, config)
+                compute_below_staff_extra_from_layouts(
+                    bottom_staff,
+                    sp,
+                    config.stem_length,
+                    config,
+                    score,
+                )
             })
             .unwrap_or(0.0);
 

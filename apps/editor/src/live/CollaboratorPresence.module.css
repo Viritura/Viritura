@@ -1,0 +1,86 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.list {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  display: inline-flex;
+  position: relative;
+}
+
+.item + .item {
+  margin-left: -6px;
+}
+
+.avatarRing {
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px var(--surface-raised, #fff);
+  display: inline-flex;
+  transition: transform var(--motion-fast, 120ms) var(--ease-standard, ease);
+}
+
+.item:hover {
+  z-index: 2;
+}
+
+.item:hover .avatarRing {
+  transform: translateY(-1px);
+}
+
+.avatarTrigger {
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 0;
+}
+
+.avatarTrigger:focus-visible {
+  outline: 2px solid var(--accent, #215e4e);
+  outline-offset: 2px;
+}
+
+.srOnly {
+  border: 0;
+  clip: rect(0 0 0 0);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.renameForm {
+  align-items: center;
+  display: flex;
+  gap: 4px;
+}
+
+.renameInput {
+  background: var(--surface-sunken, rgb(0 0 0 / 12%));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  color: var(--text);
+  flex: 1;
+  font-size: var(--type-eyebrow-size);
+  min-width: 0;
+  padding: 4px 8px;
+}
+
+.renameInput:focus {
+  border-color: var(--accent, #215e4e);
+  outline: none;
+}

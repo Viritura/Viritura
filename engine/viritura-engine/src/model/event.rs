@@ -11,12 +11,27 @@ mod full_measure_rest;
 pub use full_measure_rest::FullMeasure;
 
 /// A rest marker with optional staff position override.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct Rest {
     /// Explicit staff position (MNX staffPosition). When present, overrides
     /// the default rest Y position. 0 = middle line, positive = up.
     #[serde(skip_serializing_if = "Option::is_none", rename = "staffPosition")]
     pub staff_position: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub markings: Option<RestMarkings>,
+}
+
+/// Markings attached to an ordinary or full-measure rest.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct RestMarkings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enclosure: Option<BracketEnclosure>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(rename = "_c", skip_serializing_if = "Option::is_none")]
+    pub comment: Option<String>,
+    #[serde(rename = "_x", skip_serializing_if = "Option::is_none")]
+    pub vendor_extensions: Option<serde_json::Value>,
 }
 
 /// Written pitch information for transposed scores (MNX `written`).
@@ -64,6 +79,7 @@ pub struct Note {
     pub notehead_wire: Option<serde_json::Value>,
     /// Native MNX markings attached to this individual note.
     pub markings: Option<NoteMarkings>,
+    pub tab: Option<super::tablature::NoteTablature>,
     /// Source part index for condensing (internal, not serialized).
     /// Set when this note was merged from a specific source part in a condensed chord.
     pub source_part_index: Option<usize>,
@@ -96,6 +112,7 @@ impl Default for Note {
             notehead: None,
             notehead_wire: None,
             markings: None,
+            tab: None,
             source_part_index: None,
             source_event_id: None,
             source_note_index: None,
@@ -133,6 +150,8 @@ struct NoteRaw {
     notehead: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     markings: Option<NoteMarkings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tab: Option<super::tablature::NoteTablature>,
 }
 
 fn placeholder_pitch() -> Pitch {
@@ -162,6 +181,7 @@ impl Serialize for Note {
             notehead: crate::model::kit::native_notehead(self.notehead, &self.notehead_wire)
                 .map_err(serde::ser::Error::custom)?,
             markings: self.markings.clone(),
+            tab: self.tab.clone(),
         };
         raw.serialize(serializer)
     }
@@ -187,15 +207,23 @@ pub struct Tie {
     pub lv: Option<bool>,
 }
 
-/// Accidental enclosure symbol (MNX `accidental-enclosure-symbol`) —
-/// leaf enum aliased from codegen.
-pub use crate::raw::AccidentalEnclosureSymbol;
+/// Enclosure symbol shared by notes, rests and accidentals.
+pub use crate::raw::BracketEnclosureSymbol;
+pub type AccidentalEnclosureSymbol = BracketEnclosureSymbol;
 
-/// Accidental enclosure (MNX accidental-enclosure).
+/// MNX bracket enclosure, including its global attributes.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct AccidentalEnclosure {
-    pub symbol: AccidentalEnclosureSymbol,
+pub struct BracketEnclosure {
+    pub symbol: BracketEnclosureSymbol,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(rename = "_c", skip_serializing_if = "Option::is_none")]
+    pub comment: Option<String>,
+    #[serde(rename = "_x", skip_serializing_if = "Option::is_none")]
+    pub vendor_extensions: Option<serde_json::Value>,
 }
+
+pub type AccidentalEnclosure = BracketEnclosure;
 
 /// Accidental display control (MNX accidental-display).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -639,11 +667,18 @@ impl From<Markings> for MarkingsRaw {
 pub struct Space {
     /// Duration as a fraction `[numerator, denominator]`.
     pub duration: (u32, u32),
+    #[serde(skip)]
+    pub(crate) projected_duration: Option<TupletDuration>,
+    #[serde(skip)]
+    pub(crate) grace_anchor: Option<Box<Event>>,
 }
 
 impl Space {
     /// Total duration in beats (quarter-note = 1.0).
     pub fn total_beats(&self) -> f64 {
+        if let Some(duration) = &self.projected_duration {
+            return duration.duration.total_beats() * f64::from(duration.multiple);
+        }
         let (num, den) = self.duration;
         if den == 0 {
             return 0.0;
@@ -870,6 +905,9 @@ pub use crate::raw::GraceType;
 pub struct Grace {
     /// The events within this grace note group
     pub content: Vec<Event>,
+    /// Original back-counted indices after a staff-change projection.
+    #[serde(skip)]
+    pub(crate) source_grace_indices: Option<Vec<u64>>,
     /// How the grace notes affect timing
     #[serde(skip_serializing_if = "Option::is_none", rename = "graceType")]
     pub grace_type: Option<GraceType>,

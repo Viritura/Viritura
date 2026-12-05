@@ -23,7 +23,7 @@ spatial rebuild and publication separately, with phase counts. Paint is a
 **no-op** and the queue uses Promises, not worker RPC; publication totals include
 test-only scans/assertions. Passing its p95 <220 ms publication ceiling does not
 prove the width-edit p50 <50 ms or 60 FPS browser targets. See the
-[performance audit](../plans/performance-architecture.md) for the exact measured
+[performance audit](../spec/performance-architecture.md) for the exact measured
 scope, artifact fingerprint, failures and historical browser results.
 
 Avoid concurrent perf samples/heavy builds. Record host load, artifact hash and

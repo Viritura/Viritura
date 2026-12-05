@@ -268,10 +268,11 @@ fn test_authored_measure_cache_updates_ottava_pitch_geometry_after_endpoint_edit
 
     let mut score = piano_ottava_score(-1, 7);
     score.scores[0].pages = vec![PageDefinition {
+        layout: None,
         systems: vec![SystemDefinition {
             layout: Some("piano-layout".into()),
             measure: "m1".into(),
-            layout_changes: Vec::new(),
+            staff_changes: Vec::new(),
         }],
     }];
     for page_width in [None, Some(500.0)] {

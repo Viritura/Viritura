@@ -9,9 +9,12 @@ import type { LayoutContent, Score, ScoreDefinition, Sequence, SequenceContent }
 import {
   applySnapshot,
   collectLayoutParts,
+  correspondingLayoutStaffIds,
+  deriveHiddenLayout,
   ensureDerivedLayout,
   extractSnapshot,
   isRest,
+  PaginationEditError,
   pruneUnusedDerivedLayouts,
   sortSnapshot,
 } from "@viritura/core";
@@ -23,9 +26,9 @@ export function collectReferencedLayoutIds(score: Score): Set<string> {
   for (const sd of score.scores ?? []) {
     if (sd.layout) ids.add(sd.layout);
     for (const page of sd.pages ?? []) {
+      if (page.layout) ids.add(page.layout);
       for (const sys of page.systems) {
         if (sys.layout) ids.add(sys.layout);
-        for (const lc of sys.layoutChanges ?? []) ids.add(lc.layout);
       }
     }
   }
@@ -33,15 +36,13 @@ export function collectReferencedLayoutIds(score: Score): Set<string> {
 }
 
 /**
- * Resolve the effective layout id at a given system, honoring MNX's
- * "system.layout overrides from that system onward" semantics.
+ * Resolve the effective layout id of the containing authored system.
  *
  * The target system need NOT be materialised in `pages[].systems[]` — for
  * non-materialised systems we walk back through measure order to find the
- * most recent materialised system entry with an explicit `layout`. This is
- * how a hide authored on system 3 is reported as still in effect on the
- * engine-computed (auto-flow) systems 4, 5, 6, etc. that aren't themselves
- * in the snapshot.
+ * most recent materialised system entry. Automatic breaks within that authored
+ * system retain its layout, while the next authored system uses its own
+ * system, page, or score layout.
  */
 function effectiveLayoutAtSystem(
   sd: ScoreDefinition,
@@ -49,19 +50,22 @@ function effectiveLayoutAtSystem(
   measureOrderList: readonly string[],
 ): string | undefined {
   const baseId = sd.layout;
-  const allSystems = (sd.pages ?? []).flatMap((p) => p.systems);
-  if (allSystems.length === 0) return baseId;
+  if (!(sd.pages ?? []).some((page) => page.systems.length > 0)) return baseId;
 
   const targetIdx = measureOrderList.indexOf(systemMeasureId);
   if (targetIdx < 0) return baseId;
 
-  let inherited: string | undefined;
-  for (const sys of allSystems) {
-    const sysIdx = measureOrderList.indexOf(sys.measure);
-    if (sysIdx < 0 || sysIdx > targetIdx) continue;
-    if (sys.layout) inherited = sys.layout;
+  let effective = baseId;
+  let latest = -1;
+  for (const page of sd.pages ?? []) {
+    for (const sys of page.systems) {
+      const sysIdx = measureOrderList.indexOf(sys.measure);
+      if (sysIdx < 0 || sysIdx > targetIdx || sysIdx < latest) continue;
+      latest = sysIdx;
+      effective = sys.layout ?? page.layout ?? baseId;
+    }
   }
-  return inherited ?? baseId;
+  return effective;
 }
 
 /** Collect the set of part ids referenced by any staff node in `content`. */
@@ -342,14 +346,37 @@ export function setStaffVisibilityInScore(
   const ensured = ensureDerivedLayout(layouts, baseId, nextHidden);
   layouts = ensured.layouts;
   const newLayoutId = ensured.layoutId;
+  const page = sd.pages.find((candidate) => candidate.systems.some((system) => system.measure === systemMeasureId));
+  const system = page?.systems.find((candidate) => candidate.measure === systemMeasureId);
+  let staffChanges = system?.staffChanges;
+  if (system?.staffChanges?.length) {
+    const base = layouts.find((candidate) => candidate.id === baseId);
+    const previous = layouts.find((candidate) => candidate.id === (system.layout ?? page?.layout ?? baseId));
+    const next = layouts.find((candidate) => candidate.id === newLayoutId);
+    const oldIds =
+      base &&
+      previous &&
+      correspondingLayoutStaffIds(deriveHiddenLayout(base, currentlyHidden).content, previous.content);
+    const newIds =
+      base && next && correspondingLayoutStaffIds(deriveHiddenLayout(base, nextHidden).content, next.content);
+    const baseIdsByOld = new Map([...(oldIds ?? [])].map(([baseStaff, oldStaff]) => [oldStaff, baseStaff]));
+    staffChanges = system.staffChanges.map((change) => {
+      const baseStaff = baseIdsByOld.get(change.staff);
+      const newStaff = baseStaff && newIds?.get(baseStaff);
+      if (!newStaff) {
+        throw new PaginationEditError(
+          "Cannot hide a staff targeted by a staff change. Edit the staff change before hiding that staff.",
+        );
+      }
+      return { ...change, staff: newStaff };
+    });
+  }
 
-  // Update the system's layout reference. We always SET an explicit `layout`
-  // (even when it equals the base) — dropping it would let an upstream
-  // `system.layout` override silently leak through via MNX inheritance, and
-  // a "show this hidden staff" toggle would have no effect.
-  const newScores = score.scores!.map((s, i) =>
-    i === scoreIndex ? withSystemLayout(s, systemMeasureId, newLayoutId) : s,
-  );
+  // An explicit override also cancels a page-level layout on this system.
+  const newScores = score.scores!.map((s, i) => {
+    if (i !== scoreIndex) return s;
+    return withSystemLayout(s, systemMeasureId, newLayoutId, staffChanges);
+  });
 
   // Garbage-collect orphaned derived layouts. We must include refs from
   // ALL score definitions, not just the one we edited — `score.layouts`
@@ -401,7 +428,17 @@ export function applyStaffVisibilityFromSystem(
       // prior visibility action). Nothing to seed.
       return sd;
     }
-    const firstMeasureId = measureOrder(score)[0];
+    const order = measureOrder(score);
+    const targetIndex = order.indexOf(systemMeasureId);
+    const preceding = snap.entries
+      .filter((entry) => order.indexOf(entry.measure) >= 0 && order.indexOf(entry.measure) < targetIndex)
+      .sort((left, right) => order.indexOf(right.measure) - order.indexOf(left.measure))[0];
+    if (preceding?.staffChanges?.length) {
+      throw new PaginationEditError(
+        "Cannot add a visibility change inside a system with staff changes. Edit the staff changes first.",
+      );
+    }
+    const firstMeasureId = order[0];
     const merged = {
       entries: [
         ...snap.entries,
@@ -413,7 +450,7 @@ export function applyStaffVisibilityFromSystem(
         { measure: systemMeasureId, pageBreak: false },
       ],
     };
-    return applySnapshot(sd, sortSnapshot(merged, measureOrder(score)));
+    return applySnapshot(sd, sortSnapshot(merged, order));
   });
   next = setStaffVisibilityInScore(next, scoreIndex, systemMeasureId, partId, visible);
   return next;
@@ -438,8 +475,7 @@ function sequenceHasMusic(content: readonly SequenceContent[]): boolean {
  * Returns true if hiding `partId` over the contiguous range [systemMeasureId,
  * end-of-staying-hidden) would conceal user-authored music. Empty bars and
  * whole rests do not count. v1 scope: walks from `systemMeasureId` through
- * the end of all subsequent systems whose effective layout would inherit the
- * change (i.e. until the next user-overridden system).
+ * the end of the containing authored system.
  */
 export function wouldHideMusic(score: Score, scoreIndex: number, fromSystemMeasureId: string, partId: string): boolean {
   return hiddenRangeHasMusic(score, scoreIndex, fromSystemMeasureId, partId);
@@ -466,23 +502,12 @@ export function hiddenRangeHasMusic(
   const fromIdx = measureOrderList.indexOf(fromSystemMeasureId);
   if (fromIdx < 0) return false;
 
-  // Find end measure: first system after fromSystemMeasureId that has its own
-  // explicit layout override (which would terminate the inheritance chain).
+  // Each authored system begins a new layout-inheritance scope.
   const allSystems = (sd.pages ?? []).flatMap((p) => p.systems);
   let endIdx = measureOrderList.length;
-  let foundFrom = false;
   for (const sys of allSystems) {
-    if (!foundFrom) {
-      if (sys.measure === fromSystemMeasureId) foundFrom = true;
-      continue;
-    }
-    if (sys.layout) {
-      const i = measureOrderList.indexOf(sys.measure);
-      if (i > fromIdx) {
-        endIdx = i;
-        break;
-      }
-    }
+    const i = measureOrderList.indexOf(sys.measure);
+    if (i > fromIdx && i < endIdx) endIdx = i;
   }
 
   for (let i = fromIdx; i < endIdx; i++) {

@@ -1,25 +1,17 @@
 # Video Sync and Scoring to Picture
 
-> **Status: Video Reference shipped; Advanced Scoring to Picture proposed.**
-> This plan separates a small, broadly useful **Video Reference** implementation
-> (now built as [`@viritura/video-sync`](../../packages/video-sync/)) from an
-> **Advanced Scoring to Picture** implementation for frame-critical film,
-> television, and game work. Both use the same correct score-time mapping; the
-> distinction is workflow depth and presentation precision, not intentionally
-> degraded synchronization.
+> **Status: Video Reference and the Picture activity are shipped; frame-critical
+> Advanced Scoring to Picture items remain proposed.**
+> [`@viritura/video-sync`](../../packages/video-sync/) and the Picture activity
+> (SMPTE timecode, spotting markers, elastic bar timeline, native PiP, and
+> `_x.viritura.videoSync` persistence) are shipped; see
+> [scoring-to-picture.md](../guide/scoring-to-picture.md) for the user guide.
+> Remaining frame-critical film/TV/game scoring proposals are kept in the later
+> sections of this document.
 >
-> **Primary UI direction:** use the browser's native video
-> Picture-in-Picture (PiP) window so the user can move and resize picture
-> independently of the score. Keep a compact inline fallback for browsers,
-> permissions policies, and desktop webviews where PiP is unavailable.
->
-> **Next structural step:** promote picture from a Play-mode sidebar to a
-> dedicated **Picture activity**. See
-> [Where this lives: the Picture activity](#where-this-lives-the-picture-activity).
->
-> **Related:** [`spec/file-format.md`](../spec/file-format.md),
-> [`spec/viritura-extensions.md`](../spec/viritura-extensions.md),
-> [`plans/project-format.md`](project-format.md),
+> **Related:** [`spec/file-format.md`](file-format.md),
+> [`spec/viritura-extensions.md`](viritura-extensions.md),
+> [`experiments/project-format.md`](../experiments/project-format.md),
 > [`packages/playback`](../../packages/playback/),
 > [`packages/midi`](../../packages/midi/)
 
@@ -286,7 +278,7 @@ The risk with a workshop activity is that it accretes. Explicit limits:
 
 - **One picture per score.** Reels (a feature in 20-minute chunks) and cues (a
   feature score is 40–90 numbered cues) are document-model questions, not picture
-  questions; see [`plans/project-format.md`](project-format.md). Alternate cuts
+  questions; see [`experiments/project-format.md`](../experiments/project-format.md). Alternate cuts
   are reconforming, already scoped to the Advanced tier. Do not admit a media
   library early.
 - **Click track splits by concern.** Its _definition_ — which bars click,
@@ -530,7 +522,7 @@ hatch if webview frame accuracy proves inadequate.
 The media binary is not embedded in canonical MNX. Portable synchronization
 metadata lives in `_x.viritura.videoSync`, and the file is treated as a
 relinkable project asset. The shipped shape (see
-[`spec/viritura-extensions.md`](../spec/viritura-extensions.md)):
+[`spec/viritura-extensions.md`](viritura-extensions.md)):
 
 ```jsonc
 {

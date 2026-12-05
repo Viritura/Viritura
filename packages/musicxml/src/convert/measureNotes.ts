@@ -838,12 +838,9 @@ export function processMeasureNotes(
                   "musicxml-system-relation",
                 );
               }
-              if (dirStaff && dirStaff > 1) expr.staff = dirStaff;
+              expr.staff = dirStaff ?? 1;
               expressions.push(expr);
             }
-            // Grand-staff parts authored on staff 2 carry `<staff>2</staff>`;
-            // an unspecified staff defaults to staff 1, so only record an
-            // explicit override (matches the dynamics convention).
           }
         }
 
@@ -977,7 +974,7 @@ export function processMeasureNotes(
     // The whole chunk list is the key. Interpolating `e.text` directly would
     // stringify every chunk to "[object Object]", collapsing unrelated
     // expressions that merely share a position.
-    const key = `${e.position.fraction[0]}/${e.position.fraction[1]}|${JSON.stringify(e.text)}|${e.placement ?? ""}`;
+    const key = `${e.position.fraction[0]}/${e.position.fraction[1]}|${JSON.stringify(e.text)}|${e.placement ?? ""}|${e.staff ?? 1}`;
     if (exprSeen.has(key)) return false;
     exprSeen.add(key);
     return true;

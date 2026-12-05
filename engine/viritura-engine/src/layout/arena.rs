@@ -376,6 +376,7 @@ mod tests {
                 vec![GraceNoteLayout {
                     x: x - 1.0,
                     event: minimal_event(),
+                    source_grace_index: None,
                     note_positions: vec![2.0],
                     display_pitches: vec![pitch("C", 4)],
                     stem_up: true,

@@ -599,6 +599,12 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
     let shown_parts: HashSet<usize> = system_flat_staves
         .iter()
         .flat_map(|(staves, _)| staves.iter())
+        .chain(
+            system_layout_changes
+                .iter()
+                .flat_map(|changes| changes.values())
+                .flat_map(|(staves, _)| staves.iter()),
+        )
         .flat_map(|fs| fs.sources.iter())
         .map(|src| src.part_index)
         .collect();
@@ -661,19 +667,25 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         let policy = super::empty_staves::EmptyStaves::new(score, score_def);
         for (index, &(start, end)) in system_measure_ranges.iter().enumerate() {
             let (staves, groups) = &mut system_flat_staves[index];
-            policy.prune(staves, groups, start..end, index == 0);
-            for (staves, groups) in system_layout_changes[index].values_mut() {
-                policy.prune(staves, groups, start..end, index == 0);
-            }
+            policy.prune(
+                staves,
+                groups,
+                &mut system_layout_changes[index],
+                start..end,
+                index == 0,
+            );
         }
     }
     let shown: HashSet<usize> = system_flat_staves
         .iter()
-        .flat_map(|(staves, _)| {
-            staves
+        .flat_map(|(staves, _)| staves.iter())
+        .chain(
+            system_layout_changes
                 .iter()
-                .flat_map(|staff| staff.sources.iter().map(|source| source.part_index))
-        })
+                .flat_map(|changes| changes.values())
+                .flat_map(|(staves, _)| staves.iter()),
+        )
+        .flat_map(|staff| staff.sources.iter().map(|source| source.part_index))
         .collect();
     let part_score_name = resolve_part_score_name(
         score_def,

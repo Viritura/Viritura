@@ -71,6 +71,7 @@ impl ExplicitSystemSize {
                 sp,
                 config.stem_length,
                 config,
+                score,
             )
             .max(ink_below)
         });

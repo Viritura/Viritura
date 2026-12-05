@@ -15,6 +15,7 @@ import {
   generateRoomId,
   isValidRoomId,
   type CollaboratorIdentity,
+  type LiveConnectionDiagnostics,
   type LiveSession,
   type SnapshotClient,
   type VirituraAwarenessState,
@@ -23,13 +24,28 @@ import { getDefaultSignalingUrls, getDefaultSnapshotUrl } from "./liveUrl";
 
 type LiveSessionStatus = "idle" | "starting" | "active" | "stopped";
 
+interface StartLiveParams {
+  roomId?: string;
+  identity: CollaboratorIdentity;
+  scoreId?: string;
+  role?: "host" | "guest";
+  transport?: "webrtc" | "broadcast-channel";
+  signalingUrls?: readonly string[];
+}
+
 export interface LiveSessionStoreState {
   /** The active session, or null when no live session is open. */
   session: LiveSession | null;
   /** Current room id (mirror of <c>session.roomId</c> for selector reads). */
   roomId: string | null;
+  /** Whether the local client created the room ("host") or joined a link ("guest"). */
+  role: "host" | "guest" | null;
   /** Lifecycle status. */
   status: LiveSessionStatus;
+  /** Live transport/signaling/snapshot diagnostics for the current session. */
+  connection: LiveConnectionDiagnostics | null;
+  /** True after a guest was disconnected because the room host left. */
+  hostEndedSession: boolean;
   /** Last error message, if any. Cleared on successful (re)start. */
   error: string | null;
 
@@ -41,31 +57,73 @@ export interface LiveSessionStoreState {
    *   no IndexedDB cache (useful when the underlying score has no stable id
    *   yet, e.g. a fresh in-memory score).
    */
-  startLive: (params: {
-    roomId?: string;
-    identity: CollaboratorIdentity;
-    scoreId?: string;
-    transport?: "webrtc" | "broadcast-channel";
-    signalingUrls?: readonly string[];
-  }) => string;
+  startLive: (params: StartLiveParams) => string;
+  /** Re-attempt the most recent live session using the same room and options. */
+  retryLive: () => string | null;
   /** Tear down the active session and return to idle. */
-  stopLive: () => void;
+  stopLive: (options?: { hostEnded?: boolean }) => void;
+  /** Clear the host-ended notice banner. */
+  dismissHostEndedNotice: () => void;
   /** Update the local awareness payload (cursor, selection, mode). */
   publishAwareness: (state: VirituraAwarenessState) => void;
+}
+
+let unsubConnection: (() => void) | null = null;
+let lastStartParams: StartLiveParams | null = null;
+let jumpToMeasureHandler: ((measureIndex: number) => void) | null = null;
+
+/** Register the active ScoreCanvas's scroll-to-measure handler for click-to-jump presence. */
+export function registerJumpToMeasure(handler: (measureIndex: number) => void): () => void {
+  jumpToMeasureHandler = handler;
+  return () => {
+    if (jumpToMeasureHandler === handler) jumpToMeasureHandler = null;
+  };
+}
+
+/** Scroll the active score canvas to the given 0-based measure index, if mounted. */
+export function jumpToMeasure(measureIndex: number): void {
+  jumpToMeasureHandler?.(measureIndex);
+}
+
+function buildInitFailureDiagnostics(
+  transport: "webrtc" | "broadcast-channel" | undefined,
+  message: string,
+): LiveConnectionDiagnostics {
+  const effectiveTransport = transport ?? "webrtc";
+  return {
+    phase: "failed",
+    transport: effectiveTransport,
+    signaling: effectiveTransport === "broadcast-channel" ? "local" : "disconnected",
+    snapshot: effectiveTransport === "broadcast-channel" ? "disabled" : "idle",
+    remotePeerCount: 0,
+    reconnectAttempts: 0,
+    failureReason: "session-init-failed",
+    lastError: message,
+  };
 }
 
 export const useLiveSessionStore = create<LiveSessionStoreState>((set, get) => ({
   session: null,
   roomId: null,
+  role: null,
   status: "idle",
+  connection: null,
+  hostEndedSession: false,
   error: null,
 
-  startLive: ({ roomId, identity, scoreId, transport, signalingUrls }) => {
+  startLive: (params) => {
+    const { roomId, identity, scoreId, transport, signalingUrls } = params;
+    const role: "host" | "guest" = params.role ?? (roomId ? "guest" : "host");
+    if (unsubConnection) {
+      unsubConnection();
+      unsubConnection = null;
+    }
     const existing = get().session;
     if (existing) {
       existing.destroy();
     }
     const effectiveRoomId = roomId && isValidRoomId(roomId) ? roomId : generateRoomId();
+    lastStartParams = { ...params, roomId: effectiveRoomId, role };
     const initialAwareness: VirituraAwarenessState = { identity, mode: "normal" };
     // Snapshot sidecar only makes sense for the cross-machine WebRTC
     // transport. Broadcast-channel sessions are same-origin / same-browser
@@ -78,6 +136,7 @@ export const useLiveSessionStore = create<LiveSessionStoreState>((set, get) => (
       session = createLiveSession({
         roomId: effectiveRoomId,
         scoreId,
+        role,
         initialAwareness,
         transport,
         // Caller-supplied list wins (set by LiveSessionProvider when the
@@ -89,22 +148,60 @@ export const useLiveSessionStore = create<LiveSessionStoreState>((set, get) => (
         snapshot,
       });
     } catch (err) {
-      set({ status: "idle", error: err instanceof Error ? err.message : String(err) });
+      const message = err instanceof Error ? err.message : String(err);
+      set({
+        session: null,
+        roomId: effectiveRoomId,
+        role,
+        status: "idle",
+        connection: buildInitFailureDiagnostics(transport, message),
+        error: message,
+      });
       throw err;
     }
+    unsubConnection = session.onConnectionChange((next) => {
+      if (get().session !== session) return;
+      set({ connection: next, error: next.lastError });
+    });
+    const initialConnection = session.getConnectionDiagnostics();
     set({
       session,
       roomId: effectiveRoomId,
+      role,
       status: "active",
-      error: null,
+      connection: initialConnection,
+      hostEndedSession: false,
+      error: initialConnection.lastError,
     });
     return effectiveRoomId;
   },
 
-  stopLive: () => {
+  retryLive: () => {
+    if (!lastStartParams) return null;
+    return get().startLive(lastStartParams);
+  },
+
+  stopLive: (options) => {
+    if (unsubConnection) {
+      unsubConnection();
+      unsubConnection = null;
+    }
     const existing = get().session;
     if (existing) existing.destroy();
-    set({ session: null, roomId: null, status: "stopped", error: null });
+    lastStartParams = null;
+    set({
+      session: null,
+      roomId: null,
+      role: null,
+      status: "stopped",
+      connection: null,
+      hostEndedSession: options?.hostEnded === true,
+      error: null,
+    });
+  },
+
+  dismissHostEndedNotice: () => {
+    set({ hostEndedSession: false });
   },
 
   publishAwareness: (state) => {

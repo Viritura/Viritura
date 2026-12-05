@@ -16,15 +16,10 @@ export interface components {
             placement?: components["schemas"]["placement"];
         } & components["schemas"]["global-attrs"];
         "accidental-display": {
-            enclosure?: components["schemas"]["accidental-enclosure"];
+            enclosure?: components["schemas"]["bracket-enclosure"];
             force?: boolean;
             show: boolean;
         } & components["schemas"]["global-attrs"];
-        "accidental-enclosure": {
-            symbol: components["schemas"]["accidental-enclosure-symbol"];
-        } & components["schemas"]["global-attrs"];
-        /** @enum {string} */
-        "accidental-enclosure-symbol": "parentheses" | "brackets";
         alter: number;
         arpeggio: {
             arrow?: boolean;
@@ -50,6 +45,11 @@ export interface components {
             placement?: components["schemas"]["placement"];
         } & components["schemas"]["global-attrs"];
         bpm: number;
+        "bracket-enclosure": {
+            symbol: components["schemas"]["bracket-enclosure-symbol"];
+        } & components["schemas"]["global-attrs"];
+        /** @enum {string} */
+        "bracket-enclosure-symbol": "parentheses" | "brackets";
         "breath-mark": {
             placement?: components["schemas"]["placement"];
             symbol?: components["schemas"]["breath-mark-symbol"];
@@ -218,6 +218,7 @@ export interface components {
         fraction: components["schemas"]["integer-unsigned"][];
         "full-measure-rest": {
             fermata?: components["schemas"]["fermata"];
+            markings?: components["schemas"]["rest-markings"];
             staffPosition?: components["schemas"]["staff-position"];
             visualDuration?: components["schemas"]["note-value"];
         } & components["schemas"]["global-attrs"];
@@ -273,10 +274,14 @@ export interface components {
         } & components["schemas"]["global-attrs"];
         "kit-note": {
             kitComponent: components["schemas"]["id"];
+            markings?: components["schemas"]["kit-note-markings"];
             notehead?: components["schemas"]["notehead"];
             perform?: components["schemas"]["perform-options"];
             staff?: components["schemas"]["staff-number"];
             ties?: components["schemas"]["tie-list"];
+        } & components["schemas"]["global-attrs"];
+        "kit-note-markings": {
+            enclosure?: components["schemas"]["bracket-enclosure"];
         } & components["schemas"]["global-attrs"];
         "label-ref": {
             ref?: components["schemas"]["label-ref-type"];
@@ -285,10 +290,6 @@ export interface components {
         /** @enum {string} */
         "label-ref-type": "auto" | "name" | "shortName";
         "language-code": string;
-        "layout-change": {
-            layout: components["schemas"]["id"];
-            location: components["schemas"]["measure-rhythmic-position"];
-        } & components["schemas"]["global-attrs"];
         /** @enum {string} */
         "line-type": "dashed" | "dotted" | "solid" | "wavy";
         "lyric-line-id": string;
@@ -371,12 +372,18 @@ export interface components {
             perform?: components["schemas"]["perform-options"];
             pitch: components["schemas"]["pitch"];
             staff?: components["schemas"]["staff-number"];
+            tab?: components["schemas"]["note-tablature"];
             ties?: components["schemas"]["tie-list"];
             written?: components["schemas"]["written"];
         } & components["schemas"]["global-attrs"];
         "note-markings": {
+            enclosure?: components["schemas"]["bracket-enclosure"];
             slideIn?: components["schemas"]["slide-into-note"];
             slideOut?: components["schemas"]["slide-out-of-note"];
+        } & components["schemas"]["global-attrs"];
+        "note-tablature": {
+            fret?: components["schemas"]["integer-unsigned"];
+            string: components["schemas"]["positive-integer"];
         } & components["schemas"]["global-attrs"];
         "note-value": {
             base: components["schemas"]["note-value-base"];
@@ -430,6 +437,7 @@ export interface components {
             ottavas?: components["schemas"]["ottava"][];
             sequences: components["schemas"]["sequence"][];
             staffConfigs?: components["schemas"]["positioned-staff-config"][];
+            stringConfigs?: components["schemas"]["positioned-string-config"][];
             text?: components["schemas"]["positioned-text"][];
         } & components["schemas"]["global-attrs"];
         "part-name": string;
@@ -457,8 +465,12 @@ export interface components {
             position?: components["schemas"]["rhythmic-position"];
             staff?: components["schemas"]["staff-number"];
         } & components["schemas"]["global-attrs"];
+        "positioned-string-config": {
+            config: components["schemas"]["string-config"];
+            position?: components["schemas"]["rhythmic-position"];
+        } & components["schemas"]["global-attrs"];
         "positioned-text": {
-            placement?: components["schemas"]["placement"];
+            placement?: components["schemas"]["multi-staff-placement"];
             position?: components["schemas"]["rhythmic-position"];
             staff?: components["schemas"]["staff-number"];
             text: components["schemas"]["formatted-text"];
@@ -474,7 +486,11 @@ export interface components {
         "repeat-start": components["schemas"]["global-attrs"];
         "repeat-times": number;
         rest: {
+            markings?: components["schemas"]["rest-markings"];
             staffPosition?: components["schemas"]["staff-position"];
+        } & components["schemas"]["global-attrs"];
+        "rest-markings": {
+            enclosure?: components["schemas"]["bracket-enclosure"];
         } & components["schemas"]["global-attrs"];
         "rhythmic-position": {
             fraction: components["schemas"]["fraction"];
@@ -563,6 +579,12 @@ export interface components {
             /** @constant */
             type: "staff";
         } & components["schemas"]["global-attrs"];
+        "staff-change": {
+            end?: components["schemas"]["measure-rhythmic-position"];
+            sources: components["schemas"]["staff-source"][];
+            staff: components["schemas"]["id"];
+            start: components["schemas"]["measure-rhythmic-position"];
+        } & components["schemas"]["global-attrs"];
         "staff-config": {
             lines?: components["schemas"]["integer-unsigned"];
         } & components["schemas"]["global-attrs"];
@@ -599,6 +621,13 @@ export interface components {
             placement?: components["schemas"]["placement"];
         } & components["schemas"]["global-attrs"];
         string: string;
+        "string-config": {
+            strings: components["schemas"]["string-info-list"];
+        } & components["schemas"]["global-attrs"];
+        "string-info": {
+            pitch: components["schemas"]["pitch"];
+        } & components["schemas"]["global-attrs"];
+        "string-info-list": components["schemas"]["string-info"][];
         "strong-accent": {
             placement?: components["schemas"]["placement"];
             pointing?: components["schemas"]["up-down-auto"];
@@ -610,8 +639,8 @@ export interface components {
         } & components["schemas"]["global-attrs"];
         system: {
             layout?: components["schemas"]["id"];
-            layoutChanges?: components["schemas"]["layout-change"][];
             measure: components["schemas"]["id"];
+            staffChanges?: components["schemas"]["staff-change"][];
         } & components["schemas"]["global-attrs"];
         "system-layout": {
             content: components["schemas"]["system-layout-content"];
@@ -708,8 +737,6 @@ export type operations = Record<string, never>;
 export type MnxDocument = components["schemas"]["MnxDocument"];
 export type Accent = components["schemas"]["accent"];
 export type AccidentalDisplay = components["schemas"]["accidental-display"];
-export type AccidentalEnclosure = components["schemas"]["accidental-enclosure"];
-export type AccidentalEnclosureSymbol = components["schemas"]["accidental-enclosure-symbol"];
 export type Alter = components["schemas"]["alter"];
 export type Arpeggio = components["schemas"]["arpeggio"];
 export type Barline = components["schemas"]["barline"];
@@ -719,6 +746,8 @@ export type BeamHookDirection = components["schemas"]["beam-hook-direction"];
 export type BeamList = components["schemas"]["beam-list"];
 export type BowDirection = components["schemas"]["bow-direction"];
 export type Bpm = components["schemas"]["bpm"];
+export type BracketEnclosure = components["schemas"]["bracket-enclosure"];
+export type BracketEnclosureSymbol = components["schemas"]["bracket-enclosure-symbol"];
 export type BreathMark = components["schemas"]["breath-mark"];
 export type BreathMarkSymbol = components["schemas"]["breath-mark-symbol"];
 export type Caesura = components["schemas"]["caesura"];
@@ -769,10 +798,10 @@ export type Key = components["schemas"]["key"];
 export type Kit = components["schemas"]["kit"];
 export type KitComponent = components["schemas"]["kit-component"];
 export type KitNote = components["schemas"]["kit-note"];
+export type KitNoteMarkings = components["schemas"]["kit-note-markings"];
 export type LabelRef = components["schemas"]["label-ref"];
 export type LabelRefType = components["schemas"]["label-ref-type"];
 export type LanguageCode = components["schemas"]["language-code"];
-export type LayoutChange = components["schemas"]["layout-change"];
 export type LineType = components["schemas"]["line-type"];
 export type LyricLineId = components["schemas"]["lyric-line-id"];
 export type LyricLineLabel = components["schemas"]["lyric-line-label"];
@@ -795,6 +824,7 @@ export type MultimeasureRest = components["schemas"]["multimeasure-rest"];
 export type NonArpeggio = components["schemas"]["non-arpeggio"];
 export type Note = components["schemas"]["note"];
 export type NoteMarkings = components["schemas"]["note-markings"];
+export type NoteTablature = components["schemas"]["note-tablature"];
 export type NoteValue = components["schemas"]["note-value"];
 export type NoteValueBase = components["schemas"]["note-value-base"];
 export type NoteValueQuantity = components["schemas"]["note-value-quantity"];
@@ -815,6 +845,7 @@ export type Pitch = components["schemas"]["pitch"];
 export type Placement = components["schemas"]["placement"];
 export type PositionedClef = components["schemas"]["positioned-clef"];
 export type PositionedStaffConfig = components["schemas"]["positioned-staff-config"];
+export type PositionedStringConfig = components["schemas"]["positioned-string-config"];
 export type PositionedText = components["schemas"]["positioned-text"];
 export type PositiveInteger = components["schemas"]["positive-integer"];
 export type RelativeDynamicValue = components["schemas"]["relative-dynamic-value"];
@@ -822,6 +853,7 @@ export type RepeatEnd = components["schemas"]["repeat-end"];
 export type RepeatStart = components["schemas"]["repeat-start"];
 export type RepeatTimes = components["schemas"]["repeat-times"];
 export type Rest = components["schemas"]["rest"];
+export type RestMarkings = components["schemas"]["rest-markings"];
 export type RhythmicPosition = components["schemas"]["rhythmic-position"];
 export type Root = components["schemas"]["root"];
 export type Score = components["schemas"]["score"];
@@ -846,6 +878,7 @@ export type Spiccato = components["schemas"]["spiccato"];
 export type Staccatissimo = components["schemas"]["staccatissimo"];
 export type Staccato = components["schemas"]["staccato"];
 export type Staff = components["schemas"]["staff"];
+export type StaffChange = components["schemas"]["staff-change"];
 export type StaffConfig = components["schemas"]["staff-config"];
 export type StaffCount = components["schemas"]["staff-count"];
 export type StaffGroup = components["schemas"]["staff-group"];
@@ -859,6 +892,9 @@ export type StemDirection = components["schemas"]["stem-direction"];
 export type Step = components["schemas"]["step"];
 export type StressMarking = components["schemas"]["stress-marking"];
 export type String = components["schemas"]["string"];
+export type StringConfig = components["schemas"]["string-config"];
+export type StringInfo = components["schemas"]["string-info"];
+export type StringInfoList = components["schemas"]["string-info-list"];
 export type StrongAccent = components["schemas"]["strong-accent"];
 export type Support = components["schemas"]["support"];
 export type System = components["schemas"]["system"];
