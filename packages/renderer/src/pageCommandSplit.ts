@@ -18,7 +18,21 @@ interface PagePartition {
   commands: RenderCommand[];
 }
 
+interface FrameSplit {
+  commands: RenderCommand[];
+  count: number;
+  pages: PageLayout[];
+  result: PageCommands[];
+}
+
+interface PageCommands {
+  commands: RenderCommand[];
+  layout: PageLayout;
+}
+
 const commandPartitions = new WeakMap<RenderCommand[], CommandPartition>();
+// The frame paint and the tile cache both split each published frame.
+const frameSplits = new WeakMap<DisplayList, FrameSplit>();
 let previousGeometry = "";
 let previousPages: PagePartition[] = [];
 
@@ -46,7 +60,7 @@ function partitionCommands(commands: RenderCommand[], pages: PageLayout[], geome
  * Commands are assigned to a page based on their y-coordinate falling within
  * the page's yOffset..yOffset+height range.
  */
-export function splitCommandsByPage(displayList: DisplayList): { commands: RenderCommand[]; layout: PageLayout }[] {
+export function splitCommandsByPage(displayList: DisplayList): PageCommands[] {
   const pages = displayList.pages;
   if (!pages || pages.length === 0) {
     // No page info — treat entire displayList as one page
@@ -61,6 +75,16 @@ export function splitCommandsByPage(displayList: DisplayList): { commands: Rende
         },
       },
     ];
+  }
+
+  const cachedFrame = frameSplits.get(displayList);
+  if (
+    cachedFrame &&
+    cachedFrame.pages === pages &&
+    cachedFrame.commands === displayList.commands &&
+    cachedFrame.count === displayList.commands.length
+  ) {
+    return cachedFrame.result;
   }
 
   const geometry = JSON.stringify(pages.map((page) => [page.yOffset, page.height]));
@@ -81,7 +105,14 @@ export function splitCommandsByPage(displayList: DisplayList): { commands: Rende
   });
   previousGeometry = geometry;
   previousPages = nextPages;
-  return pages.map((layout, index) => ({ commands: nextPages[index]!.commands, layout }));
+  const result = pages.map((layout, index) => ({ commands: nextPages[index]!.commands, layout }));
+  frameSplits.set(displayList, {
+    commands: displayList.commands,
+    count: displayList.commands.length,
+    pages,
+    result,
+  });
+  return result;
 }
 
 /**

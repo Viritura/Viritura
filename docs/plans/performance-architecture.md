@@ -48,7 +48,8 @@ does not schedule a redundant second paint.
 The raster tile cache compares retained segment identities and invalidates only
 tiles intersecting the changed segments' old and new ink, clipped per sheet with
 page-stack offsets in Page view. Page command partitions are cached per segment
-and page geometry, and a Page tile paints only the sheets it overlaps. Horizon
+and page geometry, each published frame is split once and shared by the frame
+paint and the tile cache, and a Page tile paints only the sheets it overlaps. Horizon
 tiles paint through per-segment horizontal indices, so an edit reindexes only
 changed segments. Full publications, page reflow or count changes, system count
 changes, global opacity changes, knockout-frame reordering, and Horizon paper

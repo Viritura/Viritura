@@ -67,6 +67,33 @@ describe("splitCommandsByPage", () => {
     });
     expect(reflowed[0]!.commands).toHaveLength(3);
   });
+  it("splits each published frame once, even when another frame is split in between", () => {
+    const pages: PageLayout[] = [
+      { pageNumber: 1, systemIndices: [0], yOffset: 0, height: 300 },
+      { pageNumber: 2, systemIndices: [1], yOffset: 300, height: 300 },
+    ];
+    let yReads = 0;
+    const counted = { type: "DrawRect", x: 10, w: 20, h: 20, color: "#000" } as RenderCommand & { y: number };
+    Object.defineProperty(counted, "y", {
+      get: () => {
+        yReads++;
+        return 100;
+      },
+    });
+    const frame = makeDisplayList([counted, { type: "DrawRect", x: 10, y: 400, w: 20, h: 20, color: "#000" }], pages);
+    const first = splitCommandsByPage(frame);
+    const readsAfterFirst = yReads;
+    splitCommandsByPage(
+      makeDisplayList(
+        [{ type: "DrawRect", x: 10, y: 50, w: 20, h: 20, color: "#000" }],
+        [{ pageNumber: 1, systemIndices: [0], yOffset: 0, height: 600 }],
+      ),
+    );
+    const second = splitCommandsByPage(frame);
+    expect(second).toBe(first);
+    expect(yReads).toBe(readsAfterFirst);
+    expect(second.map((page) => page.commands.length)).toEqual([1, 1]);
+  });
   it("should treat entire list as one page when no pages metadata", () => {
     const dl = makeDisplayList([{ type: "DrawRect", x: 0, y: 0, w: 100, h: 50, color: "#000" }]);
     const result = splitCommandsByPage(dl);
