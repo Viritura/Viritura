@@ -113,6 +113,9 @@ pub(crate) struct CachedResolvedStaff {
     /// Invariant w.r.t. the dirty range, so carried verbatim.
     pub transposition: Option<(i32, i32)>,
     pub key_fifths_flip_at: Option<i32>,
+    /// Per-cell spanner topology of `resolved`. Scoped resolves replace only
+    /// the rewritten cells; reuse paths keep the same `Arc`.
+    pub(in crate::layout) spanners: Arc<crate::layout::mnx_layout::StaffSpanners>,
 }
 
 #[derive(Clone, Copy)]
@@ -156,6 +159,8 @@ pub struct LayoutCache {
     staff_aux_reuses: usize,
     last_spanner_bounds_full: usize,
     last_spanner_bounds: usize,
+    /// Paged patch systems whose obstacle shapes fed the last slur context.
+    last_slur_context_systems: (usize, usize),
     /// Assembled measures retained for move-based reuse, indexed by `cache_key`.
     /// Rebuilt every auto-flow pass (taken at precompute start, repopulated
     /// after the render loop) so measures dropped by an edit cannot leak.
@@ -279,6 +284,9 @@ pub struct LayoutCache {
     /// hash of the global slur/tie snapshots, bounds, and seam mode.
     cached_overlay: Option<(u64, DisplayList)>,
     pub(crate) stitched_curve_cache: crate::layout::slurs::StitchedCurveCache,
+    /// Per-staff stitched-galley ottava and volta output keyed on its inputs.
+    horizon_staff_spanners: Vec<Option<(u64, DisplayList)>>,
+    last_horizon_staff_spanner_hits: usize,
     last_paged_ottava_salt: Option<u64>,
     /// Exact config snapshot from the last layout pass. `LayoutConfig` has
     /// dozens of nested layout/render inputs; comparing the full value avoids
@@ -418,6 +426,7 @@ impl LayoutCache {
             staff_aux_reuses: 0,
             last_spanner_bounds_full: 0,
             last_spanner_bounds: 0,
+            last_slur_context_systems: (0, 0),
             retained_measures: HashMap::new(),
             cached_system_layouts: Vec::new(),
             cached_mmr_plan: None,
@@ -445,6 +454,8 @@ impl LayoutCache {
             cached_max_widths: Vec::new(),
             cached_overlay: None,
             stitched_curve_cache: Default::default(),
+            horizon_staff_spanners: Vec::new(),
+            last_horizon_staff_spanner_hits: 0,
             last_paged_ottava_salt: None,
             config_snapshot: None,
             time_signature_settings_prepared: false,
@@ -495,6 +506,7 @@ impl LayoutCache {
         self.staff_aux_reuses = 0;
         self.last_spanner_bounds_full = 0;
         self.last_spanner_bounds = 0;
+        self.last_slur_context_systems = (0, 0);
         self.retained_measures.clear();
         self.cached_system_layouts.clear();
         self.last_mmr_plan_reused = false;
@@ -508,6 +520,8 @@ impl LayoutCache {
         self.cached_max_widths.clear();
         self.cached_overlay = None;
         self.stitched_curve_cache = Default::default();
+        self.horizon_staff_spanners.clear();
+        self.last_horizon_staff_spanner_hits = 0;
         self.last_paged_ottava_salt = None;
         self.cached_staff_y_rel.clear();
         self.cached_system_gaps.clear();
@@ -905,19 +919,6 @@ impl LayoutCache {
 
     pub fn staff_aux_reuses(&self) -> usize {
         self.staff_aux_reuses
-    }
-
-    pub(crate) fn set_spanner_bound_counts(&mut self, full: usize, compact: usize) {
-        self.last_spanner_bounds_full = full;
-        self.last_spanner_bounds = compact;
-    }
-
-    pub fn last_spanner_bounds_full(&self) -> usize {
-        self.last_spanner_bounds_full
-    }
-
-    pub fn last_spanner_bounds(&self) -> usize {
-        self.last_spanner_bounds
     }
 
     /// Enable/disable patch-frame delta recording for subsequent passes.

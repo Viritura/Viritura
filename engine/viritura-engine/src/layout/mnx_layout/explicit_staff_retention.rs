@@ -1,13 +1,14 @@
 use super::super::cache::{LayoutCache, RetainedSegment, RetainedStaffContentLayer};
 use super::super::config::LayoutConfig;
 use super::super::full_score::{FlatStaff, GroupRange};
-use super::super::instrument_changes::{self, InstrumentTimeline};
+use super::super::instrument_changes::{self, InstrumentTimeline, ReminderAnchors};
 use super::super::slurs::{GlobalSlurEvent, SystemSlurBounds};
 use super::super::ties::GlobalTieNote;
 use super::super::types::{AccidentalObstacle, MeasureLayout};
 use super::render_hashing::{staff_content_render_hash, system_has_cross_staff_events};
 use super::render_setup::{clef_change_hash, score_render_context_hash};
 use super::retained_segments::{display_list_store_marker, extract_display_list_range};
+use super::score_setup::CachedScoreSetup;
 use super::shared::{
     collect_system_slur_data, render_system_staff_content, render_system_staff_lines,
 };
@@ -25,28 +26,56 @@ pub(super) struct ExplicitStaffRetention<'a> {
     score_dependency_hash: u64,
     instrument_parts: &'a [OnceLock<InstrumentTimeline>],
     instrument_states: HashMap<Vec<usize>, u64>,
+    /// Per-part reminder anchors borrowed from the cache for this pass.
+    reminder_anchors: ReminderAnchors,
+    label_change_indices: Arc<[usize]>,
+    /// Label dependency salts keyed by the system's render context, which
+    /// already covers every staff and group label component.
+    label_salts: HashMap<u64, u64>,
 }
 
 impl<'a> ExplicitStaffRetention<'a> {
-    pub(super) fn new(
-        cache: &mut LayoutCache,
-        score: &Score,
-        instrument_parts: &'a [OnceLock<InstrumentTimeline>],
-    ) -> Self {
+    /// Ending and label facts come from the setup's memos and the ottava
+    /// fingerprint from the cache, so only the lyric dependency is rescanned.
+    pub(super) fn new(cache: &mut LayoutCache, score: &Score, setup: &'a CachedScoreSetup) -> Self {
         let mut hasher = DefaultHasher::new();
         "authored-staff-content".hash(&mut hasher);
         super::super::lyric_extenders::cache_dependency_hash(score).hash(&mut hasher);
-        super::super::volta::paged_ottava_dependency_hash(score, 0).hash(&mut hasher);
-        super::super::volta::ending_dependency_hash(score, 0).hash(&mut hasher);
+        cache
+            .paged_ottava_dependency(|| super::super::volta::paged_ottava_dependency_hash(score, 0))
+            .hash(&mut hasher);
+        setup.ending_dependency(score).hash(&mut hasher);
         super::super::support_flags::engraving_flags(score).hash(&mut hasher);
         Self {
             prior: cache.take_retained_segments(),
             next: HashMap::new(),
             reused: 0,
             score_dependency_hash: hasher.finish(),
-            instrument_parts,
+            instrument_parts: &setup.authored_part_timelines,
             instrument_states: HashMap::new(),
+            reminder_anchors: cache.take_reminder_anchors(),
+            label_change_indices: setup.label_change_indices(score),
+            label_salts: HashMap::new(),
         }
+    }
+
+    fn label_salt(
+        &mut self,
+        score: &Score,
+        staves: &[FlatStaff],
+        groups: &[GroupRange],
+        context_hash: u64,
+    ) -> u64 {
+        let indices = &self.label_change_indices;
+        *self.label_salts.entry(context_hash).or_insert_with(|| {
+            super::instrument_labels::label_dependency_salt_at(
+                score,
+                staves,
+                groups,
+                indices,
+                context_hash,
+            )
+        })
     }
 
     fn instrument_state(&mut self, score: &Score, staves: &[FlatStaff]) -> u64 {
@@ -55,13 +84,15 @@ impl<'a> ExplicitStaffRetention<'a> {
             .flat_map(|staff| staff.sources.iter().map(|source| source.part_index))
             .collect();
         let parts = self.instrument_parts;
+        let anchors = &mut self.reminder_anchors;
         *self.instrument_states.entry(sources).or_insert_with(|| {
             let timeline = instrument_changes::timeline_from_parts(score, staves, parts);
-            instrument_changes::state(score, &timeline)
+            anchors.state(score, &timeline)
         })
     }
 
     pub(super) fn finish(self, cache: &mut LayoutCache) {
+        cache.restore_reminder_anchors(self.reminder_anchors);
         cache.set_retained_segments(self.next);
         cache.set_staff_content_reuses(self.reused);
         cache.set_staff_content_reuse_runs(self.reused);
@@ -185,12 +216,7 @@ pub(super) fn render_system_staves_and_contents(
         let retention = retention.as_deref_mut().expect("retention is enabled");
         let instrument_state = retention.instrument_state(score, flat_staves);
         let context_hash = instrument_changes::combine_salt(context_hash, instrument_state);
-        let context_hash = super::instrument_labels::label_dependency_salt(
-            score,
-            flat_staves,
-            group_ranges,
-            context_hash,
-        );
+        let context_hash = retention.label_salt(score, flat_staves, group_ranges, context_hash);
         let mut hasher = DefaultHasher::new();
         context_hash.hash(&mut hasher);
         retention.score_dependency_hash.hash(&mut hasher);

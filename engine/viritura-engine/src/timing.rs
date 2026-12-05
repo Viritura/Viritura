@@ -86,6 +86,24 @@ pub fn record_split(label: &'static str, since_ms: f64) {
     SPLITS.with(|s| s.borrow_mut().push((label, elapsed)));
 }
 
+/// Add `now_ms() - since` ms to the latest split named `label`, pushing a new
+/// split when none exists. Use for work repeated inside one pass (per slur,
+/// per staff) so the probe reports one total instead of many fragments.
+pub fn accumulate_split(label: &'static str, since_ms: f64) {
+    if !is_enabled() {
+        return;
+    }
+    let elapsed = now_ms() - since_ms;
+    SPLITS.with(|s| {
+        let mut splits = s.borrow_mut();
+        if let Some(split) = splits.iter_mut().rev().find(|(name, _)| *name == label) {
+            split.1 += elapsed;
+        } else {
+            splits.push((label, elapsed));
+        }
+    });
+}
+
 /// Drain and return the thread-local split buffer. Called by the wasm
 /// wrapper after a layout pass to serialize the splits into the JSON the
 /// browser test reads.

@@ -54,13 +54,12 @@ pub(super) fn render_head(
 }
 
 pub(super) fn prepare_render_retention(
-    score: &Score,
     config: &LayoutConfig,
     lyric_line_order: Option<&[String]>,
     flat_staves: &[FlatStaff],
     group_ranges: &[GroupRange],
     instrument_name_display: Option<&InstrumentNameDisplaySettings>,
-    instrument_state: u64,
+    facts: &super::dependency_facts::ScoreDependencyFacts,
     cache: &mut Option<&mut cache::LayoutCache>,
 ) -> (u64, bool) {
     let context_hash = score_render_context_hash(
@@ -73,24 +72,15 @@ pub(super) fn prepare_render_retention(
         instrument_name_display,
     );
     let context_hash =
-        super::super::instrument_changes::combine_salt(context_hash, instrument_state);
-    let context_hash = super::instrument_labels::label_dependency_salt(
-        score,
-        flat_staves,
-        group_ranges,
-        context_hash,
-    );
-    let context_hash = super::super::volta::ending_dependency_hash(score, context_hash);
-    if config.page_width.is_none() {
+        super::super::instrument_changes::combine_salt(context_hash, facts.instrument_state);
+    let paged = config.page_width.is_some();
+    let context_hash = facts.render_context(context_hash, paged);
+    if !paged {
         return (context_hash, true);
     }
-    let context_hash = super::super::volta::paged_ottava_dependency_hash(score, context_hash);
-    let paged_ottavas_stable = cache.as_deref_mut().is_some_and(|cache| {
-        cache.update_paged_ottava_salt(super::super::volta::ending_dependency_hash(
-            score,
-            super::super::volta::paged_ottava_dependency_hash(score, 0),
-        ))
-    });
+    let paged_ottavas_stable = cache
+        .as_deref_mut()
+        .is_some_and(|cache| cache.update_paged_ottava_salt(facts.paged_ottava_salt()));
     (context_hash, paged_ottavas_stable)
 }
 

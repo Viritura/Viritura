@@ -13,7 +13,9 @@ mod reminders;
 
 pub(super) struct InstrumentTimeline {
     pub(super) salt: u64,
-    reminder_measures: Vec<(usize, usize)>,
+    /// Displayed model parts, in staff-source order, that declare instrument
+    /// changes, with the measures declaring them.
+    reminder_parts: Vec<(usize, Vec<usize>)>,
 }
 
 pub(super) fn revalidate(
@@ -43,18 +45,18 @@ pub(super) fn timeline(
 ) -> InstrumentTimeline {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     instrument_change_style(score).hash(&mut hasher);
-    let mut reminder_measures = Vec::new();
+    let mut reminder_parts = Vec::new();
     for source in staves.iter().flat_map(|staff| &staff.sources) {
         hash_part_timeline(
             &score.parts[source.part_index],
             source.part_index,
             &mut hasher,
-            &mut reminder_measures,
+            &mut reminder_parts,
         );
     }
     InstrumentTimeline {
         salt: hasher.finish(),
-        reminder_measures,
+        reminder_parts,
     }
 }
 
@@ -65,28 +67,28 @@ pub(super) fn timeline_from_parts(
 ) -> InstrumentTimeline {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     instrument_change_style(score).hash(&mut hasher);
-    let mut reminder_measures = Vec::new();
+    let mut reminder_parts = Vec::new();
     for source in staves.iter().flat_map(|staff| &staff.sources) {
         let part = parts[source.part_index].get_or_init(|| {
             let mut hasher = std::collections::hash_map::DefaultHasher::new();
-            let mut reminder_measures = Vec::new();
+            let mut reminder_parts = Vec::new();
             hash_part_timeline(
                 &score.parts[source.part_index],
                 source.part_index,
                 &mut hasher,
-                &mut reminder_measures,
+                &mut reminder_parts,
             );
             InstrumentTimeline {
                 salt: hasher.finish(),
-                reminder_measures,
+                reminder_parts,
             }
         });
         part.salt.hash(&mut hasher);
-        reminder_measures.extend_from_slice(&part.reminder_measures);
+        reminder_parts.extend_from_slice(&part.reminder_parts);
     }
     InstrumentTimeline {
         salt: hasher.finish(),
-        reminder_measures,
+        reminder_parts,
     }
 }
 
@@ -102,7 +104,7 @@ fn hash_part_timeline(
     part: &Part,
     part_index: usize,
     hasher: &mut impl Hasher,
-    reminder_measures: &mut Vec<(usize, usize)>,
+    reminder_parts: &mut Vec<(usize, Vec<usize>)>,
 ) {
     let extensions = &part.instrument_extensions;
     extensions.instrument_id.hash(hasher);
@@ -116,6 +118,7 @@ fn hash_part_timeline(
         instrument.hash(hasher);
     }
     part.transposition.hash(hasher);
+    let mut measures = Vec::new();
     for (index, measure) in part.measures.iter().enumerate() {
         measure.instrument_changes.hash(hasher);
         if measure
@@ -123,20 +126,73 @@ fn hash_part_timeline(
             .as_ref()
             .is_some_and(|changes| !changes.is_empty())
         {
-            reminder_measures.push((part_index, index));
+            measures.push(index);
         }
+    }
+    if !measures.is_empty() {
+        reminder_parts.push((part_index, measures));
     }
 }
 
 pub(super) fn state(score: &Score, timeline: &InstrumentTimeline) -> u64 {
+    state_with(timeline, |part, measures| {
+        reminder_anchor_hash(score, part, measures)
+    })
+}
+
+/// Combine the timeline salt with each reminder part's anchor fingerprint.
+/// `part_anchors` receives a model part index and its change measures; callers
+/// may supply retained per-part fingerprints, see [`ReminderAnchors`].
+fn state_with(
+    timeline: &InstrumentTimeline,
+    mut part_anchors: impl FnMut(usize, &[usize]) -> u64,
+) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     timeline.salt.hash(&mut hasher);
-    // Advance reminders are the only instrument-change ink that depends on
-    // other measures: each anchors after the last sound before its change.
-    // Hash the resolved anchors so a note edit busts cached state only when a
-    // reminder actually moves.
-    for &(part_index, measure_index) in &timeline.reminder_measures {
-        let part = &score.parts[part_index];
+    for (part_index, measures) in &timeline.reminder_parts {
+        (part_index, part_anchors(*part_index, measures)).hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
+/// Retained per-part reminder-anchor fingerprints. Owners drop the entries of
+/// parts an edit may have changed; [`Self::state`] recomputes only those.
+#[derive(Default)]
+pub(super) struct ReminderAnchors {
+    parts: std::collections::HashMap<usize, u64>,
+    #[cfg(test)]
+    pub(super) recomputed: Vec<usize>,
+}
+
+impl ReminderAnchors {
+    pub(super) fn retain_unaffected(&mut self, region: &super::cache::DirtyRegion) {
+        self.parts.retain(|&part, _| !region.affects_part(part));
+        #[cfg(test)]
+        self.recomputed.clear();
+    }
+
+    pub(super) fn state(&mut self, score: &Score, timeline: &InstrumentTimeline) -> u64 {
+        state_with(timeline, |part, measures| {
+            *self.parts.entry(part).or_insert_with(|| {
+                #[cfg(test)]
+                self.recomputed.push(part);
+                reminder_anchor_hash(score, part, measures)
+            })
+        })
+    }
+}
+
+/// Fingerprint of one part's advance-reminder anchors.
+///
+/// Advance reminders are the only instrument-change ink that depends on
+/// other measures: each anchors after the last sound before its change. The
+/// anchors read only the global measures and this part's measures, so a note
+/// edit can move them only for the part it touches.
+fn reminder_anchor_hash(score: &Score, part_index: usize, measures: &[usize]) -> u64 {
+    let part = &score.parts[part_index];
+    let mut sounds = None;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    for &measure_index in measures {
         for change in ordered_instrument_changes(&part.measures[measure_index]) {
             if change
                 .reminder
@@ -145,9 +201,12 @@ pub(super) fn state(score: &Score, timeline: &InstrumentTimeline) -> u64 {
             {
                 continue;
             }
-            let anchor = reminders::anchor(score, part, measure_index, change)
+            let anchor = sounds
+                .get_or_insert_with(|| reminders::PartSounds::new(score, part))
+                .as_ref()
+                .and_then(|sounds| sounds.anchor(measure_index, change))
                 .map(|(index, position, staff)| (index, position.fraction, staff));
-            (part_index, measure_index, anchor).hash(&mut hasher);
+            (measure_index, anchor).hash(&mut hasher);
         }
     }
     hasher.finish()
@@ -201,6 +260,7 @@ pub(super) fn append_instructions(
             super::element_id::instrument_change(source_part_index, measure_index, change_index),
         );
     }
+    let mut sounds = None;
     for (change_measure, authored) in part.measures.iter().enumerate() {
         for (change_index, change) in ordered_instrument_changes(authored).into_iter().enumerate() {
             if change
@@ -211,8 +271,10 @@ pub(super) fn append_instructions(
             {
                 continue;
             }
-            let Some((anchor_index, position, staff)) =
-                reminders::anchor(score, part, change_measure, change)
+            let Some((anchor_index, position, staff)) = sounds
+                .get_or_insert_with(|| reminders::PartSounds::new(score, part))
+                .as_ref()
+                .and_then(|sounds| sounds.anchor(change_measure, change))
             else {
                 continue;
             };

@@ -3,10 +3,12 @@ use crate::layout::text_styles::TextStyle;
 use crate::model::{InstrumentNameDisplayPolicy, InstrumentNameDisplaySettings};
 use crate::render::{DisplayList, RenderCommand, TextAlign, TextBaseline};
 mod active_names;
+mod auto_margins;
 pub(super) use active_names::{
-    dependency_salt as label_dependency_salt, groups_at as active_groups_at, resolve_components,
-    staves_at as active_staves_at,
+    change_indices as label_change_indices, dependency_salt_at as label_dependency_salt_at,
+    groups_at as active_groups_at, resolve_components, staves_at as active_staves_at,
 };
+pub(super) use auto_margins::auto_label_margins;
 
 /// Color used for expansion source staves — blue-tinted gray derived from primary accent #2a7bc8.
 pub(super) const EXPANSION_COLOR: &str = "#667890";
@@ -82,10 +84,11 @@ pub(super) fn label_snapshots(
     staves: &[FlatStaff],
     groups: &[GroupRange],
     score: &crate::model::Score,
+    change_indices: &[usize],
 ) -> Vec<(Vec<FlatStaff>, Vec<GroupRange>)> {
-    active_names::change_indices(score)
-        .into_iter()
-        .map(|index| {
+    change_indices
+        .iter()
+        .map(|&index| {
             (
                 active_staves_at(staves, score, index),
                 active_groups_at(groups, score, index),
@@ -154,10 +157,11 @@ pub(super) fn explicit_label_margins(
     sp: f64,
     label_style: &TextStyle,
     score: &crate::model::Score,
+    change_indices: &[usize],
 ) -> (f64, f64) {
     let variants: Vec<_> = system_flat_staves
         .iter()
-        .flat_map(|(staves, groups)| label_snapshots(staves, groups, score))
+        .flat_map(|(staves, groups)| label_snapshots(staves, groups, score, change_indices))
         .collect();
     let margin = |policy: Option<InstrumentNameDisplayPolicy>, is_first_system: bool| {
         let widest = variants

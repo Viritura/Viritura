@@ -212,47 +212,19 @@ pub(super) fn plan_system_breaks(
     mmr: &MmrPlan,
     forced_system_starts: &[usize],
     instrument_name_display: Option<&InstrumentNameDisplaySettings>,
-    cache: Option<&mut cache::LayoutCache>,
+    label_change_indices: &[usize],
+    mut cache: Option<&mut cache::LayoutCache>,
 ) -> SystemBreakPlan {
     let sp = config.sp;
-    let variants = super::instrument_labels::label_snapshots(flat_staves, group_ranges, score);
-    let label_style = config
-        .text_styles
-        .resolve(crate::layout::text_styles::TextRole::StaffLabel);
-    // Add label margin for part names and brackets.
-    // First system uses full labels; subsequent systems use short (abbreviated) labels.
-    let first_policy = instrument_name_display.map(|settings| settings.first_system);
-    let subsequent_policy = instrument_name_display.map(|settings| settings.subsequent_systems);
-    // Gap between the right edge of the instrument name and the system's left
-    // margin (where brackets/braces sit). Matches `render_staff_labels`, which
-    // right-anchors labels at `margin_left - 2.8 sp`. Sizing the gutter as
-    // `widest_label_extent + LABEL_GAP` makes the longest name hug the left
-    // margin exactly, with no wasted space.
-    const LABEL_GAP_SP: f64 = 2.8;
-    let label_gap = LABEL_GAP_SP * sp;
-    let label_margin = |is_first, policy| {
-        let extent = variants
-            .iter()
-            .map(|(staves, groups)| {
-                super::instrument_labels::label_column_layout(
-                    staves,
-                    groups,
-                    is_first,
-                    policy,
-                    sp,
-                    label_style,
-                )
-                .0
-            })
-            .fold(0.0_f64, f64::max);
-        if extent > 0.0 {
-            extent + label_gap
-        } else {
-            0.0
-        }
-    };
-    let first_label_margin = label_margin(true, first_policy);
-    let subseq_label_margin = label_margin(false, subsequent_policy);
+    let (first_label_margin, subseq_label_margin) = super::instrument_labels::auto_label_margins(
+        score,
+        config,
+        flat_staves,
+        group_ranges,
+        instrument_name_display,
+        label_change_indices,
+        cache.as_deref_mut(),
+    );
     let (margin_l_sp, margin_r_sp) = config.horizontal_margins_sp();
     let base_margin_l = margin_l_sp * sp;
     let base_margin_r = margin_r_sp * sp;

@@ -126,41 +126,29 @@ pub(in crate::layout::mnx_layout) fn change_indices(score: &Score) -> Vec<usize>
     indices
 }
 
-pub(in crate::layout::mnx_layout) fn variants(
-    staves: &[FlatStaff],
-    score: &Score,
-) -> Vec<FlatStaff> {
-    change_indices(score)
-        .into_iter()
-        .flat_map(|index| staves_at(staves, score, index))
-        .collect()
-}
-
-pub(in crate::layout::mnx_layout) fn group_variants(
-    groups: &[GroupRange],
-    score: &Score,
-) -> Vec<GroupRange> {
-    change_indices(score)
-        .into_iter()
-        .flat_map(|index| groups_at(groups, score, index))
-        .collect()
-}
-
-pub(in crate::layout::mnx_layout) fn dependency_salt(
+/// Label dependency salt over precomputed instrument-change indices.
+pub(in crate::layout::mnx_layout) fn dependency_salt_at(
     score: &Score,
     staves: &[FlatStaff],
     groups: &[GroupRange],
+    indices: &[usize],
     salt: u64,
 ) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     salt.hash(&mut hasher);
-    for staff in variants(staves, score) {
+    for staff in indices
+        .iter()
+        .flat_map(|&index| staves_at(staves, score, index))
+    {
         staff.label.hash(&mut hasher);
         staff.short_label.hash(&mut hasher);
         staff.resolved_full_label.hash(&mut hasher);
         staff.resolved_short_label.hash(&mut hasher);
     }
-    for group in group_variants(groups, score) {
+    for group in indices
+        .iter()
+        .flat_map(|&index| groups_at(groups, score, index))
+    {
         group.show_group_name.hash(&mut hasher);
         group.label.hash(&mut hasher);
         group.short_label.hash(&mut hasher);

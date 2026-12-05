@@ -436,6 +436,10 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
     let skip_measures = &setup.mmr_skip;
     let mmr_start_map = &setup.mmr_start;
     let mmr_label_map = &setup.mmr_labels;
+    let reuse_ottavas = same_identity
+        && score_changes
+            .as_ref()
+            .is_some_and(|changes| !changes.ottavas);
 
     // When no explicit pages/systems or staff-count changes, retain auto-flow.
     if setup.auto_flow {
@@ -469,7 +473,7 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
                 .as_ref()
                 .is_some_and(|changes| !changes.repeat_glissandos);
         if let Some(cache) = cache.as_deref_mut() {
-            cache.check_score_config(auto_config, reuse_timeline, reuse_repeat);
+            cache.check_score_config(auto_config, reuse_timeline, reuse_repeat, reuse_ottavas);
             cache.score_setup = Some(Arc::clone(&setup));
         }
         let mut dl = layout_auto_flow_mnx_score(
@@ -545,6 +549,7 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         sp,
         label_style,
         score,
+        &setup.label_change_indices(score),
     );
     // When laid out into pages, use the configured page margins; the
     // editor-only `config.margin_*` values are smaller and intended for
@@ -778,9 +783,12 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
     let mut staff_retention = if config.emit_layout_debug {
         None
     } else {
-        cache
-            .as_deref_mut()
-            .map(|cache| ExplicitStaffRetention::new(cache, score, &setup.authored_part_timelines))
+        cache.as_deref_mut().map(|cache| {
+            if !reuse_ottavas {
+                cache.forget_paged_ottava_dependency();
+            }
+            ExplicitStaffRetention::new(cache, score, &setup)
+        })
     };
 
     // Accumulators for the cross-system slur post-pass (explicit-pages path).

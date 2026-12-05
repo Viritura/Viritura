@@ -158,6 +158,394 @@ fn cached_setup_tracks_notes_instrument_changes_and_transposition() {
 }
 
 #[test]
+fn cached_auto_label_margins_follow_instruments_policies_styles_and_groups() {
+    use super::test_helpers::{
+        assert_cached_mnx_matches_fresh, set_classified_measure_edit, setup_cache_with_scoped_reuse,
+    };
+
+    for page_width in [None, Some(600.0)] {
+        let mut config = LayoutConfig {
+            page_width,
+            horizon_chunk_width: page_width.is_none().then_some(200.0),
+            ..LayoutConfig::default()
+        };
+        let mut value = document();
+        add_other_staff(&mut value);
+        value["scores"][0]["_x"]["viritura"]["instrumentNameDisplay"] =
+            json!({"firstSystem":"full","subsequentSystems":"short"});
+        value["parts"][0]["_x"]["viritura"]["instruments"]["flute"]["name"] =
+            json!("Contrabass Flute with Extended Label");
+        value["parts"][0]["_x"]["viritura"]["instruments"]["flute"]["shortName"] =
+            json!("Extended Fl.");
+        let mut score = parse(&value);
+        let mut cache = setup_cache_with_scoped_reuse();
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let initial = cache.auto_label_margin_state().unwrap();
+        assert_eq!(initial.1, 0);
+
+        let previous = score.parts[0].measures[2].clone();
+        value["parts"][0]["measures"][2]["sequences"][0]["content"][0]["notes"][0]["pitch"]
+            ["octave"] = json!(5);
+        score = parse(&value);
+        set_classified_measure_edit(&mut cache, &score, 0, 2, &previous);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let note_edit = cache.auto_label_margin_state().unwrap();
+        assert_eq!(note_edit.0, initial.0);
+        assert_eq!(note_edit.1, initial.1 + 1);
+
+        let previous = score.parts[0].measures[1].clone();
+        value["parts"][0]["measures"][1]["_x"] =
+            json!({"viritura":{"instrumentChanges":[{"instrument":"flute"}]}});
+        score = parse(&value);
+        set_classified_measure_edit(&mut cache, &score, 0, 1, &previous);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let instrument_edit = cache.auto_label_margin_state().unwrap();
+        assert!(instrument_edit.0 .0 > initial.0 .0);
+        assert!(instrument_edit.0 .1 > initial.0 .1);
+        assert_eq!(instrument_edit.1, 0);
+
+        value["scores"][0]["_x"]["viritura"]["instrumentNameDisplay"]["subsequentSystems"] =
+            json!("hidden");
+        score = parse(&value);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let hidden = cache.auto_label_margin_state().unwrap().0;
+        assert_eq!(hidden.0, instrument_edit.0 .0);
+        assert_eq!(hidden.1, 0.0);
+
+        config.text_styles.staff_label.size_sp *= 1.5;
+        config.text_styles.staff_label.bold = true;
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let styled = cache.auto_label_margin_state().unwrap().0;
+        assert!(styled.0 > hidden.0);
+        assert_eq!(styled.1, 0.0);
+
+        config.sp *= 1.25;
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let scaled = cache.auto_label_margin_state().unwrap().0;
+        assert!(scaled.0 > styled.0);
+
+        let content = value["layouts"][0]["content"].clone();
+        value["layouts"][0]["content"] = json!([{
+            "type":"group","label":"Woodwinds","symbol":"bracket","content":content,
+            "_x":{"viritura":{"showGroupName":true}}
+        }]);
+        score = parse(&value);
+        let grouped = assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert!(grouped.commands.iter().any(|command| matches!(command,
+            RenderCommand::DrawRotatedText { text, .. } if text == "Woodwinds"
+        )));
+        assert!(cache.auto_label_margin_state().unwrap().0 .0 > scaled.0);
+    }
+}
+
+#[test]
+fn cached_auto_label_margins_follow_undisplayed_instrument_targets() {
+    use super::test_helpers::{
+        assert_cached_mnx_matches_fresh, set_classified_measure_edit, setup_cache_with_scoped_reuse,
+    };
+
+    for page_width in [None, Some(600.0)] {
+        let config = LayoutConfig {
+            page_width,
+            horizon_chunk_width: page_width.is_none().then_some(200.0),
+            ..LayoutConfig::default()
+        };
+        let mut value = document();
+        add_other_staff(&mut value);
+        value["layouts"][0]["content"]
+            .as_array_mut()
+            .unwrap()
+            .truncate(1);
+        value["layouts"][0]["content"][0]["labelRef"] = json!({"ref":"name","target":"p2"});
+        value["parts"][1]["_x"] = json!({"viritura":{"instruments":{
+            "flute":{"instrumentId":"wind.flutes.flute","name":"Contrabass Flute with Extended Label"}
+        }}});
+        let mut score = parse(&value);
+        let mut cache = setup_cache_with_scoped_reuse();
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let initial = cache.auto_label_margin_state().unwrap().0;
+        let salt = cache.instrument_timeline().unwrap().salt;
+
+        let previous = score.parts[1].measures[1].clone();
+        value["parts"][1]["measures"][1]["_x"] =
+            json!({"viritura":{"instrumentChanges":[{"instrument":"flute"}]}});
+        score = parse(&value);
+        set_classified_measure_edit(&mut cache, &score, 1, 1, &previous);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert_eq!(cache.instrument_timeline().unwrap().salt, salt);
+        let changed = cache.auto_label_margin_state().unwrap();
+        assert!(changed.0 .0 > initial.0);
+        assert!(changed.0 .1 > initial.1);
+        assert_eq!(changed.1, 0);
+
+        let previous = score.parts[1].measures[1].clone();
+        value["parts"][1]["measures"][1]
+            .as_object_mut()
+            .unwrap()
+            .remove("_x");
+        score = parse(&value);
+        set_classified_measure_edit(&mut cache, &score, 1, 1, &previous);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert_eq!(cache.auto_label_margin_state().unwrap().0, initial);
+    }
+}
+
+#[test]
+fn cached_dependency_facts_match_fresh_scans_after_every_patch_kind() {
+    use super::test_helpers::{
+        assert_cached_mnx_matches_fresh, set_classified_measure_edit, setup_cache_with_scoped_reuse,
+    };
+    use crate::layout::cache::{DirtyRegion, LayoutCache};
+    use crate::layout::mnx_layout::{retained_and_fresh_dependency_facts, ScoreDependencyFacts};
+    use std::sync::Arc;
+
+    #[track_caller]
+    fn facts(cache: &LayoutCache, score: &Score) -> ScoreDependencyFacts {
+        let (retained, fresh) = retained_and_fresh_dependency_facts(cache, score)
+            .expect("automatic flow gathers dependency facts");
+        assert_eq!(retained, fresh, "retained facts must equal a fresh scan");
+        retained
+    }
+    let rest = json!({"sequences":[{"content":[{"duration":{"base":"whole"},"rest":{}}]}]});
+
+    for page_width in [None, Some(600.0)] {
+        let mut config = LayoutConfig {
+            page_width,
+            horizon_chunk_width: page_width.is_none().then_some(200.0),
+            ..LayoutConfig::default()
+        };
+        let mut value = document();
+        add_other_staff(&mut value);
+        value["global"]["measures"][1]["repeatEnd"] = json!({});
+        for measure in 0..4 {
+            value["parts"][0]["measures"][measure]["sequences"][0]["content"][0]["id"] =
+                json!(format!("p1e{measure}"));
+        }
+        value["parts"][0]["measures"][2]["ottavas"] = json!([{"value":1,
+            "position":{"fraction":[0,1]},
+            "end":{"measure":"m3","position":{"fraction":[1,1]}}}]);
+        let mut score = parse(&value);
+        let mut cache = setup_cache_with_scoped_reuse();
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let initial = facts(&cache, &score);
+
+        // A note edit reuses every setup-derived fact.
+        let previous = score.parts[1].measures[3].clone();
+        value["parts"][1]["measures"][3]["sequences"][0]["content"][0]["notes"][0]["pitch"]
+            ["octave"] = json!(5);
+        score = parse(&value);
+        let changes = set_classified_measure_edit(&mut cache, &score, 1, 3, &previous);
+        assert!(!changes.ottavas);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let note = facts(&cache, &score);
+        assert!(Arc::ptr_eq(
+            &initial.setup.change_indices,
+            &note.setup.change_indices
+        ));
+
+        let previous = score.parts[0].measures[2].clone();
+        value["parts"][0]["measures"][2]["ottavas"][0]["value"] = json!(-1);
+        score = parse(&value);
+        assert!(set_classified_measure_edit(&mut cache, &score, 0, 2, &previous).ottavas);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let ottava = facts(&cache, &score);
+        assert_ne!(ottava.paged_ottavas, note.paged_ottavas);
+        assert!(Arc::ptr_eq(
+            &note.setup.change_indices,
+            &ottava.setup.change_indices
+        ));
+
+        let previous = score.parts[0].measures[1].clone();
+        value["parts"][0]["measures"][1]["sequences"][0]["content"][0]["_x"] =
+            json!({"viritura":{"glissandos":[{"target":"p1e2","style":"straight"}]}});
+        score = parse(&value);
+        assert!(set_classified_measure_edit(&mut cache, &score, 0, 1, &previous).repeat_glissandos);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let glissando = facts(&cache, &score);
+
+        let previous = score.parts[0].measures[1].clone();
+        value["parts"][0]["measures"][1]["_x"] =
+            json!({"viritura":{"instrumentChanges":[{"instrument":"flute"}]}});
+        score = parse(&value);
+        set_classified_measure_edit(&mut cache, &score, 0, 1, &previous);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let instrument = facts(&cache, &score);
+        assert_ne!(
+            instrument.setup.change_indices,
+            glissando.setup.change_indices
+        );
+        assert_ne!(instrument.setup.labels, glissando.setup.labels);
+
+        value["parts"][0]["transposition"] = interval(7, 4);
+        score = parse(&value);
+        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+            0,
+            0,
+            vec![true, true],
+        )));
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let transposed = facts(&cache, &score);
+        assert_ne!(transposed.instrument_state, instrument.instrument_state);
+
+        value["global"]["measures"]
+            .as_array_mut()
+            .unwrap()
+            .insert(3, json!({"id":"m9"}));
+        for part in value["parts"].as_array_mut().unwrap() {
+            part["measures"]
+                .as_array_mut()
+                .unwrap()
+                .insert(3, rest.clone());
+        }
+        score = parse(&value);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert_ne!(
+            facts(&cache, &score).setup.endings,
+            transposed.setup.endings
+        );
+        value["global"]["measures"]
+            .as_array_mut()
+            .unwrap()
+            .remove(3);
+        for part in value["parts"].as_array_mut().unwrap() {
+            part["measures"].as_array_mut().unwrap().remove(3);
+        }
+        score = parse(&value);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert_eq!(
+            facts(&cache, &score).setup.endings,
+            transposed.setup.endings
+        );
+
+        let mut viola = value["parts"][1].clone();
+        viola["id"] = json!("p3");
+        viola["name"] = json!("Viola");
+        viola["shortName"] = json!("Vla.");
+        value["parts"].as_array_mut().unwrap().push(viola);
+        value["layouts"][0]["content"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"type":"staff","sources":[{"part":"p3"}],"labelRef":{"ref":"auto"}}));
+        score = parse(&value);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert_ne!(facts(&cache, &score).setup.labels, transposed.setup.labels);
+        value["parts"].as_array_mut().unwrap().pop();
+        value["layouts"][0]["content"].as_array_mut().unwrap().pop();
+        score = parse(&value);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert_eq!(facts(&cache, &score).setup.labels, transposed.setup.labels);
+
+        let content = value["layouts"][0]["content"].clone();
+        value["layouts"][0]["content"] = json!([{
+            "type":"group","label":"Ensemble","symbol":"bracket","content":content,
+            "_x":{"viritura":{"showGroupName":true}}
+        }]);
+        score = parse(&value);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert_ne!(facts(&cache, &score).setup.labels, transposed.setup.labels);
+
+        config.sp *= 1.25;
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        facts(&cache, &score);
+    }
+}
+
+#[test]
+fn cached_reminder_anchors_recompute_only_touched_parts() {
+    use super::test_helpers::{
+        assert_cached_mnx_matches_fresh, set_classified_measure_edit, setup_cache_with_scoped_reuse,
+    };
+    use crate::layout::cache::{DirtyRegion, LayoutCache, ScorePatchChanges};
+    use crate::layout::mnx_layout::retained_and_fresh_dependency_facts;
+
+    #[track_caller]
+    fn instrument_state(cache: &LayoutCache, score: &Score, recomputed: &[usize]) -> u64 {
+        let (retained, fresh) = retained_and_fresh_dependency_facts(cache, score)
+            .expect("automatic flow gathers dependency facts");
+        assert_eq!(retained, fresh, "retained facts must equal a fresh scan");
+        assert_eq!(
+            cache.recomputed_reminder_parts().as_deref(),
+            Some(recomputed),
+            "only touched parts recompute reminder anchors"
+        );
+        retained.instrument_state
+    }
+
+    let mut value = document();
+    let mut other = value["parts"][0].clone();
+    other["id"] = json!("p2");
+    other["name"] = json!("Clarinet 2");
+    other["shortName"] = json!("Cl. 2");
+    value["parts"].as_array_mut().unwrap().push(other);
+    value["layouts"][0]["content"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"type":"staff","sources":[{"part":"p2"}],"labelRef":{"ref":"auto"}}));
+    // Each part sounds at the start of bar 2 and rests until its bar-4 change,
+    // so both reminders anchor in bar 2.
+    for part in 0..2 {
+        let measures = &mut value["parts"][part]["measures"];
+        measures[1]["sequences"] = json!([{"content":[
+            {"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"D","octave":4}}]},
+            {"duration":{"base":"half","dots":1},"rest":{}}
+        ]}]);
+        measures[2]["sequences"] = json!([{"content":[{"duration":{"base":"whole"},"rest":{}}]}]);
+        measures[3]["_x"] = json!({"viritura":{"instrumentChanges":[{"instrument":"flute"}]}});
+    }
+
+    for page_width in [None, Some(600.0)] {
+        let config = LayoutConfig {
+            page_width,
+            horizon_chunk_width: page_width.is_none().then_some(200.0),
+            ..LayoutConfig::default()
+        };
+        let mut value = value.clone();
+        let mut score = parse(&value);
+        let mut cache = setup_cache_with_scoped_reuse();
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let initial = instrument_state(&cache, &score, &[0, 1]);
+        assert_eq!(
+            reminder_expression(&resolve_measures(&score, 0)[1].part)
+                .unwrap()
+                .position
+                .fraction,
+            (0, 1)
+        );
+
+        // A distant pitch edit re-anchors only the edited part, and its
+        // reminder stays put.
+        let previous = score.parts[1].measures[0].clone();
+        value["parts"][1]["measures"][0]["sequences"][0]["content"][0]["notes"][0]["pitch"]
+            ["octave"] = json!(5);
+        score = parse(&value);
+        set_classified_measure_edit(&mut cache, &score, 1, 0, &previous);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert_eq!(instrument_state(&cache, &score, &[1]), initial);
+
+        // Silencing bar 2 of the first part moves its reminder two bars before
+        // the edited bar's change, outside the dirty range.
+        let previous = score.parts[0].measures[1].clone();
+        value["parts"][0]["measures"][1]["sequences"] =
+            json!([{"content":[{"duration":{"base":"whole"},"rest":{}}]}]);
+        score = parse(&value);
+        set_classified_measure_edit(&mut cache, &score, 0, 1, &previous);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert_ne!(instrument_state(&cache, &score, &[0]), initial);
+        let resolved = resolve_measures(&score, 0);
+        assert!(has_reminder(&resolved[0].part));
+        assert!(!has_reminder(&resolved[1].part));
+
+        // An unchanged relayout reuses every part's anchors.
+        cache.set_pending_classified_dirty_region(
+            DirtyRegion::unchanged(score.parts.len()),
+            ScorePatchChanges::default(),
+        );
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        instrument_state(&cache, &score, &[]);
+    }
+}
+
+#[test]
 fn cached_authored_timelines_follow_reminders_and_instrument_changes() {
     use super::test_helpers::{set_classified_measure_edit, setup_cache_with_scoped_reuse};
     use crate::layout::cache::{DirtyRegion, LayoutCache};
@@ -233,6 +621,64 @@ fn cached_authored_timelines_follow_reminders_and_instrument_changes() {
             &changed_setup,
             cache.score_setup.as_ref().unwrap()
         ));
+    }
+}
+
+#[test]
+fn cached_authored_retention_follows_distant_reminders_ottavas_and_endings() {
+    use super::test_helpers::{set_classified_measure_edit, setup_cache_with_scoped_reuse};
+    use crate::layout::cache::{DirtyRegion, LayoutCache};
+    use std::sync::Arc;
+
+    let rest = json!([{"content":[{"duration":{"base":"whole"},"rest":{}}]}]);
+    for page_width in [None, Some(360.0)] {
+        let config = LayoutConfig {
+            page_width,
+            ..LayoutConfig::default()
+        };
+        let mut value = document();
+        value["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1"},{"measure":"m3"}]}]);
+        value["parts"][0]["measures"][1]["sequences"] = rest.clone();
+        value["parts"][0]["measures"][2]["sequences"] = rest.clone();
+        set_reminder(&mut value, 3, json!({}), json!({}));
+        value["parts"][0]["measures"][0]["ottavas"] = json!([{"value":1,
+            "position":{"fraction":[0,1]},
+            "end":{"measure":"m2","position":{"fraction":[1,1]}}}]);
+        let mut score = parse(&value);
+        let mut cache = setup_cache_with_scoped_reuse();
+        let compare = |score: &Score, cache: &mut LayoutCache| {
+            let cached =
+                crate::layout::layout_with_mnx_scores_cached(score, &config, 0, Some(cache));
+            let fresh = layout_with_mnx_scores(score, &config, 0);
+            assert_eq!(cached.to_binary(), fresh.to_binary());
+            cached
+        };
+        assert!(texts(&compare(&score, &mut cache)).contains(&"To Fl."));
+        let setup = Arc::clone(cache.score_setup.as_ref().unwrap());
+
+        // The reminder anchors three bars before its change, on a separate system.
+        let previous = score.parts[0].measures[0].clone();
+        sounding_then_rest(&mut value, 0);
+        score = parse(&value);
+        let changes = set_classified_measure_edit(&mut cache, &score, 0, 0, &previous);
+        assert!(!changes.instrument_timeline && !changes.staff_topology);
+        assert!(texts(&compare(&score, &mut cache)).contains(&"To Fl."));
+        assert!(reminder_expression(&resolve_measures(&score, 0)[0].part).is_some());
+        assert!(Arc::ptr_eq(&setup, cache.score_setup.as_ref().unwrap()));
+
+        let previous = score.parts[0].measures[0].clone();
+        value["parts"][0]["measures"][0]["ottavas"][0]["value"] = json!(-1);
+        score = parse(&value);
+        assert!(set_classified_measure_edit(&mut cache, &score, 0, 0, &previous).ottavas);
+        compare(&score, &mut cache);
+        assert!(Arc::ptr_eq(&setup, cache.score_setup.as_ref().unwrap()));
+
+        value["global"]["measures"][2]["ending"] = json!({"numbers":[1],"duration":1});
+        value["global"]["measures"][2]["repeatEnd"] = json!({});
+        score = parse(&value);
+        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(2, 2, vec![true])));
+        compare(&score, &mut cache);
+        assert!(!Arc::ptr_eq(&setup, cache.score_setup.as_ref().unwrap()));
     }
 }
 

@@ -1231,3 +1231,159 @@ fn perf_split_rhapsody_part_score() {
         std::hint::black_box(&dl);
     }
 }
+
+/// Seam census for the cross-system tail: counts slurs, ties, glissandos,
+/// ottavas, pedals and alternate endings whose ends land in different systems
+/// (Page) or stitched-horizon chunks (Horizon), and how many seams each
+/// crosses. Every Horizon chunk seam is artificial because all chunks share
+/// one galley row. Run with:
+///   cargo test --release -p viritura-engine --lib perf_seam_census_rhapsody \
+///     -- --ignored --nocapture
+#[test]
+#[ignore = "manual census probe; run with --ignored --nocapture"]
+fn perf_seam_census_rhapsody() {
+    use serde_json::Value;
+    use std::collections::{BTreeMap, HashMap};
+
+    fn walk<F: FnMut(&serde_json::Map<String, Value>)>(value: &Value, visit: &mut F) {
+        match value {
+            Value::Object(object) => {
+                visit(object);
+                for child in object.values() {
+                    walk(child, visit);
+                }
+            }
+            Value::Array(items) => {
+                for child in items {
+                    walk(child, visit);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    enum End {
+        Id(String),
+        Measure(Option<usize>),
+    }
+
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(|p| p.parent())
+        .expect("workspace root resolvable")
+        .join("packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
+    let path = std::env::var("PROBE_FILE").map_or(path, std::path::PathBuf::from);
+    let json = std::fs::read_to_string(&path).expect("probe score readable");
+    let mut score = parse_mnx(&json).expect("probe score parses");
+    reconcile_score(&mut score);
+
+    let mut global_ids = HashMap::new();
+    for (index, measure) in score.global.measures.iter().enumerate() {
+        if let Some(id) = measure.id.clone() {
+            global_ids.entry(id).or_insert(index);
+        }
+    }
+    let mut ids: HashMap<String, usize> = HashMap::new();
+    let mut spanners: Vec<(&'static str, usize, End)> = Vec::new();
+    for part in &score.parts {
+        for (measure_index, measure) in part.measures.iter().enumerate() {
+            let value = serde_json::to_value(measure).expect("part measure serializes");
+            walk(&value, &mut |object| {
+                if let Some(Value::String(id)) = object.get("id") {
+                    ids.entry(id.clone()).or_insert(measure_index);
+                }
+                for (key, kind) in [
+                    ("slurs", "slur"),
+                    ("ties", "tie"),
+                    ("glissandos", "glissando"),
+                ] {
+                    let Some(Value::Array(items)) = object.get(key) else {
+                        continue;
+                    };
+                    for item in items {
+                        if let Some(Value::String(target)) = item.get("target") {
+                            spanners.push((kind, measure_index, End::Id(target.clone())));
+                        }
+                    }
+                }
+            });
+            for ottava in measure.ottavas.iter().flatten() {
+                let end = global_ids.get(ottava.end.measure.as_str()).copied();
+                spanners.push(("ottava", measure_index, End::Measure(end)));
+            }
+            for pedal in measure.pedals.iter().flatten() {
+                let end = global_ids.get(pedal.end.measure.as_str()).copied();
+                spanners.push(("pedal", measure_index, End::Measure(end)));
+            }
+        }
+    }
+    for (index, measure) in score.global.measures.iter().enumerate() {
+        if let Some(ending) = &measure.ending {
+            let last = index + (ending.duration as usize).max(1) - 1;
+            spanners.push(("ending", index, End::Measure(Some(last))));
+        }
+    }
+
+    let horizon = LayoutConfig {
+        sp: 15.0,
+        page_width: None,
+        horizon_chunk_width: Some(3000.0),
+        ..LayoutConfig::default()
+    };
+    let page = LayoutConfig {
+        sp: 15.0,
+        page_width: Some(2520.0),
+        page_height: 297.0 / 1.25,
+        page_margin_top: 12.0,
+        page_margin_bottom: 12.0,
+        page_margin_left: 12.0,
+        page_margin_right: 12.0,
+        ..LayoutConfig::default()
+    };
+    for (mode, config) in [("horizon", horizon), ("page", page)] {
+        let display = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+        let mut first_system = BTreeMap::new();
+        for bound in &display.measure_bounds {
+            first_system
+                .entry(bound.index)
+                .or_insert(bound.system_index);
+        }
+        // Measures hidden inside a multimeasure rest share the rest's system.
+        let mut system_of = vec![None; score.global.measures.len()];
+        let mut carried = None;
+        for (index, system) in system_of.iter_mut().enumerate() {
+            carried = first_system.get(&index).copied().or(carried);
+            *system = carried;
+        }
+        let systems = first_system.values().max().map_or(0, |last| last + 1);
+        // kind -> (total, unresolved, crossing, seams 1, seams 2, seams 3+)
+        let mut tally: BTreeMap<&str, [usize; 6]> = BTreeMap::new();
+        for (kind, start, end) in &spanners {
+            let row = tally.entry(*kind).or_default();
+            row[0] += 1;
+            let end = match end {
+                End::Id(id) => ids.get(id).copied(),
+                End::Measure(measure) => *measure,
+            };
+            let (Some(Some(from)), Some(Some(to))) = (
+                system_of.get(*start).copied(),
+                end.and_then(|end| system_of.get(end).copied()),
+            ) else {
+                row[1] += 1;
+                continue;
+            };
+            let seams = from.abs_diff(to);
+            if seams > 0 {
+                row[2] += 1;
+                row[2 + seams.min(3)] += 1;
+            }
+        }
+        eprintln!("{mode}: {systems} systems");
+        for (kind, [total, unresolved, crossing, one, two, more]) in &tally {
+            eprintln!(
+                "  {kind:10} total={total:5} unresolved={unresolved:4} crossing={crossing:4} \
+                 seams(1/2/3+)={one}/{two}/{more}"
+            );
+        }
+    }
+}

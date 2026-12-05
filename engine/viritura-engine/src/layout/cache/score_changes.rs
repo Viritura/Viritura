@@ -10,6 +10,7 @@ pub struct ScorePatchChanges {
     pub(crate) instrument_timeline: bool,
     pub(crate) repeat_glissandos: bool,
     pub(crate) staff_topology: bool,
+    pub(crate) ottavas: bool,
 }
 
 impl ScorePatchChanges {
@@ -24,8 +25,10 @@ impl ScorePatchChanges {
             self.instrument_timeline = true;
             self.repeat_glissandos = true;
             self.staff_topology = true;
+            self.ottavas = true;
             return;
         };
+        self.ottavas |= before.ottavas != after.ottavas;
         let instrument_changed = before.instrument_changes != after.instrument_changes;
         self.instrument_timeline |= instrument_changed;
         self.staff_topology |= instrument_changed || before.staff_meters != after.staff_meters;

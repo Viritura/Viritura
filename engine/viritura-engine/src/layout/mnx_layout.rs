@@ -11,6 +11,7 @@
 
 mod auto_flow;
 mod break_planning;
+mod dependency_facts;
 mod horizon_bounds;
 mod horizon_spanners;
 mod measure_ink_profile;
@@ -55,5 +56,13 @@ mod structure_flattening;
 mod system_connectors;
 
 pub(super) use chord_symbols::above_staff_protrusion;
+pub(super) use dependency_facts::SetupFacts;
+#[cfg(test)]
+pub(super) use dependency_facts::{
+    retained_and_fresh as retained_and_fresh_dependency_facts, ScoreDependencyFacts,
+};
 pub use entry::{layout_with_mnx_scores, layout_with_mnx_scores_cached};
 pub(super) use score_setup::CachedScoreSetup;
+#[cfg(test)]
+pub(super) use spanner_topology::legacy_spanner_topology_hash;
+pub(super) use spanner_topology::{SpannerTopology, StaffSpanners};

@@ -68,6 +68,57 @@ pub(super) fn assert_cached_mnx_matches_fresh(
     cached
 }
 
+/// Like [`assert_cached_mnx_matches_fresh`], but numbers may differ by
+/// `tolerance`. Reused measures and chunks shifted past a changed upstream
+/// width are translated rather than recomputed, which can move the last bit.
+#[track_caller]
+pub(super) fn assert_cached_mnx_matches_fresh_within(
+    score: &crate::model::Score,
+    config: &crate::layout::LayoutConfig,
+    cache: &mut crate::layout::cache::LayoutCache,
+    tolerance: f64,
+) -> DisplayList {
+    let cached = crate::layout::layout_with_mnx_scores_cached(score, config, 0, Some(cache));
+    let fresh = crate::layout::layout_with_mnx_scores(score, config, 0);
+    let cached_json = serde_json::to_value(&cached).unwrap();
+    let fresh_json = serde_json::to_value(&fresh).unwrap();
+    if let Some(difference) = first_json_difference(&cached_json, &fresh_json, tolerance, "") {
+        panic!("cached layout differs from fresh at {difference}");
+    }
+    cached
+}
+
+fn first_json_difference(
+    left: &serde_json::Value,
+    right: &serde_json::Value,
+    tolerance: f64,
+    path: &str,
+) -> Option<String> {
+    use serde_json::Value;
+    match (left, right) {
+        (Value::Number(a), Value::Number(b)) => {
+            let (a, b) = (
+                a.as_f64().unwrap_or(f64::NAN),
+                b.as_f64().unwrap_or(f64::NAN),
+            );
+            ((a - b).abs() > tolerance || a.is_nan() != b.is_nan())
+                .then(|| format!("{path}: {a} != {b}"))
+        }
+        (Value::Array(a), Value::Array(b)) if a.len() == b.len() => {
+            a.iter().zip(b).enumerate().find_map(|(index, (a, b))| {
+                first_json_difference(a, b, tolerance, &format!("{path}[{index}]"))
+            })
+        }
+        (Value::Object(a), Value::Object(b)) if a.len() == b.len() => {
+            a.iter().find_map(|(key, a)| match b.get(key) {
+                Some(b) => first_json_difference(a, b, tolerance, &format!("{path}.{key}")),
+                None => Some(format!("{path}.{key}: missing from fresh")),
+            })
+        }
+        _ => (left != right).then(|| format!("{path}: {left} != {right}")),
+    }
+}
+
 pub(super) fn system_key_signature_ink_right(
     display: &DisplayList,
     measure: &MeasureBounds,

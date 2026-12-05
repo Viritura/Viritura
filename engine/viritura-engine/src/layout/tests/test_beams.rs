@@ -1960,6 +1960,105 @@ fn test_beam_across_barline_shares_one_stem_direction() {
 }
 
 #[test]
+fn scoped_resolve_updates_cross_barline_beam_partners() {
+    use crate::layout::resolve::resolve_measures;
+    use crate::model::SequenceContent;
+    use crate::reconcile::{reconcile_score, reconcile_score_range};
+
+    let json = system_break_beam_mnx(
+        &[note("a", "eighth", "C", 5), note("b", "eighth", "D", 5)].join(","),
+        &[note("c", "eighth", "E", 5), note("d", "eighth", "F", 5)].join(","),
+        r#"{"events": ["a", "b", "c", "d"]}"#,
+    );
+    let mut document: serde_json::Value = serde_json::from_str(&json).unwrap();
+    document["parts"][0]["id"] = serde_json::json!("p");
+    for measure in 0..6 {
+        if measure >= 2 {
+            document["global"]["measures"]
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!({}));
+            document["parts"][0]["measures"]
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!({"sequences": [{"content": [{
+                    "id": format!("later{measure}"),
+                    "duration": {"base": "whole"},
+                    "notes": [{"pitch": {"step": "C", "octave": 5}}]
+                }]}]}));
+        }
+        document["global"]["measures"][measure]["id"] = serde_json::json!(format!("m{measure}"));
+    }
+    document["layouts"] = serde_json::json!([{"id": "L", "content": [
+        {"type": "staff", "sources": [{"part": "p"}]}
+    ]}]);
+    document["scores"] = serde_json::json!([{
+        "name": "Score", "layout": "L", "_x": {"viritura": {
+            "layoutBreaks": (1..6).map(|measure| {
+                serde_json::json!({"measure": format!("m{measure}"), "kind": "system"})
+            }).collect::<Vec<_>>()
+        }}
+    }]);
+
+    for repeat in [false, true] {
+        let mut document = document.clone();
+        if repeat {
+            document["global"]["measures"][0]["repeatStart"] = serde_json::json!({});
+            document["global"]["measures"][3]["repeatEnd"] = serde_json::json!({});
+        }
+        for chunked in [false, true] {
+            let mut score = parse_mnx(&document.to_string()).unwrap();
+            reconcile_score(&mut score);
+            let config = LayoutConfig {
+                page_width: (!chunked).then_some(600.0),
+                horizon_chunk_width: chunked.then_some(1.0),
+                ..LayoutConfig::default()
+            };
+            let mut cache = setup_cache_with_scoped_reuse();
+            assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+            assert_eq!(
+                resolve_measures(&score, 0)[0].spanning_beams[0].stem_up,
+                Some(false)
+            );
+
+            for octave in [2, 5] {
+                let previous = score.parts[0].measures[1].clone();
+                let SequenceContent::Event(event) =
+                    &mut score.parts[0].measures[1].sequences[0].content[0]
+                else {
+                    panic!("fixture contains a beam member");
+                };
+                event.notes.as_mut().unwrap()[0].pitch.octave = octave;
+                reconcile_score_range(&mut score, 1, 1);
+                set_classified_measure_edit(&mut cache, &score, 0, 1, &previous);
+                let cached = assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+                let resolved = resolve_measures(&score, 0);
+                assert_eq!(
+                    resolved[0].spanning_beams, resolved[1].spanning_beams,
+                    "beam partners must share the updated group"
+                );
+                assert_eq!(resolved[0].spanning_beams[0].stem_up, Some(octave == 2));
+                assert!(
+                    cached
+                        .element_ids
+                        .iter()
+                        .any(|id| id.as_deref() == Some("p0/m0/beam0")),
+                    "fixture must render the cross-barline beam"
+                );
+                assert!(
+                    cache.last_resolved_span() < cache.last_resolved_full_span(),
+                    "beam edit must exercise scoped resolve"
+                );
+                assert!(
+                    cache.system_layout_reuse_hits() > 0,
+                    "unrelated systems must exercise whole-system reuse"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn test_beam_across_explicit_system_break_draws_both_fragments() {
     let json = r#"{
         "mnx": {"version": 1, "support": {"useBeams": true}},

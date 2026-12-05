@@ -1,6 +1,7 @@
 use super::{resolve_one_measure_phase1, update_duration_histogram, FlatStaffMeterState};
 use crate::layout::cache::{BoundaryState, CachedResolvedStaff};
 use crate::layout::full_score::FlatStaff;
+use crate::layout::mnx_layout::StaffSpanners;
 use crate::layout::resolve::{attach_spanning_beams, RepeatAccidentalGraph};
 use crate::model::{ResolvedMeasure, Score};
 use std::collections::{BTreeMap, BTreeSet};
@@ -48,7 +49,9 @@ impl RepeatStaffEdit<'_> {
             std::mem::swap(&mut prior.boundary_states[index], state);
         }
         let mut changed_outside_dirty = None;
+        let mut rewritten = Vec::with_capacity(visited);
         for (index, (mut fresh, _)) in staged {
+            rewritten.push(index);
             let old = &mut resolved[index];
             self.graph.apply(&mut fresh, |source| {
                 let state = &prior.boundary_states[source];
@@ -64,6 +67,7 @@ impl RepeatStaffEdit<'_> {
         if let Some((start, end)) = attach_spanning_beams(resolved) {
             extend_range(&mut changed_outside_dirty, start, end);
         }
+        StaffSpanners::refresh(&mut prior.spanners, resolved, rewritten);
         Some(RepeatScopeResult {
             visited,
             changed_outside_dirty,

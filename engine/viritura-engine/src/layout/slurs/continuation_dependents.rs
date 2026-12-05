@@ -1,4 +1,5 @@
-use super::obstacle_shapes::is_slur_obstacle_kind;
+use super::cross_system::SlurContextScope;
+use super::obstacle_shapes::{is_slur_obstacle_kind, marking_owner};
 use crate::render::{
     BoundingBox, DisplayList, ElementKind, ElementShape, FieldRole, ShapeGeom, SlurGeometry,
 };
@@ -33,9 +34,10 @@ pub(crate) fn render_cross_system_slurs_cached(
 ) -> HashMap<String, f64> {
     let dependent_shape_end = dl.element_shapes.len();
     let slur_geometry_start = dl.slur_geometries.len();
+    let plan = super::cross_system::CrossSystemSlurPlan::new(events);
     super::cross_system::emit_cross_system_slurs_cached(
         dl,
-        events,
+        &plan,
         bounds,
         sp,
         config,
@@ -60,6 +62,12 @@ pub(crate) struct PostpassShapeIndex {
     unbounded_dependents: bool,
     stitched: Vec<usize>,
     paged: Vec<usize>,
+    /// Range of the paged shapes' centre Y as a slur obstacle query sees it:
+    /// bbox centres, plus band-sample centres for ties.
+    paged_center_y: Option<(f64, f64)>,
+    /// Events owning paged articulations and fermatas. Those merge into
+    /// their owner wherever they sit, so they bypass the band test.
+    marking_owners: HashSet<String>,
 }
 
 impl PostpassShapeIndex {
@@ -73,6 +81,8 @@ impl PostpassShapeIndex {
             unbounded_dependents: false,
             stitched: Vec::new(),
             paged: Vec::new(),
+            paged_center_y: None,
+            marking_owners: HashSet::new(),
         };
         for (i, shape) in segment.element_shapes.iter().enumerate() {
             let dependent = shape.kind.field_role() == Some(FieldRole::Dependent);
@@ -104,9 +114,50 @@ impl PostpassShapeIndex {
             }
             if is_slur_obstacle_kind(shape.kind) {
                 index.paged.push(i);
+                index.record_paged_shape(segment, shape);
             }
         }
         index
+    }
+
+    fn record_paged_shape(&mut self, segment: &DisplayList, shape: &ElementShape) {
+        let mut include = |y: f64| {
+            if y.is_finite() {
+                self.paged_center_y = Some(
+                    self.paged_center_y
+                        .map_or((y, y), |(lo, hi)| (lo.min(y), hi.max(y))),
+                );
+            }
+        };
+        if let Some(bbox) = shape.bbox(&segment.commands) {
+            include(bbox.y + bbox.height * 0.5);
+        }
+        if let ShapeGeom::Band { samples } = &shape.geom {
+            if let (Some(first), Some(last)) = (samples.first(), samples.last()) {
+                include((first.1 + first.2 + last.1 + last.2) * 0.25);
+            }
+        }
+        let is_articulation = shape.kind == ElementKind::Articulation;
+        if is_articulation || shape.kind == ElementKind::Fermata {
+            if let Some((_, owner)) = marking_owner(&shape.element_id, is_articulation) {
+                self.marking_owners.insert(owner.to_owned());
+            }
+        }
+    }
+
+    /// Whether this segment's paged shapes, translated by `dy`, can reach any
+    /// obstacle query of the planned cross-system slurs.
+    pub(crate) fn may_feed_slur_context(&self, dy: f64, scope: &SlurContextScope<'_>) -> bool {
+        // Translation rounding may move a centre by a few ulps.
+        const SLACK: f64 = 1e-3;
+        scope.is_unbounded()
+            || self
+                .marking_owners
+                .iter()
+                .any(|owner| scope.has_event(owner))
+            || self
+                .paged_center_y
+                .is_some_and(|(lo, hi)| scope.intersects(lo + dy - SLACK, hi + dy + SLACK))
     }
 
     pub(crate) fn dependent_ids(&self) -> impl Iterator<Item = &str> {

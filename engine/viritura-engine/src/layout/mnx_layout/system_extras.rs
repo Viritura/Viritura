@@ -21,6 +21,7 @@ pub(super) struct SystemExtras {
 #[allow(clippy::too_many_arguments)] // Cached system measurement needs the same staff routes and geometry as rendering.
 pub(super) fn compute_system_extras(
     score: &Score,
+    facts: &super::dependency_facts::ScoreDependencyFacts,
     flat_staves: &[FlatStaff],
     group_ranges: &[GroupRange],
     precomp_layouts: &[Vec<Vec<MeasureLayout>>],
@@ -51,10 +52,7 @@ pub(super) fn compute_system_extras(
         sp.to_bits().hash(&mut h);
         config.stem_length.to_bits().hash(&mut h);
         config.default_intra_staff_clearance.to_bits().hash(&mut h);
-        super::super::volta::paged_ottava_dependency_hash(
-            score,
-            super::super::volta::ending_dependency_hash(score, h.finish()),
-        ) ^ super::super::lyric_extenders::cache_dependency_hash(score)
+        facts.system_extras_salt(h.finish())
     };
 
     let default_inter = 7.0 * sp;

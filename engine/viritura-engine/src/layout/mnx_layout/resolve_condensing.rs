@@ -21,6 +21,7 @@ pub(super) type ResolvedStaffSnapshot = Arc<[ResolvedMeasure]>;
 pub(super) struct ResolvedStaffSet {
     pub(super) measures: Vec<ResolvedStaffSnapshot>,
     pub(super) ottavas: Vec<Arc<[ResolvedOttavaRange]>>,
+    pub(super) spanners: Vec<Arc<super::StaffSpanners>>,
     pub(super) duration_histogram: DurationHistogram,
     pub(super) resolved_start: Option<usize>,
     pub(super) resolved_end: Option<usize>,
@@ -163,6 +164,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
     let mut all_staff_resolved: Vec<ResolvedStaffSnapshot> = Vec::with_capacity(flat_staves.len());
     let mut all_staff_ottavas: Vec<Arc<[ResolvedOttavaRange]>> =
         Vec::with_capacity(flat_staves.len());
+    let mut all_staff_spanners = Vec::with_capacity(flat_staves.len());
     let mut duration_histogram = [0usize; 12];
     let mut fresh_cache: Vec<cache::CachedResolvedStaff> = Vec::with_capacity(flat_staves.len());
 
@@ -184,25 +186,15 @@ pub(super) fn resolve_staves_with_condensing_labels(
             .map(|region| region.affects_flat_staff(staff_idx))
             .unwrap_or(true);
 
-        if resolved_content_unchanged && prior_valid {
-            let prior = prior_owned.expect("valid prior checked");
-            let resolved = Arc::clone(&prior.resolved);
-            let ottavas = Arc::clone(&prior.ottavas);
-            merge_duration_histogram(&mut duration_histogram, &prior.duration_histogram);
-            fresh_cache.push(prior);
-            all_staff_resolved.push(resolved);
-            all_staff_ottavas.push(ottavas);
-            continue;
-        }
-
         // The common orchestral fast path: a patch in one part leaves every
         // unrelated staff's complete resolved snapshot and carried-state cache
         // untouched. Arc cloning is pointer-only; no measure is visited.
-        if scope_on && !affected && prior_valid {
+        if (resolved_content_unchanged || (scope_on && !affected)) && prior_valid {
             let prior = prior_owned.expect("valid prior checked");
             let resolved = Arc::clone(&prior.resolved);
             let ottavas = Arc::clone(&prior.ottavas);
             merge_duration_histogram(&mut duration_histogram, &prior.duration_histogram);
+            all_staff_spanners.push(Arc::clone(&prior.spanners));
             fresh_cache.push(prior);
             all_staff_resolved.push(resolved);
             all_staff_ottavas.push(ottavas);
@@ -252,6 +244,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
                         resolved_end =
                             Some(resolved_end.map_or(end, |prior: usize| prior.max(end)));
                     }
+                    all_staff_spanners.push(Arc::clone(&prior.spanners));
                     all_staff_resolved.push(Arc::clone(&prior.resolved));
                     all_staff_ottavas.push(Arc::clone(&prior.ottavas));
                     merge_duration_histogram(&mut duration_histogram, &prior.duration_histogram);
@@ -265,7 +258,8 @@ pub(super) fn resolve_staves_with_condensing_labels(
 
         if !repeat_navigation && affected && !flat_staff.is_condensing() && prior_valid {
             let (dirty_start, dirty_end) = effective_range.expect("prior cache requires range");
-            let prior = prior_owned.expect("valid prior checked");
+            let mut prior = prior_owned.expect("valid prior checked");
+            let mut spanners = std::mem::take(&mut prior.spanners);
             let (
                 resolved,
                 ottavas,
@@ -296,6 +290,13 @@ pub(super) fn resolve_staves_with_condensing_labels(
             }
             staff_aux_reuses += usize::from(staff_aux_reused);
             merge_duration_histogram(&mut duration_histogram, &staff_duration_histogram);
+            // Only the cells the scoped walk rewrote get fresh spanner hashes.
+            super::StaffSpanners::refresh(
+                &mut spanners,
+                &resolved,
+                dirty_start..dirty_start + this_span,
+            );
+            all_staff_spanners.push(Arc::clone(&spanners));
             fresh_cache.push(cache::CachedResolvedStaff {
                 resolved: Arc::clone(&resolved),
                 ottavas: Arc::clone(&ottavas),
@@ -305,6 +306,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
                 initial_state,
                 transposition,
                 key_fifths_flip_at,
+                spanners,
             });
             all_staff_resolved.push(resolved);
             all_staff_ottavas.push(ottavas);
@@ -373,6 +375,8 @@ pub(super) fn resolve_staves_with_condensing_labels(
         let resolved: ResolvedStaffSnapshot = resolved.into();
         let (ottavas, staff_duration_histogram) = build_resolved_staff_aux(&resolved);
         merge_duration_histogram(&mut duration_histogram, &staff_duration_histogram);
+        let spanners = Arc::new(super::StaffSpanners::new(&resolved));
+        all_staff_spanners.push(Arc::clone(&spanners));
 
         // Cache and current pass share the immutable measure slice. This keeps
         // the previously-expensive `resolved_mut.clone()` out of both cold and
@@ -387,6 +391,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
                 initial_state,
                 transposition,
                 key_fifths_flip_at,
+                spanners,
             });
         }
 
@@ -406,6 +411,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
     ResolvedStaffSet {
         measures: all_staff_resolved,
         ottavas: all_staff_ottavas,
+        spanners: all_staff_spanners,
         duration_histogram,
         resolved_start,
         resolved_end,

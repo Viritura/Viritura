@@ -54,7 +54,7 @@ fn binary_bits(dl: &DisplayList) -> Vec<u32> {
     dl.to_binary().iter().map(|f| f.to_bits()).collect()
 }
 
-fn assert_binary_matches(expected: &DisplayList, actual: &DisplayList, context: &str) {
+pub(super) fn assert_binary_matches(expected: &DisplayList, actual: &DisplayList, context: &str) {
     let expected_bits = binary_bits(expected);
     let actual_bits = binary_bits(actual);
     let first_difference = expected_bits
@@ -1082,6 +1082,146 @@ fn stitched_horizon_tie_edits_refresh_accidentals_in_the_next_chunk() {
 }
 
 #[test]
+fn patch_frames_preserve_long_slurs_after_local_and_remote_edits() {
+    let part_measures = |part: usize| {
+        (0..8)
+            .map(|measure| {
+                let mut event = serde_json::json!({
+                    "id": format!("p{part}e{measure}"),
+                    "duration": {"base": "whole"},
+                    "notes": [{
+                        "id": format!("p{part}n{measure}"),
+                        "pitch": {"step": "C", "octave": 4}
+                    }]
+                });
+                if part == 0 && measure == 0 {
+                    event["slurs"] = serde_json::json!([{"target": "p0e5", "side": "up"}]);
+                }
+                serde_json::json!({"sequences": [{"content": [event]}]})
+            })
+            .collect::<Vec<_>>()
+    };
+    let json = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": (0..8).map(|measure| {
+            if measure == 0 {
+                serde_json::json!({"id": "m0", "time": {"count": 4, "unit": 4}})
+            } else {
+                serde_json::json!({"id": format!("m{measure}")})
+            }
+        }).collect::<Vec<_>>()},
+        "parts": [
+            {"id": "P0", "measures": part_measures(0)},
+            {"id": "P1", "measures": part_measures(1)}
+        ],
+        "layouts": [{"id": "L", "content": [
+            {"type": "staff", "sources": [{"part": "P0"}]},
+            {"type": "staff", "sources": [{"part": "P1"}]}
+        ]}],
+        "scores": [{"name": "Full score", "layout": "L", "_x": {"viritura": {
+            "layoutBreaks": (1..8).map(|measure| {
+                serde_json::json!({"measure": format!("m{measure}"), "kind": "system"})
+            }).collect::<Vec<_>>()
+        }}}]
+    });
+
+    for chunked in [false, true] {
+        let mut score = parse_mnx(&json.to_string()).expect("long-slur fixture parses");
+        reconcile_score(&mut score);
+        let config = LayoutConfig {
+            page_width: (!chunked).then_some(600.0),
+            horizon_chunk_width: chunked.then_some(1.0),
+            ..LayoutConfig::default()
+        };
+        let mut cache = super::test_helpers::setup_cache_with_scoped_reuse();
+        cache.set_patch_frame_enabled(true);
+        layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let seed = cache.take_pending_patch().expect("seed emits a patch");
+        assert!(seed.placements.len() >= 6, "fixture must span systems");
+        let (initial, mut segments) = reconstruct(&seed, &[]);
+        let fresh = layout_with_mnx_scores_cached(&score, &config, 0, None);
+        assert_binary_matches(&fresh, &initial, "initial long slur");
+        if !chunked {
+            assert!(
+                fresh
+                    .slur_geometries
+                    .iter()
+                    .any(|slur| slur.element_id.starts_with("slur/p0e0/p0e5/mid/")),
+                "paged slur must include intervening systems"
+            );
+        }
+
+        let mut saved_slurs = None;
+        for step in 0..7 {
+            let (part, measure) = match step {
+                0 => (1, 7),
+                1 => (0, 2),
+                2 => (0, 5),
+                _ => (0, 0),
+            };
+            let previous = score.parts[part].measures[measure].clone();
+            let SequenceContent::Event(event) =
+                &mut score.parts[part].measures[measure].sequences[0].content[0]
+            else {
+                panic!("fixture contains an event");
+            };
+            match step {
+                0 | 2 => event.notes.as_mut().unwrap()[0].pitch.step = "D".to_string(),
+                1 => event.notes.as_mut().unwrap()[0].pitch.octave = 6,
+                3 => event.notes.as_mut().unwrap()[0].pitch.octave = 5,
+                4 => event.slurs.as_mut().unwrap()[0].target = "p0e4".to_string(),
+                5 => saved_slurs = event.slurs.take(),
+                6 => event.slurs = saved_slurs.take(),
+                _ => unreachable!(),
+            }
+            reconcile_score(&mut score);
+            super::test_helpers::set_classified_measure_edit(
+                &mut cache, &score, part, measure, &previous,
+            );
+            layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            if step == 0 {
+                assert!(
+                    cache.last_resolved_span() < cache.last_resolved_full_span(),
+                    "unrelated staff edit must exercise scoped resolve"
+                );
+                assert!(
+                    cache.system_layout_reuse_hits() > 0,
+                    "unrelated systems must exercise whole-system reuse"
+                );
+            }
+            let patch = cache.take_pending_patch().expect("edit emits a patch");
+            let (actual, next) = reconstruct(&patch, &segments);
+            segments = next;
+            let expected = layout_with_mnx_scores_cached(&score, &config, 0, None);
+            let target = if step < 4 { "p0e5" } else { "p0e4" };
+            let slur_id = format!("slur/p0e0/{target}");
+            assert_eq!(
+                expected
+                    .slur_geometries
+                    .iter()
+                    .any(|slur| slur.element_id.starts_with(&slur_id)),
+                step != 5,
+                "slur presence after edit {step}, chunked={chunked}"
+            );
+            if step >= 4 {
+                assert!(
+                    expected
+                        .slur_geometries
+                        .iter()
+                        .all(|slur| !slur.element_id.starts_with("slur/p0e0/p0e5")),
+                    "retargeting must remove the old slur"
+                );
+            }
+            assert_binary_matches(
+                &expected,
+                &actual,
+                &format!("long slur edit {step}, chunked={chunked}"),
+            );
+        }
+    }
+}
+
+#[test]
 fn patch_frames_preserve_cross_system_slur_obstacles_and_dependents() {
     use crate::layout::cache::{DirtyRegion, RangeScope};
 
@@ -1246,6 +1386,90 @@ fn patch_frames_preserve_cross_system_slur_obstacles_and_dependents() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn paged_slur_context_scope_matches_fresh_layout_and_skips_distant_systems() {
+    let measures = (0..8)
+        .map(|measure| {
+            let mut event = serde_json::json!({
+                "id": format!("e{measure}"),
+                "duration": {"base": "whole"},
+                "notes": [{"pitch": {"step": "A", "octave": 5}}],
+                "markings": {"accent": {}}
+            });
+            if measure == 0 {
+                event["slurs"] = serde_json::json!([{"target": "e1", "side": "up"}]);
+            }
+            serde_json::json!({"sequences": [{"content": [event]}]})
+        })
+        .collect::<Vec<_>>();
+    let json = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": (0..8).map(|measure| {
+            if measure == 0 {
+                serde_json::json!({"id": "m0", "time": {"count": 4, "unit": 4}})
+            } else {
+                serde_json::json!({"id": format!("m{measure}")})
+            }
+        }).collect::<Vec<_>>()},
+        "parts": [{"id": "P0", "measures": measures}],
+        "layouts": [{"id": "L", "content": [{"type": "staff", "sources": [{"part": "P0"}]}]}],
+        "scores": [{"name": "Full score", "layout": "L", "_x": {"viritura": {
+            "layoutBreaks": (1..8).map(|measure| {
+                serde_json::json!({"measure": format!("m{measure}"), "kind": "system"})
+            }).collect::<Vec<_>>()
+        }}}]
+    });
+    let mut score = parse_mnx(&json.to_string()).expect("paged slur fixture parses");
+    reconcile_score(&mut score);
+    let config = LayoutConfig {
+        page_width: Some(600.0),
+        ..LayoutConfig::default()
+    };
+    let mut cache = super::test_helpers::setup_cache_with_scoped_reuse();
+    cache.set_patch_frame_enabled(true);
+    layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let seed = cache.take_pending_patch().expect("seed emits a patch");
+    let (_, mut segments) = reconstruct(&seed, &[]);
+    for step in 1..5 {
+        let measure = match step {
+            1 => 6,
+            2 => 1,
+            _ => 0,
+        };
+        let previous = score.parts[0].measures[measure].clone();
+        let SequenceContent::Event(event) =
+            &mut score.parts[0].measures[measure].sequences[0].content[0]
+        else {
+            panic!("fixture contains an event");
+        };
+        match step {
+            1 | 2 => event.notes.as_mut().unwrap()[0].pitch.octave = 6,
+            3 => event.slurs.as_mut().unwrap()[0].target = "e3".to_string(),
+            _ => event.slurs.as_mut().unwrap()[0].side = Some("down".to_string()),
+        }
+        reconcile_score(&mut score);
+        super::test_helpers::set_classified_measure_edit(&mut cache, &score, 0, measure, &previous);
+        layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let patch = cache.take_pending_patch().expect("edit emits a patch");
+        let (actual, next) = reconstruct(&patch, &segments);
+        segments = next;
+        let expected = layout_with_mnx_scores_cached(&score, &config, 0, None);
+        assert!(
+            expected
+                .slur_geometries
+                .iter()
+                .any(|slur| slur.element_id.starts_with("slur/e0/")),
+            "fixture must draw a cross-system slur at step {step}"
+        );
+        assert_binary_matches(&expected, &actual, &format!("paged slur scope step {step}"));
+        let (kept, total) = cache.last_slur_context_systems();
+        assert!(
+            kept > 0 && kept < total,
+            "slur context must keep only reachable systems at step {step}: {kept}/{total}"
+        );
     }
 }
 

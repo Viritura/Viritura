@@ -19,7 +19,7 @@ pub(super) fn prepare(
     paged: bool,
     changes: Option<&ScorePatchChanges>,
     dirty_region: &mut Option<DirtyRegion>,
-    cache: Option<&mut LayoutCache>,
+    mut cache: Option<&mut LayoutCache>,
 ) -> (Arc<CachedScoreSetup>, bool) {
     let previous = cache.as_deref().and_then(|cache| cache.score_setup.clone());
     let same_identity = previous
@@ -36,6 +36,12 @@ pub(super) fn prepare(
         || previous.as_ref().is_some_and(|previous| {
             !same_identity || (!reuse && !previous.same_derived_layout(&setup))
         });
+    // Pruned on every edit, before any consumer, so a pass that skips the
+    // dependency facts cannot leave a touched part's anchors behind.
+    if let Some(cache) = cache.as_deref_mut() {
+        let region = dirty_region.as_ref().filter(|_| reuse && !changed_topology);
+        cache.prune_reminder_anchors(&setup, region);
+    }
     if changed_topology {
         *dirty_region = None;
         if let Some(cache) = cache {
@@ -126,9 +132,27 @@ pub(in crate::layout) struct CachedScoreSetup {
     pub(super) auto: Option<AutoScoreSetup>,
     pub(super) authored: Option<AuthoredScoreSetup>,
     pub(super) authored_part_timelines: Vec<OnceLock<InstrumentTimeline>>,
+    /// Global ending fingerprint. `global` is part of the setup identity.
+    endings: OnceLock<u64>,
+    /// Instrument-change label indices. Instrument-change patches mark staff
+    /// topology changed, which rebuilds the setup.
+    label_change_indices: OnceLock<Arc<[usize]>>,
 }
 
 impl CachedScoreSetup {
+    pub(super) fn ending_dependency(&self, score: &Score) -> u64 {
+        *self
+            .endings
+            .get_or_init(|| crate::layout::volta::ending_dependency_hash(score, 0))
+    }
+
+    pub(super) fn label_change_indices(&self, score: &Score) -> Arc<[usize]> {
+        Arc::clone(
+            self.label_change_indices
+                .get_or_init(|| super::instrument_labels::label_change_indices(score).into()),
+        )
+    }
+
     fn same_timeline_sources(&self, other: &Self) -> bool {
         let (Some(left), Some(right)) = (&self.auto, &other.auto) else {
             return false;
@@ -254,6 +278,8 @@ impl CachedScoreSetup {
             auto,
             authored: None,
             authored_part_timelines: score.parts.iter().map(|_| OnceLock::new()).collect(),
+            endings: OnceLock::new(),
+            label_change_indices: OnceLock::new(),
         };
         if !setup.auto_flow && setup.instrument_regions.is_none() {
             let (ranges, staves, layout_changes) = resolve_explicit_systems_and_layouts(

@@ -1967,3 +1967,92 @@ fn organ_layout_simultaneous_natural_and_sharp_keep_column_gap() {
         "combined accidental stack must stay after the previous note column"
     );
 }
+
+#[test]
+fn cached_facts_and_spanners_follow_a_distant_repeat_courtesy() {
+    use super::test_helpers::{
+        assert_cached_mnx_matches_fresh, assert_cached_mnx_matches_fresh_within,
+        set_classified_measure_edit, setup_cache_with_scoped_reuse,
+    };
+    use crate::layout::mnx_layout::retained_and_fresh_dependency_facts;
+    use serde_json::json;
+
+    let note = |alter: Option<i32>| {
+        let mut pitch = json!({"step": "F", "octave": 4});
+        if let Some(alter) = alter {
+            pitch["alter"] = json!(alter);
+        }
+        json!({"sequences": [{"content": [{"duration": {"base": "whole"}, "notes": [{"pitch": pitch}]}]}]})
+    };
+    let rest = json!({"sequences": [{"content": [{"duration": {"base": "whole"}, "rest": {}}]}]});
+    let mut measures = vec![note(None)];
+    measures[0]["clefs"] = json!([{"clef": {"sign": "G", "staffPosition": -2}}]);
+    measures.extend(std::iter::repeat_n(rest, 4));
+    measures.push(note(None));
+    let mut global: Vec<_> = (0..6)
+        .map(|index| json!({"id": format!("m{index}")}))
+        .collect();
+    global[0]["time"] = json!({"count": 4, "unit": 4});
+    global[0]["repeatStart"] = json!({});
+    global[5]["repeatEnd"] = json!({});
+    let mut value = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": global},
+        "parts": [{"id": "p1", "measures": measures}],
+        "layouts": [{"id": "L", "content": [{"type": "staff", "sources": [{"part": "p1"}]}]}],
+        "scores": [{"name": "Score", "layout": "L"}]
+    });
+    let naturals = |display: &DisplayList| {
+        display
+            .commands
+            .iter()
+            .filter(|command| {
+                matches!(command, RenderCommand::DrawGlyph { codepoint, .. }
+                    if *codepoint == smufl::ACCIDENTAL_NATURAL)
+            })
+            .count()
+    };
+
+    for page_width in [None, Some(600.0)] {
+        let config = LayoutConfig {
+            page_width,
+            horizon_chunk_width: page_width.is_none().then_some(150.0),
+            ..LayoutConfig::default()
+        };
+        let mut score = parse_mnx(&value.to_string()).unwrap();
+        let mut cache = setup_cache_with_scoped_reuse();
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        // Sharpening the last bar adds a courtesy natural five bars away at
+        // the repeat start; restoring it removes the courtesy again.
+        for (alter, expected) in [(Some(1), 1), (None, 0)] {
+            let previous = score.parts[0].measures[5].clone();
+            value["parts"][0]["measures"][5] = note(alter);
+            score = parse_mnx(&value.to_string()).unwrap();
+            set_classified_measure_edit(&mut cache, &score, 0, 5, &previous);
+            // The courtesy widens bar 0, so Horizon shifts the reused bars
+            // after it by translation instead of recomputing their x.
+            let display = if page_width.is_none() {
+                assert_cached_mnx_matches_fresh_within(&score, &config, &mut cache, 1e-9)
+            } else {
+                assert_cached_mnx_matches_fresh(&score, &config, &mut cache)
+            };
+            assert_eq!(naturals(&display), expected);
+            assert_eq!(
+                cache.last_resolved_span(),
+                2,
+                "the edit and its repeat target"
+            );
+            let (retained, fresh) = retained_and_fresh_dependency_facts(&cache, &score)
+                .expect("automatic flow gathers dependency facts");
+            assert_eq!(retained, fresh);
+            let (topology, recombined, _, summaries_match, changed_cells) =
+                cache.spanner_topology_check().expect("topology retained");
+            assert_eq!(topology, recombined);
+            assert!(
+                summaries_match,
+                "the distant courtesy cell is re-summarised"
+            );
+            assert!(changed_cells <= 2);
+        }
+    }
+}
