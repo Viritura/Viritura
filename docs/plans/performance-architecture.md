@@ -44,6 +44,22 @@ typical reconstruction cost. Occasional shared staff-spacing changes do require
 all chunks to be Fresh. Rust invalidation rules and renderer scheduling were
 left unchanged.
 
+Single-note deletion on Rhapsody, headed production Chrome, four warmups and 20
+measured samples per view, same WASM build (`ca0147388149`), median / p95 ms.
+Serialize and patch build are summed per sample before quantiles; frame
+presented is the next animation frame after the first post-edit paint.
+
+| Stage                   |  Horizon before | Horizon after |     Page before |      Page after |
+| ----------------------- | --------------: | ------------: | --------------: | --------------: |
+| Keydown to edit start   |   413.3 / 495.6 |   19.4 / 37.0 |   397.8 / 417.3 |     19.8 / 23.1 |
+| Serialize + build patch |     27.9 / 38.3 |     0.3 / 0.4 |     28.5 / 32.1 |       0.3 / 0.4 |
+| Worker WASM             |   128.1 / 520.8 | 124.3 / 252.9 |   182.5 / 218.9 |   199.3 / 586.6 |
+| Patch reconstruction    |     66.9 / 94.5 |   64.2 / 87.3 |      8.8 / 11.7 |     11.7 / 18.5 |
+| Frame presented         | 1135.8 / 1732.1 | 420.5 / 839.1 | 1797.5 / 1965.6 | 1187.8 / 1373.9 |
+
+Remaining deletion latency is engine layout, shifted-geometry reconstruction,
+and presentation work shared with other local edits.
+
 Measure fingerprints now serialize into one reusable byte buffer per fingerprint,
 rather than allocating a new JSON string for each field. The hashes remain
 compatible with the previous string hashes, including Unicode and escaped text.
