@@ -1,7 +1,16 @@
 import type { MidiTimeline } from "@viritura/audio";
 
+export interface ScorePosition {
+  measureIndex: number;
+  beat: number;
+}
+
 export interface PendingPlaybackStart {
   seconds: number;
+  /** Authored origin of a selection seek. Each timeline regeneration re-resolves
+   * `seconds` from it, so a seek made before an edit's timeline exists still
+   * starts at the selected note. */
+  scorePosition?: ScorePosition;
 }
 
 /** Never start an older engine timeline after score compilation has failed. */

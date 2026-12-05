@@ -94,7 +94,12 @@ import { buildClickTrack, countInLeadSeconds } from "./clickTrack";
 import type { ClickSessionSource } from "./clickSession";
 import { getMetronomeSound, subscribeMetronomeSound } from "./metronomeSettingsStore";
 import { createPlayheadResolver, sourceMeasureBeatToSeconds } from "./playheadResolver";
-import { requirePlayableTimeline, resolveTransportStart, type PendingPlaybackStart } from "./transportStart";
+import {
+  requirePlayableTimeline,
+  resolveTransportStart,
+  type PendingPlaybackStart,
+  type ScorePosition,
+} from "./transportStart";
 import type { SoundfontLoader } from "./soundfont";
 import { useSoundfontBuffer } from "./useSoundfontBuffer";
 import { createPublishedChordPreview } from "./chordPreview";
@@ -879,12 +884,13 @@ export function PlaybackProvider({
     ]);
   }, [stop, disposeAllSamplers]);
 
-  const seek = useCallback(
-    (seconds: number) => {
+  const seekTo = useCallback(
+    (seconds: number, scorePosition?: ScorePosition) => {
       void chordPreview.cancel();
       if (engineRef.current?.getState() !== "playing") {
         pendingStartRef.current = {
           seconds: Math.max(0, Math.min(seconds, timelineRef.current?.duration ?? Infinity)),
+          scorePosition,
         };
       }
       // Publish the requested position first. PlaybackEngine emits the precise
@@ -897,6 +903,7 @@ export function PlaybackProvider({
     },
     [chordPreview, trackNativeControl],
   );
+  const seek = useCallback((seconds: number) => seekTo(seconds), [seekTo]);
 
   const setTempo = useCallback((bpm: number) => {
     engineRef.current?.setTempo(bpm);
@@ -1118,6 +1125,14 @@ export function PlaybackProvider({
     const tl = scoreTimelinePositionRef.current;
     return tl ? sourceMeasureBeatToSeconds(tl, measureIndex, beat) : null;
   }, []);
+
+  const seekScorePosition = useCallback(
+    (measureIndex: number, beat: number) => {
+      const seconds = measureBeatToSeconds(measureIndex, beat);
+      if (seconds !== null) seekTo(seconds, { measureIndex, beat });
+    },
+    [measureBeatToSeconds, seekTo],
+  );
 
   // Native mode: preview through the same host that drives playback, so a
   // click-to-hear sounds exactly like Play (correct VST/SF2 voice + shared
@@ -1415,7 +1430,8 @@ export function PlaybackProvider({
   // --- Score change → regenerate timeline only ---
   // Samplers are created lazily in play() to ensure AudioContext is from user gesture.
   // Regeneration walks the whole score, so it waits for idle time after the
-  // debounce instead of landing on the next keystroke; play() flushes it.
+  // debounce instead of landing on the next keystroke; play() flushes it, and an
+  // edit during playback regenerates right after the edit's frame is presented.
   useEffect(() => {
     if (!score) return;
 
@@ -1490,6 +1506,20 @@ export function PlaybackProvider({
           pendingStartRef.current ??= { seconds: engine.getScoreTimeSeconds() };
         }
         engine?.loadTimeline(timeline, routingChanged ? new Map() : routingSamplersRef.current);
+        // A selection seek made against the previous timeline (for example the
+        // cursor advance in the edit's own task) follows its note to the
+        // regenerated time. Mutating keeps play()'s newer-seek identity check.
+        const pending = pendingStartRef.current;
+        const target = pending?.scorePosition;
+        const resolved = target && sourceMeasureBeatToSeconds(midiTimeline, target.measureIndex, target.beat);
+        if (pending && typeof resolved === "number") {
+          const seconds = Math.max(0, Math.min(resolved, timeline.duration));
+          if (seconds !== pending.seconds) {
+            pending.seconds = seconds;
+            dispatchPlayback({ type: "SEEK", seconds });
+            engine?.seek(seconds);
+          }
+        }
       } catch (err) {
         console.warn("Failed to generate playback timeline:", err);
         stopGenerationRef.current++;
@@ -1503,6 +1533,16 @@ export function PlaybackProvider({
       }
     };
     flushTimelineRegenRef.current = regenerate;
+
+    // The running transport is sounding the previous score, so replace it as
+    // soon as the edit's ink is on screen rather than after debounce and idle.
+    if (engineRef.current?.getState() === "playing") {
+      cancelPresentationWait = whenEditsPresented(regenerate);
+      return () => {
+        cancelPresentationWait();
+        if (flushTimelineRegenRef.current === regenerate) flushTimelineRegenRef.current = null;
+      };
+    }
 
     cancelPresentationWait = whenEditsPresented(() => {
       debounceRef.current = setTimeout(() => {
@@ -1550,6 +1590,7 @@ export function PlaybackProvider({
       stop,
       releaseAudio,
       seek,
+      seekScorePosition,
       setSelectionPartIds,
       setSelectionStaffCount,
       setTempo,
@@ -1586,6 +1627,7 @@ export function PlaybackProvider({
       stop,
       releaseAudio,
       seek,
+      seekScorePosition,
       setSelectionPartIds,
       setSelectionStaffCount,
       setTempo,

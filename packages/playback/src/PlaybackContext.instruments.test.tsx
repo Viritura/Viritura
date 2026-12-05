@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Sf2Synth } from "@viritura/audio";
+import { PlaybackEngine, Sf2Synth } from "@viritura/audio";
 import { textContentFromPlain, type Score } from "@viritura/core";
 import { PlaybackProvider } from "./PlaybackContext";
 import { SCORE_CHANGE_DEBOUNCE_MS } from "./playbackReducer";
@@ -211,6 +211,48 @@ describe("published instrument changes", () => {
       }
     },
   );
+
+  it("regenerates as soon as an edit made during playback is presented", async () => {
+    await publish(score());
+    await act(async () => {
+      await actions().play();
+    });
+    expect(getPlaybackSnapshot().state.status).toBe("playing");
+    const updated = score();
+    updated.parts[0]!.measures.push(...structuredClone(updated.parts[0]!.measures));
+    updated.global.measures.push(...structuredClone(updated.global.measures));
+    const finish = beginEditPresentation();
+    try {
+      await publish(updated, undefined, false);
+      expect(getPlaybackSnapshot().state.duration).toBe(6);
+      act(() => finish());
+      expect(getPlaybackSnapshot().state.duration).toBe(12);
+      expect(getPlaybackSnapshot().state.status).toBe("stopped");
+    } finally {
+      finish();
+    }
+  });
+
+  it("re-resolves a selection seek made before an edit's timeline regenerates", async () => {
+    await publish(score());
+    act(() => {
+      if (getPlaybackSnapshot().state.countInEnabled) actions().toggleCountIn();
+    });
+    const slower = score();
+    for (const measure of slower.global.measures) measure.tempos = [{ bpm: 60, value: { base: "quarter" } }];
+    await publish(slower, undefined, false);
+    act(() => actions().seekScorePosition(2, 0));
+    expect(getPlaybackSnapshot().state.playheadPosition?.timeSeconds).toBe(4);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SCORE_CHANGE_DEBOUNCE_MS);
+    });
+    expect(getPlaybackSnapshot().state.playheadPosition?.timeSeconds).toBe(8);
+    const play = vi.spyOn(PlaybackEngine.prototype, "play");
+    await act(async () => {
+      await actions().play();
+    });
+    expect(play).toHaveBeenCalledExactlyOnceWith(8);
+  });
 
   it("restores each string ensemble voice after pizzicato during playback and seeks", async () => {
     const input = score();

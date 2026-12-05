@@ -34,6 +34,7 @@ export {
   type PlaybackActions,
   type PlaybackAction,
 } from "./playbackReducer";
+export type { ScorePosition } from "./transportStart";
 
 export { TransportBar } from "./TransportBar";
 
