@@ -7,7 +7,8 @@
 use super::super::cache::{self, measure_content_hash};
 use super::super::condensing::{
     analyze_merge_mode, condensing_label_expression, find_partial_unison_onset_beat,
-    find_unison_onset_beat, label_for_mode_styled, unison_onset_position, LabelStyle, MergeMode,
+    find_unison_onset_beat, label_for_mode_styled, preserve_enclosed_and_positioned_content,
+    unison_onset_position, LabelStyle, MergeMode,
 };
 use super::super::config::LayoutConfig;
 use super::super::element_id;
@@ -374,7 +375,9 @@ pub(super) fn build_virtual_part_measure(
                             _ => None,
                         });
 
-                let mode = user_override.unwrap_or_else(|| analyze_merge_mode(&available));
+                let analyzed = analyze_merge_mode(&available);
+                let mode = user_override.unwrap_or_else(|| analyzed.clone());
+                let mode = preserve_enclosed_and_positioned_content(&available, mode, &analyzed);
 
                 // Clef handling: if sources use different clefs at this measure, force divisi.
                 // One staff can only display one active clef, so conflicting clefs require
@@ -520,8 +523,8 @@ pub(super) fn build_virtual_part_measure(
             // (e.g. piano), a `<direction>` authored on staff 2 carries
             // `staff: Some(2)`. MNX dynamic groups with no staff apply to every
             // staff in the part. A `between` group is emitted once on its
-            // associated staff (or staff 1 when omitted).
-            // Other direction kinds retain their established staff-1 default.
+            // associated staff (or staff 1 when omitted). Native text also
+            // applies to the whole part, but uses one representative staff.
             let legacy_staff_matches = |dir_staff: Option<u32>| match source.staff_number {
                 None => true,
                 Some(n) => dir_staff.unwrap_or(1) == n,
@@ -553,7 +556,36 @@ pub(super) fn build_virtual_part_measure(
                 expressions.get_or_insert_with(Vec::new).extend(
                     e.iter()
                         .enumerate()
-                        .filter(|(_, expression)| legacy_staff_matches(expression.staff))
+                        .filter(|(_, expression)| match source.staff_number {
+                            None => true,
+                            Some(staff) => {
+                                expression.staff.unwrap_or_else(|| {
+                                    let preferred = preferred_direction_staff(
+                                        pm,
+                                        expression.voice.as_deref(),
+                                        expression.placement,
+                                        part.staves,
+                                    );
+                                    if source.visible_part_staves.contains(&preferred) {
+                                        preferred
+                                    } else if expression.placement
+                                        == Some(MultiStaffPlacement::Below)
+                                    {
+                                        source
+                                            .visible_part_staves
+                                            .last()
+                                            .copied()
+                                            .unwrap_or(preferred)
+                                    } else {
+                                        source
+                                            .visible_part_staves
+                                            .first()
+                                            .copied()
+                                            .unwrap_or(preferred)
+                                    }
+                                }) == staff
+                            }
+                        })
                         .map(|(expression_index, expression)| {
                             let mut expression = expression.clone();
                             expression.source_part_index = Some(source.part_index);
@@ -632,16 +664,16 @@ pub(super) fn build_virtual_part_measure(
     }
 
     // Rest hiding for condensing: in divisi mode, suppress sequences that contain
-    // only rests (no pitched notes). This avoids cluttering the condensed staff with
-    // explicit rests for the inactive voice ΓÇö a player label is shown instead.
+    // only unmarked rests (no pitched notes). Enclosed rests must stay visible.
     // Ref: docs/plans/condensing-and-doubling.md ┬º8.4
     let all_sequences = if matches!(condensing_mode, Some(MergeMode::Divisi)) {
         all_sequences
             .into_iter()
             .filter(|seq| {
-                collect_flat_events(&seq.content, 0.0, 1.0)
-                    .iter()
-                    .any(|(_, event)| !event.is_rest())
+                super::super::enclosures::sequence_has_enclosed_rest(seq)
+                    || collect_flat_events(&seq.content, 0.0, 1.0)
+                        .iter()
+                        .any(|(_, event)| !event.is_rest())
             })
             .collect()
     } else {
@@ -818,6 +850,22 @@ pub(super) fn render_system_staff_content(
         staff_y_offsets,
         staff_part_idx,
     );
+    let sources = &flat_staves[staff_idx].sources;
+    let source_staff_y_offsets = (sources.len() > 1).then(|| {
+        sources
+            .iter()
+            .map(|source| {
+                (
+                    source.part_index,
+                    super::staff_sources::shared_lane_staff_offsets(
+                        flat_staves,
+                        staff_y_offsets,
+                        source.part_index,
+                    ),
+                )
+            })
+            .collect::<HashMap<_, _>>()
+    });
     let is_expansion = flat_staves.get(staff_idx).is_some_and(|fs| fs.expansion);
     let recolor_start = dl.commands.len();
     let tie_override = tie_maps_per_staff.and_then(|maps| maps.get(staff_idx));
@@ -846,6 +894,7 @@ pub(super) fn render_system_staff_content(
         staff_part_idx,
         Some(staff_y_offsets),
         Some(&shared_lane_staff_y_offsets),
+        source_staff_y_offsets.as_ref(),
         Some(staff_idx),
         logical_system_index,
         is_expansion,

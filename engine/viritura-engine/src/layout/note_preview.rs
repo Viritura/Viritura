@@ -142,6 +142,7 @@ pub fn compute_note_preview(input: &NotePreviewInput) -> Vec<RenderCommand> {
             None,
             false,
             scale,
+            None,
         );
         return dl.commands;
     }

@@ -685,7 +685,21 @@ function remapExpressions(
   const retained: TextExpression[] = [];
   for (const expression of expressions) {
     if (parsePlayerRoutingLabel(plainTextContent(expression.text))) continue;
-    retained.push(...remapStaffItem(expression, policy, expression.staff, (staff) => ({ ...expression, staff })));
+    const targets =
+      expression.staff === undefined
+        ? [...new Set([...policy.sourceTargets.values()].flat())]
+        : policy.sourceTargets.get(expression.staff);
+    if (!targets) {
+      retained.push(expression);
+      continue;
+    }
+    retained.push(
+      ...targets.map((staff, index) => ({
+        ...expression,
+        ...(expression.id && index > 0 ? { id: crypto.randomUUID() } : {}),
+        staff,
+      })),
+    );
   }
   return retained.length > 0 ? retained : undefined;
 }

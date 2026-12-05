@@ -83,6 +83,30 @@ describe("splitOrchestralParts", () => {
     expect(staffPitches(result, "P7", 3)).toEqual(["F3"]);
   });
 
+  it("preserves part-wide text in every split part and keeps explicit staff text scoped", () => {
+    const score = makeScore();
+    score.parts.find((part) => part.id === "P7")!.measures[0]!.expressions = [
+      { ...expression("part-wide"), id: "part-text", placement: "between" },
+      { ...expression("staff two"), staff: 2 },
+    ];
+
+    const result = splitOrchestralParts(score);
+    const expressions = [1, 2, 3].map(
+      (player) => result.parts.find((part) => part.id === `P7-${String(player)}`)!.measures[0]!.expressions!,
+    );
+    for (const playerExpressions of expressions) {
+      expect(playerExpressions[0]).toMatchObject({
+        text: textContentFromPlain("part-wide"),
+        placement: "between",
+      });
+      expect(playerExpressions[0]!.staff).toBeUndefined();
+    }
+    expect(new Set(expressions.map((items) => items[0]!.id)).size).toBe(3);
+    expect(expressions[0]).toHaveLength(1);
+    expect(expressions[1]).toHaveLength(1);
+    expect(expressions[2]![1]).toMatchObject({ text: textContentFromPlain("staff two") });
+  });
+
   it("preserves multiple P3 staff-1 sequences only in Clarinet 1", () => {
     const score = makeScore();
     const clarinets = score.parts.find((part) => part.id === "P3")!;

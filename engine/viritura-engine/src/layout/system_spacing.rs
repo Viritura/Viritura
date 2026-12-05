@@ -80,6 +80,7 @@ fn render_staff_ink(
         None,
         None,
         None,
+        None,
         0,
         false,
         false,

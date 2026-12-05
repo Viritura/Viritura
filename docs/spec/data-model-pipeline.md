@@ -7,11 +7,19 @@
 
 ## TL;DR
 
-### MNX v57 contracts
+### MNX v60 contracts
 
 The schema revision is independent of `mnx.version`. Generated wire types,
-validators and decoded models share the vendored v57 schema; no runtime
+validators and decoded models share the vendored v60 schema; no runtime
 old-draft adapter sits between import and the editor.
+
+Part-measure positioned text without a `staff` applies to its owning part,
+including all its staves. Explicit staff and voice associations are retained;
+`between` can use a shared inter-staff lane. This is separate from global
+`_x.viritura.systemText`, and no migration rewrites older unscoped text.
+Notes, kit notes, rests and full-measure rests preserve native
+`markings.enclosure` symbols and their metadata. Their enclosures affect
+engraving and spacing, not playback.
 
 Lyrics use a nonempty global `lineOrder` containing every event and metadata
 line ID. Staff, source and group labels use `labelRef` objects with optional

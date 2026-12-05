@@ -8,7 +8,9 @@ use crate::model::note_markings::{
     NoteMarkings as ModelNoteMarkings, SlideInMarking, SlideOutMarking,
 };
 use crate::model::pitch::Pitch as ModelPitch;
-use crate::promote::articulation::{promote_accidental_display, promote_tie};
+use crate::promote::articulation::{
+    promote_accidental_display, promote_accidental_enclosure, promote_tie,
+};
 use crate::promote::kit::{promote_native_notehead, promote_perform_options};
 use crate::promote::pitch::promote_pitch;
 use crate::raw;
@@ -55,6 +57,7 @@ pub(crate) fn promote_note(r: raw::Note) -> ModelNote {
 
 fn promote_note_markings(markings: raw::NoteMarkings) -> ModelNoteMarkings {
     ModelNoteMarkings {
+        enclosure: markings.enclosure.map(promote_accidental_enclosure),
         id: markings.id.map(String::from),
         comment: markings.c.map(String::from),
         vendor_extensions: markings
@@ -97,7 +100,16 @@ pub(crate) fn promote_kit_note_to_note(r: raw::KitNote) -> ModelNote {
         perform: r.perform.map(promote_perform_options),
         notehead: r.notehead.as_ref().and_then(promote_native_notehead),
         notehead_wire,
-        markings: None,
+        markings: r.markings.map(|markings| ModelNoteMarkings {
+            enclosure: markings.enclosure.map(promote_accidental_enclosure),
+            id: markings.id.map(String::from),
+            comment: markings.c.map(String::from),
+            vendor_extensions: markings.x.map(|extensions| {
+                serde_json::to_value(extensions).expect("raw vendor extensions are serializable")
+            }),
+            slide_in: None,
+            slide_out: None,
+        }),
         source_part_index: None,
         source_event_id: None,
         source_note_index: None,

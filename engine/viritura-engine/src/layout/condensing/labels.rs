@@ -32,6 +32,40 @@ pub(crate) enum MergeMode {
     AllRest,
 }
 
+pub(crate) fn preserve_enclosed_and_positioned_content(
+    measures: &[&PartMeasure],
+    mode: MergeMode,
+    analyzed: &MergeMode,
+) -> MergeMode {
+    let would_lose_content = match &mode {
+        MergeMode::Solo(active) => measures.iter().enumerate().any(|(index, measure)| {
+            index != *active
+                && (super::super::enclosures::measure_has_enclosure(measure)
+                    || measure
+                        .expressions
+                        .as_ref()
+                        .is_some_and(|text| !text.is_empty()))
+        }),
+        MergeMode::Unison | MergeMode::Amalgamate => {
+            (matches!(analyzed, MergeMode::Divisi)
+                && measures
+                    .iter()
+                    .any(|measure| super::super::enclosures::measure_has_enclosure(measure)))
+                || measures.iter().enumerate().any(|(index, measure)| {
+                    measures[index + 1..]
+                        .iter()
+                        .any(|other| expressions_conflict(measure, other))
+                })
+        }
+        _ => false,
+    };
+    if would_lose_content {
+        MergeMode::Divisi
+    } else {
+        mode
+    }
+}
+
 /// Style hint that the call site supplies based on instrument family.
 /// Determines the label idiom used: orchestral (`a 2`, `1.`, `2.`) vs.
 /// string-section (`Unis.`, `Div.`).
@@ -113,7 +147,7 @@ pub(crate) fn condensing_label_expression(
         text_type: PositionedTextType::Expression,
         frame: None,
         position,
-        placement: Some(ExpressionPlacement::Above),
+        placement: Some(MultiStaffPlacement::Above),
         staff: None,
         voice: None,
         source_part_index: None,
@@ -160,6 +194,15 @@ pub(crate) fn analyze_merge_mode(part_measures: &[&PartMeasure]) -> MergeMode {
         return MergeMode::Solo(0);
     }
 
+    if part_measures.iter().any(|measure| {
+        measure
+            .sequences
+            .iter()
+            .any(super::super::enclosures::sequence_has_enclosed_rest)
+    }) {
+        return MergeMode::Divisi;
+    }
+
     // Extract event timelines from each source
     let timelines: Vec<Vec<BeatEvent>> = part_measures
         .iter()
@@ -178,6 +221,15 @@ pub(crate) fn analyze_merge_mode(part_measures: &[&PartMeasure]) -> MergeMode {
         return MergeMode::AllRest;
     }
     if active_sources.len() == 1 {
+        if part_measures.iter().enumerate().any(|(index, measure)| {
+            index != active_sources[0]
+                && measure
+                    .expressions
+                    .as_ref()
+                    .is_some_and(|text| !text.is_empty())
+        }) {
+            return MergeMode::Divisi;
+        }
         return MergeMode::Solo(active_sources[0]);
     }
 

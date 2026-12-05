@@ -13,6 +13,7 @@ use super::super::full_score::{FlatStaff, GroupRange};
 use super::super::render_annotations::BarNumberRowPositions;
 use super::super::types::MeasureLayout;
 use super::staff_placement::StaffYPlacement;
+use super::staff_sources::shares_part;
 use crate::model::Score;
 use crate::render::BoundingBox;
 
@@ -23,15 +24,6 @@ pub(super) struct NumberInkMemo {
 
 fn key(offsets: &[f64]) -> Vec<u64> {
     offsets.iter().map(|offset| offset.to_bits()).collect()
-}
-
-fn shares_part(left: &FlatStaff, right: &FlatStaff) -> bool {
-    left.sources.iter().any(|source| {
-        right
-            .sources
-            .iter()
-            .any(|other| other.part_index == source.part_index)
-    })
 }
 
 impl NumberInkMemo {

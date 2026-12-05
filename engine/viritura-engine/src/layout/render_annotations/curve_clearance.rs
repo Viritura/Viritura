@@ -1,7 +1,7 @@
 use super::super::element_id;
 use super::super::types::*;
 use super::dynamics::{dynamic_note_center_x, dynamic_places_above};
-use crate::model::ExpressionPlacement;
+use crate::model::MultiStaffPlacement;
 use crate::render::smufl::smufl;
 use crate::render::*;
 
@@ -375,7 +375,7 @@ pub(crate) fn push_below_dynamics_under_slurs(
             }
             if let Some(expressions) = ml.resolved.part.expressions.as_ref() {
                 for (index, expression) in expressions.iter().enumerate() {
-                    if matches!(expression.placement, Some(ExpressionPlacement::Above))
+                    if matches!(expression.placement, Some(MultiStaffPlacement::Above))
                         || (expression.position.beats() - beat).abs() >= 0.01
                     {
                         continue;

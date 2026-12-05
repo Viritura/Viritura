@@ -206,7 +206,7 @@ fn append_expression(
                 id: Some(id),
                 text_type: crate::model::PositionedTextType::Expression,
                 position,
-                placement: Some(ExpressionPlacement::Above),
+                placement: Some(MultiStaffPlacement::Above),
                 staff: Some(1),
                 voice: None,
                 source_part_index: Some(source_part_index),

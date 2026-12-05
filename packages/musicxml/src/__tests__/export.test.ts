@@ -52,6 +52,64 @@ const texts = (xml: string, tag: string) =>
   Array.from(document(xml).getElementsByTagName(tag)).map((element) => element.textContent);
 
 describe("MusicXML export", () => {
+  it("reports enclosures that MusicXML cannot represent, including full-measure rests", () => {
+    const source = score();
+    source.parts[0]!.measures[0]!.sequences = [
+      {
+        content: [
+          {
+            type: "event",
+            duration: { base: "quarter", dots: 1 },
+            notes: [
+              { pitch: { step: "C", octave: 4 }, markings: { enclosure: { symbol: "brackets" } } },
+              { pitch: { step: "E", octave: 4 } },
+            ],
+          },
+          {
+            type: "event",
+            duration: { base: "quarter", dots: 1 },
+            rest: {
+              markings: { enclosure: { symbol: "parentheses" } },
+            },
+          },
+        ],
+      },
+    ];
+    source.parts[1]!.measures[0]!.sequences = [
+      {
+        content: [],
+        fullMeasure: {
+          visualDuration: { base: "whole" },
+          markings: { enclosure: { symbol: "brackets" } },
+        },
+      },
+    ];
+    const result = convertScoreToMusicXml(source);
+    expect(result.diagnostics.filter((entry) => entry.code === "musicxml-enclosure")).toHaveLength(3);
+    expect(texts(result.xml, "rest")).toHaveLength(2);
+  });
+
+  it("diagnoses part-wide and between-staves text when exporting MusicXML", () => {
+    const source = score();
+    source.parts[0]!.staves = 2;
+    source.parts[0]!.measures[0]!.sequences = [
+      { staff: 1, content: [whole("upper")] },
+      { staff: 2, content: [whole("lower", "C", 3)] },
+    ];
+    source.parts[0]!.measures[0]!.expressions = [
+      { text: [{ text: "shared" }], position: { fraction: [0, 1] }, placement: "between" },
+      { text: [{ text: "below" }], position: { fraction: [1, 2] }, placement: "below" },
+    ];
+    const result = convertScoreToMusicXml(source);
+    expect(result.diagnostics.filter((entry) => entry.code === "musicxml-part-text-scope")).toHaveLength(2);
+    expect(result.diagnostics.filter((entry) => entry.code === "musicxml-text-between")).toHaveLength(1);
+    const directions = Array.from(document(result.xml).getElementsByTagName("direction"));
+    const wordDirection = (word: string) => directions.find((direction) => direction.textContent?.includes(word))!;
+    expect(wordDirection("shared").getAttribute("placement")).toBe("below");
+    expect(wordDirection("shared").getElementsByTagName("staff")[0]?.textContent).toBe("1");
+    expect(wordDirection("below").getElementsByTagName("staff")[0]?.textContent).toBe("2");
+  });
+
   it("diagnoses all-unplayed diagrams rather than emitting a schema-invalid empty frame", () => {
     const source = score();
     source.parts[0]!.chordSymbolVisibility = "show";
