@@ -449,6 +449,7 @@ pub(crate) fn compute_below_staff_extra_from_layouts(
     sp: f64,
     stem_length: f64,
     config: &LayoutConfig,
+    score: &Score,
 ) -> f64 {
     let staff_bottom = 4.0 * sp;
 
@@ -468,8 +469,6 @@ pub(crate) fn compute_below_staff_extra_from_layouts(
         let (_artic_top, artic_bottom) =
             render_geometry::measure_articulation_extent(ml, 0.0, sp, config);
         let lowest = lowest.max(artic_bottom);
-        let lowest =
-            lowest.max(tablature::bottom_in_measure(ml, 0.0, sp, stem_length).unwrap_or(lowest));
         let protrusion = (lowest - staff_bottom).max(0.0);
         protrusion_extra = protrusion_extra.max(protrusion);
 
@@ -543,6 +542,10 @@ pub(crate) fn compute_below_staff_extra_from_layouts(
         .max(number_extra)
         .max(clef_extra)
         .max(system_text::below_staff_extra(layouts, sp, config))
+        .max(
+            tablature::system_bottom(layouts, 0.0, config, score)
+                .map_or(0.0, |bottom| (bottom - staff_bottom).max(0.0)),
+        )
 }
 
 /// Compute extra height needed above the top staff for system objects
@@ -1030,7 +1033,14 @@ fn render_system_contents(
         number_context,
         clef_change_measures,
     );
-    tablature::render_companion(dl, measure_layouts, staff_y, config, suppress_final_barline);
+    tablature::render_companion(
+        dl,
+        measure_layouts,
+        staff_y,
+        config,
+        suppress_final_barline,
+        score,
+    );
 }
 
 mod full_score;

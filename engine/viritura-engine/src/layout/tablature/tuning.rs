@@ -1,5 +1,18 @@
 use crate::model::{Note, Part, PartMeasure, PositionedStringConfig, StringConfig, TablatureAttrs};
 
+fn grace_order(setting: &PositionedStringConfig) -> i64 {
+    setting
+        .position
+        .as_ref()
+        .map_or(-1, |position| position.grace_index.unwrap_or(i64::MAX))
+}
+
+fn compare_configs(a: &PositionedStringConfig, b: &PositionedStringConfig) -> std::cmp::Ordering {
+    config_beat(a)
+        .total_cmp(&config_beat(b))
+        .then_with(|| grace_order(a).cmp(&grace_order(b)))
+}
+
 pub(super) fn config_beat(setting: &PositionedStringConfig) -> f64 {
     setting.position.as_ref().map_or(0.0, |position| {
         position.fraction.0 as f64 / position.fraction.1 as f64 * 4.0
@@ -15,7 +28,7 @@ pub(in crate::layout) fn config_before_measure(part: &Part, index: usize) -> Opt
                 .string_configs
                 .as_ref()?
                 .iter()
-                .max_by(|a, b| config_beat(a).total_cmp(&config_beat(b)))
+                .max_by(|a, b| compare_configs(a, b))
                 .map(|setting| setting.config.clone())
         })
 }
@@ -25,10 +38,10 @@ pub(in crate::layout) fn carry_string_configs(
     active: &mut Option<StringConfig>,
 ) {
     let mut settings = measure.string_configs.take().unwrap_or_default();
-    settings.sort_by(|a, b| config_beat(a).total_cmp(&config_beat(b)));
+    settings.sort_by(compare_configs);
     if settings
         .first()
-        .is_none_or(|setting| config_beat(setting) > 0.0)
+        .is_none_or(|setting| setting.position.is_some())
     {
         if let Some(config) = active.as_ref() {
             settings.insert(
@@ -48,12 +61,25 @@ pub(in crate::layout) fn carry_string_configs(
 }
 
 pub(super) fn config_at_beat(measure: &PartMeasure, beat: f64) -> Option<&StringConfig> {
+    config_at_position(measure, beat, None)
+}
+
+pub(super) fn config_at_position(
+    measure: &PartMeasure,
+    beat: f64,
+    grace_index: Option<usize>,
+) -> Option<&StringConfig> {
+    let grace_index = grace_index.map_or(i64::MAX, |index| index as i64);
     measure
         .string_configs
         .as_ref()?
         .iter()
         .rev()
-        .find(|setting| config_beat(setting) <= beat + 1e-9)
+        .find(|setting| {
+            let position = config_beat(setting);
+            position < beat - 1e-9
+                || ((position - beat).abs() <= 1e-9 && grace_order(setting) <= grace_index)
+        })
         .map(|setting| &setting.config)
 }
 
