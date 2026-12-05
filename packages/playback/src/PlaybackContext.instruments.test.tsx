@@ -544,7 +544,7 @@ describe("published instrument changes", () => {
     expect(soundingPrograms()).toContainEqual({ program: 58, note: 72 });
   });
 
-  it("keeps the sampler graph across a pitch edit and a note deletion", async () => {
+  it("keeps the sampler graph across a pitch edit, a note deletion and an insertion", async () => {
     const input = score();
     await publish(input);
     await act(async () => {
@@ -574,6 +574,21 @@ describe("published instrument changes", () => {
     });
     expect(create).toHaveBeenCalledTimes(built);
     expect(soundingPrograms()).toContainEqual({ program: 58, note: 74 });
+    act(() => actions().stop());
+
+    const inserted = { ...deleted, parts: [structuredClone(deleted.parts[0]!)] };
+    inserted.parts[0]!.measures[0]!.sequences[0]!.content.unshift({
+      type: "event",
+      duration: { base: "quarter" },
+      notes: [{ pitch: { step: "E", octave: 5 } }],
+    });
+    await publish(inserted);
+    clearNotes();
+    await act(async () => {
+      await actions().play();
+    });
+    expect(create).toHaveBeenCalledTimes(built);
+    expect(soundingPrograms()).toContainEqual({ program: 58, note: 76 });
   });
 
   it("keeps the sampler graph when deleting a note removes a glissando lane", async () => {
