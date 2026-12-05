@@ -23,22 +23,28 @@ export function mnxJson(mnx: string | object): string {
 export function layoutArgs(mnx: string | object, opts: LayoutOptions): LayoutArgs {
   const spatium = opts.spatium ?? 7;
   if (!(spatium > 0)) throw new RangeError(`spatium must be positive, got ${spatium}`);
-  const setup = opts.pageSetup;
+  const { pageSetup: setup, spacing } = opts;
   return {
     json: mnxJson(mnx),
     spatium,
     pageWidth: opts.pageWidth,
     scoreIndex: opts.scoreIndex ?? 0,
-    // The engine takes page geometry in staff spaces.
-    pageSetupJson: setup
-      ? JSON.stringify({
-          page_height: setup.height / spatium,
-          page_margin_top: setup.margins.top / spatium,
-          page_margin_right: setup.margins.right / spatium,
-          page_margin_bottom: setup.margins.bottom / spatium,
-          page_margin_left: setup.margins.left / spatium,
-        })
-      : undefined,
+    pageSetupJson:
+      setup || spacing
+        ? JSON.stringify({
+            // The engine takes page geometry in staff spaces.
+            ...(setup && {
+              page_height: setup.height / spatium,
+              page_margin_top: setup.margins.top / spatium,
+              page_margin_right: setup.margins.right / spatium,
+              page_margin_bottom: setup.margins.bottom / spatium,
+              page_margin_left: setup.margins.left / spatium,
+              vertical_justify: setup.verticalJustify,
+            }),
+            note_spacing_scale: spacing?.notes,
+            staff_spacing_scale: spacing?.staves,
+          })
+        : undefined,
   };
 }
 

@@ -59,7 +59,14 @@ fn explicit_title_page_policy_replans_with_the_constraint() {
                 100.0,
                 100.0,
                 &baseline,
-                &SystemHeights { ink: &ink, sp: 0.0 },
+                &SystemHeights {
+                    ink: &ink,
+                    spacing: crate::layout::page::SystemSpacing {
+                        staff_gap: 0.0,
+                        clearance: 0.0,
+                        looseness: 1.0,
+                    },
+                },
                 &visible,
                 12,
                 &windows,

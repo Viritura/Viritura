@@ -902,7 +902,7 @@ pub fn set_wasm_timing(enabled: bool) {
 const HORIZON_CHUNK_WIDTH: f64 = 3000.0;
 
 /// Build a LayoutConfig from the given spatium, page_width, and optional JSON page setup.
-/// The page_setup_json string, when provided, has: { page_height, page_margin_top, page_margin_bottom, page_margin_left, page_margin_right }
+/// The page_setup_json string, when provided, has: { page_height, page_margin_top, page_margin_bottom, page_margin_left, page_margin_right, vertical_justify, note_spacing_scale, staff_spacing_scale }
 /// All values are in spatium (mm) — the caller converts mm to spatium before passing.
 fn build_config(spatium: f64, page_width: f64, page_setup_json: Option<&str>) -> LayoutConfig {
     let mut config = LayoutConfig {
@@ -943,6 +943,15 @@ fn build_config(spatium: f64, page_width: f64, page_setup_json: Option<&str>) ->
             }
             if let Some(mr) = v.get("page_margin_right").and_then(|x| x.as_f64()) {
                 config.page_margin_right = mr;
+            }
+            if let Some(justify) = v.get("vertical_justify").and_then(|x| x.as_bool()) {
+                config.vertical_justify = justify;
+            }
+            if let Some(scale) = v.get("note_spacing_scale").and_then(|x| x.as_f64()) {
+                config.quarter_note_space *= scale;
+            }
+            if let Some(scale) = v.get("staff_spacing_scale").and_then(|x| x.as_f64()) {
+                config.staff_spacing_scale = scale;
             }
             // Optional auto page-turn configuration. Absent / malformed leaves
             // the default (disabled) so existing callers are untouched.

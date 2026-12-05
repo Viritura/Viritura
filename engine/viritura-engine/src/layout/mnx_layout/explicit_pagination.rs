@@ -62,7 +62,10 @@ pub(super) fn paginate_explicit_pages(
         .enumerate()
         .map(|(index, (staves, groups))| {
             if config.page_width.is_some() {
-                system_sizes[index].height(7.0 * sp, config.default_intra_staff_clearance * sp)
+                system_sizes[index].height(
+                    config.staff_gap(),
+                    config.default_intra_staff_clearance * sp,
+                )
             } else {
                 compute_system_height(staves, groups)
             }

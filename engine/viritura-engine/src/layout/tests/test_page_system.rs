@@ -1324,6 +1324,100 @@ fn test_system_y_positions_justified_when_full() {
     assert!((positions[0] - margin_top).abs() < 0.01);
 }
 
+#[test]
+fn test_ragged_page_keeps_configured_staff_spacing() {
+    use crate::render::PageLayout;
+    let config = LayoutConfig {
+        vertical_justify: false,
+        staff_spacing_scale: 1.5,
+        ..LayoutConfig::default()
+    };
+    let sp = config.sp;
+    let staff_h = 4.0 * sp;
+    // Full enough that the page would otherwise be justified, and not so
+    // full that the gaps must shrink to fit.
+    let staves_per_system = vec![4_usize; 4];
+    let pages = vec![PageLayout {
+        page_number: 0,
+        system_indices: vec![0, 1, 2, 3],
+        y_offset: 0.0,
+        height: config.page_height * sp,
+    }];
+
+    let (positions, gaps, _clearances) = compute_system_y_positions(
+        &staves_per_system,
+        staff_h,
+        &pages,
+        &config,
+        0.0,
+        None,
+        None,
+        None,
+    );
+
+    let gap = config.staff_gap();
+    for system_gap in &gaps {
+        assert!((system_gap - gap).abs() < 0.01, "gap {system_gap} != {gap}");
+    }
+    for pair in positions.windows(2) {
+        let advance = pair[1] - pair[0];
+        assert!(
+            (advance - (4.0 * staff_h + 4.0 * gap)).abs() < 0.01,
+            "systems {advance} apart, expected staves and gaps at {gap}"
+        );
+    }
+}
+
+#[test]
+fn test_looser_staff_spacing_widens_gaps_that_protrusions_set() {
+    use crate::render::PageLayout;
+    let sp = LayoutConfig::default().sp;
+    let staff_h = 4.0 * sp;
+    // Lyrics below and chord symbols above need more room than the default
+    // white space between staves.
+    let (above, below) = (3.0 * sp, 6.0 * sp);
+    let extras = vec![(above, below); 3];
+    let advances = |staff_spacing_scale: f64| {
+        let config = LayoutConfig {
+            vertical_justify: false,
+            staff_spacing_scale,
+            ..LayoutConfig::default()
+        };
+        let pages = vec![PageLayout {
+            page_number: 0,
+            system_indices: vec![0, 1, 2],
+            y_offset: 0.0,
+            height: config.page_height * sp,
+        }];
+        let (positions, _, _) = compute_system_y_positions(
+            &[1, 1, 1],
+            staff_h,
+            &pages,
+            &config,
+            0.0,
+            None,
+            Some(&extras),
+            None,
+        );
+        positions
+            .windows(2)
+            .map(|pair| pair[1] - pair[0])
+            .collect::<Vec<_>>()
+    };
+
+    // The white space they need (protrusions plus 1 sp of clearance) grows by
+    // half at 150%.
+    let needed = below + above + sp;
+    for (loose, default) in advances(1.5).iter().zip(advances(1.0)) {
+        assert!(
+            (loose - default - 0.5 * needed).abs() < 0.01,
+            "systems {loose} apart at 150%, {default} at 100%"
+        );
+    }
+    // Tighter spacing can't bring their ink closer than the clearance.
+    assert_eq!(advances(0.5), advances(1.0));
+}
+
 // ═══════════════════════════════════════════
 // Forced page break tests (engrave-mode user-authored breaks
 // and MNX `score.pages[]` boundary honoring)

@@ -47,9 +47,8 @@ pub fn compute_page_breaks_with_forced(
 /// cost shrinks accordingly and more systems fit per page.
 ///
 /// Without extras, each gap costs `config.inter_system_spacing`. With extras
-/// the cost is `max(min_skyline_clearance, default_inter_staff - below_i - above_{i+1})`,
-/// matching the skyline gap that `compute_system_y_positions` produces at
-/// uniform W = `default_inter_staff`.
+/// the cost is [`SystemSpacing::gap`], matching the skyline gap that
+/// `compute_system_y_positions` produces.
 pub fn compute_page_breaks_with_extras(
     system_heights: &[f64],
     protrusion_extras: Option<&[(f64, f64)]>,
@@ -87,16 +86,41 @@ pub(crate) fn compute_page_breaks_preserving_membership(
     )
 }
 
-/// The skyline gap (px) the packer places between two vertically adjacent
-/// systems, given the bottom protrusion of the upper system and the top
-/// protrusion of the lower one. Matches the "uniform white-space" model: the
-/// default 7sp inter-staff distance is absorbed by the systems' protrusions,
-/// never collapsing below a 1sp minimum clearance. Shared so the page-turn
-/// optimizer can estimate page fill with the same gaps the packer will use.
-pub(crate) fn effective_system_gap(below_prev: f64, above_cur: f64, sp: f64) -> f64 {
-    let default_inter_staff = 7.0 * sp;
-    let min_skyline_clearance = 1.0 * sp;
-    (default_inter_staff - below_prev - above_cur).max(min_skyline_clearance)
+/// How far apart adjacent systems are placed, in the "uniform white-space"
+/// model: the default white space between staff lines absorbs the systems'
+/// protrusions, and grows past them only to keep their ink a minimum clearance
+/// apart. Shared so the packer, the vertical placement and the page-turn
+/// optimizer all estimate the same gaps.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SystemSpacing {
+    /// Default white space between staff lines (px).
+    pub(crate) staff_gap: f64,
+    /// Minimum space between adjacent systems' ink (px).
+    pub(crate) clearance: f64,
+    /// Factor, never below 1, on the white space that protrusions need.
+    pub(crate) looseness: f64,
+}
+
+impl SystemSpacing {
+    pub(crate) fn new(config: &LayoutConfig) -> Self {
+        Self {
+            staff_gap: config.staff_gap(),
+            clearance: config.sp,
+            looseness: config.staff_spacing_scale.max(1.0),
+        }
+    }
+
+    /// White space between the staff lines of two adjacent systems, given the
+    /// bottom protrusion of the upper one and the top protrusion of the lower.
+    pub(crate) fn white_space(&self, below_prev: f64, above_cur: f64) -> f64 {
+        self.staff_gap
+            .max((below_prev + above_cur + self.clearance) * self.looseness)
+    }
+
+    /// The skyline gap (px) between the two systems' ink.
+    pub(crate) fn gap(&self, below_prev: f64, above_cur: f64) -> f64 {
+        self.white_space(below_prev, above_cur) - below_prev - above_cur
+    }
 }
 
 fn compute_page_breaks_full(
@@ -125,6 +149,7 @@ fn compute_page_breaks_full(
     // inter-system spacing (a generous default). With extras we can pack
     // tighter — the gap cost is the actual skyline gap at uniform W.
     let default_gap = config.inter_system_spacing * sp;
+    let spacing = SystemSpacing::new(config);
     let base_usable_height = page_height - margin_top - margin_bottom;
 
     // Cost of the gap between previously placed system `prev` and incoming `cur`.
@@ -133,7 +158,7 @@ fn compute_page_breaks_full(
             Some(extras) => {
                 let (_, below_prev) = extras.get(prev).copied().unwrap_or((0.0, 0.0));
                 let (above_cur, _) = extras.get(cur).copied().unwrap_or((0.0, 0.0));
-                effective_system_gap(below_prev, above_cur, sp)
+                spacing.gap(below_prev, above_cur)
             }
             None => default_gap,
         }
