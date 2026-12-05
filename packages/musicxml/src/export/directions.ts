@@ -468,6 +468,49 @@ function navigationItems(context: XmlContext, score: Score, global: GlobalMeasur
   return result;
 }
 
+function textDirections(writer: DirectionWriter, mi: number): void {
+  const { context, plan, diagnostics } = writer;
+  const raw = plan.selection.part.measures[mi]!;
+  for (const expression of raw.expressions ?? []) {
+    if (
+      !includesDirection(plan.selection, expression.staff, expression.voice) ||
+      (expression.staff !== undefined && !plan.selection.staves.has(expression.staff))
+    )
+      continue;
+    const item = wordsItem(context, expression, diagnostics);
+    const staves = [...plan.selection.staves.keys()];
+    const voiceSequence =
+      expression.voice === undefined
+        ? undefined
+        : raw.sequences.find((sequence) => sequence.voice === expression.voice);
+    const voiceStaff = voiceSequence ? (voiceSequence.staff ?? 1) : undefined;
+    const preferredStaff =
+      expression.staff ?? voiceStaff ?? (expression.placement === "below" ? staves.at(-1)! : staves[0]!);
+    const sourceStaff = plan.selection.staves.has(preferredStaff) ? preferredStaff : staves[0]!;
+    if (expression.staff === undefined && (plan.selection.part.staves ?? 1) > 1)
+      diagnostics.warn(
+        `/parts/${plan.selection.sourceIndex}/measures/${mi}/text`,
+        "MusicXML assigns part-wide text to one staff, so its all-staves scope is not preserved.",
+        "musicxml-part-text-scope",
+      );
+    if (expression.placement === "between") {
+      diagnostics.warn(
+        `/parts/${plan.selection.sourceIndex}/measures/${mi}/text`,
+        "MusicXML has no between-staves text placement; the direction is placed beside its selected staff.",
+        "musicxml-text-between",
+      );
+      item.attributes = {
+        ...item.attributes,
+        placement: staves.length > 1 && sourceStaff === staves.at(-1) ? "above" : "below",
+      };
+    }
+    item.position = scaledPosition(plan, mi, expression.position.fraction, sourceStaff);
+    item.staff = plan.selection.staves.get(sourceStaff);
+    item.voice = outputVoice(plan, expression.voice, sourceStaff);
+    writer.add(mi, item);
+  }
+}
+
 export function buildDirections(
   context: XmlContext,
   score: Score,
@@ -507,7 +550,6 @@ export function buildDirections(
     number: spanNumber,
   };
   plan.measures.forEach((measure, mi) => {
-    const raw = plan.selection.part.measures[mi]!;
     const global = measure.global;
     if (includeGlobal) globalDirections(writer, mi);
     if (
@@ -529,18 +571,7 @@ export function buildDirections(
         });
       }
     }
-    for (const expression of raw.expressions ?? []) {
-      if (
-        !includesDirection(plan.selection, expression.staff, expression.voice) ||
-        (expression.staff !== undefined && !plan.selection.staves.has(expression.staff))
-      )
-        continue;
-      const item = wordsItem(context, expression, diagnostics);
-      item.position = scaledPosition(plan, mi, expression.position.fraction, expression.staff);
-      item.staff = plan.selection.staves.get(expression.staff ?? [...plan.selection.staves.keys()][0]!);
-      item.voice = outputVoice(plan, expression.voice, expression.staff);
-      addItem(mi, item);
-    }
+    textDirections(writer, mi);
     dynamicDirections(writer, mi);
     octaveDirections(writer, mi);
     pedalDirections(writer, mi);

@@ -62,6 +62,7 @@ fn first_onset_ink_padding_sp(
 
     let mut notes = Vec::new();
     let mut max_notehead_left_extent = 0.0_f64;
+    let mut enclosure_overhang = 0.0_f64;
     let suppressed_note_ids: HashSet<_> = if is_system_start {
         HashSet::new()
     } else {
@@ -75,10 +76,12 @@ fn first_onset_ink_padding_sp(
             let notehead = smufl::notehead_glyph(&event.duration.base);
             let (head_x, _, head_width, _) = smufl::glyph_bbox(notehead);
             max_notehead_left_extent = max_notehead_left_extent.max((head_width - head_x).max(0.0));
+            enclosure_overhang =
+                enclosure_overhang.max(super::super::enclosures::event_horizontal_overhang(event));
             notes.extend(event.notes().iter().cloned());
         }
     }
-    if notes.is_empty() {
+    if notes.is_empty() && enclosure_overhang == 0.0 {
         return 0.0;
     }
 
@@ -115,12 +118,14 @@ fn first_onset_ink_padding_sp(
         Some(&suppressed_note_ids),
     );
     let accidental_padding = if accidental_extent > 0.0 {
-        accidental_padding_sp(accidental_extent) + barline_right_ink
+        accidental_padding_sp(accidental_extent) + enclosure_overhang + barline_right_ink
+    } else if enclosure_overhang > 0.0 {
+        enclosure_overhang + APPROACH_CLEARANCE_SP + barline_right_ink
     } else {
         0.0
     };
     let cluster_padding = if notes_contain_second(&notes) {
-        max_notehead_left_extent + APPROACH_CLEARANCE_SP + barline_right_ink
+        max_notehead_left_extent + enclosure_overhang + APPROACH_CLEARANCE_SP + barline_right_ink
     } else {
         0.0
     };

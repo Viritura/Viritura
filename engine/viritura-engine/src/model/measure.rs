@@ -204,6 +204,10 @@ pub struct PartMeasure {
     /// Staff-line configuration changes in this measure (MNX `staffConfigs`).
     #[serde(skip_serializing_if = "Option::is_none", rename = "staffConfigs")]
     pub staff_configs: Option<Vec<PositionedStaffConfig>>,
+    #[serde(skip_serializing_if = "Option::is_none", rename = "stringConfigs")]
+    pub string_configs: Option<Vec<super::tablature::PositionedStringConfig>>,
+    #[serde(skip)]
+    pub(crate) projected_string_configs: Vec<super::tablature::ProjectedStringConfig>,
     #[serde(skip_serializing_if = "Option::is_none", rename = "harpPedals")]
     pub harp_pedals: Option<Vec<super::harp::HarpPedalSetting>>,
     /// Piano pedal markings in this measure (Viritura extension `_x.viritura.pedals[]`)
@@ -408,6 +412,7 @@ pub struct ResolvedMeasure {
     /// Only set when useWritten is true and the part has a transposition.
     /// Convention (MNX): sounding + interval = written.
     pub transposition: Option<(i32, i32)>,
+    pub(crate) source_transpositions: HashMap<usize, Option<(i32, i32)>>,
     /// Per-key diatonic adjustment used when the written key is flipped to its
     /// enharmonic equivalent. This changes note names without changing pitch.
     pub written_diatonic_adjustment: i32,
@@ -420,6 +425,9 @@ pub struct ResolvedMeasure {
     /// Whether this visual staff has lyrics anywhere in the document.
     /// Automatic dynamics use the conventional above-staff side on vocal staves.
     pub staff_has_lyrics: bool,
+    /// Whether the source part has native tablature anywhere in the document.
+    /// Tuning alone does not request a companion staff.
+    pub(crate) staff_has_tablature: bool,
     /// The staff-local synchronous meter in effect for this staff at this
     /// measure (`_x.viritura.staffMeters`, inherited until changed/reset),
     /// or `None` when this staff follows the global meter. Only populated by
@@ -475,6 +483,15 @@ impl ResolvedMeasure {
                 half_steps,
             )
         })
+    }
+
+    pub(crate) fn display_transposition_for_source(
+        &self,
+        part: Option<usize>,
+    ) -> Option<(i32, i32)> {
+        part.and_then(|index| self.source_transpositions.get(&index))
+            .copied()
+            .unwrap_or_else(|| self.display_transposition())
     }
 
     /// The meter that should drive beat semantics for this staff at this

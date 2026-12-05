@@ -27,6 +27,7 @@ fn unmarked_rest(content: &SequenceContent) -> bool {
         SequenceContent::Space(_) => true,
         SequenceContent::Event(event) => {
             event.notes().is_empty()
+                && super::super::enclosures::rest_symbol(event).is_none()
                 && event
                     .markings
                     .as_ref()
@@ -46,11 +47,14 @@ fn unmarked_rest(content: &SequenceContent) -> bool {
 
 fn unmarked_measure(measure: &PartMeasure, index: usize) -> bool {
     measure.sequences.iter().all(|sequence| {
-        sequence
-            .full_measure
-            .as_ref()
-            .is_none_or(|rest| rest.fermata.is_none())
-            && sequence.content.iter().all(unmarked_rest)
+        sequence.full_measure.as_ref().is_none_or(|rest| {
+            rest.fermata.is_none()
+                && rest
+                    .markings
+                    .as_ref()
+                    .and_then(|markings| markings.enclosure.as_ref())
+                    .is_none()
+        }) && sequence.content.iter().all(unmarked_rest)
     }) && measure.dynamics.as_ref().is_none_or(Vec::is_empty)
         && measure.expressions.as_ref().is_none_or(Vec::is_empty)
         && measure.pedals.as_ref().is_none_or(Vec::is_empty)
@@ -191,6 +195,7 @@ impl EmptyStaves {
         &self,
         staves: &mut Vec<FlatStaff>,
         groups: &mut Vec<GroupRange>,
+        alternatives: &mut HashMap<usize, (Vec<FlatStaff>, Vec<GroupRange>)>,
         range: Range<usize>,
         first_system: bool,
     ) {
@@ -213,11 +218,17 @@ impl EmptyStaves {
             .collect();
         let mut keep: Vec<bool> = staves
             .iter()
-            .map(|staff| {
+            .enumerate()
+            .map(|(index, staff)| {
                 staff.sources.is_empty()
                     || staff
                         .sources
                         .iter()
+                        .chain(
+                            alternatives
+                                .values()
+                                .flat_map(|(staves, _)| &staves[index].sources),
+                        )
                         .any(|source| !hidden.contains(&source.part_index))
             })
             .collect();
@@ -238,35 +249,46 @@ impl EmptyStaves {
                 }
             }
         }
-        let mut next = 0;
-        let indices: Vec<Option<usize>> = keep
-            .iter()
-            .map(|keep| {
-                keep.then(|| {
-                    let index = next;
-                    next += 1;
-                    index
-                })
-            })
-            .collect();
-        groups.retain_mut(|group| {
-            let kept: Vec<_> = indices[group.first_staff..=group.last_staff]
-                .iter()
-                .flatten()
-                .copied()
-                .collect();
-            let (Some(&first), Some(&last)) = (kept.first(), kept.last()) else {
-                return false;
-            };
-            group.first_staff = first;
-            group.last_staff = last;
-            true
-        });
-        let mut index = 0;
-        staves.retain(|_| {
-            let retain = keep[index];
-            index += 1;
-            retain
-        });
+        apply_staff_visibility(staves, groups, &keep);
+        for (staves, groups) in alternatives.values_mut() {
+            apply_staff_visibility(staves, groups, &keep);
+        }
     }
+}
+
+fn apply_staff_visibility(
+    staves: &mut Vec<FlatStaff>,
+    groups: &mut Vec<GroupRange>,
+    keep: &[bool],
+) {
+    let mut next = 0;
+    let indices: Vec<Option<usize>> = keep
+        .iter()
+        .map(|keep| {
+            keep.then(|| {
+                let index = next;
+                next += 1;
+                index
+            })
+        })
+        .collect();
+    groups.retain_mut(|group| {
+        let kept: Vec<_> = indices[group.first_staff..=group.last_staff]
+            .iter()
+            .flatten()
+            .copied()
+            .collect();
+        let (Some(&first), Some(&last)) = (kept.first(), kept.last()) else {
+            return false;
+        };
+        group.first_staff = first;
+        group.last_staff = last;
+        true
+    });
+    let mut index = 0;
+    staves.retain(|_| {
+        let retain = keep[index];
+        index += 1;
+        retain
+    });
 }

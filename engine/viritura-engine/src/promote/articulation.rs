@@ -13,8 +13,7 @@
 use crate::model::direction::Caesura as ModelCaesura;
 use crate::model::event::{
     Accent as ModelAccent, AccidentalDisplay as ModelAccidentalDisplay,
-    AccidentalEnclosure as ModelAccidentalEnclosure,
-    AccidentalEnclosureSymbol as ModelAccidentalEnclosureSymbol, Arpeggio as ModelArpeggio,
+    AccidentalEnclosure as ModelAccidentalEnclosure, Arpeggio as ModelArpeggio,
     BowDirection as ModelBowDirection, BreathMark as ModelBreathMark,
     BreathMarkSymbol as ModelBreathMarkSymbol, Fermata as ModelFermata,
     FermataDuration as ModelFermataDuration, FermataSymbol as ModelFermataSymbol,
@@ -77,15 +76,6 @@ pub(crate) fn promote_fermata_duration(r: raw::FermataDuration) -> ModelFermataD
         raw::FermataDuration::Normal => ModelFermataDuration::Normal,
         raw::FermataDuration::Long => ModelFermataDuration::Long,
         raw::FermataDuration::VeryLong => ModelFermataDuration::VeryLong,
-    }
-}
-
-pub(crate) fn promote_accidental_enclosure_symbol(
-    r: raw::AccidentalEnclosureSymbol,
-) -> ModelAccidentalEnclosureSymbol {
-    match r {
-        raw::AccidentalEnclosureSymbol::Parentheses => ModelAccidentalEnclosureSymbol::Parentheses,
-        raw::AccidentalEnclosureSymbol::Brackets => ModelAccidentalEnclosureSymbol::Brackets,
     }
 }
 
@@ -259,11 +249,14 @@ pub(crate) fn promote_tie(r: raw::Tie) -> ModelTie {
     }
 }
 
-pub(crate) fn promote_accidental_enclosure(
-    r: raw::AccidentalEnclosure,
-) -> ModelAccidentalEnclosure {
+pub(crate) fn promote_accidental_enclosure(r: raw::BracketEnclosure) -> ModelAccidentalEnclosure {
     ModelAccidentalEnclosure {
-        symbol: promote_accidental_enclosure_symbol(r.symbol),
+        symbol: r.symbol,
+        id: r.id.map(String::from),
+        comment: r.c.map(String::from),
+        vendor_extensions: r.x.map(|extensions| {
+            serde_json::to_value(extensions).expect("raw vendor extensions are serializable")
+        }),
     }
 }
 

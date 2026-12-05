@@ -22,16 +22,32 @@ through skipped measures. MIDI and native performance retain a sustain at a
 navigation boundary only when its explicit cross-jump target is at the actual
 route-entry beat in the correct voice; other pending ties and slurs release.
 
-The vendored schema is revision **57**. This is not the document's
+The vendored schema is revision **64**. This is not the document's
 `mnx.version`: Viritura-created documents use `1`, while external producers may
 declare another document version. Compatibility is established by validating
 the actual document, not by comparing that number to the schema revision.
 Native fields include global caesuras, note-local scoop/plop/falloff/doit,
-lyric extenders, coda destinations and the complete jump instruction union.
+lyric extenders, coda destinations, the complete jump instruction union, and
+parentheses or brackets on individual notes and rests.
 Lyrics require a global line order; noteheads and layout label references use
 native MNX objects. See [lyric extenders](./lyric-extenders.md) and
 [note-scoped slide markings](./note-slide-markings.md).
 Old-draft field aliases are not accepted or repaired.
+
+Positioned text in a part measure applies to that part's staves when `staff`
+is omitted, not to the whole score. A staff association remains explicit when
+authored, and `between` places text in an inter-staff lane when one exists.
+Older unscoped text is not automatically migrated. Global system text remains
+separate under `_x.viritura.systemText`.
+
+Native note enclosures surround the individual notehead, augmentation dots and
+displayed accidental, including any accidental enclosure. Rest enclosures also
+surround dots, and full-measure rests can be enclosed. Enclosures do not change
+playback. MusicXML export warns when these marks or the exact scope of
+part-wide or between-staff text cannot be represented.
+For close-position chords, including grace chords, displaced notehead columns
+leave room for their own dots and accidentals. On shared onsets, voices are
+spaced in order to clear earlier enclosures and dots before the next note.
 
 The website and VS Code viewer consume published score-engine assets, not the
 editor's workspace WASM build. They must use JavaScript, workers and WASM from
@@ -45,7 +61,7 @@ worker and viewer rendering, navigation tempo restoration, intra-measure
 tempo automation and SVG export.
 The published engine deliberately keeps lightweight native parsing rather
 than bundling full schema validators. Native-format import validation uses
-the v57 schema; the playground's upstream diagnostics schema is separate.
+the v64 schema; the playground's upstream diagnostics schema is separate.
 This preserves the existing bundle-size and input-policy contract.
 
 The public playground mirrors all 60 official MNX documentation examples,

@@ -460,6 +460,7 @@ Adding an instrument in the full score automatically places it in all condensed 
 // @viritura/core
 interface LayoutStaff {
   type: "staff";
+  id?: string;
   sources: LayoutSource[];
 }
 
@@ -473,7 +474,14 @@ interface LayoutSource {
 interface SystemDefinition {
   layout?: string; // layout at system start
   measure: string; // start measure
-  layoutChanges?: LayoutChange[]; // mid-system switches
+  staffChanges?: StaffChange[];
+}
+
+interface StaffChange {
+  staff: string; // ID of a staff in the system layout
+  start: MeasureRhythmicPosition; // inclusive
+  end?: MeasureRhythmicPosition; // exclusive; defaults to the system end
+  sources: LayoutSource[]; // replace that staff's sources for the range
 }
 
 interface ScoreDefinition {
@@ -483,7 +491,25 @@ interface ScoreDefinition {
 }
 ```
 
+Staff changes do not alter the system's staff count, order, grouping, symbols,
+or barline connections. Changes on different staves may overlap, but ranges on
+the same staff must not overlap. The obsolete `layoutChanges` form is rejected;
+use `staffChanges` for source changes or a new system for structural changes.
+
+Orchestral staff splitting remaps replacement sources onto the split players
+when the targeted staff survives. The split is rejected if a target no longer
+has a single surviving staff, a source or label cannot be mapped, or the
+transformation would discard a score view containing authored staff changes.
+
 ## 11. Remaining work
+
+### In-measure staff changes
+
+The explicit engraving path projects sources at exact rhythmic positions
+without changing the system's physical staff structure. It retains the
+original beat cursor and source identity when a voice is only partly visible.
+The projected content drives the merge mode for each span. Written pitches,
+clef changes, and chord-symbol ownership follow the active sources.
 
 ### Beam-break-granularity merge analysis
 

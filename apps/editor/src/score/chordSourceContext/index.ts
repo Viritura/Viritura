@@ -1,4 +1,4 @@
-import type { Score, LayoutContent, LayoutSource } from "@viritura/core";
+import { layoutSourcesAtPosition, type Score, type LayoutSource, type RhythmicPosition } from "@viritura/core";
 import type { MeasureSelectionPoint, RenderedStaffSources } from "../../store/selectionStore";
 
 export function chordViewSources(
@@ -6,24 +6,9 @@ export function chordViewSources(
   selectedScoreIndex: number,
   measureIndex: number,
   selectedPartIds: readonly string[],
+  position?: RhythmicPosition,
 ): LayoutSource[][] {
-  const definition = score.scores?.[selectedScoreIndex];
-  let inheritedLayout = definition?.layout;
-  let layoutId = inheritedLayout;
-  for (const system of definition?.pages?.flatMap((page) => page.systems) ?? []) {
-    const start = score.global.measures.findIndex((measure) => measure.id === system.measure);
-    if (start < 0 || start > measureIndex) continue;
-    inheritedLayout = system.layout ?? inheritedLayout;
-    layoutId = inheritedLayout;
-    for (const change of system.layoutChanges ?? []) {
-      const index = score.global.measures.findIndex((measure) => measure.id === change.location.measure);
-      if (index >= start && index <= measureIndex) layoutId = change.layout;
-    }
-  }
-  const layout = score.layouts?.find((item) => item.id === layoutId);
-  const sources = (content: LayoutContent[]): LayoutSource[][] =>
-    content.flatMap((node) => (node.type === "group" ? sources(node.content) : [node.sources]));
-  const visible = layout ? sources(layout.content) : [];
+  const visible = layoutSourcesAtPosition(score, selectedScoreIndex, measureIndex, position);
   if (!selectedPartIds.length) return visible;
   const filtered = visible
     .map((staff) => staff.filter((source) => selectedPartIds.includes(source.part)))
@@ -84,7 +69,7 @@ export function chordRangeSourceStaff(
 ): number | undefined {
   const part = score.parts[anchor.partIndex];
   if (!part) return undefined;
-  const staves = chordViewSources(score, selectedScoreIndex, anchor.measureIndex, []);
+  const staves = chordViewSources(score, selectedScoreIndex, anchor.measureIndex, [], anchor.chordPosition);
   if (!staves.length && !rendered) {
     return anchor.localStaffIndex !== undefined ? anchor.localStaffIndex + 1 : (part.staves ?? 1) === 1 ? 1 : undefined;
   }

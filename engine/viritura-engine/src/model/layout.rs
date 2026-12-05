@@ -42,6 +42,8 @@ pub struct LayoutGroup {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct LayoutStaff {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     #[serde(default)]
     pub sources: Vec<LayoutSource>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -238,6 +240,8 @@ pub struct InstrumentNameDisplaySettings {
 /// A page within a score definition.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct PageDefinition {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layout: Option<String>,
     #[serde(default)]
     pub systems: Vec<SystemDefinition>,
 }
@@ -251,28 +255,35 @@ pub struct SystemDefinition {
     pub layout: Option<String>,
     /// Starting measure ID for this system.
     pub measure: String,
-    /// Layout changes within this system.
+    /// Source replacements within this system.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub layout_changes: Vec<LayoutChange>,
+    pub staff_changes: Vec<StaffChange>,
 }
 
-/// A layout change within a system (e.g., switching to a different staff arrangement mid-system).
+/// Replacement sources for one layout staff over a half-open system range.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct LayoutChange {
-    pub layout: String,
-    pub location: LayoutChangeLocation,
-}
-
-/// Location of a layout change.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct LayoutChangeLocation {
-    pub measure: String,
+pub struct StaffChange {
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub position: Option<LayoutChangePosition>,
+    pub id: Option<String>,
+    pub staff: String,
+    pub start: StaffChangeLocation,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end: Option<StaffChangeLocation>,
+    pub sources: Vec<LayoutSource>,
 }
 
-/// Position within a measure for a layout change.
+/// Measure-qualified position of a staff change.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct LayoutChangePosition {
-    pub fraction: (i32, i32),
+pub struct StaffChangeLocation {
+    pub measure: String,
+    pub position: StaffChangePosition,
+}
+
+/// A staff-change position preserves the MNX grace-note index.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct StaffChangePosition {
+    pub fraction: (u64, u64),
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grace_index: Option<u64>,
 }

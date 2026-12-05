@@ -2071,16 +2071,17 @@ fn test_multimeasure_rests_survive_manual_system_break() {
     let m0 = score.global.measures[0].id.clone().unwrap();
     let m4 = score.global.measures[4].id.clone().unwrap();
     score.scores[1].pages = vec![PageDefinition {
+        layout: None,
         systems: vec![
             SystemDefinition {
                 layout: None,
                 measure: m0,
-                layout_changes: vec![],
+                staff_changes: vec![],
             },
             SystemDefinition {
                 layout: None,
                 measure: m4,
-                layout_changes: vec![],
+                staff_changes: vec![],
             },
         ],
     }];

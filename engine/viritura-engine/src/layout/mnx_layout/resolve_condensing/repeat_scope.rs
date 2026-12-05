@@ -103,6 +103,7 @@ impl RepeatStaffEdit<'_> {
         if !written_boundary_unchanged
             || fresh.global != old.global
             || fresh.staff_has_lyrics != old.staff_has_lyrics
+            || fresh.staff_has_tablature != old.staff_has_tablature
             || fresh.measure_repeat_covered != old.measure_repeat_covered
             || fresh.kit.is_some() != old.kit.is_some()
         {

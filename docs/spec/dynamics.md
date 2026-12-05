@@ -4,8 +4,8 @@ Canonical reference for how Viritura stores, engraves, edits, and plays
 dynamics. Dynamics are standard MNX dynamic-group variants; Viritura defines
 no separate hairpin storage.
 
-> **Upstream baseline:** `w3c-cg/mnx@72d6668efd0f965229b9f90caca9bba5220a69fc`
-> (schema 57, 2026-11-25). The schema revision is independent of `mnx.version`;
+> **Upstream baseline:** `w3c-cg/mnx@77e82823534436a29f7e705f2367eb80f449653a`
+> (schema 60, 2026-12-01). The schema revision is independent of `mnx.version`;
 > the project follows a single rolling-draft policy.
 
 ## 1. Storage

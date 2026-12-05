@@ -2,6 +2,272 @@
 
 use super::*;
 
+fn staff_change_document() -> serde_json::Value {
+    let parts: Vec<_> = ["a", "b"]
+        .iter()
+        .map(|id| {
+            serde_json::json!({
+                "id": id, "measures": [{"sequences": []}, {"sequences": []}, {"sequences": []}]
+            })
+        })
+        .collect();
+    serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"id": "m0", "time": {"count": 4, "unit": 4}},
+            {"id": "m1"}, {"id": "m2"}
+        ]},
+        "parts": parts,
+        "layouts": [{"id": "L", "content": [
+            {"type": "staff", "id": "upper", "sources": [{"part": "a"}]},
+            {"type": "staff", "id": "lower", "sources": [{"part": "b"}]}
+        ]}],
+        "scores": [{"name": "Score", "pages": [{"layout": "L", "systems": [
+            {"measure": "m0", "staffChanges": [
+                {"staff": "upper", "start": {"measure": "m0", "position": {"fraction": [1, 4], "graceIndex": 2}},
+                 "end": {"measure": "m0", "position": {"fraction": [3, 4]}}, "sources": [{"part": "b"}]},
+                {"staff": "upper", "start": {"measure": "m0", "position": {"fraction": [3, 4]}},
+                 "end": {"measure": "m1", "position": {"fraction": [1, 2]}}, "sources": [{"part": "a"}]},
+                {"staff": "lower", "start": {"measure": "m0", "position": {"fraction": [1, 2]}}, "sources": [{"part": "a"}]}
+            ]},
+            {"measure": "m2"}
+        ]}]}]
+    })
+}
+
+#[test]
+fn staff_change_promotion_preserves_ids_positions_and_page_layout() {
+    let document = staff_change_document();
+    for score in [
+        parse_mnx(&document.to_string()).expect("lenient staff-change parse"),
+        parse_mnx_strict_value(&document).expect("strict staff-change parse"),
+    ] {
+        let crate::model::LayoutContent::Staff(staff) = &score.layouts[0].content[0] else {
+            panic!("expected staff");
+        };
+        assert_eq!(staff.id.as_deref(), Some("upper"));
+        let page = &score.scores[0].pages[0];
+        assert_eq!(page.layout.as_deref(), Some("L"));
+        let change = &page.systems[0].staff_changes[0];
+        assert_eq!(change.start.position.fraction, (1, 4));
+        assert_eq!(change.start.position.grace_index, Some(2));
+        assert_eq!(change.sources[0].part, "b");
+    }
+}
+
+#[test]
+fn rejects_legacy_and_invalid_staff_changes_in_both_parse_paths() {
+    let document = staff_change_document();
+    let mut invalid = Vec::new();
+    let mut legacy = document.clone();
+    legacy["scores"][0]["pages"][0]["systems"][0]["layoutChanges"] = serde_json::json!([]);
+    invalid.push((legacy, "layoutChanges"));
+    let mut target = document.clone();
+    target["scores"][0]["pages"][0]["systems"][0]["staffChanges"][0]["staff"] =
+        serde_json::json!("missing");
+    invalid.push((target, "staff"));
+    let mut part = document.clone();
+    part["scores"][0]["pages"][0]["systems"][0]["staffChanges"][0]["sources"][0]["part"] =
+        serde_json::json!("missing");
+    invalid.push((part, "part"));
+    let mut boundary = document.clone();
+    boundary["scores"][0]["pages"][0]["systems"][0]["staffChanges"][0]["start"]["measure"] =
+        serde_json::json!("m2");
+    invalid.push((boundary, "system"));
+    let mut overlap = document.clone();
+    overlap["scores"][0]["pages"][0]["systems"][0]["staffChanges"][1]["start"]["position"]
+        ["fraction"] = serde_json::json!([1, 2]);
+    invalid.push((overlap, "overlap"));
+    for (value, message) in invalid {
+        assert!(parse_mnx(&value.to_string())
+            .unwrap_err()
+            .to_string()
+            .contains(message));
+        assert!(parse_mnx_strict_value(&value)
+            .unwrap_err()
+            .to_string()
+            .contains(message));
+        assert!(!crate::validator::is_raw_score(&value));
+        let crate::validator::RawScoreValidationResult::Err(errors) =
+            crate::validator::validate_raw_score(&value)
+        else {
+            panic!("raw validator accepted invalid staff changes");
+        };
+        assert!(errors.iter().any(|error| error.message.contains(message)));
+    }
+}
+
+#[test]
+fn staff_change_rejects_empty_sources_in_both_parse_paths() {
+    let mut document = staff_change_document();
+    document["scores"][0]["pages"][0]["systems"][0]["staffChanges"][0]["sources"] =
+        serde_json::json!([]);
+    assert!(parse_mnx(&document.to_string())
+        .unwrap_err()
+        .to_string()
+        .contains("at least one source"));
+    assert!(parse_mnx_strict_value(&document).is_err());
+}
+
+#[test]
+fn staff_change_positions_can_exceed_nominal_meter_in_open_measures() {
+    let mut document = staff_change_document();
+    document["global"]["measures"][0]["_x"] =
+        serde_json::json!({"viritura": {"senzaMisura": true}});
+    document["scores"][0]["pages"][0]["systems"][0]["staffChanges"] = serde_json::json!([{
+        "staff": "upper",
+        "start": {"measure": "m0", "position": {"fraction": [5, 4]}},
+        "end": {"measure": "m0", "position": {"fraction": [6, 4]}},
+        "sources": [{"part": "b"}]
+    }]);
+    let events = vec![
+        serde_json::json!({
+            "type": "event", "duration": {"base": "quarter"},
+            "notes": [{"pitch": {"step": "C", "octave": 4}}]
+        });
+        7
+    ];
+    document["parts"][0]["measures"][0]["sequences"] = serde_json::json!([{"content": events}]);
+    assert!(parse_mnx(&document.to_string()).is_ok());
+    assert!(parse_mnx_strict_value(&document).is_ok());
+    assert!(crate::validator::is_raw_score(&document));
+    document["scores"][0]["pages"][0]["systems"][0]["staffChanges"][0]["end"]["position"]
+        ["fraction"] = serde_json::json!([2, 1]);
+    assert!(parse_mnx(&document.to_string())
+        .unwrap_err()
+        .to_string()
+        .contains("within its measure"));
+    assert!(parse_mnx_strict_value(&document)
+        .unwrap_err()
+        .to_string()
+        .contains("within its measure"));
+}
+
+#[test]
+fn staff_change_positions_respect_exact_pickup_length() {
+    let mut document = staff_change_document();
+    document["global"]["measures"][0]["number"] = serde_json::json!(0);
+    document["parts"][0]["measures"][0]["sequences"] = serde_json::json!([{"content": [{
+        "type": "tuplet",
+        "inner": {"duration": {"base": "eighth"}, "multiple": 3},
+        "outer": {"duration": {"base": "eighth"}, "multiple": 2},
+        "content": [
+            {"duration": {"base": "eighth"}, "rest": {}},
+            {"duration": {"base": "eighth"}, "rest": {}},
+            {"duration": {"base": "eighth"}, "rest": {}}
+        ]
+    }, {"type": "space", "duration": [1, 3]}]}]);
+    document["scores"][0]["pages"][0]["systems"][0]["staffChanges"] = serde_json::json!([{
+        "staff": "upper",
+        "start": {"measure": "m0", "position": {"fraction": [1, 2]}},
+        "end": {"measure": "m0", "position": {"fraction": [7, 12]}},
+        "sources": [{"part": "b"}]
+    }]);
+    assert!(parse_mnx(&document.to_string()).is_ok());
+    assert!(parse_mnx_strict_value(&document).is_ok());
+    let change = document["scores"][0]["pages"][0]["systems"][0]["staffChanges"][0]
+        .as_object_mut()
+        .unwrap();
+    change.insert(
+        "start".into(),
+        serde_json::json!({"measure": "m0", "position": {"fraction": [7, 12]}}),
+    );
+    assert!(parse_mnx(&document.to_string())
+        .unwrap_err()
+        .to_string()
+        .contains("within its measure"));
+    assert!(parse_mnx_strict_value(&document)
+        .unwrap_err()
+        .to_string()
+        .contains("within its measure"));
+}
+
+#[test]
+fn staff_change_positions_use_default_meter() {
+    let mut document = staff_change_document();
+    document["global"]["measures"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("time");
+    document["scores"][0]["pages"][0]["systems"][0]["staffChanges"] = serde_json::json!([{
+        "staff": "upper",
+        "start": {"measure": "m0", "position": {"fraction": [5, 4]}},
+        "sources": [{"part": "b"}]
+    }]);
+    assert!(parse_mnx(&document.to_string())
+        .unwrap_err()
+        .to_string()
+        .contains("within its measure"));
+    assert!(parse_mnx_strict_value(&document)
+        .unwrap_err()
+        .to_string()
+        .contains("within its measure"));
+}
+
+#[test]
+fn staff_change_pickup_validation_preserves_lenient_duration_aliases() {
+    let mut document = staff_change_document();
+    document["global"]["measures"][0]["number"] = serde_json::json!(0);
+    document["parts"][0]["measures"][0]["sequences"] = serde_json::json!([{"content": [{
+        "duration": {"base": "dotted-quarter"}, "rest": {}
+    }]}]);
+    document["scores"][0]["pages"][0]["systems"][0]["staffChanges"] = serde_json::json!([{
+        "staff": "upper",
+        "start": {"measure": "m0", "position": {"fraction": [1, 4]}},
+        "end": {"measure": "m0", "position": {"fraction": [3, 8]}},
+        "sources": [{"part": "b"}]
+    }]);
+    assert!(parse_mnx(&document.to_string()).is_ok());
+}
+
+#[test]
+fn staff_change_pickup_validation_rejects_non_string_content_type() {
+    let mut document = staff_change_document();
+    document["global"]["measures"][0]["number"] = serde_json::json!(0);
+    document["parts"][0]["measures"][0]["sequences"] = serde_json::json!([{"content": [{
+        "type": 42, "duration": {"base": "quarter"}, "rest": {}
+    }]}]);
+    document["scores"][0]["pages"][0]["systems"][0]["staffChanges"] = serde_json::json!([{
+        "staff": "upper",
+        "start": {"measure": "m0", "position": {"fraction": [0, 1]}},
+        "sources": [{"part": "b"}]
+    }]);
+    assert!(parse_mnx(&document.to_string())
+        .unwrap_err()
+        .to_string()
+        .contains("sequence content type must be a string"));
+    assert!(parse_mnx_strict_value(&document).is_err());
+}
+
+#[test]
+fn staff_change_targets_use_system_then_page_then_score_layout() {
+    let mut document = staff_change_document();
+    document["layouts"] = serde_json::json!([
+        {"id": "score", "content": [{"type": "staff", "id": "base", "sources": [{"part": "a"}]}]},
+        {"id": "page", "content": [{"type": "staff", "id": "page", "sources": [{"part": "a"}]}]},
+        {"id": "system", "content": [{"type": "staff", "id": "system", "sources": [{"part": "b"}]}]}
+    ]);
+    document["scores"] = serde_json::json!([{
+        "name": "Score", "layout": "score", "pages": [
+            {"layout": "page", "systems": [
+                {"measure": "m0", "layout": "system"},
+                {"measure": "m1", "staffChanges": [
+                    {"staff": "page", "start": {"measure": "m1", "position": {"fraction": [0, 1]}}, "sources": [{"part": "b"}]}
+                ]}
+            ]},
+            {"systems": [{"measure": "m2", "staffChanges": [
+                {"staff": "base", "start": {"measure": "m2", "position": {"fraction": [0, 1]}}, "sources": [{"part": "b"}]}
+            ]}]}
+        ]
+    }]);
+    assert!(parse_mnx(&document.to_string()).is_ok());
+    assert!(parse_mnx_strict_value(&document).is_ok());
+    document["scores"][0]["pages"][0]["systems"][1]["staffChanges"][0]["staff"] =
+        serde_json::json!("system");
+    assert!(parse_mnx(&document.to_string()).is_err());
+    assert!(parse_mnx_strict_value(&document).is_err());
+}
+
 #[test]
 fn formatted_text_chunks_round_trip_and_reject_invalid_types() {
     let chunks = [

@@ -127,12 +127,13 @@ fn test_volta_system_start_uses_beat_one_with_notes_and_centered_rests() {
         for authored in [false, true] {
             if authored {
                 score.scores[0].pages = vec![crate::model::layout::PageDefinition {
+                    layout: None,
                     systems: (0..24)
                         .step_by(4)
                         .map(|index| crate::model::layout::SystemDefinition {
                             measure: score.global.measures[index].id.clone().unwrap(),
                             layout: None,
-                            layout_changes: Vec::new(),
+                            staff_changes: Vec::new(),
                         })
                         .collect(),
                 }];
@@ -273,12 +274,13 @@ fn test_volta_does_not_follow_articulations_from_earlier_systems() {
     );
 
     score.scores[0].pages = vec![crate::model::layout::PageDefinition {
+        layout: None,
         systems: [0, 4, 8]
             .into_iter()
             .map(|index| crate::model::layout::SystemDefinition {
                 measure: score.global.measures[index].id.clone().unwrap(),
                 layout: None,
-                layout_changes: Vec::new(),
+                staff_changes: Vec::new(),
             })
             .collect(),
     }];
@@ -607,12 +609,13 @@ fn test_volta_horizon_chunks_keep_one_continuous_bracket() {
 fn test_volta_authored_galley_systems_keep_ending_continuations() {
     let mut score = volta_test_score();
     score.scores[0].pages = vec![crate::model::layout::PageDefinition {
+        layout: None,
         systems: (0..24)
             .step_by(4)
             .map(|index| crate::model::layout::SystemDefinition {
                 measure: score.global.measures[index].id.clone().unwrap(),
                 layout: None,
-                layout_changes: Vec::new(),
+                staff_changes: Vec::new(),
             })
             .collect(),
     }];

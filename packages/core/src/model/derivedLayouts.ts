@@ -9,7 +9,7 @@
  * user-authored layouts.
  *
  * Dedup is **structural**: a `canonicalLayoutKey` walks the layout's
- * content tree (sorted keys, `undefined` elided, instance `id` excluded)
+ * content tree (sorted keys, `undefined` elided, instance IDs normalized)
  * and produces a stable string. Two layouts whose canonical keys match
  * are reused as one — regardless of how each was created. This handles
  * the realistic cases (same hide set off the same base) and the future
@@ -27,7 +27,7 @@ function pruneContent(content: LayoutContent[], hidden: ReadonlySet<string>): La
   for (const node of content) {
     if (node.type === "staff") {
       const sources = node.sources.filter((s) => !hidden.has(s.part));
-      if (sources.length === 0) continue;
+      if (sources.length === 0 && node.sources.length > 0) continue;
       const next: LayoutStaff = { ...node, sources };
       out.push(next);
     } else {
@@ -57,6 +57,54 @@ function canonicalJSON(value: unknown): string {
   return "{" + entries.map(([k, v]) => JSON.stringify(k) + ":" + canonicalJSON(v)).join(",") + "}";
 }
 
+function contentForKey(content: readonly LayoutContent[]): unknown[] {
+  return content.map((node) =>
+    node.type === "group"
+      ? { ...node, content: contentForKey(node.content) }
+      : {
+          ...node,
+          ...(node.id === undefined ? {} : { id: true }),
+          sources: node.sources.map((source) => ({
+            ...source,
+            ...(source.id === undefined ? {} : { id: true }),
+          })),
+        },
+  );
+}
+
+export function cloneContentWithFreshIds(content: readonly LayoutContent[]): LayoutContent[] {
+  return content.map((node) =>
+    node.type === "group"
+      ? { ...node, content: cloneContentWithFreshIds(node.content) }
+      : {
+          ...node,
+          ...(node.id === undefined ? {} : { id: generateId() }),
+          sources: node.sources.map((source) => ({
+            ...source,
+            ...(source.id === undefined ? {} : { id: generateId() }),
+          })),
+        },
+  );
+}
+
+/** Match staff IDs between structurally equivalent layouts, ignoring ID values. */
+export function correspondingLayoutStaffIds(
+  source: readonly LayoutContent[],
+  target: readonly LayoutContent[],
+): Map<string, string> | undefined {
+  if (canonicalJSON(contentForKey(source)) !== canonicalJSON(contentForKey(target))) return undefined;
+  const ids = new Map<string, string>();
+  const visit = (left: readonly LayoutContent[], right: readonly LayoutContent[]) => {
+    left.forEach((node, index) => {
+      const other = right[index]!;
+      if (node.type === "group" && other.type === "group") visit(node.content, other.content);
+      if (node.type === "staff" && other.type === "staff" && node.id && other.id) ids.set(node.id, other.id);
+    });
+  };
+  visit(source, target);
+  return ids;
+}
+
 /**
  * Canonical structural key for a layout. Excludes `id` (instance identity)
  * and the `_x.viritura.derived` flag (bookkeeping — shouldn't prevent a
@@ -68,7 +116,8 @@ function canonicalJSON(value: unknown): string {
 function canonicalLayoutKey(layout: { id?: string; content: LayoutContent[]; _x?: LayoutDefinition["_x"] }): string {
   const { id: _id, _x, ...rest } = layout;
   const cleanedX = cleanVendorExtensions(_x);
-  return canonicalJSON(cleanedX === undefined ? rest : { ...rest, _x: cleanedX });
+  const normalized = { ...rest, content: contentForKey(rest.content) };
+  return canonicalJSON(cleanedX === undefined ? normalized : { ...normalized, _x: cleanedX });
 }
 
 /** Strip the bookkeeping `derived` flag from `_x.viritura` and collapse
@@ -131,7 +180,7 @@ export function ensureLayoutForContent(
 
   const minted: LayoutDefinition = {
     id: generateId(),
-    content,
+    content: cloneContentWithFreshIds(content),
     _x: { viritura: { derived: true } },
   };
   return { layouts: [...layouts, minted], layoutId: minted.id };

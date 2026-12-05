@@ -1,6 +1,6 @@
 //! Rest glyph anchors and augmentation dots.
 
-use crate::model::{Duration, NoteValueBase};
+use crate::model::{BracketEnclosureSymbol, Duration, NoteValueBase};
 use crate::render::smufl::smufl;
 use crate::render::*;
 
@@ -13,6 +13,7 @@ pub(crate) fn render_rest(
     duration: &Duration,
     staff_position: Option<i32>,
     centered_on_anchor: bool,
+    enclosure: Option<BracketEnclosureSymbol>,
 ) {
     render_rest_scaled(
         dl,
@@ -24,6 +25,7 @@ pub(crate) fn render_rest(
         staff_position,
         centered_on_anchor,
         1.0,
+        enclosure,
     );
 }
 
@@ -37,6 +39,7 @@ pub(crate) fn render_rest_scaled(
     staff_position: Option<i32>,
     centered_on_anchor: bool,
     scale: f64,
+    enclosure: Option<BracketEnclosureSymbol>,
 ) {
     let sp = staff_sp * scale;
     let rest_codepoint = smufl::rest_glyph(&duration.base);
@@ -50,6 +53,7 @@ pub(crate) fn render_rest_scaled(
         }
     };
     let glyph_x = rest_glyph_origin_x(x, rest_codepoint, sp, centered_on_anchor);
+    let rest_index = dl.commands.len();
     dl.push_selectable_command(
         RenderCommand::DrawGlyph {
             x: glyph_x,
@@ -64,6 +68,7 @@ pub(crate) fn render_rest_scaled(
         ElementKind::Rest,
         HitPolicy::Ink,
     );
+    let mut ink = dl.commands[rest_index].bbox();
     // Standard engraving practice: dots occupy the staff space above the
     // rest's reference, even when the glyph itself is reduced.
     if let Some(dots) = duration.dots {
@@ -71,6 +76,7 @@ pub(crate) fn render_rest_scaled(
         let dot_align_x = glyph_x + (bbox_x + bbox_w) * sp;
         let dot_y = y - 0.5 * staff_sp;
         for d in 0..dots {
+            let dot_index = dl.commands.len();
             dl.push(RenderCommand::DrawGlyph {
                 x: dot_align_x + (0.3 + d as f64 * 0.35) * sp,
                 y: dot_y,
@@ -80,7 +86,13 @@ pub(crate) fn render_rest_scaled(
                 color: "#000000".into(),
                 rotation: 0.0,
             });
+            if let Some(dot) = dl.commands[dot_index].bbox() {
+                ink = ink.as_ref().map(|rest| rest.union(&dot));
+            }
         }
+    }
+    if let (Some(symbol), Some(bounds)) = (enclosure, ink) {
+        super::super::enclosures::render(dl, &bounds, sp, symbol, element_id, ElementKind::Rest);
     }
 }
 
