@@ -2,6 +2,7 @@ import { WriteStatusBar } from "@viritura/ui";
 import type { ScoreFitMode, ScoreViewMode } from "@viritura/score-viewer-react";
 import { formatZoomPercent, getLifeSizeZoom, useCalibrationRerender } from "../zoomScale";
 import { MIN_ZOOM, MAX_ZOOM } from "../viewport";
+import { ReaderViewPopover } from "../readerView";
 import styles from "./ClickView.module.css";
 
 export interface ClickScoreSettings {
@@ -45,6 +46,7 @@ export function ClickScoreControls({ settings, onChange }: ClickScoreControlsPro
       onResetZoom={() => onChange({ ...settings, fitMode: "none", zoom: getLifeSizeZoom() })}
       onZoomToFit={() => onChange({ ...settings, fitMode, fitRequest: settings.fitRequest + 1 })}
       fitActive={settings.fitMode === fitMode}
+      viewSettings={<ReaderViewPopover scoreIndex={settings.viewIndex} />}
     />
   );
 }

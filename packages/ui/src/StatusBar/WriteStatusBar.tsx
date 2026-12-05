@@ -7,7 +7,7 @@
  * It holds only the active controls that the user reaches for:
  *
  *   - center: transient beat-count warning + repair/dismiss actions
- *   - right:  concert/written toggle, view-mode select, zoom/reset/fit controls
+ *   - right:  concert/written toggle, view-mode select, optional view settings, zoom/reset/fit controls
  *
  * Purely presentational: the caller pre-formats the zoom label and supplies
  * primitive props. Display-calibration and editor-specific Score wiring stay
@@ -54,6 +54,8 @@ export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | 
   viewMode?: ViewMode | undefined;
   /** Called when user toggles view mode */
   onViewModeChange?: ((mode: ViewMode) => void) | undefined;
+  /** Optional view settings control (e.g. a `StatusPopover`) shown after the view-mode select. */
+  viewSettings?: ReactNode;
   /** Whether written pitch is active (false = concert pitch) */
   useWritten?: boolean;
   /** Called when user toggles concert/written pitch */
@@ -106,6 +108,7 @@ export function WriteStatusBar({
   onDismissBeatCountWarnings,
   viewMode = "page",
   onViewModeChange,
+  viewSettings,
   useWritten,
   onConcertPitchToggle,
   className,
@@ -137,6 +140,7 @@ export function WriteStatusBar({
           tooltip="View mode"
         />
       )}
+      {viewSettings}
       <StatusZoomControls
         zoom={zoom}
         zoomLabel={zoomLabel}

@@ -11,6 +11,7 @@ import { useVirituraAccount } from "../../auth";
 import { useProjectStore } from "../../store/projectStore";
 import { useDialogStore } from "../../store/dialogStore";
 import { useOnboardingStore } from "../../store/onboardingStore";
+import { isReaderViewActive, useReaderViewStore } from "../../readerView";
 import {
   useOverlayStore,
   setRadialMenu,
@@ -66,6 +67,7 @@ import { useSelectionPruner } from "../../store/useSelectionPruner";
 import { toast } from "sonner";
 
 const ignoreActivityChange = (_view: ActivityView): void => {};
+const NO_OVERFLOW_PAGES: number[] = [];
 
 interface WriteViewProps {
   onMnxChange?: (mnxJson: string) => void;
@@ -634,6 +636,9 @@ function AppInner({
   // ─── Render ─────────────────────────────────────
   useDocumentTitle(store);
 
+  // Reader overrides apply to Write and Click only; Setup, Engrave and Publish keep the publisher layout.
+  const readerView = useReaderViewStore((state) => state.settings);
+
   // Prop bags for AppInnerView.
   const banners = {
     isDragOver,
@@ -641,7 +646,9 @@ function AppInner({
     trackBannerFile,
     handleTrackWithGit,
     handleDismissTrackBanner,
-    printOverflowPages,
+    // Reader-sized pages are not the printed pages, so their overflow is not a print problem.
+    printOverflowPages:
+      isReaderViewActive(readerView) && !isSetup && !isEngrave && !isPublish ? NO_OVERFLOW_PAGES : printOverflowPages,
   };
 
   // ─── Active workspace mode ────────────────────────────────────
@@ -662,6 +669,7 @@ function AppInner({
           mnx: clickMnx,
           canvasZoom: currentZoom,
           onTogglePanels: () => togglePanels(leftPanelRef, rightPanelRef),
+          readerView,
         })
       : isSetup
         ? buildSetupMode({
@@ -741,6 +749,7 @@ function AppInner({
                 buildSelectionMenuItems,
                 viewMode,
                 setViewMode,
+                readerView,
                 currentZoom,
                 useWritten,
                 handleConcertPitchToggle,

@@ -248,6 +248,36 @@ describe("runLayoutEnginePath", () => {
     },
   );
 
+  it("passes reader spacing overrides to the engine page setup", async () => {
+    const engine = createBackend();
+    const score = parseMnx(JSON.parse(multipleLayouts));
+    await computeDisplayListImpl({
+      engine,
+      mnxJson: JSON.stringify(serializeMnx(score)),
+      info: scoreInfo(score.parts.length),
+      scoreIdx: 1,
+      partIndex: 0,
+      viewMode: "page",
+      selectedPartIds: undefined,
+      expandedCondensingStaves: undefined,
+      score,
+      perfTracker: new PerfTracker(),
+      setLayoutPerfDebug: vi.fn(),
+      pageSetupRef: { current: DEFAULT_PART_PAGE_SETUP },
+      pageSetupOverride: { ...DEFAULT_PART_PAGE_SETUP, spacing: { quarterNote: 5, systems: 10 } },
+      showHiddenItems: false,
+    });
+    const layoutCalls = [engine.computeMnxScoreLayout, engine.computeFullScoreLayout, engine.computeLayout].flatMap(
+      (fn) => vi.mocked(fn).mock.calls as unknown[][],
+    );
+    const pageSetups = layoutCalls
+      .flat()
+      .filter((arg): arg is string => typeof arg === "string" && arg.includes("page_height"))
+      .map((json) => JSON.parse(json) as Record<string, unknown>);
+    expect(pageSetups).toHaveLength(1);
+    expect(pageSetups[0]).toMatchObject({ quarter_note_space: 5, system_spacing: 10 });
+  });
+
   it("preserves the only authored score's written view and source layout", async () => {
     const engine = createBackend();
 

@@ -2,10 +2,13 @@ import { useState } from "react";
 import type { CSSProperties } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { StatusBar } from "./StatusBar";
+import { StatusPopover } from "./StatusPopover";
 import { StatusSelect } from "./StatusSelect";
 import { StatusZoomControls } from "./StatusZoomControls";
 import { WriteStatusBar, type WriteStatusBarProps } from "./WriteStatusBar";
 import { PreviewStatusBar, type PreviewStatusBarProps } from "./PreviewStatusBar";
+import { SettingsRow } from "../SettingsRow/SettingsRow";
+import { Slider } from "../Slider/Slider";
 
 const STAGE_STYLE: CSSProperties = {
   display: "flex",
@@ -16,6 +19,9 @@ const STAGE_STYLE: CSSProperties = {
   background: "linear-gradient(135deg, #eef0f3 0%, #d8dde6 100%)",
   borderRadius: 12,
 };
+
+/** Leaves room above the bar for a popover that opens upward. */
+const POPOVER_STAGE_STYLE: CSSProperties = { ...STAGE_STYLE, minHeight: 320, alignItems: "flex-end" };
 
 const SECTION_STYLE: CSSProperties = {
   display: "flex",
@@ -115,6 +121,26 @@ export const SelectPrimitive: ShellStory = {
               ariaLabel="View mode"
               tooltip="View mode"
             />
+          }
+        />
+      </div>
+    );
+  },
+};
+
+export const PopoverPrimitive: ShellStory = {
+  name: "StatusPopover (primitive)",
+  render: function Render() {
+    const [size, setSize] = useState(7);
+    return (
+      <div style={POPOVER_STAGE_STYLE}>
+        <StatusBar
+          right={
+            <StatusPopover label="View" ariaLabel="View settings" active={size !== 7}>
+              <SettingsRow label="Staff size" description={`${size.toFixed(2)} mm`} layout="stacked">
+                <Slider min={3} max={12} step={0.25} value={size} onChange={setSize} ariaLabel="Staff size" />
+              </SettingsRow>
+            </StatusPopover>
           }
         />
       </div>

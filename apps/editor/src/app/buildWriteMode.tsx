@@ -18,6 +18,7 @@ import { Toolbar } from "../components/Toolbar";
 import { WorkspaceToolbar } from "../components/WorkspaceToolbar";
 import { ScoreSwitcher } from "../scoreSwitcher";
 import { ProjectFileSwitcher } from "../projectFiles";
+import { ReaderViewPopover, type ReaderViewSettings } from "../readerView";
 import { LeftPanel, type WriteLeftTab } from "../components/LeftPanel";
 import { NotationInspector } from "../components/NotationInspector";
 import { MnxSourcePanel } from "../components/MnxSourcePanel";
@@ -49,6 +50,8 @@ export interface BuildWriteModeArgs {
   selectedPartIds: string[];
   viewMode: ViewMode;
   setViewMode: (m: ViewMode) => void;
+  /** Per-device reader overrides applied to the Write canvas. */
+  readerView: ReaderViewSettings;
   currentZoom: number;
   useWritten: boolean;
   handleConcertPitchToggle: (written: boolean) => void;
@@ -134,6 +137,7 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
       selectedPartIds: args.selectedPartIds,
       onToggleCondensedStaff: args.handleExpandCondensingStave,
       buildSelectionMenuItems: args.buildSelectionMenuItems,
+      readerView: args.readerView,
     },
     panels,
     toolbar: (
@@ -163,6 +167,7 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
         onDismissBeatCountWarnings={args.onDismissBeatCountWarnings}
         viewMode={args.viewMode}
         onViewModeChange={(m) => args.setViewMode(m)}
+        viewSettings={<ReaderViewPopover scoreIndex={args.selectedScoreIndex} />}
         useWritten={args.useWritten}
         onConcertPitchToggle={args.handleConcertPitchToggle}
       />

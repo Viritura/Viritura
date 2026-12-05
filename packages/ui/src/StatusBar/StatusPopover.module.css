@@ -1,0 +1,21 @@
+/* Themed floating panel: it holds form controls, so it follows the app theme
+   instead of the theme-independent dark pill used by StatusSelect options. */
+.content {
+  border: 1px solid rgba(20, 20, 28, 0.08);
+  border-radius: 10px;
+  box-shadow: 0 10px 24px rgba(20, 20, 28, 0.14);
+  composes: vi-glass-floating from global;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: min(480px, calc(100vh - 16px));
+  overflow: auto;
+  padding: var(--space-3);
+  width: min(320px, calc(100vw - 16px));
+  z-index: 1100;
+}
+
+[data-theme="dark"] .content,
+[data-theme="midnight"] .content {
+  border-color: rgba(255, 255, 255, 0.08);
+}

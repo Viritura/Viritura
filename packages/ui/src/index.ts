@@ -129,11 +129,13 @@ export { withTooltip } from "./Tooltip/withTooltip";
 // ── Status surface ──
 export {
   StatusBar,
+  StatusPopover,
   StatusSelect,
   StatusZoomControls,
   WriteStatusBar,
   PreviewStatusBar,
   type StatusBarProps,
+  type StatusPopoverProps,
   type StatusSelectOption,
   type StatusSelectProps,
   type StatusZoomControlsProps,
