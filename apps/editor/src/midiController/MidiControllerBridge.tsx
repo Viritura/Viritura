@@ -5,7 +5,7 @@ import {
   isControllerPreviewMessage,
   type MidiInputMessage,
 } from "@viritura/midi";
-import { usePlaybackActions, usePlaybackState } from "@viritura/playback";
+import { latestPlaybackActions, usePlaybackState } from "@viritura/playback";
 import { useHistoryStore } from "../store/historyStore";
 import { useNoteInput } from "../store/noteInputStore";
 import { MidiChordCapture } from "./midiChordCapture";
@@ -18,7 +18,7 @@ interface MidiControllerBridgeProps {
 
 export function MidiControllerBridge({ onNoteInput, onCursorMove }: MidiControllerBridgeProps) {
   const playback = usePlaybackState();
-  const playbackActions = usePlaybackActions();
+  const playbackActions = latestPlaybackActions;
   const undo = useHistoryStore((state) => state.undo);
   const { state: noteInput, setDuration, toggleNoteInput } = useNoteInput();
   const chordCaptureRef = useRef(new MidiChordCapture());

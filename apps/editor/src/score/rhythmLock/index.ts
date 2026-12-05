@@ -92,6 +92,57 @@ export interface RhythmSourceOption {
   source: RhythmSource;
 }
 
+interface StaffVoices {
+  staffNumber: number;
+  voices: number;
+}
+
+type PartMeasures = Score["parts"][number]["measures"];
+
+function partStaffVoices(measures: PartMeasures): StaffVoices[] {
+  const sequences = measures.flatMap((measure) => measure.sequences);
+  const hasStaffNumbers = sequences.some((sequence) => sequence.staff !== undefined);
+  const staffNumbers =
+    sequences.length === 0
+      ? []
+      : hasStaffNumbers
+        ? [...new Set(sequences.map((sequence) => sequence.staff ?? 1))].sort((a, b) => a - b)
+        : [1];
+  return staffNumbers.map((staffNumber) => ({
+    staffNumber,
+    voices: hasStaffNumbers
+      ? Math.max(
+          ...measures.map((measure) => measure.sequences.filter((sequence) => sequence.staff === staffNumber).length),
+        )
+      : Math.max(...measures.map((measure) => measure.sequences.length)),
+  }));
+}
+
+function sameOptions(a: readonly RhythmSourceOption[], b: readonly RhythmSourceOption[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (option, index) =>
+        option.value === b[index]!.value &&
+        option.label === b[index]!.label &&
+        option.triggerLabel === b[index]!.triggerLabel,
+    )
+  );
+}
+
+/** Note edits replace the score, but rarely change part names or staff and voice counts. */
+export function createRhythmSourceOptionsSelector(): (score: Score | null) => RhythmSourceOption[] {
+  let previousScore: Score | null = null;
+  let options: RhythmSourceOption[] = [];
+  return (score) => {
+    if (score === previousScore) return options;
+    previousScore = score;
+    const next = score ? rhythmSourceOptions(score) : [];
+    if (!sameOptions(next, options)) options = next;
+    return options;
+  };
+}
+
 export function rhythmSourceOptions(score: Score): RhythmSourceOption[] {
   const options: RhythmSourceOption[] = [];
   const displayNames = resolvePartDisplayNames(
@@ -103,20 +154,8 @@ export function rhythmSourceOptions(score: Score): RhythmSourceOption[] {
   for (let partIndex = 0; partIndex < score.parts.length; partIndex++) {
     const part = score.parts[partIndex]!;
     const displayName = displayNames[partIndex];
-    const sequences = part.measures.flatMap((measure) => measure.sequences);
-    if (sequences.length === 0) continue;
-    const hasStaffNumbers = sequences.some((sequence) => sequence.staff !== undefined);
-    const staffNumbers = hasStaffNumbers
-      ? [...new Set(sequences.map((sequence) => sequence.staff ?? 1))].sort((a, b) => a - b)
-      : [1];
-    for (const staffNumber of staffNumbers) {
-      const voices = hasStaffNumbers
-        ? Math.max(
-            ...part.measures.map(
-              (measure) => measure.sequences.filter((sequence) => sequence.staff === staffNumber).length,
-            ),
-          )
-        : Math.max(...part.measures.map((measure) => measure.sequences.length));
+    const staves = partStaffVoices(part.measures);
+    for (const { staffNumber, voices } of staves) {
       for (let voice = 1; voice <= Math.min(4, voices); voice++) {
         const source: RhythmSource = { partIndex, staffIndex: staffNumber - 1, voice: voice as RhythmSource["voice"] };
         options.push({
@@ -124,7 +163,7 @@ export function rhythmSourceOptions(score: Score): RhythmSourceOption[] {
           label: `${displayName?.displayName ?? `Part ${partIndex + 1}`} — Staff ${staffNumber}, Voice ${voice}`,
           triggerLabel: [
             displayName?.displayShortName ?? `Part ${partIndex + 1}`,
-            staffNumbers.length > 1 ? `S${staffNumber}` : "",
+            staves.length > 1 ? `S${staffNumber}` : "",
             voices > 1 ? `V${voice}` : "",
           ]
             .filter(Boolean)

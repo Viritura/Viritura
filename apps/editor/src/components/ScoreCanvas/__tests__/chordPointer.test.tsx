@@ -23,7 +23,7 @@ const { previewChord, previewNote } = vi.hoisted(() => ({
 
 vi.mock("@viritura/playback", async (original) => ({
   ...(await original<typeof import("@viritura/playback")>()),
-  usePlaybackActions: () => ({ previewChord, previewNote }),
+  latestPlaybackActions: { previewChord, previewNote },
 }));
 vi.mock("../initWasmAndFont", () => ({
   initWasmAndFont: (args: Parameters<typeof initWasmAndFont>[0]) => {
