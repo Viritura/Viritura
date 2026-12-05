@@ -161,6 +161,7 @@ export function MnxPlaygroundPage() {
               <div className="mnx-playground__editor-host">
                 <MnxEditor
                   modelPath="file:///playground.mnx"
+                  schemaUrl="/mnx-playground-schema.json"
                   value={playground.source}
                   onChange={(value) => playground.setSource(value ?? "")}
                   onValidate={handleValidate}

@@ -760,7 +760,13 @@ mod tests {
     /// Uniform measure heights with no inter-system gap (a zero staff space
     /// collapses the gap floor).
     fn uniform_heights(ink: &[MeasureInk]) -> SystemHeights<'_> {
-        SystemHeights { ink, sp: 0.0 }
+        SystemHeights {
+            ink,
+            spacing: crate::layout::page::SystemSpacing {
+                system_gap: 0.0,
+                clearance: 0.0,
+            },
+        }
     }
 
     fn window(boundary: usize, seconds: f64, tail: f64) -> TurnWindow {

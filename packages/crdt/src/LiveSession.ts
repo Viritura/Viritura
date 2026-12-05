@@ -39,6 +39,18 @@ import { MnxYjsBridge } from "./MnxYjsBridge";
 import type { VirituraAwarenessState } from "./awareness";
 import { attachBroadcastChannelProvider, type BroadcastChannelProvider } from "./BroadcastChannelProvider";
 import type { SnapshotClient } from "./snapshotClient";
+import { createConnectionTracker, type LiveConnectionDiagnostics, type LiveTransportKind } from "./connectionState";
+
+const DEFAULT_SIGNALING_TIMEOUT_MS = 12_000;
+const DEFAULT_GUEST_JOIN_TIMEOUT_MS = 15_000;
+
+interface SignalingConnLike {
+  readonly connected?: boolean;
+  readonly connecting?: boolean;
+  readonly unsuccessfulReconnects?: number;
+  on?: (event: string, listener: () => void) => void;
+  off?: (event: string, listener: () => void) => void;
+}
 
 export interface LiveSessionOptions {
   /**
@@ -88,6 +100,17 @@ export interface LiveSessionOptions {
    * sync to seed.
    */
   readonly snapshot?: SnapshotClient;
+  /**
+   * Whether the caller is creating a new room ("host") or joining an
+   * existing share link ("guest"). Guests time out with `"host-not-found"`
+   * if neither a remote peer nor a server snapshot delivers content within
+   * {@link guestJoinTimeoutMs}. Defaults to `"host"`.
+   */
+  readonly role?: "host" | "guest";
+  /** Override signaling connect/reconnect timeout in ms (default 12s). */
+  readonly signalingTimeoutMs?: number;
+  /** Override guest join-without-host timeout in ms (default 15s). */
+  readonly guestJoinTimeoutMs?: number;
 }
 
 export interface LiveSession {
@@ -97,6 +120,7 @@ export interface LiveSession {
   readonly provider: WebrtcProvider | null;
   readonly persistence: IndexeddbPersistence | null;
   readonly roomId: string | undefined;
+  readonly role: "host" | "guest";
   /**
    * Resolves once the initial server snapshot fetch has either applied
    * (success) or failed/short-circuited (no snapshot, no client, or
@@ -105,6 +129,10 @@ export interface LiveSession {
    * promise when no {@link LiveSessionOptions.snapshot} was provided.
    */
   readonly snapshotReady: Promise<void>;
+  /** Current connection phase and transport/snapshot diagnostics. */
+  getConnectionDiagnostics(): LiveConnectionDiagnostics;
+  /** Subscribe to connection phase or diagnostics changes. */
+  onConnectionChange(listener: (state: LiveConnectionDiagnostics) => void): () => void;
   /**
    * Snapshot the current awareness states of all peers (including the local
    * client). The map key is the Yjs client id; values are the typed payload.
@@ -167,14 +195,18 @@ const DEFAULT_ICE_SERVERS: readonly RTCIceServer[] = [
 export function createLiveSession(options: LiveSessionOptions): LiveSession {
   const doc = new Y.Doc();
   const bridge = new MnxYjsBridge(doc);
+  const role: "host" | "guest" = options.role ?? "host";
+  const signalingTimeoutMs = options.signalingTimeoutMs ?? DEFAULT_SIGNALING_TIMEOUT_MS;
+  const guestJoinTimeoutMs = options.guestJoinTimeoutMs ?? DEFAULT_GUEST_JOIN_TIMEOUT_MS;
 
   const persistence = options.scoreId ? new IndexeddbPersistence(`viritura.score.${options.scoreId}`, doc) : null;
 
   let provider: WebrtcProvider | null = null;
   let bcProvider: BroadcastChannelProvider | null = null;
   let awareness: Awareness | null = null;
+  const transport: LiveTransportKind = options.roomId ? (options.transport ?? "webrtc") : "solo";
+
   if (options.roomId) {
-    const transport = options.transport ?? "webrtc";
     if (transport === "broadcast-channel") {
       bcProvider = attachBroadcastChannelProvider(`viritura.live.${options.roomId}`, doc);
       awareness = bcProvider.awareness;
@@ -190,6 +222,62 @@ export function createLiveSession(options: LiveSessionOptions): LiveSession {
     awareness.setLocalState(options.initialAwareness);
   }
 
+  // -- Connection state & diagnostics -----------------------------------
+  let destroyed = false;
+  const tracker = createConnectionTracker({
+    transport,
+    role,
+    initialSnapshot: options.snapshot ? "loading" : "disabled",
+    signalingTimeoutMs,
+    guestJoinTimeoutMs,
+    hasBridgeContent: () => bridge.getMnxJson().length > 0,
+  });
+
+  const signalingCleanups: Array<() => void> = [];
+  if (provider) {
+    const conns = ((provider as unknown as { signalingConns?: SignalingConnLike[] }).signalingConns ??
+      []) as SignalingConnLike[];
+    const syncSignaling = (): void => {
+      if (destroyed) return;
+      const anyConnected = conns.some((c) => c.connected === true);
+      const anyConnecting = conns.some((c) => c.connecting === true);
+      const maxAttempts = conns.reduce(
+        (max, c) =>
+          typeof c.unsuccessfulReconnects === "number" && c.unsuccessfulReconnects > max
+            ? c.unsuccessfulReconnects
+            : max,
+        0,
+      );
+      tracker.setSignaling(anyConnected ? "connected" : anyConnecting ? "connecting" : "disconnected", maxAttempts);
+    };
+    for (const conn of conns) {
+      conn.on?.("connect", syncSignaling);
+      conn.on?.("disconnect", syncSignaling);
+      signalingCleanups.push(() => {
+        conn.off?.("connect", syncSignaling);
+        conn.off?.("disconnect", syncSignaling);
+      });
+    }
+    syncSignaling();
+  }
+
+  const handleAwarenessChange = (): void => {
+    if (destroyed || !awareness) return;
+    let count = 0;
+    awareness.getStates().forEach((state, clientId) => {
+      if (clientId !== doc.clientID && isVirituraAwareness(state)) count += 1;
+    });
+    tracker.setRemotePeerCount(count);
+  };
+  if (awareness) {
+    awareness.on("change", handleAwarenessChange);
+    handleAwarenessChange();
+  }
+
+  const unsubBridgeRemote = bridge.onRemoteUpdate(() => {
+    tracker.noteRemoteContent();
+  });
+
   // -- HTTPS snapshot sidecar -------------------------------------------
   // See snapshotClient.ts for the rationale (WebRTC initial-sync 256 KB cap).
   // Even when no snapshot client is supplied, this property is always
@@ -197,7 +285,6 @@ export function createLiveSession(options: LiveSessionOptions): LiveSession {
   const SNAPSHOT_ORIGIN = "viritura:snapshot";
   const UPLOAD_DEBOUNCE_MS = 2_000;
   let uploadTimer: ReturnType<typeof setTimeout> | null = null;
-  let destroyed = false;
   let snapshotReady: Promise<void> = Promise.resolve();
 
   if (options.snapshot) {
@@ -206,28 +293,23 @@ export function createLiveSession(options: LiveSessionOptions): LiveSession {
     snapshotReady = (async () => {
       try {
         const bytes = await snapshot.fetch();
-        // If the session was torn down while we were waiting on the
-        // network, applying the update would resurrect a disposed Y.Doc
-        // and leak. Bail.
-        if (destroyed || !bytes || bytes.length === 0) return;
+        if (destroyed) return;
+        if (!bytes || bytes.length === 0) {
+          tracker.setSnapshot("empty");
+          return;
+        }
         Y.applyUpdate(doc, bytes, SNAPSHOT_ORIGIN);
+        tracker.setSnapshot("loaded");
       } catch (error) {
-        // Snapshot fetch is an acceleration, not a hard requirement —
-        // log and degrade to "P2P-only sync" rather than failing the
-        // session. Late joiners with large docs may see a stuck-empty
-        // UI; that's a known limitation captured in the rollout plan.
+        if (destroyed) return;
+        const message = error instanceof Error ? error.message : String(error);
         console.warn("[live-session] snapshot fetch failed; falling back to P2P-only", error);
+        tracker.setSnapshot("failed", message);
       }
     })();
 
     doc.on("update", (_update: Uint8Array, origin: unknown) => {
-      // A late update can fire between destroy() and doc.destroy() (e.g.
-      // the WebRTC provider's own teardown can apply one last incoming
-      // message). Don't bother scheduling work we'd just throw away.
-      if (destroyed) return;
-      // Skip echoes of our own snapshot-apply — those would just bounce
-      // the same bytes back to the server.
-      if (origin === SNAPSHOT_ORIGIN) return;
+      if (destroyed || origin === SNAPSHOT_ORIGIN) return;
       if (uploadTimer) clearTimeout(uploadTimer);
       uploadTimer = setTimeout(() => {
         uploadTimer = null;
@@ -264,6 +346,11 @@ export function createLiveSession(options: LiveSessionOptions): LiveSession {
 
   function destroy(): void {
     destroyed = true;
+    tracker.destroy();
+    unsubBridgeRemote();
+    for (const cleanup of signalingCleanups) cleanup();
+    signalingCleanups.length = 0;
+    if (awareness) awareness.off("change", handleAwarenessChange);
     if (uploadTimer) {
       clearTimeout(uploadTimer);
       uploadTimer = null;
@@ -272,15 +359,8 @@ export function createLiveSession(options: LiveSessionOptions): LiveSession {
       provider.disconnect();
       provider.destroy();
     }
-    if (bcProvider) {
-      bcProvider.destroy();
-    }
-    if (persistence) {
-      // Don't `destroy()` here — that wipes the IndexedDB partition. We only
-      // want to release the in-memory binding; the cached state must survive
-      // for the next session open.
-      void persistence.destroy();
-    }
+    if (bcProvider) bcProvider.destroy();
+    if (persistence) void persistence.destroy();
     doc.destroy();
   }
 
@@ -291,7 +371,10 @@ export function createLiveSession(options: LiveSessionOptions): LiveSession {
     provider,
     persistence,
     roomId: options.roomId,
+    role,
     snapshotReady,
+    getConnectionDiagnostics: tracker.getDiagnostics,
+    onConnectionChange: tracker.onChange,
     getPeers,
     setLocalAwareness,
     destroy,

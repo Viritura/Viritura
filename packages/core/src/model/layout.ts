@@ -5,7 +5,8 @@
 
 import type { TextFrame } from "./textFrame";
 import type { BarNumberSettings } from "./score";
-import type { LabelRef as RawLabelRef } from "../raw";
+import type { GlobalAttrs, LabelRef as RawLabelRef } from "../raw";
+import type { MeasureRhythmicPosition } from "./measure";
 import { collectLayoutParts } from "./layoutPartIds";
 
 /**
@@ -513,7 +514,7 @@ export interface AutoHideEmptyStavesOptions {
 }
 
 /** A staff node in the layout tree. */
-export interface LayoutStaff {
+export interface LayoutStaff extends GlobalAttrs {
   type: "staff";
   sources: LayoutSource[];
   label?: string;
@@ -522,7 +523,7 @@ export interface LayoutStaff {
 }
 
 /** A source mapping a part (and optionally a staff/voice within it) to a layout staff. */
-export interface LayoutSource {
+export interface LayoutSource extends GlobalAttrs {
   part: string;
   staff?: number;
   stem?: string;
@@ -567,6 +568,7 @@ export interface ScoreDefinition {
 
 /** A page within a score definition. */
 export interface PageDefinition {
+  layout?: string;
   systems: SystemDefinition[];
 }
 
@@ -574,22 +576,13 @@ export interface PageDefinition {
 export interface SystemDefinition {
   layout?: string;
   measure: string;
-  layoutChanges?: LayoutChange[];
+  staffChanges?: StaffChange[];
 }
 
-/** A layout change within a system. */
-export interface LayoutChange {
-  layout: string;
-  location: LayoutChangeLocation;
-}
-
-/** Location of a layout change. */
-export interface LayoutChangeLocation {
-  measure: string;
-  position?: LayoutChangePosition;
-}
-
-/** Position within a measure for a layout change. */
-export interface LayoutChangePosition {
-  fraction: [number, number];
+/** Replacement sources for one layout staff over a half-open system range. */
+export interface StaffChange extends GlobalAttrs {
+  staff: string;
+  start: MeasureRhythmicPosition;
+  end?: MeasureRhythmicPosition;
+  sources: LayoutSource[];
 }

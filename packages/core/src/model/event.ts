@@ -1,6 +1,6 @@
 import type { NoteValueBase, StemDirection } from "../enums";
 import type {
-  AccidentalEnclosure as RawAccidentalEnclosure,
+  BracketEnclosure as RawBracketEnclosure,
   AccidentalDisplay as RawAccidentalDisplay,
   Written as RawWritten,
   Note as RawNote,
@@ -44,15 +44,16 @@ export interface Duration {
 export type Tie = import("../raw").Tie;
 
 /**
- * Accidental enclosure symbol (MNX accidental-enclosure-symbol).
- * Derived: MNX raw `accidental-enclosure-symbol` exactly.
+ * Enclosure symbol shared by notes, rests and accidentals.
  */
-export type AccidentalEnclosureSymbol = RawAccidentalEnclosure["symbol"];
+export type BracketEnclosureSymbol = RawBracketEnclosure["symbol"];
 
-/**
- * Accidental enclosure (MNX accidental-enclosure). Derived from MNX raw.
- */
-export type AccidentalEnclosure = RawAccidentalEnclosure;
+/** MNX bracket enclosure, including its global attributes. */
+export type BracketEnclosure = RawBracketEnclosure;
+
+/** Backwards-compatible names for accidental display controls. */
+export type AccidentalEnclosureSymbol = BracketEnclosureSymbol;
+export type AccidentalEnclosure = BracketEnclosure;
 
 /**
  * Accidental display control (MNX accidentalDisplay). Derived from MNX raw.
@@ -340,7 +341,7 @@ export interface NoteEvent {
   /** Drum kit hits in this event (MNX `kitNotes`). Only on percussion parts. */
   kitNotes?: KitNote[];
   /** If present, this is a rest. staffPosition overrides default vertical position. */
-  rest?: { staffPosition?: number };
+  rest?: import("../raw").Rest;
   /** Cross-staff override: render this event on the specified staff number (1-indexed) */
   staff?: number;
   /** Stem direction override */
@@ -440,6 +441,8 @@ export interface FullMeasure {
   staffPosition?: number;
   /** Native MNX fermata on this meter-independent bar rest. */
   fermata?: Fermata;
+  /** Native markings on this full-measure rest. */
+  markings?: import("../raw").RestMarkings;
   /** Caesura attached to this rest at the end of the measure. */
   caesura?: Caesura;
 }

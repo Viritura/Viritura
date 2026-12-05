@@ -12,6 +12,45 @@ function document(partMeasure: Record<string, unknown>) {
 }
 
 describe("native part-measure positioned text", () => {
+  it("preserves explicit staff and v58 unscoped placement without migration", () => {
+    const text = [
+      { id: "default", type: "expression", text: [{ text: "default" }], position: { fraction: [0, 1] } },
+      { id: "auto", type: "expression", text: [{ text: "auto" }], position: { fraction: [1, 4] }, placement: "auto" },
+      {
+        id: "between",
+        type: "expression",
+        text: [{ text: "between" }],
+        position: { fraction: [1, 2] },
+        placement: "between",
+      },
+      {
+        id: "above",
+        type: "expression",
+        text: [{ text: "above" }],
+        position: { fraction: [3, 4] },
+        placement: "above",
+        staff: 1,
+      },
+      {
+        id: "below",
+        type: "expression",
+        text: [{ text: "below" }],
+        position: { fraction: [1, 1] },
+        placement: "below",
+        staff: 2,
+      },
+    ];
+    const score = parseMnx(document({ text }));
+    expect(score.parts[0]!.measures[0]!.expressions?.map(({ staff, placement }) => ({ staff, placement }))).toEqual([
+      { staff: undefined, placement: undefined },
+      { staff: undefined, placement: "auto" },
+      { staff: undefined, placement: "between" },
+      { staff: 1, placement: "above" },
+      { staff: 2, placement: "below" },
+    ]);
+    expect(serializeMnx(score).parts[0]!.measures[0]!.text).toEqual(text);
+  });
+
   it("round-trips native text, expression type, and Viritura chunk/item extensions", () => {
     const text = [
       {

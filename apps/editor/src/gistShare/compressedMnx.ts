@@ -1,8 +1,9 @@
 // Gists hold text only, so large MNX files are stored as base64-encoded gzip.
 // Anyone can recover the MNX with `base64 -d file.mnx.gz.b64 | gunzip`.
+import { base64ToBytes, bytesToBase64 } from "../encoding";
+
 export const COMPRESSED_MNX_SUFFIX = ".gz.b64";
 
-const BASE64_CHUNK_BYTES = 0x8000;
 const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/;
 
 export function isCompressedMnxName(fileName: string): boolean {
@@ -53,19 +54,4 @@ export async function decompressMnx(
       throw new Error(limitMessage);
     }
   }
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  for (let offset = 0; offset < bytes.length; offset += BASE64_CHUNK_BYTES) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + BASE64_CHUNK_BYTES));
-  }
-  return btoa(binary);
-}
-
-function base64ToBytes(encoded: string): Uint8Array<ArrayBuffer> {
-  const binary = atob(encoded);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-  return bytes;
 }

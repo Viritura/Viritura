@@ -98,6 +98,31 @@ describe("Staff/Page text attachment switching", () => {
       expect(system.score.global.measures[0]!.systemText).toEqual(originalSystemText);
       expect(system.score.parts[0]!.measures[0]!.expressions).toBeUndefined();
     });
+
+    it("keeps an explicit first-staff destination when converting system text", () => {
+      const system = staffTextToSystem(fixture(), 0, 0, 0);
+      const id = system.score.global.measures[0]!.systemText![0]!.id;
+      const returned = systemTextToStaff(system.score, 0, 0, id, 1);
+      const reloaded = parseMnx(serializeMnx(returned.score));
+      expect(reloaded.parts[0]!.measures[0]!.expressions![0]!.staff).toBe(1);
+    });
+
+    it.each(["auto", "between"] as const)("rejects %s placement before changing scope", (placement) => {
+      const score = fixture();
+      score.parts[0]!.measures[0]!.expressions![0]!.placement = placement;
+      const before = structuredClone(score);
+      expect(() => staffTextToSystem(score, 0, 0, 0)).toThrow(TextAttachmentError);
+      expect(score).toEqual(before);
+    });
+  });
+
+  it.each(["auto", "between"] as const)("retains %s placement through a saved page frame", (placement) => {
+    const score = fixture();
+    score.parts[0]!.measures[0]!.expressions![0]!.placement = placement;
+    const page = staffTextToPage(score, 0, 0, 0, 0);
+    const reloaded = parseMnx(serializeMnx(page.score));
+    const restored = pageTextToStaff(reloaded, 0, page.frameId);
+    expect(restored.score.parts[0]!.measures[0]!.expressions![0]!.placement).toBe(placement);
   });
   it.each([false, true])(
     "moves text atomically into the active view and restores staff settings through save/reload (fixed width=%s)",

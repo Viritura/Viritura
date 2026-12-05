@@ -18,6 +18,8 @@ export function KitSliceScore({
   readonly style: CSSProperties;
   readonly children: ReactNode;
 }) {
+  const scoreStyle: CSSProperties = { width: pageWidth, height: pageWidth * (297 / 210), ...style };
+
   return (
     <ScoreView
       mnx={mnx}
@@ -25,7 +27,7 @@ export function KitSliceScore({
       spatium={SLICE_SPATIUM}
       viewMode="page"
       className={styles.score}
-      style={style}
+      style={scoreStyle}
       pageBackground="transparent"
       bare
       pageStyle={PAGE_STYLE}

@@ -32,6 +32,7 @@ pub(super) fn system_ink_extras(
                 config.sp,
                 config.stem_length,
                 config,
+                score,
             )
             .max(numbers.1),
         );
@@ -54,21 +55,10 @@ pub(super) fn number_ink_extras(
         return (0.0, 0.0);
     }
     let ink = render_staff_ink(layouts, score, part_index, config);
-    ink.element_bboxes
-        .iter()
-        .filter(|element| {
-            element.element_id.ends_with("/mnum")
-                || element.element_id.ends_with("/bar-number-staff")
-        })
-        .fold((0.0_f64, 0.0_f64), |(above, below), element| {
-            (
-                above.max(-element.bbox.y),
-                below.max(element.bbox.y + element.bbox.height - 4.0 * config.sp),
-            )
-        })
+    render_annotations::number_ink_extents(&ink, 4.0 * config.sp)
 }
 
-fn render_staff_ink(
+pub(super) fn render_staff_ink(
     layouts: &[MeasureLayout],
     score: &Score,
     part_index: usize,
@@ -85,9 +75,14 @@ fn render_staff_ink(
         config,
         score,
         &[super::full_score::FlatSource::whole_part(part_index)],
-        None,
+        score
+            .global
+            .lyrics
+            .as_ref()
+            .map(|lyrics| lyrics.line_order.as_slice()),
         false,
         part_index,
+        None,
         None,
         None,
         None,

@@ -149,6 +149,7 @@ pub(super) fn build_spacing_snapshot<'a>(
         beamed_event_ids,
         auto_beamed_indices,
         suppressed_note_ids,
+        kits,
         &snapshot.onsets,
         config,
     );

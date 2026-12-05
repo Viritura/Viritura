@@ -47,8 +47,6 @@ import type {
   TupletSpan,
   MultiNoteTremolo,
   Space,
-  AccidentalDisplay,
-  AccidentalEnclosureSymbol,
   Pitch,
 } from "@viritura/core";
 import type { NoteValueBase, StemDirection, Step, Octave } from "@viritura/core";
@@ -69,7 +67,6 @@ import type {
   Slur as RawSlur,
   Lyrics as RawLyrics,
   EventMarkings as RawEventMarkings,
-  Rest as RawRest,
 } from "@viritura/core/raw";
 import type {
   EventExtensions as RawEventExt,
@@ -109,6 +106,7 @@ function parseSequence(raw: RawSequence): Sequence {
       seq.fullMeasure.staffPosition = fm.staffPosition;
     }
     if (fm.fermata) seq.fullMeasure.fermata = structuredClone(fm.fermata);
+    if (fm.markings) seq.fullMeasure.markings = structuredClone(fm.markings);
     const extension = fm._x?.viritura as RawFullMeasureRestExt | undefined;
     if (extension?.caesura) {
       const { shape, marks } = extension.caesura;
@@ -241,12 +239,7 @@ function parseEvent(raw: RawEvent): NoteEvent {
   if (typeof raw.staff === "number") event.staff = raw.staff;
 
   if (raw.rest !== undefined) {
-    const restRaw: RawRest = raw.rest;
-    const rest: { staffPosition?: number } = {};
-    if (typeof restRaw.staffPosition === "number") {
-      rest.staffPosition = restRaw.staffPosition;
-    }
-    event.rest = rest;
+    event.rest = structuredClone(raw.rest);
   }
 
   if (raw.notes) {
@@ -479,13 +472,7 @@ function parseNote(raw: RawNote): Note {
   if (typeof raw.staff === "number") note.staff = raw.staff;
 
   if (raw.accidentalDisplay) {
-    const ad = raw.accidentalDisplay;
-    const display: AccidentalDisplay = { show: ad.show };
-    if (ad.force !== undefined) display.force = ad.force;
-    if (ad.enclosure) {
-      display.enclosure = { symbol: ad.enclosure.symbol as AccidentalEnclosureSymbol };
-    }
-    note.accidentalDisplay = display;
+    note.accidentalDisplay = structuredClone(raw.accidentalDisplay);
   }
 
   if (raw.written) {
@@ -496,6 +483,7 @@ function parseNote(raw: RawNote): Note {
   if (raw.notehead) note.notehead = raw.notehead;
 
   if (raw.markings) note.markings = raw.markings;
+  if (raw.tab !== undefined) note.tab = structuredClone(raw.tab);
 
   return note;
 }
@@ -507,6 +495,7 @@ function parseKitNote(raw: RawKitNote): KitNote {
   if (raw.id) kn.id = raw.id;
   if (typeof raw.staff === "number") kn.staff = raw.staff;
   if (raw.notehead) kn.notehead = raw.notehead;
+  if (raw.markings) kn.markings = structuredClone(raw.markings);
   if (raw.ties) {
     kn.ties = raw.ties.map(parseTie);
   }

@@ -25,6 +25,22 @@ pub(crate) struct NumberLabel {
     pub style: TextStyle,
 }
 
+pub(crate) fn number_ink_boxes(dl: &DisplayList) -> impl Iterator<Item = &BoundingBox> {
+    dl.element_bboxes
+        .iter()
+        .filter(|element| {
+            element.element_id.ends_with("/mnum")
+                || element.element_id.ends_with("/bar-number-staff")
+        })
+        .map(|element| &element.bbox)
+}
+
+pub(crate) fn number_ink_extents(dl: &DisplayList, bottom: f64) -> (f64, f64) {
+    number_ink_boxes(dl).fold((0.0_f64, 0.0_f64), |(above, below), bbox| {
+        (above.max(-bbox.y), below.max(bbox.y + bbox.height - bottom))
+    })
+}
+
 pub(crate) fn render_measure_numbers(
     dl: &mut DisplayList,
     ml: &MeasureLayout,

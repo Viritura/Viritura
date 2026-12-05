@@ -28,7 +28,7 @@ pub(crate) use part_score_name::{part_score_name_height, resolve_part_score_name
 pub use packing::{
     compute_page_breaks, compute_page_breaks_with_extras, compute_page_breaks_with_forced,
 };
-pub(crate) use packing::{compute_page_breaks_preserving_membership, effective_system_gap};
+pub(crate) use packing::{compute_page_breaks_preserving_membership, SystemSpacing};
 pub use turn_sequence::{insert_blank_pages_before_systems, prepend_title_page};
 
 // ═══════════════════════════════════════════
@@ -214,7 +214,7 @@ pub(crate) fn abbreviate_part_name(name: &str) -> String {
 /// `spread_partners[page_pos]` = the page position of this page's facing page in
 ///   its 2-page spread (or `None` when it stands alone, or `None` for the whole
 ///   slice to disable per-spread frame insets — the legacy behaviour). See
-///   [`spread_partners`] and `docs/plans/page-margin-bands.md`.
+///   [`spread_partners`] and `docs/spec/page-layout.md`.
 pub fn compute_system_y_positions(
     staves_per_system: &[usize],
     staff_height: f64,
@@ -258,7 +258,8 @@ pub fn compute_system_y_positions_with_ragged_pages(
     let sp = config.sp;
     let margin_top = config.page_margin_top * sp;
     let margin_bottom = config.page_margin_bottom * sp;
-    let default_inter_staff = 7.0 * sp;
+    let default_inter_staff = config.staff_gap();
+    let system_spacing = SystemSpacing::new(config);
     let default_clearance = config.default_intra_staff_clearance * sp;
     let min_squish_clearance = config.min_intra_staff_clearance * sp;
     // Minimum visible whitespace required between a system's lower skyline
@@ -266,7 +267,7 @@ pub fn compute_system_y_positions_with_ragged_pages(
     // below extras may absorb into the inter-system gap, but never close
     // enough to touch — this floor keeps `ff` dynamics, `sf` rehearsal marks,
     // etc. from kissing the neighbour's bracket.
-    let min_skyline_clearance = 1.0 * sp;
+    let min_skyline_clearance = system_spacing.clearance;
 
     let n_systems = staves_per_system.len();
     let mut positions = vec![0.0; n_systems];
@@ -302,7 +303,7 @@ pub fn compute_system_y_positions_with_ragged_pages(
 
     // Above-extent of a page's FIRST system / below-extent of its LAST system —
     // the protrusions that, under the `margin / inset / frame` band model
-    // (`docs/plans/page-margin-bands.md`), determine where that page's first and
+    // (`docs/spec/page-layout.md`), determine where that page's first and
     // last staff *lines* sit relative to the page edge. `Auto` insets fit the
     // frame to these per spread; `Manual` overrides them with a fixed reserve.
     let page_above_first = |pg: &PageLayout| -> f64 {
@@ -342,7 +343,7 @@ pub fn compute_system_y_positions_with_ragged_pages(
         };
         let usable_full = page.height - margin_top - margin_bottom - extra - footer;
 
-        // Frame model (`docs/plans/page-margin-bands.md`): resolve the top/bottom
+        // Frame model (`docs/spec/page-layout.md`): resolve the top/bottom
         // `inset` for this page, then derive the frame pads that pull the first
         // staff line down to `frame_top` and reserve space so the last staff
         // line lands at `frame_bottom`.
@@ -408,22 +409,21 @@ pub fn compute_system_y_positions_with_ragged_pages(
 
         // Per-gap absorbed extras: between system i and i+1, the lower extra
         // of i and the upper extra of i+1 sit in the gap region. If
-        // (below_i + above_{i+1}) ≤ default_inter_staff - min_skyline_clearance,
+        // (below_i + above_{i+1}) ≤ system_gap - min_skyline_clearance,
         // the extras fit inside the default gap and no inflation is needed.
         // Otherwise the gap stretches just enough to satisfy clearance.
         let per_gap_w_min_max: f64 = (0..n_inter)
             .map(|j| {
                 let (_, below_i) = extras_for(systems[j]);
                 let (above_next, _) = extras_for(systems[j + 1]);
-                (below_i + above_next + min_skyline_clearance).max(default_inter_staff)
+                system_spacing.white_space(below_i, above_next)
             })
             .fold(0.0f64, f64::max);
 
         // Uniform per-gap white space `W` (staff_bottom_i → staff_top_{i+1}).
         // Floor = max(default, binding per-gap requirement).
-        let w_floor = default_inter_staff.max(per_gap_w_min_max);
+        let w_floor = system_spacing.system_gap.max(per_gap_w_min_max);
 
-        // Page height required at a given uniform white space `w`, honoring
         // Page height required at a given uniform white space `w`, honoring
         // the per-gap `min_skyline_clearance` floor (so the analytic form
         // stays correct even when some gaps would otherwise clamp).
@@ -442,12 +442,15 @@ pub fn compute_system_y_positions_with_ragged_pages(
         // visually uniform. But `w_floor` is driven by the single tightest
         // pair's protrusions; honoring it can overflow the page. When it does
         // AND there are no intra-staff gaps to squish (e.g. single-staff
-        // parts), fall back to `default_inter_staff` — the basis the page
+        // parts), fall back to the preferred system gap — the basis the page
         // packer used to decide how many systems fit, so it is guaranteed to
         // fit. The leftover is then redistributed by the SPREAD branch below.
         let natural_floor = natural_at(w_floor);
         let (w_basis, natural_height) = if natural_floor > usable && total_intra_gap_count == 0 {
-            (default_inter_staff, natural_at(default_inter_staff))
+            (
+                system_spacing.system_gap,
+                natural_at(system_spacing.system_gap),
+            )
         } else {
             (w_floor, natural_floor)
         };
@@ -469,15 +472,17 @@ pub fn compute_system_y_positions_with_ragged_pages(
                 let intra_squish_per =
                     (-needed / total_intra_gap_count as f64).max(-default_inter_staff);
                 (intra_squish_per, 0.0, true)
-            } else if (!is_last_page && !intentionally_ragged)
-                || (is_last_page && natural_height >= LAST_PAGE_JUSTIFY_THRESHOLD * usable)
-            {
+            } else if config.vertical_justify_threshold.map_or_else(
+                || {
+                    (!is_last_page && !intentionally_ragged)
+                        || (is_last_page && natural_height >= LAST_PAGE_JUSTIFY_THRESHOLD * usable)
+                },
+                |threshold| threshold < 1.0 && natural_height >= threshold * usable,
+            ) {
                 // JUSTIFY (spread): distribute all leftover between inter- and
                 // intra-staff gaps so the page bottom is flush with the bottom
-                // margin. Always applies to non-last pages; applies to the last/
-                // only page only when it is already reasonably full. No growth
-                // cap — a justified page is filled completely (standard vertical
-                // justification).
+                // margin. An explicit threshold overrides the default page
+                // and page-turn policies. A justified page fills completely.
                 let leftover = (usable - natural_height).max(0.0);
                 let total_weight =
                     n_inter as f64 * INTER_WEIGHT + total_intra_gap_count as f64 * INTRA_WEIGHT;
@@ -510,7 +515,7 @@ pub fn compute_system_y_positions_with_ragged_pages(
         // because the page has room to grow.
         let intra_clearance = if intra_extra < 0.0 && default_inter_staff > 0.0 {
             let ratio = (intra_staff_gap / default_inter_staff).clamp(0.0, 1.0);
-            (default_clearance * ratio).max(min_squish_clearance)
+            (default_clearance * ratio).max(min_squish_clearance.min(default_clearance))
         } else {
             default_clearance
         };
@@ -603,7 +608,7 @@ pub fn compute_system_y_positions_with_ragged_pages(
 }
 
 /// Build per-page spread-partner indices for the `margin / inset / frame` band
-/// model (`docs/plans/page-margin-bands.md`). Page positions pair into facing
+/// model (`docs/spec/page-layout.md`). Page positions pair into facing
 /// spreads: with `first_page_recto`, spreads are `(0 alone), (1,2), (3,4)…`;
 /// otherwise `(0,1), (2,3)…`. Returns, per page position, the position of its
 /// facing page, or `None` when the page stands alone in its spread (a lone

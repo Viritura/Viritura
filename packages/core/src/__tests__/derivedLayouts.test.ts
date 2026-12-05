@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { deriveHiddenLayout, ensureDerivedLayout, pruneUnusedDerivedLayouts } from "../model/derivedLayouts";
+import {
+  correspondingLayoutStaffIds,
+  deriveHiddenLayout,
+  ensureDerivedLayout,
+  pruneUnusedDerivedLayouts,
+} from "../model/derivedLayouts";
 import { DEFAULT_PAGE_SETUP, DEFAULT_PART_PAGE_SETUP, defaultPageSetupForScore } from "../model/layout";
 import { collectLayoutParts } from "../model/layoutPartIds";
 import type { LayoutDefinition } from "../model/layout";
@@ -90,6 +95,29 @@ describe("ensureDerivedLayout", () => {
     const r = ensureDerivedLayout([baseLayout], "L1", new Set(["P3"]));
     const derived = r.layouts.find((l) => l.id === r.layoutId);
     expect(derived?._x?.viritura?.derived).toBe(true);
+  });
+
+  it("mints unique staff and source IDs, while reusing an equivalent derived layout", () => {
+    const base: LayoutDefinition = {
+      id: "L",
+      content: [
+        { type: "staff", id: "staff", sources: [{ id: "source", part: "P1" }] },
+        { type: "staff", sources: [{ part: "P2" }] },
+      ],
+    };
+    const first = ensureDerivedLayout([base], "L", new Set(["P2"]));
+    const derived = first.layouts.find((layout) => layout.id === first.layoutId)!;
+    const staff = derived.content[0]!;
+    expect(staff.type).toBe("staff");
+    if (staff.type !== "staff") throw new Error("expected staff");
+    expect(staff.id).toMatch(UUID_V7_RE);
+    expect(staff.sources[0]!.id).toMatch(UUID_V7_RE);
+    expect(staff.id).not.toBe("staff");
+    expect(staff.sources[0]!.id).not.toBe("source");
+    expect(
+      correspondingLayoutStaffIds(deriveHiddenLayout(base, new Set(["P2"])).content, derived.content)?.get("staff"),
+    ).toBe(staff.id);
+    expect(ensureDerivedLayout(first.layouts, "L", new Set(["P2"])).layoutId).toBe(first.layoutId);
   });
 
   it("returns base id when no parts are actually hidden", () => {

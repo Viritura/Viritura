@@ -16292,7 +16292,13 @@ impl<'de> ::serde::Deserialize<'de> for TextFrameSourceReferenceUnit {
 ///          "$ref": "#/$defs/sp-delta"
 ///        },
 ///        "placement": {
-///          "$ref": "#/$defs/expression-placement"
+///          "type": "string",
+///          "enum": [
+///            "above",
+///            "below",
+///            "auto",
+///            "between"
+///          ]
 ///        },
 ///        "position": {
 ///          "$ref": "#/$defs/rhythmic-position"
@@ -16380,7 +16386,13 @@ impl ::std::convert::From<&TextFrameStaffAttachment> for TextFrameStaffAttachmen
 ///      "$ref": "#/$defs/sp-delta"
 ///    },
 ///    "placement": {
-///      "$ref": "#/$defs/expression-placement"
+///      "type": "string",
+///      "enum": [
+///        "above",
+///        "below",
+///        "auto",
+///        "between"
+///      ]
 ///    },
 ///    "position": {
 ///      "$ref": "#/$defs/rhythmic-position"
@@ -16421,7 +16433,7 @@ pub struct TextFrameStaffAttachmentExpression {
     )]
     pub manual_offset: ::std::option::Option<SpDelta>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub placement: ::std::option::Option<ExpressionPlacement>,
+    pub placement: ::std::option::Option<TextFrameStaffAttachmentExpressionPlacement>,
     pub position: RhythmicPosition,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub staff: ::std::option::Option<i64>,
@@ -16519,6 +16531,99 @@ impl<'de> ::serde::Deserialize<'de> for TextFrameStaffAttachmentExpressionId {
             .map_err(|e: self::error::ConversionError| {
                 <D::Error as ::serde::de::Error>::custom(e.to_string())
             })
+    }
+}
+///`TextFrameStaffAttachmentExpressionPlacement`
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "type": "string",
+///  "enum": [
+///    "above",
+///    "below",
+///    "auto",
+///    "between"
+///  ]
+///}
+/// ```
+/// </details>
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum TextFrameStaffAttachmentExpressionPlacement {
+    #[serde(rename = "above")]
+    Above,
+    #[serde(rename = "below")]
+    Below,
+    #[serde(rename = "auto")]
+    Auto,
+    #[serde(rename = "between")]
+    Between,
+}
+impl ::std::convert::From<&Self> for TextFrameStaffAttachmentExpressionPlacement {
+    fn from(value: &TextFrameStaffAttachmentExpressionPlacement) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for TextFrameStaffAttachmentExpressionPlacement {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Above => f.write_str("above"),
+            Self::Below => f.write_str("below"),
+            Self::Auto => f.write_str("auto"),
+            Self::Between => f.write_str("between"),
+        }
+    }
+}
+impl ::std::str::FromStr for TextFrameStaffAttachmentExpressionPlacement {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "above" => Ok(Self::Above),
+            "below" => Ok(Self::Below),
+            "auto" => Ok(Self::Auto),
+            "between" => Ok(Self::Between),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for TextFrameStaffAttachmentExpressionPlacement {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for TextFrameStaffAttachmentExpressionPlacement {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for TextFrameStaffAttachmentExpressionPlacement {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
     }
 }
 ///`TextFrameStaffAttachmentExpressionType`

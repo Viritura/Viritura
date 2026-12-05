@@ -9,7 +9,8 @@ const websiteRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(websiteRoot, "../..");
 const sharedBranding = resolve(repoRoot, "assets/branding");
 const mnxSchema = resolve(repoRoot, "packages/format/schemas/mnx-schema.json");
-const mnxFixtures = resolve(repoRoot, "packages/format/fixtures/mnx");
+const playgroundSchema = resolve(websiteRoot, "fixtures/mnx-schema.json");
+const mnxFixtures = resolve(websiteRoot, "fixtures/mnx");
 const websitePublic = resolve(websiteRoot, "public");
 
 // The website renders with the published engine, so its WASM, fonts and worker
@@ -42,6 +43,7 @@ for (const file of ["favicon.svg", "viritura-logo.svg", "viritura-mark.svg"]) {
   copyFileSync(resolve(sharedBranding, file), resolve(websitePublic, file));
 }
 copyFileSync(mnxSchema, resolve(websitePublic, "mnx-schema.json"));
+copyFileSync(playgroundSchema, resolve(websitePublic, "mnx-playground-schema.json"));
 for (const filename of publishedExampleFilenames) {
   copyFileSync(resolve(mnxFixtures, filename), resolve(websitePublic, "mnx-samples", filename));
 }

@@ -47,4 +47,56 @@ describe("edit presentation", () => {
     expect(publish).toHaveBeenCalledOnce();
     expect(close).toHaveBeenCalledTimes(2);
   });
+
+  describe("without a painted frame", () => {
+    // Mirrors updateScore: publish, then finish the edit's presentation.
+    function editPublishedAfterPaint() {
+      const publish = vi.fn();
+      const regenerate = vi.fn();
+      const finishPresentation = beginEditPresentation();
+      whenEditsPresented(regenerate);
+      afterNextPaint(() => {
+        try {
+          publish();
+        } finally {
+          finishPresentation();
+        }
+      });
+      return { publish, regenerate };
+    }
+
+    it("publishes and finishes presentation in a hidden document", async () => {
+      vi.stubGlobal("requestAnimationFrame", vi.fn());
+      vi.stubGlobal("document", { visibilityState: "hidden" });
+      const { publish, regenerate } = editPublishedAfterPaint();
+
+      await vi.waitFor(() => expect(regenerate).toHaveBeenCalledOnce());
+      expect(publish).toHaveBeenCalledOnce();
+      expect(requestAnimationFrame).not.toHaveBeenCalled();
+    });
+
+    it("publishes once after a timeout when a visible document stalls frames", () => {
+      vi.useFakeTimers();
+      try {
+        let frame!: FrameRequestCallback;
+        vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+          frame = callback;
+        });
+        vi.stubGlobal("document", { visibilityState: "visible" });
+        const { publish, regenerate } = editPublishedAfterPaint();
+
+        vi.advanceTimersByTime(99);
+        expect(publish).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        expect(publish).toHaveBeenCalledOnce();
+        expect(regenerate).toHaveBeenCalledOnce();
+
+        frame(0);
+        vi.runAllTimers();
+        expect(publish).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });

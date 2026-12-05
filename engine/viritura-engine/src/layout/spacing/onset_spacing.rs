@@ -527,6 +527,7 @@ fn build_spacing_from_sequences(
     kits: &[Option<&HashMap<String, KitComponent>>],
     trailing_space: TrailingSpace,
 ) -> LogSpacing {
+    let centered_rest_width = minimum_enclosed_bar_rest_width(all_sequences, total_beats);
     let snapshot = build_spacing_snapshot(
         all_sequences,
         staff_ratios,
@@ -545,11 +546,12 @@ fn build_spacing_from_sequences(
     if snapshot.onsets.is_empty() {
         return LogSpacing {
             mapping: vec![(0.0, 0.0)],
-            total_width: log_duration_width(total_beats, common_shortest_beats, config),
+            total_width: log_duration_width(total_beats, common_shortest_beats, config)
+                .max(centered_rest_width),
             rigid_widths: vec![0.0],
             rigid_total: 0.0,
             minimum_widths: vec![0.0],
-            minimum_total: 0.0,
+            minimum_total: centered_rest_width,
             base_sp: config.sp,
         };
     }
@@ -697,11 +699,45 @@ fn build_spacing_from_sequences(
 
     LogSpacing {
         mapping,
-        total_width: cum_width,
+        total_width: cum_width.max(centered_rest_width),
         rigid_widths,
         rigid_total: cum_rigid,
         minimum_widths,
-        minimum_total: cum_minimum.max(cum_rigid),
+        minimum_total: cum_minimum.max(cum_rigid).max(centered_rest_width),
         base_sp: config.sp,
     }
+}
+
+fn minimum_enclosed_bar_rest_width(all_sequences: &[&[Sequence]], total_beats: f64) -> f64 {
+    all_sequences
+        .iter()
+        .flat_map(|sequences| sequences.iter())
+        .filter_map(|sequence| {
+            if let Some(full) = &sequence.full_measure {
+                return Some((&full.visual_duration, full.markings.as_ref()?));
+            }
+            let [content] = sequence.content.as_slice() else {
+                return None;
+            };
+            let event = content.as_event()?;
+            if !event.is_rest() || event.duration.total_beats() < total_beats - 1e-9 {
+                return None;
+            }
+            Some((&event.duration, event.rest.as_ref()?.markings.as_ref()?))
+        })
+        .filter_map(|(duration, markings)| {
+            let symbol = markings.enclosure.as_ref()?.symbol;
+            let width = smufl::glyph_bbox(smufl::rest_glyph(&duration.base)).2;
+            let dots = duration.dots.unwrap_or(0);
+            let right = if dots == 0 {
+                width * 0.5
+            } else {
+                width * 0.5
+                    + 0.3
+                    + f64::from(dots - 1) * 0.35
+                    + smufl::glyph_bbox(smufl::AUGMENTATION_DOT).2
+            };
+            Some(2.0 * (right + super::super::enclosures::horizontal_overhang(symbol) + 0.5))
+        })
+        .fold(0.0, f64::max)
 }

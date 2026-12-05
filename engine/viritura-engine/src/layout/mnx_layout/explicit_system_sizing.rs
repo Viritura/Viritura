@@ -71,6 +71,7 @@ impl ExplicitSystemSize {
                 sp,
                 config.stem_length,
                 config,
+                score,
             )
             .max(ink_below)
         });
@@ -105,7 +106,7 @@ pub(super) fn fit_explicit_staff_spacing(
     gaps: &mut [f64],
     clearances: &mut [f64],
 ) {
-    let preferred = 7.0 * config.sp;
+    let preferred = config.staff_gap();
     let default_clearance = config.default_intra_staff_clearance * config.sp;
     let clearance_for = |gap: f64| {
         if gap < preferred {
@@ -145,7 +146,7 @@ pub(super) fn fit_explicit_staff_spacing(
         };
         let mut gap = gaps[first];
         if gap_count > 0 && (gap - preferred).abs() > 1e-6 {
-            let mut low = config.min_intra_staff_squish.min(7.0) * config.sp;
+            let mut low = (config.min_intra_staff_squish * config.sp).min(config.staff_gap());
             let mut high = preferred.max(gap) + available.max(0.0) / gap_count as f64;
             if total_height(low) > available {
                 // If notation cannot fit even at the legibility floor, retain
