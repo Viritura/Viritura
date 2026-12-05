@@ -54,12 +54,18 @@ function stableColorForElement(colors: Map<string, string>): { color: ElementCol
   return { color: previousColorForElement, transition: previousTransition };
 }
 
-export function highlightOutOfRangeNoteheads(displayList: DisplayList, score: Score | null): DisplayList {
-  if (!score) return displayList;
+/** Stable note-range callback, or null when no notehead needs a warning color. */
+export function noteRangeElementColor(
+  score: Score | null,
+): { color: ElementColor; transition?: ColorTransition } | null {
+  if (!score) return null;
   const collected = collectNoteheadColors(score);
-  if (collected.size === 0) return displayList;
-  const { color, transition } = stableColorForElement(collected);
-  return colorDisplayListElements(displayList, color, transition);
+  return collected.size === 0 ? null : stableColorForElement(collected);
+}
+
+export function highlightOutOfRangeNoteheads(displayList: DisplayList, score: Score | null): DisplayList {
+  const range = noteRangeElementColor(score);
+  return range ? colorDisplayListElements(displayList, range.color, range.transition) : displayList;
 }
 
 function collectNoteheadColors(score: Score): Map<string, string> {

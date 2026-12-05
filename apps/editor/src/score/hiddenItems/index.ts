@@ -124,7 +124,10 @@ function hiddenItemColorFor(hiddenChords: ReadonlySet<string>) {
 
 const hiddenChordsByMeasures = new WeakMap<Score["global"]["measures"], Set<string>>();
 
-export function tintHiddenItems(displayList: DisplayList, score: Score | null): DisplayList {
+/** Stable per-element hidden-item tint for `score`; identity changes only when hidden chords change. */
+export function hiddenItemColorForScore(
+  score: Score | null,
+): (command: RenderCommand, id: string) => string | undefined {
   const measures = score?.global.measures ?? [];
   let hiddenChords = hiddenChordsByMeasures.get(measures);
   if (!hiddenChords) {
@@ -137,5 +140,9 @@ export function tintHiddenItems(displayList: DisplayList, score: Score | null): 
     hiddenChordsByMeasures.set(measures, collected);
     hiddenChords = collected;
   }
-  return colorDisplayListElements(displayList, hiddenItemColorFor(hiddenChords));
+  return hiddenItemColorFor(hiddenChords);
+}
+
+export function tintHiddenItems(displayList: DisplayList, score: Score | null): DisplayList {
+  return colorDisplayListElements(displayList, hiddenItemColorForScore(score));
 }

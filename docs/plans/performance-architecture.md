@@ -31,8 +31,9 @@ Retained patch frames keep segment identities through every main-thread pass.
 Unchanged prefix and overlay commands keep their previous arrays. Command bounds
 tables for flattened and recolored lists are composed from cached segment tables,
 and translated segments shift their tables instead of remeasuring. Hidden-item
-and note-range colors recolor only changed segments (with a stable callback per
-hidden-chord set) and copy them into the flattened list, including the deferred
+and note-range colors are combined into one recolor pass that recolors only
+changed segments (with a stable callback per hidden-chord set and note-range
+map) and copies them into the flattened list once, including the deferred
 Horizon compatibility publication. Per-segment color plans are keyed by the
 segment's element-ID store so translated copies reuse them, and a note-range
 color change carries the changed IDs so layers outside those measures keep their
