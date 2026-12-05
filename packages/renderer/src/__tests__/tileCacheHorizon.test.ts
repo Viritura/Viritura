@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { TileCache } from "../tileCache";
 import type { DisplayList, RenderCommand } from "../wasm";
 import { PatchReconstructor, type PatchFrame } from "../patchFrame";
+import { splitCommandsByPage } from "../pageCommandSplit";
 
 /**
  * Records the canvas operations relevant to these tests across every tile
@@ -166,6 +167,63 @@ describe("TileCache horizon bucketing", () => {
     expect(cache.tilesRendered).toBeGreaterThan(2);
     paint({ ...changed, commands: changed.commands }, 3, 0.8);
     expect(cache.tilesRendered).toBeGreaterThan(2);
+  });
+
+  it("shares the direct paint's page split with the tile cache for a published frame", () => {
+    const reconstructor = new PatchReconstructor();
+    const pages = [
+      { pageNumber: 1, systemIndices: [0], yOffset: 0, height: 300 },
+      { pageNumber: 2, systemIndices: [1], yOffset: 300, height: 300 },
+    ];
+    const segment = (y: number): DisplayList => ({
+      width: 256,
+      height: 600,
+      commands: [{ type: "DrawRect", x: 20, y, w: 40, h: 40, color: "#000" }],
+    });
+    const published = reconstructor.apply({
+      kind: "patch",
+      patch: {
+        width: 256,
+        height: 600,
+        galleyOffsetY: 0,
+        pages,
+        prefix: { commands: [], width: 256, height: 600 },
+        overlay: { commands: [], width: 256, height: 600 },
+        placements: [
+          { kind: "fresh", segment: segment(100) },
+          { kind: "fresh", segment: segment(400) },
+        ],
+      },
+    });
+    // Direct multi-page paint (repaintCanvas) splits first; another frame,
+    // such as a click overlay or export, may be split before the tiles paint.
+    const direct = splitCommandsByPage(published);
+    splitCommandsByPage({
+      width: 256,
+      height: 600,
+      pages: [{ pageNumber: 1, systemIndices: [0, 1], yOffset: 0, height: 600 }],
+      commands: [{ type: "DrawRect", x: 20, y: 50, w: 40, h: 40, color: "#000" }],
+    });
+    const cache = new TileCache(256);
+    cache.paintFrame({
+      canvas: {
+        width: 256,
+        height: 256,
+        getContext: vi.fn(() => makeRecordingCtx(sharedRec)),
+      } as unknown as HTMLCanvasElement,
+      displayList: published,
+      scrollX: 0,
+      scrollY: 0,
+      zoom: 1,
+      version: 1,
+      glyphAtlas: null,
+      viewMode: "page",
+      pageStackGap: 80,
+      paperFill: null,
+    });
+    const tilePages = (cache as unknown as { pageCommands: RenderCommand[][] }).pageCommands;
+    expect(tilePages).toHaveLength(2);
+    tilePages.forEach((commands, index) => expect(commands).toBe(direct[index]!.commands));
   });
 
   it("skips sheets that do not overlap a page tile", () => {
