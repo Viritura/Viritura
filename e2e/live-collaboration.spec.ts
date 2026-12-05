@@ -136,7 +136,7 @@ async function openPeer(
 }
 
 test.describe("live collaboration: two peers awareness", () => {
-  test("@smoke v46 survives collaborative edits, download and file reopen", async ({ browser }) => {
+  test("@smoke integrated MNX features survive collaborative edits, download and file reopen", async ({ browser }) => {
     test.setTimeout(180_000);
     const roomId = freshRoomId();
     const context = await browser.newContext({ acceptDownloads: true });
@@ -146,12 +146,12 @@ test.describe("live collaboration: two peers awareness", () => {
     });
     try {
       const source = readFileSync(
-        new URL("../mnx/fixtures/integration/v46/feature-integration.mnx", import.meta.url),
+        new URL("../mnx/fixtures/integration/feature-integration.mnx", import.meta.url),
         "utf8",
       );
       const host = await openPeer(context, roomId, "V46 Host");
       await host.keyboard.press("Escape");
-      await openScoreFile(host, source, "v46-integration.mnx");
+      await openScoreFile(host, source, "feature-integration.mnx");
       await expect(host.locator('canvas[tabindex="0"]')).toBeVisible({ timeout: 45_000 });
       const peer = await openPeer(context, roomId, "V46 Peer");
       await peer.keyboard.press("Escape");
@@ -170,7 +170,7 @@ test.describe("live collaboration: two peers awareness", () => {
       expectV46Features(await downloadScore(peer));
       await host.goto("/");
       await expect(host.locator('canvas[tabindex="0"]')).toBeVisible({ timeout: 45_000 });
-      await openScoreFile(host, saved, "v46-roundtrip.mnx");
+      await openScoreFile(host, saved, "feature-integration-roundtrip.mnx");
       await expect(host.getByText("Laying out score")).toHaveCount(0, { timeout: 45_000 });
       await host.getByRole("button", { name: "Setup", exact: true }).click();
       await host.getByRole("tab", { name: "Project", exact: true }).click();

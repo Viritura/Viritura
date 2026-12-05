@@ -12,8 +12,7 @@ mnx/
 │   └── upstream.json   Source revision and SHA-256 checksums
 ├── fixtures/
 │   ├── notation/       Curated notation and regression fixtures
-│   ├── integration/
-│   │   └── v46/        Feature-integration fixtures for the v46 release
+│   ├── integration/    Cross-feature documents for persistence and collaboration
 │   └── invalid/
 │       └── recovery/   Malformed input used to test recovery
 └── scores/             Larger score and MusicXML fixtures

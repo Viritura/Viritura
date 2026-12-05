@@ -10,7 +10,7 @@ import { ScoreViewer } from "@viritura/score-viewer-react";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 
-type Check = "engine" | "worker" | "viewer" | "react" | "mnx46";
+type Check = "engine" | "worker" | "viewer" | "react" | "integration";
 type Results = Partial<Record<Check, string>> & { done?: boolean };
 
 declare global {
@@ -144,7 +144,7 @@ function checkNavigationTimeline(engine: Engine): void {
 
 async function main(): Promise<void> {
   const mnx = await (await fetch("/score.mnx")).text();
-  const integration = await (await fetch("/mnx46.mnx")).text();
+  const integration = await (await fetch("/feature-integration.mnx")).text();
   await run("engine", async () => {
     const engine = await loadEngine({ assetBaseUrl });
     await checkEngine(engine, mnx);
@@ -152,12 +152,12 @@ async function main(): Promise<void> {
   });
   await run("viewer", () => checkViewer(integration));
   await run("react", () => checkReact(integration));
-  await run("mnx46", async () => {
+  await run("integration", async () => {
     const engine = await loadEngine({ assetBaseUrl });
     checkNavigationTimeline(engine);
     const svg = await engine.toSvg(engine.layout(integration, { pageWidth: 800 }));
     if (!svg.includes("<svg") || !svg.includes("<path")) throw new Error("Integrated v46 SVG export has no ink");
-    results.mnx46 = "ok: native features, navigation tempo restoration, tempo automation and SVG export";
+    results.integration = "ok: native features, navigation tempo restoration, tempo automation and SVG export";
   });
   results.done = true;
 }

@@ -30,19 +30,13 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseMnx } from "../mnx/parser";
 import { serializeMnx } from "../mnx/serializer";
-import { corpusFixture, listMnxFixtures, mnxFixtures, upstreamMnxFixtures } from "./mnxCorpus";
+import { corpusFixture, mnxFixtures, upstreamMnxFixtures } from "./mnxCorpus";
 
 const schemaPath = path.resolve(__dirname, "../../schemas/mnx-schema.json");
 
 const mnxFiles = [
   ...mnxFixtures,
   ...upstreamMnxFixtures,
-  ...listMnxFixtures(path.resolve(__dirname, "..", "..", "..", "..", "mnx", "fixtures", "integration", "v46")).map(
-    (file) => ({
-      ...file,
-      name: `integration/v46/${file.name}`,
-    }),
-  ),
   corpusFixture(
     path.resolve(__dirname, "..", "..", "..", "..", "examples", "score-viewer-react-minimal", "public", "sample.mnx"),
     "score-viewer-react-minimal/sample.mnx",

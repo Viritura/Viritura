@@ -30,7 +30,7 @@ editor-integration gaps.
   60, including checks for native noteheads, positioned text, and
   text-formatting ranges. No old-draft adapter is applied; unsupported output
   requires a producer update.
-- The corpus gate covers native fixtures, v46 fixtures and the embedded
+- The corpus gate covers native fixtures, integration fixtures and the embedded
   viewer sample in TypeScript schema/round-trip validation and Rust layout of
   every part and declared score view. Browser/native-host QA, reconnect and
   cross-host packaged-asset checks are separate release gates.

@@ -15,7 +15,7 @@ fn bundled_scores() -> Vec<PathBuf> {
         .unwrap();
     let mut paths: Vec<_> = [
         "mnx/fixtures/notation",
-        "mnx/fixtures/integration/v46",
+        "mnx/fixtures/integration",
         "mnx/scores",
     ]
     .into_iter()

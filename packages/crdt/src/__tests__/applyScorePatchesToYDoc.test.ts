@@ -223,7 +223,7 @@ describe("applyScorePatchesToYDoc — parity with syncJsonToYDoc", () => {
     ]);
   });
 
-  it("merges offline v46 edits with a concurrent pitch edit and reopens without loss", () => {
+  it("merges offline lyric and notation edits with a concurrent pitch edit and reopens without loss", () => {
     const seeded = structuredClone(score);
     seeded.global.lyrics = { lineOrder: ["verse"] };
     const seededBase = projectBase(JSON.parse(JSON.stringify(serializeMnx(seeded))) as Record<string, unknown>);

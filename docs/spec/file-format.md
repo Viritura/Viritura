@@ -54,7 +54,7 @@ editor's workspace WASM build. They must use JavaScript, workers and WASM from
 the same package release. Rebuilding the editor alone does not upgrade those
 hosts. The [packed-package verifier](../../scripts/verify-npm-packages.ts)
 checks the installed native WASM against the
-[v46 integration fixture](../../mnx/fixtures/integration/v46/feature-integration.mnx),
+[feature-integration fixture](../../mnx/fixtures/integration/feature-integration.mnx),
 including all dynamic appearances, global caesuras, note markings, lyric
 extenders and native navigation glyphs. Its browser gate also checks engine,
 worker and viewer rendering, navigation tempo restoration, intra-measure
