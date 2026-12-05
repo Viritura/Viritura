@@ -3,7 +3,7 @@ name = "viritura-desktop"
 version = "0.0.1"
 description = "Viritura desktop shell wrapping the web editor"
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.94"
 publish = false
 
 # Standalone crate — intentionally NOT part of engine/Cargo.toml workspace so the

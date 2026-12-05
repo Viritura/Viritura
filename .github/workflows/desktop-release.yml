@@ -20,7 +20,7 @@ jobs:
     outputs:
       artifact-id: ${{ steps.installers.outputs.artifact-id }}
     env:
-      RUSTUP_TOOLCHAIN: 1.93.1
+      RUSTUP_TOOLCHAIN: 1.94.0
     defaults:
       run:
         shell: pwsh
@@ -42,7 +42,7 @@ jobs:
           cache: pnpm
 
       - name: Install Rust toolchain
-        run: rustup toolchain install 1.93.1 --profile minimal --target wasm32-unknown-unknown
+        run: rustup toolchain install 1.94.0 --profile minimal --target wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
