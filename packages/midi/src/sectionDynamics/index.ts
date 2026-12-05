@@ -117,8 +117,21 @@ function contentInfo(content: readonly SequenceContent[], scale = 1): ContentInf
   return { signature, active, onset, duration: cursor };
 }
 
-function measureActivity(measure: PartMeasure | undefined): { active: boolean; rhythm: string; onset: number } {
-  if (!measure) return { active: false, rhythm: "", onset: 0 };
+interface MeasureActivity {
+  active: boolean;
+  rhythm: string;
+  onset: number;
+}
+
+/** Opt-in per-measure memo; valid only while measures are replaced rather than mutated. */
+export type SectionActivityMemo = WeakMap<PartMeasure, MeasureActivity>;
+
+const INACTIVE: MeasureActivity = { active: false, rhythm: "", onset: 0 };
+
+function measureActivity(measure: PartMeasure | undefined, memo: SectionActivityMemo | undefined): MeasureActivity {
+  if (!measure) return INACTIVE;
+  const cached = memo?.get(measure);
+  if (cached) return cached;
   let active = false;
   let onset: number | undefined;
   const signature = measure.sequences.map((sequence) => {
@@ -129,7 +142,9 @@ function measureActivity(measure: PartMeasure | undefined): { active: boolean; r
     }
     return { staff: sequence.staff, voice: sequence.voice, content: content.signature };
   });
-  return { active, rhythm: JSON.stringify(signature), onset: onset ?? 0 };
+  const activity = { active, rhythm: JSON.stringify(signature), onset: onset ?? 0 };
+  memo?.set(measure, activity);
+  return activity;
 }
 
 function persistentValue(group: DynamicGroup): DynamicValue | undefined {
@@ -189,14 +204,18 @@ function updateShared(
   return shared;
 }
 
-function analyzeGroup(score: Score, group: readonly number[]): ImpliedSectionDynamicAnchor[] {
+function analyzeGroup(
+  score: Score,
+  group: readonly number[],
+  memo: SectionActivityMemo | undefined,
+): ImpliedSectionDynamicAnchor[] {
   const inferred: ImpliedSectionDynamicAnchor[] = [];
   const ownState = new Map<number, DynamicValue>();
   let shared: ExplicitState | undefined;
 
   for (let measureIndex = 0; measureIndex < score.global.measures.length; measureIndex++) {
     const activity = new Map(
-      group.map((partIndex) => [partIndex, measureActivity(score.parts[partIndex]?.measures[measureIndex])]),
+      group.map((partIndex) => [partIndex, measureActivity(score.parts[partIndex]?.measures[measureIndex], memo)]),
     );
     const activeParts = group.filter((partIndex) => activity.get(partIndex)?.active);
     const states = new Map(
@@ -248,8 +267,9 @@ function analyzeGroup(score: Score, group: readonly number[]): ImpliedSectionDyn
 /** Compute playback-only implied anchors without creating notation objects. */
 export function analyzeImpliedSectionDynamics(
   score: Score,
+  memo?: SectionActivityMemo,
 ): ReadonlyMap<number, readonly ImpliedSectionDynamicAnchor[]> {
-  const inferred = sectionGroups(score).flatMap((group) => analyzeGroup(score, group));
+  const inferred = sectionGroups(score).flatMap((group) => analyzeGroup(score, group, memo));
   const byPart = new Map<number, ImpliedSectionDynamicAnchor[]>();
   for (const anchor of inferred) {
     const anchors = byPart.get(anchor.partIndex) ?? [];

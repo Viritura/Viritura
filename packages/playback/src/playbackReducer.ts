@@ -191,33 +191,27 @@ export const MAX_TEMPO = 400;
 // ═══════════════════════════════════════════
 
 /**
- * Compute a signature of the part list (instruments + percussion kit ids).
- * Used to detect whether samplers must be rebuilt: note edits keep the same
- * signature, but adding/removing parts or kit components changes it.
+ * One part's instrument signature (name, kit ids, timbres and instrument
+ * changes). Used to detect whether samplers must be rebuilt: note edits keep
+ * the same signature, but adding/removing parts or kit components changes it.
  */
-export function computePartSignature(score: Score): string {
-  return score.parts
-    .map((p) => {
-      const kitIds = p.kit ? Object.keys(p.kit).sort().join("|") : "";
-      const ext = p._x?.viritura;
-      const timbres = {
-        instrumentId: ext?.instrumentId,
-        midiProgram: ext?.midiProgram,
-        instruments: ext?.instruments,
-        initialInstrument: ext?.initialInstrument,
-        changes: [
-          ...new Set(
-            p.measures.flatMap((m) =>
-              (m.instrumentChanges ?? []).flatMap((change) =>
-                change.instrument === undefined ? [] : [change.instrument],
-              ),
-            ),
-          ),
-        ].sort(),
-      };
-      return `${p.name}::${kitIds}::${JSON.stringify(timbres)}`;
-    })
-    .join("§");
+export function partSignature(p: Score["parts"][number]): string {
+  const kitIds = p.kit ? Object.keys(p.kit).sort().join("|") : "";
+  const ext = p._x?.viritura;
+  const timbres = {
+    instrumentId: ext?.instrumentId,
+    midiProgram: ext?.midiProgram,
+    instruments: ext?.instruments,
+    initialInstrument: ext?.initialInstrument,
+    changes: [
+      ...new Set(
+        p.measures.flatMap((m) =>
+          (m.instrumentChanges ?? []).flatMap((change) => (change.instrument === undefined ? [] : [change.instrument])),
+        ),
+      ),
+    ].sort(),
+  };
+  return `${p.name}::${kitIds}::${JSON.stringify(timbres)}`;
 }
 
 /**

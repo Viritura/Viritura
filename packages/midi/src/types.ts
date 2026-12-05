@@ -104,6 +104,9 @@ export interface MidiTimeline {
   measureTimeSignatures: TimeSignature[];
   /** Explicit degradation notices for physical MIDI allocation and unsupported rhythm scope. */
   diagnostics?: TimelineDiagnostic[];
+  /** Sorted distinct `playbackLaneId`s per part index (the global chord track
+   *  follows the score parts). Lets consumers avoid rescanning every event. */
+  playbackLaneIds?: (readonly string[])[];
 }
 
 export interface TimelineDiagnostic {
