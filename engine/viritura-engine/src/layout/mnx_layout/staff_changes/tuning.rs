@@ -7,10 +7,8 @@
 use super::{compare, StaffSourceSpan, BAR_START};
 use crate::layout::full_score::{FlatSource, FlatStaff};
 use crate::layout::tablature::{carry_string_configs, config_before_measure};
-use crate::model::{
-    PartMeasure, PositionedStringConfig, Score, StaffChangePosition, StringConfig,
-    StringConfigPosition, TablatureAttrs,
-};
+use crate::model::tablature::ProjectedStringConfig;
+use crate::model::{PartMeasure, PositionedStringConfig, Score, StaffChangePosition, StringConfig};
 
 /// String configurations are authored on a part's first staff.
 fn tuning_source(sources: &[FlatSource]) -> Option<usize> {
@@ -39,17 +37,6 @@ fn config_position(setting: &PositionedStringConfig) -> StaffChangePosition {
         })
 }
 
-fn string_config_position(position: StaffChangePosition) -> Option<StringConfigPosition> {
-    Some(StringConfigPosition {
-        fraction: (
-            i64::try_from(position.fraction.0).ok()?,
-            i64::try_from(position.fraction.1).ok()?,
-        ),
-        grace_index: position.grace_index.map(i64::try_from).transpose().ok()?,
-        attrs: TablatureAttrs::default(),
-    })
-}
-
 impl StaffSourceSpan {
     /// Keeps only the tuning changes authored inside this span. Later spans
     /// restate the tuning their source had reached when it takes over the
@@ -61,7 +48,7 @@ impl StaffSourceSpan {
         measure: usize,
         first: bool,
     ) {
-        let (mut inside, before): (Vec<_>, Vec<_>) = part
+        let (inside, before): (Vec<_>, Vec<_>) = part
             .string_configs
             .take()
             .unwrap_or_default()
@@ -80,16 +67,10 @@ impl StaffSourceSpan {
                 .max_by(|a, b| compare(config_position(a), config_position(b)))
                 .map(|setting| setting.config)
                 .or_else(|| incoming_config(score, tuning_source(&self.sources), measure));
-            if let (Some(config), Some(position)) = (restated, string_config_position(self.start)) {
-                inside.insert(
-                    0,
-                    PositionedStringConfig {
-                        config,
-                        position: Some(position),
-                        attrs: TablatureAttrs::default(),
-                    },
-                );
-            }
+            part.projected_string_configs.push(ProjectedStringConfig {
+                position: self.start,
+                config: restated,
+            });
         }
         part.string_configs = (!inside.is_empty()).then_some(inside);
     }

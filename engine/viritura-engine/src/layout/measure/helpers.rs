@@ -383,7 +383,7 @@ pub(crate) fn layout_sequence_content(
                 let ott_shift =
                     ottava_diatonic_shift(resolved_ottavas, measure_index, *beat_cursor);
                 let is_slash = g.slash.unwrap_or(true); // default acciaccatura
-                for ev in &g.content {
+                for (index, ev) in g.content.iter().enumerate() {
                     let notes = ev.notes();
                     let note_positions =
                         compute_note_staff_positions(notes, clef, ott_shift, transposition, kit);
@@ -399,6 +399,10 @@ pub(crate) fn layout_sequence_content(
                     pending_grace.push(GraceNoteLayout {
                         x: 0.0, // positioned later
                         event: ev.clone(),
+                        source_grace_index: g
+                            .source_grace_indices
+                            .as_ref()
+                            .map(|indices| indices[index]),
                         note_positions,
                         display_pitches: compute_display_pitches(notes, transposition),
                         stem_up,

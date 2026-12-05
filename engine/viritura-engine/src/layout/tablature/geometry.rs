@@ -2,6 +2,8 @@ use crate::layout::config::LayoutConfig;
 use crate::layout::types::MeasureLayout;
 use crate::model::Score;
 
+use super::tuning::config_changes;
+
 pub(super) const STRING_SPACING: f64 = 1.5;
 pub(super) const FRET_SIZE: f64 = 1.3;
 
@@ -25,8 +27,8 @@ pub(super) fn system_geometry<'a>(
     }
     let lines = layouts
         .iter()
-        .flat_map(|layout| layout.resolved.part.string_configs.iter().flatten())
-        .map(|setting| setting.config.strings.len())
+        .flat_map(|layout| config_changes(&layout.resolved.part))
+        .filter_map(|setting| setting.config.map(|config| config.strings.len()))
         .max()?;
     // Measure notation ink with the same annotation placement as rendering.
     // Removing the companion from the probe also prevents recursive measurement.
@@ -35,6 +37,7 @@ pub(super) fn system_geometry<'a>(
         .map(|layout| {
             let mut notation = (*layout).clone();
             notation.resolved.part.string_configs = None;
+            notation.resolved.part.projected_string_configs.clear();
             notation
         })
         .collect();

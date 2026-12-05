@@ -812,7 +812,7 @@ function serializeNote(n: Note): Obj {
     nObj["markings"] = markings;
   }
   if (n.notehead !== undefined) nObj["notehead"] = n.notehead;
-  if (n.tab !== undefined) nObj["tab"] = { ...n.tab };
+  if (n.tab !== undefined) nObj["tab"] = structuredClone(n.tab);
   return nObj;
 }
 

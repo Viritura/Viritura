@@ -160,6 +160,7 @@ pub fn compute_note_preview(input: &NotePreviewInput) -> Vec<RenderCommand> {
             &GraceNoteLayout {
                 x: input.x,
                 event,
+                source_grace_index: None,
                 note_positions: vec![pos],
                 display_pitches: pitches,
                 stem_up,

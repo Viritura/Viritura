@@ -143,10 +143,7 @@ export function serializePartMeasure(pm: PartMeasure, helpers: PartSerializerHel
     mObj["staffConfigs"] = pm.staffConfigs.map(serializePositionedStaffConfig);
   }
   if (pm.stringConfigs !== undefined) {
-    mObj["stringConfigs"] = pm.stringConfigs.map((setting) => ({
-      ...setting,
-      ...(setting.position ? { position: { ...setting.position, fraction: [...setting.position.fraction] } } : {}),
-    }));
+    mObj["stringConfigs"] = structuredClone(pm.stringConfigs);
   }
   if (pm.dynamics && pm.dynamics.length > 0) mObj["dynamics"] = pm.dynamics.map(serializeDynamicGroup);
   if (pm.expressions && pm.expressions.length > 0) mObj["text"] = pm.expressions.map(helpers.serializeTextExpression);

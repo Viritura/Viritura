@@ -155,6 +155,7 @@ mod tests {
             measure_repeat: None,
             staff_configs: None,
             string_configs: None,
+            projected_string_configs: Vec::new(),
             pedals: None,
             harp_pedals: None,
             expressions: None,

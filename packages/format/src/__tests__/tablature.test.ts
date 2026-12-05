@@ -87,4 +87,47 @@ describe("native MNX tablature", () => {
       notes: [{ pitch: { step: "C", octave: 4 }, tab: { string: 5, fret: 3 } }],
     });
   });
+
+  it("isolates nested tablature data at parsing and serialization boundaries", () => {
+    const doc = structuredClone(fixture);
+    const inputSetting = doc.parts[0].measures[0].stringConfigs[0];
+    inputSetting.position = { fraction: [0, 1], _x: { test: { value: 1 } } };
+    inputSetting.config._x = { test: { value: 2 } };
+    inputSetting.config.strings[0]._x = { test: { value: 3 } };
+    const inputTab = doc.parts[0].measures[0].sequences[0].content[0].notes[0].tab;
+    inputTab._x = { test: { value: 4 } };
+
+    const score = parseMnx(doc);
+    const parsedSnapshot = structuredClone(serializeMnx(score));
+    inputSetting.position._x.test.value = 11;
+    inputSetting.config._x.test.value = 12;
+    inputSetting.config.strings[0].pitch.octave = 9;
+    inputSetting.config.strings[0]._x.test.value = 13;
+    inputTab._x.test.value = 14;
+    expect(serializeMnx(score)).toEqual(parsedSnapshot);
+
+    const scoreSnapshot = structuredClone(score);
+    const serialized = serializeMnx(score) as {
+      parts: Array<{
+        measures: Array<{
+          stringConfigs: Array<{
+            position: { _x: { test: { value: number } } };
+            config: {
+              _x: { test: { value: number } };
+              strings: Array<{ pitch: { octave: number }; _x: { test: { value: number } } }>;
+            };
+          }>;
+          sequences: Array<{ content: Array<{ notes: Array<{ tab: { _x: { test: { value: number } } } }> }> }>;
+        }>;
+      }>;
+    };
+    const outputMeasure = serialized.parts[0]!.measures[0]!;
+    const outputSetting = outputMeasure.stringConfigs[0]!;
+    outputSetting.position._x.test.value = 21;
+    outputSetting.config._x.test.value = 22;
+    outputSetting.config.strings[0]!.pitch.octave = 8;
+    outputSetting.config.strings[0]!._x.test.value = 23;
+    outputMeasure.sequences[0]!.content[0]!.notes[0]!.tab._x.test.value = 24;
+    expect(score).toEqual(scoreSnapshot);
+  });
 });

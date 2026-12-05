@@ -1178,6 +1178,7 @@ fn test_split_part_measure_default_clef_for_unassigned_staff() {
         measure_repeat: None,
         staff_configs: None,
         string_configs: None,
+        projected_string_configs: Vec::new(),
         pedals: None,
         harp_pedals: None,
         expressions: None,

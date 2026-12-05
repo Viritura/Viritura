@@ -905,6 +905,9 @@ pub use crate::raw::GraceType;
 pub struct Grace {
     /// The events within this grace note group
     pub content: Vec<Event>,
+    /// Original back-counted indices after a staff-change projection.
+    #[serde(skip)]
+    pub(crate) source_grace_indices: Option<Vec<u64>>,
     /// How the grace notes affect timing
     #[serde(skip_serializing_if = "Option::is_none", rename = "graceType")]
     pub grace_type: Option<GraceType>,

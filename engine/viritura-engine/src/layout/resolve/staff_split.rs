@@ -131,6 +131,11 @@ pub(super) fn split_part_measure_by_staff_count(
         string_configs: (staff_num == 1)
             .then(|| pm.string_configs.clone())
             .flatten(),
+        projected_string_configs: if staff_num == 1 {
+            pm.projected_string_configs.clone()
+        } else {
+            Vec::new()
+        },
         staff_configs: pm.staff_configs.as_ref().and_then(|configs| {
             let filtered: Vec<_> = configs
                 .iter()

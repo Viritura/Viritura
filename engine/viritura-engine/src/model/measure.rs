@@ -206,6 +206,8 @@ pub struct PartMeasure {
     pub staff_configs: Option<Vec<PositionedStaffConfig>>,
     #[serde(skip_serializing_if = "Option::is_none", rename = "stringConfigs")]
     pub string_configs: Option<Vec<super::tablature::PositionedStringConfig>>,
+    #[serde(skip)]
+    pub(crate) projected_string_configs: Vec<super::tablature::ProjectedStringConfig>,
     #[serde(skip_serializing_if = "Option::is_none", rename = "harpPedals")]
     pub harp_pedals: Option<Vec<super::harp::HarpPedalSetting>>,
     /// Piano pedal markings in this measure (Viritura extension `_x.viritura.pedals[]`)

@@ -1,9 +1,12 @@
 use super::geometry::{system_geometry, FRET_SIZE, STRING_SPACING};
-use super::tuning::{config_at_beat, config_at_position, config_beat, fret_for_note};
+use super::tuning::{
+    config_at_beat, config_at_position, config_changes, fret_for_note, has_string_configs,
+    StringConfigChange,
+};
 use crate::layout::config::LayoutConfig;
 use crate::layout::element_id;
 use crate::layout::text_styles::{text_width, FontFamily};
-use crate::layout::types::MeasureLayout;
+use crate::layout::types::{GraceNoteLayout, MeasureLayout, VoiceLayout};
 use crate::model::{Event, Score, StringConfig};
 use crate::render::smufl::smufl;
 use crate::render::{
@@ -23,7 +26,7 @@ pub(in crate::layout) fn staff_below_extents(
         .map(|(measures, ranges)| {
             if !measures
                 .iter()
-                .any(|measure| measure.staff_has_tablature && measure.part.string_configs.is_some())
+                .any(|measure| measure.staff_has_tablature && has_string_configs(&measure.part))
             {
                 return 0.0;
             }
@@ -117,27 +120,20 @@ fn render_strings(
     tab_top: f64,
     config: &LayoutConfig,
 ) {
-    let Some(settings) = layout.resolved.part.string_configs.as_ref() else {
-        return;
-    };
+    let settings = config_changes(&layout.resolved.part);
     for (index, setting) in settings.iter().enumerate() {
-        let beat = config_beat(setting);
-        let start = if beat <= 0.0 {
-            layout.x
-        } else {
-            crate::layout::staff_lines::rhythmic_position_x(layout, beat, config.sp)
+        let Some(tuning) = setting.config else {
+            continue;
         };
+        let start = config_position_x(layout, *setting, config.sp);
         let end = settings.get(index + 1).map_or_else(
             || layout.x + layout.width,
-            |next| {
-                crate::layout::staff_lines::rhythmic_position_x(
-                    layout,
-                    config_beat(next),
-                    config.sp,
-                )
-            },
+            |next| config_position_x(layout, *next, config.sp),
         );
-        for string in 0..setting.config.strings.len() {
+        if end <= start {
+            continue;
+        }
+        for string in 0..tuning.strings.len() {
             dl.staff_line(
                 start,
                 end,
@@ -148,36 +144,94 @@ fn render_strings(
     }
 }
 
+fn indexed_graces(
+    graces: &[GraceNoteLayout],
+) -> impl Iterator<Item = (&GraceNoteLayout, u64)> + '_ {
+    let mut before = graces.iter().filter(|grace| !grace.after_main).count();
+    let mut after = graces.len() - before;
+    graces.iter().map(move |grace| {
+        let remaining = if grace.after_main {
+            let remaining = after;
+            after -= 1;
+            remaining
+        } else {
+            let remaining = before;
+            before -= 1;
+            remaining
+        };
+        let index = grace
+            .source_grace_index
+            .unwrap_or_else(|| u64::try_from(remaining).expect("a grace group length fits in u64"));
+        (grace, index)
+    })
+}
+
+fn trailing_grace_beat(layout: &MeasureLayout, voice: &VoiceLayout) -> Option<f64> {
+    if !(0..voice.events.len()).any(|index| {
+        voice
+            .events
+            .grace_notes(index)
+            .iter()
+            .any(|grace| grace.after_main)
+    }) {
+        return None;
+    }
+    let sequence = layout
+        .resolved
+        .part
+        .sequences
+        .get(voice.voice_index)
+        .expect("grace layouts require their source sequence");
+    let ratio = layout
+        .resolved
+        .effective_staff_meter
+        .as_ref()
+        .map_or(1.0, |meter| meter.ratio_to_global.as_f64());
+    let timeline = crate::layout::spacing::sequence_timeline(
+        sequence,
+        voice.voice_index,
+        layout.voice_layouts.len(),
+        ratio,
+    );
+    timeline.events.last().map(|event| event.end_beat)
+}
+
+fn config_position_x(layout: &MeasureLayout, setting: StringConfigChange<'_>, sp: f64) -> f64 {
+    if setting.beat <= 0.0 && setting.grace_index.is_none() {
+        return layout.x;
+    }
+    let mut grace_x: Option<f64> = None;
+    for voice in &layout.voice_layouts {
+        let trailing_beat = trailing_grace_beat(layout, voice);
+        for event_index in 0..voice.events.len() {
+            let event_beat = voice.events.beat_position(event_index);
+            for (grace, index) in indexed_graces(voice.events.grace_notes(event_index)) {
+                let beat = if grace.after_main {
+                    trailing_beat.expect("trailing graces require a timed final event")
+                } else {
+                    event_beat
+                };
+                if (beat - setting.beat).abs() <= 1e-9
+                    && setting
+                        .grace_index
+                        .is_none_or(|target| i128::from(index) <= target)
+                {
+                    grace_x = Some(grace_x.map_or(grace.x, |x| x.min(grace.x)));
+                }
+            }
+        }
+    }
+    grace_x
+        .unwrap_or_else(|| {
+            crate::layout::staff_lines::rhythmic_position_x(layout, setting.beat, sp)
+        })
+        .clamp(layout.x, layout.x + layout.width)
+}
+
 fn render_frets(dl: &mut DisplayList, layout: &MeasureLayout, tab_top: f64, config: &LayoutConfig) {
     for voice in &layout.voice_layouts {
         let events = &voice.events;
-        let trailing_beat = if (0..events.len()).any(|index| {
-            events
-                .grace_notes(index)
-                .iter()
-                .any(|grace| grace.after_main)
-        }) {
-            let sequence = layout
-                .resolved
-                .part
-                .sequences
-                .get(voice.voice_index)
-                .expect("grace layouts require their source sequence");
-            let ratio = layout
-                .resolved
-                .effective_staff_meter
-                .as_ref()
-                .map_or(1.0, |meter| meter.ratio_to_global.as_f64());
-            let timeline = crate::layout::spacing::sequence_timeline(
-                sequence,
-                voice.voice_index,
-                layout.voice_layouts.len(),
-                ratio,
-            );
-            timeline.events.last().map(|event| event.end_beat)
-        } else {
-            None
-        };
+        let trailing_beat = trailing_grace_beat(layout, voice);
         for event_index in 0..voice.events.len() {
             let event = events.event(event_index);
             let beat = events.beat_position(event_index);
@@ -199,20 +253,11 @@ fn render_frets(dl: &mut DisplayList, layout: &MeasureLayout, tab_top: f64, conf
                 );
             }
             let graces = events.grace_notes(event_index);
-            let mut before_index = graces.iter().filter(|grace| !grace.after_main).count();
-            let mut after_index = graces.len() - before_index;
-            for (grace_index, grace) in graces.iter().enumerate() {
-                let (beat, position_index) = if grace.after_main {
-                    let index = after_index;
-                    after_index -= 1;
-                    (
-                        trailing_beat.expect("trailing graces require a timed final event"),
-                        index,
-                    )
+            for (grace_index, (grace, position_index)) in indexed_graces(graces).enumerate() {
+                let beat = if grace.after_main {
+                    trailing_beat.expect("trailing graces require a timed final event")
                 } else {
-                    let index = before_index;
-                    before_index -= 1;
-                    (beat, index)
+                    beat
                 };
                 let Some(tuning) =
                     config_at_position(&layout.resolved.part, beat, Some(position_index))

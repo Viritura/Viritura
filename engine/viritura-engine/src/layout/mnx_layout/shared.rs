@@ -553,6 +553,7 @@ pub(super) fn build_virtual_measure(
             measure_repeat,
             staff_configs,
             string_configs,
+            projected_string_configs: Vec::new(),
             pedals,
             harp_pedals,
             expressions,

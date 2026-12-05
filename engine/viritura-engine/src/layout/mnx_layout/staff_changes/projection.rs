@@ -114,11 +114,22 @@ impl Projection<'_> {
                     self.event_index += 1;
                 }
                 SequenceContent::Grace(group) => {
+                    let original_indices = group.source_grace_indices.take();
+                    let mut retained_indices = Vec::new();
+                    let mut event_index = 0;
                     group.content.retain(|_| {
-                        let keep = self.span.includes(beat, Some(grace_index));
+                        let source_index = original_indices
+                            .as_ref()
+                            .map_or(grace_index, |indices| indices[event_index]);
+                        let keep = self.span.includes(beat, Some(source_index));
+                        if keep {
+                            retained_indices.push(source_index);
+                        }
+                        event_index += 1;
                         grace_index -= 1;
                         keep
                     });
+                    group.source_grace_indices = Some(retained_indices);
                     self.visible |= !group.content.is_empty();
                 }
                 SequenceContent::Tuplet(tuplet) => {
@@ -323,6 +334,9 @@ pub(in crate::layout::mnx_layout) fn build_measure(
         append(&mut result.clefs, part.clefs);
         append(&mut result.staff_configs, part.staff_configs);
         append(&mut result.string_configs, part.string_configs);
+        result
+            .projected_string_configs
+            .extend(part.projected_string_configs);
         append(&mut result.instrument_changes, part.instrument_changes);
         append(&mut result.expressions, part.expressions);
         append(&mut result.dynamics, part.dynamics);

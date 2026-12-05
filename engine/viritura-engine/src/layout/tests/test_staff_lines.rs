@@ -144,6 +144,9 @@ fn tablature_staff_change_at_a_grace_boundary_switches_tuning_with_the_source() 
             "sequences": [{"content": [
                 fifth_string_c3(format!("{id}-first")),
                 {"type": "grace", "content": [
+                    fifth_string_c3(format!("{id}-grace-3"))
+                ]},
+                {"type": "grace", "content": [
                     fifth_string_c3(format!("{id}-grace-2")),
                     fifth_string_c3(format!("{id}-grace-1"))
                 ]},
@@ -165,6 +168,7 @@ fn tablature_staff_change_at_a_grace_boundary_switches_tuning_with_the_source() 
     let frets = tab_frets(&layout_with_mnx_scores(&score, &LayoutConfig::default(), 0));
     for (event, expected) in [
         ("a-first", "3"),
+        ("a-grace-3", "3"),
         ("a-grace-2", "3"),
         ("b-grace-1", "5"),
         ("b-target", "5"),
@@ -172,6 +176,102 @@ fn tablature_staff_change_at_a_grace_boundary_switches_tuning_with_the_source() 
     ] {
         assert_eq!(fret_of(&frets, event), expected, "{event}");
     }
+}
+
+#[test]
+fn tablature_staff_change_to_untuned_source_clears_and_restores_tuning() {
+    let part = |id: &str, tuned: bool| {
+        let measures: Vec<_> = (0..3)
+            .map(|measure| {
+                let mut value = serde_json::json!({"sequences": [{"content": (0..4)
+                    .map(|beat| fifth_string_c3(format!("{id}{measure}{beat}")))
+                    .collect::<Vec<_>>()}]});
+                if measure == 0 && tuned {
+                    value["stringConfigs"] =
+                        serde_json::json!([{"config": fifth_string_tuning("A", 2)}]);
+                }
+                value
+            })
+            .collect();
+        serde_json::json!({"id": id, "measures": measures})
+    };
+    let document = staff_change_tab_score(
+        [part("a", true), part("b", false)],
+        serde_json::json!({
+            "staff": "s",
+            "start": {"measure": "m0", "position": {"fraction": [1, 2]}},
+            "end": {"measure": "m2", "position": {"fraction": [1, 2]}},
+            "sources": [{"part": "b"}]
+        }),
+    );
+    let score = parse_mnx(&document).unwrap();
+    let config = LayoutConfig::default();
+    let display = layout_with_mnx_scores(&score, &config, 0);
+    let frets = tab_frets(&display);
+    for event in ["a00", "a01", "a22", "a23"] {
+        assert_eq!(fret_of(&frets, event), "3");
+    }
+    assert!(
+        frets.iter().all(|(id, ..)| !id.contains("/b")),
+        "untuned source must not inherit the outgoing source's tuning"
+    );
+
+    let string_y = frets[0].3;
+    let middle_measure = display
+        .measure_bounds
+        .iter()
+        .find(|measure| measure.index == 1)
+        .unwrap();
+    assert!(
+        staff_line_segments(&display, &config)
+            .iter()
+            .all(|(start, end, y)| {
+                (*y - string_y).abs() > 0.001
+                    || *end <= middle_measure.x
+                    || *start >= middle_measure.x + middle_measure.width
+            }),
+        "the old TAB strings must not continue through the untuned measure"
+    );
+}
+
+#[test]
+fn tablature_staff_change_from_untuned_source_reserves_companion_geometry() {
+    let part = |id: &str, tuned: bool| {
+        let mut measure = serde_json::json!({"sequences": [{"content": (0..4)
+            .map(|beat| fifth_string_c3(format!("{id}{beat}")))
+            .collect::<Vec<_>>()}]});
+        if tuned {
+            measure["stringConfigs"] = serde_json::json!([{"config": fifth_string_tuning("A", 2)}]);
+        }
+        serde_json::json!({"id": id, "measures": [measure]})
+    };
+    let document = staff_change_tab_score(
+        [part("a", false), part("b", true)],
+        serde_json::json!({
+            "staff": "s",
+            "start": {"measure": "m0", "position": {"fraction": [1, 2]}},
+            "sources": [{"part": "b"}]
+        }),
+    );
+    let score = parse_mnx(&document).unwrap();
+    let config = LayoutConfig::default();
+    let display = layout_with_mnx_scores(&score, &config, 0);
+    let frets = tab_frets(&display);
+    assert!(frets.iter().all(|(id, ..)| !id.contains("/a")));
+    assert_eq!(fret_of(&frets, "b2"), "3");
+    assert_eq!(fret_of(&frets, "b3"), "3");
+    let fret = frets
+        .iter()
+        .find(|(id, ..)| id.ends_with("/b2/n0"))
+        .unwrap();
+    assert!(
+        staff_line_segments(&display, &config)
+            .iter()
+            .any(|(start, end, y)| (*y - fret.3).abs() < 0.001
+                && *start <= fret.2
+                && *end > fret.2),
+        "the incoming tuning must reserve and render a TAB companion"
+    );
 }
 
 #[test]
@@ -518,7 +618,6 @@ fn tablature_grace_frets_use_grace_geometry_ids_and_positioned_tuning() {
         if before {
             assert!(fret.2 < main.2, "grace fret must use its own onset column");
         }
-        let grace_id = fret.0.strip_suffix("/n0").unwrap();
         let note = display
             .commands
             .iter()
@@ -526,7 +625,7 @@ fn tablature_grace_frets_use_grace_geometry_ids_and_positioned_tuning() {
             .find_map(|(index, command)| match command {
                 RenderCommand::DrawGlyph { codepoint, .. }
                     if *codepoint == crate::render::smufl::smufl::NOTEHEAD_BLACK
-                        && display.element_ids[index].as_deref() == Some(grace_id) =>
+                        && display.element_ids[index].as_ref() == Some(&fret.0) =>
                 {
                     command.bbox()
                 }
@@ -622,6 +721,81 @@ fn tablature_grace_indices_count_backwards_and_omission_precedes_all_graces() {
 }
 
 #[test]
+fn tablature_string_count_changes_at_the_selected_grace_column() {
+    for (before, after) in [(6, 4), (4, 6)] {
+        for grace_index in [None, Some(0), Some(1)] {
+            let mut doc = serde_json::to_value(tablature_score()).unwrap();
+            doc["global"]["measures"]
+                .as_array_mut()
+                .unwrap()
+                .truncate(1);
+            doc["parts"][0]["measures"]
+                .as_array_mut()
+                .unwrap()
+                .truncate(1);
+            let template = doc["parts"][0]["measures"][0]["stringConfigs"][0].clone();
+            let mut initial = template.clone();
+            initial["config"]["strings"]
+                .as_array_mut()
+                .unwrap()
+                .truncate(before);
+            let mut changed = template;
+            changed["config"]["strings"]
+                .as_array_mut()
+                .unwrap()
+                .truncate(after);
+            changed["position"] = serde_json::json!({"fraction": [1, 4]});
+            if let Some(grace_index) = grace_index {
+                changed["position"]["graceIndex"] = serde_json::json!(grace_index);
+            }
+            doc["parts"][0]["measures"][0]["stringConfigs"] = serde_json::json!([initial, changed]);
+            let note = |id| {
+                serde_json::json!({"id": id, "duration": {"base": "quarter"}, "notes": [
+                    {"pitch": {"step": "E", "octave": 4}, "tab": {"string": 1}}
+                ]})
+            };
+            doc["parts"][0]["measures"][0]["sequences"][0]["content"] = serde_json::json!([
+                note("first"),
+                {"type": "grace", "content": [note("left"), note("right")]},
+                note("principal"),
+                note("third"),
+                note("fourth")
+            ]);
+            let score = parse_mnx(&doc.to_string()).unwrap();
+            let config = LayoutConfig::default();
+            let display = layout_with_mnx_scores(&score, &config, 0);
+            let frets = tab_frets(&display);
+            let find = |id: &str| {
+                frets
+                    .iter()
+                    .find(|(source, ..)| source.ends_with(&format!("/{id}/n0")))
+                    .unwrap()
+            };
+            let left = find("left");
+            let right = find("right");
+            let first = find("first");
+            let principal = find("principal");
+            let bottom_y = left.3 + 5.0 * 1.5 * config.sp;
+            let segment = staff_line_segments(&display, &config)
+                .into_iter()
+                .find(|(_, _, y)| (*y - bottom_y).abs() < 0.001)
+                .expect("six-string segment");
+            let boundary = if before == 6 { segment.1 } else { segment.0 };
+            let (previous, next) = match grace_index {
+                None => (first.2, left.2),
+                Some(0) => (right.2, principal.2),
+                Some(1) => (left.2, right.2),
+                _ => unreachable!(),
+            };
+            assert!(
+                boundary > previous && boundary <= next,
+                "graceIndex {grace_index:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn tablature_trailing_graces_use_the_short_final_events_scaled_end() {
     for tuplet in [false, true] {
         let mut doc = serde_json::to_value(tablature_score()).unwrap();
@@ -646,6 +820,12 @@ fn tablature_trailing_graces_use_the_short_final_events_scaled_end() {
             }
             tuning["config"]["strings"][4]["pitch"] =
                 serde_json::json!({"step":step,"octave":octave});
+            if index == Some(1) {
+                tuning["config"]["strings"]
+                    .as_array_mut()
+                    .unwrap()
+                    .truncate(5);
+            }
             doc["parts"][0]["measures"][0]["stringConfigs"]
                 .as_array_mut()
                 .unwrap()
@@ -684,6 +864,24 @@ fn tablature_trailing_graces_use_the_short_final_events_scaled_end() {
                 .unwrap();
             assert_eq!(fret.1, expected, "{id}, tuplet={tuplet}");
         }
+        let left = frets
+            .iter()
+            .find(|(source, ..)| source.ends_with("/after-left/n0"))
+            .unwrap();
+        let right = frets
+            .iter()
+            .find(|(source, ..)| source.ends_with("/after-right/n0"))
+            .unwrap();
+        let config = LayoutConfig::default();
+        let sixth_y = left.3 + 1.5 * config.sp;
+        let segment = staff_line_segments(&display, &config)
+            .into_iter()
+            .find(|(_, end, y)| (*y - sixth_y).abs() < 0.001 && *end > left.2)
+            .unwrap();
+        assert!(
+            segment.1 > left.2 && segment.1 <= right.2,
+            "trailing-grace string transition must follow its grace column"
+        );
     }
 }
 

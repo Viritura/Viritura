@@ -220,6 +220,7 @@ pub(crate) fn promote_grace(r: raw::Grace) -> Result<ModelGrace, PromoteError> {
         .collect::<Result<Vec<_>, _>>()?;
     Ok(ModelGrace {
         content,
+        source_grace_indices: None,
         grace_type: r.grace_type.map(promote_grace_type),
         slash: r.slash,
         color: r.color.map(|c| c.0),

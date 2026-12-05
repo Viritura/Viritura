@@ -66,6 +66,13 @@ pub struct PositionedStringConfig {
     pub attrs: TablatureAttrs,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub(crate) struct ProjectedStringConfig {
+    pub position: super::StaffChangePosition,
+    /// `None` clears the outgoing tuning for an untuned replacement source.
+    pub config: Option<StringConfig>,
+}
+
 impl From<crate::raw::NoteTablature> for NoteTablature {
     fn from(raw: crate::raw::NoteTablature) -> Self {
         serde_json::from_value(serde_json::to_value(raw).expect("serializable MNX tablature"))
