@@ -98,9 +98,9 @@ apps/desktop/
 
 ## Develop
 
-Requires the Rust toolchain (plus `wasm-pack` / the `wasm32-unknown-unknown`
-target for the engine build) and, on Windows, WebView2 (preinstalled on Windows
-11). From the repo root:
+Requires Rust 1.94.0 or newer for the desktop crate (plus `wasm-pack` / the
+`wasm32-unknown-unknown` target for the engine build) and, on Windows, WebView2
+(preinstalled on Windows 11). From the repo root:
 
 ```sh
 pnpm install
@@ -236,7 +236,7 @@ instead.
 
 The build checks out the release event's immutable commit SHA, not `main` or
 `target_commitish` (which can be a branch name). It uses Node 24, the
-repository-pinned pnpm version, Rust 1.93.1, and wasm-pack 0.14.0, hydrates Git LFS
+repository-pinned pnpm version, Rust 1.94.0, and wasm-pack 0.14.0, hydrates Git LFS
 resources, tests the desktop crate, and runs the canonical `pnpm build:desktop`.
 The soundfont is bundled once as a native resource rather than duplicated in
 the web assets. Installers retain the app version committed in source; set the

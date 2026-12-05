@@ -10,7 +10,8 @@ Prerequisites:
 - Node.js 24 LTS;
 - pnpm 9 through Corepack;
 - Git LFS for the bundled SoundFont;
-- the Rust toolchain pinned by `engine/rust-toolchain.toml`;
+- the Rust toolchain pinned by `engine/rust-toolchain.toml`, plus Rust 1.94.0 or
+  newer for desktop work;
 - `wasm-pack` and the `wasm32-unknown-unknown` target; and
 - the .NET 10 SDK for API work.
 
