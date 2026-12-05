@@ -371,11 +371,21 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
         let render_hash = if retention_enabled && !staff_y_offsets.is_empty() {
             // Lever 1 skip: a clean system (see `skippable` above) reuses its
             // prior-pass hash instead of re-walking its measures.
-            if skippable && shared_staff_offsets_stable {
+            let prior_key = reusable_prior_sys_idx
+                .filter(|_| skippable && shared_staff_offsets_stable)
+                .and_then(|index| prev_order.get(index).copied())
+                .filter(|key| {
+                    old_retained.get(key).is_some_and(|retained| {
+                        // Local slur fitting and mark clearance can branch on
+                        // absolute X. Refit them after a horizontal move.
+                        !chunked
+                            || current_x0.to_bits() == retained.rendered_x0.to_bits()
+                            || retained.segment.slur_geometries.is_empty()
+                    })
+                });
+            if let Some(key) = prior_key {
                 *render_hash_skips += 1;
-                Some(
-                    prev_order[reusable_prior_sys_idx.expect("skippable system has a prior index")],
-                )
+                Some(key)
             } else {
                 Some(system_render_hash(
                     all_staff_layouts,
