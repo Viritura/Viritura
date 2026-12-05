@@ -15,6 +15,7 @@ import { acquireClipboardPaste } from "./clipboardPasteAcquisition";
 import { computePasteResult } from "../clipboard/computePasteResult";
 import { noteInputActions, useNoteInputStore } from "../store/noteInputStore";
 import { NotationClipboardError } from "../clipboard/notationClipboard";
+import { useApplyResultSelection } from "./useApplyResultSelection";
 
 interface UseChordDistributionActionsArgs {
   store: ReturnType<typeof useDocumentStoreApi>;
@@ -51,14 +52,7 @@ export function useChordDistributionActions({
   const { selectElements } = useSelectionActions();
   const hasInputCursor = useNoteInputStore((state) => state.active && state.cursorPosition !== null);
 
-  const applyResultSelection = useCallback(
-    (next: SelectionState | null) => {
-      if (next?.kind === "single") selectElement(next.elementId);
-      else if (next?.kind === "range") selectRange(next.startElementId, next.endElementId);
-      else if (next?.kind === "multi") selectElements(next.elementIds, next.measureAnchor, next.rhythmicRange);
-    },
-    [selectElement, selectRange, selectElements],
-  );
+  const applyResultSelection = useApplyResultSelection(selectElement, selectRange);
 
   const distribute = useCallback(
     async (mode: DistributionMode) => {

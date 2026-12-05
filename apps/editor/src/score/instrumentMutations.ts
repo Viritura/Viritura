@@ -15,10 +15,12 @@ import {
   getCatalogInstrument,
   buildPartTransposition,
 } from "./InstrumentCatalog";
-import { buildLayouts, buildScoreDefinitions } from "./layoutBuilder";
+import { buildLayouts, buildScoreDefinitions, buildStaffNodeForPart } from "./layoutBuilder";
 import { buildEmptyMeasures, createCatalogPart, persistedPartNames } from "./catalogPart";
 import { buildOrchestralLayoutGroups, orchestralInstrumentGroup } from "./layoutGrouping";
 import { preserveCondensedStaves } from "../app/condensedLayout";
+
+export { buildStaffNodeForPart } from "./layoutBuilder";
 
 // ─── Extract players from an existing Score ──────────────────────
 
@@ -279,29 +281,6 @@ function resolveNewInstrumentNames(
     displayName: needsNumber ? `${baseName} ${sameInstrumentCount + 1}` : baseName,
     displayShortName: needsNumber ? `${inst.shortName} ${sameInstrumentCount + 1}` : inst.shortName,
   };
-}
-
-/** Build a brace-group (for multi-staff brace instruments) or single staff node. */
-export function buildStaffNodeForPart(
-  inst: NonNullable<ReturnType<typeof getCatalogInstrument>>,
-  partId: string,
-  labelStaves = true,
-): LayoutContent {
-  const staves = inst.staves ?? 1;
-  if (staves > 1 && inst.bracketSymbol === "brace") {
-    const staffNodes: LayoutStaff[] = [];
-    for (let s = 1; s <= staves; s++) {
-      staffNodes.push({
-        type: "staff",
-        sources: [{ part: partId, staff: s, ...(labelStaves ? { labelRef: { ref: "auto" as const } } : {}) }],
-      });
-    }
-    return { type: "group", content: staffNodes, symbol: "brace" } as LayoutGroup;
-  }
-  return {
-    type: "staff",
-    sources: [{ part: partId, ...(labelStaves ? { labelRef: { ref: "auto" as const } } : {}) }],
-  } as LayoutStaff;
 }
 
 /** Find or create a family group and append `newStaffNode` to it. */

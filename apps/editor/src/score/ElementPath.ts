@@ -237,6 +237,22 @@ export interface AnnotationLocation {
   annotationId?: string;
 }
 
+export function dynamicGroupIndex(score: Score, location: AnnotationLocation): number {
+  if (location.partIndex === undefined) return -1;
+  const dynamics = score.parts[location.partIndex]?.measures[location.measureIndex]?.dynamics;
+  if (!dynamics) return -1;
+  if (location.annotationId) return dynamics.findIndex((group) => group.id === location.annotationId);
+  if (location.annotationIndex === undefined) return -1;
+  if (location.type === "hairpin") {
+    return (
+      dynamics.map((group, index) => ({ group, index })).filter(({ group }) => group.type === "gradual")[
+        location.annotationIndex
+      ]?.index ?? -1
+    );
+  }
+  return location.annotationIndex;
+}
+
 /** Part-scoped annotation prefixes (last segment starts with these). */
 const PART_ANNOTATION_PREFIXES = ["dyn", "expr", "hairpin", "pedal", "ottava"] as const;
 

@@ -8,35 +8,11 @@ import type {
   TimeSignature,
 } from "@viritura/core";
 import { resolveStaffMeterTimeline, setStaffMeter, setStaffMeterToGlobal } from "@viritura/core";
+import { getActiveTimeSignature } from "../../commands/cursorCommands";
 import type { NotationSelectionTarget } from "../../commands/notationInspectorCommands";
 import { staffFromSelection } from "../../app/useSignatureActions";
 import type { SelectionState } from "../../store/selectionStore";
-
-/** Mirrors `useGroupingDisplayInspector`'s helper of the same name so every
- *  inspector hook agrees on what "the current global meter" means. */
-function effectiveTimeSignatureAt(score: Score, measureIndex: number): TimeSignature {
-  for (let i = measureIndex; i >= 0; i--) {
-    const time = score.global.measures[i]?.time;
-    if (time) return time;
-  }
-  return { count: 4, unit: 4 };
-}
-
-function selectionMeasureAnchor(selection: SelectionState) {
-  return selection.kind === "single" || selection.kind === "range" ? selection.measureAnchor : undefined;
-}
-
-function selectedPartIndex(selection: SelectionState): number | undefined {
-  if (selection.kind !== "measure") return selectionMeasureAnchor(selection)?.partIndex;
-  return Math.min(selection.startPartIndex, selection.endPartIndex);
-}
-
-function staffDisplayLabel(score: Score | null, partIndex: number, staff: number | undefined) {
-  if (staff === undefined) return undefined;
-  const part = score?.parts[partIndex];
-  if ((part?.staves ?? 1) > 1) return `${part?.name || `Part ${partIndex + 1}`}, staff ${staff}`;
-  return part?.name || `Staff ${staff}`;
-}
+import { selectedPartIndex, staffDisplayLabel } from "./staffSelection";
 
 export interface StaffMeterInspectorDeps {
   score: Score | null;
@@ -88,14 +64,14 @@ export function useStaffMeterInspector({
   const partIndex = selectedPartIndex(selection) ?? target?.partIndex ?? 0;
   const staff = staffFromSelection(selection);
   const staffLabel = staffDisplayLabel(score, partIndex, staff);
-  const globalTimeSignature = score ? effectiveTimeSignatureAt(score, measureIndex) : { count: 4, unit: 4 };
+  const globalTimeSignature = score ? getActiveTimeSignature(score, measureIndex) : { count: 4, unit: 4 };
 
   const { effective, issue } = useMemo(() => {
     const part = score?.parts[partIndex];
     if (!score || !part || staff === undefined) {
       return { effective: undefined, issue: undefined };
     }
-    const globalTimeAt = part.measures.map((_, idx) => effectiveTimeSignatureAt(score, idx));
+    const globalTimeAt = part.measures.map((_, idx) => getActiveTimeSignature(score, idx));
     const { table, issues } = resolveStaffMeterTimeline(
       part.measures.map((pm) => pm.staffMeters),
       globalTimeAt,

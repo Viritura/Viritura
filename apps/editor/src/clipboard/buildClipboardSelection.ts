@@ -20,7 +20,7 @@ import { resolveCondensedSelectionEvents } from "../score/condensedWriteback";
 import { expandCondensedDynamicLocations } from "../commands/deleteCommands";
 import { sequenceContentBeats, decomposeDuration, generateEventId } from "../commands/noteCommands";
 import { buildNavigationIndex } from "../navigation/NavigationIndex";
-import { measureRepeatElementIdsForSelection } from "../commands/measureRepeatCommands";
+import { measureRepeatElementIdsForSelection, parseMeasureRepeatElementId } from "../commands/measureRepeatCommands";
 import { isLyricId } from "../commands/lyricCommands";
 import { withClipboardLyricMetadata, withoutSelectedLyrics } from "./lyricMetadata";
 import {
@@ -149,8 +149,8 @@ function buildMeasureRepeatClipboardSelection(score: Score, selection: Selection
   const elementIds = measureRepeatElementIdsForSelection(score, selection);
   if (elementIds.length === 0) return null;
   const locations = elementIds.flatMap((elementId) => {
-    const match = elementId.match(/^p(\d+)\/m(\d+)\/measurerepeat$/);
-    return match ? [{ partIndex: Number.parseInt(match[1]!, 10), measureIndex: Number.parseInt(match[2]!, 10) }] : [];
+    const location = parseMeasureRepeatElementId(elementId);
+    return location ? [{ partIndex: location.partIndex, measureIndex: location.measureIndex }] : [];
   });
   if (locations.length === 0) return null;
   const startPart = Math.min(...locations.map((location) => location.partIndex));

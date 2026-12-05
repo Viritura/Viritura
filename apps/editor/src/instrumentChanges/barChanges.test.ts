@@ -97,6 +97,25 @@ describe("bar instrument changes", () => {
     expect(score.parts[0]!._x?.viritura?.instruments).toBeUndefined();
   });
 
+  it("retains the starting part's customized identity and transposition", () => {
+    const score = scoreFor("brass.french-horn");
+    const original = score.parts[0]!;
+    original.name = "Solo horn";
+    original.shortName = "Hn.";
+    const result = setBarInstrument(score, { partIndex: 0, measureIndex: 1 }, "wind.reed.oboe");
+    expect(result.error).toBeUndefined();
+    const part = result.score.parts[0]!;
+    const definition = part._x!.viritura!.instruments![part._x!.viritura!.initialInstrument!]!;
+    expect(definition).toMatchObject({
+      instrumentId: "brass.french-horn",
+      name: "Solo horn",
+      shortName: "Hn.",
+      transposition: original.transposition,
+      midiProgram: original._x!.viritura!.midiProgram,
+    });
+    expect(definition.transposition).not.toBe(part.transposition);
+  });
+
   it("merges a transposition override with a same-bar instrument change", () => {
     const target = { partIndex: 0, measureIndex: 1 };
     const score = setBarInstrument(scoreFor(), target, "wind.reed.clarinet.bflat").score;

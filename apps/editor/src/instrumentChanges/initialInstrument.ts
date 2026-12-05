@@ -1,6 +1,6 @@
 import type { InstrumentDefinition, Part } from "@viritura/core";
 
-function initialDefinition(part: Part, fallback?: InstrumentDefinition): InstrumentDefinition | undefined {
+export function initialDefinition(part: Part, fallback?: InstrumentDefinition): InstrumentDefinition | undefined {
   const instrumentId = part._x?.viritura?.instrumentId ?? fallback?.instrumentId;
   if (!instrumentId) return undefined;
   const midiProgram = part._x?.viritura?.midiProgram ?? fallback?.midiProgram;

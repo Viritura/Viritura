@@ -206,10 +206,8 @@ impl FxChain {
     }
 }
 
-/// Resize a scratch buffer's channels to exactly `frames` (clearing is done by the
-/// caller before each plugin renders). Mirrors the mixer's own handling of a
-/// device callback that requests a varying block size.
-fn ensure_frames(scratch: &mut AudioBuffers, frames: usize) {
+/// Resize a scratch buffer's channels to exactly `frames`; the caller clears it before rendering.
+pub(super) fn ensure_frames(scratch: &mut AudioBuffers, frames: usize) {
     for ch in scratch.inputs.iter_mut().chain(scratch.outputs.iter_mut()) {
         if ch.len() != frames {
             ch.resize(frames, 0.0);

@@ -229,6 +229,13 @@ describe("buildLayouts", () => {
       { type: "staff", sources: [{ part: "P1", staff: 2 }] },
     ]);
   });
+
+  it("keeps an unknown instrument as a single staff with a full-score label", () => {
+    const player = { ...createPlayer("wind.flutes.flute"), instrumentId: "unknown" };
+    const layouts = buildLayouts([player], ["P1"]);
+    expect(layouts[0]!.content).toEqual([{ type: "staff", sources: [{ part: "P1", labelRef: { ref: "auto" } }] }]);
+    expect(layouts[1]!.content).toEqual([{ type: "staff", sources: [{ part: "P1" }] }]);
+  });
 });
 
 describe("buildScoreDefinitions", () => {

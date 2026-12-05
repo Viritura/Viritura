@@ -21,6 +21,7 @@
 import type { LayoutContent, LayoutDefinition, Score, ScoreDefinition } from "@viritura/core";
 import { ensureLayoutForContent, pruneUnusedDerivedLayouts } from "@viritura/core";
 import { collectReferencedLayoutIds } from "./staffVisibilityMutations";
+import { withSystemLayout } from "./scoreDefHelpers";
 import type { NodePath } from "../components/parts/treeOps";
 
 /** Which tier a binding edits. Drives labelling and the revert affordance. */
@@ -133,19 +134,7 @@ export function createSystemLayoutBinding(
   const overriding = effectiveId !== baseId;
 
   const repoint = (layoutId: string): Score => {
-    const scores = score.scores!.map((s, i) =>
-      i !== scoreIndex
-        ? s
-        : {
-            ...s,
-            pages: s.pages?.map((page) => ({
-              ...page,
-              systems: page.systems.map((sys) =>
-                sys.measure === systemMeasureId ? { ...sys, layout: layoutId } : sys,
-              ),
-            })),
-          },
-    );
+    const scores = score.scores!.map((s, i) => (i !== scoreIndex ? s : withSystemLayout(s, systemMeasureId, layoutId)));
     return { ...score, scores };
   };
 

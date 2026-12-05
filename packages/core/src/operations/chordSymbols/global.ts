@@ -1,5 +1,5 @@
 import type { ChordSymbol, Fretboard, GlobalMeasure, RhythmicPosition } from "../../model";
-import { resolveChordSymbol } from "./resolution";
+import { equivalentChordResolutions, resolveChordSymbol } from "./resolution";
 import { formatChordSymbolText } from "./text";
 
 function fraction(position: RhythmicPosition): [bigint, bigint] {
@@ -62,17 +62,9 @@ export interface ChordSymbolMergeResult {
 function sameHarmony(a: ChordSymbol, b: ChordSymbol): boolean {
   const left = resolveChordSymbol(a);
   const right = resolveChordSymbol(b);
-  if (left.status !== right.status) return false;
-  if (left.status === "silent") return true;
-  if (left.status === "supported" && right.status === "supported") {
-    return (
-      left.rootPitchClass === right.rootPitchClass &&
-      left.bassPitchClass === right.bassPitchClass &&
-      left.pitchClasses.length === right.pitchClasses.length &&
-      left.pitchClasses.every((pitch, index) => pitch === right.pitchClasses[index])
-    );
-  }
-  return formatChordSymbolText(a) === formatChordSymbolText(b);
+  if (left.status === "unsupported" && right.status === "unsupported")
+    return formatChordSymbolText(a) === formatChordSymbolText(b);
+  return equivalentChordResolutions(left, right);
 }
 
 /**

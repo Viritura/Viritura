@@ -20,6 +20,7 @@ import {
 import { ensureMeasureId } from "../score/spanUtils";
 import { getActiveTimeSignature } from "../commands/cursorCommands";
 import { dynamicStaffAtLocation } from "../commands/dynamicStaff";
+import { parseMeasureRepeatElementId } from "../commands/measureRepeatCommands";
 import {
   condensedStaffSourcePartIndices,
   resolveCondensedFullMeasureRestTargets,
@@ -117,19 +118,9 @@ function tupletDynamicTarget(score: Score, elementId: string): DynamicTarget | n
   };
 }
 
-function measureRepeatElementLocation(elementId: string): { partIndex: number; measureIndex: number } | null {
-  const match = elementId.match(/^p(\d+)\/m(\d+)\/measurerepeat$/);
-  return match
-    ? {
-        partIndex: Number.parseInt(match[1]!, 10),
-        measureIndex: Number.parseInt(match[2]!, 10),
-      }
-    : null;
-}
-
 function resolveMeasureRepeatTargets(score: Score, selection: Selection): DynamicTarget[] | null {
   if (selection.kind === "single") {
-    const location = measureRepeatElementLocation(selection.elementId);
+    const location = parseMeasureRepeatElementId(selection.elementId);
     if (!location) return null;
     const part = score.parts[location.partIndex];
     const staff =
@@ -146,8 +137,8 @@ function resolveMeasureRepeatTargets(score: Score, selection: Selection): Dynami
     ];
   }
   if (selection.kind !== "range") return null;
-  const start = measureRepeatElementLocation(selection.startElementId);
-  const end = measureRepeatElementLocation(selection.endElementId);
+  const start = parseMeasureRepeatElementId(selection.startElementId);
+  const end = parseMeasureRepeatElementId(selection.endElementId);
   if (!start || !end) return null;
   const startMeasureIndex = Math.min(start.measureIndex, end.measureIndex);
   const endMeasureIndex = Math.max(start.measureIndex, end.measureIndex);

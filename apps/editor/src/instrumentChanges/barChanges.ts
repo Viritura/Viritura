@@ -16,7 +16,7 @@ import {
   getCatalogInstrument,
   type CatalogInstrument,
 } from "../score/InstrumentCatalog";
-import { nextInstrumentKey } from "./initialInstrument";
+import { initialDefinition, nextInstrumentKey } from "./initialInstrument";
 import { createCatalogPart } from "../score/catalogPart";
 
 export interface BarInstrumentTarget {
@@ -75,14 +75,8 @@ function ensureInstruments(part: Part): string | undefined {
   enrichInstrumentIdentities({ parts: [part] });
   part._x = { ...vendorExtensions, ...part._x };
   const ext = part._x?.viritura;
-  if (!ext?.instrumentId) return "Choose the part's starting instrument in Setup before adding an instrument change.";
-  const initial: InstrumentDefinition = {
-    instrumentId: ext.instrumentId,
-    name: part.name,
-    ...(part.shortName ? { shortName: part.shortName } : {}),
-    ...(part.transposition ? { transposition: structuredClone(part.transposition) } : {}),
-    ...(ext.midiProgram !== undefined ? { midiProgram: ext.midiProgram } : {}),
-  };
+  const initial = initialDefinition(part);
+  if (!ext || !initial) return "Choose the part's starting instrument in Setup before adding an instrument change.";
   const instruments = { ...ext.instruments };
   const key = nextInstrumentKey(instruments, "initial");
   part._x = {

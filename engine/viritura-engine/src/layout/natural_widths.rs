@@ -1,9 +1,9 @@
-//! Natural-width collection for the legacy full-score layout path.
+//! Natural-width collection for multi-staff layout paths.
 
-use super::super::cache::{measure_content_hash, LayoutCache};
-use super::super::config::LayoutConfig;
-use super::super::measure::layout_measure;
-use super::super::types::ResolvedOttavaRange;
+use super::cache::{measure_content_hash, LayoutCache};
+use super::config::LayoutConfig;
+use super::measure::layout_measure;
+use super::types::ResolvedOttavaRange;
 use crate::model::ResolvedMeasure;
 
 /// Compute per-(visual-staff, measure) natural widths and content hashes,
@@ -14,6 +14,7 @@ pub(super) fn compute_natural_widths_grid(
     sp: f64,
     config: &LayoutConfig,
     common_shortest_beats: f64,
+    staff_stride: usize,
     mut cache: Option<&mut LayoutCache>,
 ) -> (Vec<Vec<f64>>, Vec<Vec<u64>>) {
     let mut natural_widths = Vec::new();
@@ -24,7 +25,7 @@ pub(super) fn compute_natural_widths_grid(
         for measure in resolved {
             let content_hash = measure_content_hash(measure);
             hashes.push(content_hash);
-            let cache_key = measure.index * 1000 + visual_staff;
+            let cache_key = measure.index * staff_stride + visual_staff;
             let width = if let Some(cache) = cache.as_deref_mut() {
                 if let Some(cached) = cache.get_natural_width(cache_key, content_hash) {
                     cached

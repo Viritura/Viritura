@@ -141,7 +141,7 @@ pub(super) fn emit_owned_text(
             ..
         } = &dl.commands[index]
         {
-            bounds = union(&bounds, &glyph_ink(*x, *y, *codepoint, *size));
+            bounds = bounds.union(&glyph_ink(*x, *y, *codepoint, *size));
         }
     }
     bounds
@@ -250,7 +250,7 @@ pub(super) fn emit_glyph_marker(dl: &mut DisplayList, marker: GlyphMarker<'_>) -
             color,
         );
         row_box = Some(match row_box {
-            Some(glyph_box) => union(&glyph_box, &text_box),
+            Some(glyph_box) => glyph_box.union(&text_box),
             None => text_box,
         });
     }
@@ -269,12 +269,4 @@ pub(super) fn emit_glyph_marker(dl: &mut DisplayList, marker: GlyphMarker<'_>) -
 
 fn glyph_ink(x: f64, y: f64, codepoint: u32, size: f64) -> BoundingBox {
     glyph_screen_bbox(x, y, codepoint, size).to_bbox()
-}
-
-fn union(a: &BoundingBox, b: &BoundingBox) -> BoundingBox {
-    let left = a.x.min(b.x);
-    let top = a.y.min(b.y);
-    let right = (a.x + a.width).max(b.x + b.width);
-    let bottom = (a.y + a.height).max(b.y + b.height);
-    BoundingBox::new(left, top, right - left, bottom - top)
 }

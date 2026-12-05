@@ -89,6 +89,9 @@ pub(super) fn render_cross_system_curves_cached(
     shifts
 }
 
+mod spanner_endpoints;
+pub(super) use spanner_endpoints::collect_staff_spanner_endpoints;
+
 /// Resolve a cross-system target among `candidates` (indices into the kind's
 /// global event list), preferring — in order — the candidate on the **same
 /// part AND staff**, then the **same part**, then **any** candidate. Returns

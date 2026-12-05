@@ -7,6 +7,7 @@ use super::beams::*;
 use super::courtesy_signatures;
 use super::glissando::*;
 use super::hairpins::*;
+use super::layout_score_with_config_cached;
 use super::measure::*;
 use super::page::*;
 use super::pedals::*;
@@ -21,22 +22,19 @@ use super::ties::*;
 use super::trill_lines::*;
 use super::types::*;
 use super::volta::*;
-use super::{build_beat_anchors, layout_score_with_config_cached};
 use crate::model::*;
 use crate::render::*;
 use std::collections::HashSet;
 
 mod labels;
-#[path = "full_score/natural_widths.rs"]
-mod natural_widths;
 #[path = "full_score/page_geometry.rs"]
 mod page_geometry;
 #[path = "full_score/system_chrome.rs"]
 mod system_chrome;
 mod system_prefix;
 
+use super::natural_widths::compute_natural_widths_grid;
 pub(super) use labels::FlatLabel;
-use natural_widths::compute_natural_widths_grid;
 use page_geometry::{compute_full_score_page_layout, compute_inter_staff_gap, FullScorePageLayout};
 use system_chrome::render_system_chrome;
 use system_prefix::continuation_prefix_extra;
@@ -153,6 +151,7 @@ pub(super) fn layout_full_score_with_config_cached(
         sp,
         config,
         common_shortest_beats,
+        1000,
         cache.as_deref_mut(),
     );
 
@@ -600,36 +599,18 @@ fn render_one_staff_for_system(
             ml, staff_y, sp, config,
         ));
 
-        dl.measure_bounds.push({
-            let (total_beats, beat_anchors) = build_beat_anchors(ml);
-            let leading_clef_gap =
-                super::render_measure::measure_leading_clef_gap(ml, sp, clef_change_measures);
-            let (bounds_x, bounds_width, bounds_prefix) =
-                super::render_measure::measure_bounds_geometry(ml, leading_clef_gap);
-            let (clef_sign, clef_changes) = super::render_measure::measure_clef_context(ml, sp);
-            crate::render::MeasureBounds {
-                index: ml.resolved.index,
-                measure_id: ml.resolved.global.id.clone(),
-                part_index: visual_staves[vi].0,
-                part_id: dl.parts[visual_staves[vi].0].id.clone(),
-                source_part_indices: Vec::new(),
-                staff_index: vi,
-                system_index: sys_idx,
-                x: bounds_x,
-                width: bounds_width,
-                y: staff_y,
-                height: 4.0 * sp,
-                prefix_width: bounds_prefix,
-                total_beats,
-                beat_anchors,
-                clef_sign: Some(clef_sign),
-                clef_changes,
-                ghost_staff: false,
-                is_hidden: false,
-                has_music_hidden: false,
-                is_expansion: false,
-            }
-        });
+        dl.measure_bounds
+            .push(super::measure_bounds::build_measure_bounds(
+                ml,
+                staff_y,
+                sp,
+                visual_staves[vi].0,
+                dl.parts[visual_staves[vi].0].id.clone(),
+                vi,
+                sys_idx,
+                false,
+                clef_change_measures,
+            ));
     }
 
     super::lyric_extenders::render_system_extenders(

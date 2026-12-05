@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 import type { Score } from "@viritura/core";
 import { useGroupingDisplayInspector } from "../components/inspector/useGroupingDisplayInspector";
+import { useStaffMeterInspector } from "../components/inspector/useStaffMeterInspector";
 import type { NotationSelectionTarget } from "../commands/notationInspectorCommands";
 import type { SelectionState } from "../store/selectionStore";
 
@@ -60,6 +61,23 @@ function setup(score: Score, target: NotationSelectionTarget | null, selection: 
 }
 
 describe("useGroupingDisplayInspector", () => {
+  it("preserves the grouping and staff-meter fallback labels for an unnamed part", () => {
+    const score = makeScore();
+    score.parts[0]!.name = "";
+    score.parts[0]!.staves = 1;
+    const selection: SelectionState = {
+      kind: "single",
+      elementId: "m0/time",
+      measureAnchor: { partIndex: 0, measureIndex: 0, staffIndex: 4, localStaffIndex: 0 },
+    };
+    const grouping = setup(score, timeSignatureTarget, selection);
+    const meter = renderHook(() =>
+      useStaffMeterInspector({ score, target: timeSignatureTarget, selection, updateScore: vi.fn() }),
+    );
+    expect(grouping.result.current.staffLabel).toBe("Staff 5");
+    expect(meter.result.current.staffLabel).toBe("Staff 1");
+  });
+
   it("is unavailable when there is no resolvable target", () => {
     const { result } = setup(makeScore(), null, { kind: "none" });
     expect(result.current.isAvailable).toBe(false);

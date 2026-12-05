@@ -20,7 +20,6 @@ pub(super) fn collect_system_slur_data(
     global_tie_notes: &mut Vec<GlobalTieNote>,
 ) {
     for (staff_index, measure_layouts) in all_staff_layouts.iter().enumerate() {
-        let staff_y = staff_y_offsets[staff_index];
         let part_index = flat_staves
             .get(staff_index)
             .and_then(|staff| staff.sources.first())
@@ -28,30 +27,15 @@ pub(super) fn collect_system_slur_data(
         let right_x = measure_layouts
             .last()
             .map_or(margin_left, |layout| layout.x + layout.width);
-        slur_bounds.insert(
+        super::super::cross_system::collect_staff_spanner_endpoints(
+            measure_layouts,
+            staff_y_offsets,
+            sp,
+            config,
             (system_index, part_index, staff_index),
             SystemSlurBounds::from_measure_layouts(measure_layouts, margin_left, right_x, sp),
-        );
-        super::super::slurs::collect_global_slur_events(
-            measure_layouts,
-            staff_y,
-            Some(staff_y_offsets),
-            sp,
-            config,
-            system_index,
-            part_index,
-            staff_index,
+            slur_bounds,
             global_slur_events,
-        );
-        super::super::ties::collect_global_tie_notes(
-            measure_layouts,
-            staff_y,
-            Some(staff_y_offsets),
-            sp,
-            config,
-            system_index,
-            part_index,
-            staff_index,
             global_tie_notes,
         );
     }

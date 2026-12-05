@@ -5,7 +5,7 @@ use crate::layout::types::MeasureLayout;
 use std::collections::HashMap;
 
 #[allow(clippy::too_many_arguments)] // one staff's geometry and global endpoint stores
-pub(super) fn collect_staff_spanner_endpoints(
+pub(in crate::layout) fn collect_staff_spanner_endpoints(
     layouts: &[MeasureLayout],
     staff_y_offsets: &[f64],
     sp: f64,

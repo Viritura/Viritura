@@ -23,6 +23,7 @@ import { ensureVoiceSequence, requirePartMeasure, requireVoiceSequence } from ".
 import { mergeAdjacentRests } from "./restMerging";
 import { collectNoteIds, dropReferencesToNotes } from "./noteReferences";
 export { mergeAdjacentRests } from "./restMerging";
+import { replaceTupletWithRests } from "./tupletRest";
 
 // ═══════════════════════════════════════════
 // Duration math + IDs + createRest (extracted to noteCommandsDurations.ts)
@@ -672,10 +673,8 @@ function collapseRestOnlyTuplet(score: Score, sequence: Sequence, measureIndex: 
     !tuplet.content.every((item) => item.type === "event" && isRest(item) && !item.lyrics)
   )
     return;
-  const startBeat = sequence.content.slice(0, tupletIndex).reduce((sum, item) => sum + sequenceContentBeats(item), 0);
   const time = getEffectiveTimeSignature(score, measureIndex);
-  const rests = decomposeRestsAtPosition(sequenceContentBeats(tuplet), startBeat, time).map(createRest);
-  sequence.content.splice(tupletIndex, 1, ...rests);
+  replaceTupletWithRests(sequence, tupletIndex, tuplet, time);
   mergeAdjacentRests(sequence, undefined, time, score);
 }
 

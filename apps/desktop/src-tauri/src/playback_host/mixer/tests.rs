@@ -9,6 +9,26 @@ use crate::playback_host::sf2::load_soundfont;
 
 const KEY: &str = "sf2:part:0";
 
+#[test]
+fn scratch_frames_resize_inputs_and_outputs_without_clearing_existing_samples() {
+    let mut scratch = AudioBuffers::new(1, 2, 2, SAMPLE_RATE);
+    scratch.inputs[0][0] = 0.25;
+    scratch.outputs[0][0] = 0.5;
+    scratch.outputs[1][1] = 0.75;
+
+    ensure_frames(&mut scratch, 3);
+    assert_eq!(scratch.block_size, 3);
+    assert_eq!(scratch.inputs[0], vec![0.25, 0.0, 0.0]);
+    assert_eq!(scratch.outputs[0], vec![0.5, 0.0, 0.0]);
+    assert_eq!(scratch.outputs[1], vec![0.0, 0.75, 0.0]);
+
+    ensure_frames(&mut scratch, 1);
+    assert_eq!(scratch.block_size, 1);
+    assert_eq!(scratch.inputs[0], vec![0.25]);
+    assert_eq!(scratch.outputs[0], vec![0.5]);
+    assert_eq!(scratch.outputs[1], vec![0.0]);
+}
+
 fn bundled_soundfont_path() -> PathBuf {
     let config: serde_json::Value =
         serde_json::from_str(include_str!("../../../tauri.conf.json")).unwrap();

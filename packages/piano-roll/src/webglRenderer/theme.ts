@@ -6,6 +6,8 @@
  * keep working unchanged.
  */
 
+import { cssColorToRgba } from "../color";
+
 export interface RollTheme {
   /** Background fill, applied via `gl.clearColor`. */
   canvasBg: readonly [number, number, number, number];
@@ -56,44 +58,7 @@ function rgbWithAlpha(
   return [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, alpha];
 }
 
-/**
- * Parse a CSS color string into linear-space RGBA tuple in 0..1.
- * Handles `#rrggbb`, `rgb(r g b)`, `rgba(r g b / a)`, `rgb(r,g,b)`,
- * and `rgba(r,g,b,a)` — enough for the values our theme CSS uses.
- */
 function parseAnyColor(text: string): readonly [number, number, number, number] | null {
-  if (text.length === 0) return null;
   if (text === "transparent") return [0, 0, 0, 0];
-  if (text.startsWith("#")) return parseHex(text);
-  const m = text.match(/^rgba?\(([^)]+)\)$/i);
-  if (!m) return null;
-  const inner = m[1]!.replace("/", ",");
-  const nums = inner
-    .split(",")
-    .map((p) => Number.parseFloat(p.trim()))
-    .filter((n) => Number.isFinite(n));
-  if (nums.length < 3) return null;
-  const r = nums[0]! / 255;
-  const g = nums[1]! / 255;
-  const b = nums[2]! / 255;
-  const a = nums.length >= 4 ? nums[3]! : 1;
-  return [r, g, b, a];
-}
-
-function parseHex(text: string): readonly [number, number, number, number] | null {
-  if (text.length === 4) {
-    const r = parseInt(text[1]! + text[1]!, 16);
-    const g = parseInt(text[2]! + text[2]!, 16);
-    const b = parseInt(text[3]! + text[3]!, 16);
-    if ([r, g, b].some(Number.isNaN)) return null;
-    return [r / 255, g / 255, b / 255, 1];
-  }
-  if (text.length === 7) {
-    const r = parseInt(text.slice(1, 3), 16);
-    const g = parseInt(text.slice(3, 5), 16);
-    const b = parseInt(text.slice(5, 7), 16);
-    if ([r, g, b].some(Number.isNaN)) return null;
-    return [r / 255, g / 255, b / 255, 1];
-  }
-  return null;
+  return cssColorToRgba(text);
 }

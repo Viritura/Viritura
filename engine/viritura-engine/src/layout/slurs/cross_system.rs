@@ -1,8 +1,7 @@
 use super::super::config::LayoutConfig;
 use super::super::element_id;
 use super::broken_segments::{
-    default_cp_indent_for_chord, default_shoulder_for_chord, emit_middle_segments,
-    plan_broken_segments, project_continuation_y, shape_note_bound_segment,
+    emit_middle_segments, plan_broken_segments, project_continuation_y, shape_note_bound_segment,
 };
 use super::global_endpoints::{GlobalSlurEvent, SystemSlurBounds};
 use super::obstacle_shapes::{append_span_tie_obstacles, ShapeObstacleIndex};
@@ -10,6 +9,7 @@ use super::participation::*;
 use super::participation_roles::compute_slur_direction;
 use super::render::*;
 use super::scorer::{select_slur_candidate, SlurShapeInput};
+use super::shape_defaults::{default_cp_indent_for_chord, default_shoulder_for_chord};
 use super::stitched_curve_cache::StitchedCurveCache;
 use super::stitched_span::StitchedSpanIndex;
 use super::tie_chains::TieChainIndex;

@@ -5,12 +5,15 @@
  */
 
 import type { LayoutContent, LayoutDefinition, LayoutGroup, LayoutStaff, ScoreDefinition } from "@viritura/core";
-import { getCatalogInstrument, type Player } from "./InstrumentCatalog";
+import { getCatalogInstrument, type CatalogInstrument, type Player } from "./InstrumentCatalog";
 import { buildOrchestralLayoutGroups, orchestralInstrumentGroup } from "./layoutGrouping";
 
 /** Build a brace-grouped multi-staff node (e.g. piano), or a single staff node. */
-function buildPlayerStaffNode(player: Player, partId: string, labelStaves = true): LayoutContent {
-  const inst = getCatalogInstrument(player.instrumentId);
+export function buildStaffNodeForPart(
+  inst: CatalogInstrument | undefined,
+  partId: string,
+  labelStaves = true,
+): LayoutContent {
   const numStaves = inst?.staves ?? 1;
   if (numStaves > 1 && inst?.bracketSymbol === "brace") {
     const staffNodes: LayoutStaff[] = [];
@@ -39,7 +42,7 @@ export function buildLayouts(players: Player[], partIds: string[]): LayoutDefini
       return {
         family: instrument?.family,
         subGroup: orchestralInstrumentGroup(player.instrumentId),
-        node: buildPlayerStaffNode(player, partIds[index]!),
+        node: buildStaffNodeForPart(instrument, partIds[index]!),
       };
     }),
   );
@@ -50,7 +53,7 @@ export function buildLayouts(players: Player[], partIds: string[]): LayoutDefini
   for (let idx = 0; idx < players.length; idx++) {
     layouts.push({
       id: `L-${partIds[idx]}`,
-      content: [buildPlayerStaffNode(players[idx]!, partIds[idx]!, false)],
+      content: [buildStaffNodeForPart(getCatalogInstrument(players[idx]!.instrumentId), partIds[idx]!, false)],
     });
   }
 

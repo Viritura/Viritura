@@ -1,6 +1,12 @@
 use super::super::config::LayoutConfig;
-use super::super::render_geometry::snap_to_space;
+use super::super::render_geometry::{snap_glyph_to_space, snap_to_space};
 use super::super::slurs::{SlurRole, SlurSide};
+use crate::render::smufl::smufl;
+
+pub(crate) fn glyph_vertical_offsets_half_spaces(codepoint: u32) -> (f64, f64) {
+    let (_, yoff, _, h) = smufl::glyph_bbox(codepoint);
+    (yoff * 2.0, (yoff + h) * 2.0)
+}
 
 pub(crate) fn articulation_boundary_clearance(
     top_pos: f64,
@@ -70,6 +76,33 @@ pub(crate) fn articulation_stack_start(
             snap_to_space(start, false)
         } else {
             start
+        }
+    }
+}
+
+pub(crate) fn articulation_stack_position(
+    anchor_edge: f64,
+    prev_far_edge: Option<f64>,
+    gap: f64,
+    glyph_top_off: f64,
+    glyph_bottom_off: f64,
+    place_below: bool,
+) -> f64 {
+    if place_below {
+        let desired_top = prev_far_edge.map_or(anchor_edge, |prev| prev + gap);
+        let cur_pos = desired_top - glyph_top_off;
+        if cur_pos <= 8.0 {
+            snap_glyph_to_space(cur_pos, glyph_top_off, glyph_bottom_off, true)
+        } else {
+            cur_pos
+        }
+    } else {
+        let desired_bottom = prev_far_edge.map_or(anchor_edge, |prev| prev - gap);
+        let cur_pos = desired_bottom - glyph_bottom_off;
+        if cur_pos >= 0.0 {
+            snap_glyph_to_space(cur_pos, glyph_top_off, glyph_bottom_off, false)
+        } else {
+            cur_pos
         }
     }
 }

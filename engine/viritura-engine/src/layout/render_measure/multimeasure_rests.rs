@@ -3,7 +3,6 @@ use super::super::element_id;
 use super::super::render_barlines::*;
 use super::super::render_signatures::*;
 use super::super::types::*;
-use crate::model::*;
 use crate::render::smufl::smufl;
 use crate::render::*;
 
@@ -118,32 +117,11 @@ pub(crate) fn multimeasure_rest_prefix(
         }
     }
 
-    let is_key_change = rm.key_signature_changed() || rm.repeat_key_restatement_from.is_some();
-    if is_key_change || (at_start && rm.active_key.accidental_count() != 0) {
-        let cancel_from = rm
-            .repeat_key_restatement_from
-            .as_ref()
-            .unwrap_or(&rm.prev_key);
-        let cancel_count = if is_key_change {
-            cancel_from.cancellation_count(&rm.active_key)
-        } else {
-            0
-        };
-        let clef_sign = rm
-            .part
-            .clefs
-            .as_ref()
-            .and_then(|clefs| clefs.first())
-            .map(|pc| &pc.clef.sign)
-            .unwrap_or(&ClefSign::G);
-        let cancel_prev = (cancel_count > 0).then_some(cancel_from);
-        let key_width =
-            key_signature_layout(0.0, 0.0, sp, &rm.active_key, clef_sign, cancel_prev).advance;
-        if key_width > 0.0 {
-            w += key_width;
-            if rm.global.time.is_some() || rm.repeat_time_restatement.is_some() {
-                w += super::super::measure::KEY_TO_TIME_GAP_SP * sp;
-            }
+    let key_width = super::super::measure::key_signature_prefix_width(rm, sp, at_start);
+    if key_width > 0.0 {
+        w += key_width;
+        if rm.global.time.is_some() || rm.repeat_time_restatement.is_some() {
+            w += super::super::measure::KEY_TO_TIME_GAP_SP * sp;
         }
     }
 

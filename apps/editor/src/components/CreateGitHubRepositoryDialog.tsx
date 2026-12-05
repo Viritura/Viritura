@@ -18,16 +18,12 @@ import { toast } from "sonner";
 import type { CreatedGitHubRepository, GitHubInstallationStatus } from "../github/api";
 import { getGitHubInstallationStartUrl } from "../github/api";
 import type { RemoteCompatibility } from "../git/ProjectAdapter";
+import type { ConnectGitHubRepositoryRequest } from "../git/githubProjectConnection";
 import { describeCompatibility, type RepositoryVisibility } from "./githubRepositoryConnection";
 import { useGitHubRepositoryConnection } from "./useGitHubRepositoryConnection";
 import { GitHubRepositoryCombobox } from "./GitHubRepositoryCombobox";
 import styles from "./CreateGitHubRepositoryDialog.module.css";
 import { GitHubMark } from "../brand/GitHubMark";
-
-interface ConnectGitHubRepositoryRequest {
-  readonly repository: CreatedGitHubRepository;
-  readonly compatibility: RemoteCompatibility;
-}
 
 interface CreateGitHubRepositoryDialogProps {
   readonly open: boolean;

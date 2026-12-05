@@ -30,6 +30,7 @@ export * from "./staffMeter";
 export * from "./barline";
 export * from "./layout";
 export * from "./pageSetup";
+export * from "./layoutPartIds";
 export * from "./pagination";
 export * from "./derivedLayouts";
 export * from "./kit";

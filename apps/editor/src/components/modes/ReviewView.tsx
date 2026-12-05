@@ -11,8 +11,7 @@ import { MIN_ZOOM, MAX_ZOOM } from "../../viewport";
 import { ButtonGroup, PanelActionButton, PreviewStatusBar } from "@viritura/ui";
 import { toast } from "sonner";
 import { CreateGitHubRepositoryDialog } from "../CreateGitHubRepositoryDialog";
-import { connectAndPublishRemote } from "../../git/connectAndPublishRemote";
-import { getGitHubGitProxyUrl } from "../../github/api";
+import { inspectGitHubRepository, publishGitHubRepository } from "../../git/githubProjectConnection";
 import { HistorySidebar } from "./review/HistorySidebar";
 import { DiffMainPane } from "./review/DiffMainPane";
 import { useReviewSession } from "./review/useReviewSession";
@@ -174,28 +173,10 @@ export function ReviewView({ originalJson, modifiedJson }: ReviewViewProps) {
         defaultRepositoryName={session.status?.name ?? undefined}
         onClose={() => session.setGitHubSetupOpen(false)}
         onInspect={async (repository) => {
-          if (!session.adapter?.isVersioned()) {
-            throw new Error("Open a local project before setting up GitHub.");
-          }
-          return await session.adapter.inspectRemote({
-            url: repository.cloneUrl,
-            defaultBranch: repository.defaultBranch,
-            corsProxy: getGitHubGitProxyUrl(),
-          });
+          return await inspectGitHubRepository(session.adapter, repository);
         }}
         onConnect={async (request) => {
-          if (!session.adapter?.isVersioned()) {
-            throw new Error("Open a local project before setting up GitHub.");
-          }
-          if (!session.githubViewer?.login) {
-            throw new Error("Sign in with GitHub before connecting a repository.");
-          }
-          await connectAndPublishRemote(session.adapter, {
-            remote: "origin",
-            url: request.repository.cloneUrl,
-            compatibility: request.compatibility,
-            corsProxy: getGitHubGitProxyUrl(),
-          });
+          await publishGitHubRepository(session.adapter, session.githubViewer?.login, request);
           await session.refresh();
           toast.success(`Published project to ${request.repository.fullName}`);
         }}

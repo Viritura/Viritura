@@ -13,6 +13,7 @@
 import { produce } from "../score/scoreClone";
 import { isPercussionPart } from "../score/kitInput";
 import { allocateKitSoundId, kitSoundIdsOfOtherParts, kitSoundScope } from "../score/kitSoundIds";
+import { remapKitNoteRefs } from "../score/kitNoteRemapping";
 import { keyLabel, defaultDrumKitProgram } from "@viritura/audio";
 import {
   noteheadFromEditorShape,
@@ -150,27 +151,6 @@ function buildRemovedComponentRemap(
     remap.set(oldId, best.id);
   }
   return remap;
-}
-
-/** Walk a part's events (recursing tuplet / grace / tremolo) and rewrite each
- *  kit-note's `kitComponent` through `remap`. No-op when `remap` is empty. */
-function remapKitNoteRefs(part: Part, remap: Map<string, string>): void {
-  if (remap.size === 0) return;
-  const visit = (items: SequenceContent[]): void => {
-    for (const item of items) {
-      if (item.type === "event") {
-        for (const kn of item.kitNotes ?? []) {
-          const next = remap.get(kn.kitComponent);
-          if (next !== undefined) kn.kitComponent = next;
-        }
-      } else if (item.type === "tuplet" || item.type === "grace" || item.type === "tremolo") {
-        visit(item.content);
-      }
-    }
-  };
-  for (const measure of part.measures) {
-    for (const seq of measure.sequences ?? []) visit(seq.content);
-  }
 }
 
 /** Location of an event whose notehead is being changed. */

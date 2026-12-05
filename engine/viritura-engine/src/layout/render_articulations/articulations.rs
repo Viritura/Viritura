@@ -12,16 +12,15 @@ use super::super::types::*;
 use super::arpeggios::*;
 use super::fermatas_trills_ornaments::*;
 use super::fingerings::*;
+use super::stacking::{
+    articulation_boundary_clearance, articulation_stack_position, articulation_stack_start,
+    glyph_vertical_offsets_half_spaces,
+};
 use super::tremolo_breath::*;
 use crate::model::*;
 use crate::render::smufl::smufl;
 use crate::render::*;
 use std::collections::{HashMap, HashSet};
-
-pub(super) fn glyph_vertical_offsets_half_spaces(codepoint: u32) -> (f64, f64) {
-    let (_, yoff, _, h) = smufl::glyph_bbox(codepoint);
-    (yoff * 2.0, (yoff + h) * 2.0)
-}
 
 fn explicit_articulation_place_below(markings: &crate::model::event::Markings) -> Option<bool> {
     let placements = [
@@ -299,13 +298,9 @@ pub(super) fn render_close_to_note_articulations(
         .iter()
         .any(|glyph| glyph.endpoint_relation == EndpointArticulationRelation::Outside);
 
-    let boundary_extra = super::articulation_boundary_clearance(
-        top_pos,
-        slur_role,
-        has_outside_glyph,
-        use_slur_side,
-    );
-    let mut cur_pos = super::articulation_stack_start(
+    let boundary_extra =
+        articulation_boundary_clearance(top_pos, slur_role, has_outside_glyph, use_slur_side);
+    let mut cur_pos = articulation_stack_start(
         top_pos,
         bottom_pos,
         stem_tip_pos,
@@ -331,25 +326,14 @@ pub(super) fn render_close_to_note_articulations(
             }
         }
 
-        if place_below {
-            let desired_top = match prev_far_edge {
-                Some(prev_bottom) => prev_bottom + effective_gap,
-                None => anchor_edge,
-            };
-            cur_pos = desired_top - glyph_top_off;
-            if cur_pos <= 8.0 {
-                cur_pos = snap_glyph_to_space(cur_pos, glyph_top_off, glyph_bottom_off, true);
-            }
-        } else {
-            let desired_bottom = match prev_far_edge {
-                Some(prev_top) => prev_top - effective_gap,
-                None => anchor_edge,
-            };
-            cur_pos = desired_bottom - glyph_bottom_off;
-            if cur_pos >= 0.0 {
-                cur_pos = snap_glyph_to_space(cur_pos, glyph_top_off, glyph_bottom_off, false);
-            }
-        }
+        cur_pos = articulation_stack_position(
+            anchor_edge,
+            prev_far_edge,
+            effective_gap,
+            glyph_top_off,
+            glyph_bottom_off,
+            place_below,
+        );
         if is_accent_articulation(g.name) || is_staccatissimo_codepoint(codepoint) {
             cur_pos = keep_glyph_outside_staff(
                 cur_pos,
@@ -451,25 +435,20 @@ pub(super) fn render_staff_anchored_articulations(
         let artic_w = smufl::articulation_width(codepoint) * sp;
         let (glyph_top_off, glyph_bottom_off) = glyph_vertical_offsets_half_spaces(codepoint);
 
-        if place_below {
-            let desired_top = match prev_far_edge {
-                Some(prev_bottom) => prev_bottom + min_gap,
-                None => cur_pos + glyph_top_off,
+        let anchor_edge = cur_pos
+            + if place_below {
+                glyph_top_off
+            } else {
+                glyph_bottom_off
             };
-            cur_pos = desired_top - glyph_top_off;
-            if cur_pos <= 8.0 {
-                cur_pos = snap_glyph_to_space(cur_pos, glyph_top_off, glyph_bottom_off, true);
-            }
-        } else {
-            let desired_bottom = match prev_far_edge {
-                Some(prev_top) => prev_top - min_gap,
-                None => cur_pos + glyph_bottom_off,
-            };
-            cur_pos = desired_bottom - glyph_bottom_off;
-            if cur_pos >= 0.0 {
-                cur_pos = snap_glyph_to_space(cur_pos, glyph_top_off, glyph_bottom_off, false);
-            }
-        }
+        cur_pos = articulation_stack_position(
+            anchor_edge,
+            prev_far_edge,
+            min_gap,
+            glyph_top_off,
+            glyph_bottom_off,
+            place_below,
+        );
         cur_pos = keep_glyph_outside_staff(
             cur_pos,
             glyph_top_off,

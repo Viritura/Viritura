@@ -17,7 +17,10 @@ import type {
 } from "@viritura/core";
 import { produce } from "../../score/scoreClone";
 import type { SelectableElementType } from "../../score/elementTypes";
-import type { NotationSelectionTarget } from "../../commands/notationInspectorCommands";
+import {
+  getSelectedEvent as eventAtTarget,
+  type NotationSelectionTarget,
+} from "../../commands/notationInspectorCommands";
 
 interface SelectedMarkingArgs {
   score: Score | null;
@@ -43,28 +46,6 @@ function pedalIndexFor(
 function indexFromElementId(elementId: string, prefix: string): number {
   const match = elementId.match(new RegExp(`/${prefix}(?:ament|ering)?(\\d+)$`));
   return match ? Number.parseInt(match[1]!, 10) : 0;
-}
-
-function eventAtTarget(score: Score, target: NotationSelectionTarget): NoteEvent | null {
-  if (target.sequenceIndex === undefined || target.eventIndex === undefined) return null;
-  const content =
-    score.parts[target.partIndex]?.measures[target.measureIndex]?.sequences[target.sequenceIndex]?.content;
-  if (!content) return null;
-  if (target.graceContainerIndex !== undefined) {
-    const container = content[target.graceContainerIndex];
-    const event = container?.type === "grace" ? container.content?.[target.eventIndex] : undefined;
-    return event?.type === "event" ? event : null;
-  }
-  if (target.tupletIndex !== undefined) {
-    const container = content[target.tupletIndex];
-    const event =
-      container?.type === "tuplet" || container?.type === "tremolo"
-        ? container.content?.[target.eventIndex]
-        : undefined;
-    return event?.type === "event" ? event : null;
-  }
-  const event = content[target.eventIndex];
-  return event?.type === "event" ? event : null;
 }
 
 function sameSpan(value: PartMeasureArpeggio | NonArpeggio, span: { start: string; end: string }): boolean {

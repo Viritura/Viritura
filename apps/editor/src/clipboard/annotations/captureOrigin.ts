@@ -5,6 +5,12 @@ export interface CaptureOrigin {
   beat: number;
 }
 
+export function earlierCaptureOrigin(origin: CaptureOrigin, measureIndex: number, beat: number): CaptureOrigin {
+  return measureIndex < origin.measureIndex || (measureIndex === origin.measureIndex && beat < origin.beat)
+    ? { measureIndex, beat }
+    : origin;
+}
+
 export function beatsBetweenMeasures(score: Score, startMeasure: number, endMeasure: number): number {
   let activeTime = { count: 4, unit: 4 };
   let beats = 0;

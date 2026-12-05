@@ -18,19 +18,7 @@
  */
 import { generateId } from "../id";
 import type { LayoutContent, LayoutDefinition, LayoutGroup, LayoutStaff } from "./layout";
-
-/** Collect every part id referenced by a staff in the layout subtree. */
-function collectPartIds(content: LayoutContent[]): Set<string> {
-  const ids = new Set<string>();
-  for (const node of content) {
-    if (node.type === "staff") {
-      for (const src of node.sources) ids.add(src.part);
-    } else {
-      for (const id of collectPartIds(node.content)) ids.add(id);
-    }
-  }
-  return ids;
-}
+import { collectLayoutParts } from "./layoutPartIds";
 
 /** Drop sources with hidden parts; drop staves whose sources all become empty;
  * drop groups whose content collapses to nothing. */
@@ -112,7 +100,7 @@ export function deriveHiddenLayout(
 ): { content: LayoutContent[]; effective: Set<string> } {
   const effective = new Set<string>();
   if (hiddenParts.size === 0) return { content: base.content, effective };
-  const present = collectPartIds(base.content);
+  const present = collectLayoutParts(base.content);
   for (const id of hiddenParts) if (present.has(id)) effective.add(id);
   if (effective.size === 0) return { content: base.content, effective };
   return { content: pruneContent(base.content, effective), effective };

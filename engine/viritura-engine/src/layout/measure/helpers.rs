@@ -148,20 +148,7 @@ pub(super) fn compute_display_pitches(
 ) -> Vec<Pitch> {
     notes
         .iter()
-        .map(|note| {
-            if note.kit_component.is_some() {
-                note.pitch.clone()
-            } else if let Some((staff_distance, half_steps)) = transposition {
-                let delta = note
-                    .written
-                    .as_ref()
-                    .and_then(|w| w.diatonic_delta)
-                    .unwrap_or(0);
-                note.pitch.transpose(staff_distance, half_steps, delta)
-            } else {
-                note.pitch.clone()
-            }
-        })
+        .map(|note| display_pitch_for_note(note, transposition))
         .collect()
 }
 

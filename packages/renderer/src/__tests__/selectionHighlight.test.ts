@@ -401,6 +401,7 @@ describe("paintSelectionOverlay — text elements", () => {
     // Fallback metrics: width 60, ascent 0.8em, descent 0.25em on a 12px run,
     // padded by 3 on each side.
     expect(ctx.fillRect).toHaveBeenCalledWith(197, 287.4, 66, expect.closeTo(18.6, 5));
+    expect(ctx.font).toBe('italic 12px "Viritura Serif", serif');
   });
 
   it("shades a metronome mark's glyph and text as one box", () => {
