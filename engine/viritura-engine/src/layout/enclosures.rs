@@ -5,6 +5,76 @@ use crate::model::{
 use crate::render::smufl::smufl;
 use crate::render::{BoundingBox, DisplayList, ElementKind, HitPolicy, RenderCommand};
 use std::collections::HashMap;
+use std::hash::Hash;
+
+pub(crate) struct VoiceClearance<K> {
+    pub left: K,
+    pub right: K,
+    pub left_order: (bool, usize),
+    pub gap: f64,
+}
+
+pub(crate) fn pack_voice_clearances<K: Copy + Eq + Hash>(
+    mut clearances: Vec<VoiceClearance<K>>,
+) -> HashMap<K, f64> {
+    // Up-stems precede down-stems, then voices follow sequence order.
+    // Every edge points right, so the left voice is settled before its edges run.
+    clearances.sort_unstable_by_key(|edge| edge.left_order);
+    let mut shifts = HashMap::<K, f64>::new();
+    for edge in clearances {
+        let target = shifts.get(&edge.left).copied().unwrap_or_default() + edge.gap;
+        let right = shifts.entry(edge.right).or_default();
+        *right = right.max(target);
+    }
+    shifts
+}
+
+pub(crate) enum VoiceCollision {
+    Clear,
+    Share,
+    Separate,
+}
+
+pub(crate) fn voice_collision(
+    (a, a_positions, a_up): (&Event, &[f64], bool),
+    (b, b_positions, b_up): (&Event, &[f64], bool),
+    kit: Option<&HashMap<String, KitComponent>>,
+) -> VoiceCollision {
+    let mut unison = false;
+    let mut second = false;
+    for a in a_positions {
+        for b in b_positions {
+            let distance = (a - b).abs();
+            unison |= distance < 0.001;
+            second |= (0.001..=1.001).contains(&distance);
+        }
+    }
+    if unison
+        && !second
+        && smufl::notehead_glyph(&a.duration.base) == smufl::notehead_glyph(&b.duration.base)
+        && a.duration.base.has_stem() == b.duration.base.has_stem()
+        && shareable_unison((a, a_positions), (b, b_positions))
+    {
+        return VoiceCollision::Share;
+    }
+    if unison || second || voices_have_enclosure_collision((a, a_positions), (b, b_positions), kit)
+    {
+        return VoiceCollision::Separate;
+    }
+    if a_up != b_up {
+        let (up, down) = if a_up {
+            (a_positions, b_positions)
+        } else {
+            (b_positions, a_positions)
+        };
+        let up_bottom = up.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let down_top = down.iter().copied().fold(f64::INFINITY, f64::min);
+        if (-0.001..=7.001).contains(&(up_bottom - down_top)) {
+            return VoiceCollision::Separate;
+        }
+    }
+    VoiceCollision::Clear
+}
 
 const GAP_SP: f64 = 0.12;
 
@@ -33,7 +103,7 @@ pub(crate) fn note_symbol(note: &Note) -> Option<BracketEnclosureSymbol> {
         .map(|enclosure| enclosure.symbol)
 }
 
-pub(crate) fn shareable_unison(
+fn shareable_unison(
     (a, a_positions): (&Event, &[f64]),
     (b, b_positions): (&Event, &[f64]),
 ) -> bool {
@@ -143,7 +213,7 @@ pub(crate) fn separate_voice_width(
     right_extent - left_extent + overhang + dot_right_overhang(left) + accidentals + 0.2
 }
 
-pub(crate) fn voices_have_enclosure_collision(
+fn voices_have_enclosure_collision(
     (a, a_positions): (&Event, &[f64]),
     (b, b_positions): (&Event, &[f64]),
     kit: Option<&HashMap<String, KitComponent>>,
@@ -190,8 +260,12 @@ fn potential_accidental_width(note: &Note, pitch: &crate::model::Pitch) -> f64 {
     smufl::accidental_width(pitch.alter.unwrap_or(0)) + enclosure + 0.2
 }
 
+pub(crate) fn has_note_enclosure(event: &Event) -> bool {
+    event.notes().iter().any(|note| note_symbol(note).is_some())
+}
+
 pub(crate) fn has_enclosed_chord(event: &Event) -> bool {
-    event.notes().len() > 1 && event.notes().iter().any(|note| note_symbol(note).is_some())
+    event.notes().len() > 1 && has_note_enclosure(event)
 }
 
 struct ChordNoteInk {

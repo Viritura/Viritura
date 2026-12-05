@@ -1,6 +1,6 @@
 use super::{AccidentalInkRect, InkRect, TimedEvent};
 use crate::layout::config::LayoutConfig;
-use crate::layout::enclosures;
+use crate::layout::enclosures::{self, has_note_enclosure};
 use crate::layout::render_events::{compute_dot_y_offsets, notehead_for_note};
 use crate::model::{Event, KitComponent};
 use crate::render::smufl::smufl;
@@ -26,6 +26,7 @@ pub(super) fn reserve_simultaneous_voice_shifts(
         if !onset.iter().any(|&i| has_note_enclosure(events[i].event)) {
             continue;
         }
+        let mut clearances = Vec::new();
         for (i, &a) in onset.iter().enumerate() {
             for &b in &onset[i + 1..] {
                 let (left, right) = if (events[a].stem_up, std::cmp::Reverse(events[a].voice))
@@ -37,10 +38,13 @@ pub(super) fn reserve_simultaneous_voice_shifts(
                 };
                 let (a, b) = (&events[left], &events[right]);
                 if a.voice == b.voice
-                    || !enclosures::voices_have_enclosure_collision(
-                        (a.event, &a.positions),
-                        (b.event, &b.positions),
-                        kit,
+                    || !matches!(
+                        enclosures::voice_collision(
+                            (a.event, &a.positions, a.stem_up),
+                            (b.event, &b.positions, b.stem_up),
+                            kit,
+                        ),
+                        enclosures::VoiceCollision::Separate
                     )
                 {
                     continue;
@@ -51,17 +55,18 @@ pub(super) fn reserve_simultaneous_voice_shifts(
                     config.notehead_rx * 2.0,
                     kit,
                 );
-                events[right].shift = events[right].shift.max(shift);
+                clearances.push(enclosures::VoiceClearance {
+                    left,
+                    right,
+                    left_order: (!a.stem_up, a.voice),
+                    gap: shift,
+                });
             }
         }
+        for (index, shift) in enclosures::pack_voice_clearances(clearances) {
+            events[index].shift = shift;
+        }
     }
-}
-
-fn has_note_enclosure(event: &Event) -> bool {
-    event
-        .notes()
-        .iter()
-        .any(|note| enclosures::note_symbol(note).is_some())
 }
 
 fn bounds(rect: InkRect) -> BoundingBox {

@@ -1,9 +1,10 @@
-use super::GRACE_SCALE;
+use super::{enclosed_chord_offsets, GRACE_SCALE};
 use crate::layout::config::LayoutConfig;
 use crate::layout::render_events::notehead_for_note;
 use crate::layout::resolve::active_clef_at_beat;
 use crate::layout::spacing::{event_accidental_extent_sp_transposed, spacing_display_pitch};
 use crate::layout::types::{EventLayout, GraceNoteLayout};
+use crate::layout::{enclosures, measure::compute_note_staff_positions};
 use crate::model::*;
 use crate::render::smufl::smufl;
 use std::collections::{HashMap, HashSet};
@@ -94,7 +95,16 @@ impl GraceSpacingContext<'_> {
             .iter()
             .filter(|grace| grace.after_main)
             .map(|grace| {
-                let right = (self.event_ink_extent(&grace.event).1 * GRACE_SCALE)
+                let offsets = enclosed_chord_offsets(
+                    &grace.event,
+                    &grace.note_positions,
+                    &grace.display_pitches,
+                    grace.stem_up,
+                    self.config,
+                    self.kit,
+                );
+                let (_, extra_right) = self.grace_column_extents(&offsets);
+                let right = (self.event_ink_extent(&grace.event).1 * GRACE_SCALE + extra_right)
                     .max(self.grace_flag_extent(&grace.event).1);
                 grace.x + right * sp
             })
@@ -196,7 +206,37 @@ impl GraceSpacingContext<'_> {
         let mut run = GraceRunSpacing::default();
         let mut previous_ink_right = 0.0;
         for event in events {
-            let extent = self.event_extent(event, GRACE_SCALE, measure_acc);
+            let mut extent = self.event_extent(event, GRACE_SCALE, measure_acc);
+            if enclosures::has_enclosed_chord(event) {
+                let default_clef = Clef::treble();
+                let notes = event.notes();
+                let positions = compute_note_staff_positions(
+                    notes,
+                    self.clef.unwrap_or(&default_clef),
+                    0,
+                    self.transposition,
+                    self.kit,
+                );
+                let pitches: Vec<_> = notes
+                    .iter()
+                    .map(|note| spacing_display_pitch(note, self.transposition))
+                    .collect();
+                let stem_up = event
+                    .stem_direction
+                    .as_ref()
+                    .is_none_or(|dir| matches!(dir, StemDirection::Up));
+                let offsets = enclosed_chord_offsets(
+                    event,
+                    &positions,
+                    &pitches,
+                    stem_up,
+                    self.config,
+                    self.kit,
+                );
+                let (left, right) = self.grace_column_extents(&offsets);
+                extent.left += left;
+                extent.right += right;
+            }
             let (flag_left, flag_right) = self.grace_flag_extent(event);
             let left = extent.left.max(flag_left);
             // Preserve the legacy origin floor while retaining wider accidental
@@ -212,6 +252,14 @@ impl GraceSpacingContext<'_> {
             run.width = offset + extent.right.max(flag_right);
         }
         run
+    }
+
+    fn grace_column_extents(&self, offsets: &[f64]) -> (f64, f64) {
+        let unit = self.config.notehead_rx * 2.0 * GRACE_SCALE;
+        (
+            -offsets.iter().copied().fold(0.0, f64::min) * unit,
+            offsets.iter().copied().fold(0.0, f64::max) * unit,
+        )
     }
 }
 

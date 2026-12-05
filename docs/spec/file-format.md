@@ -45,9 +45,9 @@ displayed accidental, including any accidental enclosure. Rest enclosures also
 surround dots, and full-measure rests can be enclosed. Enclosures do not change
 playback. MusicXML export warns when these marks or the exact scope of
 part-wide or between-staff text cannot be represented.
-For close-position chords, displaced notehead columns leave room for their
-own dots and accidentals. On shared onsets, voice spacing accounts for the
-enclosure and dots before placing the next note.
+For close-position chords, including grace chords, displaced notehead columns
+leave room for their own dots and accidentals. On shared onsets, voices are
+spaced in order to clear earlier enclosures and dots before the next note.
 
 The website and VS Code viewer consume published score-engine assets, not the
 editor's workspace WASM build. They must use JavaScript, workers and WASM from

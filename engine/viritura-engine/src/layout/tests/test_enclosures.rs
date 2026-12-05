@@ -419,6 +419,55 @@ fn simultaneous_enclosed_and_dotted_notes_clear_each_other_and_the_next_onset() 
 }
 
 #[test]
+fn three_enclosed_voices_pack_before_the_next_onset() {
+    let mut sequences: Vec<_> = (0..3)
+        .map(|voice| {
+            json!({"content": [{
+                "id": format!("voice{voice}"),
+                "duration": {"base": "128th", "dots": voice},
+                "notes": [{"pitch": {"step": "C", "octave": 5}, "markings": {
+                    "enclosure": {"symbol": "brackets"}
+                }}]
+            }]})
+        })
+        .collect();
+    sequences[0]["content"].as_array_mut().unwrap().push(json!({
+        "id": "next", "duration": {"base": "quarter"},
+        "notes": [{"pitch": {"step": "C", "octave": 5}}]
+    }));
+    let score = parse_mnx(
+        &json!({
+            "mnx": {"version": 1},
+            "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+            "parts": [{"measures": [{"sequences": sequences}]}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let display = layout_score(&score, 0, &LayoutConfig::default());
+    let mut bounds: Vec<_> = (0..3)
+        .map(|voice| {
+            let id = format!("/voice{voice}/n0");
+            glyph_bounds(&display, &id, smufl::ACCIDENTAL_BRACKET_LEFT).union(&glyph_bounds(
+                &display,
+                &id,
+                smufl::ACCIDENTAL_BRACKET_RIGHT,
+            ))
+        })
+        .collect();
+    bounds.sort_by(|a, b| a.x.total_cmp(&b.x));
+    for pair in bounds.windows(2) {
+        assert!(pair[0].x + pair[0].width < pair[1].x, "{pair:?}");
+    }
+    let right = bounds.last().unwrap();
+    let next = glyph_bounds(&display, "/next/n0", smufl::NOTEHEAD_BLACK);
+    assert!(
+        right.x + right.width < next.x,
+        "{right:?} overlaps {next:?}"
+    );
+}
+
+#[test]
 fn a_marked_secondary_voice_rest_is_not_suppressed() {
     let score = parse_mnx(
         &json!({
@@ -526,6 +575,44 @@ fn enclosed_grace_notes_have_room_for_accidentals_and_dots() {
     let principal = glyph_bounds(&display, "/main/n0", smufl::NOTEHEAD_WHOLE);
     assert!(first_right.x + first_right.width < second_left.x);
     assert!(second_right.x + second_right.width < principal.x);
+}
+
+#[test]
+fn enclosed_grace_chord_clears_its_other_note_and_the_next_grace() {
+    for stem in ["up", "down"] {
+        let score = parse_mnx(
+            &json!({
+                "mnx": {"version": 1},
+                "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+                "parts": [{"measures": [{"sequences": [{"content": [
+                    {"type": "grace", "content": [
+                        {"id": "chord", "duration": {"base": "eighth", "dots": 1},
+                         "stemDirection": stem, "notes": [
+                            {"pitch": {"step": "C", "octave": 5}, "markings": {
+                                "enclosure": {"symbol": "brackets"}
+                            }},
+                            {"pitch": {"step": "D", "octave": 5}}
+                         ]},
+                        {"id": "next", "duration": {"base": "eighth"},
+                         "notes": [{"pitch": {"step": "D", "octave": 5}}]}
+                    ]},
+                    {"id": "main", "duration": {"base": "quarter"},
+                     "notes": [{"pitch": {"step": "D", "octave": 5}}]}
+                ]}]}]}]
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let display = layout_score(&score, 0, &LayoutConfig::default());
+        let left = glyph_bounds(&display, "/chord/n0", smufl::ACCIDENTAL_BRACKET_LEFT);
+        let right = glyph_bounds(&display, "/chord/n0", smufl::ACCIDENTAL_BRACKET_RIGHT);
+        let head = glyph_bounds(&display, "/chord/n0", smufl::NOTEHEAD_BLACK);
+        let other = glyph_bounds(&display, "/chord/n1", smufl::NOTEHEAD_BLACK);
+        let next = glyph_bounds(&display, "/next/n0", smufl::NOTEHEAD_BLACK);
+        assert_surrounds(&left, &right, &head);
+        assert!(other.x + other.width < left.x || right.x + right.width < other.x);
+        assert!(next.x > (right.x + right.width).max(other.x + other.width));
+    }
 }
 
 #[test]
