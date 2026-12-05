@@ -29,8 +29,8 @@ the actual document, not by comparing that number to the schema revision.
 Native fields include global caesuras, note-local scoop/plop/falloff/doit,
 lyric extenders, coda destinations and the complete jump instruction union.
 Lyrics require a global line order; noteheads and layout label references use
-native MNX objects. See [lyric extenders](./lyric-extenders.md) and the
-[earlier integration plan](../plans/mnx-v46-end-to-end-support.md).
+native MNX objects. See [lyric extenders](./lyric-extenders.md) and
+[note-scoped slide markings](./note-slide-markings.md).
 Old-draft field aliases are not accepted or repaired.
 
 The website and VS Code viewer consume published score-engine assets, not the
@@ -106,7 +106,7 @@ Viritura refuses to be that vendor.
 4. **No encryption / DRM on the user's own work.** Ever. Collaboration / sharing flows may use transport encryption, but the artifact on the user's disk is theirs and is plaintext.
 5. **Schema is published and versioned.** MNX is a W3C spec; our `_x.viritura` extensions are documented in [`viritura-extensions.md`](./viritura-extensions.md) and have a JSON Schema at [`packages/format/schemas/viritura-extensions.json`](../../packages/format/schemas/viritura-extensions.json). A future archaeologist with the schema and a JSON parser can recover the data.
 6. **MNX-only files round-trip through any MNX reader.** A Viritura file stripped of `_x.viritura` blocks is still a valid MNX document with all musical content intact. Users who migrate away keep their notes, rhythms, layouts, and structure — they only lose Viritura-specific layout/playback refinements.
-7. **Container formats use documented open standards.** The planned `.viritura` ZIP container ([`plans/project-format.md`](../plans/project-format.md)) is plain ZIP — unzippable by `unzip`, 7-Zip, `Expand-Archive`, every file manager on every OS. Inside is MNX JSON. No Viritura software required at any step.
+7. **Container formats use documented open standards.** If a packaged container format is ever adopted (see the explored `.viritura` ZIP design in [`experiments/project-format.md`](../experiments/project-format.md)), it must be plain ZIP containing MNX JSON so standard OS tools can open it without Viritura.
 
 ### What this rules out
 

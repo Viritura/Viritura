@@ -6,7 +6,7 @@
  * Picture-in-Picture window (with an inline floating fallback where PiP is
  * unavailable).
  *
- * Explicitly out of scope here: reconforming a cue when the cut changes. See\n * `docs/plans/video-sync.md`.
+ * Explicitly out of scope here: reconforming a cue when the cut changes. See\n * `docs/spec/video-sync.md`.
  */
 
 // Timing core (pure, DOM-free)

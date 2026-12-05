@@ -1,10 +1,13 @@
 # Project file format — design discussions
 
-> **Status:** Exploration. Some sections are concrete proposals (the `.viritura` ZIP container, ready to start); others are open design space (multi-file semantic split). Treat the table of contents as a menu of independently-shippable ideas, not a sequential plan.
+> **Status: Explored, not adopted.** Unzipped folder-backed Git projects are
+> the preferred local format so standard Git tooling works natively without
+> unpacking. This document preserves the `.viritura` ZIP container and
+> multi-file semantic split explorations for historical reference.
 >
 > **Owner:** TBD
 >
-> **Related:** [`spec/file-format.md`](../spec/file-format.md), [`plans/git-versioning.md`](./git-versioning.md), [`plans/desktop-delivery.md`](./desktop-delivery.md)
+> **Related:** [`spec/file-format.md`](../spec/file-format.md), [`plans/git-versioning.md`](../plans/git-versioning.md), [`plans/desktop-delivery.md`](../plans/desktop-delivery.md)
 
 ## Sections
 

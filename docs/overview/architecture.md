@@ -1,602 +1,350 @@
 # System Architecture
 
-> **Status (current).** Most of this document still reflects the shipped system: WASM core engine, binary display-list protocol, Canvas rendering, Yjs CRDT collaboration, MNX as the score format. Four caveats:
->
-> 1. The layout engine runs in a **Dedicated Worker** by default, hosted through Comlink with a retained Rust→WASM `LayoutEngine`. A main-thread backend remains as an initialization-failure fallback. Incremental edits use PatchFrame v3 and transferable `Float32Array` buffers; see [`../plans/performance-architecture.md`](../plans/performance-architecture.md).
-> 2. Any mention of a separate `.viritura` sidecar file is **obsolete** — the score is a single `.mnx` file with `_x.viritura` vendor extensions. See [`../spec/file-format.md`](../spec/file-format.md).
-> 3. **The `SERVER (ASP.NET Core)` subgraph below mixes shipped and future work.** Shipped: auth (ASP.NET Core Identity, Google/GitHub OAuth, TOTP 2FA), the external MCP relay (OAuth-secured, per-tab opt-in), WebRTC signalling endpoint and room snapshot store, and the GitHub App integration (OAuth, installation, git proxy). Today's collaboration runs as **y-webrtc P2P** with IndexedDB persistence; the SignalR collaboration hub, Redis pub/sub, PostgreSQL/SQLite persistence, S3/MinIO blob storage, and server-side export are not built (see [`../plans/crdt-collaboration.md`](../plans/crdt-collaboration.md)). The "Scalability Architecture" section near the bottom of this doc is likewise aspirational.
-> 4. The diagram below shows conceptual ownership and data flow. Local edits use dirty-region layout and retained PatchFrame v3 system/staff layers, but publication is not fully incremental: at PR188 HEAD `a06bafa`, compatibility arrays are copied/rebuilt and the complete spatial index is rebuilt before committing the frame and painting. See the [2026-09-18 performance audit](../plans/performance-architecture.md) for scope and measurements.
+This document describes Viritura's **shipped system architecture**: the Rust-to-WASM layout engine, Canvas 2D renderer, React editor, Tauri v2 desktop host, Yjs P2P collaboration layer, embeddable viewer SDK, and ASP.NET Core backend. Planned cloud-collaboration and scale-out work is separated into its own section at the end.
+
+For deep dives into individual subsystems, see:
+
+- [Data Model Pipeline](../spec/data-model-pipeline.md) and [File Format](../spec/file-format.md)
+- [Performance Architecture](../spec/performance-architecture.md) (single source of truth for worker retention, PatchFrame v3, and measured latency)
+- [Collaboration System](../spec/collaboration-system.md) and [CRDT Collaboration Plan](../plans/crdt-collaboration.md)
+- [Orchestral Audio](../spec/orchestral-audio.md) and [Desktop Delivery](../plans/desktop-delivery.md)
+- [Authentication](../spec/auth.md) and [MCP Integration](../spec/mcp-integration.md)
+- [Developer Overview](../developers/overview.md) (embeddable packages)
 
 ## High-Level Architecture Diagram
 
 ```mermaid
 graph TB
-    subgraph CLIENT ["CLIENT (Browser)"]
+    subgraph CLIENT ["CLIENT (Browser or Tauri v2 Desktop)"]
         direction TB
-        subgraph UI ["React UI Chrome"]
-            AppShell["App Shell"]
-            Toolbar["Toolbar"]
-            Palette["Palette"]
-            Inspector["Inspector"]
+        subgraph EditorApp ["Editor App (apps/editor, React + Zustand)"]
+            UI["Activities: Write / Engrave /<br/>Play / Click / Picture / Publish"]
+            Stores["Zustand Stores<br/>(document, selection, noteInput,<br/>viewState, project, history)"]
+            Git["Local-First Git<br/>(isomorphic-git)"]
+            McpHost["Opted-in MCP Tab Host<br/>(shadow validate + diff review)"]
         end
 
-        subgraph StateLayer ["State Layer"]
-            Zustand["Zustand State Store"]
-            UIState["UI State"]
-            ScoreState["Score State"]
-            PlaybackState["Playback State"]
+        subgraph ModelFormat ["Model & Format Packages"]
+            Core["@viritura/core<br/>(in-memory model, patches, IDs)"]
+            Format["@viritura/format<br/>(MNX JSON + _x.viritura)"]
+            Importers["@viritura/musicxml<br/>@viritura/musx-import<br/>@viritura/musescore-clipboard"]
         end
 
-        subgraph CRDT ["CRDT Layer"]
-            YjsDoc["Yjs CRDT Document"]
-            YMap["Y.Map‹ScoreDoc›"]
-            YParts["Y.Array‹Part›"]
-            YMeasures["Y.Array‹Measure›"]
+        subgraph CRDT ["CRDT Layer (@viritura/crdt)"]
+            YjsDoc["Yjs Doc (yProjection)<br/>+ Awareness + UndoManager"]
+            YTransport["y-webrtc P2P<br/>+ y-indexeddb"]
         end
 
-        subgraph Engine ["Score Engine (Main Thread)"]
-            Interaction["Interaction Handler"]
-            InputFSM["Input FSM"]
+        subgraph Layout ["Layout Engine (Dedicated Worker via Comlink)"]
+            Wasm["viritura-wasm -> viritura-engine<br/>(Rust -> WASM retained LayoutEngine,<br/>PatchFrame v3 Float32Array)"]
         end
 
-        subgraph Layout ["Layout Engine (WASM Worker)"]
-            Spacing["Spacing Algorithm<br/>(Rust→WASM)"]
-            BeamCalc["Beam/Slur Calc<br/>(Rust→WASM)"]
-            SystemBreak["System Breaking"]
-            Collision["Collision Avoidance"]
+        subgraph Renderer ["Renderer (@viritura/renderer)"]
+            Canvas["Canvas 2D + SMuFL Bravura<br/>PatchReconstructor + Spatial Index"]
         end
 
-        subgraph Renderer ["Renderer (Canvas 2D)"]
-            GlyphCache["Glyph Cache"]
-            PaintCmds["Paint Commands"]
-            PageMgr["Page Manager"]
-            HitTest["Hit Testing"]
+        subgraph Media ["Audio, Playback & Picture"]
+            Playback["@viritura/playback + @viritura/midi<br/>@viritura/audio (SpessaSynth SF2 + Reverb)<br/>@viritura/piano-roll + @viritura/video-sync"]
+            DesktopAudio["Desktop Host (apps/desktop, Tauri v2)<br/>Native VST3 / SF2 + Lua Mapping"]
         end
 
-        subgraph Audio ["Audio Engine (AudioWorklet)"]
-            SoundFont["SoundFont Player"]
-            Scheduler["Scheduler"]
-            MIDIOut["MIDI Out"]
-        end
-
-        UI --> StateLayer
-        StateLayer -->|sync| CRDT
-        CRDT -->|observe| Engine
-        Engine -->|layout request| Layout
-        Layout -->|display list| Renderer
+        UI --> Stores
+        Stores <--> Core
+        Core <--> Format
+        Importers --> Format
+        Stores <--> YjsDoc
+        YjsDoc <--> YTransport
+        Stores -->|full / incremental patch| Wasm
+        Wasm -->|PatchFrame v3| Canvas
+        Stores --> Playback
+        Playback -.->|desktop only| DesktopAudio
+        McpHost --> Stores
     end
 
-    subgraph SERVER ["SERVER (ASP.NET Core)"]
+    subgraph SERVER ["SERVER (server/Viritura.Api, ASP.NET Core)"]
         direction TB
-        subgraph API ["ASP.NET Core API"]
-            Auth["Auth Middleware"]
-            Controllers["REST Controllers"]
-            ExportSvc["Export Service"]
-        end
+        Auth["Identity + Cookie Auth + 2FA<br/>Google / GitHub OAuth"]
+        GitHubBFF["GitHub App BFF &<br/>Smart-HTTP Git Proxy"]
+        McpRelay["MCP Streamable HTTP Relay<br/>+ OpenIddict OAuth"]
+        Signaling["WebRTC Signaling (/live/signal)<br/>+ In-Memory Room Snapshots"]
+        DB["EF Core Database<br/>(SQLite dev / PostgreSQL prod)"]
 
-        subgraph Collab ["SignalR / WebSocket"]
-            RoomMgr["Room Manager"]
-            DocPersist["Doc Persistence"]
-            Awareness["Awareness Sync"]
-        end
-
-        subgraph Services ["Service Layer"]
-            ProjectsSvc["Projects Service"]
-            VersionsSvc["Versions Service"]
-            PermissionsSvc["Permissions Service"]
-        end
-
-        subgraph Data ["Data Layer"]
-            Postgres["PostgreSQL<br/>(metadata)"]
-            Redis["Redis<br/>(pub/sub)"]
-            S3["S3 / MinIO<br/>(files/assets)"]
-        end
-
-        API --> Services
-        Collab --> Services
-        Services --> Data
+        Auth --> DB
+        GitHubBFF --> DB
+        McpRelay --> DB
     end
 
-    CRDT <-->|WebSocket + HTTP| Collab
+    Peers["Other Browsers (WebRTC P2P)"]
+    ExtMCP["External MCP Clients"]
+    GitHub["GitHub.com"]
+
+    YTransport <-->|WebRTC DataChannels| Peers
+    YTransport <-->|WSS signaling + HTTP snapshots| Signaling
+    Stores <-->|Cookie + XSRF| Auth
+    Git <-->|Smart-HTTP proxy| GitHubBFF
+    GitHubBFF <--> GitHub
+    ExtMCP <-->|OAuth PKCE + Streamable HTTP| McpRelay
+    McpRelay <-->|user-scoped relay| McpHost
 ```
 
 ---
 
-## Module Architecture
+## Monorepo Map
 
-### Client-Side Modules
-
-#### 1. Score Engine (`@viritura/core`)
-
-The central orchestrator on the client. Owns the in-memory score model and coordinates between subsystems.
-
-**Responsibilities:**
-
-- Maintain the canonical in-memory score model (derived from Yjs state)
-- Handle user interactions (note input, selection, editing)
-- Manage note input state machine (step input, real-time input, repitch mode)
-- Dispatch layout requests to the Layout Worker
-- Dispatch render commands to the Renderer
-- Manage undo/redo (via Yjs undo manager)
-
-**Key interfaces:**
-
-```typescript
-interface ScoreEngine {
-  // Document management
-  loadDocument(ydoc: Y.Doc): void;
-  getModel(): ScoreDocument;
-
-  // Interaction
-  handlePointerDown(pos: Point, modifiers: Modifiers): void;
-  handlePointerMove(pos: Point, modifiers: Modifiers): void;
-  handleKeyDown(key: KeyEvent): void;
-
-  // Note input
-  enterNoteInputMode(voice: Voice): void;
-  exitNoteInputMode(): void;
-  setInputDuration(duration: Duration): void;
-  addNote(pitch: Pitch): void;
-  addRest(): void;
-
-  // Selection
-  getSelection(): Selection;
-  selectElement(id: ElementId): void;
-  selectRange(start: Position, end: Position): void;
-
-  // Editing
-  deleteSelection(): void;
-  transpose(interval: Interval): void;
-  toggleArticulation(type: ArticulationType): void;
-
-  // Layout
-  requestLayout(scope: LayoutScope): void;
-  getLayoutData(): LayoutResult;
-
-  // Events
-  onModelChanged: Signal<ModelChange>;
-  onLayoutComplete: Signal<LayoutResult>;
-  onSelectionChanged: Signal<Selection>;
-}
-```
-
-**Deletion orchestration:**
-
-- `apps/editor/src/commands/deletion/` is the shared selection-deletion feature.
-  The exhaustive operation registry declares event handlers, leaf handlers, or
-  explicit unsupported reasons for every selectable kind. Unknown subobjects
-  never fall through to deleting their parent note. MNX and CRDT models remain
-  plain data; copy and edit are separate capabilities, not inherited lifecycle
-  methods.
-- `computeDeleteSelection` computes an immutable result; `executeDeletion`
-  applies one score update and the resulting selection policy. Keyboard, Edit
-  menu, and Jump Bar adapters read the latest working score and selection.
-  Empty or stale selections do not create history entries. Existing history,
-  serialization, and collaboration subscribers own persistence.
-- Canonical target resolution preserves condensed source provenance and
-  expanded-source isolation. Multi-selection batches ordinal annotations before
-  removing events and re-resolves event identity after rest merges or container
-  unwrapping. Rectangular bar clearing retains its canonical part/staff scope;
-  it does not implicitly broadcast to every condensed source.
-- Explicit bar removal is separate from clearing bar contents and retains one
-  empty bar when the entire document is selected. Physical note-input
-  Delete/Backspace remains a retraction command. Jump Bar **Delete Selection**
-  always acts on the score selection, including during note input. An active
-  Engrave break marker owns an unmodified physical deletion key before ordinary
-  score selection; text fields and dialogs retain their own key handling.
-- Add regression cases through actual selection dispatch when introducing a
-  selectable kind: prove removal, parent/unrelated-content preservation,
-  single/multi selection, stale-target no-op, and condensed/expanded scope.
-  Registry membership alone is not a behavior test.
-
-#### 2. Layout Engine (`@viritura/engine-wasm`)
-
-Runs in a **Web Worker** as a **Rust→WASM** module for near-native performance. This follows Figma's architecture where the core computational engine is compiled to WebAssembly. Receives score model data, computes spatial layout, and returns a display list of render commands.
-
-**Multi-rate layout contract (see [`../plans/performance-architecture.md`](../plans/performance-architecture.md) for measurements):**
-
-These are targets, not current-HEAD guarantees. July's accepted headed-Chrome
-measurements are historical; the September Node/no-op-paint harness does not
-revalidate browser latency or 60 FPS.
-
-- **Local, width-neutral edits:** retained incremental layout; the production-Chrome Rhapsody gate requires authoritative p50 ≤16.6 ms.
-- **Width-changing edits:** optimistic local feedback within one frame, followed by bounded authoritative reconciliation with a p50 <50 ms gate.
-- **Structural/global edits:** asynchronous full fallback; correctness and UI responsiveness take priority over a one-frame completion promise.
-
-**WASM and transport model:**
-
-- The worker retains the promoted score, layout caches, system/staff render layers, Horizon-global staff summaries, and patch-frame state across edits.
-- Authored systems also retain normalized single-source measure geometry and unchanged-position staff content. Keys include content, shared rhythm spacing, prefix/width, system-onset state, ottava ranges, lyric dependencies, and instrument/support state. Staff lines, connectors, shared spanners, and cross-system capture are recomputed; shared accidental ordering is retained. Condensed staves, cross-staff events, mid-system layout changes, and staff-local meters keep their uncached render path. Authored layouts still transfer full frames rather than system patch frames.
-- PatchFrame v3 transfers a tagged `Float32Array` with fresh systems plus reuse/transform records. Comlink transfers ownership of the buffer; `SharedArrayBuffer` is not required by the current hot path.
-- The main thread consumes deferred compatibility finalization even for suppressed stale results, so subsequent reuse remains valid. For a current result it builds the complete spatial index, commits matching display-list/index refs, then paints retained Horizon layers.
-- Shape-stable compatibility updates copy the previous arrays before replacing changed ranges; other updates rebuild them. Translated retained segments are cloned, preserving older frames. There is no public immutable per-layer spatial-update API yet; a small patch payload does not imply bounded publication cost.
-
-**Note-entry identity and preview boundary (PR188 follow-up):**
-
-- MNX remains the canonical persisted format. Parsed stable event IDs survive
-  immutable edits to `workingScore`; published React score/MNX can lag while the
-  delta coalescer advances the worker's retained promoted score.
-- Rendered staff identities come from the finalized frame's source-part indices
-  resolved against that request's captured source score, not authored layout
-  positions or the latest model. Deferred Horizon finalization records this
-  mapping before the matching frame/index commit; superseded results cannot
-  publish it. This covers automatic staff splitting and condensed sources.
-- Rust owns preview noteheads, stems, flags, dots, accidentals and grace geometry.
-  TypeScript selects the input snap/pitch and paints the Rust commands with
-  viewport scale/translation; it does not independently engrave those shapes.
-  Committed graces and previews share chord rendering with resolved display
-  pitches, without rewriting source pitches. The isolated preview has an explicit
-  accidental and cannot predict sequence beams/slurs or measure-state suppression.
-
-**Responsibilities:**
-
-- Horizontal spacing (note spacing within measures)
-  uses duration-based springs, including a full-bar spring for `fullMeasure`
-  rests so their width matches an equivalent explicit rest. Bar rests remain
-  centered in the rhythmic space after visible clef, key, or time signatures.
-- System break calculation (which measures fit on each system/line)
-- Page break calculation
-- Beam angle and subdivision calculation
-- Slur/tie control point calculation
-- Lyrics and text placement
-- Collision avoidance (autoplace)
-- Staff distance optimization
-
-**Design inspired by standard practice pipeline:**
-
-1. **Measure layout** — space each measure internally (note spacing algorithm)
-2. **System layout** — fit measures into systems (line-breaking algorithm, similar to TeX)
-3. **Page layout** — fit systems into pages
-4. **Element layout** — position every element (beams, slurs, dynamics, lyrics)
-5. **Autoplace** — collision detection and avoidance
-6. **Finalize** — compute final coordinates for every element
-
-**Worker communication:**
-
-```typescript
-// Main thread → Worker
-interface LayoutRequest {
-  type: "full" | "patch";
-  scoreData?: SerializedScore; // Full/reseed only
-  patchJson?: string; // Incremental part/global-measure patch
-  pageSize: PageDimensions;
-  style: EngravingStyle;
-}
-
-// Worker → Main thread
-interface LayoutResult {
-  frame: Float32Array; // Tagged full display list or PatchFrame v3
-  metrics: LayoutMetrics;
-}
-```
-
-#### 3. Renderer (`@viritura/renderer`)
-
-Paints the score to a Canvas 2D context. Manages the visual viewport and canvas lifecycle.
-
-**Responsibilities:**
-
-- Paint music glyphs (SMuFL font rendering)
-- Paint lines, arcs, bezier curves (beams, slurs, ties, hairpins)
-- Paint text (lyrics, dynamics, tempo markings, chord symbols)
-- Manage viewport / virtual scrolling (only render visible pages)
-- Hit testing (which element did the user click?)
-- Cursor rendering (note input cursor, selection highlights)
-- Collaboration cursors (other users' cursors and selections)
-- Export rendering (generate SVG or PDF via canvas-to-PDF library)
-
-**Renderer pipeline per frame:**
-
-1. Determine visible pages/systems from viewport
-2. For each visible page, draw in order:
-   a. Staff lines
-   b. Barlines
-   c. Clefs, key signatures, time signatures
-   d. Notes, rests, chords (including stems, flags, beams)
-   e. Articulations, ornaments, dynamics
-   f. Slurs, ties, hairpins, other spanners
-   g. Lyrics, text, chord symbols
-   h. Selection highlights
-   i. Collaboration cursors
-3. Blit off-screen pages from cache
-
-**Editor canvas interaction contracts:**
-
-- Ghost-rail hover and click share `findGhostRailHitFull`: inclusive half-boxes
-  of 16 layout pixels for a single hidden staff and 26 for a multi-staff rail.
-  Staff-eye clicks retain priority when controls overlap.
-- Page and spread selection overlays use the explicit source voice index, not
-  the first selected element's rendered voice. Measure selection takes priority
-  over element selection. Tile painting also passes the display-list version
-  so incremental edits invalidate selection ink.
-- Spread drag previews use the same page clip and engine-to-page translation
-  as notation and selection overlays. Page placement geometry is shared with
-  pointer coordinate conversion.
-- Viewport hooks share point-anchored zoom and two-touch geometry. The single
-  viewport retains safe-area clamps, horizontal trackpad scrolling, drag locks,
-  and user-interaction callbacks; synchronized viewports retain shared dimensions
-  and their existing gesture policy.
-
-#### 4. Audio Engine (`@viritura/audio`)
-
-Runs in an **AudioWorklet** for low-latency, glitch-free audio. Controlled from the main thread.
-
-**Responsibilities:**
-
-- Load and parse SoundFont2/SF3 files
-- Map instruments to sound presets
-- Schedule note events against a musical timeline
-- Handle real-time note preview (click a note → hear it)
-- MIDI input processing (Web MIDI API)
-- MIDI output to external devices
-- Metronome click generation
-
-**Architecture:**
-
-```mermaid
-graph LR
-    subgraph MainThread ["Main Thread"]
-        PlaybackCtrl["PlaybackController<br/>• play/pause<br/>• seek<br/>• schedule<br/>• events[]"]
-    end
-
-    subgraph WorkletThread ["AudioWorklet Thread"]
-        SynthProcessor["SynthProcessor<br/>• SoundFont bank<br/>• Voice allocator<br/>• Mixer<br/>• Output buffer"]
-    end
-
-    PlaybackCtrl <-->|MessagePort| SynthProcessor
-```
-
-#### 5. CRDT Layer (`@viritura/crdt`)
-
-Bridges the score model to Yjs shared types.
-
-**Responsibilities:**
-
-- Map score model types → Yjs types (Y.Map, Y.Array)
-- Observe Yjs changes → emit model change events
-- Apply local edits → Yjs mutations
-- Manage Yjs UndoManager for undo/redo
-- Handle sub-documents (one per part or per page range for large scores)
-- Sync awareness state (cursor position, selection, user info)
-
-See `05-collaboration-system.md` for full CRDT mapping.
+| Area                           | Path                                                                                                      | Role                                                                                                                                 |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Rust engraving core**        | `engine/viritura-engine/`                                                                                 | Data model, MNX parser, layout engine, collision avoidance, SMuFL render commands                                                    |
+| **WASM bridge**                | `engine/viritura-wasm/`                                                                                   | `wasm-bindgen` exports and binary display-list / PatchFrame v3 encoder (`pkg-browser/`)                                              |
+| **Schema codegen**             | `engine/viritura-codegen/`                                                                                | Generates typed Rust/TS bindings for raw MNX and `_x.viritura` schemas                                                               |
+| **Web editor**                 | `apps/editor/`                                                                                            | Main React + Vite application (Write, Engrave, Play, Picture, Publish, History, MCP review)                                          |
+| **Desktop app**                | `apps/desktop/`                                                                                           | Tauri v2 shell bundling `apps/editor` with native VST3/SF2 playback, Lua articulation mapping, and filesystem profiles               |
+| **Marketing & tooling site**   | `apps/website/`                                                                                           | Public site (`viritura.com`), `/docs` user guide, `/developers` SDK docs, `/mnx` playground and examples                             |
+| **Server UI**                  | `apps/server-ui/`                                                                                         | Server-rendered admin and OAuth consent pages                                                                                        |
+| **VS Code extension**          | `apps/vscode-mnx-viewer/`                                                                                 | Custom editor previewing `.mnx` files inside VS Code                                                                                 |
+| **Model & format packages**    | `packages/core`, `format`, `musicxml`, `musx-import`, `musescore-clipboard`                               | Typed score model, MNX parser/serializer, MusicXML/MXL converter, Finale `.musx` importer (`denigma-wasm`), MuseScore clipboard      |
+| **Rendering & embeddable SDK** | `packages/renderer`, `score-engine`, `score-viewer`, `score-viewer-react`, `ui`                           | Canvas 2D painter, PatchFrame reconstructor, spatial index, framework-free & React viewer packages, shared UI primitives             |
+| **Audio, playback & media**    | `packages/audio`, `midi`, `playback`, `piano-roll`, `video-sync`, `instrument-profiles`, `sound-profiles` | SpessaSynth SF2 orchestral engine, convolution reverb, MIDI timeline, click track, piano roll, video sync, instrument/sound profiles |
+| **Collaboration**              | `packages/crdt`                                                                                           | Schema-blind Yjs projection (`yProjection`), `y-webrtc` transport, `y-indexeddb` persistence, awareness                              |
+| **Backend (.NET)**             | `server/Viritura.Api`, `Viritura.GitHub`, `Viritura.Infrastructure`                                       | ASP.NET Core API, Identity/2FA, OpenIddict MCP OAuth + relay, GitHub App + git proxy, WebRTC signaling + room snapshots              |
 
 ---
 
-### Server-Side Modules
+## Core Subsystems
 
-#### 1. API Server (ASP.NET Core)
+### 1. Data Model, Format & Importers
 
+The canonical persisted format is a single `.mnx` JSON document (W3C MNX) with application-specific data stored under `_x.viritura` vendor dictionaries (documented in [viritura-extensions.md](../spec/viritura-extensions.md) and validated against `packages/format/schemas/viritura-extensions.json`).
+
+- **`@viritura/core`**: Owns the typed in-memory score model, enums, constants, Immer-backed score patches (`applyPatchesToScore`), domain operations, and UUID v7 stable element IDs. It does not own React UI state or worker orchestration.
+- **`@viritura/format`**: Parses and serializes `.mnx` JSON to and from the `@viritura/core` model, preserving unknown MNX fields and `_x.viritura` extensions.
+- **Importers**:
+  - `@viritura/musicxml`: Isomorphic MusicXML/MXL to MNX converter.
+  - `@viritura/musx-import`: Imports Finale `.musx` files via `denigma-wasm` (`build/denigma-wasm/`).
+  - `@viritura/musescore-clipboard`: Parses MuseScore clipboard payloads into Viritura model structures.
+- **Codegen**: `engine/viritura-codegen` keeps raw Rust and TypeScript schema types synchronized with the MNX and Viritura extension schemas.
+
+### 2. Editor Orchestration, State & Local-First Git (`apps/editor`)
+
+The React editor coordinates user interactions, stores, and host capabilities:
+
+- **Zustand stores (`apps/editor/src/store/`)**: Focused stores manage the active document (`documentStore`), selection (`selectionStore`), note input state (`noteInputStore`), view/engrave state (`viewStateStore`), spatial hit-test index (`spatialStore`), mixer (`mixerStore`), undo/redo (`historyStore`), and Git project state (`projectStore`).
+- **Layout coalescing (`layoutCoalescer.ts`)**: Coalesces rapid edits and dispatches incremental part/measure patches or full reseeds to the layout worker.
+- **Local-first Git (`apps/editor/src/git/`)**: Uses `isomorphic-git` behind `FsAdapter` and `ProjectAdapter` for folder-backed and standalone projects, supporting real Git commits on save, visual dual-canvas + JSON commit diffs, branches/tags, and GitHub push/fetch via the API's constrained smart-HTTP proxy (see [git-versioning.md](../plans/git-versioning.md)).
+- **Publish & Export**: Client-side batch PDF export renders layouts through the same Rust engraving engine and supports separate files, single combined PDF, ZIP archive, and optional embedded MNX source inside the PDF.
+
+### 3. Layout Engine (`engine/viritura-engine` + `engine/viritura-wasm`)
+
+Engraving runs in a **Dedicated Worker** by default via Comlink, hosting a retained Rust-to-WASM `LayoutEngine` (with a main-thread fallback if worker initialization fails).
+
+**Layout pipeline stages:**
+
+1. **Measure layout**: Logarithmic note spacing, stem directions, accidentals, prefixes, and voice collision resolution.
+2. **System layout**: Line-breaking and horizontal justification (or continuous Horizon chunking).
+3. **Page layout**: Page-turn-aware pagination DP and vertical staff/system spacing (see [page-layout.md](../spec/page-layout.md)).
+4. **Element layout**: Quanted beams, slurs, ties, dynamics, lyrics, tuplets, grace notes, voltas, articulations, and condensing/doubling (see [condensing-and-doubling.md](../spec/condensing-and-doubling.md), [slur-engraving.md](../spec/slur-engraving.md)).
+5. **Autoplace**: Skyline-based collision detection and avoidance.
+6. **Finalize & encode**: Emits a compact binary display list or **PatchFrame v3** `Float32Array` transferred back to the main thread.
+
+**Multi-rate layout contract and transport:**
+
+- **Local, width-neutral edits**: Retained incremental layout targeting authoritative p50 <= 16.6 ms in production Chrome.
+- **Width-changing edits**: Optimistic local feedback within one frame, followed by bounded authoritative reconciliation targeting p50 < 50 ms.
+- **Structural/global edits**: Asynchronous full fallback prioritizing correctness and UI responsiveness.
+- **Transport & retention**: The worker retains the promoted score, layout caches, system/staff render layers, Horizon-global staff summaries, and patch-frame state. PatchFrame v3 transfers a tagged `Float32Array` with fresh systems plus reuse/transform records (`SharedArrayBuffer` is not required on the layout hot path). On the main thread, `PatchReconstructor` applies retained layers, rebuilds/updates the spatial index, and commits matching display-list and index refs before painting. See [performance-architecture.md](../spec/performance-architecture.md) for current measurements and remaining publication-path work.
+- **Note-entry identity & preview boundary**: Parsed stable event IDs survive immutable edits to `workingScore`. Rendered staff identities resolve from the finalized frame's source-part indices against that request's captured source score (covering automatic staff splitting and condensed sources). Rust owns preview noteheads, stems, flags, dots, accidentals, and grace geometry; TypeScript selects snap/pitch and paints the Rust commands with viewport transforms.
+
+### 4. Renderer & Embeddable SDK (`@viritura/renderer`, `@viritura/score-*`)
+
+- **`@viritura/renderer`**: Paints display lists to Canvas 2D using SMuFL glyphs (`Bravura`), manages off-screen page/layer caching and glyph atlases, reconstructs PatchFrame v3 frames (`patchFrame.ts`), builds the hit-testing spatial index (`hitTest.ts`), and renders selection overlays and remote collaboration cursors.
+- **Embeddable 3-layer SDK** (published on npm; see [developers/overview.md](../developers/overview.md)):
+  - `@viritura/score-engine`: Framework-free kernel for MNX layout (WASM), ink-only Canvas paint, SVG export, geometry queries, and playback timeline.
+  - `@viritura/score-viewer`: Adds paper presentation, page/horizon arrangements, zoom, virtualized scrolling, and playhead tracking on top of the engine.
+  - `@viritura/score-viewer-react`: React 19.2+ components (`<ScoreViewer>`, `<ScoreView>`) and `useScoreEngine` hook, also powering the `/mnx/playground` and [apps/vscode-mnx-viewer/](../../apps/vscode-mnx-viewer/).
+
+### 5. Audio, Playback, Piano Roll, Video Sync & Desktop Host
+
+- **Browser orchestral playback**:
+  - `@viritura/midi`: Expands repeats/jumps, dynamics, hairpins, tempo ramps, and fermatas into a performance timeline.
+  - `@viritura/audio`: Built on `spessasynth_lib` (`AudioWorklet`), providing `Sf2Synth`, `Sf2Sampler`, `LayeredSampler`, `ReverbEngine` (convolution hall IRs), `Metronome`, and `Scheduler`, using the bundled GM/GS SoundFont (`Shan-SGM-Pro-15.sf2`).
+  - `@viritura/playback`: React `PlaybackContext` that pools one `Sf2Synth` per orchestra section, routes through EQ decorrelation buses and hall reverb, manages the click track, and drives transport/playhead state (see [orchestral-audio.md](../spec/orchestral-audio.md)).
+- **Piano Roll (`@viritura/piano-roll`)**: Synchronized piano-roll view for note timing, velocity, and expression editing.
+- **Scoring to Picture (`@viritura/video-sync`)**: Local video playback (with native Picture-in-Picture), SMPTE timecode, spotting markers, and elastic bar timeline synced to the shared transport.
+- **Desktop host (`apps/desktop`, Tauri v2)**: Wraps the same `apps/editor` bundle and WASM layout engine while routing audio through a native Rust host supporting VST3 plugin scanning/hosting, native SF2/VST mixing and convolution reverb, Lua articulation mapping, and filesystem-backed instrument profiles (`@viritura/instrument-profiles`, `@viritura/sound-profiles`).
+
+### 6. CRDT Collaboration (`@viritura/crdt`)
+
+Bridges the score model to Yjs shared types for peer-to-peer live editing:
+
+- **Schema-blind structural projection (`packages/crdt/src/yProjection/`)**: Projects MNX JSON structures into nested `Y.Map` / `Y.Array` trees and observes remote mutations back into the editor state.
+- **Transport & persistence**: Uses `y-webrtc` for direct browser-to-browser sync, `y-indexeddb` for local offline persistence, and ephemeral HTTP room snapshots (`PUT`/`GET /live/room/{roomId}/snapshot`) to handle large initial states beyond the WebRTC SCTP message cap.
+- **Awareness & undo**: Synchronizes remote cursors/selections via `y-protocols` awareness and scopes undo/redo per client.
+
+See [collaboration-system.md](../spec/collaboration-system.md) for the full CRDT design and room security limits.
+
+### 7. Backend Server (`server/Viritura.Api` + `Viritura.GitHub` + `Viritura.Infrastructure`)
+
+The ASP.NET Core backend is intentionally thin: it does not sit in the real-time editing hot path or persist user scores.
+
+**Shipped route groups:**
+
+```text
+Auth & Account (ASP.NET Core Identity + EF Core)
+  /auth/*                      Login, logout, registration, email verification, password reset, CSRF token
+  /auth/external/*             Google OAuth flow
+  /auth/recent/*               Recent-authentication elevation checks
+  /account/*                   Profile, password management, linked-provider management
+  /2fa/*                       TOTP setup, verification, recovery codes, trusted-device cookies
+
+GitHub App & Git Proxy (Viritura.GitHub)
+  /github/auth/*               GitHub OAuth identity and linking
+  /github/app/*                GitHub App installation flow
+  /github/*                    Connection status and repository listing (/github/repositories)
+  /github/git/{**target}       Constrained smart-HTTP Git proxy for isomorphic-git
+  /github/webhooks             Signed webhook receiver with delivery deduplication
+
+External MCP Relay & OAuth (OpenIddict)
+  /oauth/register              Dynamic client registration
+  /oauth/token                 Authorization Code + S256 PKCE token exchange
+  /mcp                         Streamable HTTP MCP endpoint for external clients
+  /mcp/sessions                Opted-in browser tab registration and relay
+
+Live Collaboration Support (ephemeral, in-memory)
+  WS  /live/signal             y-webrtc-compatible WebSocket signaling relay
+  GET /live/room/{roomId}/snapshot
+  PUT /live/room/{roomId}/snapshot  Bounded in-memory Y.Doc snapshot bootstrap (up to 16 MB)
+
+Operational
+  GET /health                  Health check
 ```
-Controllers:
-  POST   /api/auth/login
-  POST   /api/auth/register
-  GET    /api/projects
-  POST   /api/projects
-  GET    /api/projects/{id}
-  PUT    /api/projects/{id}
-  DELETE /api/projects/{id}
-  GET    /api/projects/{id}/versions
-  POST   /api/projects/{id}/versions        (snapshot)
-  GET    /api/projects/{id}/versions/{vid}
-  POST   /api/projects/{id}/export/{format}  (pdf, musicxml, mnx, midi, png)
-  GET    /api/projects/{id}/collaborators
-  POST   /api/projects/{id}/collaborators
-  WS     /ws/collab/{projectId}              (Yjs WebSocket sync via SignalR)
-```
 
-#### 2. Collaboration Server (SignalR + Yjs) — **planned**
+Supporting server projects:
 
-> 📋 **Not built.** Today's collaboration is y-webrtc P2P with IndexedDB persistence — no central hub, no Redis backplane, no server-side persistence of Yjs state. The section below describes a possible managed server architecture.
-
-- Manages WebSocket connections per score document via SignalR hubs
-- Persists Yjs document state to PostgreSQL
-- Broadcasts updates between connected clients
-- Handles reconnection and state catch-up (SignalR handles this natively)
-- Redis backplane for multi-instance scaling (SignalR scale-out)
-
-#### 3. Version Service
-
-- Creates named snapshots (like Git tags) of score state
-- Stores diffs between versions for efficient storage
-- Supports branching: fork a score version for experimentation
-- Enables "compare versions" feature in the UI
-
-#### 4. Export Service
-
-- Server-side rendering of scores to PDF, PNG, SVG using SkiaSharp
-- The same Rust WASM engine can optionally be compiled as a native Rust library for server-side layout
-- Queued processing for large scores via background services (`IHostedService`)
-- MusicXML, MNX, and MIDI export run as pure computation
+- **`server/Viritura.Infrastructure`**: EF Core `VirituraDbContext` (SQLite in development, PostgreSQL in production) storing `AspNetUsers`, `AspNetUserLogins`, `AspNetUserTokens`, OpenIddict entities, `McpDynamicClientLifecycle`, and encrypted `UserGitHubInstallation` tokens, plus email dispatch (Console / Resend).
+- **`apps/server-ui`**: Server-rendered UI for OAuth consent and administrative flows.
 
 ---
 
 ## Data Flow Patterns
 
-### 1. Local Edit Flow
+### 1. Local Edit & Incremental Layout Flow
 
 ```mermaid
 sequenceDiagram
     actor User
-    participant Canvas as Renderer (Canvas)
-    participant Engine as Score Engine
-    participant CRDT as CRDT Layer (Yjs)
-    participant Store as Zustand Store
-    participant React as React UI
-    participant Layout as Layout Worker (WASM)
+    participant Canvas as Renderer (Canvas 2D)
+    participant Editor as Editor Stores & Coalescer
+    participant CRDT as Yjs (when live)
+    participant Worker as Layout Worker (Rust->WASM)
 
-    User->>Canvas: Click note on canvas
-    Canvas->>Engine: hit-test → Element ID
-    Engine->>CRDT: Update model (Yjs mutation)
-    CRDT->>Store: Observer fires → state update
-    Store->>React: Re-render (inspector updates)
-    Engine->>Layout: requestLayout(incremental)
-    Layout-->>Canvas: New positions (display list)
-    Canvas->>User: Paint updated frame
-```
-
-### 2. Remote Edit Flow (Collaboration)
-
-```mermaid
-sequenceDiagram
-    participant Remote as Remote User's Yjs
-    participant WS as WebSocket (SignalR)
-    participant CRDT as Local Yjs Client
-    participant Store as Zustand Store
-    participant React as React UI
-    participant Layout as Layout Worker (WASM)
-    participant Canvas as Renderer
-
-    Remote->>WS: Yjs update via WebSocket
-    WS->>CRDT: Apply remote update
-    CRDT->>Store: Observer → ModelChange
-    Store->>React: Re-render
-    CRDT->>Layout: requestLayout(incremental)
-    Layout-->>Canvas: Updated display list
-    Canvas->>Canvas: Paint + remote cursor
-```
-
-### 3. Playback Flow
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant Ctrl as PlaybackController
-    participant Model as Score Model
-    participant Worklet as AudioWorklet (SynthProcessor)
-    participant Canvas as Renderer
-
-    User->>Ctrl: Click Play
-    Ctrl->>Model: Read score, generate NoteEvent timeline
-    Ctrl->>Worklet: Send events via MessagePort
-    loop Every scheduled event
-        Worklet->>Worklet: Play note at scheduled time
+    User->>Canvas: Click / key input
+    Canvas->>Editor: Hit-test via spatial index -> command
+    Editor->>Editor: Apply typed patch to workingScore
+    opt Live session active
+        Editor->>CRDT: Project delta to Y.Doc
     end
-    Ctrl-->>Canvas: Emit playhead position
-    Canvas->>Canvas: Update playhead cursor
-    Canvas->>Canvas: Auto-scroll to follow
+    Editor->>Worker: Coalesced incremental patch (Comlink)
+    Worker-->>Editor: PatchFrame v3 Float32Array (transferable)
+    Editor->>Canvas: PatchReconstructor + spatial index commit + paint
+    Canvas->>User: Updated frame
+```
+
+### 2. P2P Live Collaboration Flow
+
+```mermaid
+sequenceDiagram
+    participant PeerA as Client A (Editor + Yjs)
+    participant API as Viritura.Api (/live/signal + /live/room)
+    participant PeerB as Client B (Editor + Yjs)
+
+    PeerA->>API: WebRTC signaling (/live/signal)
+    PeerB->>API: WebRTC signaling (/live/signal)
+    PeerA->>API: PUT /live/room/{roomId}/snapshot (optional large bootstrap)
+    PeerB->>API: GET /live/room/{roomId}/snapshot
+    PeerA<<->>PeerB: Direct WebRTC DataChannel (Yjs updates + awareness)
+    PeerB->>PeerB: Update store -> Layout Worker -> Canvas + remote cursor
+```
+
+### 3. External MCP Proposal Flow
+
+```mermaid
+sequenceDiagram
+    participant Client as External MCP Client
+    participant API as Viritura.Api (/mcp)
+    participant Tab as Opted-in Editor Tab
+    participant User as User (In-App Review)
+
+    Client->>API: Streamable HTTP tool call (OpenIddict bearer token)
+    API->>Tab: User-scoped relay to selected sessionId
+    Tab->>Tab: Read score or validate proposed patches against shadow score
+    alt Read-only tool
+        Tab-->>API: Result payload
+        API-->>Client: Tool response
+    else Mutation proposal
+        Tab->>User: Show in-app diff review (McpProposalReview)
+        User->>Tab: Accept or reject
+        Tab->>Tab: Commit via normal patch/Yjs path (if accepted)
+        Tab-->>API: Proposal status
+        API-->>Client: Proposal status
+    end
+```
+
+### 4. Playback Flow
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Playback as PlaybackContext (@viritura/playback)
+    participant Midi as Timeline (@viritura/midi)
+    participant Audio as Audio Engine (@viritura/audio or Desktop VST3)
+    participant Canvas as Renderer / Piano Roll / Video Sync
+
+    User->>Playback: Play
+    Playback->>Midi: Build performance timeline from score
+    Playback->>Audio: Schedule events (section-pooled Sf2Synth or native VST3)
+    loop During playback
+        Audio->>Audio: Render audio through EQ buses + convolution reverb
+        Playback-->>Canvas: Publish transport time -> playhead, auto-scroll, video sync
+    end
 ```
 
 ---
 
 ## Security Architecture
 
-### Authentication
+Full details are maintained in [auth.md](../spec/auth.md) and [mcp-integration.md](../spec/mcp-integration.md).
 
-- ASP.NET Identity with OIDC providers (Google, GitHub, email/password)
-- JWT access tokens (short-lived, 15 min)
-- Refresh tokens (HttpOnly cookies, 7 days)
-- CSRF protection via anti-forgery tokens
-
-### Authorization
-
-- Per-project role-based access: Owner, Editor, Commenter, Viewer
-- WebSocket connections authenticated via JWT
-- Rate limiting per user and per IP
-
-### Data Security
-
-- All traffic over TLS
-- Yjs document state encrypted at rest (AES-256)
-- S3 objects served via signed URLs (time-limited)
-- GDPR-compliant data export and deletion
+- **Web session authentication**: ASP.NET Core Identity with opaque DataProtector-encrypted HttpOnly cookies (`viritura.sid`, `SameSite=Lax`, `Secure` in production), plus `viritura.2fa.uid` / `viritura.2fa.rem` cookies for TOTP two-factor authentication and trusted devices.
+- **CSRF protection**: All state-changing `/auth/*`, `/account/*`, `/2fa/*`, and `/github/*` endpoints require a header-paired `X-XSRF-TOKEN` matching the `viritura.antiforgery` cookie.
+- **External sign-in & GitHub BFF**: Google and GitHub OAuth use DataProtector-signed state parameters. GitHub OAuth access/refresh tokens are encrypted at rest with ASP.NET Core Data Protection and never leave the server; browser Git operations go through `/github/git/*`.
+- **MCP OAuth**: External MCP clients authenticate via OpenIddict Authorization Code + S256 PKCE with audience-bound, 1-hour reference tokens scoped to `score:read`, `selection:read`, and `score:propose`. There is no direct-write MCP scope, and every editor tab must opt in explicitly.
+- **Live collaboration rooms**: Anonymous capability rooms identified by a 16-character (~80-bit entropy) room ID carried in the URL fragment (`#live=<roomId>`), keeping room IDs out of HTTP request targets and referrer headers. Signaling and snapshot endpoints enforce rate limits, payload caps, and idle/absolute expiry.
 
 ---
 
-## Scalability Architecture — **planned**
+## Performance Targets
 
-> 📋 **None of this is deployed.** No load balancer, no SignalR servers, no Redis, no PostgreSQL fleet. The section below documents a possible scale-out topology, not infrastructure that exists today. Today's collaboration is direct browser-to-browser via y-webrtc — the server is not in the data path.
+These are design targets for orchestral-scale scores (up to Beethoven's 9th: 1,200 measures, 24 parts, ~400 pages), not a claim that every target is currently validated on every workload. Measured Rhapsody in Blue and Beethoven 5 workloads, harness caveats, and remaining bottlenecks are tracked in [performance-architecture.md](../spec/performance-architecture.md).
 
-### Horizontal Scaling
-
-```mermaid
-graph TB
-    LB["Load Balancer<br/>(sticky sessions by project ID)"]
-    LB --> S1["Server 1<br/>(SignalR)"]
-    LB --> S2["Server 2<br/>(SignalR)"]
-    LB --> S3["Server 3<br/>(SignalR)"]
-    S1 --> Redis["Redis<br/>(pub/sub for cross-server sync)"]
-    S2 --> Redis
-    S3 --> Redis
-    Redis --> PG["PostgreSQL"]
-```
-
-- Sticky sessions route all WebSocket connections for a given project to the same server
-- Redis backplane bridges SignalR + Yjs updates across server instances
-- Stateless HTTP requests can go to any server
-- Auto-scaling based on WebSocket connection count
-
-### Performance Targets
-
-These are design targets for the "Beethoven's 9th" scaling ceiling (1,200 measures,
-24 parts, ~400 pages), not a claim that every target has been validated. Measured
-Rhapsody and Beethoven-5 workloads, environment limits and current failures are
-listed in [`../plans/performance-architecture.md`](../plans/performance-architecture.md).
-
-| Metric                             | Target                           |
-| ---------------------------------- | -------------------------------- |
-| Note input → visual feedback       | < 16ms (1 frame)                 |
-| Collaboration sync latency         | < 200ms (p95)                    |
-| Full score layout (100 measures)   | < 500ms                          |
-| Full score layout (1,200 measures) | < 3s (background, progressive)   |
-| Incremental layout (1 measure)     | < 30ms                           |
-| Page render time                   | < 8ms (within 16ms frame budget) |
-| Time to interactive (initial load) | < 3s (first page editable)       |
-| Offline → online sync              | < 2s                             |
-| Memory (Beethoven 9th full score)  | < 512 MB                         |
-| WASM module size (gzipped)         | < 2 MB                           |
+| Metric                             | Target                          |
+| ---------------------------------- | ------------------------------- |
+| Local width-neutral edit (p50)     | <= 16.6 ms (1 frame at 60 FPS)  |
+| Width-changing edit (p50)          | < 50 ms (after 1-frame preview) |
+| Collaboration sync latency (p95)   | < 200 ms                        |
+| Full score layout (100 measures)   | < 500 ms                        |
+| Full score layout (1,200 measures) | < 3 s (background, progressive) |
+| Page render time                   | < 8 ms (within 16 ms budget)    |
+| Time to interactive (initial load) | < 3 s (first page editable)     |
+| Memory (Beethoven 9th full score)  | < 512 MB                        |
+| WASM module size (gzipped)         | < 2 MB                          |
 
 ---
 
-## Implementation Snapshot (pre-editor)
+## Planned Cloud Backend & Scale-Out
 
-> **Heads-up:** the tables below are a historical snapshot from before the interactive editor, audio playback, and selection engine landed. They are kept only to document the staged build-out of the layout pipeline and rendering optimizations; inspect the current implementation and specifications for present behavior.
+> **Not yet built.** Today's collaboration is peer-to-peer (`y-webrtc`) with IndexedDB local persistence and ephemeral in-memory signaling/snapshots on `Viritura.Api`.
 
-The architecture above describes the target system. This section documents what was implemented at the snapshot point:
+Future managed cloud collaboration, read-only cloud score sharing, and multi-instance scale-out are tracked in:
 
-### What's Built
-
-| Component         | Target                                                                      | Snapshot State                                                                                                                                                    |
-| ----------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Score Engine**  | `ScoreEngine` interface with interaction handler, input FSM, selection      | **Read-only viewer** — no interaction, no input, no selection (selection, input, and interaction have since shipped — see roadmap)                                |
-| **Layout Engine** | 6-stage pipeline (measure → system → page → element → autoplace → finalize) | **5 stages done** — measure layout, system breaking, page breaking, element layout, skyline-based autoplace. Multi-system vertical stacking with brackets/braces. |
-| **Layout Tiers**  | Tier 1 (<16ms), Tier 2 (<200ms incremental), Tier 3 (background full)       | **Full recompute only** — no incremental layout, no background workers                                                                                            |
-| **Renderer**      | Off-screen canvas cache, glyph atlas, dirty rectangles, hit testing         | **Glyph atlas + page cache done** — OffscreenCanvas 5-page sliding window, SMuFL glyph atlas. Hit testing has since shipped.                                      |
-| **WASM Bridge**   | SharedArrayBuffer zero-copy display list, arena allocator                   | **Binary transfer done** — Float32Array typed array protocol. JSON fallback preserved. No SharedArrayBuffer yet.                                                  |
-| **Viewport**      | Scroll + zoom                                                               | **Done** — wheel/shift+wheel scroll, ctrl+wheel/pinch zoom (0.25x–4.0x), zoom indicator UI                                                                        |
-| **State Layer**   | Zustand + Yjs bidirectional bridge                                          | **None at snapshot** — collaboration is queued                                                                                                                    |
-| **Audio**         | Web Audio API + samplers                                                    | **Snapshot: empty stub.** Basic audio playback has since shipped — see roadmap.                                                                                   |
-| **Server**        | ASP.NET Core + SignalR + PostgreSQL + Redis                                 | **None** — queued                                                                                                                                                 |
-| **Collaboration** | Yjs CRDT with awareness, per-user undo                                      | **None** — queued                                                                                                                                                 |
-
-### Layout Pipeline Build-out
-
-The 6-stage layout pipeline. All stages below are ✅ shipped today; the column annotates the historical order they came online.
-
-| Stage             | Description                                                                                          | Built in   |
-| ----------------- | ---------------------------------------------------------------------------------------------------- | ---------- |
-| 1. Measure layout | Note spacing (logarithmic), stem direction, prefixes                                                 | Round 1 ✅ |
-| 2. System layout  | Greedy line-breaking with justification                                                              | Round 2 ✅ |
-| 3. Page layout    | Page breaking with margin management                                                                 | Round 2 ✅ |
-| 4. Element layout | Beams (quanted), slurs, ties, dynamics, lyrics, tuplets, grace notes, voltas, articulations (3-pass) | Round 2 ✅ |
-| 5. Autoplace      | Skyline-based collision avoidance, multi-voice rest conflict resolution                              | Round 2 ✅ |
-| 6. Finalize       | Final coordinate computation                                                                         | Round 2 ✅ |
-
-### Rendering Optimizations
-
-| Optimization     | Description                                                 | Status                                       |
-| ---------------- | ----------------------------------------------------------- | -------------------------------------------- |
-| Full repaint     | Clear canvas + redraw all commands                          | ✅ Shipped                                   |
-| Glyph atlas      | Pre-rasterize common SMuFL glyphs                           | ✅ Shipped                                   |
-| Off-screen cache | Pre-render pages to OffscreenCanvas (5-page sliding window) | ✅ Shipped                                   |
-| Dirty rectangles | Only repaint changed regions                                | Queued (alongside editor interaction polish) |
-| WebGL            | GPU rendering for very large scores                         | Speculative                                  |
-
-### WASM Transfer
-
-| Strategy          | Description                            | Status                                     |
-| ----------------- | -------------------------------------- | ------------------------------------------ |
-| JSON string       | `serde_json::to_string` → `JSON.parse` | ✅ Shipped (kept as fallback)              |
-| Binary protocol   | Float32Array via `Transferable`        | ✅ Shipped                                 |
-| SharedArrayBuffer | Zero-copy shared memory                | Queued (when <16ms frame budget is needed) |
-| Arena allocator   | Bump allocation for layout temporaries | Queued                                     |
+- [crdt-collaboration.md](../plans/crdt-collaboration.md): Managed server-backed Yjs sync, durable document persistence, and authenticated room permissions.
+- [read-only-sharing.md](../plans/read-only-sharing.md): Shareable read-only score links backed by cloud storage.
+- [production-infrastructure.md](../plans/production-infrastructure.md): Deployment topology, Cloudflare static hosting, and scaling plans.

@@ -42,7 +42,7 @@ Comments remain outside MNX so exchanging a score does not implicitly disclose r
 - Provide threads, replies, resolution, jump-to-element, and orphan reattachment in Review.
 - Show a clear guest badge for comments from anonymous reviewers.
 
-Coordinate the on-disk representation with [project-format.md](project-format.md); do not introduce a second temporary bundle format solely for comments.
+Coordinate the on-disk representation with the folder project format (see [experiments/project-format.md](../experiments/project-format.md) for earlier container exploration); do not introduce a second temporary bundle format solely for comments.
 
 ## 4. Managed cloud collaboration
 
