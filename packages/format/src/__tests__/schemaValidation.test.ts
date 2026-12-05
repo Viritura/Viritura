@@ -27,7 +27,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseMnx } from "../mnx/parser";
 import { serializeMnx } from "../mnx/serializer";
-import { corpusFixture, listMnxFixtures, mnxFixtures } from "./mnxCorpus";
+import { corpusFixture, legacyLayoutFixtures, listMnxFixtures, mnxFixtures } from "./mnxCorpus";
 
 const schemaPath = path.resolve(__dirname, "../../schemas/mnx-schema.json");
 
@@ -63,6 +63,16 @@ function formatErrors(errors: ValidateFunction["errors"]): string {
     .map((e) => `  ${e.instancePath || "(root)"}: ${e.message ?? "?"}`)
     .join("\n");
 }
+
+describe("MNX v64 rejects retired layoutChanges without migrating", () => {
+  for (const file of legacyLayoutFixtures) {
+    it(`rejects ${file.name}`, () => {
+      const doc: unknown = JSON.parse(fs.readFileSync(file.path, "utf8"));
+      expect(validate(doc)).toBe(false);
+      expect(() => parseMnx(doc)).toThrow(/unrecognized property 'layoutChanges'/);
+    });
+  }
+});
 
 describe("MNX schema: example files on disk are valid", () => {
   for (const file of mnxFiles) {

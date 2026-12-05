@@ -26,4 +26,10 @@ export function listMnxFixtures(directory: string): MnxFixture[] {
     .map((name) => corpusFixture(join(directory, name)));
 }
 
-export const mnxFixtures = listMnxFixtures(scoresDir);
+export const legacyLayoutFixtures = listMnxFixtures(scoresDir).filter((file) =>
+  ["multiple-layouts.mnx", "organ-layout.mnx"].includes(file.name),
+);
+
+export const mnxFixtures = listMnxFixtures(scoresDir).filter(
+  (file) => !legacyLayoutFixtures.some((legacy) => legacy.name === file.name),
+);

@@ -17,7 +17,6 @@ import type {
   ScoreDefinition,
   PageDefinition,
   SystemDefinition,
-  LayoutChange,
   MultimeasureRestRange,
   PageSetupOverride,
   PageTurnSettings,
@@ -35,7 +34,6 @@ import type {
   Score as RawScoreDef,
   Page as RawPage,
   System as RawSystem,
-  LayoutChange as RawLayoutChange,
   MultimeasureRest as RawMultimeasureRest,
 } from "@viritura/core/raw";
 
@@ -272,22 +270,11 @@ function parseSystemDefinition(raw: RawSystem): SystemDefinition {
     measure: raw.measure,
   };
   if (raw.layout) sd.layout = raw.layout;
-  if (raw.layoutChanges && raw.layoutChanges.length > 0) {
-    sd.layoutChanges = raw.layoutChanges.map((lc: RawLayoutChange): LayoutChange => ({
-      layout: lc.layout,
-      location: {
-        measure: lc.location.measure,
-        ...(lc.location.position
-          ? {
-              position: {
-                // Schema types fraction as integer-unsigned[]; the decoded
-                // model uses a [num, den] tuple. Narrow array→tuple here.
-                fraction: lc.location.position.fraction as [number, number],
-              },
-            }
-          : {}),
-      },
-    }));
+  if ("layoutChanges" in raw) {
+    throw new Error("Legacy layoutChanges is not supported by MNX v64.");
+  }
+  if (raw.staffChanges?.length) {
+    throw new Error("MNX staffChanges is not implemented yet.");
   }
   return sd;
 }

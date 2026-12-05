@@ -100,11 +100,13 @@ pub enum PromoteError {
     InvalidAutoHideEmptyParts(String),
     InvalidBarNumbers(String),
     InvalidPageSetupRole(String),
+    UnsupportedLayout(String),
 }
 
 impl std::fmt::Display for PromoteError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::UnsupportedLayout(reason) => write!(f, "MNX layout is not supported: {reason}"),
             Self::UnsupportedNoteValueBase(s) => {
                 write!(
                     f,

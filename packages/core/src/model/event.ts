@@ -1,6 +1,6 @@
 import type { NoteValueBase, StemDirection } from "../enums";
 import type {
-  AccidentalEnclosure as RawAccidentalEnclosure,
+  BracketEnclosure as RawAccidentalEnclosure,
   AccidentalDisplay as RawAccidentalDisplay,
   Written as RawWritten,
   Note as RawNote,

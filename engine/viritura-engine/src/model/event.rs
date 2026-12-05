@@ -189,7 +189,7 @@ pub struct Tie {
 
 /// Accidental enclosure symbol (MNX `accidental-enclosure-symbol`) —
 /// leaf enum aliased from codegen.
-pub use crate::raw::AccidentalEnclosureSymbol;
+pub use crate::raw::BracketEnclosureSymbol as AccidentalEnclosureSymbol;
 
 /// Accidental enclosure (MNX accidental-enclosure).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

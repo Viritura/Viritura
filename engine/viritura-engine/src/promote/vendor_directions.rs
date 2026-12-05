@@ -282,9 +282,14 @@ pub(crate) fn promote_positioned_text(
             .map(super::clef::promote_rhythmic_position)
             .unwrap_or(crate::model::clef::RhythmicPosition { fraction: (0, 1) }),
         placement: match r.placement {
-            Some(raw::Placement::Above) => Some(raw_viritura::ExpressionPlacement::Above),
-            Some(raw::Placement::Below) => Some(raw_viritura::ExpressionPlacement::Below),
-            Some(raw::Placement::Auto) | None => None,
+            Some(raw::MultiStaffPlacement::Above) => Some(raw_viritura::ExpressionPlacement::Above),
+            Some(raw::MultiStaffPlacement::Below) => Some(raw_viritura::ExpressionPlacement::Below),
+            Some(raw::MultiStaffPlacement::Auto) | None => None,
+            Some(raw::MultiStaffPlacement::Between) => {
+                return Err(PromoteError::UnsupportedTextContent(
+                    "Positioned text between staves is not implemented yet".into(),
+                ));
+            }
         },
         staff: r.staff.map(|staff| u32::try_from(staff.0).unwrap_or(1)),
         voice: r.voice.map(String::from),

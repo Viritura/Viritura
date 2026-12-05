@@ -150,13 +150,7 @@ function serializeSystem(s: NonNullable<ScoreDefinition["pages"]>[number]["syste
   const sObj: Obj = {};
   if (s.layout) sObj["layout"] = s.layout;
   if (s.layoutChanges && s.layoutChanges.length > 0) {
-    sObj["layoutChanges"] = s.layoutChanges.map((lc) => ({
-      layout: lc.layout,
-      location: {
-        measure: lc.location.measure,
-        ...(lc.location.position ? { position: { fraction: lc.location.position.fraction } } : {}),
-      },
-    }));
+    throw new Error("Legacy layoutChanges is not supported by MNX v64.");
   }
   sObj["measure"] = s.measure;
   return sObj;

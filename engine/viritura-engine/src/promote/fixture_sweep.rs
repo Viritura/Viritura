@@ -48,7 +48,13 @@ fn promote_succeeds_for_all_fixtures() {
                 continue;
             }
         };
-        if let Err(e) = promote_root(value) {
+        if matches!(name.as_str(), "multiple-layouts.mnx" | "organ-layout.mnx") {
+            assert!(matches!(
+                promote_root(value),
+                Err(crate::promote::PromoteError::UnsupportedLayout(reason))
+                    if reason.contains("Legacy layoutChanges")
+            ));
+        } else if let Err(e) = promote_root(value) {
             failures.push((name, format!("promote: {e:?}")));
         }
     }

@@ -8,16 +8,12 @@
 //! `_expansion`, `_condensedNumbers`, `_condensedNumberRows` on
 //! `LayoutStaff` are TOP-LEVEL `_`-prefixed fields (NOT under `_x.viritura`).
 
-use crate::model::direction::MeasureRhythmicPosition as ModelMeasureRhythmicPosition;
 use crate::model::layout::{
-    LayoutChange as ModelLayoutChange, LayoutChangeLocation as ModelLayoutChangeLocation,
-    LayoutChangePosition as ModelLayoutChangePosition, LayoutContent as ModelLayoutContent,
-    LayoutDefinition as ModelLayoutDefinition, LayoutGroup as ModelLayoutGroup,
-    LayoutLabelRef as ModelLayoutLabelRef, LayoutSource as ModelLayoutSource,
-    LayoutStaff as ModelLayoutStaff, PageDefinition as ModelPageDefinition,
-    SystemDefinition as ModelSystemDefinition,
+    LayoutContent as ModelLayoutContent, LayoutDefinition as ModelLayoutDefinition,
+    LayoutGroup as ModelLayoutGroup, LayoutLabelRef as ModelLayoutLabelRef,
+    LayoutSource as ModelLayoutSource, LayoutStaff as ModelLayoutStaff,
+    PageDefinition as ModelPageDefinition, SystemDefinition as ModelSystemDefinition,
 };
-use crate::promote::direction::promote_measure_rhythmic_position;
 use crate::promote::PromoteError;
 use crate::raw;
 
@@ -185,31 +181,50 @@ pub(crate) fn promote_system_layout(
 
 // ─── LayoutChange / Page / System ────────────────────────────────────
 
-pub(crate) fn promote_layout_change(r: raw::LayoutChange) -> ModelLayoutChange {
-    let mrp: ModelMeasureRhythmicPosition = promote_measure_rhythmic_position(r.location);
-    ModelLayoutChange {
-        layout: String::from(r.layout),
-        location: ModelLayoutChangeLocation {
-            measure: mrp.measure,
-            position: Some(ModelLayoutChangePosition {
-                fraction: (
-                    mrp.position.fraction.0 as i32,
-                    mrp.position.fraction.1 as i32,
-                ),
-            }),
-        },
+pub(super) fn reject_unsupported_changes(root: &serde_json::Value) -> Result<(), PromoteError> {
+    for score in root
+        .get("scores")
+        .and_then(|v| v.as_array())
+        .into_iter()
+        .flatten()
+    {
+        for page in score
+            .get("pages")
+            .and_then(|v| v.as_array())
+            .into_iter()
+            .flatten()
+        {
+            for system in page
+                .get("systems")
+                .and_then(|v| v.as_array())
+                .into_iter()
+                .flatten()
+            {
+                if system.get("layoutChanges").is_some() {
+                    return Err(PromoteError::UnsupportedLayout(
+                        "Legacy layoutChanges is not supported by MNX v64".into(),
+                    ));
+                }
+                if system
+                    .get("staffChanges")
+                    .and_then(|v| v.as_array())
+                    .is_some_and(|v| !v.is_empty())
+                {
+                    return Err(PromoteError::UnsupportedLayout(
+                        "staffChanges is not implemented yet".into(),
+                    ));
+                }
+            }
+        }
     }
+    Ok(())
 }
 
 pub(crate) fn promote_system(r: raw::System) -> ModelSystemDefinition {
     ModelSystemDefinition {
         layout: r.layout.map(String::from),
         measure: String::from(r.measure),
-        layout_changes: r
-            .layout_changes
-            .into_iter()
-            .map(promote_layout_change)
-            .collect(),
+        layout_changes: Vec::new(),
     }
 }
 

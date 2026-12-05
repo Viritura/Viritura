@@ -155,6 +155,7 @@ pub fn promote_root(root_json: serde_json::Value) -> Result<ModelScore, PromoteE
 }
 
 fn promote_root_unrecorded(root_json: serde_json::Value) -> Result<ModelScore, PromoteError> {
+    super::layout::reject_unsupported_changes(&root_json)?;
     // Normalise pre-spec aliases (e.g. `dotted-half` → `half` + dots) once,
     // so both raw deserialisation and our per-event content dispatch see
     // schema-conformant shapes.

@@ -81,11 +81,11 @@ pub(crate) fn promote_fermata_duration(r: raw::FermataDuration) -> ModelFermataD
 }
 
 pub(crate) fn promote_accidental_enclosure_symbol(
-    r: raw::AccidentalEnclosureSymbol,
+    r: raw::BracketEnclosureSymbol,
 ) -> ModelAccidentalEnclosureSymbol {
     match r {
-        raw::AccidentalEnclosureSymbol::Parentheses => ModelAccidentalEnclosureSymbol::Parentheses,
-        raw::AccidentalEnclosureSymbol::Brackets => ModelAccidentalEnclosureSymbol::Brackets,
+        raw::BracketEnclosureSymbol::Parentheses => ModelAccidentalEnclosureSymbol::Parentheses,
+        raw::BracketEnclosureSymbol::Brackets => ModelAccidentalEnclosureSymbol::Brackets,
     }
 }
 
@@ -259,9 +259,7 @@ pub(crate) fn promote_tie(r: raw::Tie) -> ModelTie {
     }
 }
 
-pub(crate) fn promote_accidental_enclosure(
-    r: raw::AccidentalEnclosure,
-) -> ModelAccidentalEnclosure {
+pub(crate) fn promote_accidental_enclosure(r: raw::BracketEnclosure) -> ModelAccidentalEnclosure {
     ModelAccidentalEnclosure {
         symbol: promote_accidental_enclosure_symbol(r.symbol),
     }
