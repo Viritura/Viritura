@@ -38,7 +38,7 @@ export interface DrumKitDialogProps {
 
 const PRESET_OPTIONS = [
   { value: "", label: "Load preset" },
-  ...PERCUSSION_PRESETS.map((p) => ({ value: p.id, label: `${p.name} — ${p.description}` })),
+  ...PERCUSSION_PRESETS.map((p) => ({ value: p.id, label: p.name })),
 ];
 
 const byStaffDescending = (a: KitComponentEdit, b: KitComponentEdit): number => b.staffPosition - a.staffPosition;
@@ -88,10 +88,6 @@ export function DrumKitDialog({
       return [...prev, next];
     });
     setSelectedId(newId);
-  }, []);
-
-  const handleMove = useCallback((id: string, staffPosition: number) => {
-    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, staffPosition } : r)));
   }, []);
 
   const handleRemove = useCallback((id: string) => {
@@ -147,7 +143,6 @@ export function DrumKitDialog({
     selectedId,
     onSelect: handleSelect,
     onAdd: handleAdd,
-    onMove: handleMove,
     onRemove: handleRemove,
     onUpdate: updateRow,
     onPreview,
@@ -155,17 +150,10 @@ export function DrumKitDialog({
 
   return (
     <Dialog open={open} onClose={onClose} size="xwide" container={container} modal={!embedded}>
-      <DialogHeader
-        title={`Percussion Map${target ? ` — ${target.partName}` : ""}`}
-        onClose={embedded ? undefined : onClose}
-      />
+      <DialogHeader title="Percussion Map" subtitle={target?.partName} onClose={embedded ? undefined : onClose} />
 
       <DialogBody className={styles.body}>
         <div className={styles.root}>
-          <p className={styles.hint}>
-            Map each notated position and notehead to a sound. Sounds come from the loaded SoundFont (Shan SGM Pro 15)
-            following the General MIDI percussion map; a non-default kit borrows that hit from another GS drum kit.
-          </p>
           {reviewNotice && (
             <div className={styles.undoNotice} role="status">
               <p className={styles.undoText}>{reviewNotice}</p>
@@ -180,6 +168,8 @@ export function DrumKitDialog({
                 <span className={styles.presetLabel}>Presets</span>
                 <Select
                   className={styles.presetSelect}
+                  aria-label="Percussion preset"
+                  fullWidth={false}
                   value={activePresetId}
                   onValueChange={handlePresetPick}
                   options={PRESET_OPTIONS}

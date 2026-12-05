@@ -2,16 +2,19 @@
   background: var(--surface-input-soft);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-md);
-  /* Height is set inline once the engine reports the music's content bounds
-     (DrumKitStaff crops to them). Until then, a modest min-height holds space
-     for the loading state. overflow-y:hidden crops the page margin we skip;
-     overflow-x:auto lets a wide kit (more notes than fit) scroll sideways. */
+  /* Only the cropped music contributes to overflow, not the full score page. */
   min-height: 72px;
   overflow-x: auto;
   overflow-y: hidden;
   padding: var(--space-2);
   position: relative;
   width: 100%;
+}
+
+.crop {
+  margin-inline: auto;
+  overflow: hidden;
+  position: relative;
 }
 
 /* Read-only preview (KitMappingPreview): the music is scaled to fit via a CSS
@@ -34,6 +37,5 @@
 }
 
 .overlay {
-  cursor: copy;
-  touch-action: none;
+  cursor: pointer;
 }
