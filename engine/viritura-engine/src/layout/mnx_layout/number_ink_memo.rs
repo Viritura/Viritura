@@ -90,6 +90,7 @@ pub(super) fn global_number_ink_placement(
     score: &Score,
     mut layout_cache: Option<&mut LayoutCache>,
 ) -> StaffYPlacement {
+    let _split = crate::timing::split_scope("pass2.number_ink_offsets");
     let mut global_view: Vec<Vec<&MeasureLayout>> = vec![Vec::new(); flat_staves.len()];
     for system in precomp_layouts {
         for (staff, measures) in system.iter().enumerate().take(flat_staves.len()) {

@@ -349,6 +349,7 @@ pub(super) fn compute_chunked_global_offsets(
     config: &LayoutConfig,
     mut layout_cache: Option<&mut cache::LayoutCache>,
 ) -> StaffYPlacement {
+    let _split = crate::timing::split_scope("pass2.global_staff_offsets");
     let prior_extents = layout_cache
         .as_deref_mut()
         .map(cache::LayoutCache::take_horizon_staff_extents)

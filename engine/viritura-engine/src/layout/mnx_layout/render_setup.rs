@@ -17,6 +17,7 @@ pub(super) fn render_head(
     sp: f64,
     intentional_blank_pages: &[usize],
 ) {
+    let _split = crate::timing::split_scope("pass2.render_head");
     if config.page_width.is_none() {
         return;
     }
@@ -62,6 +63,7 @@ pub(super) fn prepare_render_retention(
     facts: &super::dependency_facts::ScoreDependencyFacts,
     cache: &mut Option<&mut cache::LayoutCache>,
 ) -> (u64, bool) {
+    let _split = crate::timing::split_scope("pass2.retention_salt");
     let context_hash = score_render_context_hash(
         config.sp,
         4.0 * config.sp,
@@ -140,6 +142,7 @@ pub(super) fn horizon_tie_maps(
     precomputed: &[Vec<Vec<MeasureLayout>>],
     mut layout_cache: Option<&mut cache::LayoutCache>,
 ) -> (Option<Vec<HashMap<String, bool>>>, usize) {
+    let _split = crate::timing::split_scope("pass2.horizon_tie_maps");
     if !chunked {
         return (None, 0);
     }
@@ -193,6 +196,7 @@ pub(super) fn system_break_plan_hash(
     margins: &[f64],
     chunked: bool,
 ) -> u64 {
+    let _split = crate::timing::split_scope("pass3.setup.break_plan_hash");
     let mut hasher = DefaultHasher::new();
     render_salt.hash(&mut hasher);
     systems.len().hash(&mut hasher);

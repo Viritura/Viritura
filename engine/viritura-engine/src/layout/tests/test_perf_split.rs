@@ -858,6 +858,13 @@ fn perf_split_rhapsody_layout_vs_encode() {
     );
 }
 
+fn probe_split_count() -> usize {
+    std::env::var("PROBE_SPLITS")
+        .ok()
+        .and_then(|count| count.parse().ok())
+        .unwrap_or(12)
+}
+
 /// Phase A scoped perf probe. Engages `RangeScope::scoped_resolve = true` so
 /// the range-scoped resolve path can early-exit at carried-state convergence.
 /// Simulates a real edit pattern: parse + warm layout with the live cache
@@ -882,6 +889,7 @@ fn perf_split_rhapsody_layout_vs_encode() {
 /// retaining the cross-system overlay. Its geometry is not authoritative.
 /// `PROBE_UNSCOPED`, `PROBE_NO_SYSTEM_REUSE`, `PROBE_NO_SCOPED_RESOLVE`, and
 /// `PROBE_NO_SCOPED_PRECOMPUTE` disable one reuse layer each.
+/// `PROBE_SPLITS` sets how many of the largest timing splits each edit prints.
 #[test]
 #[ignore = "manual perf probe; run with --ignored --nocapture"]
 fn perf_split_rhapsody_scoped() {
@@ -1021,7 +1029,7 @@ fn perf_split_rhapsody_scoped() {
         if timing {
             let mut splits = crate::timing::take_collected_splits();
             splits.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
-            splits.truncate(12);
+            splits.truncate(probe_split_count());
             eprintln!(
                 "m{mi} {:.0} ms (number-ink hits {}, stitched curves reused/rebuilt {}/{}): {:?}",
                 layout_ms.last().unwrap(),
@@ -1030,7 +1038,7 @@ fn perf_split_rhapsody_scoped() {
                 cache.stitched_curve_cache.rebuilt,
                 splits
                     .iter()
-                    .map(|(l, ms)| format!("{}={ms:.0}", l.trim()))
+                    .map(|(l, ms)| format!("{}={ms:.2}", l.trim()))
                     .collect::<Vec<_>>()
             );
         }

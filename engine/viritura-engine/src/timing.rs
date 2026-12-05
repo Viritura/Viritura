@@ -117,6 +117,27 @@ pub fn accumulate_since(label: &'static str, start: Option<f64>) {
     }
 }
 
+/// Accumulates the time until it is dropped under one label. Bind it at the top
+/// of a function to time the whole call without touching its caller.
+pub struct SplitScope {
+    label: &'static str,
+    start: Option<f64>,
+}
+
+/// Start a [`SplitScope`]; free when collection is off.
+pub fn split_scope(label: &'static str) -> SplitScope {
+    SplitScope {
+        label,
+        start: split_start(),
+    }
+}
+
+impl Drop for SplitScope {
+    fn drop(&mut self) {
+        accumulate_since(self.label, self.start);
+    }
+}
+
 /// Drain and return the thread-local split buffer. Called by the wasm
 /// wrapper after a layout pass to serialize the splits into the JSON the
 /// browser test reads.

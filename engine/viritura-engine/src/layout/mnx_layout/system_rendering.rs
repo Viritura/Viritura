@@ -101,6 +101,7 @@ fn capture_volta_skylines(
 }
 
 pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
+    let _split = crate::timing::split_scope("pass3.loop");
     let SystemRenderContext {
         dl,
         score,

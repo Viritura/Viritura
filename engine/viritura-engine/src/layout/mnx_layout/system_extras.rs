@@ -33,6 +33,7 @@ pub(super) fn compute_system_extras(
     reusable_system_sources: Option<&[Option<usize>]>,
     mut cache: Option<&mut cache::LayoutCache>,
 ) -> SystemExtras {
+    let _split = crate::timing::split_scope("pass2.system_extras");
     let system_count = precomp_layouts.len();
     let mut below_staff_extras: Vec<f64> = Vec::with_capacity(system_count);
     let mut above_staff_extras: Vec<f64> = Vec::with_capacity(system_count);

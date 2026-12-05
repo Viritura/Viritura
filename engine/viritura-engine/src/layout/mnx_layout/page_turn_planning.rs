@@ -301,6 +301,7 @@ pub(super) fn position_auto_flow_pages(
     natural_plan: Option<&page_turn::NaturalPartPlan>,
     forced_page_starts: &[usize],
 ) -> AutoFlowPages {
+    let _split = crate::timing::split_scope("pass2.page_positions");
     let sp = config.sp;
     let page_starts = natural_plan
         .map(|plan| plan.page_starts.clone())
