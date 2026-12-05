@@ -544,6 +544,38 @@ describe("published instrument changes", () => {
     expect(soundingPrograms()).toContainEqual({ program: 58, note: 72 });
   });
 
+  it("keeps the sampler graph across a pitch edit and a note deletion", async () => {
+    const input = score();
+    await publish(input);
+    await act(async () => {
+      await actions().play();
+    });
+    act(() => actions().stop());
+    const create = vi.mocked(Sf2Synth.create);
+    const built = create.mock.calls.length;
+
+    const pitched = { ...input, parts: [structuredClone(input.parts[0]!)] };
+    pitched.parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes = [{ pitch: { step: "D", octave: 5 } }];
+    await publish(pitched);
+    clearNotes();
+    await act(async () => {
+      await actions().play();
+    });
+    expect(create).toHaveBeenCalledTimes(built);
+    expect(soundingPrograms()).toContainEqual({ program: 58, note: 74 });
+    act(() => actions().stop());
+
+    const deleted = { ...pitched, parts: [structuredClone(pitched.parts[0]!)] };
+    deleted.parts[0]!.measures[0]!.sequences[0]!.content.pop();
+    await publish(deleted);
+    clearNotes();
+    await act(async () => {
+      await actions().play();
+    });
+    expect(create).toHaveBeenCalledTimes(built);
+    expect(soundingPrograms()).toContainEqual({ program: 58, note: 74 });
+  });
+
   it("keeps the sampler graph when deleting a note removes a glissando lane", async () => {
     const input = score();
     input.parts[0]!.measures.forEach((measure, m) =>
