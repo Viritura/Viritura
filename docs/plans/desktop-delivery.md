@@ -86,6 +86,7 @@ PWA delivery remains useful for an installable offline web experience, but it is
 
 - Web app manifest, complete icon set, standalone display mode, and install affordance.
 - Service-worker caching for the editor shell, WASM, fonts, and required assets.
+- Offline editor installation is independent of the 119 MiB SoundFont. The already-loaded library is cached automatically; Settings > Playback provides retry and removal controls. Reverb recordings and worklets remain in the shell precache.
 - User-controlled update prompt with cache/version recovery.
 - Chromium file handlers and launch queue for `.mnx` where supported.
 - Explicit browser fallbacks for file access and unsupported APIs.
@@ -97,6 +98,7 @@ PWA delivery remains useful for an installable offline web experience, but it is
 - It cannot host VST plugins, native low-latency audio, or local subprocesses.
 - Service-worker updates must never replace a running editor underneath an unsaved document.
 - OPFS must not become the only durable copy of a musician's project.
+- A failed SoundFont/CDN request or insufficient space for the sound library must not block offline launch or local editing. Playback checks the separate sound cache before the network, without caching private API responses.
 
 Version-pinned web bundles, custom protocol handlers, background sync, badges, push notifications, and multi-window coordination should be added only when a concrete product workflow requires them.
 

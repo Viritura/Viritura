@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { PlaybackProvider } from "@viritura/playback";
+import { cachePlaybackInBackground } from "../../pwa";
 import { useDocumentStore } from "../../store/DocumentContext";
 import { useMixerDocumentSync } from "../../store/mixerPersistence";
 import { MixerSyncBridge } from "../MixerSyncBridge";
@@ -11,7 +12,11 @@ interface DocumentPlaybackProviderProps extends Omit<ComponentProps<typeof Playb
 export function DocumentPlaybackProvider({ children, ...props }: DocumentPlaybackProviderProps) {
   const score = useDocumentStore((state) => state.workingScore);
   return (
-    <PlaybackProvider {...props} score={score}>
+    <PlaybackProvider
+      {...props}
+      score={score}
+      onSoundfontLoaded={props.soundfontLoader ? undefined : cachePlaybackInBackground}
+    >
       <DocumentMixerBridge />
       {children}
     </PlaybackProvider>

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { loadSoundfont, type SoundfontLoader } from "./soundfont";
 
-export function useSoundfontBuffer(loader?: SoundfontLoader) {
+export function useSoundfontBuffer(loader?: SoundfontLoader, onLoaded?: (buffer: ArrayBuffer) => void) {
   const sf2BufferRef = useRef<ArrayBuffer | null>(null);
   const sf2FetchPromiseRef = useRef<Promise<ArrayBuffer | null> | null>(null);
   const requestRef = useRef<{
@@ -19,12 +19,15 @@ export function useSoundfontBuffer(loader?: SoundfontLoader) {
     sf2FetchPromiseRef.current = promise;
     let active = true;
     void promise.then((buffer) => {
-      if (active) sf2BufferRef.current = buffer;
+      if (active) {
+        sf2BufferRef.current = buffer;
+        if (buffer) onLoaded?.(buffer);
+      }
     });
     return () => {
       active = false;
     };
-  }, [loader]);
+  }, [loader, onLoaded]);
 
   return { sf2BufferRef, sf2FetchPromiseRef };
 }

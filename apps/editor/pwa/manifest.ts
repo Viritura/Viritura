@@ -1,5 +1,4 @@
 import type { VitePWAOptions } from "vite-plugin-pwa";
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 export const pwaOptions: Partial<VitePWAOptions> = {
@@ -66,11 +65,17 @@ export function createPwaOptions(soundfontPath: string, assetBaseUrl?: string): 
     ...pwaOptions,
     workbox: {
       ...pwaOptions.workbox,
-      // The 119 MiB SF2 exceeds the glob size limit and may live on the CDN, not Pages.
-      additionalManifestEntries: [
+      // The optional 119 MiB library must not make shell installation depend on the CDN or its storage quota.
+      runtimeCaching: [
         {
-          url: `${base || ""}/sounds/Shan-SGM-Pro-15.sf2`,
-          revision: createHash("sha256").update(soundfont).digest("hex"),
+          urlPattern: new RegExp(
+            `^${base ? base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "https?://[^/]+"}/sounds/Shan-SGM-Pro-15\\.sf2$`,
+          ),
+          handler: async ({ request }) => {
+            // Workbox serializes this function, so the cache name cannot reference an imported constant.
+            const downloaded = await caches.match(request, { cacheName: "viritura-playback-v1" });
+            return downloaded ?? fetch(request);
+          },
         },
       ],
     },

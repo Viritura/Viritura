@@ -136,6 +136,8 @@ interface PlaybackProviderProps {
   audioRenderMode?: "web" | "native";
   /** Host-owned built-in SoundFont source. Omit for the configured browser asset URL. */
   soundfontLoader?: SoundfontLoader;
+  /** Called after the built-in SoundFont is loaded and validated. */
+  onSoundfontLoaded?: (buffer: ArrayBuffer) => void;
   children: ReactNode;
 }
 
@@ -179,6 +181,7 @@ export function PlaybackProvider({
   vstTransport,
   audioRenderMode = "web",
   soundfontLoader,
+  onSoundfontLoaded,
   children,
 }: PlaybackProviderProps) {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -521,7 +524,7 @@ export function PlaybackProvider({
   }, [disposeAllSamplers]);
 
   // Both playback and note previews reuse one buffer (no AudioContext needed to load it).
-  const { sf2BufferRef, sf2FetchPromiseRef } = useSoundfontBuffer(soundfontLoader);
+  const { sf2BufferRef, sf2FetchPromiseRef } = useSoundfontBuffer(soundfontLoader, onSoundfontLoaded);
   const previewPercussion = usePercussionPreview({
     ensureEngine,
     audioContextRef: audioCtxRef,

@@ -49,7 +49,9 @@ describe("PWA installation and update notifications", () => {
     expect(register).toHaveBeenCalledWith({ immediate: true });
     expect(toast.success).not.toHaveBeenCalled();
     callbacks.get("installed")?.({ isUpdate: false, sw: {} });
-    expect(toast.success).toHaveBeenCalledWith("Viritura is ready for offline editing and playback.");
+    expect(toast.success).toHaveBeenCalledWith(
+      "Viritura is ready for offline editing. Sounds are saved separately for offline playback.",
+    );
   });
 
   it("prompts to close windows for updates without forcing activation", async () => {
