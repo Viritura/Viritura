@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { TileCache } from "../tileCache";
 import type { DisplayList, RenderCommand } from "../wasm";
+import { PatchReconstructor, type PatchFrame } from "../patchFrame";
 
 /**
  * Records the canvas operations relevant to these tests across every tile
@@ -111,6 +112,160 @@ function paintViewport(cache: TileCache, displayList: DisplayList): Recorder {
 }
 
 describe("TileCache horizon bucketing", () => {
+  it("retains unaffected page tiles for a changed system, including when the numeric UI version catches up", () => {
+    const cache = new TileCache(256);
+    const reconstructor = new PatchReconstructor();
+    const canvas = {
+      width: 1024,
+      height: 512,
+      getContext: vi.fn(() => makeRecordingCtx(sharedRec)),
+    } as unknown as HTMLCanvasElement;
+    const fresh = (x: number): DisplayList => ({
+      width: 1200,
+      height: 1200,
+      commands: [{ type: "DrawRect", x, y: 100, w: 40, h: 40, color: "#000" }],
+    });
+    const patch: PatchFrame = {
+      width: 1200,
+      height: 1200,
+      galleyOffsetY: 0,
+      pages: [
+        { pageNumber: 1, systemIndices: [0], yOffset: 0, height: 600 },
+        { pageNumber: 2, systemIndices: [1], yOffset: 600, height: 600 },
+      ],
+      prefix: { commands: [], width: 1200, height: 1200 },
+      overlay: { commands: [], width: 1200, height: 1200 },
+      placements: [{ kind: "fresh", segment: fresh(20) }],
+    };
+    const paint = (displayList: DisplayList, version = 1, zoom = 1) =>
+      cache.paintFrame({
+        canvas,
+        displayList,
+        scrollX: 0,
+        scrollY: 0,
+        zoom,
+        version,
+        glyphAtlas: null,
+        viewMode: "page",
+        pageStackGap: 80,
+        paperFill: null,
+      });
+    paint(reconstructor.apply({ kind: "patch", patch }));
+    const initialTiles = cache.tilesRendered;
+    const changed = reconstructor.apply({
+      kind: "patch",
+      patch: { ...patch, placements: [{ kind: "fresh", segment: fresh(600) }] },
+    });
+    paint(changed);
+    expect(cache.tilesRendered).toBe(2);
+    expect(cache.tilesCached).toBe(initialTiles - 2);
+    expect(sharedRec.rects.some((entry) => entry.x === 600)).toBe(true);
+    paint(changed, 2);
+    expect(cache.tilesRendered).toBe(0);
+    paint(changed, 2, 0.8);
+    expect(cache.tilesRendered).toBeGreaterThan(2);
+    paint({ ...changed, commands: changed.commands }, 3, 0.8);
+    expect(cache.tilesRendered).toBeGreaterThan(2);
+  });
+
+  it("skips sheets that do not overlap a page tile", () => {
+    const cache = new TileCache(256);
+    const pages = [
+      { pageNumber: 1, systemIndices: [0], yOffset: 0, height: 200 },
+      { pageNumber: 2, systemIndices: [1], yOffset: 200, height: 400 },
+    ];
+    const displayList: DisplayList = {
+      width: 256,
+      height: 600,
+      pages,
+      commands: [
+        { type: "DrawRect", x: 20, y: 100, w: 40, h: 40, color: "#000" },
+        { type: "DrawRect", x: 20, y: 500, w: 40, h: 40, color: "#000" },
+      ],
+    };
+    const canvas = {
+      width: 256,
+      height: 256,
+      getContext: vi.fn(() => makeRecordingCtx(sharedRec)),
+    } as unknown as HTMLCanvasElement;
+    cache.paintFrame({
+      canvas,
+      displayList,
+      scrollX: 0,
+      scrollY: 0,
+      zoom: 1,
+      version: 1,
+      glyphAtlas: null,
+      viewMode: "page",
+      pageStackGap: 400,
+      paperFill: null,
+    });
+    // Visible tile rows end at y=512 (+ cull margin); page 2 starts at 600 after the gap.
+    expect(sharedRec.rects.filter((entry) => entry.w === 40)).toEqual([{ x: 20, y: 100, w: 40, h: 40 }]);
+    expect(sharedRec.paths.some((path) => path.y === 600)).toBe(false);
+  });
+
+  it("re-renders only horizon tiles touching a changed retained layer and paints from layer indices", () => {
+    const cache = new TileCache(256);
+    const reconstructor = new PatchReconstructor();
+    const canvas = {
+      width: 1024,
+      height: 256,
+      getContext: vi.fn(() => makeRecordingCtx(sharedRec)),
+    } as unknown as HTMLCanvasElement;
+    const system = (x: number, color = "#000"): DisplayList => ({
+      width: 1024,
+      height: 200,
+      commands: [{ type: "DrawRect", x, y: 60, w: 40, h: 40, color }],
+    });
+    const patch: PatchFrame = {
+      width: 1024,
+      height: 200,
+      galleyOffsetY: 0,
+      pages: [],
+      prefix: { commands: [], width: 1024, height: 200 },
+      overlay: { commands: [], width: 1024, height: 200 },
+      placements: [
+        { kind: "fresh", segment: system(20) },
+        { kind: "fresh", segment: system(800) },
+      ],
+    };
+    const paint = (displayList: DisplayList, version: number) =>
+      cache.paintFrame({
+        canvas,
+        displayList,
+        scrollX: 0,
+        scrollY: 0,
+        zoom: 1,
+        version,
+        glyphAtlas: null,
+        viewMode: "horizon",
+        paperFill: null,
+      });
+    // Horizon frames defer flattening; layer painting must not depend on it.
+    const first = reconstructor.apply({ kind: "patch", patch }, true);
+    paint(first, 1);
+    const initialTiles = cache.tilesRendered;
+    expect(sharedRec.rects.filter((entry) => entry.w === 40).map((entry) => entry.x)).toEqual([20, 800]);
+    sharedRec.rects = [];
+    const changed = reconstructor.apply(
+      {
+        kind: "patch",
+        patch: {
+          ...patch,
+          placements: [
+            { kind: "reuse", prevIndex: 0, dx: 0, dy: 0 },
+            { kind: "fresh", segment: system(820, "#f00") },
+          ],
+        },
+      },
+      true,
+    );
+    paint(changed, 2);
+    expect(cache.tilesRendered).toBe(1);
+    expect(cache.tilesCached).toBe(initialTiles - 1);
+    expect(sharedRec.rects.filter((entry) => entry.w === 40).map((entry) => entry.x)).toEqual([820]);
+  });
   it("includes visible knockouts in horizon buckets but excludes distant masks", () => {
     const near: RenderCommand = { type: "EraseRect", x: 20, y: 0, w: 30, h: 40 };
     const far: RenderCommand = { ...near, x: 5000 };

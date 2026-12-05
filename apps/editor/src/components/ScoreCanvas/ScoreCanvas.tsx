@@ -85,6 +85,7 @@ import { commitSpannerDragImpl, resolveTrillLineDragTarget } from "./commitSpann
 import { planEndingDrag } from "./endingDrag";
 import { runFastLayoutAndPaint } from "./fastLayout";
 import { computeSelectedIds } from "./computeSelectedIds";
+import { useStableIdSet } from "./useStableIdSet";
 import { buildScoreCanvasHandle } from "./imperativeHandle";
 import { runInitialLoad, contentSizeForMode, scoreViewRelayoutKey } from "./initialLoad";
 import { computeDisplayListImpl, prewarmPatchChain } from "./computeDisplayList";
@@ -1087,10 +1088,11 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     ]);
 
     // Build set of selected element IDs for the overlay
-    const selectedIds = useMemo(() => {
+    const derivedSelectedIds = useMemo(() => {
       const index = displayListVersion > 0 ? spatialIndexRef.current : null;
       return computeSelectedIds(selection, index, docScore);
     }, [selection, displayListVersion, docScore]);
+    const selectedIds = useStableIdSet(derivedSelectedIds);
     const selectionStatus = useMemo(() => selectionAnnouncement(selection), [selection]);
 
     // ─── Spanner handle drag state ─────────────────

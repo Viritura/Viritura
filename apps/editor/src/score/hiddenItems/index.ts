@@ -1,10 +1,10 @@
-import type { DisplayList } from "@viritura/renderer";
+import type { DisplayList, RenderCommand } from "@viritura/renderer";
 import type { Score, SequenceContent } from "@viritura/core";
 import { fractionToDuration, HIDDEN_REST_ID_PREFIX, hiddenRestPlaceholderSuffix } from "../hiddenRestMutations";
 import { canonicalChordSymbolId, chordSymbolId } from "../ElementPath";
 import { colorDisplayListElements } from "./displayListColors";
 
-export { colorDisplayListElements } from "./displayListColors";
+export { colorDisplayListElements, type ColorTransition } from "./displayListColors";
 
 export const HIDDEN_ITEM_COLOR = "#777777";
 
@@ -104,18 +104,38 @@ export function scoreHasHiddenItems(score: Score | null): boolean {
   );
 }
 
-export function tintHiddenItems(displayList: DisplayList, score: Score | null): DisplayList {
-  const hiddenChords = new Set<string>();
-  score?.global.measures.forEach((measure, measureIndex) => {
-    measure.chordSymbols?.forEach((chord, index) => {
-      if (chord.hide === true) hiddenChords.add(chordSymbolId(measureIndex, index));
-    });
-  });
-  return colorDisplayListElements(displayList, (command, id) => {
+let hiddenChordKey = "";
+let hiddenItemColor: ((command: RenderCommand, id: string) => string | undefined) | undefined;
+
+/** Reuse the callback while hidden chords are unchanged so retained segments keep their cached colors. */
+function hiddenItemColorFor(hiddenChords: ReadonlySet<string>) {
+  const key = [...hiddenChords].join("\n");
+  if (hiddenItemColor && key === hiddenChordKey) return hiddenItemColor;
+  hiddenChordKey = key;
+  hiddenItemColor = (command, id) => {
     if (!("color" in command)) return undefined;
     const chordId = canonicalChordSymbolId(id);
     return id.includes(HIDDEN_REST_ID_PREFIX) || (chordId !== null && hiddenChords.has(chordId))
       ? HIDDEN_ITEM_COLOR
       : undefined;
-  });
+  };
+  return hiddenItemColor;
+}
+
+const hiddenChordsByMeasures = new WeakMap<Score["global"]["measures"], Set<string>>();
+
+export function tintHiddenItems(displayList: DisplayList, score: Score | null): DisplayList {
+  const measures = score?.global.measures ?? [];
+  let hiddenChords = hiddenChordsByMeasures.get(measures);
+  if (!hiddenChords) {
+    const collected = new Set<string>();
+    measures.forEach((measure, measureIndex) => {
+      measure.chordSymbols?.forEach((chord, index) => {
+        if (chord.hide === true) collected.add(chordSymbolId(measureIndex, index));
+      });
+    });
+    hiddenChordsByMeasures.set(measures, collected);
+    hiddenChords = collected;
+  }
+  return colorDisplayListElements(displayList, hiddenItemColorFor(hiddenChords));
 }
