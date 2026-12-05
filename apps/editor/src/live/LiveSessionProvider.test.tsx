@@ -11,9 +11,11 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 const hoisted = vi.hoisted(() => ({
   identity: { id: "guest-1", name: "Tester", color: "#fff" },
   roomId: "ROOM-1" as string | null,
+  storedGuestName: "Tester" as string | null,
   created: 0,
   destroyed: 0,
   status: "idle" as string,
+  lastPromptProps: null as { open: boolean; onClose: () => void; onSubmit: (value: string) => void } | null,
 }));
 
 function startLive(): string {
@@ -38,22 +40,31 @@ vi.mock("./liveUrl", () => ({
 vi.mock("./identity", () => ({
   buildAuthenticatedIdentity: () => hoisted.identity,
   buildGuestIdentity: () => hoisted.identity,
-  getStoredGuestName: () => "Tester",
-  setStoredGuestName: () => undefined,
+  getStoredGuestName: () => hoisted.storedGuestName,
+  setStoredGuestName: (name: string) => {
+    hoisted.storedGuestName = name;
+  },
   subscribeStoredGuestName: () => () => undefined,
 }));
 vi.mock("../auth/useVirituraAccount", () => ({
   useVirituraAccount: () => ({ user: null, status: "ready" }),
 }));
-vi.mock("@viritura/ui", () => ({ PromptDialog: () => null }));
+vi.mock("@viritura/ui", () => ({
+  PromptDialog: (props: { open: boolean; onClose: () => void; onSubmit: (value: string) => void }) => {
+    hoisted.lastPromptProps = props;
+    return null;
+  },
+}));
 
 import { LiveSessionProvider } from "./LiveSessionProvider";
 
 beforeEach(() => {
   hoisted.roomId = "ROOM-1";
+  hoisted.storedGuestName = "Tester";
   hoisted.created = 0;
   hoisted.destroyed = 0;
   hoisted.status = "idle";
+  hoisted.lastPromptProps = null;
 });
 
 afterEach(() => {
@@ -98,5 +109,26 @@ describe("LiveSessionProvider auto-join under StrictMode", () => {
 
     await waitFor(() => expect(hoisted.status).toBe("active"));
     expect(hoisted.created - hoisted.destroyed).toBe(2);
+  });
+
+  it("preserves submitted guest display name when PromptDialog invokes onClose after onSubmit", () => {
+    hoisted.storedGuestName = null;
+    render(<LiveSessionProvider />);
+
+    expect(hoisted.lastPromptProps?.open).toBe(true);
+    hoisted.lastPromptProps?.onSubmit("Peter");
+    hoisted.lastPromptProps?.onClose();
+
+    expect(hoisted.storedGuestName).toBe("Peter");
+  });
+
+  it("falls back to Guest when PromptDialog is dismissed without submitting", () => {
+    hoisted.storedGuestName = null;
+    render(<LiveSessionProvider />);
+
+    expect(hoisted.lastPromptProps?.open).toBe(true);
+    hoisted.lastPromptProps?.onClose();
+
+    expect(hoisted.storedGuestName).toBe("Guest");
   });
 });

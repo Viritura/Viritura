@@ -168,4 +168,29 @@ describe("CollaboratorPresenceList", () => {
     fireEvent.submit(input.closest("form")!);
     expect(onRenameSelf).toHaveBeenCalledWith("Clara");
   });
+
+  it("jumps to a remote collaborator's measure when clicking their avatar", () => {
+    const onJumpToMeasure = vi.fn();
+    const rows: CollaboratorRowModel[] = [
+      {
+        key: "peer-2",
+        userId: "u-2",
+        displayName: "Bob",
+        isSelf: false,
+        isHost: false,
+        isGuest: true,
+        isAnonymous: false,
+        slot: slotForIndex(1),
+        locationLabel: "m12·b2",
+        cursorMeasureIndex: 11,
+      },
+    ];
+    render(
+      <TooltipPrimitives.Provider>
+        <CollaboratorPresenceList rows={rows} onJumpToMeasure={onJumpToMeasure} />
+      </TooltipPrimitives.Provider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Jump to Bob" }));
+    expect(onJumpToMeasure).toHaveBeenCalledWith(11);
+  });
 });

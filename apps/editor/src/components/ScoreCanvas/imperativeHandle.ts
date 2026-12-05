@@ -120,7 +120,7 @@ export function centeredScrollPosition(
   };
 }
 
-function scrollToMeasure(
+export function scrollToMeasure(
   measureIndex: number,
   displayListRef: { current: DisplayList | null },
   containerRef: { current: HTMLElement | null },
