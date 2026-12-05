@@ -555,7 +555,9 @@ describe("published instrument changes", () => {
     const built = create.mock.calls.length;
 
     const pitched = { ...input, parts: [structuredClone(input.parts[0]!)] };
-    pitched.parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes = [{ pitch: { step: "D", octave: 5 } }];
+    Object.assign(pitched.parts[0]!.measures[0]!.sequences[0]!.content[0]!, {
+      notes: [{ pitch: { step: "D", octave: 5 } }],
+    });
     await publish(pitched);
     clearNotes();
     await act(async () => {
