@@ -8,7 +8,7 @@
  * against the catalog's playable range and flags parts that stray outside it.
  */
 
-import type { ActiveInstrumentState, Part, Pitch, Score } from "@viritura/core";
+import type { Part, Pitch, Score } from "@viritura/core";
 import { initialInstrumentState, listInstrumentChanges, pitchToMidi, walkSequenceEvents } from "@viritura/core";
 import {
   classifyCatalogNoteRange,
@@ -16,6 +16,7 @@ import {
   INSTRUMENT_CATALOG,
   type CatalogInstrument,
 } from "../score/InstrumentCatalog";
+import { catalogAtOnset, catalogForState, type InstrumentCatalogChange } from "../score/instrumentCatalogState";
 import { sequenceEventTiming } from "../commands/noteCommandsDurations";
 import { measureReference, type MeasureReference } from "./measureReferences";
 import { pagination, selectParts } from "./queryFilters";
@@ -133,17 +134,6 @@ function initialInstrumentId(part: Part): string | null {
   return part._x?.viritura?.instrumentId ?? null;
 }
 
-interface InstrumentCatalogChange {
-  beat: number;
-  catalog?: CatalogInstrument;
-}
-
-function catalogForState(part: Part, state: ActiveInstrumentState): CatalogInstrument | undefined {
-  const instrumentId =
-    state.instrumentKey !== undefined ? state.instrument?.instrumentId : part._x?.viritura?.instrumentId;
-  return instrumentId ? getCatalogInstrument(instrumentId) : undefined;
-}
-
 function catalogChangesByMeasure(part: Part): Map<number, InstrumentCatalogChange[]> {
   const changesByMeasure = new Map<number, InstrumentCatalogChange[]>();
   for (const change of listInstrumentChanges(part)) {
@@ -155,19 +145,6 @@ function catalogChangesByMeasure(part: Part): Map<number, InstrumentCatalogChang
     changesByMeasure.set(change.measureIndex, measureChanges);
   }
   return changesByMeasure;
-}
-
-function catalogAtOnset(
-  currentCatalog: CatalogInstrument | undefined,
-  changes: readonly InstrumentCatalogChange[],
-  onsetBeat: number,
-): CatalogInstrument | undefined {
-  let catalog = currentCatalog;
-  for (const change of changes) {
-    if (change.beat > onsetBeat + 1e-9) break;
-    catalog = change.catalog;
-  }
-  return catalog;
 }
 
 function collectPartNotes(

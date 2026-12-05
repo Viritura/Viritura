@@ -1,7 +1,12 @@
 import type { CSSProperties } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { DrumKitDialog, type KitComponentEdit, type DrumKitTarget } from "../../components/DrumKitDialog";
+import {
+  DrumKitDialog,
+  KitMappingPreview,
+  type KitComponentEdit,
+  type DrumKitTarget,
+} from "../../components/DrumKitDialog";
 import { FULL_DRUM_KIT_COMPONENTS } from "../../score/percussionPresets";
 
 const PAGE_STYLE: CSSProperties = { padding: "1rem", color: "var(--text)", minHeight: "100vh" };
@@ -107,6 +112,14 @@ export const Default: Story = {
 
 export const RhapsodyInBlue: Story = {
   render: () => <Harness target={RHAPSODY_TARGET} />,
+};
+
+export const MappingPreview: Story = {
+  render: () => (
+    <div style={PAGE_STYLE}>
+      <KitMappingPreview rows={SAMPLE_TARGET.components} />
+    </div>
+  ),
 };
 
 export const NoPercussionPart: Story = {

@@ -294,6 +294,7 @@ mod broken_segments;
 mod collision_apex;
 mod continuation_dependents;
 mod cross_system;
+mod curve_sampling;
 mod direction;
 mod endpoint_spring;
 mod global_endpoints;

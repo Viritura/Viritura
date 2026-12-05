@@ -214,7 +214,7 @@ pub(crate) fn abbreviate_part_name(name: &str) -> String {
 /// `spread_partners[page_pos]` = the page position of this page's facing page in
 ///   its 2-page spread (or `None` when it stands alone, or `None` for the whole
 ///   slice to disable per-spread frame insets — the legacy behaviour). See
-///   [`spread_partners`] and `docs/plans/page-margin-bands.md`.
+///   [`spread_partners`] and `docs/spec/page-layout.md`.
 pub fn compute_system_y_positions(
     staves_per_system: &[usize],
     staff_height: f64,
@@ -302,7 +302,7 @@ pub fn compute_system_y_positions_with_ragged_pages(
 
     // Above-extent of a page's FIRST system / below-extent of its LAST system —
     // the protrusions that, under the `margin / inset / frame` band model
-    // (`docs/plans/page-margin-bands.md`), determine where that page's first and
+    // (`docs/spec/page-layout.md`), determine where that page's first and
     // last staff *lines* sit relative to the page edge. `Auto` insets fit the
     // frame to these per spread; `Manual` overrides them with a fixed reserve.
     let page_above_first = |pg: &PageLayout| -> f64 {
@@ -342,7 +342,7 @@ pub fn compute_system_y_positions_with_ragged_pages(
         };
         let usable_full = page.height - margin_top - margin_bottom - extra - footer;
 
-        // Frame model (`docs/plans/page-margin-bands.md`): resolve the top/bottom
+        // Frame model (`docs/spec/page-layout.md`): resolve the top/bottom
         // `inset` for this page, then derive the frame pads that pull the first
         // staff line down to `frame_top` and reserve space so the last staff
         // line lands at `frame_bottom`.
@@ -603,7 +603,7 @@ pub fn compute_system_y_positions_with_ragged_pages(
 }
 
 /// Build per-page spread-partner indices for the `margin / inset / frame` band
-/// model (`docs/plans/page-margin-bands.md`). Page positions pair into facing
+/// model (`docs/spec/page-layout.md`). Page positions pair into facing
 /// spreads: with `first_page_recto`, spreads are `(0 alone), (1,2), (3,4)…`;
 /// otherwise `(0,1), (2,3)…`. Returns, per page position, the position of its
 /// facing page, or `None` when the page stands alone in its spread (a lone

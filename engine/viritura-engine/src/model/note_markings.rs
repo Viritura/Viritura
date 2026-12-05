@@ -37,6 +37,8 @@ pub struct SlideOutMarking {
 #[serde(rename_all = "camelCase")]
 pub struct NoteMarkings {
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub enclosure: Option<super::event::BracketEnclosure>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     #[serde(rename = "_c", skip_serializing_if = "Option::is_none")]
     pub comment: Option<String>,

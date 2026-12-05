@@ -11,6 +11,7 @@ use crate::model::{
     TextExpression, TextFrameAlign,
 };
 use crate::render::*;
+use std::collections::HashMap;
 
 fn expression_span(anchor: f64, width: f64, right_aligned: bool) -> (f64, f64) {
     if right_aligned {
@@ -73,6 +74,7 @@ pub(crate) fn render_text_expressions(
     above_glyph_boxes: &[AboveGlyphBox],
     dynamic_boxes: &[PlacedDynamic],
     staff_y_offsets: Option<&[f64]>,
+    source_staff_y_offsets: Option<&HashMap<usize, Vec<f64>>>,
 ) {
     let mi = ml.resolved.index;
     let pi = ml.part_index;
@@ -135,8 +137,23 @@ pub(crate) fn render_text_expressions(
 
     for (expr, text_element_id, between_baseline_offset) in &expressions {
         let is_expression = expr.text_type == PositionedTextType::Expression;
-        let is_above = matches!(expr.placement, Some(ExpressionPlacement::Above))
-            || (!is_expression && expr.placement.is_none());
+        let automatic = matches!(expr.placement, None | Some(MultiStaffPlacement::Auto));
+        let between_center = if expr.placement == Some(MultiStaffPlacement::Between)
+            || (is_expression && automatic)
+        {
+            let offsets = expr
+                .source_part_index
+                .and_then(|part| source_staff_y_offsets.and_then(|offsets| offsets.get(&part)))
+                .map(Vec::as_slice)
+                .or(staff_y_offsets);
+            super::dynamics::grand_staff_gap_center(staff_y, sp, offsets)
+        } else {
+            None
+        };
+        let gap_is_above = between_center.is_some_and(|center| center < staff_y);
+        let is_above = matches!(expr.placement, Some(MultiStaffPlacement::Above))
+            || (expr.placement == Some(MultiStaffPlacement::Between) && gap_is_above)
+            || (!is_expression && automatic);
 
         let beat = expr.position.beats();
 
@@ -210,11 +227,6 @@ pub(crate) fn render_text_expressions(
         // resolver are both skipped, so the text sits exactly where placed even
         // if that overlaps notes or other directions. Default/unset = auto.
         let avoid = expr.avoid_collisions.unwrap_or(true);
-        let between_center = if is_expression && expr.placement.is_none() {
-            super::dynamics::grand_staff_gap_center(staff_y, sp, staff_y_offsets)
-        } else {
-            None
-        };
         let inline_dynamic_is_explicit = inline_dynamic.is_some()
             && ml.resolved.part.dynamics.as_ref().is_some_and(|dynamics| {
                 dynamics.iter().any(|dynamic| {
@@ -656,7 +668,10 @@ fn system_text_expression(
         text_type: PositionedTextType::Expression,
         frame: text.frame.clone(),
         position: text.position.clone(),
-        placement: text.placement,
+        placement: text.placement.map(|placement| match placement {
+            ExpressionPlacement::Above => MultiStaffPlacement::Above,
+            ExpressionPlacement::Below => MultiStaffPlacement::Below,
+        }),
         staff: None,
         voice: None,
         source_part_index: None,

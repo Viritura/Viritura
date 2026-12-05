@@ -474,9 +474,9 @@ pub struct TextExpression {
     pub frame: Option<super::text_frame::StaffTextFramePresentation>,
     /// Rhythmic position within the measure
     pub position: RhythmicPosition,
-    /// Placement above or below the staff (default: below)
+    /// Placement relative to the owning part's staff or inter-staff gap.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub placement: Option<ExpressionPlacement>,
+    pub placement: Option<MultiStaffPlacement>,
     /// Optional staff number
     #[serde(skip_serializing_if = "Option::is_none")]
     pub staff: Option<u32>,

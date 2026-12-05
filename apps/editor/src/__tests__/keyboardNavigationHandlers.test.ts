@@ -329,7 +329,7 @@ describe("keyboard navigation handlers", () => {
       { sequences: [{ staff: 1, content: [note("later")] }] },
     ];
     score.layouts = [
-      { id: "lower", content: [{ type: "staff", sources: [{ part: "part-1", staff: 2 }] }] },
+      { id: "lower", content: [{ type: "staff", id: "lower-staff", sources: [{ part: "part-1", staff: 2 }] }] },
       { id: "upper", content: [{ type: "staff", sources: [{ part: "part-1", staff: 1 }] }] },
     ];
     score.scores = [
@@ -337,7 +337,20 @@ describe("keyboard navigation handlers", () => {
         name: "Staff changes",
         layout: "lower",
         pages: [
-          { systems: [{ measure: "first", layoutChanges: [{ location: { measure: "second" }, layout: "upper" }] }] },
+          {
+            systems: [
+              {
+                measure: "first",
+                staffChanges: [
+                  {
+                    staff: "lower-staff",
+                    start: { measure: "second", position: { fraction: [0, 1] } },
+                    sources: [{ part: "part-1", staff: 1 }],
+                  },
+                ],
+              },
+            ],
+          },
         ],
       },
     ];

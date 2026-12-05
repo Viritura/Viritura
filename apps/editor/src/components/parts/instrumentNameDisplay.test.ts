@@ -153,15 +153,14 @@ describe("instrument name display policy", () => {
     });
   });
 
-  it("finds every layout used by authored pages and mid-system changes", () => {
+  it("finds every layout used by authored pages and systems", () => {
     expect(
       instrumentNameDisplayLayoutIds({
         layout: "base",
         pages: [
           {
-            systems: [
-              { measure: "m1", layout: "first", layoutChanges: [{ layout: "later", location: { measure: "m2" } }] },
-            ],
+            layout: "later",
+            systems: [{ measure: "m1", layout: "first" }],
           },
         ],
       }),
@@ -180,9 +179,8 @@ describe("instrument name display policy", () => {
           layout: "base",
           pages: [
             {
-              systems: [
-                { measure: "m1", layout: "first", layoutChanges: [{ layout: "later", location: { measure: "m2" } }] },
-              ],
+              layout: "later",
+              systems: [{ measure: "m1", layout: "first" }],
             },
           ],
         },
@@ -224,5 +222,57 @@ describe("instrument name display policy", () => {
         ],
       },
     ]);
+  });
+
+  it("remaps staff-change targets and nested IDs when cloning a shared page layout", () => {
+    const layouts = [
+      {
+        id: "shared",
+        content: [
+          {
+            type: "staff" as const,
+            id: "staff",
+            sources: [{ part: "fl", id: "source" }],
+          },
+        ],
+      },
+    ];
+    const updated = setScoreInstrumentNameDisplay(
+      layouts,
+      [
+        {
+          pages: [
+            {
+              layout: "shared",
+              systems: [
+                {
+                  measure: "m1",
+                  staffChanges: [
+                    {
+                      staff: "staff",
+                      start: { measure: "m1", position: { fraction: [0, 1] } },
+                      sources: [{ part: "ob" }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        { layout: "shared" },
+      ],
+      0,
+      {
+        firstSystem: "hidden",
+        subsequentSystems: "hidden",
+      },
+    );
+    const page = updated.scores[0]!.pages![0]!;
+    const staff = updated.layouts.find((layout) => layout.id === page.layout)!.content[0]!;
+    if (staff.type !== "staff") throw new Error("expected staff");
+    expect(staff.id).not.toBe("staff");
+    expect(staff.sources[0]!.id).not.toBe("source");
+    expect(page.systems[0]!.staffChanges![0]!.staff).toBe(staff.id);
+    expect(updated.layouts[0]).toBe(layouts[0]);
   });
 });

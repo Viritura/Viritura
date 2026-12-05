@@ -130,7 +130,7 @@ export function LiveSessionProvider({ scoreId }: LiveSessionProviderProps) {
     try {
       const transport = parseLiveTransportFromUrl() ?? undefined;
       const signalingUrls = parseLiveSignalingFromUrl() ?? undefined;
-      startLive({ roomId: urlRoomId, identity, scoreId, transport, signalingUrls });
+      startLive({ roomId: urlRoomId, identity, scoreId, role: "guest", transport, signalingUrls });
     } catch (err) {
       console.warn("[live] auto-join failed:", err);
     }

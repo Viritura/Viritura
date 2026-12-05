@@ -1,5 +1,10 @@
 # Note-scoped slide markings
 
+> **Status: Shipped (MNX v46).** Covers parsing, serialization, palette/inspector
+> editing, engraving, condensing, MusicXML import, and playback. See also
+> [viritura-extensions.md](viritura-extensions.md) and
+> [mnx-converter-coverage.md](mnx-converter-coverage.md).
+
 MNX v46 defines `notes[].markings.slideIn` and `notes[].markings.slideOut`.
 These annotations belong to an individual note, including a note inside a
 chord; they are not event articulations and are not glissando/portamento spans.

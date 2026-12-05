@@ -68,7 +68,7 @@ The full documentation index lives at [`docs/README.md`](docs/README.md). Highli
 | [Data Model Pipeline](docs/spec/data-model-pipeline.md)                      | Score data model: schema → wire → in-memory → transport     |
 | [Collaboration](docs/spec/collaboration-system.md)                           | CRDT design, conflict resolution                            |
 | [File Format](docs/spec/file-format.md)                                      | Single `.mnx` file with `_x.viritura` extensions            |
-| [Performance](docs/plans/performance-architecture.md)                        | Memory model, layout pipeline, benchmarks                   |
+| [Performance](docs/spec/performance-architecture.md)                         | Memory model, layout pipeline, benchmarks                   |
 | [Condensing & Doubling](docs/spec/condensing-and-doubling.md)                | Multi-source staves: doubling and score condensing          |
 | [Music Notation Reference Coverage](docs/spec/music-notationref-coverage.md) | Source-validated MNX, MusicXML, engraving, and import audit |
 | [Viritura Extensions](docs/spec/viritura-extensions.md)                      | `_x.viritura` vendor extension reference                    |

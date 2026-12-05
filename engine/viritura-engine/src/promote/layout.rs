@@ -1,5 +1,5 @@
 //! Promote MNX `system-layout` (the `layout` definition) — staves, staff
-//! groups, page/system definitions, layout changes.
+//! groups, page/system definitions, staff changes.
 //!
 //! Dispatch for `SystemLayoutContent` (staff vs staff-group) goes via the
 //! raw JSON because typify's flatten-union for `SystemLayoutContentItem`
@@ -8,16 +8,14 @@
 //! `_expansion`, `_condensedNumbers`, `_condensedNumberRows` on
 //! `LayoutStaff` are TOP-LEVEL `_`-prefixed fields (NOT under `_x.viritura`).
 
-use crate::model::direction::MeasureRhythmicPosition as ModelMeasureRhythmicPosition;
 use crate::model::layout::{
-    LayoutChange as ModelLayoutChange, LayoutChangeLocation as ModelLayoutChangeLocation,
-    LayoutChangePosition as ModelLayoutChangePosition, LayoutContent as ModelLayoutContent,
-    LayoutDefinition as ModelLayoutDefinition, LayoutGroup as ModelLayoutGroup,
-    LayoutLabelRef as ModelLayoutLabelRef, LayoutSource as ModelLayoutSource,
-    LayoutStaff as ModelLayoutStaff, PageDefinition as ModelPageDefinition,
-    SystemDefinition as ModelSystemDefinition,
+    LayoutContent as ModelLayoutContent, LayoutDefinition as ModelLayoutDefinition,
+    LayoutGroup as ModelLayoutGroup, LayoutLabelRef as ModelLayoutLabelRef,
+    LayoutSource as ModelLayoutSource, LayoutStaff as ModelLayoutStaff,
+    PageDefinition as ModelPageDefinition, StaffChange as ModelStaffChange,
+    StaffChangeLocation as ModelStaffChangeLocation,
+    StaffChangePosition as ModelStaffChangePosition, SystemDefinition as ModelSystemDefinition,
 };
-use crate::promote::direction::promote_measure_rhythmic_position;
 use crate::promote::PromoteError;
 use crate::raw;
 
@@ -103,6 +101,7 @@ pub(crate) fn promote_staff(r: raw::Staff, original_json: &serde_json::Value) ->
                 .collect::<Vec<_>>()
         });
     ModelLayoutStaff {
+        id: r.id.map(String::from),
         sources: r.sources.into_iter().map(promote_staff_source).collect(),
         label: r.label.map(|l| l.0),
         label_ref: r.label_ref.map(promote_label_ref),
@@ -183,40 +182,65 @@ pub(crate) fn promote_system_layout(
     }
 }
 
-// ─── LayoutChange / Page / System ────────────────────────────────────
+// ─── StaffChange / Page / System ─────────────────────────────────────
 
-pub(crate) fn promote_layout_change(r: raw::LayoutChange) -> ModelLayoutChange {
-    let mrp: ModelMeasureRhythmicPosition = promote_measure_rhythmic_position(r.location);
-    ModelLayoutChange {
-        layout: String::from(r.layout),
-        location: ModelLayoutChangeLocation {
-            measure: mrp.measure,
-            position: Some(ModelLayoutChangePosition {
-                fraction: (
-                    mrp.position.fraction.0 as i32,
-                    mrp.position.fraction.1 as i32,
-                ),
-            }),
-        },
+fn promote_change_location(
+    r: raw::MeasureRhythmicPosition,
+) -> Result<ModelStaffChangeLocation, PromoteError> {
+    let [numerator, denominator] = r.position.fraction.0;
+    let invalid = || {
+        PromoteError::InvalidStaffChange("positions need a nonnegative fraction with a positive denominator and a nonnegative graceIndex".into())
+    };
+    let numerator = u64::try_from(numerator.0).map_err(|_| invalid())?;
+    let denominator = u64::try_from(denominator.0).map_err(|_| invalid())?;
+    if denominator == 0 {
+        return Err(invalid());
     }
+    let grace_index = r
+        .position
+        .grace_index
+        .map(|index| u64::try_from(index.0).map_err(|_| invalid()))
+        .transpose()?;
+    Ok(ModelStaffChangeLocation {
+        measure: String::from(r.measure),
+        position: ModelStaffChangePosition {
+            fraction: (numerator, denominator),
+            grace_index,
+        },
+    })
 }
 
-pub(crate) fn promote_system(r: raw::System) -> ModelSystemDefinition {
-    ModelSystemDefinition {
+fn promote_staff_change(r: raw::StaffChange) -> Result<ModelStaffChange, PromoteError> {
+    Ok(ModelStaffChange {
+        id: r.id.map(String::from),
+        staff: String::from(r.staff),
+        start: promote_change_location(r.start)?,
+        end: r.end.map(promote_change_location).transpose()?,
+        sources: r.sources.into_iter().map(promote_staff_source).collect(),
+    })
+}
+
+pub(crate) fn promote_system(r: raw::System) -> Result<ModelSystemDefinition, PromoteError> {
+    Ok(ModelSystemDefinition {
         layout: r.layout.map(String::from),
         measure: String::from(r.measure),
-        layout_changes: r
-            .layout_changes
+        staff_changes: r
+            .staff_changes
             .into_iter()
-            .map(promote_layout_change)
-            .collect(),
-    }
+            .map(promote_staff_change)
+            .collect::<Result<_, _>>()?,
+    })
 }
 
-pub(crate) fn promote_page(r: raw::Page) -> ModelPageDefinition {
-    ModelPageDefinition {
-        systems: r.systems.into_iter().map(promote_system).collect(),
-    }
+pub(crate) fn promote_page(r: raw::Page) -> Result<ModelPageDefinition, PromoteError> {
+    Ok(ModelPageDefinition {
+        layout: r.layout.map(String::from),
+        systems: r
+            .systems
+            .into_iter()
+            .map(promote_system)
+            .collect::<Result<_, _>>()?,
+    })
 }
 
 #[allow(dead_code)] // wired up in chunk 8

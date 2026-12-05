@@ -2,6 +2,7 @@ import { compareChordSymbolPositions, parseChordSymbolText, upsertGlobalChordSym
 import { beatPositionToFraction } from "../../app/timedAnnotationPosition";
 import { produce } from "../scoreClone";
 import type { TimedChord, TrackPoint } from "../../components/ChordTrack";
+import { preserveChordSymbolDisplay } from "../chordSymbolEdit";
 
 export function scoreTrackChords(score: Score): TimedChord[] {
   return score.global.measures.flatMap((measure, measureIndex) =>
@@ -23,11 +24,7 @@ export function editChordTrackText(score: Score, point: TrackPoint, text: string
   if (!measure || !text.trim()) throw new RangeError("Cannot enter a chord at this position");
   const position = positionAt(point);
   const existing = measure.chordSymbols?.find((chord) => compareChordSymbolPositions(chord.position, position) === 0);
-  const chord = {
-    ...parseChordSymbolText(text, existing?.position ?? position),
-    ...(existing?.textOverride !== undefined && { textOverride: existing.textOverride }),
-    ...(existing?.fretboards !== undefined && { fretboards: existing.fretboards }),
-  };
+  const chord = preserveChordSymbolDisplay(parseChordSymbolText(text, existing?.position ?? position), existing);
   if (existing && JSON.stringify(existing) === JSON.stringify(chord)) return score;
   const updated = upsertGlobalChordSymbol(measure, chord);
   return produce(score, (draft) => {

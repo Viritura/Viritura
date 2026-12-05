@@ -107,6 +107,61 @@ test("filters import-only clones but keeps matches that include implementation c
   );
 });
 
+test("filters partial Rust import directives without hiding implementation", () => {
+  const source = [
+    "use crate::{",
+    "    first,",
+    "};",
+    "use crate::second;",
+    "use crate::{",
+    "    third,",
+    "};",
+    "fn implementation() {}",
+  ].join("\n");
+  const sources = new Map([
+    ["src/a.rs", source],
+    ["src/b.rs", source],
+  ]);
+  const report: JscpdReport = {
+    duplicates: [
+      {
+        ...clone("src/a.rs", "src/b.rs", 80),
+        format: "rust",
+        firstFile: { name: "src/a.rs", start: 3, end: 5 },
+        secondFile: { name: "src/b.rs", start: 3, end: 5 },
+      },
+      {
+        ...clone("src/a.rs", "src/b.rs", 70),
+        format: "rust",
+        firstFile: { name: "src/a.rs", start: 3, end: 8 },
+        secondFile: { name: "src/b.rs", start: 3, end: 8 },
+      },
+    ],
+  };
+  const selected = selectNewClones(report, new Set(["src/a.rs"]), sourceReader(sources));
+  assert.equal(selected.length, 1);
+  assert.equal(selected[0].tokens, 70);
+});
+
+test("keeps Rust clones with implementation on an inner attribute line", () => {
+  const source = ["use crate::first;", "#![allow(dead_code)] fn work() {}"].join("\n");
+  const sources = new Map([
+    ["src/a.rs", source],
+    ["src/b.rs", source],
+  ]);
+  const report: JscpdReport = {
+    duplicates: [
+      {
+        ...clone("src/a.rs", "src/b.rs", 80),
+        format: "rust",
+        firstFile: { name: "src/a.rs", start: 1, end: 2 },
+        secondFile: { name: "src/b.rs", start: 1, end: 2 },
+      },
+    ],
+  };
+  assert.equal(selectNewClones(report, new Set(["src/a.rs"]), sourceReader(sources)).length, 1);
+});
+
 test("filters clones inside inline Rust cfg(test) modules only", () => {
   const testModule = [
     "pub fn production() { do_work(); }",

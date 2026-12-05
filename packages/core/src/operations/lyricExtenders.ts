@@ -2,7 +2,7 @@ import type { LyricLine, NoteEvent, SequenceContent, Score } from "../model";
 import { isRest, resolveSequenceEvent, walkSequenceEvents } from "../model";
 import { current, isDraft } from "immer";
 import { measureBeats, type TimeSignature } from "../model/time";
-import { DURATION_BEATS } from "../constants";
+import { dottedDurationBeats } from "../model/rhythm";
 import { ratioToNumber, resolveStaffMeterTimeline } from "../model/staffMeter";
 
 export interface ResolvedLyricExtender {
@@ -138,15 +138,8 @@ interface LocatedEvent {
   ordinal: number;
 }
 
-function durationBeats(duration: NoteEvent["duration"]): number {
-  const base = DURATION_BEATS[duration.base];
-  let dots = 1;
-  for (let index = 0; index < (duration.dots ?? 0); index++) dots += 0.5 ** (index + 1);
-  return base * dots;
-}
-
 function quantityBeats(quantity: { duration: NoteEvent["duration"]; multiple: number }): number {
-  return durationBeats(quantity.duration) * quantity.multiple;
+  return dottedDurationBeats(quantity.duration) * quantity.multiple;
 }
 
 function walkTimedContent(
@@ -164,7 +157,7 @@ function walkTimedContent(
   let cursor = startBeat;
   for (const item of content) {
     if (item.type === "event") {
-      const duration = durationBeats(item.duration) * scale;
+      const duration = dottedDurationBeats(item.duration) * scale;
       output.push({
         event: item,
         partIndex,

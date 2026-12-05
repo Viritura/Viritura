@@ -20,7 +20,7 @@ use super::super::resolve::{
 use super::super::types::MeasureLayout;
 use super::cache_hashing::explicit_measure_layout_hash;
 use super::resolve_condensing::flat_staff_meter_states;
-use super::shared::{append_partial_unison_label, build_virtual_part_measure};
+use super::shared::append_partial_unison_label;
 use crate::model::*;
 use crate::render::{DisplayList, PageLayout};
 use std::collections::{HashMap, HashSet};
@@ -148,7 +148,8 @@ impl PersistentStaffState {
         }
         let mut lines = super::super::staff_lines::DEFAULT_STAFF_LINES;
         for measure_index in 0..before_measure {
-            let prior_measure = build_virtual_part_measure(staff, measure_index, score, false).0;
+            let prior_measure =
+                super::staff_changes::build_measure(staff, measure_index, score, false).0;
             super::super::staff_lines::resolve_measure_staff_lines(
                 &mut lines,
                 prior_measure.staff_configs.as_deref(),
@@ -217,6 +218,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
     let system_object_staves = compute_system_object_staves(group_ranges, flat_staves.len());
     let shown_parts: HashSet<usize> = flat_staves
         .iter()
+        .chain(lc_map.values().flat_map(|(staves, _)| staves.iter()))
         .flat_map(|staff| staff.sources.iter())
         .map(|source| source.part_index)
         .collect();
@@ -423,6 +425,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
         let mut active_layout_staves: Option<&Vec<FlatStaff>> = None;
         let mut last_clef = state.last_clef.get(&staff_key).cloned();
         let mut active_staff_lines = state.staff_lines_for(flat_staff, score, m_start);
+        let mut tuning = super::staff_changes::TuningCarry::new(flat_staff, score, m_start);
 
         if last_clef.is_none() && m_start > 0 {
             'sources: for source in &flat_staff.sources {
@@ -514,7 +517,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                     .nth(measure_index)
                     .expect("global measure has a staff-meter state")
             };
-            let (mut virtual_part, condensing_mode) = build_virtual_part_measure(
+            let (mut virtual_part, condensing_mode) = super::staff_changes::build_measure(
                 effective_staff,
                 measure_index,
                 score,
@@ -567,6 +570,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 &active_time,
             );
 
+            tuning.carry(effective_staff, score, measure_index, &mut virtual_part);
             let has_start_clef = virtual_part.clefs.as_ref().is_some_and(|clefs| {
                 clefs.iter().any(|clef| {
                     clef.position
@@ -613,11 +617,23 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 system_end: Default::default(),
                 use_beams: super::super::support_flags::engraving_flags(score).0,
                 index: measure_index,
-                chord_symbols: super::chord_symbols::visible_global_chord_symbols(
-                    score,
-                    measure_index,
-                    &chord_staff,
-                ),
+                chord_symbols: if let Some(staves) = active_layout_staves
+                    .filter(|staves| staves.iter().any(|staff| !staff.source_spans.is_empty()))
+                {
+                    super::chord_symbols::routed_global_chord_symbols(
+                        score,
+                        measure_index,
+                        staff_index,
+                        staves,
+                        use_written,
+                    )
+                } else {
+                    super::chord_symbols::visible_global_chord_symbols(
+                        score,
+                        measure_index,
+                        &chord_staff,
+                    )
+                },
                 global,
                 part: virtual_part,
                 measure_repeat_covered: effective_staff.sources.iter().any(|source| {
@@ -657,6 +673,13 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 active_staff_lines: measure_staff_lines,
                 transposition,
                 written_diatonic_adjustment: diatonic_adjustment,
+                source_transpositions: super::staff_changes::source_transpositions(
+                    effective_staff,
+                    score,
+                    measure_index,
+                    use_written,
+                    &active_key,
+                ),
                 condensing_change: is_condensing_change,
                 kit: effective_staff
                     .sources
@@ -664,6 +687,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                     .and_then(|source| score.parts.get(source.part_index))
                     .and_then(|part| part.kit.clone()),
                 staff_has_lyrics: effective_staff.has_lyrics(score),
+                staff_has_tablature: effective_staff.has_tablature(score),
                 effective_staff_meter: meter_state.effective,
             });
             previous_display_key = display_key;

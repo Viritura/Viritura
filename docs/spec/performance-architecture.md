@@ -1,8 +1,9 @@
 # Performance Architecture
 
 > **Single source of truth for Viritura's layout/render performance** — the
-> shipped architecture, the measured numbers, and the remaining roadmap to the
-> per-edit latency target. Earlier performance investigations have been merged
+> shipped worker/retention architecture, measured numbers, rejected experiments,
+> and remaining optimization follow-ups (including the consolidated
+> 60 FPS incremental-layout work). Earlier performance plans have been merged
 > into this document.
 
 ## The target and the measured reality

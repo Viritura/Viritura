@@ -16,34 +16,31 @@ The collaboration system enables multiple users to edit the same score simultane
 
 ```mermaid
 graph LR
-    subgraph ClientA ["Client A"]
-        YDocA["Yjs Document"]
-        YMapA["Y.Map (score root)"]
+    subgraph ClientA ["Client A (Browser)"]
+        YDocA["Yjs Document (yProjection)"]
         AwarenessA["Awareness (cursors)"]
         UndoA["UndoManager (local undo)"]
-        IDBA["IndexedDB (offline)"]
+        IDBA["IndexedDB (y-indexeddb)"]
     end
 
-    subgraph Server ["Server"]
-        SignalR["SignalR / WebSocket"]
-        Persistence["Persistence (Postgres)"]
-        RedisPubSub["Redis (pub/sub)"]
+    subgraph Server ["Viritura.Api (ephemeral relay)"]
+        Signal["WebRTC Signaling<br/>(/live/signal)"]
+        Snap["In-Memory Room Snapshots<br/>(/live/room/{roomId}/snapshot)"]
     end
 
-    subgraph ClientB ["Client B"]
-        YDocB["Yjs Document"]
-        YMapB["Y.Map (score root)"]
+    subgraph ClientB ["Client B (Browser)"]
+        YDocB["Yjs Document (yProjection)"]
         AwarenessB["Awareness (cursors)"]
         UndoB["UndoManager (local undo)"]
-        IDBB["IndexedDB (offline)"]
+        IDBB["IndexedDB (y-indexeddb)"]
     end
 
-    YDocA <-->|WebSocket| SignalR
-    AwarenessA <-->|WebSocket| SignalR
-    SignalR <-->|WebSocket| YDocB
-    SignalR <-->|WebSocket| AwarenessB
-    SignalR --> Persistence
-    SignalR --> RedisPubSub
+    YDocA <-->|WebRTC DataChannel (y-webrtc)| YDocB
+    AwarenessA <-->|WebRTC DataChannel| AwarenessB
+    YDocA <-->|WSS signaling| Signal
+    Signal <-->|WSS signaling| YDocB
+    YDocA -.->|HTTP bootstrap snapshot| Snap
+    Snap -.->|HTTP bootstrap snapshot| YDocB
 ```
 
 ---
@@ -500,7 +497,7 @@ Sub-documents are loaded on demand as the user scrolls or navigates. When a user
 
 **Bandwidth optimization:** Updates are only broadcast to users who have the relevant sub-document loaded. If User A edits Movement 1 while User B is viewing Movement 3, User B doesn't receive the update until they navigate to Movement 1.
 
-See [`../plans/performance-architecture.md`](../plans/performance-architecture.md) for the full memory model, budgets, and scaling analysis.
+See [`performance-architecture.md`](performance-architecture.md) for the full memory model, budgets, and scaling analysis.
 
 ### Connection Management
 

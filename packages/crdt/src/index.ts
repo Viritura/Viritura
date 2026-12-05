@@ -10,6 +10,19 @@
 export { MnxYjsBridge, LOCAL_WRITE_ORIGIN, REMOTE_WRITE_ORIGIN } from "./MnxYjsBridge";
 
 export type {
+  LiveConnectionDiagnostics,
+  LiveConnectionPhase,
+  LiveFailureReason,
+  LiveTransportKind,
+  SignalingStatus,
+  SnapshotStatus,
+} from "./connectionState";
+export { deriveConnectionPhase } from "./connectionState";
+
+export type { CollaboratorSlot } from "./collaboratorSlot";
+export { COLLABORATOR_SLOTS, assignCollaboratorSlots, isDefaultGuestName, slotForIndex } from "./collaboratorSlot";
+
+export type {
   AwarenessCursor,
   AwarenessMode,
   AwarenessSelection,
