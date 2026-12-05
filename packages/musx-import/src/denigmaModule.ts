@@ -1,5 +1,6 @@
 import {
   hasKnownFretboardReferences,
+  hasKnownReferences,
   isDenigmaFretboardPayload,
   type DenigmaDiagnostic,
   type DenigmaDiagnosticSeverity,
@@ -206,15 +207,6 @@ function isGap(value: unknown): value is DenigmaGap {
   );
 }
 
-function hasKnownFontReferences(value: unknown, fonts: Record<string, unknown>): boolean {
-  if (Array.isArray(value)) return value.every((item) => hasKnownFontReferences(item, fonts));
-  if (!isRecord(value)) return true;
-  return Object.entries(value).every(([key, child]) => {
-    if (key === "font") return typeof child === "string" && isRecord(fonts[child]);
-    return hasKnownFontReferences(child, fonts);
-  });
-}
-
 function isGapProducer(value: unknown): boolean {
   return (
     isRecord(value) &&
@@ -236,7 +228,7 @@ function isGapReport(value: unknown): value is DenigmaGapReport {
   if (!isRecord(value) || value.schemaVersion !== 4 || !isGapProducer(value.producer)) return false;
   if (!Array.isArray(value.gaps) || !value.gaps.every(isGap)) return false;
   const fonts = value.fonts === undefined ? {} : value.fonts;
-  if (!isRecord(fonts) || !Object.values(fonts).every(isRecord) || !hasKnownFontReferences(value.gaps, fonts)) {
+  if (!isRecord(fonts) || !Object.values(fonts).every(isRecord) || !hasKnownReferences(value.gaps, fonts, "font")) {
     return false;
   }
   const fretboards = value.fretboards === undefined ? {} : value.fretboards;

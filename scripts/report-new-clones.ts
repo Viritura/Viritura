@@ -214,7 +214,7 @@ function isImportOnlyClone(format: string, lines: readonly string[]): boolean {
   let foundDirective = false;
   for (const line of directives) {
     if (line.startsWith("//") || line.startsWith("/*")) continue;
-    if (format === "rust" && line.startsWith("#![")) continue;
+    if (format === "rust" && /^#!\[[^\]]*\]\s*$/.test(line)) continue;
 
     const startsDirective =
       /^import\b/.test(line) ||
@@ -274,7 +274,20 @@ export function selectNewClones(
     }
     return ranges;
   };
-  const snippetFor = (side: CloneSide): string[] => linesFor(side.name).slice(side.start - 1, side.end);
+  const snippetFor = (side: CloneSide, format: string): string[] => {
+    const lines = linesFor(side.name);
+    let start = side.start - 1;
+    let end = side.end;
+    if (format === "rust") {
+      while (start > 0 && !/^\s*(?:use\b|#!\[)/.test(lines[start]) && !/;\s*$/.test(lines[start - 1])) {
+        start--;
+      }
+      while (end < lines.length && !/;\s*$/.test(lines[end - 1]) && !/^\s*#!\[/.test(lines[end - 1])) {
+        end++;
+      }
+    }
+    return lines.slice(start, end);
+  };
 
   for (const clone of report.duplicates) {
     if (!clone.isNew) continue;
@@ -288,7 +301,10 @@ export function selectNewClones(
     if (clone.format === "rust" && [first, second].some((side) => isWithinRange(side, rustRangesFor(side.name)))) {
       continue;
     }
-    if (isImportOnlyClone(clone.format, snippetFor(first)) && isImportOnlyClone(clone.format, snippetFor(second))) {
+    if (
+      isImportOnlyClone(clone.format, snippetFor(first, clone.format)) &&
+      isImportOnlyClone(clone.format, snippetFor(second, clone.format))
+    ) {
       continue;
     }
     clones.push({ added, existing, kind: clone.kind ?? "exact", lines: clone.lines, tokens: clone.tokens });

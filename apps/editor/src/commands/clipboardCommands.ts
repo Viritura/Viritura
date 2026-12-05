@@ -29,7 +29,7 @@ import type {
 } from "../clipboard/ClipboardFragment";
 import type { ClipboardFragment } from "../clipboard/ClipboardFragment";
 import { applyMeasureSignatures } from "../clipboard/measureSignatures";
-import { collectLyricLineIds } from "../clipboard/lyricMetadata";
+import { collectLyricLineIds } from "../lyrics/lineIds";
 import type { AnnotationLocation } from "../score/ElementPath";
 import { deleteAnnotations } from "./deleteCommands";
 import { timedAnnotationsAnchoredToCollapsedSequences } from "./computeDeleteSelection";
