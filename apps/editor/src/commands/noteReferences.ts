@@ -18,10 +18,10 @@ export function collectNoteIds(content: SequenceContent[], ids: Set<string>): vo
 
 export function dropReferencesToNotes(score: Score, removedIds: ReadonlySet<string>): void {
   if (removedIds.size === 0) return;
-  const snapshot = isDraft(score) ? current(score) : score;
   const affected = (event: NoteEvent): boolean => hasRemovedReference(event, removedIds);
-  for (const [partIndex, part] of snapshot.parts.entries()) {
-    for (const [measureIndex, measure] of part.measures.entries()) {
+  for (const [partIndex, part] of score.parts.entries()) {
+    const snapshot = isDraft(part) ? current(part) : part;
+    for (const [measureIndex, measure] of snapshot.measures.entries()) {
       for (const [sequenceIndex, sequence] of measure.sequences.entries()) {
         for (const { path } of walkSequenceEvents(sequence.content, undefined, affected)) {
           const content = score.parts[partIndex]!.measures[measureIndex]!.sequences[sequenceIndex]!.content;

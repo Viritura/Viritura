@@ -78,8 +78,14 @@ describe("shared deletion semantics", () => {
     incoming.slurs = [{ target: "b", endNote: "b-note" }];
     score.global.measures.push({});
     score.parts[0]!.measures.push({ sequences: [{ content: [incoming] }] });
+    let unrelatedDurationReads = 0;
+    const unrelatedDuration: NoteEvent["duration"] = { base: "quarter" };
     const unrelated: NoteEvent = {
       ...note("unrelated"),
+      get duration() {
+        unrelatedDurationReads++;
+        return unrelatedDuration;
+      },
       get slurs() {
         if (isDraft(this)) throw new Error("Unrelated events must not be drafted for reference cleanup");
         return undefined;
@@ -89,6 +95,7 @@ describe("shared deletion semantics", () => {
     const result = computeDeleteSelection(score, { kind: "single", elementId: "p0/m0/s0/b" });
     if (result.kind !== "single") throw new Error("Expected deletion");
     expect(result.score.parts[1]).toBe(score.parts[1]);
+    expect(unrelatedDurationReads).toBe(0);
     const repaired = result.score.parts[0]!.measures[1]!.sequences[0]!.content[0];
     expect(repaired).toMatchObject({ notes: [{ ties: [{ lv: true }] }], slurs: [{ target: "b" }] });
     expect(incoming.notes![0]!.ties).toHaveLength(2);

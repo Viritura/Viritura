@@ -16,9 +16,16 @@ chunked-Horizon mode, using trusted keyboard input in headed production Chrome.
 Selection deletion uses structurally shared Immer updates rather than cloning
 the complete score twice and comparing two full JSON strings. Event, chord
 member, grace-note, annotation, connector, and bar-content deletions preserve
-unchanged measure identities. Cross-bar note-reference cleanup scans a current
-snapshot and drafts only events whose incoming ties or slur notehead refinements
+unchanged measure identities. Cross-bar note-reference cleanup scans per-part
+current snapshots and drafts only events whose incoming ties or slur notehead refinements
 actually need removal.
+
+Whole-score `current(score)` snapshots also copy untouched, unfrozen branches
+when Immer auto-freeze is disabled, as it is in the editor. A CPU profile after
+removing explicit clones attributed **375 ms in Horizon** and **446 ms in Page**
+to that snapshot inside note-reference cleanup. Note and lyric-reference scans
+now snapshot each draft part separately, retaining unchanged parts without
+copying them and honoring references added earlier in the same transaction.
 
 This also keeps the existing delta serializer's global-fermata projection
 cache valid: a local deletion no longer replaces the global-measure array or
