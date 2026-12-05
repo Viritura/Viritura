@@ -16,6 +16,10 @@ pub enum PageInset {
     Manual(f64),
 }
 
+/// White space in spatium from one staff's bottom line to the next staff's top
+/// line, before vertical justification spreads it or protrusions push it apart.
+pub const DEFAULT_STAFF_SPACING: f64 = 7.0;
+
 /// Layout configuration.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayoutConfig {
@@ -67,6 +71,9 @@ pub struct LayoutConfig {
     pub page_margin_left: f64,
     /// Right margin of each page in spatium (≈ 10mm on A4).
     pub page_margin_right: f64,
+    /// Optional minimum natural page fill required for vertical justification.
+    /// Zero always justifies; one never spreads. None preserves page defaults.
+    pub vertical_justify_threshold: Option<f64>,
     /// Music-frame inset at the top of the page (the `inset` band between the
     /// `margin` and the staff-line `frame`; see
     /// `docs/spec/page-layout.md`). `Auto` fits the frame to the actual
@@ -79,6 +86,13 @@ pub struct LayoutConfig {
     /// Vertical spacing between systems on the same page in spatium
     /// (default ≈ 3 staff heights = 12 sp).
     pub inter_system_spacing: f64,
+    /// Preferred white space between staves within a system, in spatium.
+    pub staff_spacing: f64,
+    /// Preferred white space between systems, in spatium. None preserves the
+    /// existing default for each layout path.
+    pub system_spacing: Option<f64>,
+    /// Minimum clearance between adjacent systems' ink, in spatium.
+    pub system_ink_clearance: f64,
     /// Available page width in pixels for system breaking.
     /// When Some, measures are distributed across multiple systems.
     /// When None, all measures are placed on a single system.
@@ -94,6 +108,10 @@ pub struct LayoutConfig {
     /// retention + viewport culling re-engage on heavy scores. Ignored when
     /// `page_width` is `Some` (paged mode already chunks into systems).
     pub horizon_chunk_width: Option<f64>,
+    /// Natural width of a quarter note's gap in spatium: the scale of the
+    /// duration spring (see `spacing::collectors::log_duration_width`).
+    /// Collision floors such as `min_note_spacing` don't scale with it.
+    pub quarter_note_space: f64,
     /// Base space allocated for the shortest note duration in spatium.
     /// This is the minimum horizontal space any note column occupies.
     pub shortest_duration_space: f64,
@@ -256,6 +274,14 @@ pub struct LayoutConfig {
     pub chord_symbol_style: ChordSymbolStyle,
 }
 
+impl LayoutConfig {
+    /// White space in pixels between adjacent staves before justification or
+    /// protrusions widen it.
+    pub fn staff_gap(&self) -> f64 {
+        self.staff_spacing * self.sp
+    }
+}
+
 impl Default for LayoutConfig {
     fn default() -> Self {
         // The placement table is the single source of truth for per-dependent
@@ -313,12 +339,16 @@ impl Default for LayoutConfig {
             first_page_footer_height: 0.0,
             page_margin_left: 15.0,
             page_margin_right: 10.0,
+            vertical_justify_threshold: None,
             // Auto frame inset: fit to protrusions per spread (reproduces the
             // pre-band layout for a standalone page).
             page_inset_top: PageInset::Auto,
             page_inset_bottom: PageInset::Auto,
             // ~3 staff heights between systems
             inter_system_spacing: 12.0,
+            staff_spacing: DEFAULT_STAFF_SPACING,
+            system_spacing: None,
+            system_ink_clearance: 1.0,
             page_width: None,
             horizon_chunk_width: None,
             // Preferred natural spacing baseline. With 2.0 sp base + 1.0 sp
@@ -332,6 +362,7 @@ impl Default for LayoutConfig {
             // tightness, but it removed too much breathing room in
             // un-paged (galley/storybook) views; compression should happen
             // at the page level, not in the natural baseline.
+            quarter_note_space: 3.5,
             shortest_duration_space: 2.0,
             // ~1.0 sp added per log2 doubling of duration
             spacing_increment: 1.0,

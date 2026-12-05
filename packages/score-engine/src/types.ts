@@ -90,6 +90,24 @@ export interface LayoutOptions {
   scoreIndex?: number;
   /** Page geometry. Omit for the engine's default page proportions. */
   pageSetup?: LayoutPageSetup;
+  /** Minimum natural page fill for justification. 0 always, 1 never. Omit for existing defaults. */
+  verticalJustifyThreshold?: number;
+  /** How loosely the music is spaced. Omit for the engine's defaults. */
+  spacing?: LayoutSpacing;
+}
+
+/** Preferred distances and ink clearances in staff spaces. Omit to use defaults. */
+export interface LayoutSpacing {
+  /** Natural duration-spring width for a quarter note. Default 3.5. */
+  quarterNote?: number;
+  /** Preferred white space between staves in a system. Default 7. */
+  staves?: number;
+  /** Preferred white space between systems. */
+  systems?: number;
+  /** Minimum clearance between adjacent systems' ink. Default 1. */
+  systemInkClearance?: number;
+  /** Default clearance between staves' ink within a system. Default 2. */
+  intraStaffClearance?: number;
 }
 
 /**
