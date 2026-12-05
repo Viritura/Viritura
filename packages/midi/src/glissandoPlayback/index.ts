@@ -31,6 +31,8 @@ function linesForPart(score: Score, partIndex: number): Line[] {
     for (const sequence of measure.sequences) {
       for (const { event } of walkSequenceEvents(sequence.content)) {
         if (!event.glissandos?.length) continue;
+        // Unpitched kit hits have no pitch range to sweep; play them as written.
+        if (!event.notes?.length) continue;
         if (!event.id) throw new Error("Glissando source event requires an ID.");
         for (const glissando of event.glissandos) lines.push({ source: event.id, glissando });
       }

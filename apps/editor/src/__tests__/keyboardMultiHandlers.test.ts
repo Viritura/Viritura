@@ -199,6 +199,52 @@ describe("keyboard edit handlers — multi-aware", () => {
     expect(events[3]!.notes![0]!.ties).toBeUndefined();
   });
 
+  it("toggles l.v. on a selected drum notehead with T", () => {
+    const score = makeScore();
+    const event = contentAt(score, 0);
+    delete event.notes;
+    event.kitNotes = [{ kitComponent: "kick" }, { kitComponent: "crash" }];
+    const { ctx, latest } = makeCtx(score, {
+      kind: "single",
+      elementId: "p0/m0/s0/ev0/n1",
+      elementType: "note",
+    });
+
+    handleTieKey(noopEvent, ctx);
+    expect(contentAt(latest(), 0).kitNotes![0]!.ties).toBeUndefined();
+    expect(contentAt(latest(), 0).kitNotes![1]!.ties).toEqual([{ lv: true }]);
+    expect(contentAt(latest(), 0).kitNotes![1]!.id).toBeTruthy();
+
+    handleTieKey(noopEvent, ctx);
+    expect(contentAt(latest(), 0).kitNotes![1]!.ties).toBeUndefined();
+  });
+
+  it("ties matching drum components and lets unmatched components ring across a range", () => {
+    const score = makeScore();
+    const content = score.parts[0]!.measures[0]!.sequences[0]!.content;
+    content.splice(
+      0,
+      content.length,
+      { type: "event", id: "ev0", duration: { base: "quarter" }, kitNotes: [{ kitComponent: "crash" }] },
+      { type: "event", id: "ev1", duration: { base: "quarter" }, kitNotes: [{ kitComponent: "crash" }] },
+      { type: "event", id: "ev2", duration: { base: "quarter" }, kitNotes: [{ kitComponent: "snare" }] },
+    );
+    const { ctx, latest } = makeCtx(score, {
+      kind: "range",
+      startElementId: "p0/m0/s0/ev0",
+      endElementId: "p0/m0/s0/ev2",
+    });
+
+    handleTieKey(noopEvent, ctx);
+    expect(contentAt(latest(), 1).kitNotes![0]!.id).toBeTruthy();
+    expect(contentAt(latest(), 0).kitNotes![0]!.ties).toEqual([{ target: contentAt(latest(), 1).kitNotes![0]!.id }]);
+    expect(contentAt(latest(), 1).kitNotes![0]!.ties).toEqual([{ lv: true }]);
+    expect(contentAt(latest(), 2).kitNotes![0]!.ties).toBeUndefined();
+
+    handleTieKey(noopEvent, ctx);
+    expect([0, 1, 2].every((index) => contentAt(latest(), index).kitNotes![0]!.ties === undefined)).toBe(true);
+  });
+
   it("ties every note in a selected note-event chord", () => {
     const score = makeScore();
     score.parts[0]!.measures[0]!.sequences[0]!.content = [chord("ev0"), chord("ev1")];
@@ -846,6 +892,31 @@ describe("keyboard edit handlers — multi-aware", () => {
     const off = latest();
     const graceOff = (off.parts[0]!.measures[0]!.sequences[0]!.content[0] as { content: NoteEvent[] }).content[0]!;
     expect(graceOff.slurs).toBeUndefined();
+  });
+
+  it("handleSlurKey slurs a drum hit to the next drum hit, including grace hits", () => {
+    const score = makeScore();
+    const content = score.parts[0]!.measures[0]!.sequences[0]!.content;
+    content.splice(
+      0,
+      content.length,
+      { type: "event", id: "ev0", duration: { base: "quarter" }, kitNotes: [{ kitComponent: "snare" }] },
+      { type: "event", id: "ev1", duration: { base: "quarter" }, rest: {} },
+      { type: "event", id: "ev2", duration: { base: "half" }, kitNotes: [{ kitComponent: "tom" }] },
+    );
+    const single = makeCtx(score, { kind: "single", elementId: "p0/m0/s0/ev0" });
+    handleSlurKey(noopEvent, single.ctx);
+    expect(contentAt(single.latest(), 0).slurs).toEqual([{ target: "ev2" }]);
+
+    content.splice(2, 0, {
+      type: "grace",
+      content: [{ type: "event", id: "flam", duration: { base: "eighth" }, kitNotes: [{ kitComponent: "snare" }] }],
+    });
+    const grace = makeCtx(score, { kind: "single", elementId: "p0/m0/s0/ev2/grace/flam" });
+    handleSlurKey(noopEvent, grace.ctx);
+    const graceEvent = (grace.latest().parts[0]!.measures[0]!.sequences[0]!.content[2] as { content: NoteEvent[] })
+      .content[0]!;
+    expect(graceEvent.slurs).toEqual([{ target: "ev2" }]);
   });
 
   it("toggles a slur from the last tuplet note to the following event", () => {

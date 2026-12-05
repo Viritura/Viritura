@@ -1231,6 +1231,78 @@ fn test_lv_tie_element_id_tagged() {
 }
 
 #[test]
+fn kit_note_lv_tie_renders_with_selectable_source_id() {
+    let json = r#"{
+        "mnx": {"version": 1},
+        "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+        "parts": [{
+            "kit": {
+                "kick": {"staffPosition": -4},
+                "crash": {"staffPosition": 4, "notehead": {"shape": "x"}}
+            },
+            "measures": [{
+                "clefs": [{"clef": {"sign": "P", "staffPosition": 0}}],
+                "sequences": [{"content": [
+                    {"id": "drum-hit", "duration": {"base": "quarter"}, "kitNotes": [
+                        {"id": "kick-note", "kitComponent": "kick"},
+                        {"id": "crash-note", "kitComponent": "crash", "ties": [{"lv": true}]}
+                    ]},
+                    {"duration": {"base": "half", "dots": 1}, "rest": {}}
+                ]}]
+            }]
+        }]
+    }"#;
+    let score = parse_mnx(json).unwrap();
+    let config = LayoutConfig::default();
+    for (mode, dl) in [
+        ("part", layout_score(&score, 0, &config)),
+        ("full score", layout_full_score(&score, &config)),
+        ("MNX score", layout_with_mnx_scores(&score, &config, 0)),
+    ] {
+        let tie = dl
+            .commands
+            .iter()
+            .enumerate()
+            .find_map(|(index, command)| {
+                if dl.element_ids.get(index)?.as_deref() != Some("tie/crash-note/lv") {
+                    return None;
+                }
+                match command {
+                    RenderCommand::DrawFilledBezier { x1, y1, x2, .. } => Some((*x1, *y1, *x2)),
+                    _ => None,
+                }
+            })
+            .unwrap_or_else(|| panic!("{mode}: missing tagged l.v. tie"));
+        let crash_y = dl
+            .commands
+            .iter()
+            .enumerate()
+            .find_map(|(index, command)| {
+                if dl.element_ids.get(index)?.as_deref() != Some("p0/m0/s0/drum-hit/n1") {
+                    return None;
+                }
+                match command {
+                    RenderCommand::DrawGlyph { y, .. } => Some(*y),
+                    _ => None,
+                }
+            })
+            .unwrap_or_else(|| panic!("{mode}: missing crash notehead"));
+        assert!(tie.2 > tie.0, "{mode}: l.v. tie should extend to the right");
+        assert!(
+            (tie.1 - crash_y).abs() < config.sp,
+            "{mode}: l.v. tie should attach to the crash notehead"
+        );
+        assert!(
+            dl.element_shapes
+                .iter()
+                .any(|shape| shape.element_id == "tie/crash-note/lv"
+                    && shape.kind == ElementKind::Tie),
+            "{mode}: l.v. tie should be selectable"
+        );
+    }
+}
+
+#[test]
 fn test_tie_across_system_break_emits_two_halves() {
     // A tie whose source and target notes land on different systems must be
     // drawn as two half-curves: a source half trailing off the right edge of

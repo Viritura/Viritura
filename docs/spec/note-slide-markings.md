@@ -11,6 +11,8 @@ chord; they are not event articulations and are not glissando/portamento spans.
 
 Viritura retains the nested global attributes (`id`, `_c`, and `_x`) and
 serializes the markings natively, independently of vendor-extension settings.
+MNX `kitNotes[]` have no `markings` property, so these slides are supported
+on pitched notes but not drum hits.
 The **Notehead markings** palette follows **Articulations** and contains scoop,
 plop, falloff, and doit. It is separate because these markings apply to individual
 noteheads, while articulations and bowings apply to the event or chord. The palette

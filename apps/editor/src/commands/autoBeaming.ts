@@ -1,4 +1,5 @@
 import {
+  hasEventNoteheads,
   resolveMeter,
   type Beam,
   type NoteEvent,
@@ -85,7 +86,7 @@ function autoBeamRun(
   for (const item of events) {
     const event = item.event;
     const flags = beamFlagCount(event);
-    const isRest = !event.notes?.length;
+    const isRest = !hasEventNoteheads(event);
 
     if (flags > 0 && !isRest) {
       const eventId = ensureBeamEventId(event);
@@ -185,7 +186,7 @@ export function resolveAutomaticBeamGroups(
   const regionMaxFlags = new Map<number, number>();
   const regionBoundaries = primaryMetricBoundaries(meter);
   for (const item of timedEvents) {
-    if (!item.event.notes?.length) continue;
+    if (!hasEventNoteheads(item.event)) continue;
     if (item.event.id && excludeIds.has(item.event.id)) continue;
     const region = boundaryIndex(item.beat, regionBoundaries);
     regionMaxFlags.set(region, Math.max(regionMaxFlags.get(region) ?? 0, beamFlagCount(item.event)));

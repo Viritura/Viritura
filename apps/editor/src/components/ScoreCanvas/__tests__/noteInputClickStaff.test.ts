@@ -125,6 +125,15 @@ function runClick(
 afterEach(() => resetNoteInputStore());
 
 describe("addNoteAtClick — staff/voice resolution on lower staves", () => {
+  it("writes an l.v. tie on a drum hit when tie entry has no target", () => {
+    const score = makeTwoPartScore();
+    score.parts[1]!.kit = { crash: { staffPosition: 4 } };
+    const result = runClick(score, { ...makeNoteInputState(), tieActive: true });
+    const hit = result.parts[1]!.measures[0]!.sequences[0]!.content[0]!;
+    if (hit.type !== "event") throw new Error("Expected drum hit");
+    expect(hit.kitNotes?.[0]).toMatchObject({ kitComponent: "crash", ties: [{ lv: true }], id: expect.any(String) });
+  });
+
   it("writes an LV tie immediately when tie entry has no target", () => {
     const score = makeTwoPartScore();
     const result = runClick(score, { ...makeNoteInputState(), tieActive: true });

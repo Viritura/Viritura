@@ -10,7 +10,7 @@
  */
 
 import { useEffect } from "react";
-import { walkSequenceEvents, type NoteEvent, type Score } from "@viritura/core";
+import { getEventNoteheads, walkSequenceEvents, type NoteEvent, type Score } from "@viritura/core";
 import { useDocumentStoreApi } from "./DocumentContext";
 import { useSelection, useSelectionActions } from "./selectionStore";
 import {
@@ -99,8 +99,10 @@ function noteMarkingExists(suffix: string, event: NoteEvent): boolean | undefine
 }
 
 function eventSubElementExists(suffix: string, event: NoteEvent): boolean {
-  const indexedNote = suffix.match(/^(?:n|acc)(\d+)$/);
-  if (indexedNote) return event.notes?.[Number(indexedNote[1])] !== undefined;
+  const indexedNote = suffix.match(/^n(\d+)$/);
+  if (indexedNote) return getEventNoteheads(event)[Number(indexedNote[1])] !== undefined;
+  const accidental = suffix.match(/^acc(\d+)$/);
+  if (accidental) return event.notes?.[Number(accidental[1])] !== undefined;
   const noteMarking = noteMarkingExists(suffix, event);
   if (noteMarking !== undefined) return noteMarking;
   const articulationNames = articulationNamesInMarkings(event.markings);
@@ -265,10 +267,11 @@ function tieExists(elementId: string, score: Score): boolean {
     for (const measure of part.measures) {
       for (const sequence of measure.sequences) {
         for (const { event } of walkSequenceEvents(sequence.content)) {
-          const source = event.notes?.find((note) => note.id?.replace(/\//g, "_") === sourceId);
-          if (!source?.ties?.length) continue;
-          if (targetId === "lv" && source.ties.some((tie) => tie.lv)) return true;
-          if (source.ties.some((tie) => tie.target?.replace(/\//g, "_") === targetId)) return true;
+          for (const source of getEventNoteheads(event)) {
+            if (source.id?.replace(/\//g, "_") !== sourceId || !source.ties?.length) continue;
+            if (targetId === "lv" && source.ties.some((tie) => tie.lv)) return true;
+            if (source.ties.some((tie) => tie.target?.replace(/\//g, "_") === targetId)) return true;
+          }
         }
       }
     }

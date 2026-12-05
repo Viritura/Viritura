@@ -1,8 +1,14 @@
-import { walkSequenceEvents, type NoteEvent, type Score, type SequenceContent } from "@viritura/core";
+import {
+  getEventNoteheads,
+  walkSequenceEvents,
+  type NoteEvent,
+  type Score,
+  type SequenceContent,
+} from "@viritura/core";
 
 export function collectNoteIds(content: SequenceContent[], ids: Set<string>): void {
   for (const { event } of walkSequenceEvents(content)) {
-    for (const note of [...(event.notes ?? []), ...(event.kitNotes ?? [])]) {
+    for (const note of getEventNoteheads(event)) {
       if (note.id) ids.add(note.id);
     }
   }
@@ -22,7 +28,7 @@ export function dropReferencesToNotes(score: Score, removedIds: ReadonlySet<stri
 }
 
 function pruneEventReferences(event: NoteEvent, removedIds: ReadonlySet<string>): void {
-  for (const note of [...(event.notes ?? []), ...(event.kitNotes ?? [])]) {
+  for (const note of getEventNoteheads(event)) {
     if (!note.ties) continue;
     const kept = note.ties.filter((tie) => !(tie.target !== undefined && removedIds.has(tie.target)));
     if (kept.length === note.ties.length) continue;

@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Score } from "@viritura/core";
+import { parseMnx, serializeMnx } from "@viritura/format";
 import { TooltipPrimitives } from "@viritura/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
@@ -10,6 +11,7 @@ import { DocumentProvider, useDocumentStore } from "../store/DocumentContext";
 import { resetNoteInputStore, useNoteInputStore } from "../store/noteInputStore";
 import { resetSelectionStore, useSelectionStore, type Selection } from "../store/selectionStore";
 import { setChordSymbolPopover, useOverlayStore } from "../store/overlayStore";
+import { useSelectionPruner } from "../store/useSelectionPruner";
 
 const SCORE: Score = {
   mnx: { version: 1 },
@@ -123,6 +125,11 @@ function WithScore({
       </output>
     </>
   ) : null;
+}
+
+function SelectionPruner() {
+  useSelectionPruner();
+  return null;
 }
 
 describe("PalettePanel", () => {
@@ -774,6 +781,188 @@ describe("PalettePanel", () => {
     expect(chord.notes?.[0]?.markings?.slideIn).toEqual({ type: "scoop" });
     expect(chord.notes?.[1]?.markings).toBeUndefined();
     expect(chord.markings).toBeUndefined();
+  });
+
+  it("reports that a notehead slide cannot be applied to a drum hit", async () => {
+    const initialScore = structuredClone(SCORE);
+    const part = initialScore.parts[0]!;
+    part.kit = { snare: { staffPosition: 0 } };
+    const event = part.measures[1]!.sequences[0]!.content[0]!;
+    if (event.type !== "event") throw new Error("Expected note event");
+    delete event.notes;
+    event.kitNotes = [{ kitComponent: "snare" }];
+    useSelectionStore.setState({
+      selection: { kind: "single", elementId: "p0/m1/s0/first-note/n0", elementType: "note" },
+    });
+    const warning = vi.spyOn(toast, "warning").mockImplementation(() => "warning");
+    const user = userEvent.setup();
+    render(
+      <TooltipPrimitives.Provider delayDuration={0}>
+        <DocumentProvider>
+          <WithScore initialScore={initialScore}>
+            <PalettePanel />
+          </WithScore>
+        </DocumentProvider>
+      </TooltipPrimitives.Provider>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Scoop", exact: true }));
+
+    expect(warning).toHaveBeenCalledWith("That marking cannot be applied to the current selection");
+    const updated = JSON.parse(screen.getByTestId("score").textContent!) as Score;
+    expect(updated.parts[0]!.measures[1]!.sequences[0]!.content[0]).toEqual(event);
+  });
+
+  it("toggles an l.v. tie on one drum-kit note without changing the others", async () => {
+    const initialScore = structuredClone(SCORE);
+    const part = initialScore.parts[0]!;
+    part.kit = { kick: { staffPosition: -4 }, crash: { staffPosition: 4 } };
+    const source = part.measures[1]!.sequences[0]!.content[0]!;
+    const target = part.measures[1]!.sequences[0]!.content[1]!;
+    if (source.type !== "event" || target.type !== "event") throw new Error("Expected note events");
+    delete source.notes;
+    delete target.notes;
+    source.kitNotes = [
+      { id: "kick-note", kitComponent: "kick", ties: [{ lv: true }] },
+      { kitComponent: "crash", ties: [{ target: "next-crash" }] },
+    ];
+    target.kitNotes = [{ id: "next-crash", kitComponent: "crash" }];
+    const selection = { kind: "single", elementId: "p0/m1/s0/first-note/n1", elementType: "note" } as const;
+    useSelectionStore.setState({ selection });
+    const user = userEvent.setup();
+    render(
+      <TooltipPrimitives.Provider delayDuration={0}>
+        <DocumentProvider>
+          <WithScore initialScore={initialScore}>
+            <SelectionPruner />
+            <PalettePanel />
+          </WithScore>
+        </DocumentProvider>
+      </TooltipPrimitives.Provider>,
+    );
+
+    const button = await screen.findByRole("button", { name: "Laissez vibrer tie (T)", exact: true });
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    await user.click(button);
+    const updated = JSON.parse(screen.getByTestId("score").textContent!) as Score;
+    const updatedEvent = updated.parts[0]!.measures[1]!.sequences[0]!.content[0]!;
+    if (updatedEvent.type !== "event") throw new Error("Expected note event");
+    expect(updatedEvent.kitNotes![0]).toEqual(source.kitNotes[0]);
+    expect(updatedEvent.kitNotes![1]).toMatchObject({
+      id: expect.any(String),
+      kitComponent: "crash",
+      ties: [{ lv: true }],
+    });
+    expect(useSelectionStore.getState().selection).toEqual(selection);
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+
+    const reopened = parseMnx(serializeMnx(updated));
+    const reopenedEvent = reopened.parts[0]!.measures[1]!.sequences[0]!.content[0]!;
+    expect(reopenedEvent.type === "event" ? reopenedEvent.kitNotes : undefined).toEqual(updatedEvent.kitNotes);
+
+    await user.click(button);
+    const removed = JSON.parse(screen.getByTestId("score").textContent!) as Score;
+    const removedEvent = removed.parts[0]!.measures[1]!.sequences[0]!.content[0]!;
+    if (removedEvent.type !== "event") throw new Error("Expected note event");
+    expect(removedEvent.kitNotes![0]).toEqual(source.kitNotes[0]);
+    expect(removedEvent.kitNotes![1]!.ties).toBeUndefined();
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(source.kitNotes[1]!.id).toBeUndefined();
+  });
+
+  it("toggles l.v. ties for a drum chord with a mixed initial state", async () => {
+    const initialScore = structuredClone(SCORE);
+    const event = initialScore.parts[0]!.measures[1]!.sequences[0]!.content[0]!;
+    if (event.type !== "event") throw new Error("Expected note event");
+    delete event.notes;
+    event.kitNotes = [{ kitComponent: "kick", ties: [{ lv: true }] }, { kitComponent: "crash" }];
+    useSelectionStore.setState({
+      selection: { kind: "single", elementId: "p0/m1/s0/first-note", elementType: "event" },
+    });
+    const user = userEvent.setup();
+    render(
+      <TooltipPrimitives.Provider delayDuration={0}>
+        <DocumentProvider>
+          <WithScore initialScore={initialScore}>
+            <PalettePanel />
+          </WithScore>
+        </DocumentProvider>
+      </TooltipPrimitives.Provider>,
+    );
+
+    const button = await screen.findByRole("button", { name: "Laissez vibrer tie (T)", exact: true });
+    await user.click(button);
+    const updated = JSON.parse(screen.getByTestId("score").textContent!) as Score;
+    const updatedEvent = updated.parts[0]!.measures[1]!.sequences[0]!.content[0]!;
+    if (updatedEvent.type !== "event") throw new Error("Expected note event");
+    expect(updatedEvent.kitNotes!.map((note) => note.ties)).toEqual([[{ lv: true }], [{ lv: true }]]);
+    expect(updatedEvent.kitNotes![0]!.id).toBeTruthy();
+    expect(updatedEvent.kitNotes![1]!.id).toBeTruthy();
+    expect(updatedEvent.kitNotes![0]!.id).not.toBe(updatedEvent.kitNotes![1]!.id);
+
+    await user.click(button);
+    const removed = JSON.parse(screen.getByTestId("score").textContent!) as Score;
+    const removedEvent = removed.parts[0]!.measures[1]!.sequences[0]!.content[0]!;
+    expect(removedEvent.type === "event" && removedEvent.kitNotes!.every((note) => !note.ties)).toBe(true);
+  });
+
+  it("uses the Tie palette action for matching drum components", async () => {
+    const initialScore = structuredClone(SCORE);
+    const source = initialScore.parts[0]!.measures[1]!.sequences[0]!.content[0]!;
+    const target = initialScore.parts[0]!.measures[1]!.sequences[0]!.content[1]!;
+    if (source.type !== "event" || target.type !== "event") throw new Error("Expected note events");
+    delete source.notes;
+    delete target.notes;
+    source.kitNotes = [{ kitComponent: "crash" }];
+    target.kitNotes = [{ kitComponent: "crash" }];
+    useSelectionStore.setState({
+      selection: { kind: "single", elementId: "p0/m1/s0/first-note/n0", elementType: "note" },
+    });
+    const user = userEvent.setup();
+    render(
+      <TooltipPrimitives.Provider delayDuration={0}>
+        <DocumentProvider>
+          <WithScore initialScore={initialScore}>
+            <PalettePanel />
+          </WithScore>
+        </DocumentProvider>
+      </TooltipPrimitives.Provider>,
+    );
+
+    const button = await screen.findByRole("button", { name: "Tie (T)", exact: true });
+    await user.click(button);
+    const updated = JSON.parse(screen.getByTestId("score").textContent!) as Score;
+    const updatedSource = updated.parts[0]!.measures[1]!.sequences[0]!.content[0]!;
+    const updatedTarget = updated.parts[0]!.measures[1]!.sequences[0]!.content[1]!;
+    if (updatedSource.type !== "event" || updatedTarget.type !== "event") throw new Error("Expected note events");
+    expect(updatedTarget.kitNotes![0]!.id).toBeTruthy();
+    expect(updatedSource.kitNotes![0]!.ties).toEqual([{ target: updatedTarget.kitNotes![0]!.id }]);
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+
+    await user.click(button);
+    const removed = JSON.parse(screen.getByTestId("score").textContent!) as Score;
+    const removedSource = removed.parts[0]!.measures[1]!.sequences[0]!.content[0]!;
+    expect(removedSource.type === "event" && removedSource.kitNotes![0]!.ties).toBeUndefined();
+  });
+
+  it("reports when an l.v. tie is requested on a rest", async () => {
+    const error = vi.spyOn(toast, "error").mockReturnValue("");
+    useSelectionStore.setState({
+      selection: { kind: "single", elementId: "p0/m1/s1/first-rest", elementType: "rest" },
+    });
+    const user = userEvent.setup();
+    render(
+      <TooltipPrimitives.Provider delayDuration={0}>
+        <DocumentProvider>
+          <WithScore>
+            <PalettePanel />
+          </WithScore>
+        </DocumentProvider>
+      </TooltipPrimitives.Provider>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Laissez vibrer tie (T)", exact: true }));
+    expect(error).toHaveBeenCalledWith("Select a note or chord before adding a laissez vibrer tie.");
   });
 
   it("keeps Tie and l.v. as explicit overrides for only the selected notehead", async () => {

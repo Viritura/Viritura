@@ -82,6 +82,32 @@ describe("isSelectionIdValid", () => {
     expect(isSelectionIdValid("p0/m0/s0/ev1/art-staccato", current)).toBe(false);
   });
 
+  it("keeps kit-note and l.v. tie selections while their targets exist", () => {
+    const current = score();
+    const event = current.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+    if (event.type !== "event") throw new Error("Expected note event fixture");
+    event.kitNotes = [{ id: "crash/note", kitComponent: "crash", ties: [{ lv: true }] }];
+
+    expect(isSelectionIdValid("p0/m0/s0/ev1/n1", current)).toBe(true);
+    expect(isSelectionIdValid("p0/m0/s0/ev1/n2", current)).toBe(false);
+    expect(isSelectionIdValid("p0/m0/s0/ev1/acc1", current)).toBe(false);
+    expect(isSelectionIdValid("tie/crash_note/lv", current)).toBe(true);
+    delete event.kitNotes[0]!.ties;
+    expect(isSelectionIdValid("tie/crash_note/lv", current)).toBe(false);
+  });
+
+  it("finds a selected tie when another note has the same sanitized ID", () => {
+    const current = score();
+    const event = current.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+    if (event.type !== "event") throw new Error("Expected note event fixture");
+    event.kitNotes = [
+      { id: "crash/note", kitComponent: "crash" },
+      { id: "crash_note", kitComponent: "snare", ties: [{ lv: true }] },
+    ];
+
+    expect(isSelectionIdValid("tie/crash_note/lv", current)).toBe(true);
+  });
+
   it("keeps only existing note-scoped slide markings", () => {
     const current = score();
     const event = current.parts[0]!.measures[0]!.sequences[0]!.content[0]!;

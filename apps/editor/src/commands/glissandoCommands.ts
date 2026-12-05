@@ -1,5 +1,5 @@
 import type { Glissando, GlissandoStyle, NoteEvent, Score, SequenceContent } from "@viritura/core";
-import { walkSequenceEvents } from "@viritura/core";
+import { hasEventNoteheads, walkSequenceEvents } from "@viritura/core";
 import { eventBeatPosition } from "../app/timedAnnotationPosition";
 import { produce } from "../score/scoreClone";
 import { expandCondensedSpannerIds, resolveCondensedSelectionEvents } from "../score/condensedWriteback";
@@ -129,7 +129,7 @@ function findEventById(score: Score, eventId: string): LocatedEvent | null {
 function requireEndpoint(score: Score, eventId: string, name: "Source" | "Target"): LocatedEvent {
   const endpoint = findEventById(score, eventId);
   if (!endpoint) throw new Error(`${name} event ${eventId} was not found.`);
-  if (!endpoint.event.notes?.length) throw new Error(`${name} endpoint must be a note or chord.`);
+  if (!hasEventNoteheads(endpoint.event)) throw new Error(`${name} endpoint must be a note or chord.`);
   return endpoint;
 }
 

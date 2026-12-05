@@ -1,5 +1,5 @@
 import type { Score, NoteEvent, Sequence } from "@viritura/core";
-import { walkSequenceEvents, setClef, removeGlobalMeasures } from "@viritura/core";
+import { getEventNoteheads, walkSequenceEvents, setClef, removeGlobalMeasures } from "@viritura/core";
 import { cloneScore } from "../../score/scoreClone";
 import { parseClefElementId } from "../../score/clefElementId";
 import { collectNoteIds, dropReferencesToNotes } from "../noteReferences";
@@ -53,15 +53,20 @@ export function deleteTieByElementId(score: Score, elementId: string): Score | n
   if (!srcNoteModelId || !targetNoteModelId) return null;
   const isLv = targetNoteModelId === "lv";
   const newScore = cloneScore(score);
-  for (const ev of iterAllEvents(newScore)) {
-    if (!ev.notes) continue;
-    for (const note of ev.notes) {
-      if (note.id !== srcNoteModelId || !note.ties) continue;
-      const idx = note.ties.findIndex((t) => (isLv ? t.lv === true : t.target === targetNoteModelId));
-      if (idx === -1) continue;
-      note.ties.splice(idx, 1);
-      if (note.ties.length === 0) delete note.ties;
-      return newScore;
+  for (const sanitized of [false, true]) {
+    for (const ev of iterAllEvents(newScore)) {
+      for (const note of getEventNoteheads(ev)) {
+        const noteId = sanitized ? note.id?.replaceAll("/", "_") : note.id;
+        if (noteId !== srcNoteModelId || !note.ties) continue;
+        let idx = note.ties.findIndex((t) => (isLv ? t.lv === true : t.target === targetNoteModelId));
+        if (idx === -1 && !isLv) {
+          idx = note.ties.findIndex((t) => t.target?.replaceAll("/", "_") === targetNoteModelId);
+        }
+        if (idx === -1) continue;
+        note.ties.splice(idx, 1);
+        if (note.ties.length === 0) delete note.ties;
+        return newScore;
+      }
     }
   }
   return null;

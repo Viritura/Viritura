@@ -69,4 +69,27 @@ describe("MNX note markings", () => {
     invalid.parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes[0]!.markings!.slideIn!.type = "glissando";
     expect(() => parseMnx(invalid)).toThrow(/must be equal to one of the allowed values/);
   });
+
+  it.each([
+    ["native", { markings: { slideOut: { type: "falloff" } } }, /unrecognized property 'markings'/],
+    [
+      "Viritura extension",
+      { _x: { viritura: { markings: { slideOut: { type: "falloff" } } } } },
+      /Viritura extensions are not supported at this MNX object location/,
+    ],
+  ])("rejects %s slide markings on drum hits", (_location, markings, expectedError) => {
+    const kitNote = { kitComponent: "snare", ...markings };
+    const drumScore = {
+      mnx: { version: 1 },
+      global: { measures: [{ id: "m0" }], sounds: { snare: { midiNumber: 38 } } },
+      parts: [
+        {
+          id: "p0",
+          kit: { snare: { sound: "snare", staffPosition: 0 } },
+          measures: [{ sequences: [{ content: [{ id: "ev0", duration: { base: "quarter" }, kitNotes: [kitNote] }] }] }],
+        },
+      ],
+    };
+    expect(() => parseMnx(drumScore)).toThrow(expectedError);
+  });
 });

@@ -5,8 +5,8 @@
  * compatibility — external callers should keep importing from noteCommands.
  */
 
-import type { Note, NoteEvent, Score, Sequence, SequenceContent, Space } from "@viritura/core";
-import { walkSequenceEvents } from "@viritura/core";
+import type { KitNote, Note, NoteEvent, Score, Sequence, SequenceContent, Space } from "@viritura/core";
+import { getEventNoteheads, hasEventNoteheads, walkSequenceEvents } from "@viritura/core";
 import { iterAllEvents } from "../keyboard/normalModeDeleteHelpers";
 import type { EventLocation } from "../score/ElementPath";
 import { resolveTargetEvent } from "../score/contentTarget";
@@ -42,7 +42,7 @@ function findEventById(score: Score, eventId: string): NoteEvent | null {
 
 function noteIdExists(score: Score, noteId: string): boolean {
   for (const ev of iterAllEvents(score)) {
-    if (ev.notes && ev.notes.some((n) => n.id === noteId)) return true;
+    if (getEventNoteheads(ev).some((n) => n.id === noteId)) return true;
   }
   return false;
 }
@@ -81,14 +81,14 @@ export function findForwardSlurTargetId(score: Score, loc: EventLocation): strin
   const srcPath = locToPath(loc);
   for (const { event, path } of walkSequenceEvents(seq.content)) {
     if (comparePaths(path, srcPath) <= 0) continue;
-    if (event.notes?.length && event.id) return event.id;
+    if (hasEventNoteheads(event) && event.id) return event.id;
   }
 
   // Fall through to the next measure's same voice (cross-barline slur).
   const nextSeq = score.parts[loc.partIndex]?.measures[loc.measureIndex + 1]?.sequences[loc.sequenceIndex];
   if (nextSeq) {
     for (const { event } of walkSequenceEvents(nextSeq.content)) {
-      if (event.notes?.length && event.id) return event.id;
+      if (hasEventNoteheads(event) && event.id) return event.id;
     }
   }
   return null;
@@ -151,7 +151,7 @@ export interface AddTieParams {
   noteIndex?: number;
   /** If the event is a grace note, the index of its grace container in seq.content. */
   graceContainerIndex?: number;
-  /** Use only the adjacent rhythmic event, with an l.v. tie for each unmatched pitch. */
+  /** Use only the adjacent rhythmic event, with an l.v. tie for each unmatched notehead. */
   autoLaissezVibrer?: boolean;
 }
 
@@ -159,10 +159,10 @@ export interface AddTieParams {
 function firstNoteEventFrom(content: SequenceContent[], startIdx: number): NoteEvent | null {
   for (let i = startIdx; i < content.length; i++) {
     const c = content[i];
-    if (c?.type === "event" && c.notes && c.notes.length > 0) return c;
+    if (c?.type === "event" && getEventNoteheads(c).length > 0) return c;
     if (c?.type === "tuplet") {
       for (const inner of c.content) {
-        if (inner?.type === "event" && inner.notes && inner.notes.length > 0) return inner;
+        if (inner?.type === "event" && getEventNoteheads(inner).length > 0) return inner;
       }
     }
   }
@@ -212,7 +212,7 @@ function firstNoteEventInFollowingMeasures(
   return null;
 }
 
-function selectedTieNotes(notes: NonNullable<NoteEvent["notes"]>, noteIndex: number | undefined) {
+function selectedTieNotes(notes: readonly (Note | KitNote)[], noteIndex: number | undefined) {
   if (noteIndex === undefined) return notes;
   const note = notes[noteIndex];
   return note ? [note] : [];
@@ -244,7 +244,22 @@ function adjacentTieTarget(score: Score, params: AddTieParams, sourceContainer: 
   return next?.type === "event" ? next : null;
 }
 
-function connectTieNotes(sourceNotes: Note[], targetNotes: Note[], autoLaissezVibrer: boolean): boolean {
+function matchingTieNote(source: Note | KitNote, target: Note | KitNote): boolean {
+  if ("kitComponent" in source || "kitComponent" in target) {
+    return "kitComponent" in source && "kitComponent" in target && source.kitComponent === target.kitComponent;
+  }
+  return (
+    target.pitch.step === source.pitch.step &&
+    target.pitch.octave === source.pitch.octave &&
+    (target.pitch.alter ?? 0) === (source.pitch.alter ?? 0)
+  );
+}
+
+function connectTieNotes(
+  sourceNotes: readonly (Note | KitNote)[],
+  targetNotes: readonly (Note | KitNote)[],
+  autoLaissezVibrer: boolean,
+): boolean {
   for (const note of sourceNotes) {
     if (!note.id) note.id = generateNoteId();
   }
@@ -254,12 +269,7 @@ function connectTieNotes(sourceNotes: Note[], targetNotes: Note[], autoLaissezVi
 
   let anyTied = false;
   for (const srcNote of sourceNotes) {
-    const matchingTarget = targetNotes.find(
-      (target) =>
-        target.pitch.step === srcNote.pitch.step &&
-        target.pitch.octave === srcNote.pitch.octave &&
-        (target.pitch.alter ?? 0) === (srcNote.pitch.alter ?? 0),
-    );
+    const matchingTarget = targetNotes.find((target) => matchingTieNote(srcNote, target));
     if (matchingTarget?.id) {
       srcNote.ties = [{ target: matchingTarget.id }];
       anyTied = true;
@@ -295,9 +305,9 @@ export function addTie(score: Score, params: AddTieParams): Score | null {
     sourceContainer = seq.content;
     sourceEv = sourceContainer[eventIndex];
   }
-  if (!sourceEv || sourceEv.type !== "event" || !sourceEv.notes || sourceEv.notes.length === 0) {
-    return null;
-  }
+  if (!sourceEv || sourceEv.type !== "event") return null;
+  const sourceNotes = selectedTieNotes(getEventNoteheads(sourceEv), params.noteIndex);
+  if (sourceNotes.length === 0) return null;
 
   // Find next note event: same container → following top-level in parent seq → following measures.
   let targetEv = params.autoLaissezVibrer
@@ -314,12 +324,10 @@ export function addTie(score: Score, params: AddTieParams): Score | null {
       part.measures[measureIndex]!.sequences,
     );
   }
-  if (!params.autoLaissezVibrer && !targetEv?.notes) return null;
+  const targetNotes = targetEv ? getEventNoteheads(targetEv) : [];
+  if (!params.autoLaissezVibrer && targetNotes.length === 0) return null;
 
-  const sourceNotes = selectedTieNotes(sourceEv.notes, params.noteIndex);
-  if (sourceNotes.length === 0) return null;
-
-  return connectTieNotes(sourceNotes, targetEv?.notes ?? [], params.autoLaissezVibrer ?? false) ? score : null;
+  return connectTieNotes(sourceNotes, targetNotes, params.autoLaissezVibrer ?? false) ? score : null;
 }
 
 /**
@@ -327,9 +335,9 @@ export function addTie(score: Score, params: AddTieParams): Score | null {
  */
 export function removeTies(score: Score, params: AddTieParams): Score | null {
   const ev = resolveTargetEvent(score, params);
-  if (!ev?.notes) return null;
+  if (!ev) return null;
 
-  const notes = selectedTieNotes(ev.notes, params.noteIndex);
+  const notes = selectedTieNotes(getEventNoteheads(ev), params.noteIndex);
   if (notes.length === 0) return null;
   for (const note of notes) {
     delete note.ties;
@@ -386,11 +394,11 @@ function applyTieMutations(tie: TieRecord, params: SetTiePropertiesParams, score
  */
 export function setTieProperties(score: Score, params: SetTiePropertiesParams): Score | null {
   const event = resolveTargetEvent(score, params, { grace: true });
-  if (!event?.notes || event.notes.length === 0) return null;
+  if (!event) return null;
 
   const noteIndex = params.noteIndex ?? 0;
   const tieIndex = params.tieIndex ?? 0;
-  const note = event.notes[noteIndex];
+  const note = getEventNoteheads(event)[noteIndex];
   if (!note) return null;
   if (!note.ties || note.ties.length <= tieIndex) return null;
   const tie = note.ties[tieIndex];

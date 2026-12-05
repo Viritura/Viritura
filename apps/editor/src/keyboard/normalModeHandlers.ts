@@ -8,7 +8,7 @@
 
 import { markPerformance } from "@viritura/renderer";
 import type { Note, Score, NoteValueBase, ScorePatch, SequenceContent } from "@viritura/core";
-import { patch, walkSequenceEvents } from "@viritura/core";
+import { getEventNoteheads, hasEventNoteheads, patch, walkSequenceEvents } from "@viritura/core";
 import {
   addSlur,
   addTie,
@@ -485,7 +485,7 @@ function findNextEventIdForSlur(
         order = path[index]! - sourcePath[index]!;
         break;
       }
-      if (order <= 0 || !event.notes?.length) continue;
+      if (order <= 0 || !hasEventNoteheads(event)) continue;
       if (!event.id) event.id = generateEventId();
       return event.id;
     }
@@ -495,7 +495,7 @@ function findNextEventIdForSlur(
   const nextSeq = part.measures[loc.measureIndex + 1]?.sequences[loc.sequenceIndex];
   if (!nextSeq) return undefined;
   for (const { event } of walkSequenceEvents(nextSeq.content)) {
-    if (!event.notes?.length) continue;
+    if (!hasEventNoteheads(event)) continue;
     if (!event.id) event.id = generateEventId();
     return event.id;
   }
@@ -632,7 +632,7 @@ function handleSlurGraceLoc(ctx: KeyboardHandlerContext, currentScore: Score, gr
 
   // Slur to the principal note (immediately follows the grace container).
   const principal = containerArr[graceLoc.graceContainerIndex + 1];
-  if (!principal || principal.type !== "event" || !principal.notes?.length) return;
+  if (!principal || principal.type !== "event" || !hasEventNoteheads(principal)) return;
   if (!graceEv.id) graceEv.id = generateEventId();
   if (!principal.id) principal.id = generateEventId();
   try {
@@ -711,13 +711,14 @@ function tieSelectedEvents(currentScore: Score, events: EventLocation[], noteTar
         if (!addTie(candidate, { ...target, autoLaissezVibrer: true })) continue;
         const sourceEvent = getEventAtLocation(candidate, source);
         const targetEvent = getEventAtLocation(candidate, selectedTarget);
-        const targetNoteIds = new Set(targetEvent?.type === "event" ? targetEvent.notes?.map((note) => note.id) : []);
+        const targetNoteIds = new Set(
+          targetEvent?.type === "event" ? getEventNoteheads(targetEvent).map((note) => note.id) : [],
+        );
         if (sourceEvent?.type !== "event") continue;
+        const sourceNotes = getEventNoteheads(sourceEvent);
         const notes =
-          target.noteIndex === undefined
-            ? sourceEvent.notes
-            : sourceEvent.notes?.slice(target.noteIndex, target.noteIndex + 1);
-        const reachesSelectedTarget = notes?.every((note) =>
+          target.noteIndex === undefined ? sourceNotes : sourceNotes.slice(target.noteIndex, target.noteIndex + 1);
+        const reachesSelectedTarget = notes.every((note) =>
           note.ties?.every((tie) => tie.lv || targetNoteIds.has(tie.target)),
         );
         if (!reachesSelectedTarget) continue;
@@ -743,10 +744,11 @@ function resolveSameEventSelection(
 function eventsHaveTies(currentScore: Score, events: readonly EventLocation[]): boolean {
   return events.every((target) => {
     const targetEvent = getEventAtLocation(currentScore, target);
-    if (targetEvent?.type !== "event" || !targetEvent.notes) return false;
+    if (targetEvent?.type !== "event") return false;
+    const notes = getEventNoteheads(targetEvent);
     return target.noteIndex === undefined
-      ? targetEvent.notes.some((note) => note.ties?.length)
-      : !!targetEvent.notes[target.noteIndex]?.ties?.length;
+      ? notes.some((note) => note.ties?.length)
+      : !!notes[target.noteIndex]?.ties?.length;
   });
 }
 
@@ -769,7 +771,7 @@ export function handleTieKey(e: KeyboardEvent, ctx: KeyboardHandlerContext): voi
   const sameEvent = resolveSameEventSelection(currentScore, sel);
   if (sameEvent && sel.kind !== "measure") {
     const event = getEventAtLocation(currentScore, sameEvent);
-    if (!event || event.type !== "event" || !event.notes || event.notes.length === 0) return;
+    if (!event || event.type !== "event" || getEventNoteheads(event).length === 0) return;
     e.preventDefault();
     const targets = resolveCondensedSelectionNotes(currentScore, sel, ctx.getConfig?.().selectedScoreIndex ?? 0);
     const newScore = toggleTiesAtEvents(currentScore, targets.length > 0 ? targets : [sameEvent]);

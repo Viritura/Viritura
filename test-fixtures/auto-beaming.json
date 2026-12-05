@@ -698,6 +698,41 @@
         ["e1", "e2"],
         ["e3", "e4"]
       ]
+    },
+    {
+      "name": "drum-kit hits beam like pitched notes",
+      "score": {
+        "mnx": { "version": 1 },
+        "global": {
+          "measures": [{ "time": { "count": 2, "unit": 4 } }],
+          "sounds": { "snd-snare": { "midiNumber": 38, "name": "Snare" } }
+        },
+        "parts": [
+          {
+            "kit": { "snare": { "sound": "snd-snare", "staffPosition": 1 } },
+            "measures": [
+              {
+                "sequences": [
+                  {
+                    "content": [
+                      { "id": "k1", "duration": { "base": "eighth" }, "kitNotes": [{ "kitComponent": "snare" }] },
+                      { "id": "k2", "duration": { "base": "eighth" }, "kitNotes": [{ "kitComponent": "snare" }] },
+                      { "id": "k3", "duration": { "base": "16th" }, "kitNotes": [{ "kitComponent": "snare" }] },
+                      { "id": "k4", "duration": { "base": "16th" }, "kitNotes": [{ "kitComponent": "snare" }] },
+                      { "id": "k5", "duration": { "base": "eighth" }, "kitNotes": [{ "kitComponent": "snare" }] }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "excludedEventIds": [],
+      "expected": [
+        ["k1", "k2"],
+        ["k3", "k4", "k5"]
+      ]
     }
   ]
 }

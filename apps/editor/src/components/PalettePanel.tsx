@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { getEventNoteheads } from "@viritura/core";
 import { PromptDialog } from "@viritura/ui";
 import { useNoteInputStore } from "../store/noteInputStore";
 import { useSelection } from "../store/selectionStore";
@@ -71,12 +72,13 @@ export function PalettePanel({
     if (selection.kind !== "single" || !docScore) {
       return { tieActive: false, slurActive: false, lvActive: false };
     }
-    const location = resolveEventLocation(selection.elementId, docScore);
+    const location = resolveEventFromSubElement(selection.elementId, docScore);
     if (!location) return { tieActive: false, slurActive: false, lvActive: false };
     const event = getEventAtLocation(docScore, location);
     if (!event || event.type !== "event") return { tieActive: false, slurActive: false, lvActive: false };
+    const noteheads = getEventNoteheads(event);
     const notes =
-      location.noteIndex === undefined ? event.notes : event.notes?.slice(location.noteIndex, location.noteIndex + 1);
+      location.noteIndex === undefined ? noteheads : noteheads.slice(location.noteIndex, location.noteIndex + 1);
     return {
       tieActive: !!notes?.some((note) => note.ties?.some((tie) => !tie.lv)),
       slurActive: !!(event.slurs && event.slurs.length > 0),
