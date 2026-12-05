@@ -18,16 +18,16 @@ export interface CollaboratorSlot {
 }
 
 export const COLLABORATOR_SLOTS: readonly CollaboratorSlot[] = [
-  { index: 0, color: "#0891b2", glyph: "\uE050", glyphName: "Treble Clef" },
-  { index: 1, color: "#e11d48", glyph: "\uE062", glyphName: "Bass Clef" },
+  { index: 0, color: "#0891b2", glyph: "\uE048", glyphName: "Coda" },
+  { index: 1, color: "#e11d48", glyph: "\uE047", glyphName: "Segno" },
   { index: 2, color: "#16a34a", glyph: "\uE4C0", glyphName: "Fermata" },
-  { index: 3, color: "#9333ea", glyph: "\uE047", glyphName: "Segno" },
-  { index: 4, color: "#ca8a04", glyph: "\uE048", glyphName: "Coda" },
-  { index: 5, color: "#0284c7", glyph: "\uECA5", glyphName: "Quarter Note" },
-  { index: 6, color: "#ea580c", glyph: "\uE262", glyphName: "Sharp" },
-  { index: 7, color: "#be185d", glyph: "\uE261", glyphName: "Natural" },
-  { index: 8, color: "#15803d", glyph: "\uE260", glyphName: "Flat" },
-  { index: 9, color: "#7c3aed", glyph: "\uE566", glyphName: "Trill" },
+  { index: 3, color: "#9333ea", glyph: "\uE262", glyphName: "Sharp" },
+  { index: 4, color: "#ca8a04", glyph: "\uE260", glyphName: "Flat" },
+  { index: 5, color: "#0284c7", glyph: "\uE261", glyphName: "Natural" },
+  { index: 6, color: "#ea580c", glyph: "\uE566", glyphName: "Trill" },
+  { index: 7, color: "#be185d", glyph: "\uE567", glyphName: "Turn" },
+  { index: 8, color: "#15803d", glyph: "\uE56C", glyphName: "Mordent" },
+  { index: 9, color: "#7c3aed", glyph: "\uE522", glyphName: "Forte" },
 ];
 
 export function slotForIndex(index: number): CollaboratorSlot {
