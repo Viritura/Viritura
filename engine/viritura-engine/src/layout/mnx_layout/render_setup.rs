@@ -142,15 +142,22 @@ pub(super) fn score_render_context_hash(
     hasher.finish()
 }
 
+pub(super) struct HorizonTieAccidentals {
+    pub maps: Vec<HashMap<String, bool>>,
+    pub changed_targets: Vec<HashSet<String>>,
+    pub reused: usize,
+    pub prior_valid: bool,
+}
+
 pub(super) fn horizon_tie_maps(
     chunked: bool,
     dirty_region: Option<&cache::DirtyRegion>,
     flat_staves: &[FlatStaff],
     precomputed: &[Vec<Vec<MeasureLayout>>],
     mut layout_cache: Option<&mut cache::LayoutCache>,
-) -> (Option<Vec<HashMap<String, bool>>>, usize) {
+) -> Option<HorizonTieAccidentals> {
     if !chunked {
-        return (None, 0);
+        return None;
     }
     let prior = layout_cache
         .as_mut()
@@ -159,6 +166,7 @@ pub(super) fn horizon_tie_maps(
     let prior_valid = prior.len() == flat_staves.len();
     let mut prior: Vec<Option<HashMap<String, bool>>> = prior.into_iter().map(Some).collect();
     let mut reused = 0;
+    let mut changed_targets = vec![HashSet::new(); flat_staves.len()];
     let maps = (0..flat_staves.len())
         .map(|staff_index| {
             let affected = dirty_region
@@ -173,26 +181,68 @@ pub(super) fn horizon_tie_maps(
                 .filter_map(|system| system.get(staff_index))
                 .flatten()
                 .collect();
-            super::super::render_events::compute_tie_accidental_map_refs(&measures)
+            let current = super::super::render_events::compute_tie_accidental_map_refs(&measures);
+            if let Some(old) = prior.get(staff_index).and_then(Option::as_ref) {
+                changed_targets[staff_index].extend(
+                    old.keys()
+                        .chain(current.keys())
+                        .filter(|id| old.get(*id) != current.get(*id))
+                        .cloned(),
+                );
+            } else {
+                changed_targets[staff_index].extend(current.keys().cloned());
+            }
+            current
         })
         .collect();
-    (Some(maps), reused)
+    Some(HorizonTieAccidentals {
+        maps,
+        changed_targets,
+        reused,
+        prior_valid,
+    })
 }
 
-pub(super) fn salt_with_tie_maps(
-    render_salt: u64,
-    maps: Option<&Vec<HashMap<String, bool>>>,
-) -> u64 {
-    let Some(maps) = maps else { return render_salt };
-    let mut hasher = DefaultHasher::new();
-    render_salt.hash(&mut hasher);
-    for map in maps {
-        let mut entries: Vec<(&String, bool)> =
-            map.iter().map(|(key, &value)| (key, value)).collect();
-        entries.sort_unstable();
-        entries.hash(&mut hasher);
+impl HorizonTieAccidentals {
+    fn note_ids(layouts: &[MeasureLayout]) -> impl Iterator<Item = &str> {
+        layouts.iter().flat_map(|measure| {
+            measure.voice_layouts.iter().flat_map(|voice| {
+                (0..voice.events.len()).flat_map(move |index| {
+                    voice
+                        .events
+                        .event(index)
+                        .notes()
+                        .iter()
+                        .filter_map(|note| note.id.as_deref())
+                })
+            })
+        })
     }
-    hasher.finish()
+
+    pub(super) fn affects_chunk(&self, layouts: &[Vec<MeasureLayout>]) -> bool {
+        layouts
+            .iter()
+            .zip(&self.changed_targets)
+            .any(|(staff, targets)| {
+                !targets.is_empty() && Self::note_ids(staff).any(|id| targets.contains(id))
+            })
+    }
+
+    pub(super) fn chunk_salt(&self, layouts: &[Vec<MeasureLayout>], render_salt: u64) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        render_salt.hash(&mut hasher);
+        for (staff_index, (staff, map)) in layouts.iter().zip(&self.maps).enumerate() {
+            if map.is_empty() {
+                continue;
+            }
+            for id in Self::note_ids(staff) {
+                if let Some(courtesy) = map.get(id) {
+                    (staff_index, id, courtesy).hash(&mut hasher);
+                }
+            }
+        }
+        hasher.finish()
+    }
 }
 
 pub(super) fn system_break_plan_hash(
