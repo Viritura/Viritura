@@ -179,7 +179,7 @@ function layerHitsFor(layer: DisplayList): LayerHits | null {
  * Sort entries by x with insertion-key tie-breaking. `keys` must be strictly
  * increasing in `entries` order, so this matches a stable sort by x.
  */
-export function sortedPartData(entries: readonly ElementBBox[], keys: readonly number[] | undefined): HitPartData {
+function sortedPartData(entries: readonly ElementBBox[], keys: readonly number[] | undefined): HitPartData {
   const order = Array.from({ length: entries.length }, (_, index) => index);
   order.sort((a, b) => entries[a]!.x - entries[b]!.x || a - b);
   const sorted: ElementBBox[] = new Array(entries.length);
