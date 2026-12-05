@@ -117,7 +117,7 @@ export const KEYS = {
   layoutSource: new Set(["part", "staff", "stem", "voice", "label", "labelRef"]),
   scoreDefinition: new Set(["name", "layout", "multimeasureRests", "pages", "useWritten", "_x"]),
   multimeasureRest: new Set(["start", "duration"]),
-  page: new Set(["systems"]),
-  system: new Set(["measure", "layout", "layoutChanges"]),
-  layoutChange: new Set(["layout", "location"]),
+  page: new Set(["layout", "systems"]),
+  system: new Set(["measure", "layout", "staffChanges"]),
+  staffChange: new Set(["staff", "start", "end", "sources"]),
 };

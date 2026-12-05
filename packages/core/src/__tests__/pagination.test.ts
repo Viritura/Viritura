@@ -22,9 +22,9 @@ describe("pagination snapshot", () => {
     };
     const snap = extractSnapshot(score);
     expect(snap.entries).toEqual([
-      { measure: "m1", pageBreak: false },
-      { measure: "m5", layout: "L-alt", pageBreak: false },
-      { measure: "m9", pageBreak: true },
+      { measure: "m1", pageLayout: null, pageBreak: false },
+      { measure: "m5", layout: "L-alt", pageLayout: null, pageBreak: false },
+      { measure: "m9", pageLayout: null, pageBreak: true },
     ]);
   });
 
@@ -54,6 +54,26 @@ describe("pagination snapshot", () => {
     };
     const snap = extractSnapshot(score);
     expect(snapshotToPages(snap)).toEqual(score.pages);
+  });
+
+  it("preserves staff changes and page layouts through snapshots and updates", () => {
+    const change = {
+      staff: "s",
+      start: { measure: "m4", position: { fraction: [1, 4] as [number, number] } },
+      sources: [{ part: "p" }],
+    };
+    const score: ScoreDefinition = {
+      layout: "score",
+      pages: [
+        { layout: "page", systems: [{ measure: "m1" }, { measure: "m4", staffChanges: [change] }] },
+        { systems: [{ measure: "m7" }] },
+      ],
+    };
+    const snap = extractSnapshot(score);
+    expect(snapshotToPages(snap, score.layout)).toEqual(score.pages);
+    expect(insertBreak(snap, "m4", "system").entries[1]?.staffChanges).toEqual([change]);
+    expect(() => clearBreak(snap, "m4")).toThrow(/staff changes/);
+    expect(() => clearBreak(snap, "m7")).toThrow(/staff changes/);
   });
 
   it("inserts a new break and updates an existing one", () => {

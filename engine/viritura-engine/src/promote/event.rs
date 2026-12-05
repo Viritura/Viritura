@@ -293,6 +293,8 @@ pub(crate) fn promote_space(r: raw::Space) -> ModelSpace {
         _ => (0, 1),
     };
     ModelSpace {
+        projected_duration: None,
+        grace_anchor: None,
         duration: (num, den),
     }
 }

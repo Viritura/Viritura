@@ -5,6 +5,53 @@ import { parseMnx, serializeMnx } from "@viritura/format";
 import { refreshOrchestralCondensedScore, splitOrchestralParts } from ".";
 
 describe("splitOrchestralParts", () => {
+  function scoreWithStaffChange(target: LayoutStaff): Score {
+    const score = makeScore();
+    score.global.measures[0]!.id = "m1";
+    score.layouts = [{ id: "layout", content: [target, { type: "staff", sources: [{ part: "P5" }] }] }];
+    score.scores = [
+      {
+        layout: "layout",
+        pages: [
+          {
+            systems: [
+              {
+                measure: "m1",
+                staffChanges: [
+                  {
+                    staff: "staff",
+                    start: { measure: "m1", position: { fraction: [0, 1] } },
+                    sources: [{ part: "P2" }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    return score;
+  }
+
+  it("maps staff-change sources to players when the target staff survives", () => {
+    const result = splitOrchestralParts(
+      scoreWithStaffChange({
+        type: "staff",
+        id: "staff",
+        sources: [{ part: "P3", staff: 1 }],
+      }),
+    );
+    const roundTrip = parseMnx(serializeMnx(result));
+    const change = roundTrip.scores![0]!.pages![0]!.systems[0]!.staffChanges![0]!;
+    expect(change.staff).toBe("staff");
+    expect(change.sources.map((source) => source.part)).toEqual(["P2-1", "P2-2"]);
+  });
+
+  it("rejects a staff change whose target expands into several player staves", () => {
+    const score = scoreWithStaffChange({ type: "staff", id: "staff", sources: [{ part: "P3" }] });
+    expect(() => splitOrchestralParts(score)).toThrow(/staff-change target "staff" has no single surviving staff/);
+  });
+
   it("assigns unique dynamic IDs and remaps continuation links per staff", () => {
     const score = makeScore();
     score.parts.find((part) => part.id === "P2")!.measures[0]!.dynamics = [

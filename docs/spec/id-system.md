@@ -85,13 +85,14 @@ Decoded model (TS and Rust, parity enforced by round-trip tests):
 - `Event` (chord / rest, the smallest schedulable unit)
 - `Note` (one per pitch within a chord)
 - `LayoutDefinition` (one per entry in `score.layouts[]`; referenced by
-  `ScoreDefinition.layout`, `SystemDefinition.layout`, and
-  `LayoutChange.layout` as opaque keys). Auto-derived layouts (e.g.
+  `ScoreDefinition.layout`, `PageDefinition.layout`, and
+  `SystemDefinition.layout` as opaque keys). Auto-derived layouts (e.g.
   Engrave-mode hide-staff prunes) carry `_x.viritura.derived: true` so
   the GC pass can distinguish them from user-authored layouts; the id
   itself is a UUID v7 like every other entity. Dedup is structural — two
   layouts with identical content collapse to one shared id — see
   [`engrave-mode.md`](engrave-mode.md#derived-layouts-hide-staff).
+- `LayoutStaff` when targeted by `StaffChange.staff`.
 - Slurs, ties, beams — spanning elements reference event/note ids via
   `target`.
 

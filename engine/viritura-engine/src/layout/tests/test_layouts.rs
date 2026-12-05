@@ -674,22 +674,26 @@ fn test_tier5_multiple_layouts_parse() {
     let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
 
-    // Should have 4 layouts
-    assert_eq!(
-        score.layouts.len(),
-        4,
-        "multiple-layouts.mnx should have 4 layouts"
-    );
-    // Layout ids are opaque UUIDs post-migration; assert all 4 are distinct.
+    assert_eq!(score.layouts.len(), 3);
     let layout_ids: std::collections::HashSet<&str> =
         score.layouts.iter().map(|l| l.id.as_str()).collect();
-    assert_eq!(layout_ids.len(), 4, "All 4 layout ids should be distinct");
+    assert_eq!(layout_ids.len(), 3);
 
     // Should have 3 score definitions
     assert_eq!(score.scores.len(), 3);
     assert_eq!(score.scores[0].name.as_deref(), Some("FourStaff"));
     assert_eq!(score.scores[1].name.as_deref(), Some("TwoStaffSplit"));
     assert_eq!(score.scores[2].name.as_deref(), Some("TwoStaffChord"));
+    let system = &score.scores[2].pages[0].systems[0];
+    assert_eq!(system.staff_changes.len(), 1);
+    let change = &system.staff_changes[0];
+    assert_eq!(change.staff, "chordedTB");
+    assert_eq!(
+        change.start.measure,
+        score.global.measures[1].id.as_deref().unwrap()
+    );
+    assert_eq!(change.start.position.fraction, (0, 1));
+    assert_eq!(change.sources.len(), 2);
 
     // Should have 4 parts
     assert_eq!(score.parts.len(), 4);
@@ -997,16 +1001,15 @@ fn test_tier5_organ_layout_parse() {
     let json = include_str!("../../../../../packages/format/fixtures/mnx/organ-layout.mnx");
     let score = parse_mnx(json).unwrap();
 
-    // Should have 2 layouts
+    assert_eq!(score.layouts.len(), 1);
+    let changes = &score.scores[0].pages[0].systems[0].staff_changes;
     assert_eq!(
-        score.layouts.len(),
-        2,
-        "organ-layout.mnx should have 2 layouts"
+        changes
+            .iter()
+            .map(|change| (change.staff.as_str(), change.start.position.fraction))
+            .collect::<Vec<_>>(),
+        [("organUpper", (3, 8)), ("organMiddle", (3, 8))]
     );
-    // Layout ids are opaque UUIDs post-migration; assert both are distinct.
-    let layout_ids: std::collections::HashSet<&str> =
-        score.layouts.iter().map(|l| l.id.as_str()).collect();
-    assert_eq!(layout_ids.len(), 2, "Both layout ids should be distinct");
 
     // Organ should have 3 staves
     assert_eq!(score.parts.len(), 1);
@@ -1214,11 +1217,7 @@ fn test_multiple_layouts_parse() {
     let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
 
-    // 4 layouts
-    assert_eq!(score.layouts.len(), 4, "Should have 4 layouts");
-    // Layout/measure ids are opaque UUIDs post-migration; capture the layout
-    // the layout-change references (4th = Choral2StaffMenSplit).
-    let men_split_layout = score.layouts[3].id.clone();
+    assert_eq!(score.layouts.len(), 3, "Should have 3 layouts");
 
     // 3 score definitions
     assert_eq!(score.scores.len(), 3, "Should have 3 score definitions");
@@ -1226,16 +1225,16 @@ fn test_multiple_layouts_parse() {
     assert_eq!(score.scores[1].name.as_deref(), Some("TwoStaffSplit"));
     assert_eq!(score.scores[2].name.as_deref(), Some("TwoStaffChord"));
 
-    // TwoStaffChord has layout changes
+    // TwoStaffChord changes the sources of its lower staff.
     let sys = &score.scores[2].pages[0].systems[0];
     assert_eq!(
-        sys.layout_changes.len(),
+        sys.staff_changes.len(),
         1,
-        "TwoStaffChord should have 1 layout change"
+        "TwoStaffChord should have 1 staff change"
     );
-    assert_eq!(sys.layout_changes[0].layout, men_split_layout);
+    assert_eq!(sys.staff_changes[0].staff, "chordedTB");
     assert_eq!(
-        sys.layout_changes[0].location.measure,
+        sys.staff_changes[0].start.measure,
         score.global.measures[1].id.clone().unwrap()
     );
 }

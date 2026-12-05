@@ -17,7 +17,7 @@ import {
 import { buildBlankScore, type NewScoreSettings } from "../score/ScoreBuilder";
 import { createPlayer, renumberPlayers } from "../score/InstrumentCatalog";
 import { parseMnx } from "@viritura/format";
-import type { Score } from "@viritura/core";
+import type { LayoutContent, Score } from "@viritura/core";
 
 function makeScore(...ids: string[]): Score {
   const players = renumberPlayers(ids.map((id) => createPlayer(id)));
@@ -38,6 +38,42 @@ function measureIds(score: Score): string[] {
 
 function asStarts(measureIds: string[]): { measure: string; pageBreak: boolean }[] {
   return measureIds.map((m) => ({ measure: m, pageBreak: false }));
+}
+
+function scoreWithStaffChange(): Score {
+  const score = structuredClone(makeScore("wind.flutes.flute", "strings.violin", "strings.cello"));
+  const definition = score.scores![0]!;
+  const layout = score.layouts!.find((candidate) => candidate.id === definition.layout)!;
+  const findStaff = (content: LayoutContent[]): Extract<LayoutContent, { type: "staff" }> | undefined => {
+    for (const node of content) {
+      if (node.type === "staff") return node;
+      const nested = findStaff(node.content);
+      if (nested) return nested;
+    }
+    return undefined;
+  };
+  const staff = findStaff(layout.content)!;
+  staff.id = "changing-staff";
+  const ids = measureIds(score);
+  definition.pages = [
+    {
+      layout: definition.layout,
+      systems: [
+        {
+          measure: ids[0]!,
+          staffChanges: [
+            {
+              staff: staff.id,
+              start: { measure: ids[1]!, position: { fraction: [1, 4] } },
+              sources: [{ part: score.parts[1]!.id }],
+            },
+          ],
+        },
+      ],
+    },
+    { systems: [{ measure: ids[6]! }] },
+  ];
+  return score;
 }
 
 describe("insertBreakInScore", () => {
@@ -113,6 +149,13 @@ describe("clearBreakInScore / clearAllBreaksInScore", () => {
     expect(next.scores![0]!.pages).toBeUndefined();
     expect(next.scores![0]!.layoutBreaks).toBeUndefined();
   });
+
+  it("rejects resetting or deleting systems when that would discard staff changes", () => {
+    const score = scoreWithStaffChange();
+    const ids = measureIds(score);
+    expect(() => clearAllBreaksInScore(score, 0)).toThrow(/staff changes/);
+    expect(() => clearBreakInScore(score, 0, ids[6]!)).toThrow(/staff changes/);
+  });
 });
 
 describe("setStaffVisibilityInScore", () => {
@@ -162,6 +205,44 @@ describe("setStaffVisibilityInScore", () => {
     next = setStaffVisibilityInScore(next, 0, ids[4]!, part2, false);
     expect(next).toBe(before); // referential equality — no change
     expect(hiddenPartsOnSystem(next, 0, ids[4]!).has(part2)).toBe(false);
+  });
+
+  it("preserves staff changes when hiding another staff and rejects hiding their target", () => {
+    const score = scoreWithStaffChange();
+    const ids = measureIds(score);
+    const original = score.scores![0]!.pages![0]!;
+    const next = applyStaffVisibilityFromSystem(score, 0, ids[0]!, score.parts[2]!.id, false, []);
+    expect(next.scores![0]!.pages![0]!.layout).toBe(original.layout);
+    const system = next.scores![0]!.pages![0]!.systems[0]!;
+    const change = system.staffChanges![0]!;
+    expect(change).toMatchObject({
+      ...original.systems[0]!.staffChanges![0]!,
+      staff: expect.any(String),
+    });
+    expect(change.staff).not.toBe("changing-staff");
+    const targetLayout = next.layouts!.find((candidate) => candidate.id === system.layout)!;
+    const containsStaff = (content: LayoutContent[]): boolean =>
+      content.some((node) => (node.type === "staff" ? node.id === change.staff : containsStaff(node.content)));
+    expect(containsStaff(targetLayout.content)).toBe(true);
+    const restored = setStaffVisibilityInScore(next, 0, ids[0]!, score.parts[2]!.id, true);
+    expect(restored.scores![0]!.pages![0]!.systems[0]!.staffChanges![0]!.staff).toBe("changing-staff");
+    expect(() => applyStaffVisibilityFromSystem(score, 0, ids[0]!, score.parts[0]!.id, false, [])).toThrow(
+      /staff change/,
+    );
+    expect(() => applyStaffVisibilityFromSystem(score, 0, ids[3]!, score.parts[2]!.id, false, [])).toThrow(
+      /inside a system with staff changes/,
+    );
+  });
+
+  it("uses the current authored system's layout, including on automatic subdivisions", () => {
+    const score = makeScore("wind.flutes.flute", "strings.violin", "strings.cello");
+    const ids = measureIds(score);
+    const partId = score.parts[1]!.id;
+    const hidden = applyStaffVisibilityFromSystem(score, 0, ids[0]!, partId, false, []);
+    hidden.scores![0]!.pages![0]!.systems.push({ measure: ids[4]! });
+    expect(hiddenPartsOnSystem(hidden, 0, ids[2]!).has(partId)).toBe(true);
+    expect(hiddenPartsOnSystem(hidden, 0, ids[4]!).has(partId)).toBe(false);
+    expect(hiddenPartsOnSystem(hidden, 0, ids[5]!).has(partId)).toBe(false);
   });
 });
 

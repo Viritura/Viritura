@@ -290,10 +290,6 @@ export interface components {
         /** @enum {string} */
         "label-ref-type": "auto" | "name" | "shortName";
         "language-code": string;
-        "layout-change": {
-            layout: components["schemas"]["id"];
-            location: components["schemas"]["measure-rhythmic-position"];
-        } & components["schemas"]["global-attrs"];
         /** @enum {string} */
         "line-type": "dashed" | "dotted" | "solid" | "wavy";
         "lyric-line-id": string;
@@ -573,6 +569,12 @@ export interface components {
             /** @constant */
             type: "staff";
         } & components["schemas"]["global-attrs"];
+        "staff-change": {
+            end?: components["schemas"]["measure-rhythmic-position"];
+            sources: components["schemas"]["staff-source"][];
+            staff: components["schemas"]["id"];
+            start: components["schemas"]["measure-rhythmic-position"];
+        } & components["schemas"]["global-attrs"];
         "staff-config": {
             lines?: components["schemas"]["integer-unsigned"];
         } & components["schemas"]["global-attrs"];
@@ -620,8 +622,8 @@ export interface components {
         } & components["schemas"]["global-attrs"];
         system: {
             layout?: components["schemas"]["id"];
-            layoutChanges?: components["schemas"]["layout-change"][];
             measure: components["schemas"]["id"];
+            staffChanges?: components["schemas"]["staff-change"][];
         } & components["schemas"]["global-attrs"];
         "system-layout": {
             content: components["schemas"]["system-layout-content"];
@@ -783,7 +785,6 @@ export type KitNoteMarkings = components["schemas"]["kit-note-markings"];
 export type LabelRef = components["schemas"]["label-ref"];
 export type LabelRefType = components["schemas"]["label-ref-type"];
 export type LanguageCode = components["schemas"]["language-code"];
-export type LayoutChange = components["schemas"]["layout-change"];
 export type LineType = components["schemas"]["line-type"];
 export type LyricLineId = components["schemas"]["lyric-line-id"];
 export type LyricLineLabel = components["schemas"]["lyric-line-label"];
@@ -858,6 +859,7 @@ export type Spiccato = components["schemas"]["spiccato"];
 export type Staccatissimo = components["schemas"]["staccatissimo"];
 export type Staccato = components["schemas"]["staccato"];
 export type Staff = components["schemas"]["staff"];
+export type StaffChange = components["schemas"]["staff-change"];
 export type StaffConfig = components["schemas"]["staff-config"];
 export type StaffCount = components["schemas"]["staff-count"];
 export type StaffGroup = components["schemas"]["staff-group"];

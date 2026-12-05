@@ -662,11 +662,18 @@ impl From<Markings> for MarkingsRaw {
 pub struct Space {
     /// Duration as a fraction `[numerator, denominator]`.
     pub duration: (u32, u32),
+    #[serde(skip)]
+    pub(crate) projected_duration: Option<TupletDuration>,
+    #[serde(skip)]
+    pub(crate) grace_anchor: Option<Box<Event>>,
 }
 
 impl Space {
     /// Total duration in beats (quarter-note = 1.0).
     pub fn total_beats(&self) -> f64 {
+        if let Some(duration) = &self.projected_duration {
+            return duration.duration.total_beats() * f64::from(duration.multiple);
+        }
         let (num, den) = self.duration;
         if den == 0 {
             return 0.0;

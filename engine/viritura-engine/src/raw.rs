@@ -5213,58 +5213,6 @@ impl ::std::fmt::Display for LanguageCode {
         self.0.fmt(f)
     }
 }
-///`LayoutChange`
-///
-/// <details><summary>JSON schema</summary>
-///
-/// ```json
-///{
-///  "type": "object",
-///  "allOf": [
-///    {
-///      "$ref": "#/$defs/global-attrs"
-///    }
-///  ],
-///  "required": [
-///    "layout",
-///    "location"
-///  ],
-///  "properties": {
-///    "layout": {
-///      "$ref": "#/$defs/id"
-///    },
-///    "location": {
-///      "$ref": "#/$defs/measure-rhythmic-position"
-///    }
-///  },
-///  "unevaluatedProperties": false
-///}
-/// ```
-/// </details>
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-pub struct LayoutChange {
-    #[serde(
-        rename = "_c",
-        default,
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    pub c: ::std::option::Option<String>,
-    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub id: ::std::option::Option<Id>,
-    pub layout: Id,
-    pub location: MeasureRhythmicPosition,
-    #[serde(
-        rename = "_x",
-        default,
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&LayoutChange> for LayoutChange {
-    fn from(value: &LayoutChange) -> Self {
-        value.clone()
-    }
-}
 ///`LineType`
 ///
 /// <details><summary>JSON schema</summary>
@@ -6400,7 +6348,7 @@ impl ::std::convert::From<&Mnx> for Mnx {
 ///
 /// ```json
 ///{
-///  "$id": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/60",
+///  "$id": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/61",
 ///  "title": "MNX document",
 ///  "description": "An encoding of Common Western Music Notation.",
 ///  "$ref": "#/$defs/root"
@@ -10487,6 +10435,72 @@ impl ::std::convert::From<&Staff> for Staff {
         value.clone()
     }
 }
+///`StaffChange`
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "type": "object",
+///  "allOf": [
+///    {
+///      "$ref": "#/$defs/global-attrs"
+///    }
+///  ],
+///  "required": [
+///    "sources",
+///    "staff",
+///    "start"
+///  ],
+///  "properties": {
+///    "end": {
+///      "$ref": "#/$defs/measure-rhythmic-position"
+///    },
+///    "sources": {
+///      "type": "array",
+///      "items": {
+///        "$ref": "#/$defs/staff-source"
+///      },
+///      "minItems": 1
+///    },
+///    "staff": {
+///      "$ref": "#/$defs/id"
+///    },
+///    "start": {
+///      "$ref": "#/$defs/measure-rhythmic-position"
+///    }
+///  },
+///  "unevaluatedProperties": false
+///}
+/// ```
+/// </details>
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct StaffChange {
+    #[serde(
+        rename = "_c",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub c: ::std::option::Option<String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub end: ::std::option::Option<MeasureRhythmicPosition>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub id: ::std::option::Option<Id>,
+    pub sources: ::std::vec::Vec<StaffSource>,
+    pub staff: Id,
+    pub start: MeasureRhythmicPosition,
+    #[serde(
+        rename = "_x",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub x: ::std::option::Option<VendorExtensions>,
+}
+impl ::std::convert::From<&StaffChange> for StaffChange {
+    fn from(value: &StaffChange) -> Self {
+        value.clone()
+    }
+}
 ///`StaffConfig`
 ///
 /// <details><summary>JSON schema</summary>
@@ -11575,14 +11589,14 @@ impl ::std::default::Default for Support {
 ///    "layout": {
 ///      "$ref": "#/$defs/id"
 ///    },
-///    "layoutChanges": {
-///      "type": "array",
-///      "items": {
-///        "$ref": "#/$defs/layout-change"
-///      }
-///    },
 ///    "measure": {
 ///      "$ref": "#/$defs/id"
+///    },
+///    "staffChanges": {
+///      "type": "array",
+///      "items": {
+///        "$ref": "#/$defs/staff-change"
+///      }
 ///    }
 ///  },
 ///  "unevaluatedProperties": false
@@ -11601,13 +11615,13 @@ pub struct System {
     pub id: ::std::option::Option<Id>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub layout: ::std::option::Option<Id>,
+    pub measure: Id,
     #[serde(
-        rename = "layoutChanges",
+        rename = "staffChanges",
         default,
         skip_serializing_if = "::std::vec::Vec::is_empty"
     )]
-    pub layout_changes: ::std::vec::Vec<LayoutChange>,
-    pub measure: Id,
+    pub staff_changes: ::std::vec::Vec<StaffChange>,
     #[serde(
         rename = "_x",
         default,

@@ -315,6 +315,7 @@ pub(crate) fn resolve_measures_for_staff(
                 active_staff_lines: measure_staff_lines,
                 transposition: None,
                 written_diatonic_adjustment: 0,
+                source_transpositions: Default::default(),
                 condensing_change: rm.condensing_change,
                 kit: rm.kit.clone(),
                 staff_has_lyrics: super::part_staff_has_lyrics(&score.parts[part_index], staff_num),

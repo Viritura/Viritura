@@ -173,8 +173,8 @@ function timedAnnotationLocations(
           annotationInTrackRanges(span.tracks, partIndex, staff, measureIndex, beat)
         );
       };
-      const chordStaff = chordCaptureStaff(score, partIndex, selectedScoreIndex, measureIndex);
       for (const [annotationIndex, symbol] of (score.global.measures[measureIndex]?.chordSymbols ?? []).entries()) {
+        const chordStaff = chordCaptureStaff(score, partIndex, selectedScoreIndex, measureIndex, symbol.position);
         if (chordStaff !== undefined && includes(chordStaff, symbol.position.fraction)) {
           locations.push(
             clipboardAnnotationLocation(`m${measureIndex}/chord${annotationIndex}/p${partIndex}/staff${chordStaff}`)!,

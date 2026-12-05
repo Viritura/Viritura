@@ -403,6 +403,30 @@ describe("MusicXML export", () => {
     expect(() => convertScoreToMusicXml(source, { scoreIndex: -1 })).toThrow(/selected score/);
   });
 
+  it("includes instruments referenced only by staff changes and reports layout reflow", () => {
+    const source = score();
+    source.layouts![1]!.content = [{ type: "staff", id: "solo", sources: [{ part: "clarinet" }] }];
+    source.scores![1]!.pages = [
+      {
+        systems: [
+          {
+            measure: "m1",
+            staffChanges: [
+              {
+                staff: "solo",
+                start: { measure: "m1", position: { fraction: [1, 2] } },
+                sources: [{ part: "cello" }],
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    const result = convertScoreToMusicXml(source, { scoreIndex: 1 });
+    expect(texts(result.xml, "part-name")).toEqual(["Clarinet", "Cello"]);
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: "musicxml-layout-reflow" }));
+  });
+
   it("retains authored enharmonic key flips and concert spelling across key changes", () => {
     const source = score();
     source.parts = [source.parts[0]!];
