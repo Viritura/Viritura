@@ -196,8 +196,11 @@ export function useLiveBridge(): void {
       if (lastChar !== 125 && lastChar !== 93) return;
       try {
         const parsed = parseMnx(JSON.parse(json));
-        const fileName = documentStore.getState().fileName;
-        documentStore.getState().loadScore(parsed, fileName, json);
+        const { fileName, score } = documentStore.getState();
+        // Preserve documentGeneration once a score is already loaded so remote
+        // edits do not look like opening a new file (which would stop local
+        // playback via SelectionPlaybackBridge and remount ScoreCanvas).
+        documentStore.getState().loadScore(parsed, fileName, json, score !== null);
       } catch (err) {
         console.warn("[live] Failed to apply remote MNX update:", err);
       }
