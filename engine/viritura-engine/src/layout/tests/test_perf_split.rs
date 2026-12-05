@@ -1328,6 +1328,7 @@ fn perf_seam_census_rhapsody() {
         sp: 15.0,
         page_width: None,
         horizon_chunk_width: Some(3000.0),
+        emit_layout_debug: true,
         ..LayoutConfig::default()
     };
     let page = LayoutConfig {
@@ -1338,15 +1339,25 @@ fn perf_seam_census_rhapsody() {
         page_margin_bottom: 12.0,
         page_margin_left: 12.0,
         page_margin_right: 12.0,
+        emit_layout_debug: true,
         ..LayoutConfig::default()
     };
     for (mode, config) in [("horizon", horizon), ("page", page)] {
         let display = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+        // Horizon bounds share one logical system, so seams come from the
+        // per-chunk debug systems.
         let mut first_system = BTreeMap::new();
-        for bound in &display.measure_bounds {
-            first_system
-                .entry(bound.index)
-                .or_insert(bound.system_index);
+        for (system, debug) in display
+            .layout_debug
+            .as_ref()
+            .expect("census requests layout debug")
+            .systems
+            .iter()
+            .enumerate()
+        {
+            for spacing in &debug.measure_spacings {
+                first_system.entry(spacing.measure_index).or_insert(system);
+            }
         }
         // Measures hidden inside a multimeasure rest share the rest's system.
         let mut system_of = vec![None; score.global.measures.len()];
