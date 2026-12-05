@@ -2,10 +2,10 @@ import { create } from "zustand";
 import { DEFAULT_READER_VIEW_SETTINGS, parseReaderViewSettings, type ReaderViewSettings } from "./readerViewSettings";
 
 /** Per-device storage: reader view preferences never travel with the score. */
-export const READER_VIEW_STORAGE_KEY = "viritura.readerView";
+const READER_VIEW_STORAGE_KEY = "viritura.readerView";
 
 /** A settings patch; an explicit `undefined` clears that override. */
-export type ReaderViewSettingsPatch = { readonly [K in keyof ReaderViewSettings]?: ReaderViewSettings[K] | undefined };
+type ReaderViewSettingsPatch = { readonly [K in keyof ReaderViewSettings]?: ReaderViewSettings[K] | undefined };
 
 export interface ReaderViewState {
   readonly settings: ReaderViewSettings;

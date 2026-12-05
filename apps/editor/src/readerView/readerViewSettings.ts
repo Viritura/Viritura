@@ -28,7 +28,7 @@ export const READER_SYSTEM_SPACING_RANGE = { min: 2, max: 20, step: 0.5 } as con
 export const READER_NOTE_SPACING_RANGE = { min: 2, max: 7, step: 0.1 } as const;
 
 /** Engine spacing overrides carried alongside page geometry, in staff spaces. */
-export interface LayoutSpacingOverrides {
+interface LayoutSpacingOverrides {
   readonly quarterNote?: number;
   readonly systems?: number;
 }
