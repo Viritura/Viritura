@@ -48,6 +48,19 @@ describe("reuseNavigationIndex", () => {
     ["insert", (d) => void d.parts[0]!.measures[1]!.sequences[0]!.content.splice(1, 0, note("new"))],
     ["delete", (d) => void d.parts[1]!.measures[0]!.sequences[0]!.content.splice(0, 1)],
     ["duration", (d) => void (firstEvent(d, 0, 1, 0).duration = { base: "half" })],
+    ["last-event duration", (d) => void (firstEvent(d, 1, 0, 1).duration = { base: "eighth" })],
+    [
+      "tuplet wrap",
+      (d) => {
+        const content = d.parts[0]!.measures[0]!.sequences[0]!.content;
+        content.splice(1, 1, {
+          type: "tuplet",
+          inner: { multiple: 3, duration: { base: "eighth" } },
+          outer: { multiple: 1, duration: { base: "quarter" } },
+          content: [content[1]!],
+        });
+      },
+    ],
     ["measure append", (d) => void d.parts[0]!.measures.push({ sequences: [{ content: [] }] })],
     ["part removal", (d) => void d.parts.pop()],
     ["key signature", (d) => void (d.global.measures[1]!.key = { fifths: 2 })],

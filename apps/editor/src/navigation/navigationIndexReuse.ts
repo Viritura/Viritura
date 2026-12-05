@@ -1,8 +1,44 @@
-import type { Score } from "@viritura/core";
+import type { PartMeasure, Score, SequenceContent } from "@viritura/core";
 import type { NavigationEntry, NavigationIndex } from "./NavigationIndex";
 import { collectMeasureNavigationEntries } from "./navigationIndexBuilder";
 
 type MeasureSlice = readonly [partIndex: number, measureIndex: number];
+
+function rhythmShape(content: readonly SequenceContent[]): unknown[] {
+  return content.map((item) => {
+    switch (item.type) {
+      case "event":
+        return [item.type, item.id, item.duration];
+      case "space":
+        return [item.type, item.duration];
+      case "grace":
+        return [item.type, item.graceType, rhythmShape(item.content)];
+      case "tuplet":
+        return [item.type, item.inner, item.outer, rhythmShape(item.content)];
+      case "tremolo":
+        return [item.type, item.outer, item.individualDuration, rhythmShape(item.content)];
+    }
+  });
+}
+
+/** Durations and rhythmic containers, which define navigable structure even when entries look alike. */
+function sameRhythm(a: PartMeasure | undefined, b: PartMeasure | undefined): boolean {
+  if (!a || !b) return a === b;
+  if (a.sequences.length !== b.sequences.length) return false;
+  for (let s = 0; s < b.sequences.length; s++) {
+    const before = a.sequences[s]!;
+    const after = b.sequences[s]!;
+    if (before === after) continue;
+    if (
+      before.fullMeasure !== after.fullMeasure &&
+      JSON.stringify(before.fullMeasure) !== JSON.stringify(after.fullMeasure)
+    ) {
+      return false;
+    }
+    if (JSON.stringify(rhythmShape(before.content)) !== JSON.stringify(rhythmShape(after.content))) return false;
+  }
+  return true;
+}
 
 /**
  * Measures whose identity changed between two structurally shared scores, or
@@ -30,7 +66,9 @@ function changedMeasureSlices(prev: Score, next: Score): MeasureSlice[] | null {
     if (a === b) continue;
     if (!a || !b || a.measures.length !== b.measures.length) return null;
     for (let m = 0; m < b.measures.length; m++) {
-      if (a.measures[m] !== b.measures[m]) slices.push([p, m]);
+      if (a.measures[m] === b.measures[m]) continue;
+      if (!sameRhythm(a.measures[m], b.measures[m])) return null;
+      slices.push([p, m]);
     }
   }
   return slices;
@@ -79,9 +117,10 @@ function sliceMatches(
 
 /**
  * Return the previous index when the edit from `prev` to `next` leaves every
- * navigation entry unchanged (for example a pitch or articulation edit), so
- * those keystrokes avoid rebuilding the whole index. Returns null when the
- * navigable structure changed and the caller must rebuild.
+ * navigation entry and every duration unchanged (for example a pitch or
+ * articulation edit), so those keystrokes avoid rebuilding the whole index.
+ * Returns null when the navigable structure or rhythm changed and the caller
+ * must rebuild.
  */
 export function reuseNavigationIndex(prev: Score, index: NavigationIndex, next: Score): NavigationIndex | null {
   if (prev === next) return index;
