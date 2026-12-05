@@ -265,6 +265,34 @@ pub struct ElementShape {
 }
 
 impl ElementShape {
+    /// Clone geometry at its new origin, resolving command references to owned bounds.
+    pub(crate) fn placed(&self, commands: &[RenderCommand], dx: f64, dy: f64) -> Option<Self> {
+        let mut shape = self.clone();
+        match &mut shape.geom {
+            ShapeGeom::Cmd { cmd_idx } => {
+                let mut command = commands.get(*cmd_idx as usize)?.clone();
+                if dx != 0.0 || dy != 0.0 {
+                    command.translate_in_place(dx, dy);
+                }
+                shape.geom = ShapeGeom::Rect {
+                    bbox: command.bbox()?,
+                };
+            }
+            ShapeGeom::Rect { bbox } => {
+                bbox.x += dx;
+                bbox.y += dy;
+            }
+            ShapeGeom::Band { samples } => {
+                for (x, top, bottom) in samples {
+                    *x += dx;
+                    *top += dy;
+                    *bottom += dy;
+                }
+            }
+        }
+        Some(shape)
+    }
+
     /// Resolve the bbox by either looking it up in `commands` (for `Cmd`) or
     /// returning the stored rect (for `Rect`). Returns `None` if the
     /// referenced command index is out of bounds or its kind has no bbox.

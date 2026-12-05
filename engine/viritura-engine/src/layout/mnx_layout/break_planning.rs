@@ -61,13 +61,7 @@ pub(super) fn authored_break_positions<'a>(
     if config.page_width.is_none() || breaks.is_empty() {
         return (Vec::new(), HashMap::new());
     }
-    let measure_indices: HashMap<_, _> = score
-        .global
-        .measures
-        .iter()
-        .enumerate()
-        .filter_map(|(index, measure)| measure.id.as_deref().map(|id| (id, index)))
-        .collect();
+    let measure_indices = score.measure_indices_by_id();
     let forced = breaks
         .iter()
         .filter_map(|entry| measure_indices.get(entry.measure.as_str()))

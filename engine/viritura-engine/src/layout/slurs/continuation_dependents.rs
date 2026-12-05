@@ -416,26 +416,7 @@ fn placed_bbox(
     if dx == 0.0 && dy == 0.0 {
         return shape.bbox(&segment.commands);
     }
-    let mut shape = shape.clone();
-    match &mut shape.geom {
-        ShapeGeom::Cmd { cmd_idx } => {
-            let mut command = segment.commands.get(*cmd_idx as usize)?.clone();
-            command.translate_in_place(dx, dy);
-            return command.bbox();
-        }
-        ShapeGeom::Rect { bbox } => {
-            bbox.x += dx;
-            bbox.y += dy;
-        }
-        ShapeGeom::Band { samples } => {
-            for (x, top, bottom) in samples {
-                *x += dx;
-                *top += dy;
-                *bottom += dy;
-            }
-        }
-    }
-    shape.bbox(&segment.commands)
+    shape.placed(&segment.commands, dx, dy)?.bbox(&[])
 }
 
 pub(crate) struct DependentScope {
