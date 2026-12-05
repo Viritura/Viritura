@@ -1,0 +1,62 @@
+.layer {
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  z-index: 6;
+}
+
+.badge {
+  align-items: center;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 22%);
+  color: #fff;
+  cursor: default;
+  display: inline-flex;
+  height: 26px;
+  opacity: 0.68;
+  pointer-events: auto;
+  position: absolute;
+  transform: translate(-13px, -100%);
+  transition:
+    opacity var(--motion-fast, 140ms) var(--ease-standard, ease),
+    box-shadow var(--motion-fast, 140ms) var(--ease-standard, ease);
+  user-select: none;
+}
+
+.badge:hover,
+.badge:focus-visible {
+  box-shadow: 0 4px 12px rgb(0 0 0 / 28%);
+  opacity: 1;
+  outline: none;
+  z-index: 2;
+}
+
+.nameReveal {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  padding-right: 0;
+  transition:
+    max-width var(--motion-base, 180ms) var(--ease-standard, ease),
+    padding-right var(--motion-base, 180ms) var(--ease-standard, ease),
+    opacity var(--motion-fast, 140ms) var(--ease-standard, ease);
+  white-space: nowrap;
+}
+
+.badge:hover .nameReveal,
+.badge:focus-visible .nameReveal {
+  max-width: 180px;
+  opacity: 1;
+  padding-right: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge,
+  .nameReveal {
+    transition: none;
+  }
+}

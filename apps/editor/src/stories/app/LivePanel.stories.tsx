@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { slotForIndex, type LiveConnectionDiagnostics } from "@viritura/crdt";
+import { COLLABORATOR_SLOTS, slotForIndex, type LiveConnectionDiagnostics } from "@viritura/crdt";
 import {
+  CollaboratorAvatar,
   CollaboratorPresenceList,
   LivePanelView,
   type CollaboratorRowModel,
@@ -296,9 +297,38 @@ export const AllConnectionStates: StoryObj<typeof LivePanelView> = {
             />
           </CardFrame>
         ))}
+        <CardFrame title="Bravura anonymous glyph palette (all 10 slots)">
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+            {COLLABORATOR_SLOTS.map((slot) => (
+              <div
+                key={slot.index}
+                style={{ alignItems: "center", display: "flex", flexDirection: "column", gap: 4, width: 50 }}
+              >
+                <CollaboratorAvatar displayName={slot.glyphName} isAnonymous slot={slot} size="md" />
+                <span style={{ color: "var(--text-muted)", fontSize: 10 }}>{slot.glyphName}</span>
+              </div>
+            ))}
+          </div>
+        </CardFrame>
       </div>
     );
   },
+};
+
+export const BravuraAvatarPalette: StoryObj<typeof LivePanelView> = {
+  render: () => (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+      {COLLABORATOR_SLOTS.map((slot) => (
+        <div
+          key={slot.index}
+          style={{ alignItems: "center", display: "flex", flexDirection: "column", gap: 6, width: 72 }}
+        >
+          <CollaboratorAvatar displayName={slot.glyphName} isAnonymous slot={slot} size="md" />
+          <span style={{ color: "var(--text-muted)", fontSize: 11 }}>{slot.glyphName}</span>
+        </div>
+      ))}
+    </div>
+  ),
 };
 
 export const Connected: StoryObj<typeof LivePanelView> = {};

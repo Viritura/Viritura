@@ -24,7 +24,7 @@ import { getDefaultSignalingUrls, getDefaultSnapshotUrl } from "./liveUrl";
 
 type LiveSessionStatus = "idle" | "starting" | "active" | "stopped";
 
-export interface StartLiveParams {
+interface StartLiveParams {
   roomId?: string;
   identity: CollaboratorIdentity;
   scoreId?: string;
@@ -70,6 +70,20 @@ export interface LiveSessionStoreState {
 
 let unsubConnection: (() => void) | null = null;
 let lastStartParams: StartLiveParams | null = null;
+let jumpToMeasureHandler: ((measureIndex: number) => void) | null = null;
+
+/** Register the active ScoreCanvas's scroll-to-measure handler for click-to-jump presence. */
+export function registerJumpToMeasure(handler: (measureIndex: number) => void): () => void {
+  jumpToMeasureHandler = handler;
+  return () => {
+    if (jumpToMeasureHandler === handler) jumpToMeasureHandler = null;
+  };
+}
+
+/** Scroll the active score canvas to the given 0-based measure index, if mounted. */
+export function jumpToMeasure(measureIndex: number): void {
+  jumpToMeasureHandler?.(measureIndex);
+}
 
 function buildInitFailureDiagnostics(
   transport: "webrtc" | "broadcast-channel" | undefined,
