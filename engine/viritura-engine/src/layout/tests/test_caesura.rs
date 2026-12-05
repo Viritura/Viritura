@@ -522,7 +522,7 @@ fn test_caesura_renders_from_mnx() {
     // Load the caesura.mnx sample which has 4 measures with different caesura styles
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/caesura.mnx"
+        "/../../mnx/fixtures/notation/caesura.mnx"
     );
     let json = std::fs::read_to_string(path).unwrap();
     let score = parse_mnx(&json).unwrap();

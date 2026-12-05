@@ -105,15 +105,20 @@ describe("createLiveSession snapshot wiring", () => {
     return client as SnapshotClient & { uploads: Uint8Array[]; fetchCalls: number };
   }
 
-  it("retains v46 notation and edits through snapshot fetch, debounced upload and reopen", async () => {
+  it("retains integrated MNX notation and edits through snapshot fetch, debounced upload and reopen", async () => {
     const initial = parseMnx(
-      JSON.parse(readFileSync(resolve(__dirname, "../../../format/fixtures/mnx-v46/feature-integration.mnx"), "utf8")),
+      JSON.parse(
+        readFileSync(resolve(__dirname, "../../../../mnx/fixtures/integration/feature-integration.mnx"), "utf8"),
+      ),
     );
     const producer = new MnxYjsBridge();
     producer.setMnxJson(JSON.stringify(serializeMnx(initial)));
     const stub = makeStubClient(Y.encodeStateAsUpdate(producer.doc));
     const session = createLiveSession({
-      initialAwareness: { identity: { userId: "v46-test", displayName: "v46-test" }, mode: "normal" },
+      initialAwareness: {
+        identity: { userId: "feature-integration-test", displayName: "feature-integration-test" },
+        mode: "normal",
+      },
       snapshot: stub,
     });
     const reopened = new MnxYjsBridge();

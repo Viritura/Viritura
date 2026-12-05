@@ -508,7 +508,7 @@ fn test_upward_beamed_slur_starts_on_stem_side() {
 #[test]
 fn test_slurs_mnx_file_produces_beziers() {
     // Load slurs.mnx: two measures, each with a slur (ev1→ev4 side=up, ev5→ev8 side=down)
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/slurs.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/slurs.mnx");
 
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
@@ -715,7 +715,7 @@ fn test_slur_side_down_curves_below() {
 #[test]
 fn test_slurs_chords_mnx_produces_bezier() {
     // Load slurs-chords.mnx: one measure with 4 chord events, slur ev1→ev4 side=up
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/slurs-chords.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/slurs-chords.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);
@@ -837,10 +837,9 @@ fn test_slur_targeting_specific_notes() {
     // Slur 1: C5→B4 (side=down, startNote=note1, endNote=note4)
     // Slur 2: E5→D5 (side=up, startNote=note2, endNote=note5)
     // Slur 3: G5→F5 (side=up, startNote=note3, endNote=note6)
-    let mnx = std::fs::read_to_string(
-        "../../packages/format/fixtures/mnx/slurs-targeting-specific-notes.mnx",
-    )
-    .unwrap();
+    let mnx =
+        std::fs::read_to_string("../../mnx/fixtures/notation/slurs-targeting-specific-notes.mnx")
+            .unwrap();
     let score = parse_mnx(&mnx).unwrap();
     let config = LayoutConfig::default();
     let sp = config.sp;
@@ -1482,7 +1481,7 @@ fn test_second_voice_slur_shape_ignores_outside_target_accent() {
 fn test_rhapsody_m29_second_voice_slur_stays_compact() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let json = std::fs::read_to_string(path).expect("Rhapsody fixture");
     let score = parse_mnx(&json).unwrap();
@@ -4207,7 +4206,7 @@ fn test_full_score_slurs_leave_noteheads_at_a_readable_angle() {
     // hook rather than the start of an arc.
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let json = std::fs::read_to_string(path).expect("Rhapsody fixture");
     let score = parse_mnx(&json).unwrap();
@@ -4280,7 +4279,7 @@ fn test_full_score_slur_tips_stay_on_the_inner_side() {
     // control points are displaced from the spine by +p, the inner ones by -p.
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let json = std::fs::read_to_string(path).expect("Rhapsody fixture");
     let score = parse_mnx(&json).unwrap();
@@ -4361,7 +4360,7 @@ fn test_full_score_emits_each_slur_once() {
     // middle, where they nearly coincide, looks like a single clean curve.
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let json = std::fs::read_to_string(path).expect("Rhapsody fixture");
     let score = parse_mnx(&json).unwrap();
@@ -4408,7 +4407,7 @@ fn test_full_score_slur_strokes_never_invert() {
     // the stroke never to turn inside out.
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let json = std::fs::read_to_string(path).expect("Rhapsody fixture");
     let score = parse_mnx(&json).unwrap();
@@ -4457,7 +4456,7 @@ fn test_full_score_horizon_slurs_never_double_back() {
     // which is where the pinch was reported; the Horn 1 part view is clean.
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let json = std::fs::read_to_string(path).expect("Rhapsody fixture");
     let score = parse_mnx(&json).unwrap();
@@ -4533,7 +4532,7 @@ fn test_rhapsody_horn1_slurs_stay_outside_their_ties() {
     // did not — so a single view is not enough coverage.
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let json = std::fs::read_to_string(path).expect("Rhapsody fixture");
     let score = parse_mnx(&json).unwrap();
@@ -4797,7 +4796,7 @@ fn test_staccato_for_below_staff_note_stays_close() {
 fn test_slur_bezier_endpoints_stay_within_canvas_on_dense_orchestral_score() {
     use crate::layout::mnx_layout::layout_with_mnx_scores;
 
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/beethoven-5-finale.mnx");
+    let json = include_str!("../../../../../mnx/scores/beethoven-5-finale.mnx");
     let score = parse_mnx(json).expect("parse beethoven-5-finale.mnx");
 
     let config = LayoutConfig {

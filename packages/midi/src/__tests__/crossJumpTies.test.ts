@@ -6,7 +6,7 @@ import { generateTimeline, generatePerformanceEvents } from "../index";
 
 function fixture(): Score {
   return parseMnx(
-    JSON.parse(readFileSync(new URL("../../../format/fixtures/mnx/cross-jump-ties.mnx", import.meta.url), "utf8")),
+    JSON.parse(readFileSync(new URL("../../../../mnx/fixtures/notation/cross-jump-ties.mnx", import.meta.url), "utf8")),
   );
 }
 

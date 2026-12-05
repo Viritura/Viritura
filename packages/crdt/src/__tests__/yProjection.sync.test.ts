@@ -27,7 +27,7 @@ import * as Y from "yjs";
 import { projectJsonIntoYDoc, readJsonFromYDoc, syncJsonToYDoc } from "../yProjection";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const scoresDir = resolve(here, "../../../format/fixtures/mnx");
+const scoresDir = resolve(here, "../../../../mnx/fixtures/notation");
 const mnxFiles = readdirSync(scoresDir).filter((f) => f.endsWith(".mnx"));
 
 function loadScore(file: string): Record<string, unknown> {

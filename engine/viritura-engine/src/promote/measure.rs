@@ -7,7 +7,7 @@
 //! and route each sequence's content through
 //! [`super::event::promote_sequence`].
 //!
-//! Navigation markers are read and promoted only from their native MNX v46
+//! Navigation markers are read and promoted only from their native MNX
 //! global-measure fields.
 
 use crate::model::clef::RhythmicPosition as ModelRhythmicPosition;
@@ -121,7 +121,7 @@ fn reject_retired_navigation_extensions(
         return Ok(());
     }
     Err(PromoteError::UnsupportedNavigationExtension(format!(
-        "{} must use native MNX v46 coda and jump fields",
+        "{} must use native MNX coda and jump fields",
         retired.join(", ")
     )))
 }
@@ -396,7 +396,7 @@ mod tests {
     }
 
     #[test]
-    fn promotes_native_v46_jump() {
+    fn promotes_native_jump() {
         let g = parse_global(r#"{"jump":{"type":"dsAlCoda","location":{"fraction":[0,1]}}}"#);
         let jt = g.jump.expect("jump promoted");
         let s = serde_json::to_string(&jt.jump_type).unwrap();

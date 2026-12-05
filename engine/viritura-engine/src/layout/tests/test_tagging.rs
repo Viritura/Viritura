@@ -242,7 +242,7 @@ fn test_tag_event_id_format_generated() {
 
 #[test]
 fn test_condensed_chord_noteheads_keep_each_source_event_path() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/condensing-test.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/condensing-test.mnx");
     let mut score = parse_mnx(json).unwrap();
     for (part_idx, part) in score.parts.iter_mut().enumerate() {
         let mut event_index = 0;

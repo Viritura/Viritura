@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import noteEnclosures from "../../../../../../packages/format/fixtures/mnx/note-enclosures.mnx?raw";
+import noteEnclosures from "../../../../../../mnx/upstream/examples/note-enclosures.mnx?raw";
 import { ScorePreview } from "../../storyFixtures/ScorePreview";
 
 const meta: Meta = {

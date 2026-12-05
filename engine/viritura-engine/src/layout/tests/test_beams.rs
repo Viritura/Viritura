@@ -436,7 +436,7 @@ fn test_secondary_beam_breaks_explicit() {
     // at the specified sub-group boundaries.
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/beams-secondary-beam-breaks.mnx"),
+            .join("../../mnx/fixtures/notation/beams-secondary-beam-breaks.mnx"),
     )
     .unwrap();
 
@@ -506,7 +506,7 @@ fn test_inner_beams_remain_continuous_without_explicit_breaks() {
     // primary group unless recursive MNX beams explicitly request a break.
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/beams-secondary-beam-breaks-implied.mnx"),
+            .join("../../mnx/fixtures/notation/beams-secondary-beam-breaks-implied.mnx"),
     )
     .unwrap();
 
@@ -752,7 +752,7 @@ fn test_cross_barline_beams() {
     // Beam group spans measures: ev3/ev4 in measure 1, ev5/ev6 in measure 2
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/beams-across-barlines.mnx"),
+            .join("../../mnx/fixtures/notation/beams-across-barlines.mnx"),
     )
     .unwrap();
 
@@ -787,7 +787,7 @@ fn test_cross_barline_beam_stems_exist() {
     // suppressed during normal event rendering.
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/beams-across-barlines.mnx"),
+            .join("../../mnx/fixtures/notation/beams-across-barlines.mnx"),
     )
     .unwrap();
 
@@ -838,7 +838,7 @@ fn test_cross_barline_beam_no_duplicate_beams() {
     // The duplicate beam between ev5-ev6 looked like a duplicate barline.
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/beams-across-barlines.mnx"),
+            .join("../../mnx/fixtures/notation/beams-across-barlines.mnx"),
     )
     .unwrap();
 
@@ -866,7 +866,7 @@ fn test_cross_barline_beam_no_duplicate_stems() {
     // events that are part of a cross-barline beam declared in measure 1.
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/beams-across-barlines.mnx"),
+            .join("../../mnx/fixtures/notation/beams-across-barlines.mnx"),
     )
     .unwrap();
 
@@ -892,9 +892,8 @@ fn test_cross_barline_beam_no_duplicate_stems() {
 fn test_inner_grace_notes_between_beamed_events() {
     // beams-inner-grace-notes.mnx: 4 regular eighth notes (C5, D5, E5, F5) in one beam,
     // with a grace note (B4) between ev1 (C5) and ev3 (D5). Grace note is NOT in the beam.
-    let mnx =
-        std::fs::read_to_string("../../packages/format/fixtures/mnx/beams-inner-grace-notes.mnx")
-            .expect("beams-inner-grace-notes.mnx missing");
+    let mnx = std::fs::read_to_string("../../mnx/fixtures/notation/beams-inner-grace-notes.mnx")
+        .expect("beams-inner-grace-notes.mnx missing");
     let score = crate::parse::parse_mnx(&mnx).unwrap();
     let config = LayoutConfig::default();
     let sp = config.sp;

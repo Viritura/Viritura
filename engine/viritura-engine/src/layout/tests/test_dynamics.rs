@@ -13,7 +13,7 @@ fn test_dynamics_render_glyphs() {
     // Load dynamics.mnx: ff at position 0/1, ppp at position 3/4
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/dynamics.mnx"
+        "/../../mnx/fixtures/notation/dynamics.mnx"
     ))
     .expect("Failed to read dynamics.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse dynamics.mnx");
@@ -437,7 +437,7 @@ fn test_between_dynamic_on_single_staff_degrades_below() {
 
 #[test]
 fn test_rhapsody_rehearsal_29_violin_dynamics_are_voice_linked() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
+    let json = include_str!("../../../../../mnx/scores/Rhapsody in Blue.mnx");
     let score = parse_mnx(json).expect("parse Rhapsody");
     let config = LayoutConfig {
         page_width: None,
@@ -780,7 +780,7 @@ fn test_dynamics_no_overlap_with_stems() {
     // Load dynamics.mnx and verify dynamics don't overlap with stem tips
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/dynamics.mnx"
+        "/../../mnx/fixtures/notation/dynamics.mnx"
     ))
     .expect("Failed to read dynamics.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse dynamics.mnx");
@@ -836,7 +836,7 @@ fn test_dynamics_no_overlap_with_stems() {
 fn test_dynamics_element_ids_tagged() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/dynamics.mnx"
+        "/../../mnx/fixtures/notation/dynamics.mnx"
     ))
     .expect("Failed to read dynamics.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse dynamics.mnx");

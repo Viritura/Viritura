@@ -54,7 +54,7 @@ editor's workspace WASM build. They must use JavaScript, workers and WASM from
 the same package release. Rebuilding the editor alone does not upgrade those
 hosts. The [packed-package verifier](../../scripts/verify-npm-packages.ts)
 checks the installed native WASM against the
-[v46 integration fixture](../../packages/format/fixtures/mnx-v46/feature-integration.mnx),
+[feature-integration fixture](../../mnx/fixtures/integration/feature-integration.mnx),
 including all dynamic appearances, global caesuras, note markings, lyric
 extenders and native navigation glyphs. Its browser gate also checks engine,
 worker and viewer rendering, navigation tempo restoration, intra-measure
@@ -67,7 +67,7 @@ This preserves the existing bundle-size and input-policy contract.
 The public playground mirrors all 60 official MNX documentation examples,
 including D.C. al Fine, D.S. al Coda, square brackets, notehead shapes,
 key-signature flips, note enclosures and tablature. Its
-[upstream snapshot](../../apps/website/fixtures/upstream.json) pins the source
+[upstream snapshot](../../mnx/upstream/upstream.json) pins the source
 commit and byte checksums for the unmodified documents and their matching
 revision 64 schema. Website assets come from this snapshot, not the independently
 maintained parser fixtures. The featured "The Lick" starter remains local.

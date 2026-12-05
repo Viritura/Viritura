@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ClickEngine } from "@viritura/audio/click";
 import { TransportBar } from "@viritura/playback";
 import { Button, TooltipPrimitives } from "@viritura/ui";
-import score from "../../../../packages/format/fixtures/mnx/c-major-scale.mnx?raw";
+import score from "../../../../mnx/fixtures/notation/c-major-scale.mnx?raw";
 import { useClickPlayer } from "../click/useClickPlayer";
 import { PlaybackPanel } from "../components/SettingsDialog/panels/PlaybackPanel";
 

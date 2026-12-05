@@ -796,7 +796,7 @@ fn perf_split_rhapsody_layout_vs_encode() {
         .parent()
         .and_then(|p| p.parent())
         .expect("workspace root resolvable")
-        .join("packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
+        .join("mnx/scores/Rhapsody in Blue.mnx");
     let json = std::fs::read_to_string(&path).expect("Rhapsody fixture readable");
 
     let mut score = parse_mnx(&json).expect("Rhapsody parses");
@@ -893,7 +893,7 @@ fn perf_split_rhapsody_scoped() {
         .parent()
         .and_then(|p| p.parent())
         .expect("workspace root resolvable")
-        .join("packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
+        .join("mnx/scores/Rhapsody in Blue.mnx");
     let path = std::env::var("PROBE_FILE").map_or(path, std::path::PathBuf::from);
     let json = std::fs::read_to_string(&path).expect("probe score readable");
 
@@ -1127,7 +1127,7 @@ fn perf_split_rhapsody_part_score() {
         .parent()
         .and_then(|p| p.parent())
         .expect("workspace root resolvable")
-        .join("packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
+        .join("mnx/scores/Rhapsody in Blue.mnx");
     let path = std::env::var("PROBE_FILE").map_or(path, std::path::PathBuf::from);
     let json = std::fs::read_to_string(&path).expect("probe score readable");
     let mut score = parse_mnx(&json).expect("probe score parses");

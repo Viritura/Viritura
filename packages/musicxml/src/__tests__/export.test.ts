@@ -799,7 +799,7 @@ describe("MusicXML export", () => {
   });
 });
 
-const fixtures = new URL("../../../format/fixtures/mnx/", import.meta.url);
+const fixtures = new URL("../../../../mnx/fixtures/notation/", import.meta.url);
 describe("MNX interoperability fixtures", () => {
   it.each(readdirSync(fixtures).filter((name) => name.endsWith(".mnx")))(
     "exports %s as MusicXML 4.0",

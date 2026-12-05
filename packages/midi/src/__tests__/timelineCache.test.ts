@@ -7,7 +7,7 @@ import { compareEvents } from "../eventOrder";
 
 function fixture(name: string): Score {
   return parseMnx(
-    JSON.parse(readFileSync(new URL(`../../../format/fixtures/mnx/${name}.mnx`, import.meta.url), "utf8")),
+    JSON.parse(readFileSync(new URL(`../../../../mnx/fixtures/notation/${name}.mnx`, import.meta.url), "utf8")),
   );
 }
 

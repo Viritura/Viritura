@@ -767,7 +767,7 @@ fn test_parse_heavy_dotted_barlines() {
 #[test]
 fn test_barline_styles_mnx_produces_expected_commands() {
     // The barline-styles.mnx file includes heavy, dotted, heavyLight, heavyHeavy barlines.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/barline-styles.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/barline-styles.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);

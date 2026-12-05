@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ScorePreview } from "../../storyFixtures/ScorePreview";
-import graceNotesBeamedMnx from "../../../../../../packages/format/fixtures/mnx/grace-notes-beamed.mnx?raw";
+import graceNotesBeamedMnx from "../../../../../../mnx/fixtures/notation/grace-notes-beamed.mnx?raw";
 
 const meta: Meta = {
   title: "MNX Spec/Notes & Rests/Grace Notes",
