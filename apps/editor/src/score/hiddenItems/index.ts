@@ -122,24 +122,16 @@ function hiddenItemColorFor(hiddenChords: ReadonlySet<string>) {
   return hiddenItemColor;
 }
 
-const hiddenChordsByMeasures = new WeakMap<Score["global"]["measures"], Set<string>>();
-
 /** Stable per-element hidden-item tint for `score`; identity changes only when hidden chords change. */
 export function hiddenItemColorForScore(
   score: Score | null,
 ): (command: RenderCommand, id: string) => string | undefined {
-  const measures = score?.global.measures ?? [];
-  let hiddenChords = hiddenChordsByMeasures.get(measures);
-  if (!hiddenChords) {
-    const collected = new Set<string>();
-    measures.forEach((measure, measureIndex) => {
-      measure.chordSymbols?.forEach((chord, index) => {
-        if (chord.hide === true) collected.add(chordSymbolId(measureIndex, index));
-      });
+  const hiddenChords = new Set<string>();
+  score?.global.measures.forEach((measure, measureIndex) => {
+    measure.chordSymbols?.forEach((chord, index) => {
+      if (chord.hide === true) hiddenChords.add(chordSymbolId(measureIndex, index));
     });
-    hiddenChordsByMeasures.set(measures, collected);
-    hiddenChords = collected;
-  }
+  });
   return hiddenItemColorFor(hiddenChords);
 }
 
