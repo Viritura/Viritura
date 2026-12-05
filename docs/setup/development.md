@@ -406,8 +406,9 @@ formatting exclusions. Builds and test suites run in pull-request CI.
 `git push --no-verify` remains an explicit emergency bypass; it should not be
 part of the normal workflow.
 
-Prettier, Stylelint, and ESLint also run as a separate PR job in parallel with
-the builds.
+The PR workflow's lint job runs the same complete `pnpm lint` in parallel with
+the builds, and its result gates merging, so a bypassed hook cannot land
+lint failures on `main`.
 
 ## Production deployments
 

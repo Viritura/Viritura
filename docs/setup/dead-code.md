@@ -7,7 +7,8 @@ Vite configuration stages assets and requires pnpm's script environment.
 
 The production audit runs as a non-blocking step in the pnpm PR job. Its log
 contains findings or explicit analysis errors; the job summary records the outcome.
-The ordinary knip check remains in `pnpm lint`. Production mode is additional
+The ordinary knip check remains in `pnpm lint`, which the PR lint job runs as a
+merge gate. Production mode is additional
 evidence, not a replacement or a zero-debt merge gate.
 
 In [the configuration](../../knip.ts), trailing `!` marks production entries and
