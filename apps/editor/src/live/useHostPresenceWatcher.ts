@@ -31,6 +31,7 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { useLiveSessionStore } from "./liveSessionStore";
+import { clearLiveRoomIdFromUrl } from "./liveUrl";
 
 /** ms to wait before treating an absent host clientID as a real disconnect. */
 const HOST_GRACE_PERIOD_MS = 3000;
@@ -71,6 +72,7 @@ export function useHostPresenceWatcher(): void {
         toast.warning("Live session ended", {
           description: "The host left the room. Your local copy is still open.",
         });
+        clearLiveRoomIdFromUrl();
         stopLive({ hostEnded: true });
       }, HOST_GRACE_PERIOD_MS);
     };

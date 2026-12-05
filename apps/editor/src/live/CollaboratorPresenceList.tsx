@@ -24,23 +24,26 @@ export interface CollaboratorRowModel {
   readonly slot: CollaboratorSlot;
   readonly mode?: string;
   readonly locationLabel?: string;
+  readonly cursorMeasureIndex?: number;
 }
 
 export interface CollaboratorPresenceListProps {
   readonly rows: readonly CollaboratorRowModel[];
   readonly onRenameSelf?: (nextName: string) => void;
+  readonly onJumpToMeasure?: (measureIndex: number) => void;
 }
 
-function buildTooltip(row: CollaboratorRowModel, fullLabel: string, canRename: boolean): string {
+function buildTooltip(row: CollaboratorRowModel, fullLabel: string, canRename: boolean, canJump: boolean): string {
   const parts = [fullLabel];
   if (row.isHost) parts.push("Host");
   else if (row.isGuest) parts.push("Guest");
   if (row.locationLabel) parts.push(row.locationLabel);
   if (canRename) parts.push("Click to rename");
+  else if (canJump) parts.push("Click to jump");
   return parts.join(" · ");
 }
 
-export function CollaboratorPresenceList({ rows, onRenameSelf }: CollaboratorPresenceListProps) {
+export function CollaboratorPresenceList({ rows, onRenameSelf, onJumpToMeasure }: CollaboratorPresenceListProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
 
@@ -70,7 +73,9 @@ export function CollaboratorPresenceList({ rows, onRenameSelf }: CollaboratorPre
           const label = row.isAnonymous ? row.slot.glyphName : row.displayName;
           const fullLabel = row.isSelf ? `${label} (you)` : label;
           const canRename = row.isSelf && canRenameSelf;
-          const tooltipText = buildTooltip(row, fullLabel, canRename);
+          const jumpMeasure = !row.isSelf && onJumpToMeasure ? row.cursorMeasureIndex : undefined;
+          const canJump = jumpMeasure !== undefined;
+          const tooltipText = buildTooltip(row, fullLabel, canRename, canJump);
 
           const avatarNode = (
             <span className={styles.avatarRing}>
@@ -104,6 +109,16 @@ export function CollaboratorPresenceList({ rows, onRenameSelf }: CollaboratorPre
                     className={styles.avatarTrigger}
                     aria-label={`Edit display name (${fullLabel})`}
                     onClick={() => beginEdit(row.displayName, row.isAnonymous)}
+                  >
+                    {avatarNode}
+                  </button>
+                ) : canJump ? (
+                  // eslint-disable-next-line no-restricted-syntax -- bespoke circular avatar jump trigger inside Tooltip
+                  <button
+                    type="button"
+                    className={styles.avatarTrigger}
+                    aria-label={`Jump to ${label}`}
+                    onClick={() => onJumpToMeasure?.(jumpMeasure)}
                   >
                     {avatarNode}
                   </button>
