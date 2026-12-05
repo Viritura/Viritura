@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { NoteEvent, Part, PartMeasure, Score } from "@viritura/core";
 import { parseMnx } from "../../../format/src/index";
 import { createTimelineCache, generateTimeline, type TimelineCache, type TimelineOptions } from "../index";
+import { compareEvents } from "../eventOrder";
 
 function fixture(name: string): Score {
   return parseMnx(
@@ -175,5 +176,18 @@ describe("incremental timeline cache", () => {
     const after = expectIncrementalEqualsFull(score, split, {}, cache);
     expect(channelsOf(after)).not.toEqual(channelsOf(before));
     expect(after.playbackLaneIds![0]!.length).toBeGreaterThan(before.playbackLaneIds![0]!.length);
+  });
+
+  it("orders exact cross-part ties by part index", () => {
+    const voices = fixture("multiple-voices");
+    const [first] = voices.parts;
+    const score = withParts(voices, [first!, { ...structuredClone(first!), id: "second" }]);
+    const { events } = generateTimeline(score);
+    const ties = events.slice(1).filter((event, index) => compareEvents(events[index]!, event) === 0);
+    expect(ties.some((event) => event.partIndex === 1)).toBe(true);
+    events.slice(1).forEach((event, index) => {
+      if (compareEvents(events[index]!, event) === 0)
+        expect(events[index]!.partIndex).toBeLessThanOrEqual(event.partIndex);
+    });
   });
 });
