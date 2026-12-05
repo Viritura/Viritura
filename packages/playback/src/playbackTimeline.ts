@@ -9,6 +9,7 @@ import {
 } from "@viritura/midi";
 import type { SoundProfileRegistry } from "@viritura/sound-profiles";
 import { resolvePlaybackPrograms, resolveScorePlaybackParts } from "./soundProfileRuntime";
+import { seedTimelineLanes } from "./samplerSignature";
 
 // A reused score timeline implies the same global data and part count, which
 // are the only other inputs to the engine wrapper.
@@ -48,5 +49,6 @@ export function createScorePlaybackTimeline(
     measureStartTimes: midiTimeline.measureStartTimes,
   };
   engineTimelines.set(midiTimeline, timeline);
+  if (midiTimeline.playbackLaneIds) seedTimelineLanes(timeline, midiTimeline.playbackLaneIds);
   return { midiTimeline, timeline };
 }

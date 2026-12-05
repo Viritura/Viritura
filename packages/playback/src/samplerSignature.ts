@@ -24,6 +24,19 @@ function timelineLanes(timeline: EngineMidiTimeline): ReadonlyMap<number, readon
   return lanes;
 }
 
+/** Record lanes the timeline generator already collected per part, so
+ *  signatures and sampler setup skip the scan over every event. */
+export function seedTimelineLanes(
+  timeline: EngineMidiTimeline,
+  laneIdsByPartIndex: readonly (readonly string[])[],
+): void {
+  const lanes = new Map<number, readonly string[]>();
+  laneIdsByPartIndex.forEach((ids, partIndex) => {
+    if (ids.length > 0) lanes.set(partIndex, ids);
+  });
+  lanesByTimeline.set(timeline, lanes);
+}
+
 /** Playback lanes per part index; parts without events keep one default lane. */
 export function laneIdsByPart(timeline: EngineMidiTimeline | null, partCount: number): Map<number, string[]> {
   const lanes = timeline ? timelineLanes(timeline) : undefined;

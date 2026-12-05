@@ -42,6 +42,19 @@ function withParts(score: Score, parts: Part[]): Score {
   return { ...score, parts };
 }
 
+/** Distinct explicit lanes per part index, read directly from the events. */
+function scannedLaneIds(timeline: ReturnType<typeof generateTimeline>, partCount: number): string[][] {
+  return Array.from({ length: partCount }, (_, partIndex) =>
+    [
+      ...new Set(
+        timeline.events.flatMap((event) =>
+          event.partIndex === partIndex && event.playbackLaneId !== undefined ? [event.playbackLaneId] : [],
+        ),
+      ),
+    ].sort(),
+  );
+}
+
 /** Prime the cache on `before`, then require the incremental `after` to equal a stateless build. */
 function expectIncrementalEqualsFull(
   before: Score,
@@ -53,6 +66,7 @@ function expectIncrementalEqualsFull(
   generateTimeline(before, { ...options, cache: shared });
   const incremental = generateTimeline(after, { ...options, cache: shared });
   expect(incremental).toEqual(generateTimeline(after, options));
+  expect(incremental.playbackLaneIds).toEqual(scannedLaneIds(incremental, after.parts.length + 1));
   return incremental;
 }
 
@@ -160,5 +174,6 @@ describe("incremental timeline cache", () => {
     const before = generateTimeline(score, { cache });
     const after = expectIncrementalEqualsFull(score, split, {}, cache);
     expect(channelsOf(after)).not.toEqual(channelsOf(before));
+    expect(after.playbackLaneIds![0]!.length).toBeGreaterThan(before.playbackLaneIds![0]!.length);
   });
 });

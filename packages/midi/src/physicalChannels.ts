@@ -21,6 +21,13 @@ export function sortedLanes(events: readonly MidiEvent[]): string[] {
   return [...new Set(events.map(laneOf))].sort();
 }
 
+/** The sorted distinct explicit `playbackLaneId`s an event list carries. */
+export function explicitLaneIds(events: readonly MidiEvent[]): string[] {
+  const ids = new Set<string>();
+  for (const event of events) if (event.playbackLaneId !== undefined) ids.add(event.playbackLaneId);
+  return [...ids].sort();
+}
+
 /** Assign one MIDI 1 channel per independent dynamic lane where possible.
  *  Internal SF2 playback ignores this projection and allocates unbounded synth
  *  instances; this mapping is for Web MIDI and future SMF export. Runs arrive

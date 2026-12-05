@@ -56,7 +56,13 @@ import {
   type TimelineInput,
 } from "./timelineCache";
 import { compareEvents, mergeOrderedRuns } from "./eventOrder";
-import { assignPhysicalMidiChannels, GM_DRUM_CHANNEL, sortedLanes, stampChannels } from "./physicalChannels";
+import {
+  assignPhysicalMidiChannels,
+  explicitLaneIds,
+  GM_DRUM_CHANNEL,
+  sortedLanes,
+  stampChannels,
+} from "./physicalChannels";
 import { realizeNavigation, realizePartPlayback, type PartPassContext } from "./partPlayback";
 import { withSoundingNotes } from "./unpitchedNoteheads";
 import { compileChordPlayback, chordMidiEvents } from "./chordPlayback";
@@ -395,7 +401,12 @@ export function generateTimeline(inputScore: Score, options?: TimelineOptions): 
   ];
   for (const diagnostic of diagnostics) options?.onDiagnostic?.(diagnostic);
   // Merged runs are shared with later builds; consumers treat timeline events as read-only.
-  const result: MidiTimeline = { ...passes.frame, events: merged.events as MidiEvent[], diagnostics };
+  const result: MidiTimeline = {
+    ...passes.frame,
+    events: merged.events as MidiEvent[],
+    diagnostics,
+    playbackLaneIds: [...outputs.map((output) => output.laneIds), explicitLaneIds(chordEvents)],
+  };
   if (input) storeTimeline(cache, generation, timelineKey, score.parts, result, diagnostics, input);
   return result;
 }

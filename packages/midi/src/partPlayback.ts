@@ -4,13 +4,15 @@ import { applyInstrumentPlayback, type InstrumentPlaybackTiming } from "./instru
 import { realizeNavigatedEvents, type PlayedMeasureSpan } from "./navigation";
 import { applyGlissandoPlayback, partHasGlissando } from "./glissandoPlayback";
 import { compareEvents } from "./eventOrder";
-import { sortedLanes } from "./physicalChannels";
+import { explicitLaneIds, sortedLanes } from "./physicalChannels";
 
 /** One part's performed events before physical channel assignment. */
 export interface PartPlayback {
   /** Sorted by `compareEvents`. Shared between timelines; never mutated. */
   readonly events: readonly MidiEvent[];
   readonly lanes: readonly string[];
+  /** Explicit `playbackLaneId`s only, without the per-part default lane. */
+  readonly laneIds: readonly string[];
   readonly instrumentDiagnostics: readonly TimelineDiagnostic[];
   readonly glissandoDiagnostics: readonly TimelineDiagnostic[];
 }
@@ -59,7 +61,13 @@ export function realizePartPlayback(
     events = view.events;
   }
   events.sort(compareEvents);
-  return { events, lanes: sortedLanes(events), instrumentDiagnostics, glissandoDiagnostics };
+  return {
+    events,
+    lanes: sortedLanes(events),
+    laneIds: explicitLaneIds(events),
+    instrumentDiagnostics,
+    glissandoDiagnostics,
+  };
 }
 
 /** Lay one event list (a part or the chord track) along the performed itinerary. */
