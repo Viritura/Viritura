@@ -43,21 +43,8 @@ pub(super) fn timeline(
     score: &Score,
     staves: &[super::full_score::FlatStaff],
 ) -> InstrumentTimeline {
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    instrument_change_style(score).hash(&mut hasher);
-    let mut reminder_parts = Vec::new();
-    for source in staves.iter().flat_map(|staff| &staff.sources) {
-        hash_part_timeline(
-            &score.parts[source.part_index],
-            source.part_index,
-            &mut hasher,
-            &mut reminder_parts,
-        );
-    }
-    InstrumentTimeline {
-        salt: hasher.finish(),
-        reminder_parts,
-    }
+    let parts: Vec<_> = score.parts.iter().map(|_| OnceLock::new()).collect();
+    timeline_from_parts(score, staves, &parts)
 }
 
 pub(super) fn timeline_from_parts(
