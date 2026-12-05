@@ -1,10 +1,12 @@
 import {
   getEventNoteheads,
+  resolveSequenceEvent,
   walkSequenceEvents,
   type NoteEvent,
   type Score,
   type SequenceContent,
 } from "@viritura/core";
+import { current, isDraft } from "immer";
 
 export function collectNoteIds(content: SequenceContent[], ids: Set<string>): void {
   for (const { event } of walkSequenceEvents(content)) {
@@ -16,15 +18,32 @@ export function collectNoteIds(content: SequenceContent[], ids: Set<string>): vo
 
 export function dropReferencesToNotes(score: Score, removedIds: ReadonlySet<string>): void {
   if (removedIds.size === 0) return;
-  for (const part of score.parts) {
-    for (const measure of part.measures) {
-      for (const sequence of measure.sequences) {
-        for (const { event } of walkSequenceEvents(sequence.content)) {
-          pruneEventReferences(event, removedIds);
+  const snapshot = isDraft(score) ? current(score) : score;
+  const affected = (event: NoteEvent): boolean => hasRemovedReference(event, removedIds);
+  for (const [partIndex, part] of snapshot.parts.entries()) {
+    for (const [measureIndex, measure] of part.measures.entries()) {
+      for (const [sequenceIndex, sequence] of measure.sequences.entries()) {
+        for (const { path } of walkSequenceEvents(sequence.content, undefined, affected)) {
+          const content = score.parts[partIndex]!.measures[measureIndex]!.sequences[sequenceIndex]!.content;
+          const target = resolveSequenceEvent(content, path);
+          if (target) pruneEventReferences(target, removedIds);
         }
       }
     }
   }
+}
+
+function hasRemovedReference(event: NoteEvent, removedIds: ReadonlySet<string>): boolean {
+  return (
+    getEventNoteheads(event).some((note) =>
+      note.ties?.some((tie) => tie.target !== undefined && removedIds.has(tie.target)),
+    ) ||
+    (event.slurs ?? []).some(
+      (slur) =>
+        (slur.startNote !== undefined && removedIds.has(slur.startNote)) ||
+        (slur.endNote !== undefined && removedIds.has(slur.endNote)),
+    )
+  );
 }
 
 function pruneEventReferences(event: NoteEvent, removedIds: ReadonlySet<string>): void {

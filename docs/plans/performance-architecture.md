@@ -13,6 +13,30 @@ chunked-Horizon mode, using trusted keyboard input in headed production Chrome.
 
 ### Large-score loading and repeated-edit work
 
+Selection deletion uses structurally shared Immer updates rather than cloning
+the complete score twice and comparing two full JSON strings. Event, chord
+member, grace-note, annotation, connector, and bar-content deletions preserve
+unchanged measure identities. Cross-bar note-reference cleanup scans a current
+snapshot and drafts only events whose incoming ties or slur notehead refinements
+actually need removal.
+
+This also keeps the existing delta serializer's global-fermata projection
+cache valid: a local deletion no longer replaces the global-measure array or
+every staff-meter reference. Single-measure deletions serialize only changed
+part-measures and use the same raw-carrier worker patch path as other local
+edits. Export/publication still materializes global fermatas; deleting a global
+fermata or changing inherited meters correctly rebuilds that projection.
+
+The deletion transport investigation found no general engine over-invalidation:
+the typical Rhapsody deletion resolved **one cell**, measured widths for **two
+cells**, and sent **one Fresh system** with **94 reused Horizon chunks** or
+**133 reused Page systems**. Horizon reconstruction still clones and translates
+reused segments after a width-changing deletion shifts downstream chunks.
+These shifted geometry copies, not a full-score worker reply, explain the
+typical reconstruction cost. Occasional shared staff-spacing changes do require
+all chunks to be Fresh. Rust invalidation rules and renderer scheduling were
+left unchanged.
+
 Measure fingerprints now serialize into one reusable byte buffer per fingerprint,
 rather than allocating a new JSON string for each field. The hashes remain
 compatible with the previous string hashes, including Unicode and escaped text.
