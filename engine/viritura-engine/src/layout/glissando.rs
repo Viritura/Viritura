@@ -18,7 +18,7 @@ mod repeat_returns;
 
 pub(crate) use cross_system::render_cross_system_glissandos;
 pub(crate) use repeat_returns::resolve_repeat_glissandos;
-pub(crate) use repeat_returns::state_salt as repeat_glissando_state_salt;
+pub(crate) use repeat_returns::state_hash as repeat_glissando_state_hash;
 pub(crate) use repeat_returns::APPROACH_LENGTH_SP as REPEAT_APPROACH_LENGTH_SP;
 
 /// Cached position info for a glissando endpoint.

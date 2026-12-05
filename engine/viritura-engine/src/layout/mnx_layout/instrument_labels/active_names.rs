@@ -126,16 +126,17 @@ pub(in crate::layout::mnx_layout) fn change_indices(score: &Score) -> Vec<usize>
     indices
 }
 
-/// Label dependency salt over precomputed instrument-change indices.
-pub(in crate::layout::mnx_layout) fn dependency_salt_at(
+/// Label dependency hash over precomputed instrument-change indices, seeded
+/// with the caller's context hash.
+pub(in crate::layout::mnx_layout) fn dependency_hash_at(
     score: &Score,
     staves: &[FlatStaff],
     groups: &[GroupRange],
     indices: &[usize],
-    salt: u64,
+    context: u64,
 ) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    salt.hash(&mut hasher);
+    context.hash(&mut hasher);
     for staff in indices
         .iter()
         .flat_map(|&index| staves_at(staves, score, index))

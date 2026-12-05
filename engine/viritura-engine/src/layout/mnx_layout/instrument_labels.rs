@@ -5,7 +5,7 @@ use crate::render::{DisplayList, RenderCommand, TextAlign, TextBaseline};
 mod active_names;
 mod auto_margins;
 pub(super) use active_names::{
-    change_indices as label_change_indices, dependency_salt_at as label_dependency_salt_at,
+    change_indices as label_change_indices, dependency_hash_at as label_dependency_hash_at,
     groups_at as active_groups_at, resolve_components, staves_at as active_staves_at,
 };
 pub(super) use auto_margins::auto_label_margins;

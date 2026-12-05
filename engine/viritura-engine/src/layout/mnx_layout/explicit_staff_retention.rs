@@ -68,7 +68,7 @@ impl<'a> ExplicitStaffRetention<'a> {
     ) -> u64 {
         let indices = &self.label_change_indices;
         *self.label_salts.entry(context_hash).or_insert_with(|| {
-            super::instrument_labels::label_dependency_salt_at(
+            super::instrument_labels::label_dependency_hash_at(
                 score,
                 staves,
                 groups,
