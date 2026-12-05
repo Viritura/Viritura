@@ -823,10 +823,10 @@ fn cached_setup_tracks_condensed_staff_meter_topology() {
             let mut cache = setup_cache_with_scoped_reuse();
             assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
 
-            for split in [true, false] {
+            for (measure, split) in [(0, true), (0, false), (2, true), (2, false)] {
                 let timeline = cache.instrument_timeline().unwrap();
-                let previous = score.parts[0].measures[0].clone();
-                score.parts[0].measures[0].staff_meters = split.then(|| {
+                let previous = score.parts[0].measures[measure].clone();
+                score.parts[0].measures[measure].staff_meters = split.then(|| {
                     vec![StaffMeterChange::Set {
                         staff: 1,
                         meter: StaffMeter {
@@ -838,12 +838,13 @@ fn cached_setup_tracks_condensed_staff_meter_topology() {
                     }]
                 });
                 if classified {
-                    let changes = set_classified_measure_edit(&mut cache, &score, 0, 0, &previous);
+                    let changes =
+                        set_classified_measure_edit(&mut cache, &score, 0, measure, &previous);
                     assert!(changes.staff_topology);
                 } else {
                     cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
-                        0,
-                        0,
+                        measure,
+                        measure,
                         vec![true, false],
                     )));
                 }
@@ -855,6 +856,32 @@ fn cached_setup_tracks_condensed_staff_meter_topology() {
                     ));
                 }
                 assert_eq!(cache.resolved_staff_count(), if split { 2 } else { 1 });
+
+                // A later note edit must not reuse staves cached before the
+                // topology change.
+                let note_measure = 1;
+                let previous = score.parts[1].measures[note_measure].clone();
+                let note = score.parts[1].measures[note_measure].sequences[0]
+                    .content
+                    .iter_mut()
+                    .find_map(|content| match content {
+                        crate::model::SequenceContent::Event(event) => {
+                            event.notes.as_mut().and_then(|notes| notes.first_mut())
+                        }
+                        _ => None,
+                    })
+                    .expect("condensing fixture has a note in every bar");
+                note.pitch.octave += 1;
+                if classified {
+                    set_classified_measure_edit(&mut cache, &score, 1, note_measure, &previous);
+                } else {
+                    cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                        note_measure,
+                        note_measure,
+                        vec![false, true],
+                    )));
+                }
+                assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
             }
         }
     }
