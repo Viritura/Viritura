@@ -105,6 +105,8 @@ export {
   DialogSplitMainHeader,
   type DialogProps,
   type DialogSize,
+  type DialogTitleProps,
+  type DialogHeaderProps,
   type PromptDialogProps,
 } from "./Dialog";
 

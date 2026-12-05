@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
+import { Tooltip } from "../Tooltip/Tooltip";
 import styles from "./Dialog.module.css";
 
 export type DialogSize = "compact" | "default" | "wide" | "xwide" | "full";
@@ -77,26 +78,49 @@ export function Dialog({
   );
 }
 
-/** Dialog title — renders as Radix Dialog.Title */
-export function DialogTitle({ children, className }: { children: ReactNode; className?: string | undefined }) {
-  return <RadixDialog.Title className={`${styles.title} ${className ?? ""}`}>{children}</RadixDialog.Title>;
+export interface DialogTitleProps {
+  children: ReactNode;
+  className?: string;
+  /** Context displayed beside the title, truncated when space is limited. */
+  subtitle?: string;
 }
 
-/** Dialog header bar with title and close button (for wide/full dialogs) */
-export function DialogHeader({
-  title,
-  onClose,
-  closeIcon,
-  children,
-}: {
+/** Dialog title with optional secondary context. */
+export function DialogTitle({ children, className, subtitle }: DialogTitleProps) {
+  return (
+    <RadixDialog.Title
+      className={[styles.title, subtitle ? styles.titleWithSubtitle : "", className].filter(Boolean).join(" ")}
+    >
+      {subtitle ? (
+        <>
+          <span className={styles.titleText}>{children}</span>{" "}
+          <Tooltip content={subtitle}>
+            <span className={styles.subtitle}>{subtitle}</span>
+          </Tooltip>
+        </>
+      ) : (
+        children
+      )}
+    </RadixDialog.Title>
+  );
+}
+
+export interface DialogHeaderProps {
   title: string;
+  /** Instrument, score, or other context for the dialog. */
+  subtitle?: string;
   onClose?: () => void;
   closeIcon?: ReactNode;
   children?: ReactNode;
-}) {
+}
+
+/** Dialog header bar with title and close button (for wide/full dialogs) */
+export function DialogHeader({ title, subtitle, onClose, closeIcon, children }: DialogHeaderProps) {
   return (
     <div className={styles.header}>
-      <RadixDialog.Title className={styles.headerTitle}>{title}</RadixDialog.Title>
+      <DialogTitle className={styles.headerTitle} subtitle={subtitle}>
+        {title}
+      </DialogTitle>
       {children}
       {onClose && (
         <RadixDialog.Close asChild>

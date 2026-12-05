@@ -151,6 +151,27 @@
   margin: 0 0 var(--space-4) 0;
 }
 
+.titleWithSubtitle {
+  align-items: center;
+  display: flex;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.titleText {
+  flex: none;
+}
+
+.subtitle {
+  color: var(--text-muted);
+  font-size: var(--type-small-size);
+  font-weight: 400;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Header band — subtle tint on the opaque base. Uses neutral overlays
  * (black-on-light / white-on-dark) instead of relying on transmission.
  *

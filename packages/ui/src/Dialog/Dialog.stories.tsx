@@ -103,6 +103,44 @@ export const WideWithHeader: Story = {
   },
 };
 
+export const WithSubtitle: Story = {
+  render: () => {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <button onClick={() => setOpen(true)}>Open Dialog</button>
+        <Dialog open={open} onClose={() => setOpen(false)} size="wide">
+          <DialogHeader title="Percussion Map" subtitle="Orchestral Percussion" onClose={() => setOpen(false)} />
+          <DialogBody>Select a sound to edit its notation and playback.</DialogBody>
+          <DialogActions>
+            <DialogCancelButton />
+            <DialogPrimaryButton onClick={() => setOpen(false)}>Apply</DialogPrimaryButton>
+          </DialogActions>
+        </Dialog>
+      </>
+    );
+  },
+};
+
+export const CompactWithSubtitle: Story = {
+  render: () => {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <button onClick={() => setOpen(true)}>Open Dialog</button>
+        <Dialog open={open} onClose={() => setOpen(false)} size="compact">
+          <DialogTitle subtitle="Full score and instrumental parts">Page Setup</DialogTitle>
+          <p style={CONFIRM_TEXT_STYLE}>Choose page dimensions for the selected score.</p>
+          <DialogActions>
+            <DialogCancelButton />
+            <DialogPrimaryButton onClick={() => setOpen(false)}>Apply</DialogPrimaryButton>
+          </DialogActions>
+        </Dialog>
+      </>
+    );
+  },
+};
+
 export const Confirm: Story = {
   render: () => {
     const [open, setOpen] = useState(true);
