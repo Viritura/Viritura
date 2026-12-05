@@ -9,7 +9,7 @@ import {
 } from "../score/ElementPath";
 import { removeEventChordNotes } from "./chordNoteDeletion";
 import { collectNoteIds, dropReferencesToNotes } from "./noteReferences";
-import { cloneScore } from "../score/scoreClone";
+import { produce } from "../score/scoreClone";
 import { condensedStaffSourcePartIndices } from "../score/condensedWriteback";
 import { canonicalNavigationId } from "../navigation";
 
@@ -98,19 +98,21 @@ export function deleteArpeggioByElementId(score: Score, elementId: string): Scor
   const noteIds = new Set(event?.type === "event" ? event.notes?.flatMap((note) => (note.id ? [note.id] : [])) : []);
   if (noteIds.size < 2) return null;
 
-  const next = cloneScore(score);
-  const measure = next.parts[location.partIndex]?.measures[location.measureIndex];
-  if (!measure) return null;
-  const matchesChord = (value: { span: { start: string; end: string } }) =>
-    noteIds.has(value.span.start) && noteIds.has(value.span.end);
-  const arpeggioCount = measure.arpeggios?.length ?? 0;
-  const nonArpeggioCount = measure.nonArpeggios?.length ?? 0;
-  measure.arpeggios = measure.arpeggios?.filter((value) => !matchesChord(value));
-  measure.nonArpeggios = measure.nonArpeggios?.filter((value) => !matchesChord(value));
-  if (measure.arpeggios?.length === 0) delete measure.arpeggios;
-  if (measure.nonArpeggios?.length === 0) delete measure.nonArpeggios;
-  const changed =
-    arpeggioCount !== (measure.arpeggios?.length ?? 0) || nonArpeggioCount !== (measure.nonArpeggios?.length ?? 0);
+  let changed = false;
+  const next = produce(score, (draft) => {
+    const measure = draft.parts[location.partIndex]?.measures[location.measureIndex];
+    if (!measure) return;
+    const matchesChord = (value: { span: { start: string; end: string } }) =>
+      noteIds.has(value.span.start) && noteIds.has(value.span.end);
+    const arpeggioCount = measure.arpeggios?.length ?? 0;
+    const nonArpeggioCount = measure.nonArpeggios?.length ?? 0;
+    measure.arpeggios = measure.arpeggios?.filter((value) => !matchesChord(value));
+    measure.nonArpeggios = measure.nonArpeggios?.filter((value) => !matchesChord(value));
+    if (measure.arpeggios?.length === 0) delete measure.arpeggios;
+    if (measure.nonArpeggios?.length === 0) delete measure.nonArpeggios;
+    changed =
+      arpeggioCount !== (measure.arpeggios?.length ?? 0) || nonArpeggioCount !== (measure.nonArpeggios?.length ?? 0);
+  });
   return changed ? next : null;
 }
 
@@ -251,7 +253,6 @@ function annotationContainerKey(loc: AnnotationLocation): string {
 
 /** Remove several annotations in one immutable score update. */
 export function deleteAnnotations(score: Score, locations: readonly AnnotationLocation[]): Score | null {
-  const newScore = cloneScore(score);
   let removed = false;
 
   const unique = new Map<string, { loc: AnnotationLocation; index: number }>();
@@ -271,16 +272,18 @@ export function deleteAnnotations(score: Score, locations: readonly AnnotationLo
     return leftKey === rightKey ? right.index - left.index : leftKey.localeCompare(rightKey);
   });
 
-  for (const { loc } of ordered) {
-    if (loc.partIndex === undefined) {
-      const gm = newScore.global.measures[loc.measureIndex];
-      if (gm) removed = deleteGlobalAnnotation(gm, loc) || removed;
-      continue;
-    }
+  const newScore = produce(score, (draft) => {
+    for (const { loc } of ordered) {
+      if (loc.partIndex === undefined) {
+        const gm = draft.global.measures[loc.measureIndex];
+        if (gm) removed = deleteGlobalAnnotation(gm, loc) || removed;
+        continue;
+      }
 
-    const pm = newScore.parts[loc.partIndex]?.measures[loc.measureIndex];
-    if (pm) removed = deletePartAnnotation(pm, loc) || removed;
-  }
+      const pm = draft.parts[loc.partIndex]?.measures[loc.measureIndex];
+      if (pm) removed = deletePartAnnotation(pm, loc) || removed;
+    }
+  });
 
   return removed ? newScore : null;
 }
@@ -295,38 +298,37 @@ export function deleteAnnotations(score: Score, locations: readonly AnnotationLo
  * `{type:"grace", content:[]}` in the sequence.
  */
 export function deleteGraceNote(score: Score, loc: GraceLocation): Score {
-  const newScore = cloneScore(score);
-  const seq = newScore.parts[loc.partIndex]?.measures[loc.measureIndex]?.sequences[loc.sequenceIndex];
-  if (!seq) return score;
+  return produce(score, (draft) => {
+    const seq = draft.parts[loc.partIndex]?.measures[loc.measureIndex]?.sequences[loc.sequenceIndex];
+    if (!seq) return;
 
-  const container: SequenceContent[] | undefined =
-    loc.tupletIndex !== undefined
-      ? (() => {
-          const t = seq.content[loc.tupletIndex];
-          return t && t.type === "tuplet" ? (t.content as SequenceContent[]) : undefined;
-        })()
-      : (seq.content as SequenceContent[]);
-  if (!container) return score;
+    const container: SequenceContent[] | undefined =
+      loc.tupletIndex !== undefined
+        ? (() => {
+            const t = seq.content[loc.tupletIndex];
+            return t && t.type === "tuplet" ? (t.content as SequenceContent[]) : undefined;
+          })()
+        : (seq.content as SequenceContent[]);
+    if (!container) return;
 
-  const grace = container[loc.graceContainerIndex];
-  if (!grace || grace.type !== "grace") return score;
+    const grace = container[loc.graceContainerIndex];
+    if (!grace || grace.type !== "grace") return;
 
-  const event = grace.content[loc.graceNoteIndex];
-  if (!event) return score;
-  if (loc.noteIndex !== undefined) {
-    const result = removeEventChordNotes(newScore, event, [loc.noteIndex]);
-    if (result === "none") return score;
-    if (result === "removed") return newScore;
-  }
+    const event = grace.content[loc.graceNoteIndex];
+    if (!event) return;
+    if (loc.noteIndex !== undefined) {
+      const result = removeEventChordNotes(draft, event, [loc.noteIndex]);
+      if (result === "none" || result === "removed") return;
+    }
 
-  const removedIds = new Set<string>();
-  collectNoteIds([event], removedIds);
-  grace.content.splice(loc.graceNoteIndex, 1);
-  if (grace.content.length === 0) {
-    container.splice(loc.graceContainerIndex, 1);
-  }
-  dropReferencesToNotes(newScore, removedIds);
-  return newScore;
+    const removedIds = new Set<string>();
+    collectNoteIds([event], removedIds);
+    grace.content.splice(loc.graceNoteIndex, 1);
+    if (grace.content.length === 0) {
+      container.splice(loc.graceContainerIndex, 1);
+    }
+    dropReferencesToNotes(draft, removedIds);
+  });
 }
 
 /** Resolve before editing and delete backwards so positional IDs and chord indices remain stable. */

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { isDraft, produce } from "immer";
+import { Immer, isDraft } from "immer";
 import { remapLyricExtenderTargets, remapScoreLyricExtenderTargets } from "../operations";
 import type { NoteEvent, Score, SequenceContent } from "../model";
 
@@ -74,10 +74,15 @@ it("remaps all parts and voices while preserving document policy and global lyri
 
 it("plans from current draft references without drafting unrelated lyric-free events", () => {
   const carrier = source("original");
+  let unrelatedDurationReads = 0;
+  const unrelatedDuration: NoteEvent["duration"] = { base: "quarter" };
   const unrelated: NoteEvent = {
     type: "event",
     id: "unrelated",
-    duration: { base: "quarter" },
+    get duration() {
+      unrelatedDurationReads++;
+      return unrelatedDuration;
+    },
     notes: [{ pitch: { step: "C", octave: 4 } }],
     get lyrics() {
       if (isDraft(this)) throw new Error("unrelated events must not be materialized as drafts");
@@ -92,7 +97,7 @@ it("plans from current draft references without drafting unrelated lyric-free ev
       { name: "Other", measures: [{ sequences: [{ content: [unrelated] }] }] },
     ],
   };
-  const changed = produce(original, (draft) => {
+  const changed = new Immer({ autoFreeze: false }).produce(original, (draft) => {
     const event = draft.parts[0]!.measures[0]!.sequences[0]!.content[0];
     if (event?.type !== "event") throw new Error("Expected carrier");
     event.lyrics!.lines!.hidden!.extender!.target = "in-flight";
@@ -106,6 +111,7 @@ it("plans from current draft references without drafting unrelated lyric-free ev
   });
   expect(carrier.lyrics!.lines!.hidden!.extender?.target).toBe("original");
   expect(changed.parts[1]).toBe(original.parts[1]);
+  expect(unrelatedDurationReads).toBe(0);
 });
 
 it("handles new references on a previously lyric-free mutable score without a stale negative cache", () => {
