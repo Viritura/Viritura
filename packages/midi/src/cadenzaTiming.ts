@@ -1,5 +1,4 @@
 import {
-  DURATION_BEATS,
   measureTempoInstructions,
   type GlobalMeasure,
   type Score,
@@ -7,33 +6,12 @@ import {
   type TimeSignature,
 } from "@viritura/core";
 import { DEFAULT_BPM } from "./tempoMap";
+import { sequenceContentBeats } from "./sequenceContentBeats";
 
 type PlaybackGlobalMeasure = GlobalMeasure & { __playbackNominalTime?: TimeSignature };
 
 function contentBeats(content: readonly SequenceContent[]): number {
-  let beats = 0;
-  for (const item of content) {
-    switch (item.type) {
-      case "event":
-        beats += durationBeats(item.duration.base, item.duration.dots);
-        break;
-      case "space":
-        beats += (item.duration[0] / item.duration[1]) * 4;
-        break;
-      case "tuplet":
-      case "tremolo":
-        beats += durationBeats(item.outer.duration.base, item.outer.duration.dots) * item.outer.multiple;
-        break;
-      case "grace":
-        break;
-    }
-  }
-  return beats;
-}
-
-function durationBeats(base: keyof typeof DURATION_BEATS, dots?: number): number {
-  const beats = DURATION_BEATS[base];
-  return dots ? beats * (2 - Math.pow(2, -dots)) : beats;
+  return content.reduce((beats, item) => beats + sequenceContentBeats(item), 0);
 }
 
 function writtenMeasureBeats(score: Score, measureIndex: number, minimumBeats: number): number {

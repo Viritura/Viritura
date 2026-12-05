@@ -340,25 +340,12 @@ fn render_multimeasure_rest_prefix(
     let needs_key_render = (is_key_change || at_start)
         && (ml.resolved.active_key.accidental_count() != 0 || key_cancel_count > 0);
     if needs_key_render {
-        let clef_sign = ml.resolved.part.first_clef_sign_or_treble();
         let cancel_prev = if key_cancel_count > 0 {
             Some(cancel_from)
         } else {
             None
         };
-        let cmd_idx = dl.commands.len();
-        render_key_signature(
-            dl,
-            x_cursor,
-            staff_y,
-            sp,
-            &ml.resolved.active_key,
-            clef_sign,
-            cancel_prev,
-        );
-        for ci in cmd_idx..dl.commands.len() {
-            dl.tag_command(ci, element_id::key_sig(ml.part_index, ml.resolved.index));
-        }
+        render_tagged_key_signature(dl, x_cursor, staff_y, sp, ml, cancel_prev);
     }
     if let Some(ts) = ml.resolved.displayed_time_signature() {
         let settings = config.time_signature_settings;

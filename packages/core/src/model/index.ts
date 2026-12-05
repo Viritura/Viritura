@@ -24,7 +24,7 @@ export * from "./pitch";
 export * from "./clef";
 export * from "./key";
 export * from "./time";
-export * from "./rhythm";
+export { tupletTimeScale } from "./rhythm";
 export * from "./fraction";
 export * from "./staffMeter";
 export * from "./barline";

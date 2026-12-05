@@ -9,6 +9,7 @@ import type {
 } from "@viritura/core";
 import { generateId } from "@viritura/core";
 import { collectPartIdsInLayout } from "../../score/ScoreMutations";
+import { scoreLayoutIds } from "../../score/scoreLayoutIds";
 
 export type InstrumentNameDisplayValue = InstrumentNameDisplayPolicy | "custom";
 
@@ -118,15 +119,7 @@ function setInstrumentNameDisplay(
 }
 
 export function instrumentNameDisplayLayoutIds(score: ScoreDefinition): Set<string> {
-  const ids = new Set<string>();
-  if (score.layout) ids.add(score.layout);
-  for (const page of score.pages ?? []) {
-    for (const system of page.systems) {
-      if (system.layout) ids.add(system.layout);
-      for (const change of system.layoutChanges ?? []) ids.add(change.layout);
-    }
-  }
-  return ids;
+  return new Set(scoreLayoutIds(score));
 }
 
 export function setScoreInstrumentNameDisplay(

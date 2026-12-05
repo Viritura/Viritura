@@ -5,15 +5,12 @@ import {
   resolveFullMeasureRestLocation,
   resolveGraceLocation,
 } from "../../score/ElementPath";
+import { getGraceEventAtLocation } from "../../score/graceEvent";
 
 function leafEvent(score: Score, id: string): NoteEvent | null {
   const grace = resolveGraceLocation(id, score);
   if (grace) {
-    const sequence = score.parts[grace.partIndex]?.measures[grace.measureIndex]?.sequences[grace.sequenceIndex];
-    const root = grace.tupletIndex === undefined ? undefined : sequence?.content[grace.tupletIndex];
-    const content = root?.type === "tuplet" || root?.type === "tremolo" ? root.content : sequence?.content;
-    const container = content?.[grace.graceContainerIndex];
-    return container?.type === "grace" ? (container.content[grace.graceNoteIndex] ?? null) : null;
+    return getGraceEventAtLocation(score, grace) ?? null;
   }
   const location = resolveEventLocation(id, score);
   const event = location && getEventAtLocation(score, location);

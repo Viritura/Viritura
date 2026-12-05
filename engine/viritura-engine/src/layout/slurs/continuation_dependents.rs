@@ -541,16 +541,7 @@ pub(crate) fn translate_dependents(
         let Some(&dy) = shifts.get(&shape.element_id) else {
             continue;
         };
-        match &mut shape.geom {
-            ShapeGeom::Rect { bbox } => bbox.y += dy,
-            ShapeGeom::Band { samples } => {
-                for sample in samples {
-                    sample.1 += dy;
-                    sample.2 += dy;
-                }
-            }
-            ShapeGeom::Cmd { .. } => {}
-        }
+        shape.geom.translate_y(dy);
     }
 }
 

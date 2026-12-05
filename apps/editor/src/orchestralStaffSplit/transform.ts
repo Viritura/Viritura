@@ -15,6 +15,7 @@ import type {
 import { durationToBeats, generateEventId, generateNoteId, sequenceContentBeats } from "../commands/noteCommands";
 import { plainTextContent, pruneMixerSettings } from "@viritura/core";
 import { buildCondensedLayoutContent } from "../app/condensedLayout";
+import { scoreLayoutIds } from "../score/scoreLayoutIds";
 import { parsePlayerRoutingLabel, type PlayerRouting } from "./routingText";
 import { SPLIT_POLICIES, type SplitPolicy } from "./splitPolicies";
 
@@ -329,18 +330,6 @@ function singleSourcePartId(content: readonly LayoutContent[]): string | undefin
 
 function collectLayoutSources(node: LayoutContent): LayoutSource[] {
   return node.type === "group" ? node.content.flatMap(collectLayoutSources) : [...node.sources];
-}
-
-function scoreLayoutIds(scoreDefinition: ScoreDefinition): string[] {
-  return [
-    ...(scoreDefinition.layout ? [scoreDefinition.layout] : []),
-    ...(scoreDefinition.pages ?? []).flatMap((page) =>
-      page.systems.flatMap((system) => [
-        ...(system.layout ? [system.layout] : []),
-        ...(system.layoutChanges ?? []).map((change) => change.layout),
-      ]),
-    ),
-  ];
 }
 
 function uniqueId(preferred: string, used: Set<string>): string {

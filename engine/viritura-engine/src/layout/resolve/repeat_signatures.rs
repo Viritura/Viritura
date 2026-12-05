@@ -157,7 +157,7 @@ fn restate_clef(measure: &mut ResolvedMeasure) -> bool {
     {
         return false;
     }
-    let Some(mut clef) = start_clef(measure).cloned() else {
+    let Some(mut clef) = measure.part.start_clef().cloned() else {
         return false;
     };
     clef.position = None;
@@ -168,14 +168,6 @@ fn restate_clef(measure: &mut ResolvedMeasure) -> bool {
         .insert(0, clef);
     measure.repeat_clef_restatement = true;
     true
-}
-
-fn start_clef(measure: &ResolvedMeasure) -> Option<&crate::model::PositionedClef> {
-    measure.part.clefs.as_ref()?.iter().find(|clef| {
-        clef.position
-            .as_ref()
-            .is_none_or(|position| position.fraction.0 == 0)
-    })
 }
 
 fn active_clef(measure: &ResolvedMeasure) -> Option<&crate::model::Clef> {

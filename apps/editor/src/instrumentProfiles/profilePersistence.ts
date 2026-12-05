@@ -3,6 +3,7 @@ import {
   type FileSystemPort,
   type InstrumentProfileStore,
 } from "@viritura/instrument-profiles";
+import { base64ToBytes, bytesToBase64 } from "../encoding";
 import { isDesktopHost } from "./profileHostBridge";
 
 const KEY_PREFIX = "viritura:instrument-profiles:";
@@ -12,19 +13,6 @@ const MIGRATION_FLAG = `${KEY_PREFIX}migrated-to-fs`;
 
 function key(path: string): string {
   return `${KEY_PREFIX}${path}`;
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary);
-}
-
-function base64ToBytes(base64: string): Uint8Array {
-  const binary = atob(base64);
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
-  return out;
 }
 
 /**
