@@ -203,13 +203,24 @@ export function detectHorizonStaves(displayList: DisplayList): StaffInfo[] {
  * spans overlap and their horizontal spans overlap — i.e. the same physical
  * row, however it was found.
  */
-function isCoveredByLineStaff(bound: StaffInfo, lineStaves: readonly StaffInfo[]): boolean {
-  return lineStaves.some((line) => {
+function isCoveredByLineStaff(bound: StaffInfo, sortedLines: readonly StaffInfo[], maxHeight: number): boolean {
+  const searchTolerance = Math.max(maxHeight, bound.height, 1) * 0.6;
+  let low = 0;
+  let high = sortedLines.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (sortedLines[middle]!.y < bound.y - searchTolerance) low = middle + 1;
+    else high = middle;
+  }
+  for (let index = low; index < sortedLines.length; index++) {
+    const line = sortedLines[index]!;
+    if (line.y >= bound.y + searchTolerance) break;
     const tolerance = Math.max(line.height, bound.height, 1) * 0.6;
     const yOverlaps = Math.abs(line.y - bound.y) < tolerance;
     const xOverlaps = line.x < bound.xEnd && line.xEnd > bound.x;
-    return yOverlaps && xOverlaps;
-  });
+    if (yOverlaps && xOverlaps) return true;
+  }
+  return false;
 }
 
 /**
@@ -272,7 +283,9 @@ function resolveStavesForViewMode(
   if (!bounds?.length) return lineStaves;
 
   const boundStaves = groupMeasureBoundsIntoStaves(bounds, viewMode !== "horizon");
-  const uncoveredBoundStaves = boundStaves.filter((bound) => !isCoveredByLineStaff(bound, lineStaves));
+  const sortedLines = lineStaves.slice().sort((left, right) => left.y - right.y);
+  const maxHeight = lineStaves.reduce((height, line) => Math.max(height, line.height), 1);
+  const uncoveredBoundStaves = boundStaves.filter((bound) => !isCoveredByLineStaff(bound, sortedLines, maxHeight));
   if (uncoveredBoundStaves.length === 0) return lineStaves;
 
   return [...lineStaves, ...uncoveredBoundStaves]

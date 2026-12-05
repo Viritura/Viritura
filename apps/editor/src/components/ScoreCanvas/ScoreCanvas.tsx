@@ -192,7 +192,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       key: string;
       viewport: { zoom: number; scrollX: number; scrollY: number };
     } | null>(null);
-    const publishStaffSources = useRenderedStaffSources(displayListRef, displayListVersion, printPreview);
+    useRenderedStaffSources(displayListRef, displayListVersion, printPreview);
     const spatialIndexRef = useRef<SpatialIndex | null>(null);
     const chordTrackEnabled = useViewStateStore((state) => state.chordTrackEnabled);
     const chordTrackPosition = useViewStateStore((state) => state.chordTrackPosition);
@@ -1198,7 +1198,6 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         const canvas = canvasRef.current;
         const dl = displayListRef.current;
         if (!canvas || !dl) return;
-        publishStaffSources();
         const firstSelectedId = selectedIds?.values().next().value;
         markPerformance("viritura:paint-callback-ready");
         paintScoreFrame({
@@ -1249,7 +1248,6 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         hitboxOverlayEnabled,
         performanceOverlayEnabled,
         printPreview,
-        publishStaffSources,
         docScoreRef,
         partIdByIndexRef,
         safeArea?.left,
@@ -1567,6 +1565,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           {!printPreview && interactionMode !== "click" && (
             <InputCursor
               displayList={displayListRef.current}
+              displayListRef={displayListRef}
               scrollX={viewport.scrollX}
               scrollY={viewport.scrollY}
               zoom={viewport.zoom}

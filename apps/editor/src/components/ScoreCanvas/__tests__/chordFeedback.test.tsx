@@ -353,9 +353,11 @@ function overlayProps() {
     { id: "m0/chord2", x: 200, y: 20, width: 50, height: 20 },
     { id: "m1/chord1", x: 300, y: 20, width: 50, height: 20 },
   ];
+  const list = displayList();
+  list.elementBboxes = entries.map(({ id, ...bbox }) => ({ elementId: id, bbox }));
   return {
     score: score(),
-    displayList: displayList(),
+    displayList: list,
     spatialIndex: new SpatialIndex(entries),
     displayListVersion: 1,
     viewport: { zoom: 2, scrollX: 10, scrollY: 5 },
@@ -366,6 +368,22 @@ function overlayProps() {
 }
 
 describe("editor-only unsupported chord overlay", () => {
+  it("does not materialize the hit index, including scores with no unsupported harmony", () => {
+    const props = overlayProps();
+    const all = vi.spyOn(props.spatialIndex, "all", "get");
+    const lookup = vi.spyOn(props.spatialIndex, "getAllBBoxes");
+    const { rerender } = render(<UnsupportedChordOverlay {...props} />);
+    expect(all).not.toHaveBeenCalled();
+    expect(new Set(lookup.mock.calls.map(([id]) => id))).toEqual(
+      new Set(["m0/chord1/p0/staff0", "m0/chord1/p1/staff1"]),
+    );
+    lookup.mockClear();
+    const next = score();
+    next.global.measures[0]!.chordSymbols = [supported, silent];
+    rerender(<UnsupportedChordOverlay {...props} score={next} />);
+    expect(all).not.toHaveBeenCalled();
+    expect(lookup).not.toHaveBeenCalled();
+  });
   it.each(["D7b9/F#", "D7#9", "D#7b9/Fx"])("does not flag valid altered harmony %s red", (text) => {
     const props = overlayProps();
     props.score.global.measures[0]!.chordSymbols![1] = parseChordSymbolText(text, {
@@ -430,6 +448,7 @@ describe("editor-only unsupported chord overlay", () => {
         { yOffset: 600, height: 600, pageNumber: 2, systemIndices: [1] },
       ];
       const id = "m0/chord1/p1/staff1";
+      list.elementIds = [id];
       const previewChord = vi.fn().mockResolvedValue(undefined);
       const onSelect = vi.fn((elementId: string, anchor?: MeasureSelectionPoint) => {
         useSelectionStore.setState({
@@ -467,6 +486,8 @@ describe("editor-only unsupported chord overlay", () => {
       { yOffset: 600, height: 600, pageNumber: 2, systemIndices: [1] },
     ];
     props.spatialIndex = new SpatialIndex([{ id: "m0/chord1", x: 100, y: 620, width: 60, height: 20 }]);
+    props.displayList.elementIds = ["m0/chord1"];
+    props.displayList.elementBboxes = [];
     const { container } = render(
       <UnsupportedChordOverlay {...props} viewMode={viewMode} viewport={{ zoom: 1, scrollX: 0, scrollY: 0 }} />,
     );
