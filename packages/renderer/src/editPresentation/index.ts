@@ -42,15 +42,37 @@ export function whenPresentedAndIdle(callback: () => void): () => void {
   };
 }
 
-/** A task posted from rAF runs after that frame's rendering opportunity. */
+/** Upper bound on waiting for a frame; browsers may throttle or skip rAF. */
+const FRAME_TIMEOUT_MS = 100;
+
+function postTask(callback: () => void): void {
+  const channel = new MessageChannel();
+  channel.port1.onmessage = () => {
+    channel.port1.close();
+    channel.port2.close();
+    callback();
+  };
+  channel.port2.postMessage(null);
+}
+
+/**
+ * A task posted from rAF runs after that frame's rendering opportunity.
+ * Hidden documents get no frames, and occluded windows may stall rAF, so the
+ * callback never depends on a frame alone: it runs at once when hidden, and
+ * otherwise after the frame or a short timeout, whichever comes first.
+ */
 export function afterNextPaint(callback: () => void): void {
-  requestAnimationFrame(() => {
-    const channel = new MessageChannel();
-    channel.port1.onmessage = () => {
-      channel.port1.close();
-      channel.port2.close();
-      callback();
-    };
-    channel.port2.postMessage(null);
-  });
+  if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+    postTask(callback);
+    return;
+  }
+  let done = false;
+  const runOnce = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timeout);
+    callback();
+  };
+  const timeout = setTimeout(runOnce, FRAME_TIMEOUT_MS);
+  requestAnimationFrame(() => postTask(runOnce));
 }
