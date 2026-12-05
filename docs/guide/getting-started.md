@@ -50,11 +50,13 @@ in a browser tab or as an installed app. You can open, edit, and save local
 documents without signing in. Folder access still depends on the browser
 support described above.
 
-For offline playback, open **Settings > Playback** and choose **Download
-sounds** while online. Wait until it reports that sounds are downloaded.
-The sound library uses about 119 MiB of browser storage. Reverb recordings
-are already included with the offline editor. **Remove downloaded sounds**
-frees the library's space without removing documents or the cached editor.
+For offline playback, Viritura automatically saves the sound library while
+online. In **Settings > Playback**, wait until it reports that sounds are
+downloaded. The library uses about 119 MiB of browser storage. If saving fails,
+choose **Download sounds** to retry. **Remove downloaded sounds** frees the
+library's space and turns off automatic saving until you download it again,
+without removing documents or the cached editor. Reverb recordings are already
+included with the offline editor.
 Keep documents saved as local files or project folders, not solely in browser
 storage.
 
@@ -178,11 +180,11 @@ choose **Open with**, and select Viritura. Choose it as the default app for
 `.mnx` files to open them by double-clicking. Each document opens in a separate
 window. The extension is `.mnx`, not `.mxn`.
 
-After the editor reports that it is ready for offline editing and playback, you
-can reopen it without a connection, work with local documents, and play them
-using the built-in sound library. The initial offline setup downloads the
-SoundFont (about 119 MiB), playback worklet, and reverb files along with the
-editor. Wait for that setup to finish before disconnecting.
+After the editor reports that it is ready for offline editing, you can reopen
+it without a connection and work with local documents. Sounds are saved
+separately for offline playback, as described above. Some browsers keep an
+installed app's storage separate from the browser tab, so open the installed
+app online and wait for both downloads before disconnecting.
 
 Browser storage must remain available; clearing site data removes the offline
 cache. Account features, collaboration, remote repositories, and MUSX imports

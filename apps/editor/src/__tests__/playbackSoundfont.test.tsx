@@ -90,4 +90,18 @@ describe("PlaybackProvider SoundFont preloading", () => {
     expect(fetch).toHaveBeenCalledWith("https://assets.viritura.com/sounds/Shan-SGM-Pro-15.sf2");
     expect(toast.warning).not.toHaveBeenCalled();
   });
+
+  it("provides the validated browser buffer for offline caching without a second SoundFont fetch", async () => {
+    vi.mocked(fetch).mockImplementation(async () => new Response(buffer));
+    const onSoundfontLoaded = vi.fn();
+    await act(async () => {
+      render(
+        <StrictMode>
+          <PlaybackProvider onSoundfontLoaded={onSoundfontLoaded}>{null}</PlaybackProvider>
+        </StrictMode>,
+      );
+    });
+    expect(onSoundfontLoaded).toHaveBeenCalledExactlyOnceWith(buffer);
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith(".sf2"))).toHaveLength(1);
+  });
 });

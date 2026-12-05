@@ -50,7 +50,7 @@ describe("PWA installation and update notifications", () => {
     expect(toast.success).not.toHaveBeenCalled();
     callbacks.get("installed")?.({ isUpdate: false, sw: {} });
     expect(toast.success).toHaveBeenCalledWith(
-      "Viritura is ready for offline editing. Download sounds in Settings > Playback for offline playback.",
+      "Viritura is ready for offline editing. Sounds are saved separately for offline playback.",
     );
   });
 

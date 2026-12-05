@@ -8,6 +8,7 @@ vi.mock("./playbackDownloads", () => ({
   hasPlaybackDownload: vi.fn(),
   downloadPlayback: vi.fn(),
   removePlaybackDownload: vi.fn(),
+  PLAYBACK_DOWNLOAD_CHANGED: "viritura-offline-sounds-changed",
 }));
 
 beforeEach(() => {
@@ -46,4 +47,12 @@ it("shows download errors and allows retry without claiming completion", async (
   expect((await screen.findByRole("alert")).textContent).toBe("Storage full");
   expect(download.hasAttribute("disabled")).toBe(false);
   expect(screen.queryByText("Sounds are downloaded for offline playback.")).toBeNull();
+});
+
+it("updates the availability while automatic caching finishes", async () => {
+  render(<OfflinePlaybackRow />);
+  await screen.findByText("Sounds have not been downloaded.");
+  vi.mocked(hasPlaybackDownload).mockResolvedValue(true);
+  window.dispatchEvent(new Event("viritura-offline-sounds-changed"));
+  await screen.findByText("Sounds are downloaded for offline playback.");
 });

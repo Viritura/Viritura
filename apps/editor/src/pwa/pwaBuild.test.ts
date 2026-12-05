@@ -8,10 +8,12 @@ import { VitePWA } from "vite-plugin-pwa";
 import { describe, expect, it, vi } from "vitest";
 import { createPwaOptions, pwaOptions, stagePwaIcons } from "../../pwa";
 import { PLAYBACK_CACHE } from "./cacheNames";
+import { cacheLoadedPlayback } from "./playbackDownloads";
 
 function workerCaches() {
   const stores = new Map<string, Map<string, Response>>();
-  const requestUrl = (request: Request | string): string => (typeof request === "string" ? request : request.url);
+  const requestUrl = (request: Request | string): string =>
+    typeof request === "string" ? new URL(request, "https://app.viritura.test").href : request.url;
   return {
     async match(request: Request | string, options?: { cacheName?: string }) {
       for (const [name, entries] of stores) {
@@ -238,17 +240,17 @@ describe("production PWA assets", () => {
         Object.defineProperty(navigation, "mode", { value: "navigate" });
         const shell = await relaunched.dispatch("fetch", navigation);
         expect(await shell?.text()).toContain("Viritura");
-        const playbackCache = await caches.open(PLAYBACK_CACHE);
         const soundfontRequest = new Request(new URL(sf2Url, "https://app.viritura.test"));
-        await playbackCache.put(
-          soundfontRequest,
-          new Response(soundfont, {
-            headers: { "Cross-Origin-Resource-Policy": "cross-origin" },
-          }),
-        );
+        vi.stubGlobal("caches", caches);
+        vi.stubGlobal("window", new EventTarget());
+        vi.stubGlobal("localStorage", { getItem: () => null });
+        vi.stubEnv("BASE_URL", "/");
+        vi.stubEnv("VITE_VIRITURA_ASSET_BASE_URL", assetBaseUrl?.trim().replace(/\/+$/, "") ?? "");
+        expect(await cacheLoadedPlayback(Uint8Array.from(soundfont).buffer)).toBe(true);
+        expect(await (await caches.open(PLAYBACK_CACHE)).match(soundfontRequest)).toBeDefined();
         const cachedSf2 = await relaunched.dispatch("fetch", soundfontRequest);
         expect(cachedSf2?.status).toBe(200);
-        expect(cachedSf2?.headers.get("Cross-Origin-Resource-Policy")).toBe("cross-origin");
+        expect(cachedSf2?.headers.get("Content-Type")).toBe("application/octet-stream");
         expect(Buffer.from(await cachedSf2!.arrayBuffer())).toEqual(soundfont);
         for (const path of [
           "sounds/viritura-sf2-processor.js",
@@ -260,6 +262,8 @@ describe("production PWA assets", () => {
         }
         expect(fetchAsset).not.toHaveBeenCalled();
       } finally {
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
         rmSync(root, { recursive: true, force: true });
       }
     },

@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { Button, SettingsRow } from "@viritura/ui";
 import { isDesktopHost } from "../instrumentProfiles";
-import { downloadPlayback, hasPlaybackDownload, removePlaybackDownload } from "./playbackDownloads";
+import {
+  downloadPlayback,
+  hasPlaybackDownload,
+  PLAYBACK_DOWNLOAD_CHANGED,
+  removePlaybackDownload,
+} from "./playbackDownloads";
 
 export function OfflinePlaybackRow() {
   const [downloaded, setDownloaded] = useState(false);
@@ -14,23 +19,27 @@ export function OfflinePlaybackRow() {
   useEffect(() => {
     if (desktop || !supported) return;
     let active = true;
-    void hasPlaybackDownload().then(
-      (ready) => {
-        if (!active) return;
-        setDownloaded(ready);
-        setMessage(ready ? "Sounds are downloaded for offline playback." : "Sounds have not been downloaded.");
-        setBusy(false);
-      },
-      (reason: unknown) => {
-        if (active) {
-          setError(reason instanceof Error ? reason.message : "Could not check offline sounds.");
-          setMessage("Offline sound availability could not be checked.");
+    const check = () =>
+      void hasPlaybackDownload().then(
+        (ready) => {
+          if (!active) return;
+          setDownloaded(ready);
+          setMessage(ready ? "Sounds are downloaded for offline playback." : "Sounds have not been downloaded.");
           setBusy(false);
-        }
-      },
-    );
+        },
+        (reason: unknown) => {
+          if (active) {
+            setError(reason instanceof Error ? reason.message : "Could not check offline sounds.");
+            setMessage("Offline sound availability could not be checked.");
+            setBusy(false);
+          }
+        },
+      );
+    check();
+    window.addEventListener(PLAYBACK_DOWNLOAD_CHANGED, check);
     return () => {
       active = false;
+      window.removeEventListener(PLAYBACK_DOWNLOAD_CHANGED, check);
     };
   }, [desktop, supported]);
 
@@ -62,7 +71,7 @@ export function OfflinePlaybackRow() {
     <SettingsRow
       layout="stacked"
       label="Offline playback"
-      description="Download the sound library (about 119 MiB). Reverb recordings are included with the offline editor. Browser storage can be cleared or evicted. Documents are saved separately."
+      description="Sounds are saved automatically for offline playback (about 119 MiB). Removing them turns off automatic saving until you download them again. Browser storage can be cleared or evicted. Documents are saved separately."
     >
       {({ labelId, descriptionId }) => (
         <div role="group" aria-labelledby={labelId} aria-describedby={descriptionId} aria-busy={busy}>
