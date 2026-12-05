@@ -953,6 +953,12 @@ in the [fixture notes](../../packages/format/fixtures/mnx/README.md).
 The paired staff clears notation annotations, including multiple lyric verses,
 and reserves the system's shared TAB origin and maximum string height. Tabbed
 grace notes use reduced-size fret numbers and grace-position tuning changes.
+Only parts containing `note.tab` request a companion staff; tuning alone does not.
+For those parts, TAB remains present on systems without fret events.
+At a tuning change, an omitted `graceIndex` precedes all graces; 0 targets the
+principal note, and positive indices count backward from the rightmost grace.
+Trailing graces use the written final event's end, including tuplet scaling,
+not the nominal bar end.
 The upstream MNX column remains the matrix snapshot cited above, not a v64 schema audit.
 
 | Subgroup                         | Concept                                                    | ID                               | MNX | MusicXML | Viritura MNX | Viritura MXL | Viritura partial gap                                                                                                                                                                         |

@@ -17,6 +17,12 @@ pub(super) fn system_geometry<'a>(
     score: &Score,
 ) -> Option<StaffGeometry> {
     let layouts: Vec<_> = layouts.into_iter().collect();
+    if !layouts
+        .iter()
+        .any(|layout| layout.resolved.staff_has_tablature)
+    {
+        return None;
+    }
     let lines = layouts
         .iter()
         .flat_map(|layout| layout.resolved.part.string_configs.iter().flatten())

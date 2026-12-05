@@ -23,7 +23,7 @@ pub(in crate::layout) fn staff_below_extents(
         .map(|(measures, ranges)| {
             if !measures
                 .iter()
-                .any(|measure| measure.part.string_configs.is_some())
+                .any(|measure| measure.staff_has_tablature && measure.part.string_configs.is_some())
             {
                 return 0.0;
             }
@@ -150,8 +150,35 @@ fn render_strings(
 
 fn render_frets(dl: &mut DisplayList, layout: &MeasureLayout, tab_top: f64, config: &LayoutConfig) {
     for voice in &layout.voice_layouts {
+        let events = &voice.events;
+        let trailing_beat = if (0..events.len()).any(|index| {
+            events
+                .grace_notes(index)
+                .iter()
+                .any(|grace| grace.after_main)
+        }) {
+            let sequence = layout
+                .resolved
+                .part
+                .sequences
+                .get(voice.voice_index)
+                .expect("grace layouts require their source sequence");
+            let ratio = layout
+                .resolved
+                .effective_staff_meter
+                .as_ref()
+                .map_or(1.0, |meter| meter.ratio_to_global.as_f64());
+            let timeline = crate::layout::spacing::sequence_timeline(
+                sequence,
+                voice.voice_index,
+                layout.voice_layouts.len(),
+                ratio,
+            );
+            timeline.events.last().map(|event| event.end_beat)
+        } else {
+            None
+        };
         for event_index in 0..voice.events.len() {
-            let events = &voice.events;
             let event = events.event(event_index);
             let beat = events.beat_position(event_index);
             let suffix = element_id::event_suffix(events.id(event_index), event_index);
@@ -159,7 +186,7 @@ fn render_frets(dl: &mut DisplayList, layout: &MeasureLayout, tab_top: f64, conf
             let sequence_index = voice.seq_index_override.unwrap_or(voice.voice_index);
             let event_id =
                 element_id::event(part_index, layout.resolved.index, sequence_index, &suffix);
-            if let Some(tuning) = config_at_beat(&layout.resolved.part, beat) {
+            if let Some(tuning) = config_at_position(&layout.resolved.part, beat, Some(0)) {
                 render_event_frets(
                     dl,
                     event,
@@ -171,19 +198,20 @@ fn render_frets(dl: &mut DisplayList, layout: &MeasureLayout, tab_top: f64, conf
                     1.0,
                 );
             }
-            let mut before_index = 0;
-            let mut after_index = 0;
-            for (grace_index, grace) in events.grace_notes(event_index).iter().enumerate() {
+            let graces = events.grace_notes(event_index);
+            let mut before_index = graces.iter().filter(|grace| !grace.after_main).count();
+            let mut after_index = graces.len() - before_index;
+            for (grace_index, grace) in graces.iter().enumerate() {
                 let (beat, position_index) = if grace.after_main {
                     let index = after_index;
-                    after_index += 1;
+                    after_index -= 1;
                     (
-                        crate::layout::measure::layout_total_beats(&layout.resolved),
+                        trailing_beat.expect("trailing graces require a timed final event"),
                         index,
                     )
                 } else {
                     let index = before_index;
-                    before_index += 1;
+                    before_index -= 1;
                     (beat, index)
                 };
                 let Some(tuning) =

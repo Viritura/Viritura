@@ -262,10 +262,9 @@ pub(super) fn compute_full_score_page_layout(
             *position += above;
             if config.bar_numbers.on_staff == Some(true)
                 || config.bar_numbers.distance.is_some()
-                || resolved
-                    .iter()
-                    .flatten()
-                    .any(|measure| measure.part.string_configs.is_some())
+                || resolved.iter().flatten().any(|measure| {
+                    measure.staff_has_tablature && measure.part.string_configs.is_some()
+                })
             {
                 gaps[index] = (inter_staff_gap + gaps[index] - 7.0 * sp).max(0.0);
             }

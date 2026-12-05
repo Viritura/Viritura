@@ -803,6 +803,15 @@ impl FlatStaff {
             })
         })
     }
+
+    pub(crate) fn has_tablature(&self, score: &Score) -> bool {
+        self.sources.iter().any(|source| {
+            score
+                .parts
+                .get(source.part_index)
+                .is_some_and(super::tablature::part_has_tablature)
+        })
+    }
 }
 
 /// A group range for rendering brackets/braces.

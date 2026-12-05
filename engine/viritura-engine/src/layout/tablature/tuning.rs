@@ -1,16 +1,25 @@
 use crate::model::{Note, Part, PartMeasure, PositionedStringConfig, StringConfig, TablatureAttrs};
 
-fn grace_order(setting: &PositionedStringConfig) -> i64 {
+fn grace_order(setting: &PositionedStringConfig) -> Option<i64> {
     setting
         .position
         .as_ref()
-        .map_or(-1, |position| position.grace_index.unwrap_or(i64::MAX))
+        .and_then(|position| position.grace_index)
+}
+
+fn compare_grace_indices(a: Option<i64>, b: Option<i64>) -> std::cmp::Ordering {
+    match (a, b) {
+        (None, None) => std::cmp::Ordering::Equal,
+        (None, Some(_)) => std::cmp::Ordering::Less,
+        (Some(_), None) => std::cmp::Ordering::Greater,
+        (Some(a), Some(b)) => b.cmp(&a),
+    }
 }
 
 fn compare_configs(a: &PositionedStringConfig, b: &PositionedStringConfig) -> std::cmp::Ordering {
     config_beat(a)
         .total_cmp(&config_beat(b))
-        .then_with(|| grace_order(a).cmp(&grace_order(b)))
+        .then_with(|| compare_grace_indices(grace_order(a), grace_order(b)))
 }
 
 pub(super) fn config_beat(setting: &PositionedStringConfig) -> f64 {
@@ -69,7 +78,7 @@ pub(super) fn config_at_position(
     beat: f64,
     grace_index: Option<usize>,
 ) -> Option<&StringConfig> {
-    let grace_index = grace_index.map_or(i64::MAX, |index| index as i64);
+    let grace_index = grace_index.map(|index| index as i64);
     measure
         .string_configs
         .as_ref()?
@@ -78,7 +87,8 @@ pub(super) fn config_at_position(
         .find(|setting| {
             let position = config_beat(setting);
             position < beat - 1e-9
-                || ((position - beat).abs() <= 1e-9 && grace_order(setting) <= grace_index)
+                || ((position - beat).abs() <= 1e-9
+                    && !compare_grace_indices(grace_order(setting), grace_index).is_gt())
         })
         .map(|setting| &setting.config)
 }

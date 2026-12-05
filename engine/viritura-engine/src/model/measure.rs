@@ -422,6 +422,9 @@ pub struct ResolvedMeasure {
     /// Whether this visual staff has lyrics anywhere in the document.
     /// Automatic dynamics use the conventional above-staff side on vocal staves.
     pub staff_has_lyrics: bool,
+    /// Whether the source part has native tablature anywhere in the document.
+    /// Tuning alone does not request a companion staff.
+    pub(crate) staff_has_tablature: bool,
     /// The staff-local synchronous meter in effect for this staff at this
     /// measure (`_x.viritura.staffMeters`, inherited until changed/reset),
     /// or `None` when this staff follows the global meter. Only populated by
