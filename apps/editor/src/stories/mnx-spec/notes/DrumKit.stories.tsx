@@ -52,9 +52,8 @@ const basicKitMnx = JSON.stringify({
 export const BasicKit: Story = { args: { mnxJson: basicKitMnx } };
 
 /**
- * Drum hits take the same note-attached notation as pitched notes: beamed
- * eighths, a slur, a glissando between toms, a laissez-vibrer tie on the
- * crash, and scoop/fall slides stored in the kit-note `_x.viritura` extension.
+ * Beamed drum hits with a slur, a glissando between toms and a
+ * laissez-vibrer tie on the crash.
  */
 const kitConnectionsMnx = JSON.stringify({
   mnx: { version: 1 },
@@ -99,22 +98,11 @@ const kitConnectionsMnx = JSON.stringify({
                   _x: { viritura: { glissandos: [{ target: "e4", style: "wavy" }] } },
                 },
                 { id: "e4", duration: { base: "eighth" }, kitNotes: [{ kitComponent: "tomHigh" }] },
-                {
-                  id: "e5",
-                  duration: { base: "quarter" },
-                  kitNotes: [{ kitComponent: "snare", _x: { viritura: { markings: { slideIn: { type: "scoop" } } } } }],
-                },
+                { id: "e5", duration: { base: "quarter" }, kitNotes: [{ kitComponent: "snare" }] },
                 {
                   id: "e6",
                   duration: { base: "quarter" },
-                  kitNotes: [
-                    {
-                      kitComponent: "crash",
-                      ties: [{ lv: true }],
-                      _x: { viritura: { markings: { slideOut: { type: "falloff" } } } },
-                    },
-                    { kitComponent: "kick" },
-                  ],
+                  kitNotes: [{ kitComponent: "crash", ties: [{ lv: true }] }, { kitComponent: "kick" }],
                 },
               ],
             },
@@ -125,4 +113,4 @@ const kitConnectionsMnx = JSON.stringify({
   ],
 });
 
-export const ConnectionsAndSlides: Story = { args: { mnxJson: kitConnectionsMnx } };
+export const Connections: Story = { args: { mnxJson: kitConnectionsMnx } };

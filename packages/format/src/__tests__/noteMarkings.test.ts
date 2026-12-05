@@ -70,8 +70,15 @@ describe("MNX note markings", () => {
     expect(() => parseMnx(invalid)).toThrow(/must be equal to one of the allowed values/);
   });
 
-  it("stores drum-hit slides in the kit-note vendor extension", () => {
-    const kitNote = { kitComponent: "snare", _x: { viritura: { markings: { slideOut: { type: "falloff" } } } } };
+  it.each([
+    ["native", { markings: { slideOut: { type: "falloff" } } }, /unrecognized property 'markings'/],
+    [
+      "Viritura extension",
+      { _x: { viritura: { markings: { slideOut: { type: "falloff" } } } } },
+      /Viritura extensions are not supported at this MNX object location/,
+    ],
+  ])("rejects %s slide markings on drum hits", (_location, markings, expectedError) => {
+    const kitNote = { kitComponent: "snare", ...markings };
     const drumScore = {
       mnx: { version: 1 },
       global: { measures: [{ id: "m0" }], sounds: { snare: { midiNumber: 38 } } },
@@ -83,16 +90,6 @@ describe("MNX note markings", () => {
         },
       ],
     };
-    const score = parseMnx(drumScore);
-    const event = score.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
-    if (event.type !== "event") throw new Error("Expected event");
-    expect(event.kitNotes).toEqual([{ kitComponent: "snare", markings: { slideOut: { type: "falloff" } } }]);
-
-    const serialized = serializeMnx(score);
-    expect(serialized.parts[0]?.measures[0]?.sequences[0]?.content[0]).toMatchObject({ kitNotes: [kitNote] });
-    expect(parseMnx(serialized)).toEqual(score);
-
-    kitNote._x.viritura.markings.slideOut.type = "glissando";
-    expect(() => parseMnx(drumScore)).toThrow(/must be equal to one of the allowed values/);
+    expect(() => parseMnx(drumScore)).toThrow(expectedError);
   });
 });

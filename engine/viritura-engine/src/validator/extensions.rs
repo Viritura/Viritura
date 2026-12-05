@@ -24,7 +24,6 @@ const DEFINITIONS: &[&str] = &[
     "fermata-extensions",
     "event-markings-extensions",
     "note-extensions",
-    "kit-note-extensions",
     "slur-extensions",
     "system-layout-extensions",
     "layout-group-extensions",
@@ -172,15 +171,6 @@ fn visit_content(
                     Some(note),
                     &format!("{item_pointer}/notes/{note_index}"),
                     "note-extensions",
-                    consumed,
-                    errors,
-                );
-            }
-            for (note_index, kit_note) in array(item, "kitNotes").iter().enumerate() {
-                validate_at(
-                    Some(kit_note),
-                    &format!("{item_pointer}/kitNotes/{note_index}"),
-                    "kit-note-extensions",
                     consumed,
                     errors,
                 );
@@ -429,6 +419,23 @@ pub(super) fn extension_errors(root: &Value) -> Vec<RawScoreValidationError> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn kit_note_slide_extension_is_an_unsupported_location() {
+        let root = json!({
+            "parts": [{"measures": [{"sequences": [{"content": [{
+                "kitNotes": [{
+                    "kitComponent": "snare",
+                    "_x": {"viritura": {"markings": {"slideIn": {"type": "scoop"}}}}
+                }]
+            }]}]}]}]
+        });
+        let errors = extension_errors(&root);
+        assert!(errors.iter().any(|error| {
+            error.pointer == "/parts/0/measures/0/sequences/0/content/0/kitNotes/0/_x/viritura"
+                && error.keyword == "extensionLocation"
+        }));
+    }
 
     #[test]
     fn global_fermata_extensions_validate_event_and_full_measure_markers() {

@@ -783,6 +783,36 @@ describe("PalettePanel", () => {
     expect(chord.markings).toBeUndefined();
   });
 
+  it("reports that a notehead slide cannot be applied to a drum hit", async () => {
+    const initialScore = structuredClone(SCORE);
+    const part = initialScore.parts[0]!;
+    part.kit = { snare: { staffPosition: 0 } };
+    const event = part.measures[1]!.sequences[0]!.content[0]!;
+    if (event.type !== "event") throw new Error("Expected note event");
+    delete event.notes;
+    event.kitNotes = [{ kitComponent: "snare" }];
+    useSelectionStore.setState({
+      selection: { kind: "single", elementId: "p0/m1/s0/first-note/n0", elementType: "note" },
+    });
+    const warning = vi.spyOn(toast, "warning").mockImplementation(() => "warning");
+    const user = userEvent.setup();
+    render(
+      <TooltipPrimitives.Provider delayDuration={0}>
+        <DocumentProvider>
+          <WithScore initialScore={initialScore}>
+            <PalettePanel />
+          </WithScore>
+        </DocumentProvider>
+      </TooltipPrimitives.Provider>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Scoop", exact: true }));
+
+    expect(warning).toHaveBeenCalledWith("That marking cannot be applied to the current selection");
+    const updated = JSON.parse(screen.getByTestId("score").textContent!) as Score;
+    expect(updated.parts[0]!.measures[1]!.sequences[0]!.content[0]).toEqual(event);
+  });
+
   it("toggles an l.v. tie on one drum-kit note without changing the others", async () => {
     const initialScore = structuredClone(SCORE);
     const part = initialScore.parts[0]!;

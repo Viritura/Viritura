@@ -6,7 +6,7 @@ import type {
   Notehead as RawNotehead,
 } from "../raw";
 import type { Narrow, HoistVendor } from "./_derive";
-import type { NoteMarkings, Tie } from "./event";
+import type { Tie } from "./event";
 
 /**
  * Drum kit / unpitched percussion model.
@@ -73,7 +73,5 @@ export type KitComponent = HoistVendor<RawKitComponent, { drumKit?: number }>;
  * A drum-hit "note" within an event (MNX `kit-note`). Unlike a pitched `Note`
  * it carries no pitch; it references a kit-component on the part's kit.
  * Derived from MNX raw, narrowing `ties` to the decoded `Tie` type.
- *  - `markings`: slides into or out of the hit. MNX `kit-note` has no
- *    `markings` property, so the wire form is `_x.viritura.markings`.
  */
-export type KitNote = HoistVendor<Narrow<RawKitNote, { ties?: Tie[] }>, { markings?: NoteMarkings }>;
+export type KitNote = Narrow<RawKitNote, { ties?: Tie[] }>;

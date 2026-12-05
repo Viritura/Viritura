@@ -846,14 +846,6 @@ function serializeKitNote(kn: KitNote): Obj {
     if (kn.perform.id) p["id"] = kn.perform.id;
     obj["perform"] = p;
   }
-  const slideIn = kn.markings?.slideIn;
-  const slideOut = kn.markings?.slideOut;
-  if (slideIn || slideOut) {
-    const markings: Obj = {};
-    if (slideIn) markings["slideIn"] = { type: slideIn.type };
-    if (slideOut) markings["slideOut"] = { type: slideOut.type };
-    obj["_x"] = { viritura: { markings } };
-  }
   return obj;
 }
 

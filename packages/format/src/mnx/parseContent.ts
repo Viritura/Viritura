@@ -75,7 +75,6 @@ import type {
   EventExtensions as RawEventExt,
   EventMarkingsExtensions as RawEventMarkingsExt,
   FullMeasureRestExtensions as RawFullMeasureRestExt,
-  KitNoteExtensions as RawKitNoteExt,
   SlurExtensions as RawSlurExt,
   TupletExtensions as RawTupletExt,
   Glissando as RawGlissando,
@@ -516,12 +515,6 @@ function parseKitNote(raw: RawKitNote): KitNote {
     const perform: { id?: string } = {};
     if (typeof p.id === "string") perform.id = p.id;
     kn.perform = perform;
-  }
-  const markings = (raw._x?.["viritura"] as RawKitNoteExt | undefined)?.markings;
-  if (markings?.slideIn || markings?.slideOut) {
-    kn.markings = {};
-    if (markings.slideIn) kn.markings.slideIn = { type: markings.slideIn.type };
-    if (markings.slideOut) kn.markings.slideOut = { type: markings.slideOut.type };
   }
   return kn;
 }

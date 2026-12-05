@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { applyPatchesToScore, patch, type NoteEvent, type Score, type ScorePatch } from "@viritura/core";
 import { applyNoteMarkingToSelection } from "../radialMenu/noteMarkingSelection";
-import { removeMarkings } from "../commands/markingSelection";
 import { useNoteMarkingHandler } from "../components/inspector/useNoteMarkingHandler";
 import { useViewStateStore } from "../store/viewStateStore";
 
@@ -146,27 +145,52 @@ describe("note-scoped slide markings", () => {
     expect(chord(score).notes?.[1]?.markings?.slideIn).toBeUndefined();
   });
 
-  it("toggles, patches and deletes slides on drum hits", () => {
+  it("does not apply slide markings or note-marking patches to drum hits", () => {
     const score = chordScore();
     const event = chord(score);
     delete event.notes;
     event.kitNotes = [{ kitComponent: "snare" }, { id: "kick-hit", kitComponent: "kick" }];
 
-    const withPlop = applyNoteMarkingToSelection(
-      score,
-      { kind: "single", elementId: "p0/m0/s0/ev0/n1", elementType: "note" },
-      { key: "slideIn", type: "plop" },
-    )!;
-    expect(chord(withPlop).kitNotes?.map((hit) => hit.markings)).toEqual([undefined, { slideIn: { type: "plop" } }]);
-
+    expect(
+      applyNoteMarkingToSelection(
+        score,
+        { kind: "single", elementId: "p0/m0/s0/ev0/n1", elementType: "note" },
+        { key: "slideIn", type: "plop" },
+      ),
+    ).toBeNull();
     const locator = { sequencePath: { partId: "p0", measureIndex: 0, voice: 0 }, eventId: "ev0" };
-    const withDoit = applyPatchesToScore(withPlop, [
-      patch.setNoteMarking(locator, "kick-hit", "slideOut", { type: "doit" }),
-    ]);
-    expect(chord(withDoit).kitNotes?.[1]?.markings).toEqual({ slideIn: { type: "plop" }, slideOut: { type: "doit" } });
+    expect(() =>
+      applyPatchesToScore(score, [patch.setNoteMarking(locator, "kick-hit", "slideOut", { type: "doit" })]),
+    ).toThrow('Event "ev0" has no notes');
+    expect(event.kitNotes).toEqual([{ kitComponent: "snare" }, { id: "kick-hit", kitComponent: "kick" }]);
+  });
 
-    const deleted = structuredClone(withDoit);
-    expect(removeMarkings(deleted, ["p0/m0/s0/ev0/n1/slideIn", "p0/m0/s0/ev0/n1/slideOut"])).toBe(true);
-    expect(chord(deleted).kitNotes?.[1]?.markings).toBeUndefined();
+  it("targets only pitched notes when an event also contains drum hits", () => {
+    const score = chordScore();
+    const event = chord(score);
+    event.kitNotes = [{ id: "kick-hit", kitComponent: "kick" }];
+
+    expect(
+      applyNoteMarkingToSelection(
+        score,
+        { kind: "single", elementId: "p0/m0/s0/ev0/n3", elementType: "note" },
+        { key: "slideIn", type: "scoop" },
+      ),
+    ).toBeNull();
+    const result = applyNoteMarkingToSelection(
+      score,
+      { kind: "single", elementId: "p0/m0/s0/ev0", elementType: "event" },
+      { key: "slideIn", type: "scoop" },
+    )!;
+    expect(chord(result).notes?.map((note) => note.markings?.slideIn)).toEqual([
+      { type: "scoop" },
+      { type: "scoop" },
+      { type: "scoop" },
+    ]);
+    expect(chord(result).kitNotes).toEqual([{ id: "kick-hit", kitComponent: "kick" }]);
+    const locator = { sequencePath: { partId: "p0", measureIndex: 0, voice: 0 }, eventId: "ev0" };
+    expect(() =>
+      applyPatchesToScore(score, [patch.setNoteMarking(locator, "kick-hit", "slideIn", { type: "scoop" })]),
+    ).toThrow('Note "kick-hit" not found');
   });
 });

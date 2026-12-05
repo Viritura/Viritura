@@ -94,7 +94,7 @@ function textFrameExists(elementId: string, score: Score, scoreIndex: number | u
 function noteMarkingExists(suffix: string, event: NoteEvent): boolean | undefined {
   const noteMarking = suffix.match(/^n(\d+)\/(slideIn|slideOut)$/);
   if (!noteMarking) return undefined;
-  const markings = getEventNoteheads(event)[Number(noteMarking[1])]?.markings;
+  const markings = event.notes?.[Number(noteMarking[1])]?.markings;
   return noteMarking[2] === "slideIn" ? markings?.slideIn !== undefined : markings?.slideOut !== undefined;
 }
 

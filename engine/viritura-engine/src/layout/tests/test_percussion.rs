@@ -383,33 +383,3 @@ fn kit_notes_beam_slur_and_glissando_like_pitched_notes() {
         "kick (low) to tom (high) should rise: y1={y1:.2}, y2={y2:.2}"
     );
 }
-
-#[test]
-fn kit_note_slides_render_from_the_vendor_extension() {
-    let json = KIT_CONNECTIONS_MNX.replace(
-        r#"{"id": "k3", "duration": {"base": "eighth"}, "kitNotes": [{"kitComponent": "kick"}]}"#,
-        r#"{"id": "k3", "duration": {"base": "eighth"}, "kitNotes": [{"kitComponent": "kick",
-            "_x": {"viritura": {"markings": {"slideIn": {"type": "scoop"}, "slideOut": {"type": "falloff"}}}}}]}"#,
-    );
-    assert_ne!(
-        json, KIT_CONNECTIONS_MNX,
-        "fixture replacement should apply"
-    );
-    let score = parse_mnx(&json).unwrap();
-    let dl = layout_score(&score, 0, &LayoutConfig::default());
-
-    for (id, glyph) in [
-        ("k3/n0/slideIn", smufl::BRASS_SCOOP),
-        ("k3/n0/slideOut", smufl::BRASS_FALL_LIP_SHORT),
-    ] {
-        let index = dl
-            .element_ids
-            .iter()
-            .position(|tag| tag.as_deref().is_some_and(|tag| tag.ends_with(id)))
-            .unwrap_or_else(|| panic!("{id} should be tagged"));
-        assert!(
-            matches!(&dl.commands[index], RenderCommand::DrawGlyph { codepoint, .. } if *codepoint == glyph),
-            "{id} should draw its slide glyph"
-        );
-    }
-}

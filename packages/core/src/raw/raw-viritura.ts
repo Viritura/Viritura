@@ -647,20 +647,6 @@ export interface components {
         };
         /** @description Viritura vendor extensions on an MNX note object (the `_x.viritura` dict on a pitched note). */
         "note-extensions": Record<string, never>;
-        /** @description Viritura vendor extensions on an MNX kit-note object (the `_x.viritura` dict on a drum hit). */
-        "kit-note-extensions": {
-            /** @description Slides into or out of a drum hit. Mirrors the native MNX `note-markings` object, which `kit-note` does not allow. */
-            markings?: {
-                slideIn?: {
-                    /** @enum {unknown} */
-                    type: "scoop" | "plop";
-                };
-                slideOut?: {
-                    /** @enum {unknown} */
-                    type: "falloff" | "doit";
-                };
-            };
-        };
         /** @description A 2D position on the concert-hall stage, in meters. X runs left (negative) to right (positive); Y runs from the audience (negative) toward backstage (positive). */
         "stage-position": {
             /** @description Horizontal position in meters (left negative, right positive). */
@@ -1346,7 +1332,6 @@ export type EventExtensions = components["schemas"]["event-extensions"];
 export type FermataExtensions = components["schemas"]["fermata-extensions"];
 export type KitComponentExtensions = components["schemas"]["kit-component-extensions"];
 export type NoteExtensions = components["schemas"]["note-extensions"];
-export type KitNoteExtensions = components["schemas"]["kit-note-extensions"];
 export type StagePosition = components["schemas"]["stage-position"];
 export type PartExtensions = components["schemas"]["part-extensions"];
 export type SystemLayoutExtensions = components["schemas"]["system-layout-extensions"];

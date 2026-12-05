@@ -59,10 +59,10 @@ choose **Laissez vibrer tie** in the **Connections** palette. Choose it again
 to remove the tie. Pressing `T` instead ties to an immediately following
 matching note, or lets the selected note ring when there is no match.
 
-Drum hits take the same connections and markings as pitched notes. Slurs,
-beams, glissandos, portamentos and scoop, plop, falloff and doit markings can
-be added to any drum-kit hit from the keyboard or palettes. Glissandos and
-portamentos between drum hits are drawn but do not bend playback.
+You can add slurs, beams, glissandos and portamentos to drum hits too.
+Notehead slides (scoop, plop, falloff and doit) apply to pitched notes, not
+drum hits. Glissandos and portamentos between drum hits are drawn but do not
+bend playback.
 
 Pitch transposition follows one vertical-arrow grammar in normal and note-input
 modes:

@@ -5,7 +5,7 @@
  * classification and batching belong to the deletion operation registry.
  */
 
-import { getEventNoteheads, type Score, type SequenceContent } from "@viritura/core";
+import type { Score, SequenceContent } from "@viritura/core";
 import { globalCaesuraMeasure } from "./caesura";
 import { isAccidentalId, removeAccidental } from "./accidentalCommands";
 import { isArticulationId, removeArticulation } from "./articulationDeletion";
@@ -40,7 +40,7 @@ function removeNoteMarking(score: Score, elementId: string): Score | null {
   const match = NOTE_MARKING_SUFFIX.exec(elementId);
   if (!match) return null;
   const event = noteMarkingEvent(score, elementId.slice(0, match.index));
-  const note = event?.type === "event" ? getEventNoteheads(event)[Number(match[1])] : undefined;
+  const note = event?.type === "event" ? event.notes?.[Number(match[1])] : undefined;
   const key = match[2] === "slideIn" ? "slideIn" : "slideOut";
   if (!note?.markings?.[key]) return null;
   delete note.markings[key];
