@@ -2374,3 +2374,80 @@ fn patch_frame_reconstruction_includes_text_frames_on_reused_systems() {
         );
     }
 }
+
+#[test]
+fn shifted_horizon_chunks_reuse_unchanged_staff_ink() {
+    use crate::layout::cache::DirtyRegion;
+
+    let json =
+        std::fs::read_to_string(fixture_path("beethoven-5-finale.mnx")).expect("fixture readable");
+    let mut score = parse_mnx(&json).expect("fixture parses");
+    // Auto-flow the full score so it splits into stitched Horizon chunks.
+    score.scores[0].pages.clear();
+    reconcile_score(&mut score);
+    let config = LayoutConfig {
+        page_width: None,
+        horizon_chunk_width: Some(300.0),
+        ..LayoutConfig::default()
+    };
+    let mut cache = super::test_helpers::setup_cache_with_scoped_reuse();
+    cache.set_patch_frame_enabled(true);
+    let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let seed = cache.take_pending_patch().expect("seed emits a patch");
+    let (seed_display, mut segments) = reconstruct(&seed, &[]);
+    let last_bar = score.global.measures.len() - 1;
+    let bar_x = |display: &DisplayList| {
+        display
+            .measure_bounds
+            .iter()
+            .find(|bound| bound.index == last_bar)
+            .expect("last bar is laid out")
+            .x
+    };
+    let edit = |score: &mut Score, part: usize, measure: usize, widen: bool| {
+        let notes = score.parts[part].measures[measure]
+            .sequences
+            .iter_mut()
+            .flat_map(|sequence| &mut sequence.content)
+            .filter_map(|content| match content {
+                SequenceContent::Event(event) => event.notes.as_mut(),
+                _ => None,
+            })
+            .flatten();
+        for note in notes {
+            if widen {
+                // Accidentals on every note widen the bar.
+                note.pitch.alter = Some(if note.pitch.alter == Some(1) { -1 } else { 1 });
+            } else {
+                note.pitch.octave += 1;
+                break;
+            }
+        }
+        let mut parts = vec![false; score.parts.len()];
+        parts[part] = true;
+        Some(DirtyRegion::local_part_measures(measure, measure, parts))
+    };
+
+    for (step, (part, measure, widen)) in
+        [(0, 0, true), (5, last_bar, false)].into_iter().enumerate()
+    {
+        cache.set_pending_dirty_region(edit(&mut score, part, measure, widen));
+        let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let patch = cache.take_pending_patch().expect("edit emits a patch");
+        let (actual, next) = reconstruct(&patch, &segments);
+        segments = next;
+        let expected = layout_with_mnx_scores_cached(&score, &config, 0, None);
+        assert_binary_matches(&expected, &actual, &format!("shifted chunk step {step}"));
+        if widen {
+            assert!(
+                (bar_x(&expected) - bar_x(&seed_display)).abs() > 1e-6,
+                "the upstream edit must shift later chunks"
+            );
+        } else {
+            assert!(
+                cache.staff_content_reuses() > 0,
+                "unchanged staves in a shifted chunk must be reused"
+            );
+        }
+    }
+}

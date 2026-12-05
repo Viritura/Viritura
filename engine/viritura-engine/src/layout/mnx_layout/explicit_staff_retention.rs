@@ -239,6 +239,7 @@ pub(super) fn render_system_staves_and_contents(
                 staff_y_offsets,
                 next_sys_clef_per_staff[staff_idx],
                 margin_left,
+                0.0,
                 sys_idx,
                 staff_idx,
                 sys_idx == system_count - 1,
