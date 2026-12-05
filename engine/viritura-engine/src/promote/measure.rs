@@ -352,6 +352,7 @@ pub(crate) fn promote_part_measure(
         ottavas,
         measure_repeat,
         staff_configs,
+        string_configs: vec_or_none(r.string_configs.into_iter().map(Into::into).collect()),
         pedals: vendor.pedals,
         harp_pedals,
         expressions: (!native_text.is_empty()).then_some(native_text),

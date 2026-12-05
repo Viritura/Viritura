@@ -79,6 +79,7 @@ pub struct Note {
     pub notehead_wire: Option<serde_json::Value>,
     /// Native MNX markings attached to this individual note.
     pub markings: Option<NoteMarkings>,
+    pub tab: Option<super::tablature::NoteTablature>,
     /// Source part index for condensing (internal, not serialized).
     /// Set when this note was merged from a specific source part in a condensed chord.
     pub source_part_index: Option<usize>,
@@ -111,6 +112,7 @@ impl Default for Note {
             notehead: None,
             notehead_wire: None,
             markings: None,
+            tab: None,
             source_part_index: None,
             source_event_id: None,
             source_note_index: None,
@@ -148,6 +150,8 @@ struct NoteRaw {
     notehead: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     markings: Option<NoteMarkings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tab: Option<super::tablature::NoteTablature>,
 }
 
 fn placeholder_pitch() -> Pitch {
@@ -177,6 +181,7 @@ impl Serialize for Note {
             notehead: crate::model::kit::native_notehead(self.notehead, &self.notehead_wire)
                 .map_err(serde::ser::Error::custom)?,
             markings: self.markings.clone(),
+            tab: self.tab.clone(),
         };
         raw.serialize(serializer)
     }

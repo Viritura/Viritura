@@ -425,6 +425,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
         let mut active_layout_staves: Option<&Vec<FlatStaff>> = None;
         let mut last_clef = state.last_clef.get(&staff_key).cloned();
         let mut active_staff_lines = state.staff_lines_for(flat_staff, score, m_start);
+        let mut tuning = super::staff_changes::TuningCarry::new(flat_staff, score, m_start);
 
         if last_clef.is_none() && m_start > 0 {
             'sources: for source in &flat_staff.sources {
@@ -569,6 +570,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 &active_time,
             );
 
+            tuning.carry(effective_staff, score, measure_index, &mut virtual_part);
             let has_start_clef = virtual_part.clefs.as_ref().is_some_and(|clefs| {
                 clefs.iter().any(|clef| {
                     clef.position
@@ -685,6 +687,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                     .and_then(|source| score.parts.get(source.part_index))
                     .and_then(|part| part.kit.clone()),
                 staff_has_lyrics: effective_staff.has_lyrics(score),
+                staff_has_tablature: effective_staff.has_tablature(score),
                 effective_staff_meter: meter_state.effective,
             });
             previous_display_key = display_key;

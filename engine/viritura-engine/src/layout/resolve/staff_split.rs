@@ -128,6 +128,9 @@ pub(super) fn split_part_measure_by_staff_count(
         // A simile sign is engraved on every staff of the part, like a
         // whole-measure rest.
         measure_repeat: pm.measure_repeat.clone(),
+        string_configs: (staff_num == 1)
+            .then(|| pm.string_configs.clone())
+            .flatten(),
         staff_configs: pm.staff_configs.as_ref().and_then(|configs| {
             let filtered: Vec<_> = configs
                 .iter()
@@ -319,6 +322,7 @@ pub(crate) fn resolve_measures_for_staff(
                 condensing_change: rm.condensing_change,
                 kit: rm.kit.clone(),
                 staff_has_lyrics: super::part_staff_has_lyrics(&score.parts[part_index], staff_num),
+                staff_has_tablature: rm.staff_has_tablature,
                 effective_staff_meter: staff_meter_table
                     .get(rm.index)
                     .and_then(|staves| staves.get(&staff_num))

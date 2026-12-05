@@ -136,6 +136,15 @@ pub(super) fn layout_full_score_with_config_cached(
 
     let common_shortest_beats =
         common_shortest_across_staves(all_resolved.iter().map(Vec::as_slice));
+    let tab_extents = super::tablature::staff_below_extents(
+        &all_resolved,
+        &all_resolved_ottavas,
+        common_shortest_beats,
+        config,
+        score,
+    );
+    let inter_staff_gap =
+        inter_staff_gap.max(tab_extents.iter().copied().fold(0.0, f64::max) + 2.0 * sp);
 
     let measure_count = all_resolved.iter().map(|r| r.len()).max().unwrap_or(0);
 
@@ -168,6 +177,7 @@ pub(super) fn layout_full_score_with_config_cached(
         measure_count,
         visual_staff_count,
         staff_height,
+        tab_extents.last().copied().unwrap_or(0.0),
         inter_staff_gap,
         sp,
         &all_resolved,
@@ -698,6 +708,7 @@ fn render_one_staff_for_system(
     // Capture this staff's event positions + system bounds so the
     // cross-system slur pass below can connect endpoints that live
     // in different systems (or pages).
+    super::tablature::render_companion(dl, measure_layouts, staff_y, config, false, score);
     slur_bounds.insert(
         (sys_idx, actual_part_index, actual_staff_idx),
         SystemSlurBounds::from_measure_layouts(measure_layouts, margin_left, x_end, sp),
@@ -797,6 +808,15 @@ impl FlatStaff {
             score.parts.get(source.part_index).is_some_and(|part| {
                 super::resolve::part_staff_has_lyrics(part, source.staff_number.unwrap_or(1))
             })
+        })
+    }
+
+    pub(crate) fn has_tablature(&self, score: &Score) -> bool {
+        self.sources.iter().any(|source| {
+            score
+                .parts
+                .get(source.part_index)
+                .is_some_and(super::tablature::part_has_tablature)
         })
     }
 }

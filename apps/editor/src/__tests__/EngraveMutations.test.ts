@@ -65,7 +65,7 @@ function scoreWithStaffChange(): Score {
             {
               staff: staff.id,
               start: { measure: ids[1]!, position: { fraction: [1, 4] } },
-              sources: [{ part: score.parts[1]!.id }],
+              sources: [{ part: score.parts[1]!.id! }],
             },
           ],
         },
@@ -211,7 +211,7 @@ describe("setStaffVisibilityInScore", () => {
     const score = scoreWithStaffChange();
     const ids = measureIds(score);
     const original = score.scores![0]!.pages![0]!;
-    const next = applyStaffVisibilityFromSystem(score, 0, ids[0]!, score.parts[2]!.id, false, []);
+    const next = applyStaffVisibilityFromSystem(score, 0, ids[0]!, score.parts[2]!.id!, false, []);
     expect(next.scores![0]!.pages![0]!.layout).toBe(original.layout);
     const system = next.scores![0]!.pages![0]!.systems[0]!;
     const change = system.staffChanges![0]!;
@@ -224,12 +224,12 @@ describe("setStaffVisibilityInScore", () => {
     const containsStaff = (content: LayoutContent[]): boolean =>
       content.some((node) => (node.type === "staff" ? node.id === change.staff : containsStaff(node.content)));
     expect(containsStaff(targetLayout.content)).toBe(true);
-    const restored = setStaffVisibilityInScore(next, 0, ids[0]!, score.parts[2]!.id, true);
+    const restored = setStaffVisibilityInScore(next, 0, ids[0]!, score.parts[2]!.id!, true);
     expect(restored.scores![0]!.pages![0]!.systems[0]!.staffChanges![0]!.staff).toBe("changing-staff");
-    expect(() => applyStaffVisibilityFromSystem(score, 0, ids[0]!, score.parts[0]!.id, false, [])).toThrow(
+    expect(() => applyStaffVisibilityFromSystem(score, 0, ids[0]!, score.parts[0]!.id!, false, [])).toThrow(
       /staff change/,
     );
-    expect(() => applyStaffVisibilityFromSystem(score, 0, ids[3]!, score.parts[2]!.id, false, [])).toThrow(
+    expect(() => applyStaffVisibilityFromSystem(score, 0, ids[3]!, score.parts[2]!.id!, false, [])).toThrow(
       /inside a system with staff changes/,
     );
   });
@@ -237,7 +237,7 @@ describe("setStaffVisibilityInScore", () => {
   it("uses the current authored system's layout, including on automatic subdivisions", () => {
     const score = makeScore("wind.flutes.flute", "strings.violin", "strings.cello");
     const ids = measureIds(score);
-    const partId = score.parts[1]!.id;
+    const partId = score.parts[1]!.id!;
     const hidden = applyStaffVisibilityFromSystem(score, 0, ids[0]!, partId, false, []);
     hidden.scores![0]!.pages![0]!.systems.push({ measure: ids[4]! });
     expect(hiddenPartsOnSystem(hidden, 0, ids[2]!).has(partId)).toBe(true);
@@ -299,7 +299,7 @@ describe("applyStaffVisibilityFromSystem", () => {
   it("preserves a new break when a staff layout override already exists", () => {
     const score = makeScore("wind.flutes.flute", "strings.violin");
     const ids = measureIds(score);
-    const hidden = applyStaffVisibilityFromSystem(score, 0, ids[4]!, score.parts[1]!.id, false, []);
+    const hidden = applyStaffVisibilityFromSystem(score, 0, ids[4]!, score.parts[1]!.id!, false, []);
     const next = insertBreakInScore(hidden, 0, ids[2]!, "page");
 
     expect(next.scores![0]!.pages?.flatMap((page) => page.systems).some((system) => system.layout)).toBe(true);

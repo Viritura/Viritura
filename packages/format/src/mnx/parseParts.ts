@@ -195,6 +195,14 @@ function parsePartMeasure(raw: RawPartMeasure, useLegacyKeyFlipDefault: boolean)
   if (clefs !== undefined) pm.clefs = clefs;
   const staffConfigs = parseStaffConfigs(raw.staffConfigs);
   if (staffConfigs !== undefined) pm.staffConfigs = staffConfigs;
+  if (raw.stringConfigs !== undefined) {
+    pm.stringConfigs = raw.stringConfigs.map((setting) => ({
+      ...setting,
+      position: setting.position
+        ? { ...setting.position, fraction: [...setting.position.fraction] as [number, number] }
+        : undefined,
+    }));
+  }
   if (raw.beams) {
     pm.beams = raw.beams.map(parseBeam);
   }

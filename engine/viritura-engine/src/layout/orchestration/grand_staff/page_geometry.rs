@@ -94,6 +94,7 @@ pub(super) fn position_grand_staff_pages(
                     config.sp,
                     config.stem_length,
                     config,
+                    score,
                 )
                 .max(below_numbers),
             )

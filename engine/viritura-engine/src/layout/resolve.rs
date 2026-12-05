@@ -289,8 +289,10 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
     };
     let mut last_clef: Option<PositionedClef> = None;
     let mut active_staff_lines = super::staff_lines::DEFAULT_STAFF_LINES;
+    let mut active_string_config = None;
     let mut result = Vec::new();
     let part_has_lyrics = (1..=part.staves.max(1)).any(|staff| part_staff_has_lyrics(part, staff));
+    let part_has_tablature = super::tablature::part_has_tablature(part);
     let count = globals.len().max(part.measures.len());
     let mut prev_display_key = KeySignature::default();
     let mut previous_accidental_state = AccidentalState::new();
@@ -327,6 +329,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             ottavas: None,
             measure_repeat: None,
             staff_configs: None,
+            string_configs: None,
             pedals: None,
             harp_pedals: None,
             expressions: None,
@@ -342,6 +345,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             part_index,
             score,
         );
+        super::tablature::carry_string_configs(&mut part_measure, &mut active_string_config);
         if let Some(settings) = part_measure.harp_pedals.as_deref_mut() {
             crate::model::annotate_preceding_harp_tunings(settings, &part.measures, i);
         }
@@ -443,6 +447,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             condensing_change: false,
             kit: part.kit.clone(),
             staff_has_lyrics: part_has_lyrics,
+            staff_has_tablature: part_has_tablature,
             effective_staff_meter: staff_meter_table.get(i).and_then(|s| s.get(&1)).cloned(),
         });
         if repeat_navigation {

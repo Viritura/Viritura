@@ -204,6 +204,8 @@ pub struct PartMeasure {
     /// Staff-line configuration changes in this measure (MNX `staffConfigs`).
     #[serde(skip_serializing_if = "Option::is_none", rename = "staffConfigs")]
     pub staff_configs: Option<Vec<PositionedStaffConfig>>,
+    #[serde(skip_serializing_if = "Option::is_none", rename = "stringConfigs")]
+    pub string_configs: Option<Vec<super::tablature::PositionedStringConfig>>,
     #[serde(skip_serializing_if = "Option::is_none", rename = "harpPedals")]
     pub harp_pedals: Option<Vec<super::harp::HarpPedalSetting>>,
     /// Piano pedal markings in this measure (Viritura extension `_x.viritura.pedals[]`)
@@ -421,6 +423,9 @@ pub struct ResolvedMeasure {
     /// Whether this visual staff has lyrics anywhere in the document.
     /// Automatic dynamics use the conventional above-staff side on vocal staves.
     pub staff_has_lyrics: bool,
+    /// Whether the source part has native tablature anywhere in the document.
+    /// Tuning alone does not request a companion staff.
+    pub(crate) staff_has_tablature: bool,
     /// The staff-local synchronous meter in effect for this staff at this
     /// measure (`_x.viritura.staffMeters`, inherited until changed/reset),
     /// or `None` when this staff follows the global meter. Only populated by

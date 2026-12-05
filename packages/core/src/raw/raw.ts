@@ -372,6 +372,7 @@ export interface components {
             perform?: components["schemas"]["perform-options"];
             pitch: components["schemas"]["pitch"];
             staff?: components["schemas"]["staff-number"];
+            tab?: components["schemas"]["note-tablature"];
             ties?: components["schemas"]["tie-list"];
             written?: components["schemas"]["written"];
         } & components["schemas"]["global-attrs"];
@@ -379,6 +380,10 @@ export interface components {
             enclosure?: components["schemas"]["bracket-enclosure"];
             slideIn?: components["schemas"]["slide-into-note"];
             slideOut?: components["schemas"]["slide-out-of-note"];
+        } & components["schemas"]["global-attrs"];
+        "note-tablature": {
+            fret?: components["schemas"]["integer-unsigned"];
+            string: components["schemas"]["positive-integer"];
         } & components["schemas"]["global-attrs"];
         "note-value": {
             base: components["schemas"]["note-value-base"];
@@ -432,6 +437,7 @@ export interface components {
             ottavas?: components["schemas"]["ottava"][];
             sequences: components["schemas"]["sequence"][];
             staffConfigs?: components["schemas"]["positioned-staff-config"][];
+            stringConfigs?: components["schemas"]["positioned-string-config"][];
             text?: components["schemas"]["positioned-text"][];
         } & components["schemas"]["global-attrs"];
         "part-name": string;
@@ -458,6 +464,10 @@ export interface components {
             config: components["schemas"]["staff-config"];
             position?: components["schemas"]["rhythmic-position"];
             staff?: components["schemas"]["staff-number"];
+        } & components["schemas"]["global-attrs"];
+        "positioned-string-config": {
+            config: components["schemas"]["string-config"];
+            position?: components["schemas"]["rhythmic-position"];
         } & components["schemas"]["global-attrs"];
         "positioned-text": {
             placement?: components["schemas"]["multi-staff-placement"];
@@ -611,6 +621,13 @@ export interface components {
             placement?: components["schemas"]["placement"];
         } & components["schemas"]["global-attrs"];
         string: string;
+        "string-config": {
+            strings: components["schemas"]["string-info-list"];
+        } & components["schemas"]["global-attrs"];
+        "string-info": {
+            pitch: components["schemas"]["pitch"];
+        } & components["schemas"]["global-attrs"];
+        "string-info-list": components["schemas"]["string-info"][];
         "strong-accent": {
             placement?: components["schemas"]["placement"];
             pointing?: components["schemas"]["up-down-auto"];
@@ -807,6 +824,7 @@ export type MultimeasureRest = components["schemas"]["multimeasure-rest"];
 export type NonArpeggio = components["schemas"]["non-arpeggio"];
 export type Note = components["schemas"]["note"];
 export type NoteMarkings = components["schemas"]["note-markings"];
+export type NoteTablature = components["schemas"]["note-tablature"];
 export type NoteValue = components["schemas"]["note-value"];
 export type NoteValueBase = components["schemas"]["note-value-base"];
 export type NoteValueQuantity = components["schemas"]["note-value-quantity"];
@@ -827,6 +845,7 @@ export type Pitch = components["schemas"]["pitch"];
 export type Placement = components["schemas"]["placement"];
 export type PositionedClef = components["schemas"]["positioned-clef"];
 export type PositionedStaffConfig = components["schemas"]["positioned-staff-config"];
+export type PositionedStringConfig = components["schemas"]["positioned-string-config"];
 export type PositionedText = components["schemas"]["positioned-text"];
 export type PositiveInteger = components["schemas"]["positive-integer"];
 export type RelativeDynamicValue = components["schemas"]["relative-dynamic-value"];
@@ -873,6 +892,9 @@ export type StemDirection = components["schemas"]["stem-direction"];
 export type Step = components["schemas"]["step"];
 export type StressMarking = components["schemas"]["stress-marking"];
 export type String = components["schemas"]["string"];
+export type StringConfig = components["schemas"]["string-config"];
+export type StringInfo = components["schemas"]["string-info"];
+export type StringInfoList = components["schemas"]["string-info-list"];
 export type StrongAccent = components["schemas"]["strong-accent"];
 export type Support = components["schemas"]["support"];
 export type System = components["schemas"]["system"];

@@ -42,6 +42,16 @@ function makeScore(): Score {
   };
 }
 
+interface SerializedMeasure {
+  sequences: { content: unknown[] }[];
+  text?: unknown[];
+}
+
+function firstSerializedMeasure(store: ReturnType<typeof createDocumentStore>): SerializedMeasure {
+  const mnx = serializeMnx(store.getState().workingScore!) as { parts: { measures: SerializedMeasure[] }[] };
+  return mnx.parts[0]!.measures[0]!;
+}
+
 describe("MCP editor tool dispatch", () => {
   beforeEach(() => {
     useMcpSessionStore.setState(useMcpSessionStore.getInitialState());
@@ -410,7 +420,7 @@ describe("MCP editor tool dispatch", () => {
     ];
     const result = await dispatchMcpTool(store, "preview.propose_patches", { patches });
     expect(result.structuredContent).toMatchObject({ status: "accepted" });
-    const content = serializeMnx(store.getState().workingScore!).parts[0]!.measures[0]!.sequences[0]!.content;
+    const content = firstSerializedMeasure(store).sequences[0]!.content;
     expect(content[0]).toMatchObject({ notes: [markedNote] });
     expect(content[1]).toMatchObject({ rest });
 
@@ -424,7 +434,7 @@ describe("MCP editor tool dispatch", () => {
       ],
     });
     expect(added.structuredContent).toMatchObject({ status: "accepted" });
-    expect(serializeMnx(store.getState().workingScore!).parts[0]!.measures[0]!.sequences[0]!.content[0]).toMatchObject({
+    expect(firstSerializedMeasure(store).sequences[0]!.content[0]).toMatchObject({
       notes: [markedNote, { id: "second", markings: { enclosure: { symbol: "brackets" } } }],
     });
   });
@@ -450,7 +460,7 @@ describe("MCP editor tool dispatch", () => {
       ],
     });
     expect(result.structuredContent).toMatchObject({ status: "accepted" });
-    expect(serializeMnx(store.getState().workingScore!).parts[0]!.measures[0]!.text).toEqual([expression]);
+    expect(firstSerializedMeasure(store).text).toEqual([expression]);
   });
 
   it("accepts raw MNX notes and preserves valid internal notes with nested vendor data", async () => {

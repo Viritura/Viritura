@@ -5,7 +5,9 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 mod projection;
+mod tuning;
 pub(super) use projection::build_measure;
+pub(super) use tuning::TuningCarry;
 
 pub(super) fn source_transpositions(
     staff: &FlatStaff,

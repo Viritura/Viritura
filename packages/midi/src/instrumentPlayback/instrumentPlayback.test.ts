@@ -48,6 +48,49 @@ function score(): Score {
 }
 
 describe("instrument playback timeline", () => {
+  it("keeps guitar tablature at concert pitch under an octave-down treble clef", () => {
+    const input = score();
+    input.parts[0]!.measures = [
+      {
+        clefs: [{ clef: { sign: "G", line: 2, octave: -1 }, position: { fraction: [0, 1] } }],
+        stringConfigs: [
+          {
+            config: {
+              strings: [
+                { pitch: { step: "E", octave: 4 } },
+                { pitch: { step: "B", octave: 3 } },
+                { pitch: { step: "G", octave: 3 } },
+                { pitch: { step: "D", octave: 3 } },
+                { pitch: { step: "A", octave: 2 } },
+                { pitch: { step: "E", octave: 2 } },
+              ],
+            },
+          },
+        ],
+        sequences: [
+          {
+            content: [
+              {
+                type: "event",
+                duration: { base: "quarter" },
+                notes: [{ pitch: { step: "C", octave: 3 }, tab: { string: 5, fret: 3 } }],
+              },
+              {
+                type: "event",
+                duration: { base: "quarter" },
+                notes: [{ pitch: { step: "C", octave: 3 }, tab: { string: 5 } }],
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    const before = structuredClone(input);
+    const notes = generateTimeline(input).events.filter((event) => event.type === "noteOn");
+    expect(notes.map((note) => note.midiNote)).toEqual([48, 48]);
+    expect(input).toEqual(before);
+  });
+
   it("preserves short-note release duration when an early attack is clamped to a change", () => {
     const input = score();
     input.global.measures.forEach((measure) => {

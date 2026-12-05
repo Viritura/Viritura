@@ -1774,6 +1774,7 @@ pub mod smufl {
     #[allow(clippy::too_many_lines)] // Flat codepoint-to-bbox data table; category extraction would add indirection, not cohesion.
     pub fn glyph_bbox(codepoint: u32) -> (f64, f64, f64, f64) {
         match codepoint {
+            TAB_CLEF_6STR => (-0.012, -3.056, 1.644, 6.048),
             SEGNO => (0.016, -3.036, 2.184, 3.144),
             CODA => (-0.016, -3.592, 3.836, 4.224),
             CODA_SQUARE => (0.0, -3.612, 3.288, 4.228),

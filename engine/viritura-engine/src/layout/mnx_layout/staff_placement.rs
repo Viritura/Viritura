@@ -136,6 +136,14 @@ pub(super) fn compute_staff_y_offsets_memoized(
             );
             lowest_above = lowest_above.max(lowest);
         }
+        if let Some(bottom) = super::super::tablature::system_bottom(
+            all_staff_layouts[staff_index - 1].iter().copied(),
+            y,
+            config,
+            score,
+        ) {
+            lowest_above = lowest_above.max(bottom);
+        }
         let has_dynamics = all_staff_layouts[staff_index - 1].iter().any(|layout| {
             layout
                 .resolved

@@ -1569,6 +1569,9 @@
         "staff": {
           "$ref": "#/$defs/staff-number"
         },
+        "tab": {
+          "$ref": "#/$defs/note-tablature"
+        },
         "ties": {
           "$ref": "#/$defs/tie-list"
         },
@@ -1599,6 +1602,26 @@
           "$ref": "#/$defs/slide-out-of-note"
         }
       },
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "note-tablature": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/global-attrs"
+        }
+      ],
+      "properties": {
+        "fret": {
+          "$ref": "#/$defs/integer-unsigned"
+        },
+        "string": {
+          "$ref": "#/$defs/positive-integer"
+        }
+      },
+      "required": [
+        "string"
+      ],
       "type": "object",
       "unevaluatedProperties": false
     },
@@ -1892,6 +1915,12 @@
           },
           "type": "array"
         },
+        "stringConfigs": {
+          "items": {
+            "$ref": "#/$defs/positioned-string-config"
+          },
+          "type": "array"
+        },
         "text": {
           "items": {
             "$ref": "#/$defs/positioned-text"
@@ -2014,6 +2043,26 @@
         },
         "staff": {
           "$ref": "#/$defs/staff-number"
+        }
+      },
+      "required": [
+        "config"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "positioned-string-config": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/global-attrs"
+        }
+      ],
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/string-config"
+        },
+        "position": {
+          "$ref": "#/$defs/rhythmic-position"
         }
       },
       "required": [
@@ -2712,6 +2761,47 @@
     "string": {
       "type": "string"
     },
+    "string-config": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/global-attrs"
+        }
+      ],
+      "properties": {
+        "strings": {
+          "$ref": "#/$defs/string-info-list"
+        }
+      },
+      "required": [
+        "strings"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "string-info": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/global-attrs"
+        }
+      ],
+      "properties": {
+        "pitch": {
+          "$ref": "#/$defs/pitch"
+        }
+      },
+      "required": [
+        "pitch"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "string-info-list": {
+      "items": {
+        "$ref": "#/$defs/string-info"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
     "strong-accent": {
       "allOf": [
         {
@@ -3132,7 +3222,7 @@
       "type": "string"
     }
   },
-  "$id": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/61",
+  "$id": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/64",
   "$ref": "#/$defs/root",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "An encoding of Common Western Music Notation.",

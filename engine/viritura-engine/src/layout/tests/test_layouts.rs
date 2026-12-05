@@ -1177,6 +1177,7 @@ fn test_split_part_measure_default_clef_for_unassigned_staff() {
         ottavas: None,
         measure_repeat: None,
         staff_configs: None,
+        string_configs: None,
         pedals: None,
         harp_pedals: None,
         expressions: None,

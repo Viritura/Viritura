@@ -10,6 +10,7 @@ import type {
   DynamicSuffix as RawDynamicSuffix,
   Ending as RawEnding,
   PositionedStaffConfig as RawPositionedStaffConfig,
+  PositionedStringConfig as RawPositionedStringConfig,
   StaffConfig as RawStaffConfig,
   MultiStaffPlacement as RawMultiStaffPlacement,
   RelativeDynamicValue as RawRelativeDynamicValue,
@@ -35,6 +36,9 @@ import type { StaffTextFramePresentation, TextFramePagePosition } from "./textFr
  *  `number[]` to the well-formed `[numerator, denominator]` tuple the
  *  rest of the codebase expects. */
 export type RhythmicPosition = Narrow<RawRhythmicPosition, { fraction: [number, number] }>;
+
+/** Native MNX tuning, with strings ordered from top to bottom. */
+export type PositionedStringConfig = Narrow<RawPositionedStringConfig, { position?: RhythmicPosition }>;
 
 /** Measure-qualified rhythmic position (MNX `measure-rhythmic-position`).
  *  Derived from MNX raw, narrowing the nested fraction. */
@@ -550,6 +554,8 @@ export interface PartMeasure {
   measureRepeat?: MeasureRepeat;
   /** Staff-line configuration changes (MNX `staffConfigs[]`). */
   staffConfigs?: PositionedStaffConfig[];
+  /** Native tablature tuning changes. An omitted position means the bar start. */
+  stringConfigs?: PositionedStringConfig[];
   /** User-specified condensing override for this measure (Viritura extension).
    *  Values: "unison", "solo1", "solo2", "amalgamate", "divisi" */
   condensingOverride?: string;

@@ -7,11 +7,17 @@
 
 ## TL;DR
 
-### MNX v60 contracts
+### MNX v64 contracts
 
 The schema revision is independent of `mnx.version`. Generated wire types,
-validators and decoded models share the vendored v60 schema; no runtime
+validators and decoded models share the vendored v64 schema; no runtime
 old-draft adapter sits between import and the editor.
+
+Score views express mid-system staff source changes with system
+`staffChanges`. Documents that still use the obsolete `layoutChanges` form are
+rejected with a migration message rather than silently converted. Native
+`note.tab` and part-measure `stringConfigs` round-trip without pitch repair;
+tablature frets follow the tuning of whichever source currently fills a staff.
 
 Part-measure positioned text without a `staff` applies to its owning part,
 including all its staves. Explicit staff and voice associations are retained;

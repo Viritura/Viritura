@@ -61,7 +61,7 @@ worker and viewer rendering, navigation tempo restoration, intra-measure
 tempo automation and SVG export.
 The published engine deliberately keeps lightweight native parsing rather
 than bundling full schema validators. Importing hosts validate documents
-against the v60 schema before passing them to the engine; this preserves the
+against the v64 schema before passing them to the engine; this preserves the
 existing bundle-size and input-policy contract.
 
 The public playground stages locally authored native D.C. al Fine and D.S.

@@ -304,6 +304,7 @@ pub(in crate::layout::mnx_layout) fn build_measure(
             Some(span),
         );
         span.project_directions(&mut part);
+        span.project_string_configs(&mut part, score, measure, index == 0);
         restate_incoming_clef(
             &mut part,
             span,
@@ -321,6 +322,7 @@ pub(in crate::layout::mnx_layout) fn build_measure(
         result.sequences.extend(part.sequences);
         append(&mut result.clefs, part.clefs);
         append(&mut result.staff_configs, part.staff_configs);
+        append(&mut result.string_configs, part.string_configs);
         append(&mut result.instrument_changes, part.instrument_changes);
         append(&mut result.expressions, part.expressions);
         append(&mut result.dynamics, part.dynamics);
