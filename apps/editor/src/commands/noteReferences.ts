@@ -6,7 +6,7 @@ import {
   type Score,
   type SequenceContent,
 } from "@viritura/core";
-import { current, isDraft } from "immer";
+import { current, isDraft, original } from "immer";
 
 export function collectNoteIds(content: SequenceContent[], ids: Set<string>): void {
   for (const { event } of walkSequenceEvents(content)) {
@@ -20,6 +20,10 @@ export function dropReferencesToNotes(score: Score, removedIds: ReadonlySet<stri
   if (removedIds.size === 0) return;
   const affected = (event: NoteEvent): boolean => hasRemovedReference(event, removedIds);
   for (const [partIndex, part] of score.parts.entries()) {
+    // Deletion recipes only remove references, so a part whose pre-edit base
+    // has none cannot gain one; skipping it avoids deep-copying an edited part.
+    const base = isDraft(part) ? original(part)! : part;
+    if (!partHasReference(base, affected)) continue;
     const snapshot = isDraft(part) ? current(part) : part;
     for (const [measureIndex, measure] of snapshot.measures.entries()) {
       for (const [sequenceIndex, sequence] of measure.sequences.entries()) {
@@ -32,6 +36,12 @@ export function dropReferencesToNotes(score: Score, removedIds: ReadonlySet<stri
       }
     }
   }
+}
+
+function partHasReference(part: Score["parts"][number], affected: (event: NoteEvent) => boolean): boolean {
+  return part.measures.some((measure) =>
+    measure.sequences.some((sequence) => !walkSequenceEvents(sequence.content, undefined, affected).next().done),
+  );
 }
 
 function hasRemovedReference(event: NoteEvent, removedIds: ReadonlySet<string>): boolean {

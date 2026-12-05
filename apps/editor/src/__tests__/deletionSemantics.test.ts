@@ -1,11 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { walkSequenceEvents, type NoteEvent, type Score } from "@viritura/core";
 import { computeDeleteSelection } from "../commands/deletion";
 import type { Selection } from "../store/selectionStore";
 import { getEventAtLocation, resolveEventLocation } from "../score/ElementPath";
 import { DeltaSerializer, serializeMnx } from "@viritura/format";
 import { createHistoryStore } from "../store/historyStore";
-import { isDraft } from "immer";
+import { current, isDraft } from "immer";
+
+vi.mock("immer", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("immer")>();
+  return { ...actual, current: vi.fn(actual.current) };
+});
 
 function note(id: string): NoteEvent {
   return {
@@ -100,6 +105,35 @@ describe("shared deletion semantics", () => {
     expect(repaired).toMatchObject({ notes: [{ ties: [{ lv: true }] }], slurs: [{ target: "b" }] });
     expect(incoming.notes![0]!.ties).toHaveLength(2);
     expect(incoming.slurs![0]!.endNote).toBe("b-note");
+  });
+
+  it("repairs references held by another part, even when the edited part has none", () => {
+    const score = fixture();
+    const holder = note("holder");
+    holder.notes![0]!.ties = [{ target: "b-note" }];
+    holder.slurs = [{ target: "b", startNote: "b-note" }];
+    score.parts.push({ id: "other", measures: [{ sequences: [{ content: [holder] }] }] });
+    const result = computeDeleteSelection(score, { kind: "single", elementId: "p0/m0/s0/b" });
+    if (result.kind !== "single") throw new Error("Expected deletion");
+    const repaired = result.score.parts[1]!.measures[0]!.sequences[0]!.content[0] as NoteEvent;
+    expect(repaired.notes![0]!.ties).toBeUndefined();
+    expect(repaired.slurs).toEqual([{ target: "b" }]);
+    expect(holder.notes![0]!.ties).toEqual([{ target: "b-note" }]);
+  });
+
+  it("skips part snapshots when no part references a deleted note", () => {
+    const score = fixture();
+    score.global.measures.push({});
+    score.parts[0]!.measures.push({ sequences: [{ content: [note("later")] }] });
+    score.parts.push({ id: "other", measures: structuredClone(score.parts[0]!.measures) });
+    vi.mocked(current).mockClear();
+    const result = computeDeleteSelection(score, { kind: "single", elementId: "p0/m0/s0/b" });
+    if (result.kind !== "single") throw new Error("Expected deletion");
+    const partSnapshots = vi
+      .mocked(current)
+      .mock.calls.filter(([value]) => typeof value === "object" && "measures" in value);
+    expect(partSnapshots).toEqual([]);
+    expect(events(result.score)[1]!.rest).toBeDefined();
   });
 
   it.each(["p0/m0/s0/b", "p0/m0/s0/b/n0"])("removes incoming ties when deleting a whole event via %s", (elementId) => {
