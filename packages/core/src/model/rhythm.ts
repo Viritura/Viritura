@@ -1,7 +1,7 @@
 import { DURATION_BEATS } from "../constants";
 import type { Duration, Tuplet } from "./event";
 
-function dottedDurationBeats(duration: Duration): number {
+export function dottedDurationBeats(duration: Duration): number {
   let beats = DURATION_BEATS[duration.base];
   let dotValue = beats / 2;
   for (let dot = 0; dot < (duration.dots ?? 0); dot++) {

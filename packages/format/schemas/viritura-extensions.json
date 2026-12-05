@@ -1673,7 +1673,10 @@
             "id": { "type": "string", "minLength": 1 },
             "type": { "type": "string", "enum": ["general", "expression"] },
             "position": { "$ref": "#/$defs/rhythmic-position" },
-            "placement": { "$ref": "#/$defs/expression-placement" },
+            "placement": {
+              "type": "string",
+              "enum": ["above", "below", "auto", "between"]
+            },
             "staff": { "type": "integer", "minimum": 1 },
             "voice": { "type": "string" },
             "manualOffset": { "$ref": "#/$defs/sp-delta" },

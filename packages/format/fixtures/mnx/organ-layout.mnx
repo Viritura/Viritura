@@ -28,6 +28,7 @@
           "content": [
             {
               "type": "staff",
+              "id": "organUpper",
               "sources": [
                 {
                   "part": "019e62f6-e631-7012-b211-2309e715db8c",
@@ -37,6 +38,7 @@
             },
             {
               "type": "staff",
+              "id": "organMiddle",
               "sources": [
                 {
                   "part": "019e62f6-e631-7012-b211-2309e715db8c",
@@ -46,49 +48,6 @@
             }
           ],
           "symbol": "brace"
-        },
-        {
-          "type": "staff",
-          "sources": [
-            {
-              "part": "019e62f6-e631-7012-b211-2309e715db8c",
-              "staff": 3
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "019e62f6-e631-738f-8765-c5b4824dc8e3",
-      "content": [
-        {
-          "type": "group",
-          "content": [
-            {
-              "type": "staff",
-              "sources": [
-                {
-                  "part": "019e62f6-e631-7012-b211-2309e715db8c",
-                  "stem": "up",
-                  "voice": "Main"
-                },
-                {
-                  "part": "019e62f6-e631-7012-b211-2309e715db8c",
-                  "stem": "down",
-                  "voice": "Oberwerk"
-                }
-              ]
-            },
-            {
-              "type": "staff",
-              "sources": [
-                {
-                  "part": "019e62f6-e631-7012-b211-2309e715db8c",
-                  "voice": "Hauptwerk"
-                }
-              ]
-            }
-          ]
         },
         {
           "type": "staff",
@@ -315,25 +274,32 @@
           "systems": [
             {
               "layout": "019e62f6-e631-7ecc-bfdd-a5b6475cd8cc",
-              "layoutChanges": [
+              "staffChanges": [
                 {
-                  "layout": "019e62f6-e631-738f-8765-c5b4824dc8e3",
-                  "location": {
+                  "staff": "organUpper",
+                  "start": {
                     "measure": "019e62f6-e631-7870-bbc5-a64a26ebd25c",
                     "position": {
-                      "fraction": [
-                        3,
-                        8
-                      ]
+                      "fraction": [3, 8]
                     }
-                  }
+                  },
+                  "sources": [
+                    { "part": "019e62f6-e631-7012-b211-2309e715db8c", "voice": "Main", "stem": "up" },
+                    { "part": "019e62f6-e631-7012-b211-2309e715db8c", "voice": "Oberwerk", "stem": "down" }
+                  ]
+                },
+                {
+                  "staff": "organMiddle",
+                  "start": {
+                    "measure": "019e62f6-e631-7870-bbc5-a64a26ebd25c",
+                    "position": { "fraction": [3, 8] }
+                  },
+                  "sources": [
+                    { "part": "019e62f6-e631-7012-b211-2309e715db8c", "voice": "Hauptwerk" }
+                  ]
                 }
               ],
               "measure": "019e62f6-e631-7870-bbc5-a64a26ebd25c"
-            },
-            {
-              "layout": "019e62f6-e631-738f-8765-c5b4824dc8e3",
-              "measure": "m6"
             }
           ]
         }

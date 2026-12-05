@@ -174,6 +174,12 @@ export function staffTextToSystem(
   if (!score.global.measures[measureIndex]) {
     throw new TextAttachmentError("The text's global measure no longer exists.");
   }
+  if (expression.placement === "between") {
+    throw new TextAttachmentError("Choose above or below before converting between-staff text to system text.");
+  }
+  if (expression.placement === "auto") {
+    throw new TextAttachmentError("Choose above or below before converting automatically placed text to system text.");
+  }
   const existingIds = new Set(score.global.measures[measureIndex]?.systemText?.map((text) => text.id));
   let id = generateId();
   while (existingIds.has(id)) id = generateId();
@@ -224,7 +230,7 @@ export function systemTextToStaff(
     text: systemText.text,
     position: systemText.position,
     ...(systemText.placement === undefined ? {} : { placement: systemText.placement }),
-    ...(staff === 1 ? {} : { staff }),
+    staff,
     ...(systemText.manualOffset === undefined ? {} : { manualOffset: systemText.manualOffset }),
     ...(systemText.avoidCollisions === undefined ? {} : { avoidCollisions: systemText.avoidCollisions }),
     ...(systemText.frame === undefined ? {} : { frame: systemText.frame }),

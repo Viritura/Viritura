@@ -10,28 +10,19 @@ import styles from "./KitWorkbench.module.css";
  * engine staff, the pad grid, and the per-piece inspector into one surface.
  *
  * Layout:
- *  - top: the real engraved staff spans the full width (click to add, drag to
- *    move, click to select — runs the WASM engine).
+ *  - top: the real engraved staff, rendered by the WASM engine, spans the
+ *    full width (click to add or select).
  *  - bottom-left: the MPC-style pad grid (one pad per component).
  *  - bottom-right: the inspector for the selected piece (name, notehead,
  *    staff position, sound).
  */
-export function KitWorkbench({
-  rows,
-  selectedId,
-  onSelect,
-  onAdd,
-  onMove,
-  onRemove,
-  onUpdate,
-  onPreview,
-}: KitViewProps) {
+export function KitWorkbench({ rows, selectedId, onSelect, onAdd, onRemove, onUpdate, onPreview }: KitViewProps) {
   const selected = useMemo(() => rows.find((r) => r.id === selectedId) ?? null, [rows, selectedId]);
 
   return (
     <div className={styles.root}>
       <div className={styles.staff}>
-        <DrumKitStaff rows={rows} selectedId={selectedId} onAdd={onAdd} onMove={onMove} onSelect={onSelect} />
+        <DrumKitStaff rows={rows} selectedId={selectedId} onAdd={onAdd} onSelect={onSelect} />
       </div>
 
       <div className={styles.columns}>

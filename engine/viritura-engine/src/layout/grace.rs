@@ -3,7 +3,8 @@
 use super::config::LayoutConfig;
 use super::render_events::{render_note_chord, NoteChordInput, NoteChordStyle};
 use super::types::*;
-use crate::model::{KeySignature, KitComponent};
+use super::{enclosures, measure::compute_seconds_displacement};
+use crate::model::{Event, KeySignature, KitComponent, Pitch};
 use crate::render::*;
 use std::collections::{HashMap, HashSet};
 
@@ -11,6 +12,30 @@ pub(crate) const GRACE_SCALE: f64 = 0.65;
 
 mod spacing;
 pub(crate) use spacing::{position_grace_notes, GraceSpacingContext};
+
+fn enclosed_chord_offsets(
+    event: &Event,
+    positions: &[f64],
+    pitches: &[Pitch],
+    stem_up: bool,
+    config: &LayoutConfig,
+    kit: Option<&HashMap<String, KitComponent>>,
+) -> Vec<f64> {
+    if !enclosures::has_enclosed_chord(event) {
+        return Vec::new();
+    }
+    let mut offsets = compute_seconds_displacement(positions, stem_up);
+    enclosures::widen_chord_columns(
+        event,
+        positions,
+        pitches,
+        &mut offsets,
+        stem_up,
+        config.notehead_rx * 2.0,
+        kit,
+    );
+    offsets
+}
 
 // ═══════════════════════════════════════════
 // Grace note rendering
@@ -40,6 +65,14 @@ pub(crate) fn render_grace_event(
     if gn.event.is_rest() || gn.event.notes().is_empty() {
         return;
     }
+    let offsets = enclosed_chord_offsets(
+        &gn.event,
+        &gn.note_positions,
+        &gn.display_pitches,
+        gn.stem_up,
+        config,
+        context.kit,
+    );
     let start = dl.commands.len();
     render_note_chord(
         dl,
@@ -48,7 +81,7 @@ pub(crate) fn render_grace_event(
             x: gn.x,
             stem_up: gn.stem_up,
             note_positions: &gn.note_positions,
-            note_x_offsets: &[],
+            note_x_offsets: &offsets,
             shared_noteheads: &[],
             display_pitches: &gn.display_pitches,
             id: gn.id.as_deref(),
@@ -75,7 +108,8 @@ pub(crate) fn render_grace_event(
     if let Some(color) = &gn.color {
         for command in &mut dl.commands[start..] {
             match command {
-                RenderCommand::DrawGlyph { color: ink, .. } => *ink = color.clone(),
+                RenderCommand::DrawGlyph { color: ink, .. }
+                | RenderCommand::DrawStretchedGlyph { color: ink, .. } => *ink = color.clone(),
                 RenderCommand::DrawLine {
                     x1,
                     x2,

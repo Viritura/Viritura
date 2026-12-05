@@ -5,6 +5,53 @@ import { parseMnx, serializeMnx } from "@viritura/format";
 import { refreshOrchestralCondensedScore, splitOrchestralParts } from ".";
 
 describe("splitOrchestralParts", () => {
+  function scoreWithStaffChange(target: LayoutStaff): Score {
+    const score = makeScore();
+    score.global.measures[0]!.id = "m1";
+    score.layouts = [{ id: "layout", content: [target, { type: "staff", sources: [{ part: "P5" }] }] }];
+    score.scores = [
+      {
+        layout: "layout",
+        pages: [
+          {
+            systems: [
+              {
+                measure: "m1",
+                staffChanges: [
+                  {
+                    staff: "staff",
+                    start: { measure: "m1", position: { fraction: [0, 1] } },
+                    sources: [{ part: "P2" }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    return score;
+  }
+
+  it("maps staff-change sources to players when the target staff survives", () => {
+    const result = splitOrchestralParts(
+      scoreWithStaffChange({
+        type: "staff",
+        id: "staff",
+        sources: [{ part: "P3", staff: 1 }],
+      }),
+    );
+    const roundTrip = parseMnx(serializeMnx(result));
+    const change = roundTrip.scores![0]!.pages![0]!.systems[0]!.staffChanges![0]!;
+    expect(change.staff).toBe("staff");
+    expect(change.sources.map((source) => source.part)).toEqual(["P2-1", "P2-2"]);
+  });
+
+  it("rejects a staff change whose target expands into several player staves", () => {
+    const score = scoreWithStaffChange({ type: "staff", id: "staff", sources: [{ part: "P3" }] });
+    expect(() => splitOrchestralParts(score)).toThrow(/staff-change target "staff" has no single surviving staff/);
+  });
+
   it("assigns unique dynamic IDs and remaps continuation links per staff", () => {
     const score = makeScore();
     score.parts.find((part) => part.id === "P2")!.measures[0]!.dynamics = [
@@ -81,6 +128,30 @@ describe("splitOrchestralParts", () => {
     expect(oboe1.sequences.find(staffPitched)?.voice).toBe("v1");
     expect(oboe2.sequences.find(staffPitched)?.voice).toBe("v2");
     expect(staffPitches(result, "P7", 3)).toEqual(["F3"]);
+  });
+
+  it("preserves part-wide text in every split part and keeps explicit staff text scoped", () => {
+    const score = makeScore();
+    score.parts.find((part) => part.id === "P7")!.measures[0]!.expressions = [
+      { ...expression("part-wide"), id: "part-text", placement: "between" },
+      { ...expression("staff two"), staff: 2 },
+    ];
+
+    const result = splitOrchestralParts(score);
+    const expressions = [1, 2, 3].map(
+      (player) => result.parts.find((part) => part.id === `P7-${String(player)}`)!.measures[0]!.expressions!,
+    );
+    for (const playerExpressions of expressions) {
+      expect(playerExpressions[0]).toMatchObject({
+        text: textContentFromPlain("part-wide"),
+        placement: "between",
+      });
+      expect(playerExpressions[0]!.staff).toBeUndefined();
+    }
+    expect(new Set(expressions.map((items) => items[0]!.id)).size).toBe(3);
+    expect(expressions[0]).toHaveLength(1);
+    expect(expressions[1]).toHaveLength(1);
+    expect(expressions[2]![1]).toMatchObject({ text: textContentFromPlain("staff two") });
   });
 
   it("preserves multiple P3 staff-1 sequences only in Clarinet 1", () => {

@@ -126,6 +126,7 @@
             },
             {
               "type": "staff",
+              "id": "chordedTB",
               "label": "TB",
               "sources": [
                 {
@@ -133,44 +134,6 @@
                 },
                 {
                   "part": "019e62f6-d70c-7b40-8721-83d7e98e4a1f"
-                }
-              ]
-            }
-          ],
-          "symbol": "bracket"
-        }
-      ]
-    },
-    {
-      "id": "019e62f6-d70c-7d46-b966-68047070b96f",
-      "content": [
-        {
-          "type": "group",
-          "barlineStyle": "individual",
-          "content": [
-            {
-              "type": "staff",
-              "label": "SA",
-              "sources": [
-                {
-                  "part": "019e62f6-d70c-7f77-90af-9bb79d0b910e"
-                },
-                {
-                  "part": "019e62f6-d70c-772f-af49-de16edd1c79f"
-                }
-              ]
-            },
-            {
-              "type": "staff",
-              "label": "TB",
-              "sources": [
-                {
-                  "part": "019e62f6-d70c-78b1-bacd-25501dd50505",
-                  "stem": "up"
-                },
-                {
-                  "part": "019e62f6-d70c-7b40-8721-83d7e98e4a1f",
-                  "stem": "down"
                 }
               ]
             }
@@ -719,18 +682,19 @@
           "systems": [
             {
               "layout": "019e62f6-d70c-7da6-ae83-6ceabf2eb6a9",
-              "layoutChanges": [
+              "staffChanges": [
                 {
-                  "layout": "019e62f6-d70c-7d46-b966-68047070b96f",
-                  "location": {
+                  "staff": "chordedTB",
+                  "start": {
                     "measure": "019e62f6-d70c-7905-82f9-c7abcdcfbb0d",
                     "position": {
-                      "fraction": [
-                        0,
-                        1
-                      ]
+                      "fraction": [0, 1]
                     }
-                  }
+                  },
+                  "sources": [
+                    { "part": "019e62f6-d70c-78b1-bacd-25501dd50505", "stem": "up" },
+                    { "part": "019e62f6-d70c-7b40-8721-83d7e98e4a1f", "stem": "down" }
+                  ]
                 }
               ],
               "measure": "019e62f6-d70c-7afe-b449-6adcf37191cf"

@@ -40,7 +40,6 @@ import type {
   RepeatEnd,
   Ending,
   TextExpression,
-  ExpressionPlacement,
   ChordSymbol,
   ChordRoot,
 } from "@viritura/core";
@@ -463,7 +462,7 @@ export function parsePositionedText(raw: RawPositionedText): TextExpression {
     type: raw.type ?? "general",
   };
   if (raw.id) expr.id = raw.id;
-  if (raw.placement) expr.placement = raw.placement as ExpressionPlacement;
+  if (raw.placement) expr.placement = raw.placement;
   if (raw.staff !== undefined) expr.staff = raw.staff;
   if (raw.voice) expr.voice = raw.voice;
   const ext = raw._x?.viritura as Record<string, unknown> | undefined;

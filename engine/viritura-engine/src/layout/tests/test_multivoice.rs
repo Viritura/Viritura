@@ -268,6 +268,7 @@ fn test_count_leaf_events() {
                 markings: None,
                 source_part_index: None,
                 source_note_index: None,
+                tab: None,
                 source_event_id: None,
             }]),
             rest: None,

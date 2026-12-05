@@ -13,13 +13,11 @@
 import type { PageDefinition, ScoreDefinition, SystemDefinition } from "./layout";
 
 /** A single system entry in a flat snapshot. */
-export interface PaginationEntry {
-  /** Measure id where the system starts. */
-  measure: string;
-  /** Optional layout override for this system. */
-  layout?: string;
+export interface PaginationEntry extends SystemDefinition {
   /** True when this entry also begins a new page. */
   pageBreak: boolean;
+  /** Its original page layout; null means that page inherited from the score. */
+  pageLayout?: string | null;
 }
 
 /** Flat representation of all authored system/page anchors in one score view. */
@@ -27,6 +25,9 @@ export interface PaginationSnapshot {
   /** Ordered system-start entries. The first entry implicitly starts page 0. */
   entries: PaginationEntry[];
 }
+
+/** An edit would discard or invalidate authored pagination data. */
+export class PaginationEditError extends Error {}
 
 /** Empty snapshot — score uses fully automatic pagination. */
 export function emptySnapshot(): PaginationSnapshot {
@@ -46,8 +47,8 @@ export function extractSnapshot(score: ScoreDefinition): PaginationSnapshot {
     for (let si = 0; si < page.systems.length; si++) {
       const sys = page.systems[si]!;
       entries.push({
-        measure: sys.measure,
-        ...(sys.layout ? { layout: sys.layout } : {}),
+        ...sys,
+        pageLayout: page.layout ?? null,
         pageBreak: si === 0 && pi > 0,
       });
     }
@@ -63,22 +64,30 @@ export function extractSnapshot(score: ScoreDefinition): PaginationSnapshot {
  * Subsequent entries with `pageBreak === true` start new pages; others
  * extend the current page.
  */
-export function snapshotToPages(snap: PaginationSnapshot): PageDefinition[] | undefined {
+export function snapshotToPages(snap: PaginationSnapshot, scoreLayout?: string): PageDefinition[] | undefined {
   if (snap.entries.length === 0) return undefined;
 
-  const pages: PageDefinition[] = [{ systems: [] }];
-  for (let i = 0; i < snap.entries.length; i++) {
-    const entry = snap.entries[i]!;
-    const sys: SystemDefinition = { measure: entry.measure };
-    if (entry.layout) sys.layout = entry.layout;
-
-    if (i > 0 && entry.pageBreak) {
-      pages.push({ systems: [sys] });
-    } else {
-      pages[pages.length - 1]!.systems.push(sys);
-    }
+  const groups: PaginationEntry[][] = [[]];
+  for (const entry of snap.entries) {
+    if (groups[groups.length - 1]!.length > 0 && entry.pageBreak) groups.push([]);
+    groups[groups.length - 1]!.push(entry);
   }
-  return pages;
+  return groups.map((group) => {
+    const pageLayout = group.find((entry) => entry.pageLayout !== undefined)?.pageLayout ?? undefined;
+    const systems = group.map(({ pageBreak: _pageBreak, pageLayout: originalPageLayout, ...system }) => {
+      if (system.layout || originalPageLayout === undefined || (originalPageLayout ?? undefined) === pageLayout) {
+        return system;
+      }
+      const layout = originalPageLayout ?? scoreLayout;
+      if (!layout) {
+        throw new PaginationEditError("Cannot merge pages with different layouts without a score layout.");
+      }
+      return { ...system, layout };
+    });
+    const page: PageDefinition = { systems };
+    if (pageLayout) page.layout = pageLayout;
+    return page;
+  });
 }
 
 /** Insert or update a forced break at a measure id. Idempotent. */
@@ -91,6 +100,7 @@ export function insertBreak(
   const entries = snap.entries.slice();
   const idx = entries.findIndex((e) => e.measure === measureId);
   const next: PaginationEntry = {
+    ...(idx >= 0 ? entries[idx] : {}),
     measure: measureId,
     pageBreak: kind === "page",
     ...(layout ? { layout } : {}),
@@ -109,6 +119,15 @@ export function insertBreak(
 
 /** Remove a forced break at a measure id. Idempotent. */
 export function clearBreak(snap: PaginationSnapshot, measureId: string): PaginationSnapshot {
+  const index = snap.entries.findIndex((entry) => entry.measure === measureId);
+  if (
+    index >= 0 &&
+    (snap.entries[index]?.staffChanges?.length || snap.entries[index - 1]?.staffChanges?.some((change) => !change.end))
+  ) {
+    throw new PaginationEditError(
+      "Cannot remove this system while its staff changes depend on that boundary. Edit the staff changes first.",
+    );
+  }
   return { entries: snap.entries.filter((e) => e.measure !== measureId) };
 }
 
@@ -120,6 +139,11 @@ export function clearBreak(snap: PaginationSnapshot, measureId: string): Paginat
 export function sortSnapshot(snap: PaginationSnapshot, order: readonly string[]): PaginationSnapshot {
   const rank = new Map<string, number>();
   order.forEach((id, i) => rank.set(id, i));
+  if (snap.entries.some((entry) => !rank.has(entry.measure) && entry.staffChanges?.length)) {
+    throw new PaginationEditError(
+      "A system with staff changes references a missing measure. Repair its measure reference first.",
+    );
+  }
   const entries = snap.entries
     .filter((e) => rank.has(e.measure))
     .slice()
@@ -132,7 +156,7 @@ export function sortSnapshot(snap: PaginationSnapshot, order: readonly string[])
  * `pages` set (or unset, if the snapshot is empty).
  */
 export function applySnapshot(score: ScoreDefinition, snap: PaginationSnapshot): ScoreDefinition {
-  const pages = snapshotToPages(snap);
+  const pages = snapshotToPages(snap, score.layout);
   const next: ScoreDefinition = { ...score };
   if (pages) next.pages = pages;
   else delete next.pages;

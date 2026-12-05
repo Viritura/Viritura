@@ -1,7 +1,5 @@
 import {
-  DURATION_BEATS,
   measureTempoInstructions,
-  type Duration,
   type NoteEvent,
   type Score,
   type Sequence,
@@ -13,6 +11,7 @@ import { resolveActiveTime, resolvePartStaffMeterTable } from "../staffMeterTimi
 import type { PlayedMeasureSpan } from "../navigation";
 import type { TimelineDiagnostic } from "../types";
 import { buildHoldSchedule } from "../holds";
+import { sequenceContentBeats } from "../sequenceContentBeats";
 
 interface PairTiming {
   start: number;
@@ -33,24 +32,6 @@ interface SwingAnchor {
 }
 
 const EPS = 1e-9;
-
-function duration(d: Duration): number {
-  return DURATION_BEATS[d.base] * (d.dots ? 2 - 2 ** -d.dots : 1);
-}
-
-function itemBeats(item: SequenceContent): number {
-  switch (item.type) {
-    case "event":
-      return duration(item.duration);
-    case "space":
-      return (item.duration[0] * 4) / item.duration[1];
-    case "tuplet":
-    case "tremolo":
-      return duration(item.outer.duration) * item.outer.multiple;
-    case "grace":
-      return 0;
-  }
-}
 
 function eligible(item: SequenceContent | undefined, sequence: Sequence): item is NoteEvent {
   return (
@@ -91,7 +72,7 @@ function compileSequence(
     const first = sequence.content[index]!;
     const second = sequence.content[index + 1];
     const swing = swingAt(anchors, cursor);
-    const beats = itemBeats(first);
+    const beats = first.type === "space" ? (first.duration[0] * 4) / first.duration[1] : sequenceContentBeats(first);
     const pairEnd = cursor + 2 * beats;
     if (
       swing.mode === "swing" &&

@@ -19,7 +19,12 @@
  * editor itself never learns which tier it is editing.
  */
 import type { LayoutContent, LayoutDefinition, Score, ScoreDefinition } from "@viritura/core";
-import { ensureLayoutForContent, pruneUnusedDerivedLayouts } from "@viritura/core";
+import {
+  correspondingLayoutStaffIds,
+  ensureLayoutForContent,
+  PaginationEditError,
+  pruneUnusedDerivedLayouts,
+} from "@viritura/core";
 import { collectReferencedLayoutIds } from "./staffVisibilityMutations";
 import { withSystemLayout } from "./scoreDefHelpers";
 import type { NodePath } from "../components/parts/treeOps";
@@ -77,7 +82,7 @@ function nodeAt(content: LayoutContent[] | undefined, path: NodePath): LayoutCon
 function findSystemLayoutId(sd: ScoreDefinition | undefined, systemMeasureId: string): string | undefined {
   for (const page of sd?.pages ?? []) {
     for (const sys of page.systems) {
-      if (sys.measure === systemMeasureId) return sys.layout;
+      if (sys.measure === systemMeasureId) return sys.layout ?? page.layout;
     }
   }
   return undefined;
@@ -106,6 +111,28 @@ export function createBaseLayoutBinding(score: Score, scoreIndex: number): Layou
     isOverridden: () => false,
     hasOverrides: false,
     applyEdit(next: LayoutContent[]): Score {
+      const staffIds = new Set<string>();
+      const collect = (content: readonly LayoutContent[]) => {
+        for (const node of content) {
+          if (node.type === "group") collect(node.content);
+          else if (node.id) staffIds.add(node.id);
+        }
+      };
+      collect(next);
+      for (const definition of score.scores ?? []) {
+        for (const page of definition.pages ?? []) {
+          for (const system of page.systems) {
+            if (
+              (system.layout ?? page.layout ?? definition.layout) === baseId &&
+              system.staffChanges?.some((change) => !staffIds.has(change.staff))
+            ) {
+              throw new PaginationEditError(
+                "Cannot remove a staff targeted by a staff change. Edit the staff change first.",
+              );
+            }
+          }
+        }
+      }
       const layouts = (score.layouts ?? []).map((l) => (l.id === baseId ? { ...l, content: next } : l));
       return { ...score, layouts };
     },
@@ -132,9 +159,19 @@ export function createSystemLayoutBinding(
   const effectiveId = findSystemLayoutId(sd, systemMeasureId) ?? baseId;
   const effective = score.layouts?.find((l) => l.id === effectiveId) ?? base;
   const overriding = effectiveId !== baseId;
+  const system = sd?.pages?.flatMap((page) => page.systems).find((candidate) => candidate.measure === systemMeasureId);
 
-  const repoint = (layoutId: string): Score => {
-    const scores = score.scores!.map((s, i) => (i !== scoreIndex ? s : withSystemLayout(s, systemMeasureId, layoutId)));
+  const repoint = (layoutId: string, ids?: Map<string, string>): Score => {
+    const changes = system?.staffChanges?.map((change) => {
+      const staff = ids?.get(change.staff);
+      if (!staff) {
+        throw new PaginationEditError("Cannot change a layout while it would remove a staff-change target.");
+      }
+      return { ...change, staff };
+    });
+    const scores = score.scores!.map((s, i) =>
+      i !== scoreIndex ? s : withSystemLayout(s, systemMeasureId, layoutId, changes),
+    );
     return { ...score, scores };
   };
 
@@ -148,10 +185,13 @@ export function createSystemLayoutBinding(
     hasOverrides: overriding,
     applyEdit(next: LayoutContent[]): Score {
       const ensured = ensureLayoutForContent(score.layouts ?? [], next);
-      return gc({ ...repoint(ensured.layoutId), layouts: ensured.layouts });
+      const target = ensured.layouts.find((layout) => layout.id === ensured.layoutId)!;
+      const ids = correspondingLayoutStaffIds(next, target.content);
+      return gc({ ...repoint(ensured.layoutId, ids), layouts: ensured.layouts });
     },
     revert(): Score {
-      return gc(repoint(baseId));
+      const ids = correspondingLayoutStaffIds(effective.content, base.content);
+      return gc(repoint(baseId, ids));
     },
   };
 }

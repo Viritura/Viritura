@@ -1,10 +1,8 @@
-import type { CSSProperties } from "react";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { ContextMenu, type ContextMenuState, type MenuItemDef } from "@viritura/ui";
 import { KitNoteGlyph } from "./KitNoteGlyph";
 import { NOTEHEAD_OPTIONS, asNoteheadShape } from "./drumKitOptions";
-import { drumFamily, FAMILY_COLOR_VAR } from "./kitViewTypes";
 import type { KitComponentEdit } from "./types";
 import styles from "./PadGrid.module.css";
 
@@ -24,8 +22,8 @@ export interface PadGridProps {
 /**
  * MPC / Drum-Rack style grid of pads. Each pad renders a real mini-staff with
  * the notehead at its position (see `KitNoteGlyph`), the name, and a
- * staff-position badge, tinted by drum family. Clicking a pad selects +
- * auditions it. Selecting a pad is edited in the adjacent inspector.
+ * staff-position badge. Clicking a pad selects + auditions it.
+ * The selected pad is edited in the adjacent inspector.
  * Right-clicking a pad opens a context menu: pick a notehead shape, or delete.
  */
 export function PadGrid({ rows, selectedId, onSelect, onAdd, onRemove, onUpdate }: PadGridProps) {
@@ -67,22 +65,16 @@ interface PadProps {
 }
 
 function Pad({ row, active, onSelect, onContextMenu }: PadProps) {
-  const color = FAMILY_COLOR_VAR[drumFamily(row)];
-  // Family color drives the accent stripe + active ring; named variable keeps
-  // it out of a forbidden inline-literal style.
-  const padStyle = { "--pad-accent": color } as CSSProperties;
   return (
     // eslint-disable-next-line no-restricted-syntax -- bespoke drum pad (MPC/Drum-Rack style square), not a text button
     <button
       type="button"
       className={active ? styles.padActive : styles.pad}
-      style={padStyle}
       onClick={() => onSelect(row.id)}
       onContextMenu={(e) => onContextMenu(e, row)}
       aria-pressed={active}
       aria-label={`${row.name}, staff position ${row.staffPosition}`}
     >
-      <span className={styles.padStripe} aria-hidden />
       <span className={styles.padStaff}>
         <KitNoteGlyph staffPosition={row.staffPosition} notehead={row.notehead} />
       </span>

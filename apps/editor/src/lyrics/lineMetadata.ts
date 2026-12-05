@@ -2,16 +2,7 @@ import type { GlobalLyrics, Part, PartMeasure, Score, SequenceContent } from "@v
 import type { LyricInputState } from "../components/LyricInput";
 import { getEventAncestorId, getEventAtLocation, resolveEventFromSubElement } from "../score/ElementPath";
 import type { SelectionState } from "../store/selectionStore";
-
-function collectContentLineIds(content: readonly SequenceContent[], ids: Set<string>): void {
-  for (const item of content) {
-    if (item.type === "event") {
-      for (const id of Object.keys(item.lyrics?.lines ?? {})) ids.add(id);
-    } else if (item.type === "tuplet" || item.type === "grace" || item.type === "tremolo") {
-      collectContentLineIds(item.content, ids);
-    }
-  }
-}
+import { collectLyricLineIds } from "./lineIds";
 
 function contentHasLyrics(content: readonly SequenceContent[]): boolean {
   return content.some((item) => {
@@ -75,7 +66,7 @@ export function getLyricLineIds(score: Score): string[] {
   for (const id of Object.keys(score.global.lyrics?.lineMetadata ?? {})) ids.add(id);
   for (const part of score.parts) {
     for (const measure of part.measures) {
-      for (const sequence of measure.sequences) collectContentLineIds(sequence.content, ids);
+      for (const sequence of measure.sequences) collectLyricLineIds(sequence.content, ids);
     }
   }
   const configured = configuredOrder.filter((id, index) => configuredOrder.indexOf(id) === index);

@@ -15,6 +15,7 @@ import {
   resolveEventLocation,
   resolveGraceLocation,
 } from "../score/ElementPath";
+import { getGraceEventAtLocation } from "../score/graceEvent";
 
 const CAESURA_SUFFIX = "/caesura";
 const NOTE_MARKING_SUFFIX = /\/n(\d+)\/(slideIn|slideOut)$/;
@@ -29,11 +30,7 @@ function noteMarkingEvent(score: Score, eventId: string): SequenceContent | null
     const location = resolveEventLocation(eventId, score);
     return location ? getEventAtLocation(score, location) : null;
   }
-  const sequence = score.parts[grace.partIndex]?.measures[grace.measureIndex]?.sequences[grace.sequenceIndex];
-  const container = grace.tupletIndex === undefined ? undefined : sequence?.content[grace.tupletIndex];
-  const content = container?.type === "tuplet" || container?.type === "tremolo" ? container.content : sequence?.content;
-  const graceContainer = content?.[grace.graceContainerIndex];
-  return graceContainer?.type === "grace" ? graceContainer.content[grace.graceNoteIndex] : null;
+  return getGraceEventAtLocation(score, grace);
 }
 
 function removeNoteMarking(score: Score, elementId: string): Score | null {
