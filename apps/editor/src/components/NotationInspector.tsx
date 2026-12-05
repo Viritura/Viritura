@@ -116,6 +116,7 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
 
   const {
     selectedEvent,
+    selectedNotehead: selectedNoteheadData,
     selectedNote,
     selectedTie,
     selectedSlur,
@@ -173,6 +174,7 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
     score,
     selection,
     commitPatches,
+    updateScore,
   });
   const {
     selectionTarget: colorTarget,
@@ -442,11 +444,14 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
           />
         )}
 
-        {!isLyricSelected && selectedElementType === "note" && selectedNote && (
+        {!isLyricSelected && selectedElementType === "note" && selectedNoteheadData && (
           <NoteMarkingsSection
-            markings={selectedNote.markings}
+            markings={selectedNote?.markings}
+            enclosure={selectedNoteheadData.markings?.enclosure}
+            showSlideControls={selectedNote !== null}
             onSlideInChange={noteMarkingHandlers.setSlideIn}
             onSlideOutChange={noteMarkingHandlers.setSlideOut}
+            onEnclosureChange={noteMarkingHandlers.setEnclosure}
           />
         )}
 

@@ -1,5 +1,16 @@
 import { useMemo } from "react";
-import type { Score, NoteEvent, Note, Tie, Slur, Glissando, Sequence, SequenceContent, Fermata } from "@viritura/core";
+import type {
+  Score,
+  NoteEvent,
+  Note,
+  KitNote,
+  Tie,
+  Slur,
+  Glissando,
+  Sequence,
+  SequenceContent,
+  Fermata,
+} from "@viritura/core";
 import { getEventNoteheads } from "@viritura/core";
 import type { SelectionState } from "../../store/selectionStore";
 import type { NotationSelectionTarget } from "../../commands/notationInspectorCommands";
@@ -9,6 +20,7 @@ import { resolveTargetContent } from "../../score/contentTarget";
 export interface NotationInspectorSelection {
   selectedEvent: SequenceContent | null;
   noteIndex: number;
+  selectedNotehead: Note | KitNote | null;
   selectedNote: Note | null;
   selectedTie: Tie | null;
   selectedSlur: Slur | null;
@@ -77,7 +89,9 @@ function buildSelection(
   const selectedEvent = target && score ? resolveSelectedEvent(score, target) : null;
   const noteIndex = resolveNoteIndex(selection, target);
   const eventNode: NoteEvent | null = selectedEvent?.type === "event" ? (selectedEvent as NoteEvent) : null;
-  const selectedNote: Note | null = eventNode ? (eventNode.notes?.[noteIndex] ?? eventNode.notes?.[0] ?? null) : null;
+  const noteheads = eventNode ? getEventNoteheads(eventNode) : [];
+  const selectedNotehead = noteheads[noteIndex] ?? noteheads[0] ?? null;
+  const selectedNote: Note | null = selectedNotehead && "pitch" in selectedNotehead ? selectedNotehead : null;
   const selectedTie = resolveSelectedTie(eventNode, noteIndex, target?.tieIndex ?? 0);
   const selectedSlur: Slur | null = eventNode ? (eventNode.slurs?.[target?.slurIndex ?? 0] ?? null) : null;
   const selectedGlissando = resolveSelectedGlissando(eventNode, target);
@@ -89,6 +103,7 @@ function buildSelection(
   return {
     selectedEvent,
     noteIndex,
+    selectedNotehead,
     selectedNote,
     selectedTie,
     selectedSlur,

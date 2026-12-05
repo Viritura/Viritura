@@ -333,8 +333,13 @@ export interface DirectionTextHandlers extends DynamicGroupHandlers {
   isExpressionSelected: boolean;
   isSystemTextSelected: boolean;
   selectedExpression: TextExpression | SystemText | null;
+  /** The selected part-level expression; system text has no staff or voice attachment. */
+  selectedPartExpression: TextExpression | null;
   handleExpressionTextChange: (text: import("@viritura/core").TextContent) => void;
   handleExpressionFrameChange: (frame: StaffTextFramePresentation | undefined) => void;
+  handleExpressionPlacementChange: (placement: MultiStaffPlacement | undefined) => void;
+  handleExpressionStaffChange: (staff: number | undefined) => void;
+  handleExpressionVoiceChange: (voice: string | undefined) => void;
   isRehearsalSelected: boolean;
   selectedRehearsal: RehearsalMark | null;
   handleRehearsalTextChange: (text: import("@viritura/core").TextContent) => void;
@@ -369,6 +374,12 @@ export function useDirectionTextHandlers({ score, target, updateScore }: Selecti
     if (!isExpressionSelected || !score || !target) return null;
     return selectedDirectionText(score, target) ?? null;
   }, [isExpressionSelected, score, target]);
+  const selectedPartExpression = useMemo<TextExpression | null>(() => {
+    if (!expressionMatch || !score || !target) return null;
+    return (
+      score.parts[target.partIndex]?.measures[target.measureIndex]?.expressions?.[Number(expressionMatch[1])] ?? null
+    );
+  }, [expressionMatch, score, target]);
 
   const selectedRehearsal = useMemo<RehearsalMark | null>(() => {
     if (!isRehearsalSelected || !score || !target) return null;
@@ -425,6 +436,43 @@ export function useDirectionTextHandlers({ score, target, updateScore }: Selecti
       if (nextScore !== score) updateScore(nextScore);
     },
     [score, target, expressionMatch, isSystemTextSelected, updateScore],
+  );
+
+  const updateSelectedPartExpression = useCallback(
+    (update: (expression: TextExpression) => void) => {
+      if (!score || !target || !expressionMatch) return;
+      const expressionIndex = Number(expressionMatch[1]);
+      const nextScore = produce(score, (draft) => {
+        const expression = draft.parts[target.partIndex]?.measures[target.measureIndex]?.expressions?.[expressionIndex];
+        if (expression) update(expression);
+      });
+      if (nextScore !== score) updateScore(nextScore);
+    },
+    [score, target, expressionMatch, updateScore],
+  );
+  const handleExpressionPlacementChange = useCallback(
+    (placement: MultiStaffPlacement | undefined) =>
+      updateSelectedPartExpression((expression) => {
+        if (placement) expression.placement = placement;
+        else delete expression.placement;
+      }),
+    [updateSelectedPartExpression],
+  );
+  const handleExpressionStaffChange = useCallback(
+    (staff: number | undefined) =>
+      updateSelectedPartExpression((expression) => {
+        if (staff === undefined) delete expression.staff;
+        else expression.staff = staff;
+      }),
+    [updateSelectedPartExpression],
+  );
+  const handleExpressionVoiceChange = useCallback(
+    (voice: string | undefined) =>
+      updateSelectedPartExpression((expression) => {
+        if (voice === undefined) delete expression.voice;
+        else expression.voice = voice;
+      }),
+    [updateSelectedPartExpression],
   );
 
   // Manual-placement handlers are generic across every movable annotation
@@ -493,8 +541,12 @@ export function useDirectionTextHandlers({ score, target, updateScore }: Selecti
     isExpressionSelected,
     isSystemTextSelected,
     selectedExpression,
+    selectedPartExpression,
     handleExpressionTextChange,
     handleExpressionFrameChange,
+    handleExpressionPlacementChange,
+    handleExpressionStaffChange,
+    handleExpressionVoiceChange,
     isRehearsalSelected,
     selectedRehearsal,
     handleRehearsalTextChange,
