@@ -26,7 +26,13 @@ when Immer auto-freeze is disabled, as it is in the editor. A CPU profile after
 removing explicit clones attributed **375 ms in Horizon** and **446 ms in Page**
 to that snapshot inside note-reference cleanup. Note and lyric-reference scans
 now snapshot each draft part separately, retaining unchanged parts without
-copying them and honoring references added earlier in the same transaction.
+copying them. Lyric remapping snapshots every draft part, so it honors
+references added earlier in the same transaction. Note-reference cleanup
+(`dropReferencesToNotes`) first scans each part's pre-edit base
+(`original(part)`) and skips parts with no tie or slur pointing at a deleted
+note. It therefore does not see references added earlier in the same
+transaction, which is safe only because deletion edits remove references and
+never add them.
 
 This also keeps the existing delta serializer's global-fermata projection
 cache valid: a local deletion no longer replaces the global-measure array or
