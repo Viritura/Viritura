@@ -254,6 +254,95 @@ describe("published instrument changes", () => {
     expect(play).toHaveBeenCalledExactlyOnceWith(8);
   });
 
+  it("resumes an edit made during playback at the same note after its tempo changes", async () => {
+    await publish(score());
+    act(() => {
+      if (getPlaybackSnapshot().state.countInEnabled) actions().toggleCountIn();
+    });
+    await act(async () => {
+      await actions().play();
+    });
+    act(() => actions().seekScorePosition(1, 2));
+    // Pin the transport to the selected note (3 s at 120 BPM) instead of the
+    // engine's output-latency-adjusted clock.
+    const now = vi.spyOn(PlaybackEngine.prototype, "getScoreTimeSeconds").mockReturnValue(3);
+    const slower = score();
+    for (const measure of slower.global.measures) measure.tempos = [{ bpm: 60, value: { base: "quarter" } }];
+    const finish = beginEditPresentation();
+    try {
+      await publish(slower, undefined, false);
+      act(() => finish());
+    } finally {
+      finish();
+      now.mockRestore();
+    }
+    expect(getPlaybackSnapshot().state.status).toBe("stopped");
+    expect(getPlaybackSnapshot().state.playheadPosition?.timeSeconds).toBe(6);
+    const play = vi.spyOn(PlaybackEngine.prototype, "play");
+    await act(async () => {
+      await actions().play();
+    });
+    expect(play).toHaveBeenCalledExactlyOnceWith(6);
+  });
+
+  it("places a selection seek in a measure that the pending edit inserts", async () => {
+    await publish(score());
+    act(() => {
+      if (getPlaybackSnapshot().state.countInEnabled) actions().toggleCountIn();
+    });
+    const longer = score();
+    longer.parts[0]!.measures.push(...structuredClone(longer.parts[0]!.measures));
+    longer.global.measures.push(...structuredClone(longer.global.measures));
+    await publish(longer, undefined, false);
+    act(() => actions().seekScorePosition(4, 0));
+    const play = vi.spyOn(PlaybackEngine.prototype, "play");
+    await act(async () => {
+      await actions().play();
+    });
+    expect(play).toHaveBeenCalledExactlyOnceWith(8);
+  });
+
+  it("restarts Play from an edit published while the transport prepares", async () => {
+    await publish(score());
+    act(() => {
+      if (getPlaybackSnapshot().state.countInEnabled) actions().toggleCountIn();
+    });
+    let releaseSynth!: () => void;
+    const synthGate = new Promise<void>((resolve) => (releaseSynth = resolve));
+    const create = Sf2Synth.create;
+    vi.spyOn(Sf2Synth, "create").mockImplementationOnce(async (...args) => {
+      await synthGate;
+      return create(...args);
+    });
+    const play = vi.spyOn(PlaybackEngine.prototype, "play");
+    let starting!: Promise<void>;
+    act(() => {
+      starting = actions().play();
+    });
+    const longer = score();
+    longer.parts[0]!.measures.push(...structuredClone(longer.parts[0]!.measures));
+    longer.global.measures.push(...structuredClone(longer.global.measures));
+    const finish = beginEditPresentation();
+    try {
+      await publish(longer, undefined, false);
+      await act(async () => {
+        releaseSynth();
+        await starting;
+      });
+      expect(play).not.toHaveBeenCalled();
+      expect(getPlaybackSnapshot().state.duration).toBe(6);
+      await act(async () => {
+        finish();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    } finally {
+      finish();
+    }
+    expect(getPlaybackSnapshot().state.duration).toBe(12);
+    expect(play).toHaveBeenCalledExactlyOnceWith(0);
+    expect(getPlaybackSnapshot().state.status).toBe("playing");
+  });
+
   it("restores each string ensemble voice after pizzicato during playback and seeks", async () => {
     const input = score();
     delete input.soundProfile;

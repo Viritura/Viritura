@@ -93,12 +93,13 @@ import { getChordPlaybackPart, type MidiTimeline as ScoreMidiTimeline } from "@v
 import { buildClickTrack, countInLeadSeconds } from "./clickTrack";
 import type { ClickSessionSource } from "./clickSession";
 import { getMetronomeSound, subscribeMetronomeSound } from "./metronomeSettingsStore";
-import { createPlayheadResolver, sourceMeasureBeatToSeconds } from "./playheadResolver";
+import { createPlayheadResolver, sourceMeasureBeatToSeconds, type ScorePosition } from "./playheadResolver";
 import {
+  pendingStartAfterRegeneration,
   requirePlayableTimeline,
+  reresolvePendingStart,
   resolveTransportStart,
   type PendingPlaybackStart,
-  type ScorePosition,
 } from "./transportStart";
 import type { SoundfontLoader } from "./soundfont";
 import { useSoundfontBuffer } from "./useSoundfontBuffer";
@@ -324,7 +325,14 @@ export function PlaybackProvider({
   const playStartInFlightRef = useRef(false);
   /** A seek made before the engine/timeline exists still owns the next start. */
   const pendingStartRef = useRef<PendingPlaybackStart | null>(null);
+  /** A selection seek the loaded timeline cannot place yet (for example a
+   *  measure the edit just inserted); the next regeneration resolves it. */
+  const deferredSeekRef = useRef<ScorePosition | null>(null);
   const stopGenerationRef = useRef(0);
+  /** Only explicit stops and unmount; a score publication also bumps the stop
+   *  generation, but should restart a preparing Play rather than cancel it. */
+  const stopRequestsRef = useRef(0);
+  const scoreRevisionRef = useRef(0);
   const chordPreview = useMemo(() => createPublishedChordPreview(), []);
   const reconcileMixer = useMemo(() => createMixerIdentity(), []);
   const mixerMutesRef = useRef(new Map<number, boolean>());
@@ -526,6 +534,7 @@ export function PlaybackProvider({
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      stopRequestsRef.current += 1;
       engineRef.current?.dispose();
       void vstTransportRef.current?.release();
       disposeAllSamplers();
@@ -856,7 +865,9 @@ export function PlaybackProvider({
   const stop = useCallback(() => {
     void chordPreview.cancel();
     stopGenerationRef.current++;
+    stopRequestsRef.current += 1;
     pendingStartRef.current = null;
+    deferredSeekRef.current = null;
     // Playing -> stopped is synchronized by the engine state callback.
     if (engineRef.current?.getState() !== "playing") stopNativeHost();
     engineRef.current?.stop();
@@ -887,6 +898,7 @@ export function PlaybackProvider({
   const seekTo = useCallback(
     (seconds: number, scorePosition?: ScorePosition) => {
       void chordPreview.cancel();
+      deferredSeekRef.current = null;
       if (engineRef.current?.getState() !== "playing") {
         pendingStartRef.current = {
           seconds: Math.max(0, Math.min(seconds, timelineRef.current?.duration ?? Infinity)),
@@ -1130,6 +1142,7 @@ export function PlaybackProvider({
     (measureIndex: number, beat: number) => {
       const seconds = measureBeatToSeconds(measureIndex, beat);
       if (seconds !== null) seekTo(seconds, { measureIndex, beat });
+      else deferredSeekRef.current = { measureIndex, beat };
     },
     [measureBeatToSeconds, seekTo],
   );
@@ -1323,6 +1336,68 @@ export function PlaybackProvider({
   );
 
   // --- play() defined here (after createSamplersForScore) ---
+  /** Build samplers when none exist (or were cleared); false after reporting a failure. */
+  const buildPlaybackGraph = useCallback(
+    async (engine: ReturnType<typeof ensureEngine>, ctx: AudioContext): Promise<boolean> => {
+      if (samplersRef.current.size > 0 || !score || !timelineRef.current) return true;
+      // Show loading state while building samplers
+      dispatchPlayback({ type: "SET_STATUS", status: "loading" });
+
+      try {
+        const { samplers, routingSamplers, patches } = await createSamplersForScore(
+          score.parts,
+          ctx,
+          mixBusRef.current!,
+          timelineRef.current,
+        );
+        samplersRef.current = samplers;
+        routingSamplersRef.current = routingSamplers;
+        samplerPartSignatureRef.current = samplerSignature(score, timelineRef.current);
+        engine.loadTimeline(timelineRef.current, routingSamplers);
+        engine.setPlayheadResolver(playheadResolverRef.current);
+        engine.setClickTrack(clickTrackRef.current);
+        dispatchPlayback({ type: "SET_PART_PATCHES", patches });
+
+        // createSamplersForScore already ran an initial applyPartLevel pass
+        // for every part, which applies the current mixer volume/mute stored
+        // in mixerVolumeRef (see applyMix). We must NOT clobber that with a
+        // flat 0.9 here, or mute/solo set from any non-mixer view would be
+        // silently reset on the sampler rebuild that play() performs.
+        return true;
+      } catch (err) {
+        console.error("Failed to build samplers:", err);
+        toast.error("Audio engine failed to start", {
+          description: err instanceof Error ? err.message : String(err),
+        });
+        dispatchPlayback({ type: "STOP" });
+        return false;
+      }
+    },
+    [score, createSamplersForScore],
+  );
+
+  const playRef = useRef<(fromSeconds?: number) => Promise<void>>(async () => {});
+  const beginPlayStart = useCallback(
+    () => ({ stopRequests: stopRequestsRef.current, scoreRevision: scoreRevisionRef.current, failed: false }),
+    [],
+  );
+  /** An edit published while Play prepared superseded that start without a
+   *  Stop. Begin again from the latest score once the edit is on screen. */
+  const finishPlayStart = useCallback((start: ReturnType<typeof beginPlayStart>, fromSeconds?: number) => {
+    const superseded =
+      !start.failed &&
+      stopRequestsRef.current === start.stopRequests &&
+      scoreRevisionRef.current !== start.scoreRevision;
+    if (!superseded) {
+      playStartInFlightRef.current = false;
+      return;
+    }
+    whenEditsPresented(() => {
+      playStartInFlightRef.current = false;
+      if (stopRequestsRef.current === start.stopRequests) void playRef.current(fromSeconds);
+    });
+  }, []);
+
   const play = useCallback(
     async (fromSeconds?: number) => {
       // Re-entrancy guard: ignore overlapping start requests (rapid Play clicks
@@ -1333,6 +1408,7 @@ export function PlaybackProvider({
       if (playStartInFlightRef.current) return;
       if (fromSeconds === undefined && engineRef.current?.getState() === "playing") return;
       playStartInFlightRef.current = true;
+      const start = beginPlayStart();
       try {
         const stopGeneration = stopGenerationRef.current;
         if (!(await chordPreview.cancel()) || stopGenerationRef.current !== stopGeneration) return;
@@ -1352,39 +1428,9 @@ export function PlaybackProvider({
         }
         if (stopGenerationRef.current !== stopGeneration) return;
 
-        // If samplers haven't been built yet (or were cleared), build them now
-        if (samplersRef.current.size === 0 && score && timelineRef.current) {
-          // Show loading state while building samplers
-          dispatchPlayback({ type: "SET_STATUS", status: "loading" });
-
-          try {
-            const { samplers, routingSamplers, patches } = await createSamplersForScore(
-              score.parts,
-              ctx,
-              mixBusRef.current!,
-              timelineRef.current,
-            );
-            samplersRef.current = samplers;
-            routingSamplersRef.current = routingSamplers;
-            samplerPartSignatureRef.current = samplerSignature(score, timelineRef.current);
-            engine.loadTimeline(timelineRef.current, routingSamplers);
-            engine.setPlayheadResolver(playheadResolverRef.current);
-            engine.setClickTrack(clickTrackRef.current);
-            dispatchPlayback({ type: "SET_PART_PATCHES", patches });
-
-            // createSamplersForScore already ran an initial applyPartLevel pass
-            // for every part, which applies the current mixer volume/mute stored
-            // in mixerVolumeRef (see applyMix). We must NOT clobber that with a
-            // flat 0.9 here, or mute/solo set from any non-mixer view would be
-            // silently reset on the sampler rebuild that play() performs.
-          } catch (err) {
-            console.error("Failed to build samplers:", err);
-            toast.error("Audio engine failed to start", {
-              description: err instanceof Error ? err.message : String(err),
-            });
-            dispatchPlayback({ type: "STOP" });
-            return;
-          }
+        if (!(await buildPlaybackGraph(engine, ctx))) {
+          start.failed = true;
+          return;
         }
 
         // Ensure timeline is loaded into the engine (may have been skipped if
@@ -1399,7 +1445,7 @@ export function PlaybackProvider({
         // then start both players from the same origin.
         const vstTransport = vstTransportRef.current;
         await prepareNativeHost();
-        if (stopGenerationRef.current !== stopGeneration) return;
+        if (stopGenerationRef.current !== stopGeneration || scoreRevisionRef.current !== start.scoreRevision) return;
         applyViewPartFilter();
         // A newer seek accepted during preparation wins; otherwise preserve
         // explicit-start precedence and the exact pre-rebuild resume position.
@@ -1415,17 +1461,29 @@ export function PlaybackProvider({
           void vstTransport.start(lead === null ? startAt : engine.getScoreTimeSeconds());
         }
       } catch (err) {
+        start.failed = true;
         console.error("Failed to start playback:", err);
         toast.error("Audio engine failed to start", {
           description: err instanceof Error ? err.message : String(err),
         });
         dispatchPlayback({ type: "STOP" });
       } finally {
-        playStartInFlightRef.current = false;
+        finishPlayStart(start, fromSeconds);
       }
     },
-    [ensureEngine, score, createSamplersForScore, prepareNativeHost, applyViewPartFilter, chordPreview],
+    [
+      ensureEngine,
+      buildPlaybackGraph,
+      prepareNativeHost,
+      applyViewPartFilter,
+      chordPreview,
+      beginPlayStart,
+      finishPlayStart,
+    ],
   );
+  useLayoutEffect(() => {
+    playRef.current = play;
+  }, [play]);
 
   // --- Score change → regenerate timeline only ---
   // Samplers are created lazily in play() to ensure AudioContext is from user gesture.
@@ -1433,6 +1491,7 @@ export function PlaybackProvider({
   // debounce instead of landing on the next keystroke; play() flushes it, and an
   // edit during playback regenerates right after the edit's frame is presented.
   useEffect(() => {
+    scoreRevisionRef.current += 1;
     if (!score) return;
 
     if (debounceRef.current !== null) {
@@ -1448,6 +1507,7 @@ export function PlaybackProvider({
       debounceRef.current = null;
       if (idleHandle !== null) cancelIdleCallback(idleHandle);
       idleHandle = null;
+      const previousTimeline = scoreTimelinePositionRef.current;
       try {
         const { midiTimeline, timeline } = createScorePlaybackTimeline(
           score,
@@ -1502,23 +1562,20 @@ export function PlaybackProvider({
           samplerPartSignatureRef.current = null;
         }
         const engine = engineRef.current;
-        if (engine && engine.getState() !== "stopped") {
-          pendingStartRef.current ??= { seconds: engine.getScoreTimeSeconds() };
-        }
+        pendingStartRef.current = pendingStartAfterRegeneration(
+          pendingStartRef.current,
+          engine && engine.getState() !== "stopped" ? engine.getScoreTimeSeconds() : null,
+          previousTimeline,
+          deferredSeekRef.current,
+        );
+        deferredSeekRef.current = null;
         engine?.loadTimeline(timeline, routingChanged ? new Map() : routingSamplersRef.current);
-        // A selection seek made against the previous timeline (for example the
-        // cursor advance in the edit's own task) follows its note to the
-        // regenerated time. Mutating keeps play()'s newer-seek identity check.
-        const pending = pendingStartRef.current;
-        const target = pending?.scorePosition;
-        const resolved = target && sourceMeasureBeatToSeconds(midiTimeline, target.measureIndex, target.beat);
-        if (pending && typeof resolved === "number") {
-          const seconds = Math.max(0, Math.min(resolved, timeline.duration));
-          if (seconds !== pending.seconds) {
-            pending.seconds = seconds;
-            dispatchPlayback({ type: "SEEK", seconds });
-            engine?.seek(seconds);
-          }
+        // A seek or resume point captured against the previous timeline (for
+        // example the cursor advance in the edit's own task) follows its note.
+        const movedTo = reresolvePendingStart(pendingStartRef.current, midiTimeline, timeline.duration);
+        if (movedTo !== null) {
+          dispatchPlayback({ type: "SEEK", seconds: movedTo });
+          engine?.seek(movedTo);
         }
       } catch (err) {
         console.warn("Failed to generate playback timeline:", err);
