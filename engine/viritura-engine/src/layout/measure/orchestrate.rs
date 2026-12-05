@@ -322,11 +322,11 @@ pub(super) fn apply_multi_voice_horizontal_offsets(
     voice_layouts: &mut [VoiceLayout],
     config: &LayoutConfig,
     sp: f64,
+    kit: Option<&HashMap<String, KitComponent>>,
 ) {
     if voice_layouts.len() < 2 {
         return;
     }
-    let notehead_w = config.notehead_rx * 2.0 * sp;
 
     // Snapshot each voice's events as (x, positions, notehead glyph,
     // stem_up, is_whole, visual_staff). We snapshot up-front so mutations made
@@ -412,7 +412,15 @@ pub(super) fn apply_multi_voice_horizontal_offsets(
                         }
                     }
 
-                    if min_diff > 1.0 + 0.001 {
+                    let event_i = voice_layouts[i].events.event(ei);
+                    let event_j = voice_layouts[j].events.event(ej);
+                    if min_diff > 1.0 + 0.001
+                        && !super::super::enclosures::voices_have_enclosure_collision(
+                            (event_i, pos_i),
+                            (event_j, pos_j),
+                            kit,
+                        )
+                    {
                         // No notehead collision (third+ apart). But check
                         // for CROSSED voices where stems would overlap.
                         if stem_i == stem_j {
@@ -450,19 +458,10 @@ pub(super) fn apply_multi_voice_horizontal_offsets(
                     if has_unison && !has_second {
                         let same_notehead = nh_i == nh_j;
                         let whole_mismatch = whole_i != whole_j;
-                        let notes_i = voice_layouts[i].events.event(ei).notes();
-                        let notes_j = voice_layouts[j].events.event(ej).notes();
-                        let enclosure_at = |notes: &[Note], index: usize| {
-                            notes
-                                .get(index)
-                                .and_then(super::super::enclosures::note_symbol)
-                        };
-                        let same_enclosures = pos_i.iter().enumerate().all(|(ni, pi)| {
-                            pos_j.iter().enumerate().all(|(nj, pj)| {
-                                (pi - pj).abs() >= 0.001
-                                    || enclosure_at(notes_i, ni) == enclosure_at(notes_j, nj)
-                            })
-                        });
+                        let same_enclosures = super::super::enclosures::shareable_unison(
+                            (event_i, pos_i),
+                            (event_j, pos_j),
+                        );
                         if same_notehead && !whole_mismatch && same_enclosures {
                             let (share_voice, share_ev, other_positions) =
                                 if shift_target_voice == i {
@@ -482,22 +481,21 @@ pub(super) fn apply_multi_voice_horizontal_offsets(
 
                     // Shift target chord right by one notehead width.
                     let cur = x_shifts[shift_target_voice][shift_target_ev];
-                    let enclosure_width = [
-                        voice_layouts[i].events.event(ei),
-                        voice_layouts[j].events.event(ej),
-                    ]
-                    .into_iter()
-                    .map(super::super::enclosures::event_horizontal_overhang)
-                    .sum::<f64>()
-                        * sp;
-                    let head_width = if enclosure_width > 0.0 {
-                        notehead_w
-                            .max(smufl::notehead_width(*nh_i) * sp)
-                            .max(smufl::notehead_width(*nh_j) * sp)
+                    let a = &voice_layouts[i].events;
+                    let b = &voice_layouts[j].events;
+                    let a = (a.event(ei), a.note_x_offsets(ei));
+                    let b = (b.event(ej), b.note_x_offsets(ej));
+                    let (left, right) = if shift_target_voice == i {
+                        (b, a)
                     } else {
-                        notehead_w
+                        (a, b)
                     };
-                    let shift = head_width + enclosure_width;
+                    let shift = super::super::enclosures::separate_voice_width(
+                        left,
+                        right,
+                        config.notehead_rx * 2.0,
+                        kit,
+                    ) * sp;
                     if shift > cur {
                         x_shifts[shift_target_voice][shift_target_ev] = shift;
                     }
@@ -840,11 +838,11 @@ pub(super) fn layout_measure_inner(
     }
 
     // Normalize stem direction across beam groups (see helper for rationale).
-    let beamed_ids = normalize_beam_group_stem_directions(&mut voice_layouts, rm);
+    let beamed_ids = normalize_beam_group_stem_directions(&mut voice_layouts, rm, config);
 
     // Apply horizontal notehead offsets for multi-voice collisions.
     // See `apply_multi_voice_horizontal_offsets` for the algorithm details.
-    apply_multi_voice_horizontal_offsets(&mut voice_layouts, config, sp);
+    apply_multi_voice_horizontal_offsets(&mut voice_layouts, config, sp, rm.kit.as_ref());
 
     // Place mid-measure clefs inside the clearance already reserved by the
     // shared spacing map. No post-layout event shift is needed.

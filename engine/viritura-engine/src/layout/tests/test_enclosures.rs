@@ -178,18 +178,21 @@ fn dotted_and_full_measure_rests_have_enclosures_and_clear_neighbors() {
 
 #[test]
 fn enclosed_note_in_a_second_does_not_cover_the_other_chord_note() {
-    for marked_index in 0..2 {
+    for (marked_index, stem) in [(0, "up"), (1, "up"), (0, "down"), (1, "down")] {
         let mut notes = json!([
-            {"pitch": {"step": "C", "octave": 5}},
-            {"pitch": {"step": "D", "octave": 5}}
+            {"pitch": {"step": "C", "octave": 5, "alter": 1},
+             "accidentalDisplay": {"show": true, "enclosure": {"symbol": "parentheses"}}},
+            {"pitch": {"step": "D", "octave": 5, "alter": -1},
+             "accidentalDisplay": {"show": true}}
         ]);
         notes[marked_index]["markings"] = json!({"enclosure": {"symbol": "brackets"}});
         let score = parse_mnx(
             &json!({
-                "mnx": {"version": 1},
+                "mnx": {"version": 1, "support": {"useAccidentalDisplay": true}},
                 "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
                 "parts": [{"measures": [{"sequences": [{"content": [{
-                    "id": "second", "duration": {"base": "quarter", "dots": 1}, "notes": notes
+                    "id": "second", "duration": {"base": "quarter", "dots": 1}, "notes": notes,
+                    "stemDirection": stem
                 }]}]}]}]
             })
             .to_string(),
@@ -202,14 +205,93 @@ fn enclosed_note_in_a_second_does_not_cover_the_other_chord_note() {
         let right = glyph_bounds(&display, &marked_id, smufl::ACCIDENTAL_BRACKET_RIGHT);
         let marked = glyph_bounds(&display, &marked_id, smufl::NOTEHEAD_BLACK);
         let other = glyph_bounds(&display, &other_id, smufl::NOTEHEAD_BLACK);
-        assert_surrounds(&left, &right, &marked);
-        for side in [&left, &right] {
+        let dot = |index| {
+            let id = format!("/second/dot/{index}/0");
+            display
+                .element_shapes
+                .iter()
+                .find(|shape| shape.element_id.ends_with(&id))
+                .and_then(|shape| shape.bbox(&display.commands))
+                .expect("chord dot")
+        };
+        let accidental = |index| {
+            let id = format!("/second/acc{index}");
+            display
+                .element_bboxes
+                .iter()
+                .find(|entry| entry.element_id.ends_with(&id))
+                .expect("chord accidental")
+                .bbox
+                .clone()
+        };
+        assert_surrounds(
+            &left,
+            &right,
+            &marked
+                .union(&dot(marked_index))
+                .union(&accidental(marked_index)),
+        );
+        for unrelated in [other, dot(1 - marked_index), accidental(1 - marked_index)] {
             assert!(
-                side.x + side.width <= other.x
-                    || other.x + other.width <= side.x
-                    || side.y + side.height <= other.y
-                    || other.y + other.height <= side.y,
-                "enclosure side {side:?} overlaps the unmarked note {other:?}"
+                right.x + right.width <= unrelated.x || unrelated.x + unrelated.width <= left.x,
+                "enclosure [{left:?}, {right:?}] overlaps unmarked ink {unrelated:?}"
+            );
+        }
+        assert!(
+            display.element_shapes.iter().any(|shape| {
+                shape.kind == ElementKind::Stem
+                    && shape
+                        .bbox(&display.commands)
+                        .is_some_and(|bbox| bbox.width > bbox.height)
+            }),
+            "displaced note needs a stem connection"
+        );
+    }
+}
+
+#[test]
+fn tall_enclosure_does_not_cover_a_third_or_another_note_in_a_cluster() {
+    for steps in [&["C", "E"][..], &["C", "D", "E"][..]] {
+        let notes: Vec<_> = steps
+            .iter()
+            .enumerate()
+            .map(|(index, step)| {
+                if index == 0 {
+                    json!({
+                        "pitch": {"step": step, "octave": 5, "alter": 1},
+                        "accidentalDisplay": {"show": true, "enclosure": {"symbol": "parentheses"}},
+                        "markings": {"enclosure": {"symbol": "brackets"}}
+                    })
+                } else {
+                    json!({"pitch": {"step": step, "octave": 5}})
+                }
+            })
+            .collect();
+        let score = parse_mnx(
+            &json!({
+                "mnx": {"version": 1, "support": {"useAccidentalDisplay": true}},
+                "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+                "parts": [{"measures": [{"sequences": [{"content": [{
+                    "id": "cluster", "duration": {"base": "quarter", "dots": 1}, "notes": notes
+                }]}]}]}]
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let display = layout_score(&score, 0, &LayoutConfig::default());
+        let left = glyph_bounds(&display, "/cluster/n0", smufl::ACCIDENTAL_BRACKET_LEFT);
+        let right = glyph_bounds(&display, "/cluster/n0", smufl::ACCIDENTAL_BRACKET_RIGHT);
+        let accidental = glyph_bounds(&display, "/cluster/acc0", smufl::ACCIDENTAL_SHARP);
+        assert_surrounds(&left, &right, &accidental);
+        for index in 1..steps.len() {
+            let head = glyph_bounds(
+                &display,
+                &format!("/cluster/n{index}"),
+                smufl::NOTEHEAD_BLACK,
+            );
+            assert!(
+                head.x + head.width < left.x || right.x + right.width < head.x,
+                "enclosed {steps:?} contains another note: {head:?} in [{left:?}, {right:?}]"
             );
         }
     }
@@ -271,6 +353,69 @@ fn enclosed_dotted_note_in_another_voice_clears_the_unmarked_note() {
         right.x + right.width <= plain.x || plain.x + plain.width <= left.x,
         "enclosure [{left:?}, {right:?}] overlaps the other voice's note {plain:?}"
     );
+}
+
+#[test]
+fn simultaneous_enclosed_and_dotted_notes_clear_each_other_and_the_next_onset() {
+    for marked_voice in 0..2 {
+        for dotted_voice in 0..2 {
+            let mut events = [
+                json!({"id": "v0", "duration": {"base": "128th"}, "notes": [
+                    {"pitch": {"step": "C", "octave": 5}}
+                ]}),
+                json!({"id": "v1", "duration": {"base": "128th"}, "notes": [
+                    {"pitch": {"step": "C", "octave": 5, "alter": 1}, "accidentalDisplay": {"show": true}}
+                ]}),
+            ];
+            events[marked_voice]["notes"][0]["markings"] =
+                json!({"enclosure": {"symbol": "brackets"}});
+            events[dotted_voice]["duration"]["dots"] = json!(2);
+            let score = parse_mnx(
+                &json!({
+                    "mnx": {"version": 1, "support": {"useAccidentalDisplay": true}},
+                    "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+                    "parts": [{"measures": [{"sequences": [
+                        {"content": [events[0], {"id": "next", "duration": {"base": "quarter"},
+                            "notes": [{"pitch": {"step": "C", "octave": 5}}]}]},
+                        {"content": [events[1]]}
+                    ]}]}]
+                })
+                .to_string(),
+            )
+            .unwrap();
+            let display = layout_score(&score, 0, &LayoutConfig::default());
+            let marked = format!("/v{marked_voice}/n0");
+            let plain = format!("/v{}/n0", 1 - marked_voice);
+            let left = glyph_bounds(&display, &marked, smufl::ACCIDENTAL_BRACKET_LEFT);
+            let right = glyph_bounds(&display, &marked, smufl::ACCIDENTAL_BRACKET_RIGHT);
+            let other = glyph_bounds(&display, &plain, smufl::NOTEHEAD_BLACK);
+            let next = glyph_bounds(&display, "/next/n0", smufl::NOTEHEAD_BLACK);
+            let last_dot = format!("/v{dotted_voice}/dot/0/1");
+            let dot = display
+                .element_shapes
+                .iter()
+                .find(|shape| shape.element_id.ends_with(&last_dot))
+                .and_then(|shape| shape.bbox(&display.commands))
+                .expect("second augmentation dot");
+            assert!(
+                right.x + right.width <= other.x || other.x + other.width <= left.x,
+                "marked voice {marked_voice}, dotted voice {dotted_voice}: {left:?} {right:?} {other:?}"
+            );
+            assert!(
+                next.x
+                    > (right.x + right.width)
+                        .max(other.x + other.width)
+                        .max(dot.x + dot.width),
+                "next onset collides after voices {marked_voice}, {dotted_voice}: {next:?}"
+            );
+            let accidental = glyph_bounds(&display, "/v1/acc0", smufl::ACCIDENTAL_SHARP);
+            if marked_voice == 1 {
+                assert_surrounds(&left, &right, &accidental);
+            } else {
+                assert!(right.x + right.width < accidental.x);
+            }
+        }
+    }
 }
 
 #[test]

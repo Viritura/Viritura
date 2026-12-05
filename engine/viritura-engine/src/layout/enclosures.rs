@@ -1,6 +1,10 @@
-use crate::model::{BracketEnclosureSymbol, Event, Note, PartMeasure, Sequence, SequenceContent};
+use crate::layout::render_events::{compute_dot_y_offsets, notehead_for_note};
+use crate::model::{
+    BracketEnclosureSymbol, Event, KitComponent, Note, PartMeasure, Sequence, SequenceContent,
+};
 use crate::render::smufl::smufl;
 use crate::render::{BoundingBox, DisplayList, ElementKind, HitPolicy, RenderCommand};
+use std::collections::HashMap;
 
 const GAP_SP: f64 = 0.12;
 
@@ -27,6 +31,25 @@ pub(crate) fn note_symbol(note: &Note) -> Option<BracketEnclosureSymbol> {
         .as_ref()
         .and_then(|markings| markings.enclosure.as_ref())
         .map(|enclosure| enclosure.symbol)
+}
+
+pub(crate) fn shareable_unison(
+    (a, a_positions): (&Event, &[f64]),
+    (b, b_positions): (&Event, &[f64]),
+) -> bool {
+    a.notes().iter().zip(a_positions).all(|(na, pa)| {
+        b.notes().iter().zip(b_positions).all(|(nb, pb)| {
+            if (pa - pb).abs() >= 0.001 {
+                return true;
+            }
+            let symbol = note_symbol(na);
+            symbol == note_symbol(nb)
+                && (symbol.is_none()
+                    || (a.duration.dots.unwrap_or_default() == b.duration.dots.unwrap_or_default()
+                        && na.pitch.alter == nb.pitch.alter
+                        && na.accidental_display == nb.accidental_display))
+        })
+    })
 }
 
 pub(crate) fn rest_symbol(event: &Event) -> Option<BracketEnclosureSymbol> {
@@ -74,6 +97,260 @@ pub(crate) fn event_horizontal_overhang(event: &Event) -> f64 {
         .chain(rest_symbol(event))
         .map(horizontal_overhang)
         .fold(0.0, f64::max)
+}
+
+fn dot_right_overhang(event: &Event) -> f64 {
+    let Some(dots) = event.duration.dots.filter(|dots| *dots > 0) else {
+        return 0.0;
+    };
+    let (x, _, width, _) = smufl::glyph_bbox(smufl::AUGMENTATION_DOT);
+    0.4 + f64::from(dots - 1) * 0.5 + x + width
+}
+
+pub(crate) fn separate_voice_width(
+    (left, left_offsets): (&Event, &[f64]),
+    (right, right_offsets): (&Event, &[f64]),
+    notehead_width: f64,
+    kit: Option<&HashMap<String, KitComponent>>,
+) -> f64 {
+    let overhang = event_horizontal_overhang(left) + event_horizontal_overhang(right);
+    if overhang == 0.0 {
+        return notehead_width;
+    }
+    let right_extent = left
+        .notes()
+        .iter()
+        .zip(left_offsets)
+        .map(|(note, offset)| {
+            let cp = notehead_for_note(Some(note), &left.duration.base, kit);
+            offset * notehead_width + smufl::notehead_right_extent(cp)
+        })
+        .fold(notehead_width, f64::max);
+    let left_extent = right
+        .notes()
+        .iter()
+        .zip(right_offsets)
+        .map(|(note, offset)| {
+            let cp = notehead_for_note(Some(note), &right.duration.base, kit);
+            offset * notehead_width + smufl::glyph_bbox(cp).0 - smufl::notehead_origin(cp)
+        })
+        .fold(0.0, f64::min);
+    let accidentals: f64 = right
+        .notes()
+        .iter()
+        .map(|note| potential_accidental_width(note, &note.pitch))
+        .sum();
+    right_extent - left_extent + overhang + dot_right_overhang(left) + accidentals + 0.2
+}
+
+pub(crate) fn voices_have_enclosure_collision(
+    (a, a_positions): (&Event, &[f64]),
+    (b, b_positions): (&Event, &[f64]),
+    kit: Option<&HashMap<String, KitComponent>>,
+) -> bool {
+    if !a
+        .notes()
+        .iter()
+        .chain(b.notes())
+        .any(|note| note_symbol(note).is_some())
+    {
+        return false;
+    }
+    let a_dots = compute_dot_y_offsets(a_positions, 1.0);
+    let b_dots = compute_dot_y_offsets(b_positions, 1.0);
+    a.notes()
+        .iter()
+        .zip(a_positions)
+        .zip(a_dots)
+        .any(|((note, &position), dot)| {
+            let a = chord_note_ink(a, note, &note.pitch, position, dot, kit);
+            b.notes()
+                .iter()
+                .zip(b_positions)
+                .zip(&b_dots)
+                .any(|((note, &position), &dot)| {
+                    let b = chord_note_ink(b, note, &note.pitch, position, dot, kit);
+                    (a.enclosed || b.enclosed) && a.top < b.bottom && b.top < a.bottom
+                })
+        })
+}
+
+fn potential_accidental_width(note: &Note, pitch: &crate::model::Pitch) -> f64 {
+    let display = note.accidental_display.as_ref();
+    if note.kit_component.is_some() || display.is_some_and(|display| !display.show) {
+        return 0.0;
+    }
+    let enclosure = display
+        .and_then(|display| display.enclosure.as_ref())
+        .map_or(0.0, |enclosure| {
+            2.0 * smufl::accidental_enclosure_width(
+                enclosure.symbol == BracketEnclosureSymbol::Parentheses,
+            ) + 0.12
+        });
+    smufl::accidental_width(pitch.alter.unwrap_or(0)) + enclosure + 0.2
+}
+
+pub(crate) fn has_enclosed_chord(event: &Event) -> bool {
+    event.notes().len() > 1 && event.notes().iter().any(|note| note_symbol(note).is_some())
+}
+
+struct ChordNoteInk {
+    left: f64,
+    right: f64,
+    top: f64,
+    bottom: f64,
+    accidental_width: f64,
+    enclosed: bool,
+}
+
+/// Keep the stem-side note anchored and place conflicting notes in separate columns.
+#[allow(clippy::too_many_arguments)] // Positions and written pitches come from the same engraving pass.
+pub(crate) fn widen_chord_columns(
+    event: &Event,
+    positions: &[f64],
+    pitches: &[crate::model::Pitch],
+    offsets: &mut [f64],
+    stem_up: bool,
+    notehead_width: f64,
+    kit: Option<&HashMap<String, KitComponent>>,
+) {
+    if !has_enclosed_chord(event) {
+        return;
+    }
+    let dot_offsets = compute_dot_y_offsets(positions, 1.0);
+    let ink: Vec<_> = event
+        .notes()
+        .iter()
+        .zip(positions)
+        .enumerate()
+        .map(|(i, (note, pos))| {
+            chord_note_ink(
+                event,
+                note,
+                pitches.get(i).unwrap_or(&note.pitch),
+                *pos,
+                dot_offsets[i],
+                kit,
+            )
+        })
+        .collect();
+    let mut order: Vec<_> = (0..ink.len()).collect();
+    order.sort_by(|&a, &b| {
+        if stem_up {
+            positions[b].total_cmp(&positions[a])
+        } else {
+            positions[a].total_cmp(&positions[b])
+        }
+    });
+    let mut columns: Vec<Vec<usize>> = Vec::new();
+    for i in order {
+        let preferred = usize::from(offsets[i] != 0.0);
+        let fits = |column: &[usize]| {
+            column.iter().all(|&j| {
+                let (a, b) = (&ink[i], &ink[j]);
+                if a.enclosed || b.enclosed {
+                    a.bottom <= b.top || b.bottom <= a.top
+                } else {
+                    (positions[i] - positions[j]).abs() >= 2.0
+                }
+            })
+        };
+        let column = if columns.get(preferred).is_some_and(|column| fits(column)) {
+            preferred
+        } else {
+            columns
+                .iter()
+                .position(|column| fits(column))
+                .unwrap_or(columns.len())
+        };
+        if column == columns.len() {
+            columns.push(Vec::new());
+        }
+        columns[column].push(i);
+    }
+
+    let mut previous: Option<(f64, f64)> = None;
+    let mut origin = 0.0;
+    for column in columns {
+        let left = column.iter().map(|&i| ink[i].left).fold(0.0, f64::min)
+            - column.iter().map(|&i| ink[i].accidental_width).sum::<f64>();
+        let right = column.iter().map(|&i| ink[i].right).fold(0.0, f64::max);
+        if let Some((prev_left, prev_right)) = previous {
+            if stem_up {
+                origin += (prev_right - left + 0.4).max(notehead_width);
+            } else {
+                origin -= (right - prev_left + 0.4).max(notehead_width);
+            }
+        }
+        for i in column {
+            offsets[i] = origin / notehead_width;
+        }
+        previous = Some((left, right));
+    }
+}
+
+fn chord_note_ink(
+    event: &Event,
+    note: &Note,
+    pitch: &crate::model::Pitch,
+    position: f64,
+    dot_offset: f64,
+    kit: Option<&HashMap<String, KitComponent>>,
+) -> ChordNoteInk {
+    let cp = notehead_for_note(Some(note), &event.duration.base, kit);
+    let (x, y, _, height) = smufl::glyph_bbox(cp);
+    let symbol = note_symbol(note);
+    let overhang = symbol.map_or(0.0, horizontal_overhang);
+    let accidental_width = potential_accidental_width(note, pitch);
+    let (mut top, mut bottom) = (y, y + height);
+    if event.duration.dots.unwrap_or_default() > 0 {
+        let (_, y, _, height) = smufl::glyph_bbox(smufl::AUGMENTATION_DOT);
+        top = top.min(y + dot_offset);
+        bottom = bottom.max(y + dot_offset + height);
+    }
+    if accidental_width > 0.0 {
+        if let Some(glyph) = smufl::accidental_glyph(pitch.alter.unwrap_or_default()) {
+            let (_, y, _, height) = smufl::glyph_bbox(glyph);
+            top = top.min(y);
+            bottom = bottom.max(y + height);
+        }
+        if let Some(enclosure) = note
+            .accidental_display
+            .as_ref()
+            .and_then(|d| d.enclosure.as_ref())
+        {
+            let (left, right) = match enclosure.symbol {
+                BracketEnclosureSymbol::Parentheses => (
+                    smufl::ACCIDENTAL_PARENS_LEFT,
+                    smufl::ACCIDENTAL_PARENS_RIGHT,
+                ),
+                BracketEnclosureSymbol::Brackets => glyphs(enclosure.symbol),
+            };
+            for glyph in [left, right] {
+                let (_, y, _, height) = smufl::glyph_bbox(glyph);
+                top = top.min(y);
+                bottom = bottom.max(y + height);
+            }
+        }
+    }
+    if let Some(symbol) = symbol {
+        let min_height = smufl::glyph_bbox(glyphs(symbol).0).3;
+        let pad = GAP_SP.max((min_height - (bottom - top)) * 0.5);
+        top -= pad;
+        bottom += pad;
+    }
+    ChordNoteInk {
+        left: x - smufl::notehead_origin(cp) - overhang,
+        right: smufl::notehead_right_extent(cp) + dot_right_overhang(event) + overhang,
+        top: position * 0.5 + top,
+        bottom: position * 0.5 + bottom,
+        accidental_width,
+        enclosed: symbol.is_some(),
+    }
+}
+
+pub(crate) fn separated_chord_columns(event: &Event, offsets: &[f64]) -> bool {
+    offsets.iter().any(|offset| *offset != 0.0) && has_enclosed_chord(event)
 }
 
 pub(crate) fn commands(

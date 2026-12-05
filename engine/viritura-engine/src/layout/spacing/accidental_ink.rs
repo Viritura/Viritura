@@ -12,6 +12,7 @@ use crate::render::smufl::smufl;
 use std::collections::{HashMap, HashSet};
 
 mod enclosures;
+mod rest;
 
 const ACCIDENTAL_NOTE_GAP_SP: f64 = 0.20;
 const ACCIDENTAL_APPROACH_GAP_SP: f64 = 0.50;
@@ -35,6 +36,14 @@ struct AccidentalInkRect {
 }
 
 impl InkRect {
+    fn shift_x(self, shift: f64) -> Self {
+        Self {
+            left: self.left + shift,
+            right: self.right + shift,
+            ..self
+        }
+    }
+
     fn overlaps_vertically(self, other: Self) -> bool {
         self.top < other.bottom && other.top < self.bottom
     }
@@ -81,6 +90,9 @@ pub(crate) fn accidental_bbox_gap(
 struct TimedEvent<'a> {
     beat_key: BeatKey,
     event: &'a Event,
+    shift: f64,
+    staff: u32,
+    voice: usize,
     positions: Vec<f64>,
     offsets: Vec<f64>,
     stem_up: bool,
@@ -96,6 +108,9 @@ pub(crate) fn laid_out_rhythmic_ink(
     let timed = TimedEvent {
         beat_key: BeatKey::new(event.beat_position),
         event: &event.event,
+        shift: 0.0,
+        staff: event.event.staff.unwrap_or(event.sequence_staff),
+        voice: 0,
         positions: event.note_positions.clone(),
         offsets: event.note_x_offsets.clone(),
         stem_up: event.stem_up,
@@ -130,6 +145,7 @@ fn timed_event<'a>(
     auto_beamed_indices: Option<&HashSet<(usize, usize)>>,
     transposition: Option<(i32, i32)>,
     kit: Option<&HashMap<String, KitComponent>>,
+    config: &LayoutConfig,
 ) -> Option<TimedEvent<'a>> {
     let event = source.event;
     if event.is_rest() {
@@ -159,7 +175,22 @@ fn timed_event<'a>(
         source.sequence_index,
         &positions,
     );
-    let offsets = compute_seconds_displacement(&positions, stem_up);
+    let mut offsets = compute_seconds_displacement(&positions, stem_up);
+    if crate::layout::enclosures::has_enclosed_chord(event) {
+        let pitches: Vec<_> = notes
+            .iter()
+            .map(|note| spacing_display_pitch(note, transposition))
+            .collect();
+        crate::layout::enclosures::widen_chord_columns(
+            event,
+            &positions,
+            &pitches,
+            &mut offsets,
+            stem_up,
+            config.notehead_rx * 2.0,
+            kit,
+        );
+    }
     let is_beamed = event
         .id
         .as_deref()
@@ -169,6 +200,9 @@ fn timed_event<'a>(
     Some(TimedEvent {
         beat_key: source.key,
         event,
+        shift: 0.0,
+        staff: event.staff.unwrap_or(source.sequence_staff),
+        voice: source.sequence_index,
         positions,
         offsets,
         stem_up,
@@ -184,7 +218,12 @@ fn rhythmic_ink(
     let mut ink = Vec::new();
     let base = &event.event.duration.base;
     let notehead_at = |index: usize| notehead_for_note(event.event.notes().get(index), base, None);
-    let displacement = smufl::glyph_bbox(smufl::notehead_glyph(base)).2;
+    let displacement =
+        if crate::layout::enclosures::separated_chord_columns(event.event, &event.offsets) {
+            config.notehead_rx * 2.0
+        } else {
+            smufl::glyph_bbox(smufl::notehead_glyph(base)).2
+        };
     for (index, &position) in event.positions.iter().enumerate() {
         let (head_x, head_y, head_width, head_height) = smufl::glyph_bbox(notehead_at(index));
         let note_x = event.offsets.get(index).copied().unwrap_or(0.0) * displacement;
@@ -248,45 +287,6 @@ fn rhythmic_ink(
         add_flag_or_beam_ink(&mut ink, event, stem_x, flag_y, flag_count, stem_width)
     };
     (ink, flag)
-}
-
-fn rest_ink(event: &Event) -> Vec<InkRect> {
-    let codepoint = smufl::rest_glyph(&event.duration.base);
-    let (bbox_x, bbox_y, bbox_width, bbox_height) = smufl::glyph_bbox(codepoint);
-    let rest_y = event
-        .rest
-        .as_ref()
-        .and_then(|rest| rest.staff_position)
-        .map_or_else(
-            || {
-                if event.duration.base == NoteValueBase::Whole {
-                    1.0
-                } else {
-                    2.0
-                }
-            },
-            |position| (4.0 - f64::from(position)) * 0.5,
-        );
-    let glyph_x = 0.2;
-    let mut ink = vec![InkRect {
-        left: glyph_x + bbox_x,
-        right: glyph_x + bbox_x + bbox_width,
-        top: rest_y + bbox_y,
-        bottom: rest_y + bbox_y + bbox_height,
-    }];
-    if let Some(dots) = event.duration.dots.filter(|dots| *dots > 0) {
-        let (dot_x, dot_y, dot_width, dot_height) = smufl::glyph_bbox(smufl::AUGMENTATION_DOT);
-        for index in 0..dots {
-            let x = glyph_x + bbox_x + bbox_width + 0.3 + f64::from(index) * 0.35;
-            ink.push(InkRect {
-                left: x + dot_x,
-                right: x + dot_x + dot_width,
-                top: rest_y - 0.5 + dot_y,
-                bottom: rest_y - 0.5 + dot_y + dot_height,
-            });
-        }
-    }
-    ink
 }
 
 fn add_ledger_ink(
@@ -458,12 +458,22 @@ fn accidental_ink(
             0.0
         };
         let total_width = glyph_width + 2.0 * enclosure_width + enclosure_gap;
-        let mut right = -ACCIDENTAL_NOTE_GAP_SP;
+        let separated =
+            crate::layout::enclosures::separated_chord_columns(event.event, &event.offsets);
+        let in_column =
+            |index| !separated || event.offsets[index] == event.offsets[accidental.note_index];
+        let origin = if separated {
+            event.offsets[accidental.note_index] * config.notehead_rx * 2.0
+        } else {
+            0.0
+        };
+        let mut right = origin - ACCIDENTAL_NOTE_GAP_SP;
         let top = accidental.position * 0.5 + glyph_y;
         let bottom = top + glyph_height;
 
         for (note_index, &position) in event.positions.iter().enumerate() {
-            if event.offsets.get(note_index).copied().unwrap_or(0.0) < 0.0
+            if !separated
+                && event.offsets.get(note_index).copied().unwrap_or(0.0) < 0.0
                 && top < position * 0.5 + 0.5
                 && position * 0.5 - 0.5 < bottom
             {
@@ -473,13 +483,14 @@ fn accidental_ink(
         if event
             .positions
             .iter()
-            .any(|&position| ledger_crosses(position, top, bottom))
+            .enumerate()
+            .any(|(index, &position)| in_column(index) && ledger_crosses(position, top, bottom))
         {
-            let ledger_barrier = -config.ledger_extension - ACCIDENTAL_NOTE_GAP_SP + 0.10;
+            let ledger_barrier = origin - config.ledger_extension - ACCIDENTAL_NOTE_GAP_SP + 0.10;
             right = right.min(ledger_barrier);
         }
         for prior in &placed {
-            if top < prior.rect.bottom && prior.rect.top < bottom {
+            if in_column(prior.note_index) && top < prior.rect.bottom && prior.rect.top < bottom {
                 let gap = accidental
                     .enclosure
                     .is_none()
@@ -609,7 +620,9 @@ pub(super) fn ink_snapshot(
     let mut accidental_extents = HashMap::new();
     let mut right_extents = HashMap::new();
     for (staff_index, sources) in staff_events.iter().enumerate() {
-        let events: Vec<_> = sources
+        let kit = kits.get(staff_index).copied().flatten();
+        let transposition = transpositions.get(staff_index).copied().flatten();
+        let mut events: Vec<_> = sources
             .iter()
             .filter_map(|source| {
                 timed_event(
@@ -617,11 +630,13 @@ pub(super) fn ink_snapshot(
                     clef_changes.get(staff_index).copied().flatten(),
                     beamed_event_ids.get(staff_index),
                     auto_beamed_indices.get(staff_index),
-                    transpositions.get(staff_index).copied().flatten(),
-                    kits.get(staff_index).copied().flatten(),
+                    transposition,
+                    kit,
+                    config,
                 )
             })
             .collect();
+        enclosures::reserve_simultaneous_voice_shifts(&mut events, config, kit);
 
         let mut obstacles: HashMap<BeatKey, Vec<InkRect>> = HashMap::new();
         let mut accidentals: HashMap<BeatKey, Vec<AccidentalInkRect>> = HashMap::new();
@@ -632,7 +647,7 @@ pub(super) fn ink_snapshot(
         for source in sources {
             if source.event.is_rest() {
                 rest_onsets.insert(source.key);
-                let ink = rest_ink(source.event);
+                let ink = rest::ink(source.event);
                 let sides = enclosures::rest_sides(source.event, &ink);
                 if !sides.is_empty() {
                     enclosure_onsets.insert(source.key);
@@ -653,30 +668,29 @@ pub(super) fn ink_snapshot(
             obstacles
                 .entry(event.beat_key)
                 .or_default()
-                .extend(rhythmic);
+                .extend(rhythmic.into_iter().map(|rect| rect.shift_x(event.shift)));
             if let Some(flag) = flag {
-                flags.entry(event.beat_key).or_default().push(flag);
+                flags
+                    .entry(event.beat_key)
+                    .or_default()
+                    .push(flag.shift_x(event.shift));
             }
             let visible = visible_accidentals(
                 event,
                 active_key,
-                transpositions.get(staff_index).copied().flatten(),
+                transposition,
                 &mut measure_accidentals,
                 suppressed_note_ids.get(staff_index),
             );
             let placed = accidentals.entry(event.beat_key).or_default();
             let mut event_accidentals = Vec::new();
-            for rect in accidental_ink(&visible, event, config) {
+            for mut rect in accidental_ink(&visible, event, config) {
+                rect.rect = rect.rect.shift_x(event.shift);
                 let rect = place_against_prior_accidentals(rect, placed);
                 placed.push(rect);
                 event_accidentals.push(rect);
             }
-            let sides = enclosures::note_sides(
-                event,
-                &event_accidentals,
-                kits.get(staff_index).copied().flatten(),
-                config,
-            );
+            let sides = enclosures::note_enclosure_ink(event, &event_accidentals, kit, config);
             if !sides.is_empty() {
                 enclosure_onsets.insert(event.beat_key);
                 enclosure_ink

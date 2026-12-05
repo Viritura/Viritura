@@ -14,6 +14,37 @@ export const OfficialNoteEnclosures: StoryObj = {
   render: () => <ScorePreview mnxJson={noteEnclosures} />,
 };
 
+const enclosedSecond = {
+  mnx: { version: 1, support: { useAccidentalDisplay: true } },
+  global: { measures: [{ time: { count: 6, unit: 8 } }] },
+  parts: [
+    {
+      measures: [
+        {
+          sequences: [
+            {
+              content: [0, 1].map((markedIndex) => ({
+                duration: { base: "quarter", dots: 1 },
+                stemDirection: markedIndex === 0 ? "up" : "down",
+                notes: ["C", "D"].map((step, index) => ({
+                  pitch: { step, octave: 5, alter: index === 0 ? 1 : -1 },
+                  accidentalDisplay: { show: true, enclosure: { symbol: "parentheses" } },
+                  ...(index === markedIndex ? { markings: { enclosure: { symbol: "brackets" } } } : {}),
+                })),
+              })),
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+export const CloseChordEnclosures: StoryObj = {
+  name: "Enclosing one note in a close chord",
+  render: () => <ScorePreview mnxJson={JSON.stringify(enclosedSecond)} />,
+};
+
 const rests = {
   mnx: { version: 1 },
   global: { measures: [{ time: { count: 4, unit: 4 } }, {}, {}] },

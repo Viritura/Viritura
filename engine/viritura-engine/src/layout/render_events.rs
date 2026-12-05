@@ -449,6 +449,7 @@ fn render_accidentals_stacked(
     ledger_left_ext: f64,
     glyph_size: f64,
     acc_infos: &[AccidentalPlacement],
+    column: Option<f64>,
     // Element id of the event owning these accidentals; each accidental is
     // tagged as a sibling of the event's noteheads so it selects on its own.
     event_element_id: &str,
@@ -478,12 +479,17 @@ fn render_accidentals_stacked(
     // Flats and double-flats keep the full notehead gap.
     let acc_ledger_kern = 0.10 * sp;
 
-    let initial_barrier = x - acc_note_gap;
+    let in_column = |i| column.is_none_or(|offset| note_x_offsets[i] == offset);
+    let column_x = x + column.unwrap_or_default() * notehead_w;
+    let initial_barrier = column_x - acc_note_gap;
     let mut barrier_skyline = Skyline::new(SkylineDirection::Down);
     barrier_skyline.add_building(-50.0, 50.0, initial_barrier);
 
     // Seed barriers for displaced noteheads (seconds).
     for (i, &pos) in note_positions.iter().enumerate() {
+        if !in_column(i) {
+            continue;
+        }
         let offset = note_x_offsets.get(i).copied().unwrap_or(0.0);
         if offset < 0.0 {
             let note_left_x = x + offset * notehead_w;
@@ -509,6 +515,9 @@ fn render_accidentals_stacked(
     // reused below to grant sharps/naturals the ledger kern-in relief.
     let mut ledger_positions: Vec<(f64, f64)> = Vec::new();
     for (i, &pos) in note_positions.iter().enumerate() {
+        if !in_column(i) {
+            continue;
+        }
         let offset = note_x_offsets.get(i).copied().unwrap_or(0.0);
         let note_left_x = x + offset * notehead_w;
         let ledger_left = note_left_x - ledger_left_ext * sp;
@@ -548,7 +557,10 @@ fn render_accidentals_stacked(
     let order = alternating_outside_in_order(acc_infos);
     let mut placed_accidentals: Vec<(f64, f64, f64, f64)> = Vec::with_capacity(acc_infos.len());
 
-    for &idx in &order {
+    for &idx in order
+        .iter()
+        .filter(|&&idx| in_column(acc_infos[idx].note_index))
+    {
         let info = &acc_infos[idx];
         let (pos, note_y, alter, codepoint) = (info.pos, info.note_y, info.alter, info.codepoint);
         let enclosure = &info.enclosure;
