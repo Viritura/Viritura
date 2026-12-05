@@ -22,6 +22,6 @@ export function formatGainDb(gain: number): string {
   return `${db > 0 ? "+" : ""}${value} dB`;
 }
 
-export function gainToFaderPercent(gain: number): number {
-  return ((gainToDb(gain) - MIXER_MIN_DB) / (MIXER_MAX_DB - MIXER_MIN_DB)) * 100;
+export function gainToFaderPercent(gain: number, maxDb = MIXER_MAX_DB): number {
+  return ((Math.min(maxDb, gainToDb(gain)) - MIXER_MIN_DB) / (maxDb - MIXER_MIN_DB)) * 100;
 }

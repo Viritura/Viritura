@@ -33,6 +33,19 @@ function setup() {
 }
 
 describe("document mixer persistence", () => {
+  it("keeps metronome volume as a session setting without dirtying the document", () => {
+    const { store, result } = setup();
+    act(() => result.current.actions.setMetronomeVolume(0.25));
+    expect(store.getState().dirty).toBe(false);
+    expect(store.getState().score?.mixer).toBeUndefined();
+    act(() => {
+      result.current.actions.setVolume(0, 0.3);
+      store.getState().loadScore(scoreWithChords());
+    });
+    expect(result.current.mixer.metronomeVolume).toBe(0.25);
+    act(() => result.current.actions.setMetronomeVolume(1));
+  });
+
   it("saves chord mute synchronously, marks dirty, and restores it after reopening", () => {
     const { store, result } = setup();
     expect(store.getState().dirty).toBe(false);

@@ -91,6 +91,8 @@ export interface PlaybackActions {
   setTempo(bpm: number): void;
   /** Set master volume (0–1, clamped). */
   setVolume(volume: number): void;
+  /** Set metronome click volume independently of instrument channels (0–1, clamped). */
+  setMetronomeVolume(volume: number): void;
   /** Toggle metronome click track on/off. */
   toggleMetronome(): void;
   /** Toggle the count-in (a bar of clicks before playback) on/off. */

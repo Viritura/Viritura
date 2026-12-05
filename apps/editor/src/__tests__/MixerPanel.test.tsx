@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TooltipPrimitives } from "@viritura/ui";
 import { resolvePartDisplayNames, type Score } from "@viritura/core";
 import { MixerPanel } from "../components/MixerPanel";
 import { updatePartSoundSource, revertVstAssignmentsToNotationDefault } from "../components/mixerSoundPicker";
-import { useMixerPartSync } from "../store/mixerStore";
+import { dbToGain } from "../store/mixerGain";
+import { useMixer, useMixerActions, useMixerPartSync } from "../store/mixerStore";
 
 const score: Score = {
   mnx: { version: 1 },
@@ -46,6 +47,49 @@ function MixerHarness({
 }
 
 afterEach(cleanup);
+
+describe("MixerPanel metronome volume", () => {
+  it("supports keyboard and pointer control and retains its level when the panel reopens", async () => {
+    const user = userEvent.setup();
+    const state = renderHook(() => ({ mixer: useMixer(), actions: useMixerActions() })).result;
+    act(() => state.current.actions.reset());
+    const view = render(
+      <TooltipPrimitives.Provider delayDuration={0}>
+        <MixerHarness />
+      </TooltipPrimitives.Provider>,
+    );
+    const fader = screen.getByRole("slider", { name: "Volume Metronome" });
+    expect(fader.getAttribute("aria-valuemax")).toBe("0");
+    expect(fader.getAttribute("aria-valuetext")).toBe("0.0 dB");
+    expect(fader.style.getPropertyValue("--fill")).toBe("100%");
+
+    fader.focus();
+    await user.keyboard("{Home}");
+    expect(state.current.mixer.metronomeVolume).toBe(0);
+    expect(fader.getAttribute("aria-valuetext")).toBe("-inf dB");
+    await user.keyboard("{End}{ArrowDown}");
+    expect(state.current.mixer.metronomeVolume).toBeCloseTo(dbToGain(-0.5));
+    await user.keyboard("{End}{ArrowUp}");
+    expect(state.current.mixer.metronomeVolume).toBe(1);
+
+    vi.spyOn(fader, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 0, 100, 28));
+    Object.defineProperty(fader, "setPointerCapture", { value: vi.fn() });
+    Object.defineProperty(fader, "hasPointerCapture", { value: vi.fn(() => false) });
+    fireEvent.pointerDown(fader, { button: 0, pointerId: 1, clientX: 150 });
+    fireEvent.pointerUp(fader, { button: 0, pointerId: 1, clientX: 150 });
+    expect(state.current.mixer.metronomeVolume).toBeCloseTo(dbToGain(-30));
+    expect(fader.getAttribute("aria-valuetext")).toBe("-30 dB");
+
+    view.unmount();
+    render(
+      <TooltipPrimitives.Provider delayDuration={0}>
+        <MixerPanel parts={[]} onSoundSourceChange={vi.fn()} />
+      </TooltipPrimitives.Provider>,
+    );
+    expect(screen.getByRole("slider", { name: "Volume Metronome" }).getAttribute("aria-valuetext")).toBe("-30 dB");
+    act(() => state.current.actions.reset());
+  });
+});
 
 describe("MixerPanel sound profiles", () => {
   it("shows a keyboard-operable sound-pack hierarchy and sends the selected stable source ID", async () => {

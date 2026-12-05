@@ -8,6 +8,7 @@ export interface MixerSettings {
   positions: Map<number, SpatialPosition>;
   ensembleEnabled: Map<number, boolean>;
   layerPans: Map<number, Map<number, number>>;
+  metronomeVolume: number;
   airEQGain: number;
   limiterThreshold: number;
   limiterRatio: number;
@@ -21,6 +22,7 @@ export function createMixerSettings(): MixerSettings {
     positions: new Map(),
     ensembleEnabled: new Map(),
     layerPans: new Map(),
+    metronomeVolume: 1,
     airEQGain: 2.5,
     limiterThreshold: -8,
     limiterRatio: 12,

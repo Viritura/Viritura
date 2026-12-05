@@ -57,6 +57,20 @@ describe("resolved mixer settings", () => {
 });
 
 describe("mixerReducer", () => {
+  describe("metronome volume", () => {
+    it("clamps independently of instrument channels and resets to unity", () => {
+      const state = stateWithChannels(1);
+      expect(state.metronomeVolume).toBe(1);
+      const quieter = mixerReducer(state, { type: "SET_METRONOME_VOLUME", volume: 0.25 });
+      expect(quieter.metronomeVolume).toBe(0.25);
+      expect(quieter.channels).toBe(state.channels);
+      expect(quieter.masterVolume).toBe(state.masterVolume);
+      expect(mixerReducer(quieter, { type: "SET_METRONOME_VOLUME", volume: -1 }).metronomeVolume).toBe(0);
+      expect(mixerReducer(quieter, { type: "SET_METRONOME_VOLUME", volume: 2 }).metronomeVolume).toBe(1);
+      expect(mixerReducer(quieter, { type: "RESET" }).metronomeVolume).toBe(1);
+    });
+  });
+
   describe("derived Chords", () => {
     it("appends an ordinary unmuted channel with a stable cache identity", () => {
       const next = mixerReducer(initialMixerState(), { type: "SYNC_PARTS", partCount: 2, hasChords: true });

@@ -426,6 +426,7 @@ export function PlaybackProvider({
         destination: masterOutRef.current!,
         sound: getMetronomeSound(),
       });
+      metronomeRef.current.setVolume(mixerSettingsRef.current.metronomeVolume);
       metronomeRef.current.setEnabled(getPlaybackSnapshot().state.metronomeEnabled);
     }
     if (!engineRef.current || !engineRef.current.getTimeline) {
@@ -901,11 +902,15 @@ export function PlaybackProvider({
     dispatchPlayback({ type: "SET_VOLUME", volume: clamped });
   }, []);
 
+  const setMetronomeVolume = useCallback((volume: number) => {
+    const clamped = Math.max(0, Math.min(1, volume));
+    mixerSettingsRef.current.metronomeVolume = clamped;
+    metronomeRef.current?.setVolume(clamped);
+  }, []);
+
   const toggleMetronome = useCallback(() => {
     dispatchPlayback({ type: "TOGGLE_METRONOME" });
-    if (metronomeRef.current) {
-      metronomeRef.current.setEnabled(!metronomeRef.current.isEnabled());
-    }
+    metronomeRef.current?.setEnabled(getPlaybackSnapshot().state.metronomeEnabled);
   }, []);
 
   /** Rebuild the click track from the cached tempo/meter source (honoring the
@@ -1533,6 +1538,7 @@ export function PlaybackProvider({
       setSelectionStaffCount,
       setTempo,
       setVolume,
+      setMetronomeVolume,
       toggleMetronome,
       toggleCountIn,
       setLoop,
@@ -1568,6 +1574,7 @@ export function PlaybackProvider({
       setSelectionStaffCount,
       setTempo,
       setVolume,
+      setMetronomeVolume,
       toggleMetronome,
       toggleCountIn,
       setLoop,

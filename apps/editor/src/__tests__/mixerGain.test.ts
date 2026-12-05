@@ -23,6 +23,12 @@ describe("mixer dB gain law", () => {
     expect(formatGainDb(0)).toBe("-inf dB");
   });
 
+  it("scales a unity-limited fader across its full range", () => {
+    expect(gainToFaderPercent(0, 0)).toBe(0);
+    expect(gainToFaderPercent(dbToGain(-30), 0)).toBeCloseTo(50);
+    expect(gainToFaderPercent(1, 0)).toBe(100);
+  });
+
   it("defaults channels to -6 dB of headroom", () => {
     expect(gainToDb(MIXER_DEFAULT_GAIN)).toBeCloseTo(-6, 8);
     expect(formatGainDb(MIXER_DEFAULT_GAIN)).toBe("-6.0 dB");

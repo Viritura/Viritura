@@ -56,6 +56,11 @@ to the playback engine, not just the visible mixer.
 Mixer settings, including levels, mute and solo, groups, the Chords channel,
 and master volume, are saved with the document and restored when it reopens.
 
+Use the **Metronome** fader to adjust click volume without changing instrument
+levels. Turn the clicks on or off in the transport bar.
+The click volume applies throughout the current editor session and is not saved
+with the document.
+
 ### Chords channel
 
 **Chords** starts unmuted and plays the document-wide progression through a

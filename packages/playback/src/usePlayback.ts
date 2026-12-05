@@ -37,6 +37,7 @@ const FALLBACK_ACTIONS: PlaybackActions = {
   setSelectionStaffCount: noop,
   setTempo: noop,
   setVolume: noop,
+  setMetronomeVolume: noop,
   toggleMetronome: noop,
   toggleCountIn: noop,
   setLoop: noop,
