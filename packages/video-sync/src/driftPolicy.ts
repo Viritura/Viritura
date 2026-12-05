@@ -19,7 +19,7 @@
  *    reasonable time — a tab suspension, a stall, a score edit that moved the
  *    timeline. Re-anchor immediately.
  *
- * Thresholds are provisional and documented as such in `docs/plans/video-sync.md`:
+ * Thresholds are provisional and documented as such in `docs/spec/video-sync.md`:
  * they are starting points to be calibrated against measurements on real media,
  * not claims of frame accuracy.
  */

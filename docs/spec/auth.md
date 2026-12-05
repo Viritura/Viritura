@@ -4,7 +4,7 @@ Viritura's authentication system gates user accounts, two-factor authentication,
 
 This document explains **what exists, why it's shaped this way, and where the security boundaries are**. For HTTP-level details see the [reference section](#http-surface) at the end.
 
-> Live collaboration is intentionally **not** in this document. The P2P live-collab model uses unguessable room IDs as the capability and is anonymous by design — see [`spec/collaboration-system.md`](collaboration-system.md). If we ever ship a server-backed authoritative collaboration mode (see roadmap), that will introduce a new auth surface and warrant its own section.
+> Live collaboration is intentionally **not** in this document. The P2P live-collab model uses unguessable room IDs as the capability and is anonymous by design — see [`spec/collaboration-system.md`](collaboration-system.md). If we later ship a server-backed authoritative collaboration mode (see [`plans/crdt-collaboration.md`](../plans/crdt-collaboration.md)), that will introduce a new auth surface and warrant its own section.
 
 ---
 

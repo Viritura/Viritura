@@ -1,5 +1,13 @@
 # Text Box System
 
+> **Status: Explored, largely superseded.** Rich text, inline SMuFL glyphs,
+> wrapping, borders, padding, and background erase are now shipped through the
+> MNX text model (`TextContent`) and shared `TextBlock` / `TextFrame` layout
+> (`packages/core/src/model/textFrame.ts`,
+> `engine/viritura-engine/src/layout/text_frames/`). Kept here only as a
+> historical exploration of a declarative template DSL (`TextNode` / `If` /
+> `Map`) for engraver-emitted labels.
+
 A unified, declarative, conditionally-rendered text element subsystem for
 all engraver-emitted text in Viritura — replacing the ad-hoc `DrawText`
 call-sites scattered across the engine with a single composition primitive

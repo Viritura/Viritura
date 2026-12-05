@@ -5,7 +5,7 @@ use crate::model::time::TimeSignatureSettings;
 use crate::model::ChordSymbolStyle;
 
 /// Music-frame inset policy for one edge (top or bottom) of a page. See
-/// `docs/plans/page-margin-bands.md`.
+/// `docs/spec/page-layout.md`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PageInset {
     /// Fit the frame to the actual protrusions, resolved per spread so facing
@@ -69,7 +69,7 @@ pub struct LayoutConfig {
     pub page_margin_right: f64,
     /// Music-frame inset at the top of the page (the `inset` band between the
     /// `margin` and the staff-line `frame`; see
-    /// `docs/plans/page-margin-bands.md`). `Auto` fits the frame to the actual
+    /// `docs/spec/page-layout.md`). `Auto` fits the frame to the actual
     /// above-staff protrusions per spread (the default, reproducing today's
     /// layout for a standalone page); `Manual(sp)` reserves a fixed band.
     pub page_inset_top: PageInset,
