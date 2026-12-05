@@ -43,7 +43,7 @@ pub(super) fn compute_system_extras(
     // we reuse them without touching the underlying measure layouts \u2014 the
     // single biggest unscoped O(score) pass before this change.
     //
-    // `default_intra_staff_clearance` and `staff_spacing_scale` are not currently in
+    // `default_intra_staff_clearance` and `staff_spacing` are not currently in
     // `config_content_hash` (which invalidates the whole cache); fold them into the signature
     // defensively so a future config knob change can't surface stale extras.
     let sig_knobs: u64 = {
@@ -51,7 +51,7 @@ pub(super) fn compute_system_extras(
         sp.to_bits().hash(&mut h);
         config.stem_length.to_bits().hash(&mut h);
         config.default_intra_staff_clearance.to_bits().hash(&mut h);
-        config.staff_spacing_scale.to_bits().hash(&mut h);
+        config.staff_spacing.to_bits().hash(&mut h);
         super::super::volta::paged_ottava_dependency_hash(
             score,
             super::super::volta::ending_dependency_hash(score, h.finish()),

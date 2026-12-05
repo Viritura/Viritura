@@ -763,9 +763,8 @@ mod tests {
         SystemHeights {
             ink,
             spacing: crate::layout::page::SystemSpacing {
-                staff_gap: 0.0,
+                system_gap: 0.0,
                 clearance: 0.0,
-                looseness: 1.0,
             },
         }
     }

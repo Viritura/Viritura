@@ -115,9 +115,8 @@ mod tests {
         let model = SystemHeights {
             ink: &ink,
             spacing: SystemSpacing {
-                staff_gap: 7.0 * sp,
+                system_gap: 7.0 * sp,
                 clearance: sp,
-                looseness: 1.0,
             },
         };
         let (heights, gaps) = model.for_systems(&[vec![0, 1], vec![2]]);

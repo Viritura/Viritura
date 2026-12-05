@@ -300,7 +300,7 @@ pub(super) fn plan_system_breaks(
         base_margin_r,
         content_width_first,
         content_width_subseq,
-        inter_system_gap: config.inter_system_spacing * sp,
+        inter_system_gap: config.system_spacing.unwrap_or(config.inter_system_spacing) * sp,
     }
 }
 

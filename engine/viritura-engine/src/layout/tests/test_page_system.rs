@@ -1153,8 +1153,9 @@ fn test_system_y_positions_justified_when_full() {
 fn test_ragged_page_keeps_configured_staff_spacing() {
     use crate::render::PageLayout;
     let config = LayoutConfig {
-        vertical_justify: false,
-        staff_spacing_scale: 1.5,
+        vertical_justify_threshold: Some(1.0),
+        staff_spacing: 10.5,
+        system_spacing: Some(7.0),
         ..LayoutConfig::default()
     };
     let sp = config.sp;
@@ -1187,14 +1188,14 @@ fn test_ragged_page_keeps_configured_staff_spacing() {
     for pair in positions.windows(2) {
         let advance = pair[1] - pair[0];
         assert!(
-            (advance - (4.0 * staff_h + 4.0 * gap)).abs() < 0.01,
-            "systems {advance} apart, expected staves and gaps at {gap}"
+            (advance - (4.0 * staff_h + 3.0 * gap + 7.0 * sp)).abs() < 0.01,
+            "systems {advance} apart, expected independent staff and system gaps"
         );
     }
 }
 
 #[test]
-fn test_looser_staff_spacing_widens_gaps_that_protrusions_set() {
+fn test_system_spacing_does_not_scale_protrusions() {
     use crate::render::PageLayout;
     let sp = LayoutConfig::default().sp;
     let staff_h = 4.0 * sp;
@@ -1202,10 +1203,11 @@ fn test_looser_staff_spacing_widens_gaps_that_protrusions_set() {
     // white space between staves.
     let (above, below) = (3.0 * sp, 6.0 * sp);
     let extras = vec![(above, below); 3];
-    let advances = |staff_spacing_scale: f64| {
+    let advances = |system_spacing: f64, system_ink_clearance: f64| {
         let config = LayoutConfig {
-            vertical_justify: false,
-            staff_spacing_scale,
+            vertical_justify_threshold: Some(1.0),
+            system_spacing: Some(system_spacing),
+            system_ink_clearance,
             ..LayoutConfig::default()
         };
         let pages = vec![PageLayout {
@@ -1230,17 +1232,114 @@ fn test_looser_staff_spacing_widens_gaps_that_protrusions_set() {
             .collect::<Vec<_>>()
     };
 
-    // The white space they need (protrusions plus 1 sp of clearance) grows by
-    // half at 150%.
-    let needed = below + above + sp;
-    for (loose, default) in advances(1.5).iter().zip(advances(1.0)) {
-        assert!(
-            (loose - default - 0.5 * needed).abs() < 0.01,
-            "systems {loose} apart at 150%, {default} at 100%"
-        );
+    assert_eq!(advances(5.0, 1.0), advances(7.0, 1.0));
+    for (clearer, default) in advances(7.0, 3.0).iter().zip(advances(7.0, 1.0)) {
+        assert!((clearer - default - 2.0 * sp).abs() < 0.01);
     }
-    // Tighter spacing can't bring their ink closer than the clearance.
-    assert_eq!(advances(0.5), advances(1.0));
+    for (loose, default) in advances(12.0, 1.0).iter().zip(advances(7.0, 1.0)) {
+        assert!((loose - default - 2.0 * sp).abs() < 0.01);
+    }
+}
+
+#[test]
+fn test_vertical_justification_threshold_controls_sparse_pages() {
+    use crate::render::PageLayout;
+    let positions = |threshold| {
+        let config = LayoutConfig {
+            vertical_justify_threshold: threshold,
+            page_height: 100.0,
+            page_margin_top: 10.0,
+            page_margin_bottom: 10.0,
+            ..LayoutConfig::default()
+        };
+        let pages = vec![PageLayout {
+            page_number: 0,
+            system_indices: vec![0, 1],
+            y_offset: 0.0,
+            height: config.page_height * config.sp,
+        }];
+        compute_system_y_positions(
+            &[1, 1],
+            4.0 * config.sp,
+            &pages,
+            &config,
+            0.0,
+            None,
+            None,
+            None,
+        )
+        .0
+    };
+    let ragged = positions(Some(1.0));
+    assert_eq!(positions(Some(0.65)), ragged);
+    assert_eq!(positions(None), ragged);
+    let justified = positions(Some(0.0));
+    assert_eq!(positions(Some(0.1)), justified);
+    assert!(justified[1] > ragged[1]);
+}
+
+#[test]
+fn test_threshold_overrides_ragged_turn_page_without_disabling_squish() {
+    use crate::render::PageLayout;
+    let config = LayoutConfig {
+        vertical_justify_threshold: Some(0.0),
+        page_height: 100.0,
+        page_margin_top: 10.0,
+        page_margin_bottom: 10.0,
+        ..LayoutConfig::default()
+    };
+    let pages: Vec<_> = (0..2)
+        .map(|page| PageLayout {
+            page_number: page,
+            system_indices: vec![page * 2, page * 2 + 1],
+            y_offset: page as f64 * config.page_height * config.sp,
+            height: config.page_height * config.sp,
+        })
+        .collect();
+    let positions = |config: &LayoutConfig| {
+        compute_system_y_positions_with_ragged_pages(
+            &[1, 1, 1, 1],
+            4.0 * config.sp,
+            &pages,
+            config,
+            0.0,
+            None,
+            None,
+            None,
+            Some(&[0]),
+        )
+        .0
+    };
+    let default = LayoutConfig {
+        vertical_justify_threshold: None,
+        ..config.clone()
+    };
+    assert!(positions(&config)[1] > positions(&default)[1]);
+
+    let cramped = LayoutConfig {
+        vertical_justify_threshold: Some(1.0),
+        page_height: 30.0,
+        page_margin_top: 4.0,
+        page_margin_bottom: 4.0,
+        ..LayoutConfig::default()
+    };
+    let cramped_page = PageLayout {
+        page_number: 0,
+        system_indices: vec![0],
+        y_offset: 0.0,
+        height: cramped.page_height * cramped.sp,
+    };
+    let (_, gaps, _) = compute_system_y_positions(
+        &[4],
+        4.0 * cramped.sp,
+        &[cramped_page],
+        &cramped,
+        0.0,
+        None,
+        None,
+        None,
+    );
+    assert!(gaps[0] < cramped.staff_gap());
 }
 
 // ═══════════════════════════════════════════

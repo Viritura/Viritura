@@ -78,8 +78,6 @@ export interface LayoutPageSetup {
     bottom: number;
     left: number;
   };
-  /** Spread systems so each page's music reaches its bottom margin. Default true. */
-  verticalJustify?: boolean;
 }
 
 /** Engraving inputs for `engine.layout()`. Changing any of these reflows the music. */
@@ -92,16 +90,24 @@ export interface LayoutOptions {
   scoreIndex?: number;
   /** Page geometry. Omit for the engine's default page proportions. */
   pageSetup?: LayoutPageSetup;
+  /** Minimum natural page fill for justification. 0 always, 1 never. Omit for existing defaults. */
+  verticalJustifyThreshold?: number;
   /** How loosely the music is spaced. Omit for the engine's defaults. */
   spacing?: LayoutSpacing;
 }
 
-/** Scale factors on the engine's default spacing; `1` keeps the default. */
+/** Preferred distances and ink clearances in staff spaces. Omit to use defaults. */
 export interface LayoutSpacing {
-  /** Horizontal space given to notes for their durations. */
-  notes?: number;
-  /** White space between adjacent staves, within and between systems. */
+  /** Natural duration-spring width for a quarter note. Default 3.5. */
+  quarterNote?: number;
+  /** Preferred white space between staves in a system. Default 7. */
   staves?: number;
+  /** Preferred white space between systems. */
+  systems?: number;
+  /** Minimum clearance between adjacent systems' ink. Default 1. */
+  systemInkClearance?: number;
+  /** Default clearance between staves' ink within a system. Default 2. */
+  intraStaffClearance?: number;
 }
 
 /**

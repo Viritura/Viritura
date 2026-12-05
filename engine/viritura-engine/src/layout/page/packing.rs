@@ -94,27 +94,26 @@ pub(crate) fn compute_page_breaks_preserving_membership(
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SystemSpacing {
     /// Default white space between staff lines (px).
-    pub(crate) staff_gap: f64,
+    pub(crate) system_gap: f64,
     /// Minimum space between adjacent systems' ink (px).
     pub(crate) clearance: f64,
-    /// Factor, never below 1, on the white space that protrusions need.
-    pub(crate) looseness: f64,
 }
 
 impl SystemSpacing {
     pub(crate) fn new(config: &LayoutConfig) -> Self {
         Self {
-            staff_gap: config.staff_gap(),
-            clearance: config.sp,
-            looseness: config.staff_spacing_scale.max(1.0),
+            system_gap: config
+                .system_spacing
+                .unwrap_or(super::super::config::DEFAULT_STAFF_SPACING)
+                * config.sp,
+            clearance: config.system_ink_clearance * config.sp,
         }
     }
 
     /// White space between the staff lines of two adjacent systems, given the
     /// bottom protrusion of the upper one and the top protrusion of the lower.
     pub(crate) fn white_space(&self, below_prev: f64, above_cur: f64) -> f64 {
-        self.staff_gap
-            .max((below_prev + above_cur + self.clearance) * self.looseness)
+        self.system_gap.max(below_prev + above_cur + self.clearance)
     }
 
     /// The skyline gap (px) between the two systems' ink.
@@ -148,7 +147,7 @@ fn compute_page_breaks_full(
     // When no per-system extras are supplied, fall back to the configured
     // inter-system spacing (a generous default). With extras we can pack
     // tighter — the gap cost is the actual skyline gap at uniform W.
-    let default_gap = config.inter_system_spacing * sp;
+    let default_gap = config.system_spacing.unwrap_or(config.inter_system_spacing) * sp;
     let spacing = SystemSpacing::new(config);
     let base_usable_height = page_height - margin_top - margin_bottom;
 

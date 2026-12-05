@@ -236,7 +236,7 @@ fn layout_score_with_config_cached(
     };
 
     let system_count = systems.len();
-    let inter_system_gap = config.inter_system_spacing * sp;
+    let inter_system_gap = config.system_spacing.unwrap_or(config.inter_system_spacing) * sp;
 
     // ══════════════════════════════════════════════════════════════════════
     // Pass 1: Pre-compute measure layouts for ALL systems so we can measure

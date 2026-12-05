@@ -902,9 +902,14 @@ pub fn set_wasm_timing(enabled: bool) {
 const HORIZON_CHUNK_WIDTH: f64 = 3000.0;
 
 /// Build a LayoutConfig from the given spatium, page_width, and optional JSON page setup.
-/// The page_setup_json string, when provided, has: { page_height, page_margin_top, page_margin_bottom, page_margin_left, page_margin_right, vertical_justify, note_spacing_scale, staff_spacing_scale }
+/// The page setup may also contain reader spacing overrides in spatium and a
+/// vertical justification threshold in the range 0 to 1.
 /// All values are in spatium (mm) — the caller converts mm to spatium before passing.
-fn build_config(spatium: f64, page_width: f64, page_setup_json: Option<&str>) -> LayoutConfig {
+fn build_config(
+    spatium: f64,
+    page_width: f64,
+    page_setup_json: Option<&str>,
+) -> Result<LayoutConfig, JsValue> {
     let mut config = LayoutConfig {
         sp: spatium,
         page_width: if page_width > 0.0 {
@@ -944,14 +949,33 @@ fn build_config(spatium: f64, page_width: f64, page_setup_json: Option<&str>) ->
             if let Some(mr) = v.get("page_margin_right").and_then(|x| x.as_f64()) {
                 config.page_margin_right = mr;
             }
-            if let Some(justify) = v.get("vertical_justify").and_then(|x| x.as_bool()) {
-                config.vertical_justify = justify;
+            let number = |name: &str, max: f64| -> Result<Option<f64>, JsValue> {
+                let Some(value) = v.get(name) else {
+                    return Ok(None);
+                };
+                let number = value
+                    .as_f64()
+                    .filter(|n| n.is_finite() && *n >= 0.0 && *n <= max)
+                    .ok_or_else(|| {
+                        JsValue::from_str(&format!(
+                            "Invalid {name}: expected a number between 0 and {max}"
+                        ))
+                    })?;
+                Ok(Some(number))
+            };
+            config.vertical_justify_threshold = number("vertical_justify_threshold", 1.0)?;
+            if let Some(value) = number("quarter_note_space", f64::MAX)? {
+                config.quarter_note_space = value;
             }
-            if let Some(scale) = v.get("note_spacing_scale").and_then(|x| x.as_f64()) {
-                config.quarter_note_space *= scale;
+            if let Some(value) = number("staff_spacing", f64::MAX)? {
+                config.staff_spacing = value;
             }
-            if let Some(scale) = v.get("staff_spacing_scale").and_then(|x| x.as_f64()) {
-                config.staff_spacing_scale = scale;
+            config.system_spacing = number("system_spacing", f64::MAX)?;
+            if let Some(value) = number("system_ink_clearance", f64::MAX)? {
+                config.system_ink_clearance = value;
+            }
+            if let Some(value) = number("intra_staff_clearance", f64::MAX)? {
+                config.default_intra_staff_clearance = value;
             }
             // Optional auto page-turn configuration. Absent / malformed leaves
             // the default (disabled) so existing callers are untouched.
@@ -963,7 +987,28 @@ fn build_config(spatium: f64, page_width: f64, page_setup_json: Option<&str>) ->
         }
     }
 
-    config
+    Ok(config)
+}
+
+#[cfg(test)]
+mod layout_config_tests {
+    use super::*;
+
+    #[test]
+    fn reader_spacing_overrides_use_direct_values() {
+        let config = build_config(
+            7.0,
+            500.0,
+            Some(r#"{"vertical_justify_threshold":0.65,"quarter_note_space":4,"staff_spacing":8,"system_spacing":12,"system_ink_clearance":2,"intra_staff_clearance":3}"#),
+        )
+        .unwrap();
+        assert_eq!(config.vertical_justify_threshold, Some(0.65));
+        assert_eq!(config.quarter_note_space, 4.0);
+        assert_eq!(config.staff_spacing, 8.0);
+        assert_eq!(config.system_spacing, Some(12.0));
+        assert_eq!(config.system_ink_clearance, 2.0);
+        assert_eq!(config.default_intra_staff_clearance, 3.0);
+    }
 }
 
 /// Returns the engine version string.
@@ -1099,7 +1144,7 @@ fn layout_mnx_json(
     layout: impl FnOnce(&Score, &LayoutConfig) -> DisplayList,
 ) -> Result<DisplayList, JsValue> {
     let score = parse_reconciled_score(mnx_json)?;
-    let config = build_config(spatium, page_width, page_setup_json);
+    let config = build_config(spatium, page_width, page_setup_json)?;
     let mut display_list = layout(&score, &config);
     record_page_fit(&mut display_list, &config);
     Ok(display_list)
@@ -1541,7 +1586,7 @@ impl LayoutEngine {
         };
         self.cache.set_pending_dirty_region(dirty_region);
 
-        let config = build_config(spatium, page_width, page_setup_json.as_deref());
+        let config = build_config(spatium, page_width, page_setup_json.as_deref())?;
 
         let display_list = layout_retained_score(score, &config, score_index, &mut self.cache);
 
@@ -1655,7 +1700,7 @@ impl LayoutEngine {
             )));
         }
 
-        let config = build_config(spatium, page_width, page_setup_json.as_deref());
+        let config = build_config(spatium, page_width, page_setup_json.as_deref())?;
         let mut display_list =
             layout_score_cached(&score, part_index, &config, Some(&mut self.cache));
         self.score = Some(score);
@@ -1725,7 +1770,7 @@ impl LayoutEngine {
             self.cache.invalidate();
         }
 
-        let config = build_config(spatium, page_width, page_setup_json.as_deref());
+        let config = build_config(spatium, page_width, page_setup_json.as_deref())?;
 
         let mut display_list = if !score.scores.is_empty() {
             layout_with_mnx_scores_cached(
@@ -1800,7 +1845,7 @@ impl LayoutEngine {
             .as_ref()
             .ok_or_else(|| JsValue::from_str("No score retained."))?;
 
-        let config = build_config(spatium, page_width, page_setup_json.as_deref());
+        let config = build_config(spatium, page_width, page_setup_json.as_deref())?;
 
         Ok(layout_retained_score(
             score,
@@ -1926,7 +1971,7 @@ impl LayoutEngine {
     ) -> Result<String, JsValue> {
         let score = parse_reconciled_score(mnx_json)?;
 
-        let config = build_config(spatium, page_width, page_setup_json.as_deref());
+        let config = build_config(spatium, page_width, page_setup_json.as_deref())?;
 
         // Invalidate cache on structural change
         self.cache.invalidate();

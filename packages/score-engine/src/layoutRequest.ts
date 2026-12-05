@@ -24,13 +24,25 @@ export function layoutArgs(mnx: string | object, opts: LayoutOptions): LayoutArg
   const spatium = opts.spatium ?? 7;
   if (!(spatium > 0)) throw new RangeError(`spatium must be positive, got ${spatium}`);
   const { pageSetup: setup, spacing } = opts;
+  for (const [name, value, max] of [
+    ["verticalJustifyThreshold", opts.verticalJustifyThreshold, 1],
+    ["quarterNote", spacing?.quarterNote, Infinity],
+    ["staves", spacing?.staves, Infinity],
+    ["systems", spacing?.systems, Infinity],
+    ["systemInkClearance", spacing?.systemInkClearance, Infinity],
+    ["intraStaffClearance", spacing?.intraStaffClearance, Infinity],
+  ] as const) {
+    if (value !== undefined && (!Number.isFinite(value) || value < 0 || value > max)) {
+      throw new RangeError(`${name} must be a finite number between 0 and ${max}, got ${value}`);
+    }
+  }
   return {
     json: mnxJson(mnx),
     spatium,
     pageWidth: opts.pageWidth,
     scoreIndex: opts.scoreIndex ?? 0,
     pageSetupJson:
-      setup || spacing
+      setup || spacing || opts.verticalJustifyThreshold !== undefined
         ? JSON.stringify({
             // The engine takes page geometry in staff spaces.
             ...(setup && {
@@ -39,10 +51,13 @@ export function layoutArgs(mnx: string | object, opts: LayoutOptions): LayoutArg
               page_margin_right: setup.margins.right / spatium,
               page_margin_bottom: setup.margins.bottom / spatium,
               page_margin_left: setup.margins.left / spatium,
-              vertical_justify: setup.verticalJustify,
             }),
-            note_spacing_scale: spacing?.notes,
-            staff_spacing_scale: spacing?.staves,
+            vertical_justify_threshold: opts.verticalJustifyThreshold,
+            quarter_note_space: spacing?.quarterNote,
+            staff_spacing: spacing?.staves,
+            system_spacing: spacing?.systems,
+            system_ink_clearance: spacing?.systemInkClearance,
+            intra_staff_clearance: spacing?.intraStaffClearance,
           })
         : undefined,
   };

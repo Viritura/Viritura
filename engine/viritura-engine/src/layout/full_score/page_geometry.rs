@@ -199,7 +199,7 @@ pub(super) fn compute_full_score_page_layout(
     };
 
     let system_count = systems.len();
-    let inter_system_gap = config.inter_system_spacing * sp;
+    let inter_system_gap = config.system_spacing.unwrap_or(config.inter_system_spacing) * sp;
     let placements = config
         .bar_numbers
         .placements

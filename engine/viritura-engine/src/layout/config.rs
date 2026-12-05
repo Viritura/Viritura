@@ -71,9 +71,9 @@ pub struct LayoutConfig {
     pub page_margin_left: f64,
     /// Right margin of each page in spatium (≈ 10mm on A4).
     pub page_margin_right: f64,
-    /// Spread systems apart so each page's music reaches its bottom margin.
-    /// When false, every page keeps natural spacing and a ragged bottom.
-    pub vertical_justify: bool,
+    /// Optional minimum natural page fill required for vertical justification.
+    /// Zero always justifies; one never spreads. None preserves page defaults.
+    pub vertical_justify_threshold: Option<f64>,
     /// Music-frame inset at the top of the page (the `inset` band between the
     /// `margin` and the staff-line `frame`; see
     /// `docs/plans/page-margin-bands.md`). `Auto` fits the frame to the actual
@@ -86,12 +86,13 @@ pub struct LayoutConfig {
     /// Vertical spacing between systems on the same page in spatium
     /// (default ≈ 3 staff heights = 12 sp).
     pub inter_system_spacing: f64,
-    /// Scale on the white space between staves, within a system and between
-    /// systems (1.0 = [`DEFAULT_STAFF_SPACING`]). Above 1 it also scales the
-    /// room given to content that protrudes between systems (lyrics, chord
-    /// symbols, dynamics), so looser spacing shows even where that content
-    /// already pushes staves apart. See [`LayoutConfig::staff_gap`].
-    pub staff_spacing_scale: f64,
+    /// Preferred white space between staves within a system, in spatium.
+    pub staff_spacing: f64,
+    /// Preferred white space between systems, in spatium. None preserves the
+    /// existing default for each layout path.
+    pub system_spacing: Option<f64>,
+    /// Minimum clearance between adjacent systems' ink, in spatium.
+    pub system_ink_clearance: f64,
     /// Available page width in pixels for system breaking.
     /// When Some, measures are distributed across multiple systems.
     /// When None, all measures are placed on a single system.
@@ -277,7 +278,7 @@ impl LayoutConfig {
     /// White space in pixels between adjacent staves before justification or
     /// protrusions widen it.
     pub fn staff_gap(&self) -> f64 {
-        DEFAULT_STAFF_SPACING * self.staff_spacing_scale * self.sp
+        self.staff_spacing * self.sp
     }
 }
 
@@ -338,14 +339,16 @@ impl Default for LayoutConfig {
             first_page_footer_height: 0.0,
             page_margin_left: 15.0,
             page_margin_right: 10.0,
-            vertical_justify: true,
+            vertical_justify_threshold: None,
             // Auto frame inset: fit to protrusions per spread (reproduces the
             // pre-band layout for a standalone page).
             page_inset_top: PageInset::Auto,
             page_inset_bottom: PageInset::Auto,
             // ~3 staff heights between systems
             inter_system_spacing: 12.0,
-            staff_spacing_scale: 1.0,
+            staff_spacing: DEFAULT_STAFF_SPACING,
+            system_spacing: None,
+            system_ink_clearance: 1.0,
             page_width: None,
             horizon_chunk_width: None,
             // Preferred natural spacing baseline. With 2.0 sp base + 1.0 sp
