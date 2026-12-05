@@ -81,7 +81,7 @@ function useReaderPageArea(
  */
 export function useReaderPageSetup(args: ReaderPageSetupArgs): LayoutPageSetup | undefined {
   const { readerView, pageSetupOverride, score, scoreIndex, viewMode, containerRef, zoom, safeArea } = args;
-  const fit = readerView?.fitToWindow === true && viewMode !== "horizon";
+  const fit = readerView?.responsive === true && viewMode !== "horizon";
   const area = useReaderPageArea(containerRef, zoom, safeArea, fit);
   const resolved = readerView
     ? applyReaderView(pageSetupOverride ?? resolveScorePageSetup(score, scoreIndex), readerView, viewMode, area)

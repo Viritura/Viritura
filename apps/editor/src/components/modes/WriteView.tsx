@@ -11,7 +11,7 @@ import { useVirituraAccount } from "../../auth";
 import { useProjectStore } from "../../store/projectStore";
 import { useDialogStore } from "../../store/dialogStore";
 import { useOnboardingStore } from "../../store/onboardingStore";
-import { isReaderViewActive, useReaderViewStore } from "../../readerView";
+import { useReaderViewStore } from "../../readerView";
 import {
   useOverlayStore,
   setRadialMenu,
@@ -648,7 +648,7 @@ function AppInner({
     handleDismissTrackBanner,
     // Reader-sized pages are not the printed pages, so their overflow is not a print problem.
     printOverflowPages:
-      isReaderViewActive(readerView) && !isSetup && !isEngrave && !isPublish ? NO_OVERFLOW_PAGES : printOverflowPages,
+      readerView.responsive && !isSetup && !isEngrave && !isPublish ? NO_OVERFLOW_PAGES : printOverflowPages,
   };
 
   // ─── Active workspace mode ────────────────────────────────────

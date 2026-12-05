@@ -10,7 +10,8 @@ type ReaderViewSettingsPatch = { readonly [K in keyof ReaderViewSettings]?: Read
 export interface ReaderViewState {
   readonly settings: ReaderViewSettings;
   readonly updateSettings: (patch: ReaderViewSettingsPatch) => void;
-  readonly resetSettings: () => void;
+  /** Clear staff and spacing overrides; Responsive mode stays as it is. */
+  readonly resetOverrides: () => void;
 }
 
 function loadSettings(): ReaderViewSettings {
@@ -39,8 +40,13 @@ export const useReaderViewStore = create<ReaderViewState>()((set, get) => ({
     set({ settings });
     saveSettings(settings);
   },
-  resetSettings: () => {
-    set({ settings: DEFAULT_READER_VIEW_SETTINGS });
-    saveSettings(DEFAULT_READER_VIEW_SETTINGS);
+  resetOverrides: () => {
+    const settings: ReaderViewSettings = { ...DEFAULT_READER_VIEW_SETTINGS, responsive: get().settings.responsive };
+    set({ settings });
+    saveSettings(settings);
   },
 }));
+
+export function setReaderResponsive(responsive: boolean): void {
+  useReaderViewStore.getState().updateSettings({ responsive });
+}

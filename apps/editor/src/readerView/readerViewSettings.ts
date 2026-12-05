@@ -7,8 +7,12 @@ import type { WriteViewMode as ViewMode } from "@viritura/ui";
  * the overrides are only applied to the on-screen layout.
  */
 export interface ReaderViewSettings {
-  /** Size page and spread views to the visible canvas instead of the publisher's paper. */
-  readonly fitToWindow: boolean;
+  /**
+   * Responsive mode: page and spread views are sized to the visible canvas
+   * instead of the publisher's paper, and the overrides below apply. While
+   * off, the overrides are remembered but layout uses the publisher's setup.
+   */
+  readonly responsive: boolean;
   /** Staff height in mm (four staff spaces). Omitted keeps the publisher's staff size. */
   readonly staffSizeMm?: number;
   /** Minimum white space between systems, in staff spaces. Omitted keeps the engine default. */
@@ -17,7 +21,7 @@ export interface ReaderViewSettings {
   readonly noteSpacing?: number;
 }
 
-export const DEFAULT_READER_VIEW_SETTINGS: ReaderViewSettings = { fitToWindow: false };
+export const DEFAULT_READER_VIEW_SETTINGS: ReaderViewSettings = { responsive: false };
 
 /** Engine defaults shown by the controls while no override is set. */
 export const ENGINE_SYSTEM_SPACING = 7;
@@ -49,12 +53,10 @@ const MIN_MARGIN_MM = 3;
 const MAX_MARGIN_MM = 12;
 const MARGIN_FRACTION = 0.05;
 
-export function isReaderViewActive(settings: ReaderViewSettings): boolean {
+/** Whether any staff or spacing override differs from the score and engine defaults. */
+export function hasReaderOverrides(settings: ReaderViewSettings): boolean {
   return (
-    settings.fitToWindow ||
-    settings.staffSizeMm !== undefined ||
-    settings.systemSpacing !== undefined ||
-    settings.noteSpacing !== undefined
+    settings.staffSizeMm !== undefined || settings.systemSpacing !== undefined || settings.noteSpacing !== undefined
   );
 }
 
@@ -81,7 +83,7 @@ function fitPageToArea(pageSetup: PageSetup, area: ReaderPageArea, viewMode: Vie
 
 /**
  * Apply reader overrides to the publisher's page setup. Returns `undefined`
- * when nothing is overridden so layout keeps using the score's own setup.
+ * outside Responsive mode so layout keeps using the score's own setup.
  * `area` is ignored in Horizon, which never paginates.
  */
 export function applyReaderView(
@@ -90,10 +92,10 @@ export function applyReaderView(
   viewMode: ViewMode,
   area: ReaderPageArea | null,
 ): LayoutPageSetup | undefined {
-  if (!isReaderViewActive(settings)) return undefined;
+  if (!settings.responsive) return undefined;
   let pageSetup: PageSetup =
     settings.staffSizeMm === undefined ? base : { ...base, spatiumMm: settings.staffSizeMm / 4 };
-  if (settings.fitToWindow && area && viewMode !== "horizon") {
+  if (area && viewMode !== "horizon") {
     pageSetup = fitPageToArea(pageSetup, area, viewMode);
   }
   const spacing: LayoutSpacingOverrides = {
@@ -117,7 +119,7 @@ export function parseReaderViewSettings(raw: unknown): ReaderViewSettings {
   const systemSpacing = finiteInRange(value.systemSpacing, READER_SYSTEM_SPACING_RANGE);
   const noteSpacing = finiteInRange(value.noteSpacing, READER_NOTE_SPACING_RANGE);
   return {
-    fitToWindow: value.fitToWindow === true,
+    responsive: value.responsive === true,
     ...(staffSizeMm === undefined ? {} : { staffSizeMm }),
     ...(systemSpacing === undefined ? {} : { systemSpacing }),
     ...(noteSpacing === undefined ? {} : { noteSpacing }),

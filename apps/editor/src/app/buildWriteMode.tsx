@@ -18,7 +18,7 @@ import { Toolbar } from "../components/Toolbar";
 import { WorkspaceToolbar } from "../components/WorkspaceToolbar";
 import { ScoreSwitcher } from "../scoreSwitcher";
 import { ProjectFileSwitcher } from "../projectFiles";
-import { ReaderViewPopover, type ReaderViewSettings } from "../readerView";
+import { ReaderViewPopover, setReaderResponsive, type ReaderViewSettings } from "../readerView";
 import { LeftPanel, type WriteLeftTab } from "../components/LeftPanel";
 import { NotationInspector } from "../components/NotationInspector";
 import { MnxSourcePanel } from "../components/MnxSourcePanel";
@@ -167,6 +167,8 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
         onDismissBeatCountWarnings={args.onDismissBeatCountWarnings}
         viewMode={args.viewMode}
         onViewModeChange={(m) => args.setViewMode(m)}
+        responsive={args.readerView.responsive}
+        onResponsiveChange={setReaderResponsive}
         viewSettings={<ReaderViewPopover scoreIndex={args.selectedScoreIndex} />}
         useWritten={args.useWritten}
         onConcertPitchToggle={args.handleConcertPitchToggle}

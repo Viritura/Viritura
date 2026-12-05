@@ -1,5 +1,5 @@
 import { resolveScorePageSetup } from "@viritura/core";
-import { Button, SettingsRow, Slider, StatusPopover, Switch } from "@viritura/ui";
+import { Button, SettingsRow, Slider, StatusPopover } from "@viritura/ui";
 import { useDocument } from "../store/DocumentContext";
 import {
   ENGINE_NOTE_SPACING,
@@ -7,7 +7,7 @@ import {
   READER_NOTE_SPACING_RANGE,
   READER_STAFF_SIZE_RANGE,
   READER_SYSTEM_SPACING_RANGE,
-  isReaderViewActive,
+  hasReaderOverrides,
 } from "./readerViewSettings";
 import { useReaderViewStore } from "./readerViewStore";
 
@@ -20,35 +20,25 @@ function formatSpaces(value: number): string {
   return `${value.toFixed(1)} sp`;
 }
 
-/** Status-bar popover for per-device reader view overrides. */
+/** Status-bar popover for per-device reader overrides, shown while Responsive mode is on. */
 export function ReaderViewPopover({ scoreIndex }: ReaderViewPopoverProps) {
   const settings = useReaderViewStore((state) => state.settings);
   const updateSettings = useReaderViewStore((state) => state.updateSettings);
-  const resetSettings = useReaderViewStore((state) => state.resetSettings);
+  const resetOverrides = useReaderViewStore((state) => state.resetOverrides);
   const { score } = useDocument();
   const publisherStaffSizeMm = resolveScorePageSetup(score, scoreIndex).spatiumMm * 4;
   const staffSizeMm = settings.staffSizeMm ?? publisherStaffSizeMm;
   const systemSpacing = settings.systemSpacing ?? ENGINE_SYSTEM_SPACING;
   const noteSpacing = settings.noteSpacing ?? ENGINE_NOTE_SPACING;
+  const overridden = hasReaderOverrides(settings);
 
   return (
     <StatusPopover
       label="Reader"
       ariaLabel="Reader view settings"
       tooltip="Reader view settings (this device only)"
-      active={isReaderViewActive(settings)}
+      active={overridden}
     >
-      <SettingsRow label="Fit pages to window" description="Page and spread views reflow to the visible area.">
-        {({ controlId, descriptionId }) => (
-          <Switch
-            id={controlId}
-            size="sm"
-            aria-describedby={descriptionId}
-            checked={settings.fitToWindow}
-            onCheckedChange={(fitToWindow) => updateSettings({ fitToWindow })}
-          />
-        )}
-      </SettingsRow>
       <SettingsRow
         label="Staff size"
         description={`${staffSizeMm.toFixed(2)} mm${settings.staffSizeMm === undefined ? " (score)" : ""}`}
@@ -97,13 +87,7 @@ export function ReaderViewPopover({ scoreIndex }: ReaderViewPopoverProps) {
           />
         )}
       </SettingsRow>
-      <Button
-        variant="ghost"
-        size="sm"
-        label="Reset to score"
-        onClick={resetSettings}
-        disabled={!isReaderViewActive(settings)}
-      />
+      <Button variant="ghost" size="sm" label="Reset to score" onClick={resetOverrides} disabled={!overridden} />
     </StatusPopover>
   );
 }

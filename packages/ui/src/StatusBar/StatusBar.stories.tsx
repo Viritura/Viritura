@@ -201,6 +201,31 @@ export const Write_BeatCountWarning: WriteStory = {
   },
 };
 
+export const Write_Responsive: WriteStory = {
+  name: "WriteStatusBar — Responsive mode settings",
+  render: function Render() {
+    const args = useWriteArgs();
+    const [responsive, setResponsive] = useState(true);
+    const [size, setSize] = useState(7);
+    return (
+      <div style={POPOVER_STAGE_STYLE}>
+        <WriteStatusBar
+          {...args}
+          responsive={responsive}
+          onResponsiveChange={setResponsive}
+          viewSettings={
+            <StatusPopover label="Reader" ariaLabel="Reader view settings" active={size !== 7}>
+              <SettingsRow label="Staff size" description={`${size.toFixed(2)} mm`} layout="stacked">
+                <Slider min={3} max={12} step={0.25} value={size} onChange={setSize} ariaLabel="Staff size" />
+              </SettingsRow>
+            </StatusPopover>
+          }
+        />
+      </div>
+    );
+  },
+};
+
 // ─── PreviewStatusBar ───────────────────────────────────────────
 
 type PreviewStory = StoryObj<typeof PreviewStatusBar>;
