@@ -14,6 +14,118 @@ use crate::parse::parse_mnx;
 use crate::reconcile::reconcile_score;
 use std::time::Instant;
 
+fn probe_oracle_from() -> usize {
+    assert!(
+        std::env::var_os("PROBE_REUSE_STALE_OVERLAY").is_none()
+            || std::env::var_os("PROBE_ORACLE").is_none(),
+        "the stale-overlay experiment intentionally bypasses correctness checks",
+    );
+    std::env::var("PROBE_ORACLE_FROM")
+        .map(|value| value.parse().expect("PROBE_ORACLE_FROM must be an integer"))
+        .unwrap_or(0)
+}
+
+#[test]
+#[ignore = "manual release-mode score-length scaling probe"]
+fn perf_no_reflow_local_edit_scaling() {
+    use crate::layout::cache::{DirtyRegion, RangeScope};
+    use serde_json::json;
+
+    for (mode, config) in [
+        (
+            "page",
+            LayoutConfig {
+                page_width: Some(816.0),
+                ..LayoutConfig::default()
+            },
+        ),
+        (
+            "horizon",
+            LayoutConfig {
+                horizon_chunk_width: Some(816.0),
+                ..LayoutConfig::default()
+            },
+        ),
+    ] {
+        for count in [24, 72, 240] {
+            let mut measures = vec![json!({}); count];
+            measures[0] = json!({"time": {"count": 4, "unit": 4}, "repeatStart": {}});
+            measures[7] = json!({"repeatEnd": {}});
+            let mut staff = (0..count)
+                .map(|index| {
+                    json!({"sequences": [{"content": [{
+                        "id": format!("event{index}"),
+                        "duration": {"base": "whole"},
+                        "notes": [{"pitch": {"step": "G", "octave": 4}}]
+                    }]}]})
+                })
+                .collect::<Vec<_>>();
+            staff[0]["clefs"] = json!([{"clef": {"sign": "G", "staffPosition": -2}}]);
+            let mut source = json!({
+                "mnx": {"version": 1},
+                "global": {"measures": measures},
+                "parts": [{"id": "p1", "measures": staff}],
+                "layouts": [{"id": "L", "content": [{"type": "staff", "sources": [{"part": "p1"}]}]}],
+                "scores": [{"name": "Score", "layout": "L"}]
+            });
+            let mut cache = LayoutCache::new();
+            cache.set_range_scope(RangeScope {
+                scoped_resolve: true,
+                scoped_precompute: true,
+                ..RangeScope::default()
+            });
+            cache.set_system_layout_reuse_enabled(true);
+            cache.set_patch_frame_enabled(true);
+            let score = parse_mnx(&source.to_string()).unwrap();
+            let initial = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let mut segments = RetainedSegments::default();
+            let initial =
+                resolve_patch_frame(&mut segments, &initial, cache.take_pending_patch().as_ref());
+            const EDIT: usize = 3;
+            let original_positions = rounded_key(&initial.measure_bounds);
+            for kind in ["pitch", "articulation"] {
+                let event = &mut source["parts"][0]["measures"][EDIT]["sequences"][0]["content"][0];
+                if kind == "pitch" {
+                    event["notes"][0]["pitch"]["step"] = json!("A");
+                } else {
+                    event["markings"] = json!({"staccato": {"placement": "below"}});
+                }
+                let score = parse_mnx(&source.to_string()).unwrap();
+                cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                    EDIT,
+                    EDIT,
+                    vec![true],
+                )));
+                let start = Instant::now();
+                let warm = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+                let elapsed = start.elapsed();
+                let warm =
+                    resolve_patch_frame(&mut segments, &warm, cache.take_pending_patch().as_ref());
+                let cold = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+                assert_eq!(
+                    rounded_key(&cold.measure_bounds),
+                    original_positions,
+                    "{mode}/{count}/{kind} reflowed"
+                );
+                assert_frame_metadata_matches(EDIT, &cold, &warm);
+                assert_eq!(
+                    cache.last_resolved_span(),
+                    if kind == "pitch" { 2 } else { 1 },
+                    "{mode}/{count}/{kind} performed unnecessary measure resolution",
+                );
+                eprintln!(
+                    "{mode} {count:3} {kind:12} {:7.2} ms resolved={}/{} widths={} fresh={}",
+                    elapsed.as_secs_f64() * 1000.0,
+                    cache.last_resolved_span(),
+                    cache.last_resolved_full_span(),
+                    cache.last_width_span(),
+                    cache.last_patch_fresh_systems(),
+                );
+            }
+        }
+    }
+}
+
 /// Output-side edit audit: how many of `next`'s commands are unchanged from
 /// `prev`, identical apart from a vertical move, identical apart from any move,
 /// or genuinely new. Multiset matching, coordinates rounded to 0.01 px.
@@ -766,12 +878,16 @@ fn perf_split_rhapsody_layout_vs_encode() {
 /// expensive cold comparisons before the given zero-based edit.
 /// `PROBE_ORACLE_TIMINGS` reports the cost of each correctness check.
 /// `PROBE_ORACLE_ORDER` also checks command and tag order.
+/// `PROBE_REUSE_STALE_OVERLAY` measures an upper bound on the savings from
+/// retaining the cross-system overlay. Its geometry is not authoritative.
 /// `PROBE_UNSCOPED`, `PROBE_NO_SYSTEM_REUSE`, `PROBE_NO_SCOPED_RESOLVE`, and
 /// `PROBE_NO_SCOPED_PRECOMPUTE` disable one reuse layer each.
 #[test]
 #[ignore = "manual perf probe; run with --ignored --nocapture"]
 fn perf_split_rhapsody_scoped() {
     use crate::layout::cache::RangeScope;
+
+    let oracle_from = probe_oracle_from();
 
     let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -846,7 +962,7 @@ fn perf_split_rhapsody_scoped() {
         let a = audit_commands(&prev_frame.commands, &warm_frame.commands);
         let mut splits = crate::timing::take_collected_splits();
         splits.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
-        splits.truncate(12);
+        splits.retain(|(label, _)| !label.contains('.') || label.starts_with("curves."));
         eprintln!(
             "unchanged relayout: {elapsed_ms:.1} ms (full frame identical to cold: {}, \
              {}/{} cmds unchanged): {:?}",
@@ -870,13 +986,6 @@ fn perf_split_rhapsody_scoped() {
         })
         .unwrap_or(ITERS);
     assert!((1..=ITERS).contains(&iters), "PROBE_ITERS must be 1..=20");
-    let oracle_from = std::env::var("PROBE_ORACLE_FROM")
-        .map(|value| {
-            value
-                .parse::<usize>()
-                .expect("PROBE_ORACLE_FROM must be an integer")
-        })
-        .unwrap_or(0);
     let candidates = pitched_measure_indices(&score);
     let audit = std::env::var("PROBE_AUDIT").is_ok();
     assert!(
@@ -914,9 +1023,11 @@ fn perf_split_rhapsody_scoped() {
             splits.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
             splits.truncate(12);
             eprintln!(
-                "m{mi} {:.0} ms (number-ink hits {}): {:?}",
+                "m{mi} {:.0} ms (number-ink hits {}, stitched curves reused/rebuilt {}/{}): {:?}",
                 layout_ms.last().unwrap(),
                 cache.last_horizon_number_ink_hits(),
+                cache.stitched_curve_cache.reused,
+                cache.stitched_curve_cache.rebuilt,
                 splits
                     .iter()
                     .map(|(l, ms)| format!("{}={ms:.0}", l.trim()))

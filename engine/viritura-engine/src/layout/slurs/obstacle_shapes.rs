@@ -4,7 +4,8 @@ use super::participation::{EventRenderInfo, SlurObstacle};
 use super::tie_lanes::TieTips;
 use super::tuning;
 use crate::render::{BoundingBox, DisplayList, ElementKind, ElementShape, ShapeGeom};
-use std::collections::HashMap;
+use std::collections::{hash_map::DefaultHasher, HashMap};
+use std::hash::{Hash, Hasher};
 
 #[derive(Clone, Copy)]
 pub(super) struct TupletObstacle {
@@ -74,7 +75,16 @@ pub(super) fn is_slur_obstacle_kind(kind: ElementKind) -> bool {
 pub(super) struct ShapeObstacleIndex {
     banded: Vec<(f64, u32, BoundingBox)>,
     markings_by_event: HashMap<String, Vec<(u32, BoundingBox)>>,
-    ties: Vec<u32>,
+    ties: Vec<TieBand>,
+}
+
+struct TieBand {
+    index: u32,
+    left: f64,
+    right: f64,
+    center_y: f64,
+    prefix_right: f64,
+    fingerprint: u64,
 }
 
 impl ShapeObstacleIndex {
@@ -88,7 +98,22 @@ impl ShapeObstacleIndex {
             }
             let shape_index = index as u32;
             if matches!(shape.kind, ElementKind::Tie) {
-                ties.push(shape_index);
+                if let ShapeGeom::Band { samples } = &shape.geom {
+                    if let (Some(first), Some(last)) = (samples.first(), samples.last()) {
+                        let mut hash = DefaultHasher::new();
+                        for &(x, top, bottom) in samples {
+                            [x.to_bits(), top.to_bits(), bottom.to_bits()].hash(&mut hash);
+                        }
+                        ties.push(TieBand {
+                            index: shape_index,
+                            left: first.0,
+                            right: last.0,
+                            center_y: (first.1 + first.2 + last.1 + last.2) * 0.25,
+                            prefix_right: last.0,
+                            fingerprint: hash.finish(),
+                        });
+                    }
+                }
             }
             let Some(bbox) = shape.bbox(&dl.commands) else {
                 continue;
@@ -112,10 +137,41 @@ impl ShapeObstacleIndex {
             }
         }
         banded.sort_by(|left, right| left.0.total_cmp(&right.0));
+        ties.sort_by(|left, right| left.left.total_cmp(&right.left));
+        let mut right = f64::NEG_INFINITY;
+        for tie in &mut ties {
+            right = right.max(tie.right);
+            tie.prefix_right = right;
+        }
         Self {
             banded,
             markings_by_event,
             ties,
+        }
+    }
+
+    pub(super) fn span_ties(&self, staff_y: f64, src_x: f64, tgt_x: f64, sp: f64) -> SpanTies {
+        let (lo, hi) = (src_x.min(tgt_x), src_x.max(tgt_x));
+        let (band_lo, band_hi) = staff_obstacle_band(staff_y, sp);
+        let start = self.ties.partition_point(|tie| tie.prefix_right < lo);
+        let mut ties: Vec<_> = self.ties[start..]
+            .iter()
+            .take_while(|tie| tie.left <= hi)
+            .filter(|tie| tie.right >= lo && tie.center_y >= band_lo && tie.center_y <= band_hi)
+            .map(|tie| (tie.index, tie.fingerprint))
+            .collect();
+        ties.sort_unstable_by_key(|tie| tie.0);
+        SpanTies(ties)
+    }
+}
+
+pub(super) struct SpanTies(Vec<(u32, u64)>);
+
+impl SpanTies {
+    pub(super) fn hash_geometry(&self, hash: &mut impl Hasher) {
+        self.0.len().hash(hash);
+        for &(_, fingerprint) in &self.0 {
+            fingerprint.hash(hash);
         }
     }
 }
@@ -279,38 +335,32 @@ pub(super) fn collect_span_tie_obstacles(
     tgt_x: f64,
     sp: f64,
 ) -> (TieTips, TieTips) {
+    let ties = index.span_ties(staff_y, src_x, tgt_x, sp);
+    append_span_tie_obstacles(dl, &ties, obstacles, src_x, tgt_x, sp)
+}
+
+pub(super) fn append_span_tie_obstacles(
+    dl: &DisplayList,
+    ties: &SpanTies,
+    obstacles: &mut Vec<SlurObstacle>,
+    src_x: f64,
+    tgt_x: f64,
+    sp: f64,
+) -> (TieTips, TieTips) {
     let initial_obstacle_count = obstacles.len();
-    let (band_lo, band_hi) = staff_obstacle_band(staff_y, sp);
-    let (x_lo, x_hi) = if src_x <= tgt_x {
-        (src_x, tgt_x)
-    } else {
-        (tgt_x, src_x)
-    };
     let tie_extra = (tuning::TIE_CLEARANCE_SP - tuning::ENCOMPASS_CLEARANCE_SP).max(0.0) * sp;
     let mut src_tips = TieTips::default();
     let mut tgt_tips = TieTips::default();
-    for shape in index
-        .ties
-        .iter()
-        .map(|shape_index| &dl.element_shapes[*shape_index as usize])
-    {
-        if !matches!(shape.kind, ElementKind::Tie) {
-            continue;
-        }
+    for &(shape_index, _) in &ties.0 {
+        let shape = &dl.element_shapes[shape_index as usize];
         let ShapeGeom::Band { samples } = &shape.geom else {
             continue;
         };
         let (Some(first), Some(last)) = (samples.first(), samples.last()) else {
             continue;
         };
-        if last.0 < x_lo || first.0 > x_hi {
-            continue;
-        }
         let middle = samples[samples.len() / 2];
         let tip_center = (first.1 + first.2 + last.1 + last.2) * 0.25;
-        if tip_center < band_lo || tip_center > band_hi {
-            continue;
-        }
         obstacles.extend(samples.iter().map(|&(x, y_top, y_bottom)| SlurObstacle {
             event_id: None,
             voice_idx: 0,

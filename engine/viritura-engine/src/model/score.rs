@@ -347,6 +347,15 @@ pub struct Score {
 }
 
 impl Score {
+    pub(crate) fn measure_indices_by_id(&self) -> HashMap<&str, usize> {
+        self.global
+            .measures
+            .iter()
+            .enumerate()
+            .filter_map(|(index, measure)| measure.id.as_deref().map(|id| (id, index)))
+            .collect()
+    }
+
     /// Stable identity of the source part at its position in `parts`.
     pub fn stable_part_id(&self, index: usize) -> String {
         self.parts[index]

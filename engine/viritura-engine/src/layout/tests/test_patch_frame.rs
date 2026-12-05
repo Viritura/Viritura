@@ -1138,7 +1138,7 @@ fn patch_frames_preserve_cross_system_slur_obstacles_and_dependents() {
         cache.set_patch_frame_enabled(true);
         let mut segments = Vec::new();
         let mut saved_slurs = None;
-        for step in 0..4 {
+        for step in 0..5 {
             let dirty_measure = match step {
                 1 => {
                     let SequenceContent::Event(event) =
@@ -1149,13 +1149,22 @@ fn patch_frames_preserve_cross_system_slur_obstacles_and_dependents() {
                     event.notes.as_mut().unwrap()[0].pitch.octave += 1;
                     2
                 }
-                2 | 3 => {
+                2 => {
+                    let SequenceContent::Event(event) =
+                        &mut score.parts[0].measures[0].sequences[0].content[2]
+                    else {
+                        panic!("fixture contains a midspan articulation");
+                    };
+                    assert!(event.markings.take().is_some());
+                    0
+                }
+                3 | 4 => {
                     let SequenceContent::Event(event) =
                         &mut score.parts[0].measures[0].sequences[0].content[0]
                     else {
                         panic!("fixture contains a slur source");
                     };
-                    if step == 2 {
+                    if step == 3 {
                         saved_slurs = event.slurs.take();
                     } else {
                         event.slurs = saved_slurs.take();
@@ -1178,7 +1187,7 @@ fn patch_frames_preserve_cross_system_slur_obstacles_and_dependents() {
             let (actual, next) = reconstruct(&patch, &segments);
             segments = next;
             let expected = layout_with_mnx_scores_cached(&score, &config, 0, None);
-            if step != 2 {
+            if step != 3 {
                 assert!(
                     expected
                         .slur_geometries
@@ -1225,7 +1234,7 @@ fn patch_frames_preserve_cross_system_slur_obstacles_and_dependents() {
                 segments = next;
                 assert_binary_matches(&expected, &warm, "cached cross-system slur overlay");
             }
-            if step == 2 {
+            if step == 3 {
                 let retained = cache.take_retained_segments();
                 let shifted_dependent = retained
                     .values()

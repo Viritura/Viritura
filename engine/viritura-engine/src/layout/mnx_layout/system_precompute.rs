@@ -8,7 +8,7 @@ use super::resolve_condensing::ResolvedStaffSnapshot;
 use super::shared::*;
 use crate::model::*;
 use crate::render::*;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 pub(super) struct PrecomputedSystems {
@@ -46,6 +46,37 @@ fn multimeasure_rest_trailing_barline(
     }
 }
 
+#[derive(Default)]
+struct ClefColumns {
+    at_barline: bool,
+    mid_measure_beats: Vec<f64>,
+}
+
+fn collect_clef_columns(
+    all_staff_resolved: &[ResolvedStaffSnapshot],
+    measure_index: usize,
+) -> ClefColumns {
+    let mut columns = ClefColumns::default();
+    for staff in all_staff_resolved {
+        let rm = &staff[measure_index];
+        for clef in rm.part.clefs.iter().flatten() {
+            if let Some(position) = &clef.position {
+                let beat = position.beats();
+                if beat > 0.001 {
+                    columns.mid_measure_beats.push(beat);
+                }
+            } else if rm.index != 0 {
+                columns.at_barline = true;
+            }
+        }
+    }
+    columns.mid_measure_beats.sort_by(f64::total_cmp);
+    columns
+        .mid_measure_beats
+        .dedup_by(|a, b| (*a - *b).abs() < 0.001);
+    columns
+}
+
 /// Pass 1 of the auto-flow pipeline.
 ///
 /// Pre-compute measure layouts for ALL systems so the caller can measure
@@ -74,47 +105,6 @@ pub(super) fn precompute_system_layouts(
     let sp = config.sp;
     let system_count = plan.systems.len();
 
-    // System-level mid-measure clef columns: a clef change on any staff of ANY
-    // part must open the same horizontal gap on EVERY staff in the system at
-    // that beat, so the measure grows globally and notes at the same beat stay
-    // vertically aligned across the whole score (not just within a grand staff).
-    // Precompute, per measure index, the union of mid-measure clef-change beats
-    // across ALL staves. Empty entries (the common case) leave the compound
-    // hash unchanged, so non-clef measures keep their cache validity.
-    let sys_clef_beats: HashMap<usize, Vec<f64>> = {
-        let mut map: HashMap<usize, Vec<f64>> = HashMap::new();
-        for resolved in all_staff_resolved.iter() {
-            for rm in resolved.iter() {
-                let Some(clefs) = &rm.part.clefs else {
-                    continue;
-                };
-                for pc in clefs {
-                    let beat = pc.position.as_ref().map_or(0.0, |p| p.beats());
-                    if beat > 0.001 {
-                        map.entry(rm.index).or_default().push(beat);
-                    }
-                }
-            }
-        }
-        for beats in map.values_mut() {
-            beats.sort_by(f64::total_cmp);
-            beats.dedup_by(|a, b| (*a - *b).abs() < 0.001);
-        }
-        map
-    };
-    let start_clef_change_measures: HashSet<usize> = all_staff_resolved
-        .iter()
-        .flat_map(|resolved| resolved.iter())
-        .filter(|rm| {
-            rm.index != 0
-                && rm
-                    .part
-                    .clefs
-                    .as_ref()
-                    .is_some_and(|clefs| clefs.iter().any(|clef| clef.position.is_none()))
-        })
-        .map(|rm| rm.index)
-        .collect();
     let mut layouts: Vec<Vec<Vec<MeasureLayout>>> = Vec::with_capacity(system_count);
     let mut margins: Vec<f64> = Vec::with_capacity(system_count);
     let mut content_hashes: Vec<Vec<Vec<u64>>> = Vec::with_capacity(system_count);
@@ -204,11 +194,6 @@ pub(super) fn precompute_system_layouts(
         };
         margins.push(margin_left);
 
-        let sys_measure_indices: Vec<usize> = sys_vis_indices
-            .iter()
-            .map(|&vi| mmr.visible_indices[vi])
-            .collect();
-
         // Membership has reconverged and no measure in this system belongs to
         // the dirty island. Config changes invalidate the store before this
         // point, so the prior whole-system layout can move back immediately —
@@ -251,6 +236,10 @@ pub(super) fn precompute_system_layouts(
             }
         }
 
+        let sys_measure_indices: Vec<usize> = sys_vis_indices
+            .iter()
+            .map(|&vi| mmr.visible_indices[vi])
+            .collect();
         let next_mi = (!chunked)
             .then(|| {
                 plan.systems
@@ -497,13 +486,13 @@ pub(super) fn precompute_system_layouts(
                 sp,
             );
         }
-        for (si, &mi) in sys_measure_indices.iter().enumerate() {
+        let clef_columns: Vec<_> = sys_measure_indices
+            .iter()
+            .map(|&mi| collect_clef_columns(all_staff_resolved, mi))
+            .collect();
+        for (si, columns) in clef_columns.iter().enumerate() {
             justified_widths[si] += if si == 0 { first_extra_prefix } else { 0.0 }
-                + if start_clef_change_measures.contains(&mi) {
-                    1.2 * sp
-                } else {
-                    0.0
-                };
+                + if columns.at_barline { 1.2 * sp } else { 0.0 };
         }
         crate::layout::measure::floor_system_widths(
             &mut justified_widths,
@@ -601,6 +590,8 @@ pub(super) fn precompute_system_layouts(
             }
         }
 
+        // A clef change on any shown staff reserves the same column on every
+        // staff. Only systems that reach assembly need these shared columns.
         let (mut prior_staff_layouts, prior_staff_restore) = if let Some(entry) = prior_dirty_system
         {
             (
@@ -634,6 +625,7 @@ pub(super) fn precompute_system_layouts(
                 Vec::with_capacity(sys_measure_indices.len());
 
             for (si, &mi) in sys_measure_indices.iter().enumerate() {
+                let columns = &clef_columns[si];
                 let end_resolved;
                 let rm = if si + 1 == sys_measure_indices.len() {
                     end_resolved = {
@@ -678,8 +670,7 @@ pub(super) fn precompute_system_layouts(
                         content_hash
                     };
                 let prefix = fp.unwrap_or_default();
-                let empty_beats: Vec<f64> = Vec::new();
-                let pmcb = sys_clef_beats.get(&mi).map_or(&empty_beats[..], |v| &v[..]);
+                let pmcb = columns.mid_measure_beats.as_slice();
                 let compound_hash = compound_layout_hash(
                     content_hash,
                     forced_width,

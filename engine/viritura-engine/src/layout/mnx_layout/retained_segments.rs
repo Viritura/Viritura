@@ -113,6 +113,7 @@ pub(super) fn compact_cross_system_dependencies(
     bounds: &mut HashMap<(usize, usize, usize), super::super::slurs::SystemSlurBounds>,
     retained: &mut HashMap<u64, cache::RetainedSegment>,
 ) {
+    let start = crate::timing::is_enabled().then(crate::timing::now_ms);
     let mut target_events: HashSet<String> = HashSet::new();
     let mut target_slur_notes: HashSet<String> = HashSet::new();
     for event in events.iter() {
@@ -205,6 +206,9 @@ pub(super) fn compact_cross_system_dependencies(
                 .collect();
             data.bounds.retain(|(key, _)| segment_bounds.contains(key));
         }
+    }
+    if let Some(start) = start {
+        crate::timing::record_split("curves.compact_dependencies", start);
     }
 }
 

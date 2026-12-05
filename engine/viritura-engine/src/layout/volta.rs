@@ -76,32 +76,9 @@ impl VoltaSkyline {
             if !is_volta_obstacle(shape.kind) && !is_rest_count && !is_rehearsal {
                 continue;
             }
-            let mut shape = shape.clone();
-            match &mut shape.geom {
-                ShapeGeom::Cmd { cmd_idx } => {
-                    let Some(mut command) = display.commands.get(*cmd_idx as usize).cloned() else {
-                        continue;
-                    };
-                    if dx != 0.0 || dy != 0.0 {
-                        command.translate_in_place(dx, dy);
-                    }
-                    let Some(bbox) = command.bbox() else {
-                        continue;
-                    };
-                    shape.geom = ShapeGeom::Rect { bbox };
-                }
-                ShapeGeom::Rect { bbox } => {
-                    bbox.x += dx;
-                    bbox.y += dy;
-                }
-                ShapeGeom::Band { samples } => {
-                    for (x, top, bottom) in samples {
-                        *x += dx;
-                        *top += dy;
-                        *bottom += dy;
-                    }
-                }
-            }
+            let Some(shape) = shape.placed(&display.commands, dx, dy) else {
+                continue;
+            };
             if shape.bbox(&[]).is_some_and(|bbox| bbox.y < staff_y) {
                 if is_rehearsal {
                     self.rehearsal_marks.push(shape);

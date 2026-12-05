@@ -785,6 +785,108 @@ using prior system geometry, then reconcile when the worker's authoritative
 layout arrives. This is the same multi-rate model used by game engines: input and
 render stay at frame rate while a larger constraint island settles separately.
 
+### No-reflow scaling check
+
+Run `cargo test --release --manifest-path engine/Cargo.toml -p viritura-engine --lib perf_no_reflow_local_edit_scaling -- --ignored --nocapture --test-threads=1`
+from the repository root. This repeats the same pitch and articulation edits at
+24, 72, and 240 measures in Page and Horizon. It verifies unchanged measure
+placement and compares reconstructed ink and hit geometry against cold layout.
+It reports resolved cells, width cells, and fresh systems separately; reusing
+ink is not evidence that resolution is bounded.
+
+The first release run passed all 12 placement and cold-frame comparisons. In
+both views and for both edits, resolved cells grew from 24 to 72 to 240,
+while width work stayed at two cells and fresh ink stayed at one system.
+These counts isolate a score-length dependency even on a fixture with only
+one staff and no reflow.
+
+Repeat courtesy dependencies use a retained graph of performed predecessors
+and successors. A local edit re-resolves the edited cells and visits their
+playback successors only if the outgoing accidental state changed. Each
+visited successor considers all of its performed predecessors, so backward
+repeat returns and alternate endings work without scanning the full staff
+for courtesy changes. If written boundary state or repeat signature inputs
+change, the resolver uses the full pass instead. Condensing still uses its
+full-staff pass.
+
+The probe now asserts two resolved cells for its pitch edit and one for its
+articulation edit at every score length. All 12 comparisons pass with the
+graph. Four sampled Rhapsody edits also matched cold layout in both modes,
+resolving 1, 3, 3, and 2 cells, respectively. These counts cover measure
+resolution, not all work: staff meter preparation and spanning-beam checks can
+still scan the staff, and a distant changed courtesy can widen the downstream
+layout invalidation range.
+
+On the production Chrome Rhapsody run, the same trusted edits went from 510
+resolved cells to two for pitch and one for articulation, with two width cells
+and one fresh system. The browser suite still failed separate staff-reuse and
+latency gates; bounded resolution alone did not establish the latency target.
+
+Horizon reuses its chunk membership before attempting to compute a replacement
+plan, and skips authored page-break lookups and tempo line fitting. When the
+cross-system overlay misses its cache, stitched slurs query an x-sorted
+per-staff index for intervening events instead of scanning the score for each
+curve. The index is built once per pass, not once per slur. The overlay still
+invalidates as a whole; caching individual curves by endpoint and collision
+dependencies is separate from bounding the obstacle query.
+
+A native release Rhapsody experiment ran the first four Horizon edits in
+control, forced reuse, forced reuse, control order. Control medians were
+151.8 and 157.0 ms; forced reuse medians were 127.5 and 120.7 ms. The
+test-only `PROBE_REUSE_STALE_OVERLAY` switch deliberately ignores overlay
+invalidation and cannot be used with the cold oracle. It measures the
+benefit of bypassing the full rebuild, not a shippable latency gain. A
+prototype that cached only individual automatic Horizon slur fits matched
+the cold oracle but measured 150.8 and 157.9 ms, within the control range.
+It was removed: it still gathered dependencies and rebuilt the overlay.
+
+The Horizon seam-slur cache now checks the resolved endpoints, a range
+fingerprint of intervening staff events, and the overlapping tie bands before
+collecting obstacles. It retains the command, curve handles, and hit band
+together. The release probe reports curves reused and rebuilt;
+`PROBE_NO_STITCHED_CURVE_CACHE=1` disables just this cache for a paired control.
+Endpoint collection, tie rendering, and dependent-marking placement still run
+across the overlay. Page-mode curve reuse is not part of this cache.
+On the same-binary Rhapsody control, the first four edits reused all 76 seam
+slurs. Native median layout was 84.9–85.0 ms with the cache and 87.1–89.1 ms
+without it. A six-edit cold oracle matched ink and hit geometry throughout;
+one edit with a global geometry change correctly rebuilt all 76 curves.
+
+On four cache-hit edits, preparing the score-wide scratch geometry still took
+9–11 ms and publishing dependent-marking shifts took 10–11 ms. Endpoint
+compaction took about 2 ms and the tie pass about 1 ms. The broad
+`cross_system_curves` timer includes scratch preparation, so it must not be
+read as curve-solving time. The patch path now indexes dependent IDs and
+collision shapes once per retained segment. It routes current shifts through
+that compact index and republishes only when a segment's shifts change or
+disappear. Scratch assembly uses only dependent shapes on an overlay hit,
+dependent shapes and tie bands for a stitched Horizon miss, and the full
+collision shape set for a paged miss.
+The next native run of the same four Rhapsody edits measured 67.1 ms median
+in Horizon, versus 84.5 ms in the prior run, with scratch assembly down to
+2–3 ms. The Page run measured 89.5 ms median; it still spent 10–11 ms on
+scratch assembly on overlay misses. Both runs matched the cold oracle.
+
+With scoped dependent-marking collection and deferred clef and render setup,
+the same native cold-oracle probe measured 59.9 ms median in Horizon and
+81.8 ms in Page (previous runs: 67.1 and 89.5 ms). The eight edited
+frames matched cold layout, including hit geometry. System preparation
+still took approximately 14–17 ms, and paged scratch assembly 10–14 ms;
+the remaining work is not bounded by the current local-edit path.
+
+On the rebuilt production Chrome preview, 30 trusted edits per scenario
+measured 101.7/127.4 ms p50/p95 input to authoritative pitch paint and
+92.9/114.6 ms for articulation. Worker RPC medians were 52.7 and 53.4 ms;
+base canvas paint medians were 13.3 and 14.8 ms. Both scenarios still failed
+their overall benchmark gates (pitch staff-content reuse, articulation
+latency). The prior articulation run measured 107.4/133.8 ms; the prior
+pitch run timed out, so it provides no paired pitch timing.
+
+For browser acceptance, also hold the visible area and staff count fixed and
+measure input to authoritative canvas paint and the first subsequent hit test.
+The native probe cannot establish either browser latency or bounded work in
+frame publication and hit testing.
+
 ---
 
 ## What exists today (shipped architecture)

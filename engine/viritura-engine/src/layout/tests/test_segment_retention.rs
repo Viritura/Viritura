@@ -686,6 +686,23 @@ fn stitched_horizon_chunks_are_byte_identical() {
 }
 
 #[test]
+fn horizon_chunk_cache_does_not_build_a_discarded_plan() {
+    let mut cache = crate::layout::cache::LayoutCache::new();
+    assert_eq!(
+        cache.stabilize_horizon_chunks(1, || vec![vec![0, 1]]),
+        vec![vec![0, 1]]
+    );
+    assert_eq!(
+        cache.stabilize_horizon_chunks(1, || panic!("a cache hit must not plan chunks")),
+        vec![vec![0, 1]]
+    );
+    assert_eq!(
+        cache.stabilize_horizon_chunks(2, || vec![vec![0], vec![1]]),
+        vec![vec![0], vec![1]]
+    );
+}
+
+#[test]
 fn stitched_horizon_width_edit_keeps_stable_chunk_suffix() {
     use crate::layout::cache::{DirtyRegion, LayoutCache, RangeScope};
     use crate::model::SequenceContent;

@@ -4,7 +4,7 @@ use crate::layout::full_score::FlatSource;
 use crate::model::{Placement, Score};
 use crate::render::DisplayList;
 use std::collections::hash_map::DefaultHasher;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::hash::{Hash, Hasher};
 
 pub(crate) fn render_source_ottavas(
@@ -58,13 +58,7 @@ pub(crate) fn render_paged_ottavas(
     let (Some(first), Some(last)) = (layouts.first(), layouts.last()) else {
         return;
     };
-    let measure_indices: HashMap<_, _> = score
-        .global
-        .measures
-        .iter()
-        .enumerate()
-        .filter_map(|(index, measure)| measure.id.as_deref().map(|id| (id, index)))
-        .collect();
+    let measure_indices = score.measure_indices_by_id();
     let mut rendered_ranges = HashSet::new();
     for source in sources {
         let part = &score.parts[source.part_index];
