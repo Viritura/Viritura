@@ -23,14 +23,49 @@ fn part(content: &str) -> String {
 }
 
 fn spacing(content: &str) -> LogSpacing {
+    spacing_with(content, &LayoutConfig::default())
+}
+
+fn spacing_with(content: &str, config: &LayoutConfig) -> LogSpacing {
     let score = minimal_spacing_score(&part(content));
     build_log_spacing_for_part_measure(
         &score.parts[0].measures[0],
         4.0,
         0.25,
-        &LayoutConfig::default(),
+        config,
         &KeySignature::default(),
     )
+}
+
+#[test]
+fn quarter_note_space_scales_duration_gaps_but_not_collision_floors() {
+    let first_gap = |content: &str, quarter_note_space: f64| {
+        let config = LayoutConfig {
+            quarter_note_space,
+            ..LayoutConfig::default()
+        };
+        let spacing = spacing_with(content, &config);
+        spacing.mapping[1].1 - spacing.mapping[0].1
+    };
+    let halves = r#"
+        {"duration":{"base":"half"},"notes":[{"pitch":{"step":"C","octave":5}}]},
+        {"duration":{"base":"half"},"notes":[{"pitch":{"step":"D","octave":5}}]}
+    "#;
+    let sixteenths = r#"
+        {"duration":{"base":"16th"},"notes":[{"pitch":{"step":"C","octave":5}}]},
+        {"duration":{"base":"16th"},"notes":[{"pitch":{"step":"D","octave":5}}]},
+        {"duration":{"base":"16th"},"notes":[{"pitch":{"step":"E","octave":5}}]},
+        {"duration":{"base":"16th"},"notes":[{"pitch":{"step":"F","octave":5}}]}
+    "#;
+
+    let default = LayoutConfig::default().quarter_note_space;
+    assert!((first_gap(halves, 2.0 * default) - 2.0 * first_gap(halves, default)).abs() < 1e-9);
+    // Sixteenths already sit on the collision floor, so tighter spacing can't
+    // push them closer.
+    assert_eq!(
+        first_gap(sixteenths, 0.5 * default),
+        first_gap(sixteenths, default)
+    );
 }
 
 #[test]
