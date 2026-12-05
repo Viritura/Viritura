@@ -950,15 +950,25 @@ the instrument's key ("Trumpet in C", "Clarinet in B♭"):
   instrument identity. Instruments built in several keys always state the key,
   including "in C": `brass.cornet`, `brass.french-horn`, `brass.trumpet`,
   `brass.wagner-tuba`, `wind.reed.basset-horn`, and `wind.reed.clarinet`.
-  Single-key transposing instruments never state it: `brass.baritone-horn`,
-  `brass.euphonium`, `brass.flugelhorn`, `wind.flutes.flute` (including alto
-  and bass flute), `wind.reed.clarinet.alto`, `wind.reed.clarinet.bass`,
-  `wind.reed.clarinet.contra-alto`, `wind.reed.clarinet.contrabass`,
-  `wind.reed.english-horn`, `wind.reed.oboe-da-caccia`,
-  `wind.reed.oboe-damore`, and `wind.reed.saxophone`. Each entry also matches
-  its dot-delimited descendants, and the longest match wins. Other and
+  Other recognized conventions omit only their usual key and state any
+  different key, including C:
+  - B♭: baritone horn, flugelhorn, bass and contrabass clarinets, soprano,
+    tenor, and bass saxophones.
+  - E♭: alto and contra-alto clarinets, sopranino, alto, baritone, and
+    contrabass saxophones.
+  - F: English horn and oboe da caccia.
+  - A: oboe d'amore.
+  - G: alto flute.
+  - C: flute (including piccolo and bass flute) and euphonium's default
+    concert-pitch notation.
+
+  These keys describe the note sounding for written C, irrespective of
+  octave. Each entry also matches its dot-delimited descendants, and the
+  longest match wins. Saxophone conventions are specific to each size;
+  an unspecified saxophone has no assumed default key. Other and
   unrecognized instruments state the key only when the part transposes by
   something other than whole octaves.
+
 - `show`: always state the key, using "C" for concert-pitch or
   octave-transposing parts.
 - `hide`: never state the key.

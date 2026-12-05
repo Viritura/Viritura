@@ -9532,7 +9532,7 @@ impl ::std::default::Default for PageTurnWeights {
 ///      "$ref": "#/$defs/stage-position"
 ///    },
 ///    "transpositionInName": {
-///      "description": "Whether the part's automatic instrument name states its key (e.g. 'Trumpet in C'). Unset or auto follows instrument convention from the active `instrumentId`: instruments built in several keys (clarinet, trumpet, horn, cornet) always state it, single-key transposing instruments (saxophones, English horn, alto flute) omit it, and unknown instruments state it only when transposing. show always states the key, including 'in C'; hide never does.",
+///      "description": "Whether the part's automatic instrument name states its key (e.g. 'Trumpet in C'). Unset or auto follows instrument convention from the active `instrumentId`: instruments built in several keys (clarinet, trumpet, horn, cornet) always state it; other recognized instruments omit only their usual key and state any different key, including C. Defaults depend on subtype (e.g. alto saxophone in E-flat, tenor saxophone in B-flat, alto flute in G), ignoring octave differences. Unknown instruments state the key only when transposing. show always states the key, including 'in C'; hide never does.",
 ///      "type": "string",
 ///      "enum": [
 ///        "auto",
@@ -9593,7 +9593,7 @@ pub struct PartExtensions {
     ///Spatial-audio stage position in concert-hall meters, persisted from Play mode so a user's instrument arrangement survives reload.
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub spatial: ::std::option::Option<StagePosition>,
-    ///Whether the part's automatic instrument name states its key (e.g. 'Trumpet in C'). Unset or auto follows instrument convention from the active `instrumentId`: instruments built in several keys (clarinet, trumpet, horn, cornet) always state it, single-key transposing instruments (saxophones, English horn, alto flute) omit it, and unknown instruments state it only when transposing. show always states the key, including 'in C'; hide never does.
+    ///Whether the part's automatic instrument name states its key (e.g. 'Trumpet in C'). Unset or auto follows instrument convention from the active `instrumentId`: instruments built in several keys (clarinet, trumpet, horn, cornet) always state it; other recognized instruments omit only their usual key and state any different key, including C. Defaults depend on subtype (e.g. alto saxophone in E-flat, tenor saxophone in B-flat, alto flute in G), ignoring octave differences. Unknown instruments state the key only when transposing. show always states the key, including 'in C'; hide never does.
     #[serde(
         rename = "transpositionInName",
         default,
@@ -9790,13 +9790,13 @@ impl<'de> ::serde::Deserialize<'de> for PartExtensionsInitialInstrument {
             })
     }
 }
-///Whether the part's automatic instrument name states its key (e.g. 'Trumpet in C'). Unset or auto follows instrument convention from the active `instrumentId`: instruments built in several keys (clarinet, trumpet, horn, cornet) always state it, single-key transposing instruments (saxophones, English horn, alto flute) omit it, and unknown instruments state it only when transposing. show always states the key, including 'in C'; hide never does.
+///Whether the part's automatic instrument name states its key (e.g. 'Trumpet in C'). Unset or auto follows instrument convention from the active `instrumentId`: instruments built in several keys (clarinet, trumpet, horn, cornet) always state it; other recognized instruments omit only their usual key and state any different key, including C. Defaults depend on subtype (e.g. alto saxophone in E-flat, tenor saxophone in B-flat, alto flute in G), ignoring octave differences. Unknown instruments state the key only when transposing. show always states the key, including 'in C'; hide never does.
 ///
 /// <details><summary>JSON schema</summary>
 ///
 /// ```json
 ///{
-///  "description": "Whether the part's automatic instrument name states its key (e.g. 'Trumpet in C'). Unset or auto follows instrument convention from the active `instrumentId`: instruments built in several keys (clarinet, trumpet, horn, cornet) always state it, single-key transposing instruments (saxophones, English horn, alto flute) omit it, and unknown instruments state it only when transposing. show always states the key, including 'in C'; hide never does.",
+///  "description": "Whether the part's automatic instrument name states its key (e.g. 'Trumpet in C'). Unset or auto follows instrument convention from the active `instrumentId`: instruments built in several keys (clarinet, trumpet, horn, cornet) always state it; other recognized instruments omit only their usual key and state any different key, including C. Defaults depend on subtype (e.g. alto saxophone in E-flat, tenor saxophone in B-flat, alto flute in G), ignoring octave differences. Unknown instruments state the key only when transposing. show always states the key, including 'in C'; hide never does.",
 ///  "type": "string",
 ///  "enum": [
 ///    "auto",

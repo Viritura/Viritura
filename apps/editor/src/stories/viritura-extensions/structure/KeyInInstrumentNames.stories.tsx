@@ -42,7 +42,7 @@ function keyInNameScore(parts: readonly NamedPart[]): string {
   });
 }
 
-/** Multi-key instruments state their key, even in C; single-key ones omit it. */
+/** Multi-key instruments state every key; other conventions omit only their usual key. */
 export const Automatic: StoryObj = {
   render: () => (
     <ScorePreview
@@ -72,6 +72,48 @@ export const Automatic: StoryObj = {
           instrumentId: "wind.reed.english-horn",
           halfSteps: 7,
           staffDistance: 4,
+        },
+      ])}
+    />
+  ),
+};
+
+export const UnusualKeys: StoryObj = {
+  render: () => (
+    <ScorePreview
+      mnxJson={keyInNameScore([
+        {
+          id: "bcl-bb",
+          name: "Bass Clarinet",
+          shortName: "B. Cl.",
+          instrumentId: "wind.reed.clarinet.bass",
+          halfSteps: 14,
+          staffDistance: 8,
+        },
+        {
+          id: "bcl-a",
+          name: "Bass Clarinet",
+          shortName: "B. Cl.",
+          instrumentId: "wind.reed.clarinet.bass.a",
+          halfSteps: 15,
+          staffDistance: 9,
+        },
+        {
+          id: "afl-g",
+          name: "Alto Flute",
+          shortName: "A. Fl.",
+          instrumentId: "wind.flutes.flute.alto",
+          halfSteps: 5,
+          staffDistance: 3,
+        },
+        { id: "afl-c", name: "Alto Flute", shortName: "A. Fl.", instrumentId: "wind.flutes.flute.alto" },
+        {
+          id: "tsx-c",
+          name: "Tenor Saxophone",
+          shortName: "T. Sax.",
+          instrumentId: "wind.reed.saxophone.tenor",
+          halfSteps: 12,
+          staffDistance: 7,
         },
       ])}
     />
