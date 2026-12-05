@@ -107,6 +107,17 @@ so note input does not compare every line with every earlier staff group.
 Chord-track grids reuse measure-bound geometry and global-measure identities
 across note-only edits.
 
+The idle hit-index prepare reuses per-layer results for retained render layers.
+Each segment's entries are computed and x-sorted once and cached by layer
+identity, so an edit re-sorts only fresh or translated segments plus the
+prefix and overlay layers. Element IDs drawn by more than one layer
+(cross-system slurs and ties, or engine boxes in one layer and tagged commands
+in another) are rebuilt from their raw sources each frame, so same-staff
+merging, barline extension, and the command fallback still apply per ID across
+the whole frame. Queries walk the per-layer parts and break ties by x and the
+original insertion order, so hits match a full rebuild exactly. Frames with
+`EraseRect` reorder layers and fall back to the single global sort.
+
 These changes do not alter publication scheduling, playback timeline regeneration,
 renderer painting, or deletion patching. Production before/after measurements
 must use the serialized preview slot; focused Vitest timings are correctness
@@ -593,6 +604,10 @@ it would also retain a global copy/sort if fed back to today's constructor.
 Dirty measure rectangles do not prove unchanged geometry outside them:
 horizontal/vertical reflow and spanners can move targets elsewhere.
 
+The idle prepare now reuses per-layer sorted parts keyed by retained-layer
+identity (see React publication consumers above). IDs shared across layers are
+rebuilt per frame rather than merged per segment, which keeps the duplicate-ID
+and supplement rules intact. Translated segments are still recomputed.
 Keep the full authoritative rebuild and immutable frame copies. A bounded
 follow-up needs versioned layer ownership (including prefix/overlay and removed
 or reordered layers), immutable transform-aware index shards, cross-layer

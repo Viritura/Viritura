@@ -1,12 +1,13 @@
 /**
  * Hit-testing and spatial index for mapping canvas coordinates to element IDs.
  *
- * SpatialIndex stores flat bounding-box entries sorted by x.
+ * SpatialIndex stores bounding-box entries in x-sorted parts.
  */
 
 import type { DisplayList } from "./wasm";
 import { paintBeatRuler, type RulerTick } from "./beatRuler";
 import { commandEntries, elementBBoxEntries, type ElementBBoxSource } from "./spatialIndexEntries";
+import { partEntriesById, retainedLayerHitParts, type HitPart } from "./retainedHitLayers";
 
 // ── Element type classification ──────────────────────────────────────
 
@@ -89,29 +90,34 @@ export interface ElementBBox {
  * Prefers precise element bounding boxes from the Rust layout engine when
  * available (clefs, time/key signatures, barlines, events, dynamics, and
  * spanners). Falls back to approximating bboxes from render commands.
+ *
+ * Entries live in one or more x-sorted parts. Frames assembled from retained
+ * segments reuse each unchanged segment's part (see `retainedHitLayers.ts`);
+ * queries order candidates by (x, insertion key), which is exactly the order
+ * of a single stable x-sort over the whole frame.
  */
 export class SpatialIndex {
-  /** Entries sorted by x-coordinate; undefined until a lazy index is materialized. */
-  private sortedEntries: ElementBBox[] | undefined;
+  /** Sorted parts; undefined until a lazy index is materialized. */
+  private parts: readonly HitPart[] | undefined;
   /** Deferred entry source for indices built from a display list. */
   private source: DeferredEntries | undefined;
   /** Per-id results resolved before materialization. */
   private deferredLookups: Map<string, ElementBBox[]> | undefined;
+  /** All entries merged across parts, built on first `all` access. */
+  private merged: readonly ElementBBox[] | undefined;
+  /** Construction-time id buckets of a single full part, in insertion order; sorted by x on first lookup. */
+  private unsortedById: Map<string, ElementBBox[]> | undefined;
 
   /** Y coordinate of the most recent hit-test, used to disambiguate duplicate staves. */
   lastHitY = 0;
 
-  private byId: Map<string, ElementBBox[]> | undefined;
-  /** Construction-time id buckets in insertion order; sorted by x on first lookup. */
-  private unsortedById: Map<string, ElementBBox[]> | undefined;
-
   constructor(entries: ElementBBox[]) {
-    this.sortedEntries = entries.slice().sort(byX);
+    this.parts = [fullPart(entries.slice().sort(byX))];
   }
 
   private static deferred(source: DeferredEntries): SpatialIndex {
     const index = new SpatialIndex([]);
-    index.sortedEntries = undefined;
+    index.parts = undefined;
     index.source = source;
     return index;
   }
@@ -124,7 +130,8 @@ export class SpatialIndex {
    *
    * Engine-bbox indices are materialized on first spatial query: repainting
    * an edit only needs the selected ids, which resolve without indexing the
-   * whole frame. The display list's stores must not be mutated afterwards.
+   * whole frame. The display list's stores, and its retained layers, must not
+   * be mutated afterwards.
    */
   static fromDisplayList(dl: DisplayList): SpatialIndex {
     // Prefer engine-provided element bboxes (precise, computed by Rust layout)
@@ -136,8 +143,10 @@ export class SpatialIndex {
       };
       return SpatialIndex.deferred({
         build: () => {
+          const parts = retainedLayerHitParts(dl);
+          if (parts) return { parts };
           const { entries, byId } = elementBBoxEntries(source);
-          return { entries, sorted: false, byId };
+          return { parts: [fullPart(entries.sort(byX))], byId };
         },
         lookup: (id) => elementBBoxEntries(source, id).entries.sort(byX),
       });
@@ -147,27 +156,40 @@ export class SpatialIndex {
 
   /** Materialize a deferred index now, e.g. during idle time before the next click. */
   prepare(): void {
-    void this.entries;
+    void this.readyParts;
   }
 
-  private get entries(): ElementBBox[] {
-    if (this.sortedEntries) return this.sortedEntries;
-    const { entries, sorted, byId } = this.source!.build();
-    this.sortedEntries = sorted ? entries : entries.sort(byX);
+  private get readyParts(): readonly HitPart[] {
+    if (this.parts) return this.parts;
+    const { parts, byId } = this.source!.build();
+    this.parts = parts;
     this.unsortedById = byId;
     this.source = undefined;
     this.deferredLookups = undefined;
-    return this.sortedEntries;
+    return parts;
   }
 
   /** Return the number of entries in the index. */
   get size(): number {
-    return this.entries.length;
+    let size = 0;
+    for (const part of this.readyParts) size += part.data.entries.length;
+    return size;
   }
 
-  /** All entries (read-only). */
+  /** All entries sorted by x (read-only). */
   get all(): readonly ElementBBox[] {
-    return this.entries;
+    if (this.merged) return this.merged;
+    const parts = this.readyParts;
+    if (parts.length <= 1) return (this.merged = parts[0]?.data.entries ?? []);
+    const keyed: { entry: ElementBBox; key: number }[] = [];
+    for (const part of parts) {
+      const { entries } = part.data;
+      for (let index = 0; index < entries.length; index++) {
+        keyed.push({ entry: entries[index]!, key: partKey(part, index) });
+      }
+    }
+    keyed.sort((a, b) => a.entry.x - b.entry.x || a.key - b.key);
+    return (this.merged = keyed.map(({ entry }) => entry));
   }
 
   /**
@@ -180,16 +202,31 @@ export class SpatialIndex {
     let bestId: string | null = null;
     let bestArea = Infinity;
     let bestCenterDistance = Infinity;
+    let bestX = Infinity;
+    let bestKey = Infinity;
 
-    for (const entry of this.entries) {
-      if (entry.x > x + 1) break; // past the point, stop early
-      if (x >= entry.x && x <= entry.x + entry.width && y >= entry.y && y <= entry.y + entry.height) {
-        const area = entry.width * entry.height;
-        const centerDistance = Math.hypot(x - (entry.x + entry.width / 2), y - (entry.y + entry.height / 2));
-        if (area < bestArea || (area === bestArea && centerDistance < bestCenterDistance)) {
-          bestArea = area;
-          bestCenterDistance = centerDistance;
-          bestId = entry.id;
+    for (const part of this.readyParts) {
+      const { entries, minY, maxY } = part.data;
+      if (y < minY || y > maxY) continue;
+      for (let index = 0; index < entries.length; index++) {
+        const entry = entries[index]!;
+        if (entry.x > x + 1) break; // past the point, stop early
+        if (x >= entry.x && x <= entry.x + entry.width && y >= entry.y && y <= entry.y + entry.height) {
+          const area = entry.width * entry.height;
+          const centerDistance = Math.hypot(x - (entry.x + entry.width / 2), y - (entry.y + entry.height / 2));
+          const key = partKey(part, index);
+          if (
+            area < bestArea ||
+            (area === bestArea &&
+              (centerDistance < bestCenterDistance ||
+                (centerDistance === bestCenterDistance && precedes(entry.x, key, bestX, bestKey))))
+          ) {
+            bestArea = area;
+            bestCenterDistance = centerDistance;
+            bestX = entry.x;
+            bestKey = key;
+            bestId = entry.id;
+          }
         }
       }
     }
@@ -206,20 +243,30 @@ export class SpatialIndex {
     this.lastHitY = y;
     let bestId: string | null = null;
     let bestDist = Infinity;
+    let bestX = Infinity;
+    let bestKey = Infinity;
     const toleranceSq = tolerance * tolerance;
 
-    for (const entry of this.entries) {
-      // Skip entries too far away in x
-      if (entry.x - tolerance > x) break;
-      if (entry.x + entry.width + tolerance < x) continue;
+    for (const part of this.readyParts) {
+      const { entries, minY, maxY } = part.data;
+      if (y < minY - tolerance || y > maxY + tolerance) continue;
+      for (let index = 0; index < entries.length; index++) {
+        const entry = entries[index]!;
+        // Skip entries too far away in x
+        if (entry.x - tolerance > x) break;
+        if (entry.x + entry.width + tolerance < x) continue;
 
-      const dx = Math.max(entry.x - x, 0, x - (entry.x + entry.width));
-      const dy = Math.max(entry.y - y, 0, y - (entry.y + entry.height));
-      const distSq = dx * dx + dy * dy;
-
-      if (distSq <= toleranceSq && distSq < bestDist) {
-        bestDist = distSq;
-        bestId = entry.id;
+        const dx = Math.max(entry.x - x, 0, x - (entry.x + entry.width));
+        const dy = Math.max(entry.y - y, 0, y - (entry.y + entry.height));
+        const distSq = dx * dx + dy * dy;
+        if (distSq > toleranceSq) continue;
+        const key = partKey(part, index);
+        if (distSq < bestDist || (distSq === bestDist && precedes(entry.x, key, bestX, bestKey))) {
+          bestDist = distSq;
+          bestX = entry.x;
+          bestKey = key;
+          bestId = entry.id;
+        }
       }
     }
 
@@ -259,38 +306,49 @@ export class SpatialIndex {
       }
       this.prepare();
     }
-    return this.entriesById().get(id);
+    return this.preparedBucket(id);
   }
 
   // Selection overlays look up every selected id on each repaint; a linear
-  // scan per id is O(selection × entries) on large scores.
-  private entriesById(): Map<string, ElementBBox[]> {
-    if (this.byId) return this.byId;
-    const entries = this.entries;
-    let byId = this.unsortedById;
-    if (byId) {
-      // Match the stable x-order of `entries` within each id.
-      for (const bucket of byId.values()) if (bucket.length > 1) bucket.sort(byX);
-      this.unsortedById = undefined;
-    } else {
-      byId = new Map<string, ElementBBox[]>();
-      for (const entry of entries) {
-        const bucket = byId.get(entry.id);
-        if (bucket) bucket.push(entry);
-        else byId.set(entry.id, [entry]);
-      }
+  // scan per id is O(selection × entries) on large scores. Each id's entries
+  // live in exactly one part.
+  private preparedBucket(id: string): readonly ElementBBox[] | undefined {
+    const parts = this.readyParts;
+    const unsorted = this.unsortedById;
+    if (unsorted && parts.length === 1) {
+      // Match the stable x-order of the part's entries within each id.
+      for (const bucket of unsorted.values()) if (bucket.length > 1) bucket.sort(byX);
+      parts[0]!.data.byId = unsorted;
     }
-    this.byId = byId;
-    return byId;
+    this.unsortedById = undefined;
+    for (const part of parts) {
+      const bucket = partEntriesById(part.data).get(id);
+      if (bucket) return bucket;
+    }
+    return undefined;
   }
 }
 
 interface DeferredEntries {
-  build(): { entries: ElementBBox[]; sorted: boolean; byId?: Map<string, ElementBBox[]> };
+  build(): { parts: readonly HitPart[]; byId?: Map<string, ElementBBox[]> };
   lookup(id: string): ElementBBox[];
 }
 
 const MAX_DEFERRED_LOOKUPS = 16;
+
+/** A whole-frame part in final sorted order; positions are its insertion keys. */
+function fullPart(sorted: readonly ElementBBox[]): HitPart {
+  return { data: { entries: sorted, keys: undefined, minY: -Infinity, maxY: Infinity }, keyBase: 0 };
+}
+
+function partKey(part: HitPart, index: number): number {
+  return (part.data.keys ? part.data.keys[index]! : index) + part.keyBase;
+}
+
+/** Whether (x, key) sorts before (otherX, otherKey) in the whole-frame stable x-order. */
+function precedes(x: number, key: number, otherX: number, otherKey: number): boolean {
+  return x < otherX || (x === otherX && key < otherKey);
+}
 
 function byX(a: ElementBBox, b: ElementBBox): number {
   return a.x - b.x;

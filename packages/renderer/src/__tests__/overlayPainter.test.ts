@@ -233,6 +233,7 @@ describe("detectStavesForViewMode", () => {
           dl.measureBounds!.push({
             index: system * 3 + measure,
             partIndex: part,
+            partId: `P${part}`,
             staffIndex: part,
             systemIndex: system,
             x: x + measure * 200,
