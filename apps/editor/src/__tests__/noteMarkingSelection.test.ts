@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { applyPatchesToScore, patch, type NoteEvent, type Score, type ScorePatch } from "@viritura/core";
 import { applyNoteMarkingToSelection } from "../radialMenu/noteMarkingSelection";
+import { removeMarkings } from "../commands/markingSelection";
 import { useNoteMarkingHandler } from "../components/inspector/useNoteMarkingHandler";
 import { useViewStateStore } from "../store/viewStateStore";
 
@@ -143,5 +144,29 @@ describe("note-scoped slide markings", () => {
     const withoutScoop = applyPatchesToScore(withScoop, [patch.setNoteMarking(locator, "n1", "slideIn", undefined)]);
     expect(chord(withoutScoop).notes?.[1]?.markings).toEqual({ slideOut: { type: "falloff" } });
     expect(chord(score).notes?.[1]?.markings?.slideIn).toBeUndefined();
+  });
+
+  it("toggles, patches and deletes slides on drum hits", () => {
+    const score = chordScore();
+    const event = chord(score);
+    delete event.notes;
+    event.kitNotes = [{ kitComponent: "snare" }, { id: "kick-hit", kitComponent: "kick" }];
+
+    const withPlop = applyNoteMarkingToSelection(
+      score,
+      { kind: "single", elementId: "p0/m0/s0/ev0/n1", elementType: "note" },
+      { key: "slideIn", type: "plop" },
+    )!;
+    expect(chord(withPlop).kitNotes?.map((hit) => hit.markings)).toEqual([undefined, { slideIn: { type: "plop" } }]);
+
+    const locator = { sequencePath: { partId: "p0", measureIndex: 0, voice: 0 }, eventId: "ev0" };
+    const withDoit = applyPatchesToScore(withPlop, [
+      patch.setNoteMarking(locator, "kick-hit", "slideOut", { type: "doit" }),
+    ]);
+    expect(chord(withDoit).kitNotes?.[1]?.markings).toEqual({ slideIn: { type: "plop" }, slideOut: { type: "doit" } });
+
+    const deleted = structuredClone(withDoit);
+    expect(removeMarkings(deleted, ["p0/m0/s0/ev0/n1/slideIn", "p0/m0/s0/ev0/n1/slideOut"])).toBe(true);
+    expect(chord(deleted).kitNotes?.[1]?.markings).toBeUndefined();
   });
 });

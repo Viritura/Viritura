@@ -28,6 +28,7 @@ const extensionDefinitions = [
   "fermata-extensions",
   "event-markings-extensions",
   "note-extensions",
+  "kit-note-extensions",
   "slur-extensions",
   "system-layout-extensions",
   "layout-staff-extensions",

@@ -69,4 +69,30 @@ describe("MNX note markings", () => {
     invalid.parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes[0]!.markings!.slideIn!.type = "glissando";
     expect(() => parseMnx(invalid)).toThrow(/must be equal to one of the allowed values/);
   });
+
+  it("stores drum-hit slides in the kit-note vendor extension", () => {
+    const kitNote = { kitComponent: "snare", _x: { viritura: { markings: { slideOut: { type: "falloff" } } } } };
+    const drumScore = {
+      mnx: { version: 1 },
+      global: { measures: [{ id: "m0" }], sounds: { snare: { midiNumber: 38 } } },
+      parts: [
+        {
+          id: "p0",
+          kit: { snare: { sound: "snare", staffPosition: 0 } },
+          measures: [{ sequences: [{ content: [{ id: "ev0", duration: { base: "quarter" }, kitNotes: [kitNote] }] }] }],
+        },
+      ],
+    };
+    const score = parseMnx(drumScore);
+    const event = score.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+    if (event.type !== "event") throw new Error("Expected event");
+    expect(event.kitNotes).toEqual([{ kitComponent: "snare", markings: { slideOut: { type: "falloff" } } }]);
+
+    const serialized = serializeMnx(score);
+    expect(serialized.parts[0]?.measures[0]?.sequences[0]?.content[0]).toMatchObject({ kitNotes: [kitNote] });
+    expect(parseMnx(serialized)).toEqual(score);
+
+    kitNote._x.viritura.markings.slideOut.type = "glissando";
+    expect(() => parseMnx(drumScore)).toThrow(/must be equal to one of the allowed values/);
+  });
 });

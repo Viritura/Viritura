@@ -894,6 +894,31 @@ describe("keyboard edit handlers — multi-aware", () => {
     expect(graceOff.slurs).toBeUndefined();
   });
 
+  it("handleSlurKey slurs a drum hit to the next drum hit, including grace hits", () => {
+    const score = makeScore();
+    const content = score.parts[0]!.measures[0]!.sequences[0]!.content;
+    content.splice(
+      0,
+      content.length,
+      { type: "event", id: "ev0", duration: { base: "quarter" }, kitNotes: [{ kitComponent: "snare" }] },
+      { type: "event", id: "ev1", duration: { base: "quarter" }, rest: {} },
+      { type: "event", id: "ev2", duration: { base: "half" }, kitNotes: [{ kitComponent: "tom" }] },
+    );
+    const single = makeCtx(score, { kind: "single", elementId: "p0/m0/s0/ev0" });
+    handleSlurKey(noopEvent, single.ctx);
+    expect(contentAt(single.latest(), 0).slurs).toEqual([{ target: "ev2" }]);
+
+    content.splice(2, 0, {
+      type: "grace",
+      content: [{ type: "event", id: "flam", duration: { base: "eighth" }, kitNotes: [{ kitComponent: "snare" }] }],
+    });
+    const grace = makeCtx(score, { kind: "single", elementId: "p0/m0/s0/ev2/grace/flam" });
+    handleSlurKey(noopEvent, grace.ctx);
+    const graceEvent = (grace.latest().parts[0]!.measures[0]!.sequences[0]!.content[2] as { content: NoteEvent[] })
+      .content[0]!;
+    expect(graceEvent.slurs).toEqual([{ target: "ev2" }]);
+  });
+
   it("toggles a slur from the last tuplet note to the following event", () => {
     const tuplet = {
       type: "tuplet" as const,

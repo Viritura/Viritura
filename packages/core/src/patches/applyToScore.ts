@@ -11,7 +11,7 @@ import { produce, type Draft } from "immer";
 import type { Score } from "../model/score";
 import type { NoteEvent } from "../model/event";
 import type { NonArpeggio, PartMeasure, PartMeasureArpeggio, RhythmicPosition } from "../model/measure";
-import { findEvent, findNoteIndex, findOwningContentArray, resolvePartMeasure } from "./locate";
+import { findEvent, findNoteheadById, findNoteIndex, findOwningContentArray, resolvePartMeasure } from "./locate";
 import { PatchTargetMissing } from "./locate";
 import {
   applyAddMeasureExpression,
@@ -94,8 +94,7 @@ function applyOnePatch(draft: Draft<Score>, p: ScorePatch): void {
       }
     }
     case "setNoteMarking": {
-      const { event, index } = findNoteIndex(draft as Score, p.locator, p.noteId);
-      const note = (event as NoteEvent).notes![index]!;
+      const note = findNoteheadById(draft as Score, p.locator, p.noteId);
       if (p.value === undefined) {
         if (!note.markings) return;
         delete note.markings[p.markingKey];

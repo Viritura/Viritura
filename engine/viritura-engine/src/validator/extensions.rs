@@ -24,6 +24,7 @@ const DEFINITIONS: &[&str] = &[
     "fermata-extensions",
     "event-markings-extensions",
     "note-extensions",
+    "kit-note-extensions",
     "slur-extensions",
     "system-layout-extensions",
     "layout-group-extensions",
@@ -171,6 +172,15 @@ fn visit_content(
                     Some(note),
                     &format!("{item_pointer}/notes/{note_index}"),
                     "note-extensions",
+                    consumed,
+                    errors,
+                );
+            }
+            for (note_index, kit_note) in array(item, "kitNotes").iter().enumerate() {
+                validate_at(
+                    Some(kit_note),
+                    &format!("{item_pointer}/kitNotes/{note_index}"),
+                    "kit-note-extensions",
                     consumed,
                     errors,
                 );

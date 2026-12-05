@@ -146,6 +146,24 @@ describe("generateTimeline — drum kit (percussion)", () => {
     }
     expect(noteOns[0]!.midiNote).toBe(60); // C4
   });
+
+  it.each(["glissando", "portamento"] as const)("plays kit hits as written under a %s line", (kind) => {
+    const score = buildDrumKitScore();
+    score.parts[0]!.measures[0]!.sequences[0]!.content = [
+      {
+        type: "event",
+        id: "kick",
+        duration: { base: "half" },
+        kitNotes: [{ kitComponent: "kc-kick" }],
+        glissandos: [{ target: "snare", kind }],
+      },
+      { type: "event", id: "snare", duration: { base: "half" }, kitNotes: [{ kitComponent: "kc-snare" }] },
+    ];
+    const tl = generateTimeline(score);
+    expect(tl.events.filter((e) => e.type === "noteOn").map((e) => e.midiNote)).toEqual([36, 38]);
+    expect(tl.events.some((e) => e.type === "pitchBend")).toBe(false);
+    expect(tl.diagnostics ?? []).toEqual([]);
+  });
 });
 
 describe("generateTimeline — percussion roll (tremolo on kit-note)", () => {

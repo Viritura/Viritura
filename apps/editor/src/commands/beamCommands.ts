@@ -1,4 +1,11 @@
-import { walkSequenceEvents, type Beam, type BeamHookDirection, type NoteEvent, type Score } from "@viritura/core";
+import {
+  hasEventNoteheads,
+  walkSequenceEvents,
+  type Beam,
+  type BeamHookDirection,
+  type NoteEvent,
+  type Score,
+} from "@viritura/core";
 import type { EventLocation } from "../score/ElementPath";
 import type { Selection } from "../store/selectionStore";
 import { resolveSelectionEvents } from "../store/selectionUtils";
@@ -28,7 +35,7 @@ function selectedTarget(score: Score, selection: Selection): { loc: EventLocatio
   for (let index = locations.length - 1; index >= 0; index--) {
     const loc = locations[index]!;
     const event = eventAtLocation(score, loc);
-    if (event?.notes?.length) return { loc, event };
+    if (event && hasEventNoteheads(event)) return { loc, event };
   }
   return null;
 }
@@ -72,7 +79,7 @@ function beamableEventSelection(
   for (const loc of orderedLocations) {
     if (previous && !followsInVoice(score, previous, loc)) return null;
     const event = eventAtLocation(score, loc);
-    if (!event?.notes?.length || beamFlagCount(event) < minimumFlagCount) return null;
+    if (!event || !hasEventNoteheads(event) || beamFlagCount(event) < minimumFlagCount) return null;
     if (crossesBarline) {
       const sequence = score.parts[loc.partIndex]?.measures[loc.measureIndex]?.sequences[loc.sequenceIndex];
       const staff = event.staff ?? sequence?.staff ?? 1;
@@ -299,7 +306,7 @@ function inferredChildren(parent: Beam, level: number, eventMap: ReadonlyMap<str
   };
   for (const id of parent.events) {
     const event = eventMap.get(id);
-    if (event?.notes?.length && beamFlagCount(event) >= level) run.push(id);
+    if (event && hasEventNoteheads(event) && beamFlagCount(event) >= level) run.push(id);
     else flush();
   }
   flush();
@@ -409,7 +416,7 @@ function joinInnerBeam(score: Score, selection: BeamSelection, level: number): b
 }
 
 function splitInnerBeam(score: Score, target: { loc: EventLocation; event: NoteEvent }, level: number): boolean {
-  if (!target.event.notes?.length || beamFlagCount(target.event) < level) return false;
+  if (!hasEventNoteheads(target.event) || beamFlagCount(target.event) < level) return false;
   const targetId = target.event.id ?? ensureBeamEventId(target.event);
   const root = ensurePrimaryOwner(score, target.loc.partIndex, target.loc.measureIndex, [targetId]);
   if (!root) return false;
@@ -450,7 +457,7 @@ function setInnerBeamlet(
   level: number,
   direction: BeamHookDirection | null,
 ): boolean {
-  if (!target.event.notes?.length || beamFlagCount(target.event) < level) return false;
+  if (!hasEventNoteheads(target.event) || beamFlagCount(target.event) < level) return false;
   const id = target.event.id ?? ensureBeamEventId(target.event);
   const root = ensurePrimaryOwner(score, target.loc.partIndex, target.loc.measureIndex, [id]);
   if (!root) return false;
@@ -610,7 +617,10 @@ export function getBeamSelectionInfo(score: Score | null, selection: Selection, 
   if (!score) return { isAvailable: false, maxLevel: 0, selectedEventCount: 0, beamletState: null };
   const locations = resolveSelectionEvents(selection, score);
   const events = locations.map((location) => ({ location, event: eventAtLocation(score, location) }));
-  if (events.length === 0 || events.some(({ event }) => !event?.notes?.length || beamFlagCount(event) === 0)) {
+  if (
+    events.length === 0 ||
+    events.some(({ event }) => !event || !hasEventNoteheads(event) || beamFlagCount(event) === 0)
+  ) {
     return { isAvailable: false, maxLevel: 0, selectedEventCount: events.length, beamletState: null };
   }
   const maxLevel = Math.min(...events.map(({ event }) => beamFlagCount(event!)));

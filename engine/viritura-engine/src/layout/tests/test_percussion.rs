@@ -1,5 +1,6 @@
 // Percussion (drum kit) layout/render tests.
 
+use super::test_helpers::{is_beam_polygon, is_flag_glyph};
 use crate::layout::config::LayoutConfig;
 use crate::layout::layout_score;
 use crate::layout::mnx_layout::layout_with_mnx_scores;
@@ -315,4 +316,100 @@ fn test_kit_notes_distinct_positions_via_layout_with_mnx_scores() {
         max_y,
         min_y
     );
+}
+
+const KIT_CONNECTIONS_MNX: &str = r#"{
+    "mnx": {"version": 1},
+    "global": {
+        "measures": [{"time": {"count": 2, "unit": 4}}],
+        "sounds": {
+            "snd-kick":  {"midiNumber": 35, "name": "Bass Drum"},
+            "snd-tom":   {"midiNumber": 50, "name": "High Tom"}
+        }
+    },
+    "parts": [{
+        "id": "p1",
+        "name": "Drums",
+        "kit": {
+            "kick": {"name": "Kick", "sound": "snd-kick", "staffPosition": -4},
+            "tom":  {"name": "Tom",  "sound": "snd-tom",  "staffPosition": 4}
+        },
+        "measures": [{
+            "clefs": [{"clef": {"sign": "P", "staffPosition": 0}}],
+            "sequences": [{"content": [
+                {"id": "k1", "duration": {"base": "eighth"}, "kitNotes": [{"kitComponent": "kick"}],
+                 "slurs": [{"target": "t2"}],
+                 "_x": {"viritura": {"glissandos": [{"target": "t2", "style": "straight"}]}}},
+                {"id": "t2", "duration": {"base": "eighth"}, "kitNotes": [{"kitComponent": "tom"}]},
+                {"id": "k3", "duration": {"base": "eighth"}, "kitNotes": [{"kitComponent": "kick"}]},
+                {"id": "t4", "duration": {"base": "eighth"}, "kitNotes": [{"kitComponent": "tom"}]}
+            ]}]
+        }]
+    }]
+}"#;
+
+#[test]
+fn kit_notes_beam_slur_and_glissando_like_pitched_notes() {
+    let score = parse_mnx(KIT_CONNECTIONS_MNX).unwrap();
+    let dl = layout_score(&score, 0, &LayoutConfig::default());
+
+    assert!(
+        dl.commands.iter().any(is_beam_polygon),
+        "kit eighths should auto-beam"
+    );
+    assert!(
+        !dl.commands.iter().any(is_flag_glyph),
+        "beamed kit eighths should not draw flags"
+    );
+
+    let tagged = |id: &str| -> Vec<&RenderCommand> {
+        dl.commands
+            .iter()
+            .enumerate()
+            .filter_map(|(index, command)| {
+                (dl.element_ids.get(index).and_then(Option::as_deref) == Some(id))
+                    .then_some(command)
+            })
+            .collect()
+    };
+    assert!(!tagged("slur/k1/t2").is_empty(), "kit slur should render");
+    let gliss = tagged("gliss/k1/t2");
+    let Some(RenderCommand::DrawLine { x1, y1, x2, y2, .. }) = gliss.first() else {
+        panic!("kit glissando should render a straight line, got {gliss:?}");
+    };
+    assert!(x1 < x2, "glissando should run left to right");
+    assert!(
+        y1 > y2,
+        "kick (low) to tom (high) should rise: y1={y1:.2}, y2={y2:.2}"
+    );
+}
+
+#[test]
+fn kit_note_slides_render_from_the_vendor_extension() {
+    let json = KIT_CONNECTIONS_MNX.replace(
+        r#"{"id": "k3", "duration": {"base": "eighth"}, "kitNotes": [{"kitComponent": "kick"}]}"#,
+        r#"{"id": "k3", "duration": {"base": "eighth"}, "kitNotes": [{"kitComponent": "kick",
+            "_x": {"viritura": {"markings": {"slideIn": {"type": "scoop"}, "slideOut": {"type": "falloff"}}}}}]}"#,
+    );
+    assert_ne!(
+        json, KIT_CONNECTIONS_MNX,
+        "fixture replacement should apply"
+    );
+    let score = parse_mnx(&json).unwrap();
+    let dl = layout_score(&score, 0, &LayoutConfig::default());
+
+    for (id, glyph) in [
+        ("k3/n0/slideIn", smufl::BRASS_SCOOP),
+        ("k3/n0/slideOut", smufl::BRASS_FALL_LIP_SHORT),
+    ] {
+        let index = dl
+            .element_ids
+            .iter()
+            .position(|tag| tag.as_deref().is_some_and(|tag| tag.ends_with(id)))
+            .unwrap_or_else(|| panic!("{id} should be tagged"));
+        assert!(
+            matches!(&dl.commands[index], RenderCommand::DrawGlyph { codepoint, .. } if *codepoint == glyph),
+            "{id} should draw its slide glyph"
+        );
+    }
 }

@@ -11,6 +11,7 @@ use crate::model::pitch::Pitch as ModelPitch;
 use crate::promote::articulation::{promote_accidental_display, promote_tie};
 use crate::promote::kit::{promote_native_notehead, promote_perform_options};
 use crate::promote::pitch::promote_pitch;
+use crate::promote::vendor_ext::read_viritura_ext;
 use crate::raw;
 
 fn placeholder_pitch() -> ModelPitch {
@@ -84,6 +85,12 @@ pub(crate) fn promote_kit_note_to_note(r: raw::KitNote) -> ModelNote {
         .notehead
         .as_ref()
         .map(|value| serde_json::to_value(value).expect("native notehead is JSON serializable"));
+    // MNX kit notes have no `markings`; Viritura stores slides in the vendor
+    // dict using the native note-markings shape.
+    let markings = read_viritura_ext(r.x.as_ref())
+        .and_then(|ext| ext.get("markings"))
+        .and_then(|value| serde_json::from_value::<raw::NoteMarkings>(value.clone()).ok())
+        .map(promote_note_markings);
     ModelNote {
         pitch: placeholder_pitch(),
         id: r.id.map(String::from),
@@ -97,7 +104,7 @@ pub(crate) fn promote_kit_note_to_note(r: raw::KitNote) -> ModelNote {
         perform: r.perform.map(promote_perform_options),
         notehead: r.notehead.as_ref().and_then(promote_native_notehead),
         notehead_wire,
-        markings: None,
+        markings,
         source_part_index: None,
         source_event_id: None,
         source_note_index: None,

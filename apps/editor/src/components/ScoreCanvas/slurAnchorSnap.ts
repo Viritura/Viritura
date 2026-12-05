@@ -8,6 +8,7 @@
  */
 import type { MeasureBounds, SpatialIndex } from "@viritura/renderer";
 import type { Score, SequenceContent } from "@viritura/core";
+import { hasEventNoteheads } from "@viritura/core";
 import { eventSuffix, eventId as buildEventId } from "../../score/ElementPath";
 
 export interface SlurAnchorPoint {
@@ -65,7 +66,7 @@ export function buildSlurAnchorPoints(
       if (!seq) continue;
       const sequencePoints: SlurAnchorPoint[] = [];
       for (const { ev, index } of iterateAnchorable(seq.content)) {
-        if (ev.type !== "event" || !ev.notes || ev.notes.length === 0) continue;
+        if (ev.type !== "event" || !hasEventNoteheads(ev)) continue;
         const id = ev.id;
         if (!id) continue;
         const bbox = si.getBBox(buildEventId(partIndex, m, s, eventSuffix(id, index, m, s)));

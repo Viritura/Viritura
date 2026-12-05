@@ -39,6 +39,7 @@ import {
   fermataExtensions,
   eventMarkingsExtensions,
   noteExtensions,
+  kitNoteExtensions,
   slurExtensions,
   systemLayoutExtensions,
   layoutStaffExtensions,
@@ -65,6 +66,7 @@ type ExtensionDefinition =
   | "fermata-extensions"
   | "event-markings-extensions"
   | "note-extensions"
+  | "kit-note-extensions"
   | "slur-extensions"
   | "system-layout-extensions"
   | "layout-staff-extensions"
@@ -92,6 +94,7 @@ const extensionValidators: Record<ExtensionDefinition, StandaloneValidateFunctio
   "fermata-extensions": fermataExtensions,
   "event-markings-extensions": eventMarkingsExtensions,
   "note-extensions": noteExtensions,
+  "kit-note-extensions": kitNoteExtensions,
   "slur-extensions": slurExtensions,
   "system-layout-extensions": systemLayoutExtensions,
   "layout-staff-extensions": layoutStaffExtensions,
@@ -243,6 +246,9 @@ function validateVirituraExtensions(document: unknown): RawScoreValidationError[
         validateAt(markings, `${itemPointer}/markings`, "event-markings-extensions");
         asObjects(object["notes"]).forEach((note, noteIndex) =>
           validateAt(note, `${itemPointer}/notes/${noteIndex}`, "note-extensions"),
+        );
+        asObjects(object["kitNotes"]).forEach((kitNote, noteIndex) =>
+          validateAt(kitNote, `${itemPointer}/kitNotes/${noteIndex}`, "kit-note-extensions"),
         );
         asObjects(object["slurs"]).forEach((slur, slurIndex) =>
           validateAt(slur, `${itemPointer}/slurs/${slurIndex}`, "slur-extensions"),

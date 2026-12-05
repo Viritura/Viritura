@@ -6,7 +6,7 @@
  */
 
 import type { KitNote, Note, NoteEvent, Score, Sequence, SequenceContent, Space } from "@viritura/core";
-import { getEventNoteheads, walkSequenceEvents } from "@viritura/core";
+import { getEventNoteheads, hasEventNoteheads, walkSequenceEvents } from "@viritura/core";
 import { iterAllEvents } from "../keyboard/normalModeDeleteHelpers";
 import type { EventLocation } from "../score/ElementPath";
 import { resolveTargetEvent } from "../score/contentTarget";
@@ -81,14 +81,14 @@ export function findForwardSlurTargetId(score: Score, loc: EventLocation): strin
   const srcPath = locToPath(loc);
   for (const { event, path } of walkSequenceEvents(seq.content)) {
     if (comparePaths(path, srcPath) <= 0) continue;
-    if (event.notes?.length && event.id) return event.id;
+    if (hasEventNoteheads(event) && event.id) return event.id;
   }
 
   // Fall through to the next measure's same voice (cross-barline slur).
   const nextSeq = score.parts[loc.partIndex]?.measures[loc.measureIndex + 1]?.sequences[loc.sequenceIndex];
   if (nextSeq) {
     for (const { event } of walkSequenceEvents(nextSeq.content)) {
-      if (event.notes?.length && event.id) return event.id;
+      if (hasEventNoteheads(event) && event.id) return event.id;
     }
   }
   return null;

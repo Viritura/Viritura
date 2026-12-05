@@ -6876,6 +6876,380 @@ impl ::std::default::Default for KitComponentExtensions {
         }
     }
 }
+///Viritura vendor extensions on an MNX kit-note object (the `_x.viritura` dict on a drum hit).
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "Viritura vendor extensions on an MNX kit-note object (the `_x.viritura` dict on a drum hit).",
+///  "type": "object",
+///  "properties": {
+///    "markings": {
+///      "description": "Slides into or out of a drum hit. Mirrors the native MNX `note-markings` object, which `kit-note` does not allow.",
+///      "type": "object",
+///      "properties": {
+///        "slideIn": {
+///          "type": "object",
+///          "required": [
+///            "type"
+///          ],
+///          "properties": {
+///            "type": {
+///              "enum": [
+///                "scoop",
+///                "plop"
+///              ]
+///            }
+///          },
+///          "additionalProperties": false
+///        },
+///        "slideOut": {
+///          "type": "object",
+///          "required": [
+///            "type"
+///          ],
+///          "properties": {
+///            "type": {
+///              "enum": [
+///                "falloff",
+///                "doit"
+///              ]
+///            }
+///          },
+///          "additionalProperties": false
+///        }
+///      },
+///      "additionalProperties": false
+///    }
+///  },
+///  "additionalProperties": false
+///}
+/// ```
+/// </details>
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct KitNoteExtensions {
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub markings: ::std::option::Option<KitNoteExtensionsMarkings>,
+}
+impl ::std::convert::From<&KitNoteExtensions> for KitNoteExtensions {
+    fn from(value: &KitNoteExtensions) -> Self {
+        value.clone()
+    }
+}
+impl ::std::default::Default for KitNoteExtensions {
+    fn default() -> Self {
+        Self {
+            markings: Default::default(),
+        }
+    }
+}
+///Slides into or out of a drum hit. Mirrors the native MNX `note-markings` object, which `kit-note` does not allow.
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "Slides into or out of a drum hit. Mirrors the native MNX `note-markings` object, which `kit-note` does not allow.",
+///  "type": "object",
+///  "properties": {
+///    "slideIn": {
+///      "type": "object",
+///      "required": [
+///        "type"
+///      ],
+///      "properties": {
+///        "type": {
+///          "enum": [
+///            "scoop",
+///            "plop"
+///          ]
+///        }
+///      },
+///      "additionalProperties": false
+///    },
+///    "slideOut": {
+///      "type": "object",
+///      "required": [
+///        "type"
+///      ],
+///      "properties": {
+///        "type": {
+///          "enum": [
+///            "falloff",
+///            "doit"
+///          ]
+///        }
+///      },
+///      "additionalProperties": false
+///    }
+///  },
+///  "additionalProperties": false
+///}
+/// ```
+/// </details>
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct KitNoteExtensionsMarkings {
+    #[serde(
+        rename = "slideIn",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub slide_in: ::std::option::Option<KitNoteExtensionsMarkingsSlideIn>,
+    #[serde(
+        rename = "slideOut",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub slide_out: ::std::option::Option<KitNoteExtensionsMarkingsSlideOut>,
+}
+impl ::std::convert::From<&KitNoteExtensionsMarkings> for KitNoteExtensionsMarkings {
+    fn from(value: &KitNoteExtensionsMarkings) -> Self {
+        value.clone()
+    }
+}
+impl ::std::default::Default for KitNoteExtensionsMarkings {
+    fn default() -> Self {
+        Self {
+            slide_in: Default::default(),
+            slide_out: Default::default(),
+        }
+    }
+}
+///`KitNoteExtensionsMarkingsSlideIn`
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "type": "object",
+///  "required": [
+///    "type"
+///  ],
+///  "properties": {
+///    "type": {
+///      "enum": [
+///        "scoop",
+///        "plop"
+///      ]
+///    }
+///  },
+///  "additionalProperties": false
+///}
+/// ```
+/// </details>
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct KitNoteExtensionsMarkingsSlideIn {
+    #[serde(rename = "type")]
+    pub type_: KitNoteExtensionsMarkingsSlideInType,
+}
+impl ::std::convert::From<&KitNoteExtensionsMarkingsSlideIn>
+for KitNoteExtensionsMarkingsSlideIn {
+    fn from(value: &KitNoteExtensionsMarkingsSlideIn) -> Self {
+        value.clone()
+    }
+}
+///`KitNoteExtensionsMarkingsSlideInType`
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "enum": [
+///    "scoop",
+///    "plop"
+///  ]
+///}
+/// ```
+/// </details>
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum KitNoteExtensionsMarkingsSlideInType {
+    #[serde(rename = "scoop")]
+    Scoop,
+    #[serde(rename = "plop")]
+    Plop,
+}
+impl ::std::convert::From<&Self> for KitNoteExtensionsMarkingsSlideInType {
+    fn from(value: &KitNoteExtensionsMarkingsSlideInType) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for KitNoteExtensionsMarkingsSlideInType {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Scoop => f.write_str("scoop"),
+            Self::Plop => f.write_str("plop"),
+        }
+    }
+}
+impl ::std::str::FromStr for KitNoteExtensionsMarkingsSlideInType {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "scoop" => Ok(Self::Scoop),
+            "plop" => Ok(Self::Plop),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for KitNoteExtensionsMarkingsSlideInType {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for KitNoteExtensionsMarkingsSlideInType {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for KitNoteExtensionsMarkingsSlideInType {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+///`KitNoteExtensionsMarkingsSlideOut`
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "type": "object",
+///  "required": [
+///    "type"
+///  ],
+///  "properties": {
+///    "type": {
+///      "enum": [
+///        "falloff",
+///        "doit"
+///      ]
+///    }
+///  },
+///  "additionalProperties": false
+///}
+/// ```
+/// </details>
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct KitNoteExtensionsMarkingsSlideOut {
+    #[serde(rename = "type")]
+    pub type_: KitNoteExtensionsMarkingsSlideOutType,
+}
+impl ::std::convert::From<&KitNoteExtensionsMarkingsSlideOut>
+for KitNoteExtensionsMarkingsSlideOut {
+    fn from(value: &KitNoteExtensionsMarkingsSlideOut) -> Self {
+        value.clone()
+    }
+}
+///`KitNoteExtensionsMarkingsSlideOutType`
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "enum": [
+///    "falloff",
+///    "doit"
+///  ]
+///}
+/// ```
+/// </details>
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum KitNoteExtensionsMarkingsSlideOutType {
+    #[serde(rename = "falloff")]
+    Falloff,
+    #[serde(rename = "doit")]
+    Doit,
+}
+impl ::std::convert::From<&Self> for KitNoteExtensionsMarkingsSlideOutType {
+    fn from(value: &KitNoteExtensionsMarkingsSlideOutType) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for KitNoteExtensionsMarkingsSlideOutType {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Falloff => f.write_str("falloff"),
+            Self::Doit => f.write_str("doit"),
+        }
+    }
+}
+impl ::std::str::FromStr for KitNoteExtensionsMarkingsSlideOutType {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "falloff" => Ok(Self::Falloff),
+            "doit" => Ok(Self::Doit),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for KitNoteExtensionsMarkingsSlideOutType {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for KitNoteExtensionsMarkingsSlideOutType {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for KitNoteExtensionsMarkingsSlideOutType {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
 ///A forced system or page start within otherwise automatic score flow.
 ///
 /// <details><summary>JSON schema</summary>
@@ -19603,6 +19977,9 @@ impl ::std::convert::TryFrom<::std::string::String> for VideoSyncFrameRate {
 ///    "kit-component-extensions": {
 ///      "$ref": "#/$defs/kit-component-extensions"
 ///    },
+///    "kit-note-extensions": {
+///      "$ref": "#/$defs/kit-note-extensions"
+///    },
 ///    "layout-break": {
 ///      "$ref": "#/$defs/layout-break"
 ///    },
@@ -20088,6 +20465,12 @@ pub struct VirituraExtensionsRoot {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub kit_component_extensions: ::std::option::Option<KitComponentExtensions>,
+    #[serde(
+        rename = "kit-note-extensions",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub kit_note_extensions: ::std::option::Option<KitNoteExtensions>,
     #[serde(
         rename = "layout-break",
         default,
@@ -20625,6 +21008,7 @@ impl ::std::default::Default for VirituraExtensionsRoot {
             instrument_transposition: Default::default(),
             key_extensions: Default::default(),
             kit_component_extensions: Default::default(),
+            kit_note_extensions: Default::default(),
             layout_break: Default::default(),
             layout_group_extensions: Default::default(),
             layout_profile: Default::default(),

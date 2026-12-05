@@ -29,6 +29,7 @@ Viritura extends the [MNX specification](https://mnx.formats.music/docs/) using 
 | [tuplet](#cross-barline-tuplet-fragments)          | `...content[]._x.viritura`                      | span                                                                                                                                     |
 | [slur](#slur-extensions)                           | `...content[].slurs[]._x.viritura`              | shape                                                                                                                                    |
 | [kit-component](#kit-component-extensions)         | `parts[].kit[]._x.viritura`                     | drumKit                                                                                                                                  |
+| [kit-note](#kit-note-extensions)                   | `...content[].kitNotes[]._x.viritura`           | markings                                                                                                                                 |
 
 **Schema**: [`packages/format/schemas/viritura-extensions.json`](../packages/format/schemas/viritura-extensions.json)
 
@@ -2830,6 +2831,33 @@ part's default kit for this component's sound.
   "_x": {
     "viritura": {
       "drumKit": 49
+    }
+  }
+}
+```
+
+---
+
+## Kit Note Extensions
+
+Extensions on `...content[].kitNotes[]._x.viritura` (on a drum-kit hit).
+Schema def: `kit-note-extensions`.
+
+### `markings`
+
+Per-hit [slide markings](note-slide-markings.md). MNX defines `markings` on
+pitched notes only, so drum hits store the same `slideIn.type` (`scoop` or
+`plop`) and `slideOut.type` (`falloff` or `doit`) values here. They engrave,
+edit and delete exactly like the native pitched-note markings.
+
+```json
+{
+  "kitComponent": "crash",
+  "_x": {
+    "viritura": {
+      "markings": {
+        "slideOut": { "type": "falloff" }
+      }
     }
   }
 }

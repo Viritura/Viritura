@@ -1315,6 +1315,33 @@
       "additionalProperties": false
     },
 
+    "kit-note-extensions": {
+      "type": "object",
+      "description": "Viritura vendor extensions on an MNX kit-note object (the `_x.viritura` dict on a drum hit).",
+      "properties": {
+        "markings": {
+          "type": "object",
+          "description": "Slides into or out of a drum hit. Mirrors the native MNX `note-markings` object, which `kit-note` does not allow.",
+          "properties": {
+            "slideIn": {
+              "type": "object",
+              "required": ["type"],
+              "properties": { "type": { "enum": ["scoop", "plop"] } },
+              "additionalProperties": false
+            },
+            "slideOut": {
+              "type": "object",
+              "required": ["type"],
+              "properties": { "type": { "enum": ["falloff", "doit"] } },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+
     "stage-position": {
       "type": "object",
       "description": "A 2D position on the concert-hall stage, in meters. X runs left (negative) to right (positive); Y runs from the audience (negative) toward backstage (positive).",

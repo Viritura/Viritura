@@ -1,4 +1,4 @@
-import type { Note, NoteMarkings, Score } from "@viritura/core";
+import { getEventNoteheads, type KitNote, type Note, type NoteMarkings, type Score } from "@viritura/core";
 import { produce } from "immer";
 import type { SelectionState } from "../store/selectionStore";
 import { getEventAtLocation } from "../score/ElementPath";
@@ -19,10 +19,11 @@ function resolveTargets(score: Score, selection: SelectionState, selectedScoreIn
   const seen = new Set<string>();
   for (const location of targets) {
     const event = getEventAtLocation(score, location);
-    if (event?.type !== "event" || !event.notes) continue;
-    const indices = location.noteIndex === undefined ? event.notes.map((_, index) => index) : [location.noteIndex];
+    if (event?.type !== "event") continue;
+    const noteheads = getEventNoteheads(event);
+    const indices = location.noteIndex === undefined ? noteheads.map((_, index) => index) : [location.noteIndex];
     for (const noteIndex of indices) {
-      const note = event.notes[noteIndex];
+      const note = noteheads[noteIndex];
       if (!note) continue;
       const key = [
         location.partIndex,
@@ -40,7 +41,7 @@ function resolveTargets(score: Score, selection: SelectionState, selectedScoreIn
   return notes;
 }
 
-function readMarking(note: Note, change: NoteMarkingChange): NoteMarkings[NoteMarkingChange["key"]] {
+function readMarking(note: Note | KitNote, change: NoteMarkingChange): NoteMarkings[NoteMarkingChange["key"]] {
   return change.key === "slideIn" ? note.markings?.slideIn : note.markings?.slideOut;
 }
 
@@ -56,14 +57,14 @@ export function applyNoteMarkingToSelection(
 
   const targetOn = !targets.every(({ location, noteIndex }) => {
     const event = getEventAtLocation(score, location);
-    const note = event?.type === "event" ? event.notes?.[noteIndex] : undefined;
+    const note = event?.type === "event" ? getEventNoteheads(event)[noteIndex] : undefined;
     return note !== undefined && readMarking(note, change)?.type === change.type;
   });
   const updated = produce(score, (draft) => {
     for (const { location, noteIndex } of targets) {
       const event = getEventAtLocation(draft, location);
       if (event?.type !== "event") continue;
-      const note = event.notes?.[noteIndex];
+      const note = getEventNoteheads(event)[noteIndex];
       if (!note) continue;
       if (change.key === "slideIn") {
         if (targetOn) {

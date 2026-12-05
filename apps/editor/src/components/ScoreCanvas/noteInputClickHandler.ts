@@ -5,7 +5,7 @@
 
 import { toast } from "sonner";
 import type { Clef, KeySignature, Pitch, Score } from "@viritura/core";
-import { measureBeats, pitchToMidi } from "@viritura/core";
+import { hasEventNoteheads, measureBeats, pitchToMidi } from "@viritura/core";
 import type { DisplayList, SpatialIndex } from "@viritura/renderer";
 import type { PlaybackActions } from "@viritura/playback";
 import type { NoteInputClickInfo } from "../InputCursor";
@@ -705,12 +705,12 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
             if (item && item.type === "tuplet") {
               for (let j = item.content.length - 1; j >= 0; j--) {
                 const ev = item.content[j];
-                if (ev && ev.type === "event" && ev.notes && ev.notes.length > 0 && ev.id) {
+                if (ev && ev.type === "event" && hasEventNoteheads(ev) && ev.id) {
                   newEventId = ev.id;
                   break outer;
                 }
               }
-            } else if (item && item.type === "event" && item.notes && item.notes.length > 0 && item.id) {
+            } else if (item && item.type === "event" && hasEventNoteheads(item) && item.id) {
               newEventId = item.id;
               break;
             }

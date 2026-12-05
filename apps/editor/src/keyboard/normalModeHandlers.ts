@@ -8,7 +8,7 @@
 
 import { markPerformance } from "@viritura/renderer";
 import type { Note, Score, NoteValueBase, ScorePatch, SequenceContent } from "@viritura/core";
-import { getEventNoteheads, patch, walkSequenceEvents } from "@viritura/core";
+import { getEventNoteheads, hasEventNoteheads, patch, walkSequenceEvents } from "@viritura/core";
 import {
   addSlur,
   addTie,
@@ -485,7 +485,7 @@ function findNextEventIdForSlur(
         order = path[index]! - sourcePath[index]!;
         break;
       }
-      if (order <= 0 || !event.notes?.length) continue;
+      if (order <= 0 || !hasEventNoteheads(event)) continue;
       if (!event.id) event.id = generateEventId();
       return event.id;
     }
@@ -495,7 +495,7 @@ function findNextEventIdForSlur(
   const nextSeq = part.measures[loc.measureIndex + 1]?.sequences[loc.sequenceIndex];
   if (!nextSeq) return undefined;
   for (const { event } of walkSequenceEvents(nextSeq.content)) {
-    if (!event.notes?.length) continue;
+    if (!hasEventNoteheads(event)) continue;
     if (!event.id) event.id = generateEventId();
     return event.id;
   }
@@ -632,7 +632,7 @@ function handleSlurGraceLoc(ctx: KeyboardHandlerContext, currentScore: Score, gr
 
   // Slur to the principal note (immediately follows the grace container).
   const principal = containerArr[graceLoc.graceContainerIndex + 1];
-  if (!principal || principal.type !== "event" || !principal.notes?.length) return;
+  if (!principal || principal.type !== "event" || !hasEventNoteheads(principal)) return;
   if (!graceEv.id) graceEv.id = generateEventId();
   if (!principal.id) principal.id = generateEventId();
   try {

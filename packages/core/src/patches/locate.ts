@@ -12,7 +12,8 @@
  */
 
 import type { Score } from "../model/score";
-import type { NoteEvent, Sequence, SequenceContent } from "../model/event";
+import { getEventNoteheads, type Note, type NoteEvent, type Sequence, type SequenceContent } from "../model/event";
+import type { KitNote } from "../model/kit";
 import type { PartMeasure } from "../model/measure";
 import type { EventLocator, MeasurePath, SequencePath } from "./types";
 
@@ -118,4 +119,12 @@ export function findNoteIndex(
     throw new PatchTargetMissing(`Note "${noteId}" not found in event "${locator.eventId}"`);
   }
   return { event, index };
+}
+
+/** Pitched or kit notehead addressed by note id; only note markings span both kinds. */
+export function findNoteheadById(score: Score, locator: EventLocator, noteId: string): Note | KitNote {
+  const event = findEvent(score, locator);
+  const notehead = getEventNoteheads(event).find((n) => n.id === noteId);
+  if (!notehead) throw new PatchTargetMissing(`Note "${noteId}" not found in event "${locator.eventId}"`);
+  return notehead;
 }
