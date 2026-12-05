@@ -282,6 +282,11 @@ export function PlaybackProvider({
    *  destroying SF2 synths on every note edit — only rebuild when the
    *  instrument list actually changes. */
   const samplerPartSignatureRef = useRef<string | null>(null);
+  /** Advances only when a sampler graph becomes unusable or unwanted
+   *  (routing change, stop, release, unmount). Score edits advance only
+   *  stopGenerationRef, which cancels stale previews but must not discard a
+   *  graph that still matches the instruments. */
+  const samplerGraphEpochRef = useRef(0);
   /** Section-level SF2 synths (one synth per orchestra section for performance). */
   const sectionSynthsRef = useRef<Map<OrchestraSection, SectionEntry>>(new Map());
   /** Per-part orchestral base pan (-1 to +1) derived from spatial X position relative to listener. */
@@ -517,10 +522,12 @@ export function PlaybackProvider({
 
   // Cleanup on unmount
   useEffect(() => {
+    const samplerGraphEpoch = samplerGraphEpochRef;
     return () => {
       stopRequestsRef.current += 1;
       engineRef.current?.dispose();
       void vstTransportRef.current?.release();
+      samplerGraphEpoch.current++;
       disposeAllSamplers();
       metronomeRef.current?.dispose();
       if (audioCtxRef.current?.state !== "closed") {
@@ -699,17 +706,17 @@ export function PlaybackProvider({
 
   const samplerBuildRef = useRef<{
     signature: string;
-    generation: number;
+    epoch: number;
     promise: ReturnType<typeof buildSamplersForScore>;
   } | null>(null);
   const createSamplersForScore = useCallback(
     (...args: Parameters<typeof buildSamplersForScore>): ReturnType<typeof buildSamplersForScore> => {
       const signature = score ? samplerSignature(score, args[3]) : "";
-      const generation = stopGenerationRef.current;
+      const epoch = samplerGraphEpochRef.current;
       const previous = samplerBuildRef.current;
-      // Cancelled consumers may dispose their graph on completion. Only share
-      // within a generation; newer builds wait for that cleanup before starting.
-      if (previous?.signature === signature && previous.generation === generation) return previous.promise;
+      // Consumers discard a graph only when its epoch was invalidated. Share
+      // within an epoch; newer builds wait for that cleanup before starting.
+      if (previous?.signature === signature && previous.epoch === epoch) return previous.promise;
       const promise = (async () => {
         await previous?.promise.catch(() => {});
         disposeAllSamplers();
@@ -717,7 +724,7 @@ export function PlaybackProvider({
       })().finally(() => {
         if (samplerBuildRef.current?.promise === promise) samplerBuildRef.current = null;
       });
-      samplerBuildRef.current = { signature, generation, promise };
+      samplerBuildRef.current = { signature, epoch, promise };
       return promise;
     },
     [score, buildSamplersForScore, disposeAllSamplers],
@@ -849,6 +856,9 @@ export function PlaybackProvider({
   const stop = useCallback(() => {
     void chordPreview.cancel();
     stopGenerationRef.current++;
+    // A graph still loading for a stopped preview is released rather than
+    // installed; an installed graph stays warm below.
+    samplerGraphEpochRef.current++;
     stopRequestsRef.current += 1;
     pendingStartRef.current = null;
     deferredSeekRef.current = null;
@@ -1184,6 +1194,7 @@ export function PlaybackProvider({
                 if (!current()) return null;
                 const signature = samplerSignature(score, timelineRef.current);
                 if (samplerPartSignatureRef.current !== signature) {
+                  const epoch = samplerGraphEpochRef.current;
                   const result = await createSamplersForScore(
                     score.parts,
                     ctx,
@@ -1191,9 +1202,10 @@ export function PlaybackProvider({
                     timelineRef.current,
                   );
 
-                  // A superseded click relinquishes the shared build, not its
-                  // resources: a note preview or Play can still use this graph.
-                  if (generation !== stopGenerationRef.current) {
+                  // A superseded click relinquishes the audition, not the
+                  // graph: a later preview or Play still uses it unless the
+                  // routing changed or audio was released meanwhile.
+                  if (epoch !== samplerGraphEpochRef.current) {
                     disposeAllSamplers();
                     return null;
                   }
@@ -1206,6 +1218,7 @@ export function PlaybackProvider({
                     engineRef.current?.setPlayheadResolver(playheadResolverRef.current);
                     engineRef.current?.setClickTrack(clickTrackRef.current);
                   }
+                  if (generation !== stopGenerationRef.current) return null;
                 }
                 const sampler = samplersRef.current.get(lane.partIndex);
                 return sampler ? { sampler, context: ctx } : null;
@@ -1262,8 +1275,11 @@ export function PlaybackProvider({
           const ctx = audioCtxRef.current;
           if (ctx) {
             if (ctx.state === "suspended") await ctx.resume();
+            const epoch = samplerGraphEpochRef.current;
             const result = await createSamplersForScore(score.parts, ctx, mixBusRef.current!, timelineRef.current);
-            if (generation !== stopGenerationRef.current) {
+            // An edit published during the build only cancels this preview;
+            // the graph still matches the instruments and is kept.
+            if (epoch !== samplerGraphEpochRef.current) {
               disposeAllSamplers();
               return;
             }
@@ -1276,6 +1292,7 @@ export function PlaybackProvider({
             engine.loadTimeline(timelineRef.current, result.routingSamplers);
             engine.setPlayheadResolver(playheadResolverRef.current);
             engine.setClickTrack(clickTrackRef.current);
+            if (generation !== stopGenerationRef.current) return;
             // Now try again
             sampler = previewSampler(
               score,
@@ -1544,11 +1561,11 @@ export function PlaybackProvider({
         const installedSignature = samplerPartSignatureRef.current;
         const routingChanged = installedSignature !== newSignature;
         const build = samplerBuildRef.current;
-        const buildingCurrentGraph =
-          build?.signature === newSignature && build.generation === stopGenerationRef.current;
+        const buildingCurrentGraph = build?.signature === newSignature && build.epoch === samplerGraphEpochRef.current;
         // A cold commit audition can still be warming the graph for this very
         // publication. Its completion will install the refreshed timeline.
         if (routingChanged && !buildingCurrentGraph) {
+          samplerGraphEpochRef.current++;
           disposeAllSamplers();
           samplerPartSignatureRef.current = null;
         }

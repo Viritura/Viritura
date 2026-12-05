@@ -511,6 +511,39 @@ describe("published instrument changes", () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the sampler graph a cold preview builds when a note deletion lands during the build", async () => {
+    const input = score();
+    await publish(input);
+    const create = vi.mocked(Sf2Synth.create);
+    const build = create.getMockImplementation()!;
+    let finishBuild!: () => void;
+    const gate = new Promise<void>((resolve) => (finishBuild = resolve));
+    create.mockImplementationOnce(async (...args) => {
+      await gate;
+      return build(...args);
+    });
+    let preview!: Promise<void>;
+    act(() => {
+      preview = Promise.resolve(actions().previewNote(72, 0, 80, 400, undefined, { measureIndex: 0 }));
+    });
+    const edited = { ...input, parts: [structuredClone(input.parts[0]!)] };
+    edited.parts[0]!.measures[0]!.sequences[0]!.content.pop();
+    await publish(edited, undefined, false);
+    finishBuild();
+    await act(async () => {
+      await preview;
+      await vi.advanceTimersByTimeAsync(SCORE_CHANGE_DEBOUNCE_MS);
+    });
+    const built = create.mock.calls.length;
+    clearNotes();
+
+    await act(async () => {
+      await actions().previewNote(72, 0, 80, 400, undefined, { measureIndex: 0 });
+    });
+    expect(create).toHaveBeenCalledTimes(built);
+    expect(soundingPrograms()).toContainEqual({ program: 58, note: 72 });
+  });
+
   it("plays an edit published moments before Play instead of the previous timeline", async () => {
     const input = score();
     await publish(input);
