@@ -1,12 +1,21 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup, within } from "@testing-library/react";
+import { TooltipPrimitives } from "@viritura/ui";
 import { HelpDialog } from "../components/HelpDialog";
 
 afterEach(cleanup);
 
+function renderHelpDialog() {
+  return render(
+    <TooltipPrimitives.Provider>
+      <HelpDialog open onClose={() => {}} />
+    </TooltipPrimitives.Provider>,
+  );
+}
+
 describe("HelpDialog", () => {
   it("renders shortcut groups for every documented context", () => {
-    render(<HelpDialog open onClose={() => {}} />);
+    renderHelpDialog();
 
     expect(screen.getByText("Global")).toBeTruthy();
     expect(screen.getAllByText("Normal Mode").length).toBeGreaterThan(0);
@@ -25,7 +34,7 @@ describe("HelpDialog", () => {
   });
 
   it("documents keyboard-first commands in discoverability tables", () => {
-    render(<HelpDialog open onClose={() => {}} />);
+    renderHelpDialog();
 
     expect(screen.getAllByText(/staccato/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/toggle tie/i).length).toBeGreaterThan(0);
@@ -33,7 +42,7 @@ describe("HelpDialog", () => {
   });
 
   it("links to task guides and exact shortcut sections", () => {
-    render(<HelpDialog open onClose={() => {}} />);
+    renderHelpDialog();
 
     expect(screen.getByRole("link", { name: "Enter notes" }).getAttribute("href")).toContain("/docs/note-entry");
     expect(screen.getByRole("link", { name: "Scores, parts, and layouts" }).getAttribute("href")).toContain(

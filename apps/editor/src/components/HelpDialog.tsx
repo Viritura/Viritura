@@ -157,7 +157,7 @@ export function HelpDialog({ open, onClose }: HelpDialogProps) {
 
   return (
     <Dialog open={open} onClose={onClose} size="wide">
-      <DialogHeader title="Viritura — Help" onClose={onClose} closeIcon={<X size={14} />} />
+      <DialogHeader title="Help" subtitle="Viritura" onClose={onClose} closeIcon={<X size={14} />} />
 
       <DialogBody>
         <Section title="Getting Started">

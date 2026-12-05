@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef, type CSSProperties } from "react";
 import {
   Dialog,
-  DialogTitle,
+  DialogHeader,
   DialogBody,
   DialogActions,
   DialogCancelButton,
@@ -484,7 +484,7 @@ export function PageSetupDialog({
 
   return (
     <Dialog open={open ?? false} onClose={onClose} size="wide">
-      <DialogTitle className={css.title}>{scopeName ? `Page Setup — ${scopeName}` : "Page Setup"}</DialogTitle>
+      <DialogHeader title="Page Setup" subtitle={scopeName} />
       <DialogBody>
         <div className={css.layout}>
           {/* Left: form fields */}
