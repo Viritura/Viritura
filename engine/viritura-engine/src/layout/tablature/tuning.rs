@@ -1,0 +1,83 @@
+use crate::model::{Note, Part, PartMeasure, PositionedStringConfig, StringConfig, TablatureAttrs};
+
+pub(super) fn config_beat(setting: &PositionedStringConfig) -> f64 {
+    setting.position.as_ref().map_or(0.0, |position| {
+        position.fraction.0 as f64 / position.fraction.1 as f64 * 4.0
+    })
+}
+
+pub(in crate::layout) fn config_before_measure(part: &Part, index: usize) -> Option<StringConfig> {
+    part.measures[..index.min(part.measures.len())]
+        .iter()
+        .rev()
+        .find_map(|measure| {
+            measure
+                .string_configs
+                .as_ref()?
+                .iter()
+                .max_by(|a, b| config_beat(a).total_cmp(&config_beat(b)))
+                .map(|setting| setting.config.clone())
+        })
+}
+
+pub(in crate::layout) fn carry_string_configs(
+    measure: &mut PartMeasure,
+    active: &mut Option<StringConfig>,
+) {
+    let mut settings = measure.string_configs.take().unwrap_or_default();
+    settings.sort_by(|a, b| config_beat(a).total_cmp(&config_beat(b)));
+    if settings
+        .first()
+        .is_none_or(|setting| config_beat(setting) > 0.0)
+    {
+        if let Some(config) = active.as_ref() {
+            settings.insert(
+                0,
+                PositionedStringConfig {
+                    config: config.clone(),
+                    position: None,
+                    attrs: TablatureAttrs::default(),
+                },
+            );
+        }
+    }
+    if let Some(last) = settings.last() {
+        *active = Some(last.config.clone());
+    }
+    measure.string_configs = (!settings.is_empty()).then_some(settings);
+}
+
+pub(super) fn config_at_beat(measure: &PartMeasure, beat: f64) -> Option<&StringConfig> {
+    measure
+        .string_configs
+        .as_ref()?
+        .iter()
+        .rev()
+        .find(|setting| config_beat(setting) <= beat + 1e-9)
+        .map(|setting| &setting.config)
+}
+
+pub(super) fn fret_for_note(note: &Note, config: &StringConfig) -> Option<i64> {
+    let tab = note.tab.as_ref()?;
+    let string_index = usize::try_from(tab.string.checked_sub(1)?).ok()?;
+    let pitch = &config.strings.get(string_index)?.pitch;
+    if let Some(fret) = tab.fret {
+        return (fret >= 0).then_some(fret);
+    }
+    // Both MNX pitch objects are sounded pitches. Clef octaves and written
+    // transposition affect notation only, never the string/fret calculation.
+    let step = crate::model::Pitch {
+        step: pitch.step.clone(),
+        octave: -1,
+        alter: None,
+    }
+    .to_midi();
+    let open_pitch = pitch
+        .octave
+        .checked_add(1)?
+        .checked_mul(12)?
+        .checked_add(i64::from(step))?
+        .checked_add(pitch.alter.unwrap_or(0))?;
+    let fret = i64::from(note.pitch.to_midi()).checked_sub(open_pitch)?;
+    (fret >= 0).then_some(fret)
+}

@@ -219,6 +219,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
             last_clef: None,
             prev_display_key: KeySignature::default(),
             active_staff_lines: super::super::staff_lines::DEFAULT_STAFF_LINES,
+            active_string_config: None,
             effective_staff_meter: None,
             accidental_state: HashMap::new(),
             tie_targets: HashSet::new(),
@@ -697,6 +698,7 @@ pub(super) fn resolve_one_measure_phase1(
     state.effective_staff_meter = meter_state.effective.clone();
     let (mut virtual_pm, condensing_mode) =
         build_virtual_part_measure(flat_staff, mi, score, !meter_state.compatible);
+    super::super::tablature::carry_string_configs(&mut virtual_pm, &mut state.active_string_config);
     meter_state.apply_authored_change(&mut virtual_pm);
     crate::layout::resolve::project_global_fermatas_on_staff(
         &mut virtual_pm,

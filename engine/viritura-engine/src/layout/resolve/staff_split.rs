@@ -109,6 +109,9 @@ pub(super) fn split_part_measure_by_staff_count(
         // A simile sign is engraved on every staff of the part, like a
         // whole-measure rest.
         measure_repeat: pm.measure_repeat.clone(),
+        string_configs: (staff_num == 1)
+            .then(|| pm.string_configs.clone())
+            .flatten(),
         staff_configs: pm.staff_configs.as_ref().and_then(|configs| {
             let filtered: Vec<_> = configs
                 .iter()

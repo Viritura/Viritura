@@ -324,6 +324,7 @@ pub(super) fn build_virtual_part_measure(
     let mut arpeggios: Option<Vec<MnxArpeggio>> = None;
     let mut non_arpeggios: Option<Vec<NonArpeggio>> = None;
     let mut staff_configs: Option<Vec<PositionedStaffConfig>> = None;
+    let mut string_configs = None;
     let mut grouping_display_overrides: Option<Vec<StaffGroupingDisplayOverride>> = None;
     let mut beams = Vec::new();
     let mut instrument_changes = Vec::new();
@@ -482,6 +483,9 @@ pub(super) fn build_virtual_part_measure(
         }
         if staff_configs.is_none() {
             staff_configs = super::super::staff_lines::configs_for_staff(pm, source.staff_number);
+        }
+        if string_configs.is_none() && source.staff_number.unwrap_or(1) == 1 {
+            string_configs.clone_from(&pm.string_configs);
         }
         if grouping_display_overrides.is_none() && !flat_staff.is_condensing() {
             grouping_display_overrides =
@@ -666,6 +670,7 @@ pub(super) fn build_virtual_part_measure(
             ottavas,
             measure_repeat,
             staff_configs,
+            string_configs,
             pedals,
             harp_pedals,
             expressions,

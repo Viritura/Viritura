@@ -397,6 +397,7 @@ mod tests {
                 source_part_index: None,
                 source_event_id: None,
                 source_note_index: None,
+                tab: None,
             }]),
             rest: None,
             staff: None,

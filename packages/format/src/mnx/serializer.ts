@@ -822,6 +822,7 @@ function serializeNote(n: Note): Obj {
     if (Object.keys(markings).length > 0) nObj["markings"] = markings;
   }
   if (n.notehead !== undefined) nObj["notehead"] = n.notehead;
+  if (n.tab !== undefined) nObj["tab"] = { ...n.tab };
   return nObj;
 }
 

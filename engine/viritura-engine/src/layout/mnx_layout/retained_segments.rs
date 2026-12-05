@@ -388,6 +388,11 @@ pub(super) fn compute_chunked_global_offsets(
                     sp,
                     config.stem_length,
                 ));
+                if let Some(bottom) =
+                    super::super::tablature::bottom_in_measure(measure, 0.0, sp, config.stem_length)
+                {
+                    below = below.max(bottom);
+                }
                 above = above.max(-super::super::render_annotations::highest_point_in_measure(
                     measure,
                     0.0,

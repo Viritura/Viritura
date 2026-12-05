@@ -468,6 +468,8 @@ pub(crate) fn compute_below_staff_extra_from_layouts(
         let (_artic_top, artic_bottom) =
             render_geometry::measure_articulation_extent(ml, 0.0, sp, config);
         let lowest = lowest.max(artic_bottom);
+        let lowest =
+            lowest.max(tablature::bottom_in_measure(ml, 0.0, sp, stem_length).unwrap_or(lowest));
         let protrusion = (lowest - staff_bottom).max(0.0);
         protrusion_extra = protrusion_extra.max(protrusion);
 
@@ -1028,9 +1030,11 @@ fn render_system_contents(
         number_context,
         clef_change_measures,
     );
+    tablature::render_companion(dl, measure_layouts, staff_y, config, suppress_final_barline);
 }
 
 mod full_score;
 mod mnx_layout;
+mod tablature;
 pub use full_score::*;
 pub use mnx_layout::*;

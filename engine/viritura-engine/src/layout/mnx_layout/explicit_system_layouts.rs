@@ -423,6 +423,16 @@ pub(super) fn build_explicit_system_layouts<'a>(
         let mut active_layout_staves: Option<&Vec<FlatStaff>> = None;
         let mut last_clef = state.last_clef.get(&staff_key).cloned();
         let mut active_staff_lines = state.staff_lines_for(flat_staff, score, m_start);
+        let mut active_string_config = flat_staff
+            .sources
+            .first()
+            .filter(|source| source.staff_number.unwrap_or(1) == 1)
+            .and_then(|source| {
+                super::super::tablature::config_before_measure(
+                    &score.parts[source.part_index],
+                    m_start,
+                )
+            });
 
         if last_clef.is_none() && m_start > 0 {
             'sources: for source in &flat_staff.sources {
@@ -567,6 +577,10 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 &active_time,
             );
 
+            super::super::tablature::carry_string_configs(
+                &mut virtual_part,
+                &mut active_string_config,
+            );
             let has_start_clef = virtual_part.clefs.as_ref().is_some_and(|clefs| {
                 clefs.iter().any(|clef| {
                     clef.position

@@ -126,6 +126,11 @@ pub(super) fn compute_staff_y_offsets_memoized(
                 config.stem_length,
             );
             lowest_above = lowest_above.max(lowest);
+            if let Some(bottom) =
+                super::super::tablature::bottom_in_measure(layout, y, sp, config.stem_length)
+            {
+                lowest_above = lowest_above.max(bottom);
+            }
         }
         let has_dynamics = all_staff_layouts[staff_index - 1].iter().any(|layout| {
             layout

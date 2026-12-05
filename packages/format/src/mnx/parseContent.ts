@@ -496,6 +496,7 @@ function parseNote(raw: RawNote): Note {
   if (raw.notehead) note.notehead = raw.notehead;
 
   if (raw.markings) note.markings = raw.markings;
+  if (raw.tab !== undefined) note.tab = { ...raw.tab };
 
   return note;
 }

@@ -5,6 +5,273 @@ use crate::layout::{layout_full_score, layout_score, layout_with_mnx_scores};
 use crate::parse::parse_mnx;
 use crate::render::{DisplayList, RenderCommand};
 
+fn tablature_score() -> crate::model::Score {
+    parse_mnx(include_str!(
+        "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+    ))
+    .unwrap()
+}
+
+fn tab_frets(display: &DisplayList) -> Vec<(String, String, f64, f64)> {
+    display
+        .commands
+        .iter()
+        .enumerate()
+        .filter_map(|(index, command)| {
+            let id = display.element_ids.get(index)?.as_ref()?;
+            match command {
+                RenderCommand::DrawText { text, x, y, .. }
+                    if id
+                        .rsplit('/')
+                        .next()
+                        .is_some_and(|suffix| suffix.starts_with('n')) =>
+                {
+                    Some((id.clone(), text.clone(), *x, *y))
+                }
+                _ => None,
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn tablature_fixture_has_six_strings_aligned_frets_and_no_tab_noteheads() {
+    let score = tablature_score();
+    let config = LayoutConfig::default();
+    let display = layout_with_mnx_scores(&score, &config, 0);
+    let frets = tab_frets(&display);
+    let first_note = display
+        .element_bboxes
+        .iter()
+        .find(|element| element.element_id == frets[0].0)
+        .unwrap();
+    let staff_y = display.measure_bounds[0].y;
+    assert!(
+        (first_note.bbox.y + first_note.bbox.height * 0.5 - staff_y - 5.0 * config.sp).abs()
+            < 0.001,
+        "concert C3 must occupy written C4 under the octave-down treble clef"
+    );
+    let crate::model::SequenceContent::Event(first_event) =
+        &score.parts[0].measures[0].sequences[0].content[0]
+    else {
+        panic!("expected first guitar event");
+    };
+    assert_eq!(first_event.notes.as_ref().unwrap()[0].pitch.to_midi(), 48);
+    assert_eq!(
+        frets
+            .iter()
+            .map(|(_, text, _, _)| text.as_str())
+            .collect::<Vec<_>>(),
+        ["3", "0", "2", "0", "3", "2", "0", "1"]
+    );
+    let tab_clef = display
+        .commands
+        .iter()
+        .find_map(|command| match command {
+            RenderCommand::DrawGlyph { y, codepoint, .. }
+                if *codepoint == crate::render::smufl::smufl::TAB_CLEF_6STR =>
+            {
+                Some(*y)
+            }
+            _ => None,
+        })
+        .expect("SMuFL TAB clef");
+    let string_segments: Vec<_> = staff_line_segments(&display, &config)
+        .into_iter()
+        .filter(|(_, _, y)| *y > tab_clef - 4.0 * config.sp)
+        .collect();
+    for measure in &display.measure_bounds {
+        let full_width_lines = string_segments
+            .iter()
+            .filter(|(start, end, _)| {
+                (*start - measure.x).abs() < 0.001
+                    && (*end - measure.x - measure.width).abs() < 0.001
+            })
+            .count();
+        assert_eq!(full_width_lines, 6, "all TAB strings must span the entire measure, including its notation prefix and trailing space");
+    }
+    let mut string_lines: Vec<_> = string_segments.iter().map(|(_, _, y)| *y).collect();
+    string_lines.sort_by(f64::total_cmp);
+    string_lines.dedup_by(|a, b| (*a - *b).abs() < 0.001);
+    assert_eq!(string_lines.len(), 6);
+    for pair in string_lines.windows(2) {
+        assert!((pair[1] - pair[0] - 1.5 * config.sp).abs() < 0.001);
+    }
+    for (id, _, x, y) in &frets {
+        assert!(string_lines.iter().any(|line| (*line - *y).abs() < 0.001));
+        let note_id = id.as_str();
+        let note = display
+            .element_bboxes
+            .iter()
+            .find(|element| element.element_id == note_id)
+            .unwrap();
+        assert!((note.bbox.x + note.bbox.width * 0.5 - x).abs() < 0.01);
+        assert!(display
+            .element_bboxes
+            .iter()
+            .any(|element| &element.element_id == id));
+        assert!(display.commands.iter().any(|command| matches!(command,
+            RenderCommand::EraseRect { x: left, y: top, w, h }
+                if *left < *x && *left + *w > *x && *top < *y && *top + *h > *y)));
+    }
+    assert!(display.commands.iter().all(|command| !matches!(command,
+        RenderCommand::DrawGlyph { y, codepoint, .. }
+            if *codepoint == crate::render::smufl::smufl::NOTEHEAD_BLACK
+                && *y >= string_lines[0])));
+    let wire = serde_json::to_value(&score).unwrap();
+    assert_eq!(
+        wire["parts"][0]["measures"][0]["stringConfigs"],
+        serde_json::from_str::<serde_json::Value>(include_str!(
+            "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+        ))
+        .unwrap()["parts"][0]["measures"][0]["stringConfigs"]
+    );
+}
+
+#[test]
+fn tablature_calculates_missing_frets_from_sounded_pitch_and_leaves_untabbed_notes_blank() {
+    let mut doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+    ))
+    .unwrap();
+    let notes = doc["parts"][0]["measures"][1]["sequences"][0]["content"][0]["notes"]
+        .as_array_mut()
+        .unwrap();
+    notes[0]["tab"].as_object_mut().unwrap().remove("fret");
+    notes[1]["tab"].as_object_mut().unwrap().remove("fret");
+    notes[2].as_object_mut().unwrap().remove("tab");
+    notes[3]["pitch"]["octave"] = serde_json::json!(5);
+    notes[3]["tab"].as_object_mut().unwrap().remove("fret");
+    doc["parts"][0]["measures"][0]["clefs"][0]["clef"]["octave"] = serde_json::json!(-1);
+    let score = parse_mnx(&doc.to_string()).unwrap();
+    let display = layout_with_mnx_scores(&score, &LayoutConfig::default(), 0);
+    let frets = tab_frets(&display);
+    assert_eq!(
+        frets
+            .iter()
+            .map(|(_, text, _, _)| text.as_str())
+            .collect::<Vec<_>>(),
+        ["3", "0", "2", "0", "3", "2", "13"]
+    );
+    assert!(
+        serde_json::to_value(&score).unwrap()["parts"][0]["measures"][1]["sequences"][0]["content"]
+            [0]["notes"][0]["tab"]
+            .get("fret")
+            .is_none(),
+        "computed frets must not mutate imported data"
+    );
+}
+
+#[test]
+fn tablature_positioned_tuning_changes_control_calculated_frets() {
+    let mut doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+    ))
+    .unwrap();
+    let mut tuning = doc["parts"][0]["measures"][0]["stringConfigs"][0].clone();
+    tuning["position"] = serde_json::json!({"fraction":[1,2]});
+    tuning["config"]["strings"][3]["pitch"] = serde_json::json!({"step":"C","octave":3});
+    doc["parts"][0]["measures"][0]["stringConfigs"]
+        .as_array_mut()
+        .unwrap()
+        .push(tuning);
+    for event in doc["parts"][0]["measures"][0]["sequences"][0]["content"]
+        .as_array_mut()
+        .unwrap()
+    {
+        event["notes"][0]["tab"]
+            .as_object_mut()
+            .unwrap()
+            .remove("fret");
+    }
+
+    doc["parts"][0]["measures"][1]["sequences"][0]["content"][0]["notes"][1]["tab"]
+        .as_object_mut()
+        .unwrap()
+        .remove("fret");
+    let score = parse_mnx(&doc.to_string()).unwrap();
+    let display = layout_with_mnx_scores(&score, &LayoutConfig::default(), 0);
+    assert_eq!(
+        tab_frets(&display)
+            .iter()
+            .map(|(_, text, _, _)| text.as_str())
+            .collect::<Vec<_>>(),
+        ["3", "0", "4", "0", "3", "4", "0", "1"]
+    );
+}
+
+#[test]
+fn tablature_roundtrip_preserves_native_global_attributes() {
+    let score = parse_mnx(
+        r#"{
+        "mnx":{"version":1},"global":{"measures":[{}]},
+        "parts":[{"measures":[{
+            "stringConfigs":[{"id":"setting","_c":"start","config":{"id":"tuning",
+                "strings":[{"id":"string","pitch":{"step":"E","octave":2,"_c":"pitch"}}]},
+                "position":{"fraction":[0,1],"id":"position"}}],
+            "sequences":[{"content":[{"duration":{"base":"quarter"},
+                "notes":[{"pitch":{"step":"E","octave":2},
+                    "tab":{"string":1,"id":"tab","_c":"open","_x":{"test":{"flag":true}}}}]}]}]
+        }]}]}"#,
+    )
+    .unwrap();
+    let wire = serde_json::to_value(&score).unwrap();
+    let config = &wire["parts"][0]["measures"][0]["stringConfigs"][0];
+    assert_eq!(config["id"], "setting");
+    assert_eq!(config["config"]["strings"][0]["pitch"]["_c"], "pitch");
+    assert_eq!(config["position"]["id"], "position");
+    let tab = &wire["parts"][0]["measures"][0]["sequences"][0]["content"][0]["notes"][0]["tab"];
+    assert_eq!(
+        tab,
+        &serde_json::json!({"string":1,"id":"tab","_c":"open","_x":{"test":{"flag":true}}})
+    );
+}
+
+#[test]
+fn tablature_full_score_reserves_companion_space_between_parts_and_on_the_page() {
+    let mut score = tablature_score();
+    let mut other_part = score.parts[0].clone();
+    other_part.id = Some("other".into());
+    for measure in &mut other_part.measures {
+        measure.string_configs = None;
+        for sequence in &mut measure.sequences {
+            for content in &mut sequence.content {
+                if let crate::model::SequenceContent::Event(event) = content {
+                    for note in event.notes.iter_mut().flatten() {
+                        note.tab = None;
+                    }
+                }
+            }
+        }
+    }
+    score.parts.push(other_part);
+    for page_width in [None, Some(800.0)] {
+        let config = LayoutConfig {
+            page_width,
+            ..LayoutConfig::default()
+        };
+        let display = layout_with_mnx_scores(&score, &config, 0);
+        let bottom = tab_frets(&display)
+            .iter()
+            .map(|fret| fret.3)
+            .fold(0.0, f64::max);
+        let next_staff = display
+            .measure_bounds
+            .iter()
+            .find(|bounds| bounds.part_index == 1)
+            .unwrap()
+            .y;
+        assert!(
+            next_staff > bottom + config.sp,
+            "TAB must not overlap the next part"
+        );
+        assert!(
+            display.height > bottom + config.sp,
+            "the page must contain its TAB staff"
+        );
+    }
+}
+
 fn single_measure_score(staff_configs: Option<&str>) -> crate::model::Score {
     let staff_configs = staff_configs.map_or(String::new(), |configs| {
         format!(r#","staffConfigs": {configs}"#)

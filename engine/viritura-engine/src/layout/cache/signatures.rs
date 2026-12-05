@@ -114,6 +114,7 @@ pub(crate) struct BoundaryState {
     pub last_clef: Option<PositionedClef>,
     pub prev_display_key: KeySignature,
     pub active_staff_lines: u32,
+    pub active_string_config: Option<crate::model::StringConfig>,
     pub effective_staff_meter: Option<EffectiveStaffMeter>,
     pub accidental_state: HashMap<(String, i32), i32>,
     pub tie_targets: HashSet<String>,
@@ -146,6 +147,7 @@ pub(crate) fn boundary_state_fingerprint(
         }
     }
     state.active_staff_lines.hash(&mut h);
+    hash_json(&state.active_string_config, &mut h, &mut buffer);
     let mut accidentals: Vec<_> = state.accidental_state.iter().collect();
     accidentals.sort_by(|left, right| left.0.cmp(right.0));
     for (pitch, alter) in accidentals {
