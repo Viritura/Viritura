@@ -20,7 +20,7 @@ import {
 } from "@viritura/crdt";
 import { CollaboratorPresenceList, type CollaboratorRowModel } from "./CollaboratorPresenceList";
 import { setStoredGuestName } from "./identity";
-import { useLiveSessionStore } from "./liveSessionStore";
+import { jumpToMeasure, useLiveSessionStore } from "./liveSessionStore";
 import { useRemotePeers } from "./useRemotePeers";
 
 interface CollaboratorPresenceProps {
@@ -78,6 +78,7 @@ export function CollaboratorPresence({ localIdentity }: CollaboratorPresenceProp
         slot,
         mode: peer.state.mode,
         locationLabel: formatLocation(peer.state),
+        cursorMeasureIndex: peer.state.cursor?.measureIndex,
       });
     }
     return out;
@@ -91,6 +92,7 @@ export function CollaboratorPresence({ localIdentity }: CollaboratorPresenceProp
       onRenameSelf={(nextName) => {
         setStoredGuestName(nextName);
       }}
+      onJumpToMeasure={jumpToMeasure}
     />
   );
 }

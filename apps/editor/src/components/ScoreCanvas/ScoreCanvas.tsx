@@ -85,7 +85,7 @@ import { commitSpannerDragImpl, resolveTrillLineDragTarget } from "./commitSpann
 import { planEndingDrag } from "./endingDrag";
 import { runFastLayoutAndPaint } from "./fastLayout";
 import { computeSelectedIds } from "./computeSelectedIds";
-import { buildScoreCanvasHandle } from "./imperativeHandle";
+import { buildScoreCanvasHandle, scrollToMeasure } from "./imperativeHandle";
 import { runInitialLoad, contentSizeForMode, scoreViewRelayoutKey } from "./initialLoad";
 import { computeDisplayListImpl, prewarmPatchChain } from "./computeDisplayList";
 import { initWasmAndFont } from "./initWasmAndFont";
@@ -121,6 +121,7 @@ import { UnsupportedChordOverlay } from "./UnsupportedChordOverlay";
 import { ClickCanvasOverlays } from "./clickOverlays";
 import { ChordTrack, CHORD_TRACK_INSET, chordTrackScale } from "../ChordTrack";
 import { useViewStateStore } from "../../store/viewStateStore";
+import { registerJumpToMeasure, useRemoteCollaboratorCursors } from "../../live";
 import { produce } from "../../score/scoreClone";
 import { reanchoredSlurElementId, reanchorSlurInScore } from "../../score/ScoreMutations";
 
@@ -1183,6 +1184,18 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
      * Body lives in `paintScoreFrame.ts`; this wrapper just gathers refs/state.
      * @param forceDirect If true, bypass tile cache for a fast single-frame render.
      */
+    const remoteCursors = useRemoteCollaboratorCursors();
+
+    useEffect(() => {
+      if (printPreview) return;
+      return registerJumpToMeasure((measureIndex) => {
+        scrollToMeasure(measureIndex, displayListRef, containerRef, viewport, viewMode, (x, y) => {
+          pendingViewportRef.current = null;
+          setScroll(x, y);
+        });
+      });
+    }, [printPreview, viewport, viewMode, containerRef, setScroll]);
+
     const paintNow = useCallback(
       (forceDirect = false) => {
         markPerformance("viritura:paint-callback-entry");
@@ -1237,6 +1250,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           selectedSlurId: selectedSlurIdRef.current,
           textExpressionDrag: textExpressionDragRef.current,
           spannerDrag: spannerDragRef.current,
+          remoteCursors,
           stickyClefCache: stickyClefCacheRef.current,
         });
       },
@@ -1253,6 +1267,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         docScoreRef,
         partIdByIndexRef,
         safeArea?.left,
+        remoteCursors,
       ],
     );
 

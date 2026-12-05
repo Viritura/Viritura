@@ -10,3 +10,5 @@ export {
   type CollaboratorPresenceListProps,
   type CollaboratorRowModel,
 } from "./CollaboratorPresenceList";
+export { useRemoteCollaboratorCursors } from "./useRemoteCollaboratorCursors";
+export { registerJumpToMeasure } from "./liveSessionStore";
