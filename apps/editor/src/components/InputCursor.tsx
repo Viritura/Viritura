@@ -40,6 +40,8 @@ export type { NoteInputClickInfo };
 interface InputCursorProps {
   /** Current display list (for staff detection). */
   displayList: DisplayList | null;
+  /** Live frame for pointer hits while reactive overlay props lag behind ink. */
+  displayListRef?: { current: DisplayList | null };
   /** Viewport scroll X in score coordinates. */
   scrollX: number;
   /** Viewport scroll Y in score coordinates. */
@@ -68,6 +70,7 @@ interface InputCursorProps {
  */
 export function InputCursor({
   displayList,
+  displayListRef,
   scrollX,
   scrollY,
   zoom,
@@ -98,8 +101,8 @@ export function InputCursor({
   // unpitched-percussion staves — or the cursor/click hit-testing below can
   // never resolve a StaffInfo for that staff.
   useLayoutEffect(() => {
-    stavesRef.current = displayList ? detectStavesForViewMode(displayList, viewMode) : [];
-  }, [displayList, viewMode]);
+    stavesRef.current = inputState.active && displayList ? detectStavesForViewMode(displayList, viewMode) : [];
+  }, [displayList, viewMode, inputState.active]);
 
   // Paint overlay
   const paintOverlay = useCallback(() => {
@@ -270,6 +273,11 @@ export function InputCursor({
     const canvas = canvasRef.current;
     if (!canvas || !onClick) return;
     const handleClick = (e: MouseEvent) => {
+      if (displayListRef) {
+        stavesRef.current = displayListRef.current
+          ? detectStavesForViewMode(displayListRef.current, viewportRef.current.viewMode)
+          : [];
+      }
       const { scrollX: sx, scrollY: sy, zoom: z } = viewportRef.current;
       const rect = canvas.getBoundingClientRect();
       const scoreX = (e.clientX - rect.left) / z + sx;
@@ -282,7 +290,7 @@ export function InputCursor({
     };
     canvas.addEventListener("click", handleClick);
     return () => canvas.removeEventListener("click", handleClick);
-  }, [onClick]);
+  }, [onClick, displayListRef]);
 
   // Handle mouse thumb button: toggle note input mode off
   useEffect(() => {

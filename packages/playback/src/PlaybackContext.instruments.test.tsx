@@ -7,6 +7,7 @@ import { textContentFromPlain, type Score } from "@viritura/core";
 import { PlaybackProvider } from "./PlaybackContext";
 import { SCORE_CHANGE_DEBOUNCE_MS } from "./playbackReducer";
 import { getPlaybackSnapshot } from "./usePlayback";
+import { beginEditPresentation } from "@viritura/renderer";
 import { ChordTestDevice, nativeTransport, recordingSynth } from "./chordTestDevice";
 
 function score(): Score {
@@ -133,6 +134,84 @@ afterEach(async () => {
 });
 
 describe("published instrument changes", () => {
+  it("arms the regeneration debounce only after an edit is presented", async () => {
+    await publish(score());
+    const updated = score();
+    updated.parts[0]!.measures.push(...structuredClone(updated.parts[0]!.measures));
+    updated.global.measures.push(...structuredClone(updated.global.measures));
+    const finish = beginEditPresentation();
+    try {
+      await publish(updated, undefined, false);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(getPlaybackSnapshot().state.duration).toBe(6);
+      act(() => finish());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(SCORE_CHANGE_DEBOUNCE_MS - 1);
+      });
+      expect(getPlaybackSnapshot().state.duration).toBe(6);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(getPlaybackSnapshot().state.duration).toBe(12);
+    } finally {
+      finish();
+    }
+  });
+
+  it("rechecks presentation when an already queued idle callback runs during a new edit", async () => {
+    let idle!: () => void;
+    vi.stubGlobal("requestIdleCallback", (callback: () => void) => {
+      idle = callback;
+      return 1;
+    });
+    vi.stubGlobal("cancelIdleCallback", vi.fn());
+    await publish(score());
+    act(() => idle());
+    const updated = score();
+    updated.parts[0]!.measures.push(...structuredClone(updated.parts[0]!.measures));
+    updated.global.measures.push(...structuredClone(updated.global.measures));
+    await publish(updated);
+    const finish = beginEditPresentation();
+    try {
+      act(() => idle());
+      expect(getPlaybackSnapshot().state.duration).toBe(6);
+      act(() => finish());
+      expect(getPlaybackSnapshot().state.duration).toBe(12);
+    } finally {
+      finish();
+    }
+  });
+
+  it.each(["presentation", "Play"] as const)(
+    "holds queued regeneration until %s and uses the latest score",
+    async (release) => {
+      await publish(score());
+      const updated = score();
+      updated.parts[0]!.measures.push(...structuredClone(updated.parts[0]!.measures));
+      updated.global.measures.push(...structuredClone(updated.global.measures));
+      await publish(updated, undefined, false);
+      const finish = beginEditPresentation();
+      try {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1000);
+        });
+        expect(getPlaybackSnapshot().state.duration).toBe(6);
+        await act(async () => {
+          if (release === "Play") await actions().play();
+          else {
+            finish();
+            await vi.advanceTimersByTimeAsync(1000);
+          }
+        });
+        expect(getPlaybackSnapshot().state.duration).toBe(12);
+      } finally {
+        finish();
+      }
+    },
+  );
+
   it("restores each string ensemble voice after pizzicato during playback and seeks", async () => {
     const input = score();
     delete input.soundProfile;

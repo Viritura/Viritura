@@ -178,6 +178,40 @@ describe("detectHorizonStaves", () => {
 });
 
 describe("detectStavesForViewMode", () => {
+  it("matches nearby rows with mixed staff heights without covering vertically or horizontally separate rows", () => {
+    const left = makeStaffDisplayList(50, 450, 300, 6);
+    const right = makeStaffDisplayList(500, 950, 100, 24);
+    const dl: DisplayList = {
+      commands: [...left.commands, ...right.commands],
+      width: 1000,
+      height: 500,
+      measureBounds: [
+        { x: 600, y: 157 },
+        { x: 600, y: 158 },
+        { x: 100, y: 328 },
+        { x: 500, y: 300 },
+      ].map((point, staffIndex) => ({
+        ...point,
+        index: 0,
+        partIndex: 0,
+        partId: "#0",
+        staffIndex,
+        systemIndex: 0,
+        width: 100,
+        height: 48,
+        prefixWidth: 0,
+        totalBeats: 4,
+        beatAnchors: [],
+      })),
+    };
+    expect(detectStavesForViewMode(dl, "page").map(({ x, y, height }) => ({ x, y, height }))).toEqual([
+      { x: 500, y: 100, height: 96 },
+      { x: 600, y: 158, height: 48 },
+      { x: 50, y: 300, height: 24 },
+      { x: 500, y: 300, height: 48 },
+    ]);
+  });
+
   /** A single-line percussion staff has no 5-line group for `detectStaves`'s
    *  line-counting heuristic to find, but measure bounds carry a fixed
    *  nominal 4-space staff height regardless of drawn line count. */

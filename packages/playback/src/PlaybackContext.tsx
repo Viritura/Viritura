@@ -23,6 +23,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { CHORDS_PART_ID, type ChordSymbol, type Score } from "@viritura/core";
+import { whenEditsPresented } from "@viritura/renderer";
 import { toast } from "sonner";
 import { dispatchPlayback, getPlaybackSnapshot, setPlaybackActions } from "./usePlayback";
 import {
@@ -1423,7 +1424,9 @@ export function PlaybackProvider({
     }
 
     let idleHandle: number | null = null;
+    let cancelPresentationWait = () => {};
     const regenerate = () => {
+      cancelPresentationWait();
       flushTimelineRegenRef.current = null;
       if (debounceRef.current !== null) clearTimeout(debounceRef.current);
       debounceRef.current = null;
@@ -1501,16 +1504,27 @@ export function PlaybackProvider({
     };
     flushTimelineRegenRef.current = regenerate;
 
-    debounceRef.current = setTimeout(() => {
-      debounceRef.current = null;
-      if (typeof requestIdleCallback === "function") {
-        idleHandle = requestIdleCallback(regenerate, { timeout: TIMELINE_REGEN_IDLE_TIMEOUT_MS });
-      } else {
-        regenerate();
-      }
-    }, SCORE_CHANGE_DEBOUNCE_MS);
+    cancelPresentationWait = whenEditsPresented(() => {
+      debounceRef.current = setTimeout(() => {
+        debounceRef.current = null;
+        cancelPresentationWait = whenEditsPresented(() => {
+          if (typeof requestIdleCallback === "function") {
+            idleHandle = requestIdleCallback(
+              () => {
+                idleHandle = null;
+                cancelPresentationWait = whenEditsPresented(regenerate);
+              },
+              { timeout: TIMELINE_REGEN_IDLE_TIMEOUT_MS },
+            );
+          } else {
+            regenerate();
+          }
+        });
+      }, SCORE_CHANGE_DEBOUNCE_MS);
+    });
 
     return () => {
+      cancelPresentationWait();
       if (debounceRef.current !== null) {
         clearTimeout(debounceRef.current);
       }
