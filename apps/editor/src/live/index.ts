@@ -3,3 +3,10 @@
  */
 
 export { LiveSessionProvider } from "./LiveSessionProvider";
+export { LivePanelView, type LivePanelViewProps } from "./LivePanelView";
+export { CollaboratorAvatar, type CollaboratorAvatarProps } from "./CollaboratorAvatar";
+export {
+  CollaboratorPresenceList,
+  type CollaboratorPresenceListProps,
+  type CollaboratorRowModel,
+} from "./CollaboratorPresenceList";

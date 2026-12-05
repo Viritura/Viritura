@@ -11,6 +11,21 @@
   width: 8px;
 }
 
+.statusDot[data-phase="connecting"],
+.statusDot[data-phase="reconnecting"] {
+  background: #c58b18;
+  box-shadow:
+    0 0 0 2px var(--surface-raised, #1e1e1e),
+    0 0 0 4px rgb(197 139 24 / 28%);
+}
+
+.statusDot[data-phase="failed"] {
+  background: var(--error, #dc2626);
+  box-shadow:
+    0 0 0 2px var(--surface-raised, #1e1e1e),
+    0 0 0 4px color-mix(in srgb, var(--error, #dc2626) 30%, transparent);
+}
+
 .popover {
   max-width: min(360px, calc(100vw - 24px));
   padding: var(--space-3);

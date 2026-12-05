@@ -33,7 +33,7 @@ import { toast } from "sonner";
 import { useLiveSessionStore } from "./liveSessionStore";
 
 /** ms to wait before treating an absent host clientID as a real disconnect. */
-const HOST_GRACE_PERIOD_MS = 1500;
+const HOST_GRACE_PERIOD_MS = 3000;
 
 export function useHostPresenceWatcher(): void {
   const session = useLiveSessionStore((s) => s.session);
@@ -69,9 +69,9 @@ export function useHostPresenceWatcher(): void {
         // during the grace window.
         if (awareness.getStates().has(hostClientId)) return;
         toast.warning("Live session ended", {
-          description: "The host left the room. You've been disconnected from the live session.",
+          description: "The host left the room. Your local copy is still open.",
         });
-        stopLive();
+        stopLive({ hostEnded: true });
       }, HOST_GRACE_PERIOD_MS);
     };
 
