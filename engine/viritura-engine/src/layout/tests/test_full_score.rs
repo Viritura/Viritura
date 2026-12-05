@@ -540,7 +540,7 @@ fn test_full_score_page_aware_y_positions() {
 #[test]
 fn test_score_index_out_of_range_falls_back() {
     let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
-    let score = parse_mnx(json).unwrap();
+    let score = super::legacy_layout_model(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
         ..LayoutConfig::default()

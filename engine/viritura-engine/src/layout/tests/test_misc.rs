@@ -757,7 +757,7 @@ fn test_layout_based_brace_font_size_uses_correct_formula() {
     //   font_size = 4.0 * brace_height / BRACE_GLYPH_HEIGHT
     // Previously this path used brace_height / 4.0, making braces ~4x too small.
     let json = include_str!("../../../../../packages/format/fixtures/mnx/organ-layout.mnx");
-    let score = parse_mnx(json).unwrap();
+    let score = super::legacy_layout_model(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
         ..LayoutConfig::default()
@@ -1165,7 +1165,7 @@ fn test_two_staff_chord_merges_notes_into_chords() {
     // Soprano (C5) + Alto (G4) should merge into a 2-note chord on staff 1
     // Tenor (E4) + Bass (C4) should merge into a 2-note chord on staff 2
     let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
-    let score = parse_mnx(json).unwrap();
+    let score = super::legacy_layout_model(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
         ..LayoutConfig::default()
@@ -1200,7 +1200,7 @@ fn test_two_staff_chord_fewer_stems_than_split() {
     // In split mode, each beat position has TWO stems (one per voice)
     // So TwoStaffChord m1 should have fewer stems than TwoStaffSplit m1
     let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
-    let score = parse_mnx(json).unwrap();
+    let score = super::legacy_layout_model(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
         ..LayoutConfig::default()
@@ -1244,7 +1244,7 @@ fn test_two_staff_chord_fewer_stems_than_split() {
 fn test_two_staff_chord_noteheads_share_x_position() {
     // In merged chord mode, notes at the same beat should share the same X position
     let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
-    let score = parse_mnx(json).unwrap();
+    let score = super::legacy_layout_model(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
         ..LayoutConfig::default()
@@ -1295,7 +1295,7 @@ fn test_chord_merge_does_not_affect_split_mode() {
     // Verify that TwoStaffSplit (score index 1) with stem directions still produces
     // separate voices with independent stems — no chord merging
     let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
-    let score = parse_mnx(json).unwrap();
+    let score = super::legacy_layout_model(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
         ..LayoutConfig::default()

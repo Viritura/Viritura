@@ -53,6 +53,16 @@ fn all_bundled_mnx_scores_parse_and_render_in_every_view() {
     for path in paths {
         let json =
             fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        if matches!(
+            path.file_name().and_then(|name| name.to_str()),
+            Some("multiple-layouts.mnx" | "organ-layout.mnx")
+        ) {
+            assert!(
+                parse_mnx(&json).is_err(),
+                "legacy layoutChanges must be rejected"
+            );
+            continue;
+        }
         let score =
             parse_mnx(&json).unwrap_or_else(|error| panic!("{}: {error:?}", path.display()));
         for part in 0..score.parts.len() {

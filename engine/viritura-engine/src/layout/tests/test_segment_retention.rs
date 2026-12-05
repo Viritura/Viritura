@@ -17,7 +17,6 @@
 use crate::layout::cache::LayoutCache;
 use crate::layout::config::LayoutConfig;
 use crate::layout::layout_with_mnx_scores_cached;
-use crate::parse::parse_mnx;
 use crate::reconcile::reconcile_score;
 use crate::render::DisplayList;
 
@@ -58,7 +57,7 @@ fn repeated_layouts_of_one_score_are_identical() {
     // do with caching. Checking repeatability directly localizes the fault.
     let json = std::fs::read_to_string(fixture_path("Rhapsody in Blue.mnx"))
         .expect("Rhapsody fixture readable");
-    let mut score = parse_mnx(&json).expect("Rhapsody parses");
+    let mut score = super::legacy_layout_model(&json).expect("Rhapsody parses");
     reconcile_score(&mut score);
     let config = LayoutConfig {
         page_width: None,
@@ -91,7 +90,7 @@ fn authored_measure_retention_preserves_cold_rendering_and_content_edits() {
         "multiple-layouts.mnx",
     ] {
         let json = std::fs::read_to_string(fixture_path(name)).expect("fixture readable");
-        let original = parse_mnx(&json).expect("fixture parses");
+        let original = super::legacy_layout_model(&json).expect("fixture parses");
         for page_width in [None, Some(800.0)] {
             let config = LayoutConfig {
                 page_width,
@@ -342,8 +341,8 @@ fn retained_segments_reuse_is_byte_identical() {
             let path = fixture_path(name);
             let json = std::fs::read_to_string(&path)
                 .unwrap_or_else(|e| panic!("fixture {name} readable: {e}"));
-            let mut score =
-                parse_mnx(&json).unwrap_or_else(|e| panic!("fixture {name} parses: {e:?}"));
+            let mut score = super::legacy_layout_model(&json)
+                .unwrap_or_else(|e| panic!("fixture {name} parses: {e:?}"));
             reconcile_score(&mut score);
 
             for score_index in 0..score.scores.len() {
@@ -433,7 +432,8 @@ fn cross_system_spanner_retention_is_byte_identical() {
     let json = format!(
         r#"{{"mnx": {{"version": 1}}, "global": {{"measures": [{global}]}}, "parts": [{{"id": "p0", "measures": [{part}]}}], "layouts": [{{"id": "L0", "content": [{{"type": "staff", "sources": [{{"part": "p0"}}]}}]}}], "scores": [{{"name": "S", "layout": "L0"}}]}}"#
     );
-    let mut score = parse_mnx(&json).expect("generated cross-system fixture parses");
+    let mut score =
+        super::legacy_layout_model(&json).expect("generated cross-system fixture parses");
     reconcile_score(&mut score);
 
     // Narrow page so the 24 whole-note measures wrap onto several systems.
@@ -489,7 +489,7 @@ fn diag_rhapsody_chunk_divergence() {
     use crate::render::RenderCommand;
     let path = fixture_path("Rhapsody in Blue.mnx");
     let json = std::fs::read_to_string(&path).expect("Rhapsody readable");
-    let mut score = parse_mnx(&json).expect("Rhapsody parses");
+    let mut score = super::legacy_layout_model(&json).expect("Rhapsody parses");
     reconcile_score(&mut score);
 
     let single_cfg = LayoutConfig {
@@ -654,7 +654,8 @@ fn stitched_horizon_chunks_are_byte_identical() {
         let path = fixture_path(name);
         let json = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("fixture {name} readable: {e}"));
-        let mut score = parse_mnx(&json).unwrap_or_else(|e| panic!("fixture {name} parses: {e:?}"));
+        let mut score = super::legacy_layout_model(&json)
+            .unwrap_or_else(|e| panic!("fixture {name} parses: {e:?}"));
         reconcile_score(&mut score);
 
         for score_index in 0..score.scores.len() {
@@ -710,7 +711,7 @@ fn stitched_horizon_width_edit_keeps_stable_chunk_suffix() {
 
     let json = std::fs::read_to_string(fixture_path("Rhapsody in Blue.mnx"))
         .expect("Rhapsody fixture readable");
-    let mut score = parse_mnx(&json).expect("Rhapsody parses");
+    let mut score = super::legacy_layout_model(&json).expect("Rhapsody parses");
     reconcile_score(&mut score);
     let config = LayoutConfig {
         page_width: None,
@@ -776,7 +777,7 @@ fn stitched_horizon_width_edit_keeps_stable_chunk_suffix() {
 
     // Repeat through a non-patch cache so the returned display list includes
     // every reused chunk and can be compared directly.
-    let mut identity_score = parse_mnx(&json).expect("Rhapsody reparses");
+    let mut identity_score = super::legacy_layout_model(&json).expect("Rhapsody reparses");
     reconcile_score(&mut identity_score);
     let mut identity_cache = LayoutCache::new();
     identity_cache.set_range_scope(RangeScope {
@@ -895,7 +896,7 @@ fn stitched_horizon_bar_number_ink_reuse_is_byte_identical() {
             "condensing-test.mnx",
         ] {
             let json = std::fs::read_to_string(fixture_path(name)).expect("fixture readable");
-            let mut score = parse_mnx(&json).expect("fixture parses");
+            let mut score = super::legacy_layout_model(&json).expect("fixture parses");
             reconcile_score(&mut score);
             if score.parts.len() < 2 {
                 continue;
@@ -1019,13 +1020,13 @@ fn edit_then_warm_reuse_is_byte_identical() {
             let json = std::fs::read_to_string(&path)
                 .unwrap_or_else(|e| panic!("fixture {name} readable: {e}"));
 
-            for score_index in 0..parse_mnx(&json)
+            for score_index in 0..super::legacy_layout_model(&json)
                 .unwrap_or_else(|e| panic!("fixture {name} parses: {e:?}"))
                 .scores
                 .len()
             {
                 // cold: fresh parse, edit, lay out with a cold cache.
-                let mut cold_score = parse_mnx(&json).expect("parse");
+                let mut cold_score = super::legacy_layout_model(&json).expect("parse");
                 reconcile_score(&mut cold_score);
                 let Some((part_index, mi)) = apply_octave_edit(&mut cold_score) else {
                     continue; // no pitched note in this score — skip
@@ -1035,7 +1036,7 @@ fn edit_then_warm_reuse_is_byte_identical() {
 
                 // warm: parse, lay out once to warm the retention stores, THEN
                 // apply the same edit and lay out again reusing the cache.
-                let mut warm_score = parse_mnx(&json).expect("parse");
+                let mut warm_score = super::legacy_layout_model(&json).expect("parse");
                 reconcile_score(&mut warm_score);
                 let mut cache = LayoutCache::new();
                 // Phase A: flip scoped_resolve before the FIRST layout so the
@@ -1167,7 +1168,7 @@ fn phase_f_dirty_over_k_bails_to_full() {
     // pitched content to perturb. `system-layouts.mnx` has plenty.
     let path = fixture_path("system-layouts.mnx");
     let json = std::fs::read_to_string(&path).expect("readable");
-    let mut score = parse_mnx(&json).expect("parses");
+    let mut score = super::legacy_layout_model(&json).expect("parses");
     reconcile_score(&mut score);
     let measure_count = score.global.measures.len();
     if measure_count <= DEFAULT_RANGE_SCOPE_K + 1 {
@@ -1218,7 +1219,7 @@ fn phase_f_global_measures_none_range_bails_to_full() {
 
     let path = fixture_path("system-layouts.mnx");
     let json = std::fs::read_to_string(&path).expect("readable");
-    let mut score = parse_mnx(&json).expect("parses");
+    let mut score = super::legacy_layout_model(&json).expect("parses");
     reconcile_score(&mut score);
 
     let config = LayoutConfig {

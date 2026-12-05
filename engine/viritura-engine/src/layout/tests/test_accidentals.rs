@@ -1878,7 +1878,7 @@ fn test_natural_after_flag_reserves_shared_onset_space() {
 
 #[test]
 fn organ_layout_simultaneous_natural_and_sharp_keep_column_gap() {
-    let score = parse_mnx(include_str!(
+    let score = super::legacy_layout_model(include_str!(
         "../../../../../packages/format/fixtures/mnx/organ-layout.mnx"
     ))
     .unwrap();

@@ -604,7 +604,7 @@ fn explicit_layout_changes_preserve_per_measure_source_identity() {
                 })
             })
             .collect();
-        let score = parse_mnx(
+        let score = super::legacy_layout_model(
             &json!({
                 "mnx": {"version": 1},
                 "global": {"measures": [

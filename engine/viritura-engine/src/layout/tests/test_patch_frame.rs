@@ -24,7 +24,6 @@ use crate::layout::layout_with_mnx_scores_cached;
 use crate::model::{
     Score, SequenceContent, StaffMeter, StaffMeterChange, StaffMeterSynchronization,
 };
-use crate::parse::parse_mnx;
 use crate::reconcile::reconcile_score;
 use crate::render::DisplayList;
 
@@ -87,7 +86,7 @@ fn assert_binary_matches(expected: &DisplayList, actual: &DisplayList, context: 
 #[test]
 fn scoped_resolve_propagates_an_edited_staff_meter_through_inherited_measures() {
     let json = include_str!("../../../../../packages/format/fixtures/mnx/condensing-test.mnx");
-    let mut score = parse_mnx(json).expect("fixture parses");
+    let mut score = super::legacy_layout_model(json).expect("fixture parses");
     score.scores[0].layout = Some(score.layouts[0].id.clone());
     score.scores[0].pages.clear();
     score.parts[0].measures[0].staff_meters = Some(vec![StaffMeterChange::Set {
@@ -323,7 +322,7 @@ pub(super) fn reconstruct(
 #[test]
 fn patch_frames_preserve_resolved_sources_when_condensing_splits_for_meter() {
     let json = include_str!("../../../../../packages/format/fixtures/mnx/condensing-test.mnx");
-    let mut score = parse_mnx(json).unwrap();
+    let mut score = super::legacy_layout_model(json).unwrap();
     score.scores[3].layout = Some(score.layouts[3].id.clone());
     score.scores[3].pages.clear();
     let config = LayoutConfig {
@@ -392,7 +391,8 @@ fn patch_frame_reconstruction_is_byte_identical() {
         let path = fixture_path(name);
         let json = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("fixture {name} readable: {e}"));
-        let mut score = parse_mnx(&json).unwrap_or_else(|e| panic!("fixture {name} parses: {e:?}"));
+        let mut score = super::legacy_layout_model(&json)
+            .unwrap_or_else(|e| panic!("fixture {name} parses: {e:?}"));
         reconcile_score(&mut score);
 
         for score_index in 0..score.scores.len() {
@@ -483,7 +483,7 @@ fn patch_frame_one_note_edit_is_byte_identical() {
 
     let path = fixture_path("multimeasure-rests.mnx");
     let json = std::fs::read_to_string(&path).expect("fixture readable");
-    let mut score = parse_mnx(&json).expect("fixture parses");
+    let mut score = super::legacy_layout_model(&json).expect("fixture parses");
     reconcile_score(&mut score);
 
     // Pick the first score index that reaches the auto-flow patch path.
@@ -587,7 +587,7 @@ fn assert_shared_staff_gap_changes(cross_staff: bool) {
             ]
         }]
     }"#;
-    let mut score = parse_mnx(json).expect("grand-staff fixture parses");
+    let mut score = super::legacy_layout_model(json).expect("grand-staff fixture parses");
     if cross_staff {
         let SequenceContent::Event(event) = &mut score.parts[0].measures[1].sequences[0].content[0]
         else {
@@ -700,7 +700,8 @@ fn independent_staff_gap_fixture() -> Score {
         "layouts": [{"id": "L1", "content": staves}],
         "scores": [{"name": "Full score", "layout": "L1"}]
     });
-    let mut score = parse_mnx(&json.to_string()).expect("independent-staff fixture parses");
+    let mut score =
+        super::legacy_layout_model(&json.to_string()).expect("independent-staff fixture parses");
     reconcile_score(&mut score);
     score
 }
@@ -845,7 +846,8 @@ fn stitched_horizon_refreshes_shared_part_beam_selection_after_one_staff_changes
         ]}],
         "scores": [{"name": "Full score", "layout": "L1"}]
     });
-    let mut score = parse_mnx(&json.to_string()).expect("shared-part fixture parses");
+    let mut score =
+        super::legacy_layout_model(&json.to_string()).expect("shared-part fixture parses");
     reconcile_score(&mut score);
     let config = LayoutConfig {
         page_width: None,
@@ -1039,7 +1041,7 @@ fn stitched_horizon_tie_edits_refresh_accidentals_in_the_next_chunk() {
     };
 
     for system_reuse in [false, true] {
-        let mut score = parse_mnx(&json.to_string()).expect("tie fixture parses");
+        let mut score = super::legacy_layout_model(&json.to_string()).expect("tie fixture parses");
         reconcile_score(&mut score);
         let mut cache = LayoutCache::new();
         cache.set_system_layout_reuse_enabled(system_reuse);
@@ -1121,7 +1123,7 @@ fn patch_frames_preserve_cross_system_slur_obstacles_and_dependents() {
     });
 
     for chunked in [false, true] {
-        let mut score = parse_mnx(&json.to_string()).expect("slur fixture parses");
+        let mut score = super::legacy_layout_model(&json.to_string()).expect("slur fixture parses");
         reconcile_score(&mut score);
         let config = LayoutConfig {
             page_width: (!chunked).then_some(400.0),
@@ -1283,7 +1285,7 @@ fn patch_frames_preserve_cross_system_pedal_continuations() {
         "scores": [{"name": "Full score", "layout": "L1"}]
     });
 
-    let mut score = parse_mnx(&json.to_string()).expect("pedal fixture parses");
+    let mut score = super::legacy_layout_model(&json.to_string()).expect("pedal fixture parses");
     reconcile_score(&mut score);
     let config = LayoutConfig {
         page_width: Some(400.0),
@@ -1346,7 +1348,7 @@ fn staff_content_prefix_reuse_is_byte_identical_and_non_vacuous() {
     };
     let path = fixture_path("Rhapsody in Blue.mnx");
     let json = std::fs::read_to_string(&path).expect("fixture readable");
-    let mut score = parse_mnx(&json).expect("fixture parses");
+    let mut score = super::legacy_layout_model(&json).expect("fixture parses");
     reconcile_score(&mut score);
 
     let mut chosen = None;
@@ -1435,7 +1437,7 @@ fn patch_after_orderless_seed_reseeds_then_reuses() {
 
     let path = fixture_path("multimeasure-rests.mnx");
     let json = std::fs::read_to_string(&path).expect("fixture readable");
-    let mut score = parse_mnx(&json).expect("fixture parses");
+    let mut score = super::legacy_layout_model(&json).expect("fixture parses");
     reconcile_score(&mut score);
 
     // Pick a score index that reaches the auto-flow patch path so the scenario
@@ -1577,7 +1579,8 @@ fn lever1_skip_byte_identical_with(fixture: &str, config: &LayoutConfig) {
     let path = fixture_path(fixture);
     let json = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("fixture {fixture} readable: {e}"));
-    let mut score = parse_mnx(&json).unwrap_or_else(|e| panic!("fixture {fixture} parses: {e:?}"));
+    let mut score = super::legacy_layout_model(&json)
+        .unwrap_or_else(|e| panic!("fixture {fixture} parses: {e:?}"));
     reconcile_score(&mut score);
 
     // Score index that reaches the auto-flow patch path.
@@ -1664,7 +1667,7 @@ fn lever1_per_system_gap_skip_survives_rejustification() {
     };
     let path = fixture_path("Rhapsody in Blue.mnx");
     let json = std::fs::read_to_string(&path).expect("Rhapsody fixture readable");
-    let mut score = parse_mnx(&json).expect("Rhapsody parses");
+    let mut score = super::legacy_layout_model(&json).expect("Rhapsody parses");
     reconcile_score(&mut score);
 
     let mut score_index = None;
@@ -1743,7 +1746,7 @@ fn patch_frame_binary_framing_is_consistent() {
     };
     let path = fixture_path("multimeasure-rests.mnx");
     let json = std::fs::read_to_string(&path).expect("fixture readable");
-    let mut score = parse_mnx(&json).expect("fixture parses");
+    let mut score = super::legacy_layout_model(&json).expect("fixture parses");
     reconcile_score(&mut score);
 
     // Find an auto-flow score index and grab its cold-cache (all-Fresh) frame.
@@ -1839,7 +1842,7 @@ fn system_layout_reuse_byte_identical_and_non_vacuous() {
         };
         let path = fixture_path(fixture);
         let json = std::fs::read_to_string(&path).expect("fixture readable");
-        let mut score = parse_mnx(&json).expect("fixture parses");
+        let mut score = super::legacy_layout_model(&json).expect("fixture parses");
         reconcile_score(&mut score);
 
         // Pick the first auto-flow (paged) score index.
@@ -1914,7 +1917,7 @@ fn precompute_sub_timing_probe() {
 
     let path = fixture_path("Rhapsody in Blue.mnx");
     let json = std::fs::read_to_string(&path).expect("Rhapsody fixture readable");
-    let mut score = parse_mnx(&json).expect("Rhapsody parses");
+    let mut score = super::legacy_layout_model(&json).expect("Rhapsody parses");
     reconcile_score(&mut score);
 
     // Find the first score index that reaches the auto-flow patch path.
@@ -2023,7 +2026,7 @@ fn lever1_scoped_render_loop_probe() {
     };
     let path = fixture_path("Rhapsody in Blue.mnx");
     let json = std::fs::read_to_string(&path).expect("Rhapsody fixture readable");
-    let mut score = parse_mnx(&json).expect("Rhapsody parses");
+    let mut score = super::legacy_layout_model(&json).expect("Rhapsody parses");
     reconcile_score(&mut score);
 
     let mut score_index = None;
@@ -2119,7 +2122,7 @@ fn patch_frame_reconstruction_includes_text_frames_on_reused_systems() {
         global.join(","),
         measures.join(",")
     );
-    let score = parse_mnx(&json).unwrap();
+    let score = super::legacy_layout_model(&json).unwrap();
     let config = LayoutConfig {
         page_width: Some(816.0),
         ..LayoutConfig::default()

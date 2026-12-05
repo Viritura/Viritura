@@ -373,6 +373,16 @@ fn page_turns_enabled_lays_out_all_fixtures() {
         let file_name = path.file_name().unwrap().to_string_lossy().to_string();
         let json = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("Cannot read {file_name}: {e}"));
+        if matches!(
+            file_name.as_str(),
+            "multiple-layouts.mnx" | "organ-layout.mnx"
+        ) {
+            assert!(
+                parse_mnx(&json).is_err(),
+                "legacy layoutChanges must be rejected"
+            );
+            continue;
+        }
         let score = match parse_mnx(&json) {
             Ok(s) => s,
             Err(e) => {

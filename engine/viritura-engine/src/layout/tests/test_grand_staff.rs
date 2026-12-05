@@ -1190,7 +1190,7 @@ fn test_organ_layout_clefs_all_staves() {
             .join("../../packages/format/fixtures/mnx/organ-layout.mnx"),
     )
     .unwrap();
-    let score = parse_mnx(&json).unwrap();
+    let score = super::legacy_layout_model(&json).unwrap();
 
     let pm = &score.parts[0].measures[0];
 

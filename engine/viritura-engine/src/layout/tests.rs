@@ -66,3 +66,50 @@ mod test_tremolos;
 mod test_trill_lines;
 mod test_tuplets;
 mod test_vertical_spacing;
+
+// Native v64 rejects layoutChanges. Preserve the older internal-model rendering
+// regressions without accepting or migrating that field in the native parser.
+fn legacy_layout_model(json: &str) -> Result<crate::model::Score, crate::parse::ParseMnxError> {
+    let mut wire: serde_json::Value = serde_json::from_str(json).unwrap();
+    let mut changes = Vec::new();
+    for (score_index, score) in wire
+        .get_mut("scores")
+        .and_then(serde_json::Value::as_array_mut)
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        for (page_index, page) in score
+            .get_mut("pages")
+            .and_then(serde_json::Value::as_array_mut)
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            for (system_index, system) in page
+                .get_mut("systems")
+                .and_then(serde_json::Value::as_array_mut)
+                .into_iter()
+                .flatten()
+                .enumerate()
+            {
+                if let Some(value) = system.as_object_mut().unwrap().remove("layoutChanges") {
+                    let value: Vec<crate::model::LayoutChange> =
+                        serde_json::from_value(value).unwrap();
+                    changes.push((score_index, page_index, system_index, value));
+                }
+            }
+        }
+    }
+    if !changes.is_empty() {
+        assert!(
+            crate::parse::parse_mnx(json).is_err(),
+            "native v64 must reject legacy layoutChanges"
+        );
+    }
+    let mut score = crate::parse::parse_mnx(&wire.to_string())?;
+    for (score_index, page_index, system_index, value) in changes {
+        score.scores[score_index].pages[page_index].systems[system_index].layout_changes = value;
+    }
+    Ok(score)
+}

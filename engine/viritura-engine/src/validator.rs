@@ -932,6 +932,16 @@ mod tests {
             }
             let text = std::fs::read_to_string(&path).expect("fixture readable");
             let value: Value = serde_json::from_str(&text).expect("fixture is JSON");
+            if matches!(
+                path.file_name().and_then(|name| name.to_str()),
+                Some("multiple-layouts.mnx" | "organ-layout.mnx")
+            ) {
+                assert!(
+                    assert_raw_score(&value).is_err(),
+                    "legacy layoutChanges must fail v64 validation"
+                );
+                continue;
+            }
             if let Err(failure) = assert_raw_score(&value) {
                 failures.push((
                     path.file_name().unwrap().to_string_lossy().into_owned(),

@@ -58,6 +58,16 @@ fn pipeline_all_71_mnx_files_parse_and_render() {
             .unwrap_or_else(|e| panic!("Cannot read {file_name}: {e}"));
 
         // Parse
+        if matches!(
+            file_name.as_ref(),
+            "multiple-layouts.mnx" | "organ-layout.mnx"
+        ) {
+            assert!(
+                parse_mnx(&json).is_err(),
+                "legacy layoutChanges must be rejected"
+            );
+            continue;
+        }
         let score = match parse_mnx(&json) {
             Ok(s) => s,
             Err(e) => {

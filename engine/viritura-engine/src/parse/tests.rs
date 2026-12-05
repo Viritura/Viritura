@@ -2407,6 +2407,16 @@ fn test_parse_strict_round_trips_all_fixtures() {
             continue;
         }
         let text = std::fs::read_to_string(&path).expect("fixture readable");
+        if matches!(
+            path.file_name().and_then(|name| name.to_str()),
+            Some("multiple-layouts.mnx" | "organ-layout.mnx")
+        ) {
+            assert!(
+                parse_mnx_strict(&text).is_err(),
+                "legacy layoutChanges must fail v64 strict parsing"
+            );
+            continue;
+        }
         if let Err(e) = parse_mnx_strict(&text) {
             failures.push((
                 path.file_name().unwrap().to_string_lossy().into_owned(),
