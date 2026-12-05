@@ -24,7 +24,7 @@ import { getDefaultSignalingUrls, getDefaultSnapshotUrl } from "./liveUrl";
 
 type LiveSessionStatus = "idle" | "starting" | "active" | "stopped";
 
-export interface StartLiveParams {
+interface StartLiveParams {
   roomId?: string;
   identity: CollaboratorIdentity;
   scoreId?: string;
