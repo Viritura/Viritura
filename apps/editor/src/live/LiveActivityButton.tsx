@@ -28,7 +28,8 @@ export interface LiveActivityButtonProps {
 export function LiveActivityButton({ scoreId }: LiveActivityButtonProps) {
   const identity = useLocalIdentity();
   const status = useLiveSessionStore((s) => s.status);
-  const isActive = status === "active";
+  const phase = useLiveSessionStore((s) => s.connection?.phase ?? null);
+  const isActive = status === "active" || phase === "failed";
 
   const [open, setOpen] = useState(false);
   // Track whether we've already auto-opened for this session-active cycle
@@ -45,7 +46,11 @@ export function LiveActivityButton({ scoreId }: LiveActivityButtonProps) {
 
   // One string for both the tooltip and the accessible name, so the visible
   // and announced labels can't drift apart.
-  const label = isActive ? "Live session — open panel" : "Start live session";
+  let label = "Start live session";
+  if (phase === "connecting") label = "Live session: connecting";
+  else if (phase === "reconnecting") label = "Live session: reconnecting";
+  else if (phase === "failed") label = "Live session: connection failed";
+  else if (isActive) label = "Live session: open panel";
 
   return (
     <ActivityRailPopover
@@ -56,7 +61,7 @@ export function LiveActivityButton({ scoreId }: LiveActivityButtonProps) {
       icon={
         <>
           <Radio size={20} aria-hidden="true" />
-          {isActive ? <span className={styles.statusDot} aria-hidden="true" /> : null}
+          {isActive ? <span className={styles.statusDot} data-phase={phase ?? "waiting"} aria-hidden="true" /> : null}
         </>
       }
       popoverClassName={styles.popover}
