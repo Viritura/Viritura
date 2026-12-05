@@ -45,8 +45,9 @@ displayed accidental, including any accidental enclosure. Rest enclosures also
 surround dots, and full-measure rests can be enclosed. Enclosures do not change
 playback. MusicXML export warns when these marks or the exact scope of
 part-wide or between-staff text cannot be represented.
-In close-position chords, an enclosure can collide with an adjacent notehead;
-this case still needs coordinated chord and accidental layout.
+In close-position chords or simultaneous voices, enclosures can overlap
+neighboring notes. These cases still need coordinated notehead, accidental,
+dot and spacing layout.
 
 The website and VS Code viewer consume published score-engine assets, not the
 editor's workspace WASM build. They must use JavaScript, workers and WASM from

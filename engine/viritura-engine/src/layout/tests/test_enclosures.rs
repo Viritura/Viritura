@@ -244,6 +244,36 @@ fn enclosed_whole_note_in_another_voice_clears_the_unmarked_note() {
 }
 
 #[test]
+fn enclosed_dotted_note_in_another_voice_clears_the_unmarked_note() {
+    let score = parse_mnx(
+        &json!({
+            "mnx": {"version": 1},
+            "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+            "parts": [{"measures": [{"sequences": [
+                {"content": [{"id": "marked", "duration": {"base": "quarter", "dots": 1},
+                    "notes": [{
+                        "pitch": {"step": "C", "octave": 5},
+                        "markings": {"enclosure": {"symbol": "brackets"}}
+                    }]}]},
+                {"content": [{"id": "plain", "duration": {"base": "quarter"}, "notes": [{
+                    "pitch": {"step": "C", "octave": 5}
+                }]}]}
+            ]}]}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let display = layout_score(&score, 0, &LayoutConfig::default());
+    let left = glyph_bounds(&display, "/marked/n0", smufl::ACCIDENTAL_BRACKET_LEFT);
+    let right = glyph_bounds(&display, "/marked/n0", smufl::ACCIDENTAL_BRACKET_RIGHT);
+    let plain = glyph_bounds(&display, "/plain/n0", smufl::NOTEHEAD_BLACK);
+    assert!(
+        right.x + right.width <= plain.x || plain.x + plain.width <= left.x,
+        "enclosure [{left:?}, {right:?}] overlaps the other voice's note {plain:?}"
+    );
+}
+
+#[test]
 fn a_marked_secondary_voice_rest_is_not_suppressed() {
     let score = parse_mnx(
         &json!({
