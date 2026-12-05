@@ -35,13 +35,14 @@ export async function pullProjectScore(
         requireCurrentDocument();
         parsed = parseMnx(JSON.parse(scoreJson));
       },
+      afterApply: (scoreJson) => {
+        requireCurrentDocument();
+        if (!parsed) throw new Error("The pulled score was not validated. Reopen the project before continuing.");
+        store.getState().loadScore(parsed, initial.fileName, scoreJson);
+        resetHistory(store.getState().mnxJson);
+      },
     });
-    if (json === null) return false;
-    requireCurrentDocument();
-    if (!parsed) throw new Error("The pulled score was not validated. Reopen the project before continuing.");
-    store.getState().loadScore(parsed, initial.fileName, json);
-    resetHistory(store.getState().mnxJson);
-    return true;
+    return json !== null;
   } finally {
     const current = store.getState();
     if (current.documentGeneration === initial.documentGeneration && current.readOnlyReason === PULL_READ_ONLY_REASON) {

@@ -28,7 +28,8 @@ Related references: [file-format.md](../spec/file-format.md), [id-system.md](../
   reloads it in the editor. Unsaved edits, local file changes (including staged or untracked
   files), detached HEAD, and divergent or unrelated histories block Pull. Editing and
   save/commit operations are guarded during Pull; changing projects or documents cannot
-  replace the newly opened score. Resolve divergent history with native Git.
+  replace the newly opened score. The disk baseline changes only after the pulled score
+  loads, so a failed reload still warns before a subsequent save. Resolve divergent history with native Git.
 - Server-side GitHub credential handling and constrained smart-HTTP proxy. Reusable provider credentials do not enter browser storage.
 - Delta-compressed pushes. Upstream `isomorphic-git` writes every pushed object in full, which made multi-commit score pushes exceed proxy request limits. [`patches/isomorphic-git@1.44.15.patch`](../../patches/isomorphic-git@1.44.15.patch) encodes each changed file as a `REF_DELTA` against the same path in the parent commit, reusing objects already in the pack or on the remote (thin pack). `apps/editor/src/git/__tests__/pushPackDeltas.test.ts` validates the packs with native `git receive-pack` and `git fsck`. The dependency is pinned to the patched release so lockfile refreshes cannot silently drop compression. Re-apply the patch when upgrading `isomorphic-git`, and drop it if an upstream release adds delta packing.
 - Auto-snapshot recognition through commit metadata. Scheduling and history cleanup remain open.

@@ -3,6 +3,59 @@ import { collectLeaves, semanticDiff } from "../../diff/semanticDiff";
 import { computeAllMeasureRects, computeDiffFocusRect } from "../useDiffEngineHelpers";
 
 describe("computeDiffFocusRect", () => {
+  it("includes a changed note's accidental without including a sibling note or accidental", () => {
+    const original = {
+      parts: [
+        {
+          measures: [
+            {
+              sequences: [
+                {
+                  content: [
+                    {
+                      id: "chord",
+                      notes: [
+                        { pitch: { step: "C", octave: 4, alter: 1 } },
+                        { pitch: { step: "E", octave: 4, alter: 1 } },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const modified = structuredClone(original);
+    modified.parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes[0]!.pitch.alter = -1;
+    const selectedNote = collectLeaves(semanticDiff(original, modified)).find((node) => node.summary.includes("Pitch"));
+    const dl = {
+      width: 100,
+      height: 100,
+      commands: [],
+      elementBboxes: [
+        { elementId: "p0/m0/s0/chord/n0", bbox: { x: 20, y: 20, width: 5, height: 5 } },
+        { elementId: "p0/m0/s0/chord/acc0", bbox: { x: 10, y: 20, width: 5, height: 5 } },
+        { elementId: "p0/m0/s0/chord/n1", bbox: { x: 70, y: 70, width: 5, height: 5 } },
+        { elementId: "p0/m0/s0/chord/acc1", bbox: { x: 60, y: 70, width: 5, height: 5 } },
+      ],
+    };
+
+    expect(computeDiffFocusRect(selectedNote ?? null, dl, [], original, dl, "original")).toEqual({
+      x: 6,
+      y: 16,
+      w: 23,
+      h: 13,
+    });
+    expect(computeDiffFocusRect(selectedNote ?? null, dl, [], modified, dl, "modified")).toEqual({
+      x: 6,
+      y: 16,
+      w: 23,
+      h: 13,
+    });
+  });
+
   it("uses side-specific paths and isolates the selected chord note", () => {
     const original = {
       parts: [

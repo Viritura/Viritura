@@ -88,8 +88,12 @@ export interface ProjectState {
   /** Fetch remote refs, then re-read local status + log. */
   fetchRemote(options: { corsProxy: string }): Promise<void>;
 
-  /** Pull safely, update the disk baseline, and refresh project history. */
-  pullRemote(options: { corsProxy: string; beforeApply: (scoreJson: string) => void }): Promise<string | null>;
+  /** Pull safely, load the score, update its disk baseline, and refresh project history. */
+  pullRemote(options: {
+    corsProxy: string;
+    beforeApply: (scoreJson: string) => void;
+    afterApply: (scoreJson: string) => void;
+  }): Promise<string | null>;
 
   /**
    * Synthesize a commit message and commit. No-op if not in project mode
@@ -185,24 +189,40 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     if (committing) throw new Error("Wait for the current version to finish saving before pulling.");
     const requireActiveProject = () => {
       if (get().adapter !== adapter) throw new Error("The active project changed while pulling.");
-      if (get().committing) throw new Error("A version started saving while pulling. Retry when it finishes.");
     };
     const json = await adapter.pull({
       corsProxy: options.corsProxy,
       beforeApply: (scoreJson) => {
         requireActiveProject();
+        if (get().committing) throw new Error("A version started saving while pulling. Retry when it finishes.");
         options.beforeApply(scoreJson);
       },
     });
     requireActiveProject();
     if (json !== null) {
+      try {
+        options.afterApply(json);
+      } catch (error) {
+        throw new Error(
+          `GitHub versions were pulled on disk, but the score could not be reloaded. Check the project before saving. ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error },
+        );
+      }
       set({ projectDiskBaseline: json });
-      await get().rescanProjectScores();
-      requireActiveProject();
     }
-    await get().refresh();
-    requireActiveProject();
-    if (json !== null) set({ selection: { from: get().log[0]?.sha ?? null, to: WORKING_TREE_SHA } });
+    try {
+      if (json !== null) await get().rescanProjectScores();
+      requireActiveProject();
+      await get().refresh();
+      requireActiveProject();
+      if (json !== null) set({ selection: { from: get().log[0]?.sha ?? null, to: WORKING_TREE_SHA } });
+    } catch (error) {
+      if (json === null) throw error;
+      throw new Error(
+        `GitHub versions were pulled and the score was updated, but project history could not be refreshed. ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      );
+    }
     return json;
   },
 

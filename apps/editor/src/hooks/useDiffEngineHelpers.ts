@@ -222,7 +222,10 @@ function eventIdForNode(node: DiffNode, document: MnxDocument, side: "original" 
 function collectEventIds(node: DiffNode, document: MnxDocument, side: "original" | "modified"): Set<string> {
   const ids = new Set<string>();
   const nodeEventId = eventIdForNode(node, document, side);
-  if (nodeEventId) ids.add(nodeEventId);
+  if (nodeEventId) {
+    ids.add(nodeEventId);
+    if (/\/n\d+$/.test(nodeEventId)) ids.add(nodeEventId.replace(/\/n(\d+)$/, "/acc$1"));
+  }
   if (node.children) {
     for (const child of node.children) {
       for (const id of collectEventIds(child, document, side)) ids.add(id);
