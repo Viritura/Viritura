@@ -26,7 +26,8 @@ export function dropReferencesToNotes(score: Score, removedIds: ReadonlySet<stri
         for (const { path } of walkSequenceEvents(sequence.content, undefined, affected)) {
           const content = score.parts[partIndex]!.measures[measureIndex]!.sequences[sequenceIndex]!.content;
           const target = resolveSequenceEvent(content, path);
-          if (target) pruneEventReferences(target, removedIds);
+          if (!target) throw new Error("Note-reference cleanup could not resolve its current event path.");
+          pruneEventReferences(target, removedIds);
         }
       }
     }
