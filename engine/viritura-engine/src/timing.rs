@@ -104,6 +104,19 @@ pub fn accumulate_split(label: &'static str, since_ms: f64) {
     });
 }
 
+/// Start time for a split, or `None` when collection is off so hot loops
+/// skip the clock read.
+pub fn split_start() -> Option<f64> {
+    is_enabled().then(now_ms)
+}
+
+/// [`accumulate_split`] from a [`split_start`] value; no-op for `None`.
+pub fn accumulate_since(label: &'static str, start: Option<f64>) {
+    if let Some(start) = start {
+        accumulate_split(label, start);
+    }
+}
+
 /// Drain and return the thread-local split buffer. Called by the wasm
 /// wrapper after a layout pass to serialize the splits into the JSON the
 /// browser test reads.
