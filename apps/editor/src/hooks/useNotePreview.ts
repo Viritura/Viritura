@@ -9,8 +9,8 @@ import { useEffect, useCallback, useRef } from "react";
 import { pitchToMidi, isRest } from "@viritura/core";
 import type { Pitch, KitNote, Sequence } from "@viritura/core";
 import { useSelection } from "../store/selectionStore";
-import { useDocument } from "../store/DocumentContext";
-import { usePlaybackActions, type PlaybackPreviewPosition } from "@viritura/playback";
+import { useDocumentStoreApi } from "../store/DocumentContext";
+import { latestPlaybackActions, type PlaybackPreviewPosition } from "@viritura/playback";
 import { resolveEventFromSubElement, getNoteEventAtLocation, extractNoteIndex } from "../score/ElementPath";
 import { parseElementType } from "../score/elementTypes";
 import { midiNumberForKitComponent } from "../score/kitInput";
@@ -38,8 +38,8 @@ interface NotePreviewResult {
  */
 export function useNotePreview(): NotePreviewResult {
   const selection = useSelection();
-  const { score } = useDocument();
-  const { previewNote } = usePlaybackActions();
+  const store = useDocumentStoreApi();
+  const { previewNote } = latestPlaybackActions;
   const prevSelectionRef = useRef(selection);
 
   // Play a MIDI note using the correct part's sampler
@@ -56,6 +56,7 @@ export function useNotePreview(): NotePreviewResult {
     prevSelectionRef.current = selection;
 
     if (prev === selection) return;
+    const { score } = store.getState();
     if (selection.kind !== "single" || !score) return;
 
     const elementType = parseElementType(selection.elementId);
@@ -104,7 +105,7 @@ export function useNotePreview(): NotePreviewResult {
         playMidi(pitchToMidi(n.pitch), loc.partIndex, position);
       }
     }
-  }, [selection, score, playMidi]);
+  }, [selection, store, playMidi]);
 
   const previewPitch = useCallback(
     (pitch: Pitch) => {

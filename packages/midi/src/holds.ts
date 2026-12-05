@@ -1,4 +1,4 @@
-import type { GlobalMeasure, Score } from "@viritura/core";
+import type { FermataEventSpan, GlobalMeasure, Score } from "@viritura/core";
 import { canonicalGlobalFermatas, collectScoreEventSpans } from "@viritura/core";
 
 export interface MeasureHold {
@@ -30,18 +30,24 @@ function caesuraBeats(style: string | undefined): number {
   return style === "short" ? 0.5 : 1;
 }
 
+/** Event spans sounding in one written measure, across every part in score order. */
+export type MeasureSpans = (measureIndex: number) => readonly FermataEventSpan[];
+
 /** Global fermatas alone insert ensemble holds; local fermatas are notation. */
 export function buildHoldSchedule(
   score: Score,
   measureOrder: readonly number[],
   globalMeasures: readonly GlobalMeasure[],
+  spansAt?: MeasureSpans,
 ): HoldSchedule {
   const byMeasure = new Map<number, MeasureHold[]>();
-  const rows = collectScoreEventSpans(score);
+  let rows: FermataEventSpan[][] | undefined;
+  const measureSpans =
+    spansAt ?? ((measureIndex: number) => (rows ??= collectScoreEventSpans(score))[measureIndex] ?? []);
   return measureOrder.map((measureIndex) => {
     const cached = byMeasure.get(measureIndex);
     if (cached) return cached;
-    const spans = rows[measureIndex] ?? [];
+    const spans = measureSpans(measureIndex);
     const measure = globalMeasures[measureIndex];
     const holds: MeasureHold[] = [];
     for (const fermata of canonicalGlobalFermatas(measure?.fermatas)) {

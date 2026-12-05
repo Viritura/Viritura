@@ -941,6 +941,37 @@ describe("measure bounds decoding", () => {
     expect(first.retainedRenderLayers?.[1]?.bounds).toEqual(firstLayerBounds);
   });
 
+  it("indexes reconstructed retained frames like their flattened display lists", () => {
+    const reconstructor = new PatchReconstructor();
+    const frames = [
+      reconstructor.apply(decodeFrame(retainedPatchFrame([10, 40, 70].map((o) => freshPlacement(retainedSegment(o)))))),
+      reconstructor.apply(
+        decodeFrame(
+          retainedPatchFrame([reusePlacement(0, 0, 0), freshPlacement(retainedSegment(41)), reusePlacement(2, 0, 0)]),
+        ),
+      ),
+      reconstructor.apply(
+        decodeFrame(retainedPatchFrame([reusePlacement(0, 0, 0), reusePlacement(1, 3, 2), reusePlacement(2, 0, -1)])),
+      ),
+    ];
+    for (const frame of frames) {
+      expect(frame.retainedRenderLayers).toBeDefined();
+      const retained = SpatialIndex.fromDisplayList(frame);
+      const flat = SpatialIndex.fromDisplayList({
+        commands: frame.commands,
+        elementIds: frame.elementIds,
+        elementBboxes: frame.elementBboxes,
+        width: frame.width,
+        height: frame.height,
+      });
+      expect(retained.all).toEqual(flat.all);
+      for (const { x, y, width, height } of flat.all) {
+        expect(retained.hitTest(x + width / 2, y + height / 2)).toBe(flat.hitTest(x + width / 2, y + height / 2));
+        expect(retained.findNearest(x - 3, y, 8)).toBe(flat.findNearest(x - 3, y, 8));
+      }
+    }
+  });
+
   it("preserves knockout ordering and translated geometry through deferred reuse and removal", () => {
     const black = encodeColor("#000000");
     const frame = buildBinaryBuffer(

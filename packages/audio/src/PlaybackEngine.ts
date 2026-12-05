@@ -38,7 +38,7 @@ export class PlaybackEngine {
   private state: PlaybackState = "stopped";
   private timeline: MidiTimeline | null = null;
   private samplers: ReadonlyMap<number | string, ISampler> = new Map();
-  private lanePartIndices: ReadonlyMap<string, number> = new Map();
+  private lanePartIndicesCache: ReadonlyMap<string, number> | null = null;
   private scheduler: Scheduler | null = null;
   private filterContinuity = new FilterContinuity([]);
   /** True when the timeline contains any programChange/controlChange events,
@@ -113,20 +113,29 @@ export class PlaybackEngine {
     this.timeline = timeline;
     this.filterContinuity = new FilterContinuity(timeline.events);
     this.samplers = samplers;
-    this.lanePartIndices = new Map(
-      timeline.events
-        .filter((event): event is MidiEvent & { playbackLaneId: string } => event.playbackLaneId !== undefined)
-        .map((event) => [event.playbackLaneId, event.partIndex]),
-    );
+    // Reloads follow every edit; lane routing and the loaded part count are
+    // derived on demand rather than by rescanning the events here.
+    this.lanePartIndicesCache = null;
     this.pausedAtScoreTime = 0;
     this.hasControlEvents = timeline.events.some(
       (e) => e.type === "programChange" || e.type === "controlChange" || e.type === "pitchBend",
     );
 
-    this.emit("loaded", {
-      partCount: new Set(timeline.events.map((event) => event.partIndex)).size,
-      duration: timeline.duration,
-    });
+    if (this.listeners.loaded?.size) {
+      this.emit("loaded", {
+        partCount: new Set(timeline.events.map((event) => event.partIndex)).size,
+        duration: timeline.duration,
+      });
+    }
+  }
+
+  private get lanePartIndices(): ReadonlyMap<string, number> {
+    this.lanePartIndicesCache ??= new Map(
+      (this.timeline?.events ?? [])
+        .filter((event): event is MidiEvent & { playbackLaneId: string } => event.playbackLaneId !== undefined)
+        .map((event) => [event.playbackLaneId, event.partIndex]),
+    );
+    return this.lanePartIndicesCache;
   }
 
   /**

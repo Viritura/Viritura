@@ -34,7 +34,7 @@ describe("musical beat navigation with note-value grids", () => {
         beatPoints,
         onRevealPoint: vi.fn(),
         editing: {
-          score,
+          globalMeasures: score.global.measures,
           chords: [],
           editor,
           setEditor,

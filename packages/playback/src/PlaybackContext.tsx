@@ -27,7 +27,6 @@ import { whenEditsPresented } from "@viritura/renderer";
 import { toast } from "sonner";
 import { dispatchPlayback, getPlaybackSnapshot, setPlaybackActions } from "./usePlayback";
 import {
-  computePartSignature,
   DEFAULT_VOLUME,
   SCORE_CHANGE_DEBOUNCE_MS,
   TIMELINE_REGEN_IDLE_TIMEOUT_MS,
@@ -89,7 +88,12 @@ import type {
 } from "@viritura/audio";
 import { usePercussionPreview } from "./usePercussionPreview";
 import { useMelodicPreview } from "./useMelodicPreview";
-import { getChordPlaybackPart, type MidiTimeline as ScoreMidiTimeline } from "@viritura/midi";
+import {
+  createTimelineCache,
+  getChordPlaybackPart,
+  type MidiTimeline as ScoreMidiTimeline,
+  type TimelineCache,
+} from "@viritura/midi";
 import { buildClickTrack, countInLeadSeconds } from "./clickTrack";
 import type { ClickSessionSource } from "./clickSession";
 import { getMetronomeSound, subscribeMetronomeSound } from "./metronomeSettingsStore";
@@ -107,6 +111,7 @@ import { createPublishedChordPreview } from "./chordPreview";
 import { createMixerIdentity, playbackPartIds } from "./mixerIdentity";
 import { applyMasterVolume } from "./masterVolume";
 import { createScorePlaybackTimeline } from "./playbackTimeline";
+import { laneIdsByPart, samplerGraphKey, samplerGraphServes, type SamplerGraphKey } from "./samplerSignature";
 import {
   AIR_EQ_FREQUENCY,
   LIMITER_ATTACK_SECONDS,
@@ -152,29 +157,6 @@ interface PlaybackProviderProps {
   /** Called after the built-in SoundFont is loaded and validated. */
   onSoundfontLoaded?: (buffer: ArrayBuffer) => void;
   children: ReactNode;
-}
-
-function laneIdsByPart(timeline: EngineMidiTimeline | null, partCount: number): Map<number, string[]> {
-  const lanes = new Map<number, Set<string>>();
-  for (const event of timeline?.events ?? []) {
-    if (!event.playbackLaneId) continue;
-    const set = lanes.get(event.partIndex) ?? new Set<string>();
-    set.add(event.playbackLaneId);
-    lanes.set(event.partIndex, set);
-  }
-  return new Map(
-    Array.from({ length: partCount }, (_, partIndex) => [
-      partIndex,
-      [...(lanes.get(partIndex) ?? new Set([`part:${partIndex}`]))].sort(),
-    ]),
-  );
-}
-
-function samplerSignature(score: Score, timeline: EngineMidiTimeline | null): string {
-  const laneMap = laneIdsByPart(timeline, playbackPartIds(score).length);
-  if (getChordPlaybackPart(score)) laneMap.set(score.parts.length, [CHORDS_PART_ID]);
-  const lanes = [...laneMap.entries()].map(([partIndex, ids]) => `${partIndex}:${ids.join(",")}`).join("|");
-  return `${computePartSignature(score)}#${playbackPartIds(score).join("|")}#${JSON.stringify(score.soundProfile ?? null)}#${lanes}`;
 }
 
 function countInLeadForStart(
@@ -278,6 +260,8 @@ export function PlaybackProvider({
   /** Limiter/compressor on master bus. */
   const limiterRef = useRef<DynamicsCompressorNode | null>(null);
   const timelineRef = useRef<EngineMidiTimeline | null>(null);
+  /** Per-part timeline contributions reused across edits. */
+  const timelineCacheRef = useRef<TimelineCache>(createTimelineCache());
   const scoreTimelinePositionRef = useRef<Pick<
     ScoreMidiTimeline,
     "model" | "measureStartBeats" | "expandedMeasureToOriginal" | "playedSpans"
@@ -294,10 +278,14 @@ export function PlaybackProvider({
   /** Live mirror of `countInEnabled` so play()/click rebuilds read it without a
    *  store round-trip (matches how the metronome toggle drives the engine). */
   const countInEnabledRef = useRef(false);
-  /** Signature of part list that samplers were last built for. Used to avoid
-   *  destroying SF2 synths on every note edit — only rebuild when the
-   *  instrument list actually changes. */
-  const samplerPartSignatureRef = useRef<string | null>(null);
+  /** What the installed sampler graph was built for. Note edits keep it;
+   *  only a change it cannot serve (instruments, parts, a new lane) rebuilds. */
+  const samplerGraphKeyRef = useRef<SamplerGraphKey | null>(null);
+  /** Advances only when a sampler graph becomes unusable or unwanted
+   *  (routing change, stop, release, unmount). Score edits advance only
+   *  stopGenerationRef, which cancels stale previews but must not discard a
+   *  graph that still matches the instruments. */
+  const samplerGraphEpochRef = useRef(0);
   /** Section-level SF2 synths (one synth per orchestra section for performance). */
   const sectionSynthsRef = useRef<Map<OrchestraSection, SectionEntry>>(new Map());
   /** Per-part orchestral base pan (-1 to +1) derived from spatial X position relative to listener. */
@@ -513,7 +501,7 @@ export function PlaybackProvider({
         }
     }
     sectionSynthsRef.current.clear();
-    samplerPartSignatureRef.current = null;
+    samplerGraphKeyRef.current = null;
     // Disconnect EQ color buses
     for (const bus of eqBusesRef.current) {
       for (const f of bus.filters)
@@ -533,10 +521,12 @@ export function PlaybackProvider({
 
   // Cleanup on unmount
   useEffect(() => {
+    const samplerGraphEpoch = samplerGraphEpochRef;
     return () => {
       stopRequestsRef.current += 1;
       engineRef.current?.dispose();
       void vstTransportRef.current?.release();
+      samplerGraphEpoch.current++;
       disposeAllSamplers();
       metronomeRef.current?.dispose();
       if (audioCtxRef.current?.state !== "closed") {
@@ -714,18 +704,19 @@ export function PlaybackProvider({
   );
 
   const samplerBuildRef = useRef<{
-    signature: string;
-    generation: number;
+    key: SamplerGraphKey | null;
+    epoch: number;
     promise: ReturnType<typeof buildSamplersForScore>;
   } | null>(null);
   const createSamplersForScore = useCallback(
     (...args: Parameters<typeof buildSamplersForScore>): ReturnType<typeof buildSamplersForScore> => {
-      const signature = score ? samplerSignature(score, args[3]) : "";
-      const generation = stopGenerationRef.current;
+      const key = score ? samplerGraphKey(score, args[3]) : null;
+      const epoch = samplerGraphEpochRef.current;
       const previous = samplerBuildRef.current;
-      // Cancelled consumers may dispose their graph on completion. Only share
-      // within a generation; newer builds wait for that cleanup before starting.
-      if (previous?.signature === signature && previous.generation === generation) return previous.promise;
+      // Consumers discard a graph only when its epoch was invalidated. Share
+      // within an epoch; newer builds wait for that cleanup before starting.
+      const shared = key ? samplerGraphServes(previous?.key ?? null, key) : previous?.key === null;
+      if (previous && shared && previous.epoch === epoch) return previous.promise;
       const promise = (async () => {
         await previous?.promise.catch(() => {});
         disposeAllSamplers();
@@ -733,7 +724,7 @@ export function PlaybackProvider({
       })().finally(() => {
         if (samplerBuildRef.current?.promise === promise) samplerBuildRef.current = null;
       });
-      samplerBuildRef.current = { signature, generation, promise };
+      samplerBuildRef.current = { key, epoch, promise };
       return promise;
     },
     [score, buildSamplersForScore, disposeAllSamplers],
@@ -865,6 +856,9 @@ export function PlaybackProvider({
   const stop = useCallback(() => {
     void chordPreview.cancel();
     stopGenerationRef.current++;
+    // A graph still loading for a stopped preview is released rather than
+    // installed; an installed graph stays warm below.
+    samplerGraphEpochRef.current++;
     stopRequestsRef.current += 1;
     pendingStartRef.current = null;
     deferredSeekRef.current = null;
@@ -1198,8 +1192,9 @@ export function PlaybackProvider({
                 const ctx = audioCtxRef.current!;
                 if (ctx.state === "suspended") await ctx.resume();
                 if (!current()) return null;
-                const signature = samplerSignature(score, timelineRef.current);
-                if (samplerPartSignatureRef.current !== signature) {
+                const key = samplerGraphKey(score, timelineRef.current);
+                if (!samplerGraphServes(samplerGraphKeyRef.current, key)) {
+                  const epoch = samplerGraphEpochRef.current;
                   const result = await createSamplersForScore(
                     score.parts,
                     ctx,
@@ -1207,21 +1202,23 @@ export function PlaybackProvider({
                     timelineRef.current,
                   );
 
-                  // A superseded click relinquishes the shared build, not its
-                  // resources: a note preview or Play can still use this graph.
-                  if (generation !== stopGenerationRef.current) {
+                  // A superseded click relinquishes the audition, not the
+                  // graph: a later preview or Play still uses it unless the
+                  // routing changed or audio was released meanwhile.
+                  if (epoch !== samplerGraphEpochRef.current) {
                     disposeAllSamplers();
                     return null;
                   }
                   samplersRef.current = result.samplers;
                   routingSamplersRef.current = result.routingSamplers;
-                  samplerPartSignatureRef.current = signature;
+                  samplerGraphKeyRef.current = key;
                   dispatchPlayback({ type: "SET_PART_PATCHES", patches: result.patches });
                   if (timelineRef.current) {
                     engineRef.current?.loadTimeline(timelineRef.current, result.routingSamplers);
                     engineRef.current?.setPlayheadResolver(playheadResolverRef.current);
                     engineRef.current?.setClickTrack(clickTrackRef.current);
                   }
+                  if (generation !== stopGenerationRef.current) return null;
                 }
                 const sampler = samplersRef.current.get(lane.partIndex);
                 return sampler ? { sampler, context: ctx } : null;
@@ -1278,20 +1275,24 @@ export function PlaybackProvider({
           const ctx = audioCtxRef.current;
           if (ctx) {
             if (ctx.state === "suspended") await ctx.resume();
+            const epoch = samplerGraphEpochRef.current;
             const result = await createSamplersForScore(score.parts, ctx, mixBusRef.current!, timelineRef.current);
-            if (generation !== stopGenerationRef.current) {
+            // An edit published during the build only cancels this preview;
+            // the graph still matches the instruments and is kept.
+            if (epoch !== samplerGraphEpochRef.current) {
               disposeAllSamplers();
               return;
             }
             samplersRef.current = result.samplers;
             routingSamplersRef.current = result.routingSamplers;
-            samplerPartSignatureRef.current = samplerSignature(score, timelineRef.current);
+            samplerGraphKeyRef.current = samplerGraphKey(score, timelineRef.current);
             dispatchPlayback({ type: "SET_PART_PATCHES", patches: result.patches });
             // A score edit can already have loaded this timeline with empty
             // routing while the cancelled build was pending.
             engine.loadTimeline(timelineRef.current, result.routingSamplers);
             engine.setPlayheadResolver(playheadResolverRef.current);
             engine.setClickTrack(clickTrackRef.current);
+            if (generation !== stopGenerationRef.current) return;
             // Now try again
             sampler = previewSampler(
               score,
@@ -1352,7 +1353,7 @@ export function PlaybackProvider({
         );
         samplersRef.current = samplers;
         routingSamplersRef.current = routingSamplers;
-        samplerPartSignatureRef.current = samplerSignature(score, timelineRef.current);
+        samplerGraphKeyRef.current = samplerGraphKey(score, timelineRef.current);
         engine.loadTimeline(timelineRef.current, routingSamplers);
         engine.setPlayheadResolver(playheadResolverRef.current);
         engine.setClickTrack(clickTrackRef.current);
@@ -1520,47 +1521,58 @@ export function PlaybackProvider({
               });
             }
           },
+          timelineCacheRef.current,
         );
+        // Edits outside the playback inputs (mixer, layout, text) reuse the
+        // previous timeline object; its derived state is already installed.
+        const reused = midiTimeline === scoreTimelinePositionRef.current && timeline === timelineRef.current;
         timelineRef.current = timeline;
         scoreTimelinePositionRef.current = midiTimeline;
 
-        playheadResolverRef.current = createPlayheadResolver(midiTimeline);
-        engineRef.current?.setPlayheadResolver(playheadResolverRef.current);
+        if (!reused) {
+          playheadResolverRef.current = createPlayheadResolver(midiTimeline);
+          engineRef.current?.setPlayheadResolver(playheadResolverRef.current);
 
-        // Pre-schedule the metronome click track from the same tempo model.
-        // Cache the tempo/meter source so the count-in can rebuild it without a
-        // full timeline regen.
-        clickSourceRef.current = {
-          model: midiTimeline.model,
-          duration: midiTimeline.duration,
-          measureStartBeats: midiTimeline.measureStartBeats,
-          measureTimeSignatures: midiTimeline.measureTimeSignatures,
-          playedSpans: midiTimeline.playedSpans,
-          expandedMeasureToOriginal: midiTimeline.expandedMeasureToOriginal,
-          fermataHolds: midiTimeline.fermataHolds,
-          globalMeasures: score.global.measures,
-        };
-        applyClickTrack();
+          // Pre-schedule the metronome click track from the same tempo model.
+          // Cache the tempo/meter source so the count-in can rebuild it without a
+          // full timeline regen.
+          clickSourceRef.current = {
+            model: midiTimeline.model,
+            duration: midiTimeline.duration,
+            measureStartBeats: midiTimeline.measureStartBeats,
+            measureTimeSignatures: midiTimeline.measureTimeSignatures,
+            playedSpans: midiTimeline.playedSpans,
+            expandedMeasureToOriginal: midiTimeline.expandedMeasureToOriginal,
+            fermataHolds: midiTimeline.fermataHolds,
+            globalMeasures: score.global.measures,
+          };
+          applyClickTrack();
 
-        dispatchPlayback({ type: "SET_DURATION", duration: timeline.duration });
-        if (timeline.tempoMap.length > 0) {
-          dispatchPlayback({ type: "SET_SCORE_TEMPO", tempo: timeline.tempoMap[0]!.bpm });
+          dispatchPlayback({ type: "SET_DURATION", duration: timeline.duration });
+          if (timeline.tempoMap.length > 0) {
+            dispatchPlayback({ type: "SET_SCORE_TEMPO", tempo: timeline.tempoMap[0]!.bpm });
+          }
         }
 
-        // Only dispose samplers when the instrument list actually changes.
-        // Note edits within the same part list reuse existing SF2 synths so
-        // note preview keeps working across edits.
-        const newSignature = samplerSignature(score, timeline);
-        const routingChanged = samplerPartSignatureRef.current !== newSignature;
+        // Only dispose samplers when the installed graph cannot play this
+        // timeline (instrument or part changes, or a new lane). Note edits,
+        // including deleting a lane's last note, reuse the existing SF2 synths.
+        const required = samplerGraphKey(score, timeline);
+        const installedKey = samplerGraphKeyRef.current;
+        const routingChanged = !samplerGraphServes(installedKey, required);
         const build = samplerBuildRef.current;
         const buildingCurrentGraph =
-          build?.signature === newSignature && build.generation === stopGenerationRef.current;
+          !!build && samplerGraphServes(build.key, required) && build.epoch === samplerGraphEpochRef.current;
         // A cold commit audition can still be warming the graph for this very
         // publication. Its completion will install the refreshed timeline.
         if (routingChanged && !buildingCurrentGraph) {
+          samplerGraphEpochRef.current++;
           disposeAllSamplers();
-          samplerPartSignatureRef.current = null;
+          samplerGraphKeyRef.current = null;
         }
+        // The engine already holds this timeline; reload only to drop samplers
+        // that were installed with it and have just been disposed.
+        if (reused && (!routingChanged || installedKey === null)) return;
         const engine = engineRef.current;
         pendingStartRef.current = pendingStartAfterRegeneration(
           pendingStartRef.current,

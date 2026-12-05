@@ -15,7 +15,8 @@ import { parseMnx, serializeMnx, DeltaSerializer } from "@viritura/format";
 import { repairBeatCounts, type MeasureBeatInfo } from "../commands/measureValidation";
 import { enrichInstrumentIdentities } from "../score/InstrumentCatalog";
 import { getGlobalPerfTracker } from "@viritura/renderer";
-import { produce } from "../score/scoreClone";
+// Disables Immer auto-freeze: updateScore repairs the produced score's parts.
+import "../score/scoreClone";
 import { LayoutCoalescer } from "./layoutCoalescer";
 import { useNoteInputStore, type CursorPosition } from "./noteInputStore";
 import { reconcileScoreMixer } from "./mixerRoster";
@@ -447,10 +448,8 @@ export function createDocumentStore() {
         if (rejectReadOnly()) return;
         const score = get().workingScore;
         if (!score) return;
-        const newScoreCopy = produce(score, (draft: Score) => {
-          repairBeatCounts(draft);
-        });
-        if (newScoreCopy !== score) {
+        const newScoreCopy = { ...score };
+        if (repairBeatCounts(newScoreCopy) > 0) {
           const json = JSON.stringify(serializeMnx(newScoreCopy));
           set({
             score: newScoreCopy,
