@@ -8,6 +8,7 @@ import {
 } from "@viritura/core";
 import type { CatalogInstrument, KitComponentDef } from "./InstrumentCatalog";
 import { buildPartTransposition } from "./InstrumentCatalog";
+import { allocateKitSoundId, kitSoundScope } from "./kitSoundIds";
 
 export interface CatalogPartNames {
   name: string;
@@ -104,14 +105,17 @@ function attachKit(
   instrument: CatalogInstrument,
   partIndex: number,
   override?: readonly KitComponentDef[],
+  reservedSoundIds: ReadonlySet<string> = new Set(),
 ): Record<string, Sound> {
   const definition = effectiveKitFor(instrument, override);
   if (!definition || definition.length === 0) return {};
 
   const kit: Record<string, KitComponent> = {};
   const sounds: Record<string, Sound> = {};
+  const takenSoundIds = new Set(reservedSoundIds);
+  const scope = kitSoundScope(part, partIndex);
   for (const component of definition) {
-    const soundId = `snd-p${partIndex}-${component.id}`;
+    const soundId = allocateKitSoundId(scope, component.id, takenSoundIds);
     kit[component.id] = {
       name: component.name,
       sound: soundId,
@@ -127,7 +131,10 @@ function attachKit(
   return sounds;
 }
 
-/** Create a catalog-backed empty MNX part and any percussion sounds it references. */
+/** Create a catalog-backed empty MNX part and any percussion sounds it references.
+ *  Reserved sound IDs are avoided so merging the result cannot repoint another
+ *  part's kit.
+ */
 export function createCatalogPart(
   instrument: CatalogInstrument,
   partId: string,
@@ -135,6 +142,7 @@ export function createCatalogPart(
   measureCount: number,
   partIndex: number,
   kitOverride?: readonly KitComponentDef[],
+  reservedSoundIds: ReadonlySet<string> = new Set(),
 ): CatalogPartResult {
   const staves = instrument.staves ?? 1;
   const part: Part = {
@@ -152,6 +160,6 @@ export function createCatalogPart(
       },
     },
   };
-  const sounds = attachKit(part, instrument, partIndex, kitOverride);
+  const sounds = attachKit(part, instrument, partIndex, kitOverride, reservedSoundIds);
   return { part, sounds };
 }
