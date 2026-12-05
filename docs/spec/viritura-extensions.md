@@ -265,7 +265,7 @@ appearance.
 
 Optional `staffAttachment` is inactive editor restoration data: stable
 `partId` and global `measureId`, an `expression` snapshot containing rhythmic
-position, staff, voice, above/below placement, manual offset and collision
+position, staff, voice, above/below/auto/between placement, manual offset and collision
 intent, and optional staff-space `width` (omission remembers auto width).
 It does not render a staff annotation while the frame is page-positioned.
 Switching back restores the original destination by IDs, including after
@@ -274,6 +274,9 @@ staff attachment, select a destination note/rest or staff measure and then
 select the frame in the list. A missing destination is an explicit editing
 error, not a guessed attachment. A note/rest supplies its rhythmic location;
 a measure selection uses the start of that measure.
+Converting staff text to global system text requires above or below placement;
+auto and between placement must be resolved first because system text has
+only top and bottom positions.
 
 The staff expression retains optional `pagePosition` restoration data:
 `id`, `locator`, `placement`, `width`, optional paint-order `layer`, and optional

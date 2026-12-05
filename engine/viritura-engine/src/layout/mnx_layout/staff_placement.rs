@@ -1,7 +1,7 @@
 use super::super::config::LayoutConfig;
 use super::super::full_score::{FlatStaff, GroupRange};
 use super::super::types::MeasureLayout;
-use crate::model::{MultiStaffPlacement, Score, SequenceContent};
+use crate::model::{MultiStaffPlacement, PositionedTextType, Score, SequenceContent};
 
 /// Whether a measure has a top-level event with at least one lyric line.
 pub(super) fn measure_has_lyrics(layout: &MeasureLayout) -> bool {
@@ -40,15 +40,24 @@ fn has_between_annotation(layouts: &[&MeasureLayout]) -> bool {
                         )
                     })
                 });
-        has_between_dynamic || has_between_harp_pedal
+        let has_between_text =
+            layout
+                .resolved
+                .part
+                .expressions
+                .as_ref()
+                .is_some_and(|expressions| {
+                    expressions.iter().any(|expression| {
+                        expression.placement == Some(MultiStaffPlacement::Between)
+                            || (expression.text_type == PositionedTextType::Expression
+                                && matches!(
+                                    expression.placement,
+                                    None | Some(MultiStaffPlacement::Auto)
+                                ))
+                    })
+                });
+        has_between_dynamic || has_between_harp_pedal || has_between_text
     })
-}
-
-fn layouts_share_part(upper_layouts: &[&MeasureLayout], lower_layouts: &[&MeasureLayout]) -> bool {
-    upper_layouts
-        .first()
-        .zip(lower_layouts.first())
-        .is_some_and(|(upper, lower)| upper.part_index == lower.part_index)
 }
 
 /// Result of content-aware staff-Y placement for a single system.
@@ -127,6 +136,14 @@ pub(super) fn compute_staff_y_offsets_memoized(
             );
             lowest_above = lowest_above.max(lowest);
         }
+        if let Some(bottom) = super::super::tablature::system_bottom(
+            all_staff_layouts[staff_index - 1].iter().copied(),
+            y,
+            config,
+            score,
+        ) {
+            lowest_above = lowest_above.max(bottom);
+        }
         let has_dynamics = all_staff_layouts[staff_index - 1].iter().any(|layout| {
             layout
                 .resolved
@@ -136,9 +153,9 @@ pub(super) fn compute_staff_y_offsets_memoized(
                 .is_some_and(|dynamics| !dynamics.is_empty())
         });
         let has_between_annotations =
-            layouts_share_part(
-                &all_staff_layouts[staff_index - 1],
-                &all_staff_layouts[staff_index],
+            super::staff_sources::shares_part(
+                &flat_staves[staff_index - 1],
+                &flat_staves[staff_index],
             ) && (has_between_annotation(&all_staff_layouts[staff_index - 1])
                 || has_between_annotation(&all_staff_layouts[staff_index]));
         let has_lyrics = all_staff_layouts[staff_index - 1]

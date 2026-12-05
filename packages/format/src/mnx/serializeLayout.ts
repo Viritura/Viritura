@@ -3,7 +3,14 @@
  * Split out of serializer.ts to stay under the 600-line budget.
  */
 
-import type { LayoutDefinition, LayoutContent, LayoutGroup, LayoutStaff, ScoreDefinition } from "@viritura/core";
+import type {
+  LayoutDefinition,
+  LayoutContent,
+  LayoutGroup,
+  LayoutStaff,
+  LayoutSource,
+  ScoreDefinition,
+} from "@viritura/core";
 
 type Obj = Record<string, unknown>;
 
@@ -42,18 +49,26 @@ function serializeLayoutGroup(g: LayoutGroup): Obj {
 
 function serializeLayoutStaff(s: LayoutStaff): Obj {
   const obj: Obj = { type: "staff" };
+  if (s.id !== undefined) obj["id"] = s.id;
+  if (s._c !== undefined) obj["_c"] = s._c;
+  if (s._x !== undefined) obj["_x"] = s._x;
   if (s.label !== undefined) obj["label"] = s.label;
   if (s.labelRef) obj["labelRef"] = s.labelRef;
   if (s.symbol) obj["symbol"] = s.symbol;
-  obj["sources"] = s.sources.map((src) => {
-    const srcObj: Obj = { part: src.part };
-    if (src.staff !== undefined) srcObj["staff"] = src.staff;
-    if (src.stem) srcObj["stem"] = src.stem;
-    if (src.voice) srcObj["voice"] = src.voice;
-    if (src.label !== undefined) srcObj["label"] = src.label;
-    if (src.labelRef) srcObj["labelRef"] = src.labelRef;
-    return srcObj;
-  });
+  obj["sources"] = s.sources.map(serializeLayoutSource);
+  return obj;
+}
+
+function serializeLayoutSource(src: LayoutSource): Obj {
+  const obj: Obj = { part: src.part };
+  if (src.staff !== undefined) obj["staff"] = src.staff;
+  if (src.stem) obj["stem"] = src.stem;
+  if (src.voice) obj["voice"] = src.voice;
+  if (src.label !== undefined) obj["label"] = src.label;
+  if (src.labelRef) obj["labelRef"] = src.labelRef;
+  if (src.id !== undefined) obj["id"] = src.id;
+  if (src._c !== undefined) obj["_c"] = src._c;
+  if (src._x !== undefined) obj["_x"] = src._x;
   return obj;
 }
 
@@ -143,19 +158,20 @@ function serializeTextFrame(frame: NonNullable<ScoreDefinition["textFrames"]>[nu
 }
 
 function serializePage(p: NonNullable<ScoreDefinition["pages"]>[number]): Obj {
-  return { systems: p.systems.map(serializeSystem) };
+  return { ...(p.layout ? { layout: p.layout } : {}), systems: p.systems.map(serializeSystem) };
 }
 
 function serializeSystem(s: NonNullable<ScoreDefinition["pages"]>[number]["systems"][number]): Obj {
   const sObj: Obj = {};
   if (s.layout) sObj["layout"] = s.layout;
-  if (s.layoutChanges && s.layoutChanges.length > 0) {
-    sObj["layoutChanges"] = s.layoutChanges.map((lc) => ({
-      layout: lc.layout,
-      location: {
-        measure: lc.location.measure,
-        ...(lc.location.position ? { position: { fraction: lc.location.position.fraction } } : {}),
-      },
+  if (s.staffChanges && s.staffChanges.length > 0) {
+    sObj["staffChanges"] = s.staffChanges.map((change) => ({
+      ...change,
+      start: { ...change.start, position: { ...change.start.position, fraction: [...change.start.position.fraction] } },
+      ...(change.end
+        ? { end: { ...change.end, position: { ...change.end.position, fraction: [...change.end.position.fraction] } } }
+        : {}),
+      sources: change.sources.map(serializeLayoutSource),
     }));
   }
   sObj["measure"] = s.measure;

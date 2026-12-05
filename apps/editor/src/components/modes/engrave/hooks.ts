@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Score, SlurShape } from "@viritura/core";
+import { PaginationEditError } from "@viritura/core";
+import { toast } from "sonner";
 import type { ScoreCanvasHandle, StaffEyeHit } from "../../ScoreCanvas";
 import {
   clearBreakInScore,
@@ -24,6 +26,17 @@ import {
 import { defaultSystemStarts } from "./defaultSystemStarts";
 import { systemMeasureIdsAt } from "./systemMeasureIds";
 import { useDocumentStoreApi } from "../../../store/DocumentContext";
+
+export function runEngraveMutation(mutation: () => void): boolean {
+  try {
+    mutation();
+    return true;
+  } catch (error) {
+    if (!(error instanceof PaginationEditError)) throw error;
+    toast.error(error.message);
+    return false;
+  }
+}
 
 /** Live refs for the current score / active score index / updateScore.
  *  Allows other engrave hooks to read the latest values from inside
@@ -87,8 +100,13 @@ export function useMarkerSelection(
       if (tgt?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='dialog']"))
         return;
       e.preventDefault();
-      refs.updateScoreRef.current(clearBreakInScore(sc, refs.activeScoreIndexRef.current, id));
-      setSelectedMarkerId(null);
+      if (
+        runEngraveMutation(() =>
+          refs.updateScoreRef.current(clearBreakInScore(sc, refs.activeScoreIndexRef.current, id)),
+        )
+      ) {
+        setSelectedMarkerId(null);
+      }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -188,33 +206,37 @@ export function useStaffVisibility(
 
   const handleStaffEyeClick = useCallback(
     (hit: StaffEyeHit) => {
-      const sc = refs.scoreRef.current;
-      if (!sc) return;
-      const scoreIndex = refs.activeScoreIndexRef.current;
-      const displayList = previewCanvasRef.current?.getDisplayList() ?? null;
-      const eligible = sc.scores?.[scoreIndex]?.autoHideEmptyParts?.includes(hit.partId) ?? false;
-      const seed = defaultSystemStarts(sc, displayList);
-      if (eligible) {
-        const systemMeasureIds = systemMeasureIdsAt(displayList, hit.systemMeasureId);
-        const manuallyHidden = hiddenPartsOnSystem(sc, scoreIndex, hit.systemMeasureId).has(hit.partId);
-        // Explicit per-system decisions win over the automatic policy, so
-        // showing a staff always records one; a manual omission is also
-        // undone through the layout.
-        if (!hit.visible) {
-          const restored = manuallyHidden
-            ? applyStaffVisibilityFromSystem(sc, scoreIndex, hit.systemMeasureId, hit.partId, true, seed)
-            : sc;
-          refs.updateScoreRef.current(setAutoHideKeepVisible(restored, scoreIndex, systemMeasureIds, hit.partId, true));
-          return;
+      runEngraveMutation(() => {
+        const sc = refs.scoreRef.current;
+        if (!sc) return;
+        const scoreIndex = refs.activeScoreIndexRef.current;
+        const displayList = previewCanvasRef.current?.getDisplayList() ?? null;
+        const eligible = sc.scores?.[scoreIndex]?.autoHideEmptyParts?.includes(hit.partId) ?? false;
+        const seed = defaultSystemStarts(sc, displayList);
+        if (eligible) {
+          const systemMeasureIds = systemMeasureIdsAt(displayList, hit.systemMeasureId);
+          const manuallyHidden = hiddenPartsOnSystem(sc, scoreIndex, hit.systemMeasureId).has(hit.partId);
+          // Explicit per-system decisions win over the automatic policy, so
+          // showing a staff always records one; a manual omission is also
+          // undone through the layout.
+          if (!hit.visible) {
+            const restored = manuallyHidden
+              ? applyStaffVisibilityFromSystem(sc, scoreIndex, hit.systemMeasureId, hit.partId, true, seed)
+              : sc;
+            refs.updateScoreRef.current(
+              setAutoHideKeepVisible(restored, scoreIndex, systemMeasureIds, hit.partId, true),
+            );
+            return;
+          }
+          if (isKeptVisibleOnSystem(sc, scoreIndex, systemMeasureIds, hit.partId)) {
+            refs.updateScoreRef.current(setAutoHideKeepVisible(sc, scoreIndex, systemMeasureIds, hit.partId, false));
+            return;
+          }
         }
-        if (isKeptVisibleOnSystem(sc, scoreIndex, systemMeasureIds, hit.partId)) {
-          refs.updateScoreRef.current(setAutoHideKeepVisible(sc, scoreIndex, systemMeasureIds, hit.partId, false));
-          return;
-        }
-      }
-      refs.updateScoreRef.current(
-        applyStaffVisibilityFromSystem(sc, scoreIndex, hit.systemMeasureId, hit.partId, !hit.visible, seed),
-      );
+        refs.updateScoreRef.current(
+          applyStaffVisibilityFromSystem(sc, scoreIndex, hit.systemMeasureId, hit.partId, !hit.visible, seed),
+        );
+      });
     },
     [refs, previewCanvasRef],
   );
@@ -231,17 +253,19 @@ export function useStaffVisibility(
   }, [score, activeScoreIndex]);
 
   const handleShowAllHidden = useCallback(() => {
-    const sc = refs.scoreRef.current;
-    if (!sc || !sd) return;
-    let next = sc;
-    const allSystems = (sd.pages ?? []).flatMap((p) => p.systems);
-    for (const sys of allSystems) {
-      const hidden = hiddenPartsOnSystem(next, refs.activeScoreIndexRef.current, sys.measure);
-      for (const partId of hidden) {
-        next = setStaffVisibilityInScore(next, refs.activeScoreIndexRef.current, sys.measure, partId, true);
+    runEngraveMutation(() => {
+      const sc = refs.scoreRef.current;
+      if (!sc || !sd) return;
+      let next = sc;
+      const allSystems = (sd.pages ?? []).flatMap((p) => p.systems);
+      for (const sys of allSystems) {
+        const hidden = hiddenPartsOnSystem(next, refs.activeScoreIndexRef.current, sys.measure);
+        for (const partId of hidden) {
+          next = setStaffVisibilityInScore(next, refs.activeScoreIndexRef.current, sys.measure, partId, true);
+        }
       }
-    }
-    if (next !== sc) refs.updateScoreRef.current(next);
+      if (next !== sc) refs.updateScoreRef.current(next);
+    });
   }, [refs, sd]);
 
   return {

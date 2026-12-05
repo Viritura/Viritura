@@ -10,7 +10,7 @@
  *   - Partial unison (1.2. a2, 3. solo)
  *   - String section idiom (Unis. / Div.)
  *   - Conflicting dynamics force divisi
- *   - Mid-bar condensing change (Workstream A)
+ *   - Mid-bar source changes on fixed staves
  *
  * The Rust analyzer + label engraver in
  * `engine/viritura-engine/src/layout/condensing.rs` is the system under test.
@@ -183,8 +183,13 @@ interface ScoreBuildSpec {
   parts: PartSpec[];
   // simple flat layout: one entry per condensed staff
   staves: StaffSpec[];
-  // optional layout changes at specific measures (workstream A demo)
-  layoutChanges?: Array<{ atMeasure: number; layoutId: string; position?: [number, number] }>;
+  staffChanges?: Array<{
+    staff: string;
+    start: { measure: string; position: { fraction: [number, number] } };
+    end?: { measure: string; position: { fraction: [number, number] } };
+    sources: { part: string }[];
+  }>;
+  systems?: Array<{ atMeasure: number; layoutId: string }>;
   altLayouts?: Array<{ id: string; staves: StaffSpec[] }>;
 }
 
@@ -193,19 +198,21 @@ function buildScore(spec: ScoreBuildSpec): string {
   for (let i = 0; i < spec.measureCount; i++) {
     if (i === 0) {
       measures.push({
+        id: String(i),
         time: spec.time ?? { count: 4, unit: 4 },
         key: spec.key ?? { fifths: 0 },
       });
     } else {
-      measures.push({});
+      measures.push({ id: String(i) });
     }
   }
 
   const layouts: Record<string, unknown>[] = [
     {
       id: "cond",
-      content: spec.staves.map((s) => ({
+      content: spec.staves.map((s, index) => ({
         type: "staff",
+        id: `cond-staff-${index + 1}`,
         ...(s.label ? { label: s.label } : { labelRef: { ref: "shortName" } }),
         ...(s.shortLabel ? { shortLabel: s.shortLabel } : {}),
         ...(s.condensedNumbers ? { _condensedNumbers: s.condensedNumbers } : {}),
@@ -230,16 +237,10 @@ function buildScore(spec: ScoreBuildSpec): string {
     }
   }
 
-  const system: Record<string, unknown> = { measure: "0", layout: "cond" };
-  if (spec.layoutChanges?.length) {
-    system["layoutChanges"] = spec.layoutChanges.map((lc) => ({
-      layout: lc.layoutId,
-      location: {
-        measure: String(lc.atMeasure),
-        ...(lc.position ? { position: { fraction: lc.position } } : {}),
-      },
-    }));
-  }
+  const systems = spec.systems?.map((system) => ({
+    measure: String(system.atMeasure),
+    layout: system.layoutId,
+  })) ?? [{ measure: "0", layout: "cond", ...(spec.staffChanges ? { staffChanges: spec.staffChanges } : {}) }];
 
   // If any part declares a transposition, default the score to written
   // pitches — that's what a real transposed score looks like (Horns in F
@@ -257,7 +258,7 @@ function buildScore(spec: ScoreBuildSpec): string {
         {
           name: "Condensed",
           ...(anyTransposed ? { useWritten: true } : {}),
-          pages: [{ systems: [system] }],
+          pages: [{ systems }],
         },
       ],
     },
@@ -541,12 +542,11 @@ export const ConflictingDynamics: StoryObj = {
 };
 
 // ═══════════════════════════════════════════════════
-// 8. MID-BAR CONDENSING CHANGE — grouping shifts at beat 3
-// (Workstream A — requires `position.fraction` on layoutChanges)
+// 8. MID-BAR SOURCE CHANGE — two fixed staves, with the second initially empty
 // ═══════════════════════════════════════════════════
 
 export const MidBarCondensingChange: StoryObj = {
-  name: "Mid-bar condensing change — Fl.1+2 → Fl.1 + Fl.2 at beat 3",
+  name: "Mid-bar source change on two fixed staves",
   render: () => (
     <ScorePreview
       mnxJson={buildScore({
@@ -571,16 +571,18 @@ export const MidBarCondensingChange: StoryObj = {
             ],
           },
         ],
-        staves: [{ sources: [{ part: "fl1" }, { part: "fl2" }] }],
-        altLayouts: [
+        staves: [{ sources: [{ part: "fl1" }, { part: "fl2" }] }, { sources: [] }],
+        staffChanges: [
           {
-            id: "split",
-            staves: [{ sources: [{ part: "fl1" }] }, { sources: [{ part: "fl2" }] }],
+            staff: "cond-staff-1",
+            start: { measure: "0", position: { fraction: [1, 2] } },
+            sources: [{ part: "fl1" }],
           },
-        ],
-        layoutChanges: [
-          // Switch to split layout at beat 3 of measure 0 (position 1/2 of measure)
-          { atMeasure: 0, layoutId: "split", position: [1, 2] },
+          {
+            staff: "cond-staff-2",
+            start: { measure: "0", position: { fraction: [1, 2] } },
+            sources: [{ part: "fl2" }],
+          },
         ],
       })}
     />
@@ -593,10 +595,6 @@ export const MidBarCondensingChange: StoryObj = {
 
 export const ChangeAcrossSystems: StoryObj = {
   name: "Layout change at barline — 3 condensed → 3 separate at m3",
-  // The `location` object on layoutChanges currently omits the optional
-  // `position` field; opt out of strict MNX validation until the builder
-  // emits a `position.fraction` (Workstream A).
-  parameters: { mnxValidation: false },
   render: () => (
     <ScorePreview
       mnxJson={buildScore({
@@ -647,7 +645,10 @@ export const ChangeAcrossSystems: StoryObj = {
             staves: [{ sources: [{ part: "f1" }] }, { sources: [{ part: "f2" }] }, { sources: [{ part: "f3" }] }],
           },
         ],
-        layoutChanges: [{ atMeasure: 2, layoutId: "split" }],
+        systems: [
+          { atMeasure: 0, layoutId: "cond" },
+          { atMeasure: 2, layoutId: "split" },
+        ],
       })}
     />
   ),

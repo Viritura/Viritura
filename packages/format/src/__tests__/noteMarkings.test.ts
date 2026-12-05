@@ -71,7 +71,7 @@ describe("MNX note markings", () => {
   });
 
   it.each([
-    ["native", { markings: { slideOut: { type: "falloff" } } }, /unrecognized property 'markings'/],
+    ["native", { markings: { slideOut: { type: "falloff" } } }, /unrecognized property 'slideOut'/],
     [
       "Viritura extension",
       { _x: { viritura: { markings: { slideOut: { type: "falloff" } } } } },
@@ -91,5 +91,82 @@ describe("MNX note markings", () => {
       ],
     };
     expect(() => parseMnx(drumScore)).toThrow(expectedError);
+  });
+
+  it("round-trips note, kit-note, dotted-rest, and full-measure-rest enclosures", () => {
+    const enclosure = { symbol: "brackets", id: "outer", _c: "editorial", _x: { other: { value: 1 } } };
+    const inner = { symbol: "parentheses", id: "inner", _c: "courtesy" };
+    const source = {
+      mnx: { version: 1, support: { useAccidentalDisplay: true } },
+      global: { measures: [{}, {}, {}] },
+      parts: [
+        {
+          kit: { cymbal: { staffPosition: 4, notehead: { shape: "x" } } },
+          measures: [
+            {
+              sequences: [
+                {
+                  content: [
+                    {
+                      duration: { base: "quarter", dots: 1 },
+                      notes: [
+                        {
+                          pitch: { step: "F", octave: 4, alter: 1 },
+                          accidentalDisplay: { show: true, enclosure: inner },
+                          markings: { enclosure, id: "marks", _c: "note" },
+                        },
+                        { pitch: { step: "C", octave: 5 } },
+                      ],
+                    },
+                    { duration: { base: "eighth", dots: 2 }, rest: { markings: { enclosure: inner, _c: "rest" } } },
+                  ],
+                },
+              ],
+            },
+            {
+              sequences: [
+                {
+                  content: [
+                    { duration: { base: "whole" }, kitNotes: [{ kitComponent: "cymbal", markings: { enclosure } }] },
+                  ],
+                },
+              ],
+            },
+            {
+              sequences: [
+                {
+                  content: [],
+                  fullMeasure: {
+                    visualDuration: { base: "whole" },
+                    markings: { enclosure: inner, id: "full-marks" },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const score = parseMnx(source);
+    const measures = serializeMnx(score).parts[0]!.measures;
+    expect(measures[0]!.sequences[0]!.content[0]).toMatchObject(
+      source.parts[0]!.measures[0]!.sequences[0]!.content[0]!,
+    );
+    expect(measures[0]!.sequences[0]!.content[1]).toMatchObject(
+      source.parts[0]!.measures[0]!.sequences[0]!.content[1]!,
+    );
+    expect(measures[1]!.sequences[0]!.content[0]).toMatchObject(
+      source.parts[0]!.measures[1]!.sequences[0]!.content[0]!,
+    );
+    expect(measures[2]!.sequences[0]!.fullMeasure?.markings).toEqual({ enclosure: inner, id: "full-marks" });
+    expect(parseMnx(serializeMnx(score))).toEqual(score);
+  });
+
+  it("rejects an invalid enclosure symbol at the validated boundary", () => {
+    const invalid = structuredClone(scoreWithNoteMarkings);
+    const markings: Record<string, unknown> =
+      invalid.parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes[0]!.markings!;
+    markings["enclosure"] = { symbol: "circle" };
+    expect(() => parseMnx(invalid)).toThrow(/must be equal to one of the allowed values/);
   });
 });

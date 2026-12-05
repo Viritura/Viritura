@@ -289,8 +289,10 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
     };
     let mut last_clef: Option<PositionedClef> = None;
     let mut active_staff_lines = super::staff_lines::DEFAULT_STAFF_LINES;
+    let mut active_string_config = None;
     let mut result = Vec::new();
     let part_has_lyrics = (1..=part.staves.max(1)).any(|staff| part_staff_has_lyrics(part, staff));
+    let part_has_tablature = super::tablature::part_has_tablature(part);
     let count = globals.len().max(part.measures.len());
     let mut prev_display_key = KeySignature::default();
     let mut previous_accidental_state = AccidentalState::new();
@@ -327,6 +329,8 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             ottavas: None,
             measure_repeat: None,
             staff_configs: None,
+            string_configs: None,
+            projected_string_configs: Vec::new(),
             pedals: None,
             harp_pedals: None,
             expressions: None,
@@ -342,6 +346,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             part_index,
             score,
         );
+        super::tablature::carry_string_configs(&mut part_measure, &mut active_string_config);
         if let Some(settings) = part_measure.harp_pedals.as_deref_mut() {
             crate::model::annotate_preceding_harp_tunings(settings, &part.measures, i);
         }
@@ -439,9 +444,11 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             active_staff_lines: measure_staff_lines,
             transposition,
             written_diatonic_adjustment: diatonic_adjustment,
+            source_transpositions: Default::default(),
             condensing_change: false,
             kit: part.kit.clone(),
             staff_has_lyrics: part_has_lyrics,
+            staff_has_tablature: part_has_tablature,
             effective_staff_meter: staff_meter_table.get(i).and_then(|s| s.get(&1)).cloned(),
         });
         if repeat_navigation {
@@ -786,18 +793,23 @@ fn part_interrupts_mmr(pm: &PartMeasure) -> bool {
                 .any(|expression| expression.instrument_reminder)
         })
         || pm.sequences.iter().any(|s| {
-            s.full_measure
-                .as_ref()
-                .is_some_and(|rest| rest.fermata.is_some() || rest.caesura.is_some())
-                || s.content.iter().any(|c| match c {
-                    SequenceContent::Event(e) => {
-                        e.fermata.is_some()
-                            || e.markings
-                                .as_ref()
-                                .is_some_and(|mk| mk.caesura.is_some() || mk.breath.is_some())
-                    }
-                    _ => false,
-                })
+            s.full_measure.as_ref().is_some_and(|rest| {
+                rest.fermata.is_some()
+                    || rest.caesura.is_some()
+                    || rest
+                        .markings
+                        .as_ref()
+                        .is_some_and(|markings| markings.enclosure.is_some())
+            }) || s.content.iter().any(|c| match c {
+                SequenceContent::Event(e) => {
+                    e.fermata.is_some()
+                        || super::enclosures::rest_symbol(e).is_some()
+                        || e.markings
+                            .as_ref()
+                            .is_some_and(|mk| mk.caesura.is_some() || mk.breath.is_some())
+                }
+                _ => false,
+            })
         })
 }
 
@@ -871,6 +883,7 @@ pub(crate) fn resolve_all_ottavas(
 }
 
 mod staff_split;
+pub(crate) use staff_split::preferred_direction_staff;
 // `default_clef_for_staff` and `split_part_measure_by_staff` are exercised
 // directly by `layout::tests::test_misc`/`test_grand_staff`/`test_layouts`
 // (per-staff incremental resolution is prepared but not yet a production
