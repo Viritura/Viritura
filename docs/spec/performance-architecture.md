@@ -352,7 +352,7 @@ A separate full-score Chrome run on the same production build reported
 Its edit-to-paint marks sometimes preceded worker completion, so they do not
 establish when authoritative ink appeared.
 
-### MNX v46 authored-system regression verification
+### MNX authored-system regression verification
 
 The current Beethoven fixture has 26 measures and 23 parts. Its authored
 system path previously retained natural widths but rebuilt measure geometry

@@ -52,7 +52,7 @@ describe("MNX playground documents", () => {
   it.each([
     ["jumps-dc-al-fine", "D.C. al Fine"],
     ["jumps-ds-al-coda", "D.S. al Coda"],
-  ])("publishes the native v46 example %s with its asset and stable hash", (id, title) => {
+  ])("publishes the native navigation example %s with its asset and stable hash", (id, title) => {
     expect(publishedExamples.find((example) => example.id === id)).toMatchObject({
       id,
       title,

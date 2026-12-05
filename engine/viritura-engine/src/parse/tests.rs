@@ -1297,7 +1297,7 @@ fn test_parse_lyric_extender_and_support_fields() {
         }]
     }"#;
 
-    let score = parse_mnx(json).expect("generated v46 fields should promote to lyric extenders");
+    let score = parse_mnx(json).expect("generated fields should promote to lyric extenders");
     assert_eq!(
         score
             .mnx

@@ -29,7 +29,7 @@ import { readFileSync } from "node:fs";
 
 const ROOM_ID_CHARSET = "abcdefghijkmnpqrstuvwxyz23456789";
 
-function expectV46Features(json: string): void {
+function expectIntegratedFeatures(json: string): void {
   const score: unknown = JSON.parse(json);
   expect(score).toMatchObject({
     mnx: { version: 1, support: { useLyricExtenders: true } },
@@ -149,33 +149,33 @@ test.describe("live collaboration: two peers awareness", () => {
         new URL("../mnx/fixtures/integration/feature-integration.mnx", import.meta.url),
         "utf8",
       );
-      const host = await openPeer(context, roomId, "V46 Host");
+      const host = await openPeer(context, roomId, "Integration Host");
       await host.keyboard.press("Escape");
       await openScoreFile(host, source, "feature-integration.mnx");
       await expect(host.locator('canvas[tabindex="0"]')).toBeVisible({ timeout: 45_000 });
-      const peer = await openPeer(context, roomId, "V46 Peer");
+      const peer = await openPeer(context, roomId, "Integration Peer");
       await peer.keyboard.press("Escape");
       await expect(peer.locator('canvas[tabindex="0"]')).toBeVisible({ timeout: 45_000 });
       await host.getByRole("button", { name: "Setup", exact: true }).click();
       await host.getByRole("tab", { name: "Project", exact: true }).click();
       const title = host.getByRole("textbox", { name: "Title", exact: true });
-      await title.fill("V46 Shared Score");
+      await title.fill("Integration Shared Score");
       await title.press("Enter");
       await peer.getByRole("button", { name: "Setup", exact: true }).click();
       await peer.getByRole("tab", { name: "Project", exact: true }).click();
-      await expect(peer.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("V46 Shared Score");
+      await expect(peer.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Integration Shared Score");
       const saved = await downloadScore(host);
-      expectV46Features(saved);
-      expect(saved).toContain("V46 Shared Score");
-      expectV46Features(await downloadScore(peer));
+      expectIntegratedFeatures(saved);
+      expect(saved).toContain("Integration Shared Score");
+      expectIntegratedFeatures(await downloadScore(peer));
       await host.goto("/");
       await expect(host.locator('canvas[tabindex="0"]')).toBeVisible({ timeout: 45_000 });
       await openScoreFile(host, saved, "feature-integration-roundtrip.mnx");
       await expect(host.getByText("Laying out score")).toHaveCount(0, { timeout: 45_000 });
       await host.getByRole("button", { name: "Setup", exact: true }).click();
       await host.getByRole("tab", { name: "Project", exact: true }).click();
-      await expect(host.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("V46 Shared Score");
-      expectV46Features(await downloadScore(host));
+      await expect(host.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Integration Shared Score");
+      expectIntegratedFeatures(await downloadScore(host));
     } finally {
       await context.close();
     }

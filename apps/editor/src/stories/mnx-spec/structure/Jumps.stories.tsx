@@ -22,7 +22,7 @@ const voices = [
 
 /** A notation gallery, not a combined playback route. */
 export const AllJumps: StoryObj = {
-  name: "All seven native v46 instructions",
+  name: "All seven native MNX instructions",
   render: () => (
     <ScorePreview
       mnxJson={buildMnx({

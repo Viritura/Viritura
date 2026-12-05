@@ -156,7 +156,7 @@ async function main(): Promise<void> {
     const engine = await loadEngine({ assetBaseUrl });
     checkNavigationTimeline(engine);
     const svg = await engine.toSvg(engine.layout(integration, { pageWidth: 800 }));
-    if (!svg.includes("<svg") || !svg.includes("<path")) throw new Error("Integrated v46 SVG export has no ink");
+    if (!svg.includes("<svg") || !svg.includes("<path")) throw new Error("Integrated MNX SVG export has no ink");
     results.integration = "ok: native features, navigation tempo restoration, tempo automation and SVG export";
   });
   results.done = true;

@@ -957,7 +957,7 @@ describe("parseMnx coda marker", () => {
     expect(coda?.color).toBe("#FF0000");
   });
 
-  it("should parse native v46 jump types", () => {
+  it("should parse native MNX jump types", () => {
     const mnx = {
       mnx: { version: 1 },
       global: {
@@ -1002,7 +1002,7 @@ describe("parseMnx _x.viritura extensions", () => {
     expect(() => parseMnxUnvalidated(score)).toThrow(/_x\.viritura\.coda.*_x\.viritura\.jump/);
   });
 
-  it("round-trips native v46 jumps and coda while preserving marker text", () => {
+  it("round-trips native MNX jumps and coda while preserving marker text", () => {
     const mnx = {
       mnx: { version: 1 },
       global: {
