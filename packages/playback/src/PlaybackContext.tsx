@@ -27,7 +27,6 @@ import { whenEditsPresented } from "@viritura/renderer";
 import { toast } from "sonner";
 import { dispatchPlayback, getPlaybackSnapshot, setPlaybackActions } from "./usePlayback";
 import {
-  computePartSignature,
   DEFAULT_VOLUME,
   SCORE_CHANGE_DEBOUNCE_MS,
   TIMELINE_REGEN_IDLE_TIMEOUT_MS,
@@ -89,7 +88,12 @@ import type {
 } from "@viritura/audio";
 import { usePercussionPreview } from "./usePercussionPreview";
 import { useMelodicPreview } from "./useMelodicPreview";
-import { getChordPlaybackPart, type MidiTimeline as ScoreMidiTimeline } from "@viritura/midi";
+import {
+  createTimelineCache,
+  getChordPlaybackPart,
+  type MidiTimeline as ScoreMidiTimeline,
+  type TimelineCache,
+} from "@viritura/midi";
 import { buildClickTrack, countInLeadSeconds } from "./clickTrack";
 import type { ClickSessionSource } from "./clickSession";
 import { getMetronomeSound, subscribeMetronomeSound } from "./metronomeSettingsStore";
@@ -107,6 +111,7 @@ import { createPublishedChordPreview } from "./chordPreview";
 import { createMixerIdentity, playbackPartIds } from "./mixerIdentity";
 import { applyMasterVolume } from "./masterVolume";
 import { createScorePlaybackTimeline } from "./playbackTimeline";
+import { laneIdsByPart, samplerSignature } from "./samplerSignature";
 import {
   AIR_EQ_FREQUENCY,
   LIMITER_ATTACK_SECONDS,
@@ -152,29 +157,6 @@ interface PlaybackProviderProps {
   /** Called after the built-in SoundFont is loaded and validated. */
   onSoundfontLoaded?: (buffer: ArrayBuffer) => void;
   children: ReactNode;
-}
-
-function laneIdsByPart(timeline: EngineMidiTimeline | null, partCount: number): Map<number, string[]> {
-  const lanes = new Map<number, Set<string>>();
-  for (const event of timeline?.events ?? []) {
-    if (!event.playbackLaneId) continue;
-    const set = lanes.get(event.partIndex) ?? new Set<string>();
-    set.add(event.playbackLaneId);
-    lanes.set(event.partIndex, set);
-  }
-  return new Map(
-    Array.from({ length: partCount }, (_, partIndex) => [
-      partIndex,
-      [...(lanes.get(partIndex) ?? new Set([`part:${partIndex}`]))].sort(),
-    ]),
-  );
-}
-
-function samplerSignature(score: Score, timeline: EngineMidiTimeline | null): string {
-  const laneMap = laneIdsByPart(timeline, playbackPartIds(score).length);
-  if (getChordPlaybackPart(score)) laneMap.set(score.parts.length, [CHORDS_PART_ID]);
-  const lanes = [...laneMap.entries()].map(([partIndex, ids]) => `${partIndex}:${ids.join(",")}`).join("|");
-  return `${computePartSignature(score)}#${playbackPartIds(score).join("|")}#${JSON.stringify(score.soundProfile ?? null)}#${lanes}`;
 }
 
 function countInLeadForStart(
@@ -278,6 +260,8 @@ export function PlaybackProvider({
   /** Limiter/compressor on master bus. */
   const limiterRef = useRef<DynamicsCompressorNode | null>(null);
   const timelineRef = useRef<EngineMidiTimeline | null>(null);
+  /** Per-part timeline contributions reused across edits. */
+  const timelineCacheRef = useRef<TimelineCache>(createTimelineCache());
   const scoreTimelinePositionRef = useRef<Pick<
     ScoreMidiTimeline,
     "model" | "measureStartBeats" | "expandedMeasureToOriginal" | "playedSpans"
@@ -1520,38 +1504,45 @@ export function PlaybackProvider({
               });
             }
           },
+          timelineCacheRef.current,
         );
+        // Edits outside the playback inputs (mixer, layout, text) reuse the
+        // previous timeline object; its derived state is already installed.
+        const reused = midiTimeline === scoreTimelinePositionRef.current && timeline === timelineRef.current;
         timelineRef.current = timeline;
         scoreTimelinePositionRef.current = midiTimeline;
 
-        playheadResolverRef.current = createPlayheadResolver(midiTimeline);
-        engineRef.current?.setPlayheadResolver(playheadResolverRef.current);
+        if (!reused) {
+          playheadResolverRef.current = createPlayheadResolver(midiTimeline);
+          engineRef.current?.setPlayheadResolver(playheadResolverRef.current);
 
-        // Pre-schedule the metronome click track from the same tempo model.
-        // Cache the tempo/meter source so the count-in can rebuild it without a
-        // full timeline regen.
-        clickSourceRef.current = {
-          model: midiTimeline.model,
-          duration: midiTimeline.duration,
-          measureStartBeats: midiTimeline.measureStartBeats,
-          measureTimeSignatures: midiTimeline.measureTimeSignatures,
-          playedSpans: midiTimeline.playedSpans,
-          expandedMeasureToOriginal: midiTimeline.expandedMeasureToOriginal,
-          fermataHolds: midiTimeline.fermataHolds,
-          globalMeasures: score.global.measures,
-        };
-        applyClickTrack();
+          // Pre-schedule the metronome click track from the same tempo model.
+          // Cache the tempo/meter source so the count-in can rebuild it without a
+          // full timeline regen.
+          clickSourceRef.current = {
+            model: midiTimeline.model,
+            duration: midiTimeline.duration,
+            measureStartBeats: midiTimeline.measureStartBeats,
+            measureTimeSignatures: midiTimeline.measureTimeSignatures,
+            playedSpans: midiTimeline.playedSpans,
+            expandedMeasureToOriginal: midiTimeline.expandedMeasureToOriginal,
+            fermataHolds: midiTimeline.fermataHolds,
+            globalMeasures: score.global.measures,
+          };
+          applyClickTrack();
 
-        dispatchPlayback({ type: "SET_DURATION", duration: timeline.duration });
-        if (timeline.tempoMap.length > 0) {
-          dispatchPlayback({ type: "SET_SCORE_TEMPO", tempo: timeline.tempoMap[0]!.bpm });
+          dispatchPlayback({ type: "SET_DURATION", duration: timeline.duration });
+          if (timeline.tempoMap.length > 0) {
+            dispatchPlayback({ type: "SET_SCORE_TEMPO", tempo: timeline.tempoMap[0]!.bpm });
+          }
         }
 
         // Only dispose samplers when the instrument list actually changes.
         // Note edits within the same part list reuse existing SF2 synths so
         // note preview keeps working across edits.
         const newSignature = samplerSignature(score, timeline);
-        const routingChanged = samplerPartSignatureRef.current !== newSignature;
+        const installedSignature = samplerPartSignatureRef.current;
+        const routingChanged = installedSignature !== newSignature;
         const build = samplerBuildRef.current;
         const buildingCurrentGraph =
           build?.signature === newSignature && build.generation === stopGenerationRef.current;
@@ -1561,6 +1552,9 @@ export function PlaybackProvider({
           disposeAllSamplers();
           samplerPartSignatureRef.current = null;
         }
+        // The engine already holds this timeline; reload only to drop samplers
+        // that were installed with it and have just been disposed.
+        if (reused && (!routingChanged || installedSignature === null)) return;
         const engine = engineRef.current;
         pendingStartRef.current = pendingStartAfterRegeneration(
           pendingStartRef.current,

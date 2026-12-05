@@ -494,6 +494,23 @@ describe("published instrument changes", () => {
     expect(soundingPrograms().some(({ program }) => program === 72)).toBe(false);
   });
 
+  it("keeps the loaded timeline for edits outside playback inputs and reloads for note edits", async () => {
+    const input = score();
+    await publish(input);
+    await act(async () => {
+      await actions().play();
+    });
+    const load = vi.spyOn(PlaybackEngine.prototype, "loadTimeline");
+    await publish({ ...input, mixer: { channels: { wind: { muted: true } } } });
+    expect(load).not.toHaveBeenCalled();
+    expect(getPlaybackSnapshot().state.status).toBe("playing");
+
+    const edited = { ...input, parts: [structuredClone(input.parts[0]!)] };
+    edited.parts[0]!.measures[0]!.sequences[0]!.content.pop();
+    await publish(edited);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
   it("plays an edit published moments before Play instead of the previous timeline", async () => {
     const input = score();
     await publish(input);

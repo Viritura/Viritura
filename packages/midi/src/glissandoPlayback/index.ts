@@ -583,19 +583,22 @@ function realizeGlissandoLine(
 /** Realize after navigation, so a line cannot sweep through an unplayed route. */
 export function applyGlissandoPlayback(score: Score, timeline: MidiTimeline): TimelineDiagnostic[] {
   const partLines = score.parts.map((_part, partIndex) => linesForPart(score, partIndex));
-  if (partLines.every((lines) => lines.length === 0)) return [];
+  const glissandoParts = new Set(partLines.flatMap((lines, partIndex) => (lines.length > 0 ? [partIndex] : [])));
+  if (glissandoParts.size === 0) return [];
   const original = [...timeline.events];
   const context: PlaybackContext = {
     score,
     timeline,
     original,
-    releases: releasesFor(original),
+    // Release pairing never crosses parts, so only parts with lines need it.
+    releases: releasesFor(original.filter((event) => glissandoParts.has(event.partIndex))),
     removed: new Set(),
     added: [],
     mirroredLanes: new Set(),
     diagnostics: [],
   };
   partLines.forEach((lines, partIndex) => {
+    if (lines.length === 0) return;
     const writtenNotes = collectHarpPedalNotes(score, partIndex);
     const onsets = original.filter((event) => event.partIndex === partIndex && event.type === "noteOn");
     const processedLines = new Set<string>();

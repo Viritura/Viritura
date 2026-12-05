@@ -3,6 +3,7 @@ import {
   measureTempoInstructions,
   type Duration,
   type NoteEvent,
+  type Part,
   type Score,
   type Sequence,
   type SequenceContent,
@@ -12,7 +13,7 @@ import { playbackGlobalMeasures } from "../cadenzaTiming";
 import { resolveActiveTime, resolvePartStaffMeterTable } from "../staffMeterTiming";
 import type { PlayedMeasureSpan } from "../navigation";
 import type { TimelineDiagnostic } from "../types";
-import { buildHoldSchedule } from "../holds";
+import { buildHoldSchedule, type HoldSchedule } from "../holds";
 
 interface PairTiming {
   start: number;
@@ -113,13 +114,22 @@ function compileSequence(
   return timings;
 }
 
-/** Written-source compilation: neither repeat order nor expanded beat phase is
- * involved. Only equal, complete, metric-grid pairs are realized. */
-export function compileRhythmProgram(score: Score): RhythmProgram {
+/** Score-wide swing inputs shared by every part's rhythm compilation. */
+export interface RhythmContext {
+  readonly globalMeasures: Score["global"]["measures"];
+  readonly playbackMeasures: ReturnType<typeof playbackGlobalMeasures>;
+  readonly holdBeats: readonly (readonly number[])[];
+  readonly anchorsByMeasure: readonly (readonly SwingAnchor[])[];
+  /** No measure ever swings, so every part realizes literally. */
+  readonly straight: boolean;
+}
+
+/** `holds` must be the identity-order schedule; it is built when omitted. */
+export function createRhythmContext(score: Score, holds?: HoldSchedule): RhythmContext {
   const indices = score.global.measures.map((_, index) => index);
-  const playbackMeasures = playbackGlobalMeasures(score, indices);
-  const holds = buildHoldSchedule(score, indices, score.global.measures);
+  const identityHolds = holds ?? buildHoldSchedule(score, indices, score.global.measures);
   let inherited: Swing = { mode: "straight" };
+  let straight = true;
   const anchorsByMeasure = score.global.measures.map((measure) => {
     const anchors: SwingAnchor[] = [{ beat: -Infinity, swing: inherited }];
     const ordered = measureTempoInstructions(measure)
@@ -140,53 +150,73 @@ export function compileRhythmProgram(score: Score): RhythmProgram {
       inherited = tempo.swing;
       anchors.push({ beat, swing: inherited });
     }
+    if (anchors.some((anchor) => anchor.swing.mode === "swing")) straight = false;
     return anchors;
   });
+  return {
+    globalMeasures: score.global.measures,
+    playbackMeasures: playbackGlobalMeasures(score, indices),
+    holdBeats: indices.map((index) => (identityHolds[index] ?? []).map((hold) => hold.atBeat)),
+    anchorsByMeasure,
+    straight,
+  };
+}
+
+/** One part's swing realization; diagnostics follow measure order. */
+export function compilePartRhythm(context: RhythmContext, part: Part, partIndex: number): RhythmProgram {
+  const sequences = new Map<Sequence, ReadonlyMap<NoteEvent, PairTiming>>();
+  const diagnostics: TimelineDiagnostic[] = [];
+  if (context.straight) return { sequences, diagnostics };
+  const globalMeasures = context.globalMeasures;
+  const staffMeters = resolvePartStaffMeterTable(part, globalMeasures);
+  part.measures.forEach((measure, measureIndex) => {
+    const anchors = context.anchorsByMeasure[measureIndex];
+    if (!anchors) return;
+    const time = resolveActiveTime(globalMeasures, measureIndex);
+    const playbackTime = context.playbackMeasures[measureIndex]!.time!;
+    const measureBeats = (playbackTime.count * 4) / playbackTime.unit;
+    const metricOffset =
+      measureIndex === 0 && globalMeasures[0]!.number === 0 ? (time.count * 4) / time.unit - measureBeats : 0;
+    const diagnosed = new Set<number>();
+    const hasSwing = [
+      0,
+      ...anchors.map((anchor) => anchor.beat).filter((beat) => beat > 0 && beat < measureBeats),
+    ].some((beat) => swingAt(anchors, beat).mode === "swing");
+    for (const sequence of measure.sequences) {
+      const staff = sequence.staff ?? 1;
+      if (staffMeters[measureIndex]?.has(staff)) {
+        if (!diagnosed.has(staff) && hasSwing) {
+          diagnostics.push({
+            code: "swing-staff-meter-unsupported",
+            source: { partIndex, measureIndex, staff },
+            message: `Swing left literal in part ${partIndex}, measure ${measureIndex}, staff ${staff}: local staff meters are not supported.`,
+            playbackLaneIds: [],
+          });
+          diagnosed.add(staff);
+        }
+        continue;
+      }
+      if (time.display !== "senzaMisura") {
+        sequences.set(
+          sequence,
+          compileSequence(sequence, anchors, metricOffset, measureBeats, context.holdBeats[measureIndex] ?? []),
+        );
+      }
+    }
+  });
+  return { sequences, diagnostics };
+}
+
+/** Written-source compilation: neither repeat order nor expanded beat phase is
+ * involved. Only equal, complete, metric-grid pairs are realized. */
+export function compileRhythmProgram(score: Score): RhythmProgram {
+  const context = createRhythmContext(score);
   const sequences = new Map<Sequence, ReadonlyMap<NoteEvent, PairTiming>>();
   const diagnostics: TimelineDiagnostic[] = [];
   score.parts.forEach((part, partIndex) => {
-    const staffMeters = resolvePartStaffMeterTable(part, score.global.measures);
-    part.measures.forEach((measure, measureIndex) => {
-      const anchors = anchorsByMeasure[measureIndex];
-      if (!anchors) return;
-      const time = resolveActiveTime(score.global.measures, measureIndex);
-      const playbackTime = playbackMeasures[measureIndex]!.time!;
-      const measureBeats = (playbackTime.count * 4) / playbackTime.unit;
-      const metricOffset =
-        measureIndex === 0 && score.global.measures[0]!.number === 0 ? (time.count * 4) / time.unit - measureBeats : 0;
-      const diagnosed = new Set<number>();
-      const hasSwing = [
-        0,
-        ...anchors.map((anchor) => anchor.beat).filter((beat) => beat > 0 && beat < measureBeats),
-      ].some((beat) => swingAt(anchors, beat).mode === "swing");
-      for (const sequence of measure.sequences) {
-        const staff = sequence.staff ?? 1;
-        if (staffMeters[measureIndex]?.has(staff)) {
-          if (!diagnosed.has(staff) && hasSwing) {
-            diagnostics.push({
-              code: "swing-staff-meter-unsupported",
-              source: { partIndex, measureIndex, staff },
-              message: `Swing left literal in part ${partIndex}, measure ${measureIndex}, staff ${staff}: local staff meters are not supported.`,
-              playbackLaneIds: [],
-            });
-            diagnosed.add(staff);
-          }
-          continue;
-        }
-        if (time.display !== "senzaMisura") {
-          sequences.set(
-            sequence,
-            compileSequence(
-              sequence,
-              anchors,
-              metricOffset,
-              measureBeats,
-              (holds[measureIndex] ?? []).map((hold) => hold.atBeat),
-            ),
-          );
-        }
-      }
-    });
+    const program = compilePartRhythm(context, part, partIndex);
+    for (const [sequence, timings] of program.sequences) sequences.set(sequence, timings);
+    diagnostics.push(...program.diagnostics);
   });
   return { sequences, diagnostics };
 }
