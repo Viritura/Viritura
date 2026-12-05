@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveScorePageSetup, type Score } from "@viritura/core";
@@ -357,7 +357,8 @@ describe("EngraveLeftPanel", () => {
     expect(layout).toHaveBeenCalledTimes(2);
     expect(JSON.parse(layouts[1]!).scores[0]._x.viritura.autoHideEmptyParts).toEqual(["p1"]);
     await act(async () => completions.shift()?.());
-    expect(store?.getState().score?.scores?.[0]?.autoHideEmptyParts).toEqual(["p1"]);
+    // The edited score publishes after the frame carrying its ink is presented.
+    await waitFor(() => expect(store?.getState().score?.scores?.[0]?.autoHideEmptyParts).toEqual(["p1"]));
     expect(store?.getState().score?.scores?.[1]?.autoHideEmptyParts).toBeUndefined();
   });
 

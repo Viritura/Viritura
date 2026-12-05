@@ -78,7 +78,10 @@ pub(super) fn globally_plan_part_systems(
     // Estimate each candidate system from the ink of the measures it would
     // hold, using the same staff placement and gap rules as measured packing.
     let ink = super::measure_ink_profile::measure_ink_profile(ink_inputs);
-    let heights = page_turn::SystemHeights { ink: &ink, sp };
+    let heights = page_turn::SystemHeights {
+        ink: &ink,
+        spacing: super::super::page::SystemSpacing::new(config),
+    };
     let usable_height =
         (config.page_height - config.page_margin_top - config.page_margin_bottom) * sp;
     let geometry = page_turn::PageGeometry {
@@ -212,12 +215,11 @@ fn repaginate_measured_part(
             if system == 0 {
                 0.0
             } else {
-                super::super::page::effective_system_gap(
+                super::super::page::SystemSpacing::new(config).gap(
                     protrusion_extras
                         .get(system - 1)
                         .map_or(0.0, |extra| extra.1),
                     protrusion_extras.get(system).map_or(0.0, |extra| extra.0),
-                    config.sp,
                 )
             }
         })
@@ -468,11 +470,12 @@ pub(super) fn position_auto_flow_pages(
                     if chunked {
                         config.page_margin_top * sp
                     } else {
-                        config.page_margin_top * sp + system as f64 * (max_system_height + 7.0 * sp)
+                        config.page_margin_top * sp
+                            + system as f64 * (max_system_height + config.staff_gap())
                     }
                 })
                 .collect(),
-            vec![7.0 * sp; system_count],
+            vec![config.staff_gap(); system_count],
             vec![config.default_intra_staff_clearance * sp; system_count],
         )
     };
@@ -521,11 +524,8 @@ fn sparse_turn_pages(
                     let below_previous =
                         protrusion_extras.get(previous).map_or(0.0, |extra| extra.1);
                     let above_current = protrusion_extras.get(system).map_or(0.0, |extra| extra.0);
-                    content += super::super::page::effective_system_gap(
-                        below_previous,
-                        above_current,
-                        config.sp,
-                    );
+                    content += super::super::page::SystemSpacing::new(config)
+                        .gap(below_previous, above_current);
                 }
                 content += system_heights[system];
             }

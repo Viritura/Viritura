@@ -27,7 +27,7 @@ import {
   expandCondensedSubElementIds,
   resolveCondensedFullMeasureRestTargets,
 } from "../../score/condensedWriteback";
-import { cloneScore } from "../../score/scoreClone";
+import { produce } from "../../score/scoreClone";
 import { deleteTextFrameInScore, textFrameIdFromElementId, textFramesForScore } from "../../score/textFrameMutations";
 import { removeTuplet } from "../tupletCommands";
 import { deleteInstrumentChangeByElementId } from "../../instrumentChanges";
@@ -53,11 +53,13 @@ function marking(remove: (score: Score, id: string) => Score | null): Extract<De
     kind: "leaf",
     remove: (score, id, context) => {
       let changed = false;
-      for (const target of markingTargets(score, id, context)) {
-        changed = remove(score, target) !== null || changed;
-      }
-
-      return changed ? score : null;
+      const targets = markingTargets(score, id, context);
+      const next = produce(score, (draft) => {
+        for (const target of targets) {
+          changed = remove(draft, target) !== null || changed;
+        }
+      });
+      return changed ? next : null;
     },
   };
 }
@@ -109,10 +111,13 @@ export const deletionOperations: Record<DeletionTargetKind, DeletionOperation> =
   caesura: marking(removeCaesura),
   "note-marking": {
     kind: "leaf",
-    remove: (score, id, context) =>
-      removeMarkings(score, expandCondensedSubElementIds(score, [id], context.scoreIndex, context.forceDirect))
-        ? score
-        : null,
+    remove: (score, id, context) => {
+      const targets = expandCondensedSubElementIds(score, [id], context.scoreIndex, context.forceDirect);
+      const next = produce(score, (draft) => {
+        removeMarkings(draft, targets);
+      });
+      return next === score ? null : next;
+    },
   },
   "chord-symbol": annotation,
   dynamic: annotation,
@@ -123,10 +128,11 @@ export const deletionOperations: Record<DeletionTargetKind, DeletionOperation> =
     remove: (score, id) => {
       const location = resolveHarpPedalLocation(id, score);
       if (!location) return null;
-      const measure = score.parts[location.partIndex]!.measures[location.measureIndex]!;
-      measure.harpPedals!.splice(location.settingIndex, 1);
-      if (measure.harpPedals!.length === 0) delete measure.harpPedals;
-      return score;
+      return produce(score, (draft) => {
+        const measure = draft.parts[location.partIndex]!.measures[location.measureIndex]!;
+        measure.harpPedals!.splice(location.settingIndex, 1);
+        if (measure.harpPedals!.length === 0) delete measure.harpPedals;
+      });
     },
   },
   ottava: annotation,
@@ -165,20 +171,24 @@ export const deletionOperations: Record<DeletionTargetKind, DeletionOperation> =
     remove: (score, id) => {
       const match = /^p(\d+)\/m(\d+)\/s(\d+)\/tuplet(\d+)$/.exec(id);
       if (!match) return null;
-      return removeTuplet(score, {
-        partIndex: Number(match[1]),
-        measureIndex: Number(match[2]),
-        voice: Number(match[3]),
-        tupletOrdinal: Number(match[4]),
-      })
-        ? score
-        : null;
+      let removed = false;
+      const next = produce(score, (draft) => {
+        removed = removeTuplet(draft, {
+          partIndex: Number(match[1]),
+          measureIndex: Number(match[2]),
+          voice: Number(match[3]),
+          tupletOrdinal: Number(match[4]),
+        });
+      });
+      return removed ? next : null;
     },
   },
   fermata: {
     kind: "leaf",
     remove: (score, id, context) =>
-      /^m\d+\/fermata\//.test(id) ? removeGlobalFermata(score, id) : marking(removeFermata).remove(score, id, context),
+      /^m\d+\/fermata\//.test(id)
+        ? marking(removeGlobalFermata).remove(score, id, context)
+        : marking(removeFermata).remove(score, id, context),
   },
   ornament: marking(removeEventOrnament),
   slur: connector(deleteSlurByElementId),
@@ -217,7 +227,7 @@ export function resolveDeletionTarget(elementId: string): DeletionTarget {
 export function deleteLeafTarget(score: Score, target: DeletionTarget, context: DeletionContext): Score | null {
   const operation = deletionOperations[target.kind];
   if (operation.kind !== "leaf") return null;
-  return operation.remove(cloneScore(score), target.elementId, context);
+  return operation.remove(score, target.elementId, context);
 }
 
 export function deleteLeafTargets(score: Score, elementIds: readonly string[], context: DeletionContext): Score | null {

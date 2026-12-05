@@ -22,6 +22,8 @@ export const publishedExamples: readonly PublishedExample[] = [
   { id: "parts", title: "Parts", filename: "parts.mnx", group: "Getting started" },
 
   { id: "accidentals", title: "Accidentals", filename: "accidentals.mnx", group: "Notes and rhythm" },
+  { id: "notehead-shapes", title: "Notehead shapes", filename: "notehead-shapes.mnx", group: "Notes and rhythm" },
+  { id: "note-enclosures", title: "Note enclosures", filename: "note-enclosures.mnx", group: "Notes and rhythm" },
   { id: "dotted-notes", title: "Dotted notes", filename: "dotted-notes.mnx", group: "Notes and rhythm" },
   {
     id: "full-measure-rests",
@@ -78,6 +80,18 @@ export const publishedExamples: readonly PublishedExample[] = [
   { id: "clef-changes", title: "Clef changes", filename: "clef-changes.mnx", group: "Structure and layouts" },
   { id: "key-signatures", title: "Key signatures", filename: "key-signatures.mnx", group: "Structure and layouts" },
   {
+    id: "key-signature-flips",
+    title: "Key signatures (transposed with flips)",
+    filename: "key-signature-flips.mnx",
+    group: "Structure and layouts",
+  },
+  {
+    id: "key-signature-flips-default",
+    title: "Key signatures (transposed without flips)",
+    filename: "key-signature-flips-default.mnx",
+    group: "Structure and layouts",
+  },
+  {
     id: "time-signature-glyphs",
     title: "Time signature glyphs",
     filename: "time-signature-glyphs.mnx",
@@ -85,6 +99,8 @@ export const publishedExamples: readonly PublishedExample[] = [
   },
   { id: "time-signatures", title: "Time signatures", filename: "time-signatures.mnx", group: "Structure and layouts" },
   { id: "grand-staff", title: "Grand staff piano music", filename: "grand-staff.mnx", group: "Structure and layouts" },
+  { id: "bracket-square", title: "Bracket (square)", filename: "bracket-square.mnx", group: "Structure and layouts" },
+  { id: "tablature", title: "Tablature", filename: "tablature.mnx", group: "Structure and layouts" },
   {
     id: "multiple-layouts",
     title: "Multiple layouts",

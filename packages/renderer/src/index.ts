@@ -8,6 +8,7 @@ export { paintDisplayList, paintCommand, loadMusicFont } from "./displayListPain
 export { hasEraseRect, paintInkCommands, raiseStaffEraseFrames } from "./inkMask";
 export type { FontLoadResult, LoadMusicFontOptions } from "./displayListPainter";
 export { markPerformance, measurePerformance } from "./performanceTimeline";
+export { afterNextPaint, beginEditPresentation, whenEditsPresented, whenPresentedAndIdle } from "./editPresentation";
 export { canvasFontFamily, canvasTextFont, TEXT_FONT_FAMILY } from "./textFont";
 export {
   decodeBinaryDisplayList,

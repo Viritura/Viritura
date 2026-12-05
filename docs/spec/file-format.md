@@ -22,7 +22,7 @@ through skipped measures. MIDI and native performance retain a sustain at a
 navigation boundary only when its explicit cross-jump target is at the actual
 route-entry beat in the correct voice; other pending ties and slurs release.
 
-The vendored schema is revision **60**. This is not the document's
+The vendored schema is revision **64**. This is not the document's
 `mnx.version`: Viritura-created documents use `1`, while external producers may
 declare another document version. Compatibility is established by validating
 the actual document, not by comparing that number to the schema revision.
@@ -60,14 +60,27 @@ extenders and native navigation glyphs. Its browser gate also checks engine,
 worker and viewer rendering, navigation tempo restoration, intra-measure
 tempo automation and SVG export.
 The published engine deliberately keeps lightweight native parsing rather
-than bundling full schema validators. Importing hosts validate documents
-against the v64 schema before passing them to the engine; this preserves the
-existing bundle-size and input-policy contract.
+than bundling full schema validators. Native-format import validation uses
+the v64 schema; the playground's upstream diagnostics schema is separate.
+This preserves the existing bundle-size and input-policy contract.
 
-The public playground stages locally authored native D.C. al Fine and D.S.
-al Coda examples from the same validated corpus used by the parser and
-engraving gates. These demonstrate the two new v46 navigation routes rather
-than leaving them available only in tests or raw JSON.
+The public playground mirrors all 60 official MNX documentation examples,
+including D.C. al Fine, D.S. al Coda, square brackets, notehead shapes,
+key-signature flips, note enclosures and tablature. Its
+[upstream snapshot](../../apps/website/fixtures/upstream.json) pins the source
+commit and byte checksums for the unmodified documents and their matching
+revision 64 schema. Website assets come from this snapshot, not the independently
+maintained parser fixtures. The featured "The Lick" starter remains local.
+The matching schema powers playground editor diagnostics; preview support
+still depends on the installed published score-engine release.
+
+To refresh the mirror from a fetched sibling MNX checkout, run
+`pnpm --filter @viritura/website sync-mnx-examples`. `MNX_REPO` (relative to
+the Viritura repository root) and `MNX_REF` override the defaults `../mnx`
+and `origin/main`. Update the playground catalog if upstream adds or removes
+examples; the playground tests check exact catalog coverage and snapshot
+checksums. Refreshing this website snapshot does not change Viritura's native
+format schema or parser fixtures.
 
 Native `toCoda` instructions are inactive until a D.C./D.S. al Coda replay
 arms them. Landing at the coda resumes the repeat-expanded itinerary, so repeat

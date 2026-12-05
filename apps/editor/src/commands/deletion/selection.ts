@@ -16,7 +16,7 @@ import {
 import type { AnnotationLocation, GraceLocation } from "../../score/ElementPath";
 import { deleteMeasureRepeatsForSelection, measureRepeatElementIdsForSelection } from "../measureRepeatCommands";
 import { expandCondensedSubElementIds, planCondensedEventWriteback } from "../../score/condensedWriteback";
-import { cloneScore } from "../../score/scoreClone";
+import { produce } from "../../score/scoreClone";
 import { clearMeasureContent } from "../measureContent";
 
 type DeleteSelectionResult =
@@ -44,17 +44,13 @@ export function computeDeleteSelection(
   scoreIndex = 0,
 ): DeleteSelectionResult {
   if (!score || selection.kind === "none") return { kind: "noop" };
-  const original = score;
-  score = cloneScore(original);
   const result =
     selection.kind === "single"
       ? deleteSingle(score, selection, scoreIndex)
       : selection.kind === "measure"
         ? deleteMeasure(score, selection)
         : deleteMultiOrRange(score, selection, scoreIndex);
-  return result.kind !== "noop" && JSON.stringify(result.score) === JSON.stringify(original)
-    ? { kind: "noop" }
-    : result;
+  return result.kind !== "noop" && result.score === score ? { kind: "noop" } : result;
 }
 
 function deleteSingle(score: Score, selection: SingleSel, scoreIndex: number): DeleteSelectionResult {
@@ -195,7 +191,6 @@ function findAdjacentElementId(
 }
 
 function deleteMultiOrRange(score: Score, selection: MultiOrRangeSel, scoreIndex: number): DeleteSelectionResult {
-  score = cloneScore(score);
   const forceDirect = selection.measureAnchor?.isExpansion === true;
   if (selection.kind === "multi") {
     selection = {
@@ -233,7 +228,12 @@ function deleteMultiOrRange(score: Score, selection: MultiOrRangeSel, scoreIndex
   // (or which is also selected as a whole event) is left to the event pass,
   // since an event with no notes is a rest.
   const wholeEventIds = deletableIds.filter((id) => !isNoteheadId(id));
-  const chordsThinned = selection.kind === "multi" && thinSelectedChords(score, deletableIds, wholeEventIds);
+  let chordsThinned = false;
+  if (selection.kind === "multi" && deletableIds.some(isNoteheadId)) {
+    score = produce(score, (draft) => {
+      chordsThinned = thinSelectedChords(draft, deletableIds, wholeEventIds);
+    });
+  }
 
   const eventSelection: MultiOrRangeSel =
     selection.kind === "multi"
@@ -285,7 +285,9 @@ function deleteMultiOrRange(score: Score, selection: MultiOrRangeSel, scoreIndex
       : { kind: "noop" };
   }
 
-  newScore = deleteEventTargets(newScore, events);
+  newScore = produce(newScore, (draft) => {
+    deleteEventTargets(draft, events);
+  });
   return { kind: "multi", score: deleteSelectedGraceNotes(newScore, graceIds), nextSelection: { kind: "clear" } };
 }
 

@@ -1,0 +1,372 @@
+{
+  "upstreamRepository": "https://github.com/w3c-cg/mnx",
+  "upstreamCommit": "1a5e403dbdf139f0b14fe28ddf3a1dbe6cf73468",
+  "catalogPath": "doctools/mnx-examples.json",
+  "schema": {
+    "upstreamPath": "docs/mnx-schema.json",
+    "schemaId": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/64",
+    "sha256": "c5379b1ba9acee64a0e35c7652fcba84f5b0c0617f55f86f37e2217a5c44fdf5"
+  },
+  "examples": [
+    {
+      "id": "bracket-square",
+      "filename": "bracket-square.mnx",
+      "upstreamPath": "doctools/media/examples/json/bracket-square.json",
+      "sha256": "a6163e5454c08a2f7b96a1ff26ab1e0f6290581b3379f97b121ce6b311dc81c0"
+    },
+    {
+      "id": "hello-world",
+      "filename": "hello-world.mnx",
+      "upstreamPath": "doctools/media/examples/json/hello-world.json",
+      "sha256": "0b38ffbd54fe4ae9f3e6556f7689eba55e0f5710458f90660eff4c5e8d93e525"
+    },
+    {
+      "id": "two-bar-c-major-scale",
+      "filename": "two-bar-c-major-scale.mnx",
+      "upstreamPath": "doctools/media/examples/json/two-bar-c-major-scale.json",
+      "sha256": "63441ff16acfdedbeb1cec19a6f00b8eed646192eed7b0d23abec07295563582"
+    },
+    {
+      "id": "three-note-chord-and-half-rest",
+      "filename": "three-note-chord-and-half-rest.mnx",
+      "upstreamPath": "doctools/media/examples/json/three-note-chord-and-half-rest.json",
+      "sha256": "d5418da88bed0b926f55af82260e5d5a2ab7dfbcd03d85111318c80b717b034c"
+    },
+    {
+      "id": "time-signatures",
+      "filename": "time-signatures.mnx",
+      "upstreamPath": "doctools/media/examples/json/time-signatures.json",
+      "sha256": "fc7c0c9a90f5488b8cb28d06a42d134d5b2de8da6d61e575010ea5d0775ff3f8"
+    },
+    {
+      "id": "key-signatures",
+      "filename": "key-signatures.mnx",
+      "upstreamPath": "doctools/media/examples/json/key-signatures.json",
+      "sha256": "5a0a8428494e9aeec2d30ec9732f7a525fffdd4160064c03e0bcaef208160197"
+    },
+    {
+      "id": "accidentals",
+      "filename": "accidentals.mnx",
+      "upstreamPath": "doctools/media/examples/json/accidentals.json",
+      "sha256": "bd778ab35ba608ca26a78ef7d7e715d1f6934c85d9250b0e26e3fcf4c890a81c"
+    },
+    {
+      "id": "dotted-notes",
+      "filename": "dotted-notes.mnx",
+      "upstreamPath": "doctools/media/examples/json/dotted-notes.json",
+      "sha256": "8eaa4c151bcce945dbce424591f672e42d0df1eadf368571a6d943e6a2dbd6ab"
+    },
+    {
+      "id": "ties",
+      "filename": "ties.mnx",
+      "upstreamPath": "doctools/media/examples/json/ties.json",
+      "sha256": "b8e843e13520f9ef490eb5c2e858c59f5481b53d2d383cbd1d923a46afc8e4a1"
+    },
+    {
+      "id": "beams",
+      "filename": "beams.mnx",
+      "upstreamPath": "doctools/media/examples/json/beams.json",
+      "sha256": "8870eba3951442d0f0fd2aa60cce50c6ec852d1c002dc2448a612f5850d3bd21"
+    },
+    {
+      "id": "beams-secondary-beam-breaks",
+      "filename": "beams-secondary-beam-breaks.mnx",
+      "upstreamPath": "doctools/media/examples/json/beams-secondary-beam-breaks.json",
+      "sha256": "1541a47782ae3ce083ca3b76a00934e66864b18dff1550e56f588ff7fbc60044"
+    },
+    {
+      "id": "beam-hooks",
+      "filename": "beam-hooks.mnx",
+      "upstreamPath": "doctools/media/examples/json/beam-hooks.json",
+      "sha256": "50dfedc650b09374654a67854510bbafd1f62c6d45a1b1eb8f255ddd066228a4"
+    },
+    {
+      "id": "beams-inner-grace-notes",
+      "filename": "beams-inner-grace-notes.mnx",
+      "upstreamPath": "doctools/media/examples/json/beams-inner-grace-notes.json",
+      "sha256": "258cd44770aeadfee84f1bf0eb4ac80eac2ebb9ece08fb745a4d79313f623482"
+    },
+    {
+      "id": "beams-across-barlines",
+      "filename": "beams-across-barlines.mnx",
+      "upstreamPath": "doctools/media/examples/json/beams-across-barlines.json",
+      "sha256": "4152a411e5b395b99c77c84dfca7ec9e1f8358000763476caba33e4844709c94"
+    },
+    {
+      "id": "tuplets",
+      "filename": "tuplets.mnx",
+      "upstreamPath": "doctools/media/examples/json/tuplets.json",
+      "sha256": "eb60f6f9dcd0cf4f2b7d8bed08c8ee3301cdf605b6f8098287717a7ace03b177"
+    },
+    {
+      "id": "multiple-voices",
+      "filename": "multiple-voices.mnx",
+      "upstreamPath": "doctools/media/examples/json/multiple-voices.json",
+      "sha256": "1c43434b333bc04d2fd558f42d5b19463d39b0ea211c31e54113588fbcea252c"
+    },
+    {
+      "id": "ottavas-8va",
+      "filename": "ottavas-8va.mnx",
+      "upstreamPath": "doctools/media/examples/json/ottavas-8va.json",
+      "sha256": "7a45e7f89df7c09cdce63c3ca6899c78b0ebcdee152b0756204883089040febf"
+    },
+    {
+      "id": "slurs",
+      "filename": "slurs.mnx",
+      "upstreamPath": "doctools/media/examples/json/slurs.json",
+      "sha256": "6f4cb272c164a2d5768d4405c63bc17e64a2ff3b7658e39748455564fb4d0c3a"
+    },
+    {
+      "id": "slurs-chords",
+      "filename": "slurs-chords.mnx",
+      "upstreamPath": "doctools/media/examples/json/slurs-chords.json",
+      "sha256": "b1c68a7b764c983a685482c95210054aae4dee651ac021ef97dfb641739ca2e5"
+    },
+    {
+      "id": "slurs-targeting-specific-notes",
+      "filename": "slurs-targeting-specific-notes.mnx",
+      "upstreamPath": "doctools/media/examples/json/slurs-targeting-specific-notes.json",
+      "sha256": "b727dd7851596b8d51ecb6a896a7605735401be55095f8f939cc8287bf42fc7c"
+    },
+    {
+      "id": "parts",
+      "filename": "parts.mnx",
+      "upstreamPath": "doctools/media/examples/json/parts.json",
+      "sha256": "9eae81fd0881facbf3db60cb90073d0db27379c6d82ab5995590eae03e66b3b9"
+    },
+    {
+      "id": "repeats",
+      "filename": "repeats.mnx",
+      "upstreamPath": "doctools/media/examples/json/repeats.json",
+      "sha256": "b4605b413d09afdb445bea068e4acf2f1dfb2f30da0f85a195c9b4525e16bf32"
+    },
+    {
+      "id": "repeats-implied-start-repeat",
+      "filename": "repeats-implied-start-repeat.mnx",
+      "upstreamPath": "doctools/media/examples/json/repeats-implied-start-repeat.json",
+      "sha256": "2a505673e5502e894df9b734f2af5ff54cd6e641248b23378fc8a3543caac2f4"
+    },
+    {
+      "id": "repeats-more-once-repeated",
+      "filename": "repeats-more-once-repeated.mnx",
+      "upstreamPath": "doctools/media/examples/json/repeats-more-once-repeated.json",
+      "sha256": "90f87716efda55cd92a3c829ae14ebae76334cac410e67cc2c9a7014af55000b"
+    },
+    {
+      "id": "repeats-alternate-endings-simple",
+      "filename": "repeats-alternate-endings-simple.mnx",
+      "upstreamPath": "doctools/media/examples/json/repeats-alternate-endings-simple.json",
+      "sha256": "be31939197f80f01ae012943a68441bd4be2dbbcd33d7f8b830d2193d30b4b1f"
+    },
+    {
+      "id": "repeats-alternate-endings-advanced",
+      "filename": "repeats-alternate-endings-advanced.mnx",
+      "upstreamPath": "doctools/media/examples/json/repeats-alternate-endings-advanced.json",
+      "sha256": "4200f28eca150bc3705bc9305a63b39a8ac92399b5d35efe05a9bb9ad1ad9b23"
+    },
+    {
+      "id": "jumps-dal-segno",
+      "filename": "jumps-dal-segno.mnx",
+      "upstreamPath": "doctools/media/examples/json/jumps-dal-segno.json",
+      "sha256": "21b7c399e0fc4e32648d65dc1b1c97e9d87f4f2953175b381f654082c12fe376"
+    },
+    {
+      "id": "jumps-ds-al-fine",
+      "filename": "jumps-ds-al-fine.mnx",
+      "upstreamPath": "doctools/media/examples/json/jumps-ds-al-fine.json",
+      "sha256": "71d3baa3b72833ab4d4ad0786eeddbdf451b594759f77e5805aca7959ba792cc"
+    },
+    {
+      "id": "jumps-ds-al-coda",
+      "filename": "jumps-ds-al-coda.mnx",
+      "upstreamPath": "doctools/media/examples/json/jumps-ds-al-coda.json",
+      "sha256": "627d139209575eecc2100894320b06f6f9ccaadf2fc4104331173171c50334b5"
+    },
+    {
+      "id": "jumps-dc-al-fine",
+      "filename": "jumps-dc-al-fine.mnx",
+      "upstreamPath": "doctools/media/examples/json/jumps-dc-al-fine.json",
+      "sha256": "842d2ea225e9f0d9e9019db6c1826e63f6fd8fb75c77ea11023c268c94974433"
+    },
+    {
+      "id": "grace-note",
+      "filename": "grace-note.mnx",
+      "upstreamPath": "doctools/media/examples/json/grace-note.json",
+      "sha256": "eae39ad0033d71ae8e14fe95ab468f145d2f5903938d02672ff51a9ca727d2d9"
+    },
+    {
+      "id": "system-layouts",
+      "filename": "system-layouts.mnx",
+      "upstreamPath": "doctools/media/examples/json/system-layouts.json",
+      "sha256": "e21c4688b4c525e002eef725c3e1ce96ec70993d119850ef868c5c788c7e69f3"
+    },
+    {
+      "id": "grace-notes-beamed",
+      "filename": "grace-notes-beamed.mnx",
+      "upstreamPath": "doctools/media/examples/json/grace-notes-beamed.json",
+      "sha256": "69a9d97e42ace5a5affdf787b90a9b72259588c1aa10adcaa1c8c2a9e5e45111"
+    },
+    {
+      "id": "tempo-markings",
+      "filename": "tempo-markings.mnx",
+      "upstreamPath": "doctools/media/examples/json/tempo-markings.json",
+      "sha256": "8334a5e5b29bb5e1e922f4572abe7faa1e0e1a7b0ce298da88feb7979d11e95b"
+    },
+    {
+      "id": "multiple-layouts",
+      "filename": "multiple-layouts.mnx",
+      "upstreamPath": "doctools/media/examples/json/multiple-layouts.json",
+      "sha256": "9fec616767debce6288d7997d5350564e62a1b663353aa4cd7b2f48137275018"
+    },
+    {
+      "id": "orchestral-layout",
+      "filename": "orchestral-layout.mnx",
+      "upstreamPath": "doctools/media/examples/json/orchestral-layout.json",
+      "sha256": "f475fd90e2b4faaa5060a79160b64a71cb68b6b801f162ccd965b0e6b930d8ef"
+    },
+    {
+      "id": "organ-layout",
+      "filename": "organ-layout.mnx",
+      "upstreamPath": "doctools/media/examples/json/organ-layout.json",
+      "sha256": "d95a5545240a2653ff3619211c471c08b8d27a10a7f61ec4622bf4b6184ace51"
+    },
+    {
+      "id": "multimeasure-rests",
+      "filename": "multimeasure-rests.mnx",
+      "upstreamPath": "doctools/media/examples/json/multimeasure-rests.json",
+      "sha256": "efe0a892252cbf53a26cb077480adc785b7758601f5707a7cdd90d83a87f7676"
+    },
+    {
+      "id": "clef-changes",
+      "filename": "clef-changes.mnx",
+      "upstreamPath": "doctools/media/examples/json/clef-changes.json",
+      "sha256": "77d1f8c2e34a3cd86ab6da87132fabbf73c0f0229900e6f369f85ba2b2c91e63"
+    },
+    {
+      "id": "rest-positions",
+      "filename": "rest-positions.mnx",
+      "upstreamPath": "doctools/media/examples/json/rest-positions.json",
+      "sha256": "c85db2a38cf5450ec2b6e313092e5927d81516dff52d43c42cf1f5b2f37977a7"
+    },
+    {
+      "id": "articulations",
+      "filename": "articulations.mnx",
+      "upstreamPath": "doctools/media/examples/json/articulations.json",
+      "sha256": "45e6af9ed024ac1ff95e687780cfb88a399a827a70c5851fc3e022e41d12fb92"
+    },
+    {
+      "id": "single-note-tremolos",
+      "filename": "single-note-tremolos.mnx",
+      "upstreamPath": "doctools/media/examples/json/single-note-tremolos.json",
+      "sha256": "4542f622310824fdce132641efe3ecc6386881f17e156e88f09f68d0d721689d"
+    },
+    {
+      "id": "grand-staff",
+      "filename": "grand-staff.mnx",
+      "upstreamPath": "doctools/media/examples/json/grand-staff.json",
+      "sha256": "887ca31d034a94c8d4066a1031160d00a5bff9690d76afedfbcd3e29c7b56525"
+    },
+    {
+      "id": "lyrics-basic",
+      "filename": "lyrics-basic.mnx",
+      "upstreamPath": "doctools/media/examples/json/lyrics-basic.json",
+      "sha256": "ee357455ae637329be451e7b1dee492224cf1a9e11c00a7d4e07fbd7eb727718"
+    },
+    {
+      "id": "lyrics-multi-line",
+      "filename": "lyrics-multi-line.mnx",
+      "upstreamPath": "doctools/media/examples/json/lyrics-multi-line.json",
+      "sha256": "1e57c761e5c7f9c132dfc06e38740064fe1fb11753583fe08f8bafb5debf0192"
+    },
+    {
+      "id": "lyric-line-metadata",
+      "filename": "lyric-line-metadata.mnx",
+      "upstreamPath": "doctools/media/examples/json/lyric-line-metadata.json",
+      "sha256": "62529994492de96967b508868db9a49017fc83225f2b8955c20951d1bbfe4125"
+    },
+    {
+      "id": "dynamics",
+      "filename": "dynamics.mnx",
+      "upstreamPath": "doctools/media/examples/json/dynamics.json",
+      "sha256": "a6852c9e24fc3f99116d51b4dc282821c720ce3209032755c6a0e79c59cccc03"
+    },
+    {
+      "id": "time-signature-glyphs",
+      "filename": "time-signature-glyphs.mnx",
+      "upstreamPath": "doctools/media/examples/json/time-signature-glyphs.json",
+      "sha256": "044c2ef46181a960909199f76929d1c67d8c11b029b1a161c3e4e3bf92fc631c"
+    },
+    {
+      "id": "beams-secondary-beam-breaks-implied",
+      "filename": "beams-secondary-beam-breaks-implied.mnx",
+      "upstreamPath": "doctools/media/examples/json/beams-secondary-beam-breaks-implied.json",
+      "sha256": "1e55d18fd5b2fc9279454b4faaa4c17a996d15fb9ddc14f1640b72f28745d7e0"
+    },
+    {
+      "id": "tremolos-multi-note",
+      "filename": "tremolos-multi-note.mnx",
+      "upstreamPath": "doctools/media/examples/json/multi-note-tremolos.json",
+      "sha256": "1048a310790966c151f1aa9b694a873c2c556fc477e356b348e2f4355af1acf5"
+    },
+    {
+      "id": "tie-targets",
+      "filename": "tie-targets.mnx",
+      "upstreamPath": "doctools/media/examples/json/tie-target-type.json",
+      "sha256": "c63dc5ade7ed94d7a305013f3fd3cd1537eebfa9e6a156ec81141b9d423a2f01"
+    },
+    {
+      "id": "full-measure-rests",
+      "filename": "full-measure-rests.mnx",
+      "upstreamPath": "doctools/media/examples/json/full-measure-rests.json",
+      "sha256": "8b98aa4cbb220d859e7650dea6ccebd593e9295328586384e408e7ed5b92483a"
+    },
+    {
+      "id": "dynamic-accents",
+      "filename": "dynamic-accents.mnx",
+      "upstreamPath": "doctools/media/examples/json/dynamics-accents.json",
+      "sha256": "95d9f3b20d8ece12f0b5af7a17410f7e9c94b76599c4d9c9286d49205c38667f"
+    },
+    {
+      "id": "measure-repeats",
+      "filename": "measure-repeats.mnx",
+      "upstreamPath": "doctools/media/examples/json/measure-repeats.json",
+      "sha256": "1f29e2e0d58ff8e4fa0b45286f936532b72d9f3aec20c0de5358dee080a6eeb9"
+    },
+    {
+      "id": "measure-repeats-with-counters",
+      "filename": "measure-repeats-with-counters.mnx",
+      "upstreamPath": "doctools/media/examples/json/measure-repeats-counter.json",
+      "sha256": "f5f2728448558bdb1ea2c31c0b0cadcf5b18fd85fb638b7fe9cb77dd1f4639f5"
+    },
+    {
+      "id": "notehead-shapes",
+      "filename": "notehead-shapes.mnx",
+      "upstreamPath": "doctools/media/examples/json/notehead-shapes.json",
+      "sha256": "1167aba39722ad4e141d78921a7c58e1879f47ffbeda388d78f4bded6b90bee6"
+    },
+    {
+      "id": "key-signature-flips",
+      "filename": "key-signature-flips.mnx",
+      "upstreamPath": "doctools/media/examples/json/keyfifths-flip.json",
+      "sha256": "d8005ee8e82510d3014f0b4f54993646960e24a06ee87d988c09b3a21d4c0a0d"
+    },
+    {
+      "id": "key-signature-flips-default",
+      "filename": "key-signature-flips-default.mnx",
+      "upstreamPath": "doctools/media/examples/json/keyfifths-flip-2.json",
+      "sha256": "b82bfb6345d82ecdfe24dc7c44a011bd978a2429aad9308a67c5074500146a0b"
+    },
+    {
+      "id": "note-enclosures",
+      "filename": "note-enclosures.mnx",
+      "upstreamPath": "doctools/media/examples/json/note-enclosures.json",
+      "sha256": "217c72ae7f8723cc2ba272d9476ab308f241bac1c0bc2ee58c0cb33f834e0245"
+    },
+    {
+      "id": "tablature",
+      "filename": "tablature.mnx",
+      "upstreamPath": "doctools/media/examples/json/tablature.json",
+      "sha256": "0fc8d6193302b5454bc16834e7e93ccd5f93062154f0ed2481da9a6cb509dcc4"
+    }
+  ]
+}

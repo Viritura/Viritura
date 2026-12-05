@@ -105,18 +105,17 @@ impl LogSpacing {
 pub(crate) fn log_duration_width(
     gap_beats: f64,
     _common_shortest_beats: f64,
-    _config: &LayoutConfig,
+    config: &LayoutConfig,
 ) -> f64 {
     if gap_beats <= 0.0 {
         return 0.0;
     }
-    // A quarter note is the reference: it gets QUARTER_SPACE_SP; width then
-    // grows as duration^E. Values are tuned to standard engraving spacing.
-    const QUARTER_SPACE_SP: f64 = 3.5;
+    // A quarter note is the reference: it gets `quarter_note_space`; width
+    // then grows as duration^E. Values are tuned to standard engraving spacing.
     const REFERENCE_BEATS: f64 = 1.0; // quarter note
     const DURATION_SPACING_EXPONENT: f64 = 0.585; // log2(1.5)
     let ratio = gap_beats / REFERENCE_BEATS;
-    QUARTER_SPACE_SP * ratio.powf(DURATION_SPACING_EXPONENT)
+    config.quarter_note_space * ratio.powf(DURATION_SPACING_EXPONENT)
 }
 
 /// Estimate the leftward horizontal extent (in staff spaces) of an event's

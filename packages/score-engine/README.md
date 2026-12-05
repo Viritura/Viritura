@@ -32,6 +32,15 @@ engine.paint(ctx, dl, { page: 0 });
 `pageWidth: 0` selects unpaged (horizon) layout. `pageSetup` gives explicit
 page height and margins in display-list units (CSS pixels at zoom 1).
 
+Reader-specific `spacing` overrides express preferred staff and system gaps,
+ink clearances and quarter-note duration spacing in staff spaces. They are
+independent of `spatium`, which sets staff size. The optional
+`verticalJustifyThreshold` sets the minimum natural page fill needed to spread
+gaps: `0` always spreads and `1` never spreads. Omission retains the existing
+page-specific rules. These overrides do not change the score or remove page
+breaks. The separate page-turn planning threshold still affects turn choices.
+The full-score and grand-staff layout paths do not yet honor all gap overrides.
+
 ## Serving the runtime files
 
 The engine loads `wasm/`, `fonts/` and `score-engine.worker.js` at runtime

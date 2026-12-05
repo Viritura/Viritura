@@ -1,27 +1,27 @@
-import type { Score, NoteEvent, Sequence } from "@viritura/core";
-import { getEventNoteheads, walkSequenceEvents, setClef, removeGlobalMeasures } from "@viritura/core";
-import { cloneScore } from "../../score/scoreClone";
+import type { Score, NoteEvent } from "@viritura/core";
+import {
+  getEventNoteheads,
+  walkSequenceEvents,
+  resolveSequenceEvent,
+  setClef,
+  removeGlobalMeasures,
+} from "@viritura/core";
+import { produce } from "../../score/scoreClone";
 import { parseClefElementId } from "../../score/clefElementId";
 import { collectNoteIds, dropReferencesToNotes } from "../noteReferences";
 
-/**
- * Yield NoteEvents from a single sequence's content, flattening every event
- * container (tuplet/grace/tremolo). Grace notes are addressable slur/tie
- * endpoints too, so they must be visited here. Container descent lives in the
- * canonical `walkSequenceEvents` primitive so this set never drifts.
- */
-function* iterSeqEvents(seqContent: Sequence["content"]): Generator<NoteEvent> {
-  for (const { event } of walkSequenceEvents(seqContent)) {
-    yield event;
-  }
+/** Iterate all NoteEvents, including grace, tuplet, and tremolo endpoints. */
+export function* iterAllEvents(score: Score): Generator<NoteEvent> {
+  for (const { event } of iterEventLocations(score)) yield event;
 }
 
-/** Iterate all NoteEvents in a score, yielding each event once. Flattens tuplet/tremolo containers. */
-export function* iterAllEvents(score: Score): Generator<NoteEvent> {
-  for (const part of score.parts) {
-    for (const measure of part.measures) {
-      for (const seq of measure.sequences) {
-        yield* iterSeqEvents(seq.content);
+function* iterEventLocations(score: Score) {
+  for (const [partIndex, part] of score.parts.entries()) {
+    for (const [measureIndex, measure] of part.measures.entries()) {
+      for (const [sequenceIndex, sequence] of measure.sequences.entries()) {
+        for (const entry of walkSequenceEvents(sequence.content)) {
+          yield { ...entry, partIndex, measureIndex, sequenceIndex };
+        }
       }
     }
   }
@@ -33,14 +33,16 @@ export function deleteSlurByElementId(score: Score, elementId: string): Score | 
   const srcEventModelId = slurParts[1];
   const targetEventModelId = slurParts[2];
   if (!srcEventModelId || !targetEventModelId) return null;
-  const newScore = cloneScore(score);
-  for (const ev of iterAllEvents(newScore)) {
+  for (const { event: ev, path, partIndex, measureIndex, sequenceIndex } of iterEventLocations(score)) {
     if (ev.id !== srcEventModelId || !ev.slurs) continue;
     const idx = ev.slurs.findIndex((s) => s.target === targetEventModelId);
     if (idx === -1) continue;
-    ev.slurs.splice(idx, 1);
-    if (ev.slurs.length === 0) delete ev.slurs;
-    return newScore;
+    return produce(score, (draft) => {
+      const content = draft.parts[partIndex]!.measures[measureIndex]!.sequences[sequenceIndex]!.content;
+      const event = resolveSequenceEvent(content, path)!;
+      event.slurs!.splice(idx, 1);
+      if (event.slurs!.length === 0) delete event.slurs;
+    });
   }
   return null;
 }
@@ -52,10 +54,9 @@ export function deleteTieByElementId(score: Score, elementId: string): Score | n
   const targetNoteModelId = tieParts[2];
   if (!srcNoteModelId || !targetNoteModelId) return null;
   const isLv = targetNoteModelId === "lv";
-  const newScore = cloneScore(score);
   for (const sanitized of [false, true]) {
-    for (const ev of iterAllEvents(newScore)) {
-      for (const note of getEventNoteheads(ev)) {
+    for (const { event: ev, path, partIndex, measureIndex, sequenceIndex } of iterEventLocations(score)) {
+      for (const [noteIndex, note] of getEventNoteheads(ev).entries()) {
         const noteId = sanitized ? note.id?.replaceAll("/", "_") : note.id;
         if (noteId !== srcNoteModelId || !note.ties) continue;
         let idx = note.ties.findIndex((t) => (isLv ? t.lv === true : t.target === targetNoteModelId));
@@ -63,9 +64,13 @@ export function deleteTieByElementId(score: Score, elementId: string): Score | n
           idx = note.ties.findIndex((t) => t.target?.replaceAll("/", "_") === targetNoteModelId);
         }
         if (idx === -1) continue;
-        note.ties.splice(idx, 1);
-        if (note.ties.length === 0) delete note.ties;
-        return newScore;
+        return produce(score, (draft) => {
+          const content = draft.parts[partIndex]!.measures[measureIndex]!.sequences[sequenceIndex]!.content;
+          const event = resolveSequenceEvent(content, path)!;
+          const target = getEventNoteheads(event)[noteIndex]!;
+          target.ties!.splice(idx, 1);
+          if (target.ties!.length === 0) delete target.ties;
+        });
       }
     }
   }
@@ -124,11 +129,11 @@ export function deleteClefByElementId(score: Score, elementId: string): Score | 
   if (!hasEarlierClefForStaff(score, partIndex, measureIndex, clefIndex, selectedClef.staff)) return null;
   if (clefs.length === 1) return setClef(score, measureIndex, partIndex, null);
 
-  const next = cloneScore(score);
-  const nextMeasure = next.parts[partIndex]!.measures[measureIndex]!;
-  nextMeasure.clefs!.splice(clefIndex, 1);
-  if (nextMeasure.clefs!.length === 0) delete nextMeasure.clefs;
-  return next;
+  return produce(score, (draft) => {
+    const nextMeasure = draft.parts[partIndex]!.measures[measureIndex]!;
+    nextMeasure.clefs!.splice(clefIndex, 1);
+    if (nextMeasure.clefs!.length === 0) delete nextMeasure.clefs;
+  });
 }
 
 /** Remove bars across all parts; optionally keep one empty bar when removing everything. */
@@ -195,7 +200,7 @@ export function removeMeasureRangeFromScore(
     })),
   };
   if (removedIds.size === 0) return next;
-  const cleaned = cloneScore(next);
-  dropReferencesToNotes(cleaned, removedIds);
-  return cleaned;
+  return produce(next, (draft) => {
+    dropReferencesToNotes(draft, removedIds);
+  });
 }

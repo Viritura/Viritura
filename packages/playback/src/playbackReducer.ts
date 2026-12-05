@@ -82,6 +82,10 @@ export interface PlaybackActions {
   releaseAudio(): Promise<void>;
   /** Seek to an absolute score time in seconds. */
   seek(seconds: number): void;
+  /** Seek to an authored measure and beat. Unlike converting with
+   * measureBeatToSeconds first, a stopped transport re-resolves the target
+   * when a pending edit regenerates the timeline. */
+  seekScorePosition(measureIndex: number, beat: number): void;
   /** Temporary source-part eligibility. Null clears; [] silences all.
    * Global chords accompany an explicit selection only when it covers every visible instrument. */
   setSelectionPartIds(partIds: readonly string[] | null): void;

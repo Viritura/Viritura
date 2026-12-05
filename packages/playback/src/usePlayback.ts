@@ -33,6 +33,7 @@ const FALLBACK_ACTIONS: PlaybackActions = {
   stop: noop,
   releaseAudio: noopAsync,
   seek: noop,
+  seekScorePosition: noop,
   setSelectionPartIds: noop,
   setSelectionStaffCount: noop,
   setTempo: noop,

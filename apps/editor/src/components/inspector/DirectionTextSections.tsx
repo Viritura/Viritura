@@ -11,6 +11,7 @@ import { useChordSymbolInspector } from "./useChordSymbolInspector";
 import { ChordSymbolEntryAction } from "./ChordSymbolEntryAction";
 import { StaffTextFrameFields, StaffTextPositioningField } from "../textFrames";
 import { NavigationMarkerSection } from "./NavigationMarkerSection";
+import { ExpressionPositioningFields } from "./ExpressionPositioningFields";
 
 export interface DirectionTextSectionsProps {
   score: Score | null;
@@ -47,8 +48,12 @@ export function DirectionTextSections({ score, target, updateScore }: DirectionT
     handleDynamicVoiceChange,
     isSystemTextSelected,
     selectedExpression,
+    selectedPartExpression,
     handleExpressionTextChange,
     handleExpressionFrameChange,
+    handleExpressionPlacementChange,
+    handleExpressionStaffChange,
+    handleExpressionVoiceChange,
     isRehearsalSelected,
     selectedRehearsal,
     handleRehearsalTextChange,
@@ -103,7 +108,19 @@ export function DirectionTextSections({ score, target, updateScore }: DirectionT
             placeholder="e.g. dolce, espressivo, rit."
             onChange={handleExpressionTextChange}
             inheritedStyle={inheritedStyleForExpression(selectedExpression.placement)}
-            positioning={<StaffTextPositioningField score={score} target={target} updateScore={updateScore} />}
+            positioning={
+              <>
+                <ExpressionPositioningFields
+                  expression={selectedPartExpression}
+                  staffCount={staffCount}
+                  voiceOptions={voiceOptions}
+                  onPlacementChange={handleExpressionPlacementChange}
+                  onStaffChange={handleExpressionStaffChange}
+                  onVoiceChange={handleExpressionVoiceChange}
+                />
+                <StaffTextPositioningField score={score} target={target} updateScore={updateScore} />
+              </>
+            }
             offset={{
               value: selectedExpression.manualOffset ?? [0, 0],
               onChange: handleAnnotationOffsetChange,

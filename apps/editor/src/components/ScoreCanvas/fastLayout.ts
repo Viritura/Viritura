@@ -1,4 +1,4 @@
-import { markPerformance, measurePerformance } from "@viritura/renderer";
+import { afterNextPaint, markPerformance, measurePerformance } from "@viritura/renderer";
 import { type DisplayList, type PatchInfo, type PerfTracker, type SpatialIndex } from "@viritura/renderer";
 import { buildEnrichedSpatialIndex } from "../../store/enrichSpatialIndex";
 import type { Score } from "@viritura/core";
@@ -97,11 +97,14 @@ export async function runFastLayoutAndPaint(
   spatialIndexRef.current = spatialIndex;
   perfTracker.wasmLayoutMs = t1 - t0;
   displayListVersionRef.current += 1;
-  onDisplayListCommit?.();
   markPerformance("viritura:raf-callback");
   markPerformance("viritura:repaint-call");
   paintNowRef.current(true);
-  prepareWhenIdle(spatialIndex, spatialIndexRef);
+  afterNextPaint(() => {
+    if (spatialIndexRef.current !== spatialIndex) return;
+    onDisplayListCommit?.();
+    prepareWhenIdle(spatialIndex, spatialIndexRef);
+  });
 }
 
 function prepareWhenIdle(index: SpatialIndex, spatialIndexRef: { current: SpatialIndex | null }): void {
