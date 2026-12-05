@@ -5,12 +5,16 @@ import { useGitHubAccount } from "../../../github/useGitHubAccount";
 import { getGitHubGitProxyUrl } from "../../../github/api";
 import { getGitHubRepositoryLink } from "./getGitHubRepositoryLink";
 import { prettyJson } from "./prettyJson";
+import { useDocumentStoreApi } from "../../../store/DocumentContext";
+import { useHistoryStoreInstance } from "../../../store/historyStore";
+import { pullProjectScore } from "./pullProjectScore";
 
 interface BackgroundFetchArgs {
   isVersioned: boolean;
   remoteUrl: string | null | undefined;
   githubViewer: { login: string } | null;
   fetchRemote: (opts: { corsProxy: string }) => Promise<unknown>;
+  busy: boolean;
 }
 
 export function getReviewSide(
@@ -24,20 +28,26 @@ export function getReviewSide(
 
 /** Background-fetch GitHub refs every 60s while signed in. */
 function useBackgroundGitHubFetch(args: BackgroundFetchArgs) {
-  const { isVersioned, remoteUrl, githubViewer, fetchRemote } = args;
+  const { isVersioned, remoteUrl, githubViewer, fetchRemote, busy } = args;
+  const [fetching, setFetching] = useState(false);
   useEffect(() => {
-    if (!isVersioned || !remoteUrl || !githubViewer) return;
+    if (!isVersioned || !remoteUrl || !githubViewer || busy) {
+      setFetching(false);
+      return;
+    }
     let cancelled = false;
     let inFlight = false;
     const sync = async () => {
       if (inFlight || cancelled) return;
       inFlight = true;
+      setFetching(true);
       try {
         await fetchRemote({ corsProxy: getGitHubGitProxyUrl() });
       } catch (err) {
         console.warn("Background GitHub fetch failed:", err);
       } finally {
         inFlight = false;
+        if (!cancelled) setFetching(false);
       }
     };
     void sync();
@@ -46,13 +56,16 @@ function useBackgroundGitHubFetch(args: BackgroundFetchArgs) {
       cancelled = true;
       window.clearInterval(id);
     };
-  }, [isVersioned, remoteUrl, fetchRemote, githubViewer]);
+  }, [isVersioned, remoteUrl, fetchRemote, githubViewer, busy]);
+  return fetching;
 }
 
 /** All the cross-cutting state ReviewView needs: project store fields,
  *  GitHub account/installation, multi-select state + row click handler,
  *  fetch/push/setup handlers, and the resolved diff text pair. */
 export function useReviewSession(modifiedJson: string | undefined, originalJson: string | undefined) {
+  const documentStore = useDocumentStoreApi();
+  const historyStore = useHistoryStoreInstance();
   const adapter = useProjectStore((s) => s.adapter);
   const status = useProjectStore((s) => s.status);
   const log = useProjectStore((s) => s.log);
@@ -78,6 +91,7 @@ export function useReviewSession(modifiedJson: string | undefined, originalJson:
   // free; the button-disable wiring downstream stays unchanged.
   const [pushing, startPushTransition] = useTransition();
   const [fetching, startFetchTransition] = useTransition();
+  const [pulling, startPullTransition] = useTransition();
 
   // Rescan local history occasionally so it picks up commits made outside Viritura.
   useEffect(() => {
@@ -87,11 +101,12 @@ export function useReviewSession(modifiedJson: string | undefined, originalJson:
     return () => window.clearInterval(id);
   }, [isVersioned, refresh]);
 
-  useBackgroundGitHubFetch({
+  const backgroundFetching = useBackgroundGitHubFetch({
     isVersioned,
     remoteUrl: status?.remoteUrl,
     githubViewer,
     fetchRemote,
+    busy: pushing || fetching || pulling,
   });
 
   // Resolve from/to text for the diff in project mode.
@@ -180,6 +195,18 @@ export function useReviewSession(modifiedJson: string | undefined, originalJson:
     });
   };
 
+  const handlePullRemote = () => {
+    startPullTransition(async () => {
+      try {
+        const updated = await pullProjectScore(documentStore, historyStore.getState().reset, getGitHubGitProxyUrl());
+        toast.success(updated ? "Pulled GitHub versions and updated your score" : "No new GitHub versions to pull");
+      } catch (error) {
+        console.error("GitHub pull failed:", error);
+        toast.error(error instanceof Error ? error.message : "Failed to pull GitHub versions");
+      }
+    });
+  };
+
   const handleDisconnectRemote = async () => {
     if (!adapter?.isVersioned() || !status?.remoteUrl) return;
     try {
@@ -236,13 +263,15 @@ export function useReviewSession(modifiedJson: string | undefined, originalJson:
     githubInstallUrl,
     githubRepository,
     pushing,
-    fetching,
+    fetching: fetching || backgroundFetching,
+    pulling,
     effectiveOriginal,
     effectiveModified,
     isSelected,
     sideOf,
     handleSetupProject,
     handleFetchRemote,
+    handlePullRemote,
     handleDisconnectRemote,
     handlePushChanges,
     handleRowClick,

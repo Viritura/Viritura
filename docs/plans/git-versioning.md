@@ -12,8 +12,23 @@ Related references: [file-format.md](../spec/file-format.md), [id-system.md](../
   a stalled browser handle comparison must not block loading the score or its history.
   Saved-location permission checks fail after five seconds without a response (one minute
   for an interactive permission request), offering an explicit file/folder picker retry.
+  Folder-backed Git opens existing metadata directories without requesting their creation,
+  and push/fetch do not rewrite unchanged branch-tracking settings. Browser security
+  restrictions on protected folders or Git paths remain enforced and report the blocked
+  path; native Git is required for operations the browser prohibits.
 - Review History panel with log selection, working-tree state, branch/tag detection, and dual-canvas plus JSON diff.
-- GitHub App connection, repository creation, push/fetch, periodic background fetch, and ahead/behind status.
+  Musical diffs align notes and events by stable identity with a content fallback,
+  retain separate before/after paths for highlight accuracy, and summarize concurrent
+  change categories. Preview layout shares identical inputs and reuses the previous
+  After layout as the next Before through a bounded cache.
+- GitHub App connection, repository creation, push/fetch/pull, periodic background fetch, and ahead/behind status.
+  The Review footer offers one contextual Pull, Push, or Fetch action; the repository name
+  opens GitHub and Disconnect lives in its overflow menu. Branch management is not exposed there.
+  Pull fast-forwards the whole repository, validates the active score before checkout, and
+  reloads it in the editor. Unsaved edits, local file changes (including staged or untracked
+  files), detached HEAD, and divergent or unrelated histories block Pull. Editing and
+  save/commit operations are guarded during Pull; changing projects or documents cannot
+  replace the newly opened score. Resolve divergent history with native Git.
 - Server-side GitHub credential handling and constrained smart-HTTP proxy. Reusable provider credentials do not enter browser storage.
 - Delta-compressed pushes. Upstream `isomorphic-git` writes every pushed object in full, which made multi-commit score pushes exceed proxy request limits. [`patches/isomorphic-git@1.44.15.patch`](../../patches/isomorphic-git@1.44.15.patch) encodes each changed file as a `REF_DELTA` against the same path in the parent commit, reusing objects already in the pack or on the remote (thin pack). `apps/editor/src/git/__tests__/pushPackDeltas.test.ts` validates the packs with native `git receive-pack` and `git fsck`. The dependency is pinned to the patched release so lockfile refreshes cannot silently drop compression. Re-apply the patch when upgrading `isomorphic-git`, and drop it if an upstream release adds delta packing.
 - Auto-snapshot recognition through commit metadata. Scheduling and history cleanup remain open.

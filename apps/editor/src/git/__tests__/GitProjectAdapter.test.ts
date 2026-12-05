@@ -24,6 +24,44 @@ const SCORE_V2 = JSON.stringify({
   parts: [{ name: "Flute", measures: [{ sequences: [{ content: [] }] }] }],
 });
 
+async function preparePull(remoteJson: string | null = SCORE_V2) {
+  const fs = new InMemoryFs();
+  const adapter = await initRepo({ fs, name: "p", scorePath: "score.mnx", initialJson: SCORE_V1 });
+  const author = { name: "Composer", email: "composer@example.test" };
+  await fs.writeFile("/notes.txt", "local notes");
+  await git.add({ fs, dir: "/", filepath: "notes.txt" });
+  const localOid = await git.commit({ fs, dir: "/", message: "Add project notes", author });
+  await git.branch({ fs, dir: "/", ref: "github-version", checkout: true });
+  if (remoteJson === null) {
+    await fs.unlink("/score.mnx");
+    await git.remove({ fs, dir: "/", filepath: "score.mnx" });
+  } else {
+    await fs.writeFile("/score.mnx", remoteJson);
+    await git.add({ fs, dir: "/", filepath: "score.mnx" });
+  }
+  await fs.writeFile("/notes.txt", "GitHub notes");
+  await git.add({ fs, dir: "/", filepath: "notes.txt" });
+  const remoteOid = await git.commit({ fs, dir: "/", message: "GitHub version", author });
+  await git.checkout({ fs, dir: "/", ref: "main" });
+  await adapter.setRemoteUrl("origin", "https://github.com/viritura/quartet.git");
+  await git.setConfig({ fs, dir: "/", path: "branch.main.remote", value: "origin" });
+  await git.setConfig({ fs, dir: "/", path: "branch.main.merge", value: "refs/heads/published" });
+  await git.writeRef({ fs, dir: "/", ref: "refs/remotes/origin/published", value: remoteOid });
+  const fetch = vi.spyOn(git, "fetch").mockResolvedValue({
+    defaultBranch: "published",
+    fetchHead: remoteOid,
+    fetchHeadDescription: "branch 'published'",
+  });
+  return { fs, adapter, localOid, remoteOid, fetch };
+}
+
+const PULL_OPTIONS = {
+  corsProxy: "https://api.example.test/github/git",
+  beforeApply: (json: string) => {
+    parseMnx(JSON.parse(json));
+  },
+};
+
 describe("InMemoryFs", () => {
   it("writes and reads a file", async () => {
     const fs = new InMemoryFs();
@@ -60,6 +98,152 @@ describe("GitProjectAdapter end-to-end", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     _clearIdentityForTesting();
+  });
+
+  it("pulls the tracked upstream branch, updates all project files and keeps HEAD attached", async () => {
+    const { fs, adapter, remoteOid, fetch } = await preparePull();
+    const config = await fs.readFile("/.git/config", { encoding: "utf8" });
+
+    await expect(adapter.pull(PULL_OPTIONS)).resolves.toBe(SCORE_V2);
+
+    expect(await adapter.readScore()).toBe(SCORE_V2);
+    expect(await fs.readFile("/notes.txt", { encoding: "utf8" })).toBe("GitHub notes");
+    expect(await git.resolveRef({ fs, dir: "/", ref: "HEAD" })).toBe(remoteOid);
+    expect(await git.currentBranch({ fs, dir: "/", fullname: false })).toBe("main");
+    expect((await adapter.status()).dirty).toBe(false);
+    expect(await fs.readFile("/.git/config", { encoding: "utf8" })).toBe(config);
+    expect(fetch).toHaveBeenCalledWith(expect.objectContaining({ ref: "published", remoteRef: "published" }));
+  });
+
+  it.each(["score", "other tracked file", "staged file", "untracked file"])(
+    "refuses a pull with local changes to a %s",
+    async (kind) => {
+      const { fs, adapter, localOid, fetch } = await preparePull();
+      const path = kind === "other tracked file" ? "notes.txt" : kind === "untracked file" ? "extra.mnx" : "score.mnx";
+      await fs.writeFile(`/${path}`, "local changes");
+      if (kind === "staged file") await git.add({ fs, dir: "/", filepath: path });
+
+      await expect(adapter.pull(PULL_OPTIONS)).rejects.toThrow("local file changes");
+
+      expect(await fs.readFile(`/${path}`, { encoding: "utf8" })).toBe("local changes");
+      expect(await git.resolveRef({ fs, dir: "/", ref: "HEAD" })).toBe(localOid);
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it("preserves divergent local and remote versions instead of merging", async () => {
+    const { fs, adapter, remoteOid } = await preparePull();
+    const localJson = SCORE_V1.replace("Flute", "Oboe");
+    await adapter.writeScore(localJson);
+    const localOid = await adapter.commit("Local instrument change");
+
+    await expect(adapter.pull(PULL_OPTIONS)).rejects.toThrow("versions have diverged");
+
+    expect(await adapter.readScore()).toBe(localJson);
+    expect(await git.resolveRef({ fs, dir: "/", ref: "HEAD" })).toBe(localOid);
+    expect(await git.resolveRef({ fs, dir: "/", ref: "refs/remotes/origin/published" })).toBe(remoteOid);
+  });
+
+  it("refuses detached HEAD without fetching or changing the score", async () => {
+    const { fs, adapter, localOid, fetch } = await preparePull();
+    await git.checkout({ fs, dir: "/", ref: localOid });
+
+    await expect(adapter.pull(PULL_OPTIONS)).rejects.toThrow("requires a checked-out branch");
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await adapter.readScore()).toBe(SCORE_V1);
+    expect(await git.resolveRef({ fs, dir: "/", ref: "HEAD" })).toBe(localOid);
+  });
+
+  it.each(["equal", "ahead"])("does not reload when local history is %s", async (kind) => {
+    const { fs, adapter, localOid } = await preparePull();
+    await git.writeRef({ fs, dir: "/", ref: "refs/remotes/origin/published", value: localOid, force: true });
+    if (kind === "ahead") {
+      await adapter.writeScore(SCORE_V2);
+      await adapter.commit("Local version");
+    }
+    const json = await adapter.readScore();
+    const beforeApply = vi.fn();
+
+    await expect(adapter.pull({ ...PULL_OPTIONS, beforeApply })).resolves.toBeNull();
+
+    expect(await adapter.readScore()).toBe(json);
+    expect(beforeApply).not.toHaveBeenCalled();
+  });
+
+  it.each([null, "{broken json"])("does not check out a missing or invalid upstream score (%s)", async (json) => {
+    const { fs, adapter, localOid } = await preparePull(json);
+
+    await expect(adapter.pull(PULL_OPTIONS)).rejects.toThrow();
+
+    expect(await adapter.readScore()).toBe(SCORE_V1);
+    expect(await fs.readFile("/notes.txt", { encoding: "utf8" })).toBe("local notes");
+    expect(await git.resolveRef({ fs, dir: "/", ref: "HEAD" })).toBe(localOid);
+  });
+
+  it("rejects editor validation before changing the checkout", async () => {
+    const { fs, adapter, localOid } = await preparePull();
+
+    await expect(
+      adapter.pull({
+        ...PULL_OPTIONS,
+        beforeApply: () => {
+          throw new Error("The open score changed");
+        },
+      }),
+    ).rejects.toThrow("open score changed");
+
+    expect(await adapter.readScore()).toBe(SCORE_V1);
+    expect(await git.resolveRef({ fs, dir: "/", ref: "HEAD" })).toBe(localOid);
+    expect(await fs.readFile("/notes.txt", { encoding: "utf8" })).toBe("local notes");
+  });
+
+  it("guards save, commit and repeated Pull while fetching, then releases the guard", async () => {
+    const { adapter, fetch, remoteOid } = await preparePull();
+    let finishFetch!: (value: Awaited<ReturnType<typeof git.fetch>>) => void;
+    fetch.mockReturnValue(
+      new Promise((resolve) => {
+        finishFetch = resolve;
+      }),
+    );
+    const pulling = adapter.pull(PULL_OPTIONS);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    try {
+      await expect(adapter.writeScore(SCORE_V1)).rejects.toThrow("Pull is updating");
+      await expect(adapter.commit("Concurrent save")).rejects.toThrow("Pull is updating");
+      await expect(adapter.pull(PULL_OPTIONS)).rejects.toThrow("Pull is updating");
+    } finally {
+      finishFetch({ fetchHead: remoteOid, fetchHeadDescription: "branch 'published'" });
+    }
+    await pulling;
+    await expect(adapter.writeScore(SCORE_V1)).resolves.toBeUndefined();
+  });
+
+  it("detects local disk changes made during fetch", async () => {
+    const { fs, adapter, fetch, remoteOid } = await preparePull();
+    fetch.mockImplementation(async () => {
+      await fs.writeFile("/notes.txt", "Changed by another app");
+      return { fetchHead: remoteOid, fetchHeadDescription: "branch 'published'" };
+    });
+
+    await expect(adapter.pull(PULL_OPTIONS)).rejects.toThrow("local file changes");
+
+    expect(await fs.readFile("/notes.txt", { encoding: "utf8" })).toBe("Changed by another app");
+    expect(await adapter.readScore()).toBe(SCORE_V1);
+  });
+
+  it("reports partially applied files when the browser blocks the final branch update", async () => {
+    const { fs, adapter, localOid } = await preparePull();
+    const writeRef = git.writeRef;
+    vi.spyOn(git, "writeRef").mockImplementation(async (options) => {
+      if (options.ref === "refs/heads/main") throw new Error("Browser blocked .git/refs/heads/main");
+      return writeRef(options);
+    });
+
+    await expect(adapter.pull(PULL_OPTIONS)).rejects.toThrow("Some files may have changed on disk");
+
+    expect(await adapter.readScore()).toBe(SCORE_V2);
+    expect(await git.resolveRef({ fs, dir: "/", ref: "HEAD" })).toBe(localOid);
   });
 
   it("preserves integrated v46 features through save, commit history and repository reopen", async () => {
@@ -363,6 +547,36 @@ describe("GitProjectAdapter end-to-end", () => {
     await adapter.fetch({ remote: "origin", corsProxy: "https://api.example.test/github/git" });
 
     expect(fetch).toHaveBeenCalledWith(expect.objectContaining({ ref: "master", remoteRef: "master" }));
+  });
+
+  it("pushes and fetches without rewriting unchanged, browser-protected tracking settings", async () => {
+    const fs = new InMemoryFs();
+    const adapter = await initRepo({
+      fs,
+      name: "p",
+      scorePath: "score.mnx",
+      initialJson: SCORE_V1,
+    });
+    await adapter.setRemoteUrl("origin", "https://github.com/viritura/quartet.git");
+    await git.setConfig({ fs, dir: "/", path: "branch.main.remote", value: "origin" });
+    await git.setConfig({ fs, dir: "/", path: "branch.main.merge", value: "refs/heads/main" });
+    const writeFile = fs.writeFile.bind(fs);
+    vi.spyOn(fs, "writeFile").mockImplementation(async (filepath, data) => {
+      if (filepath === "/.git/config") throw new DOMException("Protected Git config", "SecurityError");
+      await writeFile(filepath, data);
+    });
+    vi.spyOn(git, "push").mockResolvedValue({ ok: ["unpack"], errors: [] });
+    vi.spyOn(git, "fetch").mockResolvedValue({
+      defaultBranch: "main",
+      fetchHead: (await adapter.log())[0]!.sha,
+      fetchHeadDescription: "branch 'main'",
+    });
+
+    await adapter.push({ corsProxy: "https://api.example.test/github/git" });
+    await adapter.fetch({ corsProxy: "https://api.example.test/github/git" });
+
+    expect((await adapter.status()).aheadCount).toBe(0);
+    expect(fs.writeFile).not.toHaveBeenCalledWith("/.git/config", expect.anything());
   });
 
   it("recognizes a previously connected remote that is behind local history", async () => {

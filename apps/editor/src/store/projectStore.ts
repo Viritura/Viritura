@@ -88,6 +88,9 @@ export interface ProjectState {
   /** Fetch remote refs, then re-read local status + log. */
   fetchRemote(options: { corsProxy: string }): Promise<void>;
 
+  /** Pull safely, update the disk baseline, and refresh project history. */
+  pullRemote(options: { corsProxy: string; beforeApply: (scoreJson: string) => void }): Promise<string | null>;
+
   /**
    * Synthesize a commit message and commit. No-op if not in project mode
    * or if the working tree matches HEAD. Returns the new SHA or null.
@@ -174,6 +177,33 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     if (!adapter?.isVersioned()) return;
     await adapter.fetch({ corsProxy: options.corsProxy });
     await get().refresh();
+  },
+
+  async pullRemote(options) {
+    const { adapter, committing } = get();
+    if (!adapter?.isVersioned()) throw new Error("Open a versioned project before pulling from GitHub.");
+    if (committing) throw new Error("Wait for the current version to finish saving before pulling.");
+    const requireActiveProject = () => {
+      if (get().adapter !== adapter) throw new Error("The active project changed while pulling.");
+      if (get().committing) throw new Error("A version started saving while pulling. Retry when it finishes.");
+    };
+    const json = await adapter.pull({
+      corsProxy: options.corsProxy,
+      beforeApply: (scoreJson) => {
+        requireActiveProject();
+        options.beforeApply(scoreJson);
+      },
+    });
+    requireActiveProject();
+    if (json !== null) {
+      set({ projectDiskBaseline: json });
+      await get().rescanProjectScores();
+      requireActiveProject();
+    }
+    await get().refresh();
+    requireActiveProject();
+    if (json !== null) set({ selection: { from: get().log[0]?.sha ?? null, to: WORKING_TREE_SHA } });
+    return json;
   },
 
   async commitCurrent(currentJson, opts) {
