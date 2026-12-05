@@ -2278,7 +2278,8 @@ fn test_below_staff_extra_reserves_for_system_start_bar_number() {
     ml.part_index = 0;
     let layouts = vec![ml];
 
-    let below = compute_below_staff_extra_from_layouts(&layouts, sp, config.stem_length, &config);
+    let below =
+        compute_below_staff_extra_from_layouts(&layouts, sp, config.stem_length, &config, &score);
 
     // The reserved extent must reach the bar number's ink bottom (its top edge
     // is `below_staff_number_top_y`, plus a 2sp font height for TextBaseline::Top).
@@ -2334,7 +2335,8 @@ fn test_below_staff_extra_reserves_for_treble_clef_tail() {
         ml.is_first_staff = true;
         ml.part_index = 0;
         let clef_bottom = start_clef(&ml).map(|c| clef_bottom_y(c, 0.0, sp));
-        let below = compute_below_staff_extra_from_layouts(&[ml], sp, config.stem_length, &config);
+        let below =
+            compute_below_staff_extra_from_layouts(&[ml], sp, config.stem_length, &config, &score);
         (below, clef_bottom, sp)
     };
 

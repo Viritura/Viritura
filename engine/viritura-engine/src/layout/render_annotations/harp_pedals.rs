@@ -1,7 +1,7 @@
 use crate::model::{
-    ExpressionPlacement, GlyphRun, HarpPedalAlter, HarpPedalDisplay, HarpPedalSetting,
-    HarpPedalTuning, MultiStaffPlacement, PositionedTextType, TextContent, TextContentChunk,
-    TextExpression, TextFontStyle, TextRun, TextRunStyle,
+    GlyphRun, HarpPedalAlter, HarpPedalDisplay, HarpPedalSetting, HarpPedalTuning,
+    MultiStaffPlacement, PositionedTextType, TextContent, TextContentChunk, TextExpression,
+    TextFontStyle, TextRun, TextRunStyle,
 };
 use crate::render::smufl::smufl;
 
@@ -38,8 +38,8 @@ pub(super) fn diagram_expression(
                 fraction: setting.position.fraction,
             },
             placement: match setting.placement {
-                Some(MultiStaffPlacement::Above) => Some(ExpressionPlacement::Above),
-                Some(MultiStaffPlacement::Below) => Some(ExpressionPlacement::Below),
+                Some(MultiStaffPlacement::Above) => Some(MultiStaffPlacement::Above),
+                Some(MultiStaffPlacement::Below) => Some(MultiStaffPlacement::Below),
                 Some(MultiStaffPlacement::Between | MultiStaffPlacement::Auto) | None => None,
             },
             staff: setting.staff,

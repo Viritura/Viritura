@@ -78,6 +78,48 @@ pub(super) fn errors(value: &Value) -> Vec<RawScoreValidationError> {
             );
         }
     }
+    for (score_index, score) in value
+        .get("scores")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        for (page_index, page) in score
+            .get("pages")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            for (system_index, system) in page
+                .get("systems")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .enumerate()
+            {
+                for (change_index, change) in system
+                    .get("staffChanges")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .enumerate()
+                {
+                    if let Some(sources) = change.get("sources").and_then(Value::as_array) {
+                        for (source_index, source) in sources.iter().enumerate() {
+                            check(
+                                source,
+                                &format!("/scores/{score_index}/pages/{page_index}/systems/{system_index}/staffChanges/{change_index}/sources/{source_index}"),
+                                &part_ids,
+                                &mut errors,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
     errors
 }
 
@@ -96,10 +138,13 @@ mod tests {
                     "type": "staff", "labelRef": {"target": "missing"},
                     "sources": [{"part": "p1", "labelRef": {"target": "missing"}}]
                 }]
-            }]}]
+            }]}],
+            "scores": [{"pages": [{"systems": [{"staffChanges": [
+                {"sources": [{"part": "p1", "labelRef": {"target": "missing"}}]}
+            ]}]}]}]
         });
         let errors = errors(&document);
-        assert_eq!(errors.len(), 3);
+        assert_eq!(errors.len(), 4);
         assert!(errors
             .iter()
             .all(|error| error.pointer.ends_with("/labelRef/target")));

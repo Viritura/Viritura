@@ -7,6 +7,8 @@ use super::helpers::compute_seconds_displacement;
 use super::stem_direction::{
     beam_group_stem_up_from_pitch, contesting_voice_count, sequence_stem_intent, StemContext,
 };
+use crate::layout::config::LayoutConfig;
+use crate::layout::enclosures;
 use crate::layout::types::VoiceLayout;
 use crate::model::event::StemDirection;
 use crate::model::{Beam, ResolvedMeasure};
@@ -22,6 +24,7 @@ use std::collections::HashSet;
 pub(super) fn normalize_beam_group_stem_directions(
     voice_layouts: &mut [VoiceLayout],
     rm: &ResolvedMeasure,
+    config: &LayoutConfig,
 ) -> HashSet<String> {
     let spanning_ids: HashSet<String> = rm
         .spanning_beams
@@ -65,6 +68,24 @@ pub(super) fn normalize_beam_group_stem_directions(
         });
         if let Some(stem_up) = stem_up {
             apply_group_stem_up(voice_layouts, &spanning.beam.events, stem_up);
+        }
+    }
+    for voice in voice_layouts {
+        let events = &mut voice.events;
+        for i in 0..events.len() {
+            if enclosures::has_enclosed_chord(events.event(i)) {
+                let mut offsets = events.note_x_offsets(i).to_vec();
+                enclosures::widen_chord_columns(
+                    events.event(i),
+                    events.note_positions(i),
+                    events.display_pitches(i),
+                    &mut offsets,
+                    events.stem_up(i),
+                    config.notehead_rx * 2.0,
+                    rm.kit.as_ref(),
+                );
+                events.note_x_offsets_mut(i).copy_from_slice(&offsets);
+            }
         }
     }
     beamed_ids

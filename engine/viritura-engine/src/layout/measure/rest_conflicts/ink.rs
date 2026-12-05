@@ -123,6 +123,7 @@ pub(super) fn rest_ink(event: &EventLayout, position: i32, centered: bool, sp: f
         &event.event.duration,
         Some(position),
         centered,
+        crate::layout::enclosures::rest_symbol(&event.event),
     );
     display
         .commands

@@ -13,11 +13,20 @@ pub(super) fn shared_lane_staff_offsets(
         .filter(|(_, staff)| {
             staff
                 .sources
-                .first()
-                .is_some_and(|source| source.part_index == part_index)
+                .iter()
+                .any(|source| source.part_index == part_index)
         })
         .map(|(index, _)| staff_y_offsets[index])
         .collect()
+}
+
+pub(super) fn shares_part(left: &FlatStaff, right: &FlatStaff) -> bool {
+    left.sources.iter().any(|source| {
+        right
+            .sources
+            .iter()
+            .any(|other| other.part_index == source.part_index)
+    })
 }
 
 pub(super) fn assign_measure_sources(

@@ -102,7 +102,11 @@ pub(crate) fn promote_score_definition(
             .map(promote_multimeasure_rest)
             .collect(),
         use_written: r.use_written,
-        pages: r.pages.into_iter().map(promote_page).collect(),
+        pages: r
+            .pages
+            .into_iter()
+            .map(promote_page)
+            .collect::<Result<_, _>>()?,
         page_setup_role: viritura
             .and_then(|ext| ext.get("pageSetupRole"))
             .map(|value| serde_json::from_value(value.clone()))

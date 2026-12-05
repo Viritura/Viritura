@@ -123,6 +123,7 @@ pub(super) fn compute_full_score_page_layout(
     measure_count: usize,
     visual_staff_count: usize,
     staff_height: f64,
+    last_staff_extra: f64,
     inter_staff_gap: f64,
     sp: f64,
     resolved: &[Vec<ResolvedMeasure>],
@@ -231,7 +232,8 @@ pub(super) fn compute_full_score_page_layout(
     }
     let margin_top = margin_top.max(extras.iter().map(|extra| extra.0).fold(0.0_f64, f64::max));
     let single_system_height = visual_staff_count as f64 * staff_height
-        + (visual_staff_count - 1) as f64 * inter_staff_gap;
+        + (visual_staff_count - 1) as f64 * inter_staff_gap
+        + last_staff_extra;
     let title_height_px = title_block_height(score.metadata(), config);
     let system_heights_px: Vec<_> = extras
         .iter()
@@ -258,7 +260,13 @@ pub(super) fn compute_full_score_page_layout(
         );
         for (index, (position, (above, _))) in positions.iter_mut().zip(&extras).enumerate() {
             *position += above;
-            if config.bar_numbers.on_staff == Some(true) || config.bar_numbers.distance.is_some() {
+            if config.bar_numbers.on_staff == Some(true)
+                || config.bar_numbers.distance.is_some()
+                || resolved.iter().flatten().any(|measure| {
+                    measure.staff_has_tablature
+                        && super::super::tablature::has_string_configs(&measure.part)
+                })
+            {
                 gaps[index] = (inter_staff_gap + gaps[index] - 7.0 * sp).max(0.0);
             }
         }

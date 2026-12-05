@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { DEFAULT_TEXT_STYLES, type ExpressionPlacement, type TextRunStyle, type TextStyles } from "@viritura/core";
+import { DEFAULT_TEXT_STYLES, type MultiStaffPlacement, type TextRunStyle, type TextStyles } from "@viritura/core";
 
 /**
  * The weight and slant a score element gives unstyled runs (for example
@@ -54,6 +54,6 @@ export function inheritedStyleForRole(role: string, overrides: TextStyles | unde
 }
 
 /** Expressions engrave upright above the staff and italic otherwise. */
-export function inheritedStyleForExpression(placement: ExpressionPlacement | undefined): InheritedTextStyle {
+export function inheritedStyleForExpression(placement: MultiStaffPlacement | undefined): InheritedTextStyle {
   return placement === "above" ? {} : { fontStyle: "italic" };
 }
