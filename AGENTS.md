@@ -134,6 +134,10 @@ prints the external per-worktree API environment-file path under
 - **Reuse before adding helpers:** Before writing a private helper, search for an existing implementation and import it if its module is the right owner. PRs get an advisory "Duplicate code" comment listing copied blocks, and an advisory "Duplicate CSS" comment for repeated declaration blocks; address or reply to each entry as described in `docs/setup/duplicate-code.md`. Keeping a copy is acceptable when the copies have different reasons to change.
 - Commit and push frequently with descriptive messages. Never leave unpushed work.
 
+## Learnings
+
+- **Immer draft snapshots:** The editor disables auto-freeze. Avoid `current(score)` or `current(score.parts)` for cross-score scans, because they recursively copy untouched, unfrozen subtrees. Snapshot each draft part with `current(part)` instead, then draft only matching event paths to retain in-flight changes without whole-score copying.
+
 ## Module Structure
 
 The unit of cohesion is the **folder**, not the file. ES modules are our only
