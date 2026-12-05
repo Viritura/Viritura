@@ -27,18 +27,9 @@
 }
 
 .padActive {
-  background: color-mix(in srgb, var(--pad-accent) 12%, var(--surface-input));
-  border-color: var(--pad-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pad-accent) 50%, transparent);
-}
-
-.padStripe {
-  background: var(--pad-accent);
-  height: 4px;
-  left: 0;
-  position: absolute;
-  right: 0;
-  top: 0;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-input));
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .padStaff {
@@ -47,7 +38,6 @@
   display: flex;
   height: 40px;
   justify-content: center;
-  margin-top: 6px;
 }
 
 .padStaff svg {

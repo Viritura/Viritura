@@ -155,7 +155,7 @@ fn same_sorted_pitches(a: &BeatEvent, b: &BeatEvent) -> bool {
 }
 
 fn same_markings(a: &BeatEvent, b: &BeatEvent) -> bool {
-    a.markings == b.markings && note_slides_match(a, b)
+    a.markings == b.markings && note_markings_match(a, b)
 }
 
 /// Whether two events agree on beat, duration, pitches, and markings.
@@ -178,8 +178,8 @@ pub(super) fn event_markings_match(a: &[BeatEvent], b: &[BeatEvent]) -> bool {
     all_aligned_sounding(a, b, same_markings)
 }
 
-pub(super) fn note_slides_match(a: &BeatEvent, b: &BeatEvent) -> bool {
-    let slides = |note: &Note| {
+pub(super) fn note_markings_match(a: &BeatEvent, b: &BeatEvent) -> bool {
+    let visible_markings = |note: &Note| {
         (
             note.markings
                 .as_ref()
@@ -189,12 +189,13 @@ pub(super) fn note_slides_match(a: &BeatEvent, b: &BeatEvent) -> bool {
                 .as_ref()
                 .and_then(|m| m.slide_out.as_ref())
                 .map(|m| m.type_),
+            super::super::enclosures::note_symbol(note),
         )
     };
     a.notes.iter().all(|na| {
         b.notes
             .iter()
-            .all(|nb| na.pitch != nb.pitch || slides(na) == slides(nb))
+            .all(|nb| na.pitch != nb.pitch || visible_markings(na) == visible_markings(nb))
     })
 }
 
@@ -232,7 +233,16 @@ pub(super) fn expressions_conflict(a: &PartMeasure, b: &PartMeasure) -> bool {
                 return true;
             }
             for (ea, eb) in ae.iter().zip(be.iter()) {
-                if ea.text != eb.text || ea.frame != eb.frame {
+                if ea.text != eb.text
+                    || ea.frame != eb.frame
+                    || ea.position != eb.position
+                    || ea.text_type != eb.text_type
+                    || ea.placement != eb.placement
+                    || ea.staff != eb.staff
+                    || ea.voice != eb.voice
+                    || ea.manual_offset != eb.manual_offset
+                    || ea.avoid_collisions != eb.avoid_collisions
+                {
                     return true;
                 }
             }
@@ -291,6 +301,7 @@ mod tests {
                 markings: None,
                 source_part_index: None,
                 source_note_index: None,
+                tab: None,
                 source_event_id: None,
             }]),
             rest: None,
@@ -311,6 +322,7 @@ mod tests {
             notes: None,
             rest: Some(Rest {
                 staff_position: None,
+                markings: None,
             }),
             staff: None,
             slurs: None,
@@ -342,6 +354,8 @@ mod tests {
             ottavas: None,
             measure_repeat: None,
             staff_configs: None,
+            string_configs: None,
+            projected_string_configs: Vec::new(),
             pedals: None,
             harp_pedals: None,
             expressions: None,
@@ -514,6 +528,8 @@ mod tests {
             ottavas: None,
             measure_repeat: None,
             staff_configs: None,
+            string_configs: None,
+            projected_string_configs: Vec::new(),
             pedals: None,
             harp_pedals: None,
             expressions: None,
@@ -545,6 +561,8 @@ mod tests {
             ottavas: None,
             measure_repeat: None,
             staff_configs: None,
+            string_configs: None,
+            projected_string_configs: Vec::new(),
             pedals: None,
             harp_pedals: None,
             expressions: None,
@@ -966,6 +984,8 @@ mod tests {
             ottavas: None,
             measure_repeat: None,
             staff_configs: None,
+            string_configs: None,
+            projected_string_configs: Vec::new(),
             pedals: None,
             harp_pedals: None,
             expressions: None,
@@ -1244,6 +1264,7 @@ mod tests {
                     notehead_wire: None,
                     markings: None,
                     source_note_index: None,
+                    tab: None,
                     source_event_id: None,
                 },
                 Note {
@@ -1264,6 +1285,7 @@ mod tests {
                     notehead_wire: None,
                     markings: None,
                     source_note_index: None,
+                    tab: None,
                     source_event_id: None,
                 },
             ]),
@@ -1301,6 +1323,7 @@ mod tests {
                     notehead_wire: None,
                     markings: None,
                     source_note_index: None,
+                    tab: None,
                     source_event_id: None,
                 },
                 Note {
@@ -1321,6 +1344,7 @@ mod tests {
                     notehead_wire: None,
                     markings: None,
                     source_note_index: None,
+                    tab: None,
                     source_event_id: None,
                 },
             ]),
@@ -1367,6 +1391,7 @@ mod tests {
                     notehead_wire: None,
                     markings: None,
                     source_note_index: None,
+                    tab: None,
                     source_event_id: None,
                 },
                 Note {
@@ -1387,6 +1412,7 @@ mod tests {
                     notehead_wire: None,
                     markings: None,
                     source_note_index: None,
+                    tab: None,
                     source_event_id: None,
                 },
             ]),
@@ -1424,6 +1450,7 @@ mod tests {
                     notehead_wire: None,
                     markings: None,
                     source_note_index: None,
+                    tab: None,
                     source_event_id: None,
                 },
                 Note {
@@ -1444,6 +1471,7 @@ mod tests {
                     notehead_wire: None,
                     markings: None,
                     source_note_index: None,
+                    tab: None,
                     source_event_id: None,
                 },
             ]),

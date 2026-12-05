@@ -11,7 +11,7 @@
  * with an elastic bar ruler beneath it, so bars visibly stretch and compress
  * against picture as the tempo map changes. That needs horizontal space
  * proportional to the clip's duration, which is why this cannot live in a
- * sidebar — see `docs/plans/video-sync.md`.
+ * sidebar — see `docs/spec/video-sync.md`.
  *
  * The `<video>` element itself is owned by the always-mounted `VideoSyncBridge`
  * (see `main.tsx`), not by this view, so an open Picture-in-Picture session

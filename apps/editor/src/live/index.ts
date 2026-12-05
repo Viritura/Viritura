@@ -3,3 +3,8 @@
  */
 
 export { LiveSessionProvider } from "./LiveSessionProvider";
+export { LivePanelView, type LivePanelViewProps } from "./LivePanelView";
+export { CollaboratorAvatar } from "./CollaboratorAvatar";
+export { CollaboratorPresenceList, type CollaboratorRowModel } from "./CollaboratorPresenceList";
+export { useRemoteCollaboratorCursors } from "./useRemoteCollaboratorCursors";
+export { registerJumpToMeasure } from "./liveSessionStore";

@@ -224,4 +224,34 @@ describe("InputCursor selected rhythm", () => {
     );
     expect(lastGhost()).toMatchObject({ y: 136, duration: "eighth", dots: 2, isGrace: true, slash: true });
   });
+
+  it("paints normal-mode pitch previews while note input is inactive", () => {
+    useNoteInputStore.setState(initialNoteInputState);
+    render(
+      <InputCursor
+        displayList={displayList}
+        scrollX={0}
+        scrollY={0}
+        zoom={1}
+        spatialIndex={spatialIndex}
+        score={score}
+      />,
+    );
+    act(() =>
+      window.dispatchEvent(
+        new CustomEvent(OPTIMISTIC_NOTE_INPUT_EVENT, {
+          detail: {
+            cursor: { partIndex: 0, measureIndex: 0, beatPosition: 0, staffIndex: 0 },
+            staffPosition: 6,
+            duration: "quarter",
+            accidental: "sharp",
+            isRest: false,
+            optimisticOnly: true,
+          },
+        }),
+      ),
+    );
+    expect(paintGhostNote).toHaveBeenCalledTimes(1);
+    expect(lastGhost()).toMatchObject({ y: 136, duration: "quarter", accidental: "sharp" });
+  });
 });

@@ -22,15 +22,57 @@ export function whenEditsPresented(callback: () => void): () => void {
   };
 }
 
-/** A task posted from rAF runs after that frame's rendering opportunity. */
-export function afterNextPaint(callback: () => void): void {
-  requestAnimationFrame(() => {
-    const channel = new MessageChannel();
-    channel.port1.onmessage = () => {
-      channel.port1.close();
-      channel.port2.close();
-      callback();
+/**
+ * Run optional warm-up work once pending edits are presented and the main
+ * thread is idle. Idle periods also occur while a layout worker computes an
+ * edit, so presentation is re-checked when the idle callback fires.
+ */
+export function whenPresentedAndIdle(callback: () => void): () => void {
+  let cancelled = false;
+  let cancelWait = whenEditsPresented(() => {
+    const run = () => {
+      if (!cancelled) cancelWait = whenEditsPresented(callback);
     };
-    channel.port2.postMessage(null);
+    if (typeof requestIdleCallback === "function") requestIdleCallback(run);
+    else setTimeout(run, 0);
   });
+  return () => {
+    cancelled = true;
+    cancelWait();
+  };
+}
+
+/** Upper bound on waiting for a frame; browsers may throttle or skip rAF. */
+const FRAME_TIMEOUT_MS = 100;
+
+function postTask(callback: () => void): void {
+  const channel = new MessageChannel();
+  channel.port1.onmessage = () => {
+    channel.port1.close();
+    channel.port2.close();
+    callback();
+  };
+  channel.port2.postMessage(null);
+}
+
+/**
+ * A task posted from rAF runs after that frame's rendering opportunity.
+ * Hidden documents get no frames, and occluded windows may stall rAF, so the
+ * callback never depends on a frame alone: it runs at once when hidden, and
+ * otherwise after the frame or a short timeout, whichever comes first.
+ */
+export function afterNextPaint(callback: () => void): void {
+  if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+    postTask(callback);
+    return;
+  }
+  let done = false;
+  const runOnce = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timeout);
+    callback();
+  };
+  const timeout = setTimeout(runOnce, FRAME_TIMEOUT_MS);
+  requestAnimationFrame(() => postTask(runOnce));
 }

@@ -21,6 +21,9 @@ pub(crate) fn measure_content_hash(rm: &ResolvedMeasure) -> u64 {
 
     hash_json(&rm.global, &mut hasher, &mut buffer);
     hash_json(&rm.part, &mut hasher, &mut buffer);
+    if !rm.part.projected_string_configs.is_empty() {
+        hash_json(&rm.part.projected_string_configs, &mut hasher, &mut buffer);
+    }
     // Derived (unserialized) context that changes how pedal changes print.
     for setting in rm.part.harp_pedals.iter().flatten() {
         hash_json(&setting.preceding_tuning, &mut hasher, &mut buffer);
@@ -45,13 +48,13 @@ pub(crate) fn measure_content_hash(rm: &ResolvedMeasure) -> u64 {
     rm.transposition.hash(&mut hasher);
     rm.written_diatonic_adjustment.hash(&mut hasher);
     rm.staff_has_lyrics.hash(&mut hasher);
+    rm.staff_has_tablature.hash(&mut hasher);
     if let Some(ref kit) = rm.kit {
         hash_json(kit, &mut hasher, &mut buffer);
     }
 
-    // Slur shape is skipped by the parent model's serialization, so fold it in
-    // explicitly to invalidate retained segments after an engrave-handle drag.
-    hash_slur_shapes(&rm.part, &mut hasher, &mut buffer);
+    // Include derived grace indices and slur shapes omitted from serialized MNX.
+    hash_event_metadata(&rm.part, &mut hasher, &mut buffer);
     hasher.finish()
 }
 
@@ -64,13 +67,13 @@ fn hash_json(value: &impl Serialize, hasher: &mut DefaultHasher, buffer: &mut Ve
     hasher.write_u8(0xff);
 }
 
-fn hash_slur_shapes(pm: &PartMeasure, hasher: &mut DefaultHasher, buffer: &mut Vec<u8>) {
+fn hash_event_metadata(pm: &PartMeasure, hasher: &mut DefaultHasher, buffer: &mut Vec<u8>) {
     for seq in &pm.sequences {
-        hash_seq_content_slur_shapes(&seq.content, hasher, buffer);
+        hash_seq_content_metadata(&seq.content, hasher, buffer);
     }
 }
 
-fn hash_seq_content_slur_shapes(
+fn hash_seq_content_metadata(
     content: &[SequenceContent],
     hasher: &mut DefaultHasher,
     buffer: &mut Vec<u8>,
@@ -78,13 +81,14 @@ fn hash_seq_content_slur_shapes(
     for item in content {
         match item {
             SequenceContent::Event(ev) => hash_event_slur_shapes(ev, hasher, buffer),
-            SequenceContent::Tuplet(t) => hash_seq_content_slur_shapes(&t.content, hasher, buffer),
+            SequenceContent::Tuplet(t) => hash_seq_content_metadata(&t.content, hasher, buffer),
             SequenceContent::MultiNoteTremolo(t) => {
                 for ev in &t.content {
                     hash_event_slur_shapes(ev, hasher, buffer);
                 }
             }
             SequenceContent::Grace(g) => {
+                g.source_grace_indices.hash(hasher);
                 for ev in &g.content {
                     hash_event_slur_shapes(ev, hasher, buffer);
                 }
@@ -114,6 +118,7 @@ pub(crate) struct BoundaryState {
     pub last_clef: Option<PositionedClef>,
     pub prev_display_key: KeySignature,
     pub active_staff_lines: u32,
+    pub active_string_config: Option<crate::model::StringConfig>,
     pub effective_staff_meter: Option<EffectiveStaffMeter>,
     pub accidental_state: HashMap<(String, i32), i32>,
     pub tie_targets: HashSet<String>,
@@ -146,6 +151,7 @@ pub(crate) fn boundary_state_fingerprint(
         }
     }
     state.active_staff_lines.hash(&mut h);
+    hash_json(&state.active_string_config, &mut h, &mut buffer);
     let mut accidentals: Vec<_> = state.accidental_state.iter().collect();
     accidentals.sort_by(|left, right| left.0.cmp(right.0));
     for (pitch, alter) in accidentals {
@@ -187,6 +193,42 @@ fn hash_key_signature(key: &KeySignature, hasher: &mut DefaultHasher) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tablature_projected_tuning_and_original_grace_indices_invalidate_measure_cache() {
+        let score = crate::parse::parse_mnx(
+            r#"{
+              "mnx":{"version":1},"global":{"measures":[{}]},
+              "parts":[{"measures":[{"sequences":[{"content":[
+                {"type":"grace","content":[{"duration":{"base":"eighth"},
+                  "notes":[{"pitch":{"step":"C","octave":4}}]}]},
+                {"duration":{"base":"whole"},"notes":[{"pitch":{"step":"D","octave":4}}]}
+              ]}]}]}]
+            }"#,
+        )
+        .unwrap();
+        let measure = crate::layout::resolve::resolve_measures(&score, 0).remove(0);
+        let original = measure_content_hash(&measure);
+
+        let mut changed = measure.clone();
+        let SequenceContent::Grace(grace) = &mut changed.part.sequences[0].content[0] else {
+            panic!("expected grace group");
+        };
+        grace.source_grace_indices = Some(vec![2]);
+        assert_ne!(original, measure_content_hash(&changed));
+
+        changed = measure;
+        changed.part.projected_string_configs.push(
+            crate::model::tablature::ProjectedStringConfig {
+                position: crate::model::StaffChangePosition {
+                    fraction: (1, 2),
+                    grace_index: Some(1),
+                },
+                config: None,
+            },
+        );
+        assert_ne!(original, measure_content_hash(&changed));
+    }
 
     #[test]
     fn buffered_fingerprints_match_serialized_strings() {

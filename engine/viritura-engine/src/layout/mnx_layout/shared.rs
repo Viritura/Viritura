@@ -7,7 +7,8 @@
 use super::super::cache::{self, measure_content_hash};
 use super::super::condensing::{
     analyze_merge_mode, condensing_label_expression, find_partial_unison_onset_beat,
-    find_unison_onset_beat, label_for_mode_styled, unison_onset_position, LabelStyle, MergeMode,
+    find_unison_onset_beat, label_for_mode_styled, preserve_enclosed_and_positioned_content,
+    unison_onset_position, LabelStyle, MergeMode,
 };
 use super::super::config::LayoutConfig;
 use super::super::element_id;
@@ -34,6 +35,7 @@ use std::collections::{HashMap, HashSet};
 
 pub(super) use super::super::cache::compound_layout_hash;
 pub(super) use super::cache_hashing::{ottava_aware_hash, time_signature_aware_hash};
+use super::chord_merging::merge_sequences_as_chords;
 pub(super) use super::horizon_bounds::fit_unpaged_bounds;
 pub(super) use super::instrument_labels::{
     build_label_lines, label_gutter_extent, split_label_transposition, EXPANSION_COLOR,
@@ -120,189 +122,6 @@ pub(super) fn filter_sequences_for_source(
     result
 }
 
-/// Merge events from multiple sequences into a single sequence by combining notes
-/// at the same rhythmic position into chords. Events are aligned by cumulative beat
-/// position. When multiple sources have events at the same beat, their notes are merged.
-/// Rests are dropped when a note event exists at the same position from another source.
-pub(super) fn merge_sequences_as_chords(
-    sequences: &[Sequence],
-    measure_index: usize,
-) -> Vec<Sequence> {
-    if sequences.is_empty() {
-        return Vec::new();
-    }
-    if sequences.len() == 1 {
-        return sequences.to_vec();
-    }
-
-    // Use the first sequence as a structural template (preserving Grace, Space, Tuplet nodes).
-    // Merge notes from other sequences at each Event beat position.
-    // This ensures grace notes, tuplets, etc. survive the merge.
-
-    struct BeatEvent {
-        beat: f64,
-        event_index: usize,
-        event: Event,
-    }
-
-    let template = &sequences[0];
-    let any_full_measure = sequences.iter().find_map(|s| s.full_measure.clone());
-
-    // Extract beat-positioned events from non-template sequences for merging
-    let mut other_beat_events: Vec<Vec<BeatEvent>> = Vec::new();
-    for seq in &sequences[1..] {
-        let mut beat_cursor = 0.0;
-        let mut beat_events = Vec::new();
-        let mut event_index = 0;
-        for item in &seq.content {
-            match item {
-                SequenceContent::Event(ev) => {
-                    beat_events.push(BeatEvent {
-                        beat: beat_cursor,
-                        event_index,
-                        event: ev.clone(),
-                    });
-                    event_index += 1;
-                    beat_cursor += ev.duration.total_beats();
-                }
-                SequenceContent::Space(sp) => {
-                    beat_cursor += sp.total_beats();
-                }
-                SequenceContent::Tuplet(tuplet) => {
-                    let outer_beats =
-                        tuplet.outer.duration.total_beats() * tuplet.outer.multiple as f64;
-                    beat_cursor += outer_beats;
-                }
-                _ => {} // Grace doesn't advance beat
-            }
-        }
-        other_beat_events.push(beat_events);
-    }
-
-    // Walk the template, merging notes from other sources at each Event
-    let mut merged_content: Vec<SequenceContent> = Vec::new();
-    let mut beat_cursor = 0.0;
-    let mut template_event_index = 0;
-
-    for item in &template.content {
-        match item {
-            SequenceContent::Event(ev) => {
-                let beat_pos = beat_cursor;
-                beat_cursor += ev.duration.total_beats();
-                let event_suffix = element_id::event_suffix(ev.id.as_deref(), template_event_index);
-                template_event_index += 1;
-
-                let mut merged_notes: Vec<Note> = Vec::new();
-                let mut base_event = ev.clone();
-                let mut merged_slurs: Vec<Slur> = Vec::new();
-
-                // Collect notes from template event
-                if !ev.is_rest() {
-                    if let Some(notes) = &ev.notes {
-                        let src_part = template.source_part_index;
-                        for (ni, note) in notes.iter().enumerate() {
-                            let mut n = note.clone();
-                            n.source_part_index = src_part;
-                            n.source_event_id =
-                                src_part
-                                    .zip(template.source_seq_index)
-                                    .map(|(part, sequence)| {
-                                        element_id::event(
-                                            part,
-                                            measure_index,
-                                            sequence,
-                                            &event_suffix,
-                                        )
-                                    });
-                            n.source_note_index = Some(ni);
-                            merged_notes.push(n);
-                        }
-                    }
-                }
-                if let Some(ref slurs) = ev.slurs {
-                    merged_slurs.extend(slurs.iter().cloned());
-                }
-
-                // Merge from other sources
-                for (src_idx, source_events) in other_beat_events.iter().enumerate() {
-                    let src_part = sequences[src_idx + 1].source_part_index;
-                    for be in source_events {
-                        if (be.beat - beat_pos).abs() < 1e-9 {
-                            if !be.event.is_rest() {
-                                if let Some(notes) = &be.event.notes {
-                                    for (ni, note) in notes.iter().enumerate() {
-                                        let mut n = note.clone();
-                                        n.source_part_index = src_part;
-                                        n.source_event_id = src_part
-                                            .zip(sequences[src_idx + 1].source_seq_index)
-                                            .map(|(part, sequence)| {
-                                                element_id::event(
-                                                    part,
-                                                    measure_index,
-                                                    sequence,
-                                                    &element_id::event_suffix(
-                                                        be.event.id.as_deref(),
-                                                        be.event_index,
-                                                    ),
-                                                )
-                                            });
-                                        n.source_note_index = Some(ni);
-                                        merged_notes.push(n);
-                                    }
-                                }
-                            }
-                            if let Some(ref slurs) = be.event.slurs {
-                                merged_slurs.extend(slurs.iter().cloned());
-                            }
-                            break;
-                        }
-                    }
-                }
-
-                if !merged_notes.is_empty() {
-                    // Deduplicate notes by pitch ΓÇö in unison mode, all sources play the same
-                    // pitches, so we only need one notehead per pitch.
-                    merged_notes.sort_by_key(|n| n.pitch.diatonic_position());
-                    merged_notes.dedup_by(|a, b| a.pitch == b.pitch);
-                    base_event.notes = Some(merged_notes);
-                    base_event.rest = None;
-                }
-                if !merged_slurs.is_empty() {
-                    base_event.slurs = Some(merged_slurs);
-                } else {
-                    base_event.slurs = None;
-                }
-                merged_content.push(SequenceContent::Event(base_event));
-            }
-            SequenceContent::Space(sp) => {
-                beat_cursor += sp.total_beats();
-                merged_content.push(item.clone());
-            }
-            SequenceContent::Tuplet(tuplet) => {
-                let outer_beats =
-                    tuplet.outer.duration.total_beats() * tuplet.outer.multiple as f64;
-                beat_cursor += outer_beats;
-                merged_content.push(item.clone());
-            }
-            // Grace, MultiNoteTremolo, Other ΓÇö pass through from template
-            _ => {
-                merged_content.push(item.clone());
-            }
-        }
-    }
-
-    vec![Sequence {
-        content: merged_content,
-        full_measure: any_full_measure,
-        staff: None,
-        voice: None,
-        direction_hint: None,
-        forced_stem_up: None,
-        source_part_index: None,
-        source_seq_index: None,
-    }]
-}
-
 /// Build a virtual PartMeasure by merging sequences from multiple sources onto one staff.
 /// Returns the PartMeasure and the condensing merge mode (if applicable).
 /// The caller is responsible for adding player labels (only at mode transitions).
@@ -313,6 +132,24 @@ pub(super) fn build_virtual_part_measure(
     score: &Score,
     force_divisi: bool,
 ) -> (PartMeasure, Option<MergeMode>) {
+    build_virtual_measure(flat_staff, measure_index, score, force_divisi, None)
+}
+
+#[allow(clippy::too_many_lines)] // One virtual-measure merge pass with shared source metadata.
+pub(super) fn build_virtual_measure(
+    flat_staff: &FlatStaff,
+    measure_index: usize,
+    score: &Score,
+    force_divisi: bool,
+    span: Option<&super::StaffSourceSpan>,
+) -> (PartMeasure, Option<MergeMode>) {
+    let sequences_for = |pm: &PartMeasure, source: &FlatSource, index| {
+        let mut sequences = filter_sequences_for_source(pm, source, index);
+        if let Some(span) = span {
+            sequences.retain_mut(|sequence| span.project_sequence(sequence, measure_index));
+        }
+        sequences
+    };
     let mut all_sequences = Vec::new();
     let mut clefs: Option<Vec<PositionedClef>> = None;
     let mut dynamics: Option<Vec<DynamicGroup>> = None;
@@ -324,6 +161,7 @@ pub(super) fn build_virtual_part_measure(
     let mut arpeggios: Option<Vec<MnxArpeggio>> = None;
     let mut non_arpeggios: Option<Vec<NonArpeggio>> = None;
     let mut staff_configs: Option<Vec<PositionedStaffConfig>> = None;
+    let mut string_configs = None;
     let mut grouping_display_overrides: Option<Vec<StaffGroupingDisplayOverride>> = None;
     let mut beams = Vec::new();
     let mut instrument_changes = Vec::new();
@@ -354,10 +192,21 @@ pub(super) fn build_virtual_part_measure(
             // Different transpositions ΓåÆ force divisi (each source keeps its own voice)
             Some(MergeMode::Divisi)
         } else {
-            let available: Vec<&PartMeasure> = flat_staff
+            let available: Vec<_> = flat_staff
                 .sources
                 .iter()
-                .filter_map(|source| score.parts[source.part_index].measures.get(measure_index))
+                .enumerate()
+                .filter_map(|(index, source)| {
+                    let pm = score.parts[source.part_index].measures.get(measure_index)?;
+                    Some(if let Some(span) = span {
+                        let mut projected = pm.clone();
+                        projected.sequences = sequences_for(pm, source, index);
+                        span.project_directions(&mut projected);
+                        std::borrow::Cow::Owned(projected)
+                    } else {
+                        std::borrow::Cow::Borrowed(pm)
+                    })
+                })
                 .collect();
             if available.len() > 1 {
                 // Check for user-specified condensing override on the first source's part measure
@@ -374,7 +223,12 @@ pub(super) fn build_virtual_part_measure(
                             _ => None,
                         });
 
-                let mode = user_override.unwrap_or_else(|| analyze_merge_mode(&available));
+                let available_refs: Vec<_> =
+                    available.iter().map(std::borrow::Cow::as_ref).collect();
+                let analyzed = analyze_merge_mode(&available_refs);
+                let mode = user_override.unwrap_or_else(|| analyzed.clone());
+                let mode =
+                    preserve_enclosed_and_positioned_content(&available_refs, mode, &analyzed);
 
                 // Clef handling: if sources use different clefs at this measure, force divisi.
                 // One staff can only display one active clef, so conflicting clefs require
@@ -483,6 +337,9 @@ pub(super) fn build_virtual_part_measure(
         if staff_configs.is_none() {
             staff_configs = super::super::staff_lines::configs_for_staff(pm, source.staff_number);
         }
+        if string_configs.is_none() && source.staff_number.unwrap_or(1) == 1 {
+            string_configs.clone_from(&pm.string_configs);
+        }
         if grouping_display_overrides.is_none() && !flat_staff.is_condensing() {
             grouping_display_overrides =
                 crate::layout::time_signatures::staff_grouping_override_for_source(
@@ -520,8 +377,8 @@ pub(super) fn build_virtual_part_measure(
             // (e.g. piano), a `<direction>` authored on staff 2 carries
             // `staff: Some(2)`. MNX dynamic groups with no staff apply to every
             // staff in the part. A `between` group is emitted once on its
-            // associated staff (or staff 1 when omitted).
-            // Other direction kinds retain their established staff-1 default.
+            // associated staff (or staff 1 when omitted). Native text also
+            // applies to the whole part, but uses one representative staff.
             let legacy_staff_matches = |dir_staff: Option<u32>| match source.staff_number {
                 None => true,
                 Some(n) => dir_staff.unwrap_or(1) == n,
@@ -553,7 +410,36 @@ pub(super) fn build_virtual_part_measure(
                 expressions.get_or_insert_with(Vec::new).extend(
                     e.iter()
                         .enumerate()
-                        .filter(|(_, expression)| legacy_staff_matches(expression.staff))
+                        .filter(|(_, expression)| match source.staff_number {
+                            None => true,
+                            Some(staff) => {
+                                expression.staff.unwrap_or_else(|| {
+                                    let preferred = preferred_direction_staff(
+                                        pm,
+                                        expression.voice.as_deref(),
+                                        expression.placement,
+                                        part.staves,
+                                    );
+                                    if source.visible_part_staves.contains(&preferred) {
+                                        preferred
+                                    } else if expression.placement
+                                        == Some(MultiStaffPlacement::Below)
+                                    {
+                                        source
+                                            .visible_part_staves
+                                            .last()
+                                            .copied()
+                                            .unwrap_or(preferred)
+                                    } else {
+                                        source
+                                            .visible_part_staves
+                                            .first()
+                                            .copied()
+                                            .unwrap_or(preferred)
+                                    }
+                                }) == staff
+                            }
+                        })
                         .map(|(expression_index, expression)| {
                             let mut expression = expression.clone();
                             expression.source_part_index = Some(source.part_index);
@@ -608,7 +494,7 @@ pub(super) fn build_virtual_part_measure(
             beams.extend(source_beams.clone());
         }
 
-        let seqs = filter_sequences_for_source(pm, source, src_idx);
+        let seqs = sequences_for(pm, source, src_idx);
         // Apply condensing stem overrides if no explicit stem direction
         let seqs: Vec<Sequence> = if let Some(forced) = condensing_stem_overrides[src_idx] {
             seqs.into_iter()
@@ -632,16 +518,16 @@ pub(super) fn build_virtual_part_measure(
     }
 
     // Rest hiding for condensing: in divisi mode, suppress sequences that contain
-    // only rests (no pitched notes). This avoids cluttering the condensed staff with
-    // explicit rests for the inactive voice ΓÇö a player label is shown instead.
+    // only unmarked rests (no pitched notes). Enclosed rests must stay visible.
     // Ref: docs/plans/condensing-and-doubling.md ┬º8.4
     let all_sequences = if matches!(condensing_mode, Some(MergeMode::Divisi)) {
         all_sequences
             .into_iter()
             .filter(|seq| {
-                collect_flat_events(&seq.content, 0.0, 1.0)
-                    .iter()
-                    .any(|(_, event)| !event.is_rest())
+                super::super::enclosures::sequence_has_enclosed_rest(seq)
+                    || collect_flat_events(&seq.content, 0.0, 1.0)
+                        .iter()
+                        .any(|(_, event)| !event.is_rest())
             })
             .collect()
     } else {
@@ -666,6 +552,8 @@ pub(super) fn build_virtual_part_measure(
             ottavas,
             measure_repeat,
             staff_configs,
+            string_configs,
+            projected_string_configs: Vec::new(),
             pedals,
             harp_pedals,
             expressions,
@@ -818,6 +706,22 @@ pub(super) fn render_system_staff_content(
         staff_y_offsets,
         staff_part_idx,
     );
+    let sources = &flat_staves[staff_idx].sources;
+    let source_staff_y_offsets = (sources.len() > 1).then(|| {
+        sources
+            .iter()
+            .map(|source| {
+                (
+                    source.part_index,
+                    super::staff_sources::shared_lane_staff_offsets(
+                        flat_staves,
+                        staff_y_offsets,
+                        source.part_index,
+                    ),
+                )
+            })
+            .collect::<HashMap<_, _>>()
+    });
     let is_expansion = flat_staves.get(staff_idx).is_some_and(|fs| fs.expansion);
     let recolor_start = dl.commands.len();
     let tie_override = tie_maps_per_staff.and_then(|maps| maps.get(staff_idx));
@@ -846,6 +750,7 @@ pub(super) fn render_system_staff_content(
         staff_part_idx,
         Some(staff_y_offsets),
         Some(&shared_lane_staff_y_offsets),
+        source_staff_y_offsets.as_ref(),
         Some(staff_idx),
         logical_system_index,
         is_expansion,

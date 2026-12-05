@@ -265,7 +265,7 @@ appearance.
 
 Optional `staffAttachment` is inactive editor restoration data: stable
 `partId` and global `measureId`, an `expression` snapshot containing rhythmic
-position, staff, voice, above/below placement, manual offset and collision
+position, staff, voice, above/below/auto/between placement, manual offset and collision
 intent, and optional staff-space `width` (omission remembers auto width).
 It does not render a staff annotation while the frame is page-positioned.
 Switching back restores the original destination by IDs, including after
@@ -274,6 +274,9 @@ staff attachment, select a destination note/rest or staff measure and then
 select the frame in the list. A missing destination is an explicit editing
 error, not a guessed attachment. A note/rest supplies its rhythmic location;
 a measure selection uses the start of that measure.
+Converting staff text to global system text requires above or below placement;
+auto and between placement must be resolved first because system text has
+only top and bottom positions.
 
 The staff expression retains optional `pagePosition` restoration data:
 `id`, `locator`, `placement`, `width`, optional paint-order `layer`, and optional
@@ -1604,7 +1607,7 @@ round-trip through any MNX reader, so a local video stays a _device-local
 binding_ the user relinks; `contentHash` is what makes that relink verifiable
 rather than a guess. Timing itself is never stored: score position comes from
 the tempo model, and `pictureOffsetSeconds` is the only scalar joining the two
-timelines. See [`plans/video-sync.md`](../plans/video-sync.md).
+timelines. See [`video-sync.md`](video-sync.md).
 
 ### `lyricWorkflow`
 

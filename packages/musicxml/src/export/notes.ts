@@ -248,6 +248,16 @@ function noteProperties(context: NoteContext, timed: TimedEvent, note: Note | Ki
   return { state, ties, scale, staff, head };
 }
 
+function warnEnclosure(context: NoteContext, timed: TimedEvent, note: Note | KitNote | undefined): void {
+  const enclosure = note?.markings?.enclosure ?? (!note ? timed.event.rest?.markings?.enclosure : undefined);
+  if (enclosure)
+    context.diagnostics.warn(
+      `/parts/${context.plan.selection.sourceIndex}/measures/${context.measureIndex}`,
+      "MusicXML cannot represent an enclosure around the complete note or rest, including its dots and accidental.",
+      "musicxml-enclosure",
+    );
+}
+
 export function eventNotes(context: NoteContext, timed: TimedEvent): XmlElement[] {
   if (timed.grace?.graceType && context.sequence.events.find((event) => event.grace === timed.grace) === timed)
     context.diagnostics.warn(
@@ -266,6 +276,7 @@ export function eventNotes(context: NoteContext, timed: TimedEvent): XmlElement[
     );
   return notes.map((note, i) => {
     const { state, ties, scale, staff, head } = noteProperties(context, timed, note);
+    warnEnclosure(context, timed, note);
     return node(
       context.xml,
       "note",

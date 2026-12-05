@@ -1,6 +1,7 @@
 //! Note/chord ink shared by ordinary events and entry previews.
 
 use super::*;
+use crate::layout::enclosures;
 use crate::layout::grace::render_grace_slash;
 
 /// Borrowed resolved geometry; written pitches never replace source pitches.
@@ -93,8 +94,12 @@ pub(crate) fn render_note_chord(
     let notehead_codepoint = smufl::notehead_glyph(&event.duration.base);
     let glyph_size = 4.0 * sp;
     let mut acc_infos = Vec::new();
+    let mut note_ink = vec![None; notes.len()];
 
     let per_note_cp = |i: usize| notehead_for_note(notes.get(i), &event.duration.base, kit);
+    let separated = enclosures::separated_chord_columns(event, note_x_offsets);
+    let mut branch_obstacles = Vec::new();
+    let mut displaced_heads = Vec::new();
 
     // Standard engraving practice: chord dots share a right-aligned column,
     // but their vertical slots and ledger lines remain on the full staff grid.
@@ -143,11 +148,21 @@ pub(crate) fn render_note_chord(
         let nh_eid = element_id::source_notehead(element_id, notes.get(i), i);
         dl.tag_command(notehead_cmd_idx, nh_eid.clone());
         dl.push_shape_cmd(notehead_cmd_idx, nh_eid, ElementKind::Notehead, None, None);
+        note_ink[i] = dl.commands[notehead_cmd_idx].bbox();
+        if separated && note_x_offsets[i] != 0.0 {
+            if let Some(head) = &note_ink[i] {
+                displaced_heads.push((i, head.clone()));
+            }
+        }
 
         for d in 0..event.duration.dots.unwrap_or(0) {
             let dot_idx = dl.commands.len();
             dl.push(RenderCommand::DrawGlyph {
-                x: dot_align_x + (0.4 + d as f64 * 0.5) * sp,
+                x: if separated {
+                    note_x + (smufl::notehead_right_extent(cp) + 0.4 + d as f64 * 0.5) * sp
+                } else {
+                    dot_align_x + (0.4 + d as f64 * 0.5) * sp
+                },
                 y: note_y + dot_y_offsets[i],
                 codepoint: smufl::AUGMENTATION_DOT,
                 font: "Bravura".into(),
@@ -162,6 +177,12 @@ pub(crate) fn render_note_chord(
                 None,
                 None,
             );
+            if let Some(dot) = dl.commands[dot_idx].bbox() {
+                note_ink[i] = note_ink[i].as_ref().map(|head| head.union(&dot));
+                if separated {
+                    branch_obstacles.push(dot);
+                }
+            }
         }
         if let Some(info) = collect_one_note_accidental_info(
             &notes[i],
@@ -177,22 +198,89 @@ pub(crate) fn render_note_chord(
             acc_infos.push(info);
         }
     }
-    render_accidentals_stacked(
-        dl,
-        &chord,
-        x,
-        sp,
-        staff_sp,
-        notehead_w,
-        ledger_left_ext,
-        glyph_size,
-        &acc_infos,
-        element_id,
-        sibling_noteheads,
-        sibling_accidentals,
-    );
+    let accidental_start = dl.commands.len();
+    let mut columns = Vec::new();
+    if separated {
+        columns.extend(note_x_offsets.iter().copied());
+        columns.sort_unstable_by(f64::total_cmp);
+        columns.dedup();
+    }
+    let columns = columns
+        .into_iter()
+        .map(Some)
+        .chain((!separated).then_some(None));
+    for column in columns {
+        render_accidentals_stacked(
+            dl,
+            &chord,
+            x,
+            sp,
+            staff_sp,
+            notehead_w,
+            ledger_left_ext,
+            glyph_size,
+            &acc_infos,
+            column,
+            element_id,
+            sibling_noteheads,
+            sibling_accidentals,
+        );
+    }
+    let accidental_end = dl.commands.len();
+    if separated {
+        branch_obstacles.extend(
+            dl.commands[accidental_start..accidental_end]
+                .iter()
+                .filter_map(RenderCommand::bbox),
+        );
+    }
+    for (i, note) in notes.iter().enumerate() {
+        let Some(symbol) = enclosures::note_symbol(note) else {
+            continue;
+        };
+        let Some(mut ink) = note_ink[i].clone() else {
+            continue;
+        };
+        let accidental_id = element_id::accidental(element_id, i);
+        for index in accidental_start..accidental_end {
+            if dl.element_ids[index].as_deref() == Some(accidental_id.as_str()) {
+                if let Some(bounds) = dl.commands[index].bbox() {
+                    ink = ink.union(&bounds);
+                }
+            }
+        }
+        let note_id = element_id::source_notehead(element_id, Some(note), i);
+        enclosures::render(dl, &ink, sp, symbol, &note_id, ElementKind::Notehead);
+    }
 
     let is_beamed = chord.id.is_some_and(|id| beamed_ids.contains(id));
+    if separated && event.duration.base.has_stem() {
+        let anchors = extreme_stem_anchor(note_positions, stem_up, per_note_cp);
+        let stem_w = config.stem_width * staff_sp;
+        let stem_x = if stem_up {
+            x + anchors.up_se.0 * sp - stem_w * 0.5
+        } else {
+            x + anchors.down_nw.0 * sp + stem_w * 0.5
+        };
+        for (i, (&offset, &pos)) in note_x_offsets.iter().zip(note_positions).enumerate() {
+            if offset == 0.0 || shared_noteheads.get(i).copied().unwrap_or(false) {
+                continue;
+            }
+            let (left, _, width, _) = smufl::glyph_bbox(per_note_cp(i));
+            let edge = if stem_up { left } else { left + width };
+            let head_x =
+                x + offset * notehead_w + (edge - smufl::notehead_origin(per_note_cp(i))) * sp;
+            let y = staff_y + pos * staff_sp * 0.5;
+            let head_x = head_x + if stem_up { 0.15 } else { -0.15 } * sp;
+            let obstacles = branch_obstacles.iter().chain(
+                displaced_heads
+                    .iter()
+                    .filter(|(index, _)| *index != i)
+                    .map(|(_, head)| head),
+            );
+            render_stem_branch(dl, stem_x, head_x, y, stem_w, obstacles);
+        }
+    }
     if event.duration.base.has_stem() && !note_positions.is_empty() && !is_beamed {
         let (top_pos, bottom_pos) = staff_position_span(note_positions);
         let a = extreme_stem_anchor(note_positions, stem_up, per_note_cp);
@@ -222,6 +310,39 @@ pub(crate) fn render_note_chord(
             note_x + (left + width - origin) * sp,
         );
         super::note_markings::render_note_markings(dl, element_id, note, i, note_edges, note_y, sp);
+    }
+}
+
+fn render_stem_branch<'a>(
+    dl: &mut DisplayList,
+    stem_x: f64,
+    head_x: f64,
+    y: f64,
+    width: f64,
+    obstacles: impl Iterator<Item = &'a BoundingBox>,
+) {
+    let (mut left, right) = (stem_x.min(head_x), stem_x.max(head_x));
+    let mut gaps: Vec<_> = obstacles
+        .filter(|bbox| bbox.y - width < y && y < bbox.y + bbox.height + width)
+        .map(|bbox| (bbox.x - width, bbox.x + bbox.width + width))
+        .filter(|&(start, end)| start < right && end > left)
+        .collect();
+    gaps.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+    // Like a ledger line, a connecting stroke yields to an accidental or dot.
+    for (start, end) in gaps.into_iter().chain([(right, right)]) {
+        if start > left {
+            let index = dl.commands.len();
+            dl.push(RenderCommand::DrawLine {
+                x1: left,
+                y1: y,
+                x2: start,
+                y2: y,
+                width,
+                color: "#000000".into(),
+            });
+            dl.push_shape_cmd(index, String::new(), ElementKind::Stem, None, None);
+        }
+        left = left.max(end);
     }
 }
 

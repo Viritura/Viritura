@@ -434,6 +434,7 @@ fn test_skyline_min_content_width() {
                     markings: None,
                     source_part_index: None,
                     source_note_index: None,
+                    tab: None,
                     source_event_id: None,
                 }]),
                 rest: None,
@@ -469,6 +470,7 @@ fn test_skyline_min_content_width() {
                     markings: None,
                     source_part_index: None,
                     source_note_index: None,
+                    tab: None,
                     source_event_id: None,
                 }]),
                 rest: None,
@@ -545,6 +547,7 @@ fn test_skyline_reserves_full_stacked_accidental_column() {
             markings: None,
             source_part_index: None,
             source_note_index: None,
+            tab: None,
             source_event_id: None,
         }
     }
@@ -646,6 +649,7 @@ fn test_skyline_min_does_not_globally_inflate_for_one_tight_pair() {
             markings: None,
             source_part_index: None,
             source_note_index: None,
+            tab: None,
             source_event_id: None,
         }
     }
@@ -668,6 +672,7 @@ fn test_skyline_min_does_not_globally_inflate_for_one_tight_pair() {
             markings: None,
             source_part_index: None,
             source_note_index: None,
+            tab: None,
             source_event_id: None,
         }
     }

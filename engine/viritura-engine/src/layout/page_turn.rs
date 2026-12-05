@@ -128,7 +128,7 @@ pub struct ForcedPagination {
     /// `true` when the first physical page is a lone recto (right-hand) page, so
     /// spreads pair as `(0 alone), (1,2), (3,4)…`; `false` pairs `(0,1),
     /// (2,3)…`. Drives per-spread frame-inset grouping
-    /// (`docs/plans/page-margin-bands.md`). Meaningful only when a plan ran
+    /// (`docs/spec/page-layout.md`). Meaningful only when a plan ran
     /// (`warnings.is_some()`); otherwise the caller falls back to its own parity.
     pub first_page_recto: bool,
 }

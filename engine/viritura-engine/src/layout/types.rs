@@ -224,6 +224,7 @@ pub(crate) struct EventLayout {
 pub(crate) struct GraceNoteLayout {
     pub(crate) x: f64,
     pub(crate) event: Event,
+    pub(crate) source_grace_index: Option<u64>,
     pub(crate) note_positions: Vec<f64>,
     pub(crate) display_pitches: Vec<Pitch>,
     pub(crate) stem_up: bool,

@@ -72,6 +72,19 @@ describe("createBaseLayoutBinding", () => {
     const score = { ...makeScore(), scores: [{ name: "X" }] } as unknown as Score;
     expect(createBaseLayoutBinding(score, 0)).toBeNull();
   });
+
+  it("rejects removing a staff targeted by a change in an inheriting system", () => {
+    const score = makeScore();
+    score.layouts![0]!.content[0] = { type: "staff", id: "staff", sources: [{ part: "P1" }] };
+    score.scores![0]!.pages![0]!.systems[0]!.staffChanges = [
+      {
+        staff: "staff",
+        start: { measure: SYSTEM_MEASURE, position: { fraction: [0, 1] } },
+        sources: [{ part: "P2" }],
+      },
+    ];
+    expect(() => createBaseLayoutBinding(score, 0)!.applyEdit([staff("P2")])).toThrow(/staff change/);
+  });
 });
 
 describe("createSystemLayoutBinding", () => {
@@ -138,5 +151,52 @@ describe("createSystemLayoutBinding", () => {
     expect(afterSecond.layouts).toHaveLength(2);
     const systems = afterSecond.scores![0]!.pages![0]!.systems;
     expect(systems[0]!.layout).toBe(systems[1]!.layout);
+  });
+
+  it("remaps retained staff-change targets when deriving a layout", () => {
+    const score = makeScore();
+    score.layouts![0]!.content[0] = { type: "staff", id: "staff", sources: [{ part: "P1" }] };
+    score.scores![0]!.pages![0]!.systems[0]!.staffChanges = [
+      {
+        staff: "staff",
+        start: { measure: SYSTEM_MEASURE, position: { fraction: [0, 1] } },
+        sources: [{ part: "P2" }],
+      },
+    ];
+    const binding = createSystemLayoutBinding(score, 0, SYSTEM_MEASURE, "System 1")!;
+    const changed = binding.applyEdit([group("Winds", "bracket", binding.content)]);
+    const system = changed.scores![0]!.pages![0]!.systems[0]!;
+    const target = system.staffChanges![0]!.staff;
+    expect(target).not.toBe("staff");
+    const layout = layoutById(changed, system.layout!)!;
+    const layoutGroup = layout.content[0]!;
+    expect(layoutGroup.type).toBe("group");
+    if (layoutGroup.type !== "group") throw new Error("expected group");
+    expect(layoutGroup.content[0]).toMatchObject({ id: target });
+    expect(() => binding.applyEdit([staff("P2")])).toThrow(/staff-change target/);
+  });
+
+  it("uses the page layout and remaps its staff-change target when editing an inheriting system", () => {
+    const score = makeScore();
+    const pageStaff: LayoutContent = { type: "staff", id: "page-staff", sources: [{ part: "P2" }] };
+    score.layouts!.push({ id: "L-page", content: [pageStaff] });
+    const page = score.scores![0]!.pages![0]!;
+    page.layout = "L-page";
+    page.systems[0]!.staffChanges = [
+      {
+        staff: "page-staff",
+        start: { measure: SYSTEM_MEASURE, position: { fraction: [0, 1] } },
+        sources: [{ part: "P1" }],
+      },
+    ];
+
+    const binding = createSystemLayoutBinding(score, 0, SYSTEM_MEASURE, "System 1")!;
+    expect(binding.content).toEqual([pageStaff]);
+    const changed = binding.applyEdit([group("Winds", "bracket", binding.content)]);
+    const system = changed.scores![0]!.pages![0]!.systems[0]!;
+    const target = system.staffChanges![0]!.staff;
+    const layoutGroup = layoutById(changed, system.layout!)!.content[0]!;
+    if (layoutGroup.type !== "group") throw new Error("expected group");
+    expect(layoutGroup.content[0]).toMatchObject({ id: target });
   });
 });

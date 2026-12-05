@@ -2,7 +2,7 @@
 
 > **Status:** Core local-first Git versioning and GitHub synchronization are shipped. This plan tracks the remaining project-upgrade, history-management, and collaboration UX.
 
-Related references: [file-format.md](../spec/file-format.md), [id-system.md](../spec/id-system.md), [collaboration-system.md](../spec/collaboration-system.md), [auth.md](../spec/auth.md), and [project-format.md](project-format.md).
+Related references: [file-format.md](../spec/file-format.md), [id-system.md](../spec/id-system.md), [collaboration-system.md](../spec/collaboration-system.md), [auth.md](../spec/auth.md), and [experiments/project-format.md](../experiments/project-format.md).
 
 ## Shipped baseline
 
@@ -25,8 +25,6 @@ The implementation is under `apps/editor/src/git/`, with state in `apps/editor/s
 ### 1. Standalone-to-project upgrade
 
 Add **File ▸ Save as Project…**. The command should choose a folder, write the current MNX document, initialize Git, create the first commit, and switch the open document to `GitProjectAdapter` without requiring a reopen.
-
-Coordinate this flow with the future `.viritura` container described in [project-format.md](project-format.md), so the user chooses between a folder project and packaged project in one coherent save flow.
 
 ### 2. Project status and branch UI
 

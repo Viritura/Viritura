@@ -7,11 +7,25 @@
 
 ## TL;DR
 
-### MNX v57 contracts
+### MNX v64 contracts
 
 The schema revision is independent of `mnx.version`. Generated wire types,
-validators and decoded models share the vendored v57 schema; no runtime
+validators and decoded models share the vendored v64 schema; no runtime
 old-draft adapter sits between import and the editor.
+
+Score views express mid-system staff source changes with system
+`staffChanges`. Documents that still use the obsolete `layoutChanges` form are
+rejected with a migration message rather than silently converted. Native
+`note.tab` and part-measure `stringConfigs` round-trip without pitch repair;
+tablature frets follow the tuning of whichever source currently fills a staff.
+
+Part-measure positioned text without a `staff` applies to its owning part,
+including all its staves. Explicit staff and voice associations are retained;
+`between` can use a shared inter-staff lane. This is separate from global
+`_x.viritura.systemText`, and no migration rewrites older unscoped text.
+Notes, kit notes, rests and full-measure rests preserve native
+`markings.enclosure` symbols and their metadata. Their enclosures affect
+engraving and spacing, not playback.
 
 Lyrics use a nonempty global `lineOrder` containing every event and metadata
 line ID. Staff, source and group labels use `labelRef` objects with optional
@@ -740,4 +754,4 @@ pnpm --filter @viritura/format gen:raw-viritura:check
 - [music-notationref-coverage.md](music-notationref-coverage.md) — source-validated feature coverage matrix
 - [file-format.md](file-format.md) — on-disk `.mnx` + `.viritura` strategy
 - [collaboration-system.md](collaboration-system.md) — CRDT / Y.Doc design
-- [performance-architecture.md](../plans/performance-architecture.md) — display-list and render pipeline
+- [performance-architecture.md](performance-architecture.md) — display-list and render pipeline

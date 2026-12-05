@@ -13,7 +13,7 @@ import {
   repairBeatCounts,
   type MeasureBeatInfo,
 } from "../commands/measureValidation";
-import { collectLyricLineIds } from "../clipboard/lyricMetadata";
+import { collectLyricLineIds } from "../lyrics/lineIds";
 import { sequenceContentBeats } from "../commands/noteCommands";
 import { measureReference, type MeasureReference } from "./measureReferences";
 

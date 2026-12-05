@@ -6,6 +6,7 @@
   "scripts": {
     "check-design-tokens": "tsx scripts/check-design-tokens.ts",
     "copy-assets": "tsx scripts/copy-assets.ts",
+    "sync-mnx-examples": "tsx scripts/sync-mnx-examples.ts",
     "predev": "pnpm run check-design-tokens && pnpm run copy-assets",
     "prebuild": "pnpm run check-design-tokens && pnpm run copy-assets",
     "dev": "astro dev",

@@ -1,16 +1,10 @@
 .root {
-  background: var(--surface-input-soft);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-3);
 }
 
 .empty {
-  border: 1px dashed var(--border-hairline);
-  border-radius: var(--radius-md);
   color: var(--text-muted);
   font-size: var(--type-small-size);
   padding: var(--space-4);

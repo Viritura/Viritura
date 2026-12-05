@@ -107,8 +107,8 @@ pub enum RenderCommand {
     /// Draw a SMuFL glyph with an independent horizontal scale.
     ///
     /// Separate from `DrawGlyph` because stretching a glyph is the exception,
-    /// not the rule: the brace is the one symbol a score has to fit to a
-    /// distance its design never anticipated. `size` sets the vertical scale
+    /// not the rule: braces and note or rest enclosures must fit the height
+    /// of the ink they surround. `size` sets the vertical scale
     /// exactly as it does for `DrawGlyph`; `scale_x` then multiplies the
     /// horizontal axis about the glyph origin, so a value below 1 narrows the
     /// glyph without touching its height.

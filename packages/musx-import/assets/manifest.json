@@ -2,7 +2,7 @@
   "denigmaCommit": "21346acd79b7638c865d9425ffef13ac7943f804",
   "denigmaVersion": "4.0.0",
   "mnxSchemaVersion": null,
-  "validatedMnxSchemaVersion": 57,
+  "validatedMnxSchemaVersion": 60,
   "mnxDocumentVersion": 57,
   "origin": "github-actions:46027483928",
   "emscriptenImage": "emscripten/emsdk:5.0.7@sha256:4e332f7343b6f66320bf72f7ecc01a3d9f3866721a13b0e5c7b96505d6ab148a",

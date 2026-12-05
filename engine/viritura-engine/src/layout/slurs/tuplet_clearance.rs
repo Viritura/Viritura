@@ -1,7 +1,8 @@
+use super::curve_sampling::y_at_x;
 use super::obstacle_shapes::TupletObstacle;
 use super::scorer::SlurShapeInput;
 use super::tuning;
-use crate::render::{BoundingBox, DisplayList, ElementKind, ShapeGeom, SlurGeometry};
+use crate::render::{BoundingBox, DisplayList, ElementKind, SlurGeometry};
 use std::collections::BTreeMap;
 
 const MAX_CLEARANCE_STEPS: usize = 80;
@@ -49,7 +50,7 @@ pub(super) fn apply_enclosing_tuplet_clearance(
             apex_shift,
         );
         let clears_all = applicable.iter().all(|tuplet| {
-            let y = y_at_x(&spine, (tuplet.left + tuplet.right) * 0.5);
+            let y = y_at_x(&spine, (tuplet.left + tuplet.right) * 0.5, 64);
             if input.curve_dir < 0.0 {
                 y <= tuplet.top - clearance
             } else {
@@ -177,16 +178,7 @@ fn translate_tuplet(dl: &mut DisplayList, element_id: &str, shift_y: f64) {
         if shape.element_id != element_id {
             continue;
         }
-        match &mut shape.geom {
-            ShapeGeom::Cmd { .. } => {}
-            ShapeGeom::Rect { bbox } => bbox.y += shift_y,
-            ShapeGeom::Band { samples } => {
-                for (_, top, bottom) in samples {
-                    *top += shift_y;
-                    *bottom += shift_y;
-                }
-            }
-        }
+        shape.geom.translate_y(shift_y);
     }
 }
 
@@ -239,34 +231,4 @@ fn candidate_spine(
         ),
         (x2, y2),
     ]
-}
-
-fn y_at_x(spine: &[(f64, f64); 4], target_x: f64) -> f64 {
-    let mut best = spine[0];
-    let mut best_distance = (best.0 - target_x).abs();
-    for step in 1..=64 {
-        let t = step as f64 / 64.0;
-        let point = cubic_point(spine, t);
-        let distance = (point.0 - target_x).abs();
-        if distance < best_distance {
-            best = point;
-            best_distance = distance;
-        }
-    }
-    best.1
-}
-
-fn cubic_point(spine: &[(f64, f64); 4], t: f64) -> (f64, f64) {
-    let mt = 1.0 - t;
-    let weights = (mt * mt * mt, 3.0 * mt * mt * t, 3.0 * mt * t * t, t * t * t);
-    (
-        weights.0 * spine[0].0
-            + weights.1 * spine[1].0
-            + weights.2 * spine[2].0
-            + weights.3 * spine[3].0,
-        weights.0 * spine[0].1
-            + weights.1 * spine[1].1
-            + weights.2 * spine[2].1
-            + weights.3 * spine[3].1,
-    )
 }

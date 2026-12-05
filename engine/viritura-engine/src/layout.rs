@@ -19,6 +19,7 @@ mod curves;
 mod debug;
 pub mod dependent_stacking;
 pub(crate) mod element_id;
+mod enclosures;
 mod glissando;
 mod grace;
 mod hairpins;
@@ -239,7 +240,7 @@ fn layout_score_with_config_cached(
     };
 
     let system_count = systems.len();
-    let inter_system_gap = config.inter_system_spacing * sp;
+    let inter_system_gap = config.system_spacing.unwrap_or(config.inter_system_spacing) * sp;
 
     // ══════════════════════════════════════════════════════════════════════
     // Pass 1: Pre-compute measure layouts for ALL systems so we can measure
@@ -449,6 +450,7 @@ pub(crate) fn compute_below_staff_extra_from_layouts(
     sp: f64,
     stem_length: f64,
     config: &LayoutConfig,
+    score: &Score,
 ) -> f64 {
     let staff_bottom = 4.0 * sp;
 
@@ -541,6 +543,10 @@ pub(crate) fn compute_below_staff_extra_from_layouts(
         .max(number_extra)
         .max(clef_extra)
         .max(system_text::below_staff_extra(layouts, sp, config))
+        .max(
+            tablature::system_bottom(layouts, 0.0, config, score)
+                .map_or(0.0, |bottom| (bottom - staff_bottom).max(0.0)),
+        )
 }
 
 /// Compute extra height needed above the top staff for system objects
@@ -809,6 +815,7 @@ fn render_system_contents(
     part_idx: usize,
     staff_y_offsets: Option<&[f64]>,
     shared_lane_staff_y_offsets: Option<&[f64]>,
+    source_staff_y_offsets: Option<&HashMap<usize, Vec<f64>>>,
     staff_idx: Option<usize>,
     system_index: usize,
     is_expansion: bool,
@@ -883,6 +890,7 @@ fn render_system_contents(
             staff_lyric_line_order.as_deref(),
             staff_y_offsets,
             shared_lane_staff_y_offsets,
+            source_staff_y_offsets,
             render_ordinary_measure_number,
             use_beams,
             use_accidental_display,
@@ -1028,9 +1036,18 @@ fn render_system_contents(
         number_context,
         clef_change_measures,
     );
+    tablature::render_companion(
+        dl,
+        measure_layouts,
+        staff_y,
+        config,
+        suppress_final_barline,
+        score,
+    );
 }
 
 mod full_score;
 mod mnx_layout;
+mod tablature;
 pub use full_score::*;
 pub use mnx_layout::*;

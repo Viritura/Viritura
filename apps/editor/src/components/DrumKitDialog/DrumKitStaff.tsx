@@ -11,7 +11,7 @@ import { paintSelectionOverlay, type ElementBBox } from "@viritura/renderer";
 import type { KitComponentEdit } from "./types";
 import { buildKitSliceMnx, orderedSliceComponents, slicePageWidth } from "./drumKitSlice";
 import { staffPositionFromDlY } from "./drumKitStaffInteraction";
-import { useKitSliceContent, useKitSliceCrop, useObservedContentBox, type KitSliceBoundsHandler } from "./kitSliceCrop";
+import { useKitSliceContent, useKitSliceCrop, type KitSliceBoundsHandler } from "./kitSliceCrop";
 import { KitSliceScore } from "./KitSliceScore";
 import styles from "./DrumKitStaff.module.css";
 
@@ -20,65 +20,52 @@ export interface DrumKitStaffProps {
   readonly selectedId: string | null;
   /** Add a new component at the clicked staff position. */
   readonly onAdd: (staffPosition: number) => void;
-  /** Move an existing component to a new staff position (drag). */
-  readonly onMove: (id: string, staffPosition: number) => void;
   /** Select a component (click without drag). */
   readonly onSelect: (id: string) => void;
 }
 
-/** Movement (px) beyond which a pointer gesture counts as a drag, not a click. */
-const DRAG_THRESHOLD = 3;
-/** Extra wrap height so a horizontal scrollbar (wide kit) doesn't clip the
- *  lowest note. Harmless when no scrollbar is shown. */
-const SCROLLBAR_ALLOWANCE = 14;
-
+/** Movement (px) beyond which a pointer gesture is no longer a click. */
+const CLICK_MOVEMENT_THRESHOLD = 3;
 /**
  * Interactive percussion staff. The staff, clef and noteheads are rendered by
  * the real engraving engine from a preview MNX slice; a transparent overlay
- * maps pointer gestures to add / move / select using the engine's own
+ * maps clicks to add / select using the engine's own
  * geometry (detected staff lines + element bounding boxes).
  *
  * The engine lays out a full page whose margins dwarf a one-line kit staff, so
- * the overlay reports the music's content bounds and we crop to them (negative
- * top margin + fixed height) — no page margin, no white paper, no shadow.
+ * the overlay reports the music's content bounds and a separate crop window
+ * hides the page margins without shrinking the viewer's own viewport.
  */
-export function DrumKitStaff({ rows, selectedId, onAdd, onMove, onSelect }: DrumKitStaffProps) {
+export function DrumKitStaff({ rows, selectedId, onAdd, onSelect }: DrumKitStaffProps) {
   const sliceMnx = useMemo(() => buildKitSliceMnx(rows), [rows]);
   const orderedIds = useMemo(() => orderedSliceComponents(rows).map((c) => c.id), [rows]);
   const pageWidth = useMemo(() => slicePageWidth(rows.length), [rows.length]);
   const { crop, onContentBounds } = useKitSliceCrop();
 
-  // Width of the wrap's content box (excludes padding/border) — used to center
-  // the cropped staff horizontally when it's narrower than the available space.
-  const wrapRef = useRef<HTMLDivElement | null>(null);
-  const wrapWidth = useObservedContentBox(wrapRef).width;
-
-  const wrapStyle = useMemo<CSSProperties | undefined>(
-    () => (crop ? { height: crop.height + SCROLLBAR_ALLOWANCE } : undefined),
+  const cropStyle = useMemo<CSSProperties>(
+    () => ({ width: crop?.width ?? "100%", height: crop?.height ?? 72 }),
     [crop],
   );
-  // Left crop pulls the music to x=0; when the wrap is wider than the cropped
-  // staff, an extra offset centers it in the available space.
-  const scoreStyle = useMemo<CSSProperties>(() => {
-    if (!crop) return { marginTop: 0, marginLeft: 0 };
-    const centerOffset = Math.max(0, (wrapWidth - crop.width) / 2);
-    return { marginTop: -crop.top, marginLeft: -crop.left + centerOffset };
-  }, [crop, wrapWidth]);
+  const scoreStyle = useMemo<CSSProperties>(
+    () => ({ position: "absolute", top: -(crop?.top ?? 0), left: -(crop?.left ?? 0) }),
+    [crop],
+  );
 
   return (
-    <div ref={wrapRef} className={styles.wrap} style={wrapStyle}>
-      <KitSliceScore mnx={sliceMnx} pageWidth={pageWidth} style={scoreStyle}>
-        <StaffInteractionOverlay
-          mnx={sliceMnx}
-          pageWidth={pageWidth}
-          orderedIds={orderedIds}
-          selectedId={selectedId}
-          onAdd={onAdd}
-          onMove={onMove}
-          onSelect={onSelect}
-          onContentBounds={onContentBounds}
-        />
-      </KitSliceScore>
+    <div className={styles.wrap}>
+      <div className={styles.crop} style={cropStyle}>
+        <KitSliceScore mnx={sliceMnx} pageWidth={pageWidth} style={scoreStyle}>
+          <StaffInteractionOverlay
+            mnx={sliceMnx}
+            pageWidth={pageWidth}
+            orderedIds={orderedIds}
+            selectedId={selectedId}
+            onAdd={onAdd}
+            onSelect={onSelect}
+            onContentBounds={onContentBounds}
+          />
+        </KitSliceScore>
+      </div>
     </div>
   );
 }
@@ -89,7 +76,6 @@ interface OverlayProps {
   readonly orderedIds: readonly string[];
   readonly selectedId: string | null;
   readonly onAdd: (staffPosition: number) => void;
-  readonly onMove: (id: string, staffPosition: number) => void;
   readonly onSelect: (id: string) => void;
   /** Report the music's content extent (display-list px) — vertical (top,
    *  bottom) for height crop, and the left/right edges for the horizontal
@@ -97,7 +83,7 @@ interface OverlayProps {
   readonly onContentBounds: KitSliceBoundsHandler;
 }
 
-interface DragState {
+interface PointerGesture {
   id: string | null; // null = potential add on empty staff
   startX: number;
   startY: number;
@@ -115,14 +101,13 @@ function StaffInteractionOverlay({
   orderedIds,
   selectedId,
   onAdd,
-  onMove,
   onSelect,
   onContentBounds,
 }: OverlayProps) {
   const { zoom, pagePositions } = useScoreView();
   const ref = useRef<HTMLDivElement | null>(null);
   const selCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const dragRef = useRef<DragState | null>(null);
+  const gestureRef = useRef<PointerGesture | null>(null);
 
   const { staff, index, eventBoxes } = useKitSliceContent(mnx, pageWidth, onContentBounds);
 
@@ -194,40 +179,38 @@ function StaffInteractionOverlay({
 
   const handlePointerDown = useCallback(
     (e: ReactPointerEvent) => {
+      if (e.button !== 0) return;
       const dl = toDl(e);
       if (!dl) return;
       ref.current?.setPointerCapture(e.pointerId);
       const id = componentAt(dl.x, dl.y);
-      dragRef.current = { id, startX: dl.x, startY: dl.y, moved: false };
+      gestureRef.current = { id, startX: dl.x, startY: dl.y, moved: false };
     },
     [toDl, componentAt],
   );
 
   const handlePointerMove = useCallback(
     (e: ReactPointerEvent) => {
-      const drag = dragRef.current;
-      if (!drag || !staff) return;
+      const gesture = gestureRef.current;
+      if (!gesture || gesture.moved) return;
       const dl = toDl(e);
       if (!dl) return;
-      if (!drag.moved && Math.abs(dl.x - drag.startX) + Math.abs(dl.y - drag.startY) < DRAG_THRESHOLD) return;
-      drag.moved = true;
-      // Only existing noteheads move; empty-staff drags do nothing until release.
-      if (drag.id) onMove(drag.id, staffPositionFromDlY(dl.y, staff));
+      gesture.moved = Math.abs(dl.x - gesture.startX) + Math.abs(dl.y - gesture.startY) >= CLICK_MOVEMENT_THRESHOLD;
     },
-    [toDl, staff, onMove],
+    [toDl],
   );
 
   const handlePointerUp = useCallback(
     (e: ReactPointerEvent) => {
-      const drag = dragRef.current;
-      dragRef.current = null;
-      ref.current?.releasePointerCapture(e.pointerId);
-      if (!drag || !staff) return;
+      const gesture = gestureRef.current;
+      gestureRef.current = null;
+      if (ref.current?.hasPointerCapture(e.pointerId)) ref.current.releasePointerCapture(e.pointerId);
+      if (!gesture || gesture.moved || !staff) return;
       const dl = toDl(e);
       if (!dl) return;
-      if (drag.id) {
-        if (!drag.moved) onSelect(drag.id);
-      } else if (!drag.moved) {
+      if (gesture.id) {
+        onSelect(gesture.id);
+      } else {
         // Click on empty staff → add a component at that position.
         onAdd(staffPositionFromDlY(dl.y, staff));
       }
@@ -262,10 +245,13 @@ function StaffInteractionOverlay({
         className={styles.overlay}
         style={overlayStyle}
         role="application"
-        aria-label="Percussion-map staff — click to add, drag a notehead to move"
+        aria-label="Percussion-map staff. Click a notehead to select it, or click empty staff to add one."
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onPointerCancel={() => {
+          gestureRef.current = null;
+        }}
       />
     </>
   );

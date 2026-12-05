@@ -135,9 +135,9 @@ The natural width contributed by the gap between two consecutive onsets is a
 **multiplicative power law** anchored at the quarter note
 (`log_duration_width` in `collectors.rs`):
 
-$$ w(\text{gap}) = \text{QUARTER_SPACE_SP} \cdot \left(\frac{\text{gap}}{\text{REFERENCE_BEATS}}\right)^{E} $$
+$$ w(\text{gap}) = \text{quarter_note_space} \cdot \left(\frac{\text{gap}}{\text{REFERENCE_BEATS}}\right)^{E} $$
 
-with `QUARTER_SPACE_SP = 3.5`, `REFERENCE_BEATS = 1.0` (a quarter), and
+with `quarter_note_space = 3.5` (a `LayoutConfig` setting), `REFERENCE_BEATS = 1.0` (a quarter), and
 `E = 0.585 = log2(1.5)`. A zero/negative gap contributes zero.
 
 Why a power law with `0 < E < 1`, and why anchored at a **fixed** quarter
@@ -288,15 +288,17 @@ manual offsets; vertically clear extenders keep their normal barline reach.
 
 The default inter-system gap is `config.inter_system_spacing` (**12.0 sp**,
 ≈3 staff heights). When per-system protrusion extras are available, the gap is
-computed by `effective_system_gap` so that a neighbour's overhang **absorbs
+computed by `SystemSpacing` so that a neighbour's overhang **absorbs
 into** the default gap rather than adding on top of it:
 
 ```
 gap = max(min_skyline_clearance, default_inter_staff − below_prev − above_cur)
 ```
 
-`min_skyline_clearance = 1.0 sp` is the hard floor: an `ff` hanging below one
+The default `min_skyline_clearance = 1.0 sp` is the floor: an `ff` hanging below one
 system and a rehearsal mark atop the next may eat into the gap but never kiss.
+Reader overrides can set the preferred system white space and skyline clearance
+independently, without scaling the measured ink.
 
 ### 2.3 Vertical justification
 
@@ -306,6 +308,13 @@ when its natural content already reaches
 `LAST_PAGE_JUSTIFY_THRESHOLD = 0.65` of usable height; below that it stays
 top-aligned with a ragged bottom (stretching a near-empty final page looks worse
 than leaving it ragged).
+
+An optional reader-level threshold overrides these placement rules for every
+page: `0` always spreads, while `1` never spreads. Intermediate values spread
+only when natural fill reaches the threshold. This does not disable overfull
+page compression or change page breaks. The page-turn optimizer retains its
+own threshold for choosing turns; an explicit reader override takes precedence
+over its ragged-page placement decisions.
 
 When a page justifies, the leftover `usable − natural_height` is distributed
 between inter-system and intra-staff gaps by weight:
@@ -366,6 +375,32 @@ instead the page box grows to
 `max(configured_height, content + margins + title)`. The first-page title block
 height is measured by `title_block_height` from metadata (title, subtitle,
 composer, arranger) with `TITLE_GAP_SP = 0.5` between elements.
+
+### 3.4 Page margin bands (`margin / inset / frame`)
+
+Paged layouts use three nested vertical bands per page (outer to inner),
+implemented in `compute_system_y_positions`
+([page.rs](../../engine/viritura-engine/src/layout/page.rs)) and configured via
+`page_inset_top` / `page_inset_bottom`
+([config.rs](../../engine/viritura-engine/src/layout/config.rs)):
+
+- **`margin`**: Explicit blank edge (`page_margin_*`); page numbers and
+  page-turn furniture live here and are exempt from the music clamp.
+- **`inset`**: Breathing room that music protrusions (tempo marks, dynamics,
+  high/low ledger lines, header/footer text) intentionally extend into. Each
+  side is independently `PageInset::Auto` (default) or `PageInset::Manual(sp)`.
+- **`frame`**: Derived music box (`frame_top = margin_top + inset_top`,
+  `frame_bottom = page_height - margin_bottom - inset_bottom`). The first
+  system's top staff line anchors to `frame_top`, and the last system's bottom
+  staff line anchors to `frame_bottom` on justified pages.
+
+For plain-music facing spreads, `Auto` inset resolves to the **spread maximum**
+of the facing pages' first-system above-extent and last-system below-extent so
+top and bottom staff lines align across the spread. Spread parity comes from
+the page-turn plan's `first_page_recto` / `title_page` when enabled (falling
+back to standard recto parity otherwise). Title pages and pages carrying
+header/footer text are exempt from spread matching and self-inset. Single-page
+spreads match standalone page placement.
 
 ---
 
@@ -701,7 +736,12 @@ Not yet implemented:
 - **Blank-page caption.** Parity blank pages are inserted empty; there is no
   "this page intentionally left blank" text.
 - **Printed V.S. mark and the warnings overlay.** The V.S. annotation and
-  `pageTurnWarnings` are computed but not rendered (§4.5).
+  `pageTurnWarnings` are computed but not rendered (§4.5); V.S. hints belong in
+  the `margin` furniture band.
+- **Footer/copyright text & UI `inset` controls.** Render footer/copyright text
+  in the `inset` band with per-page self-inset, and expose `page_inset_top` /
+  `page_inset_bottom` (auto/manual) in TypeScript `PageSetup` and the Page Setup
+  UI.
 - **Materializing accepted turns to `score.pages[]`** so a chosen pagination
   locks and round-trips, plus engrave-mode lock/unlock and "find a better turn"
   affordances. Until then the plan is recomputed from the current layout, so an
@@ -713,7 +753,7 @@ Not yet implemented:
 
 - [data-model-pipeline](data-model-pipeline.md) — how measures/events reach the
   layout engine.
-- [performance-architecture](../plans/performance-architecture.md) — the layout
+- [performance-architecture](performance-architecture.md) — the layout
   pipeline's place in the render budget.
 - [engrave-mode](engrave-mode.md) — user-authored breaks that feed the same
   `forced_page_starts`.

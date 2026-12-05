@@ -1,33 +1,13 @@
 import { useCallback } from "react";
-import { toast } from "sonner";
-import type {
-  Barline,
-  Clef,
-  Ending,
-  KeySignature,
-  RepeatEnd,
-  RepeatStart,
-  Score,
-  SequenceContent,
-  TimeSignature,
-} from "@viritura/core";
-import {
-  reduceFraction,
-  setBarline,
-  setClef,
-  setEnding,
-  setKeySignature,
-  setRepeatEnd,
-  setRepeatStart,
-  setTimeSignature,
-} from "@viritura/core";
-import { sequenceContentBeats } from "../commands/noteCommands";
-import { resolveEventLocation } from "../score/ElementPath";
+import type { Barline, Clef, Ending, KeySignature, RepeatEnd, RepeatStart, Score, TimeSignature } from "@viritura/core";
+import { setBarline, setClef, setEnding, setRepeatEnd, setRepeatStart, setTimeSignature } from "@viritura/core";
 import type { MeasureRange } from "../store/selectionUtils";
 import { resolveCapabilityTargets, SCOPE_ACTION } from "../store/selectionCapabilities";
 import type { DocumentStore } from "../store/documentStore";
 import type { SelectionState } from "../store/selectionStore";
 import { signatureMeasureIndexFromSelection } from "../commands/signatureCommands";
+import { applySelectedKeySignature } from "./keySignatureAction";
+import { clefSelectionPosition } from "./clefSelectionPosition";
 
 /**
  * The 1-based staff number a selection resolves to, if any — the same
@@ -96,12 +76,7 @@ export function useSignatureActions(deps: SignatureActionsDeps): SignatureAction
     (key: KeySignature) => {
       const { score } = store.getState();
       if (!score) return;
-      const idx = signatureMeasureIndexFromSelection(selection, score);
-      if (idx === null && selection.kind !== "none") {
-        toast.warning("Select a measure before adding a key signature.");
-        return;
-      }
-      updateScore(setKeySignature(score, idx ?? 0, key));
+      applySelectedKeySignature(score, selection, key, updateScore);
     },
     [store, selection, updateScore],
   );
@@ -127,26 +102,8 @@ export function useSignatureActions(deps: SignatureActionsDeps): SignatureAction
       // A mid-measure clef change is only meaningful for a single anchored
       // event: it carries the beat offset + staff of that note. Range/multi/
       // measure selections set the clef at the measure boundary.
-      let position: { fraction: [number, number] } | undefined;
-      let staff = staffFromSelection(selection);
-      if (selection.kind === "single" && selection.elementId) {
-        const loc = resolveEventLocation(selection.elementId, score);
-        if (loc) {
-          const sequence = score.parts[loc.partIndex]?.measures[loc.measureIndex]?.sequences[loc.sequenceIndex];
-          if (sequence) {
-            const beatOffset = sequence.content
-              .slice(0, loc.eventIndex)
-              .reduce((sum, content) => sum + sequenceContentBeats(content as SequenceContent), 0);
-
-            if (beatOffset > 0) {
-              const scaledNumerator = Math.round(beatOffset * 1024);
-              const reduced = reduceFraction(scaledNumerator, 4096);
-              position = { fraction: reduced };
-            }
-            staff = sequence.staff ?? staff;
-          }
-        }
-      }
+      const { position, staff: eventStaff } = clefSelectionPosition(score, selection);
+      const staff = eventStaff ?? staffFromSelection(selection);
 
       updateScore(setClef(score, measureIndex, partIndex, clef, { position, staff }));
     },

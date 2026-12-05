@@ -15,6 +15,7 @@ import type { NoteInputState } from "../store/noteInputStore";
 import type { CondensingMode } from "../components/CondensingPopover";
 import { beatPositionToFraction, eventBeatPosition } from "./timedAnnotationPosition";
 import { resolveDisplayTransposition } from "../pitchContext";
+import { preserveChordSymbolDisplay } from "../score/chordSymbolEdit";
 
 // ─── Staff text ──────────────────────────────────────────────────
 export function applyStaffTextEdit(score: Score, popover: StaffTextPopoverState, rawValue: string): Score {
@@ -63,11 +64,7 @@ export function applyChordSymbolEdit(
   const existing = measure.chordSymbols?.find(
     (candidate) => compareChordSymbolPositions(candidate.position, position) === 0,
   );
-  const chord = {
-    ...parsedConcert,
-    ...(existing?.textOverride !== undefined && { textOverride: existing.textOverride }),
-    ...(existing?.fretboards !== undefined && { fretboards: existing.fretboards }),
-  };
+  const chord = preserveChordSymbolDisplay(parsedConcert, existing);
   const updated = upsertGlobalChordSymbol(measure, chord);
 
   return produce(score, (draft) => {

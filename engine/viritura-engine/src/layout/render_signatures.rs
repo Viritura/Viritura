@@ -1,6 +1,7 @@
 // Extracted from render_measure.rs — render_signatures
 
 use super::config::LayoutConfig;
+use super::element_id;
 use super::render_barlines::leading_barline_advance;
 use super::types::MeasureLayout;
 use crate::layout::time_signatures::{render_time_signature_layout, time_signature_layout};
@@ -417,6 +418,31 @@ pub(crate) fn render_key_signature(
     }
 
     layout.advance - x
+}
+
+pub(crate) fn render_tagged_key_signature(
+    dl: &mut DisplayList,
+    x: f64,
+    staff_y: f64,
+    sp: f64,
+    ml: &MeasureLayout,
+    cancel_prev: Option<&KeySignature>,
+) -> f64 {
+    let start = dl.commands.len();
+    let advance = render_key_signature(
+        dl,
+        x,
+        staff_y,
+        sp,
+        &ml.resolved.active_key,
+        ml.resolved.part.first_clef_sign_or_treble(),
+        cancel_prev,
+    );
+    // Highlighting needs every accidental tagged, not just the first.
+    for ci in start..dl.commands.len() {
+        dl.tag_command(ci, element_id::key_sig(ml.part_index, ml.resolved.index));
+    }
+    advance
 }
 
 /// Engrave a measure's time signature in the document's style, with the

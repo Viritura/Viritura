@@ -27,6 +27,7 @@ import { PAGE_STACK_GAP, computePagePlacements, placementCommandOffset, drawMarg
 import { getPaperPattern, PAPER_CREAM_FALLBACK } from "./paperPattern";
 import { repaintCanvas } from "./repaintCanvas";
 import { paintCanvasSelection } from "./selectionOverlays";
+import { paintCollaboratorCursors, type RemoteCollaboratorCursor } from "./collaboratorCursorOverlay";
 import { harpPedalWarningGlyphs, paintHarpPedalWarningGlyphs } from "./harpPedalWarningOverlay";
 import { paintEngraveAdornments, paintWriteSlurHandles } from "./paintEngraveAdornments";
 import { resolveSelectedHiddenClefOverlay } from "./selectedHiddenClef";
@@ -178,6 +179,7 @@ export interface PaintScoreFrameArgs {
   selectedSlurId: string | null;
   textExpressionDrag: TextExpressionDragState | null;
   spannerDrag: SpannerDragState | null;
+  remoteCursors?: readonly RemoteCollaboratorCursor[];
   /** Mutated in place when the display-list version changes. */
   stickyClefCache: StickyClefCache;
 }
@@ -421,6 +423,8 @@ export function paintScoreFrame(args: PaintScoreFrameArgs): void {
       }
 
       if (warningGlyphs.length > 0) paintHarpPedalWarningGlyphs(ctx, warningGlyphs);
+
+      if (!printPreview && args.remoteCursors) paintCollaboratorCursors(ctx, dl, args.remoteCursors);
 
       if (!printPreview && spatialIndex && hitboxOverlayEnabled) {
         paintHitboxDebug(ctx, spatialIndex, {

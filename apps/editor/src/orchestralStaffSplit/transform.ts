@@ -13,10 +13,12 @@ import type {
   TextExpression,
 } from "@viritura/core";
 import { durationToBeats, generateEventId, generateNoteId, sequenceContentBeats } from "../commands/noteCommands";
-import { plainTextContent, pruneMixerSettings } from "@viritura/core";
+import { cloneContentWithFreshIds, generateId, plainTextContent, pruneMixerSettings } from "@viritura/core";
 import { buildCondensedLayoutContent } from "../app/condensedLayout";
+import { scoreLayoutIds } from "../score/scoreLayoutIds";
 import { parsePlayerRoutingLabel, type PlayerRouting } from "./routingText";
 import { SPLIT_POLICIES, type SplitPolicy } from "./splitPolicies";
+import { remapStaffChanges, requireRetainedStaffChanges } from "./staffChanges";
 
 type RoutingState = "split" | "both" | "first" | "second";
 
@@ -89,12 +91,24 @@ export function refreshOrchestralCondensedScore(score: Score): Score {
   if (!fullLayout || !condensedLayout) {
     throw new Error("The orchestral condensed-score refresh requires Full Score and Condensed Score layouts.");
   }
+  if (
+    result.scores?.some((definition) =>
+      definition.pages?.some((page) =>
+        page.systems.some(
+          (system) =>
+            system.staffChanges?.length && (system.layout ?? page.layout ?? definition.layout) === condensedLayout.id,
+        ),
+      ),
+    )
+  ) {
+    throw new Error("Cannot rebuild the condensed layout while its score has staff changes.");
+  }
 
   for (const layout of result.layouts ?? []) {
     layout.content = ensureSplitPlayerStaffLabels(layout.content);
   }
   fullLayout.content = normalizeSplitPlayerBraceGroups(fullLayout.content);
-  condensedLayout.content = buildCondensedLayoutContent(fullLayout.content, result.parts);
+  condensedLayout.content = cloneContentWithFreshIds(buildCondensedLayoutContent(fullLayout.content, result.parts));
   return result;
 }
 
@@ -295,7 +309,7 @@ function rebuildLayoutsAndScores(
   const condensedId = uniqueId("condensed-score", usedLayoutIds);
   retainedLayouts.push({
     id: condensedId,
-    content: buildCondensedLayoutContent(fullLayout.content, result.parts),
+    content: cloneContentWithFreshIds(buildCondensedLayoutContent(fullLayout.content, result.parts)),
   });
   result.layouts = retainedLayouts;
 
@@ -307,6 +321,9 @@ function rebuildLayoutsAndScores(
   const playerScores = [...sourcePartScores.entries()]
     .filter(([partId]) => partId.includes("-"))
     .map(([, scoreDefinition]) => scoreDefinition);
+  requireRetainedStaffChanges(sourceScores, [fullScore, ...retainedScores]);
+  const remap = (definition: ScoreDefinition) =>
+    remapStaffChanges(definition, result, (source) => expandLayoutSource(source, splitPartIds));
   const condensedDefinition: ScoreDefinition = {
     ...(condensedScores[0] ?? {}),
     name: "Condensed Score",
@@ -314,9 +331,9 @@ function rebuildLayoutsAndScores(
     pages: undefined,
   };
   result.scores = [
-    fullScore ? { ...fullScore } : { name: "Full Score", layout: fullLayout.id },
+    fullScore ? remap(fullScore) : { name: "Full Score", layout: fullLayout.id },
     condensedDefinition,
-    ...retainedScores,
+    ...retainedScores.map(remap),
     ...playerScores,
   ];
 }
@@ -329,18 +346,6 @@ function singleSourcePartId(content: readonly LayoutContent[]): string | undefin
 
 function collectLayoutSources(node: LayoutContent): LayoutSource[] {
   return node.type === "group" ? node.content.flatMap(collectLayoutSources) : [...node.sources];
-}
-
-function scoreLayoutIds(scoreDefinition: ScoreDefinition): string[] {
-  return [
-    ...(scoreDefinition.layout ? [scoreDefinition.layout] : []),
-    ...(scoreDefinition.pages ?? []).flatMap((page) =>
-      page.systems.flatMap((system) => [
-        ...(system.layout ? [system.layout] : []),
-        ...(system.layoutChanges ?? []).map((change) => change.layout),
-      ]),
-    ),
-  ];
 }
 
 function uniqueId(preferred: string, used: Set<string>): string {
@@ -696,7 +701,21 @@ function remapExpressions(
   const retained: TextExpression[] = [];
   for (const expression of expressions) {
     if (parsePlayerRoutingLabel(plainTextContent(expression.text))) continue;
-    retained.push(...remapStaffItem(expression, policy, expression.staff, (staff) => ({ ...expression, staff })));
+    const targets =
+      expression.staff === undefined
+        ? [...new Set([...policy.sourceTargets.values()].flat())]
+        : policy.sourceTargets.get(expression.staff);
+    if (!targets) {
+      retained.push(expression);
+      continue;
+    }
+    retained.push(
+      ...targets.map((staff, index) => ({
+        ...expression,
+        ...(expression.id && index > 0 ? { id: crypto.randomUUID() } : {}),
+        staff,
+      })),
+    );
   }
   return retained.length > 0 ? retained : undefined;
 }
@@ -772,6 +791,7 @@ function expandLayoutNode(node: LayoutContent, splitPartIds: ReadonlyMap<string,
   }
   return expandedSources.map((source, index) => ({
     type: "staff",
+    ...(expandedSources.length === 1 && node.id !== undefined ? { id: node.id } : {}),
     sources: [source],
     ...(index === 0 && node.label !== undefined ? { label: node.label } : {}),
     ...(node.labelRef !== undefined ? { labelRef: node.labelRef } : {}),
@@ -809,5 +829,16 @@ function expandLayoutSource(
     source.staff === undefined && directStaffMapping
       ? [...policy.sourceTargets.values()].flat()
       : policy.sourceTargets.get(sourceStaff);
-  return targets ? targets.map((staff) => ({ ...source, part: playerIds[staff - 1]!, staff: undefined })) : [source];
+  return targets
+    ? targets.map((staff, index) => {
+        const part = playerIds[staff - 1]!;
+        return {
+          ...source,
+          part,
+          staff: undefined,
+          ...(source.id !== undefined && index > 0 ? { id: generateId() } : {}),
+          ...(source.labelRef?.target === source.part ? { labelRef: { ...source.labelRef, target: part } } : {}),
+        };
+      })
+    : [source];
 }

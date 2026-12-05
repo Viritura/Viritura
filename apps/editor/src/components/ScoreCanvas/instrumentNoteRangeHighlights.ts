@@ -3,14 +3,14 @@ import {
   listInstrumentChanges,
   pitchToMidi,
   walkSequenceEvents,
-  type ActiveInstrumentState,
   type PartMeasure,
   type Score,
 } from "@viritura/core";
 import type { DisplayList, RenderCommand } from "@viritura/renderer";
 import { colorDisplayListElements } from "../../score/hiddenItems";
 import { sequenceEventTiming } from "../../commands/noteCommandsDurations";
-import { classifyCatalogNoteRange, getCatalogInstrument, type CatalogInstrument } from "../../score/InstrumentCatalog";
+import { classifyCatalogNoteRange, type CatalogInstrument } from "../../score/InstrumentCatalog";
+import { catalogAtOnset, catalogForState, type InstrumentCatalogChange } from "../../score/instrumentCatalogState";
 
 export const OUT_OF_RANGE_NOTE_COLOR = "#C62828";
 export const EXTENDED_RANGE_NOTE_COLOR = "#967500";
@@ -54,21 +54,16 @@ export function highlightOutOfRangeNoteheads(displayList: DisplayList, score: Sc
 function collectNoteheadColors(score: Score): Map<string, string> {
   const colors = new Map<string, string>();
   score.parts.forEach((part, partIndex) => {
-    const catalogForState = (state: ActiveInstrumentState) => {
-      const instrumentId =
-        state.instrumentKey !== undefined ? state.instrument?.instrumentId : part._x?.viritura?.instrumentId;
-      return instrumentId ? getCatalogInstrument(instrumentId) : undefined;
-    };
     const changes = listInstrumentChanges(part);
     let changeIndex = 0;
-    let currentCatalog = catalogForState(initialInstrumentState(part));
+    let currentCatalog = catalogForState(part, initialInstrumentState(part));
     part.measures.forEach((measure, measureIndex) => {
-      const measureChanges: { beat: number; catalog: CatalogInstrument | undefined }[] = [];
+      const measureChanges: InstrumentCatalogChange[] = [];
       while (changes[changeIndex]?.measureIndex === measureIndex) {
         const change = changes[changeIndex]!;
         measureChanges.push({
           beat: (change.position[0] / change.position[1]) * 4,
-          catalog: catalogForState(change.state),
+          catalog: catalogForState(part, change.state),
         });
         changeIndex++;
       }
@@ -96,13 +91,7 @@ function collectNoteheadColors(score: Score): Map<string, string> {
           if (timing?.timing === "graceAnchor") continue;
           const suffix = (event.id ?? `__auto_m${measureIndex}_v${sequenceIndex}_e${eventIndex}`).replaceAll("/", "_");
           eventIndex++;
-          let catalog = currentCatalog;
-          if (timing) {
-            for (const change of measureChanges) {
-              if (change.beat > timing.onsetBeat + 1e-9) break;
-              catalog = change.catalog;
-            }
-          }
+          const catalog = timing ? catalogAtOnset(currentCatalog, measureChanges, timing.onsetBeat) : currentCatalog;
           if (!catalog) continue;
           for (const [noteIndex, note] of (event.notes ?? []).entries()) {
             const range = classifyCatalogNoteRange(catalog, pitchToMidi(note.pitch));

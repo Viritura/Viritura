@@ -51,8 +51,8 @@ practice expected by the performers.
 Click a notehead on the engraved staff or click its pad. The selected sound
 appears in the inspector and plays through the current percussion kit.
 
-The pad shows its name, staff position, and notated glyph. Pad colors group
-related drum families; they do not change the notation or playback mapping.
+The pad shows its name, staff position, and notated glyph. The selected pad is
+highlighted.
 
 ## Choose the playback sound
 
@@ -75,11 +75,13 @@ preview is the notation that will appear in the score and instrumental part.
 
 ## Set the staff position
 
-Move a sound in any of these ways:
+Select the sound's pad or notehead, then adjust its position in the inspector:
 
-- drag its notehead vertically on the engraved staff;
 - enter a **Staff position** number;
 - use the up and down stepper buttons.
+
+The staff preview stays sorted from highest to lowest position. Noteheads are
+not draggable.
 
 Staff position `0` is the middle line. Even numbers are staff lines, odd
 numbers are spaces, positive values move upward, and negative values move

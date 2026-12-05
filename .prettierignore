@@ -26,6 +26,7 @@ apps/desktop/src-tauri/gen/
 
 # Vendored upstream schema, copied byte-for-byte by codegen
 packages/format/schemas/mnx-schema.json
+apps/website/fixtures/mnx-schema.json
 engine/viritura-engine/src/mnx-schema.json
 
 # Codegen output (owned by `pnpm gen:raw` + git-diff check, not prettier)

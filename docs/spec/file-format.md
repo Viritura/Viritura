@@ -22,16 +22,32 @@ through skipped measures. MIDI and native performance retain a sustain at a
 navigation boundary only when its explicit cross-jump target is at the actual
 route-entry beat in the correct voice; other pending ties and slurs release.
 
-The vendored schema is revision **57**. This is not the document's
+The vendored schema is revision **64**. This is not the document's
 `mnx.version`: Viritura-created documents use `1`, while external producers may
 declare another document version. Compatibility is established by validating
 the actual document, not by comparing that number to the schema revision.
 Native fields include global caesuras, note-local scoop/plop/falloff/doit,
-lyric extenders, coda destinations and the complete jump instruction union.
+lyric extenders, coda destinations, the complete jump instruction union, and
+parentheses or brackets on individual notes and rests.
 Lyrics require a global line order; noteheads and layout label references use
-native MNX objects. See [lyric extenders](./lyric-extenders.md) and the
-[earlier integration plan](../plans/mnx-v46-end-to-end-support.md).
+native MNX objects. See [lyric extenders](./lyric-extenders.md) and
+[note-scoped slide markings](./note-slide-markings.md).
 Old-draft field aliases are not accepted or repaired.
+
+Positioned text in a part measure applies to that part's staves when `staff`
+is omitted, not to the whole score. A staff association remains explicit when
+authored, and `between` places text in an inter-staff lane when one exists.
+Older unscoped text is not automatically migrated. Global system text remains
+separate under `_x.viritura.systemText`.
+
+Native note enclosures surround the individual notehead, augmentation dots and
+displayed accidental, including any accidental enclosure. Rest enclosures also
+surround dots, and full-measure rests can be enclosed. Enclosures do not change
+playback. MusicXML export warns when these marks or the exact scope of
+part-wide or between-staff text cannot be represented.
+For close-position chords, including grace chords, displaced notehead columns
+leave room for their own dots and accidentals. On shared onsets, voices are
+spaced in order to clear earlier enclosures and dots before the next note.
 
 The website and VS Code viewer consume published score-engine assets, not the
 editor's workspace WASM build. They must use JavaScript, workers and WASM from
@@ -44,14 +60,27 @@ extenders and native navigation glyphs. Its browser gate also checks engine,
 worker and viewer rendering, navigation tempo restoration, intra-measure
 tempo automation and SVG export.
 The published engine deliberately keeps lightweight native parsing rather
-than bundling full schema validators. Importing hosts validate documents
-against the v57 schema before passing them to the engine; this preserves the
-existing bundle-size and input-policy contract.
+than bundling full schema validators. Native-format import validation uses
+the v64 schema; the playground's upstream diagnostics schema is separate.
+This preserves the existing bundle-size and input-policy contract.
 
-The public playground stages locally authored native D.C. al Fine and D.S.
-al Coda examples from the same validated corpus used by the parser and
-engraving gates. These demonstrate the two new v46 navigation routes rather
-than leaving them available only in tests or raw JSON.
+The public playground mirrors all 60 official MNX documentation examples,
+including D.C. al Fine, D.S. al Coda, square brackets, notehead shapes,
+key-signature flips, note enclosures and tablature. Its
+[upstream snapshot](../../apps/website/fixtures/upstream.json) pins the source
+commit and byte checksums for the unmodified documents and their matching
+revision 64 schema. Website assets come from this snapshot, not the independently
+maintained parser fixtures. The featured "The Lick" starter remains local.
+The matching schema powers playground editor diagnostics; preview support
+still depends on the installed published score-engine release.
+
+To refresh the mirror from a fetched sibling MNX checkout, run
+`pnpm --filter @viritura/website sync-mnx-examples`. `MNX_REPO` (relative to
+the Viritura repository root) and `MNX_REF` override the defaults `../mnx`
+and `origin/main`. Update the playground catalog if upstream adds or removes
+examples; the playground tests check exact catalog coverage and snapshot
+checksums. Refreshing this website snapshot does not change Viritura's native
+format schema or parser fixtures.
 
 Native `toCoda` instructions are inactive until a D.C./D.S. al Coda replay
 arms them. Landing at the coda resumes the repeat-expanded itinerary, so repeat
@@ -106,7 +135,7 @@ Viritura refuses to be that vendor.
 4. **No encryption / DRM on the user's own work.** Ever. Collaboration / sharing flows may use transport encryption, but the artifact on the user's disk is theirs and is plaintext.
 5. **Schema is published and versioned.** MNX is a W3C spec; our `_x.viritura` extensions are documented in [`viritura-extensions.md`](./viritura-extensions.md) and have a JSON Schema at [`packages/format/schemas/viritura-extensions.json`](../../packages/format/schemas/viritura-extensions.json). A future archaeologist with the schema and a JSON parser can recover the data.
 6. **MNX-only files round-trip through any MNX reader.** A Viritura file stripped of `_x.viritura` blocks is still a valid MNX document with all musical content intact. Users who migrate away keep their notes, rhythms, layouts, and structure — they only lose Viritura-specific layout/playback refinements.
-7. **Container formats use documented open standards.** The planned `.viritura` ZIP container ([`plans/project-format.md`](../plans/project-format.md)) is plain ZIP — unzippable by `unzip`, 7-Zip, `Expand-Archive`, every file manager on every OS. Inside is MNX JSON. No Viritura software required at any step.
+7. **Container formats use documented open standards.** If a packaged container format is ever adopted (see the explored `.viritura` ZIP design in [`experiments/project-format.md`](../experiments/project-format.md)), it must be plain ZIP containing MNX JSON so standard OS tools can open it without Viritura.
 
 ### What this rules out
 

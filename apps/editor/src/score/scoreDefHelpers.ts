@@ -4,19 +4,28 @@
  * in its own file to avoid a circular import between the two consumers.
  */
 
-import type { Score, ScoreDefinition } from "@viritura/core";
+import type { Score, ScoreDefinition, StaffChange } from "@viritura/core";
 
 /** Stable measure-id order for a Score, falling back to `m{n}` when ids are missing. */
 export function measureOrder(score: Score): string[] {
   return score.global.measures.map((m, i) => m.id ?? `m${i + 1}`);
 }
 
-export function withSystemLayout(sd: ScoreDefinition, measureId: string, layoutId: string): ScoreDefinition {
+export function withSystemLayout(
+  sd: ScoreDefinition,
+  measureId: string,
+  layoutId: string,
+  staffChanges?: StaffChange[],
+): ScoreDefinition {
   return {
     ...sd,
     pages: sd.pages?.map((page) => ({
       ...page,
-      systems: page.systems.map((system) => (system.measure === measureId ? { ...system, layout: layoutId } : system)),
+      systems: page.systems.map((system) =>
+        system.measure === measureId
+          ? { ...system, layout: layoutId, ...(staffChanges ? { staffChanges } : {}) }
+          : system,
+      ),
     })),
   };
 }
