@@ -84,18 +84,76 @@ pub(super) fn visible_global_chord_symbols(
             .enumerate()
             .filter(|(_, chord)| !chord.is_hidden())
             .map(|(index, chord)| {
-                let mut chord = super::super::render_annotations::chord_symbol_for_display(
+                chord_for_source(
+                    score,
                     chord,
+                    index,
+                    source,
                     staff.chord_symbol_transposition,
-                );
-                chord.source_index = Some(index);
-                chord.source_part_index = Some(source);
-                let part_id = score.parts.get(source).and_then(|part| part.id.as_deref());
-                chord
-                    .fretboards
-                    .retain(|frame| Some(frame.part_id.as_str()) == part_id);
-                chord
+                )
             })
             .collect(),
     )
+}
+
+pub(super) fn routed_global_chord_symbols(
+    score: &Score,
+    measure: usize,
+    staff_index: usize,
+    staves: &[FlatStaff],
+    use_written: bool,
+) -> Option<Vec<ChordSymbol>> {
+    let chords = score.global.measures.get(measure)?.chord_symbols()?;
+    Some(
+        chords
+            .iter()
+            .enumerate()
+            .filter(|(_, chord)| !chord.is_hidden())
+            .filter_map(|(index, chord)| {
+                let mut seen = std::collections::HashSet::new();
+                let mut owner = None;
+                for staff in staves.iter().take(staff_index + 1) {
+                    owner = None;
+                    for source in super::staff_changes::sources_at(staff, chord.position.fraction) {
+                        if seen.insert(source.part_index)
+                            && score.parts[source.part_index].shows_chord_symbols()
+                        {
+                            owner.get_or_insert(source.part_index);
+                        }
+                    }
+                }
+                let owner = owner?;
+                let transposition = use_written
+                    .then(|| {
+                        crate::model::ActiveInstrument::at(
+                            &score.parts[owner],
+                            measure,
+                            chord.position.fraction,
+                        )
+                        .display_transposition(true)
+                        .0
+                    })
+                    .flatten();
+                Some(chord_for_source(score, chord, index, owner, transposition))
+            })
+            .collect(),
+    )
+}
+
+fn chord_for_source(
+    score: &Score,
+    chord: &ChordSymbol,
+    index: usize,
+    source: usize,
+    transposition: Option<(i32, i32)>,
+) -> ChordSymbol {
+    let mut chord =
+        super::super::render_annotations::chord_symbol_for_display(chord, transposition);
+    chord.source_index = Some(index);
+    chord.source_part_index = Some(source);
+    let part_id = score.parts.get(source).and_then(|part| part.id.as_deref());
+    chord
+        .fretboards
+        .retain(|frame| Some(frame.part_id.as_str()) == part_id);
+    chord
 }

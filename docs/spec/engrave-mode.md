@@ -118,6 +118,10 @@ reused — whether it was user-authored or previously derived from a
 different base. Two systems hiding the same parts collapse to one
 layout; so do two layouts that converge on the same shape from
 different bases (the case ossia / divisi / auto-hide will exercise).
+Derived staff and source IDs are freshly minted, and staff-change targets are
+remapped to their corresponding staff in the selected layout. An edit that
+would remove a targeted staff or split a system containing changes is rejected
+with an actionable message instead of discarding the changes.
 
 | Helper                      | Behavior                                                                                                                                                                                             |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -133,10 +137,9 @@ Showing all parts again removes the system override and triggers GC.
 `compute_page_breaks_with_forced(system_heights, config, title_height_px, forced_page_starts)` in
 [`engine/viritura-engine/src/layout/page.rs`](../../engine/viritura-engine/src/layout/page.rs)
 honors the explicit pagination boundaries while still falling back to auto-flow
-for unforced gaps. Per-system layout swaps go through the `system_layout_changes`
-map in [`engine/viritura-engine/src/layout/mnx_layout/explicit.rs`](../../engine/viritura-engine/src/layout/mnx_layout/explicit.rs);
-a system's effective `layout` may carry a different (smaller) staff count than
-the score's base layout.
+for unforced gaps. A system's effective `layout` may carry a different (smaller)
+staff count than the score's base layout. Within a system, MNX `staffChanges`
+replace sources of identified staves without changing the layout's structure.
 
 Authored and varying-staff paged layouts measure each system before pagination,
 using the same content-aware staff placement as rendering. Page fitting reserves

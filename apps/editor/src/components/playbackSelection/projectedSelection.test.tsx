@@ -569,14 +569,20 @@ describe("committed staff projection playback selection", () => {
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(["wind.flutes.flute", "strings.cello"]);
   });
 
-  it("selects the effective condensed sources after an explicit mid-system layout change", async () => {
+  it("selects the effective condensed sources after an explicit mid-system staff change", async () => {
     const changing: Score = {
       ...score,
       global: { measures: [{ id: "m0", time: { count: 4, unit: 4 } }, { id: "m1" }, { id: "m2" }] },
       layouts: [
         {
           id: "before",
-          content: [{ type: "staff", sources: [{ part: "wind.flutes.flute" }, { part: "strings.cello" }] }],
+          content: [
+            {
+              type: "staff",
+              id: "changing-staff",
+              sources: [{ part: "wind.flutes.flute" }, { part: "strings.cello" }],
+            },
+          ],
         },
         {
           id: "after",
@@ -591,7 +597,13 @@ describe("committed staff projection playback selection", () => {
                 {
                   measure: "m0",
                   layout: "before",
-                  layoutChanges: [{ layout: "after", location: { measure: "m1", position: { fraction: [0, 1] } } }],
+                  staffChanges: [
+                    {
+                      staff: "changing-staff",
+                      start: { measure: "m1", position: { fraction: [0, 1] } },
+                      sources: [{ part: "wind.flutes.flute" }, { part: "keyboard.piano", staff: 2 }],
+                    },
+                  ],
                 },
               ],
             },

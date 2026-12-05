@@ -433,6 +433,7 @@ pub(crate) fn render_measure(
     lyric_line_order: Option<&[String]>,
     staff_y_offsets: Option<&[f64]>,
     shared_lane_staff_y_offsets: Option<&[f64]>,
+    source_staff_y_offsets: Option<&HashMap<usize, Vec<f64>>>,
     render_ordinary_measure_number: bool,
     use_beams: bool,
     use_accidental_display: bool,
@@ -501,6 +502,7 @@ pub(crate) fn render_measure(
             mmr_number_extents,
             &[],
             shared_lane_staff_y_offsets,
+            source_staff_y_offsets,
         );
         render_measure_numbers(
             dl,
@@ -617,7 +619,9 @@ pub(crate) fn render_measure(
                 let grace_cmd_end = dl.commands.len();
                 if grace_cmd_end > grace_cmd_idx {
                     for ci in grace_cmd_idx..grace_cmd_end {
-                        dl.tag_command(ci, grace_element_id.clone());
+                        if !dl.is_tagged(ci) {
+                            dl.tag_command(ci, grace_element_id.clone());
+                        }
                     }
                 }
             }
@@ -830,7 +834,9 @@ pub(crate) fn render_measure(
                 let grace_cmd_end = dl.commands.len();
                 if grace_cmd_end > grace_cmd_idx {
                     for ci in grace_cmd_idx..grace_cmd_end {
-                        dl.tag_command(ci, grace_element_id.clone());
+                        if !dl.is_tagged(ci) {
+                            dl.tag_command(ci, grace_element_id.clone());
+                        }
                     }
                 }
             }
@@ -906,6 +912,7 @@ pub(crate) fn render_measure(
         &expr_above_glyph_boxes,
         &dynamic_boxes,
         shared_lane_staff_y_offsets,
+        source_staff_y_offsets,
     );
     let expr_cmd_end = dl.commands.len();
 

@@ -214,6 +214,7 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
                 lyric_line_order,
                 Some(staff_y_offsets),
                 Some(staff_y_offsets),
+                None,
                 render_measure::should_render_ordinary_measure_number(
                     &shared_lane,
                     Some(si),

@@ -1,4 +1,10 @@
-import { partShowsChordSymbols, type ChordSymbol, type LayoutContent, type Score } from "@viritura/core";
+import {
+  layoutSourcesAtPosition,
+  partShowsChordSymbols,
+  type ChordSymbol,
+  type RhythmicPosition,
+  type Score,
+} from "@viritura/core";
 import { resolveAnnotationLocation, type AnnotationLocation, type EventLocation } from "../score/ElementPath";
 import type { MeasureSelectionPoint, SelectionTrackRhythmicRange } from "../store/selectionStore";
 import { resolveChordRange } from "../store/chordRange";
@@ -71,11 +77,15 @@ export function resolveClipboardChordLocations(
     );
     if (rendered.length > 0) return rendered;
     const visible = [...new Set(sources.map((source) => source.partIndex))].flatMap((partIndex) => {
-      const staff = chordCaptureStaff(score, partIndex, selectedScoreIndex, location.measureIndex);
+      const position =
+        score.global.measures[location.measureIndex]?.chordSymbols?.[location.annotationIndex!]?.position;
+      const staff = chordCaptureStaff(score, partIndex, selectedScoreIndex, location.measureIndex, position);
       return staff === undefined ? [] : [{ partIndex, staff }];
     });
     const fallback = score.parts.flatMap((_, partIndex) => {
-      const staff = chordCaptureStaff(score, partIndex, selectedScoreIndex, location.measureIndex);
+      const position =
+        score.global.measures[location.measureIndex]?.chordSymbols?.[location.annotationIndex!]?.position;
+      const staff = chordCaptureStaff(score, partIndex, selectedScoreIndex, location.measureIndex, position);
       return staff === undefined ? [] : [{ partIndex, staff }];
     });
     const origins = visible.length > 0 ? visible : sources.length > 0 ? sources.slice(0, 1) : fallback.slice(0, 1);
@@ -144,37 +154,18 @@ export function clipboardAnnotationLocation(elementId: string): ChordLocation | 
   };
 }
 
-function captureLayoutId(score: Score, scoreIndex: number, measureIndex: number): string | undefined {
-  const definition = score.scores?.[scoreIndex];
-  let inherited = definition?.layout;
-  let active = inherited;
-  for (const system of definition?.pages?.flatMap((page) => page.systems) ?? []) {
-    const start = score.global.measures.findIndex((measure) => measure.id === system.measure);
-    if (start < 0 || start > measureIndex) continue;
-    inherited = system.layout ?? inherited;
-    active = inherited;
-    for (const change of system.layoutChanges ?? []) {
-      const index = score.global.measures.findIndex((measure) => measure.id === change.location.measure);
-      if (index >= start && index <= measureIndex) active = change.layout;
-    }
-  }
-  return active;
-}
-
 export function chordCaptureStaff(
   score: Score,
   partIndex: number,
   selectedScoreIndex?: number,
   measureIndex = 0,
+  position?: RhythmicPosition,
 ): number | undefined {
   const part = score.parts[partIndex];
   if (!part || !partShowsChordSymbols(part)) return undefined;
-  const layoutId = captureLayoutId(score, selectedScoreIndex ?? 0, measureIndex);
-  const layout = score.layouts?.find((candidate) => candidate.id === layoutId);
-  if (!layout) return 1;
-  const sources = (content: LayoutContent[]): { part: string; staff?: number }[] =>
-    content.flatMap((node) => (node.type === "group" ? sources(node.content) : node.sources));
-  const ordered = sources(layout.content);
+  const staves = layoutSourcesAtPosition(score, selectedScoreIndex ?? 0, measureIndex, position);
+  if (!staves.length) return 1;
+  const ordered = staves.flat();
   const source = ordered.find((candidate) => candidate.part === part.id);
   if (!source) return undefined;
   return source.staff ?? 1;
@@ -391,10 +382,10 @@ export function captureChordSymbols(
   const origin = { measureIndex: startMeasure, beat: firstMeasureStartBeat };
   const { selectedScoreIndex, locations, tracks, seen } = selection ?? {};
   for (let measureIndex = startMeasure; measureIndex <= endMeasure; measureIndex++) {
-    const visibleStaff = chordCaptureStaff(score, partIndex, selectedScoreIndex, measureIndex);
     const symbols = score.global.measures[measureIndex]?.chordSymbols ?? [];
     for (const [annotationIndex, chordSymbol] of symbols.entries()) {
       const selected = selectedAt(locations, partIndex, measureIndex, annotationIndex);
+      const visibleStaff = chordCaptureStaff(score, partIndex, selectedScoreIndex, measureIndex, chordSymbol.position);
       if (!selected && visibleStaff === undefined) continue;
       const staff = selected ? chordSymbolStaffAtLocation(score, selected)! : visibleStaff!;
       if (!selected && sourceStaves && !sourceStaves.has(staff)) continue;

@@ -17,9 +17,12 @@ export function partIdsInScoreView(score: Score, scoreIndex: number): Set<string
   const layoutIds = new Set<string>();
   if (definition.layout) layoutIds.add(definition.layout);
   for (const page of definition.pages ?? []) {
+    if (page.layout) layoutIds.add(page.layout);
     for (const system of page.systems) {
       if (system.layout) layoutIds.add(system.layout);
-      for (const change of system.layoutChanges ?? []) layoutIds.add(change.layout);
+      for (const change of system.staffChanges ?? []) {
+        for (const source of change.sources) ids.add(source.part);
+      }
     }
   }
   for (const layout of score.layouts ?? []) {

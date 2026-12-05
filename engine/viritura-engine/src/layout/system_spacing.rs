@@ -32,6 +32,7 @@ pub(super) fn system_ink_extras(
                 config.sp,
                 config.stem_length,
                 config,
+                score,
             )
             .max(numbers.1),
         );
@@ -57,7 +58,7 @@ pub(super) fn number_ink_extras(
     render_annotations::number_ink_extents(&ink, 4.0 * config.sp)
 }
 
-fn render_staff_ink(
+pub(super) fn render_staff_ink(
     layouts: &[MeasureLayout],
     score: &Score,
     part_index: usize,
@@ -74,9 +75,14 @@ fn render_staff_ink(
         config,
         score,
         &[super::full_score::FlatSource::whole_part(part_index)],
-        None,
+        score
+            .global
+            .lyrics
+            .as_ref()
+            .map(|lyrics| lyrics.line_order.as_slice()),
         false,
         part_index,
+        None,
         None,
         None,
         None,

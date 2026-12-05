@@ -422,6 +422,7 @@ pub(super) fn layout_auto_flow_mnx_score(
                 sp,
                 staff_height,
                 config,
+                score,
                 cache.as_deref_mut(),
             ))
         }

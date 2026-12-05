@@ -38,6 +38,7 @@ import { breakTargetAfterBarline, markerMeasureBeforeBreak } from "../components
 import {
   useEngraveContextRefs,
   useMarkerSelection,
+  runEngraveMutation,
   useStaffVisibility,
   useSlurEditState,
   useAutoHideEmptyParts,
@@ -188,8 +189,9 @@ export function useEngraveMode({
   const handleResetAll = useCallback(() => {
     const sc = scoreRef.current;
     if (!sc) return;
-    updateScoreRef.current(clearAllBreaksInScore(sc, activeScoreIndexRef.current));
-    setExpandedSystem(null);
+    if (runEngraveMutation(() => updateScoreRef.current(clearAllBreaksInScore(sc, activeScoreIndexRef.current)))) {
+      setExpandedSystem(null);
+    }
   }, [scoreRef, updateScoreRef, activeScoreIndexRef]);
 
   const selectedBreakKind = useMemo(() => {
@@ -222,7 +224,9 @@ export function useEngraveMode({
     if (!selectedMarkerId || !selectedBreakKind) return;
     const sc = scoreRef.current;
     if (!sc) return;
-    updateScoreRef.current(clearBreakInScore(sc, activeScoreIndexRef.current, selectedMarkerId));
+    runEngraveMutation(() =>
+      updateScoreRef.current(clearBreakInScore(sc, activeScoreIndexRef.current, selectedMarkerId)),
+    );
   }, [selectedMarkerId, selectedBreakKind, scoreRef, updateScoreRef, activeScoreIndexRef]);
 
   // Ctrl/Cmd+click on a barline = system break after that measure.

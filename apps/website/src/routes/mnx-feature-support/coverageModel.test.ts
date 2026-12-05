@@ -44,6 +44,17 @@ describe("music notation feature-support data", () => {
     expect(upstreamResults.find((row) => row.id === "note-sounded-pitch")?.partialReasons).toEqual({});
   });
 
+  it("exposes tablature partial-support reasons", () => {
+    expect(audit.rows.find((row) => row.id === "clef-type-tab")?.partialReasons.virituraMnx).toMatchObject({
+      kind: "Subset",
+      text: expect.stringContaining("standalone"),
+    });
+    expect(audit.rows.find((row) => row.id === "tab-staff-4-string")?.partialReasons.virituraMnx).toMatchObject({
+      kind: "Fixed style",
+      text: expect.stringContaining("six-string"),
+    });
+  });
+
   it("selects statuses independently for all four filter surfaces", () => {
     const row = audit.rows.find((candidate) => candidate.id === "note-sounded-pitch")!;
     expect(statusForSurface(row, "mnx")).toBe("S");

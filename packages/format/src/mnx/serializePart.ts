@@ -142,6 +142,9 @@ export function serializePartMeasure(pm: PartMeasure, helpers: PartSerializerHel
   if (pm.staffConfigs && pm.staffConfigs.length > 0) {
     mObj["staffConfigs"] = pm.staffConfigs.map(serializePositionedStaffConfig);
   }
+  if (pm.stringConfigs !== undefined) {
+    mObj["stringConfigs"] = structuredClone(pm.stringConfigs);
+  }
   if (pm.dynamics && pm.dynamics.length > 0) mObj["dynamics"] = pm.dynamics.map(serializeDynamicGroup);
   if (pm.expressions && pm.expressions.length > 0) mObj["text"] = pm.expressions.map(helpers.serializeTextExpression);
   if (pm.ottavas && pm.ottavas.length > 0) mObj["ottavas"] = pm.ottavas.map(serializeOttava);

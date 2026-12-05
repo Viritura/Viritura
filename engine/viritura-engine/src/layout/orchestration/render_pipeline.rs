@@ -51,6 +51,7 @@ pub(in crate::layout) fn render_systems_pass2(
             None,
             None,
             None,
+            None,
             sys_idx,
             false,
             false,

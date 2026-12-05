@@ -59,6 +59,7 @@ fn grace_note_marking_scales_with_its_notehead() {
             .map(|note| note.pitch.clone())
             .collect(),
         event,
+        source_grace_index: None,
         x: 80.0,
         note_positions: vec![0.0],
         stem_up: true,
@@ -143,6 +144,7 @@ fn test_grace_score_renderer_preserves_plain_ink() {
                 let gn = GraceNoteLayout {
                     display_pitches: event.notes().iter().map(|n| n.pitch.clone()).collect(),
                     event,
+                    source_grace_index: None,
                     x,
                     note_positions: vec![pos],
                     stem_up,
