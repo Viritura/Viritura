@@ -23,24 +23,54 @@ interface CachedMeasureColors {
   colors: Map<string, string>;
 }
 
+/** Warning colors per measure index; unchanged measures keep their map identity. */
+type PartColors = readonly ReadonlyMap<string, string>[];
+
+const NO_COLORS: ReadonlyMap<string, string> = new Map();
 const measureColors = new WeakMap<PartMeasure, CachedMeasureColors>();
 // Range colors depend only on the part, so structurally shared parts are reused.
-const partColors = new WeakMap<Part, { partIndex: number; colors: Map<string, string> }>();
-let previousMerged: { parts: Map<string, string>[]; colors: Map<string, string> } | undefined;
+const partColors = new WeakMap<Part, { partIndex: number; colors: PartColors; size: number }>();
 
 type ElementColor = (command: RenderCommand, id: string) => string | undefined;
 
-let previousColors: Map<string, string> | undefined;
+let previousColors: PartColors[] | undefined;
 let previousColorForElement: ElementColor | undefined;
 let previousTransition: ColorTransition | undefined;
 
-function stableColorForElement(colors: Map<string, string>): { color: ElementColor; transition?: ColorTransition } {
+/** Parse the leading `p<part>/m<measure>/` of an element ID. */
+function partMeasureOf(id: string): [number, number] | null {
+  const match = /^p(\d+)\/m(\d+)\//.exec(id);
+  return match ? [Number(match[1]), Number(match[2])] : null;
+}
+
+function addMeasureDiff(
+  changedIds: Set<string>,
+  before: ReadonlyMap<string, string>,
+  after: ReadonlyMap<string, string>,
+) {
+  if (before === after) return;
+  for (const [id, color] of after) if (before.get(id) !== color) changedIds.add(id);
+  for (const id of before.keys()) if (!after.has(id)) changedIds.add(id);
+}
+
+/** IDs whose color differs, visiting only parts and measures whose maps were replaced. */
+function changedColorIds(previous: readonly PartColors[], colors: readonly PartColors[]): Set<string> {
+  const changedIds = new Set<string>();
+  for (let part = 0; part < Math.max(previous.length, colors.length); part++) {
+    const before = previous[part] ?? [];
+    const after = colors[part] ?? [];
+    if (before === after) continue;
+    for (let measure = 0; measure < Math.max(before.length, after.length); measure++) {
+      addMeasureDiff(changedIds, before[measure] ?? NO_COLORS, after[measure] ?? NO_COLORS);
+    }
+  }
+  return changedIds;
+}
+
+function stableColorForElement(colors: PartColors[]): { color: ElementColor; transition?: ColorTransition } {
   const previous = previousColors;
   if (previous && previousColorForElement) {
-    if (previous === colors) return { color: previousColorForElement, transition: previousTransition };
-    const changedIds = new Set<string>();
-    for (const [id, color] of colors) if (previous.get(id) !== color) changedIds.add(id);
-    for (const id of previous.keys()) if (!colors.has(id)) changedIds.add(id);
+    const changedIds = changedColorIds(previous, colors);
     if (changedIds.size === 0) {
       previousColors = colors;
       return { color: previousColorForElement, transition: previousTransition };
@@ -50,7 +80,11 @@ function stableColorForElement(colors: Map<string, string>): { color: ElementCol
     previousTransition = undefined;
   }
   previousColors = colors;
-  previousColorForElement = (command, id) => (command.type === "DrawGlyph" ? colors.get(id) : undefined);
+  previousColorForElement = (command, id) => {
+    if (command.type !== "DrawGlyph") return undefined;
+    const position = partMeasureOf(id);
+    return position ? colors[position[0]]?.[position[1]]?.get(id) : undefined;
+  };
   return { color: previousColorForElement, transition: previousTransition };
 }
 
@@ -59,8 +93,17 @@ export function noteRangeElementColor(
   score: Score | null,
 ): { color: ElementColor; transition?: ColorTransition } | null {
   if (!score) return null;
-  const collected = collectNoteheadColors(score);
-  return collected.size === 0 ? null : stableColorForElement(collected);
+  let size = 0;
+  const colors = score.parts.map((part, partIndex) => {
+    let cached = partColors.get(part);
+    if (cached?.partIndex !== partIndex) {
+      cached = { partIndex, ...collectPartColors(part, partIndex) };
+      partColors.set(part, cached);
+    }
+    size += cached.size;
+    return cached.colors;
+  });
+  return size === 0 ? null : stableColorForElement(colors);
 }
 
 export function highlightOutOfRangeNoteheads(displayList: DisplayList, score: Score | null): DisplayList {
@@ -68,29 +111,9 @@ export function highlightOutOfRangeNoteheads(displayList: DisplayList, score: Sc
   return range ? colorDisplayListElements(displayList, range.color, range.transition) : displayList;
 }
 
-function collectNoteheadColors(score: Score): Map<string, string> {
-  const partMaps = score.parts.map((part, partIndex) => {
-    const cached = partColors.get(part);
-    if (cached?.partIndex === partIndex) return cached.colors;
-    const colors = collectPartColors(part, partIndex);
-    partColors.set(part, { partIndex, colors });
-    return colors;
-  });
-  if (
-    previousMerged &&
-    previousMerged.parts.length === partMaps.length &&
-    previousMerged.parts.every((colors, index) => colors === partMaps[index])
-  ) {
-    return previousMerged.colors;
-  }
-  const colors = new Map<string, string>();
-  for (const partMap of partMaps) for (const [id, color] of partMap) colors.set(id, color);
-  previousMerged = { parts: partMaps, colors };
-  return colors;
-}
-
-function collectPartColors(part: Part, partIndex: number): Map<string, string> {
-  const colors = new Map<string, string>();
+function collectPartColors(part: Part, partIndex: number): { colors: PartColors; size: number } {
+  const colors: ReadonlyMap<string, string>[] = [];
+  let size = 0;
   const catalogForState = (state: ActiveInstrumentState) => {
     const instrumentId =
       state.instrumentKey !== undefined ? state.instrument?.instrumentId : part._x?.viritura?.instrumentId;
@@ -109,6 +132,7 @@ function collectPartColors(part: Part, partIndex: number): Map<string, string> {
       });
       changeIndex++;
     }
+    colors[measureIndex] = NO_COLORS;
     if (!currentCatalog && measureChanges.length === 0) return;
 
     const cached = measureColors.get(measure);
@@ -119,7 +143,8 @@ function collectPartColors(part: Part, partIndex: number): Map<string, string> {
       cached.partIndex === partIndex &&
       cached.measureIndex === measureIndex
     ) {
-      for (const [id, color] of cached.colors) colors.set(id, color);
+      colors[measureIndex] = cached.colors;
+      size += cached.colors.size;
       return;
     }
     const localColors = new Map<string, string>();
@@ -146,7 +171,8 @@ function collectPartColors(part: Part, partIndex: number): Map<string, string> {
         }
       }
     });
-    for (const [id, color] of localColors) colors.set(id, color);
+    colors[measureIndex] = localColors;
+    size += localColors.size;
     // Stored scores use structural sharing. A replacement measure or changed
     // incoming instrument must be classified again; mid-bar changes bypass reuse.
     if (measureChanges.length === 0 && currentCatalog) {
@@ -154,5 +180,5 @@ function collectPartColors(part: Part, partIndex: number): Map<string, string> {
     }
     if (measureChanges.length > 0) currentCatalog = measureChanges.at(-1)!.catalog;
   });
-  return colors;
+  return { colors, size };
 }

@@ -37,7 +37,8 @@ map) and copies them into the flattened list once, including the deferred
 Horizon compatibility publication. Per-segment color plans are keyed by the
 segment's element-ID store so translated copies reuse them, and a note-range
 color change carries the changed IDs so layers outside those measures keep their
-colored commands. Part notehead colors are cached per part object. The deferred
+colored commands. Part notehead colors are cached per part object as per-measure
+maps, so an edit diffs only the replaced measures' maps. The deferred
 compatibility publication splices each replaced segment over its previous range
 even when its size changed, instead of reassembling every segment. Horizon paper
 geometry aggregates per-segment ink summaries. Selection IDs keep their identity

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Pitch, Score } from "@viritura/core";
 import type { DisplayList, DrawGlyph, RenderCommand } from "@viritura/renderer";
 import { HIDDEN_ITEM_COLOR } from "../../score/hiddenItems";
-import { OUT_OF_RANGE_NOTE_COLOR } from "./instrumentNoteRangeHighlights";
+import { noteRangeElementColor, OUT_OF_RANGE_NOTE_COLOR } from "./instrumentNoteRangeHighlights";
 import { decorateScoreColors } from "./scoreColorDecorations";
 
 const LOW: Pitch = { step: "C", octave: 3 };
@@ -88,5 +88,12 @@ describe("score color decorations", () => {
       HIDDEN_ITEM_COLOR,
     ]);
     expect(colors(layerCommands(first, 1))).toEqual(["#000000", HIDDEN_ITEM_COLOR]);
+  });
+
+  it("reports only the edited measure's notes as changed", () => {
+    noteRangeElementColor(flute([LOW, MIDDLE, LOW]));
+    const edited = noteRangeElementColor(flute([LOW, LOW, MIDDLE]));
+    expect([...edited!.transition!.changedIds].sort()).toEqual(["p0/m1/s0/e/n0", "p0/m2/s0/e/n0"]);
+    expect(noteRangeElementColor(flute([LOW, LOW, MIDDLE]))!.color).toBe(edited!.color);
   });
 });
