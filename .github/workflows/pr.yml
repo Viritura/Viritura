@@ -185,24 +185,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - id: production_dead_code
-        name: Audit production-only dead code (advisory)
-        continue-on-error: true
-        run: pnpm lint:dead:production --no-config-hints
-
-      - name: Summarize production-only dead code audit
-        if: always() && steps.production_dead_code.outcome != 'skipped'
-        shell: bash
-        env:
-          AUDIT_OUTCOME: ${{ steps.production_dead_code.outcome }}
-        run: |
-          {
-            echo "### Production-only dead code (advisory)"
-            echo "Audit outcome: $AUDIT_OUTCOME. Findings and analysis errors appear in the audit step log."
-            echo "Review test-only code, prototypes, build assets, and public APIs before deleting anything."
-            echo "This audit does not block merging. See docs/setup/dead-code.md for the initial triage."
-          } >> "$GITHUB_STEP_SUMMARY"
-
       - id: plan
         name: Plan affected tasks
         shell: bash

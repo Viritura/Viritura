@@ -56,38 +56,38 @@ volumes described below.
 
 ## Daily commands
 
-| Task                                                | Command                               |
-| --------------------------------------------------- | ------------------------------------- |
-| Start the interactive service picker                | `pnpm tsx scripts/dev.ts`             |
-| Start editor, website, Storybooks, and WASM watcher | `pnpm dev:all`                        |
-| Run JavaScript and TypeScript tests                 | `pnpm test`                           |
-| Run the full Rust engine suite                      | `pnpm test:rust`                      |
-| Run one Rust test                                   | `pnpm test:rust <test-name>`          |
-| Run the Rust WASM binding tests                     | `pnpm test:rust:wasm`                 |
-| Run the desktop Rust tests                          | `pnpm test:desktop`                   |
-| Run the VST probe tests                             | `pnpm test:vst-probe`                 |
-| Run the .NET solution tests                         | `pnpm test:dotnet`                    |
-| Run the complete lint gate                          | `pnpm lint`                           |
-| Lint CSS (see [CSS lint](css-lint.md))              | `pnpm lint:css`                       |
-| Audit code unused by production entry points        | `pnpm lint:dead:production`           |
-| Run all non-browser release checks                  | `pnpm validate`                       |
-| Run functional browser tests                        | `pnpm e2e`                            |
-| Run the required browser smoke subset               | `pnpm e2e:smoke`                      |
-| Smoke-test a deployed Pages website                 | `pnpm e2e:deployed`                   |
-| Run headed browser performance scenarios            | `pnpm test:perf:browser`              |
-| Build the TypeScript workspace                      | `pnpm build` / `pnpm build:ts`        |
-| Build the Rust workspace                            | `pnpm build:rust`                     |
-| Build WASM when inputs changed                      | `pnpm build:wasm` / `pnpm wasm:build` |
-| Force a WASM rebuild                                | `pnpm wasm:build:force`               |
-| Build the .NET solution and server UI               | `pnpm build:dotnet`                   |
-| Build the desktop app                               | `pnpm build:desktop`                  |
-| Build the local API container image                 | `pnpm build:api-image`                |
-| Build a VSIX                                        | `pnpm build:vsix`                     |
-| Assemble the deployable static site                 | `pnpm build:site`                     |
-| Build all core language ecosystems                  | `pnpm build:all`                      |
+| Task                                                  | Command                               |
+| ----------------------------------------------------- | ------------------------------------- |
+| Start the interactive service picker                  | `pnpm tsx scripts/dev.ts`             |
+| Start editor, website, Storybooks, and WASM watcher   | `pnpm dev:all`                        |
+| Run JavaScript and TypeScript tests                   | `pnpm test`                           |
+| Run the full Rust engine suite                        | `pnpm test:rust`                      |
+| Run one Rust test                                     | `pnpm test:rust <test-name>`          |
+| Run the Rust WASM binding tests                       | `pnpm test:rust:wasm`                 |
+| Run the desktop Rust tests                            | `pnpm test:desktop`                   |
+| Run the VST probe tests                               | `pnpm test:vst-probe`                 |
+| Run the .NET solution tests                           | `pnpm test:dotnet`                    |
+| Run the complete lint gate                            | `pnpm lint`                           |
+| Lint CSS (see [CSS lint](css-lint.md))                | `pnpm lint:css`                       |
+| Manually audit code unused by production entry points | `pnpm lint:dead:production`           |
+| Run all non-browser release checks                    | `pnpm validate`                       |
+| Run functional browser tests                          | `pnpm e2e`                            |
+| Run the required browser smoke subset                 | `pnpm e2e:smoke`                      |
+| Smoke-test a deployed Pages website                   | `pnpm e2e:deployed`                   |
+| Run headed browser performance scenarios              | `pnpm test:perf:browser`              |
+| Build the TypeScript workspace                        | `pnpm build` / `pnpm build:ts`        |
+| Build the Rust workspace                              | `pnpm build:rust`                     |
+| Build WASM when inputs changed                        | `pnpm build:wasm` / `pnpm wasm:build` |
+| Force a WASM rebuild                                  | `pnpm wasm:build:force`               |
+| Build the .NET solution and server UI                 | `pnpm build:dotnet`                   |
+| Build the desktop app                                 | `pnpm build:desktop`                  |
+| Build the local API container image                   | `pnpm build:api-image`                |
+| Build a VSIX                                          | `pnpm build:vsix`                     |
+| Assemble the deployable static site                   | `pnpm build:site`                     |
+| Build all core language ecosystems                    | `pnpm build:all`                      |
 
-See [the production-only dead code audit](dead-code.md) for how to interpret
-knip findings without deleting test support, prototypes, or build tooling.
+See [the dead code checks](dead-code.md) for how to interpret Knip findings
+without deleting test support, prototypes, or build tooling.
 
 `pnpm test` covers the JavaScript and TypeScript workspace only. Run
 `pnpm validate` before opening a pull request to include strict Rust and .NET
