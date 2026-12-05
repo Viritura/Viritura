@@ -165,6 +165,9 @@ fn flatten_content_recursive(
                 let labels =
                     super::instrument_labels::resolve_components(&label_components, display_names);
                 let flat_staff = FlatStaff {
+                    layout_staff_id: staff.id.clone(),
+                    layout_staff_slot: None,
+                    source_spans: Vec::new(),
                     sources,
                     label: labels.first,
                     short_label: labels.subsequent,
@@ -186,6 +189,7 @@ fn flatten_content_recursive(
                 {
                     for (source_index, source) in flat_staff.sources.iter().cloned().enumerate() {
                         let mut split_staff = flat_staff.clone();
+                        split_staff.layout_staff_slot = Some(source_index);
                         split_staff.sources = vec![source];
                         if let Some(original_source) = staff
                             .sources

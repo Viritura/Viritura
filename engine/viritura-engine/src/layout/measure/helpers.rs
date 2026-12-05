@@ -360,6 +360,20 @@ pub(crate) fn layout_sequence_content(
                 // Unknown content type — skip
             }
             SequenceContent::Space(space) => {
+                if let Some(anchor) = space
+                    .grace_anchor
+                    .as_deref()
+                    .filter(|_| !pending_grace.is_empty())
+                {
+                    events.push(grace_only_layout(
+                        anchor,
+                        std::mem::take(pending_grace),
+                        log_spacing.lookup_x(*beat_cursor, content_width, x_origin),
+                        *beat_cursor,
+                        num_voices,
+                        sequence_staff,
+                    ));
+                }
                 // MNX "space" — advance beat cursor without producing visible output
                 *beat_cursor += space.total_beats() * duration_scale;
             }
@@ -396,6 +410,31 @@ pub(crate) fn layout_sequence_content(
                 }
             }
         }
+    }
+}
+
+fn grace_only_layout(
+    event: &Event,
+    grace_notes: Vec<GraceNoteLayout>,
+    x: f64,
+    beat_position: f64,
+    num_voices: usize,
+    sequence_staff: u32,
+) -> EventLayout {
+    EventLayout {
+        x,
+        event: event.clone(),
+        note_positions: Vec::new(),
+        note_x_offsets: Vec::new(),
+        shared_noteheads: Vec::new(),
+        shared_rest: true,
+        display_pitches: Vec::new(),
+        stem_up: true,
+        id: event.id.clone(),
+        grace_notes,
+        num_voices,
+        sequence_staff,
+        beat_position,
     }
 }
 

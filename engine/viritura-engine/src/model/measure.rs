@@ -408,6 +408,7 @@ pub struct ResolvedMeasure {
     /// Only set when useWritten is true and the part has a transposition.
     /// Convention (MNX): sounding + interval = written.
     pub transposition: Option<(i32, i32)>,
+    pub(crate) source_transpositions: HashMap<usize, Option<(i32, i32)>>,
     /// Per-key diatonic adjustment used when the written key is flipped to its
     /// enharmonic equivalent. This changes note names without changing pitch.
     pub written_diatonic_adjustment: i32,
@@ -475,6 +476,15 @@ impl ResolvedMeasure {
                 half_steps,
             )
         })
+    }
+
+    pub(crate) fn display_transposition_for_source(
+        &self,
+        part: Option<usize>,
+    ) -> Option<(i32, i32)> {
+        part.and_then(|index| self.source_transpositions.get(&index))
+            .copied()
+            .unwrap_or_else(|| self.display_transposition())
     }
 
     /// The meter that should drive beat semantics for this staff at this

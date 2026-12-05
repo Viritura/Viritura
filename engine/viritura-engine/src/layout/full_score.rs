@@ -732,6 +732,10 @@ fn render_one_staff_for_system(
 /// A flattened staff derived from the layout content tree.
 #[derive(Clone)]
 pub(super) struct FlatStaff {
+    /// Originating MNX staff ID and the source slot when an authored staff is split.
+    pub(crate) layout_staff_id: Option<String>,
+    pub(crate) layout_staff_slot: Option<usize>,
+    pub(super) source_spans: Vec<super::mnx_layout::StaffSourceSpan>,
     /// Part indices and optional staff/voice/stem constraints for this staff.
     pub(crate) sources: Vec<FlatSource>,
     /// Full label to display for this staff (used on the first system).
@@ -753,7 +757,7 @@ pub(super) struct FlatStaff {
     pub(crate) chord_symbol_transposition: Option<(i32, i32)>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct FlatSource {
     pub(crate) part_index: usize,
     pub(crate) staff_number: Option<u32>,

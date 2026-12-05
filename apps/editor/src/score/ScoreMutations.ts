@@ -21,6 +21,7 @@ import {
   applySnapshot,
   clearBreak as clearBreakInSnapshot,
   extractSnapshot,
+  PaginationEditError,
   pruneUnusedDerivedLayouts,
   sortSnapshot,
 } from "@viritura/core";
@@ -193,7 +194,9 @@ export function insertBreakInScore(
     // into locks. Systems carrying layout overrides remain explicit MNX pages.
     if (
       next.pages?.length &&
-      next.pages.every((page) => page.systems.every((system) => !system.layout && !system.layoutChanges?.length))
+      next.pages.every(
+        (page) => !page.layout && page.systems.every((system) => !system.layout && !system.staffChanges?.length),
+      )
     ) {
       const legacy = extractSnapshot(next)
         .entries.slice(1)
@@ -228,6 +231,7 @@ export function clearBreakInScore(
 ): Score {
   return withScoreDef(score, scoreIndex, (sd) => {
     if (options.wipeAll) {
+      assertNoStaffChanges(sd);
       const next = applySnapshot(sd, { entries: [] });
       delete next.layoutBreaks;
       return next;
@@ -246,7 +250,13 @@ export function clearBreakInScore(
     const order = measureOrder(score);
     snap = sortSnapshot(snap, order);
     const onlyEntry = snap.entries.length === 1 ? snap.entries[0] : undefined;
-    if (onlyEntry && onlyEntry.measure === order[0] && !onlyEntry.layout) {
+    if (
+      onlyEntry &&
+      onlyEntry.measure === order[0] &&
+      !onlyEntry.layout &&
+      !onlyEntry.pageLayout &&
+      !onlyEntry.staffChanges?.length
+    ) {
       snap = { entries: [] };
     }
     return applySnapshot(sd, snap);
@@ -256,6 +266,7 @@ export function clearBreakInScore(
 /** Revert a score to fully automatic pagination. */
 export function clearAllBreaksInScore(score: Score, scoreIndex: number): Score {
   const cleared = withScoreDef(score, scoreIndex, (sd) => {
+    assertNoStaffChanges(sd);
     const next = applySnapshot(sd, { entries: [] });
     delete next.layoutBreaks;
     return next;
@@ -266,6 +277,14 @@ export function clearAllBreaksInScore(score: Score, scoreIndex: number): Score {
   const referenced = collectReferencedLayoutIds(cleared);
   const layouts = pruneUnusedDerivedLayouts(cleared.layouts, referenced);
   return { ...cleared, layouts };
+}
+
+function assertNoStaffChanges(score: ScoreDefinition): void {
+  if (score.pages?.some((page) => page.systems.some((system) => system.staffChanges?.length))) {
+    throw new PaginationEditError(
+      "Cannot reset pagination while systems contain staff changes. Edit the staff changes first.",
+    );
+  }
 }
 
 // `LayoutContent` is re-exported below because a few external callers

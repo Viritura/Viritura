@@ -19,7 +19,7 @@ import { diagnoseMnxSchemaErrors, normaliseErrors } from "./schemaDiagnostics";
 import { validateInstrumentChanges } from "./instrumentChangeValidation";
 import { validateHarpPedals } from "./harpPedalValidation";
 import { validateLyricLines } from "./lyricValidation";
-import { validateLabelReferences } from "./layoutValidation";
+import { legacyLayoutChangeErrors, validateLabelReferences, validateStaffChanges } from "./layoutValidation";
 import { validateClickGroupings } from "./clickGroupingValidation";
 import {
   mnxDocument,
@@ -120,6 +120,8 @@ export type RawScoreValidationResult =
  * (now-typed) value or a structured error list.
  */
 export function validateRawScore(json: unknown): RawScoreValidationResult {
+  const legacyErrors = legacyLayoutChangeErrors(json);
+  if (legacyErrors.length > 0) return { ok: false, errors: legacyErrors };
   const validate: StandaloneValidateFunction = mnxDocument;
   const ok = validate(json);
   if (ok) {
@@ -136,6 +138,7 @@ export function validateRawScore(json: unknown): RawScoreValidationResult {
       ...validateHarpPedals(value),
       ...validateLyricLines(value),
       ...validateLabelReferences(value),
+      ...validateStaffChanges(value),
       ...validateBeatStructures(value),
       ...validateClickGroupings(value),
       ...validateTupletSpans(json),

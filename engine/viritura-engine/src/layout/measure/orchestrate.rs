@@ -628,7 +628,7 @@ pub(super) fn layout_voice_for_measure(
             log_spacing,
             StemContext::for_sequence(seq, contesting_voices),
             seq_staff,
-            rm.display_transposition(),
+            rm.display_transposition_for_source(seq.source_part_index),
             rm.kit.as_ref(),
         );
 

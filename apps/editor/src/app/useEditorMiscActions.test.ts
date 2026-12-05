@@ -279,7 +279,17 @@ describe("Delete Selected Bars", () => {
           { systems: [{ measure: "m0", layout: "initial" }] },
           {
             systems: [
-              { measure: "m2", layout: "later", layoutChanges: [{ layout: "default", location: { measure: "m2" } }] },
+              {
+                measure: "m2",
+                layout: "later",
+                staffChanges: [
+                  {
+                    staff: "later-staff",
+                    start: { measure: "m2", position: { fraction: [0, 1] } },
+                    sources: [{ part: "part-1" }],
+                  },
+                ],
+              },
             ],
           },
         ],

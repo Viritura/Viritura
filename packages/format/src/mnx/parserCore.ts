@@ -48,6 +48,7 @@ import type {
 } from "@viritura/core/raw";
 import { DiagnosticCollector, ptr, type MnxDiagnostic } from "./diagnostics";
 import { KEYS } from "./knownFields";
+import { legacyLayoutChangeErrors, validateStaffChanges } from "./layoutValidation";
 
 // ═══════════════════════════════════════════
 // Main parser entry point
@@ -88,6 +89,7 @@ export interface ParseMnxResult {
  * (unknown fields, fallback substitutions, dropped data).
  */
 export function parseMnxWithDiagnostics(json: unknown, options: ParseMnxOptions = {}): ParseMnxResult {
+  rejectLegacyLayoutChanges(json);
   const diagnostics = options.diagnostics ?? new DiagnosticCollector();
   if (options.validate) {
     for (const issue of options.validate(json)) {
@@ -100,7 +102,17 @@ export function parseMnxWithDiagnostics(json: unknown, options: ParseMnxOptions 
 
 /** Build the Score model without loading or running the JSON Schema validator. */
 export function parseMnxUnvalidated(json: unknown): Score {
+  rejectLegacyLayoutChanges(json);
   return parseMnxInternal(json, new DiagnosticCollector());
+}
+
+function rejectLegacyLayoutChanges(json: unknown): void {
+  rejectLayoutErrors(legacyLayoutChangeErrors(json));
+}
+
+function rejectLayoutErrors(errors: ReadonlyArray<{ pointer: string; message: string }>): void {
+  const error = errors[0];
+  if (error) throw new Error(`${error.pointer}: ${error.message}`);
 }
 
 function parseSupport(supportObj: Obj | undefined): Support | undefined {
@@ -498,6 +510,7 @@ function parseMnxInternal(json: unknown, diagnostics: DiagnosticCollector): Scor
   if (scoresArr && scoresArr.length > 0) {
     score.scores = scoresArr.map((s) => parseScoreDefinition(s as RawScoreDef));
   }
+  rejectLayoutErrors(validateStaffChanges(score));
 
   // Root-level vendor extensions: everything under `_x.viritura` on the
   // document root.

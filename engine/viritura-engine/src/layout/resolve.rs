@@ -439,6 +439,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             active_staff_lines: measure_staff_lines,
             transposition,
             written_diatonic_adjustment: diatonic_adjustment,
+            source_transpositions: Default::default(),
             condensing_change: false,
             kit: part.kit.clone(),
             staff_has_lyrics: part_has_lyrics,

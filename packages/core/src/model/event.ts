@@ -1,6 +1,6 @@
 import type { NoteValueBase, StemDirection } from "../enums";
 import type {
-  AccidentalEnclosure as RawAccidentalEnclosure,
+  BracketEnclosure as RawAccidentalEnclosure,
   AccidentalDisplay as RawAccidentalDisplay,
   Written as RawWritten,
   Note as RawNote,
@@ -44,13 +44,12 @@ export interface Duration {
 export type Tie = import("../raw").Tie;
 
 /**
- * Accidental enclosure symbol (MNX accidental-enclosure-symbol).
- * Derived: MNX raw `accidental-enclosure-symbol` exactly.
+ * Accidental enclosure symbol (MNX bracket-enclosure-symbol).
  */
 export type AccidentalEnclosureSymbol = RawAccidentalEnclosure["symbol"];
 
 /**
- * Accidental enclosure (MNX accidental-enclosure). Derived from MNX raw.
+ * Accidental enclosure (MNX bracket-enclosure). Derived from MNX raw.
  */
 export type AccidentalEnclosure = RawAccidentalEnclosure;
 

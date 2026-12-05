@@ -780,6 +780,7 @@ pub(super) fn resolve_one_measure_phase1(
         active_staff_lines: measure_staff_lines,
         transposition,
         written_diatonic_adjustment: diatonic_adjustment,
+        source_transpositions: Default::default(),
         condensing_change: false, // set in Phase 2 (condensing staves only)
         kit: flat_staff
             .sources

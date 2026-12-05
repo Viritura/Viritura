@@ -46,6 +46,8 @@ mod instrument_regions;
 mod inter_staff_barlines;
 mod shared;
 mod slur_tie_collection;
+mod staff_changes;
+pub(super) use staff_changes::StaffSourceSpan;
 mod staff_content_retention;
 mod staff_grouping;
 mod staff_placement;

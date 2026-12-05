@@ -71,7 +71,7 @@ describe("MNX note markings", () => {
   });
 
   it.each([
-    ["native", { markings: { slideOut: { type: "falloff" } } }, /unrecognized property 'markings'/],
+    ["native", { markings: { slideOut: { type: "falloff" } } }, /unrecognized property 'slideOut'/],
     [
       "Viritura extension",
       { _x: { viritura: { markings: { slideOut: { type: "falloff" } } } } },

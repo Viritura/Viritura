@@ -313,6 +313,24 @@ pub(super) fn build_virtual_part_measure(
     score: &Score,
     force_divisi: bool,
 ) -> (PartMeasure, Option<MergeMode>) {
+    build_virtual_measure(flat_staff, measure_index, score, force_divisi, None)
+}
+
+#[allow(clippy::too_many_lines)] // One virtual-measure merge pass with shared source metadata.
+pub(super) fn build_virtual_measure(
+    flat_staff: &FlatStaff,
+    measure_index: usize,
+    score: &Score,
+    force_divisi: bool,
+    span: Option<&super::StaffSourceSpan>,
+) -> (PartMeasure, Option<MergeMode>) {
+    let sequences_for = |pm: &PartMeasure, source: &FlatSource, index| {
+        let mut sequences = filter_sequences_for_source(pm, source, index);
+        if let Some(span) = span {
+            sequences.retain_mut(|sequence| span.project_sequence(sequence, measure_index));
+        }
+        sequences
+    };
     let mut all_sequences = Vec::new();
     let mut clefs: Option<Vec<PositionedClef>> = None;
     let mut dynamics: Option<Vec<DynamicGroup>> = None;
@@ -354,10 +372,21 @@ pub(super) fn build_virtual_part_measure(
             // Different transpositions ΓåÆ force divisi (each source keeps its own voice)
             Some(MergeMode::Divisi)
         } else {
-            let available: Vec<&PartMeasure> = flat_staff
+            let available: Vec<_> = flat_staff
                 .sources
                 .iter()
-                .filter_map(|source| score.parts[source.part_index].measures.get(measure_index))
+                .enumerate()
+                .filter_map(|(index, source)| {
+                    let pm = score.parts[source.part_index].measures.get(measure_index)?;
+                    Some(if let Some(span) = span {
+                        let mut projected = pm.clone();
+                        projected.sequences = sequences_for(pm, source, index);
+                        span.project_directions(&mut projected);
+                        std::borrow::Cow::Owned(projected)
+                    } else {
+                        std::borrow::Cow::Borrowed(pm)
+                    })
+                })
                 .collect();
             if available.len() > 1 {
                 // Check for user-specified condensing override on the first source's part measure
@@ -374,7 +403,14 @@ pub(super) fn build_virtual_part_measure(
                             _ => None,
                         });
 
-                let mode = user_override.unwrap_or_else(|| analyze_merge_mode(&available));
+                let mode = user_override.unwrap_or_else(|| {
+                    analyze_merge_mode(
+                        &available
+                            .iter()
+                            .map(std::borrow::Cow::as_ref)
+                            .collect::<Vec<_>>(),
+                    )
+                });
 
                 // Clef handling: if sources use different clefs at this measure, force divisi.
                 // One staff can only display one active clef, so conflicting clefs require
@@ -608,7 +644,7 @@ pub(super) fn build_virtual_part_measure(
             beams.extend(source_beams.clone());
         }
 
-        let seqs = filter_sequences_for_source(pm, source, src_idx);
+        let seqs = sequences_for(pm, source, src_idx);
         // Apply condensing stem overrides if no explicit stem direction
         let seqs: Vec<Sequence> = if let Some(forced) = condensing_stem_overrides[src_idx] {
             seqs.into_iter()

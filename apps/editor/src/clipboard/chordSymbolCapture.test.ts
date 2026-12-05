@@ -203,7 +203,7 @@ describe("global chord capture", () => {
     expect(result.selection).toEqual({ kind: "single", elementId: "m0/chord0", elementType: "chord-symbol" });
   });
 
-  it("inherits authored system layouts and respects within-system changes without remapping parts", () => {
+  it("inherits the page layout and captures chords from the active mid-bar sources", () => {
     const score = fixture();
     score.parts[1]!.chordSymbolVisibility = "show";
     score.parts[2]!.chordSymbolVisibility = "show";
@@ -213,17 +213,23 @@ describe("global chord capture", () => {
     }));
     score.layouts = [1, 2].map((part) => ({
       id: `layout-${part}`,
-      content: [{ type: "staff", sources: [{ part: `part-${part}`, staff: 1 }] }],
+      content: [{ type: "staff", id: `staff-${part}`, sources: [{ part: `part-${part}`, staff: 1 }] }],
     }));
     score.scores = [
       {
         pages: [
           {
+            layout: "layout-1",
             systems: [
               {
                 measure: "measure-0",
-                layout: "layout-1",
-                layoutChanges: [{ location: { measure: "measure-1" }, layout: "layout-2" }],
+                staffChanges: [
+                  {
+                    staff: "staff-1",
+                    start: { measure: "measure-1", position: { fraction: [1, 4] } },
+                    sources: [{ part: "part-2", staff: 1 }],
+                  },
+                ],
               },
               { measure: "measure-2" },
               { measure: "measure-3", layout: "layout-2" },
@@ -235,8 +241,8 @@ describe("global chord capture", () => {
     const captured = (part: number) =>
       captureChordSymbols(score, part, 0, 3, 0, Infinity).map((symbol) => symbol.measureOffset);
     expect(captured(0)).toEqual([]);
-    expect(captured(1)).toEqual([0, 0, 2, 2]);
-    expect(captured(2)).toEqual([1, 1, 3, 3]);
+    expect(captured(1)).toEqual([0, 0, 1, 2, 2]);
+    expect(captured(2)).toEqual([1, 3, 3]);
     expect(score.parts.map((part) => part.id)).toEqual(["part-0", "part-1", "part-2"]);
   });
 
