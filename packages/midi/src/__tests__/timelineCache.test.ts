@@ -68,12 +68,12 @@ describe("incremental timeline cache", () => {
     expectIncrementalEqualsFull(score, editFirstNote(score, 0));
   });
 
-  it("replays tie continuations across jumps", () => {
+  it("reuses parts whose ties continue across jumps", () => {
     const score = fixture("cross-jump-ties");
     const cache = createTimelineCache();
     const edited = editFirstNote(score, 0);
     expectIncrementalEqualsFull(score, edited, {}, cache);
-    // Same parts and timing with a different chord-lane request: every part replays from the cache.
+    // Same parts and timing with a different chord-lane request: every part is reused from the cache.
     const options = { includeGlobalChords: false };
     expect(generateTimeline(edited, { ...options, cache })).toEqual(generateTimeline(edited, options));
   });
@@ -138,5 +138,27 @@ describe("incremental timeline cache", () => {
     const score = fixture("orchestral-layout");
     expect(score.layouts?.length).toBeGreaterThan(0);
     expectIncrementalEqualsFull(score, { ...score, layouts: [] });
+  });
+
+  it("matches a full rebuild after edits under glissandos and jumps", () => {
+    for (const name of ["glissando", "glissando-repeat-return", "jumps-ds-al-coda"]) {
+      const score = fixture(name);
+      expectIncrementalEqualsFull(score, editFirstNote(score, 0));
+    }
+  });
+
+  it("moves unchanged parts to new channels when an earlier part gains lanes", () => {
+    const voices = fixture("multiple-voices");
+    const [first] = voices.parts;
+    const score = withParts(voices, [first!, { ...structuredClone(first!), id: "second" }]);
+    const measure = structuredClone(first!.measures[0]!);
+    measure.dynamics![0]!.staff = 1;
+    const split = withParts(score, [{ ...first!, measures: [measure, ...first!.measures.slice(1)] }, score.parts[1]!]);
+    const channelsOf = (timeline: ReturnType<typeof generateTimeline>) =>
+      new Set(timeline.events.filter((event) => event.partIndex === 1).map((event) => event.channel));
+    const cache = createTimelineCache();
+    const before = generateTimeline(score, { cache });
+    const after = expectIncrementalEqualsFull(score, split, {}, cache);
+    expect(channelsOf(after)).not.toEqual(channelsOf(before));
   });
 });

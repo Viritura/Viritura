@@ -2,10 +2,13 @@ import type { FermataEventSpan, GlobalMeasure, Part, Score } from "@viritura/cor
 import { collectPartEventSpans, expandMeasureRepeats } from "@viritura/core";
 import type { MeasureSpans } from "./holds";
 import type { SectionActivityMemo } from "./sectionDynamics";
+import type { MergeTree } from "./eventOrder";
+import type { PartPlayback } from "./partPlayback";
 import type { MidiEvent, MidiTimeline, TimelineDiagnostic } from "./types";
 
 /**
- * Per-part timeline contributions retained between generations of one score.
+ * Per-part performed events, and the merge of them, retained between
+ * generations of one score.
  *
  * Correctness relies on the editor's immutable updates: an edited part (and
  * every edited measure inside it) is a new object, while unchanged parts keep
@@ -17,6 +20,7 @@ export interface TimelineCache {
   /** @internal */ readonly spans: WeakMap<Part, PartSpans>;
   /** @internal */ readonly activity: SectionActivityMemo;
   /** @internal */ readonly parts: WeakMap<Part, PartEntry>;
+  /** @internal */ merge?: MergeTree;
   /** @internal */ generation: number;
   /** @internal */ context?: { global: Score["global"]; key: string };
   /** @internal */ last?: LastTimeline;
@@ -29,19 +33,17 @@ interface PartSpans {
   readonly caesuraMeasures: ReadonlySet<number>;
 }
 
-/** One part's events before score-wide passes stamp lanes, channels and instruments. */
-export interface PartContribution {
-  /** Pristine copies, sorted; replay clones them because later passes mutate events. */
-  readonly events: readonly MidiEvent[];
-  /** Expanded measure index to indices in `events` of noteOffs held across a jump. */
-  readonly continuations: ReadonlyMap<number, readonly number[]>;
-  readonly diagnostics: readonly TimelineDiagnostic[];
+/** One part's performed events and what its build reported. */
+export interface PartOutput extends PartPlayback {
+  readonly rhythmDiagnostics: readonly TimelineDiagnostic[];
 }
 
-interface PartEntry {
+export interface PartEntry {
   readonly generation: number;
   readonly key: string;
-  readonly contribution: PartContribution;
+  readonly output: PartOutput;
+  /** The events on their physical channels, for the lane-to-channel map in `key`. */
+  stamped?: { readonly key: string; readonly events: readonly MidiEvent[] };
 }
 
 interface LastTimeline {
@@ -140,58 +142,29 @@ export function enterContext(cache: TimelineCache, global: Score["global"], key:
   return cache.generation;
 }
 
-export function cachedPart(
+/** A part's output for this generation and key, built on a miss. */
+export function partEntry(
   cache: TimelineCache,
   part: Part,
   generation: number,
   key: string,
-): PartContribution | undefined {
+  build: () => PartOutput,
+): PartEntry {
   const entry = cache.parts.get(part);
-  return entry?.generation === generation && entry.key === key ? entry.contribution : undefined;
+  if (entry?.generation === generation && entry.key === key) return entry;
+  const fresh: PartEntry = { generation, key, output: build() };
+  cache.parts.set(part, fresh);
+  return fresh;
 }
 
-/** Sort a freshly generated part and retain pristine copies for later replay. */
-export function storePart(
-  cache: TimelineCache,
-  part: Part,
-  generation: number,
-  key: string,
-  events: MidiEvent[],
-  continuations: ReadonlyMap<number, readonly MidiEvent[]>,
-  diagnostics: readonly TimelineDiagnostic[],
-): void {
-  const continuationIndices = new Map<number, number[]>();
-  if (continuations.size > 0) {
-    const indexOf = new Map(events.map((event, index) => [event, index]));
-    for (const [expandedIndex, continued] of continuations) {
-      // A held noteOff is always flushed into its part's events before the part ends.
-      continuationIndices.set(
-        expandedIndex,
-        continued.map((event) => indexOf.get(event)!),
-      );
-    }
-  }
-  const contribution: PartContribution = {
-    events: events.map((event) => ({ ...event })),
-    continuations: continuationIndices,
-    diagnostics,
-  };
-  cache.parts.set(part, { generation, key, contribution });
-}
-
-/** Append fresh copies of a cached part, keeping continuation aliases on the copies. */
-export function replayPart(
-  contribution: PartContribution,
-  out: MidiEvent[],
-  continuations: Map<number, MidiEvent[]>,
-): void {
-  const copies = contribution.events.map((event) => ({ ...event }));
-  for (const copy of copies) out.push(copy);
-  for (const [expandedIndex, indices] of contribution.continuations) {
-    const list = continuations.get(expandedIndex) ?? [];
-    for (const index of indices) list.push(copies[index]!);
-    continuations.set(expandedIndex, list);
-  }
+/** A part's events on their physical channels, reused while its channel map is unchanged. */
+export function stampedEvents(
+  entry: PartEntry,
+  channelKey: string,
+  stamp: (events: readonly MidiEvent[]) => readonly MidiEvent[],
+): readonly MidiEvent[] {
+  if (entry.stamped?.key !== channelKey) entry.stamped = { key: channelKey, events: stamp(entry.output.events) };
+  return entry.stamped.events;
 }
 
 /** The previous result is reused only when its score-wide key, generation, and every part identity match. */

@@ -580,32 +580,30 @@ function realizeGlissandoLine(
   }
 }
 
-/** Realize after navigation, so a line cannot sweep through an unplayed route. */
-export function applyGlissandoPlayback(score: Score, timeline: MidiTimeline): TimelineDiagnostic[] {
-  const partLines = score.parts.map((_part, partIndex) => linesForPart(score, partIndex));
-  const glissandoParts = new Set(partLines.flatMap((lines, partIndex) => (lines.length > 0 ? [partIndex] : [])));
-  if (glissandoParts.size === 0) return [];
+/**
+ * Realize after navigation, so a line cannot sweep through an unplayed route.
+ * `timeline.events` holds one part's events; release pairing never crosses parts.
+ */
+export function applyGlissandoPlayback(score: Score, timeline: MidiTimeline, partIndex: number): TimelineDiagnostic[] {
+  const lines = linesForPart(score, partIndex);
+  if (lines.length === 0) return [];
   const original = [...timeline.events];
   const context: PlaybackContext = {
     score,
     timeline,
     original,
-    // Release pairing never crosses parts, so only parts with lines need it.
-    releases: releasesFor(original.filter((event) => glissandoParts.has(event.partIndex))),
+    releases: releasesFor(original),
     removed: new Set(),
     added: [],
     mirroredLanes: new Set(),
     diagnostics: [],
   };
-  partLines.forEach((lines, partIndex) => {
-    if (lines.length === 0) return;
-    const writtenNotes = collectHarpPedalNotes(score, partIndex);
-    const onsets = original.filter((event) => event.partIndex === partIndex && event.type === "noteOn");
-    const processedLines = new Set<string>();
-    for (const line of lines) {
-      realizeGlissandoLine(context, partIndex, line, onsets, writtenNotes, processedLines);
-    }
-  });
+  const writtenNotes = collectHarpPedalNotes(score, partIndex);
+  const onsets = original.filter((event) => event.type === "noteOn");
+  const processedLines = new Set<string>();
+  for (const line of lines) {
+    realizeGlissandoLine(context, partIndex, line, onsets, writtenNotes, processedLines);
+  }
   timeline.events = original.filter((event) => !context.removed.has(event)).concat(context.added);
   return context.diagnostics;
 }
