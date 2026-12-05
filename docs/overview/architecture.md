@@ -7,7 +7,7 @@ For deep dives into individual subsystems, see:
 - [Data Model Pipeline](../spec/data-model-pipeline.md) and [File Format](../spec/file-format.md)
 - [Performance Architecture](../spec/performance-architecture.md) (single source of truth for worker retention, PatchFrame v3, and measured latency)
 - [Collaboration System](../spec/collaboration-system.md) and [CRDT Collaboration Plan](../plans/crdt-collaboration.md)
-- [Orchestral Audio](../spec/orchestral-audio.md) and [Desktop Delivery](../plans/desktop-delivery.md)
+- [Orchestral Audio](../spec/orchestral-audio.md), [Click Sessions](../spec/click-sessions.md), and [Desktop Delivery](../plans/desktop-delivery.md)
 - [Authentication](../spec/auth.md) and [MCP Integration](../spec/mcp-integration.md)
 - [Developer Overview](../developers/overview.md) (embeddable packages)
 
@@ -117,20 +117,28 @@ The canonical persisted format is a single `.mnx` JSON document (W3C MNX) with a
 
 - **`@viritura/core`**: Owns the typed in-memory score model, enums, constants, Immer-backed score patches (`applyPatchesToScore`), domain operations, and UUID v7 stable element IDs. It does not own React UI state or worker orchestration.
 - **`@viritura/format`**: Parses and serializes `.mnx` JSON to and from the `@viritura/core` model, preserving unknown MNX fields and `_x.viritura` extensions.
-- **Importers**:
-  - `@viritura/musicxml`: Isomorphic MusicXML/MXL to MNX converter.
-  - `@viritura/musx-import`: Imports Finale `.musx` files via `denigma-wasm` (`build/denigma-wasm/`).
+- **Importers & Exporters**:
+  - `@viritura/musicxml`: Isomorphic MusicXML/MXL to MNX importer and selected-score/part MusicXML/MXL exporter.
+  - `@viritura/musx-import`: Imports Finale `.musx` files via `denigma-wasm` (`build/denigma-wasm/`) with structured Denigma gap-report adaptation.
   - `@viritura/musescore-clipboard`: Parses MuseScore clipboard payloads into Viritura model structures.
-- **Codegen**: `engine/viritura-codegen` keeps raw Rust and TypeScript schema types synchronized with the MNX and Viritura extension schemas.
+- **Codegen**: `engine/viritura-codegen` keeps raw Rust and TypeScript schema types synchronized with the MNX (v57) and Viritura extension schemas.
 
 ### 2. Editor Orchestration, State & Local-First Git (`apps/editor`)
 
-The React editor coordinates user interactions, stores, and host capabilities:
+The React editor coordinates user interactions, stores, and host capabilities (and ships as an installable PWA with offline startup and automatic SoundFont caching):
 
 - **Zustand stores (`apps/editor/src/store/`)**: Focused stores manage the active document (`documentStore`), selection (`selectionStore`), note input state (`noteInputStore`), view/engrave state (`viewStateStore`), spatial hit-test index (`spatialStore`), mixer (`mixerStore`), undo/redo (`historyStore`), and Git project state (`projectStore`).
 - **Layout coalescing (`layoutCoalescer.ts`)**: Coalesces rapid edits and dispatches incremental part/measure patches or full reseeds to the layout worker.
-- **Local-first Git (`apps/editor/src/git/`)**: Uses `isomorphic-git` behind `FsAdapter` and `ProjectAdapter` for folder-backed and standalone projects, supporting real Git commits on save, visual dual-canvas + JSON commit diffs, branches/tags, and GitHub push/fetch via the API's constrained smart-HTTP proxy (see [git-versioning.md](../plans/git-versioning.md)).
-- **Publish & Export**: Client-side batch PDF export renders layouts through the same Rust engraving engine and supports separate files, single combined PDF, ZIP archive, and optional embedded MNX source inside the PDF.
+- **Local-first Git (`apps/editor/src/git/`)**: Uses `isomorphic-git` (with delta-compressed push packs) behind `FsAdapter` and `ProjectAdapter` for folder-backed and standalone projects, supporting real Git commits on save, visual dual-canvas + JSON commit diffs, branches/tags, and GitHub push/fetch via the API's constrained smart-HTTP proxy (see [git-versioning.md](../plans/git-versioning.md)).
+- **Publish & Export**: Client-side batch publishing supports PDF (separate files, single combined PDF, ZIP archive, and optional embedded MNX source), MusicXML/MXL, whole-document MIDI, and WAV/MP3 audio export.
+
+**Deletion orchestration:**
+
+- `apps/editor/src/commands/deletion/` is the shared selection-deletion feature. The exhaustive operation registry declares event handlers, leaf handlers, or explicit unsupported reasons for every selectable kind. Unknown subobjects never fall through to deleting their parent note. MNX and CRDT models remain plain data; copy and edit are separate capabilities, not inherited lifecycle methods.
+- `computeDeleteSelection` computes an immutable result; `executeDeletion` applies one score update and the resulting selection policy. Keyboard, Edit menu, and Jump Bar adapters read the latest working score and selection. Empty or stale selections do not create history entries. Existing history, serialization, and collaboration subscribers own persistence.
+- Canonical target resolution preserves condensed source provenance and expanded-source isolation. Multi-selection batches ordinal annotations before removing events and re-resolves event identity after rest merges or container unwrapping. Rectangular bar clearing retains its canonical part/staff scope; it does not implicitly broadcast to every condensed source.
+- Explicit bar removal is separate from clearing bar contents and retains one empty bar when the entire document is selected. Physical note-input Delete/Backspace remains a retraction command. Jump Bar **Delete Selection** always acts on the score selection, including during note input. An active Engrave break marker owns an unmodified physical deletion key before ordinary score selection; text fields and dialogs retain their own key handling.
+- Add regression cases through actual selection dispatch when introducing a selectable kind: prove removal, parent/unrelated-content preservation, single/multi selection, stale-target no-op, and condensed/expanded scope. Registry membership alone is not a behavior test.
 
 ### 3. Layout Engine (`engine/viritura-engine` + `engine/viritura-wasm`)
 
@@ -138,7 +146,7 @@ Engraving runs in a **Dedicated Worker** by default via Comlink, hosting a retai
 
 **Layout pipeline stages:**
 
-1. **Measure layout**: Logarithmic note spacing, stem directions, accidentals, prefixes, and voice collision resolution.
+1. **Measure layout**: Duration-based spring spacing (including a full-bar spring for `fullMeasure` rests so bar rests remain centered after visible clef/key/time signatures), stem directions, accidentals, prefixes, and voice collision resolution.
 2. **System layout**: Line-breaking and horizontal justification (or continuous Horizon chunking).
 3. **Page layout**: Page-turn-aware pagination DP and vertical staff/system spacing (see [page-layout.md](../spec/page-layout.md)).
 4. **Element layout**: Quanted beams, slurs, ties, dynamics, lyrics, tuplets, grace notes, voltas, articulations, and condensing/doubling (see [condensing-and-doubling.md](../spec/condensing-and-doubling.md), [slur-engraving.md](../spec/slur-engraving.md)).
@@ -150,7 +158,7 @@ Engraving runs in a **Dedicated Worker** by default via Comlink, hosting a retai
 - **Local, width-neutral edits**: Retained incremental layout targeting authoritative p50 <= 16.6 ms in production Chrome.
 - **Width-changing edits**: Optimistic local feedback within one frame, followed by bounded authoritative reconciliation targeting p50 < 50 ms.
 - **Structural/global edits**: Asynchronous full fallback prioritizing correctness and UI responsiveness.
-- **Transport & retention**: The worker retains the promoted score, layout caches, system/staff render layers, Horizon-global staff summaries, and patch-frame state. PatchFrame v3 transfers a tagged `Float32Array` with fresh systems plus reuse/transform records (`SharedArrayBuffer` is not required on the layout hot path). On the main thread, `PatchReconstructor` applies retained layers, rebuilds/updates the spatial index, and commits matching display-list and index refs before painting. See [performance-architecture.md](../spec/performance-architecture.md) for current measurements and remaining publication-path work.
+- **Transport & retention**: The worker retains the promoted score, layout caches, system/staff render layers, Horizon-global staff summaries, and patch-frame state. Authored systems also retain normalized single-source measure geometry and unchanged-position staff content (keyed by content, shared rhythm spacing, prefix/width, system-onset state, ottava ranges, lyric dependencies, and instrument/support state; authored layouts still transfer full frames rather than system patch frames). PatchFrame v3 transfers a tagged `Float32Array` with fresh systems plus reuse/transform records (`SharedArrayBuffer` is not required on the layout hot path). On the main thread, `PatchReconstructor` applies retained layers, rebuilds/updates the spatial index, and commits matching display-list and index refs before painting. See [performance-architecture.md](../spec/performance-architecture.md) for current measurements and remaining publication-path work.
 - **Note-entry identity & preview boundary**: Parsed stable event IDs survive immutable edits to `workingScore`. Rendered staff identities resolve from the finalized frame's source-part indices against that request's captured source score (covering automatic staff splitting and condensed sources). Rust owns preview noteheads, stems, flags, dots, accidentals, and grace geometry; TypeScript selects snap/pitch and paints the Rust commands with viewport transforms.
 
 ### 4. Renderer & Embeddable SDK (`@viritura/renderer`, `@viritura/score-*`)
@@ -161,12 +169,19 @@ Engraving runs in a **Dedicated Worker** by default via Comlink, hosting a retai
   - `@viritura/score-viewer`: Adds paper presentation, page/horizon arrangements, zoom, virtualized scrolling, and playhead tracking on top of the engine.
   - `@viritura/score-viewer-react`: React 19.2+ components (`<ScoreViewer>`, `<ScoreView>`) and `useScoreEngine` hook, also powering the `/mnx/playground` and [apps/vscode-mnx-viewer/](../../apps/vscode-mnx-viewer/).
 
-### 5. Audio, Playback, Piano Roll, Video Sync & Desktop Host
+**Editor canvas interaction contracts:**
+
+- Ghost-rail hover and click share `findGhostRailHitFull`: inclusive half-boxes of 16 layout pixels for a single hidden staff and 26 for a multi-staff rail. Staff-eye clicks retain priority when controls overlap.
+- Page and spread selection overlays use the explicit source voice index, not the first selected element's rendered voice. Measure selection takes priority over element selection. Tile painting also passes the display-list version so incremental edits invalidate selection ink.
+- Spread drag previews use the same page clip and engine-to-page translation as notation and selection overlays. Page placement geometry is shared with pointer coordinate conversion.
+- Viewport hooks share point-anchored zoom and two-touch geometry. The single viewport retains safe-area clamps, horizontal trackpad scrolling, drag locks, and user-interaction callbacks; synchronized viewports retain shared dimensions and their existing gesture policy.
+
+### 5. Audio, Playback, Click Sessions, Piano Roll, Video Sync & Desktop Host
 
 - **Browser orchestral playback**:
-  - `@viritura/midi`: Expands repeats/jumps, dynamics, hairpins, tempo ramps, and fermatas into a performance timeline.
-  - `@viritura/audio`: Built on `spessasynth_lib` (`AudioWorklet`), providing `Sf2Synth`, `Sf2Sampler`, `LayeredSampler`, `ReverbEngine` (convolution hall IRs), `Metronome`, and `Scheduler`, using the bundled GM/GS SoundFont (`Shan-SGM-Pro-15.sf2`).
-  - `@viritura/playback`: React `PlaybackContext` that pools one `Sf2Synth` per orchestra section, routes through EQ decorrelation buses and hall reverb, manages the click track, and drives transport/playhead state (see [orchestral-audio.md](../spec/orchestral-audio.md)).
+  - `@viritura/midi`: Expands repeats/jumps, dynamics, hairpins, tempo ramps, swing, glissandos, and fermatas into a performance timeline and supports MIDI export.
+  - `@viritura/audio`: Built on `spessasynth_lib` (`AudioWorklet`), providing `Sf2Synth`, `Sf2Sampler`, `LayeredSampler`, `ReverbEngine` (convolution hall IRs), `Metronome`, `Scheduler`, and offline WAV/MP3 export, using the bundled GM/GS SoundFont (`Shan-SGM-Pro-15.sf2`).
+  - `@viritura/playback`: React `PlaybackContext` that pools one `Sf2Synth` per orchestra section, routes through EQ decorrelation buses and hall reverb, manages the click track and dedicated Click sessions (`ClickView`, folder/Gist setlists, see [click-sessions.md](../spec/click-sessions.md)), and drives transport/playhead state (see [orchestral-audio.md](../spec/orchestral-audio.md)).
 - **Piano Roll (`@viritura/piano-roll`)**: Synchronized piano-roll view for note timing, velocity, and expression editing.
 - **Scoring to Picture (`@viritura/video-sync`)**: Local video playback (with native Picture-in-Picture), SMPTE timecode, spotting markers, and elastic bar timeline synced to the shared transport.
 - **Desktop host (`apps/desktop`, Tauri v2)**: Wraps the same `apps/editor` bundle and WASM layout engine while routing audio through a native Rust host supporting VST3 plugin scanning/hosting, native SF2/VST mixing and convolution reverb, Lua articulation mapping, and filesystem-backed instrument profiles (`@viritura/instrument-profiles`, `@viritura/sound-profiles`).
@@ -316,7 +331,7 @@ Full details are maintained in [auth.md](../spec/auth.md) and [mcp-integration.m
 - **Web session authentication**: ASP.NET Core Identity with opaque DataProtector-encrypted HttpOnly cookies (`viritura.sid`, `SameSite=Lax`, `Secure` in production), plus `viritura.2fa.uid` / `viritura.2fa.rem` cookies for TOTP two-factor authentication and trusted devices.
 - **CSRF protection**: All state-changing `/auth/*`, `/account/*`, `/2fa/*`, and `/github/*` endpoints require a header-paired `X-XSRF-TOKEN` matching the `viritura.antiforgery` cookie.
 - **External sign-in & GitHub BFF**: Google and GitHub OAuth use DataProtector-signed state parameters. GitHub OAuth access/refresh tokens are encrypted at rest with ASP.NET Core Data Protection and never leave the server; browser Git operations go through `/github/git/*`.
-- **MCP OAuth**: External MCP clients authenticate via OpenIddict Authorization Code + S256 PKCE with audience-bound, 1-hour reference tokens scoped to `score:read`, `selection:read`, and `score:propose`. There is no direct-write MCP scope, and every editor tab must opt in explicitly.
+- **MCP OAuth**: External MCP clients authenticate via OpenIddict Authorization Code + S256 PKCE with audience-bound reference tokens (with token refresh) scoped to `score:read`, `selection:read`, and `score:propose`. There is no direct-write MCP scope; every editor tab must opt in explicitly, and proposals require in-app approval unless the user enables session auto-accept.
 - **Live collaboration rooms**: Anonymous capability rooms identified by a 16-character (~80-bit entropy) room ID carried in the URL fragment (`#live=<roomId>`), keeping room IDs out of HTTP request targets and referrer headers. Signaling and snapshot endpoints enforce rate limits, payload caps, and idle/absolute expiry.
 
 ---
