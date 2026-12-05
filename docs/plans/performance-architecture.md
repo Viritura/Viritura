@@ -102,8 +102,6 @@ and document-presence selectors instead. Note audition reads the latest score
 when selection changes; Jump Bar destinations retain identity across part-content
 edits. Identical overflow-page notifications no longer update shell state.
 
-Staff-line grouping sweeps x-sorted lines past groups that can no longer match,
-so note input does not compare every line with every earlier staff group.
 Chord-track grids reuse measure-bound geometry and global-measure identities
 across note-only edits.
 
