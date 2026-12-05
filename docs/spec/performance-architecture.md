@@ -14,6 +14,59 @@ chunked-Horizon mode, using trusted keyboard input in headed production Chrome.
 
 ### Large-score loading and repeated-edit work
 
+Selection deletion uses structurally shared Immer updates rather than cloning
+the complete score twice and comparing two full JSON strings. Event, chord
+member, grace-note, annotation, connector, and bar-content deletions preserve
+unchanged measure identities. Cross-bar note-reference cleanup scans per-part
+current snapshots and drafts only events whose incoming ties or slur notehead refinements
+actually need removal.
+
+Whole-score `current(score)` snapshots also copy untouched, unfrozen branches
+when Immer auto-freeze is disabled, as it is in the editor. A CPU profile after
+removing explicit clones attributed **375 ms in Horizon** and **446 ms in Page**
+to that snapshot inside note-reference cleanup. Note and lyric-reference scans
+now snapshot each draft part separately, retaining unchanged parts without
+copying them. Lyric remapping snapshots every draft part, so it honors
+references added earlier in the same transaction. Note-reference cleanup
+(`dropReferencesToNotes`) first scans each part's pre-edit base
+(`original(part)`) and skips parts with no tie or slur pointing at a deleted
+note. It therefore does not see references added earlier in the same
+transaction, which is safe only because deletion edits remove references and
+never add them.
+
+This also keeps the existing delta serializer's global-fermata projection
+cache valid: a local deletion no longer replaces the global-measure array or
+every staff-meter reference. Single-measure deletions serialize only changed
+part-measures and use the same raw-carrier worker patch path as other local
+edits. Export/publication still materializes global fermatas; deleting a global
+fermata or changing inherited meters correctly rebuilds that projection.
+
+The deletion transport investigation found no general engine over-invalidation:
+the typical Rhapsody deletion resolved **one cell**, measured widths for **two
+cells**, and sent **one Fresh system** with **94 reused Horizon chunks** or
+**133 reused Page systems**. Horizon reconstruction still clones and translates
+reused segments after a width-changing deletion shifts downstream chunks.
+These shifted geometry copies, not a full-score worker reply, explain the
+typical reconstruction cost. Occasional shared staff-spacing changes do require
+all chunks to be Fresh. Rust invalidation rules and renderer scheduling were
+left unchanged.
+
+Single-note deletion on Rhapsody, headed production Chrome, four warmups and 20
+measured samples per view, same WASM build (`ca0147388149`), median / p95 ms.
+Serialize and patch build are summed per sample before quantiles; frame
+presented is the next animation frame after the first post-edit paint.
+
+| Stage                   |  Horizon before | Horizon after |     Page before |      Page after |
+| ----------------------- | --------------: | ------------: | --------------: | --------------: |
+| Keydown to edit start   |   413.3 / 495.6 |   19.4 / 37.0 |   397.8 / 417.3 |     19.8 / 23.1 |
+| Serialize + build patch |     27.9 / 38.3 |     0.3 / 0.4 |     28.5 / 32.1 |       0.3 / 0.4 |
+| Worker WASM             |   128.1 / 520.8 | 124.3 / 252.9 |   182.5 / 218.9 |   199.3 / 586.6 |
+| Patch reconstruction    |     66.9 / 94.5 |   64.2 / 87.3 |      8.8 / 11.7 |     11.7 / 18.5 |
+| Frame presented         | 1135.8 / 1732.1 | 420.5 / 839.1 | 1797.5 / 1965.6 | 1187.8 / 1373.9 |
+
+Remaining deletion latency is engine layout, shifted-geometry reconstruction,
+and presentation work shared with other local edits.
+
 Measure fingerprints now serialize into one reusable byte buffer per fingerprint,
 rather than allocating a new JSON string for each field. The hashes remain
 compatible with the previous string hashes, including Unicode and escaped text.
@@ -94,6 +147,46 @@ and serves production Vite assets with release WASM at the usual worktree route.
 Development editor UX checks and Vitest timings must not be presented as
 production end-to-end measurements. The preview uses the development API and
 does not permit the development WASM watcher.
+
+#### React publication consumers
+
+The workspace shell subscribes to the full score only in Engrave and Publish,
+and to MNX JSON only in Click. Write and Setup use score-definition, layout,
+and document-presence selectors instead. Note audition reads the latest score
+when selection changes; Jump Bar destinations retain identity across part-content
+edits. Identical overflow-page notifications no longer update shell state.
+
+Chord-track grids reuse measure-bound geometry and global-measure identities
+across note-only edits.
+
+At edit start the document store replaces the working score before the worker
+replies. The playback provider rebuilds its score-dependent actions for that
+score, so every `usePlaybackActions` consumer used to re-render. Consumers that
+only call actions from handlers (the shell's keyboard and note audition, the
+score canvas, the chord track, and the MIDI controller bridge) now use
+`latestPlaybackActions`, an identity-stable forwarder to the installed actions.
+Consumers whose effects must re-run when real actions replace the fallbacks
+keep the subscription. The toolbar's rhythm-source list keeps its identity
+unless part names or staff and voice counts change, and the chord track
+subscribes to global measures instead of the whole working score. The playback
+provider itself still re-renders at edit start; that belongs to playback
+timeline work.
+
+The idle hit-index prepare reuses per-layer results for retained render layers.
+Each segment's entries are computed and x-sorted once and cached by layer
+identity, so an edit re-sorts only fresh or translated segments plus the
+prefix and overlay layers. Element IDs drawn by more than one layer
+(cross-system slurs and ties, or engine boxes in one layer and tagged commands
+in another) are rebuilt from their raw sources each frame, so same-staff
+merging, barline extension, and the command fallback still apply per ID across
+the whole frame. Queries walk the per-layer parts and break ties by x and the
+original insertion order, so hits match a full rebuild exactly. Frames with
+`EraseRect` reorder layers and fall back to the single global sort.
+
+These changes do not alter publication scheduling, playback timeline regeneration,
+renderer painting, or deletion patching. Production before/after measurements
+must use the serialized preview slot; focused Vitest timings are correctness
+evidence, not React commit latency.
 
 #### Production browser verification
 
@@ -576,6 +669,10 @@ it would also retain a global copy/sort if fed back to today's constructor.
 Dirty measure rectangles do not prove unchanged geometry outside them:
 horizontal/vertical reflow and spanners can move targets elsewhere.
 
+The idle prepare now reuses per-layer sorted parts keyed by retained-layer
+identity (see React publication consumers above). IDs shared across layers are
+rebuilt per frame rather than merged per segment, which keeps the duplicate-ID
+and supplement rules intact. Translated segments are still recomputed.
 Keep the full authoritative rebuild and immutable frame copies. A bounded
 follow-up needs versioned layer ownership (including prefix/overlay and removed
 or reordered layers), immutable transform-aware index shards, cross-layer

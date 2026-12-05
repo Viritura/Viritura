@@ -43,7 +43,7 @@ import { CondensedStaffToggles } from "../../condensedStaves";
 
 /** Stable empty set so the overlay's memo isn't invalidated every render. */
 const EMPTY_EXPANDED: Set<string> = new Set();
-import { usePlaybackActions, usePlaybackState, useFollowEnabled } from "@viritura/playback";
+import { latestPlaybackActions, usePlaybackState, useFollowEnabled } from "@viritura/playback";
 import { useLayoutDebugStore } from "../../debug/layoutDebugStore";
 import { usePaginationDebugStore } from "../../debug/pagination";
 import { ContextMenu, type ContextMenuState } from "@viritura/ui";
@@ -430,7 +430,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
 
     // Playback state for playhead overlay + keyboard shortcuts
     const playback = usePlaybackState();
-    const playbackActions = usePlaybackActions();
+    const playbackActions = latestPlaybackActions;
 
     // Follow-the-playhead: keep the latest viewport in a ref for the per-frame
     // controller, then wire its detach handler back into the viewport gesture

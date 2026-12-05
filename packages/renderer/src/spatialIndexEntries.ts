@@ -21,7 +21,16 @@ export interface ElementBBoxEntries {
   entries: ElementBBox[];
   /** Entries per id, in insertion order. */
   byId: Map<string, ElementBBox[]>;
+  /**
+   * Parallel to `entries`: the source index that created each entry. Engine
+   * boxes use their `elementBboxes` index; tagged-command boxes use
+   * `TAGGED_COMMAND_ORIGIN + commandIndex`. Strictly increasing.
+   */
+  origins: number[];
 }
+
+/** Offset separating tagged-command origins from engine-box origins. */
+export const TAGGED_COMMAND_ORIGIN = 2 ** 40;
 
 /**
  * Build entries from engine-provided element bounding boxes (precise, from
@@ -38,8 +47,11 @@ export function elementBBoxEntries(source: ElementBBoxSource, onlyId?: string): 
   // tens of seconds. Each id maps to the (usually 1–2) entries already
   // pushed for that element across staves.
   const byId = new Map<string, ElementBBox[]>();
+  const origins: number[] = [];
+  const { elementBboxes } = source;
 
-  for (const eb of source.elementBboxes) {
+  for (let index = 0; index < elementBboxes.length; index++) {
+    const eb = elementBboxes[index]!;
     if (onlyId !== undefined && eb.elementId !== onlyId) continue;
     // Find an existing entry with the same ID that's on the same staff
     // (close in Y). Entries far apart in Y are on different staves and
@@ -56,6 +68,7 @@ export function elementBBoxEntries(source: ElementBBoxSource, onlyId?: string): 
         height: eb.bbox.height,
       };
       entries.push(entry);
+      origins.push(index);
       if (bucket) bucket.push(entry);
       else byId.set(eb.elementId, [entry]);
     } else {
@@ -65,8 +78,8 @@ export function elementBBoxEntries(source: ElementBBoxSource, onlyId?: string): 
   }
 
   padBarlines(entries);
-  appendTaggedCommandBBoxes(source, entries, byId, seen, onlyId);
-  return { entries, byId };
+  appendTaggedCommandBBoxes(source, entries, origins, byId, seen, onlyId);
+  return { entries, byId, origins };
 }
 
 /**
@@ -117,6 +130,7 @@ function padBarlines(entries: readonly ElementBBox[]): void {
 function appendTaggedCommandBBoxes(
   source: ElementBBoxSource,
   entries: ElementBBox[],
+  origins: number[],
   byId: Map<string, ElementBBox[]>,
   engineBBoxIds: ReadonlySet<string>,
   onlyId: string | undefined,
@@ -140,6 +154,7 @@ function appendTaggedCommandBBoxes(
     } else {
       const entry = { id: engineId, ...bbox };
       entries.push(entry);
+      origins.push(TAGGED_COMMAND_ORIGIN + index);
       if (bucket) bucket.push(entry);
       else byId.set(engineId, [entry]);
     }

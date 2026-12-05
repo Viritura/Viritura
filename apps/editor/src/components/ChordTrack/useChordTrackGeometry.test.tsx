@@ -39,12 +39,45 @@ const displayList: DisplayList = {
 };
 
 describe("chord entry and drag grid geometry", () => {
+  it("reuses geometry for note-only edits and command-only publications, but refreshes changed bounds and meter", () => {
+    const chords: [] = [];
+    const { result, rerender } = renderHook(
+      ({ currentScore, frame }) =>
+        useChordTrackGeometry({
+          displayList: frame,
+          globalMeasures: currentScore.global.measures,
+          chords,
+          grid: "quarter",
+          sticky: true,
+          position: "below",
+          viewport: { zoom: 1, scrollX: 0, scrollY: 0 },
+          safeAreaLeft: 0,
+          selection: { kind: "none" },
+          hover: null,
+          size: { width: 500, height: 400 },
+        }),
+      { initialProps: { currentScore: score, frame: displayList } },
+    );
+    const before = result.current;
+    rerender({ currentScore: { ...score, parts: [...score.parts] }, frame: { ...displayList, commands: [] } });
+    expect(result.current.system).toBe(before.system);
+    expect(result.current.allPoints).toBe(before.allPoints);
+    expect(result.current.finePoints).toBe(before.finePoints);
+    expect(result.current.beatPoints).toBe(before.beatPoints);
+    rerender({
+      currentScore: { ...score, global: { measures: [{ time: { count: 3, unit: 4 } }] } },
+      frame: { ...displayList, measureBounds: displayList.measureBounds!.map((bound) => ({ ...bound, x: 80 })) },
+    });
+    expect(result.current.system).not.toBe(before.system);
+    expect(result.current.beatPoints.map((point) => point.beat)).toEqual([0, 1, 2]);
+  });
+
   it("shares the bottom status zone without moving the pinned lane when the status bar opens", () => {
     const { result, rerender } = renderHook(
       ({ safeAreaBottom }) =>
         useChordTrackGeometry({
           displayList,
-          score,
+          globalMeasures: score.global.measures,
           chords: [],
           grid: "quarter",
           sticky: true,
@@ -74,7 +107,7 @@ describe("chord entry and drag grid geometry", () => {
         ({ scrollY, zoom, sticky }) =>
           useChordTrackGeometry({
             displayList,
-            score,
+            globalMeasures: score.global.measures,
             chords: [],
             grid: "quarter",
             sticky,
@@ -114,7 +147,7 @@ describe("chord entry and drag grid geometry", () => {
     const { result } = renderHook(() =>
       useChordTrackGeometry({
         displayList,
-        score,
+        globalMeasures: score.global.measures,
         chords: [],
         grid: "quarter",
         sticky: true,
@@ -134,7 +167,7 @@ describe("chord entry and drag grid geometry", () => {
     const { result } = renderHook(() =>
       useChordTrackGeometry({
         displayList,
-        score,
+        globalMeasures: score.global.measures,
         chords: [],
         grid: "quarter",
         sticky: true,

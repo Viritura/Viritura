@@ -494,6 +494,155 @@ describe("published instrument changes", () => {
     expect(soundingPrograms().some(({ program }) => program === 72)).toBe(false);
   });
 
+  it("keeps the loaded timeline for edits outside playback inputs and reloads for note edits", async () => {
+    const input = score();
+    await publish(input);
+    await act(async () => {
+      await actions().play();
+    });
+    const load = vi.spyOn(PlaybackEngine.prototype, "loadTimeline");
+    await publish({ ...input, mixer: { channels: { wind: { muted: true } } } });
+    expect(load).not.toHaveBeenCalled();
+    expect(getPlaybackSnapshot().state.status).toBe("playing");
+
+    const edited = { ...input, parts: [structuredClone(input.parts[0]!)] };
+    edited.parts[0]!.measures[0]!.sequences[0]!.content.pop();
+    await publish(edited);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the sampler graph a cold preview builds when a note deletion lands during the build", async () => {
+    const input = score();
+    await publish(input);
+    const create = vi.mocked(Sf2Synth.create);
+    const build = create.getMockImplementation()!;
+    let finishBuild!: () => void;
+    const gate = new Promise<void>((resolve) => (finishBuild = resolve));
+    create.mockImplementationOnce(async (...args) => {
+      await gate;
+      return build(...args);
+    });
+    let preview!: Promise<void>;
+    act(() => {
+      preview = Promise.resolve(actions().previewNote(72, 0, 80, 400, undefined, { measureIndex: 0 }));
+    });
+    const edited = { ...input, parts: [structuredClone(input.parts[0]!)] };
+    edited.parts[0]!.measures[0]!.sequences[0]!.content.pop();
+    await publish(edited, undefined, false);
+    finishBuild();
+    await act(async () => {
+      await preview;
+      await vi.advanceTimersByTimeAsync(SCORE_CHANGE_DEBOUNCE_MS);
+    });
+    const built = create.mock.calls.length;
+    clearNotes();
+
+    await act(async () => {
+      await actions().previewNote(72, 0, 80, 400, undefined, { measureIndex: 0 });
+    });
+    expect(create).toHaveBeenCalledTimes(built);
+    expect(soundingPrograms()).toContainEqual({ program: 58, note: 72 });
+  });
+
+  it("keeps the sampler graph across a pitch edit, a note deletion and an insertion", async () => {
+    const input = score();
+    await publish(input);
+    await act(async () => {
+      await actions().play();
+    });
+    act(() => actions().stop());
+    const create = vi.mocked(Sf2Synth.create);
+    const built = create.mock.calls.length;
+
+    const pitched = { ...input, parts: [structuredClone(input.parts[0]!)] };
+    Object.assign(pitched.parts[0]!.measures[0]!.sequences[0]!.content[0]!, {
+      notes: [{ pitch: { step: "D", octave: 5 } }],
+    });
+    await publish(pitched);
+    clearNotes();
+    await act(async () => {
+      await actions().play();
+    });
+    expect(create).toHaveBeenCalledTimes(built);
+    expect(soundingPrograms()).toContainEqual({ program: 58, note: 74 });
+    act(() => actions().stop());
+
+    const deleted = { ...pitched, parts: [structuredClone(pitched.parts[0]!)] };
+    deleted.parts[0]!.measures[0]!.sequences[0]!.content.pop();
+    await publish(deleted);
+    clearNotes();
+    await act(async () => {
+      await actions().play();
+    });
+    expect(create).toHaveBeenCalledTimes(built);
+    expect(soundingPrograms()).toContainEqual({ program: 58, note: 74 });
+    act(() => actions().stop());
+
+    const inserted = { ...deleted, parts: [structuredClone(deleted.parts[0]!)] };
+    inserted.parts[0]!.measures[0]!.sequences[0]!.content.unshift({
+      type: "event",
+      duration: { base: "quarter" },
+      notes: [{ pitch: { step: "E", octave: 5 } }],
+    });
+    await publish(inserted);
+    clearNotes();
+    await act(async () => {
+      await actions().play();
+    });
+    expect(create).toHaveBeenCalledTimes(built);
+    expect(soundingPrograms()).toContainEqual({ program: 58, note: 76 });
+  });
+
+  it("keeps the sampler graph when deleting a note removes a glissando lane", async () => {
+    const input = score();
+    input.parts[0]!.measures.forEach((measure, m) =>
+      measure.sequences[0]!.content.forEach((item, i) => Object.assign(item, { id: `e${m}-${i}` })),
+    );
+    const content = input.parts[0]!.measures[0]!.sequences[0]!.content;
+    content[0] = {
+      ...content[0]!,
+      id: "from",
+      glissandos: [{ target: "to", style: "straight" }],
+    } as (typeof content)[0];
+    content[1] = { ...content[1]!, id: "to", notes: [{ pitch: { step: "E", octave: 5 } }] } as (typeof content)[1];
+    await publish(input);
+    await act(async () => {
+      await actions().play();
+    });
+    act(() => actions().stop());
+    const create = vi.mocked(Sf2Synth.create);
+    const built = create.mock.calls.length;
+
+    const edited = { ...input, parts: [structuredClone(input.parts[0]!)] };
+    edited.parts[0]!.measures[0]!.sequences[0]!.content[1] = {
+      type: "event",
+      id: "to",
+      duration: { base: "quarter" },
+      rest: {},
+    };
+    await publish(edited);
+    clearNotes();
+    await act(async () => {
+      await actions().play();
+    });
+    expect(create).toHaveBeenCalledTimes(built);
+    expect(soundingPrograms()).toContainEqual({ program: 58, note: 72 });
+    act(() => actions().stop());
+
+    // Undo restores a lane the kept graph still has; a new glissando needs one.
+    await publish(input);
+    expect(create).toHaveBeenCalledTimes(built);
+    const added = structuredClone(input);
+    Object.assign(added.parts[0]!.measures[0]!.sequences[0]!.content[2]!, {
+      glissandos: [{ target: "e0-3", style: "straight" }],
+    });
+    await publish(added);
+    await act(async () => {
+      await actions().play();
+    });
+    expect(create.mock.calls.length).toBeGreaterThan(built);
+  });
+
   it("plays an edit published moments before Play instead of the previous timeline", async () => {
     const input = score();
     await publish(input);
