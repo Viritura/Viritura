@@ -29,7 +29,11 @@ export function useChordTrackEditing(displayList: DisplayList) {
   const playbackStatus = usePlaybackState().status;
   const audition = useViewStateStore((state) => state.chordTrackAudition);
   const [editor, setEditor] = useState<TrackEditorTarget | null>(null);
-  const chords = useMemo(() => (score ? scoreTrackChords(score) : []), [score]);
+  const globalMeasures = score?.global.measures;
+  const chords = useMemo(
+    () => (globalMeasures ? scoreTrackChords({ global: { measures: globalMeasures } }) : []),
+    [globalMeasures],
+  );
   useChordTrackSelection(store);
 
   function selectChord(current: Score, point: TrackPoint) {

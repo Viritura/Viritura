@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { type ScoreCanvasHandle } from "../../components/ScoreCanvas";
 
 import { useNoteInput, type CursorPosition } from "../../store/noteInputStore";
@@ -57,6 +57,7 @@ import { resolveBarInstrumentTarget } from "../../instrumentChanges";
 import { resolveStaffSwapTarget } from "../../commands/staffSwap";
 import { resolveHarpPedalTarget } from "../../harpPedals";
 import { usePublishJumpBarCatalog } from "../../app/useJumpBarDestinations";
+import { useAppModeDocument } from "../../app/useAppModeDocument";
 import { MidiControllerBridge } from "../../midiController";
 
 import { useNotePreview } from "../../hooks/useNotePreview";
@@ -238,6 +239,8 @@ function AppInner({
     writeLeftTab,
     setWriteLeftTab,
     paletteSectionRequest,
+    printOverflowPages,
+    handlePrintOverflowChange,
   } = useAppLocalState();
   const dropRef = useRef<HTMLDivElement>(null);
   const githubAccount = useGitHubAccount();
@@ -307,9 +310,7 @@ function AppInner({
   // when its mode is selected, and the result is woven into the shared canvas +
   // chrome by the matching `build*Mode` builder below. Because the canvas
   // instance is never unmounted across mode switches, scroll/zoom persist.
-  const { documentScore, clickMnx } = useDocumentStore(
-    useShallow((s) => ({ documentScore: s.score, clickMnx: s.mnxJson })),
-  );
+  const { documentScore, clickMnx } = useAppModeDocument(modeKind);
   const clickCanvasConfig = useClickCanvasConfig();
   const isEngrave = modeKind === "engrave";
   const isPublish = modeKind === "publish";
@@ -630,8 +631,6 @@ function AppInner({
     },
   });
 
-  const [printOverflowPages, setPrintOverflowPages] = useState<number[]>([]);
-
   // ─── Render ─────────────────────────────────────
   useDocumentTitle(store);
 
@@ -764,7 +763,7 @@ function AppInner({
     viewMode: effectiveViewMode,
     handleViewportChange,
     handleLayoutsChange,
-    handlePrintOverflowChange: setPrintOverflowPages,
+    handlePrintOverflowChange,
     statusVisible: modeKind === "click" || statusVisible,
     mode,
   };

@@ -3,7 +3,7 @@ import { beatPositionToFraction } from "../../app/timedAnnotationPosition";
 import { produce } from "../scoreClone";
 import type { TimedChord, TrackPoint } from "../../components/ChordTrack";
 
-export function scoreTrackChords(score: Score): TimedChord[] {
+export function scoreTrackChords(score: Pick<Score, "global">): TimedChord[] {
   return score.global.measures.flatMap((measure, measureIndex) =>
     (measure.chordSymbols ?? []).map((symbol, chordIndex) => ({
       measureIndex,

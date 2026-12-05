@@ -74,9 +74,13 @@ export function detectStaves(displayList: DisplayList): StaffInfo[] {
 
   // Group lines by similar x1/x2 range (tolerance 1px)
   const groups: Array<{ x1: number; x2: number; lines: Array<{ y: number; width: number }> }> = [];
+  let firstGroup = 0;
   for (const line of hLines) {
     let matched = false;
-    for (const group of groups) {
+    // hLines are sorted by x1, so groups left of the tolerance can never match again.
+    while (firstGroup < groups.length && line.x1 - groups[firstGroup]!.x1 >= 1.5) firstGroup++;
+    for (let index = firstGroup; index < groups.length; index++) {
+      const group = groups[index]!;
       if (Math.abs(group.x1 - line.x1) < 1.5 && Math.abs(group.x2 - line.x2) < 1.5) {
         group.lines.push({ y: line.y, width: line.width });
         matched = true;

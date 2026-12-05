@@ -94,6 +94,24 @@ Development editor UX checks and Vitest timings must not be presented as
 production end-to-end measurements. The preview uses the development API and
 does not permit the development WASM watcher.
 
+#### React publication consumers
+
+The workspace shell subscribes to the full score only in Engrave and Publish,
+and to MNX JSON only in Click. Write and Setup use score-definition, layout,
+and document-presence selectors instead. Note audition reads the latest score
+when selection changes; Jump Bar destinations retain identity across part-content
+edits. Identical overflow-page notifications no longer update shell state.
+
+Staff-line grouping sweeps x-sorted lines past groups that can no longer match,
+so note input does not compare every line with every earlier staff group.
+Chord-track grids reuse measure-bound geometry and global-measure identities
+across note-only edits.
+
+These changes do not alter publication scheduling, playback timeline regeneration,
+renderer painting, or deletion patching. Production before/after measurements
+must use the serialized preview slot; focused Vitest timings are correctness
+evidence, not React commit latency.
+
 #### Production browser verification
 
 The opt-in preview built successfully in **31.61 seconds**. The browser served

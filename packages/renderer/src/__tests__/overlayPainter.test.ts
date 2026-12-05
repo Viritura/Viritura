@@ -8,6 +8,7 @@ import {
   snapToStaffPosition,
   getStaffPosition,
   paintGhostClef,
+  type StaffInfo,
 } from "../overlayPainter";
 import type { DisplayList } from "../wasm";
 
@@ -210,6 +211,60 @@ describe("detectStavesForViewMode", () => {
       { x: 50, y: 300, height: 24 },
       { x: 500, y: 300, height: 48 },
     ]);
+  });
+
+  it("matches exhaustive coverage on 510 measures by 33 parts, including single-line and offset rows", () => {
+    const dl: DisplayList = { commands: [], width: 1000, height: 700000, measureBounds: [] };
+    const rows: StaffInfo[] = [];
+    const drawn: Array<{ x: number; y: number; spatium: number }> = [];
+    for (let system = 0; system < 170; system++) {
+      for (let part = 0; part < 33; part++) {
+        const y = system * 4000 + part * 100;
+        const x = system % 2 ? 60 : 50;
+        const spatium = part % 3 === 0 ? 19.5 : 12;
+        const height = spatium * 4;
+        if (part % 11 !== 0) {
+          dl.commands.push(...makeStaffDisplayList(x, 950, y, spatium).commands);
+          drawn.push({ x, y, spatium });
+        }
+        const row = { x, xEnd: 950, y: y + (part % 5 === 0 ? 30 : 0), height, spatium, index: rows.length };
+        rows.push(row);
+        for (let measure = 0; measure < 3; measure++) {
+          dl.measureBounds!.push({
+            index: system * 3 + measure,
+            partIndex: part,
+            staffIndex: part,
+            systemIndex: system,
+            x: x + measure * 200,
+            y: row.y,
+            width: measure === 2 ? 950 - x - 400 : 200,
+            height,
+            prefixWidth: 0,
+            totalBeats: 4,
+            beatAnchors: [],
+          });
+        }
+      }
+    }
+    const lineStaves = detectStaves(dl);
+    // Two interleaved x-groups exercise the sorted group sweep.
+    expect(lineStaves.map(({ x, y, spatium }) => ({ x, y, spatium }))).toEqual(
+      drawn.slice().sort((a, b) => a.x - b.x || a.y - b.y),
+    );
+    const uncovered = rows.filter(
+      (bound) =>
+        !lineStaves.some(
+          (line) =>
+            Math.abs(line.y - bound.y) < Math.max(line.height, bound.height, 1) * 0.6 &&
+            line.x < bound.xEnd &&
+            line.xEnd > bound.x,
+        ),
+    );
+    const expected = [...lineStaves, ...uncovered]
+      .sort((a, b) => a.y - b.y || a.x - b.x)
+      .map((staff, index) => ({ ...staff, index }));
+    expect(detectStavesForViewMode(dl, "page")).toEqual(expected);
+    expect(detectStavesForViewMode(dl, "spread-h")).toEqual(expected);
   });
 
   /** A single-line percussion staff has no 5-line group for `detectStaves`'s
