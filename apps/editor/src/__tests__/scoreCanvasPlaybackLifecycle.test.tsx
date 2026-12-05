@@ -43,6 +43,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@viritura/playback", () => ({
   usePlaybackState: () => mocks.playback,
   usePlaybackActions: () => mocks.playbackActions,
+  get latestPlaybackActions() {
+    return mocks.playbackActions;
+  },
   useFollowEnabled: () => true,
   PlayheadOverlay: (props: ComponentProps<typeof PlayheadOverlay>) => {
     mocks.overlay(props);

@@ -94,6 +94,46 @@ Development editor UX checks and Vitest timings must not be presented as
 production end-to-end measurements. The preview uses the development API and
 does not permit the development WASM watcher.
 
+#### React publication consumers
+
+The workspace shell subscribes to the full score only in Engrave and Publish,
+and to MNX JSON only in Click. Write and Setup use score-definition, layout,
+and document-presence selectors instead. Note audition reads the latest score
+when selection changes; Jump Bar destinations retain identity across part-content
+edits. Identical overflow-page notifications no longer update shell state.
+
+Chord-track grids reuse measure-bound geometry and global-measure identities
+across note-only edits.
+
+At edit start the document store replaces the working score before the worker
+replies. The playback provider rebuilds its score-dependent actions for that
+score, so every `usePlaybackActions` consumer used to re-render. Consumers that
+only call actions from handlers (the shell's keyboard and note audition, the
+score canvas, the chord track, and the MIDI controller bridge) now use
+`latestPlaybackActions`, an identity-stable forwarder to the installed actions.
+Consumers whose effects must re-run when real actions replace the fallbacks
+keep the subscription. The toolbar's rhythm-source list keeps its identity
+unless part names or staff and voice counts change, and the chord track
+subscribes to global measures instead of the whole working score. The playback
+provider itself still re-renders at edit start; that belongs to playback
+timeline work.
+
+The idle hit-index prepare reuses per-layer results for retained render layers.
+Each segment's entries are computed and x-sorted once and cached by layer
+identity, so an edit re-sorts only fresh or translated segments plus the
+prefix and overlay layers. Element IDs drawn by more than one layer
+(cross-system slurs and ties, or engine boxes in one layer and tagged commands
+in another) are rebuilt from their raw sources each frame, so same-staff
+merging, barline extension, and the command fallback still apply per ID across
+the whole frame. Queries walk the per-layer parts and break ties by x and the
+original insertion order, so hits match a full rebuild exactly. Frames with
+`EraseRect` reorder layers and fall back to the single global sort.
+
+These changes do not alter publication scheduling, playback timeline regeneration,
+renderer painting, or deletion patching. Production before/after measurements
+must use the serialized preview slot; focused Vitest timings are correctness
+evidence, not React commit latency.
+
 #### Production browser verification
 
 The opt-in preview built successfully in **31.61 seconds**. The browser served
@@ -575,6 +615,10 @@ it would also retain a global copy/sort if fed back to today's constructor.
 Dirty measure rectangles do not prove unchanged geometry outside them:
 horizontal/vertical reflow and spanners can move targets elsewhere.
 
+The idle prepare now reuses per-layer sorted parts keyed by retained-layer
+identity (see React publication consumers above). IDs shared across layers are
+rebuilt per frame rather than merged per segment, which keeps the duplicate-ID
+and supplement rules intact. Translated segments are still recomputed.
 Keep the full authoritative rebuild and immutable frame copies. A bounded
 follow-up needs versioned layer ownership (including prefix/overlay and removed
 or reordered layers), immutable transform-aware index shards, cross-layer

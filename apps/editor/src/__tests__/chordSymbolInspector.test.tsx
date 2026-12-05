@@ -27,6 +27,7 @@ const { previewChord } = vi.hoisted(() => ({
 
 vi.mock("@viritura/playback", () => ({
   usePlaybackActions: () => ({ previewChord }),
+  latestPlaybackActions: { previewChord },
 }));
 
 const POSITION = { fraction: [1, 4] as [number, number] };

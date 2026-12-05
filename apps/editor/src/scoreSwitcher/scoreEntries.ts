@@ -21,6 +21,38 @@ export interface ScoreEntry {
   readonly detail?: string;
 }
 
+/** Note edits replace parts, but do not change score-switcher destinations. */
+export function createScoreEntriesSelector(): (score: Score | null) => ScoreEntry[] {
+  let previous:
+    | {
+        scores: Score["scores"];
+        layouts: Score["layouts"];
+        layoutProfiles: Score["layoutProfiles"];
+        partCount: number | undefined;
+      }
+    | undefined;
+  let entries: ScoreEntry[] = [];
+  return (score) => {
+    if (
+      previous !== undefined &&
+      previous.scores === score?.scores &&
+      previous.layouts === score?.layouts &&
+      previous.layoutProfiles === score?.layoutProfiles &&
+      previous.partCount === score?.parts.length
+    ) {
+      return entries;
+    }
+    previous = {
+      scores: score?.scores,
+      layouts: score?.layouts,
+      layoutProfiles: score?.layoutProfiles,
+      partCount: score?.parts.length,
+    };
+    entries = buildScoreEntries(score);
+    return entries;
+  };
+}
+
 export function buildScoreEntries(score: Score | null): ScoreEntry[] {
   if (!score?.scores) return [];
   const layouts = score.layouts ?? [];

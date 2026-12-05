@@ -5,13 +5,13 @@ import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 import { useDocumentStore } from "../store/DocumentContext";
 import type { DocumentStore } from "../store/documentStore";
 import { setJumpBarCatalog } from "../store/jumpBarStore";
-import { buildScoreEntries } from "../scoreSwitcher/scoreEntries";
+import { createScoreEntriesSelector } from "../scoreSwitcher/scoreEntries";
 import { resolveJumpBarNavigationQuery, type JumpBarDestinations } from "../jumpBar";
 
 /** Derive document- and host-specific Jump Bar destinations from their registries. */
 export function useJumpBarDestinations(): JumpBarDestinations {
-  const score = useDocumentStore((state) => state.score);
-  const scoreEntries = useMemo(() => buildScoreEntries(score), [score]);
+  const selectEntries = useMemo(createScoreEntriesSelector, []);
+  const scoreEntries = useDocumentStore((state) => selectEntries(state.score));
   const settings = useMemo(
     () =>
       availableCategories().map((category) => ({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Score } from "@viritura/core";
-import { mirrorTupletAt, rhythmSourceOptions, resolveRhythmSlot } from ".";
+import { createRhythmSourceOptionsSelector, mirrorTupletAt, rhythmSourceOptions, resolveRhythmSlot } from ".";
 
 function event(duration: import("@viritura/core").Duration, rest = false) {
   return rest
@@ -145,5 +145,25 @@ describe("rhythm lock source resolution", () => {
       label: "Part 1 — Staff 1, Voice 1",
       triggerLabel: "Prt1. V1",
     });
+  });
+
+  it("keeps the source option list identity across note edits", () => {
+    const select = createRhythmSourceOptionsSelector();
+    const score = sourceScore();
+    const options = select(score);
+
+    const noteEdit = structuredClone(score);
+    noteEdit.parts[0]!.measures[0]!.sequences[0]!.content[0] = event({ base: "eighth" });
+    expect(select(noteEdit)).toBe(options);
+
+    const renamed = structuredClone(noteEdit);
+    renamed.parts[0]!.name = "Renamed";
+    expect(select(renamed)).not.toBe(options);
+
+    const addedVoice = structuredClone(renamed);
+    addedVoice.parts[1]!.measures[0]!.sequences.push({ content: [] });
+    const withVoice = select(addedVoice);
+    expect(withVoice.map((option) => option.value)).toContain("1:0:2");
+    expect(select(null)).toEqual([]);
   });
 });
