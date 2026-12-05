@@ -1,9 +1,9 @@
 import { useMemo, type CSSProperties } from "react";
-import { resolveChordSymbol, UNSUPPORTED_CHORD_MESSAGE, type ChordSymbol, type Score } from "@viritura/core";
+import { resolveChordSymbol, UNSUPPORTED_CHORD_MESSAGE, type Score } from "@viritura/core";
 import type { DisplayList, SpatialIndex } from "@viritura/renderer";
 import { Tooltip, type WriteViewMode } from "@viritura/ui";
 import type { MeasureSelectionPoint } from "../../store/selectionStore";
-import { globalChordForElement } from "./chordFeedback";
+import { canonicalChordSymbolId } from "../../score/ElementPath";
 import { pointerToMeasure } from "./hitTesting";
 import { chordSelectionPoint } from "./elementSelection";
 import { computePagePlacements, placementCommandOffset } from "./viewportGeometry";
@@ -34,24 +34,35 @@ export function UnsupportedChordOverlay({
   onSelect,
 }: UnsupportedChordOverlayProps) {
   const warnings = useMemo(() => {
-    if (printPreview || !displayList || !spatialIndex || displayListVersion === 0) return [];
-    const placements = computePagePlacements(displayList, viewMode);
-    const unsupported = new Map<ChordSymbol, boolean>();
-    return spatialIndex.all.flatMap((box) => {
-      const chord = globalChordForElement(score, box.id);
-      if (!chord) return [];
-      // Copies share the same authored symbol; resolve only once per publication.
-      let warning = unsupported.get(chord);
-      if (warning === undefined) {
-        warning = resolveChordSymbol(chord).status === "unsupported";
-        unsupported.set(chord, warning);
+    if (printPreview || !score || !displayList || !spatialIndex || displayListVersion === 0) return [];
+    const unsupported = new Set<string>();
+    for (const [measureIndex, measure] of score.global.measures.entries()) {
+      for (const [chordIndex, chord] of (measure.chordSymbols ?? []).entries()) {
+        if (resolveChordSymbol(chord).status === "unsupported") {
+          unsupported.add(`m${measureIndex}/chord${chordIndex}`);
+        }
       }
-      if (!warning) return [];
-      const measureAnchor = pointerToMeasure(box.x + box.width / 2, box.y + box.height / 2, displayList.measureBounds);
-      const page = placements.find((p) => box.y >= p.engineYOffset && box.y < p.engineYOffset + p.height);
-      const offset = page ? placementCommandOffset(page) : { dx: 0, dy: 0 };
-      return [{ ...box, x: box.x + offset.dx, y: box.y + offset.dy, measureAnchor }];
-    });
+    }
+    if (unsupported.size === 0) return [];
+    const renderedIds = new Set<string>();
+    const collect = (id: string | null) => {
+      if (id && unsupported.has(canonicalChordSymbolId(id) ?? "")) renderedIds.add(id);
+    };
+    for (const id of displayList.elementIds ?? []) collect(id);
+    for (const box of displayList.elementBboxes ?? []) collect(box.elementId);
+    const placements = computePagePlacements(displayList, viewMode);
+    return [...renderedIds]
+      .flatMap((id) => spatialIndex.getAllBBoxes(id))
+      .map((box) => {
+        const measureAnchor = pointerToMeasure(
+          box.x + box.width / 2,
+          box.y + box.height / 2,
+          displayList.measureBounds,
+        );
+        const page = placements.find((p) => box.y >= p.engineYOffset && box.y < p.engineYOffset + p.height);
+        const offset = page ? placementCommandOffset(page) : { dx: 0, dy: 0 };
+        return { ...box, x: box.x + offset.dx, y: box.y + offset.dy, measureAnchor };
+      });
   }, [score, displayList, spatialIndex, displayListVersion, viewMode, printPreview]);
 
   return (

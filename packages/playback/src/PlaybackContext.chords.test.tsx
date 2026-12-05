@@ -1386,14 +1386,12 @@ describe("global chords through the native boundary", () => {
     },
   );
 
-  it("still stops a running native transport when an edit reloads its timeline", async () => {
+  it("stops a running native transport as soon as an edit reloads its timeline", async () => {
     const host = nativeTransport();
     await mount({ vstTransport: host, audioRenderMode: "native" });
     await play();
     host.stop.mockClear();
     await renderProvider({ ...props, score: makeScore({ ...symbol, root: { step: "D" } }) }, 0);
-    expect(host.stop).not.toHaveBeenCalled();
-    await flush(SCORE_CHANGE_DEBOUNCE_MS);
     expect(host.stop).toHaveBeenCalledOnce();
     expect(getPlaybackSnapshot().state.status).toBe("stopped");
   });

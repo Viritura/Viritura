@@ -22,6 +22,7 @@ import {
   paintOptimisticOverlay,
 } from "./inputCursorHelpers";
 import { useGlyphWarmup } from "./useGlyphWarmup";
+import { useDetectedStaves } from "./useDetectedStaves";
 import { useInputCursorPointer } from "./inputCursorPointer";
 
 function cursorCanvasStyle(active: boolean): CSSProperties {
@@ -40,6 +41,8 @@ export type { NoteInputClickInfo };
 interface InputCursorProps {
   /** Current display list (for staff detection). */
   displayList: DisplayList | null;
+  /** Live frame for pointer hits while reactive overlay props lag behind ink. */
+  displayListRef?: { current: DisplayList | null };
   /** Viewport scroll X in score coordinates. */
   scrollX: number;
   /** Viewport scroll Y in score coordinates. */
@@ -68,6 +71,7 @@ interface InputCursorProps {
  */
 export function InputCursor({
   displayList,
+  displayListRef,
   scrollX,
   scrollY,
   zoom,
@@ -80,6 +84,7 @@ export function InputCursor({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { state: inputState, toggleNoteInput } = useNoteInput();
   const stavesRef = useRef<StaffInfo[]>([]);
+  useDetectedStaves(stavesRef, displayList, viewMode, inputState.active);
   const mouseRef = useRef<{ x: number; y: number } | null>(null);
   const altKeyRef = useRef(false);
   const rafRef = useRef(0);
@@ -91,15 +96,6 @@ export function InputCursor({
   // down and rebind on every micro-move (the source of a passive-effect storm).
   // Updated in a layout effect below (refs must not be written during render).
   const viewportRef = useRef({ scrollX, scrollY, zoom, viewMode });
-
-  // Recompute staves when display list or view mode changes. Bounds-based
-  // detection (rather than counting 5 drawn staff lines) is required for any
-  // staff configured with a non-standard line count — e.g. single-line
-  // unpitched-percussion staves — or the cursor/click hit-testing below can
-  // never resolve a StaffInfo for that staff.
-  useLayoutEffect(() => {
-    stavesRef.current = displayList ? detectStavesForViewMode(displayList, viewMode) : [];
-  }, [displayList, viewMode]);
 
   // Paint overlay
   const paintOverlay = useCallback(() => {
@@ -172,7 +168,11 @@ export function InputCursor({
     (detail: OptimisticNoteInputDetail) => {
       const canvas = canvasRef.current;
       if (!canvas || (!inputState.active && !detail.optimisticOnly)) return;
-      if (!spatialIndex || !score || stavesRef.current.length === 0) return;
+      if (!spatialIndex || !score || !displayList) return;
+      if (stavesRef.current.length === 0) {
+        stavesRef.current = detectStavesForViewMode(displayList, viewportRef.current.viewMode);
+      }
+      if (stavesRef.current.length === 0) return;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
@@ -270,6 +270,11 @@ export function InputCursor({
     const canvas = canvasRef.current;
     if (!canvas || !onClick) return;
     const handleClick = (e: MouseEvent) => {
+      if (displayListRef) {
+        stavesRef.current = displayListRef.current
+          ? detectStavesForViewMode(displayListRef.current, viewportRef.current.viewMode)
+          : [];
+      }
       const { scrollX: sx, scrollY: sy, zoom: z } = viewportRef.current;
       const rect = canvas.getBoundingClientRect();
       const scoreX = (e.clientX - rect.left) / z + sx;
@@ -282,7 +287,7 @@ export function InputCursor({
     };
     canvas.addEventListener("click", handleClick);
     return () => canvas.removeEventListener("click", handleClick);
-  }, [onClick]);
+  }, [onClick, displayListRef]);
 
   // Handle mouse thumb button: toggle note input mode off
   useEffect(() => {

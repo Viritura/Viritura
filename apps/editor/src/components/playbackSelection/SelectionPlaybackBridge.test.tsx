@@ -12,8 +12,7 @@ const playback = vi.hoisted(() => ({
   actions: {
     setSelectionPartIds: vi.fn<(partIds: readonly string[] | null) => void>(),
     setSelectionStaffCount: vi.fn<(staffCount: number | null) => void>(),
-    measureBeatToSeconds: vi.fn<(measure: number, beat: number) => number | null>(),
-    seek: vi.fn<(seconds: number) => void>(),
+    seekScorePosition: vi.fn<(measure: number, beat: number) => void>(),
     stop: vi.fn<() => void>(),
   },
 }));
@@ -89,7 +88,6 @@ describe("SelectionPlaybackBridge part filtering", () => {
     documentStore = renderHook(() => useDocumentStoreApi()).result.current;
     vi.clearAllMocks();
     playback.state.status = "stopped";
-    playback.actions.measureBeatToSeconds.mockImplementation((index, beat) => index * 2 + beat * 0.5);
     resetSelectionStore();
     useViewStateStore.setState({ selectedScoreIndex: 0, selectedPartIds: [] });
     documentStore.setState({ score: makeScore(), dirty: false });
@@ -102,8 +100,7 @@ describe("SelectionPlaybackBridge part filtering", () => {
     render(<SelectionPlaybackBridge />);
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(["piano-source"]);
     expect(playback.actions.setSelectionStaffCount).toHaveBeenLastCalledWith(1);
-    expect(playback.actions.seek).not.toHaveBeenCalled();
-    expect(playback.actions.measureBeatToSeconds).not.toHaveBeenCalled();
+    expect(playback.actions.seekScorePosition).not.toHaveBeenCalled();
   });
 
   it("initializes no filter for an empty selection", () => {
@@ -111,7 +108,7 @@ describe("SelectionPlaybackBridge part filtering", () => {
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(null);
     expect(playback.actions.setSelectionStaffCount).toHaveBeenLastCalledWith(null);
     expect(playback.actions.setSelectionPartIds.mock.calls.every(([partIds]) => partIds === null)).toBe(true);
-    expect(playback.actions.seek).not.toHaveBeenCalled();
+    expect(playback.actions.seekScorePosition).not.toHaveBeenCalled();
   });
 
   it("resets playback when another document opens, even with identical score content", () => {
@@ -126,7 +123,7 @@ describe("SelectionPlaybackBridge part filtering", () => {
     render(<SelectionPlaybackBridge />);
     act(() => documentStore.setState({ score: makeScore(), dirty: true }));
     expect(playback.actions.stop).not.toHaveBeenCalled();
-    expect(playback.actions.seek).not.toHaveBeenCalled();
+    expect(playback.actions.seekScorePosition).not.toHaveBeenCalled();
   });
 
   it("updates live multi-part bounds, includes whole instruments, and preserves measure seeking", () => {
@@ -138,7 +135,7 @@ describe("SelectionPlaybackBridge part filtering", () => {
       "cello-source",
     ]);
     expect(playback.actions.setSelectionStaffCount).toHaveBeenLastCalledWith(4);
-    expect(playback.actions.seek).toHaveBeenCalledExactlyOnceWith(2);
+    expect(playback.actions.seekScorePosition).toHaveBeenCalledExactlyOnceWith(1, 0);
     select(measure);
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(["piano-source"]);
     expect(playback.actions.setSelectionStaffCount).toHaveBeenLastCalledWith(1);
@@ -147,13 +144,11 @@ describe("SelectionPlaybackBridge part filtering", () => {
   it("clears the filter without seeking or resetting the retained start position", () => {
     render(<SelectionPlaybackBridge />);
     select(measure);
-    playback.actions.seek.mockClear();
-    playback.actions.measureBeatToSeconds.mockClear();
+    playback.actions.seekScorePosition.mockClear();
     select({ kind: "none" });
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(null);
     expect(playback.actions.setSelectionStaffCount).toHaveBeenLastCalledWith(null);
-    expect(playback.actions.seek).not.toHaveBeenCalled();
-    expect(playback.actions.measureBeatToSeconds).not.toHaveBeenCalled();
+    expect(playback.actions.seekScorePosition).not.toHaveBeenCalled();
   });
 
   it.each<SelectionState>([
@@ -166,7 +161,7 @@ describe("SelectionPlaybackBridge part filtering", () => {
     select(selection);
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(null);
     expect(playback.actions.setSelectionStaffCount).toHaveBeenLastCalledWith(null);
-    expect(playback.actions.seek).not.toHaveBeenCalled();
+    expect(playback.actions.seekScorePosition).not.toHaveBeenCalled();
   });
 
   it("clears whole-measure filtering for a single note while preserving its beat-offset seek", () => {
@@ -175,8 +170,7 @@ describe("SelectionPlaybackBridge part filtering", () => {
     select({ kind: "single", elementId: "p1/m1/s0/second/n0", elementType: "note" });
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(null);
     expect(playback.actions.setSelectionStaffCount).toHaveBeenLastCalledWith(null);
-    expect(playback.actions.measureBeatToSeconds).toHaveBeenCalledExactlyOnceWith(1, 1);
-    expect(playback.actions.seek).toHaveBeenCalledExactlyOnceWith(2.5);
+    expect(playback.actions.seekScorePosition).toHaveBeenCalledExactlyOnceWith(1, 1);
   });
 
   it("initializes, updates, and clears filters while loading without seeking", () => {
@@ -188,8 +182,7 @@ describe("SelectionPlaybackBridge part filtering", () => {
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(["cello-source"]);
     select({ kind: "none" });
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(null);
-    expect(playback.actions.seek).not.toHaveBeenCalled();
-    expect(playback.actions.measureBeatToSeconds).not.toHaveBeenCalled();
+    expect(playback.actions.seekScorePosition).not.toHaveBeenCalled();
   });
 
   it("refreshes source IDs on score changes during preparation without seeking", () => {
@@ -204,7 +197,7 @@ describe("SelectionPlaybackBridge part filtering", () => {
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(null);
     act(() => documentStore.setState({ score: makeScore() }));
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(["piano-source"]);
-    expect(playback.actions.seek).not.toHaveBeenCalled();
+    expect(playback.actions.seekScorePosition).not.toHaveBeenCalled();
   });
 
   it("ignores unchanged selections and unrelated document updates", () => {
@@ -214,7 +207,7 @@ describe("SelectionPlaybackBridge part filtering", () => {
     select(measure);
     act(() => documentStore.setState({ dirty: true }));
     expect(playback.actions.setSelectionPartIds).not.toHaveBeenCalled();
-    expect(playback.actions.seek).not.toHaveBeenCalled();
+    expect(playback.actions.seekScorePosition).not.toHaveBeenCalled();
   });
 
   it("resolves live measure actions using the active layout and refreshes on layout/view changes without seeking", () => {
@@ -255,7 +248,7 @@ describe("SelectionPlaybackBridge part filtering", () => {
       "cello-source",
     ]);
     act(() => _dispatch({ type: "SELECT_MEASURE", partIndex: 1, staffIndex: 0, measureIndex: 0 }));
-    playback.actions.seek.mockClear();
+    playback.actions.seekScorePosition.mockClear();
     act(() => useViewStateStore.getState().setSelectedPartIds(["flute-source", "cello-source"]));
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(["flute-source"]);
     act(() => useViewStateStore.getState().setSelectedPartIds([]));
@@ -274,7 +267,7 @@ describe("SelectionPlaybackBridge part filtering", () => {
       }),
     );
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(["flute-source"]);
-    expect(playback.actions.seek).not.toHaveBeenCalled();
+    expect(playback.actions.seekScorePosition).not.toHaveBeenCalled();
     bridge.unmount();
     playback.actions.setSelectionPartIds.mockClear();
     act(() => useViewStateStore.getState().setSelectedScoreIndex(0));
@@ -289,7 +282,7 @@ describe("SelectionPlaybackBridge part filtering", () => {
     playback.actions.setSelectionPartIds = publishedAction;
     bridge.rerender(<SelectionPlaybackBridge />);
     expect(publishedAction).toHaveBeenCalledExactlyOnceWith(["piano-source"]);
-    expect(playback.actions.seek).not.toHaveBeenCalled();
+    expect(playback.actions.seekScorePosition).not.toHaveBeenCalled();
     bridge.unmount();
     expect(publishedAction).toHaveBeenLastCalledWith(null);
     expect(playback.actions.setSelectionStaffCount).toHaveBeenLastCalledWith(null);
@@ -307,6 +300,6 @@ describe("SelectionPlaybackBridge part filtering", () => {
     select({ ...measure, endPartIndex: 2 });
     act(() => documentStore.setState({ score: makeScore() }));
     expect(playback.actions.setSelectionPartIds).not.toHaveBeenCalled();
-    expect(playback.actions.seek).not.toHaveBeenCalled();
+    expect(playback.actions.seekScorePosition).not.toHaveBeenCalled();
   });
 });

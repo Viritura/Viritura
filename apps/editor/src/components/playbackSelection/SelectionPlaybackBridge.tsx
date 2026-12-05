@@ -4,7 +4,7 @@ import { useDocumentStoreApi } from "../../store/DocumentContext";
 import { useSelectionStore } from "../../store/selectionStore";
 import { useViewStateStore } from "../../store/viewStateStore";
 import { computeSelectionPartIds } from "./selectionPartIds";
-import { computeSelectionStartTime } from "./selectionStartTime";
+import { computeSelectionStartPosition } from "./selectionStartTime";
 
 /** Whole-measure selections filter parts; live selection changes also seek the transport. */
 export function SelectionPlaybackBridge() {
@@ -33,8 +33,8 @@ export function SelectionPlaybackBridge() {
       updatePartFilter();
       const { state, actions } = getPlaybackSnapshot();
       if (state.status === "loading") return;
-      const seconds = computeSelectionStartTime(selection, documentStore.getState().score, actions);
-      if (seconds !== undefined) actions.seek(seconds);
+      const target = computeSelectionStartPosition(selection, documentStore.getState().score);
+      if (target) actions.seekScorePosition(target.measureIndex, target.beat);
     });
     const unsubscribeDocument = documentStore.subscribe(({ score, documentGeneration }, previous) => {
       if (documentGeneration !== previous.documentGeneration) getPlaybackSnapshot().actions.stop();

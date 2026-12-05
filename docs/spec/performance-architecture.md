@@ -165,6 +165,62 @@ vertical allocation. Browser worker samples are bimodal (about 80 ms and
 300+ ms) on a shared host, so headed numbers above should be read as
 indicative rather than controlled.
 
+#### Edit ink presentation
+
+Fast edits swap the authoritative display list and matching lazy hit index
+before drawing. React canvas-version updates and document publication run in
+a task posted from the next animation frame, not the worker reply's promise
+microtask. This gives the browser a rendering opportunity before overlay,
+chord-track, and Write-shell work. Commands and playback continue to read the
+latest `workingScore`; stale publications remain latest-wins.
+Staff-source hit routing reads the live frame through its getter before the
+reactive staff-source snapshot is published.
+
+An edit-presentation barrier holds background timeline regeneration from
+dispatch through that rendering opportunity, including debounce and idle
+callbacks already queued by an earlier score. Play still flushes regeneration
+against the latest working score supplied by the document playback provider.
+Coalesced edits keep the barrier held until all pending edits retire.
+
+Unsupported-chord warnings inspect authored harmony first and resolve only
+rendered unsupported IDs, without enumerating the spatial index. The input
+cursor detects staves only while note input is active. Staff coverage searches
+nearby Y-sorted line rows instead of comparing every bounds row with every
+line staff; mixed staff heights and horizontal overlap retain the same rules.
+Note-input pointer clicks resolve staves from the live frame even before the
+overlay receives its updated React props.
+The existing display-list-identity cache and immutable published command
+arrays are unchanged.
+
+Presentation measurements use the post-rAF task as a presentation proxy,
+not a hardware compositor timestamp. A completed canvas draw alone is not
+evidence that the browser has presented its ink.
+
+Serialized headed production-Chrome runs on Rhapsody used 20 samples per
+scenario after four warmups, the same probe patch, and release WASM fingerprint
+`ca0147388149`. Baseline served `index-DhAXyc7R.js`; the updated preview served
+`index-BpMLzyXc.js`, both without `@vite/client`. Earlier overlapping runs were
+discarded. Values below are median / p95 milliseconds from edit dispatch;
+the median averages the two middle samples and p95 uses nearest rank.
+
+| Scenario             | Authoritative draw, before -> after | Presentation proxy, before -> after |
+| -------------------- | ----------------------------------- | ----------------------------------- |
+| Horizon articulation | 115.7 / 155.9 -> 96.0 / 104.8       | 176.5 / 227.4 -> 96.9 / 105.7       |
+| Horizon pitch        | 105.5 / 124.8 -> 116.0 / 138.0      | 157.0 / 178.4 -> 116.9 / 138.8      |
+| Page articulation    | 215.7 / 412.3 -> 222.3 / 267.5      | 597.7 / 781.3 -> 223.4 / 268.8      |
+| Page pitch           | 204.0 / 403.6 -> 191.2 / 237.1      | 555.2 / 757.8 -> 192.0 / 238.4      |
+
+The median draw-to-presentation-proxy gap fell from 53-373 ms to about 1 ms.
+Engine and paint costs still vary; Horizon pitch's draw itself was slower in
+this sample. These results do not establish the 16.6 ms per-edit target.
+Write-shell subscriptions remain unchanged; no Profiler-backed subscription
+narrowing is claimed.
+
+Trusted notehead clicks after both edit kinds, in both views, selected the
+exact hit-index target `p5/m4/s0/019e8ea7-4cce-708c-98e8-159a6964dc61`.
+The Page replay revealed the offscreen note using native wheel input before
+clicking; its separate one-sample checks did not replace the 20 timing samples.
+
 #### Rapid-entry view-switch handoff
 
 The published `score` and MNX JSON intentionally lag behind `workingScore`
