@@ -57,12 +57,34 @@ function cachedPartSignature(part: Part): string {
   return signature;
 }
 
-/** Changes only when the sampler graph must be rebuilt: instruments, part list, sound profile, or lanes. */
-export function samplerSignature(score: Score, timeline: EngineMidiTimeline | null): string {
+/** What a sampler graph is built for, or what a timeline needs from one. */
+export interface SamplerGraphKey {
+  /** Instruments, part list and sound profile; any change needs a new graph. */
+  readonly routing: string;
+  /** Explicit playback lanes per part index (and the chord track). */
+  readonly lanes: ReadonlyMap<number, readonly string[]>;
+}
+
+export function samplerGraphKey(score: Score, timeline: EngineMidiTimeline | null): SamplerGraphKey {
   const partIds = playbackPartIds(score);
-  const laneMap = laneIdsByPart(timeline, partIds.length);
-  if (getChordPlaybackPart(score)) laneMap.set(score.parts.length, [CHORDS_PART_ID]);
-  const lanes = [...laneMap.entries()].map(([partIndex, ids]) => `${partIndex}:${ids.join(",")}`).join("|");
+  const lanes = new Map(timeline ? timelineLanes(timeline) : undefined);
+  if (getChordPlaybackPart(score)) lanes.set(score.parts.length, [CHORDS_PART_ID]);
   const parts = score.parts.map(cachedPartSignature).join("§");
-  return `${parts}#${partIds.join("|")}#${JSON.stringify(score.soundProfile ?? null)}#${lanes}`;
+  return { routing: `${parts}#${partIds.join("|")}#${JSON.stringify(score.soundProfile ?? null)}`, lanes };
+}
+
+/**
+ * Whether a graph built for `installed` can play a timeline that needs
+ * `required`. A lane whose last note was deleted keeps an idle sampler
+ * instead of re-creating every SF2 synth; a new lane or routing change cannot
+ * be served.
+ */
+export function samplerGraphServes(installed: SamplerGraphKey | null, required: SamplerGraphKey): boolean {
+  if (!installed || installed.routing !== required.routing) return false;
+  for (const [partIndex, lanes] of required.lanes) {
+    // Mirrors laneIdsByPart: a part built without explicit lanes got its default lane.
+    const built = installed.lanes.get(partIndex) ?? [`part:${partIndex}`];
+    if (!lanes.every((lane) => built.includes(lane))) return false;
+  }
+  return true;
 }

@@ -111,7 +111,7 @@ import { createPublishedChordPreview } from "./chordPreview";
 import { createMixerIdentity, playbackPartIds } from "./mixerIdentity";
 import { applyMasterVolume } from "./masterVolume";
 import { createScorePlaybackTimeline } from "./playbackTimeline";
-import { laneIdsByPart, samplerSignature } from "./samplerSignature";
+import { laneIdsByPart, samplerGraphKey, samplerGraphServes, type SamplerGraphKey } from "./samplerSignature";
 import {
   AIR_EQ_FREQUENCY,
   LIMITER_ATTACK_SECONDS,
@@ -278,10 +278,9 @@ export function PlaybackProvider({
   /** Live mirror of `countInEnabled` so play()/click rebuilds read it without a
    *  store round-trip (matches how the metronome toggle drives the engine). */
   const countInEnabledRef = useRef(false);
-  /** Signature of part list that samplers were last built for. Used to avoid
-   *  destroying SF2 synths on every note edit — only rebuild when the
-   *  instrument list actually changes. */
-  const samplerPartSignatureRef = useRef<string | null>(null);
+  /** What the installed sampler graph was built for. Note edits keep it;
+   *  only a change it cannot serve (instruments, parts, a new lane) rebuilds. */
+  const samplerGraphKeyRef = useRef<SamplerGraphKey | null>(null);
   /** Advances only when a sampler graph becomes unusable or unwanted
    *  (routing change, stop, release, unmount). Score edits advance only
    *  stopGenerationRef, which cancels stale previews but must not discard a
@@ -502,7 +501,7 @@ export function PlaybackProvider({
         }
     }
     sectionSynthsRef.current.clear();
-    samplerPartSignatureRef.current = null;
+    samplerGraphKeyRef.current = null;
     // Disconnect EQ color buses
     for (const bus of eqBusesRef.current) {
       for (const f of bus.filters)
@@ -705,18 +704,19 @@ export function PlaybackProvider({
   );
 
   const samplerBuildRef = useRef<{
-    signature: string;
+    key: SamplerGraphKey | null;
     epoch: number;
     promise: ReturnType<typeof buildSamplersForScore>;
   } | null>(null);
   const createSamplersForScore = useCallback(
     (...args: Parameters<typeof buildSamplersForScore>): ReturnType<typeof buildSamplersForScore> => {
-      const signature = score ? samplerSignature(score, args[3]) : "";
+      const key = score ? samplerGraphKey(score, args[3]) : null;
       const epoch = samplerGraphEpochRef.current;
       const previous = samplerBuildRef.current;
       // Consumers discard a graph only when its epoch was invalidated. Share
       // within an epoch; newer builds wait for that cleanup before starting.
-      if (previous?.signature === signature && previous.epoch === epoch) return previous.promise;
+      const shared = key ? samplerGraphServes(previous?.key ?? null, key) : previous?.key === null;
+      if (previous && shared && previous.epoch === epoch) return previous.promise;
       const promise = (async () => {
         await previous?.promise.catch(() => {});
         disposeAllSamplers();
@@ -724,7 +724,7 @@ export function PlaybackProvider({
       })().finally(() => {
         if (samplerBuildRef.current?.promise === promise) samplerBuildRef.current = null;
       });
-      samplerBuildRef.current = { signature, epoch, promise };
+      samplerBuildRef.current = { key, epoch, promise };
       return promise;
     },
     [score, buildSamplersForScore, disposeAllSamplers],
@@ -1192,8 +1192,8 @@ export function PlaybackProvider({
                 const ctx = audioCtxRef.current!;
                 if (ctx.state === "suspended") await ctx.resume();
                 if (!current()) return null;
-                const signature = samplerSignature(score, timelineRef.current);
-                if (samplerPartSignatureRef.current !== signature) {
+                const key = samplerGraphKey(score, timelineRef.current);
+                if (!samplerGraphServes(samplerGraphKeyRef.current, key)) {
                   const epoch = samplerGraphEpochRef.current;
                   const result = await createSamplersForScore(
                     score.parts,
@@ -1211,7 +1211,7 @@ export function PlaybackProvider({
                   }
                   samplersRef.current = result.samplers;
                   routingSamplersRef.current = result.routingSamplers;
-                  samplerPartSignatureRef.current = signature;
+                  samplerGraphKeyRef.current = key;
                   dispatchPlayback({ type: "SET_PART_PATCHES", patches: result.patches });
                   if (timelineRef.current) {
                     engineRef.current?.loadTimeline(timelineRef.current, result.routingSamplers);
@@ -1285,7 +1285,7 @@ export function PlaybackProvider({
             }
             samplersRef.current = result.samplers;
             routingSamplersRef.current = result.routingSamplers;
-            samplerPartSignatureRef.current = samplerSignature(score, timelineRef.current);
+            samplerGraphKeyRef.current = samplerGraphKey(score, timelineRef.current);
             dispatchPlayback({ type: "SET_PART_PATCHES", patches: result.patches });
             // A score edit can already have loaded this timeline with empty
             // routing while the cancelled build was pending.
@@ -1353,7 +1353,7 @@ export function PlaybackProvider({
         );
         samplersRef.current = samplers;
         routingSamplersRef.current = routingSamplers;
-        samplerPartSignatureRef.current = samplerSignature(score, timelineRef.current);
+        samplerGraphKeyRef.current = samplerGraphKey(score, timelineRef.current);
         engine.loadTimeline(timelineRef.current, routingSamplers);
         engine.setPlayheadResolver(playheadResolverRef.current);
         engine.setClickTrack(clickTrackRef.current);
@@ -1554,24 +1554,25 @@ export function PlaybackProvider({
           }
         }
 
-        // Only dispose samplers when the instrument list actually changes.
-        // Note edits within the same part list reuse existing SF2 synths so
-        // note preview keeps working across edits.
-        const newSignature = samplerSignature(score, timeline);
-        const installedSignature = samplerPartSignatureRef.current;
-        const routingChanged = installedSignature !== newSignature;
+        // Only dispose samplers when the installed graph cannot play this
+        // timeline (instrument or part changes, or a new lane). Note edits,
+        // including deleting a lane's last note, reuse the existing SF2 synths.
+        const required = samplerGraphKey(score, timeline);
+        const installedKey = samplerGraphKeyRef.current;
+        const routingChanged = !samplerGraphServes(installedKey, required);
         const build = samplerBuildRef.current;
-        const buildingCurrentGraph = build?.signature === newSignature && build.epoch === samplerGraphEpochRef.current;
+        const buildingCurrentGraph =
+          !!build && samplerGraphServes(build.key, required) && build.epoch === samplerGraphEpochRef.current;
         // A cold commit audition can still be warming the graph for this very
         // publication. Its completion will install the refreshed timeline.
         if (routingChanged && !buildingCurrentGraph) {
           samplerGraphEpochRef.current++;
           disposeAllSamplers();
-          samplerPartSignatureRef.current = null;
+          samplerGraphKeyRef.current = null;
         }
         // The engine already holds this timeline; reload only to drop samplers
         // that were installed with it and have just been disposed.
-        if (reused && (!routingChanged || installedSignature === null)) return;
+        if (reused && (!routingChanged || installedKey === null)) return;
         const engine = engineRef.current;
         pendingStartRef.current = pendingStartAfterRegeneration(
           pendingStartRef.current,

@@ -544,6 +544,56 @@ describe("published instrument changes", () => {
     expect(soundingPrograms()).toContainEqual({ program: 58, note: 72 });
   });
 
+  it("keeps the sampler graph when deleting a note removes a glissando lane", async () => {
+    const input = score();
+    input.parts[0]!.measures.forEach((measure, m) =>
+      measure.sequences[0]!.content.forEach((item, i) => Object.assign(item, { id: `e${m}-${i}` })),
+    );
+    const content = input.parts[0]!.measures[0]!.sequences[0]!.content;
+    content[0] = {
+      ...content[0]!,
+      id: "from",
+      glissandos: [{ target: "to", style: "straight" }],
+    } as (typeof content)[0];
+    content[1] = { ...content[1]!, id: "to", notes: [{ pitch: { step: "E", octave: 5 } }] } as (typeof content)[1];
+    await publish(input);
+    await act(async () => {
+      await actions().play();
+    });
+    act(() => actions().stop());
+    const create = vi.mocked(Sf2Synth.create);
+    const built = create.mock.calls.length;
+
+    const edited = { ...input, parts: [structuredClone(input.parts[0]!)] };
+    edited.parts[0]!.measures[0]!.sequences[0]!.content[1] = {
+      type: "event",
+      id: "to",
+      duration: { base: "quarter" },
+      rest: {},
+    };
+    await publish(edited);
+    clearNotes();
+    await act(async () => {
+      await actions().play();
+    });
+    expect(create).toHaveBeenCalledTimes(built);
+    expect(soundingPrograms()).toContainEqual({ program: 58, note: 72 });
+    act(() => actions().stop());
+
+    // Undo restores a lane the kept graph still has; a new glissando needs one.
+    await publish(input);
+    expect(create).toHaveBeenCalledTimes(built);
+    const added = structuredClone(input);
+    Object.assign(added.parts[0]!.measures[0]!.sequences[0]!.content[2]!, {
+      glissandos: [{ target: "e0-3", style: "straight" }],
+    });
+    await publish(added);
+    await act(async () => {
+      await actions().play();
+    });
+    expect(create.mock.calls.length).toBeGreaterThan(built);
+  });
+
   it("plays an edit published moments before Play instead of the previous timeline", async () => {
     const input = score();
     await publish(input);
