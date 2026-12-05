@@ -13,15 +13,19 @@ fn bundled_scores() -> Vec<PathBuf> {
         .unwrap()
         .parent()
         .unwrap();
-    let mut paths: Vec<_> = ["mnx", "mnx-v46"]
-        .into_iter()
-        .flat_map(|directory| {
-            fs::read_dir(root.join("packages/format/fixtures").join(directory))
-                .expect("read bundled fixture directory")
-                .map(|entry| entry.expect("read bundled fixture entry").path())
-                .filter(|path| path.extension().is_some_and(|extension| extension == "mnx"))
-        })
-        .collect();
+    let mut paths: Vec<_> = [
+        "mnx/fixtures/notation",
+        "mnx/fixtures/integration/v46",
+        "mnx/scores",
+    ]
+    .into_iter()
+    .flat_map(|directory| {
+        fs::read_dir(root.join(directory))
+            .expect("read bundled fixture directory")
+            .map(|entry| entry.expect("read bundled fixture entry").path())
+            .filter(|path| path.extension().is_some_and(|extension| extension == "mnx"))
+    })
+    .collect();
     paths.push(root.join("examples/score-viewer-react-minimal/public/sample.mnx"));
     paths.sort();
     paths

@@ -12,7 +12,7 @@ use std::collections::HashSet;
 #[test]
 fn test_pedal_voice_filter_and_unsnapped_tuplet_release() {
     let mut score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tuplet-spanner-snapping.mnx"
+        "../../../../../mnx/fixtures/notation/tuplet-spanner-snapping.mnx"
     ))
     .unwrap();
     let part = &mut score.parts[0].measures[0];
@@ -59,7 +59,7 @@ fn test_pedal_voice_filter_and_unsnapped_tuplet_release() {
 #[test]
 fn test_pedal_endpoints_snap_to_tuplet_onsets() {
     let score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tuplet-spanner-snapping.mnx"
+        "../../../../../mnx/fixtures/notation/tuplet-spanner-snapping.mnx"
     ))
     .unwrap();
     let dl = layout_score(&score, 0, &LayoutConfig::default());
@@ -405,7 +405,7 @@ fn test_pedal_start_glyph_helper() {
 
 #[test]
 fn test_pedal_mnx_score_parses() {
-    let json = std::fs::read_to_string("../packages/format/fixtures/mnx/pedal-markings.mnx")
+    let json = std::fs::read_to_string("../mnx/fixtures/notation/pedal-markings.mnx")
         .unwrap_or_else(|_| {
             // Fallback if running from different working directory
             r#"{

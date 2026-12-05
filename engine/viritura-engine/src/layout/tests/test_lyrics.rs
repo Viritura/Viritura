@@ -628,7 +628,7 @@ fn test_lyrics_basic_rendering() {
     // Load lyrics-basic.mnx: "Are you sleep-ing?" on C D E C quarter notes
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/lyrics-basic.mnx"
+        "/../../mnx/fixtures/notation/lyrics-basic.mnx"
     ))
     .expect("Failed to read lyrics-basic.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse lyrics-basic.mnx");
@@ -712,7 +712,7 @@ fn test_lyrics_multi_line_rendering() {
     // Verse 2: "Am  I  sleep-ing?"
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/lyrics-multi-line.mnx"
+        "/../../mnx/fixtures/notation/lyrics-multi-line.mnx"
     ))
     .expect("Failed to read lyrics-multi-line.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse lyrics-multi-line.mnx");
@@ -808,7 +808,7 @@ fn test_lyrics_multi_line_rendering() {
 fn test_lyrics_line_metadata_parsing() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/lyric-line-metadata.mnx"
+        "/../../mnx/fixtures/notation/lyric-line-metadata.mnx"
     ))
     .expect("Failed to read lyric-line-metadata.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse lyric-line-metadata.mnx");
@@ -837,7 +837,7 @@ fn test_lyrics_line_metadata_parsing() {
 fn test_lyrics_line_metadata_rendering() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/lyric-line-metadata.mnx"
+        "/../../mnx/fixtures/notation/lyric-line-metadata.mnx"
     ))
     .expect("Failed to read lyric-line-metadata.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse lyric-line-metadata.mnx");

@@ -26,8 +26,8 @@ apps/editor/            # React app (Vite)
 packages/renderer/          # Canvas renderer (TS)
 packages/core/              # Data model types, enums, and constants (TS)
 packages/format/            # MNX parser/serializer (TS, split into 5 modules)
-   fixtures/mnx/              # 71 upstream examples + 15 local fixtures
   schemas/                   # viritura-extensions.json schema
+mnx/                        # Shared upstream examples, fixtures, and scores
 packages/musicxml/          # MusicXML import/export (TS, isomorphic)
 packages/crdt/              # Yjs bridge, live session, awareness
 packages/playback/          # Playback context + transport
@@ -52,7 +52,7 @@ docs/                       # Architecture documents
 - Architecture overview: `docs/overview/project-overview.md` → `docs/overview/architecture.md`
 - Music Notation Reference coverage: `docs/spec/music-notationref-coverage.md`
 - Viritura vendor extensions: `docs/spec/viritura-extensions.md` (schema: `packages/format/schemas/viritura-extensions.json`)
-- MNX spec examples: `packages/format/fixtures/mnx/*.mnx` (71 upstream official examples + 15 locally-authored fixtures; all pass MNX schema validation)
+- Shared MNX corpus: [`mnx/README.md`](mnx/README.md) (official examples, curated fixtures, integration/recovery cases, and larger scores)
 - SMuFL glyphs: `engine/viritura-engine/src/render/smufl.rs`
 - SMuFL specification: `../smufl/`
 - MNX specification: `../mnx-spec/`

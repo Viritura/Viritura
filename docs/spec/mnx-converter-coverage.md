@@ -225,7 +225,7 @@ generated and returns 404 on the Cloudflare Pages website.
 - `keyFifthsFlipAt` for enharmonic respelling of transposed keys (no MusicXML inverse exists)
 - Two-note tremolo `MultiNoteTremolo { marks, outer, individualDuration }`
 - Lyric `syllabic` (`start | middle | end | whole`)
-- Beam hook `direction: "auto"` (engraver auto-detects hook side) — fixture: [`beam-hooks-auto.mnx`](../../packages/format/fixtures/mnx/beam-hooks-auto.mnx)
+- Beam hook `direction: "auto"` (engraver auto-detects hook side) — fixture: [`beam-hooks-auto.mnx`](../../mnx/fixtures/notation/beam-hooks-auto.mnx)
 
 ---
 

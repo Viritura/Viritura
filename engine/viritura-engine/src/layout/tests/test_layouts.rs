@@ -582,7 +582,7 @@ fn test_auto_hide_cached_layout_restores_an_instrument_after_a_note_edit() {
 
 #[test]
 fn test_tier5_system_layouts_parse() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/system-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/system-layouts.mnx");
     let score = parse_mnx(json).unwrap();
 
     assert_eq!(
@@ -613,7 +613,7 @@ fn test_tier5_system_layouts_parse() {
 
 #[test]
 fn test_tier5_system_layouts_render() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/system-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/system-layouts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -671,7 +671,7 @@ fn test_tier5_system_layouts_render() {
 
 #[test]
 fn test_tier5_multiple_layouts_parse() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
 
     assert_eq!(score.layouts.len(), 3);
@@ -707,7 +707,7 @@ fn test_tier5_multiple_layouts_parse() {
 
 #[test]
 fn test_tier5_multiple_layouts_render_four_staff() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -742,7 +742,7 @@ fn test_tier5_multiple_layouts_render_four_staff() {
 
 #[test]
 fn test_tier5_multiple_layouts_render_two_staff_split() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -762,7 +762,7 @@ fn test_tier5_multiple_layouts_render_two_staff_split() {
 
 #[test]
 fn test_multiple_layouts_chunked_horizon_bounds_are_not_clipped() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         sp: 8.0,
@@ -798,7 +798,7 @@ fn test_multiple_layouts_chunked_horizon_bounds_are_not_clipped() {
 
 #[test]
 fn test_tier5_orchestral_layout_parse() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/orchestral-layout.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/orchestral-layout.mnx");
     let score = parse_mnx(json).unwrap();
 
     assert_eq!(
@@ -828,7 +828,7 @@ fn test_tier5_orchestral_layout_parse() {
 
 #[test]
 fn test_tier5_orchestral_layout_render() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/orchestral-layout.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/orchestral-layout.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -998,7 +998,7 @@ fn test_same_part_brace_preserves_distinct_staff_labels() {
 
 #[test]
 fn test_tier5_organ_layout_parse() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/organ-layout.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/organ-layout.mnx");
     let score = parse_mnx(json).unwrap();
 
     assert_eq!(score.layouts.len(), 1);
@@ -1047,7 +1047,7 @@ fn test_tier5_organ_layout_parse() {
 
 #[test]
 fn test_tier5_organ_layout_render() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/organ-layout.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/organ-layout.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -1085,7 +1085,7 @@ fn test_tier5_organ_layout_render() {
 #[test]
 fn test_tier5_layout_fallback_no_layouts() {
     // When no layouts/scores defined, should fall back to regular layout
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/parts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/parts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
 
@@ -1102,7 +1102,7 @@ fn test_tier5_layout_fallback_no_layouts() {
 
 #[test]
 fn test_tier5_system_layouts_system_breaks() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/system-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/system-layouts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -1216,7 +1216,7 @@ fn test_split_part_measure_default_clef_for_unassigned_staff() {
 
 #[test]
 fn test_multiple_layouts_parse() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
 
     assert_eq!(score.layouts.len(), 3, "Should have 3 layouts");
@@ -1243,7 +1243,7 @@ fn test_multiple_layouts_parse() {
 
 #[test]
 fn test_multiple_layouts_four_staff_render() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -1275,7 +1275,7 @@ fn test_multiple_layouts_four_staff_render() {
 
 #[test]
 fn test_multiple_layouts_two_staff_render() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -1306,7 +1306,7 @@ fn test_multiple_layouts_two_staff_render() {
 
 #[test]
 fn test_multiple_layouts_layout_change_render() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -1442,7 +1442,7 @@ fn test_per_system_layout_reduces_staff_count() {
 
 #[test]
 fn test_multiple_layouts_stem_direction_forced() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),

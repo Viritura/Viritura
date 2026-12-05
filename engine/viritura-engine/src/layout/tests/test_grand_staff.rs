@@ -19,7 +19,7 @@ use std::collections::HashSet;
 #[test]
 fn grand_staff_bounds_keep_source_part_id_on_both_staves() {
     let mut score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/grand-staff.mnx"
+        "../../../../../mnx/fixtures/notation/grand-staff.mnx"
     ))
     .unwrap();
     score.parts[0].id = Some("piano-source".into());
@@ -38,7 +38,7 @@ fn grand_staff_bounds_keep_source_part_id_on_both_staves() {
 #[test]
 fn selected_grand_staff_only_summarizes_its_source_part() {
     let mut score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/parts.mnx"
+        "../../../../../mnx/fixtures/notation/parts.mnx"
     ))
     .unwrap();
     score.parts[1].id = Some("second-source".into());
@@ -57,7 +57,7 @@ fn selected_grand_staff_only_summarizes_its_source_part() {
 fn test_grand_staff_parse_staves_field() {
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/grand-staff.mnx"),
+            .join("../../mnx/fixtures/notation/grand-staff.mnx"),
     )
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -71,7 +71,7 @@ fn test_grand_staff_parse_staves_field() {
 fn test_grand_staff_sequence_staff_field() {
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/grand-staff.mnx"),
+            .join("../../mnx/fixtures/notation/grand-staff.mnx"),
     )
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -87,7 +87,7 @@ fn test_grand_staff_sequence_staff_field() {
 fn test_grand_staff_clef_staff_field() {
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/grand-staff.mnx"),
+            .join("../../mnx/fixtures/notation/grand-staff.mnx"),
     )
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -103,7 +103,7 @@ fn test_grand_staff_clef_staff_field() {
 fn test_grand_staff_split_by_staff() {
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/grand-staff.mnx"),
+            .join("../../mnx/fixtures/notation/grand-staff.mnx"),
     )
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -251,7 +251,7 @@ fn test_lower_staff_ottava_and_bracket_pedal_continue_across_systems() {
 fn test_grand_staff_layout_produces_two_staves() {
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/grand-staff.mnx"),
+            .join("../../mnx/fixtures/notation/grand-staff.mnx"),
     )
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -361,7 +361,7 @@ fn test_grand_staff_onset_columns_align_across_staves() {
 fn test_grand_staff_has_brace() {
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/grand-staff.mnx"),
+            .join("../../mnx/fixtures/notation/grand-staff.mnx"),
     )
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -682,7 +682,7 @@ fn test_grand_staff_staves_default_to_one() {
 fn test_grand_staff_connected_barlines() {
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/grand-staff.mnx"),
+            .join("../../mnx/fixtures/notation/grand-staff.mnx"),
     )
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -1187,7 +1187,7 @@ fn test_grand_staff_in_full_score() {
 fn test_organ_layout_clefs_all_staves() {
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/organ-layout.mnx"),
+            .join("../../mnx/fixtures/notation/organ-layout.mnx"),
     )
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -2087,7 +2087,7 @@ fn test_grand_staff_brace_spans_from_top_to_bottom() {
     // top of staff 1 to the bottom of staff 2.
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/grand-staff.mnx"),
+            .join("../../mnx/fixtures/notation/grand-staff.mnx"),
     )
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -2165,7 +2165,7 @@ fn test_grand_staff_brace_font_size_scaling() {
     // Verify the brace font size is calculated correctly from the glyph height
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/grand-staff.mnx"),
+            .join("../../mnx/fixtures/notation/grand-staff.mnx"),
     )
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -2225,7 +2225,7 @@ fn test_grand_staff_brace_font_size_scaling() {
 
 #[test]
 fn test_grand_staff_brace_does_not_overlap_staves() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/grand-staff.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/grand-staff.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -2566,7 +2566,7 @@ fn test_brace_stretches_without_thickening() {
     // design assumes: the glyph has to reach further, but that distance belongs
     // to its height alone. A brace that grew wider with the gap would read as a
     // heavier stroke for a reason that has nothing to do with the music.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/grand-staff.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/grand-staff.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let sp = config.sp;

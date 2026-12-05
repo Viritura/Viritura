@@ -112,7 +112,10 @@ describe("MNX lyric extenders", () => {
   });
 
   it("loads the pinned v46 extender fixture through generated raw types", () => {
-    const fixture = readFileSync(resolve(__dirname, "../../fixtures/mnx-v46/lyric-extenders.mnx"), "utf8");
+    const fixture = readFileSync(
+      resolve(__dirname, "../../../../mnx/fixtures/integration/v46/lyric-extenders.mnx"),
+      "utf8",
+    );
     const score = parseMnx(JSON.parse(fixture));
     expect(score.mnx.support?.useLyricExtenders).toBe(true);
     expect(score.parts[0]!.measures[0]!.sequences[0]!.content[0]).toMatchObject({

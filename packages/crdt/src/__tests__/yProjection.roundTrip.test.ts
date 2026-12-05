@@ -3,7 +3,7 @@
  *
  * Loads every shipped MNX example score, projects it into a fresh Y.Doc,
  * reads it back into plain JSON, and asserts deep equality with the
- * original. If this passes for all 71 scores, the schema-blind structural
+ * original. If this passes for every curated notation fixture, the schema-blind structural
  * walker is lossless on the actual MNX corpus.
  */
 
@@ -17,7 +17,7 @@ import * as Y from "yjs";
 import { projectJsonIntoYDoc, readJsonFromYDoc } from "../yProjection";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const scoresDir = resolve(here, "../../../format/fixtures/mnx");
+const scoresDir = resolve(here, "../../../../mnx/fixtures/notation");
 
 const mnxFiles = readdirSync(scoresDir).filter((f) => f.endsWith(".mnx"));
 

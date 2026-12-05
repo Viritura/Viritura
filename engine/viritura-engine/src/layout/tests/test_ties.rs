@@ -12,7 +12,7 @@ use crate::render::*;
 #[test]
 fn cross_jump_chord_ties_use_short_fragments_without_crossing_skipped_measures() {
     let score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/cross-jump-ties.mnx"
+        "../../../../../mnx/fixtures/notation/cross-jump-ties.mnx"
     ))
     .unwrap();
     for width in [None, Some(300.0)] {
@@ -148,7 +148,7 @@ fn tie_on_staff_line_clears_staff_lines() {
 
 #[test]
 fn test_rhapsody_piano_cluster_ties_have_readable_span_and_level_endpoints() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
+    let json = include_str!("../../../../../mnx/scores/Rhapsody in Blue.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: None,
@@ -301,7 +301,7 @@ fn test_ties_mnx_file_produces_beziers() {
     // Measure 1: C5, E5 (tied→E5), E5, C5 (tied→across barline)
     // Measure 2: C5 (target, tied→C5), C5 (target)
     // Expects 3 DrawBezier commands for the 3 tie pairs
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/ties.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/ties.mnx");
 
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
@@ -791,7 +791,7 @@ fn test_tie_targets_mnx_file_produces_beziers() {
     // Load tie-targets.mnx: advanced tie targeting with crossVoice, nextNote,
     // arpeggio, crossJump, side overrides, and laissez vibrer (lv) ties.
     // The file contains 5 measures and multiple voices.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/tie-targets.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/tie-targets.mnx");
 
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
@@ -1123,7 +1123,7 @@ fn test_tie_height_lower_than_slur_height_rendered() {
 #[test]
 fn test_tie_targets_mnx_layout() {
     // Verify that tie-targets.mnx lays out correctly with the space element
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/tie-targets.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/tie-targets.mnx");
     let score = parse_mnx(json).expect("should parse tie-targets.mnx");
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);

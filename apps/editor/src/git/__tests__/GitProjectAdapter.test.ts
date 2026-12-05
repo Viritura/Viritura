@@ -65,10 +65,7 @@ describe("GitProjectAdapter end-to-end", () => {
   it("preserves integrated v46 features through save, commit history and repository reopen", async () => {
     const initial = parseMnx(
       JSON.parse(
-        readFileSync(
-          resolve(__dirname, "../../../../../packages/format/fixtures/mnx-v46/feature-integration.mnx"),
-          "utf8",
-        ),
+        readFileSync(resolve(__dirname, "../../../../../mnx/fixtures/integration/v46/feature-integration.mnx"), "utf8"),
       ),
     );
     const initialJson = JSON.stringify(serializeMnx(initial));

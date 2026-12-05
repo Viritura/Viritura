@@ -161,8 +161,8 @@ function stageEngineAssets(app: string): void {
   for (const name of ENGINE_RUNTIME_FILES) {
     cpSync(resolve(engineDist, name), resolve(publicDir, "score-engine", name), { recursive: true });
   }
-  cpSync(resolve(root, "packages/format/fixtures/mnx/grand-staff.mnx"), resolve(publicDir, "score.mnx"));
-  cpSync(resolve(root, "packages/format/fixtures/mnx-v46/feature-integration.mnx"), resolve(publicDir, "mnx46.mnx"));
+  cpSync(resolve(root, "mnx/fixtures/notation/grand-staff.mnx"), resolve(publicDir, "score.mnx"));
+  cpSync(resolve(root, "mnx/fixtures/integration/v46/feature-integration.mnx"), resolve(publicDir, "mnx46.mnx"));
 }
 
 interface NativeWasmModule {

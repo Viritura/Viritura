@@ -358,7 +358,7 @@ fn test_arpeggio_skipped_on_single_note() {
 #[test]
 fn test_arpeggio_mnx_file_renders() {
     // Load arpeggios.mnx and verify arpeggio glyphs are produced
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/arpeggios.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/arpeggios.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);

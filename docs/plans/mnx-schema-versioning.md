@@ -8,7 +8,7 @@
 >
 > **Trigger to revisit:** the first incompatible MNX schema bump after we
 > have at least one shipped file format users care about preserving — i.e.
-> the first time we can no longer just regenerate all `packages/format/fixtures/mnx/*.mnx`
+> the first time we can no longer just regenerate all `mnx/fixtures/notation/*.mnx`
 > fixtures by hand.
 
 ---

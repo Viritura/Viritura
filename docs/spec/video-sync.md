@@ -70,7 +70,7 @@ panel says so.
 
 ## Demo cue
 
-`packages/format/fixtures/mnx/caminandes-llamigos-cue.mnx` is an original
+`mnx/scores/caminandes-llamigos-cue.mnx` is an original
 symphonic cue written to the demo clip — 73 bars, 14 concert-pitch parts, 21
 tempo sections. It exists so the feature can be demonstrated end to end: opening
 it auto-attaches the picture (it carries `_x.viritura.videoSync` with

@@ -107,7 +107,9 @@ describe("createLiveSession snapshot wiring", () => {
 
   it("retains v46 notation and edits through snapshot fetch, debounced upload and reopen", async () => {
     const initial = parseMnx(
-      JSON.parse(readFileSync(resolve(__dirname, "../../../format/fixtures/mnx-v46/feature-integration.mnx"), "utf8")),
+      JSON.parse(
+        readFileSync(resolve(__dirname, "../../../../mnx/fixtures/integration/v46/feature-integration.mnx"), "utf8"),
+      ),
     );
     const producer = new MnxYjsBridge();
     producer.setMnxJson(JSON.stringify(serializeMnx(initial)));

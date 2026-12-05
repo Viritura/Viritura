@@ -1244,10 +1244,8 @@ mod part_identity_tests {
 
     #[test]
     fn score_info_reports_stable_part_ids() {
-        let mut score: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../packages/format/fixtures/mnx/parts.mnx"
-        ))
-        .unwrap();
+        let mut score: serde_json::Value =
+            serde_json::from_str(include_str!("../../../mnx/fixtures/notation/parts.mnx")).unwrap();
         score["parts"][0]["id"] = "source-melody".into();
         let input = score.to_string();
         let first: serde_json::Value =

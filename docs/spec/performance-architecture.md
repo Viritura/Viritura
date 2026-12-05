@@ -1289,7 +1289,7 @@ byte-for-byte identical to (a) a full from-scratch layout and (b) a no-cache
 layout of the _edited_ score — not just a static re-layout. Plus a **non-vacuous**
 guard (the optimization must actually have engaged: `render_hash_skips > 0`,
 `system_layout_reuse_hits > 0`, etc.) so a no-op can't pass. This is what lets the
-arena and skip work land without visual regressions across all 71 MNX fixtures.
+arena and skip work land without visual regressions across the MNX fixture corpus.
 
 ### Cache hierarchy (the working-set model)
 

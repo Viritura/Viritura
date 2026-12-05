@@ -160,7 +160,7 @@ fn test_cross_staff_notes_render_on_target_staff() {
     // without panics and produces noteheads.
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/cross-staff-notes.mnx"),
+            .join("../../mnx/fixtures/notation/cross-staff-notes.mnx"),
     )
     .unwrap();
     let score = parse_mnx(&json).unwrap();

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { parseMnx } from "@viritura/format";
-import rehearsals from "../../../../../packages/format/fixtures/mnx/rehearsal-marks.mnx?raw";
+import rehearsals from "../../../../../mnx/fixtures/notation/rehearsal-marks.mnx?raw";
 import { ClickView } from "../../click";
 import { AppShell } from "../../components/AppShell";
 import { ScoreCanvas, type ScoreCanvasHandle } from "../../components/ScoreCanvas";

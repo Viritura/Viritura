@@ -13,7 +13,7 @@ use crate::render::*;
 #[test]
 fn stable_part_identities_survive_layout_entry_points() {
     let mut score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/parts.mnx"
+        "../../../../../mnx/fixtures/notation/parts.mnx"
     ))
     .unwrap();
     score.parts[0].id = Some("melody-source".into());
@@ -49,7 +49,7 @@ fn stable_part_identities_survive_layout_entry_points() {
 
 #[test]
 fn test_full_score_layout_parts() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/parts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/parts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let sp = config.sp;
@@ -126,7 +126,7 @@ fn test_full_score_layout_parts() {
 
 #[test]
 fn test_full_score_bracket_rendering() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/parts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/parts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let sp = config.sp;
@@ -179,7 +179,7 @@ fn test_full_score_bracket_rendering() {
 #[test]
 fn beethoven_sub_brackets_preserve_the_outer_bracket_position() {
     let score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
+        "../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx"
     ))
     .unwrap();
     let config = LayoutConfig::default();
@@ -321,7 +321,7 @@ fn test_full_score_abbreviated_labels() {
 #[test]
 fn test_full_score_multi_system_vertical_spacing() {
     // Use narrow page_width to force multi-system layout
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/parts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/parts.mnx");
     let score = parse_mnx(json).unwrap();
     let mut config = LayoutConfig::default();
     let sp = config.sp;
@@ -371,7 +371,7 @@ fn test_full_score_multi_system_vertical_spacing() {
 
 #[test]
 fn test_full_score_page_breaks_multi_system() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/parts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/parts.mnx");
     let score = parse_mnx(json).unwrap();
     let mut config = LayoutConfig::default();
     let sp = config.sp;
@@ -513,7 +513,7 @@ fn test_beam_slope_constraint_flat_for_inner_extreme() {
 
 #[test]
 fn test_full_score_page_aware_y_positions() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/parts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/parts.mnx");
     let score = parse_mnx(json).unwrap();
     let mut config = LayoutConfig::default();
     let sp = config.sp;
@@ -539,7 +539,7 @@ fn test_full_score_page_aware_y_positions() {
 
 #[test]
 fn test_score_index_out_of_range_falls_back() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -559,7 +559,7 @@ fn test_multi_part_grand_staff_brace_position() {
     // orchestral-layout.mnx has MNX layouts with braces for grand staff groups
     use crate::layout::layout_with_mnx_scores;
 
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/orchestral-layout.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/orchestral-layout.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -1383,7 +1383,7 @@ fn test_mid_measure_clef_after_leading_space_reserves_before_first_onset() {
 
 #[test]
 fn test_rhapsody_before_rehearsal_four_piano_bass_clef_clears_adjacent_chords() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
+    let json = include_str!("../../../../../mnx/scores/Rhapsody in Blue.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: None,
@@ -1624,7 +1624,7 @@ fn test_start_of_measure_clef_change_adds_global_space() {
 fn test_rhapsody_rehearsal3_triplet_does_not_collapse() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let Ok(json) = std::fs::read_to_string(path) else {
         eprintln!("skipping: {path} not found");
@@ -1698,7 +1698,7 @@ fn test_rhapsody_rehearsal3_triplet_does_not_collapse() {
 fn test_rhapsody_tied_accidental_not_restated_across_chunk_seam() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let Ok(json) = std::fs::read_to_string(path) else {
         eprintln!("skipping: {path} not found");

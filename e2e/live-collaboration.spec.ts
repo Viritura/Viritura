@@ -146,7 +146,7 @@ test.describe("live collaboration: two peers awareness", () => {
     });
     try {
       const source = readFileSync(
-        new URL("../packages/format/fixtures/mnx-v46/feature-integration.mnx", import.meta.url),
+        new URL("../mnx/fixtures/integration/v46/feature-integration.mnx", import.meta.url),
         "utf8",
       );
       const host = await openPeer(context, roomId, "V46 Host");

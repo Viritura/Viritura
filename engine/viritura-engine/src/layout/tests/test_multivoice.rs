@@ -421,7 +421,7 @@ fn test_multivoice_mnx_event_counts() {
     // Load multiple-voices.mnx and verify correct event counts per voice.
     // Measure 1: voice 0 = 4 quarter notes (upper), voice 1 = 2 half notes (lower)
     // Measure 2: voice 0 = 3 events (2 quarters + 1 half, upper), voice 1 = 1 whole note (lower)
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-voices.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-voices.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let sp = config.sp;
@@ -478,7 +478,7 @@ fn test_multivoice_mnx_event_counts() {
 #[test]
 fn test_multivoice_stem_directions() {
     // Verify voice 0 stems up and voice 1 stems down in multi-voice context.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-voices.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-voices.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let sp = config.sp;
@@ -527,7 +527,7 @@ fn test_multivoice_render_command_count() {
     // Verify the full display list contains commands for both voices.
     // With 2 measures × 2 voices = 10 total note events, we expect at least
     // 10 notehead glyphs in the render output.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-voices.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-voices.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);

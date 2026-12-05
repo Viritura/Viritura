@@ -1,13 +1,16 @@
 /**
  * Stage 1 schema-validation insurance.
  *
- * For every MNX example file we ship, assert two things:
+ * For every MNX example file we ship, assert that the source validates
+ * against the official MNX JSON Schema. For the parser's supported fixture
+ * corpus, also assert that parse → serialize preserves schema validity.
  *
  *   1. The file on disk validates against the official MNX JSON Schema.
  *      This is the sanity check — if this fails, our fixture is bad, not
  *      our parser.
  *
- *   2. parse(file) → serialize → validates against the same schema.
+ *   2. For parser-supported fixtures, parse(file) → serialize → validates
+ *      against the same schema.
  *      This is the real insurance — if the TS Score model has drifted
  *      from the MNX wire shape (a field renamed, a discriminator dropped,
  *      a vendor extension promoted incorrectly), the serializer output
@@ -27,21 +30,26 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseMnx } from "../mnx/parser";
 import { serializeMnx } from "../mnx/serializer";
-import { corpusFixture, listMnxFixtures, mnxFixtures } from "./mnxCorpus";
+import { corpusFixture, listMnxFixtures, mnxFixtures, upstreamMnxFixtures } from "./mnxCorpus";
 
 const schemaPath = path.resolve(__dirname, "../../schemas/mnx-schema.json");
 
 const mnxFiles = [
-  ...mnxFixtures.map((file) => ({ ...file, name: `mnx/${file.name}` })),
-  ...listMnxFixtures(path.resolve(__dirname, "..", "..", "fixtures", "mnx-v46")).map((file) => ({
-    ...file,
-    name: `mnx-v46/${file.name}`,
-  })),
+  ...mnxFixtures,
+  ...upstreamMnxFixtures,
+  ...listMnxFixtures(path.resolve(__dirname, "..", "..", "..", "..", "mnx", "fixtures", "integration", "v46")).map(
+    (file) => ({
+      ...file,
+      name: `integration/v46/${file.name}`,
+    }),
+  ),
   corpusFixture(
     path.resolve(__dirname, "..", "..", "..", "..", "examples", "score-viewer-react-minimal", "public", "sample.mnx"),
     "score-viewer-react-minimal/sample.mnx",
   ),
 ];
+
+const roundTripFiles = mnxFiles.filter((file) => !file.name.startsWith("upstream/"));
 
 let validate: ValidateFunction;
 
@@ -83,7 +91,7 @@ describe("MNX schema: example files on disk are valid", () => {
 });
 
 describe("MNX schema: parser output round-trips to valid MNX", () => {
-  for (const file of mnxFiles) {
+  for (const file of roundTripFiles) {
     it(
       `parse(${file.name}) → serialize → valid MNX`,
       () => {

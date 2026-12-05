@@ -34,7 +34,7 @@ import { parseMnx, serializeMnx } from "@viritura/format";
 import { applyScorePatchesToYDoc, projectJsonIntoYDoc, readJsonFromYDoc, syncJsonToYDoc } from "../yProjection";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const scoresDir = resolve(here, "../../../format/fixtures/mnx");
+const scoresDir = resolve(here, "../../../../mnx/fixtures/notation");
 
 function loadParsedScore(file: string): { score: Score; wire: Record<string, unknown> } {
   const text = readFileSync(resolve(scoresDir, file), "utf8");
