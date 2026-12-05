@@ -10,6 +10,7 @@ import type {
   MnxGraceEvent,
   MnxMultiNoteTremolo,
   MnxNonArpeggio,
+  MnxNoteTab,
   MnxPositionedClef,
   MnxRhythmicPosition,
   MnxSequenceContent,
@@ -54,6 +55,7 @@ export interface ConvertFlags {
   /** Persistent source representation metadata; not part of the output model. */
   harmonyTranspositions?: Map<number, Interval>;
   noteTranspositions?: ReadonlyMap<Element, TransposeInterval>;
+  noteTabs?: ReadonlyMap<Element, MnxNoteTab>;
   diagnostics?: DiagnosticCollector;
 }
 
@@ -349,6 +351,9 @@ export function processMeasureNotes(
   // Multi-note (two-note) tremolo tracking per voice
   const activeTremolos = new Map<string, TremoloAccumulator>();
 
+  const noteFor = (el: Element, voiceNum: string) =>
+    buildNote(el, voiceNum, tieIds, ids, flags.noteTranspositions?.get(el) ?? transpose, flags.noteTabs?.get(el));
+
   const getVoice = (key: string): MnxSequenceContent[] => {
     if (!voices.has(key)) voices.set(key, []);
     return voices.get(key)!;
@@ -409,7 +414,7 @@ export function processMeasureNotes(
         }
 
         if (lastEvent?.notes) {
-          const noteObj = buildNote(el, voiceNum, tieIds, ids, flags.noteTranspositions?.get(el) ?? transpose);
+          const noteObj = noteFor(el, voiceNum);
           lastEvent.notes.push(noteObj);
           processGlissandoBoundaries(el, lastEvent, openGlissandos, vendorExt);
         }
@@ -434,9 +439,7 @@ export function processMeasureNotes(
           if (findChild(gel, "chord") !== null) {
             const lastGrace = graceNotes[graceNotes.length - 1];
             if (lastGrace?.notes) {
-              lastGrace.notes.push(
-                buildNote(gel, voiceNum, tieIds, ids, flags.noteTranspositions?.get(gel) ?? transpose),
-              );
+              lastGrace.notes.push(noteFor(gel, voiceNum));
               processGlissandoBoundaries(gel, lastGrace, openGlissandos, vendorExt);
             }
             i++;
@@ -458,7 +461,7 @@ export function processMeasureNotes(
 
           const graceEvent: MnxEvent = { duration: gdur, id: graceId };
           if (gpitch) {
-            const noteObj = buildNote(gel, voiceNum, tieIds, ids, flags.noteTranspositions?.get(gel) ?? transpose);
+            const noteObj = noteFor(gel, voiceNum);
             graceEvent.notes = [noteObj];
           } else {
             graceEvent.rest = {};
@@ -610,7 +613,7 @@ export function processMeasureNotes(
           });
         }
       } else {
-        const noteObj = buildNote(el, voiceNum, tieIds, ids, flags.noteTranspositions?.get(el) ?? transpose);
+        const noteObj = noteFor(el, voiceNum);
         event.notes = [noteObj];
       }
 

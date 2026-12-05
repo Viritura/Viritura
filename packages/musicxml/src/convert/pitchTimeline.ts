@@ -119,6 +119,10 @@ function sourceTimeline(part: Element, report: OttavaIssueReporter = () => {}) {
   return { changes, shifts, notes };
 }
 
+export function sourceNoteLocations(part: Element): NoteLocation[] {
+  return sourceTimeline(part).notes;
+}
+
 export function sourcePitchTimeline(part: Element): Map<Element, TransposeInterval> {
   const { changes, notes } = sourceTimeline(part);
   return new Map(
