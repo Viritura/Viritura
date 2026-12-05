@@ -15,8 +15,8 @@ const upstreamRef = process.env["MNX_REF"] ?? "origin/main";
 const upstreamCommit = execFileSync("git", ["-C", upstreamRepo, "rev-parse", `${upstreamRef}^{commit}`], {
   encoding: "utf8",
 }).trim();
-const fixturesRoot = resolve(websiteRoot, "fixtures");
-const examplesRoot = resolve(fixturesRoot, "mnx");
+const fixturesRoot = resolve(websiteRoot, "../..", "mnx", "upstream");
+const examplesRoot = resolve(fixturesRoot, "examples");
 
 function upstreamFile(path: string): Buffer {
   return execFileSync("git", ["-C", upstreamRepo, "show", `${upstreamCommit}:${path}`]);

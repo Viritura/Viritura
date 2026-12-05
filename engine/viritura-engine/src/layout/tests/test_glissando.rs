@@ -8,7 +8,7 @@ use crate::render::*;
 
 fn repeat_glissando_fixture() -> serde_json::Value {
     serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/glissando-repeat-return.mnx"
+        "../../../../../mnx/fixtures/notation/glissando-repeat-return.mnx"
     ))
     .unwrap()
 }
@@ -282,7 +282,7 @@ fn classified_edits_track_glissando_sources_before_repeat_boundaries() {
 // ═══════════════════════════════════════════
 #[test]
 fn test_glissando_mnx_file_produces_lines() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/glissando.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/glissando.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);

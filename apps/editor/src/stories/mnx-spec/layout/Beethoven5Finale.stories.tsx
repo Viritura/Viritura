@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ScorePreview } from "../../storyFixtures/ScorePreview";
-import beethovenMnx from "../../../../../../packages/format/fixtures/mnx/beethoven-5-finale.mnx?raw";
+import beethovenMnx from "../../../../../../mnx/scores/beethoven-5-finale.mnx?raw";
 
 const meta: Meta = {
   title: "Engraving Behavior/Staves, Systems & Scores/Large Scores/Beethoven's Fifth Finale",

@@ -15,7 +15,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
-const scoresDir = resolve(root, "packages/format/fixtures/mnx");
+const scoresDir = resolve(root, "mnx/fixtures/notation");
 
 /** Structural decomposition of every accent spelling MNX 27 can express. */
 const ACCENT_PARTS = {

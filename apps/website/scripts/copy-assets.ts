@@ -7,10 +7,11 @@ import { publishedExampleFilenames } from "../src/routes/mnx-playground/publishe
 
 const websiteRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(websiteRoot, "../..");
+const mnxUpstream = resolve(repoRoot, "mnx/upstream");
 const sharedBranding = resolve(repoRoot, "assets/branding");
 const mnxSchema = resolve(repoRoot, "packages/format/schemas/mnx-schema.json");
-const playgroundSchema = resolve(websiteRoot, "fixtures/mnx-schema.json");
-const mnxFixtures = resolve(websiteRoot, "fixtures/mnx");
+const playgroundSchema = resolve(mnxUpstream, "mnx-schema.json");
+const mnxFixtures = resolve(mnxUpstream, "examples");
 const websitePublic = resolve(websiteRoot, "public");
 
 // The website renders with the published engine, so its WASM, fonts and worker

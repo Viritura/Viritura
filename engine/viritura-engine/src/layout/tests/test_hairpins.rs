@@ -334,7 +334,7 @@ fn test_hairpin_crescendo_render() {
     // Load hairpins.mnx: crescendo in m1, decrescendo in m2
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/hairpins.mnx"
+        "/../../mnx/fixtures/notation/hairpins.mnx"
     ))
     .expect("Failed to read hairpins.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse hairpins.mnx");
@@ -376,7 +376,7 @@ fn test_hairpin_wedge_opening_angle() {
     // and decrescendo opens to the left (y values diverge at start)
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/hairpins.mnx"
+        "/../../mnx/fixtures/notation/hairpins.mnx"
     ))
     .expect("Failed to read hairpins.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse hairpins.mnx");
@@ -621,7 +621,7 @@ fn test_dynamic_pinned_hairpin_clears_slur_over_full_span() {
 
 #[test]
 fn test_rhapsody_rehearsal_28_violin_hairpin_clears_slur() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
+    let json = include_str!("../../../../../mnx/scores/Rhapsody in Blue.mnx");
     let score = crate::parse::parse_mnx(json).expect("parse Rhapsody");
     let config = LayoutConfig {
         page_width: None,
@@ -735,7 +735,7 @@ fn test_rhapsody_rehearsal_28_violin_hairpin_clears_slur() {
 fn test_hairpin_position_below_staff() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/hairpins.mnx"
+        "/../../mnx/fixtures/notation/hairpins.mnx"
     ))
     .expect("Failed to read hairpins.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse hairpins.mnx");
@@ -784,7 +784,7 @@ fn test_hairpin_position_below_staff() {
 fn test_hairpin_element_ids_tagged() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/hairpins.mnx"
+        "/../../mnx/fixtures/notation/hairpins.mnx"
     ))
     .expect("Failed to read hairpins.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse hairpins.mnx");

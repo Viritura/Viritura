@@ -1281,7 +1281,7 @@ fn test_measure_number_zero_not_rendered() {
 fn test_measure_number_from_mnx_file() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/measure-numbers.mnx"
+        "/../../mnx/fixtures/notation/measure-numbers.mnx"
     ))
     .expect("Failed to read measure-numbers.mnx");
     let score = parse_mnx(&json).unwrap();

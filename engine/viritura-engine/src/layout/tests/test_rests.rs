@@ -305,9 +305,8 @@ fn test_half_rest_not_centered_in_4_4() {
 #[test]
 fn test_rest_staff_position_layout() {
     // Load rest-positions.mnx which has rests with staffPosition: 2
-    let json = include_str!(
-        "../../../../viritura-wasm/../../packages/format/fixtures/mnx/rest-positions.mnx"
-    );
+    let json =
+        include_str!("../../../../viritura-wasm/../../mnx/fixtures/notation/rest-positions.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);

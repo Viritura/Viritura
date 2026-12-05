@@ -193,7 +193,7 @@ describe("useDefaultScoreLoader", () => {
     const openedFile = {
       filename: "crumbfill.mnx",
       mnxJson: readFileSync(
-        resolve(process.cwd(), "../../packages/format/fixtures/recovery/malformed-tuplet-sequence.mnx"),
+        resolve(process.cwd(), "../../mnx/fixtures/invalid/recovery/malformed-tuplet-sequence.mnx"),
         "utf8",
       ),
       fileHandle: {} as FileSystemFileHandle,
@@ -227,10 +227,7 @@ describe("useDefaultScoreLoader", () => {
   it("migrates legacy text before recovering and marking an invalid sequence", async () => {
     useImportErrorLogStore.setState({ log: null });
     const source = JSON.parse(
-      readFileSync(
-        resolve(process.cwd(), "../../packages/format/fixtures/recovery/malformed-tuplet-sequence.mnx"),
-        "utf8",
-      ),
+      readFileSync(resolve(process.cwd(), "../../mnx/fixtures/invalid/recovery/malformed-tuplet-sequence.mnx"), "utf8"),
     ) as { parts: { measures: { text?: unknown[] }[] }[] };
     source.parts[0]!.measures[0]!.text = [
       { type: "expression", text: [{ text: "dolce", style: { fontStyle: "italic" } }] },

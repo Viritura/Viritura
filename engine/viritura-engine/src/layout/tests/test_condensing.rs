@@ -281,14 +281,14 @@ fn condensed_note_slides_preserve_conflicting_sources() {
 }
 
 fn load_condensing_test() -> crate::model::Score {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/condensing-test.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/condensing-test.mnx");
     parse_mnx(json).unwrap()
 }
 
 #[test]
 fn condensing_layout_keeps_piano_staves_separate() {
     let mut value: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/condensing-test.mnx"
+        "../../../../../mnx/fixtures/notation/condensing-test.mnx"
     ))
     .unwrap();
     let part_id = value["parts"][0]["id"].as_str().unwrap().to_owned();
@@ -1488,7 +1488,7 @@ fn identical_staff_local_meters_remain_condensable_and_render_the_common_signatu
 #[test]
 fn test_condensed_amalgamate_shares_fermatas() {
     let mut value: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/condensing-test.mnx"
+        "../../../../../mnx/fixtures/notation/condensing-test.mnx"
     ))
     .unwrap();
     for part in value["parts"].as_array_mut().expect("parts") {
@@ -1511,9 +1511,7 @@ fn test_condensed_amalgamate_shares_fermatas() {
 
 #[test]
 fn test_beethoven_condensed_opening_shares_rest_fermatas() {
-    let json = include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
-    );
+    let json = include_str!("../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx");
     let score = parse_mnx(json).unwrap();
     let dl = layout_with_mnx_scores(&score, &default_config(), 0);
 
@@ -1647,7 +1645,7 @@ fn condensed_player_labels_follow_the_first_sounding_note() {
 #[test]
 fn test_condensing_player_label_clears_actual_notehead_ink() {
     let mut value: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/condensing-test.mnx"
+        "../../../../../mnx/fixtures/notation/condensing-test.mnx"
     ))
     .unwrap();
     let parts = value["parts"].as_array_mut().expect("parts");
@@ -1749,7 +1747,7 @@ fn test_condensed_auto_all_scores_render() {
 #[test]
 fn test_condensed_clarinet_label_includes_in() {
     // Beethoven 5 finale Condensed Score: Clarinets in B♭ should show "in B♭" on the label
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/beethoven-5-finale.mnx");
+    let json = include_str!("../../../../../mnx/scores/beethoven-5-finale.mnx");
     let score = parse_mnx(json).unwrap();
     let config = default_config();
     // Score index 1 = Condensed Score
@@ -1796,7 +1794,7 @@ fn test_condensed_non_transposing_two_column_label() {
     // Non-transposing condensed staves (e.g. Bassoon 1,2) should render:
     //   - Name ("Bassoon") as a DrawText at one x position
     //   - Numbers ("1", "2") as separate DrawText commands at a different (rightward) x
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/beethoven-5-finale.mnx");
+    let json = include_str!("../../../../../mnx/scores/beethoven-5-finale.mnx");
     let score = parse_mnx(json).unwrap();
     let config = default_config();
     let dl = layout_with_mnx_scores(&score, &config, 1);
@@ -1842,7 +1840,7 @@ fn test_condensed_non_transposing_two_column_label() {
 fn test_condensed_non_transposing_numbers_vertically_centered() {
     // The numbers column should be vertically centered on the staff,
     // i.e. "1" and "2" should be equidistant from the name's y position.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/beethoven-5-finale.mnx");
+    let json = include_str!("../../../../../mnx/scores/beethoven-5-finale.mnx");
     let score = parse_mnx(json).unwrap();
     let config = default_config();
     let dl = layout_with_mnx_scores(&score, &config, 1);
@@ -1883,7 +1881,7 @@ fn test_condensed_transposing_number_column() {
     // Standard engraving practice: a transposing condensed staff shows one
     // shared name ("Clarinet" / "in B♭") with the player numbers stacked in a
     // separate column to its right, exactly like non-transposing labels.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/beethoven-5-finale.mnx");
+    let json = include_str!("../../../../../mnx/scores/beethoven-5-finale.mnx");
     let score = parse_mnx(json).unwrap();
     let config = default_config();
     let dl = layout_with_mnx_scores(&score, &config, 1);

@@ -95,7 +95,7 @@ jobs:
               apps/server-ui/*|packages/ui/*)
                 dotnet=true
                 ;;
-              packages/format/fixtures/mnx/*|packages/format/schemas/*|packages/core/src/placementDefaults.json|packages/core/src/textStyleDefaults.json|assets/fonts/*)
+              mnx/**|packages/format/schemas/*|packages/core/src/placementDefaults.json|packages/core/src/textStyleDefaults.json|assets/fonts/*)
                 engine=true
                 engine_consumers=true
                 ;;

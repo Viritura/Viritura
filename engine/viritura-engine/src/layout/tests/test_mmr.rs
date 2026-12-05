@@ -830,7 +830,7 @@ fn test_multi_staff_part_does_not_collapse_when_lower_staff_has_music() {
 fn test_multimeasure_rest_collapse() {
     // Load multimeasure-rests.mnx and render Part A (index 0) with multimeasure rests enabled
     let json = include_str!(
-        "../../../../viritura-wasm/../../packages/format/fixtures/mnx/multimeasure-rests.mnx"
+        "../../../../viritura-wasm/../../mnx/fixtures/notation/multimeasure-rests.mnx"
     );
     let score = parse_mnx(json).unwrap();
 
@@ -881,7 +881,7 @@ fn test_multimeasure_rest_collapse() {
 fn test_multimeasure_rest_part_b_two_groups() {
     // Part B is score definition index 2 (scores[2]) in multimeasure-rests.mnx
     let json = include_str!(
-        "../../../../viritura-wasm/../../packages/format/fixtures/mnx/multimeasure-rests.mnx"
+        "../../../../viritura-wasm/../../mnx/fixtures/notation/multimeasure-rests.mnx"
     );
     let score = parse_mnx(json).unwrap();
 
@@ -940,7 +940,7 @@ fn test_multimeasure_rest_disabled() {
     // should be auto-enabled even when the LayoutConfig flag is off.
     // (Mirrors MNX spec semantics and matches `layout_with_mnx_scores`.)
     let json = include_str!(
-        "../../../../viritura-wasm/../../packages/format/fixtures/mnx/multimeasure-rests.mnx"
+        "../../../../viritura-wasm/../../mnx/fixtures/notation/multimeasure-rests.mnx"
     );
     let score = parse_mnx(json).unwrap();
 
@@ -1820,7 +1820,7 @@ fn test_multimeasure_rest_auto_detect_collapses_plain_rest_run() {
 #[test]
 fn test_multimeasure_rests_part_a_renders() {
     // Part A (scores[1]) has layout "PartAAlone" and multimeasureRests at m3 (duration 2)
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multimeasure-rests.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multimeasure-rests.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -1887,7 +1887,7 @@ fn test_multimeasure_rests_part_a_renders() {
 #[test]
 fn test_multimeasure_rests_part_b_renders() {
     // Part B (scores[2]) has layout "PartBAlone" and multimeasureRests at m1 (dur 2) and m5 (dur 2)
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multimeasure-rests.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multimeasure-rests.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -1958,7 +1958,7 @@ fn test_multimeasure_rests_part_b_renders() {
 
 #[test]
 fn test_multimeasure_rest_part_views_render_complete_horizon_staves() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multimeasure-rests.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multimeasure-rests.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: None,
@@ -2034,7 +2034,7 @@ fn test_multimeasure_rest_part_views_render_complete_horizon_staves() {
 #[test]
 fn test_multimeasure_rests_full_score_still_works() {
     // scores[0] = "Full score" with explicit pages/systems should still work
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multimeasure-rests.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multimeasure-rests.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -2057,7 +2057,7 @@ fn test_multimeasure_rests_survive_manual_system_break() {
     // skipped measure individually.
     use crate::model::{PageDefinition, SystemDefinition};
 
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multimeasure-rests.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multimeasure-rests.mnx");
     let mut score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -2121,7 +2121,7 @@ fn test_multimeasure_rests_survive_manual_system_break() {
 #[test]
 fn test_multimeasure_rests_model_parsing() {
     // Verify the multimeasureRests field is correctly parsed from MNX
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multimeasure-rests.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multimeasure-rests.mnx");
     let score = parse_mnx(json).unwrap();
 
     assert_eq!(score.scores.len(), 3);
@@ -2160,7 +2160,7 @@ fn test_first_multimeasure_rest_hbar_stays_within_barlines() {
     // first measure carries a clef/time-signature prefix, its content area is
     // narrow; the H-bar's 2sp minimum half-span must not push the bar past the
     // measure's right barline into the next bar.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multimeasure-rests.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multimeasure-rests.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -2233,7 +2233,7 @@ fn test_system_start_mmr_bar_number_not_pushed_below_by_clef() {
     // right of (and clear of) the clef. It must therefore sit at the same
     // below-staff height as a mid-system label, not be pushed a space lower to
     // clear the clef's descending tail (which it never overlaps).
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multimeasure-rests.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multimeasure-rests.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -2291,7 +2291,7 @@ fn test_mmr_range_label_has_element_bbox() {
     // participates in the measure-extent (bottom-extreme) calculation and is
     // selectable — the range label was previously skipped, an inconsistency
     // with single bar numbers.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multimeasure-rests.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multimeasure-rests.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -2341,7 +2341,7 @@ fn test_mmr_count_number_has_element_bbox() {
     // e.g. a tempo cleared over the count needs the count's ink to anchor its
     // clearance band. Without the box the count number was the only above-staff
     // rendered ink with no bbox.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multimeasure-rests.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multimeasure-rests.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -2396,7 +2396,7 @@ fn test_tempo_text_clears_multimeasure_rest_number() {
     // big count number engraved over the staff instead of overlapping it.
     use crate::model::{NoteValueBase, Tempo, TempoNoteValue};
 
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multimeasure-rests.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multimeasure-rests.mnx");
     let mut score = parse_mnx(json).unwrap();
 
     // Part A's MMR group starts at global measure index 2. Attach a tempo there.
@@ -2489,7 +2489,7 @@ fn test_tempo_text_clears_neighbouring_multimeasure_rest_number() {
     // rise above that neighbouring number, not just numbers in its own bar.
     use crate::model::{NoteValueBase, Tempo, TempoNoteValue};
 
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multimeasure-rests.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multimeasure-rests.mnx");
     let mut score = parse_mnx(json).unwrap();
 
     // Part A: global measure index 1 is a real bar immediately preceding the

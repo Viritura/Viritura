@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ScorePreview } from "../../storyFixtures/ScorePreview";
-import orchestralMnx from "../../../../../../packages/format/fixtures/mnx/orchestral-template.mnx?raw";
+import orchestralMnx from "../../../../../../mnx/scores/orchestral-template.mnx?raw";
 
 const meta: Meta = {
   title: "Engraving Behavior/Staves, Systems & Scores/Large Scores/Orchestral Score",

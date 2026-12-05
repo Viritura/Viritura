@@ -85,7 +85,7 @@ fn test_multi_note_tremolos() {
     // Measure 1: two 2-mark tremolos (half notes), Measure 2: one 3-mark tremolo (whole notes).
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/tremolos-multi-note.mnx"
+        "/../../mnx/upstream/examples/tremolos-multi-note.mnx"
     ))
     .unwrap();
     let score = parse_mnx(&json).unwrap();

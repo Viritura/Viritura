@@ -80,9 +80,9 @@ pub enum PromoteError {
     UnsupportedNoteValueBase(String),
     /// Text content is schema-valid but could not be represented by the engine.
     UnsupportedTextContent(String),
-    /// A v46 dynamic-group wire object is not one recognized variant.
+    /// A dynamic-group wire object is not one recognized variant.
     UnsupportedDynamicGroup(String),
-    /// Retired Viritura navigation data must be written with native MNX v46 fields.
+    /// Retired Viritura navigation data must be written with native MNX fields.
     UnsupportedNavigationExtension(String),
     /// Provisional instrument change cannot be engraved or decoded safely.
     UnsupportedInstrumentChange(String),

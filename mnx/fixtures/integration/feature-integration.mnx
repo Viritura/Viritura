@@ -19,7 +19,7 @@
   "parts": [
     {
       "id": "voice",
-      "name": "Integrated v46 features",
+      "name": "Integrated MNX features",
       "measures": [
         {
           "dynamics": [
@@ -106,5 +106,5 @@
     }
   ],
   "layouts": [{ "id": "default", "content": [{ "type": "staff", "sources": [{ "part": "voice" }] }] }],
-  "scores": [{ "name": "Integrated v46 features", "layout": "default" }]
+  "scores": [{ "name": "Integrated MNX features", "layout": "default" }]
 }

@@ -186,7 +186,10 @@ describe("recoverInvalidSequences", () => {
 
   it("loads the rest of a Finale export containing a malformed tuplet", () => {
     const source: unknown = JSON.parse(
-      readFileSync(resolve(__dirname, "../../fixtures/recovery/malformed-tuplet-sequence.mnx"), "utf8"),
+      readFileSync(
+        resolve(__dirname, "../../../../mnx/fixtures/invalid/recovery/malformed-tuplet-sequence.mnx"),
+        "utf8",
+      ),
     );
     expect(validateRawScore(source).ok).toBe(false);
 

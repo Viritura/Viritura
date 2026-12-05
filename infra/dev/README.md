@@ -408,8 +408,8 @@ Vite's normal fallback for missing files and application routes.
 
 If a large `.mnx`, image, or WASM asset is still slow, compare the direct
 container read with the browser route before changing Rust or application
-loading code. MNX fixtures are canonically owned by
-`packages/format/fixtures/mnx` and staged into the editor path below:
+loading code. MNX fixtures and scores are canonically owned by
+`mnx/` and staged into the editor path below:
 
 ```bash
 docker exec <editor-container> node -e "const fs=require('fs'); const t=Date.now(); fs.readFileSync('/workspace/apps/editor/public/scores/<file>.mnx'); console.log(Date.now()-t)"

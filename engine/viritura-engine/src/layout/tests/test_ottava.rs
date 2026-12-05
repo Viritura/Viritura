@@ -9,7 +9,7 @@ use std::collections::HashSet;
 #[test]
 fn test_ottava_start_snaps_to_tuplet_onset() {
     let score = crate::parse::parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tuplet-spanner-snapping.mnx"
+        "../../../../../mnx/fixtures/notation/tuplet-spanner-snapping.mnx"
     ))
     .unwrap();
     let dl = layout_score(&score, 0, &LayoutConfig::default());
@@ -639,7 +639,7 @@ fn test_ottava_horizon_range_survives_extending_past_chunk_seam() {
 
 #[test]
 fn test_ottava_chunked_horizon_bounds_are_not_clipped() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/ottavas-8va.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/ottavas-8va.mnx");
     let score = crate::parse::parse_mnx(json).unwrap();
     let config = LayoutConfig {
         sp: 8.0,
@@ -673,7 +673,7 @@ fn test_ottava_8va_render() {
     // Load ottavas-8va.mnx: 8va marking spanning from m1 beat 1/2 to m2 beat 1/2
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/ottavas-8va.mnx"
+        "/../../mnx/fixtures/notation/ottavas-8va.mnx"
     ))
     .expect("Failed to read ottavas-8va.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse ottavas-8va.mnx");
@@ -755,7 +755,7 @@ fn test_ottava_explicit_placement_below() {
 
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/ottavas-8va.mnx"
+        "/../../mnx/fixtures/notation/ottavas-8va.mnx"
     ))
     .expect("Failed to read ottavas-8va.mnx");
     let mut score = crate::parse::parse_mnx(&json).expect("Failed to parse ottavas-8va.mnx");
@@ -786,7 +786,7 @@ fn test_ottava_8va_display_transposition() {
     // which should display as C6 on the staff.
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/ottavas-8va.mnx"
+        "/../../mnx/fixtures/notation/ottavas-8va.mnx"
     ))
     .expect("Failed to read ottavas-8va.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse ottavas-8va.mnx");
@@ -851,7 +851,7 @@ fn test_ottava_collision_avoidance() {
     // Load ottavas-8va.mnx: notes under 8va may have high positions
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/ottavas-8va.mnx"
+        "/../../mnx/fixtures/notation/ottavas-8va.mnx"
     ))
     .expect("Failed to read ottavas-8va.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse ottavas-8va.mnx");
@@ -947,7 +947,7 @@ fn test_ottava_smufl_glyph_values() {
 fn test_ottava_element_ids_tagged() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/ottavas-8va.mnx"
+        "/../../mnx/fixtures/notation/ottavas-8va.mnx"
     ))
     .expect("Failed to read ottavas-8va.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse ottavas-8va.mnx");

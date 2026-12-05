@@ -499,7 +499,7 @@ function parseFine(raw: RawFine): Fine {
 
 function parseJump(raw: RawJump): Jump {
   if (!["dc", "dcAlCoda", "dcAlFine", "dsAlCoda", "dsAlFine", "segno", "toCoda"].includes(raw.type)) {
-    throw new Error(`Unsupported MNX v46 jump type: ${String(raw.type)}`);
+    throw new Error(`Unsupported MNX jump type: ${String(raw.type)}`);
   }
   return {
     type: raw.type,
@@ -542,7 +542,7 @@ function rejectRetiredNavigationExtensions(raw: RawMeasureGlobal): void {
     throw new Error(
       `Retired Viritura navigation extension${retired.length > 1 ? "s" : ""} ${retired
         .map((key) => `_x.viritura.${key}`)
-        .join(", ")} are not supported; use native MNX v46 coda and jump fields.`,
+        .join(", ")} are not supported; use native MNX coda and jump fields.`,
     );
   }
 }

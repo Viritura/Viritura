@@ -7,7 +7,7 @@ use crate::render::{DisplayList, RenderCommand};
 
 fn tablature_score() -> crate::model::Score {
     parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
     ))
     .unwrap()
 }
@@ -339,7 +339,7 @@ fn tablature_tuning_only_parts_have_no_companion_or_extra_spacing() {
 fn tablature_part_presence_keeps_companions_on_fret_free_systems() {
     for kind in ["event", "grace", "tuplet"] {
         let mut doc: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+            "../../../../../mnx/fixtures/notation/tablature.mnx"
         ))
         .unwrap();
         let mut blank = doc["parts"][0]["measures"][0].clone();
@@ -433,7 +433,7 @@ fn tablature_part_presence_keeps_companions_on_fret_free_systems() {
 fn tablature_clears_all_lyric_verses() {
     for verses in [2, 4] {
         let mut doc: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+            "../../../../../mnx/fixtures/notation/tablature.mnx"
         ))
         .unwrap();
         doc["global"]["lyrics"] = serde_json::json!({"lineOrder":["1","2","3","4"]});
@@ -488,7 +488,7 @@ fn tablature_clears_all_lyric_verses() {
 #[test]
 fn tablature_system_reserves_the_common_origin_and_maximum_string_height() {
     let mut doc: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
     ))
     .unwrap();
     doc["parts"][0]["id"] = serde_json::json!("guitar");
@@ -544,7 +544,7 @@ fn tablature_system_reserves_the_common_origin_and_maximum_string_height() {
 #[test]
 fn tablature_grace_frets_use_grace_geometry_ids_and_positioned_tuning() {
     let mut doc: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
     ))
     .unwrap();
     let mut tuning = doc["parts"][0]["measures"][0]["stringConfigs"][0].clone();
@@ -973,7 +973,7 @@ fn tablature_fixture_has_six_strings_aligned_frets_and_no_tab_noteheads() {
     assert_eq!(
         wire["parts"][0]["measures"][0]["stringConfigs"],
         serde_json::from_str::<serde_json::Value>(include_str!(
-            "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+            "../../../../../mnx/fixtures/notation/tablature.mnx"
         ))
         .unwrap()["parts"][0]["measures"][0]["stringConfigs"]
     );
@@ -982,7 +982,7 @@ fn tablature_fixture_has_six_strings_aligned_frets_and_no_tab_noteheads() {
 #[test]
 fn tablature_calculates_missing_frets_from_sounded_pitch_and_leaves_untabbed_notes_blank() {
     let mut doc: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
     ))
     .unwrap();
     let notes = doc["parts"][0]["measures"][1]["sequences"][0]["content"][0]["notes"]
@@ -1016,7 +1016,7 @@ fn tablature_calculates_missing_frets_from_sounded_pitch_and_leaves_untabbed_not
 #[test]
 fn tablature_positioned_tuning_changes_control_calculated_frets() {
     let mut doc: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
     ))
     .unwrap();
     let mut tuning = doc["parts"][0]["measures"][0]["stringConfigs"][0].clone();

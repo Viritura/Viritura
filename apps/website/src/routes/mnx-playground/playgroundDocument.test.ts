@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import upstream from "../../../fixtures/upstream.json";
+import upstream from "../../../../../mnx/upstream/upstream.json";
 import { playgroundCatalog, playgroundCatalogGroups } from "./playgroundCatalog";
 import { findPlaygroundDocument, playgroundDocuments } from "./playgroundDocuments";
 import { exampleIdFromHash, hashForExampleId } from "./playgroundHash";
@@ -23,12 +23,12 @@ describe("MNX playground documents", () => {
   });
 
   it("preserves every upstream document and its matching schema byte-for-byte", () => {
-    const fixtures = new URL("../../../fixtures/", import.meta.url);
-    expect(readdirSync(new URL("mnx/", fixtures)).sort()).toEqual(
+    const fixtures = new URL("../../../../../mnx/upstream/", import.meta.url);
+    expect(readdirSync(new URL("examples/", fixtures)).sort()).toEqual(
       publishedExamples.map((example) => example.filename).sort(),
     );
     for (const example of upstream.examples) {
-      const source = readFileSync(new URL(`mnx/${example.filename}`, fixtures));
+      const source = readFileSync(new URL(`examples/${example.filename}`, fixtures));
       expect(createHash("sha256").update(source).digest("hex"), example.id).toBe(example.sha256);
       expect(validatePlaygroundSource(source.toString("utf8")).document, example.id).toBeDefined();
     }
@@ -52,7 +52,7 @@ describe("MNX playground documents", () => {
   it.each([
     ["jumps-dc-al-fine", "D.C. al Fine"],
     ["jumps-ds-al-coda", "D.S. al Coda"],
-  ])("publishes the native v46 example %s with its asset and stable hash", (id, title) => {
+  ])("publishes the native navigation example %s with its asset and stable hash", (id, title) => {
     expect(publishedExamples.find((example) => example.id === id)).toMatchObject({
       id,
       title,

@@ -207,7 +207,7 @@ fn test_accidental_uses_actual_glyph_width() {
 fn test_accidentals_mnx_file_renders_accidentals() {
     // Load accidentals.mnx and verify accidental glyphs are produced
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../packages/format/fixtures/mnx/accidentals.mnx");
+        .join("../../mnx/upstream/examples/accidentals.mnx");
     let json = std::fs::read_to_string(&path).unwrap_or_else(|_| panic!("Cannot read {:?}", path));
 
     let score = parse_mnx(&json).unwrap();
@@ -1879,7 +1879,7 @@ fn test_natural_after_flag_reserves_shared_onset_space() {
 #[test]
 fn organ_layout_simultaneous_natural_and_sharp_keep_column_gap() {
     let score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/organ-layout.mnx"
+        "../../../../../mnx/fixtures/notation/organ-layout.mnx"
     ))
     .unwrap();
     let config = LayoutConfig {

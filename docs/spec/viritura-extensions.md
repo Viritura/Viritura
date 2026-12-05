@@ -1852,7 +1852,7 @@ A rehearsal mark displayed above the staff.
 
 ### Native navigation
 
-MNX v46 stores `coda` and `jump` directly on the global measure. Coda is a
+MNX stores `coda` and `jump` directly on the global measure. Coda is a
 destination, distinct from the `toCoda` jump instruction. Jump types are `dc`,
 `dcAlCoda`, `dcAlFine`, `dsAlCoda`, `dsAlFine`, `segno` (plain D.S.), and
 `toCoda`. Navigation is not stored in vendor extensions.

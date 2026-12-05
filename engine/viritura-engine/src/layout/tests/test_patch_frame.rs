@@ -41,12 +41,16 @@ const FIXTURES: &[&str] = &[
 ];
 
 fn fixture_path(name: &str) -> std::path::PathBuf {
-    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .and_then(|p| p.parent())
         .expect("workspace root resolvable")
-        .join("packages/format/fixtures/mnx")
-        .join(name)
+        .to_path_buf();
+    let notation_fixture = root.join("mnx/fixtures/notation").join(name);
+    if notation_fixture.exists() {
+        return notation_fixture;
+    }
+    root.join("mnx/scores").join(name)
 }
 
 /// Bit-exact fingerprint (NaN-safe vs. raw `f32` equality).
@@ -86,7 +90,7 @@ pub(super) fn assert_binary_matches(expected: &DisplayList, actual: &DisplayList
 
 #[test]
 fn scoped_resolve_propagates_an_edited_staff_meter_through_inherited_measures() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/condensing-test.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/condensing-test.mnx");
     let mut score = parse_mnx(json).expect("fixture parses");
     score.scores[0].layout = Some(score.layouts[0].id.clone());
     score.scores[0].pages.clear();
@@ -322,7 +326,7 @@ pub(super) fn reconstruct(
 
 #[test]
 fn patch_frames_preserve_resolved_sources_when_condensing_splits_for_meter() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/condensing-test.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/condensing-test.mnx");
     let mut score = parse_mnx(json).unwrap();
     score.scores[3].layout = Some(score.layouts[3].id.clone());
     score.scores[3].pages.clear();

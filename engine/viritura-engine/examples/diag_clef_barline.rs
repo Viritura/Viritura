@@ -58,8 +58,7 @@ fn dump(dl: &viritura_engine::render::DisplayList, label: &str) {
 }
 
 fn main() {
-    let json = std::fs::read_to_string("../packages/format/fixtures/mnx/Rhapsody in Blue.mnx")
-        .expect("read");
+    let json = std::fs::read_to_string("../mnx/scores/Rhapsody in Blue.mnx").expect("read");
     let mut score = parse_mnx(&json).expect("parse");
     reconcile_score(&mut score);
 
