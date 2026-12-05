@@ -122,6 +122,7 @@ import { ClickCanvasOverlays } from "./clickOverlays";
 import { ChordTrack, CHORD_TRACK_INSET, chordTrackScale } from "../ChordTrack";
 import { useViewStateStore } from "../../store/viewStateStore";
 import { registerJumpToMeasure, useRemoteCollaboratorCursors } from "../../live";
+import { CollaboratorCursorBadges } from "./CollaboratorCursorBadges";
 import { produce } from "../../score/scoreClone";
 import { reanchoredSlurElementId, reanchorSlurInScore } from "../../score/ScoreMutations";
 
@@ -1579,6 +1580,16 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           <span id={selectionStatusId} aria-live="polite" style={SCREEN_READER_ONLY_STYLE}>
             {selectionStatus}
           </span>
+          {!printPreview && interactionMode !== "click" && remoteCursors.length > 0 && (
+            <CollaboratorCursorBadges
+              displayList={displayListRef.current}
+              cursors={remoteCursors}
+              scrollX={viewport.scrollX}
+              scrollY={viewport.scrollY}
+              zoom={viewport.zoom}
+              viewMode={viewMode}
+            />
+          )}
           {!printPreview && interactionMode !== "click" && (
             <InputCursor
               displayList={displayListRef.current}

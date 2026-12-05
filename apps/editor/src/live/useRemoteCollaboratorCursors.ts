@@ -27,9 +27,10 @@ export function useRemoteCollaboratorCursors(): readonly RemoteCollaboratorCurso
       const isAnon = identity.isGuest && isDefaultGuestName(identity.displayName);
       out.push({
         clientId: peer.clientId,
-        color: slot.color,
-        glyph: slot.glyph,
+        slot,
         label: isAnon ? slot.glyphName : identity.displayName,
+        isAnonymous: isAnon,
+        avatarUrl: identity.avatarUrl,
         measureIndex: cursor.measureIndex,
         partIndex: cursor.partIndex,
         staffIndex: cursor.staffIndex,

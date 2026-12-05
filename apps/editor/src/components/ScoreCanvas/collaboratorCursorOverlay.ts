@@ -5,15 +5,27 @@
  */
 
 import type { DisplayList, MeasureBounds } from "@viritura/renderer";
+import type { CollaboratorSlot } from "@viritura/crdt";
+import { computePagePlacements, placementCommandOffset } from "./viewportGeometry";
 
 export interface RemoteCollaboratorCursor {
   readonly clientId: number;
-  readonly color: string;
-  readonly glyph: string;
+  readonly slot: CollaboratorSlot;
   readonly label: string;
+  readonly isAnonymous: boolean;
+  readonly avatarUrl?: string | null;
   readonly measureIndex: number;
   readonly partIndex: number;
   readonly staffIndex?: number;
+}
+
+export interface ResolvedCursorAnchor {
+  readonly cursor: RemoteCollaboratorCursor;
+  readonly measureBounds: MeasureBounds;
+  readonly caretX: number;
+  readonly caretTop: number;
+  readonly caretHeight: number;
+  readonly stackIndex: number;
 }
 
 export function findCursorMeasureBounds(
@@ -41,30 +53,15 @@ export function findCursorMeasureBounds(
   return partMatch ?? measureFallback;
 }
 
-function drawRoundedPill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  const radius = Math.min(r, h / 2, w / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.lineTo(x + w - radius, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
-  ctx.lineTo(x + w, y + h - radius);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
-  ctx.lineTo(x + radius, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
-  ctx.lineTo(x, y + radius);
-  ctx.quadraticCurveTo(x, y, x + radius, y);
-  ctx.closePath();
-}
-
-export function paintCollaboratorCursors(
-  ctx: CanvasRenderingContext2D,
+export function resolveCursorAnchors(
   displayList: DisplayList,
   cursors: readonly RemoteCollaboratorCursor[],
-): void {
+): ResolvedCursorAnchor[] {
   const measureBounds = displayList.measureBounds;
-  if (!measureBounds || measureBounds.length === 0 || cursors.length === 0) return;
+  if (!measureBounds || measureBounds.length === 0 || cursors.length === 0) return [];
 
   const stackCounts = new Map<string, number>();
+  const anchors: ResolvedCursorAnchor[] = [];
 
   for (const cursor of cursors) {
     const mb = findCursorMeasureBounds(measureBounds, cursor);
@@ -75,43 +72,62 @@ export function paintCollaboratorCursors(
     stackCounts.set(stackKey, stackIndex + 1);
 
     const caretX = mb.x + Math.min(mb.prefixWidth, Math.max(0, mb.width - 4)) + stackIndex * 4;
-    const caretTop = mb.y - 4;
-    const caretHeight = mb.height + 8;
+    anchors.push({
+      cursor,
+      measureBounds: mb,
+      caretX,
+      caretTop: mb.y - 4,
+      caretHeight: mb.height + 8,
+      stackIndex,
+    });
+  }
 
+  return anchors;
+}
+
+/**
+ * Convert an engine-space cursor anchor into visual score coordinates for the
+ * active view mode (accounting for multi-page stack gaps and spread layout).
+ */
+export function enginePointToVisual(
+  engineX: number,
+  engineY: number,
+  displayList: DisplayList,
+  viewMode: "page" | "spread" | "spread-h" | "horizon",
+): { visualX: number; visualY: number } {
+  const placements = computePagePlacements(displayList, viewMode);
+  if (placements.length === 0) {
+    return { visualX: engineX, visualY: engineY };
+  }
+  const page =
+    placements.find((p) => engineY >= p.engineYOffset && engineY <= p.engineYOffset + p.height) ?? placements[0]!;
+  const { dx, dy } = placementCommandOffset(page);
+  return { visualX: engineX + dx, visualY: engineY + dy };
+}
+
+/**
+ * Paints only the score-aligned measure highlight and vertical caret on the
+ * canvas. The interactive icon-only / hover-expand name badge is rendered in
+ * screen space by {@link CollaboratorCursorBadges} so it stays legible at any
+ * zoom level.
+ */
+export function paintCollaboratorCursors(
+  ctx: CanvasRenderingContext2D,
+  displayList: DisplayList,
+  cursors: readonly RemoteCollaboratorCursor[],
+): void {
+  const anchors = resolveCursorAnchors(displayList, cursors);
+  if (anchors.length === 0) return;
+
+  for (const { cursor, measureBounds: mb, caretX, caretTop, caretHeight } of anchors) {
     ctx.save();
 
-    // Subtle measure highlight
-    ctx.fillStyle = cursor.color;
+    ctx.fillStyle = cursor.slot.color;
     ctx.globalAlpha = 0.08;
     ctx.fillRect(mb.x, mb.y, mb.width, mb.height);
 
-    // Crisp vertical caret line
-    ctx.globalAlpha = 0.92;
+    ctx.globalAlpha = 0.85;
     ctx.fillRect(caretX, caretTop, 2, caretHeight);
-
-    // Pill flag above the caret with Bravura glyph + name
-    const pillHeight = 18;
-    const padX = 6;
-    const glyphWidth = 12;
-    const gap = 4;
-    ctx.font = "600 11px system-ui, -apple-system, sans-serif";
-    const textWidth = ctx.measureText(cursor.label).width;
-    const pillWidth = padX * 2 + glyphWidth + gap + textWidth;
-    const pillX = caretX;
-    const pillY = caretTop - pillHeight - 2 - stackIndex * (pillHeight + 2);
-
-    ctx.globalAlpha = 0.95;
-    ctx.fillStyle = cursor.color;
-    drawRoundedPill(ctx, pillX, pillY, pillWidth, pillHeight, 4);
-    ctx.fill();
-
-    ctx.fillStyle = "#ffffff";
-    ctx.textBaseline = "middle";
-    ctx.font = "13px Bravura, serif";
-    ctx.fillText(cursor.glyph, pillX + padX, pillY + pillHeight / 2 + 1);
-
-    ctx.font = "600 11px system-ui, -apple-system, sans-serif";
-    ctx.fillText(cursor.label, pillX + padX + glyphWidth + gap, pillY + pillHeight / 2);
 
     ctx.restore();
   }

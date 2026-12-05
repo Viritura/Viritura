@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import { slotForIndex } from "@viritura/crdt";
 import type { DisplayList, MeasureBounds } from "@viritura/renderer";
 import {
   findCursorMeasureBounds,
   paintCollaboratorCursors,
+  resolveCursorAnchors,
   type RemoteCollaboratorCursor,
 } from "./collaboratorCursorOverlay";
 
@@ -61,45 +63,35 @@ describe("findCursorMeasureBounds", () => {
 });
 
 describe("paintCollaboratorCursors", () => {
-  it("paints highlight, caret, Bravura glyph, and label in engine space", () => {
+  it("paints measure highlight and caret in engine space and resolves anchor geometry", () => {
     const fillRect = vi.fn();
-    const fillText = vi.fn();
-    const fill = vi.fn();
     const ctx = {
       save: vi.fn(),
       restore: vi.fn(),
-      beginPath: vi.fn(),
-      moveTo: vi.fn(),
-      lineTo: vi.fn(),
-      quadraticCurveTo: vi.fn(),
-      closePath: vi.fn(),
-      measureText: vi.fn(() => ({ width: 42 })),
       fillRect,
-      fillText,
-      fill,
       fillStyle: "",
       globalAlpha: 1,
-      font: "",
-      textBaseline: "alphabetic",
     } as unknown as CanvasRenderingContext2D;
 
     const dl = { commands: [], width: 400, height: 300, measureBounds: BOUNDS } as unknown as DisplayList;
     const cursors: RemoteCollaboratorCursor[] = [
       {
         clientId: 2,
-        color: "#16a34a",
-        glyph: "\uE4C0",
+        slot: slotForIndex(2),
         label: "Fermata",
+        isAnonymous: true,
         measureIndex: 0,
         partIndex: 0,
       },
     ];
 
+    const anchors = resolveCursorAnchors(dl, cursors);
+    expect(anchors).toHaveLength(1);
+    expect(anchors[0]!.caretX).toBe(68);
+    expect(anchors[0]!.caretTop).toBe(96);
+
     paintCollaboratorCursors(ctx, dl, cursors);
 
     expect(fillRect).toHaveBeenCalledTimes(2);
-    expect(fill).toHaveBeenCalledTimes(1);
-    expect(fillText).toHaveBeenCalledWith("\uE4C0", expect.any(Number), expect.any(Number));
-    expect(fillText).toHaveBeenCalledWith("Fermata", expect.any(Number), expect.any(Number));
   });
 });
