@@ -170,11 +170,17 @@ function createRest(duration: Duration): NoteEvent {
 }
 
 /**
- * Repair all measure beat count issues in-place.
+ * Repair all measure beat count issues on `score`.
  *
  * - Underfull measures: pads with rests at the end.
  * - Overfull measures: truncates from the end, preferring to remove rests,
  *   then shrinking/removing notes if necessary.
+ *
+ * Only the top-level `score` object is modified in place. Every part, measure,
+ * sequence and event on a repaired path is replaced by a copy, because edits
+ * share unchanged containers with earlier snapshots (undo history) and
+ * identity-keyed caches such as delta serialization and the playback timeline
+ * treat a retained reference as unchanged.
  *
  * @param measureRange Optional — if provided, only scan measures in
  *   [start, end] (inclusive). This is much faster for localized edits
@@ -187,9 +193,11 @@ export function repairBeatCounts(score: Score, measureRange?: { start: number; e
     ? analyzeBeatCountsInRange(score, measureRange.start, measureRange.end)
     : analyzeBeatCounts(score);
   let repaired = 0;
+  const owned = new WeakSet<object>();
 
   for (const issue of issues) {
-    const seq = score.parts[issue.partIndex]?.measures[issue.measureIndex]?.sequences[issue.voiceIndex];
+    if (Math.abs(issue.difference) <= 1e-9) continue;
+    const seq = ownedSequence(score, issue, owned);
     if (!seq) continue;
 
     if (issue.difference < -1e-9) {
@@ -207,6 +215,36 @@ export function repairBeatCounts(score: Score, measureRange?: { start: number; e
   }
 
   return repaired;
+}
+
+function ownArray<T>(array: T[], owned: WeakSet<object>): T[] {
+  if (owned.has(array)) return array;
+  const copy = [...array];
+  owned.add(copy);
+  return copy;
+}
+
+function ownItem<T extends object>(array: T[], index: number, owned: WeakSet<object>): T {
+  const item = array[index]!;
+  if (owned.has(item)) return item;
+  const copy = { ...item };
+  owned.add(copy);
+  array[index] = copy;
+  return copy;
+}
+
+/** Copy-on-write path to the sequence an issue repairs. */
+function ownedSequence(score: Score, issue: MeasureBeatInfo, owned: WeakSet<object>): Sequence | undefined {
+  if (!score.parts[issue.partIndex]?.measures[issue.measureIndex]?.sequences[issue.voiceIndex]) return undefined;
+  // eslint-disable-next-line no-restricted-syntax -- callers own the top-level score object; every shared container below it is copied first
+  const parts = (score.parts = ownArray(score.parts, owned));
+  const part = ownItem(parts, issue.partIndex, owned);
+  const measures = (part.measures = ownArray(part.measures, owned));
+  const measure = ownItem(measures, issue.measureIndex, owned);
+  const sequences = (measure.sequences = ownArray(measure.sequences, owned));
+  const sequence = ownItem(sequences, issue.voiceIndex, owned);
+  sequence.content = ownArray(sequence.content, owned);
+  return sequence;
 }
 
 /**
@@ -251,7 +289,7 @@ function shrinkLastEvent(
     return;
   }
   if (keepDurations.length === 0) return;
-  last.duration = keepDurations[0]!;
+  seq.content[lastIdx] = { ...last, duration: keepDurations[0]! };
   // If decomposed into multiple durations, add tied fragments
   // (simplified: just use the first duration for the note)
   if (keepDurations.length > 1) {
