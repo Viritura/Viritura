@@ -10,9 +10,8 @@
  * `getByRole("listitem", { name: /…/ })`) — no `data-testid` needed.
  */
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useMemo } from "react";
 import {
-  assignCollaboratorSlots,
   isDefaultGuestName,
   slotForIndex,
   type CollaboratorIdentity,
@@ -20,8 +19,8 @@ import {
 } from "@viritura/crdt";
 import { CollaboratorPresenceList, type CollaboratorRowModel } from "./CollaboratorPresenceList";
 import { setStoredGuestName } from "./identity";
-import { jumpToMeasure, useLiveSessionStore } from "./liveSessionStore";
-import { useRemotePeers } from "./useRemotePeers";
+import { jumpToMeasure } from "./liveSessionStore";
+import { useRoomCollaboratorSlots } from "./useRoomCollaboratorSlots";
 
 interface CollaboratorPresenceProps {
   /** The local user's identity (rendered first when present). */
@@ -29,23 +28,11 @@ interface CollaboratorPresenceProps {
 }
 
 export function CollaboratorPresence({ localIdentity }: CollaboratorPresenceProps) {
-  const session = useLiveSessionStore((s) => s.session);
-  const role = useLiveSessionStore((s) => s.role);
-  const remotePeers = useRemotePeers();
-
-  const subscribeHost = useCallback(
-    (onChange: () => void) => (session ? session.bridge.onHostClaimChange(onChange) : () => undefined),
-    [session],
-  );
-  const getHostSnapshot = useCallback(() => (session ? session.bridge.getHostClientId() : null), [session]);
-  const hostClientId = useSyncExternalStore(subscribeHost, getHostSnapshot, () => null);
+  const { session, remotePeers, effectiveHostId, slots } = useRoomCollaboratorSlots();
 
   const rows = useMemo<readonly CollaboratorRowModel[]>(() => {
     if (!session) return [];
     const localClientId = session.doc.clientID;
-    const effectiveHostId = hostClientId ?? (role === "host" ? localClientId : null);
-    const allClientIds = [localClientId, ...remotePeers.map((p) => p.clientId)];
-    const slots = assignCollaboratorSlots(allClientIds, effectiveHostId);
 
     const out: CollaboratorRowModel[] = [];
     if (localIdentity) {
@@ -82,7 +69,7 @@ export function CollaboratorPresence({ localIdentity }: CollaboratorPresenceProp
       });
     }
     return out;
-  }, [session, role, hostClientId, localIdentity, remotePeers]);
+  }, [session, effectiveHostId, slots, localIdentity, remotePeers]);
 
   if (!session) return null;
 
