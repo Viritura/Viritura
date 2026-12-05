@@ -93,7 +93,7 @@ pub(crate) fn event_stem_anchors(
 ///
 /// standard engraving practice `layoutChords3` lines 2653-2707 and
 /// `placeDots()` lines 2476-2564.
-fn compute_dot_y_offsets(positions: &[f64], sp: f64) -> Vec<f64> {
+pub(crate) fn compute_dot_y_offsets(positions: &[f64], sp: f64) -> Vec<f64> {
     let n = positions.len();
     let mut offsets = vec![0.0_f64; n];
     let mut occupied_slots: Vec<i32> = Vec::new();
@@ -284,6 +284,9 @@ fn collect_one_note_accidental_info(
                         cp,
                         Some(AccidentalEnclosure {
                             symbol: AccidentalEnclosureSymbol::Parentheses,
+                            id: None,
+                            comment: None,
+                            vendor_extensions: None,
                         }),
                     )
                 });
@@ -757,6 +760,7 @@ fn render_event_rest(
     }
     let event = events.event(event_index);
     let staff_position = event.rest.as_ref().and_then(|rest| rest.staff_position);
+    let enclosure = super::enclosures::rest_symbol(event);
     let centered = events.is_centered_bar_rest(event_index, measure_beats);
     render_rest(
         dl,
@@ -767,6 +771,7 @@ fn render_event_rest(
         &event.duration,
         staff_position,
         centered,
+        enclosure,
     );
 }
 

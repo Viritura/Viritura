@@ -477,6 +477,18 @@ fn test_auto_hide_keeps_rest_markings_and_spanner_continuations() {
         {"measure": "m1", "kind": "system"}, {"measure": "m2", "kind": "system"}
     ]);
     fixtures.push(hairpin);
+    let mut enclosed_rest = auto_hide_fixture();
+    enclosed_rest["parts"][1]["measures"][0]["sequences"][0]["content"][0]["rest"]["markings"] =
+        serde_json::json!({"enclosure": {"symbol": "parentheses"}});
+    fixtures.push(enclosed_rest);
+    let mut enclosed_full_rest = auto_hide_fixture();
+    enclosed_full_rest["parts"][1]["measures"][0]["sequences"][0] = serde_json::json!({
+        "staff": 1, "content": [], "fullMeasure": {
+            "visualDuration": {"base": "whole"},
+            "markings": {"enclosure": {"symbol": "brackets"}}
+        }
+    });
+    fixtures.push(enclosed_full_rest);
     for (index, fixture) in fixtures.iter().enumerate() {
         let score = parse_mnx(&fixture.to_string()).unwrap();
         let display = layout_with_mnx_scores(&score, &auto_hide_config(), 0);

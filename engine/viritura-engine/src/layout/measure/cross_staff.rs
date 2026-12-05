@@ -231,7 +231,7 @@ pub(super) fn cross_staff_suppress_covered_rests(
             for vl in &mut ml.voice_layouts {
                 for i in 0..vl.events.len() {
                     let event = vl.events.event(i);
-                    if !event.is_rest() {
+                    if !event.is_rest() || super::super::enclosures::rest_symbol(event).is_some() {
                         continue;
                     }
                     if vl.events.shared_rest(i) {

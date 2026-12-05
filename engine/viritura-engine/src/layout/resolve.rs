@@ -786,18 +786,23 @@ fn part_interrupts_mmr(pm: &PartMeasure) -> bool {
                 .any(|expression| expression.instrument_reminder)
         })
         || pm.sequences.iter().any(|s| {
-            s.full_measure
-                .as_ref()
-                .is_some_and(|rest| rest.fermata.is_some() || rest.caesura.is_some())
-                || s.content.iter().any(|c| match c {
-                    SequenceContent::Event(e) => {
-                        e.fermata.is_some()
-                            || e.markings
-                                .as_ref()
-                                .is_some_and(|mk| mk.caesura.is_some() || mk.breath.is_some())
-                    }
-                    _ => false,
-                })
+            s.full_measure.as_ref().is_some_and(|rest| {
+                rest.fermata.is_some()
+                    || rest.caesura.is_some()
+                    || rest
+                        .markings
+                        .as_ref()
+                        .is_some_and(|markings| markings.enclosure.is_some())
+            }) || s.content.iter().any(|c| match c {
+                SequenceContent::Event(e) => {
+                    e.fermata.is_some()
+                        || super::enclosures::rest_symbol(e).is_some()
+                        || e.markings
+                            .as_ref()
+                            .is_some_and(|mk| mk.caesura.is_some() || mk.breath.is_some())
+                }
+                _ => false,
+            })
         })
 }
 
@@ -871,6 +876,7 @@ pub(crate) fn resolve_all_ottavas(
 }
 
 mod staff_split;
+pub(crate) use staff_split::preferred_direction_staff;
 // `default_clef_for_staff` and `split_part_measure_by_staff` are exercised
 // directly by `layout::tests::test_misc`/`test_grand_staff`/`test_layouts`
 // (per-staff incremental resolution is prepared but not yet a production

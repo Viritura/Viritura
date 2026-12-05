@@ -93,6 +93,7 @@ pub(crate) fn render_note_chord(
     let notehead_codepoint = smufl::notehead_glyph(&event.duration.base);
     let glyph_size = 4.0 * sp;
     let mut acc_infos = Vec::new();
+    let mut note_ink = vec![None; notes.len()];
 
     let per_note_cp = |i: usize| notehead_for_note(notes.get(i), &event.duration.base, kit);
 
@@ -143,6 +144,7 @@ pub(crate) fn render_note_chord(
         let nh_eid = element_id::source_notehead(element_id, notes.get(i), i);
         dl.tag_command(notehead_cmd_idx, nh_eid.clone());
         dl.push_shape_cmd(notehead_cmd_idx, nh_eid, ElementKind::Notehead, None, None);
+        note_ink[i] = dl.commands[notehead_cmd_idx].bbox();
 
         for d in 0..event.duration.dots.unwrap_or(0) {
             let dot_idx = dl.commands.len();
@@ -162,6 +164,9 @@ pub(crate) fn render_note_chord(
                 None,
                 None,
             );
+            if let Some(dot) = dl.commands[dot_idx].bbox() {
+                note_ink[i] = note_ink[i].as_ref().map(|head| head.union(&dot));
+            }
         }
         if let Some(info) = collect_one_note_accidental_info(
             &notes[i],
@@ -177,6 +182,7 @@ pub(crate) fn render_note_chord(
             acc_infos.push(info);
         }
     }
+    let accidental_start = dl.commands.len();
     render_accidentals_stacked(
         dl,
         &chord,
@@ -191,6 +197,24 @@ pub(crate) fn render_note_chord(
         sibling_noteheads,
         sibling_accidentals,
     );
+    for (i, note) in notes.iter().enumerate() {
+        let Some(symbol) = super::super::enclosures::note_symbol(note) else {
+            continue;
+        };
+        let Some(mut ink) = note_ink[i].clone() else {
+            continue;
+        };
+        let accidental_id = element_id::accidental(element_id, i);
+        for index in accidental_start..dl.commands.len() {
+            if dl.element_ids[index].as_deref() == Some(accidental_id.as_str()) {
+                if let Some(bounds) = dl.commands[index].bbox() {
+                    ink = ink.union(&bounds);
+                }
+            }
+        }
+        let note_id = element_id::source_notehead(element_id, Some(note), i);
+        super::super::enclosures::render(dl, &ink, sp, symbol, &note_id, ElementKind::Notehead);
+    }
 
     let is_beamed = chord.id.is_some_and(|id| beamed_ids.contains(id));
     if event.duration.base.has_stem() && !note_positions.is_empty() && !is_beamed {

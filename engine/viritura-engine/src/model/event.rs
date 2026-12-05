@@ -11,12 +11,27 @@ mod full_measure_rest;
 pub use full_measure_rest::FullMeasure;
 
 /// A rest marker with optional staff position override.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct Rest {
     /// Explicit staff position (MNX staffPosition). When present, overrides
     /// the default rest Y position. 0 = middle line, positive = up.
     #[serde(skip_serializing_if = "Option::is_none", rename = "staffPosition")]
     pub staff_position: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub markings: Option<RestMarkings>,
+}
+
+/// Markings attached to an ordinary or full-measure rest.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct RestMarkings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enclosure: Option<BracketEnclosure>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(rename = "_c", skip_serializing_if = "Option::is_none")]
+    pub comment: Option<String>,
+    #[serde(rename = "_x", skip_serializing_if = "Option::is_none")]
+    pub vendor_extensions: Option<serde_json::Value>,
 }
 
 /// Written pitch information for transposed scores (MNX `written`).
@@ -187,15 +202,23 @@ pub struct Tie {
     pub lv: Option<bool>,
 }
 
-/// Accidental enclosure symbol (MNX `accidental-enclosure-symbol`) —
-/// leaf enum aliased from codegen.
-pub use crate::raw::AccidentalEnclosureSymbol;
+/// Enclosure symbol shared by notes, rests and accidentals.
+pub use crate::raw::BracketEnclosureSymbol;
+pub type AccidentalEnclosureSymbol = BracketEnclosureSymbol;
 
-/// Accidental enclosure (MNX accidental-enclosure).
+/// MNX bracket enclosure, including its global attributes.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct AccidentalEnclosure {
-    pub symbol: AccidentalEnclosureSymbol,
+pub struct BracketEnclosure {
+    pub symbol: BracketEnclosureSymbol,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(rename = "_c", skip_serializing_if = "Option::is_none")]
+    pub comment: Option<String>,
+    #[serde(rename = "_x", skip_serializing_if = "Option::is_none")]
+    pub vendor_extensions: Option<serde_json::Value>,
 }
+
+pub type AccidentalEnclosure = BracketEnclosure;
 
 /// Accidental display control (MNX accidental-display).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

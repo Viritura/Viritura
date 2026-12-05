@@ -14,13 +14,16 @@ use crate::model::event::{
     Grace as ModelGrace, GraceType as ModelGraceType, LyricExtender as ModelLyricExtender,
     LyricLine as ModelLyricLine, LyricLineType as ModelLyricLineType, Lyrics as ModelLyrics,
     MultiNoteTremolo as ModelMultiNoteTremolo, Note as ModelNote, Rest as ModelRest,
-    Sequence as ModelSequence, SequenceContent as ModelSequenceContent, Space as ModelSpace,
+    RestMarkings as ModelRestMarkings, Sequence as ModelSequence,
+    SequenceContent as ModelSequenceContent, Space as ModelSpace,
     StemDirection as ModelStemDirection, Tuplet as ModelTuplet,
     TupletBracket as ModelTupletBracket, TupletDisplaySetting as ModelTupletDisplaySetting,
     TupletDuration as ModelTupletDuration, TupletSpan as ModelTupletSpan,
     TupletSpanType as ModelTupletSpanType,
 };
-use crate::promote::articulation::{promote_fermata, promote_markings, promote_placement};
+use crate::promote::articulation::{
+    promote_accidental_enclosure, promote_fermata, promote_markings, promote_placement,
+};
 use crate::promote::duration::promote_duration;
 use crate::promote::note::{promote_kit_note_to_note, promote_note};
 use crate::promote::slur::promote_slur;
@@ -34,6 +37,18 @@ use crate::{raw, raw_viritura};
 pub(crate) fn promote_rest(r: raw::Rest) -> ModelRest {
     ModelRest {
         staff_position: r.staff_position.map(|p| i32::try_from(p.0).unwrap_or(0)),
+        markings: r.markings.map(promote_rest_markings),
+    }
+}
+
+fn promote_rest_markings(r: raw::RestMarkings) -> ModelRestMarkings {
+    ModelRestMarkings {
+        enclosure: r.enclosure.map(promote_accidental_enclosure),
+        id: r.id.map(String::from),
+        comment: r.c.map(String::from),
+        vendor_extensions: r.x.map(|extensions| {
+            serde_json::to_value(extensions).expect("raw vendor extensions are serializable")
+        }),
     }
 }
 
@@ -84,6 +99,7 @@ pub(crate) fn promote_full_measure_rest(
         visual_duration,
         staff_position: r.staff_position.map(|p| i32::try_from(p.0).unwrap_or(0)),
         fermata: r.fermata.and_then(promote_fermata),
+        markings: r.markings.map(promote_rest_markings),
         caesura,
     })
 }

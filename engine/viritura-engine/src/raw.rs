@@ -121,7 +121,7 @@ impl ::std::default::Default for Accent {
 ///  ],
 ///  "properties": {
 ///    "enclosure": {
-///      "$ref": "#/$defs/accidental-enclosure"
+///      "$ref": "#/$defs/bracket-enclosure"
 ///    },
 ///    "force": {
 ///      "type": "boolean"
@@ -143,7 +143,7 @@ pub struct AccidentalDisplay {
     )]
     pub c: ::std::option::Option<String>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub enclosure: ::std::option::Option<AccidentalEnclosure>,
+    pub enclosure: ::std::option::Option<BracketEnclosure>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub force: ::std::option::Option<bool>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
@@ -159,134 +159,6 @@ pub struct AccidentalDisplay {
 impl ::std::convert::From<&AccidentalDisplay> for AccidentalDisplay {
     fn from(value: &AccidentalDisplay) -> Self {
         value.clone()
-    }
-}
-///`AccidentalEnclosure`
-///
-/// <details><summary>JSON schema</summary>
-///
-/// ```json
-///{
-///  "type": "object",
-///  "allOf": [
-///    {
-///      "$ref": "#/$defs/global-attrs"
-///    }
-///  ],
-///  "required": [
-///    "symbol"
-///  ],
-///  "properties": {
-///    "symbol": {
-///      "$ref": "#/$defs/accidental-enclosure-symbol"
-///    }
-///  },
-///  "unevaluatedProperties": false
-///}
-/// ```
-/// </details>
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-pub struct AccidentalEnclosure {
-    #[serde(
-        rename = "_c",
-        default,
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    pub c: ::std::option::Option<String>,
-    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub id: ::std::option::Option<Id>,
-    pub symbol: AccidentalEnclosureSymbol,
-    #[serde(
-        rename = "_x",
-        default,
-        skip_serializing_if = "::std::option::Option::is_none"
-    )]
-    pub x: ::std::option::Option<VendorExtensions>,
-}
-impl ::std::convert::From<&AccidentalEnclosure> for AccidentalEnclosure {
-    fn from(value: &AccidentalEnclosure) -> Self {
-        value.clone()
-    }
-}
-///`AccidentalEnclosureSymbol`
-///
-/// <details><summary>JSON schema</summary>
-///
-/// ```json
-///{
-///  "type": "string",
-///  "enum": [
-///    "parentheses",
-///    "brackets"
-///  ]
-///}
-/// ```
-/// </details>
-#[derive(
-    ::serde::Deserialize,
-    ::serde::Serialize,
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd
-)]
-pub enum AccidentalEnclosureSymbol {
-    #[serde(rename = "parentheses")]
-    Parentheses,
-    #[serde(rename = "brackets")]
-    Brackets,
-}
-impl ::std::convert::From<&Self> for AccidentalEnclosureSymbol {
-    fn from(value: &AccidentalEnclosureSymbol) -> Self {
-        value.clone()
-    }
-}
-impl ::std::fmt::Display for AccidentalEnclosureSymbol {
-    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-        match *self {
-            Self::Parentheses => f.write_str("parentheses"),
-            Self::Brackets => f.write_str("brackets"),
-        }
-    }
-}
-impl ::std::str::FromStr for AccidentalEnclosureSymbol {
-    type Err = self::error::ConversionError;
-    fn from_str(
-        value: &str,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        match value {
-            "parentheses" => Ok(Self::Parentheses),
-            "brackets" => Ok(Self::Brackets),
-            _ => Err("invalid value".into()),
-        }
-    }
-}
-impl ::std::convert::TryFrom<&str> for AccidentalEnclosureSymbol {
-    type Error = self::error::ConversionError;
-    fn try_from(
-        value: &str,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&::std::string::String> for AccidentalEnclosureSymbol {
-    type Error = self::error::ConversionError;
-    fn try_from(
-        value: &::std::string::String,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<::std::string::String> for AccidentalEnclosureSymbol {
-    type Error = self::error::ConversionError;
-    fn try_from(
-        value: ::std::string::String,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
     }
 }
 ///`Alter`
@@ -884,6 +756,134 @@ impl ::std::convert::TryFrom<String> for Bpm {
 impl ::std::fmt::Display for Bpm {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         self.0.fmt(f)
+    }
+}
+///`BracketEnclosure`
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "type": "object",
+///  "allOf": [
+///    {
+///      "$ref": "#/$defs/global-attrs"
+///    }
+///  ],
+///  "required": [
+///    "symbol"
+///  ],
+///  "properties": {
+///    "symbol": {
+///      "$ref": "#/$defs/bracket-enclosure-symbol"
+///    }
+///  },
+///  "unevaluatedProperties": false
+///}
+/// ```
+/// </details>
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct BracketEnclosure {
+    #[serde(
+        rename = "_c",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub c: ::std::option::Option<String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub id: ::std::option::Option<Id>,
+    pub symbol: BracketEnclosureSymbol,
+    #[serde(
+        rename = "_x",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub x: ::std::option::Option<VendorExtensions>,
+}
+impl ::std::convert::From<&BracketEnclosure> for BracketEnclosure {
+    fn from(value: &BracketEnclosure) -> Self {
+        value.clone()
+    }
+}
+///`BracketEnclosureSymbol`
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "type": "string",
+///  "enum": [
+///    "parentheses",
+///    "brackets"
+///  ]
+///}
+/// ```
+/// </details>
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum BracketEnclosureSymbol {
+    #[serde(rename = "parentheses")]
+    Parentheses,
+    #[serde(rename = "brackets")]
+    Brackets,
+}
+impl ::std::convert::From<&Self> for BracketEnclosureSymbol {
+    fn from(value: &BracketEnclosureSymbol) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for BracketEnclosureSymbol {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Parentheses => f.write_str("parentheses"),
+            Self::Brackets => f.write_str("brackets"),
+        }
+    }
+}
+impl ::std::str::FromStr for BracketEnclosureSymbol {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "parentheses" => Ok(Self::Parentheses),
+            "brackets" => Ok(Self::Brackets),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for BracketEnclosureSymbol {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for BracketEnclosureSymbol {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for BracketEnclosureSymbol {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
     }
 }
 ///`BreathMark`
@@ -3854,6 +3854,9 @@ impl ::std::convert::From<[IntegerUnsigned; 2usize]> for Fraction {
 ///    "fermata": {
 ///      "$ref": "#/$defs/fermata"
 ///    },
+///    "markings": {
+///      "$ref": "#/$defs/rest-markings"
+///    },
 ///    "staffPosition": {
 ///      "$ref": "#/$defs/staff-position"
 ///    },
@@ -3877,6 +3880,8 @@ pub struct FullMeasureRest {
     pub fermata: ::std::option::Option<Fermata>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub id: ::std::option::Option<Id>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub markings: ::std::option::Option<RestMarkings>,
     #[serde(
         rename = "staffPosition",
         default,
@@ -3907,6 +3912,7 @@ impl ::std::default::Default for FullMeasureRest {
             c: Default::default(),
             fermata: Default::default(),
             id: Default::default(),
+            markings: Default::default(),
             staff_position: Default::default(),
             visual_duration: Default::default(),
             x: Default::default(),
@@ -4892,6 +4898,9 @@ impl<'de> ::serde::Deserialize<'de> for KitKey {
 ///    "kitComponent": {
 ///      "$ref": "#/$defs/id"
 ///    },
+///    "markings": {
+///      "$ref": "#/$defs/kit-note-markings"
+///    },
 ///    "notehead": {
 ///      "$ref": "#/$defs/notehead"
 ///    },
@@ -4922,6 +4931,8 @@ pub struct KitNote {
     #[serde(rename = "kitComponent")]
     pub kit_component: Id,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub markings: ::std::option::Option<KitNoteMarkings>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub notehead: ::std::option::Option<Notehead>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub perform: ::std::option::Option<PerformOptions>,
@@ -4939,6 +4950,61 @@ pub struct KitNote {
 impl ::std::convert::From<&KitNote> for KitNote {
     fn from(value: &KitNote) -> Self {
         value.clone()
+    }
+}
+///`KitNoteMarkings`
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "type": "object",
+///  "allOf": [
+///    {
+///      "$ref": "#/$defs/global-attrs"
+///    }
+///  ],
+///  "properties": {
+///    "enclosure": {
+///      "$ref": "#/$defs/bracket-enclosure"
+///    }
+///  },
+///  "unevaluatedProperties": false
+///}
+/// ```
+/// </details>
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct KitNoteMarkings {
+    #[serde(
+        rename = "_c",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub c: ::std::option::Option<String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub enclosure: ::std::option::Option<BracketEnclosure>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub id: ::std::option::Option<Id>,
+    #[serde(
+        rename = "_x",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub x: ::std::option::Option<VendorExtensions>,
+}
+impl ::std::convert::From<&KitNoteMarkings> for KitNoteMarkings {
+    fn from(value: &KitNoteMarkings) -> Self {
+        value.clone()
+    }
+}
+impl ::std::default::Default for KitNoteMarkings {
+    fn default() -> Self {
+        Self {
+            c: Default::default(),
+            enclosure: Default::default(),
+            id: Default::default(),
+            x: Default::default(),
+        }
     }
 }
 ///`LabelRef`
@@ -6334,7 +6400,7 @@ impl ::std::convert::From<&Mnx> for Mnx {
 ///
 /// ```json
 ///{
-///  "$id": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/57",
+///  "$id": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/60",
 ///  "title": "MNX document",
 ///  "description": "An encoding of Common Western Music Notation.",
 ///  "$ref": "#/$defs/root"
@@ -6740,6 +6806,9 @@ impl ::std::convert::From<&Note> for Note {
 ///    }
 ///  ],
 ///  "properties": {
+///    "enclosure": {
+///      "$ref": "#/$defs/bracket-enclosure"
+///    },
 ///    "slideIn": {
 ///      "$ref": "#/$defs/slide-into-note"
 ///    },
@@ -6759,6 +6828,8 @@ pub struct NoteMarkings {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub c: ::std::option::Option<String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub enclosure: ::std::option::Option<BracketEnclosure>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub id: ::std::option::Option<Id>,
     #[serde(
@@ -6789,6 +6860,7 @@ impl ::std::default::Default for NoteMarkings {
     fn default() -> Self {
         Self {
             c: Default::default(),
+            enclosure: Default::default(),
             id: Default::default(),
             slide_in: Default::default(),
             slide_out: Default::default(),
@@ -8269,7 +8341,7 @@ impl ::std::convert::From<&PositionedStaffConfig> for PositionedStaffConfig {
 ///  ],
 ///  "properties": {
 ///    "placement": {
-///      "$ref": "#/$defs/placement"
+///      "$ref": "#/$defs/multi-staff-placement"
 ///    },
 ///    "position": {
 ///      "$ref": "#/$defs/rhythmic-position"
@@ -8302,7 +8374,7 @@ pub struct PositionedText {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub id: ::std::option::Option<Id>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub placement: ::std::option::Option<Placement>,
+    pub placement: ::std::option::Option<MultiStaffPlacement>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub position: ::std::option::Option<RhythmicPosition>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
@@ -8643,6 +8715,9 @@ impl ::std::fmt::Display for RepeatTimes {
 ///    }
 ///  ],
 ///  "properties": {
+///    "markings": {
+///      "$ref": "#/$defs/rest-markings"
+///    },
 ///    "staffPosition": {
 ///      "$ref": "#/$defs/staff-position"
 ///    }
@@ -8661,6 +8736,8 @@ pub struct Rest {
     pub c: ::std::option::Option<String>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub id: ::std::option::Option<Id>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub markings: ::std::option::Option<RestMarkings>,
     #[serde(
         rename = "staffPosition",
         default,
@@ -8684,7 +8761,63 @@ impl ::std::default::Default for Rest {
         Self {
             c: Default::default(),
             id: Default::default(),
+            markings: Default::default(),
             staff_position: Default::default(),
+            x: Default::default(),
+        }
+    }
+}
+///`RestMarkings`
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "type": "object",
+///  "allOf": [
+///    {
+///      "$ref": "#/$defs/global-attrs"
+///    }
+///  ],
+///  "properties": {
+///    "enclosure": {
+///      "$ref": "#/$defs/bracket-enclosure"
+///    }
+///  },
+///  "unevaluatedProperties": false
+///}
+/// ```
+/// </details>
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+pub struct RestMarkings {
+    #[serde(
+        rename = "_c",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub c: ::std::option::Option<String>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub enclosure: ::std::option::Option<BracketEnclosure>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub id: ::std::option::Option<Id>,
+    #[serde(
+        rename = "_x",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub x: ::std::option::Option<VendorExtensions>,
+}
+impl ::std::convert::From<&RestMarkings> for RestMarkings {
+    fn from(value: &RestMarkings) -> Self {
+        value.clone()
+    }
+}
+impl ::std::default::Default for RestMarkings {
+    fn default() -> Self {
+        Self {
+            c: Default::default(),
+            enclosure: Default::default(),
+            id: Default::default(),
             x: Default::default(),
         }
     }

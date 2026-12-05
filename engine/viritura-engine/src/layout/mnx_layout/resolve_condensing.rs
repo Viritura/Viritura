@@ -435,6 +435,7 @@ pub(super) fn resolve_staves_salt(
             src.staff_number.hash(&mut hasher);
             src.voice_filter.hash(&mut hasher);
             src.stem_direction.hash(&mut hasher);
+            src.visible_part_staves.hash(&mut hasher);
         }
     }
     hasher.finish()

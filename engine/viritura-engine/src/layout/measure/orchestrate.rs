@@ -80,6 +80,7 @@ fn event_right_edge(
             right = right.max(stem_x + (bbox_x + bbox_w) * sp);
         }
     }
+    right += super::super::enclosures::event_horizontal_overhang(event) * sp;
     let context = super::super::grace::GraceSpacingContext {
         clef: Some(active_clef_at_beat(
             clef_changes,
@@ -449,7 +450,20 @@ pub(super) fn apply_multi_voice_horizontal_offsets(
                     if has_unison && !has_second {
                         let same_notehead = nh_i == nh_j;
                         let whole_mismatch = whole_i != whole_j;
-                        if same_notehead && !whole_mismatch {
+                        let notes_i = voice_layouts[i].events.event(ei).notes();
+                        let notes_j = voice_layouts[j].events.event(ej).notes();
+                        let enclosure_at = |notes: &[Note], index: usize| {
+                            notes
+                                .get(index)
+                                .and_then(super::super::enclosures::note_symbol)
+                        };
+                        let same_enclosures = pos_i.iter().enumerate().all(|(ni, pi)| {
+                            pos_j.iter().enumerate().all(|(nj, pj)| {
+                                (pi - pj).abs() >= 0.001
+                                    || enclosure_at(notes_i, ni) == enclosure_at(notes_j, nj)
+                            })
+                        });
+                        if same_notehead && !whole_mismatch && same_enclosures {
                             let (share_voice, share_ev, other_positions) =
                                 if shift_target_voice == i {
                                     (i, ei, pos_j)
@@ -468,8 +482,24 @@ pub(super) fn apply_multi_voice_horizontal_offsets(
 
                     // Shift target chord right by one notehead width.
                     let cur = x_shifts[shift_target_voice][shift_target_ev];
-                    if notehead_w > cur {
-                        x_shifts[shift_target_voice][shift_target_ev] = notehead_w;
+                    let enclosure_width = [
+                        voice_layouts[i].events.event(ei),
+                        voice_layouts[j].events.event(ej),
+                    ]
+                    .into_iter()
+                    .map(super::super::enclosures::event_horizontal_overhang)
+                    .sum::<f64>()
+                        * sp;
+                    let head_width = if enclosure_width > 0.0 {
+                        notehead_w
+                            .max(smufl::notehead_width(*nh_i) * sp)
+                            .max(smufl::notehead_width(*nh_j) * sp)
+                    } else {
+                        notehead_w
+                    };
+                    let shift = head_width + enclosure_width;
+                    if shift > cur {
+                        x_shifts[shift_target_voice][shift_target_ev] = shift;
                     }
                 }
             }
@@ -556,6 +586,7 @@ pub(super) fn layout_voice_for_measure(
             notes: None,
             rest: Some(Rest {
                 staff_position: fm.staff_position,
+                markings: fm.markings.clone(),
             }),
             staff: None,
             slurs: None,

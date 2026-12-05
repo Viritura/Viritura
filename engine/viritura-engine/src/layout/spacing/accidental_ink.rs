@@ -11,6 +11,8 @@ use crate::model::*;
 use crate::render::smufl::smufl;
 use std::collections::{HashMap, HashSet};
 
+mod enclosures;
+
 const ACCIDENTAL_NOTE_GAP_SP: f64 = 0.20;
 const ACCIDENTAL_APPROACH_GAP_SP: f64 = 0.50;
 const ACCIDENTAL_STACK_GAP_SP: f64 = 0.20;
@@ -29,6 +31,7 @@ struct InkRect {
 struct AccidentalInkRect {
     rect: InkRect,
     alter: Option<i32>,
+    note_index: usize,
 }
 
 impl InkRect {
@@ -113,6 +116,7 @@ pub(crate) fn laid_out_rhythmic_ink(
 }
 
 struct VisibleAccidental {
+    note_index: usize,
     position: f64,
     alter: i32,
     codepoint: u32,
@@ -125,6 +129,7 @@ fn timed_event<'a>(
     beamed_ids: Option<&HashSet<String>>,
     auto_beamed_indices: Option<&HashSet<(usize, usize)>>,
     transposition: Option<(i32, i32)>,
+    kit: Option<&HashMap<String, KitComponent>>,
 ) -> Option<TimedEvent<'a>> {
     let event = source.event;
     if event.is_rest() {
@@ -140,7 +145,7 @@ fn timed_event<'a>(
             active_clef_at_beat(changes, source.key.beats()),
             0,
             transposition,
-            None,
+            kit,
         )
     } else {
         notes
@@ -252,7 +257,16 @@ fn rest_ink(event: &Event) -> Vec<InkRect> {
         .rest
         .as_ref()
         .and_then(|rest| rest.staff_position)
-        .map_or(2.0, |position| (4.0 - f64::from(position)) * 0.5);
+        .map_or_else(
+            || {
+                if event.duration.base == NoteValueBase::Whole {
+                    1.0
+                } else {
+                    2.0
+                }
+            },
+            |position| (4.0 - f64::from(position)) * 0.5,
+        );
     let glyph_x = 0.2;
     let mut ink = vec![InkRect {
         left: glyph_x + bbox_x,
@@ -388,6 +402,7 @@ fn visible_accidentals(
             continue;
         };
         accidentals.push(VisibleAccidental {
+            note_index: index,
             position: event.positions.get(index).copied().unwrap_or(0.0),
             alter,
             codepoint,
@@ -500,6 +515,7 @@ fn accidental_ink(
                 bottom: ink_bottom,
             },
             alter: accidental.enclosure.is_none().then_some(accidental.alter),
+            note_index: accidental.note_index,
         });
     }
     placed
@@ -584,6 +600,7 @@ pub(super) fn ink_snapshot(
     beamed_event_ids: &[HashSet<String>],
     auto_beamed_indices: &[HashSet<(usize, usize)>],
     suppressed_note_ids: &[HashSet<String>],
+    kits: &[Option<&HashMap<String, KitComponent>>],
     all_onsets: &[BeatKey],
     config: &LayoutConfig,
 ) -> InkSnapshot {
@@ -601,6 +618,7 @@ pub(super) fn ink_snapshot(
                     beamed_event_ids.get(staff_index),
                     auto_beamed_indices.get(staff_index),
                     transpositions.get(staff_index).copied().flatten(),
+                    kits.get(staff_index).copied().flatten(),
                 )
             })
             .collect();
@@ -608,14 +626,20 @@ pub(super) fn ink_snapshot(
         let mut obstacles: HashMap<BeatKey, Vec<InkRect>> = HashMap::new();
         let mut accidentals: HashMap<BeatKey, Vec<AccidentalInkRect>> = HashMap::new();
         let mut rest_onsets = HashSet::new();
+        let mut enclosure_onsets = HashSet::new();
+        let mut enclosure_ink: HashMap<BeatKey, Vec<InkRect>> = HashMap::new();
         let mut flags: HashMap<BeatKey, Vec<InkRect>> = HashMap::new();
         for source in sources {
             if source.event.is_rest() {
                 rest_onsets.insert(source.key);
-                obstacles
-                    .entry(source.key)
-                    .or_default()
-                    .extend(rest_ink(source.event));
+                let ink = rest_ink(source.event);
+                let sides = enclosures::rest_sides(source.event, &ink);
+                if !sides.is_empty() {
+                    enclosure_onsets.insert(source.key);
+                    enclosure_ink.entry(source.key).or_default().extend(&sides);
+                }
+                obstacles.entry(source.key).or_default().extend(ink);
+                obstacles.entry(source.key).or_default().extend(sides);
             }
         }
         let mut measure_accidentals = HashMap::new();
@@ -640,11 +664,26 @@ pub(super) fn ink_snapshot(
                 &mut measure_accidentals,
                 suppressed_note_ids.get(staff_index),
             );
-            if !visible.is_empty() {
-                let placed = accidentals.entry(event.beat_key).or_default();
-                for rect in accidental_ink(&visible, event, config) {
-                    placed.push(place_against_prior_accidentals(rect, placed));
-                }
+            let placed = accidentals.entry(event.beat_key).or_default();
+            let mut event_accidentals = Vec::new();
+            for rect in accidental_ink(&visible, event, config) {
+                let rect = place_against_prior_accidentals(rect, placed);
+                placed.push(rect);
+                event_accidentals.push(rect);
+            }
+            let sides = enclosures::note_sides(
+                event,
+                &event_accidentals,
+                kits.get(staff_index).copied().flatten(),
+                config,
+            );
+            if !sides.is_empty() {
+                enclosure_onsets.insert(event.beat_key);
+                enclosure_ink
+                    .entry(event.beat_key)
+                    .or_default()
+                    .extend(&sides);
+                obstacles.entry(event.beat_key).or_default().extend(sides);
             }
         }
         for key in all_onsets {
@@ -653,6 +692,13 @@ pub(super) fn ink_snapshot(
                 .into_iter()
                 .flatten()
                 .map(|accidental| accidental.rect.left)
+                .chain(
+                    enclosure_ink
+                        .get(key)
+                        .into_iter()
+                        .flatten()
+                        .map(|rect| rect.left),
+                )
                 .min_by(f64::total_cmp)
             {
                 let extent = (-left - ACCIDENTAL_NOTE_GAP_SP).max(0.0);
@@ -696,8 +742,11 @@ pub(super) fn ink_snapshot(
                         *beat > previous_key.beats() + 0.001 && *beat <= next_key.beats() + 0.001
                     })
                 });
-            let rest_gap = rest_onsets.contains(&previous_key) || rest_onsets.contains(&next_key);
-            let previous_ink = if rest_gap {
+            let full_ink_gap = rest_onsets.contains(&previous_key)
+                || rest_onsets.contains(&next_key)
+                || enclosure_onsets.contains(&previous_key)
+                || enclosure_onsets.contains(&next_key);
+            let previous_ink = if full_ink_gap {
                 obstacles.get(&previous_key)
             } else if !has_change_clef {
                 flags.get(&previous_key)

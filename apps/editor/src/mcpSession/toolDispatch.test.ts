@@ -387,6 +387,72 @@ describe("MCP editor tool dispatch", () => {
     expect(store.getState().mnxJson).toContain('"notehead":{"shape":"diamond"}');
   });
 
+  it("accepts and preserves note and rest enclosures in MCP patches", async () => {
+    const store = createDocumentStore();
+    store.getState().loadScore(makeScore(), "test.mnx");
+    useMcpSessionStore.getState().start({ autoAccept: true });
+    const markedNote = {
+      id: "marked",
+      pitch: { step: "F", octave: 4, alter: 1 },
+      accidentalDisplay: { show: true, enclosure: { symbol: "parentheses" } },
+      markings: { enclosure: { symbol: "brackets" } },
+    };
+    const rest = { markings: { enclosure: { symbol: "parentheses" } } };
+    const patches = [
+      {
+        kind: "setSequenceContent",
+        sequencePath: pianoLocator.sequencePath,
+        content: [
+          { id: "chord", duration: { base: "half" }, notes: [markedNote] },
+          { id: "rest", duration: { base: "half" }, rest },
+        ],
+      },
+    ];
+    const result = await dispatchMcpTool(store, "preview.propose_patches", { patches });
+    expect(result.structuredContent).toMatchObject({ status: "accepted" });
+    const content = serializeMnx(store.getState().workingScore!).parts[0]!.measures[0]!.sequences[0]!.content;
+    expect(content[0]).toMatchObject({ notes: [markedNote] });
+    expect(content[1]).toMatchObject({ rest });
+
+    const added = await dispatchMcpTool(store, "preview.propose_patches", {
+      patches: [
+        {
+          kind: "addNoteToEvent",
+          locator: { ...pianoLocator, eventId: "chord" },
+          note: { id: "second", pitch: { step: "A", octave: 4 }, markings: { enclosure: { symbol: "brackets" } } },
+        },
+      ],
+    });
+    expect(added.structuredContent).toMatchObject({ status: "accepted" });
+    expect(serializeMnx(store.getState().workingScore!).parts[0]!.measures[0]!.sequences[0]!.content[0]).toMatchObject({
+      notes: [markedNote, { id: "second", markings: { enclosure: { symbol: "brackets" } } }],
+    });
+  });
+
+  it("accepts part-wide between-staff text in MCP patches", async () => {
+    const store = createDocumentStore();
+    store.getState().loadScore(makeScore(), "test.mnx");
+    useMcpSessionStore.getState().start({ autoAccept: true });
+    const expression = {
+      id: "part-text",
+      type: "expression",
+      text: [{ text: "dolce" }],
+      position: { fraction: [0, 1] },
+      placement: "between",
+    };
+    const result = await dispatchMcpTool(store, "preview.propose_patches", {
+      patches: [
+        {
+          kind: "addMeasureExpression",
+          measurePath: { partId: "keyboard.piano", measureIndex: 0 },
+          value: expression,
+        },
+      ],
+    });
+    expect(result.structuredContent).toMatchObject({ status: "accepted" });
+    expect(serializeMnx(store.getState().workingScore!).parts[0]!.measures[0]!.text).toEqual([expression]);
+  });
+
   it("accepts raw MNX notes and preserves valid internal notes with nested vendor data", async () => {
     const store = createDocumentStore();
     store.getState().loadScore(makeScore(), "test.mnx");

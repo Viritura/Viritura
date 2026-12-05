@@ -75,7 +75,8 @@ pub(crate) fn render_grace_event(
     if let Some(color) = &gn.color {
         for command in &mut dl.commands[start..] {
             match command {
-                RenderCommand::DrawGlyph { color: ink, .. } => *ink = color.clone(),
+                RenderCommand::DrawGlyph { color: ink, .. }
+                | RenderCommand::DrawStretchedGlyph { color: ink, .. } => *ink = color.clone(),
                 RenderCommand::DrawLine {
                     x1,
                     x2,

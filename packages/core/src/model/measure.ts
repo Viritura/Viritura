@@ -247,8 +247,8 @@ export interface MusicText {
   text: TextContent;
   /** Rhythmic position within the measure */
   position: RhythmicPosition;
-  /** Placement above or below the staff (default: below) */
-  placement?: ExpressionPlacement;
+  /** Placement relative to the staff or the gap within a multi-staff part. */
+  placement?: MultiStaffPlacement;
   /** Manual [dx, dy] offset in spatia (sp), applied after automatic placement.
    *  Positive dx = right, positive dy = up. */
   manualOffset?: [number, number];
@@ -260,7 +260,7 @@ export interface MusicText {
   frame?: StaffTextFramePresentation;
 }
 
-/** A text expression or direction at a rhythmic position on a particular staff. */
+/** A part-owned direction at a rhythmic position, optionally associated with one staff. */
 export interface TextExpression extends MusicText {
   /** MNX positioned-text type. Omitted on editor-authored legacy instances. */
   type?: "general" | "expression";
@@ -276,6 +276,8 @@ export interface TextExpression extends MusicText {
 /** One globally owned instruction, displayed once on each score/part view's visible system. */
 export interface SystemText extends MusicText {
   id: string;
+  /** System text remains attached to the top or bottom system boundary. */
+  placement?: ExpressionPlacement;
   /** Optional playback semantics; omission leaves the current tempo and swing unchanged. */
   tempo?: SystemTempo;
   showText?: boolean;

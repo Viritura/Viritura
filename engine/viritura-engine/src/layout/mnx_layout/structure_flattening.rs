@@ -74,6 +74,25 @@ pub(super) fn flatten_layout_for_measures(
         &measures,
     );
     resolve_chord_symbol_sources(&mut staves, score);
+    let mut visible_part_staves: HashMap<usize, Vec<u32>> = HashMap::new();
+    for source in staves.iter().flat_map(|staff| &staff.sources) {
+        if let Some(number) = source.staff_number {
+            visible_part_staves
+                .entry(source.part_index)
+                .or_default()
+                .push(number);
+        }
+    }
+    for numbers in visible_part_staves.values_mut() {
+        numbers.sort_unstable();
+        numbers.dedup();
+    }
+    for source in staves.iter_mut().flat_map(|staff| &mut staff.sources) {
+        source.visible_part_staves = visible_part_staves
+            .get(&source.part_index)
+            .cloned()
+            .unwrap_or_default();
+    }
     (staves, groups)
 }
 
@@ -157,6 +176,7 @@ fn flatten_content_recursive(
                             staff_number: source.staff,
                             voice_filter: source.voice.clone(),
                             stem_direction: source.stem.clone(),
+                            visible_part_staves: Vec::new(),
                         })
                     })
                     .collect();

@@ -19,6 +19,7 @@ mod curves;
 mod debug;
 pub mod dependent_stacking;
 pub(crate) mod element_id;
+mod enclosures;
 mod glissando;
 mod grace;
 mod hairpins;
@@ -809,6 +810,7 @@ fn render_system_contents(
     part_idx: usize,
     staff_y_offsets: Option<&[f64]>,
     shared_lane_staff_y_offsets: Option<&[f64]>,
+    source_staff_y_offsets: Option<&HashMap<usize, Vec<f64>>>,
     staff_idx: Option<usize>,
     system_index: usize,
     is_expansion: bool,
@@ -883,6 +885,7 @@ fn render_system_contents(
             staff_lyric_line_order.as_deref(),
             staff_y_offsets,
             shared_lane_staff_y_offsets,
+            source_staff_y_offsets,
             render_ordinary_measure_number,
             use_beams,
             use_accidental_display,

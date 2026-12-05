@@ -78,7 +78,9 @@ impl GraceSpacingContext<'_> {
         let accidental = self.accidental_extent(event, measure_acc);
         let (mut left, right) = self.event_ink_extent(event);
         if accidental > 0.0 {
-            left = left.max(accidental + 0.20);
+            left = left.max(
+                accidental + 0.20 + crate::layout::enclosures::event_horizontal_overhang(event),
+            );
         }
         GraceEventExtent {
             left: left * scale,
@@ -182,7 +184,8 @@ impl GraceSpacingContext<'_> {
             let (dot_x, _, dot_width, _) = smufl::glyph_bbox(smufl::AUGMENTATION_DOT);
             right = right.max(head_right + 0.4 + f64::from(dots - 1) * 0.5 + dot_x + dot_width);
         }
-        (left, right)
+        let enclosure = crate::layout::enclosures::event_horizontal_overhang(event);
+        (left + enclosure, right + enclosure)
     }
 
     pub fn run<'a>(

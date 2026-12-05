@@ -27,6 +27,7 @@ fn unmarked_rest(content: &SequenceContent) -> bool {
         SequenceContent::Space(_) => true,
         SequenceContent::Event(event) => {
             event.notes().is_empty()
+                && super::super::enclosures::rest_symbol(event).is_none()
                 && event
                     .markings
                     .as_ref()
@@ -46,11 +47,14 @@ fn unmarked_rest(content: &SequenceContent) -> bool {
 
 fn unmarked_measure(measure: &PartMeasure, index: usize) -> bool {
     measure.sequences.iter().all(|sequence| {
-        sequence
-            .full_measure
-            .as_ref()
-            .is_none_or(|rest| rest.fermata.is_none())
-            && sequence.content.iter().all(unmarked_rest)
+        sequence.full_measure.as_ref().is_none_or(|rest| {
+            rest.fermata.is_none()
+                && rest
+                    .markings
+                    .as_ref()
+                    .and_then(|markings| markings.enclosure.as_ref())
+                    .is_none()
+        }) && sequence.content.iter().all(unmarked_rest)
     }) && measure.dynamics.as_ref().is_none_or(Vec::is_empty)
         && measure.expressions.as_ref().is_none_or(Vec::is_empty)
         && measure.pedals.as_ref().is_none_or(Vec::is_empty)

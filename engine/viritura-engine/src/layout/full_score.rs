@@ -586,6 +586,7 @@ fn render_one_staff_for_system(
             staff_lyric_line_order.as_deref(),
             Some(staff_y_offsets),
             Some(&part_staff_y_offsets),
+            None,
             render_measure_number_here,
             use_beams,
             use_accidental_display,
@@ -759,6 +760,7 @@ pub(super) struct FlatSource {
     pub(crate) staff_number: Option<u32>,
     pub(crate) voice_filter: Option<String>,
     pub(crate) stem_direction: Option<String>,
+    pub(crate) visible_part_staves: Vec<u32>,
 }
 
 impl FlatSource {
@@ -768,6 +770,7 @@ impl FlatSource {
             staff_number: None,
             voice_filter: None,
             stem_direction: None,
+            visible_part_staves: Vec::new(),
         }
     }
 }
