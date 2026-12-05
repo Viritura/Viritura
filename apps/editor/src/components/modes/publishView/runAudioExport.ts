@@ -1,13 +1,9 @@
 import type { Score } from "@viritura/core";
 import { exportScoreAudio, type AudioEncoding, type AudioExportSettings, type AudioPartMix } from "@viritura/playback";
 import { getDesktopSoundfontLoader } from "../../../desktopAudio";
-import {
-  formatFilename,
-  triggerDownload,
-  writeFileToDirectory,
-  type FsDirectoryHandle,
-} from "../../../publish/batchRender";
+import type { FsDirectoryHandle } from "../../../publish/batchRender";
 import type { RunExportResult } from "./runPublishExport";
+import { deliverPlaybackExport } from "./deliverPlaybackExport";
 
 const MIME_TYPES: Record<AudioEncoding["format"], string> = { mp3: "audio/mpeg", wav: "audio/wav" };
 
@@ -40,18 +36,14 @@ export async function runAudioExport({
     onProgress,
   });
   if (signal.aborted) throw new DOMException("Audio export cancelled.", "AbortError");
-  const filename = `${formatFilename(filenamePattern, {
-    title: score.metadata?.title,
-    part: "Full Score",
-    partNumber: "All",
-  })}.${encoding.format}`;
-  if (exportFolder) {
-    await writeFileToDirectory(exportFolder, filename, bytes, signal);
-  } else {
-    triggerDownload(bytes, filename, MIME_TYPES[encoding.format]);
-  }
-  return {
-    kind: "ok",
-    text: `Exported ${filename}${exportFolder ? ` to "${exportFolder.name}"` : ""}.${warnings.length ? ` ${warnings.join(" ")}` : ""}`,
-  };
+  return deliverPlaybackExport(
+    score,
+    filenamePattern,
+    exportFolder,
+    signal,
+    bytes,
+    warnings,
+    encoding.format,
+    MIME_TYPES[encoding.format],
+  );
 }

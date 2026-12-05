@@ -20,13 +20,6 @@
   min-height: 0;
 }
 
-.hint {
-  color: var(--text-muted);
-  font-size: var(--type-small-size);
-  line-height: 1.4;
-  margin: 0;
-}
-
 .empty {
   color: var(--text-muted);
   font-size: var(--type-small-size);
@@ -49,7 +42,8 @@
 }
 
 .presetSelect {
-  min-width: 220px;
+  flex: 0 1 260px;
+  min-width: 0;
 }
 
 .undoNotice {

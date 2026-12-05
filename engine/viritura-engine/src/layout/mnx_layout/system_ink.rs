@@ -5,7 +5,8 @@ use super::super::full_score::{FlatStaff, GroupRange};
 use super::super::page::vertical_ink_extent;
 use super::super::render_annotations::substrate_obstacles::text_command_bbox;
 use super::super::render_annotations::{
-    has_multiple_number_locations, number_location_key, reserves_number_ink, BarNumberRowPositions,
+    has_multiple_number_locations, number_ink_boxes, number_location_key, reserves_number_ink,
+    BarNumberRowPositions,
 };
 use super::super::types::MeasureLayout;
 use super::shared::render_system_staff_content;
@@ -41,14 +42,9 @@ pub(super) fn number_ink_bounds(
     {
         return None;
     }
-    render_single_staff_ink(layouts, staves, offsets, score, config, staff, groups)
-        .element_bboxes
-        .into_iter()
-        .filter(|element| {
-            element.element_id.ends_with("/mnum")
-                || element.element_id.ends_with("/bar-number-staff")
-        })
-        .map(|element| element.bbox)
+    let ink = render_single_staff_ink(layouts, staves, offsets, score, config, staff, groups);
+    number_ink_boxes(&ink)
+        .cloned()
         .reduce(|bounds, next| bounds.union(&next))
 }
 

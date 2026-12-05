@@ -26,7 +26,7 @@ export function orderedSliceComponents(rows: readonly KitComponentEdit[]): KitCo
  * per-note gap is ~38.5px and the fixed margin+prefix overhead is ~345px, so
  * `345 + 40·n` yields natural-ish ~42px gaps (40 > 38.5 = mild stretch, never
  * compression). The big left margin is cropped away separately (see
- * DrumKitStaff's marginLeft), and a wide kit scrolls horizontally.
+ * DrumKitStaff's crop window), and a wide kit scrolls horizontally.
  */
 export function slicePageWidth(componentCount: number): number {
   return Math.max(385, 345 + componentCount * 40);

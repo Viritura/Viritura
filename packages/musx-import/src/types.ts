@@ -114,13 +114,17 @@ export function isDenigmaFretboardPayload(value: unknown): value is DenigmaFretb
   );
 }
 
-export function hasKnownFretboardReferences(value: unknown, fretboards: Record<string, unknown>): boolean {
-  if (Array.isArray(value)) return value.every((item) => hasKnownFretboardReferences(item, fretboards));
+export function hasKnownReferences(value: unknown, table: Record<string, unknown>, reference: string): boolean {
+  if (Array.isArray(value)) return value.every((item) => hasKnownReferences(item, table, reference));
   if (typeof value !== "object" || value === null) return true;
   return Object.entries(value).every(([key, child]) => {
-    if (key === "fretboard") return typeof child === "string" && isRecord(fretboards[child]);
-    return hasKnownFretboardReferences(child, fretboards);
+    if (key === reference) return typeof child === "string" && isRecord(table[child]);
+    return hasKnownReferences(child, table, reference);
   });
+}
+
+export function hasKnownFretboardReferences(value: unknown, fretboards: Record<string, unknown>): boolean {
+  return hasKnownReferences(value, fretboards, "fretboard");
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

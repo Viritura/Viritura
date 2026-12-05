@@ -259,26 +259,14 @@ with `pnpm --filter @viritura/website build`.
 
 [Issue #656](https://github.com/Viritura/Viritura/issues/656) records the
 jscpd configuration experiment and semantic follow-up to
-[PR #657](https://github.com/Viritura/Viritura/pull/657). The
-[semantic decision ledger](semantic-clone-audit.csv) preserves the source-review
-outcome for all 1,148 reported semantic pairs: 248 initial unit findings, 328
-whole-engine findings, and 572 whole-editor findings.
-
-Ledger paths and line numbers refer to frozen snapshot
-`460a406d96a30556e9763ee578edea8c87c53657`, not the current source tree.
-`source_id` is the original ledger ID for initial findings and the zero-based
-semantic-pair index for the engine/editor reports. `finding_id` is SHA-256 of
-compact JSON containing the snapshot and lexicographically sorted
-`[path, start, end]` tuples. Each row retains the source-specific decision and
-rationale. `fixed` counts findings addressed on the original review branch,
-not independent extractions. Subsequent changes on main superseded or altered
-some of those extractions, so this historical classification does not imply
-that each original fix was ported unchanged.
-`already-shared` records existing reuse; false positives and intentional
-separations do not warrant an abstraction. `obsolete` records removed
-implementations. The 16 `snapshot-only` findings have no justified current-tree
-change because at least one frozen implementation is absent; reassess them only
-on a checkout containing both implementations.
+[PR #657](https://github.com/Viritura/Viritura/pull/657). The historical
+[semantic decision ledger](https://github.com/Viritura/Viritura/blob/bc32cd5257f3b575544fc2405537ef16d62e0c21/docs/setup/semantic-clone-audit.csv)
+records 1,148 reported pairs from frozen snapshot
+`460a406d96a30556e9763ee578edea8c87c53657`: 248 initial unit findings, 328
+whole-engine findings, and 572 whole-editor findings. Its classifications
+describe the original review checkout, not the current tree. The follow-up
+reconciled deferred and port-affected findings; distinct pitch, anchor, grace
+and obstacle policies remain separate where sharing would change behavior.
 
 This is a completed reported-match audit, not an exhaustive duplication census.
 Repository-wide cross-unit and cross-language coverage was explicitly excluded
@@ -287,8 +275,8 @@ recovered just one of nine known anchors, and whole-unit engine/editor semantic
 scans took about 89/150 minutes. Use local semantic mode only for focused,
 opt-in investigations, not scheduled or PR-wide checks. Keep configuration,
 raw reports and logs under ignored `test-results/jscpd-experiment/`; never commit
-model cache artifacts. The committed CSV contains reviewed decisions, not raw
-scanner output. See the issue for measured results and validation.
+model cache artifacts. The historical ledger contains reviewed decisions, not
+raw scanner output. See the issue for measured results and validation.
 
 ### Rust dependency-audit exceptions
 

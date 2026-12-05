@@ -16,7 +16,6 @@ use super::render_tremolos::*;
 use super::time_signatures;
 use super::tuplets::*;
 use super::types::*;
-use crate::model::*;
 use crate::render::smufl::smufl;
 use crate::render::*;
 use std::collections::{HashMap, HashSet};
@@ -288,34 +287,12 @@ fn render_measure_prefix(
     };
     let needs_key_render = super::render_signatures::key_signature_is_rendered(ml);
     if needs_key_render {
-        let clef_sign = rm
-            .part
-            .clefs
-            .as_ref()
-            .and_then(|c| c.first())
-            .map(|pc| &pc.clef.sign)
-            .unwrap_or(&ClefSign::G);
         let cancel_prev = if cancel_count > 0 {
             Some(cancel_from)
         } else {
             None
         };
-        let cmd_idx = dl.commands.len();
-        x_cursor += render_key_signature(
-            dl,
-            x_cursor,
-            staff_y,
-            sp,
-            &rm.active_key,
-            clef_sign,
-            cancel_prev,
-        );
-        // Tag every accidental, not just the first: the selection highlight
-        // re-inks an element's own commands, so an untagged accidental would
-        // stay black while its neighbours turned blue.
-        for ci in cmd_idx..dl.commands.len() {
-            dl.tag_command(ci, element_id::key_sig(ml.part_index, rm.index));
-        }
+        x_cursor += render_tagged_key_signature(dl, x_cursor, staff_y, sp, ml, cancel_prev);
     }
 
     // Time signature — align across staves by positioning relative to the

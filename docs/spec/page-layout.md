@@ -367,6 +367,32 @@ instead the page box grows to
 height is measured by `title_block_height` from metadata (title, subtitle,
 composer, arranger) with `TITLE_GAP_SP = 0.5` between elements.
 
+### 3.4 Page margin bands (`margin / inset / frame`)
+
+Paged layouts use three nested vertical bands per page (outer to inner),
+implemented in `compute_system_y_positions`
+([page.rs](../../engine/viritura-engine/src/layout/page.rs)) and configured via
+`page_inset_top` / `page_inset_bottom`
+([config.rs](../../engine/viritura-engine/src/layout/config.rs)):
+
+- **`margin`**: Explicit blank edge (`page_margin_*`); page numbers and
+  page-turn furniture live here and are exempt from the music clamp.
+- **`inset`**: Breathing room that music protrusions (tempo marks, dynamics,
+  high/low ledger lines, header/footer text) intentionally extend into. Each
+  side is independently `PageInset::Auto` (default) or `PageInset::Manual(sp)`.
+- **`frame`**: Derived music box (`frame_top = margin_top + inset_top`,
+  `frame_bottom = page_height - margin_bottom - inset_bottom`). The first
+  system's top staff line anchors to `frame_top`, and the last system's bottom
+  staff line anchors to `frame_bottom` on justified pages.
+
+For plain-music facing spreads, `Auto` inset resolves to the **spread maximum**
+of the facing pages' first-system above-extent and last-system below-extent so
+top and bottom staff lines align across the spread. Spread parity comes from
+the page-turn plan's `first_page_recto` / `title_page` when enabled (falling
+back to standard recto parity otherwise). Title pages and pages carrying
+header/footer text are exempt from spread matching and self-inset. Single-page
+spreads match standalone page placement.
+
 ---
 
 ## 4. Page-turn-aware pagination (parts)
@@ -701,7 +727,12 @@ Not yet implemented:
 - **Blank-page caption.** Parity blank pages are inserted empty; there is no
   "this page intentionally left blank" text.
 - **Printed V.S. mark and the warnings overlay.** The V.S. annotation and
-  `pageTurnWarnings` are computed but not rendered (§4.5).
+  `pageTurnWarnings` are computed but not rendered (§4.5); V.S. hints belong in
+  the `margin` furniture band.
+- **Footer/copyright text & UI `inset` controls.** Render footer/copyright text
+  in the `inset` band with per-page self-inset, and expose `page_inset_top` /
+  `page_inset_bottom` (auto/manual) in TypeScript `PageSetup` and the Page Setup
+  UI.
 - **Materializing accepted turns to `score.pages[]`** so a chosen pagination
   locks and round-trips, plus engrave-mode lock/unlock and "find a better turn"
   affordances. Until then the plan is recomputed from the current layout, so an
@@ -713,7 +744,7 @@ Not yet implemented:
 
 - [data-model-pipeline](data-model-pipeline.md) — how measures/events reach the
   layout engine.
-- [performance-architecture](../plans/performance-architecture.md) — the layout
+- [performance-architecture](performance-architecture.md) — the layout
   pipeline's place in the render budget.
 - [engrave-mode](engrave-mode.md) — user-authored breaks that feed the same
   `forced_page_starts`.

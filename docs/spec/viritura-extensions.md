@@ -1604,7 +1604,7 @@ round-trip through any MNX reader, so a local video stays a _device-local
 binding_ the user relinks; `contentHash` is what makes that relink verifiable
 rather than a guess. Timing itself is never stored: score position comes from
 the tempo model, and `pictureOffsetSeconds` is the only scalar joining the two
-timelines. See [`plans/video-sync.md`](../plans/video-sync.md).
+timelines. See [`video-sync.md`](video-sync.md).
 
 ### `lyricWorkflow`
 

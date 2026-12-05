@@ -50,18 +50,7 @@ fn number_ink_extras(
         &mut Vec::new(),
     );
     let bottom = offsets.last().copied().unwrap_or(0.0) + staff_height;
-    ink.element_bboxes
-        .iter()
-        .filter(|element| {
-            element.element_id.ends_with("/mnum")
-                || element.element_id.ends_with("/bar-number-staff")
-        })
-        .fold((0.0_f64, 0.0_f64), |(above, below), element| {
-            (
-                above.max(-element.bbox.y),
-                below.max(element.bbox.y + element.bbox.height - bottom),
-            )
-        })
+    crate::layout::render_annotations::number_ink_extents(&ink, bottom)
 }
 
 pub(super) struct GrandStaffPages {
