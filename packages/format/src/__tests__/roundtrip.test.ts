@@ -458,6 +458,28 @@ describe("MNX round-trip (parse → serialize → parse)", () => {
     expect(serialized.layouts).toEqual(source.layouts);
   });
 
+  it("preserves the per-part transposition-in-name policy", () => {
+    const source = {
+      mnx: { version: 1 },
+      global: { measures: [] },
+      parts: [
+        {
+          id: "tpt",
+          name: "Trumpet",
+          measures: [],
+          _x: { viritura: { instrumentId: "brass.trumpet.c", transpositionInName: "hide" } },
+        },
+      ],
+    };
+
+    const parsed = parseMnx(source);
+    expect(parsed.parts[0]?.transpositionInName).toBe("hide");
+    expect(serializeMnx(parsed).parts).toEqual(source.parts);
+    expect(() =>
+      parseMnx({ ...source, parts: [{ ...source.parts[0]!, _x: { viritura: { transpositionInName: "never" } } }] }),
+    ).toThrow();
+  });
+
   it("preserves chord-symbol house style", () => {
     const source = {
       mnx: { version: 1 },

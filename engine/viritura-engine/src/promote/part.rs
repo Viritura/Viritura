@@ -144,6 +144,19 @@ mod tests {
     }
 
     #[test]
+    fn promotes_transposition_in_name() {
+        use crate::model::TranspositionInName;
+
+        let part = parse(
+            r#"{"measures":[],"_x":{"viritura":{
+                "instrumentId":"brass.trumpet.c","transpositionInName":"hide"}}}"#,
+        );
+        let ext = &part.instrument_extensions;
+        assert_eq!(ext.instrument_id.as_deref(), Some("brass.trumpet.c"));
+        assert_eq!(ext.transposition_in_name, Some(TranspositionInName::Hide));
+    }
+
+    #[test]
     fn automatic_chord_visibility_uses_recognized_instrument_identity() {
         use crate::model::part::ChordSymbolVisibility;
 

@@ -189,6 +189,25 @@ step: sounding B-flat is displayed as written C. Editing the transposition
 changes how that instrument is notated wherever written pitch is used; its
 sounding pitch stays the same.
 
+### Show the key in an instrument's name
+
+Instrument names state the key automatically where players expect it.
+Clarinets, trumpets, horns, cornets, Wagner tubas, and basset horns always name
+their key, even in C, because each is made in several keys: a part labeled just
+"Trumpet" is read as B-flat trumpet. Saxophones, English horn, alto flute,
+flugelhorn, bass clarinet, and euphonium leave out their usual key, but show
+any different key. For example, a standard B-flat bass clarinet is labeled
+"Bass Clarinet", while one in A is labeled "Bass Clarinet in A". Alto flute
+omits G, English horn omits F, and each saxophone size omits its own usual key.
+Euphonium uses concert-pitch notation by default; a B-flat-transposing
+euphonium is labeled "Euphonium in B-flat". Octave differences alone do not
+change the key. Other instruments name their key only when they transpose.
+
+To override this for one instrument, expand it in **Setup → Instruments** and
+set **Key in name** to **Show** or **Hide**. **Automatic** restores the
+convention. This setting changes only the displayed name, not the
+transposition.
+
 <a id="concert-or-written-pitch-belongs-to-the-output"></a>
 
 ### Choose concert or written pitch

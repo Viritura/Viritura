@@ -65,6 +65,7 @@ export function serializePart(part: Part, helpers: PartSerializerHelpers): Obj {
     if (partExt.initialInstrument !== undefined) ext["initialInstrument"] = partExt.initialInstrument;
   }
   if (part.chordSymbolVisibility !== undefined) ext["chordSymbolVisibility"] = part.chordSymbolVisibility;
+  if (part.transpositionInName !== undefined) ext["transpositionInName"] = part.transpositionInName;
   if (Object.keys(ext).length > 0) {
     partObj["_x"] = { viritura: ext };
   }

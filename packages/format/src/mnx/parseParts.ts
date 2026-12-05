@@ -80,6 +80,9 @@ function parsePart(raw: RawPart, useLegacyKeyFlipDefault: boolean): Part {
     if (viritura.chordSymbolVisibility !== undefined) {
       part.chordSymbolVisibility = viritura.chordSymbolVisibility;
     }
+    if (viritura.transpositionInName !== undefined) {
+      part.transpositionInName = viritura.transpositionInName;
+    }
     const ext: NonNullable<NonNullable<Part["_x"]>["viritura"]> = {};
     if (typeof viritura.instrumentId === "string") ext.instrumentId = viritura.instrumentId;
     if (typeof viritura.midiProgram === "number") ext.midiProgram = viritura.midiProgram;

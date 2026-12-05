@@ -11,6 +11,7 @@ import { getCatalogInstrument } from "../../../score/InstrumentCatalog";
 import { soundingPitchLabel } from "../transpositionPitch";
 import styles from "./RosterPartRow.module.css";
 import { CHORD_SYMBOL_VISIBILITY_OPTIONS } from "../chordSymbolVisibility";
+import { TRANSPOSITION_IN_NAME_OPTIONS } from "../transpositionInName";
 
 export interface RosterPartRowProps {
   part: Part;
@@ -132,6 +133,24 @@ export function RosterPartRow({
               }}
             />
           </FormField>
+          {!isPercussion && (
+            <FormField
+              label="Key in name"
+              message="Automatic names the key for clarinets, trumpets, horns and other instruments made in several keys."
+            >
+              <Select
+                aria-label={`Key in name for ${displayName}`}
+                value={part.transpositionInName ?? "auto"}
+                options={TRANSPOSITION_IN_NAME_OPTIONS}
+                disabled={!part.id || !onUpdate}
+                onValueChange={(value) => {
+                  if (part.id && (value === "auto" || value === "show" || value === "hide")) {
+                    onUpdate?.(part.id, { transpositionInName: value });
+                  }
+                }}
+              />
+            </FormField>
+          )}
           {isPercussion ? (
             // Percussion parts don't transpose — show the drum-kit mapping
             // instead, with editing deferred to the full Drum Kit dialog.

@@ -9530,6 +9530,15 @@ impl ::std::default::Default for PageTurnWeights {
 ///    "spatial": {
 ///      "description": "Spatial-audio stage position in concert-hall meters, persisted from Play mode so a user's instrument arrangement survives reload.",
 ///      "$ref": "#/$defs/stage-position"
+///    },
+///    "transpositionInName": {
+///      "description": "Whether the part's automatic instrument name states its key (e.g. 'Trumpet in C'). Unset or auto follows instrument convention from the active `instrumentId`: instruments built in several keys (clarinet, trumpet, horn, cornet) always state it; other recognized instruments omit only their usual key and state any different key, including C. Defaults depend on subtype (e.g. alto saxophone in E-flat, tenor saxophone in B-flat, alto flute in G), ignoring octave differences. Unknown instruments state the key only when transposing. show always states the key, including 'in C'; hide never does.",
+///      "type": "string",
+///      "enum": [
+///        "auto",
+///        "show",
+///        "hide"
+///      ]
 ///    }
 ///  },
 ///  "additionalProperties": false
@@ -9584,6 +9593,13 @@ pub struct PartExtensions {
     ///Spatial-audio stage position in concert-hall meters, persisted from Play mode so a user's instrument arrangement survives reload.
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub spatial: ::std::option::Option<StagePosition>,
+    ///Whether the part's automatic instrument name states its key (e.g. 'Trumpet in C'). Unset or auto follows instrument convention from the active `instrumentId`: instruments built in several keys (clarinet, trumpet, horn, cornet) always state it; other recognized instruments omit only their usual key and state any different key, including C. Defaults depend on subtype (e.g. alto saxophone in E-flat, tenor saxophone in B-flat, alto flute in G), ignoring octave differences. Unknown instruments state the key only when transposing. show always states the key, including 'in C'; hide never does.
+    #[serde(
+        rename = "transpositionInName",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub transposition_in_name: ::std::option::Option<PartExtensionsTranspositionInName>,
 }
 impl ::std::convert::From<&PartExtensions> for PartExtensions {
     fn from(value: &PartExtensions) -> Self {
@@ -9601,6 +9617,7 @@ impl ::std::default::Default for PartExtensions {
             midi_program: Default::default(),
             solo: Default::default(),
             spatial: Default::default(),
+            transposition_in_name: Default::default(),
         }
     }
 }
@@ -9771,6 +9788,95 @@ impl<'de> ::serde::Deserialize<'de> for PartExtensionsInitialInstrument {
             .map_err(|e: self::error::ConversionError| {
                 <D::Error as ::serde::de::Error>::custom(e.to_string())
             })
+    }
+}
+///Whether the part's automatic instrument name states its key (e.g. 'Trumpet in C'). Unset or auto follows instrument convention from the active `instrumentId`: instruments built in several keys (clarinet, trumpet, horn, cornet) always state it; other recognized instruments omit only their usual key and state any different key, including C. Defaults depend on subtype (e.g. alto saxophone in E-flat, tenor saxophone in B-flat, alto flute in G), ignoring octave differences. Unknown instruments state the key only when transposing. show always states the key, including 'in C'; hide never does.
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "Whether the part's automatic instrument name states its key (e.g. 'Trumpet in C'). Unset or auto follows instrument convention from the active `instrumentId`: instruments built in several keys (clarinet, trumpet, horn, cornet) always state it; other recognized instruments omit only their usual key and state any different key, including C. Defaults depend on subtype (e.g. alto saxophone in E-flat, tenor saxophone in B-flat, alto flute in G), ignoring octave differences. Unknown instruments state the key only when transposing. show always states the key, including 'in C'; hide never does.",
+///  "type": "string",
+///  "enum": [
+///    "auto",
+///    "show",
+///    "hide"
+///  ]
+///}
+/// ```
+/// </details>
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum PartExtensionsTranspositionInName {
+    #[serde(rename = "auto")]
+    Auto,
+    #[serde(rename = "show")]
+    Show,
+    #[serde(rename = "hide")]
+    Hide,
+}
+impl ::std::convert::From<&Self> for PartExtensionsTranspositionInName {
+    fn from(value: &PartExtensionsTranspositionInName) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for PartExtensionsTranspositionInName {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Auto => f.write_str("auto"),
+            Self::Show => f.write_str("show"),
+            Self::Hide => f.write_str("hide"),
+        }
+    }
+}
+impl ::std::str::FromStr for PartExtensionsTranspositionInName {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "auto" => Ok(Self::Auto),
+            "show" => Ok(Self::Show),
+            "hide" => Ok(Self::Hide),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for PartExtensionsTranspositionInName {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for PartExtensionsTranspositionInName {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String>
+for PartExtensionsTranspositionInName {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
     }
 }
 ///Viritura vendor extensions on a part measure object.

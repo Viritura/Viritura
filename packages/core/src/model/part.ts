@@ -66,6 +66,8 @@ export interface Part {
   staves?: number;
   /** Source-part display policy for score-wide harmony; unset/auto uses the initial instrument identity. */
   chordSymbolVisibility?: "auto" | "show" | "hide";
+  /** Whether automatic part names state the instrument key ("Trumpet in C"); unset/auto follows instrument convention. */
+  transpositionInName?: "auto" | "show" | "hide";
   /** Transposition for transposing instruments (MNX `transposition`). */
   transposition?: Transposition;
   /** Drum-kit component map (MNX `kit`). Key = component ID (referenced by

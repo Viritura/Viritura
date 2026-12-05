@@ -526,6 +526,7 @@ function partHeaderJson(part: {
   transposition?: unknown;
   kit?: unknown;
   chordSymbolVisibility?: Part["chordSymbolVisibility"];
+  transpositionInName?: Part["transpositionInName"];
   _x?: unknown;
 }): string {
   return JSON.stringify({
@@ -541,6 +542,7 @@ function partHeaderJson(part: {
     // staffPosition + notehead from this dict).
     kit: part.kit,
     chordSymbolVisibility: part.chordSymbolVisibility,
+    transpositionInName: part.transpositionInName,
     _x: part._x,
   });
 }

@@ -13,7 +13,7 @@ export function hasCustomTuning(part: Part, instrument: CatalogInstrument | unde
 }
 
 export type PartUpdate = Partial<
-  Pick<Part, "name" | "shortName" | "staves" | "transposition" | "chordSymbolVisibility">
+  Pick<Part, "name" | "shortName" | "staves" | "transposition" | "chordSymbolVisibility" | "transpositionInName">
 >;
 
 /** Default MNX `staffDistance` for a given halfSteps count. */

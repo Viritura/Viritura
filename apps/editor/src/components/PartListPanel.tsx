@@ -35,7 +35,9 @@ export interface PartListPanelProps {
   onRemoveDoubling?: (staffPath: NodePath, sourceIndex: number) => void;
   onPartUpdate?: (
     partId: string,
-    updates: Partial<Pick<Part, "name" | "shortName" | "staves" | "transposition" | "chordSymbolVisibility">>,
+    updates: Partial<
+      Pick<Part, "name" | "shortName" | "staves" | "transposition" | "chordSymbolVisibility" | "transpositionInName">
+    >,
   ) => void;
   onAddScore?: (type: "full" | "condensed" | "custom" | "part", partId?: string) => void;
   onDeleteScore?: (index: number) => void;

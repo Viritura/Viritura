@@ -191,14 +191,25 @@ export function buildPartTransposition(def: TranspositionDef): Transposition {
 /** Look up a catalog instrument by display name. Tolerates numbered parts
  *  (e.g. "Snare Drum 2" matches the "drum.snare-drum" entry) and the optional
  *  baseName / "in X" suffix used for transposing instruments. */
-function getCatalogInstrumentByName(name: string): CatalogInstrument | undefined {
-  const stripped = name.replace(/\s+\d+$/, "").trim();
-  const lower = stripped.toLowerCase();
-  return INSTRUMENT_CATALOG.find((i) => {
-    if (i.name.toLowerCase() === lower) return true;
-    if (i.baseName && i.baseName.toLowerCase() === lower) return true;
-    return false;
-  });
+function catalogNameMatches(name: string): (i: CatalogInstrument) => boolean {
+  const lower = name
+    .replace(/\s+\d+$/, "")
+    .trim()
+    .toLowerCase();
+  return (i) => i.name.toLowerCase() === lower || i.baseName?.toLowerCase() === lower;
+}
+
+/** Prefer the named instrument whose transposition and staves agree, so a
+ *  concert-pitch "Trumpet" resolves to the C trumpet rather than the B♭ one. */
+function getCatalogInstrumentForPart(part: {
+  name: string;
+  staves?: number;
+  transposition?: { interval: { halfSteps: number } };
+}): CatalogInstrument | undefined {
+  const named = INSTRUMENT_CATALOG.filter(catalogNameMatches(part.name));
+  const halfSteps = part.transposition?.interval.halfSteps ?? 0;
+  const staves = part.staves ?? 1;
+  return named.find((i) => (i.transposition?.halfSteps ?? 0) === halfSteps && i.staves === staves) ?? named[0];
 }
 
 /** Get all instruments in a family, ordered by scoreOrder. */
@@ -540,9 +551,9 @@ export function expandTemplate(templateId: string): Player[] {
  * Match strategy:
  *   1. Existing `_x.viritura.instrumentId` — never overwritten.
  *   2. Declared initial instrument, if present.
- *   3. Exact / case-insensitive name match against `INSTRUMENT_CATALOG`
- *      (catalog `name`, `baseName`, with trailing numbering tolerated).
- *   4. Transposition match (halfSteps + staves) when the name was ambiguous.
+ *   3. Name match against `INSTRUMENT_CATALOG` (catalog `name`, `baseName`,
+ *      trailing numbering tolerated), preferring the entry whose
+ *      transposition (halfSteps) and staves also agree.
  *
  * Used at score-load time so MusicXML imports, hand-edited MNX, and legacy
  * Viritura files inherit the audio-engine reliability the wizard already
@@ -565,20 +576,7 @@ export function enrichInstrumentIdentities<
     const initial =
       key !== undefined && ext.instruments && Object.hasOwn(ext.instruments, key) ? ext.instruments[key] : undefined;
     const explicitId = ext.instrumentId ?? initial?.instrumentId;
-    const inst = explicitId
-      ? getCatalogInstrument(explicitId)
-      : (getCatalogInstrumentByName(part.name) ??
-        // Fallback: name-or-baseName + transposition + staves
-        INSTRUMENT_CATALOG.find((i) => {
-          const partHs = part.transposition?.interval.halfSteps;
-          const partSt = part.staves ?? 1;
-          const matchesT = partHs === undefined ? !i.transposition : i.transposition?.halfSteps === partHs;
-          const matchesS = i.staves === partSt;
-          const matchesN =
-            i.name.toLowerCase() === part.name.toLowerCase() ||
-            (i.baseName && i.baseName.toLowerCase() === part.name.toLowerCase());
-          return matchesT && matchesS && matchesN;
-        }));
+    const inst = explicitId ? getCatalogInstrument(explicitId) : getCatalogInstrumentForPart(part);
     const instrumentId = explicitId ?? inst?.id;
     if (instrumentId === undefined) continue;
     const initialMidiProgram = initial?.instrumentId === instrumentId ? initial.midiProgram : undefined;

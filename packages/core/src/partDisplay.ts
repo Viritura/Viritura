@@ -5,11 +5,15 @@
  * Convention:
  * - Part.name stores the base instrument name (e.g., "Clarinet")
  * - Part.shortName stores the base abbreviation (e.g., "Cl.")
- * - Transposition text is derived from Part.transposition.interval.halfSteps
+ * - Transposition text is derived from Part.transposition.interval.halfSteps,
+ *   stated or omitted per `transpositionInName` and instrument convention
  * - Instance numbering is derived from parts sharing the same (name, transpositionKey)
  */
 
 import type { Part, Transposition } from "./model/part";
+import { nameKey, type TranspositionInNamePart } from "./transpositionInName";
+
+type DisplayNamePart = Pick<Part, "id" | "name" | "shortName" | "transposition"> & Partial<TranspositionInNamePart>;
 
 // ─── Pitch names by pitch class (using conventional enharmonic spelling) ──
 
@@ -81,9 +85,7 @@ export interface PartDisplayInfo {
  *   - 1× Clarinet (halfSteps=2) + 1× Clarinet (halfSteps=3) → "Clarinet in B♭", "Clarinet in A"
  *   - 2× Clarinet (halfSteps=2) → "Clarinet in B♭ 1", "Clarinet in B♭ 2"
  */
-export function resolvePartDisplayNames(
-  parts: readonly Pick<Part, "id" | "name" | "shortName" | "transposition">[],
-): PartDisplayInfo[] {
+export function resolvePartDisplayNames(parts: readonly DisplayNamePart[]): PartDisplayInfo[] {
   // Group key = baseName + "|" + transpositionKey (or "")
   const groupKey = (p: Pick<Part, "name" | "transposition">) => {
     const key = transpositionKeyName(p.transposition?.interval?.halfSteps ?? 0);
@@ -100,7 +102,8 @@ export function resolvePartDisplayNames(
   // Assign numbers
   const groupIndices = new Map<string, number>();
   return parts.map((p) => {
-    const keySuffix = transpositionSuffix(p.transposition);
+    const key = nameKey(p, transpositionKeyName(p.transposition?.interval?.halfSteps ?? 0));
+    const keySuffix = key ? `in ${key}` : "";
     const k = groupKey(p);
     const total = groupCounts.get(k) ?? 1;
 
@@ -130,10 +133,7 @@ export function resolvePartDisplayNames(
  * Resolve display name for a single part given all parts in the score.
  * Convenience wrapper around resolvePartDisplayNames.
  */
-export function resolvePartDisplayName(
-  partId: string,
-  parts: readonly Pick<Part, "id" | "name" | "shortName" | "transposition">[],
-): PartDisplayInfo | undefined {
+export function resolvePartDisplayName(partId: string, parts: readonly DisplayNamePart[]): PartDisplayInfo | undefined {
   const infos = resolvePartDisplayNames(parts);
   const idx = parts.findIndex((p) => p.id === partId);
   return idx >= 0 ? infos[idx] : undefined;
