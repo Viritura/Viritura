@@ -24,7 +24,8 @@ function buildBeatPoints(system: TrackSystem, measures: Score["global"]["measure
 interface GeometryArgs {
   displayList: ChordTrackProps["displayList"];
   viewport: ChordTrackProps["viewport"];
-  score: Score | null;
+  /** Absent when no score is loaded. */
+  globalMeasures: Score["global"]["measures"] | undefined;
   chords: readonly TimedChord[];
   grid: "quarter" | "eighth" | "sixteenth";
   sticky: boolean;
@@ -40,7 +41,7 @@ interface GeometryArgs {
 export function useChordTrackGeometry({
   displayList,
   viewport,
-  score,
+  globalMeasures,
   chords,
   grid,
   sticky,
@@ -72,8 +73,7 @@ export function useChordTrackGeometry({
   const pinned = railY !== naturalRailY;
   const railScoreY = railY / viewport.zoom + viewport.scrollY;
   const scoreX = useCallback((x: number) => (x - viewport.scrollX) * viewport.zoom, [viewport.scrollX, viewport.zoom]);
-  const hasScore = score !== null;
-  const globalMeasures = score?.global.measures;
+  const hasScore = globalMeasures !== undefined;
   const allPoints = useMemo(
     () =>
       system && hasScore

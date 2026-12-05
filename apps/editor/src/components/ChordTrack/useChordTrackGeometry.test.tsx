@@ -45,7 +45,7 @@ describe("chord entry and drag grid geometry", () => {
       ({ currentScore, frame }) =>
         useChordTrackGeometry({
           displayList: frame,
-          score: currentScore,
+          globalMeasures: currentScore.global.measures,
           chords,
           grid: "quarter",
           sticky: true,
@@ -77,7 +77,7 @@ describe("chord entry and drag grid geometry", () => {
       ({ safeAreaBottom }) =>
         useChordTrackGeometry({
           displayList,
-          score,
+          globalMeasures: score.global.measures,
           chords: [],
           grid: "quarter",
           sticky: true,
@@ -107,7 +107,7 @@ describe("chord entry and drag grid geometry", () => {
         ({ scrollY, zoom, sticky }) =>
           useChordTrackGeometry({
             displayList,
-            score,
+            globalMeasures: score.global.measures,
             chords: [],
             grid: "quarter",
             sticky,
@@ -147,7 +147,7 @@ describe("chord entry and drag grid geometry", () => {
     const { result } = renderHook(() =>
       useChordTrackGeometry({
         displayList,
-        score,
+        globalMeasures: score.global.measures,
         chords: [],
         grid: "quarter",
         sticky: true,
@@ -167,7 +167,7 @@ describe("chord entry and drag grid geometry", () => {
     const { result } = renderHook(() =>
       useChordTrackGeometry({
         displayList,
-        score,
+        globalMeasures: score.global.measures,
         chords: [],
         grid: "quarter",
         sticky: true,

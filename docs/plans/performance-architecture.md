@@ -105,6 +105,19 @@ edits. Identical overflow-page notifications no longer update shell state.
 Chord-track grids reuse measure-bound geometry and global-measure identities
 across note-only edits.
 
+At edit start the document store replaces the working score before the worker
+replies. The playback provider rebuilds its score-dependent actions for that
+score, so every `usePlaybackActions` consumer used to re-render. Consumers that
+only call actions from handlers (the shell's keyboard and note audition, the
+score canvas, the chord track, and the MIDI controller bridge) now use
+`latestPlaybackActions`, an identity-stable forwarder to the installed actions.
+Consumers whose effects must re-run when real actions replace the fallbacks
+keep the subscription. The toolbar's rhythm-source list keeps its identity
+unless part names or staff and voice counts change, and the chord track
+subscribes to global measures instead of the whole working score. The playback
+provider itself still re-renders at edit start; that belongs to playback
+timeline work.
+
 The idle hit-index prepare reuses per-layer results for retained render layers.
 Each segment's entries are computed and x-sorted once and cached by layer
 identity, so an edit re-sorts only fresh or translated segments plus the

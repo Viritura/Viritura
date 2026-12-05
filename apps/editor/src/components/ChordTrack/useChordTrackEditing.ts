@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { compareChordSymbolPositions, type Score } from "@viritura/core";
-import { usePlaybackActions, usePlaybackState } from "@viritura/playback";
+import { latestPlaybackActions, usePlaybackState } from "@viritura/playback";
 import type { DisplayList } from "@viritura/renderer";
 import { useDocumentStore, useDocumentStoreApi } from "../../store/DocumentContext";
 import { useSelectionActions } from "../../store/selectionStore";
@@ -23,13 +23,13 @@ export interface TrackEditorTarget {
 
 export function useChordTrackEditing(displayList: DisplayList) {
   const store = useDocumentStoreApi();
-  const score = useDocumentStore((state) => state.workingScore ?? state.score);
+  // Note edits keep global measures, so the track does not re-render at edit start.
+  const globalMeasures = useDocumentStore((state) => (state.workingScore ?? state.score)?.global.measures);
   const { selectElement, clearSelection } = useSelectionActions();
-  const { previewChord } = usePlaybackActions();
+  const { previewChord } = latestPlaybackActions;
   const playbackStatus = usePlaybackState().status;
   const audition = useViewStateStore((state) => state.chordTrackAudition);
   const [editor, setEditor] = useState<TrackEditorTarget | null>(null);
-  const globalMeasures = score?.global.measures;
   const chords = useMemo(
     () => (globalMeasures ? scoreTrackChords({ global: { measures: globalMeasures } }) : []),
     [globalMeasures],
@@ -148,7 +148,7 @@ export function useChordTrackEditing(displayList: DisplayList) {
 
   const selected = editor ? pointChord(chords, editor.point) : undefined;
   const initialText = selected?.symbol.rawText ?? "";
-  return { score, chords, editor, setEditor, open, select, move, commit, remove, selected, initialText };
+  return { globalMeasures, chords, editor, setEditor, open, select, move, commit, remove, selected, initialText };
 }
 
 export function trackBeatStep(score: Score, measureIndex: number): number {

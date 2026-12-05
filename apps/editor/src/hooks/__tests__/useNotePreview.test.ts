@@ -19,6 +19,7 @@ vi.mock("../../store/DocumentContext", () => ({
 
 vi.mock("@viritura/playback", () => ({
   usePlaybackActions: () => ({ previewNote, previewChord }),
+  latestPlaybackActions: { previewNote, previewChord },
 }));
 
 /**

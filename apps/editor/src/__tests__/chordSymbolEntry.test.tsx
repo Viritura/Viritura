@@ -14,7 +14,10 @@ import { useViewStateStore } from "../store/viewStateStore";
 import { eventId, eventSuffix } from "../score/ElementPath";
 
 const { previewChord } = vi.hoisted(() => ({ previewChord: vi.fn(async (_chord: ChordSymbol, _score: Score) => {}) }));
-vi.mock("@viritura/playback", () => ({ usePlaybackActions: () => ({ previewChord }) }));
+vi.mock("@viritura/playback", () => ({
+  usePlaybackActions: () => ({ previewChord }),
+  latestPlaybackActions: { previewChord },
+}));
 
 const target: ChordSymbolPopoverState = {
   position: { x: 100, y: 100 },

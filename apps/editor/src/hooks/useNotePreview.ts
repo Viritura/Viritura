@@ -10,7 +10,7 @@ import { pitchToMidi, isRest } from "@viritura/core";
 import type { Pitch, KitNote, Sequence } from "@viritura/core";
 import { useSelection } from "../store/selectionStore";
 import { useDocumentStoreApi } from "../store/DocumentContext";
-import { usePlaybackActions, type PlaybackPreviewPosition } from "@viritura/playback";
+import { latestPlaybackActions, type PlaybackPreviewPosition } from "@viritura/playback";
 import { resolveEventFromSubElement, getNoteEventAtLocation, extractNoteIndex } from "../score/ElementPath";
 import { parseElementType } from "../score/elementTypes";
 import { midiNumberForKitComponent } from "../score/kitInput";
@@ -39,7 +39,7 @@ interface NotePreviewResult {
 export function useNotePreview(): NotePreviewResult {
   const selection = useSelection();
   const store = useDocumentStoreApi();
-  const { previewNote } = usePlaybackActions();
+  const { previewNote } = latestPlaybackActions;
   const prevSelectionRef = useRef(selection);
 
   // Play a MIDI note using the correct part's sampler
