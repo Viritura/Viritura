@@ -82,7 +82,6 @@ pub(super) fn compute_shoulder_and_apex(
     let default_shoulder = default_shoulder_for_chord(chord_len, sp, config);
 
     let (left_x, right_x) = if x1 < x2 { (x1, x2) } else { (x2, x1) };
-    let mid_x = (left_x + right_x) * 0.5;
     let clearance = tuning::ENCOMPASS_CLEARANCE_SP * sp;
     let small_obstacle_clearance = tuning::SMALL_OBSTACLE_CLEARANCE_SP * sp;
     let small_obstacle_max_h = tuning::SMALL_OBSTACLE_MAX_HEIGHT_SP * sp;
@@ -137,9 +136,15 @@ pub(super) fn compute_shoulder_and_apex(
         if required_h > needed_shoulder {
             needed_shoulder = required_h;
         }
-        if obs.x < mid_x {
+        let offset = (obs.x - left_x) - (right_x - left_x) * 0.5;
+        // A centered obstacle constrains both sides. Allow for rounding
+        // introduced when its local X was placed at the galley origin.
+        let midpoint_roundoff =
+            4.0 * f64::EPSILON * left_x.abs().max(right_x.abs()).max(obs.x.abs());
+        if offset <= midpoint_roundoff {
             left_intrusion = left_intrusion.max(intrusion);
-        } else {
+        }
+        if offset >= -midpoint_roundoff {
             right_intrusion = right_intrusion.max(intrusion);
         }
         any_intrusion = true;

@@ -1204,10 +1204,11 @@ The render loop used to do O(all-systems) work every edit even when one system
 was fresh. The clean-system skip removes that:
 
 - **Break-plan stability proof.** Hash the system-break membership (which measures
-  land in which system). When it matches the prior pass, a width-changing edit
-  cannot have occurred, so every system outside the dirty range is provably
-  byte-identical and reuses its prior `render_hash` instead of re-walking its
-  measures.
+  land in which system). Stitched Horizon can retain that membership even when
+  widths change and downstream chunks move. Clean chunks can reuse their prior
+  `render_hash` and publish a translation. Tie-accidental changes invalidate the
+  chunks that contain their targets; spanner topology changes still refresh
+  cross-system geometry.
 - **Per-system staff-offset reuse.** The dominant render-loop cost was
   `compute_staff_y_offsets_for_system` (an O(staves × measures) protrusion scan)
   run for _every_ system. Each system's staff offsets are cached _relative_ to its
@@ -1235,8 +1236,10 @@ not the retention buckets.)_
 
 - **`EventArena`** (`layout/arena.rs`) — `VoiceLayout.events` is now struct-of-arrays
   (flat per-event scalar buffers + a CSR offset table for the per-note arrays).
-  `translate_x` is a single flat-buffer pass; round-trip to/from `EventLayout` is
-  byte-exact. The model `Event` payload and grace-note vectors remain parallel
+  Measure placement updates the arena's X origin without repeatedly translating
+  the event coordinates. Within-measure beams use those local coordinates to
+  compute their slope and stem tips before placing the ink. The model `Event`
+  payload and grace-note vectors remain parallel
   AoS columns, and a limited set of complex readers (beams, tuplets, fermatas,
   bbox compatibility paths, the multi-voice rest-conflict solver) still call
   `to_event_layout`/`to_events`; the hot `render_event` path does not.

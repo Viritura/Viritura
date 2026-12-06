@@ -669,10 +669,18 @@ pub(crate) fn render_beams(
     let beam_gap = 0.25 * sp;
 
     // Flatten all events from all voices for ID lookup
-    let all_events: Vec<EventLayout> = ml
+    let all_events: Vec<_> = ml
         .voice_layouts
         .iter()
-        .flat_map(|vl| (0..vl.events.len()).map(|i| vl.events.to_event_layout(i)))
+        .flat_map(|vl| {
+            (0..vl.events.len()).map(|i| {
+                (
+                    vl.events.to_event_layout(i),
+                    vl.events.local_x(i),
+                    vl.events.x_origin(),
+                )
+            })
+        })
         .collect();
 
     // Map each event ID to the tuplet group it belongs to (globally unique
@@ -699,15 +707,16 @@ pub(crate) fn render_beams(
 
     for (beam_idx, beam) in beams_to_use.iter().enumerate() {
         // Resolve event layouts in this beam group
-        let beam_events: Vec<&EventLayout> = beam
+        let resolved: Vec<_> = beam
             .events
             .iter()
             .filter_map(|id| {
                 all_events
                     .iter()
-                    .find(|el| el.id.as_deref() == Some(id.as_str()))
+                    .find(|(el, _, _)| el.id.as_deref() == Some(id.as_str()))
             })
             .collect();
+        let beam_events: Vec<_> = resolved.iter().map(|(event, _, _)| event).collect();
 
         // Skip cross-barline beams (not all events found in this measure);
         // these are handled by render_cross_barline_beams
@@ -817,7 +826,7 @@ pub(crate) fn render_beams(
         // Compute stem X and notehead reference Y (stem-side) for each event
         // Using SMuFL stemUpSE/stemDownNW anchor points from Bravura metadata.
         let stem_anchors = super::drawing::beam_stem_anchors(&beam_events, stem_up, ml);
-        let note_info = super::drawing::beam_stem_attachments(
+        let mut note_info = super::drawing::beam_stem_attachments(
             &beam_events,
             &stem_anchors,
             stem_up,
@@ -826,6 +835,17 @@ pub(crate) fn render_beams(
             sp,
             stem_w,
         );
+        let x_origin = resolved[0].2;
+        for (((stem_x, _), (_, local_x, origin)), anchors) in
+            note_info.iter_mut().zip(&resolved).zip(&stem_anchors)
+        {
+            let dx = if stem_up {
+                anchors.up_se.0 * sp - stem_w * 0.5
+            } else {
+                anchors.down_nw.0 * sp + stem_w * 0.5
+            };
+            *stem_x = *local_x + (*origin - x_origin) + dx;
+        }
 
         // Use quantized beam positioning (candidate grid + penalty scoring)
         let (_beam_y_first, slope, stem_tips) = compute_quantized_beam(
@@ -837,8 +857,6 @@ pub(crate) fn render_beams(
             max_beam_level,
         );
 
-        let first = stem_tips.first().unwrap();
-
         // Re-draw stems to connect to the beam CENTER (industry standard per
         // standard engraving practice: "anchor represents the middle of the beam").
         // This prevents stems from poking through the beam due to anti-aliasing.
@@ -848,6 +866,7 @@ pub(crate) fn render_beams(
             &stem_anchors,
             &stem_tips,
             slope,
+            x_origin,
             stem_up,
             staff_y,
             staff_y_offsets,
@@ -855,6 +874,11 @@ pub(crate) fn render_beams(
             config.stem_width * sp,
             beam_thickness,
         );
+        let stem_tips: Vec<_> = stem_tips
+            .into_iter()
+            .map(|(x, y)| (x + x_origin, y))
+            .collect();
+        let first = stem_tips.first().unwrap();
 
         // Draw beam rectangles for each level
         draw_beam_levels(

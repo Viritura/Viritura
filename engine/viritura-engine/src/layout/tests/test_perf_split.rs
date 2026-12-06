@@ -665,6 +665,79 @@ fn placement_work(
 
 /// Compare a warm reconstructed frame with a non-patch cold layout of the same
 /// score, printing any mismatching commands and their cold element IDs.
+#[test]
+fn horizon_insertion_ordinal_6_matches_fresh_partition() {
+    use crate::layout::cache::{DirtyRegion, RangeScope};
+    use crate::promote::promote_part_measure_json;
+    use crate::reconcile::reconcile_score_range;
+
+    let mut score = parse_mnx(include_str!(
+        "../../../../../mnx/scores/Rhapsody in Blue.mnx"
+    ))
+    .expect("Rhapsody parses");
+    reconcile_score(&mut score);
+    let fixture: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("fixtures/horizon_insertion_ordinal_6.json"))
+            .expect("captured insertions parse");
+    let config = LayoutConfig {
+        sp: 15.0,
+        page_width: None,
+        horizon_chunk_width: Some(3000.0),
+        page_height: 237.6,
+        page_margin_top: 12.0,
+        page_margin_bottom: 12.0,
+        page_margin_left: 12.0,
+        page_margin_right: 12.0,
+        ..Default::default()
+    };
+    let mut cache = LayoutCache::new();
+    cache.set_range_scope(RangeScope {
+        scoped_resolve: true,
+        scoped_precompute: true,
+        ..Default::default()
+    });
+    cache.set_system_layout_reuse_enabled(true);
+    cache.set_patch_frame_enabled(true);
+    let mut retained = RetainedSegments::default();
+    let seed = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let patch = cache.take_pending_patch();
+    let _ = resolve_patch_frame(&mut retained, &seed, patch.as_ref());
+    for (index, edit) in fixture.iter().enumerate() {
+        let measure = edit["measure"].as_u64().expect("measure index") as usize;
+        let start = edit["dirty"][0].as_u64().expect("dirty start") as usize;
+        let end = edit["dirty"][1].as_u64().expect("dirty end") as usize;
+        score.parts[5].measures[measure] =
+            promote_part_measure_json(&edit["contents"]).expect("captured part measure parses");
+        reconcile_score_range(&mut score, start, end);
+        let mut affected = vec![false; score.parts.len()];
+        affected[5] = true;
+        cache
+            .set_pending_dirty_region(Some(DirtyRegion::local_part_measures(start, end, affected)));
+        let display = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let patch = cache
+            .take_pending_patch()
+            .expect("captured edit emits patch");
+        let frame = resolve_patch_frame(&mut retained, &display, Some(&patch));
+        if index + 1 != fixture.len() {
+            continue;
+        }
+        assert!(
+            patch.placements.iter().any(|placement| matches!(
+                placement,
+                crate::layout::cache::SystemPlacement::Reuse { dx, .. } if dx.abs() > 0.01
+            )),
+            "the width edit must exercise translated chunk reuse"
+        );
+        let mut fresh = cache.fresh_cache_with_horizon_partition(&config);
+        let expected = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut fresh));
+        assert!(fresh.last_horizon_chunks_reused());
+        let ink = audit_commands(&expected.commands, &frame.commands);
+        assert_eq!(frame.commands.len(), expected.commands.len(), "m{measure}");
+        assert_eq!(ink.unchanged, ink.total, "m{measure} ink differs");
+        assert_frame_metadata_matches(measure, &expected, &frame);
+    }
+}
+
 fn report_cold_oracle(
     score: &Score,
     config: &LayoutConfig,
@@ -679,6 +752,7 @@ fn report_cold_oracle(
         if std::env::var_os("PROBE_ORACLE_ORDER").is_some() {
             assert_ordered_commands_match(mi, &cold_frame, &frame2);
         }
+
         let d = audit_commands(&cold_frame.commands, &frame2.commands);
         eprintln!(
             "DETERMINISM m{mi}: cold vs cold unchanged {}/{} | dy {:?}",
@@ -1009,7 +1083,7 @@ fn perf_split_rhapsody_scoped() {
     let mut mmr_plan_reuses = Vec::with_capacity(ITERS);
     for i in 0..iters {
         // Evenly sample valid pitched measures from the beginning through the
-        // end of the score. The previous probe used 0,100,…,700; indices 600
+        // end of the score. The previous probe used 0,100,â€¦,700; indices 600
         // and 700 were out of range and manufactured a full-scope fallback.
         let slot = i * (candidates.len() - 1) / (ITERS - 1);
         let mi = candidates[slot];

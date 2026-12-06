@@ -41,6 +41,17 @@ pub(crate) struct MeasureLayout {
 }
 
 impl MeasureLayout {
+    pub(crate) fn place_at_x(&mut self, x: f64) {
+        let dx = x - self.x;
+        self.x = x;
+        for voice in &mut self.voice_layouts {
+            voice.events.place_x_origin(x);
+        }
+        for clef in &mut self.mid_clef_changes {
+            clef.x += dx;
+        }
+    }
+
     /// Beat-one column after the clef, key, and time signatures, independent of centered rests.
     pub(crate) fn beat_one_x(&self) -> f64 {
         self.x + self.prefix_width

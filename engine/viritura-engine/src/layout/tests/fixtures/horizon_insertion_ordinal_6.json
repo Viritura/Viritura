@@ -1,0 +1,418 @@
+[
+  {
+    "measure": 4,
+    "dirty": [4, 4],
+    "contents": {
+      "sequences": [
+        {
+          "content": [
+            {
+              "duration": {
+                "base": "whole"
+              },
+              "id": "01a24629-64b7-711f-8a64-dd769d8c975d",
+              "notes": [
+                {
+                  "id": "01a24629-64b7-7514-abf8-e5c779402cdf",
+                  "pitch": {
+                    "octave": 4,
+                    "step": "A"
+                  }
+                }
+              ]
+            }
+          ],
+          "staff": 1
+        }
+      ]
+    }
+  },
+  {
+    "measure": 5,
+    "dirty": [5, 5],
+    "contents": {
+      "beams": [
+        {
+          "events": [
+            "019e8ea7-4cce-7e91-bae3-6240eba7f11b",
+            "019e8ea7-4cce-72ab-911e-279155130cec",
+            "019e8ea7-4ccf-706f-9c50-40c2042a6284"
+          ]
+        },
+        {
+          "events": [
+            "019e8ea7-4ccf-7d0c-9e8b-3de8f9813403",
+            "019e8ea7-4ccf-7307-8f89-4f3a6d7b7035",
+            "019e8ea7-4ccf-74ff-9c31-4fe3376281f2",
+            "019e8ea7-4ccf-7c76-9156-1dc66323d84b"
+          ]
+        }
+      ],
+      "sequences": [
+        {
+          "content": [
+            {
+              "duration": {
+                "base": "whole"
+              },
+              "id": "01a24629-6e1d-748e-b309-669ac70cca41",
+              "notes": [
+                {
+                  "id": "01a24629-6e1d-758c-8f6f-5f80f8f1cd69",
+                  "pitch": {
+                    "octave": 4,
+                    "step": "A"
+                  }
+                }
+              ]
+            }
+          ],
+          "staff": 1
+        }
+      ]
+    }
+  },
+  {
+    "measure": 6,
+    "dirty": [6, 6],
+    "contents": {
+      "sequences": [
+        {
+          "content": [
+            {
+              "duration": {
+                "base": "whole"
+              },
+              "id": "01a24629-7708-709d-8ca0-b82721319681",
+              "notes": [
+                {
+                  "id": "01a24629-7708-79fa-bc40-7ad74c4f7e25",
+                  "pitch": {
+                    "octave": 4,
+                    "step": "A"
+                  }
+                }
+              ]
+            }
+          ],
+          "staff": 1
+        }
+      ]
+    }
+  },
+  {
+    "measure": 7,
+    "dirty": [7, 7],
+    "contents": {
+      "beams": [
+        {
+          "events": [
+            "019e8ea7-4ccf-79b1-a604-4be02dffc38a",
+            "019e8ea7-4ccf-74fd-8500-12fcf708676a",
+            "019e8ea7-4ccf-71d8-8cba-be0e79b6c182"
+          ]
+        },
+        {
+          "events": [
+            "019e8ea7-4ccf-729e-b004-6528f9533771",
+            "019e8ea7-4ccf-7053-a094-4a1b1b2d6f6f",
+            "019e8ea7-4ccf-795c-8179-106001d78b8f",
+            "019e8ea7-4ccf-782e-86ca-5c9cafcc9103"
+          ]
+        }
+      ],
+      "sequences": [
+        {
+          "content": [
+            {
+              "duration": {
+                "base": "whole"
+              },
+              "id": "01a24629-7a52-7b6a-a18d-2c9c390141bc",
+              "notes": [
+                {
+                  "id": "01a24629-7a52-7edf-8b47-bb42fb95151c",
+                  "pitch": {
+                    "octave": 4,
+                    "step": "A"
+                  }
+                }
+              ]
+            }
+          ],
+          "staff": 1
+        }
+      ]
+    }
+  },
+  {
+    "measure": 8,
+    "dirty": [8, 8],
+    "contents": {
+      "sequences": [
+        {
+          "content": [
+            {
+              "duration": {
+                "base": "whole"
+              },
+              "id": "01a24629-81b1-765b-8e50-84d8f8546e6d",
+              "notes": [
+                {
+                  "id": "01a24629-81b1-7bd4-a28d-9bfdbc1b34f0",
+                  "pitch": {
+                    "octave": 4,
+                    "step": "A"
+                  }
+                }
+              ]
+            }
+          ],
+          "staff": 1
+        }
+      ]
+    }
+  },
+  {
+    "measure": 9,
+    "dirty": [9, 9],
+    "contents": {
+      "beams": [
+        {
+          "events": [
+            "019e8ea7-4ccf-7253-87f9-fd6d8f66271c",
+            "019e8ea7-4ccf-7eb7-b405-5ddd4a40689e",
+            "019e8ea7-4ccf-7f55-b2af-3ea0fff51e31"
+          ]
+        },
+        {
+          "events": [
+            "019e8ea7-4ccf-7be2-bb68-37e39329ccaf",
+            "019e8ea7-4ccf-732b-9c7b-6bbd0aaf8ff4",
+            "019e8ea7-4ccf-71fe-ba8e-50427402f3c3"
+          ]
+        },
+        {
+          "events": [
+            "019e8ea7-4ccf-7186-bb5a-621c4076e9fb",
+            "019e8ea7-4ccf-7af0-9687-3a2209168725",
+            "019e8ea7-4ccf-724b-88b2-c9d64ee23156"
+          ]
+        }
+      ],
+      "sequences": [
+        {
+          "content": [
+            {
+              "duration": {
+                "base": "whole"
+              },
+              "id": "01a24629-8535-7654-8c5b-6c19c6f3392f",
+              "notes": [
+                {
+                  "id": "01a24629-8535-7d09-a2f0-1948a3a998a5",
+                  "pitch": {
+                    "octave": 4,
+                    "step": "A"
+                  }
+                }
+              ]
+            }
+          ],
+          "staff": 1
+        }
+      ]
+    }
+  },
+  {
+    "measure": 10,
+    "dirty": [10, 11],
+    "contents": {
+      "dynamics": [
+        {
+          "id": "2ec9fcf2-23d1-78b8-bd8e-f644570533ac",
+          "position": {
+            "fraction": [1, 8]
+          },
+          "type": "immediate",
+          "value": "mf"
+        }
+      ],
+      "sequences": [
+        {
+          "content": [
+            {
+              "duration": {
+                "base": "whole"
+              },
+              "id": "01a24629-9220-7274-8f38-58a34552cbf4",
+              "notes": [
+                {
+                  "id": "01a24629-9220-7bc4-8f65-9e652829e8a3",
+                  "pitch": {
+                    "octave": 4,
+                    "step": "A"
+                  }
+                }
+              ]
+            }
+          ],
+          "staff": 1
+        }
+      ]
+    }
+  },
+  {
+    "measure": 11,
+    "dirty": [11, 12],
+    "contents": {
+      "sequences": [
+        {
+          "content": [
+            {
+              "duration": {
+                "base": "whole"
+              },
+              "id": "01a24629-a13c-7c58-905c-e44b1ff48a4e",
+              "notes": [
+                {
+                  "id": "01a24629-a13c-7ecf-b2d0-a410f1c26b4d",
+                  "pitch": {
+                    "octave": 4,
+                    "step": "A"
+                  }
+                }
+              ]
+            }
+          ],
+          "staff": 1
+        }
+      ]
+    }
+  },
+  {
+    "measure": 12,
+    "dirty": [12, 13],
+    "contents": {
+      "sequences": [
+        {
+          "content": [
+            {
+              "duration": {
+                "base": "whole"
+              },
+              "id": "01a24629-ad44-7430-ae16-12124eb967a3",
+              "notes": [
+                {
+                  "id": "01a24629-ad44-726c-9d85-31f74ca9243f",
+                  "pitch": {
+                    "octave": 4,
+                    "step": "A"
+                  }
+                }
+              ]
+            }
+          ],
+          "staff": 1
+        }
+      ]
+    }
+  },
+  {
+    "measure": 13,
+    "dirty": [13, 13],
+    "contents": {
+      "sequences": [
+        {
+          "content": [
+            {
+              "duration": {
+                "base": "whole"
+              },
+              "id": "01a24629-b809-7cd6-8184-901356e96013",
+              "notes": [
+                {
+                  "id": "01a24629-b809-7152-9926-4794d983c06c",
+                  "pitch": {
+                    "octave": 4,
+                    "step": "A"
+                  }
+                }
+              ]
+            }
+          ],
+          "staff": 1
+        }
+      ]
+    }
+  },
+  {
+    "measure": 14,
+    "dirty": [14, 15],
+    "contents": {
+      "beams": [
+        {
+          "events": [
+            "019e8ea7-4ccf-7e10-b7fb-41a3dec4ee90",
+            "019e8ea7-4ccf-74e4-b56d-013a56b13c41",
+            "019e8ea7-4ccf-7823-b3c7-7371dc68110c",
+            "019e8ea7-4ccf-7a05-bc43-68d06f9d9325",
+            "019e8ea7-4ccf-7d14-9b8a-5b66b2156e5b",
+            "019e8ea7-4ccf-771a-a6fb-bec71566817a",
+            "019e8ea7-4ccf-78df-97a9-271d3b8e1939",
+            "019e8ea7-4ccf-73e9-bab7-944e7074a37f",
+            "019e8ea7-4ccf-74df-83f9-4c1cf98484cb",
+            "019e8ea7-4ccf-7980-a82b-f39545bcf689"
+          ]
+        }
+      ],
+      "dynamics": [
+        {
+          "id": "ea8e1564-fdc7-7f55-a10c-c01d6b686249",
+          "position": {
+            "fraction": [1, 4]
+          },
+          "type": "immediate",
+          "value": "p"
+        },
+        {
+          "id": "9bbf775b-88a4-7313-b562-9c5b65afb561",
+          "position": {
+            "fraction": [3, 4]
+          },
+          "type": "gradual",
+          "end": {
+            "measure": "019e8ea7-4ca9-7723-8ed5-b6d68f4bfc3d",
+            "position": {
+              "fraction": [1, 1]
+            }
+          },
+          "staff": 1,
+          "wedgeType": "increasing"
+        }
+      ],
+      "sequences": [
+        {
+          "content": [
+            {
+              "duration": {
+                "base": "whole"
+              },
+              "id": "01a24629-bb7f-7e58-84b6-9c059d2ba15b",
+              "notes": [
+                {
+                  "id": "01a24629-bb7f-7277-864f-47c346ab7ce3",
+                  "pitch": {
+                    "octave": 4,
+                    "step": "A"
+                  }
+                }
+              ]
+            }
+          ],
+          "staff": 1
+        }
+      ]
+    }
+  }
+]

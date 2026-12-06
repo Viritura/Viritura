@@ -212,8 +212,10 @@ pub(super) fn precompute_system_layouts(
                 let delta = margin_left - entry.margin_left;
                 if delta != 0.0 {
                     for staff_layouts in &mut entry.all_staff_layouts {
+                        let mut x = margin_left;
                         for measure_layout in staff_layouts {
-                            measure_layout.translate_x(delta);
+                            measure_layout.place_at_x(x);
+                            x += measure_layout.width;
                         }
                     }
                 }
@@ -568,8 +570,10 @@ pub(super) fn precompute_system_layouts(
                 let delta = margin_left - entry.margin_left;
                 if delta != 0.0 {
                     for staff_layouts in entry.all_staff_layouts.iter_mut() {
+                        let mut x = margin_left;
                         for ml in staff_layouts.iter_mut() {
-                            ml.translate_x(delta);
+                            ml.place_at_x(x);
+                            x += ml.width;
                         }
                     }
                 }
@@ -716,7 +720,7 @@ pub(super) fn precompute_system_layouts(
                 let mut ml = if let Some(mut layout) = partial_reused {
                     let delta = sys_x - layout.x;
                     if delta != 0.0 {
-                        layout.translate_x(delta);
+                        layout.place_at_x(sys_x);
                     }
                     if let Some(layout_cache) = cache.as_deref_mut() {
                         layout_cache.bump_system_measure_reuse();
@@ -756,7 +760,7 @@ pub(super) fn precompute_system_layouts(
                     };
                     let delta = sys_x - ml.x;
                     if delta != 0.0 {
-                        ml.translate_x(delta);
+                        ml.place_at_x(sys_x);
                     }
                     ml
                 } else {
@@ -774,7 +778,7 @@ pub(super) fn precompute_system_layouts(
                         pmcb,
                         si == 0,
                     );
-                    ml.translate_x(sys_x);
+                    ml.place_at_x(sys_x);
                     ml
                 };
                 if timing_on {
