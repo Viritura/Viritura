@@ -10,14 +10,17 @@ impl LayoutCache {
 
     #[cfg(test)]
     pub(in crate::layout) fn assert_spanner_snapshot_matches(&self, fresh: &Self) {
-        assert!(
-            self.dependency_compaction.snapshot.is_some(),
-            "enable snapshot capture before layout"
-        );
-        assert_eq!(
-            self.dependency_compaction.snapshot, fresh.dependency_compaction.snapshot,
-            "compacted endpoint events, tie notes and staff bounds"
-        );
+        self.dependency_compaction
+            .snapshot
+            .as_ref()
+            .expect("enable snapshot capture before layout")
+            .assert_matches(
+                fresh
+                    .dependency_compaction
+                    .snapshot
+                    .as_ref()
+                    .expect("enable snapshot capture before fresh layout"),
+            );
     }
 
     pub(in crate::layout) fn dependency_compaction(&mut self) -> &mut DependencyCompaction {
