@@ -1157,6 +1157,47 @@ fn edit_then_warm_reuse_is_byte_identical() {
     );
 }
 
+/// A pitch edit on one staff can change the rigid and minimum spacing floors
+/// that compressed systems use without changing the elastic beat mapping. The
+/// other staves of the system must then be laid out again rather than reused.
+/// Rhapsody bar 27 at 816 px is such a compressed system: the Piano's upper
+/// staff edit moved the lower staff's notes in a cold layout only.
+#[test]
+fn rhapsody_compressed_spacing_edit_matches_cold_layout() {
+    let json = std::fs::read_to_string(fixture_path("Rhapsody in Blue.mnx"))
+        .expect("Rhapsody fixture readable");
+    let mut score = parse_mnx(&json).expect("Rhapsody parses");
+    reconcile_score(&mut score);
+    let config = LayoutConfig {
+        page_width: Some(816.0),
+        ..LayoutConfig::default()
+    };
+    let mut cache = LayoutCache::new();
+    let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+
+    let part = score
+        .parts
+        .iter_mut()
+        .find(|part| part.name == "Piano")
+        .expect("Rhapsody has a Piano part");
+    let note = part.measures[26].sequences[0]
+        .content
+        .iter_mut()
+        .find_map(|item| match item {
+            crate::model::SequenceContent::Event(event) => {
+                event.notes.as_mut().and_then(|notes| notes.first_mut())
+            }
+            _ => None,
+        })
+        .expect("Piano bar 27 has a pitched note");
+    note.pitch.octave += 1;
+    reconcile_score(&mut score);
+
+    let warm = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let cold = layout_with_mnx_scores_cached(&score, &config, 0, None);
+    assert_same("Rhapsody bar 27 compressed spacing edit", &cold, &warm);
+}
+
 /// Phase F fallback proof: a dirty range that exceeds `K` must NOT engage the
 /// scoped resolve path. With `scoped_resolve` on but the simulated patch
 /// covering many measures (well over `DEFAULT_RANGE_SCOPE_K`), the cache should
