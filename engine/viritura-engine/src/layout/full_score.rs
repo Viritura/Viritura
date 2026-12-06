@@ -821,6 +821,11 @@ impl FlatStaff {
                 .is_some_and(|part| super::tablature::part_shows_tablature(part, self.tablature))
         })
     }
+
+    /// Whether a TAB staff replaces notation rather than pairing with it.
+    pub(crate) fn tablature_only(&self, score: &Score) -> bool {
+        self.tablature == Some(crate::model::TablatureDisplay::Tab) && self.has_tablature(score)
+    }
 }
 
 /// A group range for rendering brackets/braces.

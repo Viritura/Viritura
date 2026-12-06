@@ -70,6 +70,9 @@ pub(super) fn render_staff_lines(
     let Some(first) = measure_layouts.first() else {
         return;
     };
+    if first.resolved.staff_tablature_only {
+        return;
+    }
     let x_end = measure_layouts.last().map_or(margin_left, |layout| {
         super::courtesy_signatures::staff_end_x(layout, sp)
     });

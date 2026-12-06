@@ -1,7 +1,7 @@
 use super::geometry::{system_geometry, FRET_SIZE, STRING_SPACING};
+use super::placement::{event_placements, FretPlacement};
 use super::tuning::{
-    config_at_beat, config_at_position, config_changes, fret_for_note, has_string_configs,
-    StringConfigChange,
+    config_at_beat, config_at_position, config_changes, has_string_configs, StringConfigChange,
 };
 use crate::layout::config::LayoutConfig;
 use crate::layout::element_id;
@@ -66,6 +66,14 @@ pub(in crate::layout) fn render_companion(
     };
     let sp = config.sp;
     let tab_top = geometry.top;
+    // A TAB staff that replaces notation owns its barlines for selection.
+    let barline_id = |dl: &mut DisplayList, start: usize, index: usize| {
+        if layouts[0].resolved.staff_tablature_only {
+            for command in start..dl.commands.len() {
+                dl.tag_command(command, element_id::barline(index));
+            }
+        }
+    };
     // Standard engraving practice: a paired TAB staff shares onset columns
     // with notation, uses wider string spacing, and leaves rhythm on notation.
     for (index, layout) in layouts.iter().enumerate() {
@@ -86,6 +94,7 @@ pub(in crate::layout) fn render_companion(
                 );
             }
             let height = tuning.strings.len().saturating_sub(1) as f64 * STRING_SPACING * sp;
+            let start = dl.commands.len();
             crate::layout::render_barlines::render_barline(
                 dl,
                 layout.x,
@@ -95,11 +104,13 @@ pub(in crate::layout) fn render_companion(
                 config,
                 &crate::layout::render_barlines::leading_barline_kind(&layout.resolved),
             );
+            barline_id(dl, start, layout.resolved.index);
         }
         if index + 1 == layouts.len() && !suppress_final_barline {
             let end_beat = layout.resolved.active_time.measure_beats();
             if let Some(tuning) = config_at_beat(&layout.resolved.part, end_beat) {
                 let height = tuning.strings.len().saturating_sub(1) as f64 * STRING_SPACING * sp;
+                let start = dl.commands.len();
                 crate::layout::render_barlines::render_barline(
                     dl,
                     layout.x + layout.width,
@@ -109,6 +120,8 @@ pub(in crate::layout) fn render_companion(
                     config,
                     &layout.resolved.trailing_barline_kind,
                 );
+                let index = crate::layout::render_barlines::trailing_barline_index(layout);
+                barline_id(dl, start, index);
             }
         }
     }
@@ -228,6 +241,26 @@ fn config_position_x(layout: &MeasureLayout, setting: StringConfigChange<'_>, sp
         .clamp(layout.x, layout.x + layout.width)
 }
 
+/// The notation event ID whose notehead IDs a TAB column reuses.
+pub(super) fn event_element_id(
+    layout: &MeasureLayout,
+    voice: &VoiceLayout,
+    event_index: usize,
+) -> String {
+    let suffix = element_id::event_suffix(voice.events.id(event_index), event_index);
+    element_id::event(
+        voice.part_index_override.unwrap_or(layout.part_index),
+        layout.resolved.index,
+        voice.seq_index_override.unwrap_or(voice.voice_index),
+        &suffix,
+    )
+}
+
+/// Center of an event's fret column, aligned with its notation notehead.
+pub(super) fn fret_column_x(event: &Event, x: f64, sp: f64, scale: f64) -> f64 {
+    x + smufl::notehead_width(smufl::notehead_glyph(&event.duration.base)) * sp * scale * 0.5
+}
+
 fn render_frets(dl: &mut DisplayList, layout: &MeasureLayout, tab_top: f64, config: &LayoutConfig) {
     for voice in &layout.voice_layouts {
         let events = &voice.events;
@@ -238,8 +271,7 @@ fn render_frets(dl: &mut DisplayList, layout: &MeasureLayout, tab_top: f64, conf
             let suffix = element_id::event_suffix(events.id(event_index), event_index);
             let part_index = voice.part_index_override.unwrap_or(layout.part_index);
             let sequence_index = voice.seq_index_override.unwrap_or(voice.voice_index);
-            let event_id =
-                element_id::event(part_index, layout.resolved.index, sequence_index, &suffix);
+            let event_id = event_element_id(layout, voice, event_index);
             if let Some(tuning) = config_at_position(&layout.resolved.part, beat, Some(0)) {
                 render_event_frets(
                     dl,
@@ -298,17 +330,17 @@ fn render_event_frets(
     sp: f64,
     scale: f64,
 ) {
-    let center_x =
-        x + smufl::notehead_width(smufl::notehead_glyph(&event.duration.base)) * sp * scale * 0.5;
-    for (note_index, note) in event.notes.iter().flatten().enumerate() {
-        let Some(fret) = fret_for_note(note, tuning) else {
+    let center_x = fret_column_x(event, x, sp, scale);
+    let notes = event.notes.as_deref().unwrap_or_default();
+    for (note_index, (note, placement)) in notes
+        .iter()
+        .zip(event_placements(notes, tuning))
+        .enumerate()
+    {
+        let Some(FretPlacement { string, fret }) = placement else {
             continue;
         };
-        let tab = note
-            .tab
-            .as_ref()
-            .expect("fret calculation requires note.tab");
-        let y = tab_top + (tab.string - 1) as f64 * STRING_SPACING * sp;
+        let y = tab_top + (string - 1) as f64 * STRING_SPACING * sp;
         let text = fret.to_string();
         let size = FRET_SIZE * sp * scale;
         let width = text_width(&text, size, FontFamily::SansSerif, false);

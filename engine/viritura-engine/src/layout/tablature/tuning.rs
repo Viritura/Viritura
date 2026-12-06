@@ -1,4 +1,6 @@
-use crate::model::{Note, Part, PartMeasure, PositionedStringConfig, StringConfig, TablatureAttrs};
+use crate::model::{
+    Part, PartMeasure, PositionedStringConfig, StringConfig, StringPitch, TablatureAttrs,
+};
 
 fn grace_order(setting: &PositionedStringConfig) -> Option<i128> {
     setting
@@ -134,27 +136,18 @@ pub(super) fn config_at_position(
         .and_then(|setting| setting.config)
 }
 
-pub(super) fn fret_for_note(note: &Note, config: &StringConfig) -> Option<i64> {
-    let tab = note.tab.as_ref()?;
-    let string_index = usize::try_from(tab.string.checked_sub(1)?).ok()?;
-    let pitch = &config.strings.get(string_index)?.pitch;
-    if let Some(fret) = tab.fret {
-        return (fret >= 0).then_some(fret);
-    }
-    // Both MNX pitch objects are sounded pitches. Clef octaves and written
-    // transposition affect notation only, never the string/fret calculation.
+/// MIDI number of an open string; MNX string pitches are sounding pitches.
+pub(super) fn open_string_midi(pitch: &StringPitch) -> Option<i64> {
     let step = crate::model::Pitch {
         step: pitch.step.clone(),
         octave: -1,
         alter: None,
     }
     .to_midi();
-    let open_pitch = pitch
+    pitch
         .octave
         .checked_add(1)?
         .checked_mul(12)?
         .checked_add(i64::from(step))?
-        .checked_add(pitch.alter.unwrap_or(0))?;
-    let fret = i64::from(note.pitch.to_midi()).checked_sub(open_pitch)?;
-    (fret >= 0).then_some(fret)
+        .checked_add(pitch.alter.unwrap_or(0))
 }

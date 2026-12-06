@@ -397,8 +397,157 @@ fn tablature_layout_staff_display_overrides_note_presence() {
     );
 }
 
+fn glyph_count(display: &DisplayList, codepoints: &[u32]) -> usize {
+    display
+        .commands
+        .iter()
+        .filter(|command| {
+            matches!(command, RenderCommand::DrawGlyph { codepoint, .. }
+                if codepoints.contains(codepoint))
+        })
+        .count()
+}
+
+fn horizontal_line_rows(display: &DisplayList) -> usize {
+    let mut rows: Vec<i64> = display
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawLine { y1, y2, x1, x2, .. } if y1 == y2 && x1 != x2 => {
+                Some((*y1 * 100.0).round() as i64)
+            }
+            _ => None,
+        })
+        .collect();
+    rows.sort_unstable();
+    rows.dedup();
+    rows.len()
+}
+
+/// Vertical stems tagged with an event ID, as `(id, top, bottom)`.
+fn event_stems(display: &DisplayList) -> Vec<(String, f64, f64)> {
+    display
+        .commands
+        .iter()
+        .enumerate()
+        .filter_map(|(index, command)| {
+            let id = display.element_ids.get(index)?.as_ref()?;
+            match command {
+                RenderCommand::DrawLine { x1, x2, y1, y2, .. }
+                    if x1 == x2 && id.split('/').count() == 4 =>
+                {
+                    Some((id.clone(), y1.min(*y2), y1.max(*y2)))
+                }
+                _ => None,
+            }
+        })
+        .collect()
+}
+
+const NOTATION_NOTEHEADS: [u32; 3] = [
+    crate::render::smufl::smufl::NOTEHEAD_BLACK,
+    crate::render::smufl::smufl::NOTEHEAD_HALF,
+    crate::render::smufl::smufl::NOTEHEAD_WHOLE,
+];
+
 #[test]
-fn tablature_part_presence_keeps_companions_on_fret_free_systems() {
+fn tablature_tab_display_replaces_notation_with_rhythm_below() {
+    let doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    let tab = layout_staff_tablature_display(&doc, Some("tab"));
+    let both = layout_staff_tablature_display(&doc, Some("both"));
+    let g_clef = [crate::render::smufl::smufl::G_CLEF_8VB];
+
+    assert!(tab_clef_count(&tab) > 0);
+    assert_eq!(
+        glyph_count(&tab, &g_clef),
+        0,
+        "TAB replaces the notation clef"
+    );
+    assert_eq!(glyph_count(&tab, &NOTATION_NOTEHEADS), 0);
+    assert_eq!(horizontal_line_rows(&tab), 6, "only the six strings remain");
+
+    let frets = tab_frets(&tab);
+    let fret_ids: Vec<_> = frets.iter().map(|(id, text, ..)| (id, text)).collect();
+    let both_frets = tab_frets(&both);
+    let both_ids: Vec<_> = both_frets.iter().map(|(id, text, ..)| (id, text)).collect();
+    assert_eq!(fret_ids, both_ids, "frets keep their notehead IDs");
+    assert!(frets.iter().all(|(id, ..)| id.contains("/n")));
+
+    let lowest_fret = frets.iter().map(|(.., y)| *y).fold(f64::MIN, f64::max);
+    let sp = LayoutConfig::default().sp;
+    let stems = event_stems(&tab);
+    assert_eq!(
+        stems.len(),
+        4,
+        "quarters take stems; the whole note does not"
+    );
+    assert!(stems
+        .iter()
+        .all(|(id, top, _)| id.starts_with("p0/m0/") && *top > lowest_fret + 0.5 * sp));
+
+    assert!(glyph_count(&both, &g_clef) > 0, "both keeps notation");
+    assert!(glyph_count(&both, &NOTATION_NOTEHEADS) > 0);
+    assert!(event_stems(&both)
+        .iter()
+        .all(|(_, _, bottom)| *bottom < lowest_fret));
+}
+
+#[test]
+fn tablature_tab_display_beams_flags_and_dots_rhythm() {
+    let mut doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    let content = doc["parts"][0]["measures"][0]["sequences"][0]["content"]
+        .as_array_mut()
+        .unwrap();
+    content.truncate(3);
+    for (index, base) in ["eighth", "eighth", "half"].into_iter().enumerate() {
+        content[index]["id"] = serde_json::json!(format!("e{index}"));
+        content[index]["duration"] = serde_json::json!({"base": base});
+    }
+    content[2]["duration"]["dots"] = serde_json::json!(1);
+    let mut flagged = doc.clone();
+    doc["parts"][0]["measures"][0]["beams"] = serde_json::json!([{"events": ["e0", "e1"]}]);
+    doc["mnx"]["support"] = serde_json::json!({"useBeams": true});
+    flagged["mnx"]["support"] = serde_json::json!({"useBeams": true});
+
+    let tab = layout_staff_tablature_display(&doc, Some("tab"));
+    let beam_rects = tab
+        .commands
+        .iter()
+        .enumerate()
+        .filter(|(index, command)| {
+            matches!(command, RenderCommand::DrawRect { .. })
+                && tab.element_ids[*index].as_deref() == Some("p0/m0/beam0")
+        })
+        .count();
+    assert_eq!(beam_rects, 1, "one eighth-level beam joins the pair");
+    let flags = [
+        crate::render::smufl::smufl::flag_glyph(1, false).unwrap(),
+        crate::render::smufl::smufl::flag_glyph(1, true).unwrap(),
+    ];
+    assert_eq!(glyph_count(&tab, &flags), 0);
+    let dots = tab
+        .commands
+        .iter()
+        .filter(|command| matches!(command, RenderCommand::DrawCircle { .. }))
+        .count();
+    assert_eq!(dots, 1, "the dotted half keeps its augmentation dot");
+
+    let unbeamed = layout_staff_tablature_display(&flagged, Some("tab"));
+    assert_eq!(
+        glyph_count(&unbeamed, &flags[..1]),
+        2,
+        "unbeamed eighths take flags"
+    );
+}
+
+#[test]
+fn tablature_part_presence_keeps_companions_on_systems_without_string_data() {
     for kind in ["event", "grace", "tuplet"] {
         let mut doc: serde_json::Value = serde_json::from_str(include_str!(
             "../../../../../mnx/fixtures/notation/tablature.mnx"
@@ -467,8 +616,12 @@ fn tablature_part_presence_keeps_companions_on_fret_free_systems() {
             .count();
         assert_eq!(clefs, 3, "{kind}: TAB must remain on all three systems");
         let frets = tab_frets(&display);
-        assert!(!frets.is_empty(), "{kind}: the tabbed event must render");
-        assert!(frets.iter().all(|(id, _, _, _)| id.contains("/m1/")));
+        for measure in ["/m0/", "/m1/", "/m2/"] {
+            assert!(
+                frets.iter().any(|(id, ..)| id.contains(measure)),
+                "{kind}: untabbed notes in {measure} take default strings"
+            );
+        }
         for index in [0, 2] {
             let measure = display
                 .measure_bounds
@@ -485,7 +638,7 @@ fn tablature_part_presence_keeps_companions_on_fret_free_systems() {
                 .count();
             assert_eq!(
                 lines, 6,
-                "{kind}: fret-free system still needs six TAB strings"
+                "{kind}: a system without string data still needs six TAB strings"
             );
         }
     }
@@ -1042,7 +1195,7 @@ fn tablature_fixture_has_six_strings_aligned_frets_and_no_tab_noteheads() {
 }
 
 #[test]
-fn tablature_calculates_missing_frets_from_sounded_pitch_and_leaves_untabbed_notes_blank() {
+fn tablature_calculates_missing_frets_and_places_untabbed_notes_on_free_strings() {
     let mut doc: serde_json::Value = serde_json::from_str(include_str!(
         "../../../../../mnx/fixtures/notation/tablature.mnx"
     ))
@@ -1064,7 +1217,8 @@ fn tablature_calculates_missing_frets_from_sounded_pitch_and_leaves_untabbed_not
             .iter()
             .map(|(_, text, _, _)| text.as_str())
             .collect::<Vec<_>>(),
-        ["3", "0", "2", "0", "3", "2", "13"]
+        ["3", "0", "2", "0", "3", "2", "0", "13"],
+        "the untabbed G3 takes the open G string left free by its chord"
     );
     assert!(
         serde_json::to_value(&score).unwrap()["parts"][0]["measures"][1]["sequences"][0]["content"]
@@ -1651,5 +1805,62 @@ fn explicit_system_backfills_staff_lines_before_its_first_measure() {
         staff_line_segments(&display, &config).len(),
         1,
         "an unseen explicit staff must inherit prior staffConfigs"
+    );
+}
+
+#[test]
+fn tablature_places_untabbed_chords_at_the_lowest_compact_position_on_free_strings() {
+    let mut doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    let pitches = |notes: &[(&str, i64)]| -> serde_json::Value {
+        notes
+            .iter()
+            .map(|(step, octave)| serde_json::json!({"pitch": {"step": step, "octave": octave}}))
+            .collect()
+    };
+    let content = &mut doc["parts"][0]["measures"][0]["sequences"][0]["content"];
+    *content = serde_json::json!([
+        {"id": "chord", "duration": {"base": "half"},
+            "notes": pitches(&[("C", 3), ("E", 3), ("G", 3), ("C", 4)])},
+        {"id": "pinned", "duration": {"base": "quarter"}, "notes": [
+            {"pitch": {"step": "B", "octave": 3}, "tab": {"string": 3}},
+            {"pitch": {"step": "B", "octave": 3}}
+        ]},
+        {"id": "low", "duration": {"base": "quarter"}, "notes": pitches(&[("C", 2)])}
+    ]);
+    let tab = layout_staff_tablature_display(&doc, Some("tab"));
+    let frets = tab_frets(&tab);
+    // A fret and its sounding pitch identify the string uniquely.
+    let fret_of_note = |event: &str, note: usize| {
+        frets
+            .iter()
+            .find(|(id, ..)| id.ends_with(&format!("/{event}/n{note}")))
+            .map(|(_, text, ..)| text.clone())
+    };
+    assert_eq!(
+        [0, 1, 2, 3].map(|note| fret_of_note("chord", note)),
+        ["3", "2", "0", "1"].map(|text| Some(text.to_owned())),
+        "open C major shape: A3, D2, open G, B1"
+    );
+    assert_eq!(
+        fret_of_note("pinned", 0).as_deref(),
+        Some("4"),
+        "authored G string kept"
+    );
+    assert_eq!(
+        fret_of_note("pinned", 1).as_deref(),
+        Some("0"),
+        "the unison takes the open B string, not the reserved G string"
+    );
+    assert!(
+        frets.iter().all(|(id, ..)| !id.contains("low/")),
+        "pitches below the lowest string get no fret"
+    );
+    assert_eq!(
+        event_stems(&tab).len(),
+        3,
+        "TAB-only rhythm stems every pitched event, placed or not"
     );
 }
