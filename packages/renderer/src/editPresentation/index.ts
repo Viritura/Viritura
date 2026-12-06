@@ -1,7 +1,6 @@
 import { trackDeferredWork } from "./deferredWork";
 
 export { trackDeferredWork } from "./deferredWork";
-export type { DeferredWork } from "./deferredWork";
 
 const pendingEdits = new Set<symbol>();
 const waiting = new Set<() => void>();

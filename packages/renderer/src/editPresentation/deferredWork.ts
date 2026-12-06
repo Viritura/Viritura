@@ -2,7 +2,7 @@ import { markPerformance, measurePerformance } from "../performanceTimeline";
 
 const pending = new Set<symbol>();
 
-export interface DeferredWork {
+interface DeferredWork {
   run(callback: () => void): void;
   cancel(): void;
 }
