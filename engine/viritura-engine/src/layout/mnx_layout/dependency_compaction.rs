@@ -12,7 +12,9 @@
 
 use super::super::slurs::{GlobalSlurEvent, SlurPlanMemo, SystemSlurBounds};
 use super::super::ties::GlobalTieNote;
-use crate::layout::cache::{LayoutCache, RetainedSegment, SlurDataBlock, SlurDataSummary};
+use crate::layout::cache::{
+    LayoutCache, RetainedSegment, RetainedSlurData, SlurDataBlock, SlurDataSummary,
+};
 use std::collections::{hash_map::DefaultHasher, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
@@ -113,6 +115,15 @@ impl CompactionPredicate {
     fn keep_note(&self, note: &GlobalTieNote) -> bool {
         !note.ties.is_empty() || self.target_tie_notes.contains(note.note_id.as_ref())
     }
+
+    /// Filter one retained system's slur data and record its summary.
+    fn compact_retained(&self, data: &mut RetainedSlurData, summary: Option<SlurDataSummary>) {
+        data.events.retain(|event| self.keep_event(event));
+        data.notes.retain(|note| self.keep_note(note));
+        let required = required_bounds(&data.events, &data.notes);
+        data.bounds.retain(|(key, _)| required.contains(key));
+        data.compaction = summary;
+    }
 }
 
 fn staff_key(event: &GlobalSlurEvent) -> StaffKey {
@@ -202,11 +213,7 @@ impl Lists<'_> {
         self.bounds.retain(|key, _| required.contains(key));
         for segment in self.retained.values_mut() {
             if let Some(data) = segment.slur_data.as_mut() {
-                data.events.retain(|event| predicate.keep_event(event));
-                data.notes.retain(|note| predicate.keep_note(note));
-                let required = required_bounds(&data.events, &data.notes);
-                data.bounds.retain(|(key, _)| required.contains(key));
-                data.compaction = None;
+                predicate.compact_retained(data, None);
             }
         }
     }
@@ -335,11 +342,7 @@ impl Lists<'_> {
                 .and_then(|key| self.retained.get_mut(&key))
                 .and_then(|segment| segment.slur_data.as_mut());
             if let Some(data) = data {
-                data.events.retain(|event| predicate.keep_event(event));
-                data.notes.retain(|note| predicate.keep_note(note));
-                let required = required_bounds(&data.events, &data.notes);
-                data.bounds.retain(|(key, _)| required.contains(key));
-                data.compaction = *summary;
+                predicate.compact_retained(data, *summary);
             }
         }
         let mut topology = DefaultHasher::new();
@@ -415,6 +418,14 @@ fn hash_one(value: impl Hash) -> u64 {
     hasher.finish()
 }
 
+/// Hash what identifies an event's slurs: their targets and note endpoints.
+fn hash_slur_endpoints(event: &GlobalSlurEvent, hasher: &mut DefaultHasher) {
+    event.slurs.len().hash(hasher);
+    for slur in &event.slurs {
+        (&slur.target, &slur.start_note, &slur.end_note).hash(hasher);
+    }
+}
+
 /// Sum of per-source hashes: slur and glissando events and tied notes.
 fn source_hash(events: &[GlobalSlurEvent], notes: &[GlobalTieNote]) -> u64 {
     let mut sum = 0u64;
@@ -424,10 +435,7 @@ fn source_hash(events: &[GlobalSlurEvent], notes: &[GlobalTieNote]) -> u64 {
         }
         let mut hasher = DefaultHasher::new();
         (0u8, staff_key(event), event.event_id.as_ref()).hash(&mut hasher);
-        event.slurs.len().hash(&mut hasher);
-        for slur in &event.slurs {
-            (&slur.target, &slur.start_note, &slur.end_note).hash(&mut hasher);
-        }
+        hash_slur_endpoints(event, &mut hasher);
         event.glissandos.len().hash(&mut hasher);
         for glissando in &event.glissandos {
             glissando.target.hash(&mut hasher);
@@ -466,10 +474,7 @@ fn plan_hash(events: &[GlobalSlurEvent]) -> u64 {
             event.endpoint.mag < 1.0,
         )
             .hash(&mut hasher);
-        event.slurs.len().hash(&mut hasher);
-        for slur in &event.slurs {
-            (&slur.target, &slur.start_note, &slur.end_note).hash(&mut hasher);
-        }
+        hash_slur_endpoints(event, &mut hasher);
         event.note_positions.len().hash(&mut hasher);
         for (note_id, _, _) in &event.note_positions {
             note_id.as_ref().hash(&mut hasher);
