@@ -141,6 +141,8 @@ fn insertion_spanner_bounds_stop_at_dependency_frontier() {
             let config = LayoutConfig {
                 page_width: page.then_some(360.0),
                 horizon_chunk_width: (!page).then_some(200.0),
+                page_margin_left: 1.0,
+                page_margin_right: 1.0,
                 ..Default::default()
             };
             let mut score = parse_mnx(&value.to_string()).unwrap();
@@ -190,7 +192,11 @@ fn insertion_spanner_bounds_stop_at_dependency_frontier() {
                     &display,
                     cache.take_pending_patch().as_ref(),
                 );
-                let mut fresh = cache.fresh_cache_with_horizon_partition(&config);
+                let mut fresh = if page {
+                    LayoutCache::new()
+                } else {
+                    cache.fresh_cache_with_horizon_partition(&config)
+                };
                 fresh.capture_spanner_snapshot();
                 let expected = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut fresh));
                 let ink = audit_commands(&expected.commands, &frame.commands);
@@ -202,6 +208,7 @@ fn insertion_spanner_bounds_stop_at_dependency_frontier() {
                 assert_frame_metadata_matches(measure, &expected, &frame);
                 cache.assert_spanner_snapshot_matches(&fresh);
             }
+            eprintln!("spanner frontier page={page} bars={count} (rebuilt, cleared)={counts:?}");
             if let Some(first) = first_counts.as_ref() {
                 assert_eq!(
                     &counts, first,
@@ -254,6 +261,10 @@ fn spanner_endpoint_edits_match_full_across_page_breaks() {
             page_width: page.then_some(240.0),
             page_height: 40.0,
             horizon_chunk_width: (!page).then_some(200.0),
+            page_margin_left: 1.0,
+            page_margin_right: 1.0,
+            page_margin_top: 1.0,
+            page_margin_bottom: 1.0,
             ..Default::default()
         };
         let mut value = spanner_grid_document(12, 2);
@@ -294,7 +305,11 @@ fn spanner_endpoint_edits_match_full_across_page_breaks() {
             let display = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
             let frame =
                 resolve_patch_frame(&mut retained, &display, cache.take_pending_patch().as_ref());
-            let mut fresh = cache.fresh_cache_with_horizon_partition(&config);
+            let mut fresh = if page {
+                LayoutCache::new()
+            } else {
+                cache.fresh_cache_with_horizon_partition(&config)
+            };
             fresh.capture_spanner_snapshot();
             let expected = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut fresh));
             let ink = audit_commands(&expected.commands, &frame.commands);
@@ -866,9 +881,37 @@ fn captured_insertion_probe(horizon: bool, timing: bool) {
     ))
     .expect("Rhapsody parses");
     reconcile_score(&mut score);
-    let fixture: Vec<serde_json::Value> =
+    let mut fixture: Vec<serde_json::Value> =
         serde_json::from_str(include_str!("fixtures/horizon_insertion_ordinal_6.json"))
             .expect("captured insertions parse");
+    if timing {
+        let document: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../../mnx/scores/Rhapsody in Blue.mnx"
+        ))
+        .unwrap();
+        fixture = (0..24)
+            .map(|measure| {
+                fixture
+                    .iter()
+                    .find(|edit| edit["measure"] == measure)
+                    .cloned()
+                    .unwrap_or_else(|| {
+                        let mut contents = document["parts"][5]["measures"][measure].clone();
+                        let sequence = &mut contents["sequences"][0];
+                        sequence.as_object_mut().unwrap().remove("fullMeasure");
+                        sequence["content"] = serde_json::json!([{
+                            "id": format!("insertion{measure}"),
+                            "duration": {"base": "whole"},
+                            "notes": [{"id": format!("inserted-note{measure}"),
+                                "pitch": {"step": "A", "octave": 4}}]
+                        }]);
+                        serde_json::json!({
+                            "measure": measure, "dirty": [measure, measure], "contents": contents
+                        })
+                    })
+            })
+            .collect();
+    }
     let config = if timing && !horizon && std::env::var_os("PROBE_BROWSER").is_none() {
         LayoutConfig {
             page_width: Some(816.0),
@@ -888,6 +931,10 @@ fn captured_insertion_probe(horizon: bool, timing: bool) {
         }
     };
     let mut cache = LayoutCache::new();
+    let capture_spanners = !timing || std::env::var_os("PROBE_ORACLE").is_some();
+    if capture_spanners {
+        cache.capture_spanner_snapshot();
+    }
     cache.set_range_scope(RangeScope {
         scoped_resolve: true,
         scoped_precompute: true,
@@ -899,7 +946,14 @@ fn captured_insertion_probe(horizon: bool, timing: bool) {
     let seed = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
     let patch = cache.take_pending_patch();
     let _ = resolve_patch_frame(&mut retained, &seed, patch.as_ref());
-    for (index, edit) in fixture.iter().enumerate() {
+    let limit = std::env::var("PROBE_ITERS")
+        .map(|value| {
+            value
+                .parse::<usize>()
+                .expect("PROBE_ITERS must be an integer")
+        })
+        .unwrap_or(fixture.len());
+    for (index, edit) in fixture.iter().take(limit).enumerate() {
         let measure = edit["measure"].as_u64().expect("measure index") as usize;
         let start = edit["dirty"][0].as_u64().expect("dirty start") as usize;
         let end = edit["dirty"][1].as_u64().expect("dirty end") as usize;
@@ -919,8 +973,8 @@ fn captured_insertion_probe(horizon: bool, timing: bool) {
             splits.sort_by(|a, b| b.1.total_cmp(&a.1));
             splits.truncate(probe_split_count());
             eprintln!(
-                "insertion {} m{measure} {:.2} ms resolved={} widths={} system-reuses={} fresh={} bounds={}/{} rebuilt={} {:?}",
-                index + 5,
+                "insertion {} m{measure} {:.2} ms resolved={} widths={} system-reuses={} fresh={} bounds={}/{} rebuilt={} clears={} {:?}",
+                if timing { index + 1 } else { index + 5 },
                 elapsed.as_secs_f64() * 1000.0,
                 cache.last_resolved_span(),
                 cache.last_width_span(),
@@ -929,6 +983,7 @@ fn captured_insertion_probe(horizon: bool, timing: bool) {
                 cache.last_spanner_bounds(),
                 cache.last_spanner_bounds_full(),
                 cache.last_spanner_bounds_rebuilt(),
+                cache.last_spanner_context_clears(),
                 splits,
             );
         }
@@ -949,13 +1004,23 @@ fn captured_insertion_probe(horizon: bool, timing: bool) {
                 )),
             "the width edit must exercise translated chunk reuse"
         );
-        let mut fresh = cache.fresh_cache_with_horizon_partition(&config);
+        let mut fresh = if horizon {
+            cache.fresh_cache_with_horizon_partition(&config)
+        } else {
+            LayoutCache::new()
+        };
+        if capture_spanners {
+            fresh.capture_spanner_snapshot();
+        }
         let expected = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut fresh));
         assert!(!horizon || fresh.last_horizon_chunks_reused());
         let ink = audit_commands(&expected.commands, &frame.commands);
         assert_eq!(frame.commands.len(), expected.commands.len(), "m{measure}");
         assert_eq!(ink.unchanged, ink.total, "m{measure} ink differs");
         assert_frame_metadata_matches(measure, &expected, &frame);
+        if capture_spanners {
+            cache.assert_spanner_snapshot_matches(&fresh);
+        }
     }
 }
 

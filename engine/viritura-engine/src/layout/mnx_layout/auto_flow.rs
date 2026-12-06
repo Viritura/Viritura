@@ -306,7 +306,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         visible_indices,
         &prior_system_indices,
         dirty_range,
-        spanners.reuse_safe,
+        chunked || spanners.reuse_safe,
     );
 
     // Pass 1: pre-compute measure layouts for ALL systems so we can measure
@@ -668,16 +668,15 @@ pub(super) fn layout_auto_flow_mnx_score(
         .as_deref()
         .map(|c| c.last_system_order().to_vec())
         .unwrap_or_default();
-    let plan_stable = cache
-        .as_deref_mut()
-        .map(|c| c.update_break_plan_stability(break_plan_hash))
-        .unwrap_or(false);
     // Compaction may have discarded events needed by the new span graph.
     let dirty_systems = dirty_system_flags(systems, visible_indices, dirty_range);
-    let cleared = spanners.invalidate_context(plan_stable, &dirty_systems, &mut old_retained);
-    if let Some(cache) = cache.as_deref_mut() {
-        cache.set_last_spanner_context_clears(cleared);
-    }
+    let plan_stable = spanners.invalidate_context(
+        cache.as_deref_mut(),
+        break_plan_hash,
+        &prior_system_indices,
+        &dirty_systems,
+        &mut old_retained,
+    );
     // Per-system justification stability: a clean system is reusable only when
     // its OWN `(justified_gap, intra_clearance)` is byte-identical to last pass.
     // Compared via `to_bits` for exact equality. `false` for every system when
@@ -709,7 +708,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         && dirty_range.is_some()
         && !prev_order.is_empty()
         && plan_stable
-        && spanners.reuse_safe
+        && (chunked || spanners.reuse_safe)
         && horizon_ties.as_ref().is_none_or(|ties| ties.prior_valid)
         && paged_ottavas_stable;
     // A system is dirty if any of its visible measures maps to a raw measure
