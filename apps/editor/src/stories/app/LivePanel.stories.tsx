@@ -71,7 +71,8 @@ const MIXED_ROOM_ROWS: CollaboratorRowModel[] = [
     isGuest: true,
     isAnonymous: true,
     slot: slotForIndex(2),
-    locationLabel: "m24·b1",
+    locationLabel: "Viewing m24",
+    focusMeasureIndex: 23,
   },
   {
     key: "peer-4",

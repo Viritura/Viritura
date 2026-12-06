@@ -24,12 +24,13 @@ export { COLLABORATOR_SLOTS, assignCollaboratorSlots, isDefaultGuestName, slotFo
 
 export type {
   AwarenessCursor,
+  AwarenessFocus,
   AwarenessMode,
   AwarenessSelection,
   CollaboratorIdentity,
   VirituraAwarenessState,
 } from "./awareness";
-export { colorForUserId } from "./awareness";
+export { colorForUserId, focusMeasureIndex } from "./awareness";
 
 export type { LiveSession, LiveSessionOptions } from "./LiveSession";
 export { createLiveSession } from "./LiveSession";

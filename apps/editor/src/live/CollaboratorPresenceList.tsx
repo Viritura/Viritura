@@ -24,7 +24,7 @@ export interface CollaboratorRowModel {
   readonly slot: CollaboratorSlot;
   readonly mode?: string;
   readonly locationLabel?: string;
-  readonly cursorMeasureIndex?: number;
+  readonly focusMeasureIndex?: number;
 }
 
 export interface CollaboratorPresenceListProps {
@@ -73,7 +73,7 @@ export function CollaboratorPresenceList({ rows, onRenameSelf, onJumpToMeasure }
           const label = row.isAnonymous ? row.slot.glyphName : row.displayName;
           const fullLabel = row.isSelf ? `${label} (you)` : label;
           const canRename = row.isSelf && canRenameSelf;
-          const jumpMeasure = !row.isSelf && onJumpToMeasure ? row.cursorMeasureIndex : undefined;
+          const jumpMeasure = !row.isSelf && onJumpToMeasure ? row.focusMeasureIndex : undefined;
           const canJump = jumpMeasure !== undefined;
           const tooltipText = buildTooltip(row, fullLabel, canRename, canJump);
 

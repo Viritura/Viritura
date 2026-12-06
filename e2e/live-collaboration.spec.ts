@@ -214,6 +214,61 @@ test.describe("live collaboration: two peers awareness", () => {
     }
   });
 
+  test("remote location follows the viewport once a peer scrolls", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const roomId = freshRoomId();
+    const context = await browser.newContext();
+    await context.addInitScript(() => {
+      Reflect.deleteProperty(window, "showOpenFilePicker");
+    });
+    const measureCount = 120;
+    const longScore = JSON.stringify({
+      mnx: { version: 1 },
+      global: {
+        measures: Array.from({ length: measureCount }, (_, i) => (i === 0 ? { time: { count: 4, unit: 4 } } : {})),
+      },
+      parts: [
+        {
+          measures: Array.from({ length: measureCount }, (_, i) => ({
+            ...(i === 0 ? { clefs: [{ clef: { sign: "G", staffPosition: -2 } }] } : {}),
+            sequences: [{ content: [{ duration: { base: "whole" }, notes: [{ pitch: { step: "C", octave: 4 } }] }] }],
+          })),
+        },
+      ],
+    });
+    try {
+      const pageA = await openPeer(context, roomId, "Alice");
+      await pageA.keyboard.press("Escape");
+      await openScoreFile(pageA, longScore, "long-score.mnx");
+      await expect(pageA.locator('canvas[tabindex="0"]')).toBeVisible({ timeout: 45_000 });
+      const pageB = await openPeer(context, roomId, "Bob");
+      await pageB.keyboard.press("Escape");
+      const canvas = pageB.locator('canvas[tabindex="0"]');
+      await expect(canvas).toBeVisible({ timeout: 45_000 });
+
+      const jumpToBob = pageA.getByRole("button", { name: "Jump to Bob" });
+      if (!(await jumpToBob.isVisible())) {
+        await pageA.getByRole("button", { name: "Live session: open panel" }).click();
+      }
+      await expect(jumpToBob).toBeVisible({ timeout: 20_000 });
+      await jumpToBob.hover();
+      const tooltip = pageA.getByRole("tooltip");
+      await expect(tooltip).toContainText(/Viewing m\d+/);
+      const before = Number(/Viewing m(\d+)/.exec((await tooltip.textContent()) ?? "")?.[1]);
+
+      await canvas.hover();
+      await expect(async () => {
+        await pageB.mouse.wheel(1500, 1500);
+        await pageA.mouse.move(0, 0);
+        await jumpToBob.hover();
+        const text = (await tooltip.textContent({ timeout: 1_000 })) ?? "";
+        expect(Number(/Viewing m(\d+)/.exec(text)?.[1])).toBeGreaterThan(before);
+      }).toPass({ timeout: 20_000 });
+    } finally {
+      await context.close();
+    }
+  });
+
   /**
    * When the host (the peer who seeded the doc and recorded their
    * clientID in <c>_meta.hostClientId</c>) leaves the room, every

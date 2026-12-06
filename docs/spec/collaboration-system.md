@@ -225,6 +225,12 @@ interface AwarenessState {
     elementId?: string;
   };
 
+  /** Measure collaborators see as this user's location */
+  focus?: {
+    measureIndex: number;
+    source: "cursor" | "viewport";
+  };
+
   /** Current selection range */
   selection?: {
     type: "element" | "range";
@@ -253,6 +259,17 @@ interface AwarenessState {
   lastActive: number;
 }
 ```
+
+### Focus Position
+
+`focus` is where collaborators see a user working. While note input is
+active and the cursor's part/staff measure bounds are visible, focus is the
+cursor. When the user scrolls away and leaves that staff off screen, or is not
+in note input, focus is the measure nearest the center of their viewport. The
+editor derives it with the inverse of jump-to-measure geometry and publishes
+it after scrolling settles. Presence locations and click-to-jump read `focus`
+and fall back to `cursor` for clients that do not publish it. Remote carets
+still render only at the real input cursor.
 
 ### Cursor Rendering
 

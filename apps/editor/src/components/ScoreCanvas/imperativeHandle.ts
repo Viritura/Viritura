@@ -1,6 +1,7 @@
 import type { DisplayList, SpatialIndex } from "@viritura/renderer";
 import { computeHorizonPaperGeometry } from "@viritura/renderer";
 import { computePagePlacements, PAGE_STACK_GAP } from "./viewportGeometry";
+import { engineToVisualOffset } from "./viewportMeasure";
 import { resolveScorePageSetup } from "@viritura/core";
 import type { PageSetup, Score } from "@viritura/core";
 
@@ -99,14 +100,8 @@ export function measureVisualPosition(
   const top = Math.min(...matchingBounds.map((bound) => bound.y));
   const bottom = Math.max(...matchingBounds.map((bound) => bound.y + bound.height));
   const engineCenter = { x: (left + right) / 2, y: (top + bottom) / 2 };
-  const placement = computePagePlacements(displayList, viewMode).find(
-    (page) => engineCenter.y >= page.engineYOffset && engineCenter.y < page.engineYOffset + page.height,
-  );
-  if (!placement) return engineCenter;
-  return {
-    x: engineCenter.x + placement.x,
-    y: engineCenter.y + placement.y - placement.engineYOffset,
-  };
+  const { dx, dy } = engineToVisualOffset(computePagePlacements(displayList, viewMode), engineCenter.y);
+  return { x: engineCenter.x + dx, y: engineCenter.y + dy };
 }
 
 export function centeredScrollPosition(

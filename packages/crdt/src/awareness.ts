@@ -1,9 +1,8 @@
 /**
  * Awareness payload schema for live collaboration.
  *
- * Per principle #8 in <c>docs/plans/crdt-collaboration.md</c>: identity +
- * cursor + selection + mode, nothing else. Note-input state (current
- * duration, accidental, etc.) stays local.
+ * Identity + cursor + focus + selection + mode, nothing else. Note-input
+ * state (current duration, accidental, etc.) stays local.
  */
 
 /** Stable identifier for a collaborator: real user id, or a guest UUID. */
@@ -35,13 +34,28 @@ export interface AwarenessSelection {
   readonly elementIds: readonly string[];
 }
 
+/**
+ * Where the collaborator is working: their note-input cursor while it is on
+ * screen, otherwise the measure nearest the center of their viewport.
+ */
+export interface AwarenessFocus {
+  readonly measureIndex: number;
+  readonly source: "cursor" | "viewport";
+}
+
 export type AwarenessMode = "normal" | "note-input" | "edit-text" | "playback";
 
 export interface VirituraAwarenessState {
   readonly identity: CollaboratorIdentity;
   readonly cursor?: AwarenessCursor;
+  readonly focus?: AwarenessFocus;
   readonly selection?: AwarenessSelection;
   readonly mode: AwarenessMode;
+}
+
+/** Measure to show for a collaborator, falling back to the cursor for older peers. */
+export function focusMeasureIndex(state: VirituraAwarenessState): number | undefined {
+  return state.focus?.measureIndex ?? state.cursor?.measureIndex;
 }
 
 /**
