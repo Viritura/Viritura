@@ -7,9 +7,10 @@ and does not record audio. Use your recording application to capture a take.
 ## Start a session
 
 1. Open a score and select **Click** in the Activity Bar.
-2. Choose the score or instrumental part you want to read. Tap a bar, or use
-   the bar dial to choose where to start. The upper dial navigates rehearsal
-   marks and named tempo changes; repeated bars appear for each visit.
+2. Choose the score or instrumental part you want to read. Select **Click
+   controls** in the top toolbar to show the floating controller. Tap a bar,
+   or use the bar dial to choose where to start. The upper dial navigates
+   rehearsal marks and named tempo changes; repeated bars appear for each visit.
 3. Set **Session tempo %** to slow the whole performance without changing the
    written tempo. The range is 0 to 100%; Start is disabled at 0%.
 4. Choose a one- or two-bar countoff, then select **Start** or press `Space`.
@@ -21,8 +22,10 @@ follows repeats and navigation markings. Stopping selects the current bar for
 the next start; starting again gives a fresh countoff. The tempo percentage,
 countoff, and starting position are session settings, not saved in the score.
 
-Use the status bar to change view, pitch display, zoom, and fit. The floating
-controller can be dragged or moved with the arrow keys when focused. In
+Use the status bar to change view, pitch display, zoom, and fit. **Click
+controls** toggles the floating controller, which is hidden by default. It can
+be dragged or moved with the arrow keys when focused. Starting with `Space`
+shows the compact Stop control even when the controller is hidden. In
 **Settings → Playback**, choose the metronome sound and whether the controller
 flashes on every beat, only on downbeats, or not at all. Reduced-motion
 settings disable the flash.

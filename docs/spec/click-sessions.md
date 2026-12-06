@@ -31,13 +31,14 @@ scheduler. Opening the activity creates no audio.
 
 **Stopped:**
 
-- The toolbar holds the searchable score/part picker and **Session tempo %**
-  (0 to 100% in 1% steps; 0% disables Start).
+- The toolbar holds the searchable score/part picker, **Click controls** toggle,
+  and **Session tempo %** (0 to 100% in 1% steps; 0% disables Start).
 - The status bar is shared with Write: Concert/Written, view mode (**Page**,
   **Spread**, **Spread (H)**, **Horizon**), zoom, the percentage (click to
   restore calibrated 100%), and **Fit**. Click defaults to fit-height Horizon.
   In Click the status bar collapses to one row on narrow screens.
-- The floating transport shows two horizontal dials, a one- or two-bar
+- The floating transport is hidden by default; **Click controls** shows or hides
+  it without changing the session. It shows two horizontal dials, a one- or two-bar
   countoff selector with its cue (for example "4 clicks free"), **Keep above
   other apps**, and **Start** (also **Space**).
 - Drag the score to pan; tap a bar to select its start. Repeated bars select the
@@ -49,7 +50,8 @@ scheduler. Opening the activity creates no audio.
   expanded viewport. Stop, natural end, or an audio interruption restores the
   layout and previous zoom.
 - The transport becomes a compact panel with the position and **Stop**, keeping
-  its screen edge so Stop lands where Start was.
+  its screen edge so Stop lands where Start was. Starting with Space also reveals
+  this panel if the transport was hidden.
 - Countoff shows remaining scheduled clicks as negative numbers (`-8` through
   `-1`), then `bar:beat`. Beats follow the meter's main groups; subdivisions do
   not advance the beat.

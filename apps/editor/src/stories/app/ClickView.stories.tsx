@@ -64,4 +64,8 @@ const meta: Meta<typeof ClickViewStory> = {
 export default meta;
 type Story = StoryObj<typeof ClickViewStory>;
 
-export const ScoreAndFloatingTransport: Story = {};
+export const ScoreAndFloatingTransport: Story = {
+  parameters: {
+    docs: { description: { story: "Use Click controls in the toolbar to show the hidden floating transport." } },
+  },
+};

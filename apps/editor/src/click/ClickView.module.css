@@ -40,7 +40,16 @@
   max-width: 100%;
 }
 
+.controlsToggle {
+  flex: 0 0 auto;
+  gap: var(--space-1);
+}
+
 @container click-toolbar (max-width: 480px) {
+  .controlsToggle span {
+    display: none;
+  }
+
   .scorePicker [role="status"] {
     left: auto;
     max-width: calc(100vw - 24px);
@@ -323,6 +332,15 @@
   color: var(--danger, #b42318);
   overflow-wrap: anywhere;
   padding: var(--space-4);
+}
+
+.controller > .error {
+  background: var(--surface);
+  max-width: min(400px, calc(100% - 24px));
+  pointer-events: auto;
+  position: absolute;
+  right: 12px;
+  top: 12px;
 }
 
 .empty {

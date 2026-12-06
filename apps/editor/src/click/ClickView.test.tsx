@@ -135,6 +135,7 @@ afterEach(() => {
 
 async function renderClick(text = score) {
   const view = render(<ClickView mnx={text} />, { wrapper: ClickTestShell });
+  fireEvent.click(await screen.findByRole("button", { name: "Click controls" }));
   await waitFor(() =>
     expect(screen.getByRole("region", { name: "Click player" }).getAttribute("aria-busy")).toBe("false"),
   );
@@ -155,6 +156,44 @@ async function holdStill(): Promise<void> {
 }
 
 describe("click activity", () => {
+  it("starts with the floating controls hidden and toggles them from the toolbar without losing the selection", async () => {
+    const user = userEvent.setup();
+    render(<ClickView mnx={rehearsals} />, { wrapper: ClickTestShell });
+    const toggle = await screen.findByRole("button", { name: "Click controls" });
+    expect(toggle.closest(".app-chrome--top")).not.toBeNull();
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("region", { name: "Click player" })).toBeNull();
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("option", { name: "Bar 3, rehearsal B" }));
+    await user.click(toggle);
+    expect(screen.queryByRole("region", { name: "Click player" })).toBeNull();
+    expect(audio.create).not.toHaveBeenCalled();
+    await user.click(toggle);
+    expect(screen.getByRole("option", { name: "Bar 3, rehearsal B" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("shows Stop when Space starts playback with the controls hidden", async () => {
+    const uninstall = keyboardRegistry.install();
+    try {
+      render(<ClickView mnx={score} />, { wrapper: ClickTestShell });
+      await screen.findByRole("button", { name: "Click controls" });
+      fireEvent.keyDown(document.body, { key: " ", code: "Space" });
+      await waitFor(() => expect(screen.getByRole("button", { name: "Stop", exact: true })).toBeTruthy());
+      fireEvent.click(screen.getByRole("button", { name: "Stop", exact: true }));
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Click player" })).toBeNull());
+    } finally {
+      uninstall();
+    }
+  });
+
+  it("reports score errors even while the floating controls are hidden", async () => {
+    const { rerender } = render(<ClickView mnx={score} />, { wrapper: ClickTestShell });
+    await screen.findByRole("button", { name: "Click controls" });
+    rerender(<ClickView mnx="{}" />);
+    expect(screen.getByRole("alert").textContent).toBeTruthy();
+  });
+
   it("uses the saved sound and updates future clicks without restarting playback", async () => {
     playback.sound = "woodblock";
     const { result } = renderHook(() => useClickPlayer(score));
@@ -228,6 +267,7 @@ describe("click activity", () => {
         <DocumentGenerationControl />
       </ClickTestShell>,
     );
+    fireEvent.click(await screen.findByRole("button", { name: "Click controls" }));
     await waitFor(() =>
       expect(screen.getByRole("region", { name: "Click player" }).getAttribute("aria-busy")).toBe("false"),
     );
@@ -995,6 +1035,7 @@ describe("detached click controller", () => {
     act(() => {
       audio.context.currentTime = 3.75;
     });
+
     await waitFor(() => expect(detached.getByRole("status", { name: "Playback position" }).textContent).toBe("1:2"));
     expect(inPage.getByRole("status", { name: "Playback position" }).textContent).toBe("1:2");
 
@@ -1010,6 +1051,19 @@ describe("detached click controller", () => {
     expect(pip.doc.body.childElementCount).toBe(0);
     expect(audio.stop).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
+  });
+
+  it("keeps the detached controls open when the in-page panel is toggled off", async () => {
+    const pip = installPictureWindow();
+    await renderClick();
+    fireEvent.click(screen.getByRole("button", { name: "Keep above other apps" }));
+    const detached = within(pip.doc.body);
+    await waitFor(() => expect(detached.getByRole("button", { name: "Start" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Click controls" }));
+    expect(pip.pipWindow.close).not.toHaveBeenCalled();
+    expect(detached.getByRole("button", { name: "Start" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Click controls" }));
+    expect(screen.getByText("Controls are in a separate window.")).toBeTruthy();
   });
 
   it("shares beat flashes and preference changes with the picture window", async () => {

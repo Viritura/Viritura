@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { Slider } from "@viritura/ui";
+import { PanelBottom } from "lucide-react";
+import { Button, Slider } from "@viritura/ui";
 import { ToolbarPortal } from "../components/AppShell";
 import { WorkspaceToolbar } from "../components/WorkspaceToolbar";
 import { ScoreSwitcherPicker } from "../scoreSwitcher";
@@ -64,10 +65,21 @@ interface ClickSettingsBarProps {
   readonly statusId: string;
   readonly settings: ClickScoreSettings;
   readonly onSettingsChange: (settings: ClickScoreSettings) => void;
+  readonly controlsVisible: boolean;
+  readonly onToggleControls: () => void;
 }
 
 /** Session tempo and score view controls; hidden during a take so only the transport remains. */
-function ClickSettingsBar({ player, views, hidden, statusId, settings, onSettingsChange }: ClickSettingsBarProps) {
+function ClickSettingsBar({
+  player,
+  views,
+  hidden,
+  statusId,
+  settings,
+  onSettingsChange,
+  controlsVisible,
+  onToggleControls,
+}: ClickSettingsBarProps) {
   const tempoId = useId();
   const entries = useMemo(
     () => views.map((view, index) => ({ index, name: view.label, isScore: view.isScore })),
@@ -92,6 +104,17 @@ function ClickSettingsBar({ player, views, hidden, statusId, settings, onSetting
                   disabled={hidden || player.busy}
                 />
               </div>
+              <Button
+                size="sm"
+                active={controlsVisible}
+                ariaLabel="Click controls"
+                tooltip="Click controls"
+                className={styles.controlsToggle}
+                onClick={onToggleControls}
+              >
+                <PanelBottom size={18} aria-hidden="true" />
+                <span>Click controls</span>
+              </Button>
             </>
           }
           right={
@@ -154,6 +177,7 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
   const documentGeneration = useDocumentStore((state) => state.documentGeneration);
   const player = useClickPlayer(mnx, { releaseOtherAudio, documentGeneration });
   const [dialSettling, setDialSettling] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(false);
   const [storedScoreSettings, setScoreSettings] = useState(DEFAULT_SCORE_SETTINGS);
   const scoreSettings = {
     ...storedScoreSettings,
@@ -234,6 +258,8 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
           statusId={statusId}
           settings={scoreSettings}
           onSettingsChange={changeScoreSettings}
+          controlsVisible={controlsVisible}
+          onToggleControls={() => setControlsVisible((visible) => !visible)}
         />
       )}
       {player.document && !active && <ClickScoreControls settings={scoreSettings} onChange={changeScoreSettings} />}
@@ -248,6 +274,7 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
           <ClickControllerHost
             player={player}
             active={active}
+            visible={controlsVisible || active || player.busy}
             barIndex={barIndex}
             dialSettling={dialSettling}
             onSettlingChange={setDialSettling}

@@ -15,6 +15,7 @@ import styles from "./ClickView.module.css";
 interface ClickControllerHostProps {
   readonly player: ReturnType<typeof useClickPlayer>;
   readonly active: boolean;
+  readonly visible: boolean;
   readonly barIndex: number;
   readonly dialSettling: boolean;
   readonly onSettlingChange: (settling: boolean) => void;
@@ -37,6 +38,7 @@ const NOTICES: Readonly<Record<ControllerWindowNotice, string>> = {
 export function ClickControllerHost({
   player,
   active,
+  visible,
   barIndex,
   dialSettling,
   onSettlingChange,
@@ -89,7 +91,9 @@ export function ClickControllerHost({
 
   return (
     <>
-      <FloatingTransport busy={player.busy} compact={active || detached} background={flash}>
+      {!visible && error}
+      {status}
+      <FloatingTransport busy={player.busy} compact={active || detached} background={flash} hidden={!visible}>
         {detached ? (
           <div className={styles.compactControls}>
             {position}
@@ -138,7 +142,6 @@ export function ClickControllerHost({
             )}
           </>
         )}
-        {status}
       </FloatingTransport>
       {controller.window &&
         createPortal(
