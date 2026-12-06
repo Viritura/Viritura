@@ -55,6 +55,7 @@ export function AppWorkspace(props: AppWorkspaceProps): React.ReactElement {
     <>
       <WorkspaceShell
         statusVisible={statusVisible}
+        reserveStatusSpace={mode.canvasProps.readerView?.responsive === true}
         canvas={(insets) => (
           <WorkspaceCanvas
             insets={insets}
