@@ -20,7 +20,7 @@ use std::collections::{hash_map::DefaultHasher, HashMap};
 use std::hash::{Hash, Hasher};
 
 mod plan;
-pub(crate) use plan::{CrossSystemSlurPlan, SlurContextScope};
+pub(crate) use plan::{CrossSystemSlurPlan, SlurContextScope, SlurPlanMemo};
 
 // ═══════════════════════════════════════════
 // Cross-system slur rendering

@@ -4,7 +4,7 @@ use super::super::condensing::*;
 use super::super::*;
 use super::shared::*;
 use crate::layout::resolve::{
-    barline_context_matches, measure_barline_context, RepeatAccidentalGraph,
+    barline_context_matches, measure_barline_context, RepeatAccidentalGraph, SpanningBeamIndex,
 };
 use crate::model::*;
 use crate::render::*;
@@ -16,8 +16,9 @@ mod scoped_resolve;
 mod staff_meter;
 use repeat_scope::{RepeatScopeResult, RepeatStaffEdit};
 use scoped_resolve::resolve_staff_scoped;
-use staff_meter::FlatStaffMeterState;
-pub(super) use staff_meter::{flat_staff_meter_states, has_incompatible_staff_meters};
+pub(super) use staff_meter::{
+    flat_staff_meter_states, has_incompatible_staff_meters, FlatStaffMeterState,
+};
 
 pub(super) type ResolvedStaffSnapshot = Arc<[ResolvedMeasure]>;
 pub(super) struct ResolvedStaffSet {
@@ -169,6 +170,21 @@ pub(super) fn resolve_staves_with_condensing_labels(
     let mut all_staff_spanners = Vec::with_capacity(flat_staves.len());
     let mut duration_histogram = [0usize; 12];
     let mut fresh_cache: Vec<cache::CachedResolvedStaff> = Vec::with_capacity(flat_staves.len());
+    // Staves that skip resolve never need meter states, so fetch them lazily.
+    let score_setup = cache.as_deref().and_then(|c| c.score_setup.clone());
+    let mut meter_state_measures = 0usize;
+    let mut beam_attach_measures = 0usize;
+    let mut meter_states_for = |staff_idx: usize, staff: &FlatStaff| {
+        let (states, computed) = match score_setup.as_deref() {
+            Some(setup) => setup.staff_meter_states(staff_idx, staff, score),
+            None => (
+                flat_staff_meter_states(staff, score, measure_count).into(),
+                measure_count,
+            ),
+        };
+        meter_state_measures += computed;
+        states
+    };
 
     for (staff_idx, flat_staff) in flat_staves.iter().enumerate() {
         // Compute transposition for this staff's primary part
@@ -228,19 +244,23 @@ pub(super) fn resolve_staves_with_condensing_labels(
                 prior_owned.as_mut(),
                 repeat_graph.as_deref(),
             ) {
+                let meter_states = meter_states_for(staff_idx, flat_staff);
                 let edit = RepeatStaffEdit {
                     score,
                     staff: flat_staff,
                     use_written,
                     dirty: start..=end,
                     graph,
+                    meter_states: &meter_states,
                 };
                 if let Some(RepeatScopeResult {
                     visited,
                     changed_outside_dirty,
+                    beam_walked,
                 }) = edit.resolve(prior)
                 {
                     resolved_span += visited;
+                    beam_attach_measures += beam_walked;
                     if let Some((start, end)) = changed_outside_dirty {
                         resolved_start =
                             Some(resolved_start.map_or(start, |prior: usize| prior.min(start)));
@@ -263,6 +283,8 @@ pub(super) fn resolve_staves_with_condensing_labels(
             let (dirty_start, dirty_end) = effective_range.expect("prior cache requires range");
             let mut prior = prior_owned.expect("valid prior checked");
             let mut spanners = std::mem::take(&mut prior.spanners);
+            let mut beam_crossings = prior.beam_crossings.take();
+            let meter_states = meter_states_for(staff_idx, flat_staff);
             let (
                 resolved,
                 ottavas,
@@ -281,7 +303,10 @@ pub(super) fn resolve_staves_with_condensing_labels(
                 dirty_start,
                 dirty_end,
                 measure_count,
+                &meter_states,
                 prior,
+                &mut beam_crossings,
+                &mut beam_attach_measures,
             );
             resolved_span += this_span;
             let end = dirty_start + this_span - 1;
@@ -310,6 +335,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
                 transposition,
                 key_fifths_flip_at,
                 spanners,
+                beam_crossings,
             });
             all_staff_resolved.push(resolved);
             all_staff_ottavas.push(ottavas);
@@ -326,6 +352,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
                 measure_count,
             )));
         }
+        let meter_states = meter_states_for(staff_idx, flat_staff);
         let (mut resolved, boundary_states, boundary_fps, condensing_modes) = resolve_staff_full(
             score,
             flat_staff,
@@ -333,11 +360,14 @@ pub(super) fn resolve_staves_with_condensing_labels(
             key_fifths_flip_at,
             use_written,
             measure_count,
+            &meter_states,
             &initial_state,
             scope_on && !flat_staff.is_condensing(),
             repeat_graph.as_deref(),
         );
         resolved_span += measure_count;
+        // The full resolve attaches spanning beams across the whole staff.
+        beam_attach_measures += measure_count;
 
         // Phase 2: condensing labels. Skip entirely for non-condensing staves
         // (the loop is a no-op — `mode` is `None` for every measure — so it's
@@ -395,6 +425,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
                 transposition,
                 key_fifths_flip_at,
                 spanners,
+                beam_crossings: None,
             });
         }
 
@@ -407,6 +438,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
             c.set_resolved_staves(salt, fresh_cache);
             c.repeat_accidental_graph = repeat_graph;
             c.set_last_resolved_span(resolved_span, full_span);
+            c.set_last_resolve_walks(meter_state_measures, beam_attach_measures);
             c.set_staff_aux_reuses(staff_aux_reuses);
         }
     }
@@ -461,6 +493,7 @@ pub(super) fn resolve_staff_full(
     key_fifths_flip_at: Option<i32>,
     use_written: bool,
     measure_count: usize,
+    meter_states: &[FlatStaffMeterState],
     initial: &cache::BoundaryState,
     track_state: bool,
     repeat_graph: Option<&RepeatAccidentalGraph>,
@@ -470,7 +503,6 @@ pub(super) fn resolve_staff_full(
     Vec<u64>,
     Vec<Option<MergeMode>>,
 ) {
-    let meter_states = flat_staff_meter_states(flat_staff, score, measure_count);
     let repeat_navigation = repeat_graph.is_some();
     let mut state = initial.clone();
     let mut resolved = Vec::with_capacity(measure_count);

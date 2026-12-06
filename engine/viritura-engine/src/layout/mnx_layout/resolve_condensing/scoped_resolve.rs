@@ -40,9 +40,11 @@ pub(super) fn resolve_staff_scoped(
     dirty_start: usize,
     dirty_end: usize,
     measure_count: usize,
+    meter_states: &[FlatStaffMeterState],
     prior: cache::CachedResolvedStaff,
+    beam_crossings: &mut Option<SpanningBeamIndex>,
+    beam_walked: &mut usize,
 ) -> ScopedResolveResult {
-    let meter_states = flat_staff_meter_states(flat_staff, score, measure_count);
     let retained_ottavas = Arc::clone(&prior.ottavas);
     let mut duration_histogram = prior.duration_histogram;
     let mut ottavas_unchanged = true;
@@ -101,13 +103,18 @@ pub(super) fn resolve_staff_scoped(
         }
     }
 
-    // A beam edited inside the dirty span can change the spanning groups
-    // recorded on neighbouring measures outside it.
-    let spanning_changed = crate::layout::resolve::attach_spanning_beams(resolved_mut);
-
     let this_span = converged_at
         .map(|c| c - dirty_start + 1)
         .unwrap_or(measure_count - dirty_start);
+
+    // A beam edited inside the dirty span can change the spanning groups
+    // recorded on neighbouring measures outside it.
+    let (spanning_changed, walked) = SpanningBeamIndex::attach(
+        beam_crossings,
+        resolved_mut,
+        dirty_start..dirty_start + this_span,
+    );
+    *beam_walked += walked;
 
     let ottavas = if ottavas_unchanged {
         retained_ottavas

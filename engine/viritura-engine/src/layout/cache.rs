@@ -18,7 +18,7 @@ pub(crate) use full_measure_layouts::{compound_layout_hash, place_full_measure_l
 pub use score_changes::ScorePatchChanges;
 pub(crate) use segment_retention::{
     DisplayListStoreMarker, PatchFrame, RetainedSegment, RetainedSlurData,
-    RetainedStaffContentLayer, SystemPlacement,
+    RetainedStaffContentLayer, SlurDataBlock, SlurDataSummary, SystemPlacement,
 };
 pub(crate) use signatures::{boundary_state_fingerprint, measure_content_hash, BoundaryState};
 pub use storage::LayoutCache;

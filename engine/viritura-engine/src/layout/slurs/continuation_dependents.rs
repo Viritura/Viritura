@@ -34,7 +34,7 @@ pub(crate) fn render_cross_system_slurs_cached(
 ) -> HashMap<String, f64> {
     let dependent_shape_end = dl.element_shapes.len();
     let slur_geometry_start = dl.slur_geometries.len();
-    let plan = super::cross_system::CrossSystemSlurPlan::new(events);
+    let plan = super::cross_system::CrossSystemSlurPlan::new(events, None);
     super::cross_system::emit_cross_system_slurs_cached(
         dl,
         &plan,

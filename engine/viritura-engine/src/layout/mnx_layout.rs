@@ -11,6 +11,7 @@
 
 mod auto_flow;
 mod break_planning;
+mod dependency_compaction;
 mod dependency_facts;
 mod horizon_bounds;
 mod horizon_spanners;
@@ -59,6 +60,7 @@ mod structure_flattening;
 mod system_connectors;
 
 pub(super) use chord_symbols::above_staff_protrusion;
+pub(super) use dependency_compaction::DependencyCompaction;
 pub(super) use dependency_facts::SetupFacts;
 #[cfg(test)]
 pub(super) use dependency_facts::{

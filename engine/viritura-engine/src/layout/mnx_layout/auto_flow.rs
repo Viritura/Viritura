@@ -742,7 +742,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         .map(|_| super::super::volta::VoltaSkyline::default())
         .collect();
 
-    render_auto_flow_systems(SystemRenderContext {
+    let slur_blocks = render_auto_flow_systems(SystemRenderContext {
         dl: &mut dl,
         score,
         config,
@@ -808,17 +808,14 @@ pub(super) fn layout_auto_flow_mnx_score(
         );
     }
 
-    let full_spanner_bound_count = slur_bounds.len();
-    compact_cross_system_dependencies(
+    super::dependency_compaction::compact_cross_system_dependencies(
         &mut global_slur_events,
         &mut global_tie_notes,
         &mut slur_bounds,
         &mut new_retained,
+        &slur_blocks,
+        cache.as_deref_mut(),
     );
-
-    if let (true, Some(c)) = (retention_enabled, cache.as_mut()) {
-        c.set_spanner_bound_counts(full_spanner_bound_count, slur_bounds.len());
-    }
     HorizonTieAccidentals::retain(cache.as_deref_mut(), horizon_ties);
     if let Some(c) = cache.as_mut() {
         c.set_render_hash_skips(render_hash_skips);

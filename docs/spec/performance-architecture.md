@@ -997,9 +997,17 @@ The probe now asserts two resolved cells for its pitch edit and one for its
 articulation edit at every score length. All 12 comparisons pass with the
 graph. Four sampled Rhapsody edits also matched cold layout in both modes,
 resolving 1, 3, 3, and 2 cells, respectively. These counts cover measure
-resolution, not all work: staff meter preparation and spanning-beam checks can
-still scan the staff, and a distant changed courtesy can widen the downstream
+resolution, not all work: a distant changed courtesy can widen the downstream
 layout invalidation range.
+
+Staff meter states depend only on staff meter declarations and global meters,
+so the score setup retains them per staff; a staff meter change alters staff
+topology and rebuilds the setup. Scoped resolves keep a per-staff index of
+event positions and barline-crossing beams, refresh it for rewritten measures
+only, and re-evaluate just the crossing groups. The `meterStateMeasures` and
+`beamAttachMeasures` layout metrics count both walks so profiling can show
+they stay bounded; the first scoped edit on a staff still builds its beam
+index from every measure.
 
 On the production Chrome Rhapsody run, the same trusted edits went from 510
 resolved cells to two for pitch and one for articulation, with two width cells
@@ -1182,7 +1190,6 @@ with:
 | `scoped_resolve`    | **ON**  | `resolve_staves` — reuse prefix, re-run dirty span, splice suffix once carried clef/key/time fingerprint reconverges (~1–2 measures past the edit) |
 | `scoped_precompute` | **ON**  | `natural_widths` + `precompute_system_layouts` — trust cached width / system spacing outside the dirty range                                       |
 | `scoped_breaks`     | OFF     | break planner is trivially cheap (~0.03 ms); not worth scoping                                                                                     |
-| `scoped_slurs`      | OFF     | cross-system scan scoping — deferred (see Roadmap)                                                                                                 |
 
 A `|dirty| > K` guard (K = 16 measures, `DEFAULT_RANGE_SCOPE_K`) falls back to a
 full layout for pathological edits (meter change, structural insert).

@@ -102,9 +102,10 @@ impl PatchDependentSources<'_> {
         &self,
         display_list: &mut DisplayList,
         events: &'e [GlobalSlurEvent],
-        cache: Option<&mut LayoutCache>,
+        mut cache: Option<&mut LayoutCache>,
     ) -> CrossSystemSlurPlan<'e> {
-        let plan = CrossSystemSlurPlan::new(events);
+        let memo = cache.as_deref_mut().map(LayoutCache::slur_plan_memo);
+        let plan = CrossSystemSlurPlan::new(events, memo);
         let scope = (self.scoped && !self.stitched).then(|| plan.context_scope(self.sp));
         let (kept, total) = if self.scoped {
             append_postpass_context(
