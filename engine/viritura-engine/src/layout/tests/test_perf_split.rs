@@ -1003,8 +1003,8 @@ fn pitched_measure_indices(score: &Score) -> Vec<usize> {
 fn reuse_counter_summary(cache: &LayoutCache) -> String {
     format!(
         "number-ink hits {}, stitched curves reused/rebuilt {}/{}, systems {}: layout reused {}, \
-         measures reused {}, spacing reused {}, extras reused {}, render-hash skips {}, \
-         patch fresh/reused {}/{}",
+         measures reused {}, spacing reused {}, extras reused {}, extras rehashed {}, \
+         extras salt changed {}, render-hash skips {}, patch fresh/reused {}/{}",
         cache.last_horizon_number_ink_hits(),
         cache.stitched_curve_cache.reused,
         cache.stitched_curve_cache.rebuilt,
@@ -1013,6 +1013,8 @@ fn reuse_counter_summary(cache: &LayoutCache) -> String {
         cache.system_measure_reuse_hits(),
         cache.system_spacing_reuse_hits(),
         cache.system_extras_reuse_hits(),
+        cache.system_extras_rehashes(),
+        cache.system_extras_knobs_changed(),
         cache.render_hash_skips(),
         cache.last_patch_fresh_systems(),
         cache.last_patch_reused_systems(),

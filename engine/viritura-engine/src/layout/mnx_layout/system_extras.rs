@@ -58,6 +58,11 @@ pub(super) fn compute_system_extras(
     };
 
     let default_inter = config.staff_gap();
+    let mut next_entries: Vec<Option<cache::CachedSystemExtras>> =
+        Vec::with_capacity(if cache.is_some() { system_count } else { 0 });
+    if let Some(c) = cache.as_deref_mut() {
+        c.note_system_extras_knobs(sig_knobs);
+    }
 
     // `sys_idx` indexes `precomp_layouts` and `precomp_content_hashes.get`
     // together; a single iterator can't span both.
@@ -67,16 +72,23 @@ pub(super) fn compute_system_extras(
         let sys_hashes = precomp_content_hashes.get(sys_idx);
 
         // Membership reconverged and this system lies outside the patch's
-        // measure range: its complete extras dependency island is unchanged.
-        // Reuse by index without re-walking every staff/measure hash.
+        // measure range: its own content is unchanged. Paged extras also read
+        // score-wide ottavas, endings and lyric extenders through `sig_knobs`,
+        // so the prior entry is reused by index only when those knobs and the
+        // pass-1 layout signature match, without re-walking every
+        // staff/measure hash.
         if let Some(prior_sys_idx) = reusable_system_sources
-            .filter(|_| config.page_width.is_none())
             .and_then(|sources| sources.get(sys_idx))
             .copied()
             .flatten()
         {
             if let Some(c) = cache.as_deref_mut() {
-                if let Some(entry) = c.get_cached_system_extras_unchecked(prior_sys_idx) {
+                if let Some(entry) = c.get_cached_system_extras_by_source(
+                    prior_sys_idx,
+                    sig_knobs,
+                    precomp_sys_signatures[sys_idx],
+                ) {
+                    let entry = *entry;
                     let below = entry.below_staff_extra;
                     let above = entry.above_staff_extra;
                     let intra = (entry.system_height_px - staff_height - below - above).max(0.0);
@@ -84,9 +96,13 @@ pub(super) fn compute_system_extras(
                     above_staff_extras.push(above);
                     content_aware_intra_total.push(intra);
                     c.bump_system_extras_reuse();
+                    next_entries.push(Some(entry));
                     continue;
                 }
             }
+        }
+        if let Some(c) = cache.as_deref_mut() {
+            c.bump_system_extras_rehash();
         }
 
         // Signature: fold the per-(staff, measure) content hashes for the
@@ -114,6 +130,7 @@ pub(super) fn compute_system_extras(
         // Cache hit: reuse the three extras values, skip the per-measure scan.
         if let Some(c) = cache.as_deref_mut() {
             if let Some(entry) = c.get_cached_system_extras(sys_idx, signature) {
+                let entry = *entry;
                 let below = entry.below_staff_extra;
                 let above = entry.above_staff_extra;
                 let intra = (entry.system_height_px - staff_height - below - above).max(0.0);
@@ -121,6 +138,7 @@ pub(super) fn compute_system_extras(
                 above_staff_extras.push(above);
                 content_aware_intra_total.push(intra);
                 c.bump_system_extras_reuse();
+                next_entries.push(Some(entry));
                 continue;
             }
         }
@@ -157,47 +175,52 @@ pub(super) fn compute_system_extras(
             .iter()
             .map(|staff| staff.iter().collect())
             .collect();
-        let placement = compute_staff_y_offsets_for_system(
-            &view,
-            flat_staves,
-            group_ranges,
-            0.0,
-            default_inter,
-            config.default_intra_staff_clearance * sp,
-            sp,
-            staff_height,
-            config,
-            false,
-            score,
-        );
+        let placement = {
+            let _probe = crate::timing::split_scope("extras.staff_y");
+            compute_staff_y_offsets_for_system(
+                &view,
+                flat_staves,
+                group_ranges,
+                0.0,
+                default_inter,
+                config.default_intra_staff_clearance * sp,
+                sp,
+                staff_height,
+                config,
+                false,
+                score,
+            )
+        };
         let intra = placement.offsets.last().copied().unwrap_or(0.0);
         if config.page_width.is_some()
             || super::super::render_annotations::reserves_number_ink(&config.bar_numbers)
         {
-            let (ink_above, ink_below) = super::system_ink::outer_extents(
-                sys_layouts,
-                flat_staves,
-                &placement.offsets,
-                score,
-                config,
-                group_ranges,
-            );
+            let (ink_above, ink_below) = {
+                let _probe = crate::timing::split_scope("extras.outer_extents");
+                super::system_ink::outer_extents(
+                    sys_layouts,
+                    flat_staves,
+                    &placement.offsets,
+                    score,
+                    config,
+                    group_ranges,
+                )
+            };
             above = ink_above;
             below = ink_below;
         }
 
         let system_height = staff_height + intra + below + above;
 
-        if let Some(c) = cache.as_deref_mut() {
-            c.set_cached_system_extras(
-                sys_idx,
-                cache::CachedSystemExtras {
-                    signature,
-                    below_staff_extra: below,
-                    above_staff_extra: above,
-                    system_height_px: system_height,
-                },
-            );
+        if cache.is_some() {
+            next_entries.push(Some(cache::CachedSystemExtras {
+                signature,
+                knobs: sig_knobs,
+                layout_signature: precomp_sys_signatures[sys_idx],
+                below_staff_extra: below,
+                above_staff_extra: above,
+                system_height_px: system_height,
+            }));
         }
 
         below_staff_extras.push(below);
@@ -215,7 +238,7 @@ pub(super) fn compute_system_extras(
         .collect();
 
     if let Some(c) = cache {
-        c.truncate_cached_system_extras(system_count);
+        c.replace_cached_system_extras(next_entries);
     }
 
     SystemExtras {
