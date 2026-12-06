@@ -57,15 +57,16 @@ export function useNoteMarkingHandler({ score, selection, commitPatches, updateS
       const nextScore = produce(score, (draft) => {
         for (const target of sourceNotes) {
           const event = getEventAtLocation(draft, target);
-          if (event?.type !== "event" || target.noteIndex === undefined) continue;
-          const notehead = getEventNoteheads(event)[target.noteIndex];
-          if (!notehead) continue;
-          if (notehead.markings?.enclosure?.symbol === symbol) continue;
-          if (symbol) {
-            (notehead.markings ??= {}).enclosure = { symbol };
-          } else if (notehead.markings?.enclosure) {
-            delete notehead.markings.enclosure;
-            if (Object.keys(notehead.markings).length === 0) delete notehead.markings;
+          if (event?.type !== "event") continue;
+          for (const [noteIndex, notehead] of getEventNoteheads(event).entries()) {
+            if (target.noteIndex !== undefined && target.noteIndex !== noteIndex) continue;
+            if (notehead.markings?.enclosure?.symbol === symbol) continue;
+            if (symbol) {
+              (notehead.markings ??= {}).enclosure = { symbol };
+            } else if (notehead.markings?.enclosure) {
+              delete notehead.markings.enclosure;
+              if (Object.keys(notehead.markings).length === 0) delete notehead.markings;
+            }
           }
         }
       });

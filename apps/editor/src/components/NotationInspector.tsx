@@ -444,16 +444,18 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
           />
         )}
 
-        {!isLyricSelected && selectedElementType === "note" && selectedNoteheadData && (
-          <NoteMarkingsSection
-            markings={selectedNote?.markings}
-            enclosure={selectedNoteheadData.markings?.enclosure}
-            showSlideControls={selectedNote !== null}
-            onSlideInChange={noteMarkingHandlers.setSlideIn}
-            onSlideOutChange={noteMarkingHandlers.setSlideOut}
-            onEnclosureChange={noteMarkingHandlers.setEnclosure}
-          />
-        )}
+        {!isLyricSelected &&
+          (selectedElementType === "note" || selectedElementType === "event") &&
+          selectedNoteheadData && (
+            <NoteMarkingsSection
+              markings={selectedNote?.markings}
+              enclosure={selectedNoteheadData.markings?.enclosure}
+              showSlideControls={selectedElementType === "note" && selectedNote !== null}
+              onSlideInChange={noteMarkingHandlers.setSlideIn}
+              onSlideOutChange={noteMarkingHandlers.setSlideOut}
+              onEnclosureChange={noteMarkingHandlers.setEnclosure}
+            />
+          )}
 
         {!isLyricSelected && isEvent && selectedNotehead !== null && (
           <NoteheadSection notehead={selectedNotehead} onNoteheadChange={handleNoteheadChange} />
