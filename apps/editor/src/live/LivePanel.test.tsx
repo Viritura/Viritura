@@ -182,7 +182,7 @@ describe("CollaboratorPresenceList", () => {
         isAnonymous: false,
         slot: slotForIndex(1),
         locationLabel: "m12·b2",
-        cursorMeasureIndex: 11,
+        focusMeasureIndex: 11,
       },
     ];
     render(

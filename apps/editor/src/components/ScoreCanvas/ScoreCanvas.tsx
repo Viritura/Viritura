@@ -122,6 +122,7 @@ import { ClickCanvasOverlays } from "./clickOverlays";
 import { ChordTrack, CHORD_TRACK_INSET, chordTrackScale } from "../ChordTrack";
 import { useViewStateStore } from "../../store/viewStateStore";
 import { registerJumpToMeasure, useRemoteCollaboratorCursors } from "../../live";
+import { useViewportMeasureReport } from "./useViewportMeasureReport";
 import { CollaboratorCursorBadges } from "./CollaboratorCursorBadges";
 import { produce } from "../../score/scoreClone";
 import { reanchoredSlurElementId, reanchorSlurInScore } from "../../score/ScoreMutations";
@@ -1196,6 +1197,16 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         });
       });
     }, [printPreview, viewport, viewMode, containerRef, setScroll]);
+
+    useViewportMeasureReport({
+      enabled: !printPreview,
+      displayListRef,
+      displayListVersion,
+      contentSize,
+      containerRef,
+      viewport,
+      viewMode,
+    });
 
     const paintNow = useCallback(
       (forceDirect = false) => {

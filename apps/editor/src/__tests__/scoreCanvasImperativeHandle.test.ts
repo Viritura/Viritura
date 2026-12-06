@@ -8,6 +8,7 @@ import {
   measureVisualPosition,
 } from "../components/ScoreCanvas/imperativeHandle";
 import { clickFollowScroll, clickFrameClip } from "../components/ScoreCanvas/clickViewport";
+import { measuresInViewport } from "../components/ScoreCanvas/viewportMeasure";
 
 function measure(index: number, x: number, y: number): MeasureBounds {
   return {
@@ -168,5 +169,43 @@ describe("measureVisualPosition", () => {
 
   it("returns null when the measure is not in the current display list", () => {
     expect(measureVisualPosition(displayList, 999, "page")).toBeNull();
+  });
+});
+
+describe("measuresInViewport", () => {
+  const row: DisplayList = {
+    commands: [],
+    width: 600,
+    height: 1800,
+    pages: displayList.pages,
+    measureBounds: [measure(0, 0, 100), measure(1, 200, 100), measure(2, 400, 100), measure(3, 0, 1100)],
+  };
+
+  it.each(["page", "spread", "horizon"] as const)("inverts scrollToMeasure centering in %s", (viewMode) => {
+    for (const index of [0, 1, 2, 3]) {
+      const center = measureVisualPosition(row, index, viewMode)!;
+      const viewport = { x: center.x - 150, y: center.y - 100, width: 300, height: 200 };
+      expect(measuresInViewport(row, viewport, viewMode)?.measureIndex).toBe(index);
+    }
+  });
+
+  it("picks the nearest measure when the center falls below the system", () => {
+    const result = measuresInViewport(row, { x: 250, y: 120, width: 100, height: 100 }, "horizon");
+    expect(result).toEqual({ measureIndex: 1, visibleMeasureIndices: [1] });
+  });
+
+  it("maps later pages through Page view gaps for visibility", () => {
+    const result = measuresInViewport(row, { x: 0, y: 1150, width: 200, height: 100 }, "page");
+    expect(result).toEqual({ measureIndex: 3, visibleMeasureIndices: [3] });
+  });
+
+  it("breaks distance ties toward the earlier measure", () => {
+    expect(measuresInViewport(row, { x: 100, y: 0, width: 200, height: 48 }, "horizon")?.measureIndex).toBe(0);
+  });
+
+  it("returns null without measure bounds", () => {
+    expect(
+      measuresInViewport({ commands: [], width: 0, height: 0 }, { x: 0, y: 0, width: 1, height: 1 }, "page"),
+    ).toBeNull();
   });
 });

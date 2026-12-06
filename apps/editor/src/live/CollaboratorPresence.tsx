@@ -3,7 +3,7 @@
  * session, including the local user. Each row renders a circular
  * {@link CollaboratorAvatar} with a collision-free cyclic color and
  * Bravura glyph (for anonymous guests), Host/Guest badges, optional
- * cursor location ("m12·b2"), and inline rename for guest users.
+ * location (cursor "m12·b2" or viewport "Viewing m12"), and inline rename for guest users.
  *
  * Rendered as a proper `<ul role="list">` so it's queryable by
  * accessible role/name from Playwright (E2E asserts on
@@ -12,6 +12,7 @@
 
 import { useMemo } from "react";
 import {
+  focusMeasureIndex,
   isDefaultGuestName,
   slotForIndex,
   type CollaboratorIdentity,
@@ -65,7 +66,7 @@ export function CollaboratorPresence({ localIdentity }: CollaboratorPresenceProp
         slot,
         mode: peer.state.mode,
         locationLabel: formatLocation(peer.state),
-        cursorMeasureIndex: peer.state.cursor?.measureIndex,
+        focusMeasureIndex: focusMeasureIndex(peer.state),
       });
     }
     return out;
@@ -85,6 +86,7 @@ export function CollaboratorPresence({ localIdentity }: CollaboratorPresenceProp
 }
 
 function formatLocation(state: VirituraAwarenessState): string | undefined {
+  if (state.focus?.source === "viewport") return `Viewing m${state.focus.measureIndex + 1}`;
   const c = state.cursor;
   if (!c) return undefined;
   return `m${c.measureIndex + 1}·b${(c.beatPosition + 1).toFixed(0)}`;

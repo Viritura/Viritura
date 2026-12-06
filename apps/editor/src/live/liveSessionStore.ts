@@ -24,6 +24,12 @@ import { getDefaultSignalingUrls, getDefaultSnapshotUrl } from "./liveUrl";
 
 type LiveSessionStatus = "idle" | "starting" | "active" | "stopped";
 
+/** Viewport-derived position: nearest measure to center, plus every visible measure. */
+export interface LocalViewportMeasures {
+  readonly measureIndex: number;
+  readonly visibleMeasureIndices: readonly number[];
+}
+
 interface StartLiveParams {
   roomId?: string;
   identity: CollaboratorIdentity;
@@ -48,6 +54,8 @@ export interface LiveSessionStoreState {
   hostEndedSession: boolean;
   /** Last error message, if any. Cleared on successful (re)start. */
   error: string | null;
+  /** Measures in the local score viewport, reported by the active ScoreCanvas while live. */
+  localViewport: LocalViewportMeasures | null;
 
   /**
    * Boot a new live session and join the given room. If a session is
@@ -85,6 +93,20 @@ export function jumpToMeasure(measureIndex: number): void {
   jumpToMeasureHandler?.(measureIndex);
 }
 
+function sameViewportMeasures(a: LocalViewportMeasures | null, b: LocalViewportMeasures | null): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.measureIndex !== b.measureIndex) return false;
+  const left = a.visibleMeasureIndices;
+  const right = b.visibleMeasureIndices;
+  return left.length === right.length && left.every((index, i) => index === right[i]);
+}
+
+/** Record the measures in the local viewport; unchanged reports do not notify subscribers. */
+export function reportLocalViewport(next: LocalViewportMeasures | null): void {
+  if (sameViewportMeasures(useLiveSessionStore.getState().localViewport, next)) return;
+  useLiveSessionStore.setState({ localViewport: next });
+}
+
 function buildInitFailureDiagnostics(
   transport: "webrtc" | "broadcast-channel" | undefined,
   message: string,
@@ -110,6 +132,7 @@ export const useLiveSessionStore = create<LiveSessionStoreState>((set, get) => (
   connection: null,
   hostEndedSession: false,
   error: null,
+  localViewport: null,
 
   startLive: (params) => {
     const { roomId, identity, scoreId, transport, signalingUrls } = params;
