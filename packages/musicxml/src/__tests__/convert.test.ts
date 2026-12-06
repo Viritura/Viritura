@@ -2099,6 +2099,122 @@ describe("convertMusicXmlToMnx — transposition", () => {
     });
   });
 
+  describe("MuseScore concert-score octave clefs", () => {
+    const MUSESCORE =
+      "<identification><encoding><software>MuseScore Studio 4.6.3</software></encoding></identification>";
+
+    function concertScore(sound: string, measures: string[], identification = MUSESCORE): string {
+      return `<score-partwise version="4.0">
+        ${identification}
+        <defaults><concert-score/></defaults>
+        <part-list><score-part id="P1"><part-name>Part</part-name>
+          <score-instrument id="P1-I1"><instrument-name>Part</instrument-name>
+            <instrument-sound>${sound}</instrument-sound></score-instrument>
+        </score-part></part-list>
+        <part id="P1">${measures.map((content, i) => `<measure number="${i + 1}">${content}</measure>`).join("")}</part>
+      </score-partwise>`;
+    }
+
+    function attributes(content: string): string {
+      return `<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>${content}</attributes>`;
+    }
+
+    function partTranspose(diatonic: number, chromatic: number, octave: number): string {
+      return `<for-part><part-transpose><diatonic>${diatonic}</diatonic><chromatic>${chromatic}</chromatic>
+        <octave-change>${octave}</octave-change></part-transpose></for-part>`;
+    }
+
+    function clef(sign: string, line: number, octave = 0, staff?: number): string {
+      const number = staff === undefined ? "" : ` number="${staff}"`;
+      const octaveChange = octave === 0 ? "" : `<clef-octave-change>${octave}</clef-octave-change>`;
+      return `<clef${number}><sign>${sign}</sign><line>${line}</line>${octaveChange}</clef>`;
+    }
+
+    function wholeNote(step: string, octave: number, staff = 1): string {
+      return `<note><pitch><step>${step}</step><octave>${octave}</octave></pitch><duration>4</duration>
+        <type>whole</type><staff>${staff}</staff></note>`;
+    }
+
+    function clefs(xml: string) {
+      return convertMusicXmlToMnx(xml).parts[0]!.measures.map((measure) => measure.clefs?.map(({ clef }) => clef));
+    }
+
+    it.each([
+      ["double bass", "strings.contrabass", "F", 4, -1, "E", 1],
+      ["xylophone", "pitched-percussion.xylophone", "G", 2, 1, "C", 5],
+      ["glockenspiel", "pitched-percussion.glockenspiel", "G", 2, 2, "G", 6],
+    ])("writes a %s with its plain clef and written pitches", (_name, sound, sign, line, octave, step, pitchOctave) => {
+      const xml = concertScore(sound, [
+        attributes(clef(sign, line, octave) + partTranspose(0, 0, octave)) + wholeNote(step, pitchOctave),
+      ]);
+      const result = convertMusicXmlToMnx(xml);
+      expect(result.parts[0]!.measures[0]!.clefs![0]!.clef).toEqual({ sign, staffPosition: (line - 3) * 2 });
+      expect(result.parts[0]!.transposition).toEqual({
+        interval: { halfSteps: -12 * octave, staffDistance: -7 * octave },
+        prefersWrittenPitches: true,
+      });
+      expect(result.parts[0]!.measures[0]!.sequences![0]!.content[0]).toMatchObject({
+        notes: [{ pitch: { step, octave: pitchOctave } }],
+      });
+    });
+
+    it("writes both of a celesta's staves with plain clefs", () => {
+      const xml = concertScore("keyboard.celesta", [
+        attributes(`<staves>2</staves>${clef("G", 2, 1, 1)}${clef("F", 4, 1, 2)}${partTranspose(0, 0, 1)}`) +
+          wholeNote("C", 5, 1) +
+          `<backup><duration>4</duration></backup>` +
+          wholeNote("C", 4, 2),
+      ]);
+      expect(clefs(xml)[0]!.map(({ sign, octave }) => ({ sign, octave }))).toEqual([
+        { sign: "G", octave: undefined },
+        { sign: "F", octave: undefined },
+      ]);
+    });
+
+    it("writes later octave clefs plain, and leaves other clef changes alone", () => {
+      const xml = concertScore("strings.contrabass", [
+        attributes(clef("F", 4, -1) + partTranspose(0, 0, -1)) + wholeNote("E", 1),
+        `<attributes>${clef("C", 4)}</attributes>${wholeNote("C", 3)}`,
+        `<attributes>${clef("F", 4, -1)}</attributes>${wholeNote("E", 1)}`,
+      ]);
+      expect(clefs(xml).map((measure) => measure?.map(({ sign, octave }) => ({ sign, octave })))).toEqual([
+        [{ sign: "F", octave: undefined }],
+        [{ sign: "C", octave: undefined }],
+        [{ sign: "F", octave: undefined }],
+      ]);
+    });
+
+    it("keeps a tenor voice's octave clef, which has no transposition", () => {
+      const xml = concertScore("voice.tenor", [attributes(clef("G", 2, -1)) + wholeNote("C", 3)]);
+      const result = convertMusicXmlToMnx(xml);
+      expect(result.parts[0]!.measures[0]!.clefs![0]!.clef.octave).toBe(-1);
+      expect(result.parts[0]!.transposition).toBeUndefined();
+    });
+
+    it("keeps the octave clef of a tenor saxophone, whose transposition isn't an octave", () => {
+      const xml = concertScore("wind.reed.saxophone.tenor", [
+        attributes(clef("G", 2, -1) + partTranspose(-1, -2, -1)) + wholeNote("C", 3),
+      ]);
+      const result = convertMusicXmlToMnx(xml);
+      expect(result.parts[0]!.measures[0]!.clefs![0]!.clef.octave).toBe(-1);
+      expect(result.parts[0]!.transposition).toEqual({ interval: { halfSteps: 14, staffDistance: 8 } });
+    });
+
+    it("keeps the octave clef in a concert score from other software", () => {
+      const xml = concertScore(
+        "strings.contrabass",
+        [attributes(clef("F", 4, -1) + partTranspose(0, 0, -1)) + wholeNote("E", 1)],
+        "<identification><encoding><software>Finale</software></encoding></identification>",
+      );
+      const result = convertMusicXmlToMnx(xml);
+      expect(result.parts[0]!.measures[0]!.clefs![0]!.clef.octave).toBe(-1);
+      expect(result.parts[0]!.transposition).toEqual({
+        interval: { halfSteps: 12, staffDistance: 7 },
+        prefersWrittenPitches: true,
+      });
+    });
+  });
+
   it("converts Bb clarinet: flips interval sign and stores sounding pitch", () => {
     // Bb clarinet: MusicXML transpose chromatic=-2, diatonic=-1 means
     // (written → sounding) is down a major 2nd. Written D4 sounds as C4.
