@@ -72,7 +72,7 @@ export function useMnxChangeReporter(params: UseMnxChangeReporterParams): void {
       const measures = (state.workingScore ?? state.score)?.global.measures;
       const previousMeasures = prevMeasures;
       prevMeasures = measures;
-      if (!openedNewDocument && currentDirty) {
+      if (!openedNewDocument && currentDirty && state.lastChangeOrigin !== "remote") {
         const cursorBefore = state.lastEditCursorBefore;
         const patches = state.lastCommittedPatches;
         queueMicrotask(() => {
