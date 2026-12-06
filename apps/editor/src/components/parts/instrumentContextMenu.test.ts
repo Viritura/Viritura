@@ -31,6 +31,7 @@ describe("buildInstrumentContextMenuItems", () => {
 
   it("offers string tuning for fretted instruments", () => {
     const onEditStringTuning = vi.fn();
+    const onRemoveStringTuning = vi.fn();
     const items = buildInstrumentContextMenuItems({
       partId: "gtr",
       isPercussion: false,
@@ -38,11 +39,46 @@ describe("buildInstrumentContextMenuItems", () => {
       onChangeInstrument: vi.fn(),
       canEditStringTuning: true,
       onEditStringTuning,
+      onRemoveStringTuning,
     });
 
     expect(items.map((item) => item.label)).toEqual(["Change instrument", "Edit string tuning"]);
     items[1]?.action?.();
     expect(onEditStringTuning).toHaveBeenCalledWith("gtr");
+    expect(onRemoveStringTuning).not.toHaveBeenCalled();
+  });
+
+  it("offers removal for an instrument with a tuning", () => {
+    const onRemoveStringTuning = vi.fn();
+    const items = buildInstrumentContextMenuItems({
+      partId: "gtr",
+      isPercussion: false,
+      canRemove: false,
+      onChangeInstrument: vi.fn(),
+      canEditStringTuning: true,
+      onEditStringTuning: vi.fn(),
+      hasStringTuning: true,
+      onRemoveStringTuning,
+    });
+
+    expect(items.map((item) => item.label)).toEqual([
+      "Change instrument",
+      "Edit string tuning",
+      "Remove string tuning",
+    ]);
+    items[2]?.action?.();
+    expect(onRemoveStringTuning).toHaveBeenCalledExactlyOnceWith("gtr");
+
+    const percussion = buildInstrumentContextMenuItems({
+      partId: "drums",
+      isPercussion: true,
+      canRemove: false,
+      onChangeInstrument: vi.fn(),
+      canEditStringTuning: false,
+      hasStringTuning: true,
+      onRemoveStringTuning,
+    });
+    expect(percussion.map((item) => item.label)).not.toContain("Remove string tuning");
   });
 
   it("omits percussion and removal commands when they do not apply", () => {

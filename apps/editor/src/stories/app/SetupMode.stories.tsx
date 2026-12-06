@@ -16,10 +16,14 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { parseMnx } from "@viritura/format";
 import type { Score } from "@viritura/core";
 import { SetupPanel } from "../../components/modes/setup/SetupPanel";
+import { StringTuningDialogHost } from "../../components/StringTuningDialog";
 import { DocumentProvider, useDocumentActions, useDocumentStore } from "../../store/DocumentContext";
+import { closeDialog, useDialogStore } from "../../store/dialogStore";
+import { clearStringTuningTarget } from "../../store/stringTuningTargetStore";
 import { buildBlankScore, DEFAULT_NEW_SCORE_SETTINGS } from "../../score/ScoreBuilder";
-import { expandTemplate } from "../../score/InstrumentCatalog";
+import { createPlayer, expandTemplate } from "../../score/InstrumentCatalog";
 import { addInstrumentToScore, removeInstrumentFromScore } from "../../score/ScoreMutations";
+import { applyStringTuning, defaultStringTuningPreset } from "../../score/tablature";
 
 const FRAME_STYLE: CSSProperties = {
   width: 360,
@@ -33,17 +37,40 @@ const FRAME_STYLE: CSSProperties = {
 };
 
 /** Seeds the document store, then renders the panel against it. */
-function SetupPanelHarness({ templateId }: { readonly templateId?: string }) {
+function SetupPanelHarness({
+  templateId,
+  tunedGuitar,
+}: {
+  readonly templateId?: string;
+  readonly tunedGuitar?: boolean;
+}) {
   const { loadScore } = useDocumentActions();
   const score = useDocumentStore((s) => s.score);
   const updateScore = useDocumentStore((s) => s.updateScore);
+  const stringTuningOpen = useDialogStore((s) => s.open.stringTuning);
   const [selectedScoreIndex, setSelectedScoreIndex] = useState(0);
 
+  useEffect(
+    () => () => {
+      closeDialog("stringTuning");
+      clearStringTuningTarget();
+    },
+    [],
+  );
+
   useEffect(() => {
-    const players = templateId ? expandTemplate(templateId) : [];
+    const players = tunedGuitar ? [createPlayer("pluck.guitar")] : templateId ? expandTemplate(templateId) : [];
     const json = buildBlankScore({ ...DEFAULT_NEW_SCORE_SETTINGS, title: "Setup Demo", players });
-    loadScore(parseMnx(JSON.parse(json)));
-  }, [templateId, loadScore]);
+    const initial = parseMnx(JSON.parse(json));
+    loadScore(
+      tunedGuitar
+        ? applyStringTuning(initial, 0, {
+            strings: defaultStringTuningPreset("pluck.guitar").strings,
+            assignStrings: false,
+          })
+        : initial,
+    );
+  }, [templateId, tunedGuitar, loadScore]);
 
   const handleAddInstrument = useCallback(
     (instrumentId: string) => {
@@ -77,14 +104,21 @@ function SetupPanelHarness({ templateId }: { readonly templateId?: string }) {
         onAddEnsemble={handleAddEnsemble}
         onRemoveInstrument={handleRemoveInstrument}
       />
+      <StringTuningDialogHost open={stringTuningOpen} onClose={() => closeDialog("stringTuning")} />
     </div>
   );
 }
 
-function SetupPanelStory({ templateId }: { readonly templateId?: string }) {
+function SetupPanelStory({
+  templateId,
+  tunedGuitar,
+}: {
+  readonly templateId?: string;
+  readonly tunedGuitar?: boolean;
+}) {
   return (
     <DocumentProvider>
-      <SetupPanelHarness templateId={templateId} />
+      <SetupPanelHarness templateId={templateId} tunedGuitar={tunedGuitar} />
     </DocumentProvider>
   );
 }
@@ -106,6 +140,11 @@ export const Empty: Story = {
 /** A populated score — roster, layouts, and opening signatures are all live. */
 export const StringQuartet: Story = {
   render: () => <SetupPanelStory templateId="string-quartet" />,
+};
+
+/** A tuned instrument with string tuning actions in its roster menu. */
+export const TunedGuitar: Story = {
+  render: () => <SetupPanelStory tunedGuitar />,
 };
 
 /** A larger ensemble, to exercise the layout tree and roster scrolling. */

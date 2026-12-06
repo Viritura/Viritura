@@ -1029,7 +1029,10 @@ it under the layout staff's `_x.viritura`.
 The editor sets it from the Project panel staff menu: **Tablature** →
 **Automatic**, **Notation only**, **TAB only**, or **Notation and TAB**. The
 menu appears only for staves whose sources have a tuning. Tunings are edited
-with **Edit String Tuning** in Setup or the Project panel.
+with **Edit String Tuning** in Setup or the Project panel. **Remove String
+Tuning** in the same menus removes all tuning configurations for the
+instrument throughout the piece, including later tuning changes, in every
+score layout. Notes and their string assignments are retained.
 
 ```json
 {

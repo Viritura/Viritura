@@ -129,11 +129,6 @@ export function StringTuningDialog({ open, onClose, target, onApply, onPreview, 
         )}
       </DialogBody>
       <DialogActions>
-        {target?.strings && (
-          <Button variant="ghost" onClick={() => apply({ strings: null, assignStrings: false })}>
-            Remove tuning
-          </Button>
-        )}
         <DialogCancelButton />
         <DialogPrimaryButton onClick={() => apply({ strings, assignStrings })} disabled={!target}>
           Apply

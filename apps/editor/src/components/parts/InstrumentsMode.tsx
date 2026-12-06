@@ -66,7 +66,7 @@ export function InstrumentsMode({
   const [dropTarget, setDropTarget] = useState<InstrumentDropTarget | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const { onEditDrumKit } = usePartListDrumKit(score);
-  const { onEditStringTuning } = usePartListStringTuning(score);
+  const { onEditStringTuning, onRemoveStringTuning } = usePartListStringTuning(score);
   const changeInstrument = useChangeInstrument({ score, updateScore, onAddInstrument });
   const conductorScores = useMemo<ConductorScore[]>(() => (score ? collectConductorScores(score) : []), [score]);
   // Auto-scroll the roster when a dragged part hovers near the top/bottom edge.
@@ -171,6 +171,7 @@ export function InstrumentsMode({
               onChangeInstrument={changeInstrument.setPartId}
               onEditDrumKit={onEditDrumKit}
               onEditStringTuning={onEditStringTuning}
+              onRemoveStringTuning={onRemoveStringTuning}
               onRemove={onRemoveInstrument}
               onDrop={() => handleDrop(score.parts)}
               setDragPartId={setDragPartId}

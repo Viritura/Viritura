@@ -29,6 +29,7 @@ export interface UsePartListContextMenusArgs {
   isPercussionPartId?: (partId: string) => boolean;
   onEditStringTuning?: (partId: string) => void;
   canEditStringTuningPartId?: (partId: string) => boolean;
+  onRemoveStringTuning?: (partId: string) => void;
   updateStaffTablature?: StaffTablatureUpdate;
   layoutContent: LayoutContent[];
   partDisplayMap: Map<string, PartDisplayInfo>;
@@ -64,6 +65,7 @@ export function usePartListContextMenus(args: UsePartListContextMenusArgs): UseP
     isPercussionPartId,
     onEditStringTuning,
     canEditStringTuningPartId,
+    onRemoveStringTuning,
     updateStaffTablature,
     layoutContent,
     partDisplayMap,
@@ -121,6 +123,7 @@ export function usePartListContextMenus(args: UsePartListContextMenusArgs): UseP
         isPercussionPartId,
         onEditStringTuning,
         canEditStringTuningPartId,
+        onRemoveStringTuning,
         updateStaffTablature,
         layoutContent,
         partDisplayMap,
@@ -147,6 +150,7 @@ export function usePartListContextMenus(args: UsePartListContextMenusArgs): UseP
       isPercussionPartId,
       onEditStringTuning,
       canEditStringTuningPartId,
+      onRemoveStringTuning,
       updateStaffTablature,
       layoutContent,
       partDisplayMap,

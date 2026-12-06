@@ -2,7 +2,7 @@ import type { Dispatch, SetStateAction, CSSProperties } from "react";
 import type { Part, PartDisplayInfo } from "@viritura/core";
 import type { ContextMenuState } from "@viritura/ui";
 import { isPercussionPart } from "../../score/kitInput";
-import { canEditStringTuning } from "../../score/tablature";
+import { canEditStringTuning, partHasStringTuning } from "../../score/tablature";
 import type { KitComponentEdit } from "../DrumKitDialog";
 import type { PartListPanelProps } from "../PartListPanel";
 import { dropIndicatorStyle } from "./styles";
@@ -28,6 +28,7 @@ interface InstrumentRosterItemProps {
   onChangeInstrument: (partId: string) => void;
   onEditDrumKit?: (partId: string) => void;
   onEditStringTuning?: (partId: string) => void;
+  onRemoveStringTuning?: (partId: string) => void;
   onRemove: PartListPanelProps["onRemoveInstrument"];
   onDrop: () => void;
   setDragPartId: Dispatch<SetStateAction<string | null>>;
@@ -53,6 +54,7 @@ export function InstrumentRosterItem({
   onChangeInstrument,
   onEditDrumKit,
   onEditStringTuning,
+  onRemoveStringTuning,
   onRemove,
   onDrop,
   setDragPartId,
@@ -72,6 +74,8 @@ export function InstrumentRosterItem({
           onEditDrumKit,
           canEditStringTuning: canEditStringTuning(part),
           onEditStringTuning,
+          hasStringTuning: partHasStringTuning(part),
+          onRemoveStringTuning,
           onRemove,
         },
         setContextMenu,

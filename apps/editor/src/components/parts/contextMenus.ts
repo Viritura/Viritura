@@ -2,6 +2,7 @@ import type { LayoutContent, LayoutGroup, LayoutStaff, Part, PartDisplayInfo } f
 import type { MenuItemDef } from "@viritura/ui";
 import { type NodePath, type GroupPropertyUpdate, getNodeAt } from "./treeOps";
 import { collectPartIdsInLayout } from "../../score/ScoreMutations";
+import { partHasStringTuning } from "../../score/tablature";
 import { SYMBOL_OPTIONS } from "./styles";
 import { CHORD_SYMBOL_VISIBILITY_OPTIONS, type PartChordSymbolUpdate } from "./chordSymbolVisibility";
 import { tablatureDisplayMenu, type StaffTablatureUpdate } from "./tablatureDisplay";
@@ -83,6 +84,8 @@ export interface StaffContextMenuDeps {
   /** Open the String Tuning editor for this part (only offered for fretted parts). */
   onEditStringTuning?: (partId: string) => void;
   canEditStringTuningPartId?: (partId: string) => boolean;
+  /** Remove this source part's tuning throughout the document. */
+  onRemoveStringTuning?: (partId: string) => void;
   /** Choose notation, TAB, or both for this staff in the active score. */
   updateStaffTablature?: StaffTablatureUpdate;
   layoutContent: LayoutContent[];
@@ -119,14 +122,31 @@ function chordSymbolVisibilityMenu(
   };
 }
 
-function partSetupMenuItems(partId: string, deps: StaffContextMenuDeps): MenuItemDef[] {
-  const { onEditDrumKit, isPercussionPartId, onEditStringTuning, canEditStringTuningPartId } = deps;
+function partSetupMenuItems(
+  partId: string,
+  node: LayoutContent | undefined,
+  deps: StaffContextMenuDeps,
+): MenuItemDef[] {
+  const { onEditDrumKit, isPercussionPartId, onEditStringTuning, canEditStringTuningPartId, onRemoveStringTuning } =
+    deps;
   const items: MenuItemDef[] = [];
   if (onEditDrumKit && isPercussionPartId?.(partId)) {
     items.push({ label: "Edit Percussion Map", action: () => onEditDrumKit(partId) });
   }
   if (onEditStringTuning && canEditStringTuningPartId?.(partId)) {
     items.push({ label: "Edit String Tuning", action: () => onEditStringTuning(partId) });
+  }
+  if (
+    onRemoveStringTuning &&
+    canEditStringTuningPartId?.(partId) &&
+    node?.type === "staff" &&
+    node.sources.some((source) => source.part === partId) &&
+    partHasStringTuning(deps.sourceParts.find((part) => part.id === partId))
+  ) {
+    const suffix = node.sources.some((source) => source.part !== partId)
+      ? ` (${getPartDisplayName(deps.partDisplayMap, partId)})`
+      : "";
+    items.push({ label: `Remove String Tuning${suffix}`, action: () => onRemoveStringTuning(partId) });
   }
   return items;
 }
@@ -159,8 +179,8 @@ export function buildStaffContextMenuItems(
   if (scoreIndex !== undefined) {
     items.push({ label: "Select Part", action: () => onSelectScore(scoreIndex) });
   }
-  items.push(...partSetupMenuItems(partId, deps));
   const node = getNodeAt(layoutContent, path);
+  items.push(...partSetupMenuItems(partId, node, deps));
   if (node?.type === "staff") {
     items.push(chordSymbolVisibilityMenu(node, sourceParts, partDisplayMap, onPartUpdate));
     const tablature = tablatureDisplayMenu(node, path, sourceParts, updateStaffTablature);

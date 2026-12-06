@@ -88,3 +88,44 @@ it("refreshes source policy and update callbacks while the layout stays unchange
   expect(event.preventDefault).toHaveBeenCalledTimes(2);
   expect(event.stopPropagation).toHaveBeenCalledTimes(2);
 });
+
+it("routes tuning removal from a staff menu to its source part", () => {
+  const setContextMenu = vi.fn<(state: ContextMenuState | null) => void>();
+  const onRemoveStringTuning = vi.fn();
+  const args: UsePartListContextMenusArgs = {
+    selectedPaths: new Set(),
+    buildSelectionMenuItems: () => [],
+    setContextMenu,
+    removeGroup: vi.fn(),
+    updateGroupProp: vi.fn(),
+    sourceParts: [
+      {
+        id: "gtr",
+        name: "Guitar",
+        measures: [{ sequences: [], stringConfigs: [{ config: { strings: [{ pitch: { step: "E", octave: 4 } }] } }] }],
+      },
+    ],
+    setEditingGroup: vi.fn(),
+    setEditingGroupLabel: vi.fn(),
+    partIdToScoreIndex: new Map(),
+    onSelectScore: vi.fn(),
+    ungroupStaff: vi.fn(),
+    selectedScoreIndex: 0,
+    activeScoreIsConductor: false,
+    layoutContent: [{ type: "staff", sources: [{ part: "gtr" }] }],
+    partDisplayMap: new Map(),
+    setDoublingStaffPath: vi.fn(),
+    canEditStringTuningPartId: () => true,
+    onRemoveStringTuning,
+  };
+  const event = {
+    preventDefault: vi.fn(),
+    stopPropagation: vi.fn(),
+    clientX: 10,
+    clientY: 20,
+  } as MouseEvent;
+  const { result } = renderHook(usePartListContextMenus, { initialProps: args });
+  result.current.openStaffContextMenu(event, "gtr", [0], 0);
+  setContextMenu.mock.lastCall?.[0]?.items.find((item) => item.label === "Remove String Tuning")?.action?.();
+  expect(onRemoveStringTuning).toHaveBeenCalledExactlyOnceWith("gtr");
+});
