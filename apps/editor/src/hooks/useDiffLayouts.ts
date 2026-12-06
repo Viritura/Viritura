@@ -15,6 +15,12 @@ interface DiffLayoutRequest {
   useWritten: boolean | undefined;
 }
 
+interface DiffLayoutCacheEntry {
+  sourceText: string;
+  useWritten: boolean | undefined;
+  displayList: DisplayList | null;
+}
+
 interface UseDiffLayoutsOptions {
   originalText: string;
   modifiedText: string;
@@ -36,6 +42,29 @@ async function computeLayout(service: LayoutService, json: string): Promise<Disp
     : service.engine.computeFullScoreLayout(json, 12, 0);
 }
 
+function findCachedLayout(
+  cache: DiffLayoutCacheEntry | null,
+  sourceText: string,
+  useWritten: boolean | undefined,
+): DisplayList | null | undefined {
+  return cache?.sourceText === sourceText && cache.useWritten === useWritten ? cache.displayList : undefined;
+}
+
+async function computeOrReuseLayout(
+  service: LayoutService,
+  sourceText: string,
+  useWritten: boolean | undefined,
+  cached: DisplayList | null | undefined,
+): Promise<DisplayList | null> {
+  if (cached !== undefined) return cached;
+  const json = useWritten === undefined ? sourceText : applyUseWrittenOverride(sourceText, useWritten);
+  return computeLayout(service, json);
+}
+
+function isCurrentRequest(disposed: boolean, request: DiffLayoutRequest, latestRequestId: number): boolean {
+  return !disposed && request.id === latestRequestId;
+}
+
 /**
  * Runs Review's two full-score layouts off the UI thread. Requests are
  * latest-wins: one pair may be in flight and one newer pair may be pending,
@@ -52,6 +81,7 @@ export function useDiffLayouts({
   const [modifiedDl, setModifiedDl] = useState<DisplayList | null>(null);
   const serviceRef = useRef<LayoutService | null>(null);
   const pendingRef = useRef<DiffLayoutRequest | null>(null);
+  const layoutCacheRef = useRef<DiffLayoutCacheEntry | null>(null);
   const runningRef = useRef(false);
   const requestIdRef = useRef(0);
   const drainRef = useRef<() => void>(() => undefined);
@@ -86,22 +116,31 @@ export function useDiffLayouts({
       runningRef.current = true;
 
       try {
-        const originalJson =
-          request.useWritten === undefined
-            ? request.originalText
-            : applyUseWrittenOverride(request.originalText, request.useWritten);
-        const modifiedJson =
-          request.useWritten === undefined
-            ? request.modifiedText
-            : applyUseWrittenOverride(request.modifiedText, request.useWritten);
-        const nextOriginal = await computeLayout(service, originalJson);
-        if (disposed || request.id !== requestIdRef.current) return;
+        const cached = layoutCacheRef.current;
+        const sameLayoutInput = request.originalText === request.modifiedText;
+        const cachedOriginal = findCachedLayout(cached, request.originalText, request.useWritten);
+        const cachedModified = findCachedLayout(cached, request.modifiedText, request.useWritten);
+        const nextOriginal = await computeOrReuseLayout(
+          service,
+          request.originalText,
+          request.useWritten,
+          cachedOriginal,
+        );
+        if (!isCurrentRequest(disposed, request, requestIdRef.current)) return;
         setOriginalDl(nextOriginal);
-        const nextModified = await computeLayout(service, modifiedJson);
-        if (disposed || request.id !== requestIdRef.current) return;
+
+        const nextModified = sameLayoutInput
+          ? nextOriginal
+          : await computeOrReuseLayout(service, request.modifiedText, request.useWritten, cachedModified);
+        if (!isCurrentRequest(disposed, request, requestIdRef.current)) return;
         setModifiedDl(nextModified);
+        layoutCacheRef.current = {
+          sourceText: request.modifiedText,
+          useWritten: request.useWritten,
+          displayList: nextModified,
+        };
       } catch (error) {
-        if (!disposed && request.id === requestIdRef.current) {
+        if (isCurrentRequest(disposed, request, requestIdRef.current)) {
           console.error("Review score layout failed:", error);
           setOriginalDl(null);
           setModifiedDl(null);
@@ -128,6 +167,7 @@ export function useDiffLayouts({
     setModifiedDl(null);
     if (oversized) {
       pendingRef.current = null;
+      layoutCacheRef.current = null;
       return;
     }
     pendingRef.current = { id, originalText, modifiedText, useWritten };

@@ -227,14 +227,6 @@ export const repoTextStyle: CSSProperties = {
   flex: 1,
 };
 
-export const repoTitleStyle: CSSProperties = {
-  margin: 0,
-  color: "var(--text-muted)",
-  fontSize: "0.64rem",
-  fontWeight: 650,
-  textTransform: "uppercase",
-};
-
 export const repoNameStyle: CSSProperties = {
   color: "var(--text)",
   fontSize: "0.76rem",
@@ -276,20 +268,6 @@ export const repoDisconnectMessageStyle: CSSProperties = {
   color: "var(--text-muted)",
   fontSize: "0.68rem",
   lineHeight: 1.35,
-};
-
-export const repoOpenLinkStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  width: 28,
-  height: 28,
-  border: "1px solid var(--border)",
-  borderRadius: 6,
-  background: "var(--surface-raised)",
-  color: "var(--text)",
-  textDecoration: "none",
-  flexShrink: 0,
 };
 
 export const setupTitleStyle: CSSProperties = {

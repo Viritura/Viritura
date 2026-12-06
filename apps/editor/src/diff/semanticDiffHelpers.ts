@@ -10,6 +10,9 @@ export type DiffType = "unchanged" | "modified" | "added" | "removed";
 export interface DiffNode {
   /** JSON path, e.g. "parts[0].measures[2].sequences[0].content[3]" */
   path: string;
+  /** Source paths can differ when an item moved or its index changed. */
+  beforePath?: string;
+  afterPath?: string;
   /** Human-readable label, e.g. "Piano → Measure 3 → Voice 1 → Note 4" */
   label: string;
   /** Change type */
@@ -18,6 +21,8 @@ export interface DiffNode {
   summary: string;
   /** Nested changes (omitted when empty) */
   children?: DiffNode[];
+  /** Change categories contributed directly by this node, not its children. */
+  changeKinds?: Array<"pitch" | "rhythm" | "addition" | "removal" | "notation">;
   /** JSON snippet of the original subtree */
   beforeJson?: string;
   /** JSON snippet of the modified subtree */
@@ -107,11 +112,21 @@ export function jsonSnippet(value: unknown): string {
 }
 
 export function stableHash(value: unknown): string {
-  return JSON.stringify(value);
+  return (
+    JSON.stringify(value, (_key, item: unknown) => {
+      if (item === null || typeof item !== "object" || Array.isArray(item)) return item;
+      const object = item as Record<string, unknown>;
+      return Object.fromEntries(
+        Object.keys(object)
+          .sort()
+          .map((key) => [key, object[key]]),
+      );
+    }) ?? "undefined"
+  );
 }
 
 export function deepEqual(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  return stableHash(a) === stableHash(b);
 }
 
 export function pitchLabel(p: MnxPitch): string {

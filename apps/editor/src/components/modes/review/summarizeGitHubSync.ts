@@ -6,21 +6,20 @@ function pluralize(count: number, singular: string): string {
 
 export function summarizeGitHubSync(status: ReturnType<typeof useProjectStore.getState>["status"]): string {
   if (!status?.remoteUrl) return "Not connected";
-  const prefix = status.branch ? `${status.branch} · ` : "";
   const ahead = status.aheadCount ?? 0;
   const behind = status.behindCount;
 
   if (ahead > 0 && (behind ?? 0) > 0) {
-    return `${prefix}${ahead} ${pluralize(ahead, "change")} to push · ${behind} new on GitHub`;
+    return "Local and GitHub versions have diverged";
   }
   if (ahead > 0) {
-    return `${prefix}${ahead} ${pluralize(ahead, "change")} ready to push`;
+    return `${ahead} ${pluralize(ahead, "version")} ready to push`;
   }
   if ((behind ?? 0) > 0) {
-    return `${prefix}${behind} new ${pluralize(behind!, "version")} on GitHub`;
+    return `${behind} new ${pluralize(behind!, "version")} on GitHub`;
   }
   if (behind === null) {
-    return `${prefix}GitHub not checked yet`;
+    return "GitHub not checked yet";
   }
-  return `${prefix}Up to date with GitHub`;
+  return "Up to date with GitHub";
 }

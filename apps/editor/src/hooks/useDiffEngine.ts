@@ -19,6 +19,7 @@ import {
 } from "@viritura/renderer";
 import { useSyncedViewport } from "./useSyncedViewport";
 import { semanticDiff, collectLeaves } from "../diff/semanticDiff";
+import type { MnxDocument } from "../diff/semanticDiffHelpers";
 import type { DiffNode } from "../diff/semanticDiff";
 import { computeMeasureDiff, type MeasureDiffResult } from "../diff/measureDiff";
 import { buildLineToMeasureMap, lineToMeasure } from "../diff/lineToMeasure";
@@ -191,9 +192,10 @@ export function useDiffEngine({
   const parsedDocuments = useMemo(() => {
     if (oversized || !deferredOriginalText || !deferredModifiedText) return null;
     try {
+      type ParsedDocument = MnxDocument & Parameters<typeof computeMeasureDiff>[0];
       return {
-        original: JSON.parse(deferredOriginalText) as Parameters<typeof computeMeasureDiff>[0],
-        modified: JSON.parse(deferredModifiedText) as Parameters<typeof computeMeasureDiff>[1],
+        original: JSON.parse(deferredOriginalText) as ParsedDocument,
+        modified: JSON.parse(deferredModifiedText) as ParsedDocument,
       };
     } catch {
       return null;
@@ -313,25 +315,51 @@ export function useDiffEngine({
 
   // Measure focus rects
   const origMeasureRects = useMemo(() => {
-    if (!originalDl || !diffTree) return new Map<number, FocusRect>();
-    return computeAllMeasureRects(diffTree, originalDl, originalBounds, deferredOriginalText, modifiedDl, "original");
-  }, [originalDl, modifiedDl, diffTree, originalBounds, deferredOriginalText]);
+    if (!originalDl || !diffTree || !parsedDocuments) return new Map<number, FocusRect>();
+    return computeAllMeasureRects(
+      diffTree,
+      originalDl,
+      originalBounds,
+      parsedDocuments.original,
+      modifiedDl,
+      "original",
+    );
+  }, [originalDl, modifiedDl, diffTree, originalBounds, parsedDocuments]);
 
   const modMeasureRects = useMemo(() => {
-    if (!modifiedDl || !diffTree) return new Map<number, FocusRect>();
-    return computeAllMeasureRects(diffTree, modifiedDl, modifiedBounds, deferredModifiedText, originalDl, "modified");
-  }, [originalDl, modifiedDl, diffTree, modifiedBounds, deferredModifiedText]);
+    if (!modifiedDl || !diffTree || !parsedDocuments) return new Map<number, FocusRect>();
+    return computeAllMeasureRects(
+      diffTree,
+      modifiedDl,
+      modifiedBounds,
+      parsedDocuments.modified,
+      originalDl,
+      "modified",
+    );
+  }, [originalDl, modifiedDl, diffTree, modifiedBounds, parsedDocuments]);
 
-  const originalFocusRect = useMemo(
-    () =>
-      computeDiffFocusRect(selectedDiffNode, originalDl, originalBounds, deferredOriginalText, modifiedDl, "original"),
-    [selectedDiffNode, originalDl, originalBounds, deferredOriginalText, modifiedDl],
-  );
-  const modifiedFocusRect = useMemo(
-    () =>
-      computeDiffFocusRect(selectedDiffNode, modifiedDl, modifiedBounds, deferredModifiedText, originalDl, "modified"),
-    [selectedDiffNode, modifiedDl, modifiedBounds, deferredModifiedText, originalDl],
-  );
+  const originalFocusRect = useMemo(() => {
+    if (!parsedDocuments) return null;
+    return computeDiffFocusRect(
+      selectedDiffNode,
+      originalDl,
+      originalBounds,
+      parsedDocuments.original,
+      modifiedDl,
+      "original",
+    );
+  }, [selectedDiffNode, originalDl, originalBounds, parsedDocuments, modifiedDl]);
+  const modifiedFocusRect = useMemo(() => {
+    if (!parsedDocuments) return null;
+    return computeDiffFocusRect(
+      selectedDiffNode,
+      modifiedDl,
+      modifiedBounds,
+      parsedDocuments.modified,
+      originalDl,
+      "modified",
+    );
+  }, [selectedDiffNode, modifiedDl, modifiedBounds, parsedDocuments, originalDl]);
 
   // Repaint canvases
   useCanvasRepaint({
@@ -410,8 +438,12 @@ export function useDiffEngine({
       }
       if (measureIndex != null) {
         const focusRect =
-          computeDiffFocusRect(node, modifiedDl, modifiedBounds, modifiedText, originalDl, "modified") ??
-          computeDiffFocusRect(node, originalDl, originalBounds, originalText, modifiedDl, "original");
+          (parsedDocuments
+            ? computeDiffFocusRect(node, modifiedDl, modifiedBounds, parsedDocuments.modified, originalDl, "modified")
+            : null) ??
+          (parsedDocuments
+            ? computeDiffFocusRect(node, originalDl, originalBounds, parsedDocuments.original, modifiedDl, "original")
+            : null);
         scrollToMeasure(measureIndex, focusRect);
         const ed = diffEditorRef.current;
         if (showSource && ed) {
@@ -424,7 +456,17 @@ export function useDiffEngine({
         }
       }
     },
-    [scrollToMeasure, modifiedText, originalText, modifiedDl, originalDl, modifiedBounds, originalBounds, showSource],
+    [
+      scrollToMeasure,
+      modifiedText,
+      originalText,
+      modifiedDl,
+      originalDl,
+      modifiedBounds,
+      originalBounds,
+      parsedDocuments,
+      showSource,
+    ],
   );
 
   // Monaco editor mount
