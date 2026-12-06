@@ -335,6 +335,68 @@ fn tablature_tuning_only_parts_have_no_companion_or_extra_spacing() {
     }
 }
 
+fn tab_clef_count(display: &DisplayList) -> usize {
+    display
+        .commands
+        .iter()
+        .filter(|command| {
+            matches!(command, RenderCommand::DrawGlyph { codepoint, .. }
+                if *codepoint == crate::render::smufl::smufl::TAB_CLEF_6STR)
+        })
+        .count()
+}
+
+fn layout_staff_tablature_display(doc: &serde_json::Value, tablature: Option<&str>) -> DisplayList {
+    let mut doc = doc.clone();
+    doc["parts"][0]["id"] = serde_json::json!("guitar");
+    let mut staff = serde_json::json!({"type": "staff", "sources": [{"part": "guitar"}]});
+    if let Some(tablature) = tablature {
+        staff["_x"] = serde_json::json!({"viritura": {"tablature": tablature}});
+    }
+    doc["layouts"] = serde_json::json!([{"id": "layout", "content": [staff]}]);
+    doc["scores"] = serde_json::json!([{"name": "score", "layout": "layout"}]);
+    layout_with_mnx_scores(
+        &parse_mnx(&doc.to_string()).unwrap(),
+        &LayoutConfig::default(),
+        0,
+    )
+}
+
+#[test]
+fn tablature_layout_staff_display_overrides_note_presence() {
+    let doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    assert!(tab_clef_count(&layout_staff_tablature_display(&doc, None)) > 0);
+    let notation = layout_staff_tablature_display(&doc, Some("notation"));
+    assert_eq!(tab_clef_count(&notation), 0);
+    assert!(tab_frets(&notation).is_empty());
+
+    let mut empty = doc.clone();
+    for measure in empty["parts"][0]["measures"].as_array_mut().unwrap() {
+        measure["sequences"] = serde_json::json!([{"content": []}]);
+    }
+    assert_eq!(
+        tab_clef_count(&layout_staff_tablature_display(&empty, None)),
+        0,
+        "a tuning alone must not request TAB"
+    );
+    assert!(
+        tab_clef_count(&layout_staff_tablature_display(&empty, Some("both"))) > 0,
+        "both must pair TAB with an empty tuned part"
+    );
+
+    for measure in empty["parts"][0]["measures"].as_array_mut().unwrap() {
+        measure.as_object_mut().unwrap().remove("stringConfigs");
+    }
+    assert_eq!(
+        tab_clef_count(&layout_staff_tablature_display(&empty, Some("both"))),
+        0,
+        "TAB display needs a tuning"
+    );
+}
+
 #[test]
 fn tablature_part_presence_keeps_companions_on_fret_free_systems() {
     for kind in ["event", "grace", "tuplet"] {

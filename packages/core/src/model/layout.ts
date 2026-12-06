@@ -513,6 +513,12 @@ export interface AutoHideEmptyStavesOptions {
   keepVisible?: AutoHideKeepVisible[];
 }
 
+/**
+ * Provisional layout-staff TAB presentation (`_x.viritura.tablature`) until
+ * MNX layouts select tablature staves. Omitted shows TAB once notes carry it.
+ */
+export type TablatureDisplay = NonNullable<import("../raw/raw-viritura").LayoutStaffExtensions["tablature"]>;
+
 /** A staff node in the layout tree. */
 export interface LayoutStaff extends GlobalAttrs {
   type: "staff";
@@ -520,6 +526,8 @@ export interface LayoutStaff extends GlobalAttrs {
   label?: string;
   labelRef?: StaffLabelRef;
   symbol?: string;
+  /** Decoded from and serialized to `_x.viritura.tablature`. */
+  tablature?: TablatureDisplay;
 }
 
 /** A source mapping a part (and optionally a staff/voice within it) to a layout staff. */

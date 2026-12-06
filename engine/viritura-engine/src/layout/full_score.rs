@@ -767,6 +767,8 @@ pub(super) struct FlatStaff {
     /// Source part selected for the single global harmony lane on this staff.
     pub(crate) chord_symbol_source: Option<usize>,
     pub(crate) chord_symbol_transposition: Option<(i32, i32)>,
+    /// Authored layout-staff TAB presentation; unset is automatic.
+    pub(crate) tablature: Option<crate::model::TablatureDisplay>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -816,7 +818,7 @@ impl FlatStaff {
             score
                 .parts
                 .get(source.part_index)
-                .is_some_and(super::tablature::part_has_tablature)
+                .is_some_and(|part| super::tablature::part_shows_tablature(part, self.tablature))
         })
     }
 }

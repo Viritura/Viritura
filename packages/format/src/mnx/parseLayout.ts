@@ -24,6 +24,7 @@ import type {
   InstrumentNameDisplaySettings,
   BarNumberSettings,
   AutoHideEmptyStavesOptions,
+  TablatureDisplay,
 } from "@viritura/core";
 import { parseTextFrames } from "./parseTextFrames";
 
@@ -93,7 +94,23 @@ function parseLayoutStaff(raw: RawStaff): LayoutStaff {
   if (raw.label !== undefined) staff.label = raw.label;
   if (raw.labelRef) staff.labelRef = raw.labelRef;
   if (raw.symbol) staff.symbol = raw.symbol;
+  decodeStaffTablature(staff);
   return staff;
+}
+
+const TABLATURE_DISPLAYS: readonly TablatureDisplay[] = ["notation", "tab", "both"];
+
+function decodeStaffTablature(staff: LayoutStaff): void {
+  const viritura = staff._x?.["viritura"];
+  if (!viritura || typeof viritura !== "object" || Array.isArray(viritura)) return;
+  const { tablature, ...rest } = viritura as Record<string, unknown>;
+  if (!TABLATURE_DISPLAYS.includes(tablature as TablatureDisplay)) return;
+  staff.tablature = tablature as TablatureDisplay;
+  const x: Record<string, unknown> = { ...staff._x };
+  if (Object.keys(rest).length > 0) x["viritura"] = rest;
+  else delete x["viritura"];
+  if (Object.keys(x).length > 0) staff._x = x;
+  else delete staff._x;
 }
 
 function parseLayoutSource(raw: RawStaffSource): LayoutSource {
