@@ -1,6 +1,13 @@
 import type { VitePWAOptions } from "vite-plugin-pwa";
 import { readFileSync } from "node:fs";
 
+export function validatePwaSoundfont(soundfontPath: string): void {
+  const soundfont = readFileSync(soundfontPath);
+  if (soundfont.toString("ascii", 0, 4) !== "RIFF" || soundfont.toString("ascii", 8, 12) !== "sfbk") {
+    throw new Error("PWA playback caching requires the real bundled SF2. Run git lfs pull and rebuild.");
+  }
+}
+
 export const pwaOptions: Partial<VitePWAOptions> = {
   registerType: "prompt",
   injectRegister: false,
@@ -55,11 +62,7 @@ export const pwaOptions: Partial<VitePWAOptions> = {
   devOptions: { enabled: false },
 };
 
-export function createPwaOptions(soundfontPath: string, assetBaseUrl?: string): Partial<VitePWAOptions> {
-  const soundfont = readFileSync(soundfontPath);
-  if (soundfont.toString("ascii", 0, 4) !== "RIFF" || soundfont.toString("ascii", 8, 12) !== "sfbk") {
-    throw new Error("PWA playback caching requires the real bundled SF2. Run git lfs pull and rebuild.");
-  }
+export function createPwaOptions(assetBaseUrl?: string): Partial<VitePWAOptions> {
   const base = assetBaseUrl?.trim().replace(/\/+$/, "");
   return {
     ...pwaOptions,
