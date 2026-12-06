@@ -35,7 +35,7 @@ import * as Y from "yjs";
 import { WebrtcProvider } from "y-webrtc";
 import { IndexeddbPersistence } from "y-indexeddb";
 import type { Awareness } from "y-protocols/awareness";
-import { MnxYjsBridge } from "./MnxYjsBridge";
+import { LOCAL_WRITE_ORIGIN, MnxYjsBridge } from "./MnxYjsBridge";
 import type { VirituraAwarenessState } from "./awareness";
 import { attachBroadcastChannelProvider, type BroadcastChannelProvider } from "./BroadcastChannelProvider";
 import type { SnapshotClient } from "./snapshotClient";
@@ -116,6 +116,7 @@ export interface LiveSessionOptions {
 export interface LiveSession {
   readonly doc: Y.Doc;
   readonly bridge: MnxYjsBridge;
+  readonly undoManager: Y.UndoManager;
   readonly awareness: Awareness | null;
   readonly provider: WebrtcProvider | null;
   readonly persistence: IndexeddbPersistence | null;
@@ -195,6 +196,10 @@ const DEFAULT_ICE_SERVERS: readonly RTCIceServer[] = [
 export function createLiveSession(options: LiveSessionOptions): LiveSession {
   const doc = new Y.Doc();
   const bridge = new MnxYjsBridge(doc);
+  const undoManager = new Y.UndoManager(doc.getMap("score"), {
+    captureTimeout: 0,
+    trackedOrigins: new Set([LOCAL_WRITE_ORIGIN]),
+  });
   const role: "host" | "guest" = options.role ?? "host";
   const signalingTimeoutMs = options.signalingTimeoutMs ?? DEFAULT_SIGNALING_TIMEOUT_MS;
   const guestJoinTimeoutMs = options.guestJoinTimeoutMs ?? DEFAULT_GUEST_JOIN_TIMEOUT_MS;
@@ -361,12 +366,14 @@ export function createLiveSession(options: LiveSessionOptions): LiveSession {
     }
     if (bcProvider) bcProvider.destroy();
     if (persistence) void persistence.destroy();
+    undoManager.destroy();
     doc.destroy();
   }
 
   return {
     doc,
     bridge,
+    undoManager,
     awareness,
     provider,
     persistence,

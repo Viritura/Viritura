@@ -10,6 +10,7 @@
 import type { Pitch } from "../model/pitch";
 import type { Markings, Note, NoteMarkings, SequenceContent } from "../model/event";
 import type { DynamicGroup, GlobalMeasure, IdPair, RhythmicPosition, TextExpression } from "../model/measure";
+import type { HarpPedalSetting } from "../model/harp";
 import type { Part } from "../model/part";
 import type { ScoreMetadata, Support } from "../model/score";
 import type {
@@ -25,6 +26,7 @@ import type {
   NoteScalarField,
   PartField,
   PartMeasureField,
+  RemoveHarpPedalSettingPatch,
   RemoveMeasureExpressionPatch,
   RemoveMeasuresPatch,
   RemoveNoteFromEventPatch,
@@ -35,6 +37,7 @@ import type {
   SetEventFieldPatch,
   SetEventMarkingPatch,
   SetGlobalMeasureFieldPatch,
+  SetHarpPedalSettingPatch,
   SetMeasureArpeggioPatch,
   SetMeasureDynamicGroupPatch,
   SetMeasureExpressionPatch,
@@ -163,6 +166,17 @@ export const patch = {
 
   setPartMeasureField(measurePath: MeasurePath, update: PartMeasureField): SetPartMeasureFieldPatch {
     return { kind: "setPartMeasureField", measurePath, update };
+  },
+
+  setHarpPedalSetting(measurePath: MeasurePath, setting: HarpPedalSetting): SetHarpPedalSettingPatch {
+    return { kind: "setHarpPedalSetting", measurePath, setting };
+  },
+
+  removeHarpPedalSetting(
+    measurePath: MeasurePath,
+    position: HarpPedalSetting["position"],
+  ): RemoveHarpPedalSettingPatch {
+    return { kind: "removeHarpPedalSetting", measurePath, position };
   },
 
   setSequenceContent(sequencePath: SequencePath, content: SequenceContent[]): SetSequenceContentPatch {

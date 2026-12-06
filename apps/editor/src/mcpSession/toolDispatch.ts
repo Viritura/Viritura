@@ -16,6 +16,11 @@ import { getMeasureSlice, getSelectionContext } from "./scoreQueries";
 import { getScoreTimeline, getScoreVideoSync, getSectionTimings } from "./scoreTimeline";
 import { searchAnnotations } from "./annotationSearch";
 import { getNoteTable } from "./noteTable";
+import {
+  prepareHarpPedalSolution,
+  reportHarpPedalSolutions,
+  type PreparedHarpPedalSolution,
+} from "./harpPedalSolutions";
 import { useMcpSessionStore, type McpProposal } from "./sessionStore";
 import { acceptMcpProposal, isMcpProposalCurrent } from "./proposalAcceptance";
 import { appendPatchBatch, discardPatchBatch, getPatchBatch } from "./patchBatches";
@@ -54,7 +59,11 @@ export async function dispatchMcpTool(
   const { result, replayed } =
     idempotent && isObject(args)
       ? executeIdempotentRequest(name, args, execute)
-      : { result: execute(), replayed: false };
+      : {
+          result:
+            name === "score.calculate_harp_pedals" ? await readHarpPedalSolutions(documentStore, args) : execute(),
+          replayed: false,
+        };
   const content = result.structuredContent;
   if (!content || result.isError) return result;
   const output: Record<string, unknown> = { ...content };
@@ -106,7 +115,20 @@ function checkBaseRevision(
   return null;
 }
 
+/** Tools that build a reviewed whole-document proposal from a single editor operation. */
+const DOCUMENT_OPERATION_TOOLS: Readonly<
+  Record<string, (documentStore: DocumentStore, args: unknown) => McpToolResult>
+> = {
+  "preview.reset_stem_directions": proposeAutomaticStemDirections,
+  "preview.split_orchestral_staves": proposeOrchestralStaffSplit,
+  "preview.normalize_tritsch_instruments": proposeTritschInstrumentNormalization,
+  "preview.change_instrument": proposeInstrumentChange,
+  "preview.apply_harp_pedal_solution": proposeHarpPedalSolution,
+};
+
 function dispatch(documentStore: DocumentStore, name: string, args: unknown): McpToolResult {
+  const documentOperation = Object.hasOwn(DOCUMENT_OPERATION_TOOLS, name) ? DOCUMENT_OPERATION_TOOLS[name] : undefined;
+  if (documentOperation) return documentOperation(documentStore, args);
   switch (name) {
     case "score.overview":
       return readScoreOverview(documentStore);
@@ -140,16 +162,8 @@ function dispatch(documentStore: DocumentStore, name: string, args: unknown): Mc
       return proposePatches(documentStore, args);
     case "preview.propose_mnx":
       return proposeMnx(documentStore, args);
-    case "preview.reset_stem_directions":
-      return proposeAutomaticStemDirections(documentStore, args);
-    case "preview.split_orchestral_staves":
-      return proposeOrchestralStaffSplit(documentStore, args);
-    case "preview.normalize_tritsch_instruments":
-      return proposeTritschInstrumentNormalization(documentStore, args);
     case "preview.propose_chord_notes":
       return proposeChordNotes(documentStore, args);
-    case "preview.change_instrument":
-      return proposeInstrumentChange(documentStore, args);
     case "preview.get_status":
       return getProposalStatus(documentStore, args);
     case "preview.get_batch":
@@ -238,6 +252,53 @@ function readInstruments(documentStore: DocumentStore, args: unknown): McpToolRe
     result,
     `Returned ${String(result.instruments.length)} instruments (${String(result.outOfRangeCount)} out of range).`,
   );
+}
+
+async function readHarpPedalSolutions(documentStore: DocumentStore, args: unknown): Promise<McpToolResult> {
+  const score = documentStore.getState().workingScore;
+  if (!score) return failure("no_document", "No score is open in Viritura.");
+  try {
+    const report = await reportHarpPedalSolutions(score, args);
+    const solutions = report.solutions as readonly { kind: string }[];
+    return success(
+      report,
+      solutions.length
+        ? `Calculated harp pedal solutions: ${solutions.map((solution) => solution.kind).join(", ")}.`
+        : `No harp pedal solution was found. ${String(report.error ?? "")}`.trim(),
+    );
+  } catch (error) {
+    return failure("invalid_harp_calculation", error instanceof Error ? error.message : String(error));
+  }
+}
+
+function proposeHarpPedalSolution(documentStore: DocumentStore, args: unknown): McpToolResult {
+  const score = documentStore.getState().workingScore;
+  if (!score) return failure("no_document", "No score is open in Viritura.");
+  const input = asObject(args);
+  let prepared: PreparedHarpPedalSolution;
+  try {
+    prepared = prepareHarpPedalSolution(score, input);
+  } catch (error) {
+    return failure("invalid_harp_solution", error instanceof Error ? error.message : String(error));
+  }
+  const result = proposeMnx(documentStore, {
+    mnx: serializeMnx(prepared.score),
+    summary: typeof input.summary === "string" ? input.summary.slice(0, 240) : prepared.summary,
+    allowRhythmTruncation: input.allowRhythmTruncation,
+  });
+  if (result.isError) return result;
+  return {
+    ...result,
+    structuredContent: {
+      ...result.structuredContent,
+      harpPedalSolution: {
+        partId: input.partId,
+        kind: prepared.kind,
+        settingCount: prepared.settingCount,
+        spellingEditCount: prepared.spellingEditCount,
+      },
+    },
+  };
 }
 
 function proposeInstrumentChange(documentStore: DocumentStore, args: unknown): McpToolResult {

@@ -23,7 +23,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { CHORDS_PART_ID, type ChordSymbol, type Score } from "@viritura/core";
-import { whenEditsPresented } from "@viritura/renderer";
+import { trackDeferredWork, whenEditsPresented } from "@viritura/renderer";
 import { toast } from "sonner";
 import { dispatchPlayback, getPlaybackSnapshot, setPlaybackActions } from "./usePlayback";
 import {
@@ -1501,6 +1501,7 @@ export function PlaybackProvider({
 
     let idleHandle: number | null = null;
     let cancelPresentationWait = () => {};
+    const timelineWork = trackDeferredWork("playback-timeline");
     const regenerate = () => {
       cancelPresentationWait();
       flushTimelineRegenRef.current = null;
@@ -1601,15 +1602,17 @@ export function PlaybackProvider({
         dispatchPlayback({ type: "STOP" });
       }
     };
-    flushTimelineRegenRef.current = regenerate;
+    const runRegeneration = () => timelineWork.run(regenerate);
+    flushTimelineRegenRef.current = runRegeneration;
 
     // The running transport is sounding the previous score, so replace it as
     // soon as the edit's ink is on screen rather than after debounce and idle.
     if (engineRef.current?.getState() === "playing") {
-      cancelPresentationWait = whenEditsPresented(regenerate);
+      cancelPresentationWait = whenEditsPresented(runRegeneration);
       return () => {
+        timelineWork.cancel();
         cancelPresentationWait();
-        if (flushTimelineRegenRef.current === regenerate) flushTimelineRegenRef.current = null;
+        if (flushTimelineRegenRef.current === runRegeneration) flushTimelineRegenRef.current = null;
       };
     }
 
@@ -1621,24 +1624,25 @@ export function PlaybackProvider({
             idleHandle = requestIdleCallback(
               () => {
                 idleHandle = null;
-                cancelPresentationWait = whenEditsPresented(regenerate);
+                cancelPresentationWait = whenEditsPresented(runRegeneration);
               },
               { timeout: TIMELINE_REGEN_IDLE_TIMEOUT_MS },
             );
           } else {
-            regenerate();
+            runRegeneration();
           }
         });
       }, SCORE_CHANGE_DEBOUNCE_MS);
     });
 
     return () => {
+      timelineWork.cancel();
       cancelPresentationWait();
       if (debounceRef.current !== null) {
         clearTimeout(debounceRef.current);
       }
       if (idleHandle !== null) cancelIdleCallback(idleHandle);
-      if (flushTimelineRegenRef.current === regenerate) flushTimelineRegenRef.current = null;
+      if (flushTimelineRegenRef.current === runRegeneration) flushTimelineRegenRef.current = null;
     };
   }, [score, disposeAllSamplers, applyClickTrack]);
 

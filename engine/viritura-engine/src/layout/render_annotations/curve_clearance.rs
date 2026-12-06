@@ -1,9 +1,12 @@
 use super::super::element_id;
 use super::super::types::*;
-use super::dynamics::{dynamic_note_center_x, dynamic_places_above};
+use super::dynamics::{
+    dynamic_note_center_x, dynamic_places_above_on_staff, grand_staff_between_y,
+};
 use crate::model::MultiStaffPlacement;
 use crate::render::smufl::smufl;
 use crate::render::*;
+use std::collections::HashMap;
 
 #[path = "curve_clearance/outside_marks.rs"]
 mod outside_marks;
@@ -288,6 +291,8 @@ pub(crate) fn push_below_dynamics_under_slurs(
     staff_y: f64,
     sp: f64,
     slur_geom_start: usize,
+    staff_y_offsets: Option<&[f64]>,
+    source_staff_y_offsets: Option<&HashMap<usize, Vec<f64>>>,
 ) {
     if dl.slur_geometries.len() <= slur_geom_start {
         return;
@@ -316,7 +321,23 @@ pub(crate) fn push_below_dynamics_under_slurs(
         let mi = ml.resolved.index;
 
         for dyn_mark in dynamics {
-            if dynamic_places_above(ml, dyn_mark) {
+            if grand_staff_between_y(
+                staff_y,
+                sp,
+                staff_y_offsets,
+                source_staff_y_offsets,
+                dyn_mark,
+            )
+            .is_some()
+                || dynamic_places_above_on_staff(
+                    ml,
+                    dyn_mark,
+                    staff_y,
+                    sp,
+                    staff_y_offsets,
+                    source_staff_y_offsets,
+                )
+            {
                 continue; // only below-staff dynamics clear below-arching slurs
             }
             let beat = dyn_mark.position.beats();

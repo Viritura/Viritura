@@ -27,7 +27,7 @@ pub(super) fn number_ink_bounds(
     }
     let source = staves.get(staff)?.sources.first()?;
     let shared =
-        super::staff_sources::shared_lane_staff_offsets(staves, offsets, source.part_index);
+        super::staff_sources::shared_lane_staff_offsets(staves, offsets, source.part_index, staff);
     let lane =
         super::super::render_measure::shared_staff_lane(offsets[staff], config.sp, Some(&shared));
     if !has_multiple_number_locations(&config.bar_numbers)

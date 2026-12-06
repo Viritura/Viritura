@@ -920,7 +920,16 @@ pub(crate) fn render_measure(
     // Tuplet brackets are obstacles too: a below-staff dynamic must clear a
     // below-staff bracket (and vice versa) rather than collide with it.
     artic_boxes.extend(tuplet_bracket_boxes);
-    let dynamic_boxes = render_dynamics(dl, ml, staff_y, sp, config, &artic_boxes, staff_y_offsets);
+    let dynamic_boxes = render_dynamics(
+        dl,
+        ml,
+        staff_y,
+        sp,
+        config,
+        &artic_boxes,
+        shared_lane_staff_y_offsets,
+        source_staff_y_offsets,
+    );
 
     // Render text expressions below staff (below dynamics)
     let expr_cmd_start = dl.commands.len();

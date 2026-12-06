@@ -4,6 +4,8 @@ const externalBaseUrl = process.env.PLAYWRIGHT_BASE_URL;
 
 export default defineConfig({
   testDir: "./e2e/performance",
+  // The performance record harness has its own config (playwright.perf-record.config.ts).
+  testIgnore: "record/**",
   fullyParallel: false,
   workers: 1,
   retries: 0,

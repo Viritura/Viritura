@@ -33,7 +33,7 @@ H = Horizon view, P = Page view.
 | Edit                      | H before    | H after   | Speed-up | P before    | P after   | Speed-up |
 | ------------------------- | ----------- | --------- | -------- | ----------- | --------- | -------- |
 | Pitch (Alt+Up / Alt+Down) | 2840 / 3008 | 56 / 60   | 51×      | 2963 / 3132 | 107 / 131 | 28×      |
-| Articulation              | 1770 / 1934 | 53 / 57   | 34×      | 3058 / 3245 | 105 / 110 | 29×      |
+| Articulation              | 1770 / 1934 | 53 / 56   | 34×      | 3058 / 3244 | 105 / 110 | 29×      |
 | Insertion                 | 1724 / 1872 | 94 / 252  | 18×      | 2950 / 3101 | 122 / 688 | 24×      |
 | Deletion                  | 3220 / 3310 | 187 / 221 | 17×      | 3471 / 3727 | 126 / 139 | 28×      |
 
@@ -114,6 +114,7 @@ median of 10, ms.
 | Score    | H before | H after | P before | P after |
 | -------- | -------- | ------- | -------- | ------- |
 | 4 × 1    | 62       | 9       | 61       | 9       |
+| 4 × 8    | 68       | 10      | 66       | 9       |
 | 4 × 33   | 81       | 20      | 77       | 19      |
 | 64 × 1   | 74       | 16      | 68       | 16      |
 | 64 × 8   | 131      | 53      | 138      | 60      |
@@ -128,7 +129,8 @@ the same edit in Rhapsody, whose edits stay local.
 
 ### View switch, first paint
 
-Single run each, except Rhapsody and Beethoven 5 (median of 3), ms.
+Single run each, except Rhapsody and Beethoven 5 (median of 3), ms. The
+harness also records the other grid sizes; they are all 39 to 113 ms.
 
 | Score       | To Page before | To Page after | To Horizon before | To Horizon after |
 | ----------- | -------------- | ------------- | ----------------- | ---------------- |
@@ -140,24 +142,55 @@ Single run each, except Rhapsody and Beethoven 5 (median of 3), ms.
 
 ### Opening a large score
 
+> **Correction.** The 510 × 33 and Rhapsody rows below did not measure a
+> full-score layout. Both builds have a bug: a score opened after another score
+> in the same editor session is laid out with the previous score's part and
+> score-view information. The harness opens a 4 × 1 grid first, so these opens
+> took the single-part layout path and drew only the first part. The recorded
+> 510 × 33 screenshots from both runs show one staff, and the recorded worker
+> calls contain no score-info request. Before and after hit the same path, so
+> the comparison is like for like, but the absolute numbers understate a real
+> multi-part open. The 510 × 8 rows go through the same path.
+>
+> The same stale information affects the view-switch table above for every
+> multi-part row (Rhapsody, Beethoven 5, 510 × 8, 510 × 33 and 64 × 33): those
+> switches laid out only the first part. The pitch-edit scaling table is not
+> affected, because the worker lays out edits from its own copy of the score,
+> which has all parts; the first warm-up edit of each view absorbed the
+> full-score cache fill. The Rhapsody edit numbers elsewhere in this record open
+> Rhapsody first in a fresh page and are not affected.
+
 Opened from the Start Center after a tiny score has loaded, with service
-workers blocked. Time to the first paint of the opened score, ms. The value in
-parentheses is the first paint of anything; on the before build that is a
-repaint of the previous score (see [Methodology](#methodology)).
+workers blocked. Three opens in one session, time to the first paint of the
+opened score, ms. The value in parentheses is the first paint of anything; on
+the before build that is a repaint of the previous score (see
+[Methodology](#methodology)).
 
 | Score    | Open | Before       | After |
 | -------- | ---- | ------------ | ----- |
-| 510 × 33 | 1st  | 7333 (2546)  | 6783  |
-| 510 × 33 | 2nd  | 4899 (2027)  | 4880  |
+| 510 × 33 | 1st  | 7333 (2546)  | 17510 |
+| 510 × 33 | 2nd  | 4899 (2027)  | 9370  |
+| 510 × 33 | 3rd  | 1811         | 2042  |
+| 510 × 8  | 1st  | 1478 (1110)  | 1334  |
+| 510 × 8  | 2nd  | 1072 (840)   | 1055  |
+| 510 × 8  | 3rd  | 845          | 633   |
 | Rhapsody | 1st  | 10680 (4240) | 11086 |
 | Rhapsody | 2nd  | 6293 (3984)  | 7470  |
-| Rhapsody | 3rd  | 3233         | 2682  |
-| 510 × 8  | 1st  | 1478 (1110)  | 1334  |
-| 510 × 8  | 3rd  | 845          | 633   |
+| Rhapsody | 3rd  | 3233 (3181)  | 2682  |
 
 Opening did not get faster or slower. The worker's first cold layout of
 510 × 33 is bimodal on the measurement host, about 6.5 s or about 17 s, and both
-builds hit both modes. Repeated opens are faster because the worker and its
+builds hit both modes; the 510 × 33 rows above compare a fast before run with a
+slow after run. Runs in the same mode match:
+
+| 510 × 33, cold mode | Before 1st / 2nd           | After 1st / 2nd |
+| ------------------- | -------------------------- | --------------- |
+| Fast                | 7333 / 4899                | 6783 / 4880     |
+| Slow                | 17821 (3971) / 9244 (3675) | 17275 / 9332    |
+
+The fast after run's raw files were overwritten by the run in the main table,
+so only its reported values remain; every other number in this section comes
+from `pnpm perf:record`. Repeated opens are faster because the worker and its
 layout cache stay alive between opens.
 
 ## What the intermediate profile found
@@ -204,8 +237,8 @@ Notes for reading future traces:
 - **Work after the frame.** React publish (finishing about 5 ms after the frame
   in Horizon) and playback timeline regeneration now run after the frame, so the
   headline metric does not see them. A regression there would block the next
-  keystroke without changing these numbers. Measure keydown to idle as well as
-  keydown to frame next time.
+  keystroke without changing these numbers. The harness now records keydown to
+  idle alongside keydown to frame; this historical run has no idle samples.
 - **Cold open.** 5 to 11 s for the largest scores, with a bimodal cold layout.
 - **PWA precache.** The glob `wasm/*.{js,wasm,json}` matches both the unhashed and
   the hash-named WASM copies staged by `scripts/build-wasm.ts`, so installing the
@@ -259,7 +292,7 @@ A sample counts only if the paint belongs to the edited score:
   `viritura:worker-rpc` ends.
 
 Older builds do not emit every mark. The before build ran with
-`MARK_AGNOSTIC=1`, which accepts the first `base-score-paint` after the input
+`PERF_MARK_AGNOSTIC=1`, which accepts the first `base-score-paint` after the input
 without requiring layout marks or worker timings. In that mode, 5 of 20 Page
 insertion samples first stopped at a cursor repaint that happened before layout
 returned. The paint-after-RPC rule above corrects them (median 2950 ms rather
@@ -267,6 +300,45 @@ than 2921 ms).
 
 Do not use `viritura:edit-to-paint` as the headline metric. It ends before the
 frame is presented, and before React work that used to run ahead of the frame.
+
+### Supplemental end point: keydown to idle
+
+New edit samples include an optional `idle: { end, quietMs, reason }`, where `end` is
+milliseconds since the same trusted keydown. The headline frame metric and
+existing raw fields are unchanged. Older samples still parse and have no idle
+metric, displayed as `n/a`, not a heuristic estimate.
+
+Idle is the last observed main-thread activity endpoint at or after the headline
+frame, confirmed by **150 ms without a Viritura mark/measure or main-thread long
+task**, with **zero explicitly tracked deferred jobs pending**. The confirming
+quiet window is excluded from the reported duration. A long task is the browser's
+Long Tasks API entry (at least 50 ms), including tasks that started before the
+probe began observing. The harness fails after 30 s rather than reporting a
+partial result if work never drains.
+Successful samples record `reason: "marks-complete-and-quiet"`; a timeout is an
+explicit failed sample, not a capped duration.
+
+`viritura:deferred-work` marks carry `{ pending }` for scheduled app work, not
+just running callbacks. This prevents a quiet debounce or idle wait from being
+mistaken for completion. Completion and cancellation both release the job:
+
+- Score JSON assembly and store publication after the edited frame.
+- Display-list publication and idle-time spatial-index preparation.
+- Idle-time staff detection.
+- Playback timeline regeneration, including its debounce and idle wait.
+
+`viritura:react-score-commit` marks the score canvas's React layout-effect commit.
+React follow-up effects, repaint measures, and long tasks extend the quiet
+boundary. `viritura:deferred-<stage>` measures report callback execution; the
+supplemental post-frame table clips these to the interval from the headline frame
+to idle and deduplicates re-recorded measures. Scheduling delay is included in
+keydown to idle, but not in callback execution durations. These stages are not
+a complete additive breakdown of the idle interval.
+
+This is main-thread edit quiescence, not network, worker, audio or whole-browser
+idleness. Uninstrumented tasks under 50 ms and future jobs scheduled outside the
+quiet window are not guaranteed to be captured. Any new deferred edit job must
+use `trackDeferredWork` and finish or cancel it on every path.
 
 ### Stage boundaries
 
@@ -302,8 +374,48 @@ Engine sub-stages come from the worker's `timings.engine` map, which
 
 ### Reproducing
 
-The harness used for this record is not committed. The closest committed
-harness is [`e2e/performance/rhapsody.spec.ts`](../../../e2e/performance/rhapsody.spec.ts)
-with [`playwright.performance.config.ts`](../../../playwright.performance.config.ts).
-To compare with these numbers, reproduce the workload, end point and stage
-definitions above, on production builds of both commits in the same session.
+The harness is [`e2e/performance/record`](../../../e2e/performance/record),
+run with [`playwright.perf-record.config.ts`](../../../playwright.perf-record.config.ts).
+[`scripts/perf-record.ts`](../../../scripts/perf-record.ts) turns its output
+into every table and chart in this record. Run against the raw data from this
+record, it reproduces them, and the two charts byte for byte.
+
+| Spec                   | Measures                                                    | Output     |
+| ---------------------- | ----------------------------------------------------------- | ---------- |
+| `editPipeline.spec.ts` | Rhapsody edits, per-stage entries and engine timings        | `edits/`   |
+| `scoreScaling.spec.ts` | Pitch edits and view switches on the grid and sample scores | `scaling/` |
+| `scoreOpen.spec.ts`    | First paint of an opened score, three opens per session     | `open/`    |
+
+The synthetic grid scores are generated into `test-results/perf-record/scores`
+on first use (`PERF_GRID_DIR` overrides it). Environment variables:
+
+| Variable                                | Default                              | Effect                                               |
+| --------------------------------------- | ------------------------------------ | ---------------------------------------------------- |
+| `PLAYWRIGHT_BASE_URL`                   | local `vite preview`                 | Production build to measure                          |
+| `PERF_OUT`                              | `test-results/perf-record`           | Output root for one commit                           |
+| `PERF_SAMPLES`                          | 20 (edits), 10 (scaling)             | Measured edits per scenario                          |
+| `PERF_VIEWS`                            | `horizon,page`                       | Views for the edit spec                              |
+| `PERF_MARK_AGNOSTIC`                    | unset                                | Accept builds without layout marks (see above)       |
+| `PERF_TRACE`                            | unset                                | Also record attribution traces; timings are inflated |
+| `PERF_BLOCK_SW`                         | unset                                | Block service workers, as the opening runs here did  |
+| `PERF_OPEN_SCORES`, `PERF_OPEN_REPEATS` | `grid-510x33,rhapsody,grid-510x8`, 3 | Scores and rounds for the open spec                  |
+| `PERF_SHOTS`                            | unset                                | Screenshot the first paint and the opened score      |
+
+To compare two commits, check each out in its own worktree, start its
+production stack with `pnpm dev:stack up editor-production`, and in the same
+session run the harness from this checkout against each stack's editor URL
+(`pnpm dev:stack url`):
+
+```powershell
+$env:PLAYWRIGHT_BASE_URL = "<editor URL of the stack>"
+$env:PERF_OUT = "test-results/perf-record/before"
+pnpm test:perf:record editPipeline scoreScaling
+$env:PERF_BLOCK_SW = "1"
+pnpm test:perf:record scoreOpen
+# Repeat with the other stack and PERF_OUT=test-results/perf-record/after.
+pnpm perf:record --before test-results/perf-record/before --after test-results/perf-record/after `
+  --before-label "Before (<sha>)" --after-label "After (<sha>)" --charts <record folder>
+```
+
+Record the host load and both commit hashes with the results, and run several
+opens per commit because cold layout is bimodal.

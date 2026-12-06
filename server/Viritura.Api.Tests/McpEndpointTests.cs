@@ -182,6 +182,8 @@ public sealed class McpEndpointTests : IClassFixture<IsolatedApiFactory>
         Assert.Contains("preview.normalize_tritsch_instruments", names);
         Assert.Contains("preview.propose_chord_notes", names);
         Assert.Contains("preview.change_instrument", names);
+        Assert.Contains("score.calculate_harp_pedals", names);
+        Assert.Contains("preview.apply_harp_pedal_solution", names);
         Assert.Contains("editor.list_sessions", names);
         foreach (var tool in tools.GetProperty("result").GetProperty("tools").EnumerateArray())
         {
@@ -205,6 +207,8 @@ public sealed class McpEndpointTests : IClassFixture<IsolatedApiFactory>
                 Assert.Equal("setNotePitch", definitions.GetProperty("SetNotePitchPatch")
                     .GetProperty("properties").GetProperty("kind").GetProperty("const").GetString());
                 Assert.True(definitions.TryGetProperty("AddMeasureExpressionPatch", out _));
+                Assert.True(definitions.TryGetProperty("SetHarpPedalSettingPatch", out _));
+                Assert.True(definitions.TryGetProperty("RemoveHarpPedalSettingPatch", out _));
                 Assert.True(definitions.TryGetProperty("mnx_sequence-content", out _));
             }
         }
@@ -229,6 +233,8 @@ public sealed class McpEndpointTests : IClassFixture<IsolatedApiFactory>
     [InlineData("score.get_section_timings", "score:read")]
     [InlineData("score.search_annotations", "score:read")]
     [InlineData("score.get_notes", "score:read")]
+    [InlineData("score.calculate_harp_pedals", "score:read")]
+    [InlineData("preview.apply_harp_pedal_solution", "score:propose")]
     [InlineData("preview.change_instrument", "score:propose")]
     [InlineData("preview.propose_mnx", "score:propose")]
     [InlineData("preview.split_orchestral_staves", "score:propose")]

@@ -28,6 +28,7 @@
 import * as Y from "yjs";
 
 import type { Score, ScorePatch } from "@viritura/core";
+import { parseRawSequenceContent } from "@viritura/format";
 
 import { applyScorePatchesToYDoc, readJsonFromYDoc, syncJsonToYDoc } from "./yProjection";
 import { PatchTargetNotInYDoc } from "./yProjection/applyScorePatchesToYDoc";
@@ -38,6 +39,7 @@ import { PatchTargetNotInYDoc } from "./yProjection/applyScorePatchesToYDoc";
  * remote update back into the editor.
  */
 export const LOCAL_WRITE_ORIGIN = Symbol("viritura.crdt.localWrite");
+const SEED_WRITE_ORIGIN = Symbol("viritura.crdt.seedWrite");
 
 /**
  * Origin token attached to remote-write Yjs transactions (transport adapter
@@ -98,15 +100,18 @@ export class MnxYjsBridge {
    * awareness it is a property of the Y.Doc itself rather than the peer's
    * chatter.
    */
-  setMnxJson(mnxJson: string, options: { claimHost?: boolean } = {}): void {
+  setMnxJson(mnxJson: string, options: { claimHost?: boolean; undoable?: boolean } = {}): void {
     const target = mnxJson === "" ? ({} as Record<string, unknown>) : (JSON.parse(mnxJson) as Record<string, unknown>);
 
-    this.doc.transact(() => {
-      syncJsonToYDoc(target, this.doc, SCORE_ROOT_KEY);
-      if (options.claimHost && this.meta.get(HOST_CLIENT_ID_FIELD) === undefined) {
-        this.meta.set(HOST_CLIENT_ID_FIELD, this.doc.clientID);
-      }
-    }, LOCAL_WRITE_ORIGIN);
+    this.doc.transact(
+      () => {
+        syncJsonToYDoc(target, this.doc, SCORE_ROOT_KEY);
+        if (options.claimHost && this.meta.get(HOST_CLIENT_ID_FIELD) === undefined) {
+          this.meta.set(HOST_CLIENT_ID_FIELD, this.doc.clientID);
+        }
+      },
+      options.undoable === false ? SEED_WRITE_ORIGIN : LOCAL_WRITE_ORIGIN,
+    );
   }
 
   /**
@@ -138,7 +143,7 @@ export class MnxYjsBridge {
     patches: readonly ScorePatch[],
     newScore: Score,
     serializedMnx: string,
-    options: { claimHost?: boolean } = {},
+    options: { claimHost?: boolean; undoable?: boolean } = {},
   ): void {
     try {
       this.doc.transact(() => {
@@ -149,7 +154,7 @@ export class MnxYjsBridge {
       }, LOCAL_WRITE_ORIGIN);
     } catch (error) {
       if (!(error instanceof PatchTargetNotInYDoc)) throw error;
-      this.setMnxJson(serializedMnx, { claimHost: options.claimHost });
+      this.setMnxJson(serializedMnx, { claimHost: options.claimHost, undoable: options.undoable });
     }
   }
 
@@ -183,34 +188,91 @@ export class MnxYjsBridge {
   }
 
   /**
-   * Subscribe to changes that did NOT originate from {@link setMnxJson} on
-   * this bridge. The callback fires with the new MNX JSON after every
-   * remote update; if the doc is empty after the update (e.g. nothing has
-   * ever been pushed into a freshly-joined room) the callback receives an
-   * empty string and the caller is expected to ignore it.
+   * Subscribe to remote score changes. Changes confined to existing sequence
+   * content are reported as score patches without serializing the full Y.Doc;
+   * unsupported shapes are reported as full MNX JSON. Empty documents report
+   * an empty string and callers can ignore them.
    *
    * Returns an unsubscribe function.
    *
-   * Listens on `doc.on("afterTransaction", …)` rather than observing the
-   * score map directly: in the structural design a remote update can touch
-   * many nested containers in one transaction, and we only want to fire the
-   * callback once per transaction with the post-transaction MNX. The
-   * `afterTransaction` event also surfaces transactions that affect the
-   * `_meta` map without changing the score (host claim from a peer); those
-   * are filtered out by checking whether any of the transaction's
-   * `changedParentTypes` entries live inside the score tree.
+   * Deep observation collects changed sequence paths, while
+   * `afterTransaction` emits once with the complete transaction result.
+   * Transactions that change `_meta` without touching the score are filtered.
    */
-  onRemoteUpdate(callback: (mnxJson: string) => void): () => void {
+  onRemoteUpdate(callback: (mnxJson: string, patches?: readonly ScorePatch[]) => void): () => void {
+    const patchesByTransaction = new WeakMap<Y.Transaction, readonly ScorePatch[] | undefined>();
+    const observer: Parameters<Y.Map<unknown>["observeDeep"]>[0] = (events, transaction) => {
+      if (transaction.origin === LOCAL_WRITE_ORIGIN) return;
+      const patches = sequenceContentPatches(events, this.score);
+      patchesByTransaction.set(transaction, patches);
+    };
     const handler = (transaction: Y.Transaction): void => {
       if (transaction.origin === LOCAL_WRITE_ORIGIN) return;
       if (!touchedScoreTree(transaction, this.score)) return;
-      callback(this.getMnxJson());
+      const patches = patchesByTransaction.get(transaction);
+      if (patches && patches.length > 0) callback("", patches);
+      else callback(this.getMnxJson());
     };
+    this.score.observeDeep(observer);
     this.doc.on("afterTransaction", handler);
     return () => {
+      this.score.unobserveDeep(observer);
       this.doc.off("afterTransaction", handler);
     };
   }
+}
+
+function sequenceContentPatches(
+  events: Parameters<Y.Map<unknown>["observeDeep"]>[0] extends (events: infer E, transaction: Y.Transaction) => void
+    ? E
+    : never,
+  score: Y.Map<unknown>,
+): ScorePatch[] | undefined {
+  const parts = score.get("parts");
+  if (!(parts instanceof Y.Array)) return undefined;
+  const patches = new Map<string, ScorePatch>();
+
+  for (const event of events) {
+    const path = event.path;
+    if (
+      path.length < 7 ||
+      path[0] !== "parts" ||
+      typeof path[1] !== "number" ||
+      path[2] !== "measures" ||
+      typeof path[3] !== "number" ||
+      path[4] !== "sequences" ||
+      typeof path[5] !== "number" ||
+      path[6] !== "content"
+    ) {
+      return undefined;
+    }
+
+    const part = parts.get(path[1]);
+    if (!(part instanceof Y.Map)) return undefined;
+    const partId = part.get("id");
+    if (typeof partId !== "string") return undefined;
+    const measures = part.get("measures");
+    if (!(measures instanceof Y.Array)) return undefined;
+    const measure = measures.get(path[3]);
+    if (!(measure instanceof Y.Map)) return undefined;
+    const sequences = measure.get("sequences");
+    if (!(sequences instanceof Y.Array)) return undefined;
+    const sequence = sequences.get(path[5]);
+    if (!(sequence instanceof Y.Map)) return undefined;
+    const content = sequence.get("content");
+    if (!(content instanceof Y.Array)) return undefined;
+    const rawContent = content.toJSON();
+    if (!Array.isArray(rawContent)) return undefined;
+
+    const sequencePath = { partId, measureIndex: path[3], voice: path[5] };
+    const key = `${partId}:${path[3]}:${path[5]}`;
+    patches.set(key, {
+      kind: "setSequenceContent",
+      sequencePath,
+      content: parseRawSequenceContent(rawContent as Parameters<typeof parseRawSequenceContent>[0]),
+    });
+  }
+  return [...patches.values()];
 }
 
 /**

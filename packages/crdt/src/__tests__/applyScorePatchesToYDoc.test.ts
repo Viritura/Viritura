@@ -103,6 +103,12 @@ describe("applyScorePatchesToYDoc — parity with syncJsonToYDoc", () => {
     assertParity(base, score, [patch.setNotePitch(locator, noteId, { step: "G", octave: 4 })]);
   });
 
+  it("setSequenceContent", () => {
+    const changed = applyPatchesToScore(score, [patch.setNotePitch(locator, noteId, { step: "G", octave: 4 })]);
+    const content = changed.parts.find((part) => part.id === partId)!.measures[measureIndex]!.sequences[voice]!.content;
+    assertParity(base, score, [{ kind: "setSequenceContent", sequencePath, content }]);
+  });
+
   it("setNoteField (staff override)", () => {
     assertParity(base, score, [patch.setNoteField(locator, noteId, { field: "staff", value: 2 })]);
   });

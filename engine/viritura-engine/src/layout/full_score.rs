@@ -672,6 +672,8 @@ fn render_one_staff_for_system(
         staff_y,
         sp,
         slur_geom_start,
+        Some(&part_staff_y_offsets),
+        None,
     );
     let actual_part_index = visual_staves[vi].0;
     let actual_staff_idx = visual_staves[vi].1 as usize;
@@ -686,6 +688,7 @@ fn render_one_staff_for_system(
         staff_cmd_start,
         slur_geom_start,
         Some(&part_staff_y_offsets),
+        None,
     );
     render_pedals(dl, measure_layouts, staff_y, sp, config, actual_part_index);
     let number_context = super::render_annotations::BarNumberStaffContext::simple(
