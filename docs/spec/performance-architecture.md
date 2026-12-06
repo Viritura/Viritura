@@ -12,6 +12,11 @@
 workload is **Rhapsody in Blue, 510 measures × 33 parts** in the editor's
 chunked-Horizon mode, using trusted keyboard input in headed production Chrome.
 
+The latest before and after baseline, with per-stage breakdowns and the
+measurement method, is the
+[December 2026 edit pipeline record](performance-records/2026-12-edit-pipeline.md).
+Compare future measurements against it.
+
 ### Large-score loading and repeated-edit work
 
 Selection deletion uses structurally shared Immer updates rather than cloning
@@ -1521,6 +1526,10 @@ load-time concern (streaming parse, per-movement sub-docs), not a per-edit one.
 - **Use a browser trace for actual burst input-to-visible latency.** The
   `noteInputClick` Vitest harness does exercise burst coalescing, but its Promise
   queue and no-op paint do not measure worker transport or browser scheduling.
+- **Follow the browser harness method in the
+  [December 2026 edit pipeline record](performance-records/2026-12-edit-pipeline.md#methodology)**:
+  its end point (the first task after the presented frame), sample acceptance
+  rules, stage definitions, and traps such as stale-score and cursor repaints.
 
 ---
 

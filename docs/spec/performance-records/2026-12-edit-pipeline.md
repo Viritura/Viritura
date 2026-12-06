@@ -1,0 +1,309 @@
+# Edit pipeline performance record (December 2026)
+
+A before and after measurement of the large-score edit pipeline, kept as a
+historical baseline. Measured 2026-12-05 on production builds.
+
+- **Before:** `6c5bd41`, the last main commit before #651.
+- **After:** `1dd13d1ff`, main after #651, #663, #688, #689, #690, #691, #693,
+  #698, #709 and #712.
+
+Read [Methodology](#methodology) before comparing any future measurement with
+these numbers. Most of the traps listed there produced wrong numbers during this
+work before they were caught.
+
+For the shipped architecture and the remaining roadmap, see
+[performance-architecture.md](../performance-architecture.md).
+
+## Contents
+
+- [Headline results](#headline-results)
+- [Where the time goes](#where-the-time-goes)
+- [One edit, step by step](#one-edit-step-by-step)
+- [Score size, view switches and opening](#score-size-view-switches-and-opening)
+- [What the intermediate profile found](#what-the-intermediate-profile-found)
+- [Still open](#still-open)
+- [Methodology](#methodology)
+
+## Headline results
+
+Rhapsody in Blue (510 bars × 33 parts). Keydown to the first task after the
+frame that presents the edited score, in ms, median / p95 of 20 edits.
+H = Horizon view, P = Page view.
+
+| Edit                      | H before    | H after   | Speed-up | P before    | P after   | Speed-up |
+| ------------------------- | ----------- | --------- | -------- | ----------- | --------- | -------- |
+| Pitch (Alt+Up / Alt+Down) | 2840 / 3008 | 56 / 60   | 51×      | 2963 / 3132 | 107 / 131 | 28×      |
+| Articulation              | 1770 / 1934 | 53 / 57   | 34×      | 3058 / 3245 | 105 / 110 | 29×      |
+| Insertion                 | 1724 / 1872 | 94 / 252  | 18×      | 2950 / 3101 | 122 / 688 | 24×      |
+| Deletion                  | 3220 / 3310 | 187 / 221 | 17×      | 3471 / 3727 | 126 / 139 | 28×      |
+
+## Where the time goes
+
+Each bar is one scenario, split into pipeline stages. Each stage is its own
+median over the 20 edits, so the stages need not add up exactly to the median
+total. "Unmarked" is the remainder: React publish, style, layout and compositor
+work that has no performance mark in the before build. The two charts use
+different scales: the after chart is 20 times finer.
+
+![Before: per-stage medians for eight Rhapsody edit scenarios on a 0 to 4000 ms axis](2026-12-edit-pipeline/edit-stages-before.svg)
+
+![After: per-stage medians for eight Rhapsody edit scenarios on a 0 to 200 ms axis](2026-12-edit-pipeline/edit-stages-after.svg)
+
+| Stage (median ms)     | Before H artic | After H artic | Before P artic | After P artic | Before H delete | After H delete |
+| --------------------- | -------------- | ------------- | -------------- | ------------- | --------------- | -------------- |
+| Input and patch build | 0.8            | 3.5           | 1.3            | 3.4           | 434             | 15             |
+| Layout engine (WASM)  | 464            | 34            | 808            | 77            | 780             | 46             |
+| Encode and return     | 106            | 2.1           | 59             | 5.0           | 552             | 2.5            |
+| Main-thread finalize  | 90             | 4.7           | 189            | 6.7           | 224             | 71             |
+| First paint           | 313            | 6.3           | 620            | 9.4           | 99              | 47             |
+| Extra repaints        | 471            | 0             | 780            | 0             | 517             | 2.1            |
+| Unmarked              | 305            | 1.4           | 594            | 1.5           | 569             | 0              |
+| Total                 | 1770           | 53            | 3058           | 105           | 3220            | 187            |
+
+What changed:
+
+- **Engine.** Before, every edit re-resolved staves and measured natural widths
+  for all 510 measures (about 400 ms of the 464 ms in Horizon). After, the
+  engine works only on dirty measures and systems: 34 to 46 ms in Horizon and
+  77 to 87 ms in Page.
+- **Transfer.** Before, the worker returned the whole display list, and deletion
+  spent 450 to 550 ms on that. After, it returns a patch of the rebuilt segments.
+- **Painting.** Before, the full score painted three times before the frame
+  (the first paint plus two repaints). After, each edit gets one paint, and
+  Page view re-renders only the tiles that changed.
+- **Deletion.** Before, deletion cloned the whole score on the main thread
+  (about 430 ms). After, it uses structural sharing (15 ms).
+- **Horizon deletion** is the slowest after-case. It spends 71 ms in finalize
+  and 47 ms painting, because a deletion reflows the rest of the system.
+
+## One edit, step by step
+
+Horizon articulation edit (toggling staccato and tenuto on one note), median ms.
+
+| Thread  | Stage                                    | Before (1770 ms total) | After (53 ms total)     |
+| ------- | ---------------------------------------- | ---------------------- | ----------------------- |
+| Main    | Key to worker request (serialize, patch) | 0.8                    | 3.5                     |
+| Worker  | Apply: parse, promote, reconcile         | 1                      | 1                       |
+| Worker  | Resolve staves and MMR grouping          | ~300                   | 2 (with widths, breaks) |
+| Worker  | Natural widths (all 510 measures before) | ~100                   | (included above)        |
+| Worker  | Pass 1: precompute systems               | 10                     | 2                       |
+| Worker  | Pass 2: vertical, extras, retention      | 6                      | 1                       |
+| Worker  | Pass 3: render loop                      | 9                      | 17                      |
+| Worker  | Cross-system curves                      | 11                     | 7                       |
+| Worker  | Staff spanners, page fit, other          | ~27                    | ~4                      |
+| Worker  | Encode and return                        | 106 (full list)        | 2.1 (patch)             |
+| Main    | Patch reconstruct                        | 0.8                    | 2.0                     |
+| Main    | Compatibility reconstruct                | 28                     | 1.7                     |
+| Main    | Spatial (hit-test) index                 | 44 (rebuilt)           | 0.02 (deferred to idle) |
+| Main    | First paint                              | 313 (full score)       | 6.3 (patched)           |
+| Main    | React publish and other unmarked work    | ~305 (before frame)    | after the frame (~5)    |
+| Main    | Extra repaints                           | 471 (two full)         | 0                       |
+| Browser | Frame presented                          | 1770                   | 53                      |
+
+After, pass 3 is the largest engine stage: 8 ms fresh staff content, 5 ms
+chrome and 2 ms reused slur data. Pass 3 got slower because it now builds the
+patched segment that replaces whole-score work in the other stages.
+
+## Score size, view switches and opening
+
+### Pitch-edit scaling on synthetic scores
+
+Quarter-note grids, bars × parts. Same keys and metric as the headline table,
+median of 10, ms.
+
+| Score    | H before | H after | P before | P after |
+| -------- | -------- | ------- | -------- | ------- |
+| 4 × 1    | 62       | 9       | 61       | 9       |
+| 4 × 33   | 81       | 20      | 77       | 19      |
+| 64 × 1   | 74       | 16      | 68       | 16      |
+| 64 × 8   | 131      | 53      | 138      | 60      |
+| 64 × 33  | 408      | 203     | 397      | 228     |
+| 510 × 1  | 189      | 68      | 222      | 109     |
+| 510 × 8  | 949      | 464     | 1139     | 656     |
+| 510 × 33 | 3903     | 1956    | 4531     | 2644    |
+
+Edit cost still grows with score size on these grids. Every bar is full of
+quarter notes on every staff, so a pitch change reflows much more content than
+the same edit in Rhapsody, whose edits stay local.
+
+### View switch, first paint
+
+Single run each, except Rhapsody and Beethoven 5 (median of 3), ms.
+
+| Score       | To Page before | To Page after | To Horizon before | To Horizon after |
+| ----------- | -------------- | ------------- | ----------------- | ---------------- |
+| Rhapsody    | 294            | 77            | 760               | 91               |
+| Beethoven 5 | 82             | 67            | 113               | 101              |
+| 510 × 8     | 109            | 91            | 187               | 130              |
+| 510 × 33    | 296            | 312           | 472               | 291              |
+| 64 × 33     | 130            | 120           | 135               | 109              |
+
+### Opening a large score
+
+Opened from the Start Center after a tiny score has loaded, with service
+workers blocked. Time to the first paint of the opened score, ms. The value in
+parentheses is the first paint of anything; on the before build that is a
+repaint of the previous score (see [Methodology](#methodology)).
+
+| Score    | Open | Before       | After |
+| -------- | ---- | ------------ | ----- |
+| 510 × 33 | 1st  | 7333 (2546)  | 6783  |
+| 510 × 33 | 2nd  | 4899 (2027)  | 4880  |
+| Rhapsody | 1st  | 10680 (4240) | 11086 |
+| Rhapsody | 2nd  | 6293 (3984)  | 7470  |
+| Rhapsody | 3rd  | 3233         | 2682  |
+| 510 × 8  | 1st  | 1478 (1110)  | 1334  |
+| 510 × 8  | 3rd  | 845          | 633   |
+
+Opening did not get faster or slower. The worker's first cold layout of
+510 × 33 is bimodal on the measurement host, about 6.5 s or about 17 s, and both
+builds hit both modes. Repeated opens are faster because the worker and its
+layout cache stay alive between opens.
+
+## What the intermediate profile found
+
+Between the first two PRs and the rest, the pipeline was profiled on an
+intermediate build (after #651 and #663). These are the findings that drove the
+follow-up PRs. "Then" values are untraced medians from that build unless marked
+as traced.
+
+| Finding on the intermediate build                                                                                      | Then, H / P (ms)     | Addressed by     | After, H / P (ms)             |
+| ---------------------------------------------------------------------------------------------------------------------- | -------------------- | ---------------- | ----------------------------- |
+| Total, articulation edit                                                                                               | 193 / 724            | all below        | 53 / 105                      |
+| Page tiles: every tile invalidated per edit; each tile scanned every page's commands                                   | second paint 9 / 222 | #690             | 0 / 0                         |
+| Page split of commands by page inside the first paint                                                                  | n/a / 77             | #690             | n/a / 2.5                     |
+| Hidden-item tint and out-of-range highlight over the whole display list                                                | 10 / 25              | #690             | about 1                       |
+| Compatibility reconstruct                                                                                              | 16 / n/a             | #690             | 1.7 / n/a                     |
+| React publish before the frame (hit-index sort forced by an overlay, quadratic staff detection, broad shell re-render) | 51 / 175             | #688, #689       | runs after the frame          |
+| Playback timeline regeneration (traced); in Page it queued the worker reply by 76 ms                                   | 144 / 294            | #688, #693       | after the frame; not measured |
+| Deletion: whole-score clone before the edit                                                                            | about 400            | #691             | 15 (input and patch build)    |
+| Engine pass 1 walking all 95 systems                                                                                   | 19.5 / 20.8          | #698, #712       | 2                             |
+| Cross-system curves (slurs)                                                                                            | 19.7 / 49            | #663, #698, #709 | 7 (H)                         |
+| Insertion p95 when a measure overflows and all cells re-resolve                                                        | p95 1600 to 2000     | not addressed    | p95 252 / 688                 |
+
+Notes for reading future traces:
+
+- Chrome tracing with the CPU profiler inflated per-edit times by about 1.2×
+  in Horizon and 1.6× in Page compared with untraced runs. Take durations from
+  untraced runs and use traces only to attribute time.
+- In Page view, the playback timeline regeneration (100 ms debounce, then an idle
+  callback) fired while the main thread waited for a WASM call longer than
+  100 ms, so the worker reply queued behind it. Watch for this whenever an engine
+  call crosses the debounce.
+
+## Still open
+
+- **Page engine time.** The engine is 77 to 87 ms of a 105 to 126 ms Page edit,
+  the largest remaining stage.
+- **Insertion p95.** 252 ms in Horizon and 688 ms in Page, from measure overflow
+  cascading through re-resolve.
+- **Horizon deletion finalize and paint.** 71 ms and 47 ms because the system
+  reflows.
+- **Dense scores.** On the 510 × 33 grid a pitch edit still takes about 2 s in
+  Horizon and 2.6 s in Page.
+- **Work after the frame.** React publish (finishing about 5 ms after the frame
+  in Horizon) and playback timeline regeneration now run after the frame, so the
+  headline metric does not see them. A regression there would block the next
+  keystroke without changing these numbers. Measure keydown to idle as well as
+  keydown to frame next time.
+- **Cold open.** 5 to 11 s for the largest scores, with a bimodal cold layout.
+- **PWA precache.** The glob `wasm/*.{js,wasm,json}` matches both the unhashed and
+  the hash-named WASM copies staged by `scripts/build-wasm.ts`, so installing the
+  service worker downloads about 20 MB of WASM instead of 10. This predates the
+  measured changes.
+
+## Methodology
+
+### Environment
+
+- **Production builds only.** Each commit ran in its own worktree with
+  `pnpm dev:stack up editor-production` (`vite build` plus `vite preview`,
+  release WASM). Development builds are several times slower and are not
+  comparable.
+- Headed Chrome through Playwright, one worker, trusted keyboard input.
+- The host was shared with other idle dev containers. CPU load at the start of
+  each run was 2 to 65%. Record the host load with any future run.
+- In the container, `vite preview` serves the 10 MB release WASM with
+  `Cache-Control: no-cache` from a Windows bind mount, at 5 to 8 s per fetch,
+  and the main thread and the layout worker fetch it separately. Cold first
+  paints were 15 to 24 s on both commits for that reason. They are an
+  environment cost, not engine cost, and are excluded from the opening table.
+
+### Workload
+
+- Rhapsody in Blue from the Start Center, opened with `/?perf=1&layoutTiming`,
+  then the first event selected. All edits happen at that event.
+- **Pitch:** `Alt+ArrowUp` and `Alt+ArrowDown`, alternating.
+- **Articulation:** `Shift+A`, then Staccato or Tenuto from the radial menu,
+  alternating.
+- **Insertion:** note input (`N`), then `A` repeatedly.
+- **Deletion:** each cycle writes a note (`N`, `A`, `Escape`, `ArrowLeft`), waits
+  for the editor to settle, then times `Delete`.
+- 4 warm-up edits, then 20 measured edits per scenario. Report the median and
+  p95.
+
+### End point of an edit
+
+The measured interval runs from the trusted keydown to a `viritura:next-frame-after`
+mark that the harness injects. The harness wraps `performance.measure`, and
+after each `viritura:base-score-paint` it schedules a `requestAnimationFrame`
+callback and then a `MessageChannel` task that sets the mark. This is the first
+task after the frame that presented the paint. Neither commit emits such a mark
+itself, so both are measured the same way.
+
+A sample counts only if the paint belongs to the edited score:
+
+- The paint starts after the keydown.
+- When the build emits `viritura:wasm-layout`, the paint starts after the last
+  layout that began after the keydown ends. Otherwise, it starts after the last
+  `viritura:worker-rpc` ends.
+
+Older builds do not emit every mark. The before build ran with
+`MARK_AGNOSTIC=1`, which accepts the first `base-score-paint` after the input
+without requiring layout marks or worker timings. In that mode, 5 of 20 Page
+insertion samples first stopped at a cursor repaint that happened before layout
+returned. The paint-after-RPC rule above corrects them (median 2950 ms rather
+than 2921 ms).
+
+Do not use `viritura:edit-to-paint` as the headline metric. It ends before the
+frame is presented, and before React work that used to run ahead of the frame.
+
+### Stage boundaries
+
+The stacked bars and stage tables use these definitions, per sample:
+
+| Stage                 | From                                                | To                                              |
+| --------------------- | --------------------------------------------------- | ----------------------------------------------- |
+| Input and patch build | keydown                                             | start of the last `worker-rpc` before the paint |
+| Layout engine         | worker-reported `timings.outer` (apply plus layout) |                                                 |
+| Encode and return     | `worker-rpc` duration minus the engine time         |                                                 |
+| Main-thread finalize  | end of `worker-rpc`                                 | start of the first `canvas-paint` after it      |
+| First paint           | that `canvas-paint` duration                        |                                                 |
+| Extra repaints        | union of later `canvas-paint` intervals             | the end mark                                    |
+| Unmarked              | per-sample total minus the stages above             |                                                 |
+
+Engine sub-stages come from the worker's `timings.engine` map, which
+`?layoutTiming` enables.
+
+### Traps found during this work
+
+- **A stale-score paint can look like the first paint.** Before #651, the old
+  score stayed on the canvas and was repainted while the new one was laid out.
+  After #651, a loading overlay hides the canvas. Timing "first paint of
+  anything" therefore made opening look 4× slower on the after build (16.9 s
+  against 4.1 s). Time the first paint after the opened file's layout returns.
+- **A cursor repaint can look like the edit's paint.** Require the paint to
+  follow the worker reply (see above).
+- **Cold layout is bimodal** on this host. Run several opens per commit and
+  report each one, not a single number.
+- **Tracing inflates time** by about 1.2× in Horizon and 1.6× in Page.
+- **Vitest benches and the in-app overlay** measure different things; see
+  [Measurement methodology](../performance-architecture.md#measurement-methodology-dont-trust-the-wrong-probe).
+
+### Reproducing
+
+The harness used for this record is not committed. The closest committed
+harness is [`e2e/performance/rhapsody.spec.ts`](../../../e2e/performance/rhapsody.spec.ts)
+with [`playwright.performance.config.ts`](../../../playwright.performance.config.ts).
+To compare with these numbers, reproduce the workload, end point and stage
+definitions above, on production builds of both commits in the same session.
