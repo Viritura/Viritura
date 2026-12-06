@@ -4,7 +4,6 @@ export {
   getStringTuningPreset,
   hasDefaultStringTuning,
   matchStringTuningPreset,
-  type StringTuningPreset,
 } from "./stringTuningPresets";
 export { MAX_STRING_MIDI, MIN_STRING_MIDI, stepTuningPitch, tuningPitchLabel } from "./tuningPitch";
 export { assignChordStrings, assignTablatureStrings } from "./stringAssignment";

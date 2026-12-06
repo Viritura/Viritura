@@ -16,7 +16,7 @@ export const MIN_STRING_MIDI = 23;
 export const MAX_STRING_MIDI = 88;
 
 /** Spell a MIDI pitch, preferring naturals, then flats or sharps. */
-export function spellTuningMidi(midi: number, preferFlat: boolean): Pitch {
+function spellTuningMidi(midi: number, preferFlat: boolean): Pitch {
   const octave = Math.floor(midi / 12) - 1;
   const pc = midi - (octave + 1) * 12;
   const natural = NATURALS.find(([, semis]) => semis === pc);
