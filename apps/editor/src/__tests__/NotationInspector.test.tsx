@@ -243,28 +243,56 @@ describe("note, rest, and expression positioning controls", () => {
     resetSelectionStore();
   });
 
-  it("edits and clears an enclosure on a pitched note", async () => {
-    const user = userEvent.setup();
-    render(withProviders(<Harness elementId="p0/m0/s0/ev1/n0" />));
+  it.each(["p0/m0/s0/ev1/n0", "p0/m0/s0/ev1"])(
+    "edits and clears a pitched-note enclosure for %s",
+    async (elementId) => {
+      const user = userEvent.setup();
+      render(withProviders(<Harness elementId={elementId} />));
 
-    await user.click(await screen.findByRole("combobox", { name: "Note enclosure" }));
-    await user.click(screen.getByRole("option", { name: "Parentheses", exact: true }));
-    const currentScore = () => JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score;
-    await waitFor(() => {
-      expect(currentScore().parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes![0]!.markings?.enclosure).toEqual({
+      await user.click(await screen.findByRole("combobox", { name: "Note enclosure" }));
+      await user.click(screen.getByRole("option", { name: "Parentheses", exact: true }));
+      const currentScore = () => JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score;
+      await waitFor(() => {
+        expect(currentScore().parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes![0]!.markings?.enclosure).toEqual({
+          symbol: "parentheses",
+        });
+      });
+      const persisted = parseMnx(JSON.parse(screen.getByTestId("mnx-snapshot").textContent!));
+      expect(persisted.parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes![0]!.markings?.enclosure).toEqual({
         symbol: "parentheses",
       });
-    });
-    const persisted = parseMnx(JSON.parse(screen.getByTestId("mnx-snapshot").textContent!));
-    expect(persisted.parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes![0]!.markings?.enclosure).toEqual({
-      symbol: "parentheses",
-    });
+      expect(persisted.parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes![1]!.markings?.enclosure).toEqual(
+        elementId.endsWith("/n0") ? undefined : { symbol: "parentheses" },
+      );
 
-    await user.click(screen.getByRole("combobox", { name: "Note enclosure" }));
-    await user.click(screen.getByRole("option", { name: "None", exact: true }));
+      await user.click(screen.getByRole("combobox", { name: "Note enclosure" }));
+      await user.click(screen.getByRole("option", { name: "None", exact: true }));
+      await waitFor(() => {
+        expect(currentScore().parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes![0]!.markings).toBeUndefined();
+        expect(currentScore().parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes![1]!.markings).toBeUndefined();
+      });
+    },
+  );
+
+  it("edits an enclosure when a kit-note event is selected", async () => {
+    const user = userEvent.setup();
+    const initialScore = buildScore();
+    const event = initialScore.parts[0]!.measures[0]!.sequences[0]!.content[1]!;
+    if (event.type !== "event") throw new Error("Expected note event");
+    initialScore.parts[0]!.kit = { kick: { staffPosition: -4 } };
+    delete event.notes;
+    event.kitNotes = [{ id: "kick-hit", kitComponent: "kick" }];
+    render(withProviders(<Harness elementId="p0/m0/s0/ev2" initialScore={initialScore} />));
+
+    await user.click(await screen.findByRole("combobox", { name: "Note enclosure" }));
+    await user.click(screen.getByRole("option", { name: "Brackets", exact: true }));
     await waitFor(() => {
-      expect(currentScore().parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes![0]!.markings).toBeUndefined();
+      const persisted = parseMnx(JSON.parse(screen.getByTestId("mnx-snapshot").textContent!));
+      const updated = persisted.parts[0]!.measures[0]!.sequences[0]!.content[1]!;
+      if (updated.type !== "event") throw new Error("Expected note event");
+      expect(updated.kitNotes![0]!.markings?.enclosure).toEqual({ symbol: "brackets" });
     });
+    expect(screen.queryByRole("combobox", { name: "Slide in" })).toBeNull();
   });
 
   it("edits an enclosure on a kit note without changing the pitched notes", async () => {
