@@ -1,6 +1,4 @@
-import { Fragment } from "react";
-import { useRadioGroupNavigation } from "../RadioGroup";
-import { withTooltip } from "../Tooltip/withTooltip";
+import { PaletteButton } from "../PaletteButton";
 import styles from "./GlyphButtonGroup.module.css";
 
 export interface GlyphButtonGroupOption<T extends string = string> {
@@ -18,7 +16,7 @@ export interface GlyphButtonGroupProps<T extends string = string> {
   readonly "data-testid"?: string;
 }
 
-/** Square single-select swatches for Bravura/SMuFL glyph choices. */
+/** Single-select palette tiles for Bravura/SMuFL glyph choices. */
 export function GlyphButtonGroup<T extends string = string>({
   options,
   value,
@@ -27,7 +25,10 @@ export function GlyphButtonGroup<T extends string = string>({
   disabled = false,
   "data-testid": testId,
 }: GlyphButtonGroupProps<T>) {
-  const { optionRef, optionTabIndex, onOptionKeyDown } = useRadioGroupNavigation(options, value, onChange, disabled);
+  const selectedIndex = Math.max(
+    0,
+    options.findIndex((option) => option.value === value),
+  );
   return (
     <div
       className={styles.group}
@@ -37,30 +38,19 @@ export function GlyphButtonGroup<T extends string = string>({
       aria-disabled={disabled}
       data-testid={testId}
     >
-      {options.map((option, index) => {
-        const selected = option.value === value;
-        return (
-          <Fragment key={option.value}>
-            {withTooltip(
-              <button
-                type="button"
-                ref={optionRef(index)}
-                role="radio"
-                aria-checked={selected}
-                aria-label={option.label}
-                disabled={disabled}
-                tabIndex={optionTabIndex(index)}
-                className={selected ? styles.optionActive : styles.option}
-                onClick={() => onChange(option.value)}
-                onKeyDown={(event) => onOptionKeyDown(event, index)}
-              >
-                <span className={styles.glyph}>{option.glyph}</span>
-              </button>,
-              option.label,
-            )}
-          </Fragment>
-        );
-      })}
+      {options.map((option, index) => (
+        <PaletteButton
+          key={option.value}
+          selectionMode="radio"
+          active={option.value === value}
+          title={option.label}
+          label={option.glyph}
+          useBravura
+          disabled={disabled}
+          tabIndex={!disabled && index === selectedIndex ? 0 : -1}
+          onClick={() => onChange(option.value)}
+        />
+      ))}
     </div>
   );
 }

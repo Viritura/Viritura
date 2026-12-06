@@ -8,7 +8,7 @@ export interface NoteheadPaletteProps {
 }
 
 /**
- * A row of toggle chips showing the actual Bravura notehead glyphs. Replaces a
+ * A radio palette showing the actual Bravura notehead glyphs. Replaces a
  * word-only dropdown — you pick the shape you can see.
  */
 export function NoteheadPalette({ value, onChange }: NoteheadPaletteProps) {

@@ -270,8 +270,9 @@ straight or wavy **Line style**, the **Playback type** (**Chromatic**,
 **Diatonic**, **Pitch bend**, or **Harp pedals**), and whether the "gliss." or "port." label
 is shown.
 
-Slides also have **Slide in** and **Slide out** controls in the **Note
-markings** section. A selected caesura offers four shapes and one or two
+Use the palette's active slide markings to toggle slides on selected notes.
+In Properties, **Note markings** and **Rest enclosure** offer radio palette tiles
+for no enclosure, parentheses, or brackets. A selected caesura offers four shapes and one or two
 strokes. Bow markings expose **Direction** and **Placement**.
 
 Drag either end of an ottava line to change its span. Its Properties section

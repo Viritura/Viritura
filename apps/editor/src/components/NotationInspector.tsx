@@ -173,7 +173,6 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
   const noteMarkingHandlers = useNoteMarkingHandler({
     score,
     selection,
-    commitPatches,
     updateScore,
   });
   const {
@@ -448,11 +447,7 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
           (selectedElementType === "note" || selectedElementType === "event") &&
           selectedNoteheadData && (
             <NoteMarkingsSection
-              markings={selectedNote?.markings}
               enclosure={selectedNoteheadData.markings?.enclosure}
-              showSlideControls={selectedElementType === "note" && selectedNote !== null}
-              onSlideInChange={noteMarkingHandlers.setSlideIn}
-              onSlideOutChange={noteMarkingHandlers.setSlideOut}
               onEnclosureChange={noteMarkingHandlers.setEnclosure}
             />
           )}
