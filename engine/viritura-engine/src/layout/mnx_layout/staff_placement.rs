@@ -14,7 +14,11 @@ pub(super) fn measure_has_lyrics(layout: &MeasureLayout) -> bool {
     })
 }
 
-fn has_between_annotation(layouts: &[&MeasureLayout]) -> bool {
+pub(super) fn has_between_annotation(
+    layouts: &[&MeasureLayout],
+    upper: &FlatStaff,
+    lower: &FlatStaff,
+) -> bool {
     layouts.iter().any(|layout| {
         let has_between_dynamic = layout
             .resolved
@@ -22,9 +26,13 @@ fn has_between_annotation(layouts: &[&MeasureLayout]) -> bool {
             .dynamics
             .as_ref()
             .is_some_and(|dynamics| {
-                dynamics
-                    .iter()
-                    .any(|dynamic| dynamic.placement == Some(MultiStaffPlacement::Between))
+                dynamics.iter().any(|dynamic| {
+                    dynamic.requests_between_lane()
+                        && dynamic.source_part_index.is_none_or(|part| {
+                            upper.sources.iter().any(|source| source.part_index == part)
+                                && lower.sources.iter().any(|source| source.part_index == part)
+                        })
+                })
             });
         let has_between_harp_pedal =
             layout
@@ -152,12 +160,18 @@ pub(super) fn compute_staff_y_offsets_memoized(
                 .as_ref()
                 .is_some_and(|dynamics| !dynamics.is_empty())
         });
-        let has_between_annotations =
-            super::staff_sources::shares_part(
-                &flat_staves[staff_index - 1],
-                &flat_staves[staff_index],
-            ) && (has_between_annotation(&all_staff_layouts[staff_index - 1])
-                || has_between_annotation(&all_staff_layouts[staff_index]));
+        let has_between_annotations = super::staff_sources::shares_part(
+            &flat_staves[staff_index - 1],
+            &flat_staves[staff_index],
+        ) && (has_between_annotation(
+            &all_staff_layouts[staff_index - 1],
+            &flat_staves[staff_index - 1],
+            &flat_staves[staff_index],
+        ) || has_between_annotation(
+            &all_staff_layouts[staff_index],
+            &flat_staves[staff_index - 1],
+            &flat_staves[staff_index],
+        ));
         let has_lyrics = all_staff_layouts[staff_index - 1]
             .iter()
             .any(|layout| measure_has_lyrics(layout));

@@ -956,6 +956,8 @@ fn render_system_contents(
         staff_y,
         sp,
         slur_geom_start,
+        shared_lane_staff_y_offsets,
+        source_staff_y_offsets,
     );
     lyric_extenders::render_part_system_extenders(
         dl,
@@ -988,6 +990,7 @@ fn render_system_contents(
         staff_cmd_start,
         slur_geom_start,
         shared_lane_staff_y_offsets,
+        source_staff_y_offsets,
     );
     render_pedals(dl, measure_layouts, staff_y, sp, config, part_idx);
 

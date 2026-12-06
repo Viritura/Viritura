@@ -35,6 +35,7 @@ fn render_hairpins_pass(
     // Absolute y of every staff in this part, indexed by staff number - 1. Only
     // needed for `staffEnd` (diagonal cross-staff wedges); `None` disables it.
     staff_y_offsets: Option<&[f64]>,
+    source_staff_y_offsets: Option<&HashMap<usize, Vec<f64>>>,
     emit: bool,
 ) -> bool {
     let mut dynamics_moved = false;
@@ -82,7 +83,14 @@ fn render_hairpins_pass(
 
         for hp in hairpins {
             let source_part_index = hp.source_part_index.unwrap_or(part_index);
-            let is_above = super::render_annotations::dynamic_places_above(ml, hp);
+            let is_above = super::render_annotations::dynamic_places_above_on_staff(
+                ml,
+                hp,
+                staff_y,
+                sp,
+                staff_y_offsets,
+                source_staff_y_offsets,
+            );
             let voice_index = super::render_annotations::dynamic_voice_index(ml, hp);
             // Compute start x
             let start_beat = hp.position.beats();
@@ -100,6 +108,10 @@ fn render_hairpins_pass(
                 end.position.beats(),
                 hp,
                 is_above,
+                staff_y,
+                sp,
+                staff_y_offsets,
+                source_staff_y_offsets,
             );
             let end_ml = &measure_layouts[end_mi];
             let end_voice_index = super::render_annotations::dynamic_voice_index(end_ml, hp);
@@ -121,7 +133,14 @@ fn render_hairpins_pass(
                 for dyn_mark in dynamics {
                     if dyn_mark.has_printed_marking()
                         && dyn_mark.voice == hp.voice
-                        && super::render_annotations::dynamic_places_above(ml, dyn_mark) == is_above
+                        && super::render_annotations::dynamic_places_above_on_staff(
+                            ml,
+                            dyn_mark,
+                            staff_y,
+                            sp,
+                            staff_y_offsets,
+                            source_staff_y_offsets,
+                        ) == is_above
                         && dyn_mark.position.fraction == hp.position.fraction
                     {
                         let value = dyn_mark.display_value();
@@ -175,8 +194,14 @@ fn render_hairpins_pass(
                 for dyn_mark in dynamics {
                     if dyn_mark.has_printed_marking()
                         && dyn_mark.voice == hp.voice
-                        && super::render_annotations::dynamic_places_above(end_ml, dyn_mark)
-                            == is_above
+                        && super::render_annotations::dynamic_places_above_on_staff(
+                            end_ml,
+                            dyn_mark,
+                            staff_y,
+                            sp,
+                            staff_y_offsets,
+                            source_staff_y_offsets,
+                        ) == is_above
                         && (dyn_mark.position.beats() - end_beat).abs() < 1e-9
                     {
                         let value = dyn_mark.display_value();
@@ -270,8 +295,13 @@ fn render_hairpins_pass(
                     dl,
                 ),
             };
-            let grand_staff_center =
-                super::render_annotations::grand_staff_between_y(staff_y, sp, staff_y_offsets, hp);
+            let grand_staff_center = super::render_annotations::grand_staff_between_y(
+                staff_y,
+                sp,
+                staff_y_offsets,
+                source_staff_y_offsets,
+                hp,
+            );
             let span_lo = hp_start_x.min(hp_end_x);
             let span_hi = hp_start_x.max(hp_end_x);
             let curve_clearance = 1.0 * sp;
@@ -415,7 +445,12 @@ fn render_hairpins_pass(
             let end_y = hairpin_y
                 + hp.staff_end
                     .and_then(|staff| {
-                        let target = staff_y_offsets?.get(usize::try_from(staff).ok()? - 1)?;
+                        let offsets = super::render_annotations::dynamic_staff_offsets(
+                            hp,
+                            staff_y_offsets,
+                            source_staff_y_offsets,
+                        )?;
+                        let target = offsets.get(usize::try_from(staff).ok()? - 1)?;
                         Some(target - staff_y)
                     })
                     .unwrap_or(0.0);

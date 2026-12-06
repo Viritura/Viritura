@@ -21,6 +21,7 @@ mod test_full_score;
 mod test_glissando;
 mod test_grace;
 mod test_grand_staff;
+mod test_grand_staff_dynamics;
 mod test_hairpins;
 mod test_harp_pedals;
 mod test_helpers;
