@@ -14,6 +14,59 @@ chunked-Horizon mode, using trusted keyboard input in headed production Chrome.
 
 ### Large-score loading and repeated-edit work
 
+Selection deletion uses structurally shared Immer updates rather than cloning
+the complete score twice and comparing two full JSON strings. Event, chord
+member, grace-note, annotation, connector, and bar-content deletions preserve
+unchanged measure identities. Cross-bar note-reference cleanup scans per-part
+current snapshots and drafts only events whose incoming ties or slur notehead refinements
+actually need removal.
+
+Whole-score `current(score)` snapshots also copy untouched, unfrozen branches
+when Immer auto-freeze is disabled, as it is in the editor. A CPU profile after
+removing explicit clones attributed **375 ms in Horizon** and **446 ms in Page**
+to that snapshot inside note-reference cleanup. Note and lyric-reference scans
+now snapshot each draft part separately, retaining unchanged parts without
+copying them. Lyric remapping snapshots every draft part, so it honors
+references added earlier in the same transaction. Note-reference cleanup
+(`dropReferencesToNotes`) first scans each part's pre-edit base
+(`original(part)`) and skips parts with no tie or slur pointing at a deleted
+note. It therefore does not see references added earlier in the same
+transaction, which is safe only because deletion edits remove references and
+never add them.
+
+This also keeps the existing delta serializer's global-fermata projection
+cache valid: a local deletion no longer replaces the global-measure array or
+every staff-meter reference. Single-measure deletions serialize only changed
+part-measures and use the same raw-carrier worker patch path as other local
+edits. Export/publication still materializes global fermatas; deleting a global
+fermata or changing inherited meters correctly rebuilds that projection.
+
+The deletion transport investigation found no general engine over-invalidation:
+the typical Rhapsody deletion resolved **one cell**, measured widths for **two
+cells**, and sent **one Fresh system** with **94 reused Horizon chunks** or
+**133 reused Page systems**. Horizon reconstruction still clones and translates
+reused segments after a width-changing deletion shifts downstream chunks.
+These shifted geometry copies, not a full-score worker reply, explain the
+typical reconstruction cost. Occasional shared staff-spacing changes do require
+all chunks to be Fresh. Rust invalidation rules and renderer scheduling were
+left unchanged.
+
+Single-note deletion on Rhapsody, headed production Chrome, four warmups and 20
+measured samples per view, same WASM build (`ca0147388149`), median / p95 ms.
+Serialize and patch build are summed per sample before quantiles; frame
+presented is the next animation frame after the first post-edit paint.
+
+| Stage                   |  Horizon before | Horizon after |     Page before |      Page after |
+| ----------------------- | --------------: | ------------: | --------------: | --------------: |
+| Keydown to edit start   |   413.3 / 495.6 |   19.4 / 37.0 |   397.8 / 417.3 |     19.8 / 23.1 |
+| Serialize + build patch |     27.9 / 38.3 |     0.3 / 0.4 |     28.5 / 32.1 |       0.3 / 0.4 |
+| Worker WASM             |   128.1 / 520.8 | 124.3 / 252.9 |   182.5 / 218.9 |   199.3 / 586.6 |
+| Patch reconstruction    |     66.9 / 94.5 |   64.2 / 87.3 |      8.8 / 11.7 |     11.7 / 18.5 |
+| Frame presented         | 1135.8 / 1732.1 | 420.5 / 839.1 | 1797.5 / 1965.6 | 1187.8 / 1373.9 |
+
+Remaining deletion latency is engine layout, shifted-geometry reconstruction,
+and presentation work shared with other local edits.
+
 Measure fingerprints now serialize into one reusable byte buffer per fingerprint,
 rather than allocating a new JSON string for each field. The hashes remain
 compatible with the previous string hashes, including Unicode and escaped text.
@@ -27,6 +80,36 @@ reindexing invalidate reuse; mid-measure instrument changes are recalculated.
 Highlighting only copies command arrays when a command actually needs a color.
 Full compatibility-frame publication and spatial-index rebuilding still scale
 with score size.
+
+Retained patch frames keep segment identities through every main-thread pass.
+Unchanged prefix and overlay commands keep their previous arrays. Command bounds
+tables for flattened and recolored lists are composed from cached segment tables,
+and translated segments shift their tables instead of remeasuring. Hidden-item
+and note-range colors are combined into one recolor pass that recolors only
+changed segments (with a stable callback per hidden-chord set and note-range
+map) and copies them into the flattened list once, including the deferred
+Horizon compatibility publication. Per-segment color plans are keyed by the
+segment's element-ID store so translated copies reuse them, and a note-range
+color change carries the changed IDs so layers outside those measures keep their
+colored commands. Part notehead colors are cached per part object as per-measure
+maps, so an edit diffs only the replaced measures' maps. The deferred
+compatibility publication splices each replaced segment over its previous range
+even when its size changed, instead of reassembling every segment. Horizon paper
+geometry aggregates per-segment ink summaries. Selection IDs keep their identity
+across display-list versions while their contents are unchanged, so a publish
+does not schedule a redundant second paint.
+
+The raster tile cache compares retained segment identities and invalidates only
+tiles intersecting the changed segments' old and new ink, clipped per sheet with
+page-stack offsets in Page view. Page command partitions are cached per segment
+and page geometry, each published frame is split once and shared by the frame
+paint and the tile cache, and a Page tile paints only the sheets it overlaps. Horizon
+tiles paint through per-segment horizontal indices, so an edit reindexes only
+changed segments. Full publications, page reflow or count changes, system count
+changes, global opacity changes, knockout-frame reordering, and Horizon paper
+geometry changes invalidate every tile, as do zoom, DPR, view-mode, paper,
+background, and page-gap changes. Remaining tiles stay visible while dirty tiles
+re-render. Selection and hover remain separately painted overlays.
 
 Scores with global fermatas no longer force complete score cloning and
 serialization on every note edit. Incremental full-JSON assembly retains
@@ -94,6 +177,46 @@ and serves production Vite assets with release WASM at the usual worktree route.
 Development editor UX checks and Vitest timings must not be presented as
 production end-to-end measurements. The preview uses the development API and
 does not permit the development WASM watcher.
+
+#### React publication consumers
+
+The workspace shell subscribes to the full score only in Engrave and Publish,
+and to MNX JSON only in Click. Write and Setup use score-definition, layout,
+and document-presence selectors instead. Note audition reads the latest score
+when selection changes; Jump Bar destinations retain identity across part-content
+edits. Identical overflow-page notifications no longer update shell state.
+
+Chord-track grids reuse measure-bound geometry and global-measure identities
+across note-only edits.
+
+At edit start the document store replaces the working score before the worker
+replies. The playback provider rebuilds its score-dependent actions for that
+score, so every `usePlaybackActions` consumer used to re-render. Consumers that
+only call actions from handlers (the shell's keyboard and note audition, the
+score canvas, the chord track, and the MIDI controller bridge) now use
+`latestPlaybackActions`, an identity-stable forwarder to the installed actions.
+Consumers whose effects must re-run when real actions replace the fallbacks
+keep the subscription. The toolbar's rhythm-source list keeps its identity
+unless part names or staff and voice counts change, and the chord track
+subscribes to global measures instead of the whole working score. The playback
+provider itself still re-renders at edit start; that belongs to playback
+timeline work.
+
+The idle hit-index prepare reuses per-layer results for retained render layers.
+Each segment's entries are computed and x-sorted once and cached by layer
+identity, so an edit re-sorts only fresh or translated segments plus the
+prefix and overlay layers. Element IDs drawn by more than one layer
+(cross-system slurs and ties, or engine boxes in one layer and tagged commands
+in another) are rebuilt from their raw sources each frame, so same-staff
+merging, barline extension, and the command fallback still apply per ID across
+the whole frame. Queries walk the per-layer parts and break ties by x and the
+original insertion order, so hits match a full rebuild exactly. Frames with
+`EraseRect` reorder layers and fall back to the single global sort.
+
+These changes do not alter publication scheduling, playback timeline regeneration,
+renderer painting, or deletion patching. Production before/after measurements
+must use the serialized preview slot; focused Vitest timings are correctness
+evidence, not React commit latency.
 
 #### Production browser verification
 
@@ -352,7 +475,7 @@ A separate full-score Chrome run on the same production build reported
 Its edit-to-paint marks sometimes preceded worker completion, so they do not
 establish when authoritative ink appeared.
 
-### MNX v46 authored-system regression verification
+### MNX authored-system regression verification
 
 The current Beethoven fixture has 26 measures and 23 parts. Its authored
 system path previously retained natural widths but rebuilt measure geometry
@@ -576,6 +699,10 @@ it would also retain a global copy/sort if fed back to today's constructor.
 Dirty measure rectangles do not prove unchanged geometry outside them:
 horizontal/vertical reflow and spanners can move targets elsewhere.
 
+The idle prepare now reuses per-layer sorted parts keyed by retained-layer
+identity (see React publication consumers above). IDs shared across layers are
+rebuilt per frame rather than merged per segment, which keeps the duplicate-ID
+and supplement rules intact. Translated segments are still recomputed.
 Keep the full authoritative rebuild and immutable frame copies. A bounded
 follow-up needs versioned layer ownership (including prefix/overlay and removed
 or reordered layers), immutable transform-aware index shards, cross-layer
@@ -870,9 +997,17 @@ The probe now asserts two resolved cells for its pitch edit and one for its
 articulation edit at every score length. All 12 comparisons pass with the
 graph. Four sampled Rhapsody edits also matched cold layout in both modes,
 resolving 1, 3, 3, and 2 cells, respectively. These counts cover measure
-resolution, not all work: staff meter preparation and spanning-beam checks can
-still scan the staff, and a distant changed courtesy can widen the downstream
+resolution, not all work: a distant changed courtesy can widen the downstream
 layout invalidation range.
+
+Staff meter states depend only on staff meter declarations and global meters,
+so the score setup retains them per staff; a staff meter change alters staff
+topology and rebuilds the setup. Scoped resolves keep a per-staff index of
+event positions and barline-crossing beams, refresh it for rewritten measures
+only, and re-evaluate just the crossing groups. The `meterStateMeasures` and
+`beamAttachMeasures` layout metrics count both walks so profiling can show
+they stay bounded; the first scoped edit on a staff still builds its beam
+index from every measure.
 
 On the production Chrome Rhapsody run, the same trusted edits went from 510
 resolved cells to two for pitch and one for articulation, with two width cells
@@ -995,8 +1130,42 @@ display list:
   the paint path also re-checks currency after `await` and suppresses stale
   display-list/spatial-index commits.
 
-### Cache correctness invariants (audited July 2026)
+### Cache correctness invariants
 
+- **Score setup identity.** ID maps, flattened staves and groups, authored
+  systems, multimeasure-rest maps, and instrument regions are reused only when
+  the structural score identity matches and every replaced part measure has
+  been classified. Unknown changes rebuild setup and invalidate layout
+  products if the derived topology differs. Instrument-change and
+  staff-meter edits also rebuild staff topology.
+- **Instrument-label margins.** Auto-flow caches the first-system and
+  subsequent-system gutters under the retained setup identity, instrument
+  timeline salt, name-display policy, resolved staff-label text style, and
+  spatium. Ordinary note edits skip label snapshots and text measurement;
+  structural, instrument, policy, and style changes remeasure the gutters.
+- **Score dependency facts.** Each auto-flow edit gathers the instrument
+  state, repeat-glissando state, label and ending fingerprints, paged ottava
+  ranges, and lyric dependencies once and hands them to resolve, render
+  retention, and system extras. Label, ending, and instrument-change-index
+  facts are retained while the score setup is reused; paged ottava ranges are
+  rescanned only when a classified patch changes ottavas. The ending
+  fingerprint and label change indices are memoized on the score setup, so
+  authored-system retention and label-margin measurement read the same values
+  instead of rescanning. Spanner topology is
+  combined from per-cell summaries stored beside the cached resolved cells.
+  Resolve re-summarises only the cells it rewrites, and the score combination
+  replaces only those cells' contributions.
+- **Patch-dependent validity.** Instrument timelines are retained across
+  ordinary part-measure edits, but changed timelines invalidate layout products.
+  Advance-reminder anchors are fingerprinted per part, because each reads only
+  the global measures and its own part. They are retained under the score setup
+  and recomputed only for the parts a classified patch touches; each part's
+  notes are walked once for all of its reminders. Authored systems cache each
+  displayed part's timeline independently so changing visible staves does not
+  require rehashing unchanged parts.
+  Repeat-glissando routes are recomputed once when a patch may affect them and
+  reused otherwise. Failed partial patches invalidate the retained layout
+  cache.
 - **Exact config identity.** `LayoutCache::check_config` compares a complete
   `LayoutConfig` snapshot, not a hand-maintained subset hash. The former hash
   covered only 25 of 70 fields and could retain stale geometry after changes to
@@ -1021,7 +1190,6 @@ with:
 | `scoped_resolve`    | **ON**  | `resolve_staves` — reuse prefix, re-run dirty span, splice suffix once carried clef/key/time fingerprint reconverges (~1–2 measures past the edit) |
 | `scoped_precompute` | **ON**  | `natural_widths` + `precompute_system_layouts` — trust cached width / system spacing outside the dirty range                                       |
 | `scoped_breaks`     | OFF     | break planner is trivially cheap (~0.03 ms); not worth scoping                                                                                     |
-| `scoped_slurs`      | OFF     | cross-system scan scoping — deferred (see Roadmap)                                                                                                 |
 
 A `|dirty| > K` guard (K = 16 measures, `DEFAULT_RANGE_SCOPE_K`) falls back to a
 full layout for pathological edits (meter change, structural insert).
@@ -1043,10 +1211,11 @@ The render loop used to do O(all-systems) work every edit even when one system
 was fresh. The clean-system skip removes that:
 
 - **Break-plan stability proof.** Hash the system-break membership (which measures
-  land in which system). When it matches the prior pass, a width-changing edit
-  cannot have occurred, so every system outside the dirty range is provably
-  byte-identical and reuses its prior `render_hash` instead of re-walking its
-  measures.
+  land in which system). Stitched Horizon can retain that membership even when
+  widths change and downstream chunks move. Clean chunks can reuse their prior
+  `render_hash` and publish a translation. Tie-accidental changes invalidate the
+  chunks that contain their targets; spanner topology changes still refresh
+  cross-system geometry.
 - **Per-system staff-offset reuse.** The dominant render-loop cost was
   `compute_staff_y_offsets_for_system` (an O(staves × measures) protrusion scan)
   run for _every_ system. Each system's staff offsets are cached _relative_ to its
@@ -1074,8 +1243,10 @@ not the retention buckets.)_
 
 - **`EventArena`** (`layout/arena.rs`) — `VoiceLayout.events` is now struct-of-arrays
   (flat per-event scalar buffers + a CSR offset table for the per-note arrays).
-  `translate_x` is a single flat-buffer pass; round-trip to/from `EventLayout` is
-  byte-exact. The model `Event` payload and grace-note vectors remain parallel
+  Measure placement updates the arena's X origin without repeatedly translating
+  the event coordinates. Within-measure beams use those local coordinates to
+  compute their slope and stem tips before placing the ink. The model `Event`
+  payload and grace-note vectors remain parallel
   AoS columns, and a limited set of complex readers (beams, tuplets, fermatas,
   bbox compatibility paths, the multi-voice rest-conflict solver) still call
   `to_event_layout`/`to_events`; the hot `render_event` path does not.
@@ -1289,7 +1460,7 @@ byte-for-byte identical to (a) a full from-scratch layout and (b) a no-cache
 layout of the _edited_ score — not just a static re-layout. Plus a **non-vacuous**
 guard (the optimization must actually have engaged: `render_hash_skips > 0`,
 `system_layout_reuse_hits > 0`, etc.) so a no-op can't pass. This is what lets the
-arena and skip work land without visual regressions across all 71 MNX fixtures.
+arena and skip work land without visual regressions across the MNX fixture corpus.
 
 ### Cache hierarchy (the working-set model)
 

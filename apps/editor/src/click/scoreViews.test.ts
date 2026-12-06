@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseMnx } from "@viritura/format";
 import { DEFAULT_PAGE_SETUP, DEFAULT_PART_PAGE_SETUP } from "@viritura/core";
-import multipleLayouts from "../../../../packages/format/fixtures/mnx/multiple-layouts.mnx?raw";
+import multipleLayouts from "../../../../mnx/fixtures/notation/multiple-layouts.mnx?raw";
 import { clickPartMnx, clickScoreViews } from "./scoreViews";
 
 describe("click score views", () => {

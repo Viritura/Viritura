@@ -596,7 +596,7 @@ fn test_below_endpoint_fermata_clears_full_slur_span() {
 fn test_fermata_renders_from_mnx_file() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/fermatas.mnx"
+        "/../../mnx/fixtures/notation/fermatas.mnx"
     );
     let json = std::fs::read_to_string(path).unwrap();
     let score = parse_mnx(&json).unwrap();

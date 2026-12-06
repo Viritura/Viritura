@@ -9,7 +9,7 @@ use std::collections::HashSet;
 #[test]
 fn test_ottava_start_snaps_to_tuplet_onset() {
     let score = crate::parse::parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tuplet-spanner-snapping.mnx"
+        "../../../../../mnx/fixtures/notation/tuplet-spanner-snapping.mnx"
     ))
     .unwrap();
     let dl = layout_score(&score, 0, &LayoutConfig::default());
@@ -94,6 +94,85 @@ fn ottava_commands(display: &DisplayList) -> Vec<&RenderCommand> {
         .zip(&display.element_ids)
         .filter_map(|(command, id)| (id.as_deref() == Some("p0/m1/ottava0")).then_some(command))
         .collect()
+}
+
+#[test]
+fn horizon_staff_spanner_cache_matches_fresh_layout_after_edits() {
+    use super::test_patch_frame::{assert_binary_matches, reconstruct};
+    use crate::layout::layout_with_mnx_scores_cached;
+    use crate::model::SequenceContent;
+
+    let mut score = piano_ottava_score(-1, 6);
+    let config = LayoutConfig {
+        page_width: None,
+        horizon_chunk_width: Some(1.0),
+        ..LayoutConfig::default()
+    };
+    let mut cache = super::test_helpers::setup_cache_with_scoped_reuse();
+    cache.set_patch_frame_enabled(true);
+    let lower_pitch = |score: &mut crate::model::Score, measure: usize, step: &str, octave: i32| {
+        let SequenceContent::Event(event) =
+            &mut score.parts[0].measures[measure].sequences[1].content[0]
+        else {
+            panic!("fixture contains a lower-staff note");
+        };
+        let pitch = &mut event.notes.as_mut().unwrap()[0].pitch;
+        pitch.step = step.into();
+        pitch.octave = octave;
+    };
+    let mut segments = Vec::new();
+    let mut hits = Vec::new();
+    for step in 0..5 {
+        let measure = match step {
+            1 => 20,
+            2 => 3,
+            _ => 1,
+        };
+        let previous = score.parts[0].measures[measure].clone();
+        match step {
+            // A distant same-stem edit keeps every chunk the ottava spans.
+            1 => lower_pitch(&mut score, 20, "B", 2),
+            // An edit under the ottava changes a chunk the ottava spans.
+            2 => lower_pitch(&mut score, 3, "B", 2),
+            3 => {
+                score.parts[0].measures[1].ottavas.as_mut().unwrap()[0]
+                    .end
+                    .measure = "m10".into();
+            }
+            4 => score.parts[0].measures[1].ottavas = None,
+            _ => {}
+        }
+        if step > 0 {
+            crate::reconcile::reconcile_score(&mut score);
+            if step < 3 {
+                super::test_helpers::set_classified_measure_edit(
+                    &mut cache, &score, 0, measure, &previous,
+                );
+            } else {
+                // Range edits dirty every bar whose written octave changes.
+                cache.set_pending_dirty_region(Some(
+                    crate::layout::cache::DirtyRegion::local_part_measures(1, 9, vec![true]),
+                ));
+            }
+        }
+        layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let patch = cache.take_pending_patch().expect("layout emits a patch");
+        let (actual, next) = reconstruct(&patch, &segments);
+        segments = next;
+        let expected = layout_with_mnx_scores(&score, &config, 0);
+        if step < 4 {
+            assert!(
+                !ottava_commands(&expected).is_empty(),
+                "fixture must draw a cross-chunk ottava at step {step}"
+            );
+        }
+        assert_binary_matches(&expected, &actual, &format!("staff spanner step {step}"));
+        hits.push(cache.last_horizon_staff_spanner_hits());
+    }
+    assert!(
+        hits[1] > hits[2] && hits[1] > hits[3],
+        "only the distant edit may reuse the ottava staff: {hits:?}"
+    );
 }
 
 #[test]
@@ -560,7 +639,7 @@ fn test_ottava_horizon_range_survives_extending_past_chunk_seam() {
 
 #[test]
 fn test_ottava_chunked_horizon_bounds_are_not_clipped() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/ottavas-8va.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/ottavas-8va.mnx");
     let score = crate::parse::parse_mnx(json).unwrap();
     let config = LayoutConfig {
         sp: 8.0,
@@ -594,7 +673,7 @@ fn test_ottava_8va_render() {
     // Load ottavas-8va.mnx: 8va marking spanning from m1 beat 1/2 to m2 beat 1/2
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/ottavas-8va.mnx"
+        "/../../mnx/fixtures/notation/ottavas-8va.mnx"
     ))
     .expect("Failed to read ottavas-8va.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse ottavas-8va.mnx");
@@ -676,7 +755,7 @@ fn test_ottava_explicit_placement_below() {
 
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/ottavas-8va.mnx"
+        "/../../mnx/fixtures/notation/ottavas-8va.mnx"
     ))
     .expect("Failed to read ottavas-8va.mnx");
     let mut score = crate::parse::parse_mnx(&json).expect("Failed to parse ottavas-8va.mnx");
@@ -707,7 +786,7 @@ fn test_ottava_8va_display_transposition() {
     // which should display as C6 on the staff.
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/ottavas-8va.mnx"
+        "/../../mnx/fixtures/notation/ottavas-8va.mnx"
     ))
     .expect("Failed to read ottavas-8va.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse ottavas-8va.mnx");
@@ -772,7 +851,7 @@ fn test_ottava_collision_avoidance() {
     // Load ottavas-8va.mnx: notes under 8va may have high positions
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/ottavas-8va.mnx"
+        "/../../mnx/fixtures/notation/ottavas-8va.mnx"
     ))
     .expect("Failed to read ottavas-8va.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse ottavas-8va.mnx");
@@ -868,7 +947,7 @@ fn test_ottava_smufl_glyph_values() {
 fn test_ottava_element_ids_tagged() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/ottavas-8va.mnx"
+        "/../../mnx/fixtures/notation/ottavas-8va.mnx"
     ))
     .expect("Failed to read ottavas-8va.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse ottavas-8va.mnx");

@@ -43,7 +43,7 @@ const BAR_START: StaffChangePosition = StaffChangePosition {
     grace_index: None,
 };
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(in crate::layout) struct StaffSourceSpan {
     start: StaffChangePosition,
     end: Option<StaffChangePosition>,

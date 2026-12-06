@@ -22,7 +22,7 @@ import { initialNoteInputState } from "../store/noteInputStore";
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const wasmPath = resolve(root, "engine/viritura-wasm/pkg-browser/viritura_wasm_bg.wasm");
 const gluePath = resolve(root, "engine/viritura-wasm/pkg-browser/viritura_wasm.js");
-const fixturePath = resolve(root, "packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx");
+const fixturePath = resolve(root, "mnx/scores/beethoven-symphony-5-movement-1.mnx");
 const perfSkipped = process.env.VIRITURA_SKIP_PERF === "1";
 const available = existsSync(wasmPath) && existsSync(gluePath) && !perfSkipped;
 const BUDGET_MULTIPLIER = Number(process.env.PERF_BUDGET_MULTIPLIER ?? (process.env.CI ? "2" : "1"));

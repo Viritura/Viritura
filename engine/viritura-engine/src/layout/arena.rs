@@ -42,6 +42,7 @@ use crate::model::{Event, Pitch};
 pub(crate) struct EventArena {
     // ── Per-event scalars (len == event count) ──
     x: Vec<f64>,
+    x_origin: f64,
     stem_up: Vec<bool>,
     shared_rest: Vec<bool>,
     num_voices: Vec<u32>,
@@ -84,6 +85,7 @@ impl EventArena {
     pub(crate) fn new() -> Self {
         Self {
             x: Vec::new(),
+            x_origin: 0.0,
             stem_up: Vec::new(),
             shared_rest: Vec::new(),
             num_voices: Vec::new(),
@@ -147,7 +149,7 @@ impl EventArena {
             beat_position,
         } = el;
 
-        self.x.push(x);
+        self.x.push(x - self.x_origin);
         self.stem_up.push(stem_up);
         self.shared_rest.push(shared_rest);
         self.num_voices.push(num_voices as u32);
@@ -184,7 +186,13 @@ impl EventArena {
 
     // ── Scalar accessors (the cache-friendly read path) ──
     pub(crate) fn x(&self, i: usize) -> f64 {
+        self.x[i] + self.x_origin
+    }
+    pub(crate) fn local_x(&self, i: usize) -> f64 {
         self.x[i]
+    }
+    pub(crate) fn x_origin(&self) -> f64 {
+        self.x_origin
     }
     pub(crate) fn stem_up(&self, i: usize) -> bool {
         self.stem_up[i]
@@ -248,7 +256,7 @@ impl EventArena {
     // `for i in 0..arena.len() { if arena.event(i).is_rest() { … } }` reading
     // via the accessors above and writing via these setters.
     pub(crate) fn set_x(&mut self, i: usize, x: f64) {
-        self.x[i] = x;
+        self.x[i] = x - self.x_origin;
     }
     pub(crate) fn set_stem_up(&mut self, i: usize, v: bool) {
         self.stem_up[i] = v;
@@ -276,18 +284,17 @@ impl EventArena {
         &mut self.shared_noteheads[r]
     }
 
-    /// Translate every event's `x` (and grace-note `x`) by `dx`. SoA fast path:
-    /// one pass over the flat `x` buffer instead of the nested
-    /// voice→event→grace walk `MeasureLayout::translate_x` performs. The
-    /// per-note arrays hold staff positions / offsets, not absolute x, so they
-    /// are translation-invariant and untouched.
+    /// Move the event origin without accumulating rounding in local note positions.
     pub(crate) fn translate_x(&mut self, dx: f64) {
+        self.place_x_origin(self.x_origin + dx);
+    }
+
+    pub(crate) fn place_x_origin(&mut self, origin: f64) {
+        let dx = origin - self.x_origin;
         if dx == 0.0 {
             return;
         }
-        for x in &mut self.x {
-            *x += dx;
-        }
+        self.x_origin = origin;
         for graces in &mut self.grace_notes {
             for gn in graces {
                 gn.x += dx;
@@ -302,7 +309,7 @@ impl EventArena {
     pub(crate) fn to_event_layout(&self, i: usize) -> EventLayout {
         let r = self.note_range(i);
         EventLayout {
-            x: self.x[i],
+            x: self.x(i),
             event: self.event[i].clone(),
             note_positions: self.note_positions[r.clone()].to_vec(),
             note_x_offsets: self.note_x_offsets[r.clone()].to_vec(),

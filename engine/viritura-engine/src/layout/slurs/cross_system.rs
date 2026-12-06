@@ -2,6 +2,7 @@ use super::super::config::LayoutConfig;
 use super::super::element_id;
 use super::broken_segments::{
     emit_middle_segments, plan_broken_segments, project_continuation_y, shape_note_bound_segment,
+    StaffEvents,
 };
 use super::global_endpoints::{GlobalSlurEvent, SystemSlurBounds};
 use super::obstacle_shapes::{append_span_tie_obstacles, ShapeObstacleIndex};
@@ -12,12 +13,14 @@ use super::scorer::{select_slur_candidate, SlurShapeInput};
 use super::shape_defaults::{default_cp_indent_for_chord, default_shoulder_for_chord};
 use super::stitched_curve_cache::StitchedCurveCache;
 use super::stitched_span::StitchedSpanIndex;
-use super::tie_chains::TieChainIndex;
 use super::tie_lanes::tie_endpoint_lane;
 use super::tuning;
 use crate::render::*;
 use std::collections::{hash_map::DefaultHasher, HashMap};
 use std::hash::{Hash, Hasher};
+
+mod plan;
+pub(crate) use plan::{CrossSystemSlurPlan, SlurContextScope, SlurPlanMemo};
 
 // ═══════════════════════════════════════════
 // Cross-system slur rendering
@@ -49,7 +52,7 @@ use std::hash::{Hash, Hasher};
 /// the same encompass and candidate-scoring model as an ordinary slur.
 pub(crate) fn emit_cross_system_slurs_cached(
     dl: &mut DisplayList,
-    events: &[GlobalSlurEvent],
+    plan: &CrossSystemSlurPlan<'_>,
     bounds: &HashMap<(usize, usize, usize), SystemSlurBounds>,
     sp: f64,
     config: &LayoutConfig,
@@ -59,205 +62,49 @@ pub(crate) fn emit_cross_system_slurs_cached(
     if let Some(cache) = curves.as_deref_mut() {
         cache.begin();
     }
-    if events.iter().all(|event| event.slurs.is_empty()) {
-        if let Some(cache) = curves {
-            cache.finish();
-        }
-        return;
-    }
-
-    let mut tie_chains = TieChainIndex::default();
-    for event in events {
-        tie_chains.add_event(
-            &event.event_id,
-            event
-                .note_positions
-                .iter()
-                .map(|(note_id, _, _)| note_id.as_ref()),
-            event
-                .tie_links
-                .iter()
-                .map(|(source, target)| (source.as_ref(), target.as_ref())),
-        );
-    }
-
-    // Lever 2 (alloc bucket): in ONE pass collect (a) the event-ids referenced
-    // as slur targets and (b) the note-ids referenced by start_note/end_note
-    // overrides. The lookup maps below are only ever queried for these ids, so
-    // every other event/note can be skipped — avoiding the per-id `Vec`/`String`
-    // allocations the old "insert everything" code paid (~95K on Rhapsody). An
-    // empty `referenced` set means no event carries a slur, which subsumes the
-    // old `all(|e| e.slurs.is_empty())` early-exit scan (one fewer O(events) pass).
-    let mut referenced: std::collections::HashSet<String> =
-        std::collections::HashSet::with_capacity(events.len() / 16 + 1);
-    let mut referenced_notes: std::collections::HashSet<String> = std::collections::HashSet::new();
-    for e in events {
-        for slur in &e.slurs {
-            let source = tie_chains.resolve(&e.event_id, slur.start_note.as_deref(), true);
-            let target = tie_chains.resolve_slur_target(
-                &slur.target,
-                slur.end_note.as_deref(),
-                e.endpoint.mag < 1.0,
-            );
-            referenced.insert(source.event_id);
-            referenced.insert(target.event_id);
-            if let Some(note_id) = source.note_id {
-                referenced_notes.insert(note_id);
-            }
-            if let Some(note_id) = target.note_id {
-                referenced_notes.insert(note_id);
-            }
-        }
-    }
-
-    // Global event_id → candidate indices lookup, scoped to referenced targets.
-    // Condensed expansion staves intentionally duplicate source event IDs
-    // (condensed staff + source ghost staves), so a single `event_id -> index`
-    // map would let the last duplicate win and can redirect a normal same-staff
-    // slur to an expansion copy. Keep all candidates and prefer the source
-    // event's own rendered staff before emitting any continuation halves.
-    let mut idx_map: HashMap<&str, Vec<usize>> = HashMap::with_capacity(referenced.len());
-    for (i, e) in events.iter().enumerate() {
-        let id = e.event_id.as_ref();
-        if referenced.contains(id) {
-            idx_map.entry(id).or_default().push(i);
-        }
-    }
-
-    // Precompute (leftmost_idx, rightmost_idx) per (system, part, staff).
-    // Lets `emit_cross_system_slur` look up the extremal event in O(1)
-    // instead of scanning every global event twice per cross-system slur.
-    let mut extremes: HashMap<(usize, usize, usize), (usize, usize)> = HashMap::new();
-    for (i, e) in events.iter().enumerate() {
-        let key = (e.system_idx, e.part_index, e.staff_idx);
-        extremes
-            .entry(key)
-            .and_modify(|(lo, hi)| {
-                if e.x < events[*lo].x {
-                    *lo = i;
-                }
-                if e.x > events[*hi].x {
-                    *hi = i;
-                }
-            })
-            .or_insert((i, i));
-    }
-
-    // Build the note-id → (y_pos, eff_staff_y) lookup lazily — only when at
-    // least one cross-system slur actually carries a `start_note` /
-    // `end_note` reference. The map is `O(global_notes)` regardless of slur
-    // count, and most scores have zero cross-system slurs at all.
-    let mut note_map: HashMap<String, (f64, f64)> = HashMap::new();
-    let mut note_map_built = false;
+    let events = plan.events;
+    let timing = crate::timing::is_enabled();
     let mut shape_index: Option<ShapeObstacleIndex> = None;
     let mut span_index = None;
-
-    for src in events {
-        for slur in &src.slurs {
-            let resolved_source =
-                tie_chains.resolve(&src.event_id, slur.start_note.as_deref(), true);
-            let resolved_target = tie_chains.resolve_slur_target(
-                &slur.target,
-                slur.end_note.as_deref(),
-                src.endpoint.mag < 1.0,
-            );
-            let Some(source_indices) = idx_map.get(resolved_source.event_id.as_str()) else {
-                continue;
-            };
-            let Some(src_i) = crate::layout::cross_system::prefer_target(
-                source_indices,
-                src.part_index,
-                src.staff_idx,
-                |i| events[i].part_index,
-                |i| events[i].staff_idx,
-            ) else {
-                continue;
-            };
-            let effective_src = &events[src_i];
-            let Some(target_indices) = idx_map.get(resolved_target.event_id.as_str()) else {
-                continue;
-            };
-            let src_key = (
-                effective_src.system_idx,
-                effective_src.part_index,
-                effective_src.staff_idx,
-            );
-
-            // This pass renders open-ended continuation halves at system
-            // edges. If any matching target is on the same system, emitting
-            // here would produce the visual bug where a same-line slur wraps
-            // toward the margin and then back to a duplicate expansion staff.
-            if target_indices
-                .iter()
-                .any(|&i| events[i].system_idx == effective_src.system_idx)
-            {
-                continue;
+    for planned in &plan.slurs {
+        // Ties are already published and continuation segments are not
+        // obstacle kinds, so one index serves every slur in this pass.
+        let shape_index = shape_index.get_or_insert_with(|| {
+            let start = timing.then(crate::timing::now_ms);
+            let index = ShapeObstacleIndex::build(dl);
+            if let Some(start) = start {
+                crate::timing::record_split("curves.slurs.shape_index", start);
             }
-
-            // If the target exists on the same rendered staff, the per-staff
-            // slur pass already emitted it. This is also the crucial duplicate-
-            // ID guard for condensed staff expansion.
-            if target_indices.iter().any(|&i| {
-                let tgt = &events[i];
-                (tgt.system_idx, tgt.part_index, tgt.staff_idx) == src_key
-            }) {
-                continue;
-            }
-
-            let Some(tgt_i) = crate::layout::cross_system::prefer_target(
-                target_indices,
-                effective_src.part_index,
-                effective_src.staff_idx,
-                |i| events[i].part_index,
-                |i| events[i].staff_idx,
-            ) else {
-                continue;
-            };
-            let tgt = &events[tgt_i];
-
-            // Lazy note_map build on first cross-system slur encountered, scoped
-            // to only the note-ids referenced by start_note/end_note overrides
-            // (Lever 2: avoid cloning all ~95K note ids when a handful — often
-            // zero — are actually looked up). `note_map` is read only via
-            // get(start_note/end_note), so this stays output-identical.
-            if !note_map_built {
-                if !referenced_notes.is_empty() {
-                    for e in events {
-                        for (nid, y, eff) in &e.note_positions {
-                            if referenced_notes.contains(nid.as_ref()) {
-                                note_map.insert(nid.to_string(), (*y, *eff));
-                            }
-                        }
-                    }
+            index
+        });
+        let span_index = stitched_horizon.then(|| {
+            &*span_index.get_or_insert_with(|| {
+                let start = timing.then(crate::timing::now_ms);
+                let index = StitchedSpanIndex::new(events, curves.is_some());
+                if let Some(start) = start {
+                    crate::timing::record_split("curves.slurs.span_index", start);
                 }
-                note_map_built = true;
-            }
-
-            let mut resolved_slur = slur.clone();
-            resolved_slur.start_note = resolved_source.note_id;
-            resolved_slur.end_note = resolved_target.note_id;
-            // Ties are already published and continuation segments are not
-            // obstacle kinds, so one index serves every slur in this pass.
-            let shape_index = shape_index.get_or_insert_with(|| ShapeObstacleIndex::build(dl));
-            let span_index = stitched_horizon.then(|| {
-                &*span_index.get_or_insert_with(|| StitchedSpanIndex::new(events, curves.is_some()))
-            });
-            emit_cross_system_slur(
-                dl,
-                shape_index,
-                effective_src,
-                tgt,
-                &resolved_slur,
-                &src.event_id,
-                events,
-                &extremes,
-                &note_map,
-                bounds,
-                sp,
-                config,
-                span_index,
-                curves.as_deref_mut(),
-            );
+                index
+            })
+        });
+        let start = timing.then(crate::timing::now_ms);
+        emit_cross_system_slur(
+            dl,
+            shape_index,
+            &events[planned.effective_source],
+            &events[planned.target],
+            &planned.slur,
+            &events[planned.source].event_id,
+            &plan.staff_events,
+            &plan.note_map,
+            bounds,
+            sp,
+            config,
+            span_index,
+            curves.as_deref_mut(),
+        );
+        if let Some(start) = start {
+            crate::timing::accumulate_split("curves.slurs.emit", start);
         }
     }
     if let Some(cache) = curves {
@@ -395,8 +242,7 @@ fn emit_cross_system_slur(
     tgt: &GlobalSlurEvent,
     slur: &crate::model::event::Slur,
     authored_source_id: &str,
-    all_events: &[GlobalSlurEvent],
-    extremes: &HashMap<(usize, usize, usize), (usize, usize)>,
+    staff_events: &StaffEvents<'_>,
     note_map: &HashMap<String, (f64, f64)>,
     bounds: &HashMap<(usize, usize, usize), SystemSlurBounds>,
     sp: f64,
@@ -404,13 +250,14 @@ fn emit_cross_system_slur(
     span_index: Option<&StitchedSpanIndex<'_>>,
     mut curves: Option<&mut StitchedCurveCache>,
 ) {
+    let all_events = staff_events.events;
     let pieces = plan_broken_segments(
         src.system_idx,
         tgt.system_idx,
         src.part_index,
         src.staff_idx,
         bounds,
-        extremes,
+        &staff_events.extremes,
     );
     let (Some(src_piece), Some(tgt_piece)) = (pieces.first(), pieces.last()) else {
         return;
@@ -674,6 +521,7 @@ fn emit_cross_system_slur(
     // notehead (NOT two trailing halves), shaped against the bounded global
     // event slice so retention seams use ordinary encompass semantics.
     if let Some(span_index) = span_index {
+        let key_start = crate::timing::is_enabled().then(crate::timing::now_ms);
         let mut stitched_y1 = src_y_e;
         let mut stitched_y2 = tgt_y_e;
         let staff_y = (src.eff_staff_y + tgt.eff_staff_y) * 0.5;
@@ -710,11 +558,15 @@ fn emit_cross_system_slur(
             ties.hash_geometry(&mut hash);
             hash.finish()
         });
+        if let Some(start) = key_start {
+            crate::timing::accumulate_split("curves.slurs.cache_key", start);
+        }
         if let Some((cache, key)) = curves.as_deref_mut().zip(key) {
             if cache.append(key, dl) {
                 return;
             }
         }
+        let obstacle_start = crate::timing::is_enabled().then(crate::timing::now_ms);
         let mut obstacles = stitched_span_obstacles(span_index, src, tgt, sp, config);
         // The global event slice carries noteheads and stems but no ties, so
         // sweep the published tie bands across this span and give the endpoints
@@ -722,6 +574,9 @@ fn emit_cross_system_slur(
         // seam-spanning slur has no idea it encloses a tie.
         let (src_tips, tgt_tips) =
             append_span_tie_obstacles(dl, &ties, &mut obstacles, src_x_e, tgt_x_e, sp);
+        if let Some(start) = obstacle_start {
+            crate::timing::accumulate_split("curves.slurs.stitched_obstacles", start);
+        }
         if shape.is_none() {
             stitched_y1 = tie_endpoint_lane(stitched_y1, src_tips, curve_dir, 0, sp);
             stitched_y2 = tie_endpoint_lane(stitched_y2, tgt_tips, curve_dir, 0, sp);
@@ -830,7 +685,7 @@ fn emit_cross_system_slur(
         dl,
         shape_index,
         src_piece,
-        all_events,
+        staff_events,
         &src.event_id,
         &tgt.event_id,
         src_x_e,
@@ -863,7 +718,7 @@ fn emit_cross_system_slur(
         dl,
         shape_index,
         &pieces,
-        all_events,
+        staff_events,
         &eid,
         curve_dir,
         line_style,
@@ -886,7 +741,7 @@ fn emit_cross_system_slur(
         dl,
         shape_index,
         tgt_piece,
-        all_events,
+        staff_events,
         &src.event_id,
         &tgt.event_id,
         tgt_start_x,

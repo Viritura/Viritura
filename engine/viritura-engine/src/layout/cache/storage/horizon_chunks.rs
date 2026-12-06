@@ -22,4 +22,19 @@ impl LayoutCache {
     pub fn last_horizon_chunks_reused(&self) -> bool {
         self.last_horizon_chunks_reused
     }
+
+    #[cfg(test)]
+    pub(crate) fn fresh_cache_with_horizon_partition(
+        &self,
+        config: &crate::layout::config::LayoutConfig,
+    ) -> Self {
+        let mut fresh = Self::new();
+        fresh.check_config(config);
+        fresh.cached_horizon_chunks = self.cached_horizon_chunks.clone();
+        assert!(
+            fresh.cached_horizon_chunks.is_some(),
+            "warm horizon partition"
+        );
+        fresh
+    }
 }

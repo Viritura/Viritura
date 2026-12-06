@@ -1,24 +1,28 @@
-use super::super::cache::{RetainedSegment, SystemPlacement};
+use super::super::cache::{LayoutCache, RetainedSegment, SystemPlacement};
 use super::super::slurs::{
     append_cross_system_dependencies, apply_cross_system_dependent_shifts,
-    resolve_cross_system_slur_dependents, translate_dependents, DependentScope,
-    DependentShiftSolver, GlobalSlurEvent, PostpassShapes,
+    resolve_cross_system_slur_dependents, translate_dependents, CrossSystemSlurPlan,
+    DependentScope, DependentShiftSolver, GlobalSlurEvent, PostpassShapes, SlurContextScope,
 };
 use crate::model::Score;
 use crate::render::DisplayList;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+/// Append each patch system's slur obstacles and pedal bounds as scratch
+/// context. Paged systems no planned slur piece can query skip their shapes;
+/// returns (systems with shapes, systems) for the cache metric.
+#[allow(clippy::too_many_arguments)] // patch placements plus the slur scope
 fn append_postpass_context(
     display_list: &mut DisplayList,
     score: &Score,
-    events: &[GlobalSlurEvent],
+    has_slurs: bool,
+    slur_scope: Option<&SlurContextScope<'_>>,
     placements: &[SystemPlacement],
     order: &[u64],
     retained: &HashMap<u64, RetainedSegment>,
     stitched: bool,
-) {
-    let slurs = events.iter().any(|event| !event.slurs.is_empty());
+) -> (usize, usize) {
     let pedals = score.parts.iter().any(|part| {
         part.measures.iter().any(|measure| {
             measure
@@ -27,32 +31,42 @@ fn append_postpass_context(
                 .is_some_and(|pedals| !pedals.is_empty())
         })
     });
-    if !slurs && !pedals {
-        return;
+    if !has_slurs && !pedals {
+        return (0, 0);
     }
-    let shapes = slurs.then_some(if stitched {
+    let shapes = has_slurs.then_some(if stitched {
         PostpassShapes::Stitched
     } else {
         PostpassShapes::Paged
     });
     let start = crate::timing::is_enabled().then(crate::timing::now_ms);
     assert_eq!(placements.len(), order.len(), "patch system order mismatch");
+    let mut kept = 0;
     for (placement, hash) in placements.iter().zip(order) {
         let system = retained.get(hash).expect("patch system is retained");
         let (segment, dx, dy) = postpass_segment(placement, system);
+        let index = system.postpass_shapes();
+        let system_shapes = shapes.filter(|_| {
+            stitched || slur_scope.is_none_or(|scope| index.may_feed_slur_context(dy, scope))
+        });
+        kept += usize::from(system_shapes.is_some());
+        if system_shapes.is_none() && !pedals {
+            continue;
+        }
         append_cross_system_dependencies(
             display_list,
             segment,
-            system.postpass_shapes(),
+            index,
             dx,
             dy,
-            shapes,
+            system_shapes,
             pedals,
         );
     }
     if let Some(start) = start {
         crate::timing::record_split("curves.context_assembly", start);
     }
+    (kept, placements.len())
 }
 
 fn postpass_segment<'a>(
@@ -70,6 +84,8 @@ fn postpass_segment<'a>(
 }
 
 pub(super) struct PatchDependentSources<'a> {
+    pub score: &'a Score,
+    pub sp: f64,
     pub scoped: bool,
     pub prefix_shape_end: usize,
     pub placements: &'a [SystemPlacement],
@@ -79,23 +95,36 @@ pub(super) struct PatchDependentSources<'a> {
 }
 
 impl PatchDependentSources<'_> {
-    pub(super) fn append_obstacles(
+    /// Plan this pass's cross-system slurs and append their scratch context.
+    /// Paged pieces only query their own systems' staff bands, so other
+    /// systems' obstacle shapes stay out of the context.
+    pub(super) fn plan_slurs<'e>(
         &self,
         display_list: &mut DisplayList,
-        score: &Score,
-        events: &[GlobalSlurEvent],
-    ) {
-        if self.scoped {
+        events: &'e [GlobalSlurEvent],
+        mut cache: Option<&mut LayoutCache>,
+    ) -> CrossSystemSlurPlan<'e> {
+        let memo = cache.as_deref_mut().map(LayoutCache::slur_plan_memo);
+        let plan = CrossSystemSlurPlan::new(events, memo);
+        let scope = (self.scoped && !self.stitched).then(|| plan.context_scope(self.sp));
+        let (kept, total) = if self.scoped {
             append_postpass_context(
                 display_list,
-                score,
-                events,
+                self.score,
+                plan.has_slurs(),
+                scope.as_ref(),
                 self.placements,
                 self.order,
                 self.retained,
                 self.stitched,
-            );
+            )
+        } else {
+            (0, 0)
+        };
+        if let Some(cache) = cache {
+            cache.set_slur_context_systems(kept, total);
         }
+        plan
     }
 
     pub(super) fn resolve(

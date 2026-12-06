@@ -89,6 +89,39 @@ describe("computeHorizonPaperGeometry", () => {
     expect(geometry.height).toBe(350);
   });
 
+  it("summarizes retained layers like the flattened list, including boxes owned by another layer", () => {
+    const glyph = (y: number): RenderCommand => ({
+      type: "DrawGlyph",
+      x: 50,
+      y,
+      codepoint: 0xe050,
+      font: "Bravura",
+      size: 10,
+      color: "#000",
+      rotation: 0,
+    });
+    const first: DisplayList = {
+      ...displayList([glyph(100), glyph(300)]),
+      elementIds: ["p0/m0/clef", "p0/m1/clef"],
+    };
+    const second: DisplayList = {
+      ...displayList([{ type: "DrawRect", x: 0, y: 150, w: 10, h: 10, color: "#000" }]),
+      elementIds: [null],
+      elementBboxes: [{ elementId: "p0/m0/clef", bbox: { x: 40, y: 80, width: 30, height: 40 } }],
+    };
+    const flat: DisplayList = {
+      ...displayList([...first.commands, ...second.commands]),
+      elementIds: [...first.elementIds!, ...second.elementIds!],
+      elementBboxes: second.elementBboxes,
+    };
+    const layered: DisplayList = { ...flat, commands: [] };
+    Object.defineProperty(layered, "retainedRenderLayers", {
+      value: [first, second].map((list) => ({ displayList: list, bounds: null, stateCommands: [] })),
+    });
+
+    expect(computeHorizonPaperGeometry(layered)).toEqual(computeHorizonPaperGeometry(flat));
+  });
+
   it("falls back to nominal dimensions when no command has ink bounds", () => {
     const geometry = computeHorizonPaperGeometry(displayList([], 300));
 

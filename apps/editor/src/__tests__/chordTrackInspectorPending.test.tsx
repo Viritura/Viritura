@@ -11,7 +11,10 @@ import { DocumentProvider, useDocumentStore, useDocumentStoreApi } from "../stor
 import { useSelectionActions, resetSelectionStore } from "../store/selectionStore";
 import { editChordTrackText } from "../score/chordTrack";
 
-vi.mock("@viritura/playback", () => ({ usePlaybackActions: () => ({ previewChord: vi.fn(async () => {}) }) }));
+vi.mock("@viritura/playback", () => {
+  const actions = { previewChord: vi.fn(async () => {}) };
+  return { usePlaybackActions: () => actions, latestPlaybackActions: actions };
+});
 
 const initial: Score = {
   mnx: { version: 1 },

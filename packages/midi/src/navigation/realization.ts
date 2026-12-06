@@ -112,20 +112,67 @@ function realizeFermataHolds(
   });
 }
 
+function sourceSpansFor(
+  timeline: Pick<MidiTimeline, "measureStartBeats">,
+  spans: readonly PlayedMeasureSpan[],
+): { startBeat: number; endBeat: number }[] {
+  return spans.map((span, index) => ({
+    startBeat: timeline.measureStartBeats[index]! + span.startBeat,
+    endBeat: timeline.measureStartBeats[index]! + span.endBeat,
+  }));
+}
+
+/** The performed timing of a navigated timeline, independent of its events. */
+export function realizeNavigationFrame(
+  timeline: MidiTimeline,
+  spans: readonly PlayedMeasureSpan[],
+): Omit<MidiTimeline, "events"> {
+  const sourceSpans = sourceSpansFor(timeline, spans);
+  const model = TempoModel.concatenate(timeline.model, sourceSpans);
+  const measureStartBeats: number[] = [];
+  const tempoMap: MidiTimeline["tempoMap"] = [];
+  let outputBeat = 0;
+  spans.forEach((span, index) => {
+    measureStartBeats.push(outputBeat);
+    tempoMap.push(...spanTempoMap(timeline, index, span, model, outputBeat));
+    outputBeat += span.endBeat - span.startBeat;
+  });
+  const { events: _events, ...rest } = timeline;
+  return {
+    ...rest,
+    model,
+    tempoMap,
+    fermataHolds: realizeFermataHolds(timeline, sourceSpans),
+    totalBeats: outputBeat,
+    duration: model.timeAtBeat(outputBeat),
+    measureStartBeats,
+    measureStartTimes: measureStartBeats.map((beat) => model.timeAtBeat(beat)),
+    playedSpans: [...spans],
+  };
+}
+
 export function realizeNavigation(
   timeline: MidiTimeline,
   spans: readonly PlayedMeasureSpan[],
   crossJumpContinuations: ReadonlyMap<number, readonly MidiEvent[]> = new Map(),
 ): MidiTimeline {
-  const sourceSpans = spans.map((span, index) => ({
-    startBeat: timeline.measureStartBeats[index]! + span.startBeat,
-    endBeat: timeline.measureStartBeats[index]! + span.endBeat,
-  }));
-  const model = TempoModel.concatenate(timeline.model, sourceSpans);
+  const frame = realizeNavigationFrame(timeline, spans);
+  return { ...frame, events: realizeNavigatedEvents(timeline, spans, frame.model, crossJumpContinuations) };
+}
+
+/**
+ * Lay `timeline.events` along the performed spans. Every key that pairs or
+ * carries events includes the part index, so realizing each part's events
+ * separately yields that part's share of a whole-score realization.
+ */
+export function realizeNavigatedEvents(
+  timeline: Pick<MidiTimeline, "events" | "model" | "measureStartBeats">,
+  spans: readonly PlayedMeasureSpan[],
+  model: TempoModel,
+  crossJumpContinuations: ReadonlyMap<number, readonly MidiEvent[]> = new Map(),
+): MidiEvent[] {
+  const sourceSpans = sourceSpansFor(timeline, spans);
   const events: MidiEvent[] = [];
-  const measureStartBeats: number[] = [];
-  const tempoMap: MidiTimeline["tempoMap"] = [];
-  const fermataHolds = realizeFermataHolds(timeline, sourceSpans);
   let outputBeat = 0;
   const activeNotes = new Map<string, MidiEvent[]>();
   for (let index = 0; index < spans.length; index++) {
@@ -135,8 +182,6 @@ export function realizeNavigation(
     const endTime = timeline.model.timeAtBeat(source.endBeat);
     const controllers = new Map<string, MidiEvent>();
     const segmentStart = events.length;
-    measureStartBeats.push(outputBeat);
-    tempoMap.push(...spanTempoMap(timeline, index, span, model, outputBeat));
     const translate = (time: number): number =>
       model.timeAtBeat(outputBeat) + Math.min(endTime - startTime, Math.max(0, time - startTime));
     for (const event of timeline.events) {
@@ -204,16 +249,5 @@ export function realizeNavigation(
   }
   const rank = { noteOff: 0, programChange: 1, controlChange: 2, pitchBend: 2, noteOn: 3 };
   events.sort((a, b) => a.time - b.time || rank[a.type] - rank[b.type]);
-  return {
-    ...timeline,
-    events,
-    model,
-    tempoMap,
-    fermataHolds,
-    totalBeats: outputBeat,
-    duration: model.timeAtBeat(outputBeat),
-    measureStartBeats,
-    measureStartTimes: measureStartBeats.map((beat) => model.timeAtBeat(beat)),
-    playedSpans: [...spans],
-  };
+  return events;
 }

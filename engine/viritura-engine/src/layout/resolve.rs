@@ -14,7 +14,9 @@ pub(crate) use repeat_accidentals::{
 pub(crate) use repeat_signatures::{
     apply_repeat_signature_restatements, mark_next_key_restatement_boundaries,
 };
-pub(crate) use spanning_beams::{attach_spanning_beams, attach_system_spanning_beams};
+pub(crate) use spanning_beams::{
+    attach_spanning_beams, attach_system_spanning_beams, SpanningBeamIndex,
+};
 
 /// Whether `index` lies inside a measure-repeat span in this part. MNX encodes
 /// the sign only on the first covered bar, so later covered bars must derive

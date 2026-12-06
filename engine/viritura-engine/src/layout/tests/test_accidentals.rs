@@ -207,7 +207,7 @@ fn test_accidental_uses_actual_glyph_width() {
 fn test_accidentals_mnx_file_renders_accidentals() {
     // Load accidentals.mnx and verify accidental glyphs are produced
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../packages/format/fixtures/mnx/accidentals.mnx");
+        .join("../../mnx/upstream/examples/accidentals.mnx");
     let json = std::fs::read_to_string(&path).unwrap_or_else(|_| panic!("Cannot read {:?}", path));
 
     let score = parse_mnx(&json).unwrap();
@@ -1071,7 +1071,6 @@ fn test_repeat_courtesy_updates_before_an_edited_ending() {
         scoped_resolve: true,
         scoped_breaks: true,
         scoped_precompute: true,
-        scoped_slurs: true,
     });
     let score = parse_mnx(&source.to_string()).unwrap();
     let _ = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
@@ -1160,7 +1159,6 @@ fn test_repeat_score_edit_reuses_unaffected_staves() {
         scoped_resolve: true,
         scoped_breaks: true,
         scoped_precompute: true,
-        scoped_slurs: true,
     });
     let score = parse_mnx(&source.to_string()).unwrap();
     let _ = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
@@ -1187,6 +1185,90 @@ fn test_repeat_score_edit_reuses_unaffected_staves() {
         serde_json::to_value(&cached.commands).unwrap(),
         serde_json::to_value(&cold.commands).unwrap()
     );
+}
+
+/// Replacing a note tied across a barline in a score with repeats must only
+/// re-resolve the edit and the note its tie used to continue into, not the
+/// whole staff. Removed tie targets that no later note consumes keep riding
+/// in the carried state, so later edits must still match a cold layout.
+#[test]
+fn test_repeat_score_tie_removal_stays_local() {
+    let note = |event: &str, note: &str, tie: Option<&str>| {
+        let mut pitch_note = serde_json::json!({
+            "id": note, "pitch": {"step": "F", "octave": 4, "alter": 1}
+        });
+        if let Some(target) = tie {
+            pitch_note["ties"] = serde_json::json!([{"target": target}]);
+        }
+        serde_json::json!({"sequences": [{"content": [
+            {"id": event, "duration": {"base": "whole"}, "notes": [pitch_note]}
+        ]}]})
+    };
+    let rest = || serde_json::json!({"sequences": [{"content": [{"duration": {"base": "whole"}, "rest": {}}]}]});
+    let mut first = note("e0", "n0", None);
+    first["clefs"] = serde_json::json!([{"clef": {"sign": "G", "staffPosition": -2}}]);
+    let mut source = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"id": "m0", "time": {"count": 4, "unit": 4}}, {"id": "m1"}, {"id": "m2"},
+            {"id": "m3"}, {"id": "m4"}, {"id": "m5", "repeatStart": {}},
+            {"id": "m6", "repeatEnd": {}}, {"id": "m7"}
+        ]},
+        "parts": [{"id": "p1", "measures": [
+            first,
+            note("e1", "n1", Some("n2")),
+            note("e2", "n2", Some("n3")),
+            note("e3", "n3", None),
+            rest(), rest(),
+            note("e6", "n6", None),
+            rest()
+        ]}],
+        "layouts": [{"id": "L", "content": [{"type": "staff", "sources": [{"part": "p1"}]}]}],
+        "scores": [{"name": "Score", "layout": "L"}]
+    });
+    let config = LayoutConfig::default();
+    let mut cache = crate::layout::cache::LayoutCache::new();
+    cache.set_range_scope(crate::layout::cache::RangeScope {
+        scoped_resolve: true,
+        scoped_breaks: true,
+        scoped_precompute: true,
+    });
+    let score = parse_mnx(&source.to_string()).unwrap();
+    let _ = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let mut edit = |source: &serde_json::Value, start: usize, end: usize, expected_span: usize| {
+        let score = parse_mnx(&source.to_string()).unwrap();
+        cache.set_pending_dirty_region(Some(
+            crate::layout::cache::DirtyRegion::local_part_measures(start, end, vec![true]),
+        ));
+        let cached =
+            crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let cold = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+        assert_eq!(
+            serde_json::to_value(&cached.commands).unwrap(),
+            serde_json::to_value(&cold.commands).unwrap(),
+            "edit at measures {start}..={end}"
+        );
+        assert_eq!(cache.last_resolved_full_span(), 8);
+        assert_eq!(
+            cache.last_resolved_span(),
+            expected_span,
+            "edit at measures {start}..={end}"
+        );
+    };
+
+    // Replacing the middle note drops the target of measure 1's tie (never
+    // consumed again) and the tie into measure 3, whose sharp now shows.
+    source["parts"][0]["measures"][2] = note("e2b", "n2b", None);
+    edit(&source, 2, 2, 2);
+    // Replacing the first tied note drops the stale target again.
+    source["parts"][0]["measures"][1] = note("e1b", "n1b", None);
+    edit(&source, 1, 1, 1);
+    // Restoring a tie into a later bar re-resolves the bar it continues into.
+    source["parts"][0]["measures"][2] = note("e2c", "n2c", Some("n3"));
+    edit(&source, 2, 2, 2);
+    // An edit inside the repeat after the carried-state updates.
+    source["parts"][0]["measures"][6] = note("e6b", "n6b", None);
+    edit(&source, 6, 6, 1);
 }
 
 #[test]
@@ -1879,7 +1961,7 @@ fn test_natural_after_flag_reserves_shared_onset_space() {
 #[test]
 fn organ_layout_simultaneous_natural_and_sharp_keep_column_gap() {
     let score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/organ-layout.mnx"
+        "../../../../../mnx/fixtures/notation/organ-layout.mnx"
     ))
     .unwrap();
     let config = LayoutConfig {
@@ -1966,4 +2048,93 @@ fn organ_layout_simultaneous_natural_and_sharp_keep_column_gap() {
         natural.x >= previous_note.x + previous_note.width + 0.5 * config.sp - 0.01,
         "combined accidental stack must stay after the previous note column"
     );
+}
+
+#[test]
+fn cached_facts_and_spanners_follow_a_distant_repeat_courtesy() {
+    use super::test_helpers::{
+        assert_cached_mnx_matches_fresh, assert_cached_mnx_matches_fresh_within,
+        set_classified_measure_edit, setup_cache_with_scoped_reuse,
+    };
+    use crate::layout::mnx_layout::retained_and_fresh_dependency_facts;
+    use serde_json::json;
+
+    let note = |alter: Option<i32>| {
+        let mut pitch = json!({"step": "F", "octave": 4});
+        if let Some(alter) = alter {
+            pitch["alter"] = json!(alter);
+        }
+        json!({"sequences": [{"content": [{"duration": {"base": "whole"}, "notes": [{"pitch": pitch}]}]}]})
+    };
+    let rest = json!({"sequences": [{"content": [{"duration": {"base": "whole"}, "rest": {}}]}]});
+    let mut measures = vec![note(None)];
+    measures[0]["clefs"] = json!([{"clef": {"sign": "G", "staffPosition": -2}}]);
+    measures.extend(std::iter::repeat_n(rest, 4));
+    measures.push(note(None));
+    let mut global: Vec<_> = (0..6)
+        .map(|index| json!({"id": format!("m{index}")}))
+        .collect();
+    global[0]["time"] = json!({"count": 4, "unit": 4});
+    global[0]["repeatStart"] = json!({});
+    global[5]["repeatEnd"] = json!({});
+    let mut value = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": global},
+        "parts": [{"id": "p1", "measures": measures}],
+        "layouts": [{"id": "L", "content": [{"type": "staff", "sources": [{"part": "p1"}]}]}],
+        "scores": [{"name": "Score", "layout": "L"}]
+    });
+    let naturals = |display: &DisplayList| {
+        display
+            .commands
+            .iter()
+            .filter(|command| {
+                matches!(command, RenderCommand::DrawGlyph { codepoint, .. }
+                    if *codepoint == smufl::ACCIDENTAL_NATURAL)
+            })
+            .count()
+    };
+
+    for page_width in [None, Some(600.0)] {
+        let config = LayoutConfig {
+            page_width,
+            horizon_chunk_width: page_width.is_none().then_some(150.0),
+            ..LayoutConfig::default()
+        };
+        let mut score = parse_mnx(&value.to_string()).unwrap();
+        let mut cache = setup_cache_with_scoped_reuse();
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        // Sharpening the last bar adds a courtesy natural five bars away at
+        // the repeat start; restoring it removes the courtesy again.
+        for (alter, expected) in [(Some(1), 1), (None, 0)] {
+            let previous = score.parts[0].measures[5].clone();
+            value["parts"][0]["measures"][5] = note(alter);
+            score = parse_mnx(&value.to_string()).unwrap();
+            set_classified_measure_edit(&mut cache, &score, 0, 5, &previous);
+            // The courtesy widens bar 0, so Horizon shifts the reused bars
+            // after it by translation instead of recomputing their x.
+            let display = if page_width.is_none() {
+                assert_cached_mnx_matches_fresh_within(&score, &config, &mut cache, 1e-9)
+            } else {
+                assert_cached_mnx_matches_fresh(&score, &config, &mut cache)
+            };
+            assert_eq!(naturals(&display), expected);
+            assert_eq!(
+                cache.last_resolved_span(),
+                2,
+                "the edit and its repeat target"
+            );
+            let (retained, fresh) = retained_and_fresh_dependency_facts(&cache, &score)
+                .expect("automatic flow gathers dependency facts");
+            assert_eq!(retained, fresh);
+            let (topology, recombined, _, summaries_match, changed_cells) =
+                cache.spanner_topology_check().expect("topology retained");
+            assert_eq!(topology, recombined);
+            assert!(
+                summaries_match,
+                "the distant courtesy cell is re-summarised"
+            );
+            assert!(changed_cells <= 2);
+        }
+    }
 }

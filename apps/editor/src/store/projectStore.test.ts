@@ -4,6 +4,9 @@ import { InMemoryFs } from "../git/fs/inMemoryFs";
 import { bootProjectFromHandle, useProjectStore } from "./projectStore";
 import { listRecentScores, rememberScore, type RecentScore } from "./recentScores";
 import { useOnboardingStore } from "./onboardingStore";
+import { createDocumentStore } from "./documentStore";
+import { parseMnx } from "@viritura/format";
+import { pullProjectScore } from "../components/modes/review/pullProjectScore";
 
 vi.mock("../git", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../git")>()),
@@ -22,7 +25,7 @@ beforeEach(() => {
   vi.restoreAllMocks();
   vi.mocked(rememberScore).mockReset();
   vi.mocked(listRecentScores).mockReset().mockResolvedValue([]);
-  useProjectStore.setState({ adapter: null, projectFolder: null, projectDiskBaseline: null });
+  useProjectStore.setState({ adapter: null, projectFolder: null, projectDiskBaseline: null, committing: false });
   useOnboardingStore.setState({ recentScores: [] });
 });
 
@@ -43,6 +46,167 @@ function prepareAdapter() {
   vi.mocked(openRepo).mockResolvedValue(adapter);
   return adapter;
 }
+
+const PULLED_SCORE = '{"mnx":{"version":1},"global":{"measures":[]},"parts":[{"name":"Flute","measures":[]}]}';
+const PROXY_URL = "https://api.example.test/github/git";
+
+function preparePullDocument() {
+  const adapter = prepareAdapter();
+  useProjectStore.setState({ adapter });
+  const store = createDocumentStore();
+  store.getState().loadScore(parseMnx(JSON.parse(JSON_SCORE)), "score.mnx", JSON_SCORE);
+  return { adapter, store, resetHistory: vi.fn() };
+}
+
+describe("GitHub pull score reload", () => {
+  it("validates and loads the pulled score, records its raw disk baseline and resets undo history", async () => {
+    const { adapter, store, resetHistory } = preparePullDocument();
+    // A saved document may retain its edit marker; saved contents determine whether edits are pending.
+    store.setState({ dirty: true });
+    vi.spyOn(adapter, "pull").mockImplementation(async (options) => {
+      expect(store.getState().readOnlyReason).toContain("Pulling GitHub");
+      options.beforeApply(PULLED_SCORE);
+      return PULLED_SCORE;
+    });
+
+    await expect(pullProjectScore(store, resetHistory, PROXY_URL)).resolves.toBe(true);
+
+    expect(store.getState().score?.parts[0]?.name).toBe("Flute");
+    expect(store.getState().savedMnxJson).toBe(store.getState().mnxJson);
+    expect(store.getState().readOnlyReason).toBeNull();
+    expect(useProjectStore.getState().projectDiskBaseline).toBe(PULLED_SCORE);
+    expect(resetHistory).toHaveBeenCalledWith(store.getState().mnxJson);
+    expect(useProjectStore.getState().selection.to).toBe("__working_tree__");
+  });
+
+  it.each(["unsaved", "read-only", "committing"])("refuses Pull while %s before contacting GitHub", async (kind) => {
+    const { adapter, store, resetHistory } = preparePullDocument();
+    const pull = vi.spyOn(adapter, "pull");
+    if (kind === "unsaved") store.setState({ mnxJson: PULLED_SCORE, dirty: true });
+    if (kind === "read-only") store.getState().setReadOnly("Shared score is read-only");
+    if (kind === "committing") useProjectStore.setState({ committing: true });
+
+    await expect(pullProjectScore(store, resetHistory, PROXY_URL)).rejects.toThrow();
+
+    expect(pull).not.toHaveBeenCalled();
+    expect(resetHistory).not.toHaveBeenCalled();
+    expect(store.getState().readOnlyReason).toBe(kind === "read-only" ? "Shared score is read-only" : null);
+  });
+
+  it.each(["document", "project"])("rejects a %s switch before checking out the remote score", async (kind) => {
+    const { adapter, store, resetHistory } = preparePullDocument();
+    let applied = false;
+    vi.spyOn(adapter, "pull").mockImplementation(async (options) => {
+      if (kind === "document") {
+        store.getState().loadScore(parseMnx(JSON.parse(JSON_SCORE)), "another.mnx", JSON_SCORE);
+        store.getState().setReadOnly("Another document's restriction");
+      } else {
+        useProjectStore.setState({ adapter: prepareAdapter() });
+      }
+      options.beforeApply(PULLED_SCORE);
+      applied = true;
+      return PULLED_SCORE;
+    });
+
+    await expect(pullProjectScore(store, resetHistory, PROXY_URL)).rejects.toThrow(/changed while pulling/);
+
+    expect(applied).toBe(false);
+    expect(resetHistory).not.toHaveBeenCalled();
+    expect(useProjectStore.getState().projectDiskBaseline).toBeNull();
+    expect(store.getState().score?.parts).toEqual([]);
+    expect(store.getState().readOnlyReason).toBe(kind === "document" ? "Another document's restriction" : null);
+  });
+
+  it("retains a newer document opened while checkout was completing", async () => {
+    const { adapter, store, resetHistory } = preparePullDocument();
+    useProjectStore.setState({ projectDiskBaseline: JSON_SCORE });
+    vi.spyOn(adapter, "pull").mockImplementation(async (options) => {
+      options.beforeApply(PULLED_SCORE);
+      store.getState().loadScore(parseMnx(JSON.parse(JSON_SCORE)), "another.mnx", JSON_SCORE);
+      return PULLED_SCORE;
+    });
+
+    await expect(pullProjectScore(store, resetHistory, PROXY_URL)).rejects.toThrow("newer score in the editor");
+
+    expect(store.getState().fileName).toBe("another.mnx");
+    expect(store.getState().score?.parts).toEqual([]);
+    expect(store.getState().readOnlyReason).toBeNull();
+    expect(resetHistory).not.toHaveBeenCalled();
+    expect(useProjectStore.getState().projectDiskBaseline).toBe(JSON_SCORE);
+  });
+
+  it("does not overwrite a newer document opened while project history refreshes", async () => {
+    const { adapter, store, resetHistory } = preparePullDocument();
+    vi.spyOn(adapter, "pull").mockImplementation(async (options) => {
+      options.beforeApply(PULLED_SCORE);
+      return PULLED_SCORE;
+    });
+    const status = await adapter.status();
+    let finishRefresh!: (value: typeof status) => void;
+    vi.mocked(adapter.status).mockReturnValue(
+      new Promise((resolve) => {
+        finishRefresh = resolve;
+      }),
+    );
+
+    const pulling = pullProjectScore(store, resetHistory, PROXY_URL);
+    await vi.waitFor(() => expect(store.getState().score?.parts[0]?.name).toBe("Flute"));
+    await vi.waitFor(() => expect(adapter.status).toHaveBeenCalledTimes(2));
+    store.getState().loadScore(parseMnx(JSON.parse(JSON_SCORE)), "another.mnx", JSON_SCORE);
+    finishRefresh(status);
+    await expect(pulling).resolves.toBe(true);
+
+    expect(store.getState().fileName).toBe("another.mnx");
+    expect(store.getState().score?.parts).toEqual([]);
+    expect(resetHistory).toHaveBeenCalledOnce();
+  });
+
+  it("reports history refresh failures after the pulled score and its baseline are updated", async () => {
+    const { adapter, store, resetHistory } = preparePullDocument();
+    vi.spyOn(adapter, "pull").mockImplementation(async (options) => {
+      options.beforeApply(PULLED_SCORE);
+      return PULLED_SCORE;
+    });
+    vi.mocked(adapter.status).mockRejectedValue(new Error("Cannot read project history"));
+
+    await expect(pullProjectScore(store, resetHistory, PROXY_URL)).rejects.toThrow(
+      "score was updated, but project history could not be refreshed",
+    );
+
+    expect(store.getState().score?.parts[0]?.name).toBe("Flute");
+    expect(useProjectStore.getState().projectDiskBaseline).toBe(PULLED_SCORE);
+    expect(resetHistory).toHaveBeenCalledOnce();
+  });
+
+  it("rejects malformed upstream MNX before applying files and clears the temporary edit lock", async () => {
+    const { adapter, store, resetHistory } = preparePullDocument();
+    let applied = false;
+    vi.spyOn(adapter, "pull").mockImplementation(async (options) => {
+      options.beforeApply("{broken json");
+      applied = true;
+      return "{broken json";
+    });
+
+    await expect(pullProjectScore(store, resetHistory, PROXY_URL)).rejects.toThrow();
+
+    expect(applied).toBe(false);
+    expect(store.getState().readOnlyReason).toBeNull();
+    expect(resetHistory).not.toHaveBeenCalled();
+    expect(useProjectStore.getState().projectDiskBaseline).toBeNull();
+  });
+
+  it("keeps the document and undo history when there is nothing to pull", async () => {
+    const { adapter, store, resetHistory } = preparePullDocument();
+    const revision = store.getState().scoreRevision;
+    vi.spyOn(adapter, "pull").mockResolvedValue(null);
+
+    await expect(pullProjectScore(store, resetHistory, PROXY_URL)).resolves.toBe(false);
+
+    expect(store.getState().scoreRevision).toBe(revision);
+    expect(store.getState().readOnlyReason).toBeNull();
+    expect(resetHistory).not.toHaveBeenCalled();
+  });
+});
 
 describe("project opening bookkeeping", () => {
   it("opens without waiting for a stalled recent-handle comparison and updates recents when it finishes", async () => {

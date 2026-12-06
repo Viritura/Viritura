@@ -1,51 +1,257 @@
+use super::super::cache::LayoutCache;
+use super::super::config::LayoutConfig;
 use super::super::full_score::FlatStaff;
 use super::super::types::MeasureLayout;
 use super::super::volta::{
-    render_ottavas_across_chunks, render_volta_brackets_across_chunks, VoltaSkyline,
+    ottava_spans_across_chunks, render_ottavas_across_chunks, render_volta_brackets_across_chunks,
+    VoltaSkyline,
 };
+use super::retained_segments::{display_list_store_marker, extract_overlay_segment};
 use super::staff_placement::StaffYPlacement;
 use crate::model::Score;
 use crate::render::DisplayList;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
 
-pub(super) fn render(
+/// One staff's stitched-galley ottava and volta output with its input key.
+type CachedStaffSpanners = Option<(u64, DisplayList)>;
+
+/// Staff-attached spanners drawn after the per-system loop.
+pub(super) struct StaffSpannerInputs<'a> {
+    pub chunks: &'a [Vec<Vec<MeasureLayout>>],
+    pub flat_staves: &'a [FlatStaff],
+    pub placement: Option<&'a StaffYPlacement>,
+    pub score: &'a Score,
+    pub volta_skylines: &'a [VoltaSkyline],
+    /// Patch render identity and absolute Y of each chunk, when valid.
+    pub identities: Option<(&'a [u64], &'a [f64])>,
+    pub sp: f64,
+    pub config: &'a LayoutConfig,
+}
+
+pub(super) fn render_staff_spanners(
     dl: &mut DisplayList,
-    chunks: &[Vec<Vec<MeasureLayout>>],
-    flat_staves: &[FlatStaff],
-    placement: &StaffYPlacement,
-    sp: f64,
-    score: &Score,
-    volta_skylines: &[VoltaSkyline],
+    inputs: &StaffSpannerInputs<'_>,
+    mut cache: Option<&mut LayoutCache>,
 ) {
-    for (staff_index, staff) in flat_staves.iter().enumerate() {
-        let measures: Vec<_> = chunks
-            .iter()
-            .enumerate()
-            .flat_map(|(chunk_index, staves)| {
-                staves[staff_index]
-                    .iter()
-                    .map(move |measure| (chunk_index, measure))
+    if let Some(placement) = inputs.placement {
+        let identities = inputs.identities.filter(|(order, ys)| {
+            order.len() == inputs.chunks.len() && ys.len() >= inputs.chunks.len()
+        });
+        let mut previous = cache
+            .as_deref_mut()
+            .map(LayoutCache::take_horizon_staff_spanners)
+            .unwrap_or_default();
+        let mut hits = 0;
+        let next: Vec<CachedStaffSpanners> = (0..inputs.flat_staves.len())
+            .map(|staff_index| {
+                let previous = previous.get_mut(staff_index).and_then(Option::take);
+                render_staff(
+                    dl,
+                    inputs,
+                    StaffTarget {
+                        index: staff_index,
+                        y: placement.offsets[staff_index],
+                    },
+                    identities,
+                    previous,
+                    &mut hits,
+                )
             })
             .collect();
-        let part_index = staff
-            .sources
-            .first()
-            .map_or(staff_index, |source| source.part_index);
-        // Placed layouts remain available even when patch rendering omits
-        // retained chunks from the current display list.
-        render_ottavas_across_chunks(
-            dl,
-            &measures,
-            placement.offsets[staff_index],
-            sp,
-            part_index,
+        if let Some(cache) = cache {
+            cache.set_horizon_staff_spanners(next, hits);
+        }
+    }
+    super::super::cross_system::render_layout_staff_spanner_continuations(
+        dl,
+        inputs.score,
+        inputs.flat_staves,
+        inputs.sp,
+        inputs.config,
+    );
+}
+
+#[derive(Clone, Copy)]
+struct StaffTarget {
+    index: usize,
+    y: f64,
+}
+
+fn render_staff(
+    dl: &mut DisplayList,
+    inputs: &StaffSpannerInputs<'_>,
+    staff: StaffTarget,
+    identities: Option<(&[u64], &[f64])>,
+    previous: CachedStaffSpanners,
+    hits: &mut usize,
+) -> CachedStaffSpanners {
+    let staff_index = staff.index;
+    let staff_measures = || {
+        inputs
+            .chunks
+            .iter()
+            .flat_map(|staves| staves[staff_index].iter())
+    };
+    let has_ottavas = staff_measures().any(|measure| {
+        measure
+            .resolved
+            .part
+            .ottavas
+            .as_ref()
+            .is_some_and(|ottavas| !ottavas.is_empty())
+    });
+    // Alternate endings draw only on the staff that owns system objects.
+    let has_voltas = staff_measures()
+        .next()
+        .is_some_and(|measure| measure.show_system_objects);
+    if !has_ottavas && !has_voltas {
+        return None;
+    }
+    let (chunk_of, measures): (Vec<usize>, Vec<&MeasureLayout>) = inputs
+        .chunks
+        .iter()
+        .enumerate()
+        .flat_map(|(chunk_index, staves)| {
+            staves[staff_index]
+                .iter()
+                .map(move |measure| (chunk_index, measure))
+        })
+        .unzip();
+    let part_index = inputs.flat_staves[staff_index]
+        .sources
+        .first()
+        .map_or(staff_index, |source| source.part_index);
+    let ottava_spans = if has_ottavas {
+        ottava_spans_across_chunks(&chunk_of, &measures)
+    } else {
+        Vec::new()
+    };
+    let key = identities.map(|identities| {
+        let mut hasher = DefaultHasher::new();
+        (staff_index, part_index, has_voltas).hash(&mut hasher);
+        (staff.y.to_bits(), inputs.sp.to_bits()).hash(&mut hasher);
+        let mut covered = vec![false; inputs.chunks.len()];
+        for &(start, end) in &ottava_spans {
+            (measures[start].resolved.index, measures[end].resolved.index).hash(&mut hasher);
+            cover(&mut covered, chunk_of[start], chunk_of[end], 0);
+        }
+        if has_voltas {
+            hash_endings(
+                &mut hasher,
+                &mut covered,
+                inputs.score,
+                &chunk_of,
+                &measures,
+            );
+        }
+        hash_covered_chunks(
+            &mut hasher,
+            &covered,
+            identities,
+            inputs.chunks,
+            staff_index,
         );
+        hasher.finish()
+    });
+    if let (Some(key), Some((previous_key, segment))) = (key, &previous) {
+        if *previous_key == key {
+            dl.append(segment.clone());
+            *hits += 1;
+            return previous;
+        }
+    }
+    let marker = display_list_store_marker(dl);
+    // Placed layouts remain available even when patch rendering omits
+    // retained chunks from the current display list.
+    if !ottava_spans.is_empty() {
+        render_ottavas_across_chunks(dl, &chunk_of, &measures, staff.y, inputs.sp, part_index);
+    }
+    if has_voltas {
         render_volta_brackets_across_chunks(
             dl,
+            &chunk_of,
             &measures,
-            placement.offsets[staff_index],
-            sp,
-            score,
-            &volta_skylines[staff_index],
+            staff.y,
+            inputs.sp,
+            inputs.score,
+            &inputs.volta_skylines[staff_index],
         );
+    }
+    key.map(|key| {
+        let mut segment = extract_overlay_segment(dl, marker, 0.0, 0.0);
+        segment.parts.clear();
+        (key, segment)
+    })
+}
+
+/// Endings depend on their own measures, the following measure (whose
+/// rehearsal mark can shorten the bracket), and skyline ink that may sit in
+/// a neighbouring chunk near the seam.
+fn hash_endings(
+    hasher: &mut DefaultHasher,
+    covered: &mut [bool],
+    score: &Score,
+    chunk_of: &[usize],
+    measures: &[&MeasureLayout],
+) {
+    let count = score.global.measures.len();
+    count.hash(hasher);
+    for (measure_index, global) in score.global.measures.iter().enumerate() {
+        let Some(ending) = &global.ending else {
+            continue;
+        };
+        measure_index.hash(hasher);
+        ending.duration.hash(hasher);
+        ending.numbers.hash(hasher);
+        ending.open.hash(hasher);
+        ending.color.hash(hasher);
+        let end_measure = measure_index
+            .saturating_add(ending.duration as usize)
+            .min(count);
+        let mut range: Option<(usize, usize)> = None;
+        for (layout, &chunk) in measures.iter().zip(chunk_of) {
+            let first = layout.resolved.index;
+            let after = first + layout.multimeasure_rest_count.unwrap_or(1) as usize;
+            if first <= end_measure && after > measure_index {
+                range =
+                    Some(range.map_or((chunk, chunk), |(lo, hi)| (lo.min(chunk), hi.max(chunk))));
+            }
+        }
+        if let Some((lo, hi)) = range {
+            cover(covered, lo, hi, 1);
+        }
+    }
+}
+
+fn cover(covered: &mut [bool], lo: usize, hi: usize, margin: usize) {
+    let Some(last) = covered.len().checked_sub(1) else {
+        return;
+    };
+    for slot in covered
+        .iter_mut()
+        .take((hi + margin).min(last) + 1)
+        .skip(lo.saturating_sub(margin))
+    {
+        *slot = true;
+    }
+}
+
+/// A chunk's patch identity covers its measure content, x geometry, relative
+/// staff offsets and render salt. Absolute Y and the staff's first measure X
+/// are hashed too, so a rigidly moved chunk never reuses stale spanner ink.
+fn hash_covered_chunks(
+    hasher: &mut DefaultHasher,
+    covered: &[bool],
+    (order, ys): (&[u64], &[f64]),
+    chunks: &[Vec<Vec<MeasureLayout>>],
+    staff_index: usize,
+) {
+    covered.len().hash(hasher);
+    for (chunk, _) in covered.iter().enumerate().filter(|(_, covered)| **covered) {
+        let x = chunks[chunk][staff_index]
+            .first()
+            .map(|measure| measure.x.to_bits());
+        (chunk, order[chunk], ys[chunk].to_bits(), x).hash(hasher);
     }
 }

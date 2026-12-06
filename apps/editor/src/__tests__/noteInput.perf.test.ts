@@ -31,7 +31,8 @@ import { addNoteWithAutoTie } from "../commands/noteCommands";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WASM_DIR = resolve(__dirname, "../../../../engine/viritura-wasm/pkg-browser");
-const SCORE_DIR = resolve(__dirname, "../../../../packages/format/fixtures/mnx");
+const FIXTURES_DIR = resolve(__dirname, "../../../../mnx/fixtures/notation");
+const SCORE_DIR = resolve(__dirname, "../../../../mnx/scores");
 const WASM_BYTES_PATH = resolve(WASM_DIR, "viritura_wasm_bg.wasm");
 const WASM_GLUE_PATH = resolve(WASM_DIR, "viritura_wasm.js");
 
@@ -232,7 +233,7 @@ suite(`note input regression${skipReason ? ` — SKIPPED: ${skipReason}` : ""}`,
   // full layout, etc.). Tighten as the underlying numbers improve.
   it("small fixture (c-major-scale) — sub-frame, patch path", () => {
     const stats = runBenchmark({
-      fixturePath: resolve(SCORE_DIR, "c-major-scale.mnx"),
+      fixturePath: resolve(FIXTURES_DIR, "c-major-scale.mnx"),
       iterations: 50,
       warmup: 5,
       measureCount: 2,

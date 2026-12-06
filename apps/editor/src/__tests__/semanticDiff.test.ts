@@ -353,6 +353,104 @@ describe("semanticDiff", () => {
     expect(leaves[0]!.summary).toContain("Duration quarter → half");
   });
 
+  it("aligns inserted events by identity and keeps source paths for both versions", () => {
+    const makeDocument = (content: unknown[]) => ({
+      mnx: { version: 1 },
+      global: { measures: [{}] },
+      parts: [{ measures: [{ sequences: [{ content }] }] }],
+    });
+    const event = (id: string, step: string) => ({
+      id,
+      duration: { base: "quarter" },
+      notes: [{ pitch: { step, octave: 4 } }],
+    });
+    const original = makeDocument([event("ev1", "C"), event("ev2", "D"), event("ev3", "E")]);
+    const modified = makeDocument([event("inserted", "G"), event("ev1", "C"), event("ev2", "F"), event("ev3", "E")]);
+
+    const leaves = collectLeaves(semanticDiff(original, modified));
+    const added = leaves.find((leaf) => leaf.type === "added");
+    const changedNote = leaves.find((leaf) => leaf.summary.includes("Pitch D4 → F4"));
+
+    expect(added?.path).toContain("content[0]");
+    expect(changedNote).toMatchObject({
+      beforePath: expect.stringContaining("content[1].notes[0]"),
+      afterPath: expect.stringContaining("content[2].notes[0]"),
+    });
+    expect(leaves).toHaveLength(2);
+  });
+
+  it("keeps before and after paths when a global measure shifts", () => {
+    const original = {
+      global: {
+        measures: [
+          { id: "g1", time: { count: 4, unit: 4 } },
+          { id: "g2", time: { count: 3, unit: 4 } },
+        ],
+      },
+    };
+    const modified = {
+      global: {
+        measures: [
+          { id: "g0", time: { count: 2, unit: 4 } },
+          { id: "g1", time: { count: 4, unit: 4 } },
+          { id: "g2", time: { count: 2, unit: 4 } },
+        ],
+      },
+    };
+
+    const measureChange = collectLeaves(semanticDiff(original, modified)).find((leaf) =>
+      leaf.summary.includes("Time signature: 3/4 → 2/4"),
+    );
+    expect(measureChange?.beforePath).toBe("global.measures[1]");
+    expect(measureChange?.afterPath).toBe("global.measures[2]");
+  });
+
+  it("treats object-key order as semantically irrelevant", () => {
+    const original = {
+      parts: [{ measures: [{ sequences: [{ content: [{ id: "ev1", duration: { base: "quarter", dots: 1 } }] }] }] }],
+    };
+    const reordered = {
+      parts: [{ measures: [{ sequences: [{ content: [{ duration: { dots: 1, base: "quarter" }, id: "ev1" }] }] }] }],
+    };
+
+    expect(semanticDiff(original, reordered).type).toBe("unchanged");
+  });
+
+  it("summarizes simultaneous pitch, rhythm, and measure-level changes", () => {
+    const original = {
+      mnx: { version: 1 },
+      global: { measures: [{}] },
+      parts: [
+        {
+          measures: [
+            {
+              dynamics: [{ value: "p" }],
+              sequences: [
+                {
+                  content: [
+                    {
+                      id: "ev1",
+                      duration: { base: "quarter" },
+                      notes: [{ pitch: { step: "C", octave: 4 } }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const modified = structuredClone(original);
+    modified.parts[0]!.measures[0]!.sequences![0]!.content[0]!.duration = { base: "half" };
+    modified.parts[0]!.measures[0]!.sequences![0]!.content[0]!.notes![0]!.pitch = { step: "D", octave: 4 };
+    modified.parts[0]!.measures[0]!.dynamics = [{ value: "ff" }];
+
+    expect(summarizeChanges(semanticDiff(original, modified))).toBe(
+      "1 pitch change, 1 rhythm change and 1 notation change in measure 1",
+    );
+  });
+
   it("detects dynamics change in a measure", () => {
     const original = {
       mnx: { version: 1 },

@@ -10,7 +10,8 @@
  * 2. Build a tempo map from the expanded global measures
  * 3. For each part, walk the expanded measures and emit MIDI events
  * 4. Resolve ties (suppress intermediate noteOn/noteOff pairs)
- * 5. Sort all events by time
+ * 5. Realize instruments, navigation and glissandos per part, then merge the
+ *    parts' sorted events by time
  */
 
 /* eslint-disable max-lines -- The ornament-expansion cluster (kit roll,
@@ -38,10 +39,31 @@ import type {
 } from "@viritura/core";
 import { pitchToMidi, isRest, SHARP_ORDER, FLAT_ORDER, listInstrumentChanges } from "@viritura/core";
 import { expandMeasureOrder, scorePlaybackItinerary } from "./repeatExpansion";
-import { beatInPlayedSpan, playedSpansContinue, realizeNavigation, type PlayedMeasureSpan } from "./navigation";
+import { beatInPlayedSpan, playedSpansContinue, realizeNavigationFrame, type PlayedMeasureSpan } from "./navigation";
 import { durationBeats } from "./durationBeats";
-import { expandScoreMeasureRepeats } from "./measureRepeats";
-import { applyGlissandoPlayback } from "./glissandoPlayback";
+import {
+  cachedTimeline,
+  createTimelineCache,
+  enterContext,
+  expandRepeatsCached,
+  measureSpansCached,
+  partEntry,
+  stampedEvents,
+  storeTimeline,
+  unchangedTimeline,
+  type PartEntry,
+  type TimelineCache,
+  type TimelineInput,
+} from "./timelineCache";
+import { compareEvents, mergeOrderedRuns } from "./eventOrder";
+import {
+  assignPhysicalMidiChannels,
+  explicitLaneIds,
+  GM_DRUM_CHANNEL,
+  sortedLanes,
+  stampChannels,
+} from "./physicalChannels";
+import { realizeNavigation, realizePartPlayback, type PartPassContext } from "./partPlayback";
 import { withSoundingNotes } from "./unpitchedNoteheads";
 import { compileChordPlayback, chordMidiEvents } from "./chordPlayback";
 import { analyzeImpliedSectionDynamics, type ImpliedSectionDynamicAnchor } from "./sectionDynamics";
@@ -57,17 +79,11 @@ import {
   type TiePlaybackTargets,
 } from "./tiePlayback";
 import { resolveActiveTime, resolvePartStaffMeterTable, staffMeterRatioAt } from "./staffMeterTiming";
-import {
-  applyInstrumentPlayback,
-  playbackInstruments,
-  playbackInstrumentKeyAt,
-  type InstrumentPrograms,
-} from "./instrumentPlayback";
+import { playbackInstruments, playbackInstrumentKeyAt, type InstrumentPrograms } from "./instrumentPlayback";
 export { expandMeasureOrder };
 export { durationBeats };
 
-/** GM percussion channel (0-based; channel 10 in 1-based MIDI numbering). */
-export const GM_DRUM_CHANNEL = 9;
+export { GM_DRUM_CHANNEL };
 
 /**
  * Resolve the effective MIDI note for a pitched note.
@@ -95,7 +111,14 @@ import {
 import { noteVelocityAt, emitDynamicsCc11, type DynamicsEnvelope } from "./dynamicsEnvelope";
 import { compileDynamicProgram, laneForScope, laneForSequence } from "./dynamicPlayback";
 import type { DynamicProgram } from "./dynamicPlayback";
-import { compileRhythmProgram, realizeRhythmEvent, type RhythmProgram, type RhythmTimings } from "./rhythmRealization";
+import {
+  compilePartRhythm,
+  createRhythmContext,
+  realizeRhythmEvent,
+  type RhythmContext,
+  type RhythmProgram,
+  type RhythmTimings,
+} from "./rhythmRealization";
 
 // ═══════════════════════════════════════════
 // Constants
@@ -134,6 +157,9 @@ export interface TimelineOptions {
   expandRepeats?: boolean;
   /** Disable random attack timing offsets while retaining notation performance. */
   humanizeTiming?: boolean;
+  /** Reuse unchanged parts' events from earlier generations of the same score
+   *  (see {@link TimelineCache}). Omit for a stateless build. */
+  cache?: TimelineCache;
 }
 
 /**
@@ -241,31 +267,38 @@ function emptyTimeline(): MidiTimeline {
  * @returns A MidiTimeline with time-sorted events, total duration, and tempo map
  */
 export function generateTimeline(inputScore: Score, options?: TimelineOptions): MidiTimeline {
+  const cache = options?.cache ?? createTimelineCache();
+  const input = options?.cache && timelineInput(inputScore, options);
+  // Edits outside the playback inputs (mixer, text, layout) reuse the previous result outright.
+  const unchanged = input && emitReused(unchangedTimeline(cache, input), options);
+  if (unchanged) return unchanged;
   // Simile marks stand in for earlier bars; substitute the real music before
   // anything downstream reads part measures.
-  const score = expandScoreMeasureRepeats(inputScore);
-  const impliedSectionDynamics = analyzeImpliedSectionDynamics(score);
+  const score = expandRepeatsCached(cache, inputScore);
+  const impliedSectionDynamics = analyzeImpliedSectionDynamics(score, cache.activity);
   const globalMeasures = score.global.measures;
   if (globalMeasures.length === 0) {
     return emptyTimeline();
   }
 
-  const chords = compileChordPlayback(score, options?.includeGlobalChords);
   // Step 1: Expand repeats/jumps into linear measure order
-  const spans = options?.expandRepeats === false ? undefined : scorePlaybackItinerary(score);
-  const measureOrder =
-    options?.expandRepeats === false
-      ? globalMeasures.map((_, index) => index)
-      : spans!.map((span) => span.measureIndex);
+  const { spans, measureOrder } = playbackOrder(score, options);
   if (measureOrder.length === 0) {
     return emptyTimeline();
   }
 
   // Step 2: Build the fermata/caesura hold schedule, then the tempo map. The
   // schedule shifts every later measure's start time so holds keep all parts
-  // aligned through the pause.
+  // aligned through the pause. Holds depend only on the written measure, so the
+  // expanded schedule indexes the written-order one.
   const expandedGlobal = playbackGlobalMeasures(score, measureOrder);
-  const holdSchedule = buildHoldSchedule(score, measureOrder, globalMeasures);
+  const writtenHolds = buildHoldSchedule(
+    score,
+    globalMeasures.map((_, index) => index),
+    globalMeasures,
+    measureSpansCached(cache, score),
+  );
+  const holdSchedule = measureOrder.map((measureIndex) => writtenHolds[measureIndex] ?? []);
   // Continuous tempo model + global beat axis (single source of event timing).
   // `measureStartTimes` is derived FROM the model so it matches event timing
   // through sub-bar tempo changes / holds. The legacy `tempoMap` entry array is
@@ -273,7 +306,25 @@ export function generateTimeline(inputScore: Score, options?: TimelineOptions): 
   const tempoBuild = buildPlaybackTempoModel(score, measureOrder, holdSchedule);
   const tempoMap = tempoMapEntries(expandedGlobal, tempoBuild);
   const { model, measureStartTimes, measureStartBeats } = tempoBuild;
-  const rhythm = compileRhythmProgram(score);
+  // Every score-wide input a part's events depend on. A change re-generates all parts.
+  const generation = enterContext(
+    cache,
+    score.global,
+    JSON.stringify([
+      timingOptions(options),
+      spans ?? measureOrder,
+      writtenHolds,
+      expandedGlobal.map((measure) => measure.time),
+      measureStartBeats,
+      measureStartTimes,
+    ]),
+  );
+  const partChannels = allocatePartChannels(score.parts);
+  const partKeys = partCacheKeys(score.parts.length, partChannels, impliedSectionDynamics, options);
+  const timelineKey = JSON.stringify([options?.includeGlobalChords ?? true, partKeys]);
+  const previous = emitReused(cachedTimeline(cache, generation, timelineKey, score.parts), options);
+  if (previous) return previous;
+
   const crossJumpContinuations = new Map<number, MidiEvent[]>();
   const timing: TimelineTiming = {
     tempoMap,
@@ -281,74 +332,15 @@ export function generateTimeline(inputScore: Score, options?: TimelineOptions): 
     model,
     measureStartBeats,
     playedSpans: spans,
-    rhythm,
+    rhythm: { sequences: new Map(), diagnostics: [] },
     crossJumpContinuations,
   };
-
-  // Step 3: For each part, generate MIDI events
-  const allEvents: MidiEvent[] = [];
-  const partChannels = allocatePartChannels(score.parts);
-
-  for (let partIdx = 0; partIdx < score.parts.length; partIdx++) {
-    processPart(
-      score,
-      partIdx,
-      options,
-      partChannels,
-      timing,
-      measureOrder,
-      globalMeasures,
-      holdSchedule,
-      impliedSectionDynamics.get(partIdx) ?? [],
-      allEvents,
-    );
-  }
-
-  if (chords) {
-    for (const event of chordMidiEvents(chords, measureOrder, tempoBuild)) allEvents.push(event);
-  }
-
-  // Step 4: Sort by time, then noteOff before programChange before noteOn at same time
-  const EVENT_TYPE_ORDER: Record<string, number> = { noteOff: 0, programChange: 1, controlChange: 1, noteOn: 2 };
-  const compareEvents = (a: MidiEvent, b: MidiEvent): number => {
-    if (Math.abs(a.time - b.time) > 1e-9) return a.time - b.time;
-    const aOrder = EVENT_TYPE_ORDER[a.type] ?? 1;
-    const bOrder = EVENT_TYPE_ORDER[b.type] ?? 1;
-    if (aOrder !== bOrder) return aOrder - bOrder;
-    if (a.instrumentChange !== b.instrumentChange) return a.instrumentChange ? -1 : 1;
-    return a.midiNote - b.midiNote;
-  };
-  allEvents.sort(compareEvents);
-  const instrumentDiagnostics = applyInstrumentPlayback(
-    score,
-    allEvents,
-    { model, measureStartBeats, measureOrder },
-    options?.instrumentPrograms,
-    options?.partPrograms,
-  );
-  const diagnostics = [...instrumentDiagnostics, ...rhythm.diagnostics];
-  allEvents.sort(compareEvents);
-
-  const duration = model.timeAtBeat(tempoBuild.totalBeats);
-
   // Active time signature per expanded measure (for the metronome click grid).
-  const measureTimeSignatures = measureOrder.map((origIdx) => {
-    const ts = resolveActiveTime(globalMeasures, origIdx);
-    return ts;
-  });
-
-  const result: MidiTimeline = {
-    fermataHolds: holdSchedule.flatMap((holds, index) =>
-      holds
-        .filter((hold) => hold.kind === "fermata")
-        .map((hold) => ({
-          beat: measureStartBeats[index]! + hold.atBeat,
-          extraBeats: hold.extraBeats,
-          clickBehavior: hold.clickBehavior ?? "silent",
-        })),
-    ),
-    events: allEvents,
-    duration,
+  const measureTimeSignatures = measureOrder.map((origIdx) => resolveActiveTime(globalMeasures, origIdx));
+  const written: MidiTimeline = {
+    fermataHolds: fermataHoldsFor(holdSchedule, measureStartBeats),
+    events: [],
+    duration: model.timeAtBeat(tempoBuild.totalBeats),
     tempoMap,
     measureStartTimes,
     model,
@@ -356,68 +348,202 @@ export function generateTimeline(inputScore: Score, options?: TimelineOptions): 
     measureStartBeats,
     expandedMeasureToOriginal: measureOrder,
     measureTimeSignatures,
-    diagnostics,
+    diagnostics: [],
   };
-  const realized =
-    spans &&
-    (globalMeasures.some((measure) => measure.jump !== undefined) ||
-      spans.some((span) => span.startBeat > 0 || span.endBeat < span.measureBeats))
-      ? realizeNavigation(result, spans, crossJumpContinuations)
-      : { ...result, playedSpans: spans };
-  diagnostics.push(...applyGlissandoPlayback(score, realized), ...assignPhysicalMidiChannels(realized.events, score));
+  const navigation = needsNavigation(globalMeasures, spans) ? spans : undefined;
+  const { events: _written, ...writtenFrame } = written;
+  const passes: PartPassContext = {
+    score,
+    written,
+    instrumentTiming: { model, measureStartBeats, measureOrder },
+    frame: navigation ? realizeNavigationFrame(written, navigation) : { ...writtenFrame, playedSpans: spans },
+    navigation,
+  };
+
+  // Step 3: For each part, generate (or reuse) its performed events
+  const entries = collectPartOutputs(
+    { score, options, cache, generation, partKeys, partChannels, timing, measureOrder, holdSchedule },
+    passes,
+    createRhythmContext(score, writtenHolds),
+    impliedSectionDynamics,
+  );
+  const outputs = entries.map((entry) => entry.output);
+  const chords = compileChordPlayback(score, options?.includeGlobalChords);
+  const chordEvents = chords
+    ? realizeNavigation(passes, chordMidiEvents(chords, measureOrder, tempoBuild).sort(compareEvents)).sort(
+        compareEvents,
+      )
+    : [];
+
+  // Step 4: Assign physical channels, then merge the sorted runs in part order.
+  const channels = assignPhysicalMidiChannels([
+    ...outputs.map((output, partIndex) => ({
+      partIndex,
+      lanes: output.lanes,
+      percussion: isPercussion(score.parts[partIndex]!),
+    })),
+    { partIndex: score.parts.length, lanes: sortedLanes(chordEvents), percussion: false },
+  ]);
+  const runs = entries.map((entry) =>
+    stampedEvents(entry, JSON.stringify(entry.output.lanes.map((lane) => channels.channelByLane.get(lane))), (events) =>
+      stampChannels(events, channels.channelByLane),
+    ),
+  );
+  runs.push(stampChannels(chordEvents, channels.channelByLane));
+  const merged = mergeOrderedRuns(runs, cache.merge);
+  cache.merge = merged.tree;
+
+  const diagnostics = [
+    ...outputs.flatMap((output) => output.instrumentDiagnostics),
+    ...outputs.flatMap((output) => output.rhythmDiagnostics),
+    ...outputs.flatMap((output) => output.glissandoDiagnostics),
+    ...channels.diagnostics,
+  ];
   for (const diagnostic of diagnostics) options?.onDiagnostic?.(diagnostic);
-  realized.events.sort(compareEvents);
-  return realized;
+  // Merged runs are shared with later builds; consumers treat timeline events as read-only.
+  const result: MidiTimeline = {
+    ...passes.frame,
+    events: merged.events as MidiEvent[],
+    diagnostics,
+    playbackLaneIds: [...outputs.map((output) => output.laneIds), explicitLaneIds(chordEvents)],
+  };
+  if (input) storeTimeline(cache, generation, timelineKey, score.parts, result, diagnostics, input);
+  return result;
 }
 
-/** Assign one MIDI 1 channel per independent dynamic lane where possible.
- *  Internal SF2 playback ignores this projection and allocates unbounded synth
- *  instances; this mapping is for Web MIDI and future SMF export. */
-function assignPhysicalMidiChannels(events: MidiEvent[], score: Score): TimelineDiagnostic[] {
-  const melodicChannels = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
-  const lanesByPart = new Map<number, Set<string>>();
-  for (const event of events) {
-    const laneId = event.playbackLaneId ?? `part:${event.partIndex}`;
-    const lanes = lanesByPart.get(event.partIndex) ?? new Set<string>();
-    lanes.add(laneId);
-    lanesByPart.set(event.partIndex, lanes);
-  }
+function needsNavigation(
+  globalMeasures: Score["global"]["measures"],
+  spans: readonly PlayedMeasureSpan[] | undefined,
+): spans is readonly PlayedMeasureSpan[] {
+  return (
+    !!spans &&
+    (globalMeasures.some((measure) => measure.jump !== undefined) ||
+      spans.some((span) => span.startBeat > 0 || span.endBeat < span.measureBeats))
+  );
+}
 
-  const channelByLane = new Map<string, number>();
-  const diagnostics: TimelineDiagnostic[] = [];
-  let melodicIndex = 0;
-  for (const [partIndex, laneSet] of [...lanesByPart].sort(([left], [right]) => left - right)) {
-    const laneIds = [...laneSet].sort();
-    const percussion = !!score.parts[partIndex]?.kit && Object.keys(score.parts[partIndex]!.kit!).length > 0;
-    if (percussion) {
-      for (const laneId of laneIds) channelByLane.set(laneId, GM_DRUM_CHANNEL);
-      if (laneIds.length > 1) {
-        diagnostics.push({
-          code: "percussion-lane-collapse",
-          message: `Physical MIDI collapses ${laneIds.length} scoped percussion lanes in part ${partIndex} onto channel 10.`,
-          playbackLaneIds: laneIds,
-        });
-      }
-      continue;
-    }
-    for (const laneId of laneIds) {
-      if (melodicIndex < melodicChannels.length) {
-        channelByLane.set(laneId, melodicChannels[melodicIndex++]!);
-      } else {
-        channelByLane.set(laneId, melodicChannels[melodicIndex++ % melodicChannels.length]!);
-        diagnostics.push({
-          code: "midi-channel-capacity",
-          message: `Physical MIDI channel capacity exceeded; lane ${laneId} must share a channel.`,
-          playbackLaneIds: [laneId],
-        });
-      }
-    }
-  }
+function fermataHoldsFor(
+  holdSchedule: HoldSchedule,
+  measureStartBeats: readonly number[],
+): MidiTimeline["fermataHolds"] {
+  return holdSchedule.flatMap((holds, index) =>
+    holds
+      .filter((hold) => hold.kind === "fermata")
+      .map((hold) => ({
+        beat: measureStartBeats[index]! + hold.atBeat,
+        extraBeats: hold.extraBeats,
+        clickBehavior: hold.clickBehavior ?? "silent",
+      })),
+  );
+}
 
-  for (const event of events) {
-    event.channel = channelByLane.get(event.playbackLaneId ?? `part:${event.partIndex}`) ?? event.channel;
-  }
-  return diagnostics;
+function timelineInput(score: Score, options: TimelineOptions): TimelineInput {
+  return { global: score.global, layouts: score.layouts, parts: score.parts, options: timelineOptionsKey(options) };
+}
+
+/** Return a cached result, re-emitting the diagnostics its build reported. */
+function emitReused(
+  reused: { timeline: MidiTimeline; diagnostics: readonly TimelineDiagnostic[] } | undefined,
+  options: TimelineOptions | undefined,
+): MidiTimeline | undefined {
+  if (!reused) return undefined;
+  for (const diagnostic of reused.diagnostics) options?.onDiagnostic?.(diagnostic);
+  return reused.timeline;
+}
+
+/** Per-part inputs beyond the part itself and the score-wide timing context. */
+function partCacheKeys(
+  partCount: number,
+  partChannels: readonly number[],
+  impliedSectionDynamics: ReadonlyMap<number, readonly ImpliedSectionDynamicAnchor[]>,
+  options: TimelineOptions | undefined,
+): string[] {
+  return Array.from({ length: partCount }, (_, partIdx) =>
+    JSON.stringify([
+      partIdx,
+      partChannels[partIdx],
+      options?.partPrograms?.[partIdx] ?? -1,
+      [...(options?.instrumentPrograms?.get(partIdx) ?? [])],
+      impliedSectionDynamics.get(partIdx) ?? [],
+    ]),
+  );
+}
+
+/** Every option value that shapes the generated events. */
+function timelineOptionsKey(options: TimelineOptions): string {
+  return JSON.stringify([
+    ...timingOptions(options),
+    options.includeGlobalChords ?? true,
+    options.partPrograms ?? [],
+    [...(options.instrumentPrograms ?? [])].map(([partIndex, programs]) => [partIndex, [...programs]]),
+  ]);
+}
+
+/** Options that change every part's events. */
+function timingOptions(options: TimelineOptions | undefined): [expandRepeats: boolean, humanizeTiming: boolean] {
+  return [options?.expandRepeats !== false, options?.humanizeTiming !== false];
+}
+
+function playbackOrder(
+  score: Score,
+  options: TimelineOptions | undefined,
+): { spans?: PlayedMeasureSpan[]; measureOrder: number[] } {
+  if (options?.expandRepeats === false) return { measureOrder: score.global.measures.map((_, index) => index) };
+  const spans = scorePlaybackItinerary(score);
+  return { spans, measureOrder: spans.map((span) => span.measureIndex) };
+}
+
+/** Inputs shared by every part's generation within one timeline build. */
+interface PartGeneration {
+  readonly score: Score;
+  readonly options: TimelineOptions | undefined;
+  readonly cache: TimelineCache;
+  readonly generation: number;
+  readonly partKeys: readonly string[];
+  readonly partChannels: readonly number[];
+  readonly timing: TimelineTiming;
+  readonly measureOrder: readonly number[];
+  readonly holdSchedule: HoldSchedule;
+}
+
+/** Every part's performed events in score order, reusing unchanged parts. */
+function collectPartOutputs(
+  run: PartGeneration,
+  passes: PartPassContext,
+  rhythmContext: RhythmContext,
+  impliedSectionDynamics: ReadonlyMap<number, readonly ImpliedSectionDynamicAnchor[]>,
+): PartEntry[] {
+  const { score, options, timing } = run;
+  return score.parts.map((part, partIdx) =>
+    partEntry(run.cache, part, run.generation, run.partKeys[partIdx]!, () => {
+      const rhythm = compilePartRhythm(rhythmContext, part, partIdx);
+      const partEvents: MidiEvent[] = [];
+      const continuations = new Map<number, MidiEvent[]>();
+      processPart(
+        score,
+        partIdx,
+        options,
+        run.partChannels,
+        { ...timing, rhythm, crossJumpContinuations: continuations },
+        run.measureOrder,
+        score.global.measures,
+        run.holdSchedule,
+        impliedSectionDynamics.get(partIdx) ?? [],
+        partEvents,
+      );
+      partEvents.sort(compareEvents);
+      const playback = realizePartPlayback(
+        passes,
+        part,
+        partIdx,
+        partEvents,
+        continuations,
+        options?.instrumentPrograms?.get(partIdx),
+        options?.partPrograms?.[partIdx],
+      );
+      return { ...playback, rhythmDiagnostics: rhythm.diagnostics };
+    }),
+  );
 }
 
 // ═══════════════════════════════════════════
@@ -429,13 +555,16 @@ function assignPhysicalMidiChannels(events: MidiEvent[], score: Score): Timeline
  * `GM_DRUM_CHANNEL` and round-robining the rest across the remaining
  * 15 channels while skipping channel 9 (reserved for GM drums).
  */
+function isPercussion(part: Score["parts"][number]): boolean {
+  return !!part.kit && Object.keys(part.kit).length > 0;
+}
+
 function allocatePartChannels(parts: readonly Score["parts"][number][]): number[] {
   const MIDI_CHANNELS = 16;
   const channels: number[] = [];
   let melodicCounter = 0;
   for (const part of parts) {
-    const isPerc = !!part.kit && Object.keys(part.kit).length > 0;
-    if (isPerc) {
+    if (isPercussion(part)) {
       channels.push(GM_DRUM_CHANNEL);
     } else {
       while (melodicCounter % MIDI_CHANNELS === GM_DRUM_CHANNEL) melodicCounter++;

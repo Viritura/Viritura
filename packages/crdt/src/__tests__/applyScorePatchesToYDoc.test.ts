@@ -34,7 +34,7 @@ import { parseMnx, serializeMnx } from "@viritura/format";
 import { applyScorePatchesToYDoc, projectJsonIntoYDoc, readJsonFromYDoc, syncJsonToYDoc } from "../yProjection";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const scoresDir = resolve(here, "../../../format/fixtures/mnx");
+const scoresDir = resolve(here, "../../../../mnx/fixtures/notation");
 
 function loadParsedScore(file: string): { score: Score; wire: Record<string, unknown> } {
   const text = readFileSync(resolve(scoresDir, file), "utf8");
@@ -223,7 +223,7 @@ describe("applyScorePatchesToYDoc — parity with syncJsonToYDoc", () => {
     ]);
   });
 
-  it("merges offline v46 edits with a concurrent pitch edit and reopens without loss", () => {
+  it("merges offline lyric and notation edits with a concurrent pitch edit and reopens without loss", () => {
     const seeded = structuredClone(score);
     seeded.global.lyrics = { lineOrder: ["verse"] };
     const seededBase = projectBase(JSON.parse(JSON.stringify(serializeMnx(seeded))) as Record<string, unknown>);

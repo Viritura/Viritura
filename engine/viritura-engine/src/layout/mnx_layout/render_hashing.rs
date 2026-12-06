@@ -101,8 +101,10 @@ pub(super) fn system_render_hash(
 }
 
 /// Render identity for one staff-content pass. Callers supply the complete
-/// offset vector unless they have proved a narrower dependency. Absolute
-/// placement is excluded and replayed as a rigid shift.
+/// offset vector unless they have proved a narrower dependency. Vertical
+/// placement is relative to the first staff. Horizontal placement is relative
+/// to `x_origin`: callers that replay retained ink with a horizontal shift pass
+/// the system's first measure x, and callers that replay in place pass 0.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn staff_content_render_hash(
     measure_layouts: &[MeasureLayout],
@@ -111,6 +113,7 @@ pub(super) fn staff_content_render_hash(
     staff_y_offsets: &[f64],
     next_system_clef: Option<&Clef>,
     margin_left: f64,
+    x_origin: f64,
     sys_idx: usize,
     staff_idx: usize,
     is_last_system: bool,
@@ -123,7 +126,7 @@ pub(super) fn staff_content_render_hash(
     staff_idx.hash(&mut h);
     is_last_system.hash(&mut h);
     clef_change_hash.hash(&mut h);
-    margin_left.to_bits().hash(&mut h);
+    (margin_left - x_origin).to_bits().hash(&mut h);
     if let Some(last) = measure_layouts.last() {
         trailing_barline_kind(last, globals, is_last_system).hash(&mut h);
     }
@@ -141,7 +144,7 @@ pub(super) fn staff_content_render_hash(
             .copied()
             .unwrap_or(0)
             .hash(&mut h);
-        layout.x.to_bits().hash(&mut h);
+        (layout.x - x_origin).to_bits().hash(&mut h);
         layout.width.to_bits().hash(&mut h);
         layout.prefix_width.to_bits().hash(&mut h);
         layout.is_first_on_system.hash(&mut h);

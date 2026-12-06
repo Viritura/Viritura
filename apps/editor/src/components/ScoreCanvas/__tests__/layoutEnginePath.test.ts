@@ -6,7 +6,7 @@ import type { LayoutBackend } from "../layoutBackend";
 import { DEFAULT_PART_PAGE_SETUP } from "@viritura/core";
 import { parseMnx, serializeMnx } from "@viritura/format";
 import { getRenderedStaffSources } from "../renderedStaffSources";
-import multipleLayouts from "../../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx?raw";
+import multipleLayouts from "../../../../../../mnx/fixtures/notation/multiple-layouts.mnx?raw";
 
 const DISPLAY_LIST: DisplayList = {
   commands: [],

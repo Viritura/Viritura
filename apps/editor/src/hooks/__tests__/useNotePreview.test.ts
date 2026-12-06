@@ -14,11 +14,12 @@ const { useDocumentMock, previewNote, previewChord } = vi.hoisted(() => ({
 }));
 
 vi.mock("../../store/DocumentContext", () => ({
-  useDocument: useDocumentMock,
+  useDocumentStoreApi: () => ({ getState: useDocumentMock }),
 }));
 
 vi.mock("@viritura/playback", () => ({
   usePlaybackActions: () => ({ previewNote, previewChord }),
+  latestPlaybackActions: { previewNote, previewChord },
 }));
 
 /**
@@ -288,10 +289,33 @@ describe("useNotePreview chord-symbol selection", () => {
       measureIndex: 0,
       fraction: [0, 1],
     });
+
     expect(previewChord).not.toHaveBeenCalled();
 
     previewNote.mockClear();
     select("g/m0/chord0");
     expectNoAudition();
+  });
+
+  it("reads the latest published pitch when selection changes, without auditioning an edit by itself", () => {
+    const { rerender } = renderHook(() => useNotePreview());
+    select("p0/m0/s0/ev1/n0");
+    previewNote.mockClear();
+    const edited = structuredClone(score);
+    const event = getNoteEventAtLocation(edited, {
+      partIndex: 0,
+      measureIndex: 0,
+      sequenceIndex: 0,
+      eventIndex: 0,
+    })!;
+    event.notes![0]!.pitch = { step: "D", octave: 4 };
+    useDocumentMock.mockReturnValue({ score: edited });
+    rerender();
+    expectNoAudition();
+    select("p0/m0/s0/ev1/n0");
+    expect(previewNote).toHaveBeenCalledWith(62, 0, 80, 400, undefined, {
+      measureIndex: 0,
+      fraction: [0, 1],
+    });
   });
 });

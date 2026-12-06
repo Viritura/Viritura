@@ -51,9 +51,9 @@ export function remapLyricExtenderTargets(
 
 export function remapScoreLyricExtenderTargets(score: Score, replacements: ReadonlyMap<string, string>): void {
   if (!hasChangedReplacement(replacements)) return;
-  const snapshot = isDraft(score) ? current(score) : score;
-  for (const [partIndex, part] of snapshot.parts.entries()) {
-    for (const [measureIndex, measure] of part.measures.entries()) {
+  for (const [partIndex, part] of score.parts.entries()) {
+    const snapshot = isDraft(part) ? current(part) : part;
+    for (const [measureIndex, measure] of snapshot.measures.entries()) {
       for (const [sequenceIndex, sequence] of measure.sequences.entries()) {
         const updates = planLyricTargetUpdates(sequence.content, replacements);
         if (!updates) continue;

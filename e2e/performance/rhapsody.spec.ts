@@ -4,6 +4,8 @@ import { writeFile } from "node:fs/promises";
 interface LayoutMetrics {
   resolvedCells: number;
   resolvedFullCells: number;
+  meterStateMeasures: number;
+  beamAttachMeasures: number;
   widthCells: number;
   widthFullCells: number;
   freshSystems: number;

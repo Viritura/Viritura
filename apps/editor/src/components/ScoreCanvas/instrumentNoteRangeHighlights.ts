@@ -3,11 +3,12 @@ import {
   listInstrumentChanges,
   pitchToMidi,
   walkSequenceEvents,
+  type Part,
   type PartMeasure,
   type Score,
 } from "@viritura/core";
 import type { DisplayList, RenderCommand } from "@viritura/renderer";
-import { colorDisplayListElements } from "../../score/hiddenItems";
+import { colorDisplayListElements, type ColorTransition } from "../../score/hiddenItems";
 import { sequenceEventTiming } from "../../commands/noteCommandsDurations";
 import { classifyCatalogNoteRange, type CatalogInstrument } from "../../score/InstrumentCatalog";
 import { catalogAtOnset, catalogForState, type InstrumentCatalogChange } from "../../score/instrumentCatalogState";
@@ -22,94 +23,151 @@ interface CachedMeasureColors {
   colors: Map<string, string>;
 }
 
+/** Warning colors per measure index; unchanged measures keep their map identity. */
+type PartColors = readonly ReadonlyMap<string, string>[];
+
+const NO_COLORS: ReadonlyMap<string, string> = new Map();
 const measureColors = new WeakMap<PartMeasure, CachedMeasureColors>();
+// Range colors depend only on the part, so structurally shared parts are reused.
+const partColors = new WeakMap<Part, { partIndex: number; colors: PartColors; size: number }>();
 
-let previousColors: Map<string, string> | undefined;
-let previousColorForElement: ((command: RenderCommand, id: string) => string | undefined) | undefined;
+type ElementColor = (command: RenderCommand, id: string) => string | undefined;
 
-function stableColorForElement(colors: Map<string, string>) {
-  const previous = previousColors;
-  if (previous && previousColorForElement && previous.size === colors.size) {
-    let unchanged = true;
-    for (const [id, color] of colors) {
-      if (previous.get(id) !== color) {
-        unchanged = false;
-        break;
-      }
+let previousColors: PartColors[] | undefined;
+let previousColorForElement: ElementColor | undefined;
+let previousTransition: ColorTransition | undefined;
+
+/** Parse the leading `p<part>/m<measure>/` of an element ID. */
+function partMeasureOf(id: string): [number, number] | null {
+  const match = /^p(\d+)\/m(\d+)\//.exec(id);
+  return match ? [Number(match[1]), Number(match[2])] : null;
+}
+
+function addMeasureDiff(
+  changedIds: Set<string>,
+  before: ReadonlyMap<string, string>,
+  after: ReadonlyMap<string, string>,
+) {
+  if (before === after) return;
+  for (const [id, color] of after) if (before.get(id) !== color) changedIds.add(id);
+  for (const id of before.keys()) if (!after.has(id)) changedIds.add(id);
+}
+
+/** IDs whose color differs, visiting only parts and measures whose maps were replaced. */
+function changedColorIds(previous: readonly PartColors[], colors: readonly PartColors[]): Set<string> {
+  const changedIds = new Set<string>();
+  for (let part = 0; part < Math.max(previous.length, colors.length); part++) {
+    const before = previous[part] ?? [];
+    const after = colors[part] ?? [];
+    if (before === after) continue;
+    for (let measure = 0; measure < Math.max(before.length, after.length); measure++) {
+      addMeasureDiff(changedIds, before[measure] ?? NO_COLORS, after[measure] ?? NO_COLORS);
     }
-    if (unchanged) return previousColorForElement;
+  }
+  return changedIds;
+}
+
+function stableColorForElement(colors: PartColors[]): { color: ElementColor; transition?: ColorTransition } {
+  const previous = previousColors;
+  if (previous && previousColorForElement) {
+    const changedIds = changedColorIds(previous, colors);
+    if (changedIds.size === 0) {
+      previousColors = colors;
+      return { color: previousColorForElement, transition: previousTransition };
+    }
+    previousTransition = { from: previousColorForElement, changedIds };
+  } else {
+    previousTransition = undefined;
   }
   previousColors = colors;
-  previousColorForElement = (command, id) => (command.type === "DrawGlyph" ? colors.get(id) : undefined);
-  return previousColorForElement;
+  previousColorForElement = (command, id) => {
+    if (command.type !== "DrawGlyph") return undefined;
+    const position = partMeasureOf(id);
+    return position ? colors[position[0]]?.[position[1]]?.get(id) : undefined;
+  };
+  return { color: previousColorForElement, transition: previousTransition };
+}
+
+/** Stable note-range callback, or null when no notehead needs a warning color. */
+export function noteRangeElementColor(
+  score: Score | null,
+): { color: ElementColor; transition?: ColorTransition } | null {
+  if (!score) return null;
+  let size = 0;
+  const colors = score.parts.map((part, partIndex) => {
+    let cached = partColors.get(part);
+    if (cached?.partIndex !== partIndex) {
+      cached = { partIndex, ...collectPartColors(part, partIndex) };
+      partColors.set(part, cached);
+    }
+    size += cached.size;
+    return cached.colors;
+  });
+  return size === 0 ? null : stableColorForElement(colors);
 }
 
 export function highlightOutOfRangeNoteheads(displayList: DisplayList, score: Score | null): DisplayList {
-  if (!score) return displayList;
-  const collected = collectNoteheadColors(score);
-  if (collected.size === 0) return displayList;
-  return colorDisplayListElements(displayList, stableColorForElement(collected));
+  const range = noteRangeElementColor(score);
+  return range ? colorDisplayListElements(displayList, range.color, range.transition) : displayList;
 }
 
-function collectNoteheadColors(score: Score): Map<string, string> {
-  const colors = new Map<string, string>();
-  score.parts.forEach((part, partIndex) => {
-    const changes = listInstrumentChanges(part);
-    let changeIndex = 0;
-    let currentCatalog = catalogForState(part, initialInstrumentState(part));
-    part.measures.forEach((measure, measureIndex) => {
-      const measureChanges: InstrumentCatalogChange[] = [];
-      while (changes[changeIndex]?.measureIndex === measureIndex) {
-        const change = changes[changeIndex]!;
-        measureChanges.push({
-          beat: (change.position[0] / change.position[1]) * 4,
-          catalog: catalogForState(part, change.state),
-        });
-        changeIndex++;
-      }
-      if (!currentCatalog && measureChanges.length === 0) return;
-
-      const cached = measureColors.get(measure);
-      if (
-        measureChanges.length === 0 &&
-        cached &&
-        cached.catalog === currentCatalog &&
-        cached.partIndex === partIndex &&
-        cached.measureIndex === measureIndex
-      ) {
-        for (const [id, color] of cached.colors) colors.set(id, color);
-        return;
-      }
-      const localColors = new Map<string, string>();
-      measure.sequences.forEach((sequence, sequenceIndex) => {
-        let eventIndex = 0;
-        for (const { event, path } of walkSequenceEvents(sequence.content)) {
-          const timing =
-            path.length > 1 || measureChanges.length > 0
-              ? sequenceEventTiming(sequence.content, path, event)
-              : undefined;
-          if (timing?.timing === "graceAnchor") continue;
-          const suffix = (event.id ?? `__auto_m${measureIndex}_v${sequenceIndex}_e${eventIndex}`).replaceAll("/", "_");
-          eventIndex++;
-          const catalog = timing ? catalogAtOnset(currentCatalog, measureChanges, timing.onsetBeat) : currentCatalog;
-          if (!catalog) continue;
-          for (const [noteIndex, note] of (event.notes ?? []).entries()) {
-            const range = classifyCatalogNoteRange(catalog, pitchToMidi(note.pitch));
-            const color =
-              range === "extension" ? EXTENDED_RANGE_NOTE_COLOR : range ? OUT_OF_RANGE_NOTE_COLOR : undefined;
-            if (color)
-              localColors.set(`p${partIndex}/m${measureIndex}/s${sequenceIndex}/${suffix}/n${noteIndex}`, color);
-          }
-        }
+function collectPartColors(part: Part, partIndex: number): { colors: PartColors; size: number } {
+  const colors: ReadonlyMap<string, string>[] = [];
+  let size = 0;
+  const changes = listInstrumentChanges(part);
+  let changeIndex = 0;
+  let currentCatalog = catalogForState(part, initialInstrumentState(part));
+  part.measures.forEach((measure, measureIndex) => {
+    const measureChanges: InstrumentCatalogChange[] = [];
+    while (changes[changeIndex]?.measureIndex === measureIndex) {
+      const change = changes[changeIndex]!;
+      measureChanges.push({
+        beat: (change.position[0] / change.position[1]) * 4,
+        catalog: catalogForState(part, change.state),
       });
-      for (const [id, color] of localColors) colors.set(id, color);
-      // Stored scores use structural sharing. A replacement measure or changed
-      // incoming instrument must be classified again; mid-bar changes bypass reuse.
-      if (measureChanges.length === 0 && currentCatalog) {
-        measureColors.set(measure, { catalog: currentCatalog, partIndex, measureIndex, colors: localColors });
+      changeIndex++;
+    }
+    colors[measureIndex] = NO_COLORS;
+    if (!currentCatalog && measureChanges.length === 0) return;
+
+    const cached = measureColors.get(measure);
+    if (
+      measureChanges.length === 0 &&
+      cached &&
+      cached.catalog === currentCatalog &&
+      cached.partIndex === partIndex &&
+      cached.measureIndex === measureIndex
+    ) {
+      colors[measureIndex] = cached.colors;
+      size += cached.colors.size;
+      return;
+    }
+    const localColors = new Map<string, string>();
+    measure.sequences.forEach((sequence, sequenceIndex) => {
+      let eventIndex = 0;
+      for (const { event, path } of walkSequenceEvents(sequence.content)) {
+        const timing =
+          path.length > 1 || measureChanges.length > 0 ? sequenceEventTiming(sequence.content, path, event) : undefined;
+        if (timing?.timing === "graceAnchor") continue;
+        const suffix = (event.id ?? `__auto_m${measureIndex}_v${sequenceIndex}_e${eventIndex}`).replaceAll("/", "_");
+        eventIndex++;
+        const catalog = timing ? catalogAtOnset(currentCatalog, measureChanges, timing.onsetBeat) : currentCatalog;
+        if (!catalog) continue;
+        for (const [noteIndex, note] of (event.notes ?? []).entries()) {
+          const range = classifyCatalogNoteRange(catalog, pitchToMidi(note.pitch));
+          const color = range === "extension" ? EXTENDED_RANGE_NOTE_COLOR : range ? OUT_OF_RANGE_NOTE_COLOR : undefined;
+          if (color) localColors.set(`p${partIndex}/m${measureIndex}/s${sequenceIndex}/${suffix}/n${noteIndex}`, color);
+        }
       }
-      if (measureChanges.length > 0) currentCatalog = measureChanges.at(-1)!.catalog;
     });
+    colors[measureIndex] = localColors;
+    size += localColors.size;
+    // Stored scores use structural sharing. A replacement measure or changed
+    // incoming instrument must be classified again; mid-bar changes bypass reuse.
+    if (measureChanges.length === 0 && currentCatalog) {
+      measureColors.set(measure, { catalog: currentCatalog, partIndex, measureIndex, colors: localColors });
+    }
+    if (measureChanges.length > 0) currentCatalog = measureChanges.at(-1)!.catalog;
   });
-  return colors;
+  return { colors, size };
 }

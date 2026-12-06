@@ -68,6 +68,7 @@ pub(crate) fn measure_clef_context(
 pub(crate) fn clef_change_measure_set_resolved<R: AsRef<[ResolvedMeasure]>>(
     all_resolved: &[R],
 ) -> HashSet<usize> {
+    let _split = crate::timing::split_scope("clef_change_set");
     let mut set = HashSet::new();
     for staff in all_resolved {
         for measure in staff.as_ref() {

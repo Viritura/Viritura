@@ -1,4 +1,4 @@
-#[derive(Clone, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub(in crate::layout) enum FlatLabel {
     Literal(String),
     Part {

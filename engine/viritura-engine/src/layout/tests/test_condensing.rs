@@ -281,14 +281,14 @@ fn condensed_note_slides_preserve_conflicting_sources() {
 }
 
 fn load_condensing_test() -> crate::model::Score {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/condensing-test.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/condensing-test.mnx");
     parse_mnx(json).unwrap()
 }
 
 #[test]
 fn condensing_layout_keeps_piano_staves_separate() {
     let mut value: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/condensing-test.mnx"
+        "../../../../../mnx/fixtures/notation/condensing-test.mnx"
     ))
     .unwrap();
     let part_id = value["parts"][0]["id"].as_str().unwrap().to_owned();
@@ -1334,6 +1334,108 @@ fn incompatible_staff_local_meters_render_on_distinct_staves_with_their_own_timi
 }
 
 #[test]
+fn cached_setup_tracks_condensed_staff_meter_topology() {
+    use super::test_helpers::{
+        assert_cached_mnx_matches_fresh, set_classified_measure_edit, setup_cache_with_scoped_reuse,
+    };
+    use crate::layout::cache::DirtyRegion;
+    use std::sync::Arc;
+
+    for page_width in [None, Some(360.0)] {
+        for classified in [false, true] {
+            let mut score = load_condensing_test();
+            score.scores[3].layout = Some(score.layouts[3].id.clone());
+            score.scores[3].pages.clear();
+            score.scores[0] = score.scores[3].clone();
+            let config = LayoutConfig {
+                page_width,
+                horizon_chunk_width: page_width.is_none().then_some(200.0),
+                ..LayoutConfig::default()
+            };
+            let mut cache = setup_cache_with_scoped_reuse();
+            assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+
+            for (measure, split) in [(0, true), (0, false), (2, true), (2, false)] {
+                let timeline = cache.instrument_timeline().unwrap();
+                let previous = score.parts[0].measures[measure].clone();
+                score.parts[0].measures[measure].staff_meters = split.then(|| {
+                    vec![StaffMeterChange::Set {
+                        staff: 1,
+                        meter: StaffMeter {
+                            count: 6,
+                            unit: 8,
+                            beat_structure: None,
+                        },
+                        synchronization: StaffMeterSynchronization::FitMeasure,
+                    }]
+                });
+                if classified {
+                    let changes =
+                        set_classified_measure_edit(&mut cache, &score, 0, measure, &previous);
+                    assert!(changes.staff_topology);
+                } else {
+                    cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                        measure,
+                        measure,
+                        vec![true, false],
+                    )));
+                }
+                assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+                if classified {
+                    assert!(Arc::ptr_eq(
+                        &timeline,
+                        &cache.instrument_timeline().unwrap()
+                    ));
+                }
+                assert_eq!(cache.resolved_staff_count(), if split { 2 } else { 1 });
+                if classified {
+                    assert!(
+                        cache.last_meter_state_measures() > 0,
+                        "a staff-meter change must rebuild the setup's meter states"
+                    );
+                }
+
+                // Later note edits must not reuse staves cached before the
+                // topology change. The second one finds the staff's meter
+                // states already retained by the setup.
+                let note_measure = 1;
+                for repeat in 0..2 {
+                    let previous = score.parts[1].measures[note_measure].clone();
+                    let note = score.parts[1].measures[note_measure].sequences[0]
+                        .content
+                        .iter_mut()
+                        .find_map(|content| match content {
+                            crate::model::SequenceContent::Event(event) => {
+                                event.notes.as_mut().and_then(|notes| notes.first_mut())
+                            }
+                            _ => None,
+                        })
+                        .expect("condensing fixture has a note in every bar");
+                    note.pitch.octave += if repeat == 0 { 1 } else { -1 };
+                    if classified {
+                        set_classified_measure_edit(&mut cache, &score, 1, note_measure, &previous);
+                    } else {
+                        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                            note_measure,
+                            note_measure,
+                            vec![false, true],
+                        )));
+                    }
+                    assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+                    if classified && repeat == 1 {
+                        assert_eq!(
+                            cache.last_meter_state_measures(),
+                            0,
+                            "note edits must reuse the setup's staff meter states"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn manual_divisi_with_incompatible_staff_meters_uses_distinct_layout_staves() {
     let mut score = load_condensing_test();
     let config = default_config();
@@ -1402,7 +1504,7 @@ fn identical_staff_local_meters_remain_condensable_and_render_the_common_signatu
 #[test]
 fn test_condensed_amalgamate_shares_fermatas() {
     let mut value: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/condensing-test.mnx"
+        "../../../../../mnx/fixtures/notation/condensing-test.mnx"
     ))
     .unwrap();
     for part in value["parts"].as_array_mut().expect("parts") {
@@ -1425,9 +1527,7 @@ fn test_condensed_amalgamate_shares_fermatas() {
 
 #[test]
 fn test_beethoven_condensed_opening_shares_rest_fermatas() {
-    let json = include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
-    );
+    let json = include_str!("../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx");
     let score = parse_mnx(json).unwrap();
     let dl = layout_with_mnx_scores(&score, &default_config(), 0);
 
@@ -1561,7 +1661,7 @@ fn condensed_player_labels_follow_the_first_sounding_note() {
 #[test]
 fn test_condensing_player_label_clears_actual_notehead_ink() {
     let mut value: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/condensing-test.mnx"
+        "../../../../../mnx/fixtures/notation/condensing-test.mnx"
     ))
     .unwrap();
     let parts = value["parts"].as_array_mut().expect("parts");
@@ -1663,7 +1763,7 @@ fn test_condensed_auto_all_scores_render() {
 #[test]
 fn test_condensed_clarinet_label_includes_in() {
     // Beethoven 5 finale Condensed Score: Clarinets in B♭ should show "in B♭" on the label
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/beethoven-5-finale.mnx");
+    let json = include_str!("../../../../../mnx/scores/beethoven-5-finale.mnx");
     let score = parse_mnx(json).unwrap();
     let config = default_config();
     // Score index 1 = Condensed Score
@@ -1710,7 +1810,7 @@ fn test_condensed_non_transposing_two_column_label() {
     // Non-transposing condensed staves (e.g. Bassoon 1,2) should render:
     //   - Name ("Bassoon") as a DrawText at one x position
     //   - Numbers ("1", "2") as separate DrawText commands at a different (rightward) x
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/beethoven-5-finale.mnx");
+    let json = include_str!("../../../../../mnx/scores/beethoven-5-finale.mnx");
     let score = parse_mnx(json).unwrap();
     let config = default_config();
     let dl = layout_with_mnx_scores(&score, &config, 1);
@@ -1756,7 +1856,7 @@ fn test_condensed_non_transposing_two_column_label() {
 fn test_condensed_non_transposing_numbers_vertically_centered() {
     // The numbers column should be vertically centered on the staff,
     // i.e. "1" and "2" should be equidistant from the name's y position.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/beethoven-5-finale.mnx");
+    let json = include_str!("../../../../../mnx/scores/beethoven-5-finale.mnx");
     let score = parse_mnx(json).unwrap();
     let config = default_config();
     let dl = layout_with_mnx_scores(&score, &config, 1);
@@ -1797,7 +1897,7 @@ fn test_condensed_transposing_number_column() {
     // Standard engraving practice: a transposing condensed staff shows one
     // shared name ("Clarinet" / "in B♭") with the player numbers stacked in a
     // separate column to its right, exactly like non-transposing labels.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/beethoven-5-finale.mnx");
+    let json = include_str!("../../../../../mnx/scores/beethoven-5-finale.mnx");
     let score = parse_mnx(json).unwrap();
     let config = default_config();
     let dl = layout_with_mnx_scores(&score, &config, 1);

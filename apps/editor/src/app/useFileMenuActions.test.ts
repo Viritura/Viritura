@@ -182,7 +182,7 @@ describe("shared validated MNX opening", () => {
     const handle = { name: "score.mnx" } as FileSystemFileHandle;
     const opened = {
       filename: "score.mnx",
-      mnxJson: readFileSync(resolve(__dirname, "../../../../packages/format/fixtures/mnx/hello-world.mnx"), "utf8"),
+      mnxJson: readFileSync(resolve(__dirname, "../../../../mnx/upstream/examples/hello-world.mnx"), "utf8"),
       fileHandle: handle,
     };
     expect(await result.current.handleOpenFileResult(opened)).toBe(true);

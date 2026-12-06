@@ -948,8 +948,8 @@ or round-trip support unless a row note says so.
 Targeted v64 follow-up: native `note.tab` and `stringConfigs` round-trip without pitch repair.
 Missing frets are derived from the specified string and concert-pitch tuning; notes without
 `tab` remain blank. Guitar clef octaves affect notation only. The local
-[`tablature.mnx`](../../packages/format/fixtures/mnx/tablature.mnx) correction is documented
-in the [fixture notes](../../packages/format/fixtures/mnx/README.md).
+[`tablature.mnx`](../../mnx/fixtures/notation/tablature.mnx) correction is documented
+in the [fixture notes](../../mnx/fixtures/notation/README.md).
 The paired staff clears notation annotations, including multiple lyric verses,
 and reserves the system's shared TAB origin and maximum string height. Tabbed
 grace notes use reduced-size fret numbers and grace-position tuning changes.

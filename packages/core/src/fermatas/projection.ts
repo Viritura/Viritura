@@ -1,4 +1,14 @@
-import type { Duration, NoteEvent, GlobalFermata, Score, Sequence, SequenceContent, TimeSignature } from "../model";
+import type {
+  Duration,
+  NoteEvent,
+  GlobalFermata,
+  GlobalMeasure,
+  Part,
+  Score,
+  Sequence,
+  SequenceContent,
+  TimeSignature,
+} from "../model";
 import { ratioToNumber, resolveStaffMeterTimeline } from "../model";
 import { DURATION_BEATS } from "../constants";
 
@@ -73,37 +83,61 @@ export function collectScoreEventSpans(score: Score): FermataEventSpan[][] {
   return collectEventSpans(score);
 }
 
-function collectEventSpans(score: Score, onlyMeasure?: number): FermataEventSpan[][] {
+/** One part's spans by measure. Batch projection concatenates parts in score order. */
+export function collectPartEventSpans(
+  part: Part,
+  partIndex: number,
+  globalMeasures: readonly GlobalMeasure[],
+): FermataEventSpan[][] {
+  const times = activeTimes(globalMeasures);
+  const rows: FermataEventSpan[][] = times.map(() => []);
+  collectPartSpans(part, partIndex, times, rows);
+  return rows;
+}
+
+function activeTimes(globalMeasures: readonly GlobalMeasure[]): TimeSignature[] {
   let time: TimeSignature = { count: 4, unit: 4 };
-  const times = score.global.measures.map((measure) => {
+  return globalMeasures.map((measure) => {
     time = measure.time ?? time;
     return time;
   });
-  const rows: FermataEventSpan[][] = times.map(() => []);
-  score.parts.forEach((part, partIndex) => {
-    const { table, issues } = resolveStaffMeterTimeline(
-      part.measures.map((m) => m.staffMeters),
-      times,
-    );
-    if (issues.length) throw issues[0]!.error;
-    part.measures.forEach((measure, measureIndex) => {
-      if (onlyMeasure !== undefined && onlyMeasure !== measureIndex) return;
-      const out = rows[measureIndex];
-      const active = times[measureIndex];
-      if (!out || !active) return;
-      const measureDuration = (active.count * 4) / active.unit;
-      measure.sequences.forEach((sequence, sequenceIndex) => {
-        const staff = sequence.staff ?? 1;
-        const context = { partIndex, sequenceIndex, staff, sequence };
-        if (sequence.fullMeasure) {
-          out.push({ ...context, contentPath: [], onset: 0, duration: measureDuration, end: measureDuration });
-        } else {
-          const meter = table[measureIndex]?.get(staff);
-          collectContent(sequence.content, 0, meter ? ratioToNumber(meter.ratioToGlobal) : 1, [], context, out);
-        }
-      });
+}
+
+function collectPartSpans(
+  part: Part,
+  partIndex: number,
+  times: readonly TimeSignature[],
+  rows: FermataEventSpan[][],
+  onlyMeasure?: number,
+): void {
+  const { table, issues } = resolveStaffMeterTimeline(
+    part.measures.map((m) => m.staffMeters),
+    times,
+  );
+  if (issues.length) throw issues[0]!.error;
+  part.measures.forEach((measure, measureIndex) => {
+    if (onlyMeasure !== undefined && onlyMeasure !== measureIndex) return;
+    const out = rows[measureIndex];
+    const active = times[measureIndex];
+    if (!out || !active) return;
+    const measureDuration = (active.count * 4) / active.unit;
+    measure.sequences.forEach((sequence, sequenceIndex) => {
+      const staff = sequence.staff ?? 1;
+      const context = { partIndex, sequenceIndex, staff, sequence };
+      if (sequence.fullMeasure) {
+        out.push({ ...context, contentPath: [], onset: 0, duration: measureDuration, end: measureDuration });
+      } else {
+        const meter = table[measureIndex]?.get(staff);
+        collectContent(sequence.content, 0, meter ? ratioToNumber(meter.ratioToGlobal) : 1, [], context, out);
+      }
     });
   });
+}
+
+function collectEventSpans(score: Score, onlyMeasure?: number): FermataEventSpan[][] {
+  const times = activeTimes(score.global.measures);
+  const rows: FermataEventSpan[][] = times.map(() => []);
+  score.parts.forEach((part, partIndex) => collectPartSpans(part, partIndex, times, rows, onlyMeasure));
   return rows;
 }
 

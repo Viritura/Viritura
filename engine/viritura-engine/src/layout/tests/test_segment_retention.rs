@@ -33,12 +33,16 @@ const FIXTURES: &[&str] = &[
 ];
 
 fn fixture_path(name: &str) -> std::path::PathBuf {
-    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .and_then(|p| p.parent())
         .expect("workspace root resolvable")
-        .join("packages/format/fixtures/mnx")
-        .join(name)
+        .to_path_buf();
+    let notation_fixture = root.join("mnx/fixtures/notation").join(name);
+    if notation_fixture.exists() {
+        return notation_fixture;
+    }
+    root.join("mnx/scores").join(name)
 }
 
 /// Bit-exact fingerprint of a rendered display list (NaN-safe vs. raw `f32`

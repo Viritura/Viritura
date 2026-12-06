@@ -17,7 +17,7 @@ import type { Score, NoteEvent } from "@viritura/core";
 import { Separator } from "@viritura/ui";
 import styles from "./Toolbar.module.css";
 import { produce } from "../score/scoreClone";
-import { rhythmSourceOptions } from "../score/rhythmLock";
+import { createRhythmSourceOptionsSelector } from "../score/rhythmLock";
 import { voiceLane } from "../voiceLanes";
 
 const TUPLET_GLYPH_STACK_STYLE: CSSProperties = {
@@ -177,8 +177,8 @@ export function Toolbar() {
   const activeVoice = state.currentVoice;
   const [showExtendedDurations, setShowExtendedDurations] = useState(false);
   const [showExtendedAccidentals, setShowExtendedAccidentals] = useState(false);
-  const workingScore = useDocumentStore((s) => s.workingScore);
-  const rhythmOptions = useMemo(() => (workingScore ? rhythmSourceOptions(workingScore) : []), [workingScore]);
+  const selectRhythmOptions = useMemo(() => createRhythmSourceOptionsSelector(), []);
+  const rhythmOptions = useDocumentStore((s) => selectRhythmOptions(s.workingScore));
   const rhythmSourceValue = state.rhythmSource
     ? `${state.rhythmSource.partIndex}:${state.rhythmSource.staffIndex}:${state.rhythmSource.voice}`
     : "";

@@ -4,6 +4,7 @@ use super::super::*;
 use super::instrument_labels::{policy_for_system, render_staff_labels};
 use super::inter_staff_barlines::render_inter_staff_barlines;
 use super::render_hashing::*;
+use super::render_setup::HorizonTieAccidentals;
 use super::resolve_condensing::ResolvedStaffSnapshot;
 use super::retained_segments::*;
 use super::shared::*;
@@ -50,7 +51,7 @@ pub(super) struct SystemRenderContext<'a> {
     pub patch_placements: &'a mut Vec<cache::SystemPlacement>,
     pub patch_order: &'a mut Vec<u64>,
     pub patch_valid: &'a mut bool,
-    pub global_tie_maps: Option<&'a [HashMap<String, bool>]>,
+    pub horizon_ties: Option<&'a HorizonTieAccidentals>,
     pub clef_change_measures: &'a HashSet<usize>,
     pub lyric_line_order: Option<&'a [String]>,
     pub render_salt: u64,
@@ -100,7 +101,12 @@ fn capture_volta_skylines(
     }
 }
 
-pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
+/// Renders every system and returns the per-system ranges each appended to
+/// the global slur and tie lists, in order.
+pub(super) fn render_auto_flow_systems(
+    context: SystemRenderContext<'_>,
+) -> Vec<cache::SlurDataBlock> {
+    let _split = crate::timing::split_scope("pass3.loop");
     let SystemRenderContext {
         dl,
         score,
@@ -138,7 +144,7 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
         patch_placements,
         patch_order,
         patch_valid,
-        global_tie_maps,
+        horizon_ties,
         clef_change_measures,
         lyric_line_order,
         render_salt,
@@ -159,6 +165,7 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
         staff_content_reuses,
         staff_content_reuse_runs,
     } = context;
+
     // Extender segments can depend on remote events outside this system. Fold
     // the score-wide lyric dependency into retained identities conservatively
     // so endpoint edits and inference-boundary changes cannot reuse stale ink.
@@ -168,7 +175,15 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
             .measures
             .iter()
             .any(|measure| measure.ending.is_some());
+    let mut slur_blocks = Vec::with_capacity(system_count);
     for (sys_idx, _sys_vis_indices) in systems.iter().enumerate() {
+        let mut split = crate::timing::split_start();
+        macro_rules! step {
+            ($label:literal) => {
+                crate::timing::accumulate_since($label, split);
+                split = crate::timing::split_start();
+            };
+        }
         let margin_left = precomp_margins[sys_idx];
         let sys_y_base = system_y_positions[sys_idx];
         let all_staff_layouts = &precomp_layouts[sys_idx];
@@ -197,7 +212,8 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
             && reusable_prior_sys_idx.is_some()
             && gaps_stable[sys_idx]
             && !dirty_systems[sys_idx]
-            && successor_stable;
+            && successor_stable
+            && horizon_ties.is_none_or(|ties| !ties.affects_chunk(all_staff_layouts));
 
         // Stitched-horizon chunks after the first carry no system-start
         // furniture (barline, brackets, labels) and no courtesy clef on the
@@ -261,11 +277,21 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                 score,
             )
         };
-        let system_render_salt = number_staff_y.iter().fold(render_salt, |salt, rows| {
-            salt.rotate_left(7)
-                ^ rows.above.map_or(0, f64::to_bits)
-                ^ rows.below.map_or(0, f64::to_bits)
-        });
+        let chunk_render_salt = std::cell::OnceCell::new();
+        let chunk_salt = || {
+            *chunk_render_salt.get_or_init(|| {
+                horizon_ties.map_or(render_salt, |ties| {
+                    ties.chunk_salt(all_staff_layouts, render_salt)
+                })
+            })
+        };
+        let system_salt = || {
+            number_staff_y.iter().fold(chunk_salt(), |salt, rows| {
+                salt.rotate_left(7)
+                    ^ rows.above.map_or(0, f64::to_bits)
+                    ^ rows.below.map_or(0, f64::to_bits)
+            })
+        };
 
         let shared_staff_offsets_stable =
             !chunked
@@ -315,6 +341,7 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
             dbg_bottom_staff_y.push(staff_y_offsets.last().copied().unwrap_or(sys_y_base));
             dbg_staff_pairs.push(sys_pair_dbg);
         }
+        step!("pass3.staff_y");
 
         // ΓöÇΓöÇ Phase 3: render staff lines + per-staff contents + slur capture ΓöÇΓöÇ
         let collect_courtesy_clefs = || -> Vec<Option<&Clef>> {
@@ -373,12 +400,13 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                     margin_left,
                     sys_idx,
                     sys_idx == system_count - 1,
-                    system_render_salt,
+                    system_salt(),
                 ))
             }
         } else {
             None
         };
+        step!("pass3.render_hash");
 
         if let Some(hash) = render_hash {
             if let Some(mut retained) = old_retained.remove(&hash) {
@@ -401,11 +429,14 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                         dy,
                     );
                 }
+                step!("pass3.reuse.volta_skyline");
 
                 // Phase M: prefer the cached slur/tie collection output over
                 // re-running `collect_system_slur_data`. Saves ~5-15 µs per
                 // staff × 285 reused systems × N staves on Rhapsody. A
                 // topology or break-plan change requires fresh collection.
+                let event_start = global_slur_events.len();
+                let note_start = global_tie_notes.len();
                 if let Some(slur_data) = retained.slur_data.as_ref() {
                     splice_retained_slur_data(
                         slur_data,
@@ -416,8 +447,6 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                         global_tie_notes,
                     );
                 } else {
-                    let event_start = global_slur_events.len();
-                    let note_start = global_tie_notes.len();
                     collect_system_slur_data(
                         all_staff_layouts,
                         flat_staves,
@@ -441,6 +470,13 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                     retained.slur_data_x0 = current_x0;
                     retained.slur_data_y0 = staff_y_offsets[0];
                 }
+                slur_blocks.push(cache::SlurDataBlock {
+                    system_idx: sys_idx,
+                    retained_key: Some(hash),
+                    events: event_start..global_slur_events.len(),
+                    notes: note_start..global_tie_notes.len(),
+                });
+                step!("pass3.reuse.slur_data");
                 if *patch_valid {
                     match prev_order_map.get(&hash) {
                         Some(&prev_index) => {
@@ -494,6 +530,8 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                 // Carry the original (untranslated) segment forward so the next
                 // pass can reuse it again from its own rendered base.
                 new_retained.insert(hash, retained);
+                step!("pass3.reuse.place");
+                let _ = split;
                 continue;
             }
         }
@@ -542,9 +580,10 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                 is_last_system: sys_idx == system_count - 1,
                 chunked,
                 clef_change_hash,
-                render_salt,
-                system_render_salt,
+                render_salt: chunk_salt(),
+                system_render_salt: system_salt(),
             });
+        step!("pass3.fresh.staff_reuse_plan");
 
         let mut staff_idx = 0usize;
         while staff_idx < all_staff_layouts.len() {
@@ -643,7 +682,7 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                 chunked && sys_idx < system_count - 1,
                 if chunked { 0 } else { sys_idx },
                 clef_change_measures,
-                global_tie_maps,
+                horizon_ties.map(|ties| ties.maps.as_slice()),
                 staff_idx,
                 &mut accidental_obstacles,
                 Some(&number_staff_y),
@@ -660,6 +699,7 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
             });
             staff_idx += 1;
         }
+        step!("pass3.fresh.staff_content");
         if capture_volta_skyline {
             capture_volta_skylines(
                 volta_skylines,
@@ -695,6 +735,7 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
             sp,
             config,
         );
+        step!("pass3.fresh.gliss_trills");
         collect_system_slur_data(
             all_staff_layouts,
             flat_staves,
@@ -720,6 +761,13 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                 global_tie_notes,
             )
         });
+        slur_blocks.push(cache::SlurDataBlock {
+            system_idx: sys_idx,
+            retained_key: render_hash,
+            events: pre_events_len..global_slur_events.len(),
+            notes: pre_notes_len..global_tie_notes.len(),
+        });
+        step!("pass3.fresh.slur_data");
 
         if flat_staves.len() > 1 {
             if let Some(first_layouts) = all_staff_layouts.first() {
@@ -809,6 +857,7 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
             &staff_y_offsets,
             config,
         );
+        step!("pass3.fresh.chrome");
 
         // Retain this freshly-rendered segment (keyed by its render identity)
         // so an unchanged later pass can reuse it without re-rendering.
@@ -847,6 +896,8 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                     patch_placements.push(cache::SystemPlacement::Fresh {
                         segment: shared_segment,
                     });
+                    step!("pass3.fresh.retain");
+                    let _ = split;
                     continue;
                 }
                 patch_placements.push(cache::SystemPlacement::Fresh {
@@ -860,5 +911,8 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
         }
 
         dl.append(seg);
+        step!("pass3.fresh.retain");
+        let _ = split;
     }
+    slur_blocks
 }

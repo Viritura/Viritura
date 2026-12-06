@@ -53,7 +53,7 @@ describe("Engine.timeline", () => {
     { name: "jumps-dc-al-fine", beats: 24, pitches: [62, 65, 69, 72, 62, 65] },
     { name: "jumps-ds-al-coda", beats: 32, pitches: [62, 65, 69, 67, 64, 65, 69, 62] },
   ])("realizes the public $name corpus example", ({ name, beats, pitches }) => {
-    const mnx = readFileSync(new URL(`../../../format/fixtures/mnx/${name}.mnx`, import.meta.url), "utf8");
+    const mnx = readFileSync(new URL(`../../../../mnx/fixtures/notation/${name}.mnx`, import.meta.url), "utf8");
     const timeline = engine.timeline(mnx);
     expect(timeline.totalBeats).toBe(beats);
     expect(timeline.totalSeconds).toBe(beats / 2);

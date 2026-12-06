@@ -97,6 +97,75 @@ describe("useDiffLayouts", () => {
     expect(dispose).toHaveBeenCalledTimes(disposalsBeforeUnmount + 1);
   });
 
+  it("reuses the previous after layout as the next before layout", async () => {
+    const revisions = {
+      before: '{"revision":"before"}',
+      after: '{"revision":"after"}',
+      next: '{"revision":"next"}',
+    };
+    const beforeDl = { width: 100, height: 200, commands: [] };
+    const afterDl = { width: 300, height: 400, commands: [] };
+    const { result, rerender, unmount } = renderHook(
+      ({ originalText, modifiedText }) =>
+        useDiffLayouts({ originalText, modifiedText, useWritten: undefined, oversized: false }),
+      { initialProps: { originalText: revisions.before, modifiedText: revisions.after } },
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(layoutCalls.map((call) => call.json)).toEqual([revisions.before]);
+
+    await act(async () => {
+      layoutCalls[0]!.result.resolve(beforeDl);
+      await Promise.resolve();
+    });
+    expect(layoutCalls.map((call) => call.json)).toEqual([revisions.before, revisions.after]);
+
+    await act(async () => {
+      layoutCalls[1]!.result.resolve(afterDl);
+      await Promise.resolve();
+    });
+    rerender({ originalText: revisions.after, modifiedText: revisions.next });
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(layoutCalls.map((call) => call.json)).toEqual([revisions.before, revisions.after, revisions.next]);
+    expect(result.current.originalDl).toBe(afterDl);
+
+    await act(async () => {
+      layoutCalls[2]!.result.resolve({ width: 500, height: 600, commands: [] });
+      await Promise.resolve();
+    });
+    expect(result.current.modifiedDl).toMatchObject({ width: 500, height: 600 });
+    unmount();
+  });
+
+  it("shares one layout when both sides contain the same score", async () => {
+    const text = '{"revision":"same"}';
+    const displayList = { width: 100, height: 200, commands: [] };
+    const { result, unmount } = renderHook(() =>
+      useDiffLayouts({ originalText: text, modifiedText: text, useWritten: undefined, oversized: false }),
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(layoutCalls.map((call) => call.json)).toEqual([text]);
+
+    await act(async () => {
+      layoutCalls[0]!.result.resolve(displayList);
+      await Promise.resolve();
+    });
+    expect(result.current.originalDl).toBe(displayList);
+    expect(result.current.modifiedDl).toBe(displayList);
+    unmount();
+  });
+
   it.each([
     [0, 0],
     [1, 1],

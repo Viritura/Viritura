@@ -340,24 +340,23 @@ fn local_score_page_turn_regression() {
     );
 }
 
-fn scores_dir() -> PathBuf {
+fn fixture_dirs() -> Vec<PathBuf> {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    manifest
-        .join("..")
-        .join("..")
-        .join("packages")
-        .join("format")
-        .join("fixtures")
-        .join("mnx")
+    let root = manifest.join("..").join("..");
+    vec![root.join("mnx/fixtures/notation"), root.join("mnx/scores")]
 }
 
 fn mnx_files() -> Vec<PathBuf> {
-    let dir = scores_dir();
-    let mut files: Vec<_> = std::fs::read_dir(&dir)
-        .unwrap_or_else(|e| panic!("Cannot read scores dir {}: {e}", dir.display()))
-        .filter_map(|entry| {
-            let path = entry.ok()?.path();
-            (path.extension().and_then(|e| e.to_str()) == Some("mnx")).then_some(path)
+    let mut files: Vec<_> = fixture_dirs()
+        .into_iter()
+        .flat_map(|dir| {
+            std::fs::read_dir(&dir)
+                .unwrap_or_else(|e| panic!("Cannot read scores dir {}: {e}", dir.display()))
+                .filter_map(|entry| {
+                    let path = entry.ok()?.path();
+                    (path.extension().and_then(|e| e.to_str()) == Some("mnx")).then_some(path)
+                })
+                .collect::<Vec<_>>()
         })
         .collect();
     files.sort();
@@ -589,20 +588,18 @@ fn page_turns_leave_full_scores_and_authored_pagination_unchanged() {
     }
 
     assert_unchanged(
-        include_str!("../../../../../packages/format/fixtures/mnx/parts.mnx"),
+        include_str!("../../../../../mnx/fixtures/notation/parts.mnx"),
         0,
     );
     assert_unchanged(
-        include_str!("../../../../../packages/format/fixtures/mnx/system-layouts.mnx"),
+        include_str!("../../../../../mnx/fixtures/notation/system-layouts.mnx"),
         0,
     );
 }
 
 #[test]
 fn beethoven_flute_bassoons_and_violins_keep_dense_natural_casting() {
-    let json = include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
-    );
+    let json = include_str!("../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx");
     let score = parse_mnx(json).expect("Beethoven fixture parses");
     let sp = 1.625 * 12.0;
     let base = LayoutConfig {
@@ -653,7 +650,7 @@ fn beethoven_flute_bassoons_and_violins_keep_dense_natural_casting() {
 #[test]
 fn beethoven_bassoon_one_keeps_mmr_before_page_break() {
     let score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
+        "../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx"
     ))
     .expect("fixture parses");
     let mut config = LayoutConfig {
@@ -717,7 +714,7 @@ fn beethoven_bassoon_one_keeps_mmr_before_page_break() {
 #[test]
 fn beethoven_oboe_two_leaves_sparse_space_on_final_page() {
     let score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
+        "../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx"
     ))
     .expect("fixture parses");
     let mut config = LayoutConfig {
@@ -746,7 +743,7 @@ fn beethoven_oboe_two_leaves_sparse_space_on_final_page() {
 #[test]
 fn beethoven_dense_strings_turn_after_printed_mmrs() {
     let score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
+        "../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx"
     ))
     .expect("fixture parses");
     let measure_index = |id: &str| {
@@ -812,7 +809,7 @@ fn beethoven_dense_strings_turn_after_printed_mmrs() {
 #[test]
 fn beethoven_every_part_keeps_acceptable_physical_turns() {
     let score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
+        "../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx"
     ))
     .expect("fixture parses");
     let sp = 1.625 * 12.0;
@@ -873,9 +870,7 @@ fn beethoven_every_part_keeps_acceptable_physical_turns() {
 
 #[test]
 fn beethoven_cello_dense_turn_pages_remain_vertically_justified() {
-    let json = include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
-    );
+    let json = include_str!("../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx");
     let score = parse_mnx(json).expect("Beethoven fixture parses");
     let sp = 1.625 * 12.0;
     let mut config = LayoutConfig {
@@ -954,9 +949,7 @@ fn beethoven_cello_dense_turn_pages_remain_vertically_justified() {
 /// exposition: the repeat return crosses that cut with insufficient turn time.
 #[test]
 fn beethoven_clarinet_two_recasts_beyond_exposition_repeat() {
-    let json = include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
-    );
+    let json = include_str!("../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx");
     let score = parse_mnx(json).expect("Beethoven fixture parses");
     let score_index = 7;
     let definition = &score.scores[score_index];
@@ -1094,9 +1087,7 @@ fn beethoven_clarinet_two_recasts_beyond_exposition_repeat() {
 /// `Ord` and layers use a `BTreeMap` so tie-breaking is input-derived only.
 #[test]
 fn beethoven_flute_two_pagination_is_deterministic() {
-    let json = include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
-    );
+    let json = include_str!("../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx");
     let score = parse_mnx(json).expect("Beethoven fixture parses");
     let sp = 1.625 * 12.0;
     let mut config = LayoutConfig {
@@ -1134,7 +1125,7 @@ fn beethoven_flute_two_pagination_is_deterministic() {
 #[test]
 fn beethoven_flute_two_uses_viable_balanced_turn() {
     let score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
+        "../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx"
     ))
     .expect("fixture parses");
     let sp = 1.625 * 12.0;

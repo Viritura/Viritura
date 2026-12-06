@@ -100,115 +100,7 @@ pub(super) fn capture_system_slur_data(
             .collect(),
         events: events[event_start..].to_vec(),
         notes: notes[note_start..].to_vec(),
-    }
-}
-
-/// Reduce cross-system dependency snapshots to the graph nodes the overlay can
-/// actually query: spanner endpoints and the staff context of cross-system
-/// slurs. Those slurs also query boundary notes and intervening obstacles, so
-/// their systems must survive compaction in both fresh and retained snapshots.
-pub(super) fn compact_cross_system_dependencies(
-    events: &mut Vec<super::super::slurs::GlobalSlurEvent>,
-    notes: &mut Vec<super::super::ties::GlobalTieNote>,
-    bounds: &mut HashMap<(usize, usize, usize), super::super::slurs::SystemSlurBounds>,
-    retained: &mut HashMap<u64, cache::RetainedSegment>,
-) {
-    let start = crate::timing::is_enabled().then(crate::timing::now_ms);
-    let mut target_events: HashSet<String> = HashSet::new();
-    let mut target_slur_notes: HashSet<String> = HashSet::new();
-    for event in events.iter() {
-        for glissando in &event.glissandos {
-            target_events.insert(glissando.target.clone());
-        }
-        for slur in &event.slurs {
-            target_events.insert(slur.target.clone());
-            if let Some(note_id) = &slur.start_note {
-                target_slur_notes.insert(note_id.clone());
-            }
-            if let Some(note_id) = &slur.end_note {
-                target_slur_notes.insert(note_id.clone());
-            }
-        }
-    }
-    let mut target_locations: HashMap<&str, Vec<(usize, usize, usize)>> = HashMap::new();
-    for event in events.iter() {
-        if target_events.contains(event.event_id.as_ref()) {
-            target_locations
-                .entry(event.event_id.as_ref())
-                .or_default()
-                .push((event.system_idx, event.part_index, event.staff_idx));
-        }
-    }
-    let mut slur_context_staves = HashSet::new();
-    for event in events.iter() {
-        for slur in &event.slurs {
-            let Some(targets) = target_locations.get(slur.target.as_str()) else {
-                continue;
-            };
-            for &(target_system, target_part, target_staff) in targets {
-                if target_system <= event.system_idx {
-                    continue;
-                }
-                for system in event.system_idx..=target_system {
-                    slur_context_staves.insert((system, event.part_index, event.staff_idx));
-                    slur_context_staves.insert((system, target_part, target_staff));
-                }
-            }
-        }
-    }
-    let mut target_tie_notes: HashSet<String> = HashSet::new();
-    for note in notes.iter() {
-        for tie in &note.ties {
-            if let Some(target) = &tie.target {
-                target_tie_notes.insert(target.clone());
-            }
-        }
-    }
-
-    let keep_event = |event: &super::super::slurs::GlobalSlurEvent| {
-        slur_context_staves.contains(&(event.system_idx, event.part_index, event.staff_idx))
-            || !event.slurs.is_empty()
-            || !event.glissandos.is_empty()
-            || target_events.contains(event.event_id.as_ref())
-            || event
-                .note_positions
-                .iter()
-                .any(|(note_id, _, _)| target_slur_notes.contains(note_id.as_ref()))
-    };
-    let keep_note = |note: &super::super::ties::GlobalTieNote| {
-        !note.ties.is_empty() || target_tie_notes.contains(note.note_id.as_ref())
-    };
-    events.retain(&keep_event);
-    notes.retain(&keep_note);
-    let required_bounds: HashSet<(usize, usize, usize)> = events
-        .iter()
-        .map(|event| (event.system_idx, event.part_index, event.staff_idx))
-        .chain(
-            notes
-                .iter()
-                .map(|note| (note.system_idx, note.part_index, note.staff_idx)),
-        )
-        .collect();
-    bounds.retain(|key, _| required_bounds.contains(key));
-    for segment in retained.values_mut() {
-        if let Some(data) = segment.slur_data.as_mut() {
-            data.events.retain(&keep_event);
-            data.notes.retain(&keep_note);
-            let segment_bounds: HashSet<(usize, usize, usize)> = data
-                .events
-                .iter()
-                .map(|event| (event.system_idx, event.part_index, event.staff_idx))
-                .chain(
-                    data.notes
-                        .iter()
-                        .map(|note| (note.system_idx, note.part_index, note.staff_idx)),
-                )
-                .collect();
-            data.bounds.retain(|(key, _)| segment_bounds.contains(key));
-        }
-    }
-    if let Some(start) = start {
-        crate::timing::record_split("curves.compact_dependencies", start);
+        compaction: None,
     }
 }
 
@@ -350,6 +242,7 @@ pub(super) fn compute_chunked_global_offsets(
     score: &Score,
     mut layout_cache: Option<&mut cache::LayoutCache>,
 ) -> StaffYPlacement {
+    let _split = crate::timing::split_scope("pass2.global_staff_offsets");
     let prior_extents = layout_cache
         .as_deref_mut()
         .map(cache::LayoutCache::take_horizon_staff_extents)

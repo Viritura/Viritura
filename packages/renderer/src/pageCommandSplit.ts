@@ -5,13 +5,62 @@
 
 import type { DisplayList, PageLayout, RenderCommand } from "./wasm";
 import { renderCommandBounds } from "./renderCommandBounds";
+import { hasEraseRect } from "./inkMask";
+
+interface CommandPartition {
+  geometry: string;
+  count: number;
+  pages: RenderCommand[][];
+}
+
+interface PagePartition {
+  sources: RenderCommand[][];
+  commands: RenderCommand[];
+}
+
+interface FrameSplit {
+  commands: RenderCommand[];
+  count: number;
+  pages: PageLayout[];
+  result: PageCommands[];
+}
+
+interface PageCommands {
+  commands: RenderCommand[];
+  layout: PageLayout;
+}
+
+const commandPartitions = new WeakMap<RenderCommand[], CommandPartition>();
+// The frame paint and the tile cache both split each published frame.
+const frameSplits = new WeakMap<DisplayList, FrameSplit>();
+let previousGeometry = "";
+let previousPages: PagePartition[] = [];
+
+function partitionCommands(commands: RenderCommand[], pages: PageLayout[], geometry: string): RenderCommand[][] {
+  const cached = commandPartitions.get(commands);
+  if (cached && cached.geometry === geometry && cached.count === commands.length) return cached.pages;
+  const partitions: RenderCommand[][] = pages.map(() => []);
+  for (const command of commands) {
+    const [minY, maxY] = getCommandYRange(command);
+    let assigned = false;
+    for (const [index, page] of pages.entries()) {
+      if (maxY >= page.yOffset && minY < page.yOffset + page.height) {
+        partitions[index]!.push(command);
+        assigned = true;
+      }
+    }
+    if (!assigned) partitions[0]!.push(command);
+  }
+  commandPartitions.set(commands, { geometry, count: commands.length, pages: partitions });
+  return partitions;
+}
 
 /**
  * Split a DisplayList into per-page command arrays using the pages metadata.
  * Commands are assigned to a page based on their y-coordinate falling within
  * the page's yOffset..yOffset+height range.
  */
-export function splitCommandsByPage(displayList: DisplayList): { commands: RenderCommand[]; layout: PageLayout }[] {
+export function splitCommandsByPage(displayList: DisplayList): PageCommands[] {
   const pages = displayList.pages;
   if (!pages || pages.length === 0) {
     // No page info — treat entire displayList as one page
@@ -28,34 +77,41 @@ export function splitCommandsByPage(displayList: DisplayList): { commands: Rende
     ];
   }
 
-  const result: { commands: RenderCommand[]; layout: PageLayout }[] = pages.map((p) => ({ commands: [], layout: p }));
-
-  for (const cmd of displayList.commands) {
-    const [cmdMinY, cmdMaxY] = getCommandYRange(cmd);
-    // Assign to every page whose vertical extent overlaps the command's
-    // y-range. This is what makes cross-page geometry (slurs that bridge a
-    // page break, brackets that span systems, long beam lines, etc.) render
-    // correctly: each page's OffscreenCanvas paints its slice, and the
-    // out-of-bounds remainder is silently clipped by Canvas 2D.
-    let assigned = false;
-    for (let i = 0; i < pages.length; i++) {
-      const page = pages[i];
-      if (!page) continue;
-      const pageTop = page.yOffset;
-      const pageBottom = page.yOffset + page.height;
-      if (cmdMaxY >= pageTop && cmdMinY < pageBottom) {
-        const entry = result[i];
-        if (entry) entry.commands.push(cmd);
-        assigned = true;
-      }
-    }
-    // If no page matched (e.g. global background), assign to first visible page
-    if (!assigned && pages.length > 0) {
-      const first = result[0];
-      if (first) first.commands.push(cmd);
-    }
+  const cachedFrame = frameSplits.get(displayList);
+  if (
+    cachedFrame &&
+    cachedFrame.pages === pages &&
+    cachedFrame.commands === displayList.commands &&
+    cachedFrame.count === displayList.commands.length
+  ) {
+    return cachedFrame.result;
   }
 
+  const geometry = JSON.stringify(pages.map((page) => [page.yOffset, page.height]));
+  const layers = displayList.retainedRenderLayers;
+  // Knockouts can move across segment boundaries during frame normalization.
+  const sources =
+    layers && !layers.some((layer) => hasEraseRect(layer.displayList.commands))
+      ? layers.map((layer) => layer.displayList.commands)
+      : [displayList.commands];
+  const partitions = sources.map((commands) => partitionCommands(commands, pages, geometry));
+  const nextPages = pages.map((_, index): PagePartition => {
+    const sources = partitions.map((partition) => partition[index]!).filter((commands) => commands.length > 0);
+    const old = previousGeometry === geometry ? previousPages[index] : undefined;
+    if (old && old.sources.length === sources.length && sources.every((commands, i) => commands === old.sources[i])) {
+      return old;
+    }
+    return { sources, commands: sources.flat() };
+  });
+  previousGeometry = geometry;
+  previousPages = nextPages;
+  const result = pages.map((layout, index) => ({ commands: nextPages[index]!.commands, layout }));
+  frameSplits.set(displayList, {
+    commands: displayList.commands,
+    count: displayList.commands.length,
+    pages,
+    result,
+  });
   return result;
 }
 

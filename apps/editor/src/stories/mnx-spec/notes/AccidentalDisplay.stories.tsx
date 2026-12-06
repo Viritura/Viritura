@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ScorePreview } from "../../storyFixtures/ScorePreview";
 import { buildMnx, buildSingleMeasure } from "../../storyFixtures/buildMnx";
-import accidentalDisplayMnx from "../../../../../../packages/format/fixtures/mnx/accidental-display.mnx?raw";
+import accidentalDisplayMnx from "../../../../../../mnx/fixtures/notation/accidental-display.mnx?raw";
 
 const meta: Meta = {
   title: "MNX Spec/Notes & Rests/Accidentals",

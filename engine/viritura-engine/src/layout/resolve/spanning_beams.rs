@@ -17,6 +17,9 @@ use crate::model::measure::SpanningBeam;
 use crate::model::*;
 use std::collections::{HashMap, HashSet};
 
+mod crossing_index;
+pub(crate) use crossing_index::SpanningBeamIndex;
+
 struct Member<'a> {
     position: usize,
     voice_index: usize,

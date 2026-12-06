@@ -254,9 +254,7 @@ test.describe("click live stall qualification", () => {
     await expect(page.locator('canvas[tabindex="0"]')).toBeVisible({ timeout: 45_000 });
     const chooser = page.waitForEvent("filechooser");
     await page.keyboard.press("ControlOrMeta+Shift+O");
-    await (
-      await chooser
-    ).setFiles(resolve(REPO_ROOT, "packages", "format", "fixtures", "mnx", "beethoven-symphony-5-movement-1.mnx"));
+    await (await chooser).setFiles(resolve(REPO_ROOT, "mnx", "scores", "beethoven-symphony-5-movement-1.mnx"));
     await expect(page.getByText("Laying out score")).toHaveCount(0, { timeout: 45_000 });
     await page.getByRole("button", { name: "Click", exact: true }).click();
     const player = page.getByRole("region", { name: "Click player" });

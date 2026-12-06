@@ -74,6 +74,8 @@ pub(super) fn layout_auto_flow_mnx_score(
     part_score_name: Option<&str>,
     text_frames: &[TextFrame],
     mut dirty_region: Option<cache::DirtyRegion>,
+    reuse_timeline: bool,
+    reuse_repeat: bool,
     mut cache: Option<&mut cache::LayoutCache>,
 ) -> DisplayList {
     let sp = config.sp;
@@ -98,19 +100,17 @@ pub(super) fn layout_auto_flow_mnx_score(
     // [`LayoutCache::effective_dirty_range`] itself with the same `K` guard,
     // so a `None` here ⇒ full path everywhere.
 
-    // Phase A: hoist `check_config` to the top of the pass so a config change
-    // invalidates the resolve cache *before* resolve writes a fresh entry. The
-    // duplicate `check_config` inside `compute_natural_measure_widths` is a
-    // no-op after this (config_hash already matches).
-    if let Some(ref mut c) = cache {
-        c.check_config(config);
-        super::super::instrument_changes::revalidate(c, score, flat_staves, &mut dirty_region);
-        if c.check_repeat_glissandos(super::super::glissando::repeat_glissando_state_salt(
-            score, 0,
-        )) {
-            dirty_region = None;
-        }
-    }
+    // The caller checks the full config before this pass, so resolve never
+    // consumes caches created for different layout settings.
+    let facts = super::dependency_facts::ScoreDependencyFacts::gather(
+        score,
+        flat_staves,
+        group_ranges,
+        &mut dirty_region,
+        (reuse_timeline, reuse_repeat),
+        cache.as_deref_mut(),
+    );
+    let (instrument_state, repeat_salt) = (facts.instrument_state, facts.repeat_glissandos);
 
     // Env-gated phase timing probe (no-op unless VIRITURA_LAYOUT_TIMING is set).
     // NOTE: `Instant::now()` panics on wasm32-unknown-unknown ("time not
@@ -168,6 +168,7 @@ pub(super) fn layout_auto_flow_mnx_score(
     let ResolvedStaffSet {
         measures: all_staff_resolved,
         ottavas: all_staff_ottavas,
+        spanners: all_staff_spanners,
         duration_histogram,
         resolved_start,
         resolved_end,
@@ -175,6 +176,8 @@ pub(super) fn layout_auto_flow_mnx_score(
         score,
         flat_staves,
         use_written,
+        repeat_salt,
+        instrument_state,
         dirty_region.as_ref(),
         cache.as_deref_mut(),
     );
@@ -225,6 +228,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         &mmr,
         &forced_system_starts,
         instrument_name_display,
+        &facts.setup.change_indices,
         cache.as_deref_mut(),
     );
     let title_height_px = title_block_height(score.metadata(), config).max(
@@ -273,11 +277,9 @@ pub(super) fn layout_auto_flow_mnx_score(
     // byte-identical to the single-system galley.
     let chunked =
         config.page_width.is_none() && config.horizon_chunk_width.is_some_and(|w| w > 0.0);
-    let spanner_topology_stable = cache.as_deref_mut().is_some_and(|cache| {
-        cache.update_spanner_topology(super::spanner_topology::spanner_topology_hash(
-            &all_staff_resolved,
-        ))
-    });
+    let spanner_topology_stable = cache
+        .as_deref_mut()
+        .is_some_and(|cache| cache.update_spanner_topology(&all_staff_spanners));
 
     // Unpack into the local names the downstream pipeline expects (refs only,
     // so we can still pass `&mmr`/`&budget`/`&plan` to extracted helpers).
@@ -338,6 +340,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         system_heights_px,
     } = compute_system_extras(
         score,
+        &facts,
         flat_staves,
         group_ranges,
         &precomp_layouts,
@@ -517,12 +520,12 @@ pub(super) fn layout_auto_flow_mnx_score(
     // into a salt mixed into every system's render-identity hash, so a change
     // to any of them busts all retained segments.
     let (render_salt, paged_ottavas_stable) = prepare_render_retention(
-        score,
         config,
         lyric_line_order,
         flat_staves,
         group_ranges,
         instrument_name_display,
+        &facts,
         &mut cache,
     );
 
@@ -532,7 +535,7 @@ pub(super) fn layout_auto_flow_mnx_score(
     // next chunk and would spuriously restate the accidental at the seam). For
     // non-chunked layouts each system already renders all its measures in one
     // pass, so the per-system map is already global — `None` there.
-    let (global_tie_maps, global_tie_maps_reused) = horizon_tie_maps(
+    let horizon_ties = horizon_tie_maps(
         chunked,
         dirty_region.as_ref(),
         flat_staves,
@@ -540,12 +543,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         cache.as_deref_mut(),
     );
 
-    // Fold the global tie maps into the segment-retention salt so a tie edit at
-    // a seam (which changes the suppression of a note in a DIFFERENT chunk than
-    // the edited source note) correctly invalidates the affected segment — the
-    // target measure's own content hash wouldn't otherwise change.
-    let render_salt = salt_with_tie_maps(render_salt, global_tie_maps.as_ref())
-        ^ super::super::lyric_extenders::cache_dependency_hash(score);
+    let render_salt = render_salt ^ facts.lyrics;
 
     // Drain last pass's retained segments; survivors are re-inserted into a
     // fresh map (so reflowed systems can't leak across the session). Disabled in
@@ -642,7 +640,7 @@ pub(super) fn layout_auto_flow_mnx_score(
     //
     // The GLOBAL stability hash captures the inputs that, if changed, make
     // "clean" meaningless across the whole score:
-    //   • score-wide render dependencies, including ties and lyric extenders;
+    //   • score-wide render dependencies, including lyric extenders;
     //   • break membership — which measures land in which system (a width edit
     //     moves a break and busts this);
     //   • per-system margins (`precomp_margins`).
@@ -703,13 +701,14 @@ pub(super) fn layout_auto_flow_mnx_score(
                 })
         })
         .collect();
-    // A skip also requires a stable global plan and render context; otherwise
-    // an edit can change the ink of a different, apparently clean system.
+    // Horizon curves use the separate cross-system pass. Keep its topology
+    // invalidation above, but check tie-accidental changes at the target chunk.
     let skip_enabled = retention_enabled
         && dirty_range.is_some()
         && !prev_order.is_empty()
         && plan_stable
-        && spanner_topology_stable
+        && (chunked || spanner_topology_stable)
+        && horizon_ties.as_ref().is_none_or(|ties| ties.prior_valid)
         && paged_ottavas_stable;
     // A system is dirty if any of its visible measures maps to a raw measure
     // index inside the patch's dirty range.
@@ -743,7 +742,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         .map(|_| super::super::volta::VoltaSkyline::default())
         .collect();
 
-    render_auto_flow_systems(SystemRenderContext {
+    let slur_blocks = render_auto_flow_systems(SystemRenderContext {
         dl: &mut dl,
         score,
         config,
@@ -780,7 +779,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         patch_placements: &mut patch_placements,
         patch_order: &mut patch_order,
         patch_valid: &mut patch_valid,
-        global_tie_maps: global_tie_maps.as_deref(),
+        horizon_ties: horizon_ties.as_ref(),
         clef_change_measures: &clef_change_measures,
         lyric_line_order,
         render_salt,
@@ -809,21 +808,16 @@ pub(super) fn layout_auto_flow_mnx_score(
         );
     }
 
-    let full_spanner_bound_count = slur_bounds.len();
-    compact_cross_system_dependencies(
+    super::dependency_compaction::compact_cross_system_dependencies(
         &mut global_slur_events,
         &mut global_tie_notes,
         &mut slur_bounds,
         &mut new_retained,
+        &slur_blocks,
+        cache.as_deref_mut(),
     );
-
-    if let (true, Some(c)) = (retention_enabled, cache.as_mut()) {
-        c.set_spanner_bound_counts(full_spanner_bound_count, slur_bounds.len());
-    }
+    HorizonTieAccidentals::retain(cache.as_deref_mut(), horizon_ties);
     if let Some(c) = cache.as_mut() {
-        if let Some(maps) = global_tie_maps {
-            c.set_horizon_tie_maps(maps, global_tie_maps_reused);
-        }
         c.set_render_hash_skips(render_hash_skips);
         c.set_staff_content_reuses(staff_content_reuses);
         c.set_staff_content_reuse_runs(staff_content_reuse_runs);
@@ -846,11 +840,14 @@ pub(super) fn layout_auto_flow_mnx_score(
         cross_system_overlay_hash(&patch_order, &system_y_positions, &slur_bounds, chunked, sp)
     });
 
-    let cached_overlay_hit: Option<DisplayList> = cache
+    let cached_overlay_hit = cache
         .as_deref()
+        .filter(|_| spanner_topology_stable)
         .and_then(|c| overlay_signature.and_then(|sig| c.get_cached_overlay(sig).cloned()));
 
     let dependents = super::patch_dependents::PatchDependentSources {
+        score,
+        sp,
         scoped: patch_skip_append_safe && patch_valid,
         prefix_shape_end: dl.element_shapes.len(),
         placements: &patch_placements,
@@ -858,9 +855,9 @@ pub(super) fn layout_auto_flow_mnx_score(
         retained: &new_retained,
         stitched: chunked,
     };
-    if cached_overlay_hit.is_none() {
-        dependents.append_obstacles(&mut dl, score, &global_slur_events);
-    }
+    let slur_plan = cached_overlay_hit
+        .is_none()
+        .then(|| dependents.plan_slurs(&mut dl, &global_slur_events, cache.as_deref_mut()));
     // The scratch context precedes this marker and is never published.
     let overlay_marker = patch_valid.then(|| display_list_store_marker(&dl));
     let resolve_dependents = |dl: &mut DisplayList, shape_end, slur_start, sp| {
@@ -883,6 +880,7 @@ pub(super) fn layout_auto_flow_mnx_score(
             &mut dl,
             &global_tie_notes,
             &global_slur_events,
+            slur_plan.as_ref().expect("planned on overlay miss"),
             &slur_bounds,
             sp,
             config,
@@ -894,23 +892,19 @@ pub(super) fn layout_auto_flow_mnx_score(
             resolve_dependents,
         );
         tick!("  cross_system_curves");
-        if let Some(placement) = &chunked_global_offsets {
-            super::horizon_spanners::render(
-                &mut dl,
-                &precomp_layouts,
-                flat_staves,
-                placement,
-                sp,
-                score,
-                &volta_skylines,
-            );
-        }
-        super::super::cross_system::render_layout_staff_spanner_continuations(
+        super::horizon_spanners::render_staff_spanners(
             &mut dl,
-            score,
-            flat_staves,
-            sp,
-            config,
+            &super::horizon_spanners::StaffSpannerInputs {
+                chunks: &precomp_layouts,
+                flat_staves,
+                placement: chunked_global_offsets.as_ref(),
+                score,
+                volta_skylines: &volta_skylines,
+                identities: patch_valid.then_some((&patch_order[..], &system_y_positions[..])),
+                sp,
+                config,
+            },
+            cache.as_deref_mut(),
         );
         tick!("  cross_system_staff_spanners");
 

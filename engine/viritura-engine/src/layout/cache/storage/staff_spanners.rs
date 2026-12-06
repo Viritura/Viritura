@@ -34,4 +34,31 @@ impl LayoutCache {
     pub(crate) fn update_paged_ottava_salt(&mut self, salt: u64) -> bool {
         self.last_paged_ottava_salt.replace(salt) == Some(salt)
     }
+
+    pub(crate) fn set_slur_context_systems(&mut self, kept: usize, total: usize) {
+        self.last_slur_context_systems = (kept, total);
+    }
+
+    /// (systems with obstacle shapes, patch systems) in the last slur context.
+    pub fn last_slur_context_systems(&self) -> (usize, usize) {
+        self.last_slur_context_systems
+    }
+
+    pub(crate) fn take_horizon_staff_spanners(&mut self) -> Vec<Option<(u64, DisplayList)>> {
+        std::mem::take(&mut self.horizon_staff_spanners)
+    }
+
+    pub(crate) fn set_horizon_staff_spanners(
+        &mut self,
+        entries: Vec<Option<(u64, DisplayList)>>,
+        hits: usize,
+    ) {
+        self.horizon_staff_spanners = entries;
+        self.last_horizon_staff_spanner_hits = hits;
+    }
+
+    /// Staves whose stitched-galley ottava/volta output was reused last pass.
+    pub fn last_horizon_staff_spanner_hits(&self) -> usize {
+        self.last_horizon_staff_spanner_hits
+    }
 }

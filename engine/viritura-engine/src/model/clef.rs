@@ -176,7 +176,7 @@ impl PartMeasure {
 }
 
 /// Rhythmic position within a measure (as a fraction).
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct RhythmicPosition {
     pub fraction: (u32, u32),
 }

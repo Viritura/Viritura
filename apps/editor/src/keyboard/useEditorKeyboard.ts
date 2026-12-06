@@ -18,7 +18,7 @@ import { useNoteInput } from "../store/noteInputStore";
 import { useSelection, useSelectionActions } from "../store/selectionStore";
 import { useDocument, useDocumentActions, useDocumentStoreApi } from "../store/DocumentContext";
 import { useHistoryStore } from "../store/historyStore";
-import { usePlaybackActions } from "@viritura/playback";
+import { latestPlaybackActions } from "@viritura/playback";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 import { buildNavigationIndex, reuseNavigationIndex, type NavigationIndex } from "../navigation/NavigationIndex";
 import { selectAllRange } from "../store/selectionUtils";
@@ -214,7 +214,7 @@ export function useEditorKeyboard(config: EditorKeyboardConfig): EditorKeyboardA
   const { updateScore, commitPatches } = useDocumentActions();
   const undo = useHistoryStore((s) => s.undo);
   const redo = useHistoryStore((s) => s.redo);
-  const { previewNote } = usePlaybackActions();
+  const { previewNote } = latestPlaybackActions;
 
   // ─── Refs (avoid stale closures) ────────────────
   const configRef = useRef(config);
@@ -231,9 +231,6 @@ export function useEditorKeyboard(config: EditorKeyboardConfig): EditorKeyboardA
   selectionRef.current = selection;
   // Built on the first navigation keystroke per score, not on every edit.
   const navIndexRef = useRef<{ score: Score; index: NavigationIndex } | null>(null);
-
-  const previewNoteRef = useRef(previewNote);
-  previewNoteRef.current = previewNote;
 
   // ─── Build handler context ──────────────────────
   const ctxRef = useRef<KeyboardHandlerContext>(null!);
@@ -297,9 +294,8 @@ export function useEditorKeyboard(config: EditorKeyboardConfig): EditorKeyboardA
       setChordLock,
       setRhythmSource,
       previewPitch: (pitch, partIndex, position) =>
-        previewNoteRef.current(pitchToMidi(pitch), partIndex, 80, 400, undefined, position),
-      previewMidi: (midiNote, partIndex, position) =>
-        previewNoteRef.current(midiNote, partIndex, 80, 400, undefined, position),
+        previewNote(pitchToMidi(pitch), partIndex, 80, 400, undefined, position),
+      previewMidi: (midiNote, partIndex, position) => previewNote(midiNote, partIndex, 80, 400, undefined, position),
       undo,
       redo,
       openRadialMenu: (cat) => configRef.current.onOpenRadialMenu?.(cat),
@@ -307,9 +303,9 @@ export function useEditorKeyboard(config: EditorKeyboardConfig): EditorKeyboardA
   }
   const ctx = ctxRef.current;
   const previewPitch: KeyboardHandlerContext["previewPitch"] = (pitch, partIndex, position) =>
-    previewNoteRef.current(pitchToMidi(pitch), partIndex, 80, 400, undefined, position);
+    previewNote(pitchToMidi(pitch), partIndex, 80, 400, undefined, position);
   const previewMidi: KeyboardHandlerContext["previewMidi"] = (midiNote, partIndex, position) =>
-    previewNoteRef.current(midiNote, partIndex, 80, 400, undefined, position);
+    previewNote(midiNote, partIndex, 80, 400, undefined, position);
   syncCtxBindings(ctx, {
     updateScore,
     commitPatches,

@@ -742,7 +742,7 @@ fn render_one_staff_for_system(
 // ═══════════════════════════════════════════
 
 /// A flattened staff derived from the layout content tree.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct FlatStaff {
     /// Originating MNX staff ID and the source slot when an authored staff is split.
     pub(crate) layout_staff_id: Option<String>,
@@ -822,7 +822,7 @@ impl FlatStaff {
 }
 
 /// A group range for rendering brackets/braces.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct GroupRange {
     /// First staff index in this group (0-indexed into flat staves).
     pub(crate) first_staff: usize,

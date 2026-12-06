@@ -2,7 +2,7 @@
  * Solver tests.
  *
  * The benchmark throughout is the Caminandes cue in
- * `packages/format/fixtures/mnx/`, which was fitted by hand with a throwaway
+ * `mnx/fixtures/notation/`, which was fitted by hand with a throwaway
  * script before this existed. Its spans are the real cases: a 19.75s train
  * chase, a 0.45s bar catching two head bonks, and a 2.00s title card that has an
  * exact integer answer.

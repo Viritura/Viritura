@@ -10,8 +10,8 @@ The configuration is [stylelint.config.mjs](../../stylelint.config.mjs).
 | `pnpm lint:css:test`  | Test the local `viritura/no-physical-logical-conflicts` rule. |
 | `pnpm lint:fix`       | Stylelint, Prettier, and ESLint fixes in sequence.            |
 
-It runs on staged CSS in the pre-commit hook, in `pnpm lint` (pre-push), and in
-the PR workflow's lint job alongside Prettier and ESLint.
+It runs on staged CSS in the pre-commit hook and in `pnpm lint`, which runs both
+before push and in the PR workflow's lint job.
 
 ## Rules
 

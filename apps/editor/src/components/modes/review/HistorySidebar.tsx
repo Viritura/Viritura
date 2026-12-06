@@ -1,11 +1,12 @@
 import React, { useMemo, useState, type CSSProperties } from "react";
-import { ExternalLink, FolderPlus, Unplug } from "lucide-react";
-import { Button, Collapsible, PanelFooter, PanelScrollArea, Tabs, Tooltip } from "@viritura/ui";
+import { FolderPlus } from "lucide-react";
+import { Button, Collapsible, PanelFooter, PanelScrollArea, Tabs } from "@viritura/ui";
 import { DiffTreeView } from "../../DiffTreeView";
 import { useProjectStore, WORKING_TREE_SHA } from "../../../store/projectStore";
 import type { useGitHubAccount } from "../../../github/useGitHubAccount";
 import { HistoryRow } from "./HistoryRow";
 import { GitHubMark } from "../../../brand/GitHubMark";
+import { GitHubSyncCard } from "./GitHubSyncCard";
 import { formatSessionRange, groupHistorySessions, type HistorySession } from "./historySessions";
 
 const STANDALONE_BODY_STYLE: CSSProperties = { padding: "4px 14px 14px" };
@@ -21,7 +22,6 @@ function modifiedPillStyle(): CSSProperties {
   return { ...changePillStyle, background: "var(--diff-modified-bg, rgba(21,101,192,0.12))", color: "#1565c0" };
 }
 import { formatTimestamp } from "./formatTimestamp";
-import { summarizeGitHubSync } from "./summarizeGitHubSync";
 import {
   panelOuterStyle,
   panelBodyStyle,
@@ -31,16 +31,6 @@ import {
   setupCardOuterStyle,
   setupTitleStyle,
   setupHintStyle,
-  repoCardOuterStyle,
-  repoCardStyle,
-  repoTextStyle,
-  repoTitleStyle,
-  repoNameStyle,
-  repoStatusStyle,
-  repoActionsStyle,
-  repoDisconnectConfirmationStyle,
-  repoDisconnectMessageStyle,
-  repoOpenLinkStyle,
   comparisonCardStyle,
   comparisonRowStyle,
   comparisonRowHeaderStyle,
@@ -87,82 +77,6 @@ function GitHubSetupCard(props: GitHubSetupCardProps) {
           <GitHubMark size={14} />
           Set up GitHub…
         </Button>
-      )}
-    </div>
-  );
-}
-
-interface RepoCardProps {
-  githubRepository: { fullName: string; htmlUrl: string };
-  status: ProjectStatus;
-  fetching: boolean;
-  onFetch: () => void;
-  pushing: boolean;
-  onPush: () => void;
-  onDisconnect: () => void;
-}
-
-function RepoCard({ githubRepository, status, fetching, onFetch, pushing, onPush, onDisconnect }: RepoCardProps) {
-  const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
-  return (
-    <div style={repoCardOuterStyle}>
-      <div style={repoCardStyle}>
-        <GitHubMark size={16} aria-hidden="true" />
-        <div style={repoTextStyle}>
-          <p style={repoTitleStyle}>GitHub</p>
-          <a href={githubRepository.htmlUrl} target="_blank" rel="noreferrer" style={repoNameStyle}>
-            {githubRepository.fullName}
-          </a>
-          <span style={repoStatusStyle}>{summarizeGitHubSync(status)}</span>
-        </div>
-        <div style={repoActionsStyle}>
-          {(status?.aheadCount ?? 0) > 0 && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={onPush}
-              disabled={pushing}
-              tooltip={`Push ${status?.aheadCount} unpushed ${status?.aheadCount === 1 ? "commit" : "commits"}`}
-              label={pushing ? "Pushing…" : `Push ${status?.aheadCount}`}
-            />
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={onFetch}
-            disabled={fetching}
-            tooltip="Check GitHub for new versions (fetch)"
-            label={fetching ? "Checking" : "Check"}
-          />
-          <Tooltip content={`Open ${githubRepository.fullName} on GitHub`}>
-            <a href={githubRepository.htmlUrl} target="_blank" rel="noreferrer" style={repoOpenLinkStyle}>
-              <ExternalLink size={14} aria-hidden="true" />
-            </a>
-          </Tooltip>
-          {!confirmingDisconnect && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setConfirmingDisconnect(true)}
-              tooltip="Remove this project's GitHub remote without deleting the repository"
-            >
-              <Unplug size={14} aria-hidden="true" />
-            </Button>
-          )}
-        </div>
-      </div>
-      {confirmingDisconnect && (
-        <div style={repoDisconnectConfirmationStyle}>
-          <span style={repoDisconnectMessageStyle}>
-            Disconnect this project only. The GitHub repository stays intact.
-          </span>
-          <Button size="sm" variant="ghost" onClick={() => setConfirmingDisconnect(false)}>
-            Keep
-          </Button>
-          <Button size="sm" variant="danger" onClick={onDisconnect}>
-            Disconnect
-          </Button>
-        </div>
       )}
     </div>
   );
@@ -363,8 +277,10 @@ export interface HistorySidebarProps extends HistorySectionProps {
   status: ProjectStatus;
   fetching: boolean;
   pushing: boolean;
+  pulling: boolean;
   handleFetchRemote: () => void;
   handlePushChanges: () => void;
+  handlePullRemote: () => void;
   handleDisconnectRemote: () => void;
   totalChanges: number;
   changeCounts: { added: number; removed: number; modified: number };
@@ -389,12 +305,12 @@ export function HistorySidebar(props: HistorySidebarProps) {
   const sectionProps: HistorySectionProps = { ...props, handleRowClick: handleHistoryRowClick };
   const typedDiffTree = props.diffTree as Parameters<typeof DiffTreeView>[0]["diffTree"] | null;
   const githubFooter = props.githubRepository ? (
-    <RepoCard
+    <GitHubSyncCard
       githubRepository={props.githubRepository}
       status={props.status}
-      fetching={props.fetching}
+      busy={props.fetching || props.pushing || props.pulling}
       onFetch={props.handleFetchRemote}
-      pushing={props.pushing}
+      onPull={props.handlePullRemote}
       onPush={props.handlePushChanges}
       onDisconnect={props.handleDisconnectRemote}
     />

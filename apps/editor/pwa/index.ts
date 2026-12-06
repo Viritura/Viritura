@@ -1,2 +1,2 @@
-export { pwaOptions, createPwaOptions } from "./manifest.ts";
+export { pwaOptions, createPwaOptions, validatePwaSoundfont } from "./manifest.ts";
 export { stagePwaIcons } from "./iconAssets.ts";

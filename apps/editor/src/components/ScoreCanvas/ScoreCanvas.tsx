@@ -43,7 +43,7 @@ import { CondensedStaffToggles } from "../../condensedStaves";
 
 /** Stable empty set so the overlay's memo isn't invalidated every render. */
 const EMPTY_EXPANDED: Set<string> = new Set();
-import { usePlaybackActions, usePlaybackState, useFollowEnabled } from "@viritura/playback";
+import { latestPlaybackActions, usePlaybackState, useFollowEnabled } from "@viritura/playback";
 import { useLayoutDebugStore } from "../../debug/layoutDebugStore";
 import { usePaginationDebugStore } from "../../debug/pagination";
 import { ContextMenu, type ContextMenuState } from "@viritura/ui";
@@ -85,6 +85,7 @@ import { commitSpannerDragImpl, resolveTrillLineDragTarget } from "./commitSpann
 import { planEndingDrag } from "./endingDrag";
 import { runFastLayoutAndPaint } from "./fastLayout";
 import { computeSelectedIds } from "./computeSelectedIds";
+import { useStableIdSet } from "./useStableIdSet";
 import { buildScoreCanvasHandle, scrollToMeasure } from "./imperativeHandle";
 import { runInitialLoad, contentSizeForMode, scoreViewRelayoutKey } from "./initialLoad";
 import { computeDisplayListImpl, prewarmPatchChain } from "./computeDisplayList";
@@ -122,6 +123,7 @@ import { ClickCanvasOverlays } from "./clickOverlays";
 import { ChordTrack, CHORD_TRACK_INSET, chordTrackScale } from "../ChordTrack";
 import { useViewStateStore } from "../../store/viewStateStore";
 import { registerJumpToMeasure, useRemoteCollaboratorCursors } from "../../live";
+import { useViewportMeasureReport } from "./useViewportMeasureReport";
 import { CollaboratorCursorBadges } from "./CollaboratorCursorBadges";
 import { produce } from "../../score/scoreClone";
 import { reanchoredSlurElementId, reanchorSlurInScore } from "../../score/ScoreMutations";
@@ -430,7 +432,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
 
     // Playback state for playhead overlay + keyboard shortcuts
     const playback = usePlaybackState();
-    const playbackActions = usePlaybackActions();
+    const playbackActions = latestPlaybackActions;
 
     // Follow-the-playhead: keep the latest viewport in a ref for the per-frame
     // controller, then wire its detach handler back into the viewport gesture
@@ -1089,10 +1091,11 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     ]);
 
     // Build set of selected element IDs for the overlay
-    const selectedIds = useMemo(() => {
+    const derivedSelectedIds = useMemo(() => {
       const index = displayListVersion > 0 ? spatialIndexRef.current : null;
       return computeSelectedIds(selection, index, docScore);
     }, [selection, displayListVersion, docScore]);
+    const selectedIds = useStableIdSet(derivedSelectedIds);
     const selectionStatus = useMemo(() => selectionAnnouncement(selection), [selection]);
 
     // ─── Spanner handle drag state ─────────────────
@@ -1196,6 +1199,16 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         });
       });
     }, [printPreview, viewport, viewMode, containerRef, setScroll]);
+
+    useViewportMeasureReport({
+      enabled: !printPreview,
+      displayListRef,
+      displayListVersion,
+      contentSize,
+      containerRef,
+      viewport,
+      viewMode,
+    });
 
     const paintNow = useCallback(
       (forceDirect = false) => {

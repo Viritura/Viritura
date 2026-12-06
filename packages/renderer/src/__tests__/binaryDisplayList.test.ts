@@ -941,6 +941,37 @@ describe("measure bounds decoding", () => {
     expect(first.retainedRenderLayers?.[1]?.bounds).toEqual(firstLayerBounds);
   });
 
+  it("indexes reconstructed retained frames like their flattened display lists", () => {
+    const reconstructor = new PatchReconstructor();
+    const frames = [
+      reconstructor.apply(decodeFrame(retainedPatchFrame([10, 40, 70].map((o) => freshPlacement(retainedSegment(o)))))),
+      reconstructor.apply(
+        decodeFrame(
+          retainedPatchFrame([reusePlacement(0, 0, 0), freshPlacement(retainedSegment(41)), reusePlacement(2, 0, 0)]),
+        ),
+      ),
+      reconstructor.apply(
+        decodeFrame(retainedPatchFrame([reusePlacement(0, 0, 0), reusePlacement(1, 3, 2), reusePlacement(2, 0, -1)])),
+      ),
+    ];
+    for (const frame of frames) {
+      expect(frame.retainedRenderLayers).toBeDefined();
+      const retained = SpatialIndex.fromDisplayList(frame);
+      const flat = SpatialIndex.fromDisplayList({
+        commands: frame.commands,
+        elementIds: frame.elementIds,
+        elementBboxes: frame.elementBboxes,
+        width: frame.width,
+        height: frame.height,
+      });
+      expect(retained.all).toEqual(flat.all);
+      for (const { x, y, width, height } of flat.all) {
+        expect(retained.hitTest(x + width / 2, y + height / 2)).toBe(flat.hitTest(x + width / 2, y + height / 2));
+        expect(retained.findNearest(x - 3, y, 8)).toBe(flat.findNearest(x - 3, y, 8));
+      }
+    }
+  });
+
   it("preserves knockout ordering and translated geometry through deferred reuse and removal", () => {
     const black = encodeColor("#000000");
     const frame = buildBinaryBuffer(
@@ -972,6 +1003,43 @@ describe("measure bounds decoding", () => {
     );
     expect(removed.commands.map((cmd) => cmd.type)).toEqual(["DrawRect", "DrawLine"]);
     expect(removed.commands.some((cmd) => cmd.type === "EraseRect")).toBe(false);
+  });
+
+  it("splices a replaced range whose stores changed size without touching published lists", () => {
+    const black = encodeColor("#000000");
+    const reconstructor = new PatchReconstructor();
+    const first = reconstructor.apply(
+      decodeFrame(
+        retainedPatchFrame([
+          freshPlacement(retainedSegment(10)),
+          freshPlacement(retainedSegment(40)),
+          freshPlacement(retainedSegment(70)),
+        ]),
+      ),
+    );
+    const published = {
+      commands: first.commands.slice(),
+      bboxes: first.elementBboxes!.slice(),
+      slurs: first.slurGeometries!.slice(),
+      measures: first.measureBounds!.slice(),
+    };
+    const replacement = buildBinaryBuffer(200, 100, [
+      [1, 100, 101, 110, 111, 1, black],
+      [1, 200, 201, 210, 211, 1, black],
+    ]);
+    const next = reconstructor.apply(
+      decodeFrame(retainedPatchFrame([reusePlacement(0, 0, 0), freshPlacement(replacement), reusePlacement(2, 0, 0)])),
+      true,
+    );
+    next.finalizeRetainedFrame!();
+    expect(next.commands.map((cmd) => (cmd.type === "DrawLine" ? cmd.x1 : null))).toEqual([10, 100, 200, 70]);
+    expect(next.elementBboxes?.map((entry) => entry.elementId)).toEqual(["bbox10", "bbox70"]);
+    expect(next.slurGeometries?.map((slur) => slur.p0x)).toEqual([17, 77]);
+    expect(next.measureBounds?.map((bounds) => bounds.x)).toEqual([14, 74]);
+    expect(first.commands).toEqual(published.commands);
+    expect(first.elementBboxes).toEqual(published.bboxes);
+    expect(first.slurGeometries).toEqual(published.slurs);
+    expect(first.measureBounds).toEqual(published.measures);
   });
 });
 

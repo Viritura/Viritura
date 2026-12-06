@@ -16,7 +16,7 @@ import { setKeySignature } from "@viritura/core";
 import * as core from "@viritura/core";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { mnxFixtures, scoresDir } from "./mnxCorpus";
+import { mnxFixtures, notationFixturesDir } from "./mnxCorpus";
 
 /** Find the first NoteEvent in a score and return a mutation locator. */
 function firstNoteEvent(score: Score): { partIndex: number; measureIndex: number } | null {
@@ -58,7 +58,7 @@ function raiseFirstNote(score: Score, partIndex: number, measureIndex: number): 
 }
 
 function fermataScore(): Score {
-  const score = parseMnx(JSON.parse(fs.readFileSync(path.join(scoresDir, "c-major-scale.mnx"), "utf-8")));
+  const score = parseMnx(JSON.parse(fs.readFileSync(path.join(notationFixturesDir, "c-major-scale.mnx"), "utf-8")));
   score.global.measures.forEach((measure, index) => {
     measure.fermatas = [{ id: `fermata-${index}`, position: { fraction: [5, 8] }, multiplier: 2 }];
   });
@@ -231,7 +231,7 @@ describe("DeltaSerializer incremental assembly", () => {
   }
 
   it("re-serializes only changed measures and matches full output", () => {
-    const raw = fs.readFileSync(path.join(scoresDir, "c-major-scale.mnx"), "utf-8");
+    const raw = fs.readFileSync(path.join(notationFixturesDir, "c-major-scale.mnx"), "utf-8");
     let score = parseMnx(JSON.parse(raw));
     const loc = firstNoteEvent(score);
     expect(loc).not.toBeNull();
@@ -251,7 +251,7 @@ describe("DeltaSerializer incremental assembly", () => {
   });
 
   it("prepares a patch before assembling byte-identical full JSON", () => {
-    const raw = fs.readFileSync(path.join(scoresDir, "c-major-scale.mnx"), "utf-8");
+    const raw = fs.readFileSync(path.join(notationFixturesDir, "c-major-scale.mnx"), "utf-8");
     let score = parseMnx(JSON.parse(raw));
     const loc = firstNoteEvent(score)!;
     const delta = new DeltaSerializer();
@@ -266,7 +266,7 @@ describe("DeltaSerializer incremental assembly", () => {
   });
 
   it("ignores model key-order differences when a snapshot is re-parsed", () => {
-    const raw = fs.readFileSync(path.join(scoresDir, "c-major-scale.mnx"), "utf-8");
+    const raw = fs.readFileSync(path.join(notationFixturesDir, "c-major-scale.mnx"), "utf-8");
     const score = parseMnx(JSON.parse(raw));
     const delta = new DeltaSerializer();
     delta.serialize(score);
@@ -287,7 +287,7 @@ describe("DeltaSerializer incremental assembly", () => {
   });
 
   it("buildPatch emits only the changed measures' MNX JSON", () => {
-    const raw = fs.readFileSync(path.join(scoresDir, "c-major-scale.mnx"), "utf-8");
+    const raw = fs.readFileSync(path.join(notationFixturesDir, "c-major-scale.mnx"), "utf-8");
     let score = parseMnx(JSON.parse(raw));
     const loc = firstNoteEvent(score)!;
 
@@ -345,7 +345,7 @@ describe("DeltaSerializer incremental assembly", () => {
   });
 
   it("detects chord visibility and instrument identity edits as structural changes", () => {
-    const raw = fs.readFileSync(path.join(scoresDir, "c-major-scale.mnx"), "utf-8");
+    const raw = fs.readFileSync(path.join(notationFixturesDir, "c-major-scale.mnx"), "utf-8");
     let score = parseMnx(JSON.parse(raw));
     const delta = new DeltaSerializer();
     delta.serialize(score);
@@ -383,7 +383,7 @@ describe("DeltaSerializer incremental assembly", () => {
 
 describe("DeltaSerializer root extensions", () => {
   it("carries a time signature style change into the published JSON", () => {
-    const raw = fs.readFileSync(path.join(scoresDir, "c-major-scale.mnx"), "utf-8");
+    const raw = fs.readFileSync(path.join(notationFixturesDir, "c-major-scale.mnx"), "utf-8");
     const score = parseMnx(JSON.parse(raw));
 
     const delta = new DeltaSerializer();

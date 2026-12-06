@@ -109,6 +109,7 @@ pub(super) fn plan_staff_content_reuse(
             offsets,
             context.next_clefs[staff_index],
             context.margin_left,
+            context.current_x0,
             context.system_index,
             staff_index,
             context.is_last_system,

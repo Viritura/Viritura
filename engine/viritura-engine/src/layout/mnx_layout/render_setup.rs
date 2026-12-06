@@ -17,6 +17,7 @@ pub(super) fn render_head(
     sp: f64,
     intentional_blank_pages: &[usize],
 ) {
+    let _split = crate::timing::split_scope("pass2.render_head");
     if config.page_width.is_none() {
         return;
     }
@@ -54,14 +55,15 @@ pub(super) fn render_head(
 }
 
 pub(super) fn prepare_render_retention(
-    score: &Score,
     config: &LayoutConfig,
     lyric_line_order: Option<&[String]>,
     flat_staves: &[FlatStaff],
     group_ranges: &[GroupRange],
     instrument_name_display: Option<&InstrumentNameDisplaySettings>,
+    facts: &super::dependency_facts::ScoreDependencyFacts,
     cache: &mut Option<&mut cache::LayoutCache>,
 ) -> (u64, bool) {
+    let _split = crate::timing::split_scope("pass2.retention_salt");
     let context_hash = score_render_context_hash(
         config.sp,
         4.0 * config.sp,
@@ -72,24 +74,15 @@ pub(super) fn prepare_render_retention(
         instrument_name_display,
     );
     let context_hash =
-        super::super::instrument_changes::state_salt(score, flat_staves, context_hash);
-    let context_hash = super::instrument_labels::label_dependency_salt(
-        score,
-        flat_staves,
-        group_ranges,
-        context_hash,
-    );
-    let context_hash = super::super::volta::ending_dependency_hash(score, context_hash);
-    if config.page_width.is_none() {
+        super::super::instrument_changes::combine_salt(context_hash, facts.instrument_state);
+    let paged = config.page_width.is_some();
+    let context_hash = facts.render_context(context_hash, paged);
+    if !paged {
         return (context_hash, true);
     }
-    let context_hash = super::super::volta::paged_ottava_dependency_hash(score, context_hash);
-    let paged_ottavas_stable = cache.as_deref_mut().is_some_and(|cache| {
-        cache.update_paged_ottava_salt(super::super::volta::ending_dependency_hash(
-            score,
-            super::super::volta::paged_ottava_dependency_hash(score, 0),
-        ))
-    });
+    let paged_ottavas_stable = cache
+        .as_deref_mut()
+        .is_some_and(|cache| cache.update_paged_ottava_salt(facts.paged_ottava_salt()));
     (context_hash, paged_ottavas_stable)
 }
 
@@ -142,15 +135,23 @@ pub(super) fn score_render_context_hash(
     hasher.finish()
 }
 
+pub(super) struct HorizonTieAccidentals {
+    pub maps: Vec<HashMap<String, bool>>,
+    pub changed_targets: Vec<HashSet<String>>,
+    pub reused: usize,
+    pub prior_valid: bool,
+}
+
 pub(super) fn horizon_tie_maps(
     chunked: bool,
     dirty_region: Option<&cache::DirtyRegion>,
     flat_staves: &[FlatStaff],
     precomputed: &[Vec<Vec<MeasureLayout>>],
     mut layout_cache: Option<&mut cache::LayoutCache>,
-) -> (Option<Vec<HashMap<String, bool>>>, usize) {
+) -> Option<HorizonTieAccidentals> {
+    let _split = crate::timing::split_scope("pass2.horizon_tie_maps");
     if !chunked {
-        return (None, 0);
+        return None;
     }
     let prior = layout_cache
         .as_mut()
@@ -159,6 +160,7 @@ pub(super) fn horizon_tie_maps(
     let prior_valid = prior.len() == flat_staves.len();
     let mut prior: Vec<Option<HashMap<String, bool>>> = prior.into_iter().map(Some).collect();
     let mut reused = 0;
+    let mut changed_targets = vec![HashSet::new(); flat_staves.len()];
     let maps = (0..flat_staves.len())
         .map(|staff_index| {
             let affected = dirty_region
@@ -173,26 +175,77 @@ pub(super) fn horizon_tie_maps(
                 .filter_map(|system| system.get(staff_index))
                 .flatten()
                 .collect();
-            super::super::render_events::compute_tie_accidental_map_refs(&measures)
+            let current = super::super::render_events::compute_tie_accidental_map_refs(&measures);
+            if let Some(old) = prior.get(staff_index).and_then(Option::as_ref) {
+                changed_targets[staff_index].extend(
+                    old.keys()
+                        .chain(current.keys())
+                        .filter(|id| old.get(*id) != current.get(*id))
+                        .cloned(),
+                );
+            } else {
+                changed_targets[staff_index].extend(current.keys().cloned());
+            }
+            current
         })
         .collect();
-    (Some(maps), reused)
+    Some(HorizonTieAccidentals {
+        maps,
+        changed_targets,
+        reused,
+        prior_valid,
+    })
 }
 
-pub(super) fn salt_with_tie_maps(
-    render_salt: u64,
-    maps: Option<&Vec<HashMap<String, bool>>>,
-) -> u64 {
-    let Some(maps) = maps else { return render_salt };
-    let mut hasher = DefaultHasher::new();
-    render_salt.hash(&mut hasher);
-    for map in maps {
-        let mut entries: Vec<(&String, bool)> =
-            map.iter().map(|(key, &value)| (key, value)).collect();
-        entries.sort_unstable();
-        entries.hash(&mut hasher);
+impl HorizonTieAccidentals {
+    fn note_ids(layouts: &[MeasureLayout]) -> impl Iterator<Item = &str> {
+        layouts.iter().flat_map(|measure| {
+            measure.voice_layouts.iter().flat_map(|voice| {
+                (0..voice.events.len()).flat_map(move |index| {
+                    voice
+                        .events
+                        .event(index)
+                        .notes()
+                        .iter()
+                        .filter_map(|note| note.id.as_deref())
+                })
+            })
+        })
     }
-    hasher.finish()
+
+    pub(super) fn retain(
+        cache: Option<&mut cache::LayoutCache>,
+        ties: Option<HorizonTieAccidentals>,
+    ) {
+        if let (Some(cache), Some(ties)) = (cache, ties) {
+            cache.set_horizon_tie_maps(ties.maps, ties.reused);
+        }
+    }
+
+    pub(super) fn affects_chunk(&self, layouts: &[Vec<MeasureLayout>]) -> bool {
+        layouts
+            .iter()
+            .zip(&self.changed_targets)
+            .any(|(staff, targets)| {
+                !targets.is_empty() && Self::note_ids(staff).any(|id| targets.contains(id))
+            })
+    }
+
+    pub(super) fn chunk_salt(&self, layouts: &[Vec<MeasureLayout>], render_salt: u64) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        render_salt.hash(&mut hasher);
+        for (staff_index, (staff, map)) in layouts.iter().zip(&self.maps).enumerate() {
+            if map.is_empty() {
+                continue;
+            }
+            for id in Self::note_ids(staff) {
+                if let Some(courtesy) = map.get(id) {
+                    (staff_index, id, courtesy).hash(&mut hasher);
+                }
+            }
+        }
+        hasher.finish()
+    }
 }
 
 pub(super) fn system_break_plan_hash(
@@ -202,6 +255,7 @@ pub(super) fn system_break_plan_hash(
     margins: &[f64],
     chunked: bool,
 ) -> u64 {
+    let _split = crate::timing::split_scope("pass3.setup.break_plan_hash");
     let mut hasher = DefaultHasher::new();
     render_salt.hash(&mut hasher);
     systems.len().hash(&mut hasher);

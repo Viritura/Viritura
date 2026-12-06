@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseMnx } from "../mnx/parser";
 import { serializeMnx } from "../mnx/serializer";
 
-const fixture = JSON.parse(readFileSync(resolve(__dirname, "../../fixtures/mnx/tablature.mnx"), "utf8"));
+const fixture = JSON.parse(readFileSync(resolve(__dirname, "../../../../mnx/fixtures/notation/tablature.mnx"), "utf8"));
 
 describe("native MNX tablature", () => {
   it("preserves tuning, tab frets, and the approved sounded-pitch fixture correction", () => {

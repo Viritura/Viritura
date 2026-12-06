@@ -986,7 +986,7 @@ fn test_volta_retention_updates_continuations_after_source_edits() {
 fn test_repeat_barlines_mnx_produces_glyphs() {
     // Load repeats.mnx which has 1 measure with both repeatStart and repeatEnd.
     // Expect SMuFL repeat barline glyphs (repeatLeft + repeatRight).
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/repeats.mnx");
+    let json = include_str!("../../../../../mnx/upstream/examples/repeats.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);
@@ -1008,7 +1008,7 @@ fn test_repeat_barlines_mnx_produces_glyphs() {
 fn test_repeat_barlines_mnx_produces_thick_barline_glyphs() {
     // Repeat barlines use SMuFL glyphs that include thick lines.
     // RepeatStart = 1 glyph, RepeatEnd = 1 glyph → at least 2 glyphs.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/repeats.mnx");
+    let json = include_str!("../../../../../mnx/upstream/examples/repeats.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);
@@ -1055,9 +1055,8 @@ fn test_implied_start_repeat_no_start_barline() {
     // Load repeats-implied-start-repeat.mnx which has repeatEnd but NO repeatStart.
     // The implied start repeat should NOT render a start-repeat barline.
     // Expect exactly 1 repeat barline glyph (repeatRight for end-repeat only).
-    let json = include_str!(
-        "../../../../../packages/format/fixtures/mnx/repeats-implied-start-repeat.mnx"
-    );
+    let json =
+        include_str!("../../../../../mnx/fixtures/notation/repeats-implied-start-repeat.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);
@@ -1086,8 +1085,7 @@ fn test_implied_start_repeat_no_start_barline() {
 fn test_repeat_count_display_times_greater_than_2() {
     // Load repeats-more-once-repeated.mnx which has repeatEnd.times = 4.
     // Expect a DrawText command with "4x" above the repeat barline.
-    let json =
-        include_str!("../../../../../packages/format/fixtures/mnx/repeats-more-once-repeated.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/repeats-more-once-repeated.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);
@@ -1124,7 +1122,7 @@ fn test_repeat_count_display_times_greater_than_2() {
 #[test]
 fn test_repeat_barline_glyph_size() {
     // Repeat barline glyphs should be rendered at 4.0*sp font size.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/repeats.mnx");
+    let json = include_str!("../../../../../mnx/upstream/examples/repeats.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let sp = config.sp;
@@ -1163,7 +1161,7 @@ fn test_repeat_barline_glyph_size() {
 #[test]
 fn test_repeat_barlines_use_smufl_glyphs() {
     // Repeat barlines should use SMuFL composite glyphs (not geometric primitives).
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/repeats.mnx");
+    let json = include_str!("../../../../../mnx/upstream/examples/repeats.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);
@@ -1191,7 +1189,7 @@ fn test_repeat_barlines_use_smufl_glyphs() {
 fn test_repeat_start_whole_note_no_collision() {
     // The whole note in a measure with repeat-start should not overlap the barline.
     // The note's x position should be past the repeat barline rightmost extent.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/repeats.mnx");
+    let json = include_str!("../../../../../mnx/upstream/examples/repeats.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let sp = config.sp;
@@ -1214,7 +1212,7 @@ fn test_repeat_start_whole_note_no_collision() {
 #[test]
 fn test_repeat_start_prefix_width_includes_barline() {
     // A measure with repeat-start should have prefix_width that accounts for the barline.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/repeats.mnx");
+    let json = include_str!("../../../../../mnx/upstream/examples/repeats.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let sp = config.sp;
@@ -1445,9 +1443,8 @@ fn test_volta_brackets_simple() {
     //   measure 1: ending {duration:1, numbers:[1]}, repeatEnd
     //   measure 2: ending {duration:1, numbers:[2]}, repeatEnd
     //   measure 3: ending {duration:1, numbers:[3], open:true}
-    let json = include_str!(
-        "../../../../../packages/format/fixtures/mnx/repeats-alternate-endings-simple.mnx"
-    );
+    let json =
+        include_str!("../../../../../mnx/fixtures/notation/repeats-alternate-endings-simple.mnx");
     let score = crate::parse::parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let sp = config.sp;
@@ -1573,9 +1570,8 @@ fn test_volta_brackets_advanced() {
     // Load repeats-alternate-endings-advanced.mnx which has:
     //   measure 1: ending {duration:2, numbers:[1,2]} — multi-value "1, 2."
     //   measure 3: ending {duration:2, numbers:[3], open:true} — single "3."
-    let json = include_str!(
-        "../../../../../packages/format/fixtures/mnx/repeats-alternate-endings-advanced.mnx"
-    );
+    let json =
+        include_str!("../../../../../mnx/fixtures/notation/repeats-alternate-endings-advanced.mnx");
     let score = crate::parse::parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);
@@ -1809,9 +1805,8 @@ fn test_alternate_endings_share_same_elevation() {
 #[test]
 fn test_volta_brackets_tagged_with_element_ids() {
     // Volta bracket render commands should be tagged with "m{index}/volta" element IDs
-    let json = include_str!(
-        "../../../../../packages/format/fixtures/mnx/repeats-alternate-endings-simple.mnx"
-    );
+    let json =
+        include_str!("../../../../../mnx/fixtures/notation/repeats-alternate-endings-simple.mnx");
     let score = crate::parse::parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);

@@ -514,7 +514,7 @@ fn polygon_vertical_slice(points: &[(f64, f64)], x: f64) -> Option<(f64, f64)> {
 }
 
 /// `(marking base id, owning event id)` for an articulation or fermata shape.
-fn marking_owner(element_id: &str, is_articulation: bool) -> Option<(&str, &str)> {
+pub(super) fn marking_owner(element_id: &str, is_articulation: bool) -> Option<(&str, &str)> {
     let base = if is_articulation {
         if let Some(base) = element_id.strip_suffix("/artic") {
             base
