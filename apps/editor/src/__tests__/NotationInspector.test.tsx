@@ -249,8 +249,14 @@ describe("note, rest, and expression positioning controls", () => {
       const user = userEvent.setup();
       render(withProviders(<Harness elementId={elementId} />));
 
-      await user.click(await screen.findByRole("combobox", { name: "Note enclosure" }));
-      await user.click(screen.getByRole("option", { name: "Parentheses", exact: true }));
+      const enclosure = within(await screen.findByRole("radiogroup", { name: "Note enclosure" }));
+      expect(enclosure.getByRole("radio", { name: "None" }).getAttribute("aria-checked")).toBe("true");
+      expect(screen.queryByRole("combobox", { name: "Slide in" })).toBeNull();
+      expect(screen.queryByRole("combobox", { name: "Slide out" })).toBeNull();
+      await user.click(enclosure.getByRole("radio", { name: "Parentheses", exact: true }));
+      expect(enclosure.getByRole("radio", { name: "Parentheses" }).getAttribute("aria-checked")).toBe("true");
+      expect(enclosure.getByRole("radio", { name: "Parentheses" }).tabIndex).toBe(0);
+      expect(enclosure.getByRole("radio", { name: "None" }).tabIndex).toBe(-1);
       const currentScore = () => JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score;
       await waitFor(() => {
         expect(currentScore().parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes![0]!.markings?.enclosure).toEqual({
@@ -265,8 +271,7 @@ describe("note, rest, and expression positioning controls", () => {
         elementId.endsWith("/n0") ? undefined : { symbol: "parentheses" },
       );
 
-      await user.click(screen.getByRole("combobox", { name: "Note enclosure" }));
-      await user.click(screen.getByRole("option", { name: "None", exact: true }));
+      await user.click(enclosure.getByRole("radio", { name: "None", exact: true }));
       await waitFor(() => {
         expect(currentScore().parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes![0]!.markings).toBeUndefined();
         expect(currentScore().parts[0]!.measures[0]!.sequences[0]!.content[0]!.notes![1]!.markings).toBeUndefined();
@@ -284,8 +289,8 @@ describe("note, rest, and expression positioning controls", () => {
     event.kitNotes = [{ id: "kick-hit", kitComponent: "kick" }];
     render(withProviders(<Harness elementId="p0/m0/s0/ev2" initialScore={initialScore} />));
 
-    await user.click(await screen.findByRole("combobox", { name: "Note enclosure" }));
-    await user.click(screen.getByRole("option", { name: "Brackets", exact: true }));
+    const enclosure = within(await screen.findByRole("radiogroup", { name: "Note enclosure" }));
+    await user.click(enclosure.getByRole("radio", { name: "Brackets", exact: true }));
     await waitFor(() => {
       const persisted = parseMnx(JSON.parse(screen.getByTestId("mnx-snapshot").textContent!));
       const updated = persisted.parts[0]!.measures[0]!.sequences[0]!.content[1]!;
@@ -304,8 +309,8 @@ describe("note, rest, and expression positioning controls", () => {
     event.kitNotes = [{ id: "kick-hit", kitComponent: "kick" }];
     render(withProviders(<Harness elementId="p0/m0/s0/ev1/n2" initialScore={initialScore} />));
 
-    await user.click(await screen.findByRole("combobox", { name: "Note enclosure" }));
-    await user.click(screen.getByRole("option", { name: "Brackets", exact: true }));
+    const enclosure = within(await screen.findByRole("radiogroup", { name: "Note enclosure" }));
+    await user.click(enclosure.getByRole("radio", { name: "Brackets", exact: true }));
     await waitFor(() => {
       const updated = (JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score).parts[0]!.measures[0]!
         .sequences[0]!.content[0]!;
@@ -324,8 +329,8 @@ describe("note, rest, and expression positioning controls", () => {
     const currentScore = () => JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score;
 
     render(withProviders(<Harness elementId="p0/m0/s1/rest1" />));
-    await user.click(await screen.findByRole("combobox", { name: "Rest enclosure" }));
-    await user.click(screen.getByRole("option", { name: "Parentheses", exact: true }));
+    const enclosure = within(await screen.findByRole("radiogroup", { name: "Rest enclosure" }));
+    await user.click(enclosure.getByRole("radio", { name: "Parentheses", exact: true }));
     await waitFor(() => {
       expect(currentScore().parts[0]!.measures[0]!.sequences[1]!.content[0]!.rest?.markings?.enclosure).toEqual({
         symbol: "parentheses",
@@ -344,8 +349,8 @@ describe("note, rest, and expression positioning controls", () => {
       visualDuration: { base: "whole" },
     };
     render(withProviders(<Harness elementId="p0/m0/s1/__auto_m0_v1_e0" initialScore={initialScore} />));
-    await user.click(await screen.findByRole("combobox", { name: "Rest enclosure" }));
-    await user.click(screen.getByRole("option", { name: "Brackets", exact: true }));
+    const fullMeasureEnclosure = within(await screen.findByRole("radiogroup", { name: "Rest enclosure" }));
+    await user.click(fullMeasureEnclosure.getByRole("radio", { name: "Brackets", exact: true }));
     await waitFor(() => {
       expect(currentScore().parts[0]!.measures[0]!.sequences[1]!.fullMeasure?.markings?.enclosure).toEqual({
         symbol: "brackets",
@@ -355,6 +360,11 @@ describe("note, rest, and expression positioning controls", () => {
     expect(persisted.parts[0]!.measures[0]!.sequences[1]!.fullMeasure?.markings?.enclosure).toEqual({
       symbol: "brackets",
     });
+    await user.keyboard("{ArrowLeft}");
+    expect(fullMeasureEnclosure.getByRole("radio", { name: "Parentheses" }).getAttribute("aria-checked")).toBe("true");
+    expect(document.activeElement).toBe(fullMeasureEnclosure.getByRole("radio", { name: "Parentheses" }));
+    await user.click(fullMeasureEnclosure.getByRole("radio", { name: "None" }));
+    expect(currentScore().parts[0]!.measures[0]!.sequences[1]!.fullMeasure?.markings).toBeUndefined();
   });
 
   it("edits and resets expression placement, staff, and voice", async () => {

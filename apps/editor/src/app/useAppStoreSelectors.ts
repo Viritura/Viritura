@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useDocumentStore, useDocumentStoreApi } from "../store/DocumentContext";
 import type { DocumentStoreState } from "../store/documentStore";
@@ -5,6 +6,7 @@ import { useHistoryStore, useHistoryStoreInstance } from "../store/historyStore"
 import type { HistoryStoreState } from "../store/historyStore";
 import { useSelection, useSelectionActions } from "../store/selectionStore";
 import { useNoteInput } from "../store/noteInputStore";
+import { useLiveSessionStore } from "../live/liveSessionStore";
 
 type DocumentStoreApi = ReturnType<typeof useDocumentStoreApi>;
 
@@ -28,6 +30,7 @@ export interface AppStoreSelectors {
   canUndo: HistoryStoreState["canUndo"];
   canRedo: HistoryStoreState["canRedo"];
   resetHistory: HistoryStoreState["reset"];
+  syncCurrentMnxJson: HistoryStoreState["syncCurrentMnxJson"];
   historyStore: ReturnType<typeof useHistoryStoreInstance>;
   noteInputState: ReturnType<typeof useNoteInput>["state"];
   setCursor: ReturnType<typeof useNoteInput>["setCursor"];
@@ -57,14 +60,39 @@ export function useAppStoreSelectors(): AppStoreSelectors {
   const selection = useSelection();
   const { clearSelection, selectRange, selectElement } = useSelectionActions();
   const historyStore = useHistoryStoreInstance();
+  const liveSession = useLiveSessionStore((s) => s.session);
+  useEffect(() => {
+    if (!liveSession) {
+      historyStore.getState().setCollaborativeUndoDriver(undefined);
+      return;
+    }
+    historyStore.getState().setCollaborativeUndoDriver({
+      undo: () => {
+        if (liveSession.undoManager.undoStack.length === 0) return undefined;
+        liveSession.undoManager.undo();
+        return liveSession.bridge.getMnxJson() || undefined;
+      },
+      redo: () => {
+        if (liveSession.undoManager.redoStack.length === 0) return undefined;
+        liveSession.undoManager.redo();
+        return liveSession.bridge.getMnxJson() || undefined;
+      },
+    });
+    return () => {
+      historyStore.getState().setCollaborativeUndoDriver(undefined);
+      const currentMnxJson = store.getState().mnxJson;
+      historyStore.getState().reset(currentMnxJson);
+    };
+  }, [liveSession, historyStore, store]);
   const hist = useHistoryStore(
     useShallow((s) => ({
       pushState: s.pushState,
       undo: s.undo,
       redo: s.redo,
-      canUndo: s.canUndo,
-      canRedo: s.canRedo,
+      canUndo: liveSession ? liveSession.undoManager.undoStack.length > 0 : s.canUndo,
+      canRedo: liveSession ? liveSession.undoManager.redoStack.length > 0 : s.canRedo,
       resetHistory: s.reset,
+      syncCurrentMnxJson: s.syncCurrentMnxJson,
     })),
   );
   const { state: noteInputState, setCursor, setCondensingRouting } = useNoteInput();

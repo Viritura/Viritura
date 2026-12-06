@@ -59,6 +59,23 @@ describe("history store", () => {
   });
 
   describe("undo / redo / jump", () => {
+    it("uses collaborative undo without restoring a stale history snapshot", () => {
+      const { store, restored } = makeStore('{"v":1}');
+      store.getState().pushState('{"v":2}', "Local edit");
+      store.getState().setCollaborativeUndoDriver({
+        undo: () => '{"v":1,"remote":true}',
+        redo: () => '{"v":2,"remote":true}',
+      });
+
+      expect(store.getState().getEntryMnxJson(0)).toBeUndefined();
+      expect(store.getState().getEntryMnxJson(1)).toBeUndefined();
+      expect(store.getState().undo()).toBe('{"v":1,"remote":true}');
+      expect(store.getState().currentMnxJson).toBe('{"v":1,"remote":true}');
+      expect(store.getState().redo()).toBe('{"v":2,"remote":true}');
+      expect(store.getState().jumpTo(0)).toBeUndefined();
+      expect(restored).toEqual([]);
+    });
+
     it("walks back and forth through every entry", () => {
       const { store, restored } = makeStore('{"v":1}');
       store.getState().pushState('{"v":2}', "B");

@@ -93,6 +93,8 @@ export interface PaletteButtonProps {
   shape?: PaletteButtonShape;
   /** Selection semantics: toggle/pressed button (default) or one option in a radio group. */
   selectionMode?: PaletteButtonSelectionMode;
+  /** Keyboard tab stop supplied by a containing radio group. */
+  tabIndex?: number;
   /** Click handler */
   onClick?: MouseEventHandler<HTMLButtonElement>;
   /** Arbitrary content; overrides `label` */
@@ -110,6 +112,7 @@ function PaletteButtonImpl({
   useBravura = false,
   shape = "tile",
   selectionMode = "press",
+  tabIndex,
   onClick,
   children,
   className,
@@ -181,6 +184,7 @@ function PaletteButtonImpl({
       aria-checked={selectionMode === "radio" ? active : undefined}
       aria-pressed={selectionMode === "press" ? active : undefined}
       disabled={disabled}
+      tabIndex={tabIndex}
       onKeyDown={handleRadioKey}
       onClick={(e) => {
         e.preventDefault();
