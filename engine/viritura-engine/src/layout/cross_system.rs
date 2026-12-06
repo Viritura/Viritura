@@ -34,7 +34,7 @@ pub(crate) fn render_cross_system_curves(
     config: &LayoutConfig,
     stitched_horizon: bool,
 ) -> HashMap<String, f64> {
-    let slur_plan = super::slurs::CrossSystemSlurPlan::new(slur_events);
+    let slur_plan = super::slurs::CrossSystemSlurPlan::new(slur_events, None);
     render_cross_system_curves_cached(
         dl,
         tie_notes,

@@ -572,6 +572,8 @@ export function setWasmTiming(enabled: boolean): void {
 export interface LayoutMetrics {
   resolvedCells: number;
   resolvedFullCells: number;
+  meterStateMeasures: number;
+  beamAttachMeasures: number;
   widthCells: number;
   widthFullCells: number;
   freshSystems: number;
@@ -595,6 +597,8 @@ export interface LayoutMetrics {
 export const EMPTY_LAYOUT_METRICS: LayoutMetrics = {
   resolvedCells: 0,
   resolvedFullCells: 0,
+  meterStateMeasures: 0,
+  beamAttachMeasures: 0,
   widthCells: 0,
   widthFullCells: 0,
   freshSystems: 0,

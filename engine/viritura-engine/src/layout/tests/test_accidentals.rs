@@ -1071,7 +1071,6 @@ fn test_repeat_courtesy_updates_before_an_edited_ending() {
         scoped_resolve: true,
         scoped_breaks: true,
         scoped_precompute: true,
-        scoped_slurs: true,
     });
     let score = parse_mnx(&source.to_string()).unwrap();
     let _ = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
@@ -1160,7 +1159,6 @@ fn test_repeat_score_edit_reuses_unaffected_staves() {
         scoped_resolve: true,
         scoped_breaks: true,
         scoped_precompute: true,
-        scoped_slurs: true,
     });
     let score = parse_mnx(&source.to_string()).unwrap();
     let _ = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));

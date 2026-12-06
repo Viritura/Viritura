@@ -100,7 +100,11 @@ fn capture_volta_skylines(
     }
 }
 
-pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
+/// Renders every system and returns the per-system ranges each appended to
+/// the global slur and tie lists, in order.
+pub(super) fn render_auto_flow_systems(
+    context: SystemRenderContext<'_>,
+) -> Vec<cache::SlurDataBlock> {
     let _split = crate::timing::split_scope("pass3.loop");
     let SystemRenderContext {
         dl,
@@ -169,6 +173,7 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
             .measures
             .iter()
             .any(|measure| measure.ending.is_some());
+    let mut slur_blocks = Vec::with_capacity(system_count);
     for (sys_idx, _sys_vis_indices) in systems.iter().enumerate() {
         let mut split = crate::timing::split_start();
         macro_rules! step {
@@ -417,6 +422,8 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                 // re-running `collect_system_slur_data`. Saves ~5-15 µs per
                 // staff × 285 reused systems × N staves on Rhapsody. A
                 // topology or break-plan change requires fresh collection.
+                let event_start = global_slur_events.len();
+                let note_start = global_tie_notes.len();
                 if let Some(slur_data) = retained.slur_data.as_ref() {
                     splice_retained_slur_data(
                         slur_data,
@@ -427,8 +434,6 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                         global_tie_notes,
                     );
                 } else {
-                    let event_start = global_slur_events.len();
-                    let note_start = global_tie_notes.len();
                     collect_system_slur_data(
                         all_staff_layouts,
                         flat_staves,
@@ -452,6 +457,12 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                     retained.slur_data_x0 = current_x0;
                     retained.slur_data_y0 = staff_y_offsets[0];
                 }
+                slur_blocks.push(cache::SlurDataBlock {
+                    system_idx: sys_idx,
+                    retained_key: Some(hash),
+                    events: event_start..global_slur_events.len(),
+                    notes: note_start..global_tie_notes.len(),
+                });
                 step!("pass3.reuse.slur_data");
                 if *patch_valid {
                     match prev_order_map.get(&hash) {
@@ -737,6 +748,12 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
                 global_tie_notes,
             )
         });
+        slur_blocks.push(cache::SlurDataBlock {
+            system_idx: sys_idx,
+            retained_key: render_hash,
+            events: pre_events_len..global_slur_events.len(),
+            notes: pre_notes_len..global_tie_notes.len(),
+        });
         step!("pass3.fresh.slur_data");
 
         if flat_staves.len() > 1 {
@@ -884,4 +901,5 @@ pub(super) fn render_auto_flow_systems(context: SystemRenderContext<'_>) {
         step!("pass3.fresh.retain");
         let _ = split;
     }
+    slur_blocks
 }

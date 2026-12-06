@@ -1,6 +1,7 @@
 use super::authored_systems::{collect_authored_systems, resolve_explicit_systems_and_layouts};
 use super::explicit_system_breaks::SystemLayoutChanges;
 use super::instrument_regions::{automatic_instrument_regions, InstrumentRegions};
+use super::resolve_condensing::{flat_staff_meter_states, FlatStaffMeterState};
 use super::structure_flattening::{build_measure_id_map, build_part_id_map, flatten_layout};
 use crate::layout::cache::{DirtyRegion, LayoutCache, ScorePatchChanges};
 use crate::layout::full_score::{FlatStaff, GroupRange};
@@ -137,6 +138,10 @@ pub(in crate::layout) struct CachedScoreSetup {
     /// Instrument-change label indices. Instrument-change patches mark staff
     /// topology changed, which rebuilds the setup.
     label_change_indices: OnceLock<Arc<[usize]>>,
+    /// Meter states per automatic-flow staff. They read only `staffMeters`
+    /// declarations, which mark staff topology changed, and the global meters,
+    /// which are part of the setup identity.
+    staff_meter_states: Vec<OnceLock<Arc<[FlatStaffMeterState]>>>,
 }
 
 impl CachedScoreSetup {
@@ -151,6 +156,44 @@ impl CachedScoreSetup {
             self.label_change_indices
                 .get_or_init(|| super::instrument_labels::label_change_indices(score).into()),
         )
+    }
+
+    /// Meter states for automatic-flow staff `index`, computed once per setup.
+    /// Also returns how many measure states this call computed.
+    pub(super) fn staff_meter_states(
+        &self,
+        index: usize,
+        staff: &FlatStaff,
+        score: &Score,
+    ) -> (Arc<[FlatStaffMeterState]>, usize) {
+        let measure_count = score.global.measures.len();
+        let compute = || -> Arc<[FlatStaffMeterState]> {
+            flat_staff_meter_states(staff, score, measure_count).into()
+        };
+        let same_sources = self
+            .auto
+            .as_ref()
+            .and_then(|auto| auto.staves.get(index))
+            .is_some_and(|cached| {
+                cached.sources.len() == staff.sources.len()
+                    && cached
+                        .sources
+                        .iter()
+                        .zip(&staff.sources)
+                        .all(|(left, right)| {
+                            left.part_index == right.part_index
+                                && left.staff_number == right.staff_number
+                        })
+            });
+        let Some(slot) = self.staff_meter_states.get(index).filter(|_| same_sources) else {
+            return (compute(), measure_count);
+        };
+        let mut computed = 0;
+        let states = slot.get_or_init(|| {
+            computed = measure_count;
+            compute()
+        });
+        (Arc::clone(states), computed)
     }
 
     fn same_timeline_sources(&self, other: &Self) -> bool {
@@ -258,6 +301,7 @@ impl CachedScoreSetup {
                 part_score_name,
             }
         });
+        let staff_meter_states = auto.as_ref().map_or(0, |auto| auto.staves.len());
         let mut setup = Self {
             score_index,
             paged,
@@ -280,6 +324,7 @@ impl CachedScoreSetup {
             authored_part_timelines: score.parts.iter().map(|_| OnceLock::new()).collect(),
             endings: OnceLock::new(),
             label_change_indices: OnceLock::new(),
+            staff_meter_states: (0..staff_meter_states).map(|_| OnceLock::new()).collect(),
         };
         if !setup.auto_flow && setup.instrument_regions.is_none() {
             let (ranges, staves, layout_changes) = resolve_explicit_systems_and_layouts(
