@@ -6,7 +6,7 @@ import { createContext, runInContext, runInNewContext } from "node:vm";
 import { build } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { describe, expect, it, vi } from "vitest";
-import { createPwaOptions, pwaOptions, stagePwaIcons } from "../../pwa";
+import { createPwaOptions, pwaOptions, stagePwaIcons, validatePwaSoundfont } from "../../pwa";
 import { PLAYBACK_CACHE } from "./cacheNames";
 import { cacheLoadedPlayback } from "./playbackDownloads";
 
@@ -145,8 +145,6 @@ describe("production PWA assets", () => {
         const soundfont = Buffer.alloc(33 * 1024 * 1024);
         soundfont.write("RIFF", 0);
         soundfont.write("sfbk", 8);
-        const soundfontPath = resolve(root, "canonical.sf2");
-        writeFileSync(soundfontPath, soundfont);
         if (!assetBaseUrl) writeFileSync(resolve(publicRoot, "sounds", "Shan-SGM-Pro-15.sf2"), soundfont);
         writeFileSync(resolve(publicRoot, "sounds", "viritura-sf2-processor.js"), "test scheduling worklet");
         writeFileSync(resolve(publicRoot, "sounds", "spessasynth_processor.min.js"), "test vendor worklet");
@@ -164,7 +162,7 @@ describe("production PWA assets", () => {
           expect(png.readUInt32BE(16)).toBe(size);
           expect(png.readUInt32BE(20)).toBe(size);
         }
-        const options = createPwaOptions(soundfontPath, assetBaseUrl);
+        const options = createPwaOptions(assetBaseUrl);
         const sf2Url = `${assetBaseUrl ? "https://assets.viritura.com" : ""}/sounds/Shan-SGM-Pro-15.sf2`;
         expect(options.workbox?.additionalManifestEntries).toBeUndefined();
         expect(soundfont.length).toBeGreaterThan(options.workbox?.maximumFileSizeToCacheInBytes ?? 0);
@@ -275,7 +273,7 @@ describe("production PWA assets", () => {
     try {
       const path = resolve(root, "pointer.sf2");
       writeFileSync(path, "version https://git-lfs.github.com/spec/v1\n");
-      expect(() => createPwaOptions(path)).toThrow("Run git lfs pull");
+      expect(() => validatePwaSoundfont(path)).toThrow("Run git lfs pull");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
