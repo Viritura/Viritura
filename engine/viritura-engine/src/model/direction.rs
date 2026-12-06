@@ -324,6 +324,17 @@ impl DynamicGroup {
             || self.suffix.as_ref().is_some_and(|text| !text.is_empty())
     }
 
+    /// Whether this group requests the shared lane when its part has a staff gap.
+    pub(crate) fn requests_between_lane(&self) -> bool {
+        match self.placement {
+            Some(MultiStaffPlacement::Between) => true,
+            None | Some(MultiStaffPlacement::Auto) => {
+                self.voice.is_none() && self.staff_end.is_none() && self.placement_above.is_none()
+            }
+            Some(MultiStaffPlacement::Above | MultiStaffPlacement::Below) => false,
+        }
+    }
+
     /// Resolve an authored placement to the side of its associated staff.
     pub fn resolved_placement_above(&self, staff_count: u32, staff: u32) -> Option<bool> {
         match self.placement {
