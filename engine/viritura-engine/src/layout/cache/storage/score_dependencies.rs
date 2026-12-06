@@ -274,6 +274,10 @@ impl LayoutCache {
         dependencies.spanner_topology.replace(hash) == Some(hash)
     }
 
+    pub(in crate::layout) fn changed_spanner_range(&self) -> Option<(usize, usize)> {
+        self.score_dependencies.spanner_state.changed_range()
+    }
+
     /// Retained fingerprint, fresh recombination, legacy whole-score hash,
     /// whether every retained staff summary matches its snapshot, and how
     /// many cell contributions the last update replaced.

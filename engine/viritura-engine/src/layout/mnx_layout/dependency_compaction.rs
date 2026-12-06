@@ -30,6 +30,30 @@ pub(in crate::layout) struct DependencyCompaction {
     pub(in crate::layout) last_filtered: (usize, usize),
     /// (collected, kept) spanner bounds in the most recent pass.
     pub(in crate::layout) spanner_bounds: (usize, usize),
+    pub(in crate::layout) fresh_spanner_bounds: usize,
+    pub(in crate::layout) cleared_context_systems: usize,
+    #[cfg(test)]
+    pub(in crate::layout) snapshot: Option<SpannerSnapshot>,
+}
+
+#[cfg(test)]
+#[derive(Default, Debug, PartialEq)]
+pub(in crate::layout) struct SpannerSnapshot {
+    events: Vec<GlobalSlurEvent>,
+    notes: Vec<GlobalTieNote>,
+    bounds: HashMap<StaffKey, SystemSlurBounds>,
+}
+
+impl DependencyCompaction {
+    pub(in crate::layout) fn invalidate(&mut self) {
+        #[cfg(test)]
+        let capture = self.snapshot.is_some();
+        *self = Self::default();
+        #[cfg(test)]
+        if capture {
+            self.snapshot = Some(Default::default());
+        }
+    }
 }
 
 struct CachedPredicate {
@@ -171,7 +195,14 @@ pub(super) fn compact_cross_system_dependencies(
     if let Some(cache) = cache {
         let state = cache.dependency_compaction();
         state.spanner_bounds = (full_bounds, lists.bounds.len());
+        state.fresh_spanner_bounds = blocks.iter().map(|block| block.fresh_bounds).sum();
         state.last_filtered = (filtered, collected);
+        #[cfg(test)]
+        if let Some(snapshot) = state.snapshot.as_mut() {
+            snapshot.events.clone_from(lists.events);
+            snapshot.notes.clone_from(lists.notes);
+            snapshot.bounds.clone_from(lists.bounds);
+        }
     }
     if let Some(start) = start {
         crate::timing::record_split("curves.compact_dependencies", start);

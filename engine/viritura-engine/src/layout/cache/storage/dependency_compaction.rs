@@ -3,6 +3,23 @@ use crate::layout::mnx_layout::DependencyCompaction;
 use crate::layout::slurs::SlurPlanMemo;
 
 impl LayoutCache {
+    #[cfg(test)]
+    pub(in crate::layout) fn capture_spanner_snapshot(&mut self) {
+        self.dependency_compaction.snapshot = Some(Default::default());
+    }
+
+    #[cfg(test)]
+    pub(in crate::layout) fn assert_spanner_snapshot_matches(&self, fresh: &Self) {
+        assert!(
+            self.dependency_compaction.snapshot.is_some(),
+            "enable snapshot capture before layout"
+        );
+        assert_eq!(
+            self.dependency_compaction.snapshot, fresh.dependency_compaction.snapshot,
+            "compacted endpoint events, tie notes and staff bounds"
+        );
+    }
+
     pub(in crate::layout) fn dependency_compaction(&mut self) -> &mut DependencyCompaction {
         &mut self.dependency_compaction
     }
@@ -26,6 +43,19 @@ impl LayoutCache {
     /// Spanner bounds collected by the last pass, before compaction.
     pub fn last_spanner_bounds_full(&self) -> usize {
         self.dependency_compaction.spanner_bounds.0
+    }
+
+    /// Staff bounds recomputed, excluding compact snapshots spliced on reuse.
+    pub fn last_spanner_bounds_rebuilt(&self) -> usize {
+        self.dependency_compaction.fresh_spanner_bounds
+    }
+
+    pub(crate) fn set_last_spanner_context_clears(&mut self, cleared: usize) {
+        self.dependency_compaction.cleared_context_systems = cleared;
+    }
+
+    pub fn last_spanner_context_clears(&self) -> usize {
+        self.dependency_compaction.cleared_context_systems
     }
 
     /// Spanner bounds kept by the last compaction.

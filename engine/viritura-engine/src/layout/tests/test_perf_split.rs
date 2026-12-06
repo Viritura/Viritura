@@ -126,6 +126,186 @@ fn perf_no_reflow_local_edit_scaling() {
     }
 }
 
+#[test]
+fn insertion_spanner_bounds_stop_at_dependency_frontier() {
+    use crate::layout::cache::DirtyRegion;
+    use crate::promote::promote_part_measure_json;
+    use serde_json::json;
+
+    const PARTS: usize = 4;
+    const EDIT: usize = 4;
+    for page in [false, true] {
+        let mut first_counts = None;
+        for count in [24, 72, 240] {
+            let mut value = spanner_grid_document(count, PARTS);
+            let config = LayoutConfig {
+                page_width: page.then_some(360.0),
+                horizon_chunk_width: (!page).then_some(200.0),
+                ..Default::default()
+            };
+            let mut score = parse_mnx(&value.to_string()).unwrap();
+            let mut cache = super::test_helpers::setup_cache_with_scoped_reuse();
+            cache.set_patch_frame_enabled(true);
+            cache.capture_spanner_snapshot();
+            let mut counts = Vec::new();
+            let mut retained = RetainedSegments::default();
+            let initial = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            resolve_patch_frame(&mut retained, &initial, cache.take_pending_patch().as_ref());
+
+            // Overwrite a slur source, insert/retarget a tie, then overwrite its
+            // remote target. Unrelated spanners remain on every other staff/bar.
+            for step in 0..4 {
+                let measure = if step == 3 { EDIT + 3 } else { EDIT };
+                let event =
+                    &mut value["parts"][0]["measures"][measure]["sequences"][0]["content"][0];
+                match step {
+                    0 => {
+                        event.as_object_mut().unwrap().remove("slurs");
+                        event["id"] = json!("inserted");
+                    }
+                    1 => event["notes"][0]["ties"] = json!([{"target": "p0n5"}]),
+                    2 => event["notes"][0]["ties"] = json!([{"target": "p0n7"}]),
+                    _ => event["id"] = json!("replaced-target"),
+                }
+                score.parts[0].measures[measure] =
+                    promote_part_measure_json(&value["parts"][0]["measures"][measure]).unwrap();
+                cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                    measure,
+                    measure,
+                    vec![true, false, false, false],
+                )));
+                let display = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+                let rebuilt = cache.last_spanner_bounds_rebuilt();
+                counts.push((rebuilt, cache.last_spanner_context_clears()));
+                assert!(
+                    (1..=PARTS * 6).contains(&rebuilt),
+                    "page={page} bars={count} step={step}: recomputed {rebuilt} staff bounds"
+                );
+                assert!(
+                    cache.last_resolved_span() <= 5,
+                    "spanner propagation must not re-resolve remote content"
+                );
+                let frame = resolve_patch_frame(
+                    &mut retained,
+                    &display,
+                    cache.take_pending_patch().as_ref(),
+                );
+                let mut fresh = cache.fresh_cache_with_horizon_partition(&config);
+                fresh.capture_spanner_snapshot();
+                let expected = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut fresh));
+                let ink = audit_commands(&expected.commands, &frame.commands);
+                assert_eq!(
+                    ink.unchanged, ink.total,
+                    "page={page} bars={count} step={step}"
+                );
+                assert_eq!(ink.removed, 0, "page={page} bars={count} step={step}");
+                assert_frame_metadata_matches(measure, &expected, &frame);
+                cache.assert_spanner_snapshot_matches(&fresh);
+            }
+            if let Some(first) = first_counts.as_ref() {
+                assert_eq!(
+                    &counts, first,
+                    "page={page} bars={count}: work grew with score size"
+                );
+            } else {
+                first_counts = Some(counts);
+            }
+        }
+    }
+}
+
+fn spanner_grid_document(count: usize, parts: usize) -> serde_json::Value {
+    use serde_json::json;
+    let mut globals = vec![json!({}); count];
+    globals[0] = json!({"time": {"count": 4, "unit": 4}});
+    json!({
+        "mnx": {"version": 1},
+        "global": {"measures": globals},
+        "parts": (0..parts).map(|part| {
+            let measures = (0..count).map(|measure| {
+                let mut event = json!({
+                    "id": format!("p{part}e{measure}"),
+                    "duration": {"base": "whole"},
+                    "notes": [{"id": format!("p{part}n{measure}"),
+                        "pitch": {"step": "C", "octave": 4}}]
+                });
+                if measure % 2 == 0 && measure + 1 < count {
+                    event["slurs"] = json!([{"target": format!("p{part}e{}", measure + 1)}]);
+                }
+                json!({"sequences": [{"content": [event]}]})
+            }).collect::<Vec<_>>();
+            json!({"id": format!("p{part}"), "measures": measures})
+        }).collect::<Vec<_>>(),
+        "layouts": [{"id": "L", "content": (0..parts).map(|part|
+            json!({"type": "staff", "sources": [{"part": format!("p{part}")}]})
+        ).collect::<Vec<_>>()}],
+        "scores": [{"name": "Score", "layout": "L"}]
+    })
+}
+
+#[test]
+fn spanner_endpoint_edits_match_full_across_page_breaks() {
+    use crate::layout::cache::DirtyRegion;
+    use crate::promote::promote_part_measure_json;
+    use serde_json::json;
+
+    for page in [false, true] {
+        let config = LayoutConfig {
+            page_width: page.then_some(240.0),
+            page_height: 40.0,
+            horizon_chunk_width: (!page).then_some(200.0),
+            ..Default::default()
+        };
+        let mut value = spanner_grid_document(12, 2);
+        let mut score = parse_mnx(&value.to_string()).unwrap();
+        let mut cache = super::test_helpers::setup_cache_with_scoped_reuse();
+        cache.set_patch_frame_enabled(true);
+        cache.capture_spanner_snapshot();
+        let mut retained = RetainedSegments::default();
+        let initial = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let initial =
+            resolve_patch_frame(&mut retained, &initial, cache.take_pending_patch().as_ref());
+        assert!(
+            !page || initial.pages.len() > 1,
+            "exercise real page breaks"
+        );
+        for (step, measure) in [0, 0, 0, 10, 10, 11, 10, 10].into_iter().enumerate() {
+            let event = &mut value["parts"][0]["measures"][measure]["sequences"][0]["content"][0];
+            match step {
+                0 => event["slurs"] = json!([{"target": "p0e8"}]),
+                1 => event["slurs"] = json!([{"target": "p0e6"}]),
+                2 | 3 => {
+                    event.as_object_mut().unwrap().remove("slurs");
+                }
+                4 => event["notes"][0]["ties"] = json!([{"target": "p0n11"}]),
+                5 => event["notes"][0]["id"] = json!("last-target"),
+                6 => event["notes"][0]["ties"] = json!([{"target": "last-target"}]),
+                _ => {
+                    event["notes"][0].as_object_mut().unwrap().remove("ties");
+                }
+            }
+            score.parts[0].measures[measure] =
+                promote_part_measure_json(&value["parts"][0]["measures"][measure]).unwrap();
+            cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                measure,
+                measure,
+                vec![true, false],
+            )));
+            let display = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let frame =
+                resolve_patch_frame(&mut retained, &display, cache.take_pending_patch().as_ref());
+            let mut fresh = cache.fresh_cache_with_horizon_partition(&config);
+            fresh.capture_spanner_snapshot();
+            let expected = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut fresh));
+            let ink = audit_commands(&expected.commands, &frame.commands);
+            assert_eq!(ink.unchanged, ink.total, "page={page} step={step}");
+            assert_eq!(ink.removed, 0, "page={page} step={step}");
+            assert_frame_metadata_matches(measure, &expected, &frame);
+            cache.assert_spanner_snapshot_matches(&fresh);
+        }
+    }
+}
+
 /// Output-side edit audit: how many of `next`'s commands are unchanged from
 /// `prev`, identical apart from a vertical move, identical apart from any move,
 /// or genuinely new. Multiset matching, coordinates rounded to 0.01 px.
@@ -667,6 +847,16 @@ fn placement_work(
 /// score, printing any mismatching commands and their cold element IDs.
 #[test]
 fn horizon_insertion_ordinal_6_matches_fresh_partition() {
+    captured_insertion_probe(true, false);
+}
+
+#[test]
+#[ignore = "manual captured insertion stage probe; run in release mode with --nocapture"]
+fn perf_split_rhapsody_insertion() {
+    captured_insertion_probe(std::env::var_os("PROBE_HORIZON").is_some(), true);
+}
+
+fn captured_insertion_probe(horizon: bool, timing: bool) {
     use crate::layout::cache::{DirtyRegion, RangeScope};
     use crate::promote::promote_part_measure_json;
     use crate::reconcile::reconcile_score_range;
@@ -679,16 +869,23 @@ fn horizon_insertion_ordinal_6_matches_fresh_partition() {
     let fixture: Vec<serde_json::Value> =
         serde_json::from_str(include_str!("fixtures/horizon_insertion_ordinal_6.json"))
             .expect("captured insertions parse");
-    let config = LayoutConfig {
-        sp: 15.0,
-        page_width: None,
-        horizon_chunk_width: Some(3000.0),
-        page_height: 237.6,
-        page_margin_top: 12.0,
-        page_margin_bottom: 12.0,
-        page_margin_left: 12.0,
-        page_margin_right: 12.0,
-        ..Default::default()
+    let config = if timing && !horizon && std::env::var_os("PROBE_BROWSER").is_none() {
+        LayoutConfig {
+            page_width: Some(816.0),
+            ..Default::default()
+        }
+    } else {
+        LayoutConfig {
+            sp: 15.0,
+            page_width: (!horizon).then_some(2520.0),
+            horizon_chunk_width: horizon.then_some(3000.0),
+            page_height: 237.6,
+            page_margin_top: 12.0,
+            page_margin_bottom: 12.0,
+            page_margin_left: 12.0,
+            page_margin_right: 12.0,
+            ..Default::default()
+        }
     };
     let mut cache = LayoutCache::new();
     cache.set_range_scope(RangeScope {
@@ -713,24 +910,48 @@ fn horizon_insertion_ordinal_6_matches_fresh_partition() {
         affected[5] = true;
         cache
             .set_pending_dirty_region(Some(DirtyRegion::local_part_measures(start, end, affected)));
+        crate::timing::set_enabled(timing);
+        let started = Instant::now();
         let display = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let elapsed = started.elapsed();
+        if timing {
+            let mut splits = crate::timing::take_collected_splits();
+            splits.sort_by(|a, b| b.1.total_cmp(&a.1));
+            splits.truncate(probe_split_count());
+            eprintln!(
+                "insertion {} m{measure} {:.2} ms resolved={} widths={} system-reuses={} fresh={} bounds={}/{} rebuilt={} {:?}",
+                index + 5,
+                elapsed.as_secs_f64() * 1000.0,
+                cache.last_resolved_span(),
+                cache.last_width_span(),
+                cache.system_measure_reuse_hits(),
+                cache.last_patch_fresh_systems(),
+                cache.last_spanner_bounds(),
+                cache.last_spanner_bounds_full(),
+                cache.last_spanner_bounds_rebuilt(),
+                splits,
+            );
+        }
+        crate::timing::set_enabled(false);
         let patch = cache
             .take_pending_patch()
             .expect("captured edit emits patch");
         let frame = resolve_patch_frame(&mut retained, &display, Some(&patch));
-        if index + 1 != fixture.len() {
+        if index + 1 != fixture.len() && std::env::var_os("PROBE_ORACLE").is_none() {
             continue;
         }
         assert!(
-            patch.placements.iter().any(|placement| matches!(
-                placement,
-                crate::layout::cache::SystemPlacement::Reuse { dx, .. } if dx.abs() > 0.01
-            )),
+            !horizon
+                || index + 1 != fixture.len()
+                || patch.placements.iter().any(|placement| matches!(
+                    placement,
+                    crate::layout::cache::SystemPlacement::Reuse { dx, .. } if dx.abs() > 0.01
+                )),
             "the width edit must exercise translated chunk reuse"
         );
         let mut fresh = cache.fresh_cache_with_horizon_partition(&config);
         let expected = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut fresh));
-        assert!(fresh.last_horizon_chunks_reused());
+        assert!(!horizon || fresh.last_horizon_chunks_reused());
         let ink = audit_commands(&expected.commands, &frame.commands);
         assert_eq!(frame.commands.len(), expected.commands.len(), "m{measure}");
         assert_eq!(ink.unchanged, ink.total, "m{measure} ink differs");
