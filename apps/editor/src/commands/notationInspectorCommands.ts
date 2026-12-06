@@ -21,6 +21,7 @@ import {
   resolveEventFromSubElement,
   resolveGraceLocation,
   resolveFullMeasureRestLocation,
+  resolveHarpPedalLocation,
   resolveTupletSelectionLocation,
 } from "../score/ElementPath";
 import { parseElementType } from "../score/elementTypes";
@@ -56,6 +57,7 @@ export interface NotationSelectionTarget {
   glissandoIndex?: number;
   /** Stable owner-measure ID for globally owned system text. */
   systemTextId?: string;
+  harpPedalIndex?: number;
 }
 
 interface EditResult {
@@ -151,6 +153,18 @@ function resolveSpecialNotationSelectionTarget(
   score: Score,
 ): NotationSelectionTarget | null | undefined {
   const { elementId } = selection;
+  if (elementId.startsWith("harpPedal/")) {
+    const location = resolveHarpPedalLocation(elementId, score);
+    return location
+      ? {
+          elementId,
+          elementType: "harp-pedal",
+          partIndex: location.partIndex,
+          measureIndex: location.measureIndex,
+          harpPedalIndex: location.settingIndex,
+        }
+      : null;
+  }
   const systemTextMatch = elementId.match(/^m(\d+)\/systemText\/(.+)$/);
   if (systemTextMatch) {
     const measureIndex = Number.parseInt(systemTextMatch[1]!, 10);

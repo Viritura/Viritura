@@ -1,9 +1,12 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { Pitch, Score } from "@viritura/core";
-import { Button, TooltipPrimitives } from "@viritura/ui";
+import { serializeMnx } from "@viritura/format";
+import { Button, Panel, TooltipPrimitives } from "@viritura/ui";
+import { HarpPedalSection } from "../../components/inspector/HarpPedalSection";
 import { HarpPedalPopover } from "../../harpPedals";
 import { createDocumentStore } from "../../store/documentStore";
+import { ScorePreview } from "../storyFixtures/ScorePreview";
 
 const SCORE: Score = {
   mnx: { version: 1 },
@@ -100,3 +103,45 @@ export default meta;
 export const NewSetting: StoryObj = { render: () => <HarpPedalEntryStory /> };
 export const EditExisting: StoryObj = { render: () => <HarpPedalEntryStory existing /> };
 export const RankedSolutions: StoryObj = { render: () => <HarpPedalEntryStory initialScore={RANKED_SCORE} /> };
+
+function NotationPropertiesStory() {
+  const [score, setScore] = useState<Score>(() => {
+    const initial = structuredClone(RANKED_SCORE);
+    initial.parts[0]!.measures[0]!.harpPedals = [
+      {
+        id: "preceding",
+        position: { fraction: [0, 1] },
+        tuning: { D: 0, C: 0, B: 0, E: 0, F: 0, G: 0, A: 0 },
+      },
+      {
+        id: "setting",
+        position: { fraction: [1, 2] },
+        tuning: { D: -1, C: 0, B: 0, E: 0, F: 0, G: 1, A: -1 },
+      },
+    ];
+    return initial;
+  });
+  return (
+    <div style={{ display: "flex", height: "100vh" }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <ScorePreview mnxJson={JSON.stringify(serializeMnx(score))} showEditor={false} />
+      </div>
+      <Panel side="right" width={360} title="Notation Properties" subtitle="Selected: harp pedals" scrollBody>
+        <HarpPedalSection
+          score={score}
+          target={{
+            elementId: "harpPedal/setting",
+            elementType: "harp-pedal",
+            partIndex: 0,
+            measureIndex: 0,
+            harpPedalIndex: 1,
+          }}
+          updateScore={setScore}
+        />
+        <pre aria-label="Saved harp pedals">{JSON.stringify(score.parts[0]!.measures[0]!.harpPedals, null, 2)}</pre>
+      </Panel>
+    </div>
+  );
+}
+
+export const NotationProperties: StoryObj = { render: () => <NotationPropertiesStory /> };

@@ -2242,6 +2242,13 @@ repeats and jumps are not followed. It prints all seven names when there is no
 earlier setting or no pedal differs, so the marking never disappears. `display`
 affects printing only; the stored `tuning` is always the full snapshot.
 
+Selecting a harp-pedal marking exposes Display (Pedal diagram, Note names,
+Changes only), Placement (Automatic, Above, Between staves, Below), and Staff
+controls in Notation Properties. Staff selection affects printing only, not
+the part-wide pedal tuning. Automatic staff selection restores the placement
+rules described above; single-staff parts omit the staff selector and the
+Between staves choice unless those values are already saved.
+
 Manual pedal editing, ranked whole-part calculation, harp-pedal glissando
 playback, and red notehead mismatch overlays are implemented. Calculation
 keeps tie-chain spelling coherent and respects notated sustain, and ranks complete

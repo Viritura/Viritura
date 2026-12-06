@@ -184,6 +184,103 @@ function Harness({
   );
 }
 
+describe("harp pedal notation properties", () => {
+  afterEach(() => {
+    cleanup();
+    resetSelectionStore();
+  });
+
+  function harpScore(): Score {
+    const score = buildScore();
+    const harp = structuredClone(score.parts[0]!);
+    harp.name = "Harp";
+    harp._x = { viritura: { instrumentId: "pluck.harp" } };
+    harp.measures.push(structuredClone(harp.measures[0]!));
+    harp.measures[1]!.harpPedals = [
+      {
+        id: "selected-setting",
+        position: { fraction: [1, 4] },
+        tuning: { D: -1, C: 0, B: 0, E: 0, F: 0, G: 1, A: -1 },
+        source: "calculated",
+        manualOffset: [2, -1],
+        avoidCollisions: false,
+      },
+      {
+        id: "other-setting",
+        position: { fraction: [1, 2] },
+        tuning: { D: 0, C: 0, B: 0, E: 0, F: 0, G: 0, A: 0 },
+      },
+    ];
+    score.parts.push(harp);
+    score.global.measures.push({ id: "m2", time: { count: 4, unit: 4 } });
+    return score;
+  }
+
+  it("resolves score-wide pedal IDs and persists display and staff placement without changing tuning", async () => {
+    const user = userEvent.setup();
+    const initialScore = harpScore();
+    render(withProviders(<Harness initialScore={initialScore} elementId="harpPedal/selected-setting" />));
+    const snapshot = () => JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score;
+    const selected = () => snapshot().parts[1]!.measures[1]!.harpPedals![0]!;
+    const choose = async (control: string, option: string) => {
+      await user.click(await screen.findByRole("combobox", { name: control }));
+      await user.click(screen.getByRole("option", { name: option, exact: true }));
+    };
+    const display = await screen.findByRole("combobox", { name: "Harp pedal display" });
+    const loadedScore = snapshot();
+    expect(display.textContent).toContain("Pedal diagram");
+    expect(screen.getByRole("combobox", { name: "Harp pedal placement" }).textContent).toContain("Automatic");
+    expect(screen.getByRole("combobox", { name: "Harp pedal staff" }).textContent).toContain("Automatic");
+    for (const [label, value] of [
+      ["Note names", "names"],
+      ["Changes only", "changes"],
+      ["Pedal diagram", "diagram"],
+    ]) {
+      await choose("Harp pedal display", label!);
+      expect(selected().display).toBe(value);
+    }
+    for (const placement of ["Above", "Between staves", "Below"]) {
+      await choose("Harp pedal placement", placement);
+      expect(selected().placement).toBe(placement === "Between staves" ? "between" : placement.toLowerCase());
+    }
+    await choose("Harp pedal staff", "Staff 2");
+    expect(selected().staff).toBe(2);
+    let persisted = parseMnx(JSON.parse(screen.getByTestId("mnx-snapshot").textContent!));
+    expect(persisted.parts[1]!.measures[1]!.harpPedals).toEqual(snapshot().parts[1]!.measures[1]!.harpPedals);
+    await choose("Harp pedal placement", "Automatic");
+    await choose("Harp pedal staff", "Automatic");
+    expect(selected()).not.toHaveProperty("placement");
+    expect(selected()).not.toHaveProperty("staff");
+    expect(selected()).toEqual({ ...initialScore.parts[1]!.measures[1]!.harpPedals![0], display: "diagram" });
+    expect(snapshot().parts[0]).toEqual(loadedScore.parts[0]);
+    expect(snapshot().parts[1]!.measures[1]!.harpPedals![1]).toEqual(
+      initialScore.parts[1]!.measures[1]!.harpPedals![1],
+    );
+    persisted = parseMnx(JSON.parse(screen.getByTestId("mnx-snapshot").textContent!));
+    expect(persisted.parts[1]!.measures[1]!.harpPedals![0]).toEqual(selected());
+  });
+
+  it("omits unavailable staff choices for a single-staff harp", async () => {
+    const score = harpScore();
+    score.parts[1]!.staves = 1;
+    render(withProviders(<Harness initialScore={score} elementId="harpPedal/selected-setting" />));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("combobox", { name: "Harp pedal placement" }));
+    expect(screen.queryByRole("option", { name: "Between staves" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Harp pedal staff" })).toBeNull();
+  });
+
+  it("does not show harp controls for a stale pedal ID or another marking", async () => {
+    const score = harpScore();
+    const { rerender } = render(withProviders(<Harness initialScore={score} elementId="harpPedal/missing-setting" />));
+    await screen.findByText("No current selection");
+    expect(screen.queryByRole("combobox", { name: "Harp pedal display" })).toBeNull();
+    rerender(withProviders(<Harness initialScore={score} elementId="p0/m0/pedal0" />));
+    await screen.findByRole("combobox", { name: "Pedal line style" });
+    expect(screen.queryByRole("combobox", { name: "Harp pedal display" })).toBeNull();
+  });
+});
+
 describe("shared system instruction Properties", () => {
   afterEach(() => {
     cleanup();
