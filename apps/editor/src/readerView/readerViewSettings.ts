@@ -13,6 +13,9 @@ export interface ReaderViewSettings {
    * off, the overrides are remembered but layout uses the publisher's setup.
    */
   readonly responsive: boolean;
+  readonly columns?: 1 | 2;
+  readonly navigation?: "turn" | "scroll";
+  readonly preview?: boolean;
   /** Staff height in mm (four staff spaces). Omitted keeps the publisher's staff size. */
   readonly staffSizeMm?: number;
   /** Minimum white space between systems, in staff spaces. Omitted keeps the engine default. */
@@ -40,6 +43,7 @@ interface LayoutSpacingOverrides {
 /** Page setup handed to layout, optionally carrying reader spacing overrides. */
 export interface LayoutPageSetup extends PageSetup {
   readonly spacing?: LayoutSpacingOverrides;
+  readonly continuousVertical?: boolean;
 }
 
 /** Reading surface in mm at the current zoom, excluding persistent panels but not transient controls. */
@@ -48,10 +52,19 @@ export interface ReaderPageArea {
   readonly heightMm: number;
 }
 
-const MIN_PAGE_MM = 40;
+const MIN_PAGE_MM = 1;
 const MIN_MARGIN_MM = 3;
 const MAX_MARGIN_MM = 12;
 const MARGIN_FRACTION = 0.05;
+
+export function readerViewMode(settings: ReaderViewSettings): ViewMode {
+  if (settings.columns === 2) return "reader-spread";
+  return settings.navigation === "scroll" ? "reader-scroll" : "page";
+}
+
+export function readerScreenTurns(settings: ReaderViewSettings): boolean {
+  return settings.responsive && (settings.columns === 2 || settings.navigation !== "scroll");
+}
 
 /** Whether any staff or spacing override differs from the score and engine defaults. */
 export function hasReaderOverrides(settings: ReaderViewSettings): boolean {
@@ -66,11 +79,15 @@ function floorTenth(value: number): number {
 
 function fitPageToArea(pageSetup: PageSetup, area: ReaderPageArea, viewMode: ViewMode): PageSetup {
   // Spreads show two pages side by side, so each page takes half the width.
-  const pagesAcross = viewMode === "page" ? 1 : 2;
+  const pagesAcross = viewMode === "page" || viewMode === "reader-scroll" ? 1 : 2;
   const width = Math.max(MIN_PAGE_MM, floorTenth(area.widthMm / pagesAcross));
   const height = Math.max(MIN_PAGE_MM, floorTenth(area.heightMm));
   const margin = floorTenth(
-    Math.min(MAX_MARGIN_MM, Math.max(MIN_MARGIN_MM, Math.min(width, height) * MARGIN_FRACTION)),
+    Math.min(
+      Math.min(width, height) / 4,
+      MAX_MARGIN_MM,
+      Math.max(MIN_MARGIN_MM, Math.min(width, height) * MARGIN_FRACTION),
+    ),
   );
   return {
     ...pageSetup,
@@ -102,7 +119,11 @@ export function applyReaderView(
     ...(settings.noteSpacing === undefined ? {} : { quarterNote: settings.noteSpacing }),
     ...(settings.systemSpacing === undefined ? {} : { systems: settings.systemSpacing }),
   };
-  return Object.keys(spacing).length > 0 ? { ...pageSetup, spacing } : pageSetup;
+  return {
+    ...pageSetup,
+    ...(Object.keys(spacing).length > 0 ? { spacing } : {}),
+    ...(viewMode === "reader-scroll" ? { continuousVertical: true } : {}),
+  };
 }
 
 function finiteInRange(value: unknown, range: { min: number; max: number }): number | undefined {
@@ -120,6 +141,9 @@ export function parseReaderViewSettings(raw: unknown): ReaderViewSettings {
   const noteSpacing = finiteInRange(value.noteSpacing, READER_NOTE_SPACING_RANGE);
   return {
     responsive: value.responsive === true,
+    ...(value.columns === 1 || value.columns === 2 ? { columns: value.columns } : {}),
+    ...(value.navigation === "turn" || value.navigation === "scroll" ? { navigation: value.navigation } : {}),
+    ...(typeof value.preview === "boolean" ? { preview: value.preview } : {}),
     ...(staffSizeMm === undefined ? {} : { staffSizeMm }),
     ...(systemSpacing === undefined ? {} : { systemSpacing }),
     ...(noteSpacing === undefined ? {} : { noteSpacing }),

@@ -6,9 +6,10 @@ const DRAG_THRESHOLD = 6;
 interface ClickScoreInteractionsProps {
   readonly canvasRef: RefObject<Pick<ScoreCanvasHandle, "getViewportElement" | "getViewport" | "setScroll"> | null>;
   readonly enabled: boolean;
+  readonly onTurn?: (direction: -1 | 1) => void;
 }
 
-export function ClickScoreInteractions({ canvasRef, enabled }: ClickScoreInteractionsProps) {
+export function ClickScoreInteractions({ canvasRef, enabled, onTurn }: ClickScoreInteractionsProps) {
   useEffect(() => {
     const viewportElement = canvasRef.current?.getViewportElement();
     if (!viewportElement) return;
@@ -68,13 +69,18 @@ export function ClickScoreInteractions({ canvasRef, enabled }: ClickScoreInterac
       if (!drag.moved) viewport.setPointerCapture(event.pointerId);
       drag.moved = true;
       viewport.style.cursor = "grabbing";
-      canvasRef.current?.setScroll(drag.left - dx / drag.zoom, drag.top - dy / drag.zoom);
+      if (!onTurn) canvasRef.current?.setScroll(drag.left - dx / drag.zoom, drag.top - dy / drag.zoom);
       event.preventDefault();
     }
 
     function up(event: PointerEvent): void {
       if (!drag || event.pointerId !== drag.pointerId) return;
-      const moved = drag.moved || Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= DRAG_THRESHOLD;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      const moved = drag.moved || Math.hypot(dx, dy) >= DRAG_THRESHOLD;
+      if (onTurn && Math.abs(dx) >= Math.max(40, viewport.clientWidth * 0.1) && Math.abs(dx) > Math.abs(dy)) {
+        onTurn(dx < 0 ? 1 : -1);
+      }
       finish();
       if (moved) {
         suppressClick = true;
@@ -91,8 +97,17 @@ export function ClickScoreInteractions({ canvasRef, enabled }: ClickScoreInterac
     }
 
     function click(event: MouseEvent): void {
-      if (!suppressClick) return;
-      suppressClick = false;
+      if (suppressClick) {
+        suppressClick = false;
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (!onTurn) return;
+      const rect = viewport.getBoundingClientRect();
+      const fraction = (event.clientX - rect.left) / rect.width;
+      if (fraction > 0.15 && fraction < 0.85) return;
+      onTurn(fraction <= 0.15 ? -1 : 1);
       event.preventDefault();
       event.stopPropagation();
     }
@@ -116,7 +131,7 @@ export function ClickScoreInteractions({ canvasRef, enabled }: ClickScoreInterac
       viewport.style.cursor = previousCursor;
       viewport.style.touchAction = previousTouchAction;
     };
-  }, [canvasRef, enabled]);
+  }, [canvasRef, enabled, onTurn]);
 
   return null;
 }

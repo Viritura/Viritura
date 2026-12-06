@@ -1,8 +1,8 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { PanelBottom } from "lucide-react";
 import { Button, Slider } from "@viritura/ui";
 import { ToolbarPortal } from "../components/AppShell";
-import { WorkspaceToolbar } from "../components/WorkspaceToolbar";
+import { WorkspaceToolbar, WorkspaceToolbarGroup } from "../components/WorkspaceToolbar";
 import { ScoreSwitcherPicker } from "../scoreSwitcher";
 import { ProjectFileSwitcher } from "../projectFiles";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
@@ -16,7 +16,12 @@ import { publishClickCanvasConfig, publishClickCanvasPlayback } from "../store/c
 import { useDocumentStore } from "../store/DocumentContext";
 import { ClickScoreInteractions } from "./ClickScoreInteractions";
 import { getLifeSizeZoom } from "../zoomScale";
+import { readerViewMode, readerScreenTurns, useReaderViewStore } from "../readerView";
 import styles from "./ClickView.module.css";
+
+function scoreInteractionsEnabled(active: boolean, busy: boolean, dialSettling: boolean, responsive: boolean): boolean {
+  return (!active || responsive) && !busy && !dialSettling;
+}
 
 function statusLabel(
   phase: ReturnType<typeof useClickPlayer>["phase"],
@@ -104,6 +109,10 @@ function ClickSettingsBar({
                   disabled={hidden || player.busy}
                 />
               </div>
+            </>
+          }
+          right={
+            <WorkspaceToolbarGroup label="Click transport">
               <Button
                 size="sm"
                 active={controlsVisible}
@@ -115,24 +124,22 @@ function ClickSettingsBar({
                 <PanelBottom size={18} aria-hidden="true" />
                 <span>Click controls</span>
               </Button>
-            </>
-          }
-          right={
-            <fieldset className={styles.tempo} disabled={hidden || player.busy}>
-              <label htmlFor={tempoId}>Session tempo %</label>
-              <Slider
-                id={tempoId}
-                min={0}
-                max={100}
-                step={1}
-                value={player.tempoPercent}
-                onChange={player.setTempoPercent}
-                ariaDescribedBy={statusId}
-              />
-              <output htmlFor={tempoId} aria-label="Session tempo percentage">
-                {player.tempoPercent}%
-              </output>
-            </fieldset>
+              <fieldset className={styles.tempo} disabled={hidden || player.busy}>
+                <label htmlFor={tempoId}>Session tempo %</label>
+                <Slider
+                  id={tempoId}
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={player.tempoPercent}
+                  onChange={player.setTempoPercent}
+                  ariaDescribedBy={statusId}
+                />
+                <output htmlFor={tempoId} aria-label="Session tempo percentage">
+                  {player.tempoPercent}%
+                </output>
+              </fieldset>
+            </WorkspaceToolbarGroup>
           }
         />
       </div>
@@ -178,6 +185,19 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
   const player = useClickPlayer(mnx, { releaseOtherAudio, documentGeneration });
   const [dialSettling, setDialSettling] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(false);
+  const readerSettings = useReaderViewStore((state) => state.settings);
+  const turnReader = useCallback(
+    (direction: -1 | 1) => {
+      const canvas = activeCanvasRef.current;
+      if (!canvas) return;
+      const columns = readerSettings.columns ?? 1;
+      const first = Math.floor(canvas.getCurrentPageIndex() / columns) * columns;
+      const target = first + columns * direction;
+      if (target < 0 || target >= canvas.getPageCount()) return;
+      canvas.scrollToPage(target);
+    },
+    [activeCanvasRef, readerSettings.columns],
+  );
   const [storedScoreSettings, setScoreSettings] = useState(DEFAULT_SCORE_SETTINGS);
   const scoreSettings = {
     ...storedScoreSettings,
@@ -218,8 +238,9 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
       selectedScoreIndex: selectedView?.scoreIndex ?? 0,
       selectedPartIds: selectedView?.partId ? [selectedView.partId] : undefined,
       sourcePartIndex: selectedView?.partIndex,
-      viewMode:
-        scoreSettings.viewMode === "spread-horizontal" || scoreSettings.viewMode === "horizontal"
+      viewMode: readerSettings.responsive
+        ? readerViewMode(readerSettings)
+        : scoreSettings.viewMode === "spread-horizontal" || scoreSettings.viewMode === "horizontal"
           ? "spread-h"
           : scoreSettings.viewMode,
       pageSetup: selectedView?.pageSetup,
@@ -236,6 +257,7 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
     scoreSettings.fitRequest,
     scoreSettings.useWritten,
     player.selectScoreMeasure,
+    readerSettings,
   ]);
 
   useEffect(() => {
@@ -268,7 +290,11 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
           <p className={styles.empty}>Open or create a score to set up a click track.</p>
         )}
         {player.document && (
-          <ClickScoreInteractions canvasRef={activeCanvasRef} enabled={!active && !player.busy && !dialSettling} />
+          <ClickScoreInteractions
+            canvasRef={activeCanvasRef}
+            enabled={scoreInteractionsEnabled(active, player.busy, dialSettling, readerSettings.responsive)}
+            onTurn={readerScreenTurns(readerSettings) ? turnReader : undefined}
+          />
         )}
         {(player.document || player.error || player.busy) && (
           <ClickControllerHost

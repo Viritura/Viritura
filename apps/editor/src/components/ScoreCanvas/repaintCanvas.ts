@@ -29,7 +29,7 @@ export interface RepaintCanvasArgs extends CanvasSelectionOverlay {
     dragX: number;
     snapPoints?: Array<{ x: number; beat: number; measureIndex: number; active?: boolean }>;
   } | null;
-  viewMode?: "page" | "spread" | "spread-h" | "horizon";
+  viewMode?: import("@viritura/ui").WriteViewMode;
   /** Element whose engine-rendered ink is replaced by a live drag preview. */
   suppressedElementId?: string;
   bare?: boolean;
@@ -137,7 +137,11 @@ export function repaintCanvas(args: RepaintCanvasArgs): void {
   }
 
   // ─── Spread view: side-by-side pages like a book ───────
-  if ((viewMode === "spread" || viewMode === "spread-h") && displayList.pages && displayList.pages.length > 0) {
+  if (
+    (viewMode === "spread" || viewMode === "spread-h" || viewMode === "reader-spread") &&
+    displayList.pages &&
+    displayList.pages.length > 0
+  ) {
     paintSpreadView(ctx, viewMode, frame);
     return; // spread rendering complete
   }
@@ -147,14 +151,14 @@ export function repaintCanvas(args: RepaintCanvasArgs): void {
   // PAGE_STACK_GAP > 0 each page is shifted down by pageIdx * gap so the
   // pages have visible separation, matching the inter-spread gap in
   // spread view.
-  if (viewMode === "page" && displayList.pages && displayList.pages.length > 0) {
+  if ((viewMode === "page" || viewMode === "reader-scroll") && displayList.pages && displayList.pages.length > 0) {
     const PAGE_W = displayList.width;
     const pages = displayList.pages;
     const multiPage = pages.length > 1 && PAGE_STACK_GAP > 0;
 
     // Paint paper rects first. Page positions come from the shared
     // single-source placement geometry (see computePagePlacements).
-    const placements = computePagePlacements(displayList, "page");
+    const placements = computePagePlacements(displayList, viewMode);
     for (let i = 0; i < pages.length; i++) {
       const page = pages[i];
       if (!page) continue;
@@ -300,7 +304,11 @@ function paintInteractionOverlays(ctx: CanvasRenderingContext2D, frame: FramePai
 }
 
 // eslint-disable-next-line max-statements -- spread-view (open-book) painter: paper-card loop with binding-gutter gradients → per-page clip+translate command paint → selection/measure overlays → debug overlay. Already a single coherent sub-concept extracted from repaintCanvas; the remaining length is the gutter-gradient detail, not separable logic.
-function paintSpreadView(ctx: CanvasRenderingContext2D, viewMode: "spread" | "spread-h", c: FramePaintCtx): void {
+function paintSpreadView(
+  ctx: CanvasRenderingContext2D,
+  viewMode: "spread" | "spread-h" | "reader-spread",
+  c: FramePaintCtx,
+): void {
   const { displayList, glyphAtlas, zoom, paperFill } = c;
   const { visX1, visY1, visX2, visY2 } = c;
   const PAGE_W = displayList.width;
@@ -320,7 +328,7 @@ function paintSpreadView(ctx: CanvasRenderingContext2D, viewMode: "spread" | "sp
     if (drawnIdx.has(i)) continue;
     const page = pages[i]!;
     const pos = placements[i]!;
-    const isPairLeft = i > 0 && i % 2 === 1 && i + 1 < pages.length;
+    const isPairLeft = (viewMode === "reader-spread" ? i % 2 === 0 : i > 0 && i % 2 === 1) && i + 1 < pages.length;
     if (isPairLeft) {
       const rightPage = pages[i + 1]!;
       const rightPos = placements[i + 1]!;

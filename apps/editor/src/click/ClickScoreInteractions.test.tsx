@@ -30,6 +30,32 @@ afterEach(() => {
 });
 
 describe("click score interactions", () => {
+  it("turns reader screens with horizontal swipes and edge taps, leaving center taps for bar selection", () => {
+    Object.defineProperties(viewport, {
+      clientWidth: { value: 800 },
+      getBoundingClientRect: { value: () => new DOMRect(0, 0, 800, 600) },
+    });
+    const onTurn = vi.fn();
+    const onClick = vi.fn();
+    const canvas = document.createElement("canvas");
+    viewport.append(canvas);
+    canvas.addEventListener("click", onClick);
+    render(<ClickScoreInteractions canvasRef={canvasRef} enabled onTurn={onTurn} />);
+    fireEvent.pointerDown(canvas, { pointerId: 1, isPrimary: true, button: 0, clientX: 400, clientY: 200 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 250, clientY: 200 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 250, clientY: 200 });
+    fireEvent.click(canvas, { clientX: 250 });
+    expect(onTurn).toHaveBeenCalledWith(1);
+    expect(setScroll).not.toHaveBeenCalled();
+    expect(onClick).not.toHaveBeenCalled();
+    fireEvent.click(canvas, { clientX: 30 });
+    expect(onTurn).toHaveBeenLastCalledWith(-1);
+    fireEvent.click(canvas, { clientX: 770 });
+    expect(onTurn).toHaveBeenLastCalledWith(1);
+    fireEvent.click(canvas, { clientX: 400 });
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
   it("pans both axes and releases pointer capture after a drag", () => {
     render(<ClickScoreInteractions canvasRef={canvasRef} enabled />);
     fireEvent.pointerDown(viewport, { pointerId: 1, isPrimary: true, button: 0, clientX: 300, clientY: 200 });

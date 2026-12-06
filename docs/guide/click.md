@@ -23,12 +23,34 @@ the next start; starting again gives a fresh countoff. The tempo percentage,
 countoff, and starting position are session settings, not saved in the score.
 
 Use the status bar to change view, pitch display, zoom, and fit. **Click
-controls** toggles the floating controller, which is hidden by default. It can
+controls**, beside **Session tempo %** on the right of the toolbar, toggles the
+floating controller, which is hidden by default. It can
 be dragged or moved with the arrow keys when focused. Starting with `Space`
 shows the compact Stop control even when the controller is hidden. In
 **Settings → Playback**, choose the metronome sound and whether the controller
 flashes on every beat, only on downbeats, or not at all. Reduced-motion
 settings disable the flash.
+
+## Read responsively
+
+Enable **Responsive** in the status bar, then open **Reader**. The reading
+surface uses the available canvas instead of the printed page size. Choose
+one or two columns. Two columns turn together and have a center seam. The
+first screen starts in the left column instead of reserving a blank opening
+column.
+
+With one column, choose **Screen turns** or **Vertical scroll**. Screen turns
+can show the top half of the next screen while you play the current screen's
+last system. Swipe horizontally, or tap near the left or right edge, to turn
+back or forward. Center taps still select a starting bar. Vertical scroll is
+a seamless sequence of systems, without page breaks or gaps between sheets;
+drag or scroll by whatever amount you prefer.
+
+Responsive fixes viewport zoom at calibrated **100%** and replaces the normal
+view, zoom, and fit controls with Reader settings. Use **Staff size**, **System
+spacing**, and **Note spacing** to change reading density. These preferences
+stay on this device and do not change the printed layout or shared score.
+The reading surface expands when playback hides the editor chrome.
 
 > [!NOTE]
 > **Availability: Supported picture-in-picture hosts**

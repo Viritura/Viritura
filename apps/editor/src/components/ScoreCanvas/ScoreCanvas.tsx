@@ -29,6 +29,7 @@ import { DEFAULT_PAGE_SETUP } from "@viritura/core";
 import type { PageSetup } from "@viritura/core";
 // loadMnxFromString removed — we use the Score from DocumentContext directly
 import { useViewport } from "../../hooks/useViewport";
+import { getLifeSizeZoom, useCalibrationRerender } from "../../zoomScale";
 import { useFollowPlayhead } from "../../hooks/useFollowPlayhead";
 import { useNoteInput } from "../../store/noteInputStore";
 import { useSelection, useSelectionActions } from "../../store/selectionStore";
@@ -365,6 +366,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         ? displayListRef.current.width
         : 0;
 
+    useCalibrationRerender();
     const { viewport, containerRef, isDragging, resetViewport, setZoom, setScroll, dragLockRef } = useViewport({
       mouseDragEnabled: interactionMode !== "click",
       contentWidth: contentSize.width,
@@ -375,6 +377,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           : 0),
       contentStartX,
       initialZoom,
+      lockedZoom: readerView?.responsive ? getLifeSizeZoom() : undefined,
       // Anchor strategy: if the caller supplied an explicit scrollAnchor,
       // use it (Storybook snippets want centered framing). Otherwise pick a
       // sensible default per view mode for the editor:
@@ -511,6 +514,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           containerRef,
           docScoreRef,
           viewMode,
+          readerResponsive: readerView?.responsive,
         }),
       [
         setZoom,
@@ -523,6 +527,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         containerRef,
         docScoreRef,
         viewMode,
+        readerView?.responsive,
       ],
     );
 
@@ -543,7 +548,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       viewMode,
     });
     useFitToViewZoom({
-      enabled: fitToView,
+      enabled: readerView?.responsive ? viewMode !== "reader-scroll" : fitToView,
       request: fitRequest,
       preserveZoom: readerView?.responsive === true && viewMode !== "horizon",
       displayListRef,
@@ -556,7 +561,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       safeArea: readingArea,
     });
     useFitToWidthZoom({
-      fitToWidth,
+      fitToWidth: readerView?.responsive ? false : fitToWidth,
       containerWidth,
       contentWidth: contentSize.width,
       initialZoom,

@@ -133,7 +133,11 @@ export function PlayheadOverlay({
     }
 
     const scale = dpr * zoom;
-    if ((viewMode === "spread" || viewMode === "spread-h") && displayList.pages && displayList.pages.length > 0) {
+    if (
+      (viewMode === "spread" || viewMode === "spread-h" || viewMode === "reader-spread") &&
+      displayList.pages &&
+      displayList.pages.length > 0
+    ) {
       ctx.setTransform(scale, 0, 0, scale, -scrollX * scale, -scrollY * scale);
       const rect = paintPlayheadInSpread(ctx, displayList, playheadPosition, stavesRef.current, viewMode, color);
       onPlayheadRect?.(rect);
@@ -269,6 +273,12 @@ function computeSpreadPositions(
   pages: DisplayList["pages"] & object,
   pageW: number,
 ): Array<{ x: number; y: number }> {
+  if (viewMode === "reader-spread") {
+    return pages.map((_, i) => ({
+      x: Math.floor(i / 2) * (pageW * 2 + SPREAD_TURN_GAP) + (i % 2) * pageW,
+      y: 0,
+    }));
+  }
   if (viewMode === "spread-h") {
     return computeSpreadHPositions(pages, pageW);
   }

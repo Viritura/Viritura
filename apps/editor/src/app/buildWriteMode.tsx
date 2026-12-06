@@ -18,7 +18,7 @@ import { Toolbar } from "../components/Toolbar";
 import { WorkspaceToolbar } from "../components/WorkspaceToolbar";
 import { ScoreSwitcher } from "../scoreSwitcher";
 import { ProjectFileSwitcher } from "../projectFiles";
-import { ReaderViewPopover, setReaderResponsive, type ReaderViewSettings } from "../readerView";
+import { ReaderViewPopover, readerViewMode, setReaderResponsive, type ReaderViewSettings } from "../readerView";
 import { LeftPanel, type WriteLeftTab } from "../components/LeftPanel";
 import { NotationInspector } from "../components/NotationInspector";
 import { MnxSourcePanel } from "../components/MnxSourcePanel";
@@ -138,6 +138,7 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
       onToggleCondensedStaff: args.handleExpandCondensingStave,
       buildSelectionMenuItems: args.buildSelectionMenuItems,
       readerView: args.readerView,
+      ...(args.readerView.responsive ? { viewMode: readerViewMode(args.readerView) } : {}),
     },
     panels,
     toolbar: (

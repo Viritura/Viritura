@@ -39,6 +39,45 @@ fn copyright_document(authored: bool, copyright: &str) -> crate::model::Score {
 }
 
 #[test]
+fn test_continuous_vertical_wraps_without_page_breaks_or_footer_overlap() {
+    use crate::layout::layout_with_mnx_scores;
+    use crate::render::RenderCommand;
+    for authored in [false, true] {
+        let score = copyright_document(authored, "Galley copyright");
+        let config = LayoutConfig {
+            page_width: Some(360.0),
+            page_height: 80.0,
+            continuous_vertical: true,
+            emit_layout_debug: true,
+            ..LayoutConfig::default()
+        };
+        let display = layout_with_mnx_scores(&score, &config, 0);
+        assert_eq!(display.pages.len(), 1, "authored={authored}");
+        let page = &display.pages[0];
+        assert!(page.system_indices.len() > 1);
+        assert!(page.height > config.page_height * config.sp);
+        let footer_y = display
+            .commands
+            .iter()
+            .find_map(|command| match command {
+                RenderCommand::DrawText { y, text, .. } if text == "Galley copyright" => Some(*y),
+                _ => None,
+            })
+            .unwrap();
+        assert!((footer_y - (page.height - config.page_margin_bottom * config.sp)).abs() < 0.01);
+        let debug = display.layout_debug.as_ref().unwrap();
+        let last = debug.systems.last().unwrap();
+        assert!(
+            last.bbox_bottom_y < footer_y - 4.0 * config.sp,
+            "authored={authored}, music bottom={}, footer={footer_y}, page height={}",
+            last.bbox_bottom_y,
+            page.height
+        );
+        assert!(debug.systems.iter().all(|system| system.page_index == 0));
+    }
+}
+
+#[test]
 fn test_copyright_footer_appears_once_and_clears_music_without_cover() {
     use crate::layout::layout_with_mnx_scores;
     use crate::render::{RenderCommand, TextAlign};

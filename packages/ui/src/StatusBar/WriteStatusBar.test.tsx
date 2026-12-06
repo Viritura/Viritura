@@ -23,6 +23,19 @@ function render(props: Partial<WriteStatusBarProps>): string {
 }
 
 describe("WriteStatusBar Responsive mode", () => {
+  it("replaces paper modes and normal zoom controls with reader settings", () => {
+    const props = { onViewModeChange: () => undefined, onZoomToFit: () => undefined };
+    const off = render({ ...props, responsive: false });
+    expect(off).toContain('aria-label="View mode"');
+    expect(off).toContain('aria-label="Zoom slider"');
+    expect(off).toContain('aria-label="Zoom to fit"');
+    const on = render({ ...props, responsive: true });
+    expect(on).not.toContain('aria-label="View mode"');
+    expect(on).not.toContain('aria-label="Zoom slider"');
+    expect(on).not.toContain('aria-label="Zoom to fit"');
+    expect(on).toContain("view-settings");
+  });
+
   it("shows the view settings only while Responsive mode is on", () => {
     const off = render({ responsive: false });
     expect(off).toContain('aria-pressed="false"');

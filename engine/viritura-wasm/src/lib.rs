@@ -964,6 +964,11 @@ fn build_config(
                 Ok(Some(number))
             };
             config.vertical_justify_threshold = number("vertical_justify_threshold", 1.0)?;
+            if let Some(value) = v.get("continuous_vertical") {
+                config.continuous_vertical = value.as_bool().ok_or_else(|| {
+                    JsValue::from_str("Invalid continuous_vertical: expected a boolean")
+                })?;
+            }
             if let Some(value) = number("quarter_note_space", f64::MAX)? {
                 config.quarter_note_space = value;
             }
@@ -987,6 +992,9 @@ fn build_config(
         }
     }
 
+    if config.continuous_vertical {
+        config.page_turns.enabled = false;
+    }
     Ok(config)
 }
 

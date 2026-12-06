@@ -1,10 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PAGE_SETUP } from "@viritura/core";
-import { applyReaderView, parseReaderViewSettings } from "./readerViewSettings";
+import { applyReaderView, parseReaderViewSettings, readerViewMode } from "./readerViewSettings";
 
 const AREA = { widthMm: 300, heightMm: 180 };
 
 describe("applyReaderView", () => {
+  it("does not enlarge narrow columns or let margins consume their content area", () => {
+    const settings = { responsive: true, columns: 2 as const };
+    const result = applyReaderView(DEFAULT_PAGE_SETUP, settings, readerViewMode(settings), {
+      widthMm: 50,
+      heightMm: 4,
+    })!;
+    expect(result.width * 2).toBe(50);
+    expect(result.height).toBe(4);
+    expect(result.margins.top + result.margins.bottom).toBeLessThan(result.height);
+    expect(result.margins.left + result.margins.right).toBeLessThan(result.width);
+  });
+
+  it("gives reader columns the whole canvas and only requests continuous vertical flow for one column", () => {
+    const settings = { responsive: true, columns: 2 as const, navigation: "scroll" as const };
+    const columns = applyReaderView(DEFAULT_PAGE_SETUP, settings, readerViewMode(settings), AREA)!;
+    expect(columns.width).toBe(150);
+    expect(columns.continuousVertical).toBeUndefined();
+    const galleySettings = { ...settings, columns: 1 as const };
+    const galley = applyReaderView(DEFAULT_PAGE_SETUP, galleySettings, readerViewMode(galleySettings), AREA)!;
+    expect(galley.width).toBe(300);
+    expect(galley.continuousVertical).toBe(true);
+  });
+
   it("leaves the publisher layout alone outside Responsive mode", () => {
     expect(applyReaderView(DEFAULT_PAGE_SETUP, { responsive: false }, "page", AREA)).toBeUndefined();
     expect(applyReaderView(DEFAULT_PAGE_SETUP, { responsive: false, staffSizeMm: 6 }, "page", AREA)).toBeUndefined();

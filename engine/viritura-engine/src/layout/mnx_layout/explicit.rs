@@ -77,6 +77,7 @@ fn render_explicit_chrome(
         score.metadata(),
         config,
         page_w,
+        pages,
     ));
 }
 

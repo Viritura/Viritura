@@ -285,7 +285,8 @@ export function paintScoreFrame(args: PaintScoreFrameArgs): void {
     !tileViewportWithinBudget ||
     isTileCacheDisabled() ||
     viewMode === "spread" ||
-    viewMode === "spread-h"
+    viewMode === "spread-h" ||
+    viewMode === "reader-spread"
   ) {
     repaintCanvas({
       canvas,
@@ -332,7 +333,7 @@ export function paintScoreFrame(args: PaintScoreFrameArgs): void {
       zoom: viewport.zoom,
       version: displayListVersion,
       glyphAtlas,
-      viewMode,
+      viewMode: viewMode === "reader-scroll" ? "page" : viewMode,
       canvasBg,
       paperFill: bare ? null : paperFill,
       pageStackGap: viewMode === "page" ? PAGE_STACK_GAP : 0,

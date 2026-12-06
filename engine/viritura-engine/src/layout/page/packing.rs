@@ -163,6 +163,26 @@ fn compute_page_breaks_full(
         }
     };
 
+    if config.continuous_vertical {
+        let height = system_heights.iter().sum::<f64>()
+            + continuous_gap_height(
+                system_heights.len(),
+                protrusion_extras,
+                spacing,
+                default_gap,
+            )
+            + margin_top
+            + margin_bottom
+            + title_height_px
+            + config.first_page_footer_height;
+        return vec![PageLayout {
+            page_number: 0,
+            system_indices: (0..system_heights.len()).collect(),
+            y_offset: 0.0,
+            height,
+        }];
+    }
+
     // The page box is ALWAYS the configured page height — it is a hard
     // boundary. When a system's content is taller than the usable page area
     // (e.g. a 30-stave orchestral score on A4) the box does NOT grow; instead
@@ -252,6 +272,29 @@ fn compute_page_breaks_full(
     }
 
     pages
+}
+
+fn continuous_gap_height(
+    count: usize,
+    extras: Option<&[(f64, f64)]>,
+    spacing: SystemSpacing,
+    default_gap: f64,
+) -> f64 {
+    let Some(extras) = extras else {
+        return count.saturating_sub(1) as f64 * default_gap;
+    };
+    let pairs = (1..count).map(|i| {
+        let (_, below) = extras.get(i - 1).copied().unwrap_or((0.0, 0.0));
+        let (above, _) = extras.get(i).copied().unwrap_or((0.0, 0.0));
+        (below, above)
+    });
+    let uniform = pairs
+        .clone()
+        .map(|(below, above)| spacing.white_space(below, above))
+        .fold(spacing.system_gap, f64::max);
+    pairs
+        .map(|(below, above)| (uniform - below - above).max(spacing.clearance))
+        .sum()
 }
 
 /// Minimum fill fraction a page may drop to when shedding a system to its

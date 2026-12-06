@@ -36,6 +36,71 @@ const displayList: DisplayList = {
 };
 
 describe("current viewport page", () => {
+  it("centers single-column reader turns and preserves zoom for imperative fitting", () => {
+    const container = document.createElement("div");
+    Object.defineProperties(container, { clientWidth: { value: 400 }, clientHeight: { value: 200 } });
+    const setZoom = vi.fn();
+    const setScroll = vi.fn();
+    const handle = buildScoreCanvasHandle({
+      setZoom,
+      setScroll,
+      restoreViewport: () => {},
+      resetViewport: () => {},
+      scoreDefinitions: [],
+      selectedScoreIndex: 0,
+      viewport: { zoom: 0.5, scrollX: 0, scrollY: 0 },
+      displayListRef: { current: displayList },
+      spatialIndexRef: { current: null },
+      canvasRef: { current: null },
+      containerRef: { current: container },
+      docScoreRef: { current: null },
+      viewMode: "page",
+      readerResponsive: true,
+    });
+    handle.fitPage();
+    expect(setZoom).not.toHaveBeenCalled();
+    handle.scrollToPage(1);
+    expect(setScroll).toHaveBeenLastCalledWith(-100, 1280);
+  });
+
+  it("follows the current galley system instead of centering the entire tall page", () => {
+    const next = clickFollowScroll({
+      displayList,
+      position: { measureIndex: 124, beat: 0 },
+      page: 0,
+      viewMode: "reader-scroll",
+      viewport: { zoom: 1, scrollX: 0, scrollY: 0 },
+      width: 600,
+      height: 400,
+    });
+    expect(next?.y).toBe(924);
+  });
+
+  it.each([
+    { measureIndex: 0, scrollY: 1500, expectedY: -20 },
+    { measureIndex: 1, scrollY: 0, expectedY: 1420 },
+  ])("keeps galley following inside the score at measure $measureIndex", ({ measureIndex, scrollY, expectedY }) => {
+    const galley: DisplayList = {
+      ...displayList,
+      width: 760,
+      height: 2000,
+      pages: [{ pageNumber: 1, systemIndices: [0, 1], yOffset: 0, height: 2000 }],
+      measureBounds: [measure(0, 30, 40), measure(1, 30, 1930)],
+    };
+    expect(
+      clickFollowScroll({
+        displayList: galley,
+        position: { measureIndex, beat: 0 },
+        page: 0,
+        viewMode: "reader-scroll",
+        viewport: { zoom: 1, scrollX: 4000, scrollY },
+        width: 800,
+        height: 600,
+        safeArea: { left: 20, right: 20, top: 20, bottom: 20 },
+      }),
+    ).toEqual({ x: -20, y: expectedY });
+  });
+
   it.each([
     { viewMode: "page" as const, scrollX: 0, scrollY: 1100, expected: 1 },
     { viewMode: "spread" as const, scrollX: 0, scrollY: 900, expected: 1 },

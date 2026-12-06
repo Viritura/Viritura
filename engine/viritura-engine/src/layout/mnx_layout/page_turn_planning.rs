@@ -42,7 +42,7 @@ pub(super) fn globally_plan_part_systems(
     title_height_px: f64,
     ink_inputs: &super::measure_ink_profile::InkProfileInputs<'_>,
 ) -> Option<page_turn::NaturalPartPlan> {
-    if !config.page_turns.enabled || config.page_width.is_none() {
+    if config.continuous_vertical || !config.page_turns.enabled || config.page_width.is_none() {
         return None;
     }
     let part_index = single_source_part_index(flat_staves)?;

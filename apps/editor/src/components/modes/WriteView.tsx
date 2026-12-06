@@ -173,6 +173,18 @@ function HistoryBridge({
   );
 }
 
+function printViewMode(mode: ViewMode): PreviewViewMode {
+  switch (mode) {
+    case "page":
+    case "reader-scroll":
+      return "page";
+    case "spread":
+      return "spread";
+    default:
+      return "spread-h";
+  }
+}
+
 // eslint-disable-next-line max-lines-per-function -- Write-mode shell composing 12+ child surfaces (Toolbar, PalettePanel, ScoreCanvas, JumpBar, ScoreListPanel, StatusBar, ...) wired together by ~8 context providers and the App-level callbacks. The body is JSX layout + callback prop fan-out; sub-components are already extracted.
 function AppInner({
   onMnxChange,
@@ -658,7 +670,7 @@ function AppInner({
   // imported score looking and behaving like the print-oriented preview.
   const noHorizon = isEngrave || isPublish;
   const effectiveViewMode: ViewMode = noHorizon && viewMode === "horizon" ? "spread-h" : viewMode;
-  const previewViewMode: PreviewViewMode = effectiveViewMode === "horizon" ? "spread-h" : effectiveViewMode;
+  const previewViewMode = printViewMode(effectiveViewMode);
 
   /* eslint-disable react-hooks/refs -- the build*Mode helpers capture canvasRef/rightPanelRef into event-handler closures (onClick/onResize/imperative status-bar actions); they never read `.current` during render. */
   const mode: WorkspaceMode =

@@ -8,6 +8,7 @@ import { AppShell } from "../../components/AppShell";
 import { ScoreCanvas, type ScoreCanvasHandle } from "../../components/ScoreCanvas";
 import { DocumentProvider, useDocumentActions, useDocumentStore } from "../../store/DocumentContext";
 import { useClickCanvasConfig } from "../../store/clickCanvasStore";
+import { useReaderViewStore } from "../../readerView";
 
 const ROOT_STYLE: CSSProperties = { height: "100vh", width: "100%", position: "relative" };
 
@@ -16,6 +17,7 @@ function ClickStoryContent() {
   const loaded = useDocumentStore((state) => state.score !== null);
   const canvasRef = useRef<ScoreCanvasHandle | null>(null);
   const config = useClickCanvasConfig();
+  const readerView = useReaderViewStore((state) => state.settings);
   const [canvasZoom, setCanvasZoom] = useState(1);
 
   useEffect(() => {
@@ -30,6 +32,8 @@ function ClickStoryContent() {
             ref={canvasRef}
             keepLayoutBackendAlive
             viewMode={config.viewMode}
+            readerView={readerView}
+            layoutSafeArea={{ left: 12, top: 12, right: 12, bottom: 12 }}
             interactionMode="click"
             selectedScoreIndex={config.selectedScoreIndex}
             selectedPartIds={config.selectedPartIds}
@@ -66,6 +70,11 @@ type Story = StoryObj<typeof ClickViewStory>;
 
 export const ScoreAndFloatingTransport: Story = {
   parameters: {
-    docs: { description: { story: "Use Click controls in the toolbar to show the hidden floating transport." } },
+    docs: {
+      description: {
+        story:
+          "Click controls sits beside session tempo. Enable Responsive to choose reader columns, screen turns, or seamless vertical scroll.",
+      },
+    },
   },
 };

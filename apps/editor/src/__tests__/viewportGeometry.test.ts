@@ -6,6 +6,7 @@ import {
   visualToEngineCoords,
   SPREAD_ROW_GAP,
   PAGE_STACK_GAP,
+  computeReaderContentSize,
 } from "../components/ScoreCanvas/viewportGeometry";
 
 const PAGE_W = 800;
@@ -27,6 +28,27 @@ function makeDisplayList(heights: number[]): DisplayList {
 }
 
 describe("computePagePlacements", () => {
+  it("pairs reader columns from the first screen and uses the same transform for hit testing", () => {
+    const dl = makeDisplayList([1000, 1000, 1000, 1000, 1000]);
+    const placements = computePagePlacements(dl, "reader-spread");
+    expect(placements[0]!.x).toBe(0);
+    expect(placements[1]!.x).toBe(PAGE_W);
+    const third = placements[2]!;
+    expect(third.x).toBeGreaterThan(PAGE_W * 2);
+    expect(visualToEngineCoords(third.x + 50, 60, dl, "reader-spread")).toEqual({
+      engineX: 50,
+      engineY: third.engineYOffset + 60,
+    });
+    expect(computeReaderContentSize(dl, "reader-spread").width).toBeGreaterThan(placements[4]!.x + PAGE_W);
+  });
+
+  it("keeps a vertical galley in raw engine coordinates without paper gaps", () => {
+    const dl = makeDisplayList([10000]);
+    const placement = computePagePlacements(dl, "reader-scroll")[0]!;
+    expect(placementCommandOffset(placement)).toEqual({ dx: 0, dy: 0 });
+    expect(computeReaderContentSize(dl, "reader-scroll")).toEqual({ width: PAGE_W, height: 10000 });
+  });
+
   it("returns [] for horizon (one continuous galley)", () => {
     const dl = makeDisplayList([1000, 1000]);
     expect(computePagePlacements(dl, "horizon")).toEqual([]);

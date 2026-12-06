@@ -93,7 +93,7 @@ export function enginePointToVisual(
   engineX: number,
   engineY: number,
   displayList: DisplayList,
-  viewMode: "page" | "spread" | "spread-h" | "horizon",
+  viewMode: import("@viritura/ui").WriteViewMode,
 ): { visualX: number; visualY: number } {
   const placements = computePagePlacements(displayList, viewMode);
   if (placements.length === 0) {

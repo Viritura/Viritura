@@ -316,6 +316,14 @@ page compression or change page breaks. The page-turn optimizer retains its
 own threshold for choosing turns; an explicit reader override takes precedence
 over its ragged-page placement decisions.
 
+Width-constrained continuous vertical flow is independent of that threshold.
+`LayoutConfig.continuous_vertical` (WASM page setup: `continuous_vertical`)
+keeps horizontal system wrapping but packs all systems into one content-height
+page, ignoring forced page starts. Its height includes collision-safe uniform
+system gaps, title, margins, and copyright. It never squishes or justifies to a
+viewport height and omits page numbers and automatic page-turn planning. Printed
+pagination is unchanged when the flag is absent or false.
+
 When a page justifies, the leftover `usable − natural_height` is distributed
 between inter-system and intra-staff gaps by weight:
 

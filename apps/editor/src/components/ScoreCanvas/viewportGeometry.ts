@@ -1,4 +1,5 @@
 import type { DisplayList } from "@viritura/renderer";
+import type { WriteViewMode as ViewMode } from "@viritura/ui";
 
 /** Constants for spread layout positioning. */
 const SPREAD_GAP = 0; // facing pages of a spread touch (one paper sheet)
@@ -51,13 +52,21 @@ export function placementCommandOffset(p: PagePlacement): { dx: number; dy: numb
  * truth — see {@link PagePlacement}. Returns `[]` for horizon (no pages) and
  * for display lists without page metadata.
  */
-export function computePagePlacements(
-  dl: DisplayList,
-  viewMode: "page" | "spread" | "spread-h" | "horizon",
-): PagePlacement[] {
+export function computePagePlacements(dl: DisplayList, viewMode: ViewMode): PagePlacement[] {
   if (viewMode === "horizon" || !dl.pages || dl.pages.length === 0) return [];
   const pages = dl.pages;
   const pageW = dl.width;
+
+  if (viewMode === "reader-spread") {
+    return pages.map((page, i) => ({
+      pageIndex: i,
+      x: Math.floor(i / 2) * (pageW * 2 + SPREAD_TURN_GAP) + (i % 2) * pageW,
+      y: 0,
+      width: pageW,
+      height: page.height,
+      engineYOffset: page.yOffset,
+    }));
+  }
 
   if (viewMode === "spread-h") {
     const positions = computeSpreadHPagePositions(pages, pageW);
@@ -88,11 +97,23 @@ export function computePagePlacements(
   return pages.map((page, i) => ({
     pageIndex: i,
     x: 0,
-    y: page.yOffset + i * PAGE_STACK_GAP,
+    y: page.yOffset + (viewMode === "reader-scroll" ? 0 : i * PAGE_STACK_GAP),
     width: pageW,
     height: page.height,
     engineYOffset: page.yOffset,
   }));
+}
+
+export function computeReaderContentSize(dl: DisplayList, mode: "reader-spread" | "reader-scroll") {
+  const placements = computePagePlacements(dl, mode);
+  return {
+    width:
+      mode === "reader-spread"
+        ? Math.ceil(placements.length / 2) * dl.width * 2 +
+          Math.max(0, Math.ceil(placements.length / 2) - 1) * SPREAD_TURN_GAP
+        : dl.width,
+    height: Math.max(0, ...placements.map((page) => page.y + page.height)),
+  };
 }
 
 /**
@@ -228,8 +249,14 @@ export function visualToEngineCoords(
   visualX: number,
   visualY: number,
   dl: DisplayList,
-  viewMode: "page" | "spread" | "spread-h" | "horizon",
+  viewMode: ViewMode,
 ): { engineX: number; engineY: number } | null {
+  if (viewMode === "reader-spread") {
+    const page = computePagePlacements(dl, viewMode).find(
+      (p) => visualX >= p.x && visualX < p.x + p.width && visualY >= p.y && visualY < p.y + p.height,
+    );
+    return page ? { engineX: visualX - page.x, engineY: visualY - page.y + page.engineYOffset } : null;
+  }
   if (viewMode === "spread-h" || viewMode === "spread")
     return pagedVisualToEngineCoords(visualX, visualY, dl, viewMode);
   if (viewMode === "page" && dl.pages && dl.pages.length > 1 && PAGE_STACK_GAP > 0) {

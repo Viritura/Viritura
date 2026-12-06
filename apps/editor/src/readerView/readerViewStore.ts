@@ -41,7 +41,12 @@ export const useReaderViewStore = create<ReaderViewState>()((set, get) => ({
     saveSettings(settings);
   },
   resetOverrides: () => {
-    const settings: ReaderViewSettings = { ...DEFAULT_READER_VIEW_SETTINGS, responsive: get().settings.responsive };
+    const settings = parseReaderViewSettings({
+      ...get().settings,
+      staffSizeMm: undefined,
+      systemSpacing: undefined,
+      noteSpacing: undefined,
+    });
     set({ settings });
     saveSettings(settings);
   },

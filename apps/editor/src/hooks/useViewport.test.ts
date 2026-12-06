@@ -16,6 +16,29 @@ vi.mock("./useViewportEffects", () => ({
 beforeEach(() => reclamp.mockClear());
 
 describe("programmatic viewport navigation", () => {
+  it("locks responsive zoom for programmatic changes and reset, without locking scrolling", () => {
+    const { result, rerender } = renderHook(
+      ({ lockedZoom }: { lockedZoom: number | undefined }) =>
+        useViewport({ contentWidth: 10000, contentHeight: 3000, initialZoom: 2, lockedZoom }),
+      { initialProps: { lockedZoom: undefined as number | undefined } },
+    );
+    const container = document.createElement("div");
+    Object.defineProperties(container, { clientWidth: { value: 800 }, clientHeight: { value: 600 } });
+    result.current.containerRef.current = container;
+    rerender({ lockedZoom: 0.315 });
+    expect(result.current.viewport.zoom).toBe(0.315);
+    act(() => {
+      result.current.setZoom(4);
+      result.current.setScroll(100, 200);
+    });
+    expect(result.current.viewport).toEqual({ zoom: 0.315, scrollX: 100, scrollY: 200 });
+    act(() => result.current.resetViewport());
+    expect(result.current.viewport.zoom).toBe(0.315);
+    rerender({ lockedZoom: undefined });
+    act(() => result.current.setZoom(1));
+    expect(result.current.viewport.zoom).toBe(1);
+  });
+
   it("retains an explicit scroll position across later layout changes until reset", () => {
     const { result } = renderHook(() => useViewport({ contentWidth: 2000, contentHeight: 3000, initialZoom: 1 }));
     const container = document.createElement("div");

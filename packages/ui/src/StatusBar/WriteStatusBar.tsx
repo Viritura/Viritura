@@ -22,7 +22,7 @@ import { StatusSelect } from "./StatusSelect";
 import { StatusZoomControls } from "./StatusZoomControls";
 import styles from "./WriteStatusBar.module.css";
 
-export type ViewMode = "page" | "spread" | "spread-h" | "horizon";
+export type ViewMode = "page" | "spread" | "spread-h" | "horizon" | "reader-spread" | "reader-scroll";
 
 export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | "ariaLabel"> {
   /** Current zoom level (1.0 = 100%) */
@@ -53,7 +53,7 @@ export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | 
   /** Current view mode */
   viewMode?: ViewMode | undefined;
   /** Called when user toggles view mode */
-  onViewModeChange?: ((mode: ViewMode) => void) | undefined;
+  onViewModeChange?: ((mode: Exclude<ViewMode, "reader-spread" | "reader-scroll">) => void) | undefined;
   /** Whether Responsive mode (pages sized to the window, reader overrides applied) is on. */
   responsive?: boolean;
   /** Called when the user toggles Responsive mode. Omit to hide the toggle. */
@@ -132,10 +132,10 @@ export function WriteStatusBar({
           onChange={(v) => onConcertPitchToggle(v === "written")}
         />
       )}
-      {onViewModeChange && (
+      {!responsive && onViewModeChange && (
         <StatusSelect
           value={viewMode}
-          onChange={(v) => onViewModeChange(v as ViewMode)}
+          onChange={(v) => onViewModeChange(v as Exclude<ViewMode, "reader-spread" | "reader-scroll">)}
           options={[
             { value: "page", label: "Page" },
             { value: "spread", label: "Spread" },
@@ -158,17 +158,19 @@ export function WriteStatusBar({
         />
       )}
       {responsive && viewSettings}
-      <StatusZoomControls
-        zoom={zoom}
-        zoomLabel={zoomLabel}
-        minZoom={minZoom}
-        maxZoom={maxZoom}
-        onZoomChange={onZoomChange}
-        onResetZoom={onResetZoom}
-        onZoomToFit={onZoomToFit}
-        fitActive={fitActive}
-        {...(onCalibrate ? { onCalibrate } : {})}
-      />
+      {!responsive && (
+        <StatusZoomControls
+          zoom={zoom}
+          zoomLabel={zoomLabel}
+          minZoom={minZoom}
+          maxZoom={maxZoom}
+          onZoomChange={onZoomChange}
+          onResetZoom={onResetZoom}
+          onZoomToFit={onZoomToFit}
+          fitActive={fitActive}
+          {...(onCalibrate ? { onCalibrate } : {})}
+        />
+      )}
     </>
   );
 

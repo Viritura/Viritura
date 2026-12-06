@@ -7,6 +7,7 @@ import { computePagePlacements, PAGE_STACK_GAP } from "./viewportGeometry";
 import { readerAdvance, readerGeometry } from "./readerAdvance";
 import { clickFollowScroll, clickFrameClip } from "./clickViewport";
 import { scorePageFrame } from "./imperativeHandle";
+import { useReaderViewStore } from "../../readerView";
 
 interface ClickCanvasOverlaysProps {
   readonly displayList: DisplayList | null;
@@ -101,15 +102,19 @@ export function ClickCanvasOverlays({
   safeArea,
 }: ClickCanvasOverlaysProps) {
   const playback = useClickCanvasPlayback();
+  const readerSettings = useReaderViewStore((state) => state.settings);
   const geometry = useMemo(() => (displayList ? readerGeometry(displayList) : null), [displayList]);
   const measure = geometry?.measures.find((candidate) => candidate.index === playback.position?.measureIndex);
-  const followedMeasure = viewMode === "horizon" || !playback.active ? playback.position?.measureIndex : undefined;
+  const followedMeasure =
+    viewMode === "horizon" || viewMode === "reader-scroll" || !playback.active
+      ? playback.position?.measureIndex
+      : undefined;
   const horizonBeat = viewMode === "horizon" ? playback.position?.beat : undefined;
   const clipFrame = useEffectEvent(() => {
     const container = containerRef.current;
     const wrap = canvasRef.current?.parentElement;
     if (!container || !wrap) return;
-    if (viewMode === "horizon") {
+    if (!playback.active || viewMode === "horizon" || viewMode === "reader-scroll") {
       wrap.style.removeProperty("clip-path");
       return;
     }
@@ -145,6 +150,7 @@ export function ClickCanvasOverlays({
     measure?.page,
     followedMeasure,
     horizonBeat,
+    playback.active,
     zoom,
     safeArea?.left,
     safeArea?.top,
@@ -166,7 +172,15 @@ export function ClickCanvasOverlays({
     };
   }, [containerRef, canvasRef]);
   const advance = useMemo(() => {
-    if (!playback.active || !playback.position || !displayList?.pages || !geometry || !measure) return undefined;
+    if (
+      !playback.active ||
+      !playback.position ||
+      !displayList?.pages ||
+      !geometry ||
+      !measure ||
+      (readerSettings.responsive && readerSettings.preview === false)
+    )
+      return undefined;
     return readerAdvance(
       viewMode,
       { page: measure.page, systemIndex: measure.systemIndex },
@@ -175,7 +189,7 @@ export function ClickCanvasOverlays({
       geometry.systems,
       displayList.pages.map((page) => page.height),
     );
-  }, [playback.active, playback.position, displayList, geometry, measure, viewMode]);
+  }, [playback.active, playback.position, displayList, geometry, measure, viewMode, readerSettings]);
 
   return (
     <>

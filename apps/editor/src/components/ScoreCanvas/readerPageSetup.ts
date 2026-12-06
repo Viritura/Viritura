@@ -4,8 +4,6 @@ import type { WriteViewMode as ViewMode } from "@viritura/ui";
 import { applyReaderView, type LayoutPageSetup, type ReaderPageArea, type ReaderViewSettings } from "../../readerView";
 import { PX_PER_MM } from "./constants";
 
-/** Matches the margin `fitScoreView` keeps around a fitted page. */
-const FIT_MARGIN_PX = 24;
 /** Zoom changes smaller than this fraction keep the current page size. */
 const ZOOM_TOLERANCE = 0.01;
 const SETTLE_MS = 150;
@@ -67,8 +65,8 @@ function useReaderPageArea(
 
   if (!enabled || !size || layoutZoom <= 0) return null;
   const { left = 0, top = 0, right = 0, bottom = 0 } = safeArea ?? {};
-  const widthPx = Math.max(1, size.width - left - right - FIT_MARGIN_PX * 2);
-  const heightPx = Math.max(1, size.height - top - bottom - FIT_MARGIN_PX * 2);
+  const widthPx = Math.max(1, size.width - left - right);
+  const heightPx = Math.max(1, size.height - top - bottom);
   return { widthMm: widthPx / layoutZoom / PX_PER_MM, heightMm: heightPx / layoutZoom / PX_PER_MM };
 }
 

@@ -3,7 +3,7 @@ import { createRef, useState } from "react";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { clampScroll, type ViewportState } from "../viewport";
-import { useViewportWheel } from "./useViewportEffects";
+import { useViewportWheel, useViewportPinch } from "./useViewportEffects";
 import { useSyncedWheel, useSyncedPinch } from "./useSyncedViewportEffects";
 
 function container(left: number, top: number) {
@@ -33,6 +33,44 @@ function wheelEvent(options: WheelEventInit): WheelEvent {
 }
 
 describe("viewport gesture policies", () => {
+  it("blocks wheel and pinch zoom for responsive reading but keeps wheel scrolling", () => {
+    const containerRef = container(0, 0);
+    const { result } = renderHook(() => {
+      const [viewport, setViewport] = useState(initial);
+      const deps = {
+        containerRef,
+        contentWidth: 2000,
+        contentHeight: 3000,
+        clampScrollX: clampScroll,
+        clampScrollY: clampScroll,
+        setViewport,
+        hasUserPositionedViewportRef: { current: false },
+        zoomEnabled: false,
+      };
+      useViewportWheel(deps);
+      useViewportPinch(deps);
+      return viewport;
+    });
+    act(() => {
+      containerRef.current!.dispatchEvent(wheelEvent({ ctrlKey: true, deltaY: -100, cancelable: true }));
+      for (const [type, separation] of [
+        ["touchstart", 50],
+        ["touchmove", 100],
+      ] as const) {
+        const event = new Event(type, { cancelable: true });
+        Object.defineProperty(event, "touches", {
+          value: { length: 2, item: (i: number) => ({ clientX: 200 + i * separation, clientY: 200 }) },
+        });
+        containerRef.current!.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+      }
+    });
+    expect(result.current).toEqual(initial);
+    act(() => containerRef.current!.dispatchEvent(wheelEvent({ deltaY: 60, cancelable: true })));
+    expect(result.current.zoom).toBe(initial.zoom);
+    expect(result.current.scrollY).toBeGreaterThan(initial.scrollY);
+  });
+
   it("keeps single-viewport axis clamps, trackpad scrolling and interaction notifications", () => {
     const containerRef = container(40, 60);
     const onUserInteract = vi.fn();

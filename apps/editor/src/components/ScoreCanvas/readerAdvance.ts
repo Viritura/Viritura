@@ -1,4 +1,4 @@
-export type ReaderViewMode = "page" | "spread" | "spread-h" | "horizon";
+export type ReaderViewMode = import("@viritura/ui").WriteViewMode;
 
 export interface ReaderMeasure {
   readonly index: number;

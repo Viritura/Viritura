@@ -27,6 +27,7 @@ interface ViewportEffectDeps {
    * it is captured once per effect setup and not in any dep array.
    */
   onUserInteract?: () => void;
+  zoomEnabled?: boolean;
 }
 
 interface ReclampDeps extends ViewportEffectDeps {
@@ -110,6 +111,7 @@ export function useViewportWheel(deps: ViewportEffectDeps) {
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      if (deps.zoomEnabled === false && (e.ctrlKey || e.metaKey)) return;
       hasUserPositionedViewportRef.current = true;
       deps.onUserInteract?.();
 
@@ -167,7 +169,7 @@ export function useViewportWheel(deps: ViewportEffectDeps) {
 
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [contentWidth, contentHeight]);
+  }, [contentWidth, contentHeight, deps.zoomEnabled]);
 }
 
 /** Two-finger pinch-to-zoom on touch devices. */
@@ -190,6 +192,7 @@ export function useViewportPinch(deps: ViewportEffectDeps) {
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 2) {
         e.preventDefault();
+        if (deps.zoomEnabled === false) return;
         hasUserPositionedViewportRef.current = true;
         setViewport((prev) => {
           pinchState = { distance: getTouchDistance(e.touches), zoom: prev.zoom };
@@ -199,6 +202,10 @@ export function useViewportPinch(deps: ViewportEffectDeps) {
     };
 
     const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && deps.zoomEnabled === false) {
+        e.preventDefault();
+        return;
+      }
       if (e.touches.length === 2 && pinchState) {
         e.preventDefault();
         deps.onUserInteract?.();
@@ -233,7 +240,7 @@ export function useViewportPinch(deps: ViewportEffectDeps) {
       el.removeEventListener("touchmove", onTouchMove);
       el.removeEventListener("touchend", onTouchEnd);
     };
-  }, [contentWidth, contentHeight]);
+  }, [contentWidth, contentHeight, deps.zoomEnabled]);
 }
 
 interface MouseDragDeps extends ViewportEffectDeps {

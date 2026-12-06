@@ -72,6 +72,7 @@ function resolvePageSetup(
     page_margin_bottom: ps.margins.bottom / ps.spatiumMm,
     page_margin_left: ps.margins.left / ps.spatiumMm,
     page_margin_right: ps.margins.right / ps.spatiumMm,
+    ...(ps.continuousVertical ? { continuous_vertical: true } : {}),
     ...(ps.spacing?.quarterNote !== undefined && { quarter_note_space: ps.spacing.quarterNote }),
     ...(ps.spacing?.systems !== undefined && { system_spacing: ps.spacing.systems }),
     ...buildPageTurnsPayload(ps, viewMode),

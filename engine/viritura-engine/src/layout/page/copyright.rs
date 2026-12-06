@@ -1,7 +1,7 @@
 use super::super::config::LayoutConfig;
 use super::super::text_styles::TextRole;
 use crate::model::score::ScoreMetadata;
-use crate::render::{RenderCommand, TextAlign, TextBaseline};
+use crate::render::{PageLayout, RenderCommand, TextAlign, TextBaseline};
 
 fn notice(metadata: Option<&ScoreMetadata>) -> Option<&str> {
     metadata
@@ -48,13 +48,18 @@ pub(crate) fn render_first_page_copyright(
     metadata: Option<&ScoreMetadata>,
     config: &LayoutConfig,
     page_width: f64,
+    pages: &[PageLayout],
 ) -> Option<RenderCommand> {
     config.page_width?;
     render_copyright_footer(
         metadata,
         config,
         0.0,
-        config.page_height * config.sp,
+        if config.continuous_vertical {
+            pages.first()?.height
+        } else {
+            config.page_height * config.sp
+        },
         page_width,
     )
 }

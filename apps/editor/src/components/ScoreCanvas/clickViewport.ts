@@ -44,7 +44,7 @@ export function clickFollowScroll({
   const usableWidth = Math.max(1, width - left - (safeArea?.right ?? 0));
   const usableHeight = Math.max(1, height - top - (safeArea?.bottom ?? 0));
   const { zoom, scrollX, scrollY } = viewport;
-  if (viewMode !== "horizon") {
+  if (viewMode !== "horizon" && viewMode !== "reader-scroll") {
     const frame = page === undefined ? null : scorePageFrame(displayList, viewMode, page);
     if (!frame) return null;
     return {
@@ -56,14 +56,23 @@ export function clickFollowScroll({
   const x = displayList.measureBounds && beatToX(position, displayList.measureBounds);
   if (!bounds || x == null) return null;
   const y = bounds.y + bounds.height / 2;
+  const nextY =
+    y < scrollY + top / zoom || y > scrollY + (top + usableHeight) / zoom
+      ? y - (top + usableHeight / 2) / zoom
+      : scrollY;
+  if (viewMode === "reader-scroll") {
+    const startY = -top / zoom;
+    const endY = Math.max(startY, displayList.height - (top + usableHeight) / zoom);
+    return {
+      x: displayList.width / 2 - (left + usableWidth / 2) / zoom,
+      y: Math.min(endY, Math.max(startY, nextY)),
+    };
+  }
   return {
     x:
       x < scrollX + left / zoom || x > scrollX + (left + usableWidth) / zoom
         ? x - (left + usableWidth / 3) / zoom
         : scrollX,
-    y:
-      y < scrollY + top / zoom || y > scrollY + (top + usableHeight) / zoom
-        ? y - (top + usableHeight / 2) / zoom
-        : scrollY,
+    y: nextY,
   };
 }

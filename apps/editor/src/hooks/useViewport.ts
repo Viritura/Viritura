@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import {
   clampScroll as clampScrollRaw,
   restScroll,
@@ -17,6 +17,8 @@ interface UseViewportOptions {
   contentStartX?: number;
   /** Initial zoom level (default: LIFE_SIZE_ZOOM, so the score renders at ~physical size). */
   initialZoom?: number;
+  /** Fixed viewport scale for responsive reading; scrolling remains enabled. */
+  lockedZoom?: number;
   /** Where to anchor content within the viewport when it fits along an axis.
    *  Pass a single value to apply to both axes, or a per-axis object.
    *  Defaults to "center" on both axes. */
@@ -67,6 +69,7 @@ export function useViewport({
   contentHeight,
   contentStartX = 0,
   initialZoom = getLifeSizeZoom(),
+  lockedZoom,
   scrollAnchor = "center",
   safeArea,
   onUserInteract,
@@ -79,7 +82,7 @@ export function useViewport({
   const [viewport, setViewport] = useState<ViewportState>({
     scrollX: safeLeft > 0 ? -safeLeft / initialZoom : 0,
     scrollY: safeTop > 0 ? -safeTop / initialZoom : 0,
-    zoom: initialZoom,
+    zoom: lockedZoom ?? initialZoom,
   });
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -130,6 +133,7 @@ export function useViewport({
     setViewport,
     hasUserPositionedViewportRef,
     onUserInteract,
+    zoomEnabled: lockedZoom === undefined,
   };
 
   useViewportReclamp({ ...effectDeps, restScrollX, restScrollY });
@@ -139,7 +143,7 @@ export function useViewport({
 
   const resetViewport = useCallback(() => {
     // Re-read calibration so reset picks up any newly-saved value.
-    const zoom = initialZoom ?? getLifeSizeZoom();
+    const zoom = lockedZoom ?? initialZoom;
     hasUserPositionedViewportRef.current = false;
     const el = containerRef.current;
     if (!el) {
@@ -157,6 +161,7 @@ export function useViewport({
     });
   }, [
     initialZoom,
+    lockedZoom,
     safeLeft,
     safeTop,
     clampScrollX,
@@ -174,7 +179,9 @@ export function useViewport({
       const vw = el.clientWidth;
       const vh = el.clientHeight;
       setViewport((prev) => {
-        return zoomViewportAt(prev, vw / 2, vh / 2, newZoom, {
+        const targetZoom = lockedZoom ?? newZoom;
+        if (targetZoom === prev.zoom) return prev;
+        return zoomViewportAt(prev, vw / 2, vh / 2, targetZoom, {
           contentWidth,
           contentHeight,
           clientWidth: vw,
@@ -184,8 +191,12 @@ export function useViewport({
         });
       });
     },
-    [contentWidth, contentHeight, clampScrollX, clampScrollY],
+    [contentWidth, contentHeight, clampScrollX, clampScrollY, lockedZoom],
   );
+
+  useLayoutEffect(() => {
+    if (lockedZoom !== undefined) setZoomCentered(lockedZoom);
+  }, [lockedZoom, setZoomCentered]);
 
   const setScroll = useCallback(
     (x: number, y: number) => {

@@ -1,5 +1,5 @@
 import { resolveScorePageSetup } from "@viritura/core";
-import { Button, SettingsRow, Slider, StatusPopover } from "@viritura/ui";
+import { Button, ButtonGroup, SettingsRow, Slider, StatusPopover } from "@viritura/ui";
 import { useDocument } from "../store/DocumentContext";
 import {
   ENGINE_NOTE_SPACING,
@@ -39,6 +39,38 @@ export function ReaderViewPopover({ scoreIndex }: ReaderViewPopoverProps) {
       tooltip="Reader view settings (this device only)"
       active={overridden}
     >
+      <SettingsRow label="Columns" layout="stacked">
+        <ButtonGroup
+          ariaLabel="Reader columns"
+          options={[
+            { value: "1", label: "One" },
+            { value: "2", label: "Two" },
+          ]}
+          value={String(settings.columns ?? 1)}
+          onChange={(value) => updateSettings({ columns: value === "2" ? 2 : 1 })}
+        />
+      </SettingsRow>
+      {settings.columns !== 2 && (
+        <SettingsRow label="Navigation" layout="stacked">
+          <ButtonGroup
+            ariaLabel="Reader navigation"
+            options={[
+              { value: "turn", label: "Screen turns" },
+              { value: "scroll", label: "Vertical scroll" },
+            ]}
+            value={settings.navigation ?? "turn"}
+            onChange={(value) => updateSettings({ navigation: value === "scroll" ? "scroll" : "turn" })}
+          />
+        </SettingsRow>
+      )}
+      {settings.columns !== 2 && settings.navigation !== "scroll" && (
+        <Button
+          size="sm"
+          active={settings.preview !== false}
+          label="Half-page preview"
+          onClick={() => updateSettings({ preview: settings.preview === false })}
+        />
+      )}
       <SettingsRow
         label="Staff size"
         description={`${staffSizeMm.toFixed(2)} mm${settings.staffSizeMm === undefined ? " (score)" : ""}`}

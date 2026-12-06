@@ -33,10 +33,24 @@ scheduler. Opening the activity creates no audio.
 
 - The toolbar holds the searchable score/part picker, **Click controls** toggle,
   and **Session tempo %** (0 to 100% in 1% steps; 0% disables Start).
+  The toggle and tempo are grouped on the right.
 - The status bar is shared with Write: Concert/Written, view mode (**Page**,
   **Spread**, **Spread (H)**, **Horizon**), zoom, the percentage (click to
   restore calibrated 100%), and **Fit**. Click defaults to fit-height Horizon.
   In Click the status bar collapses to one row on narrow screens.
+- **Responsive** replaces paper modes and Zoom/Fit with the device-local
+  **Reader** settings. It locks viewport scale to calibrated 100%, including
+  wheel, pinch, reset, and programmatic zoom. Staff size and spacing reflow the
+  score rather than magnifying a paper page.
+  - One-column screen turns optionally preview half of the next page.
+  - Two-column screen turns pair pages from index 0, with no opening recto gap.
+  - One-column vertical scroll requests width-constrained continuous vertical
+    layout: one content-height page, natural spacing, no vertical justification,
+    page compression, or folios. Copyright appears at the end of the galley.
+  - Horizontal swipes and edge taps turn screens; center taps retain bar selection.
+    Continuous mode retains free panning and wheel scrolling.
+    Transient status/transport overlays do not resize the layout area. The stopped
+    canvas is not clipped to the selected playback page.
 - The floating transport is hidden by default; **Click controls** shows or hides
   it without changing the session. It shows two horizontal dials, a one- or two-bar
   countoff selector with its cue (for example "4 clicks free"), **Keep above

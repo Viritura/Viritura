@@ -18,6 +18,7 @@ import { ErrorBoundary } from "@viritura/ui";
 import { parseMnxWithDiagnostics } from "@viritura/format";
 import { MnxEditor } from "@viritura/monaco-react";
 import type { ScrollAnchor, ScrollAnchorAxes } from "../../viewport";
+import type { ReaderViewSettings } from "../../readerView";
 
 const ERROR_BANNER_STYLE: CSSProperties = {
   position: "absolute",
@@ -58,7 +59,8 @@ export interface EditorScorePreviewProps {
    * Use "page" to render with system breaks and line wrapping — useful for
    * stories that need to demonstrate multi-system behaviour (e.g. abbreviated labels).
    */
-  viewMode?: "horizon" | "page" | "spread" | "spread-h";
+  viewMode?: import("@viritura/ui").WriteViewMode;
+  readerView?: ReaderViewSettings;
   /** Score view (`scores[]` index) to render. Defaults to the first view. */
   selectedScoreIndex?: number;
   /** Initial canvas framing. Storybook previews default to centered. */
@@ -87,6 +89,7 @@ function EditorScorePreviewInner({
   showEditor = true,
   editorRatio = 0.45,
   viewMode = "horizon",
+  readerView,
   selectedScoreIndex = 0,
   scrollAnchor = "center",
   fitToWidth,
@@ -190,6 +193,7 @@ function EditorScorePreviewInner({
           selectedScoreIndex={selectedScoreIndex}
           initialZoom={1.0}
           scrollAnchor={scrollAnchor}
+          readerView={readerView}
           fitToWidth={fitToWidth ?? viewMode === "horizon"}
           expandedCondensingStaves={expandedPaths}
           showHiddenItems={showHiddenItems}

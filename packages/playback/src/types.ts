@@ -7,4 +7,4 @@
  */
 
 /** Score viewport layout mode. */
-export type ViewMode = "page" | "spread" | "spread-h" | "horizon";
+export type ViewMode = "page" | "spread" | "spread-h" | "horizon" | "reader-spread" | "reader-scroll";
