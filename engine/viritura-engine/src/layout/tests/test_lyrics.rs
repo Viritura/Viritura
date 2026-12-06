@@ -1376,6 +1376,12 @@ fn test_lyric_dependency_is_retained_across_classified_edits() {
                 };
                 assert_ne!(system(0), system(5), "{step}: extender must span systems");
                 assert_ne!(system(6), system(12), "{step}: extender must span systems");
+                if retained {
+                    assert!(
+                        cache.system_extras_reuse_hits() > 0,
+                        "{step}: clean systems an extender spans into must reuse their extras"
+                    );
+                }
             }
             let extenders = warm.commands.iter().filter(|command| matches!(
                 command, RenderCommand::DrawLine { width, .. } if (*width - 0.12 * config.sp).abs() < 1e-6

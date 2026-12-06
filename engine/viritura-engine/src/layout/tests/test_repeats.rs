@@ -983,6 +983,82 @@ fn test_volta_retention_updates_continuations_after_source_edits() {
 }
 
 #[test]
+fn test_paged_ending_edits_refresh_index_reused_system_extras() {
+    use crate::layout::cache::{DirtyRegion, LayoutCache};
+    use crate::model::SequenceContent;
+
+    let mut score = volta_test_score();
+    let config = LayoutConfig {
+        page_width: Some(500.0),
+        ..LayoutConfig::default()
+    };
+    let bits = |list: &DisplayList| {
+        list.to_binary()
+            .iter()
+            .map(|value| value.to_bits())
+            .collect::<Vec<_>>()
+    };
+    let mut cache = LayoutCache::new();
+    cache.set_system_layout_reuse_enabled(true);
+    let seed = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let ending_systems: HashSet<_> = seed
+        .measure_bounds
+        .iter()
+        .filter(|bound| (1..=12).contains(&bound.index))
+        .map(|bound| bound.system_index)
+        .collect();
+    assert!(
+        ending_systems.len() >= 2,
+        "the first ending must span into later systems"
+    );
+
+    // A pitch edit in the ending's first bar leaves the later systems the
+    // bracket continues into clean, so their extras come from the index.
+    let SequenceContent::Event(event) = &mut score.parts[0].measures[1].sequences[0].content[0]
+    else {
+        panic!()
+    };
+    event.notes.as_mut().unwrap()[0].pitch.step = "D".to_string();
+    cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(1, 1, vec![true])));
+    let actual = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    assert_eq!(
+        bits(&actual),
+        bits(&layout_with_mnx_scores(&score, &config, 0)),
+        "pitch edit under a spanning ending"
+    );
+    assert!(
+        cache.system_extras_reuse_hits() > 0,
+        "clean systems the ending spans into must reuse their extras"
+    );
+
+    // Changing the span moves the bracket in clean systems; the score-wide
+    // ending salt must send them back through the content-hash signature.
+    let mut previous_end = 12;
+    for (duration, open) in [(18, false), (6, true), (12, true), (2, false)] {
+        let ending = score.global.measures[1].ending.as_mut().unwrap();
+        ending.duration = duration;
+        ending.open = Some(open);
+        let end = duration as usize;
+        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+            1,
+            end.max(previous_end),
+            vec![true],
+        )));
+        previous_end = end;
+        let actual = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        assert!(
+            cache.system_extras_knobs_changed(),
+            "ending duration {duration} must change the extras salt"
+        );
+        assert_eq!(
+            bits(&actual),
+            bits(&layout_with_mnx_scores(&score, &config, 0)),
+            "paged extras must follow ending duration {duration}, open {open}"
+        );
+    }
+}
+
+#[test]
 fn test_repeat_barlines_mnx_produces_glyphs() {
     // Load repeats.mnx which has 1 measure with both repeatStart and repeatEnd.
     // Expect SMuFL repeat barline glyphs (repeatLeft + repeatRight).

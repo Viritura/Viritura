@@ -27,7 +27,6 @@ impl LayoutCache {
 
     /// (test) Phase T system-extras reuse hits from the most recent pass.
     #[cfg(test)]
-    #[allow(dead_code)] // instrumentation accessor; called only by ignored perf probes
     pub(crate) fn system_extras_reuse_hits(&self) -> usize {
         self.system_extras_reuse_hits
     }
@@ -82,7 +81,6 @@ impl LayoutCache {
 
     /// (test) Whether the most recent pass changed the score-global extras knobs.
     #[cfg(test)]
-    #[allow(dead_code)] // instrumentation accessor; called only by ignored perf probes
     pub(crate) fn system_extras_knobs_changed(&self) -> bool {
         self.system_extras_knobs_changed
     }
