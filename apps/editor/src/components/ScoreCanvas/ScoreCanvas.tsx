@@ -102,6 +102,7 @@ import { usePublishRenderedPageCount } from "../textFrames";
 import { useEngraveHoverFade } from "./useEngraveHoverFade";
 import { useCanvasRepaint } from "./useCanvasRepaint";
 import { useFastLayoutCallback, runSecondaryRelayout, useScoreViewRelayout } from "./relayoutEffects";
+import { scoreInfoFromScore } from "./scoreInfo";
 import { usePlayPauseShortcut } from "./usePlayPauseShortcut";
 import { useInputCursorViewportFollow } from "./useInputCursorViewportFollow";
 import { useFitToViewZoom, useFitToWidthZoom, useParentNotifications } from "./parentEffects";
@@ -690,6 +691,10 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
 
     // Cached ScoreInfo to avoid re-calling WASM getScoreInfo on every edit
     const cachedScoreInfoRef = useRef<ScoreInfo | null>(null);
+    const initialLoadRef = useRef<((json: string) => Promise<void>) | null>(null);
+    const startInitialLoadRef = useRef<(mnxJson: string, backend: LayoutBackend) => Promise<void>>(() =>
+      Promise.resolve(),
+    );
     // Track previous mnxJson to detect initial load vs incremental edit
     const prevMnxJsonRef = useRef<string>("");
     // Track the last mnxJson that was fast-painted to avoid duplicate work in useEffect
@@ -753,6 +758,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       lastFastPaintedJsonRef,
       pendingFastJsonRef,
       lastInitialLoadJsonRef,
+      initialLoadRef,
     });
 
     // Ref to track selectedScoreIndex without triggering the main effect
@@ -776,100 +782,36 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       return () => cancelAnimationFrame(frame);
     }, [spacingDebugEnabled, paginationDebugEnabled, paginationCategories, inspectedSystem]);
 
-    // Compute display list when MNX JSON changes (from document context)
-    useEffect(() => {
-      if (!wasmReady || !mnxJson) return;
-      const backend = backendRef.current;
-      if (!backend) return;
-
-      const isInitialLoad = !prevMnxJsonRef.current || !dirty;
-      prevMnxJsonRef.current = mnxJson;
-
-      // Skip if the fast-layout callback already painted this mnxJson — or is
-      // still laying it out off-thread (pendingFastJsonRef). Without the
-      // pending guard, this effect would re-run the same incremental patch
-      // before the worker resolved, applying the edit twice.
-      if (mnxJson === lastFastPaintedJsonRef.current || mnxJson === pendingFastJsonRef.current) {
-        return;
-      }
-
-      // The layout coalescer (registered as `fastLayoutCallback`) owns ALL
-      // content edits. During a fast-typed burst it *holds* the latest edit in
-      // its pending buffer to collapse the burst onto the single worker — and a
-      // held edit is NOT reflected in `pendingFastJsonRef` (the coalescer only
-      // sets that when it *fires*, not when it accumulates). So the json-match
-      // guard above leaks every held edit through to the fallback below, which
-      // would dispatch an *uncoalesced, full* relayout per held edit — turning a
-      // 6-keystroke burst into 6 serial multi-second full layouts (the "faster I
-      // type, the slower it gets" meltdown). When the callback is registered,
-      // defer to it: it guarantees the latest edit is eventually laid out
-      // (trailing-edge drain), so nothing is dropped.
-      if (!isInitialLoad && perfTrackerRef.current.fastLayoutCallback) {
-        return;
-      }
-      // A view change must not reload the published before-image while the
-      // coalescer is still applying the newer working document.
-      if (documentStore.getState().workingScore !== documentStore.getState().score) {
-        return;
-      }
-
-      // ── Fast path for incremental edits (fallback if callback wasn't registered) ──
-      if (!isInitialLoad && cachedScoreInfoRef.current) {
-        markPerformance("viritura:fast-effect-start");
-        try {
-          measurePerformance("viritura:react-schedule", "viritura:setState-done", "viritura:fast-effect-start");
-        } catch {
-          /* ignore */
-        }
-        pendingFastJsonRef.current = mnxJson;
-        const requestedScore = docScoreRef.current;
-        void runFastLayoutAndPaint({
-          json: mnxJson,
-          computeDisplayList: (j) => computeDisplayList(j, cachedScoreInfoRef.current!, selectedScoreIndexRef.current),
-          displayListRef,
-          displayListVersionRef,
-          spatialIndexRef,
-          docScoreRef,
-          paintNowRef,
-          perfTracker: perfTrackerRef.current,
-          onDisplayListCommit: handleDisplayListCommit,
-          shouldCommit: () => documentStore.getState().mnxJson === mnxJson && docScoreRef.current === requestedScore,
-        })
-          .then(() => {
-            lastFastPaintedJsonRef.current = mnxJson;
-          })
-          .catch((err: unknown) => {
-            setError(err instanceof Error ? err.message : String(err));
-          })
-          .finally(() => {
-            if (pendingFastJsonRef.current === mnxJson) pendingFastJsonRef.current = "";
-          });
-        return;
-      }
-
-      // ── Full path for initial load / file changes ──
+    // Full layout for new document content. The mnxJson effect starts it, and
+    // the layout coalescer starts it for a newly loaded document (`force`
+    // re-lays out even identical content) so edits typed during a slow load
+    // still queue behind it. Resolves once the layout has committed.
+    const startInitialLoad = (mnxJson: string, backend: LayoutBackend, force = false): Promise<void> => {
       // Dedup: a full load is only warranted when the document CONTENT changes.
-      // This effect also re-fires on view/score/width changes (dirty stays false
+      // The mnxJson effect also re-fires on view/score/width changes (dirty stays false
       // so isInitialLoad is always true), but those are owned by the view-switch
       // effect operating on the engine's retained score. Re-running a full load
       // here both wastes a multi-second WASM pass and commits the WRONG layout
       // (runInitialLoad lays out the score index passed below), flashing it over
       // the selected part-score.
-      if (mnxJson === lastInitialLoadJsonRef.current) {
-        return;
+      if (!force && mnxJson === lastInitialLoadJsonRef.current) {
+        return Promise.resolve();
       }
       lastInitialLoadJsonRef.current = mnxJson;
 
       setLoading(true);
       setError(null);
 
-      void runBackgroundTask(
+      return runBackgroundTask(
         "Laying out score",
         () =>
           runInitialLoad({
             mnxJson,
             isStale: () => documentStore.getState().mnxJson !== mnxJson,
-            getScoreInfo: (j) => backend.getScoreInfo(j),
+            // The parsed document model already holds the routing metadata;
+            // asking the worker would parse the whole document a second time.
+            getScoreInfo: (j) =>
+              docScoreRef.current ? Promise.resolve(scoreInfoFromScore(docScoreRef.current)) : backend.getScoreInfo(j),
             computeDisplayList,
             viewMode,
             containerWidth,
@@ -952,6 +894,85 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           setError(err instanceof Error ? err.message : String(err));
           setLoading(false);
         });
+    };
+    startInitialLoadRef.current = startInitialLoad;
+    initialLoadRef.current = (json) => {
+      const backend = backendRef.current;
+      return backend ? startInitialLoad(json, backend, true) : Promise.resolve();
+    };
+
+    // Compute display list when MNX JSON changes (from document context)
+    useEffect(() => {
+      if (!wasmReady || !mnxJson) return;
+      const backend = backendRef.current;
+      if (!backend) return;
+
+      const isInitialLoad = !prevMnxJsonRef.current || !dirty;
+      prevMnxJsonRef.current = mnxJson;
+
+      // Skip if the fast-layout callback already painted this mnxJson — or is
+      // still laying it out off-thread (pendingFastJsonRef). Without the
+      // pending guard, this effect would re-run the same incremental patch
+      // before the worker resolved, applying the edit twice.
+      if (mnxJson === lastFastPaintedJsonRef.current || mnxJson === pendingFastJsonRef.current) {
+        return;
+      }
+
+      // The layout coalescer (registered as `fastLayoutCallback`) owns ALL
+      // content edits. During a fast-typed burst it *holds* the latest edit in
+      // its pending buffer to collapse the burst onto the single worker — and a
+      // held edit is NOT reflected in `pendingFastJsonRef` (the coalescer only
+      // sets that when it *fires*, not when it accumulates). So the json-match
+      // guard above leaks every held edit through to the fallback below, which
+      // would dispatch an *uncoalesced, full* relayout per held edit — turning a
+      // 6-keystroke burst into 6 serial multi-second full layouts (the "faster I
+      // type, the slower it gets" meltdown). When the callback is registered,
+      // defer to it: it guarantees the latest edit is eventually laid out
+      // (trailing-edge drain), so nothing is dropped.
+      if (!isInitialLoad && perfTrackerRef.current.fastLayoutCallback) {
+        return;
+      }
+      // A view change must not reload the published before-image while the
+      // coalescer is still applying the newer working document.
+      if (documentStore.getState().workingScore !== documentStore.getState().score) {
+        return;
+      }
+
+      // ── Fast path for incremental edits (fallback if callback wasn't registered) ──
+      if (!isInitialLoad && cachedScoreInfoRef.current) {
+        markPerformance("viritura:fast-effect-start");
+        try {
+          measurePerformance("viritura:react-schedule", "viritura:setState-done", "viritura:fast-effect-start");
+        } catch {
+          /* ignore */
+        }
+        pendingFastJsonRef.current = mnxJson;
+        const requestedScore = docScoreRef.current;
+        void runFastLayoutAndPaint({
+          json: mnxJson,
+          computeDisplayList: (j) => computeDisplayList(j, cachedScoreInfoRef.current!, selectedScoreIndexRef.current),
+          displayListRef,
+          displayListVersionRef,
+          spatialIndexRef,
+          docScoreRef,
+          paintNowRef,
+          perfTracker: perfTrackerRef.current,
+          onDisplayListCommit: handleDisplayListCommit,
+          shouldCommit: () => documentStore.getState().mnxJson === mnxJson && docScoreRef.current === requestedScore,
+        })
+          .then(() => {
+            lastFastPaintedJsonRef.current = mnxJson;
+          })
+          .catch((err: unknown) => {
+            setError(err instanceof Error ? err.message : String(err));
+          })
+          .finally(() => {
+            if (pendingFastJsonRef.current === mnxJson) pendingFastJsonRef.current = "";
+          });
+        return;
+      }
+
+      void startInitialLoadRef.current(mnxJson, backend);
     }, [
       mnxJson,
       documentStore,

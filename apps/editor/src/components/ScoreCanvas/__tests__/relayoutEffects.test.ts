@@ -259,6 +259,7 @@ describe("useFastLayoutCallback", () => {
         lastFastPaintedJsonRef,
         pendingFastJsonRef,
         lastInitialLoadJsonRef,
+        initialLoadRef: { current: null },
       }),
     );
 
@@ -317,6 +318,7 @@ describe("useFastLayoutCallback", () => {
         lastFastPaintedJsonRef,
         pendingFastJsonRef,
         lastInitialLoadJsonRef: { current: "" },
+        initialLoadRef: { current: null },
       }),
     );
 
@@ -326,6 +328,35 @@ describe("useFastLayoutCallback", () => {
     expect(pendingFastJsonRef.current).toBe("");
     expect(lastFastPaintedJsonRef.current).toBe("");
     expect(consoleError).toHaveBeenCalledWith("[FastLayout] WASM layout error:", computeError);
+  });
+  it("hands a newly loaded document to the initial load instead of the fast path", async () => {
+    const perfTracker = new PerfTracker();
+    const computeDisplayList = vi.fn();
+    const initialLoad = vi.fn().mockResolvedValue(undefined);
+    renderHook(() =>
+      useFastLayoutCallback({
+        wasmReady: true,
+        computeDisplayList,
+        selectedScoreIndex: 0,
+        perfTrackerRef: { current: perfTracker },
+        cachedScoreInfoRef: { current: SCORE_INFO },
+        displayListRef: { current: null },
+        displayListVersionRef: { current: 0 },
+        spatialIndexRef: { current: null },
+        docScoreRef: { current: scoreWithPart("new") },
+        paintNowRef: { current: vi.fn() },
+        onDisplayListCommit: vi.fn(),
+        lastFastPaintedJsonRef: { current: "" },
+        pendingFastJsonRef: { current: "" },
+        lastInitialLoadJsonRef: { current: "" },
+        initialLoadRef: { current: initialLoad },
+      }),
+    );
+
+    await perfTracker.fastLayoutCallback?.("new document", undefined, true);
+
+    expect(initialLoad).toHaveBeenCalledWith("new document");
+    expect(computeDisplayList).not.toHaveBeenCalled();
   });
 });
 
