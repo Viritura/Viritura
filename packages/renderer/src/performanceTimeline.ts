@@ -1,6 +1,6 @@
-export function markPerformance(name: string): PerformanceMark {
+export function markPerformance(name: string, detail?: unknown): PerformanceMark {
   performance.clearMarks(name);
-  return performance.mark(name);
+  return performance.mark(name, { detail });
 }
 
 export function measurePerformance(name: string, startMark: string, endMark: string): PerformanceMeasure {
