@@ -19,6 +19,13 @@ interface ViewportMeasures {
   readonly measureIndex: number;
   /** Sorted, de-duplicated measure indices with any visible area. */
   readonly visibleMeasureIndices: readonly number[];
+  /** Visible local staff slots, preserving each source part within condensed staves. */
+  readonly visibleCursorStaffs: readonly {
+    measureIndex: number;
+    partIndex: number;
+    staffIndex: number;
+    staffCount: number;
+  }[];
 }
 
 /** Translation from engine coordinates to visual coordinates for content at `engineY`. */
@@ -65,17 +72,55 @@ export function measuresInViewport(
   const centerY = viewport.y + viewport.height / 2;
   let nearest: { index: number; distance: number } | null = null;
   const visible = new Set<number>();
+  const visibleBounds = new Set<MeasureBounds>();
   for (const bound of bounds) {
     const rect = visualRect(bound, placements);
-    if (intersects(rect, viewport)) visible.add(bound.index);
+    if (intersects(rect, viewport)) {
+      visible.add(bound.index);
+      visibleBounds.add(bound);
+    }
     const distance = distanceToRect(centerX, centerY, rect);
     if (!nearest || distance < nearest.distance || (distance === nearest.distance && bound.index < nearest.index)) {
       nearest = { index: bound.index, distance };
     }
   }
   if (!nearest) return null;
+  const boundsByPart = new Map<string, { measureIndex: number; partIndex: number; bounds: MeasureBounds[] }>();
+  for (const bound of bounds) {
+    const partIndices = new Set([bound.partIndex, ...(bound.sourcePartIndices ?? [])]);
+    for (const partIndex of partIndices) {
+      const key = `${bound.index}:${partIndex}`;
+      const entry = boundsByPart.get(key) ?? { measureIndex: bound.index, partIndex, bounds: [] };
+      entry.bounds.push(bound);
+      boundsByPart.set(key, entry);
+    }
+  }
+  const visibleCursorStaffs: Array<{
+    measureIndex: number;
+    partIndex: number;
+    staffIndex: number;
+    staffCount: number;
+  }> = [];
+  for (const entry of boundsByPart.values()) {
+    entry.bounds.sort((left, right) => left.y - right.y);
+    entry.bounds.forEach((bound, staffIndex) => {
+      if (visibleBounds.has(bound)) {
+        visibleCursorStaffs.push({
+          measureIndex: entry.measureIndex,
+          partIndex: entry.partIndex,
+          staffIndex,
+          staffCount: entry.bounds.length,
+        });
+      }
+    });
+  }
+  visibleCursorStaffs.sort(
+    (left, right) =>
+      left.measureIndex - right.measureIndex || left.partIndex - right.partIndex || left.staffIndex - right.staffIndex,
+  );
   return {
     measureIndex: nearest.index,
     visibleMeasureIndices: [...visible].sort((a, b) => a - b),
+    visibleCursorStaffs,
   };
 }

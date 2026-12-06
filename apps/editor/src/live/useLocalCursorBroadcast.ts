@@ -34,6 +34,8 @@ export function useLocalCursorBroadcast(identity: CollaboratorIdentity | null): 
       focus: chooseAwarenessFocus({
         noteInputActive: noteInput.active,
         cursorMeasureIndex: noteInput.cursorPosition?.measureIndex,
+        cursorPartIndex: noteInput.cursorPosition?.partIndex,
+        cursorStaffIndex: noteInput.cursorPosition?.staffIndex,
         viewport,
       }),
     };

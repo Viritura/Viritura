@@ -28,6 +28,12 @@ type LiveSessionStatus = "idle" | "starting" | "active" | "stopped";
 export interface LocalViewportMeasures {
   readonly measureIndex: number;
   readonly visibleMeasureIndices: readonly number[];
+  readonly visibleCursorStaffs: readonly {
+    measureIndex: number;
+    partIndex: number;
+    staffIndex: number;
+    staffCount: number;
+  }[];
 }
 
 interface StartLiveParams {
@@ -98,7 +104,19 @@ function sameViewportMeasures(a: LocalViewportMeasures | null, b: LocalViewportM
   if (!a || !b || a.measureIndex !== b.measureIndex) return false;
   const left = a.visibleMeasureIndices;
   const right = b.visibleMeasureIndices;
-  return left.length === right.length && left.every((index, i) => index === right[i]);
+  if (left.length !== right.length || !left.every((index, i) => index === right[i])) return false;
+  const leftStaffs = a.visibleCursorStaffs;
+  const rightStaffs = b.visibleCursorStaffs;
+  return (
+    leftStaffs.length === rightStaffs.length &&
+    leftStaffs.every(
+      (staff, i) =>
+        staff.measureIndex === rightStaffs[i]?.measureIndex &&
+        staff.partIndex === rightStaffs[i]?.partIndex &&
+        staff.staffIndex === rightStaffs[i]?.staffIndex &&
+        staff.staffCount === rightStaffs[i]?.staffCount,
+    )
+  );
 }
 
 /** Record the measures in the local viewport; unchanged reports do not notify subscribers. */

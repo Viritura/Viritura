@@ -191,12 +191,32 @@ describe("measuresInViewport", () => {
 
   it("picks the nearest measure when the center falls below the system", () => {
     const result = measuresInViewport(row, { x: 250, y: 120, width: 100, height: 100 }, "horizon");
-    expect(result).toEqual({ measureIndex: 1, visibleMeasureIndices: [1] });
+    expect(result).toEqual({
+      measureIndex: 1,
+      visibleMeasureIndices: [1],
+      visibleCursorStaffs: [{ measureIndex: 1, partIndex: 0, staffIndex: 0, staffCount: 1 }],
+    });
   });
 
   it("maps later pages through Page view gaps for visibility", () => {
     const result = measuresInViewport(row, { x: 0, y: 1150, width: 200, height: 100 }, "page");
-    expect(result).toEqual({ measureIndex: 3, visibleMeasureIndices: [3] });
+    expect(result).toEqual({
+      measureIndex: 3,
+      visibleMeasureIndices: [3],
+      visibleCursorStaffs: [{ measureIndex: 3, partIndex: 0, staffIndex: 0, staffCount: 1 }],
+    });
+  });
+
+  it("reports visible staff slots separately when one measure spans multiple staves", () => {
+    const multiStaff: DisplayList = {
+      ...row,
+      measureBounds: [measure(0, 0, 100), { ...measure(0, 0, 300), staffIndex: 1 }],
+    };
+    expect(measuresInViewport(multiStaff, { x: 0, y: 100, width: 200, height: 48 }, "horizon")).toEqual({
+      measureIndex: 0,
+      visibleMeasureIndices: [0],
+      visibleCursorStaffs: [{ measureIndex: 0, partIndex: 0, staffIndex: 0, staffCount: 2 }],
+    });
   });
 
   it("breaks distance ties toward the earlier measure", () => {
