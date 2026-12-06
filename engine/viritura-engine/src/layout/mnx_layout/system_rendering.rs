@@ -4,6 +4,7 @@ use super::super::*;
 use super::instrument_labels::{policy_for_system, render_staff_labels};
 use super::inter_staff_barlines::render_inter_staff_barlines;
 use super::render_hashing::*;
+use super::render_setup::HorizonTieAccidentals;
 use super::resolve_condensing::ResolvedStaffSnapshot;
 use super::retained_segments::*;
 use super::shared::*;
@@ -50,7 +51,7 @@ pub(super) struct SystemRenderContext<'a> {
     pub patch_placements: &'a mut Vec<cache::SystemPlacement>,
     pub patch_order: &'a mut Vec<u64>,
     pub patch_valid: &'a mut bool,
-    pub global_tie_maps: Option<&'a [HashMap<String, bool>]>,
+    pub horizon_ties: Option<&'a HorizonTieAccidentals>,
     pub clef_change_measures: &'a HashSet<usize>,
     pub lyric_line_order: Option<&'a [String]>,
     pub render_salt: u64,
@@ -143,7 +144,7 @@ pub(super) fn render_auto_flow_systems(
         patch_placements,
         patch_order,
         patch_valid,
-        global_tie_maps,
+        horizon_ties,
         clef_change_measures,
         lyric_line_order,
         render_salt,
@@ -164,6 +165,7 @@ pub(super) fn render_auto_flow_systems(
         staff_content_reuses,
         staff_content_reuse_runs,
     } = context;
+
     // Extender segments can depend on remote events outside this system. Fold
     // the score-wide lyric dependency into retained identities conservatively
     // so endpoint edits and inference-boundary changes cannot reuse stale ink.
@@ -210,7 +212,8 @@ pub(super) fn render_auto_flow_systems(
             && reusable_prior_sys_idx.is_some()
             && gaps_stable[sys_idx]
             && !dirty_systems[sys_idx]
-            && successor_stable;
+            && successor_stable
+            && horizon_ties.is_none_or(|ties| !ties.affects_chunk(all_staff_layouts));
 
         // Stitched-horizon chunks after the first carry no system-start
         // furniture (barline, brackets, labels) and no courtesy clef on the
@@ -274,11 +277,21 @@ pub(super) fn render_auto_flow_systems(
                 score,
             )
         };
-        let system_render_salt = number_staff_y.iter().fold(render_salt, |salt, rows| {
-            salt.rotate_left(7)
-                ^ rows.above.map_or(0, f64::to_bits)
-                ^ rows.below.map_or(0, f64::to_bits)
-        });
+        let chunk_render_salt = std::cell::OnceCell::new();
+        let chunk_salt = || {
+            *chunk_render_salt.get_or_init(|| {
+                horizon_ties.map_or(render_salt, |ties| {
+                    ties.chunk_salt(all_staff_layouts, render_salt)
+                })
+            })
+        };
+        let system_salt = || {
+            number_staff_y.iter().fold(chunk_salt(), |salt, rows| {
+                salt.rotate_left(7)
+                    ^ rows.above.map_or(0, f64::to_bits)
+                    ^ rows.below.map_or(0, f64::to_bits)
+            })
+        };
 
         let shared_staff_offsets_stable =
             !chunked
@@ -387,7 +400,7 @@ pub(super) fn render_auto_flow_systems(
                     margin_left,
                     sys_idx,
                     sys_idx == system_count - 1,
-                    system_render_salt,
+                    system_salt(),
                 ))
             }
         } else {
@@ -567,8 +580,8 @@ pub(super) fn render_auto_flow_systems(
                 is_last_system: sys_idx == system_count - 1,
                 chunked,
                 clef_change_hash,
-                render_salt,
-                system_render_salt,
+                render_salt: chunk_salt(),
+                system_render_salt: system_salt(),
             });
         step!("pass3.fresh.staff_reuse_plan");
 
@@ -669,7 +682,7 @@ pub(super) fn render_auto_flow_systems(
                 chunked && sys_idx < system_count - 1,
                 if chunked { 0 } else { sys_idx },
                 clef_change_measures,
-                global_tie_maps,
+                horizon_ties.map(|ties| ties.maps.as_slice()),
                 staff_idx,
                 &mut accidental_obstacles,
                 Some(&number_staff_y),

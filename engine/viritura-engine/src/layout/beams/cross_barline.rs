@@ -368,6 +368,7 @@ fn render_complete_cross_barline_beams(
                 &stem_anchors,
                 &stem_tips,
                 slope,
+                0.0,
                 stem_up,
                 staff_y,
                 None,

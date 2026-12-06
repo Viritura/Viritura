@@ -535,7 +535,7 @@ pub(super) fn layout_auto_flow_mnx_score(
     // next chunk and would spuriously restate the accidental at the seam). For
     // non-chunked layouts each system already renders all its measures in one
     // pass, so the per-system map is already global — `None` there.
-    let (global_tie_maps, global_tie_maps_reused) = horizon_tie_maps(
+    let horizon_ties = horizon_tie_maps(
         chunked,
         dirty_region.as_ref(),
         flat_staves,
@@ -543,11 +543,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         cache.as_deref_mut(),
     );
 
-    // Fold the global tie maps into the segment-retention salt so a tie edit at
-    // a seam (which changes the suppression of a note in a DIFFERENT chunk than
-    // the edited source note) correctly invalidates the affected segment — the
-    // target measure's own content hash wouldn't otherwise change.
-    let render_salt = salt_with_tie_maps(render_salt, global_tie_maps.as_ref()) ^ facts.lyrics;
+    let render_salt = render_salt ^ facts.lyrics;
 
     // Drain last pass's retained segments; survivors are re-inserted into a
     // fresh map (so reflowed systems can't leak across the session). Disabled in
@@ -644,7 +640,7 @@ pub(super) fn layout_auto_flow_mnx_score(
     //
     // The GLOBAL stability hash captures the inputs that, if changed, make
     // "clean" meaningless across the whole score:
-    //   • score-wide render dependencies, including ties and lyric extenders;
+    //   • score-wide render dependencies, including lyric extenders;
     //   • break membership — which measures land in which system (a width edit
     //     moves a break and busts this);
     //   • per-system margins (`precomp_margins`).
@@ -705,13 +701,14 @@ pub(super) fn layout_auto_flow_mnx_score(
                 })
         })
         .collect();
-    // A skip also requires a stable global plan and render context; otherwise
-    // an edit can change the ink of a different, apparently clean system.
+    // Horizon curves use the separate cross-system pass. Keep its topology
+    // invalidation above, but check tie-accidental changes at the target chunk.
     let skip_enabled = retention_enabled
         && dirty_range.is_some()
         && !prev_order.is_empty()
         && plan_stable
-        && spanner_topology_stable
+        && (chunked || spanner_topology_stable)
+        && horizon_ties.as_ref().is_none_or(|ties| ties.prior_valid)
         && paged_ottavas_stable;
     // A system is dirty if any of its visible measures maps to a raw measure
     // index inside the patch's dirty range.
@@ -782,7 +779,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         patch_placements: &mut patch_placements,
         patch_order: &mut patch_order,
         patch_valid: &mut patch_valid,
-        global_tie_maps: global_tie_maps.as_deref(),
+        horizon_ties: horizon_ties.as_ref(),
         clef_change_measures: &clef_change_measures,
         lyric_line_order,
         render_salt,
@@ -819,10 +816,8 @@ pub(super) fn layout_auto_flow_mnx_score(
         &slur_blocks,
         cache.as_deref_mut(),
     );
+    HorizonTieAccidentals::retain(cache.as_deref_mut(), horizon_ties);
     if let Some(c) = cache.as_mut() {
-        if let Some(maps) = global_tie_maps {
-            c.set_horizon_tie_maps(maps, global_tie_maps_reused);
-        }
         c.set_render_hash_skips(render_hash_skips);
         c.set_staff_content_reuses(staff_content_reuses);
         c.set_staff_content_reuse_runs(staff_content_reuse_runs);
@@ -845,8 +840,9 @@ pub(super) fn layout_auto_flow_mnx_score(
         cross_system_overlay_hash(&patch_order, &system_y_positions, &slur_bounds, chunked, sp)
     });
 
-    let cached_overlay_hit: Option<DisplayList> = cache
+    let cached_overlay_hit = cache
         .as_deref()
+        .filter(|_| spanner_topology_stable)
         .and_then(|c| overlay_signature.and_then(|sig| c.get_cached_overlay(sig).cloned()));
 
     let dependents = super::patch_dependents::PatchDependentSources {

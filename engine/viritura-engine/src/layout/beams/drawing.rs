@@ -162,6 +162,7 @@ pub(super) fn draw_beam_stems(
     anchors: &[smufl::StemAnchors],
     stem_tips: &[(f64, f64)],
     slope: f64,
+    x_origin: f64,
     stem_up: bool,
     staff_y: f64,
     staff_y_offsets: Option<&[f64]>,
@@ -182,7 +183,7 @@ pub(super) fn draw_beam_stems(
         };
         draw_stem_to_beam(
             dl,
-            stem_x,
+            stem_x + x_origin,
             note_y,
             beam_y,
             stem_up,

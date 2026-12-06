@@ -1081,6 +1081,16 @@ fn stitched_horizon_tie_edits_refresh_accidentals_in_the_next_chunk() {
                 binary_bits(&actual),
                 "tie edit tied={tied}, system_reuse={system_reuse} left a stale continuation"
             );
+            if system_reuse {
+                assert!(matches!(
+                    patch.placements.get(1),
+                    Some(SystemPlacement::Fresh { .. })
+                ));
+                assert!(matches!(
+                    patch.placements.last(),
+                    Some(SystemPlacement::Reuse { .. })
+                ));
+            }
         }
     }
 }
