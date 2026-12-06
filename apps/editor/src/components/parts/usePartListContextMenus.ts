@@ -4,6 +4,7 @@ import type { ContextMenuState, MenuItemDef } from "@viritura/ui";
 import { type NodePath, type GroupPropertyUpdate } from "./treeOps";
 import { buildGroupContextMenuItems, buildStaffContextMenuItems } from "./contextMenus";
 import type { PartChordSymbolUpdate } from "./chordSymbolVisibility";
+import type { StaffTablatureUpdate } from "./tablatureDisplay";
 
 export interface UsePartListContextMenusArgs {
   selectedPaths: Set<string>;
@@ -26,6 +27,9 @@ export interface UsePartListContextMenusArgs {
   onRemoveInstrumentFromScore?: (scoreIndex: number, partId: string) => void;
   onEditDrumKit?: (partId: string) => void;
   isPercussionPartId?: (partId: string) => boolean;
+  onEditStringTuning?: (partId: string) => void;
+  canEditStringTuningPartId?: (partId: string) => boolean;
+  updateStaffTablature?: StaffTablatureUpdate;
   layoutContent: LayoutContent[];
   partDisplayMap: Map<string, PartDisplayInfo>;
   setDoublingStaffPath: (path: NodePath) => void;
@@ -58,6 +62,9 @@ export function usePartListContextMenus(args: UsePartListContextMenusArgs): UseP
     onRemoveInstrumentFromScore,
     onEditDrumKit,
     isPercussionPartId,
+    onEditStringTuning,
+    canEditStringTuningPartId,
+    updateStaffTablature,
     layoutContent,
     partDisplayMap,
     setDoublingStaffPath,
@@ -112,6 +119,9 @@ export function usePartListContextMenus(args: UsePartListContextMenusArgs): UseP
         onRemoveInstrumentFromScore,
         onEditDrumKit,
         isPercussionPartId,
+        onEditStringTuning,
+        canEditStringTuningPartId,
+        updateStaffTablature,
         layoutContent,
         partDisplayMap,
         setDoublingStaffPath,
@@ -135,6 +145,9 @@ export function usePartListContextMenus(args: UsePartListContextMenusArgs): UseP
       onRemoveInstrumentFromScore,
       onEditDrumKit,
       isPercussionPartId,
+      onEditStringTuning,
+      canEditStringTuningPartId,
+      updateStaffTablature,
       layoutContent,
       partDisplayMap,
       setDoublingStaffPath,

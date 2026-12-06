@@ -29,6 +29,22 @@ describe("buildInstrumentContextMenuItems", () => {
     expect(onRemove).toHaveBeenCalledWith("drums");
   });
 
+  it("offers string tuning for fretted instruments", () => {
+    const onEditStringTuning = vi.fn();
+    const items = buildInstrumentContextMenuItems({
+      partId: "gtr",
+      isPercussion: false,
+      canRemove: false,
+      onChangeInstrument: vi.fn(),
+      canEditStringTuning: true,
+      onEditStringTuning,
+    });
+
+    expect(items.map((item) => item.label)).toEqual(["Change instrument", "Edit string tuning"]);
+    items[1]?.action?.();
+    expect(onEditStringTuning).toHaveBeenCalledWith("gtr");
+  });
+
   it("omits percussion and removal commands when they do not apply", () => {
     const items = buildInstrumentContextMenuItems({
       partId: "wind.flutes.flute",

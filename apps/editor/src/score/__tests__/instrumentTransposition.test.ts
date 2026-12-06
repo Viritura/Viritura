@@ -11,9 +11,6 @@ const PURE_OCTAVE_IDS = [
   "pitched-percussion.glockenspiel",
   "wind.reed.contrabassoon",
   "strings.contrabass",
-  "pluck.guitar",
-  "pluck.guitar.electric",
-  "pluck.bass.electric",
 ];
 
 /** Transposing instruments whose interval changes the pitch class. */
@@ -79,4 +76,16 @@ describe("piccolo default template", () => {
     const score = JSON.parse(json) as Score;
     expect(score.parts[0]!.transposition?.prefersWrittenPitches).toBe(true);
   });
+});
+
+describe("fretted instruments", () => {
+  it.each(["pluck.guitar", "pluck.guitar.electric", "pluck.bass.electric"])(
+    "%s is entered at concert pitch under an octave-down clef",
+    (id) => {
+      const empty = JSON.parse(buildBlankScore({ ...DEFAULT_NEW_SCORE_SETTINGS, players: [] })) as Score;
+      const part = addInstrumentToScore(empty, id).parts.at(-1)!;
+      expect(part.transposition).toBeUndefined();
+      expect(part.measures[0]!.clefs?.[0]?.clef.octave).toBe(-1);
+    },
+  );
 });

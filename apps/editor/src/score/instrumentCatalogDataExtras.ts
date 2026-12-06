@@ -17,6 +17,12 @@ import type { CatalogInstrument, ClefDef } from "./InstrumentCatalog";
 const TREBLE: ClefDef = { sign: "G", staffPosition: -2 };
 const BASS: ClefDef = { sign: "F", staffPosition: 2 };
 const ALTO: ClefDef = { sign: "C", staffPosition: 0 };
+// Fretted instruments are entered at concert pitch under an octave-down clef so
+// note pitches match the sounding open-string pitches used for tablature.
+// Revisit once MNX settles how tablature parts express octave transposition
+// (w3c-cg/mnx#580, w3c-cg/mnx#581).
+const TREBLE_8VB: ClefDef = { ...TREBLE, octave: -1 };
+const BASS_8VB: ClefDef = { ...BASS, octave: -1 };
 const _TENOR: ClefDef = { sign: "C", staffPosition: 2 };
 
 export const INSTRUMENT_CATALOG_EXTRAS: CatalogInstrument[] = [
@@ -181,8 +187,7 @@ export const INSTRUMENT_CATALOG_EXTRAS: CatalogInstrument[] = [
     shortName: "Gtr.",
     family: "plucked",
     staves: 1,
-    clefs: { 1: TREBLE },
-    transposition: { halfSteps: 12, staffDistance: 7 },
+    clefs: { 1: TREBLE_8VB },
     midiProgram: 24,
     scoreOrder: 1,
     rangeLow: 40,
@@ -194,8 +199,7 @@ export const INSTRUMENT_CATALOG_EXTRAS: CatalogInstrument[] = [
     shortName: "E.Gtr.",
     family: "plucked",
     staves: 1,
-    clefs: { 1: TREBLE },
-    transposition: { halfSteps: 12, staffDistance: 7 },
+    clefs: { 1: TREBLE_8VB },
     midiProgram: 27,
     scoreOrder: 2,
     rangeLow: 40,
@@ -207,8 +211,7 @@ export const INSTRUMENT_CATALOG_EXTRAS: CatalogInstrument[] = [
     shortName: "B.Gtr.",
     family: "plucked",
     staves: 1,
-    clefs: { 1: BASS },
-    transposition: { halfSteps: 12, staffDistance: 7 },
+    clefs: { 1: BASS_8VB },
     midiProgram: 33,
     scoreOrder: 3,
     rangeLow: 28,

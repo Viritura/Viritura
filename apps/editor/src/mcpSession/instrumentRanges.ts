@@ -41,7 +41,7 @@ interface InstrumentReport {
   transpositionHalfSteps: number;
   /** Catalog sounding-MIDI range, when the instrument is known. */
   catalogRange: { low: number; high: number; excludedNotes?: readonly number[] } | null;
-  clefs: { sign: string; staffPosition: number }[];
+  clefs: { sign: string; staffPosition: number; octave?: number }[];
   /** Sounding-MIDI extremes of the part's actual notes, or null when empty. */
   soundingRange: { low: number; high: number } | null;
   noteCount: number;
@@ -212,9 +212,13 @@ function collectPartNotes(
   return result;
 }
 
-function catalogClefs(catalog: CatalogInstrument | null): { sign: string; staffPosition: number }[] {
+function catalogClefs(catalog: CatalogInstrument | null): { sign: string; staffPosition: number; octave?: number }[] {
   if (!catalog) return [];
-  return Object.values(catalog.clefs).map((clef) => ({ sign: clef.sign, staffPosition: clef.staffPosition }));
+  return Object.values(catalog.clefs).map((clef) => ({
+    sign: clef.sign,
+    staffPosition: clef.staffPosition,
+    ...(clef.octave ? { octave: clef.octave } : {}),
+  }));
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

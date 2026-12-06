@@ -90,6 +90,7 @@ export function buildEmptyMeasures(instrument: CatalogInstrument | undefined, me
             sign: definition.sign as ClefSign,
             staffPosition: definition.staffPosition,
             ...(definition.glyph ? { glyph: definition.glyph } : {}),
+            ...(definition.octave ? { octave: definition.octave } : {}),
           },
           ...(staves > 1 ? { staff } : {}),
         };

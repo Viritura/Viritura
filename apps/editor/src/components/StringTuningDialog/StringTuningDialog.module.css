@@ -1,0 +1,95 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.empty,
+.hint {
+  color: var(--text-muted);
+  font-size: var(--type-small-size);
+  margin: 0;
+}
+
+.empty {
+  padding: var(--space-5) var(--space-4);
+  text-align: center;
+}
+
+.presetBar {
+  align-items: center;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.presetLabel {
+  color: var(--text-muted);
+  font-size: var(--type-small-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.presetSelect {
+  flex: 0 1 280px;
+  min-width: 0;
+}
+
+.board {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+.stringRow {
+  align-items: center;
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: 1.5rem auto 1fr auto;
+  min-height: 2.25rem;
+}
+
+.stringNumber {
+  color: var(--text-muted);
+  font-size: var(--type-small-size);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.stepper {
+  align-items: center;
+  display: flex;
+  gap: var(--space-1);
+}
+
+.pitch {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  min-width: 3.25rem;
+}
+
+/* Nut at the left edge, then evenly spaced fret wires. */
+.neck {
+  align-items: center;
+  align-self: stretch;
+  background:
+    linear-gradient(var(--text) 0 0) left / 4px 100% no-repeat,
+    repeating-linear-gradient(
+      to right,
+      transparent 0 calc(100% / 9 - 1px),
+      var(--border) calc(100% / 9 - 1px) calc(100% / 9)
+    );
+  display: flex;
+}
+
+.string {
+  background: color-mix(in srgb, var(--text) 70%, transparent);
+  border-radius: 1px;
+  display: block;
+  width: 100%;
+}

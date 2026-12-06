@@ -27,6 +27,7 @@ import {
   type GroupPropertyChange,
   type GroupPropertyUpdate,
 } from "./treeOps";
+import { setStaffTablature, type StaffTablatureUpdate } from "./tablatureDisplay";
 import {
   assignBarPositions,
   assignGroupGaps,
@@ -69,6 +70,7 @@ export interface UsePartListLayoutResult {
   commitLayoutChange: (newContent: LayoutContent[]) => void;
   removeGroup: (path: NodePath) => void;
   updateGroupProp: GroupPropertyUpdate;
+  updateStaffTablature: StaffTablatureUpdate;
   ungroupStaff: (path: NodePath) => void;
   createGroupFromSelection: (selectedPaths: Set<string>, onDone: () => void) => void;
   // drag/drop state + handlers
@@ -236,6 +238,14 @@ export function usePartListLayout({
     [layoutContent, commitLayoutChange],
   );
 
+  const updateStaffTablature = useCallback<StaffTablatureUpdate>(
+    (path, value) => {
+      const updated = setStaffTablature(layoutContent, path, value);
+      if (updated !== layoutContent) commitLayoutChange(updated);
+    },
+    [layoutContent, commitLayoutChange],
+  );
+
   const ungroupStaff = useCallback(
     (path: NodePath) => {
       if (path.length < 2) return;
@@ -310,6 +320,7 @@ export function usePartListLayout({
     commitLayoutChange,
     removeGroup,
     updateGroupProp,
+    updateStaffTablature,
     ungroupStaff,
     createGroupFromSelection,
     dragState: dnd.dragState,

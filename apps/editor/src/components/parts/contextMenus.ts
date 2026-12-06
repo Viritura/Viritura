@@ -4,6 +4,7 @@ import { type NodePath, type GroupPropertyUpdate, getNodeAt } from "./treeOps";
 import { collectPartIdsInLayout } from "../../score/ScoreMutations";
 import { SYMBOL_OPTIONS } from "./styles";
 import { CHORD_SYMBOL_VISIBILITY_OPTIONS, type PartChordSymbolUpdate } from "./chordSymbolVisibility";
+import { tablatureDisplayMenu, type StaffTablatureUpdate } from "./tablatureDisplay";
 
 function getPartDisplayName(displayMap: Map<string, PartDisplayInfo>, partId: string): string {
   return displayMap.get(partId)?.displayName ?? partId;
@@ -79,6 +80,11 @@ export interface StaffContextMenuDeps {
   onEditDrumKit?: (partId: string) => void;
   /** True when the part is unpitched percussion (has a kit to edit). */
   isPercussionPartId?: (partId: string) => boolean;
+  /** Open the String Tuning editor for this part (only offered for fretted parts). */
+  onEditStringTuning?: (partId: string) => void;
+  canEditStringTuningPartId?: (partId: string) => boolean;
+  /** Choose notation, TAB, or both for this staff in the active score. */
+  updateStaffTablature?: StaffTablatureUpdate;
   layoutContent: LayoutContent[];
   partDisplayMap: Map<string, PartDisplayInfo>;
   setDoublingStaffPath: (path: NodePath) => void;
@@ -113,6 +119,18 @@ function chordSymbolVisibilityMenu(
   };
 }
 
+function partSetupMenuItems(partId: string, deps: StaffContextMenuDeps): MenuItemDef[] {
+  const { onEditDrumKit, isPercussionPartId, onEditStringTuning, canEditStringTuningPartId } = deps;
+  const items: MenuItemDef[] = [];
+  if (onEditDrumKit && isPercussionPartId?.(partId)) {
+    items.push({ label: "Edit Percussion Map", action: () => onEditDrumKit(partId) });
+  }
+  if (onEditStringTuning && canEditStringTuningPartId?.(partId)) {
+    items.push({ label: "Edit String Tuning", action: () => onEditStringTuning(partId) });
+  }
+  return items;
+}
+
 export function buildStaffContextMenuItems(
   partId: string,
   path: NodePath,
@@ -131,8 +149,7 @@ export function buildStaffContextMenuItems(
     selectedScoreIndex,
     activeScoreIsConductor,
     onRemoveInstrumentFromScore,
-    onEditDrumKit,
-    isPercussionPartId,
+    updateStaffTablature,
     layoutContent,
     partDisplayMap,
     setDoublingStaffPath,
@@ -142,12 +159,12 @@ export function buildStaffContextMenuItems(
   if (scoreIndex !== undefined) {
     items.push({ label: "Select Part", action: () => onSelectScore(scoreIndex) });
   }
-  if (onEditDrumKit && isPercussionPartId?.(partId)) {
-    items.push({ label: "Edit Percussion Map", action: () => onEditDrumKit(partId) });
-  }
+  items.push(...partSetupMenuItems(partId, deps));
   const node = getNodeAt(layoutContent, path);
   if (node?.type === "staff") {
     items.push(chordSymbolVisibilityMenu(node, sourceParts, partDisplayMap, onPartUpdate));
+    const tablature = tablatureDisplayMenu(node, path, sourceParts, updateStaffTablature);
+    if (tablature) items.push(tablature);
   }
   if (depth > 0) {
     items.push({ label: "Move to Root", action: () => ungroupStaff(path) });

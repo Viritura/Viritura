@@ -109,7 +109,7 @@ function decodeStaffTablature(staff: LayoutStaff): void {
   const x: Record<string, unknown> = { ...staff._x };
   if (Object.keys(rest).length > 0) x["viritura"] = rest;
   else delete x["viritura"];
-  if (Object.keys(x).length > 0) staff._x = x;
+  if (Object.keys(x).length > 0) staff._x = x as LayoutStaff["_x"];
   else delete staff._x;
 }
 

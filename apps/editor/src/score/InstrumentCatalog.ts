@@ -28,6 +28,8 @@ export interface ClefDef {
   staffPosition: number;
   /** Optional SMuFL glyph override for a non-default clef appearance. */
   glyph?: string;
+  /** Octave clef marking (-1 = sounds an octave lower, drawn as 8 below). */
+  octave?: number;
 }
 
 /** Transposition interval (concert → written). */
