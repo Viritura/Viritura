@@ -332,7 +332,23 @@ pub(super) fn compute_chunked_global_offsets(
         offsets.push(y);
     }
     for staff_idx in 1..flat_staves.len() {
-        let content_y = y + extents[staff_idx - 1].below + extents[staff_idx].above + min_clearance;
+        let upper = &flat_staves[staff_idx - 1];
+        let lower = &flat_staves[staff_idx];
+        let between = super::staff_sources::shares_part(upper, lower)
+            && [staff_idx - 1, staff_idx].iter().any(|&index| {
+                let measures: Vec<_> = precomp_layouts
+                    .iter()
+                    .filter_map(|system| system.get(index))
+                    .flatten()
+                    .collect();
+                super::staff_placement::has_between_annotation(&measures, upper, lower)
+            });
+        let below = if between {
+            extents[staff_idx - 1].below.max(staff_height + 5.5 * sp)
+        } else {
+            extents[staff_idx - 1].below
+        };
+        let content_y = y + below + extents[staff_idx].above + min_clearance;
         let standard_y = y + staff_height + justified_gap;
         y = content_y.max(standard_y);
         offsets.push(y);

@@ -885,7 +885,7 @@ pub(crate) fn resolve_all_ottavas(
 }
 
 mod staff_split;
-pub(crate) use staff_split::preferred_direction_staff;
+pub(crate) use staff_split::{dynamic_presentation_staff, preferred_direction_staff};
 // `default_clef_for_staff` and `split_part_measure_by_staff` are exercised
 // directly by `layout::tests::test_misc`/`test_grand_staff`/`test_layouts`
 // (per-staff incremental resolution is prepared but not yet a production

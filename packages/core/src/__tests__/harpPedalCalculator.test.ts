@@ -456,3 +456,202 @@ describe("harp pedal calculator", () => {
     }
   });
 });
+
+type Spelled = [Pitch["step"], Pitch["alter"], Pitch["octave"]];
+
+function passageRest(id: string, base: "eighth" | "whole"): NoteEvent {
+  return { type: "event", id, duration: { base }, rest: {} };
+}
+
+function passageEvent(id: string, base: "eighth" | "half" | "whole", pitches: Spelled[]): NoteEvent {
+  return {
+    type: "event",
+    id,
+    duration: { base },
+    notes: pitches.map(([step, alter, octave], index) => ({ id: `${id}-n${index}`, pitch: { step, alter, octave } })),
+  };
+}
+
+function arpeggioBar(bar: number, pitches: Spelled[]): SequenceContent[] {
+  return [
+    passageRest(`t${bar}-r`, "eighth"),
+    ...pitches.map((pitch, index) => passageEvent(`t${bar}-${index}`, "eighth", [pitch])),
+  ];
+}
+
+/** Bars 18-24 of the harp passage; index 0 is bar 18. */
+function passage(respelled: boolean, anchor?: Partial<Record<Pitch["step"], -1 | 0 | 1>>): Score {
+  const bb4: Spelled = respelled ? ["A", 1, 4] : ["B", -1, 4];
+  const bb5: Spelled = respelled ? ["A", 1, 5] : ["B", -1, 5];
+  const c5: Spelled = respelled ? ["B", 1, 4] : ["C", 0, 5];
+  const c6: Spelled = respelled ? ["B", 1, 5] : ["C", 0, 6];
+  const treble: SequenceContent[][] = [
+    arpeggioBar(18, [bb4, ["D", 0, 5], ["F", 0, 5], bb5, ["F", 0, 5], ["D", 0, 5], ["F", 0, 5]]),
+    arpeggioBar(19, [c5, ["E", 0, 5], ["G", 0, 5], c6, ["G", 0, 5], ["E", 0, 5], ["G", 0, 5]]),
+    arpeggioBar(20, [
+      ["A", 0, 4],
+      ["C", 1, 5],
+      ["E", 0, 5],
+      ["A", 0, 5],
+      ["E", 0, 5],
+      ["C", 1, 5],
+      ["E", 0, 5],
+    ]),
+    arpeggioBar(21, [
+      ["D", 0, 5],
+      ["F", 0, 5],
+      ["A", 0, 5],
+      ["D", 0, 6],
+      ["A", 0, 5],
+      ["F", 0, 5],
+      ["A", 0, 5],
+    ]),
+    [passageRest("t22", "whole")],
+    [passageRest("t23", "whole")],
+    [
+      passageEvent("t24-a", "half", [
+        ["A", 0, 4],
+        ["B", -1, 4],
+        ["D", 0, 5],
+      ]),
+      passageEvent("t24-b", "half", [
+        ["B", -1, 5],
+        ["B", -1, 4],
+      ]),
+    ],
+  ];
+  const bass = (index: number): SequenceContent[] =>
+    index === 6
+      ? [
+          passageEvent("b24", "whole", [
+            ["B", -1, 3],
+            ["D", 0, 4],
+            ["F", 0, 4],
+          ]),
+        ]
+      : [passageRest(`b${index + 18}`, "whole")];
+  const tuning = { D: 0, C: 0, B: 0, E: 0, F: 0, G: 0, A: 0, ...anchor } as const;
+  return {
+    mnx: { version: 1 },
+    global: { measures: treble.map((_, index) => ({ id: `m${index + 18}`, time: { count: 4, unit: 4 } })) },
+    parts: [
+      {
+        id: "harp",
+        name: "Harp",
+        staves: 2,
+        _x: { viritura: { instrumentId: "pluck.harp" } },
+        measures: treble.map((content, index) => ({
+          ...(anchor && index === 0
+            ? { harpPedals: [{ id: "anchor", position: { fraction: [0, 1] }, tuning, source: "manual" as const }] }
+            : {}),
+          sequences: [
+            { staff: 1, content },
+            { staff: 2, content: bass(index) },
+          ],
+        })),
+      },
+    ],
+  };
+}
+
+interface SolutionSummary {
+  kind: string;
+  settingChanges: number;
+  pedalMovements: number;
+  settings: string[];
+  respell: string[];
+}
+
+function pedalName(tuning: Record<string, number>): string {
+  return (["D", "C", "B", "E", "F", "G", "A"] as const)
+    .map((letter) => letter + (tuning[letter] === 1 ? "#" : tuning[letter] === -1 ? "b" : ""))
+    .join(" ");
+}
+
+/** Bars are reported as score bars 18-24 and fractions as positions within the bar. */
+function summarize(source: Score): SolutionSummary[] {
+  return calculateHarpPedalSolutions(source, 0).solutions.map((solution) => ({
+    kind: solution.kind,
+    settingChanges: solution.settingChanges,
+    pedalMovements: solution.pedalMovements,
+    settings: solution.settings.map(
+      (setting) =>
+        `bar ${String(setting.measureIndex + 18)} @${setting.fraction.join("/")}: ${pedalName(setting.tuning)}`,
+    ),
+    respell: solution.spellingEdits.map(
+      (edit) => `${edit.eventId} -> ${edit.pitch.step}${edit.pitch.alter === -1 ? "b" : ""}${edit.pitch.octave}`,
+    ),
+  }));
+}
+
+// Documents the current cost model: rank by setting changes, then pedal movements, then respellings.
+describe("harp pedal calculator on an arpeggiated Bb/C to A major passage", () => {
+  it("keeps the Bb/C natural spelling with one C sharp change in bar 20", () => {
+    expect(summarize(passage(false))).toEqual([
+      {
+        kind: "no-respelling",
+        settingChanges: 1,
+        pedalMovements: 1,
+        settings: ["bar 18 @1/8: D C Bb E F G A", "bar 20 @1/4: D C# Bb E F G A"],
+        respell: [],
+      },
+    ]);
+  });
+
+  it("suggests respelling A sharp and B sharp back to Bb and C natural", () => {
+    expect(summarize(passage(true))).toEqual([
+      {
+        kind: "no-respelling",
+        settingChanges: 1,
+        pedalMovements: 2,
+        settings: ["bar 18 @1/8: D C# B# E F G A#", "bar 20 @1/8: D C# Bb E F G A"],
+        respell: [],
+      },
+      {
+        kind: "suggest-respelling",
+        settingChanges: 1,
+        pedalMovements: 1,
+        settings: ["bar 18 @1/8: D C Bb E F G A", "bar 20 @1/4: D C# Bb E F G A"],
+        respell: ["t18-0 -> Bb4", "t18-3 -> Bb5", "t19-0 -> C5", "t19-3 -> C6"],
+      },
+    ]);
+  });
+
+  it("keeps the original spelling under a manual A natural, Bb, C natural anchor", () => {
+    expect(summarize(passage(false, { A: 0, B: -1, C: 0 }))).toEqual([
+      {
+        kind: "no-respelling",
+        settingChanges: 1,
+        pedalMovements: 1,
+        settings: ["bar 20 @1/4: D C# Bb E F G A"],
+        respell: [],
+      },
+    ]);
+  });
+
+  it("respells A sharp back to Bb under a manual A natural anchor", () => {
+    expect(summarize(passage(true, { A: 0, B: -1, C: 0 }))).toEqual([
+      {
+        kind: "no-respelling",
+        settingChanges: 2,
+        pedalMovements: 5,
+        settings: ["bar 18 @1/8: D C B# E F G A#", "bar 20 @1/8: D C# Bb E F G A"],
+        respell: [],
+      },
+      {
+        kind: "suggest-respelling",
+        settingChanges: 2,
+        pedalMovements: 3,
+        settings: ["bar 19 @1/8: D C# B# E F G A", "bar 24 @0/1: D C# Bb E F G A"],
+        respell: ["t18-0 -> Bb4", "t18-3 -> Bb5"],
+      },
+      {
+        kind: "maximum-respell",
+        settingChanges: 1,
+        pedalMovements: 1,
+        settings: ["bar 20 @1/4: D C# Bb E F G A"],
+        respell: ["t18-0 -> Bb4", "t18-3 -> Bb5", "t19-0 -> C5", "t19-3 -> C6"],
+      },
+    ]);
+  });
+});

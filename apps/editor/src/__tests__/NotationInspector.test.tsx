@@ -5,11 +5,18 @@ import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import type { Score } from "@viritura/core";
 import { parseMnx, serializeMnx } from "@viritura/format";
+import { getGlobalPerfTracker } from "@viritura/renderer";
 import { Button, TooltipPrimitives } from "@viritura/ui";
 import { NotationInspector } from "../components/NotationInspector";
 import { TempoSection } from "../components/inspector/TempoSection";
 import { sectionForElementType } from "../components/inspector/notationInspectorMeta";
-import { DocumentProvider, useDocument, useDocumentActions, useDocumentStoreApi } from "../store/DocumentContext";
+import {
+  DocumentProvider,
+  useDocument,
+  useDocumentActions,
+  useDocumentStore,
+  useDocumentStoreApi,
+} from "../store/DocumentContext";
 import { HistoryProvider } from "../store/HistoryContext";
 import { useHistoryStore } from "../store/historyStore";
 import { useMnxChangeReporter } from "../app/useMnxChangeReporter";
@@ -183,6 +190,200 @@ function Harness({
     </>
   );
 }
+
+function WorkingScoreSnapshot() {
+  const score = useDocumentStore((state) => state.workingScore);
+  return <output data-testid="working-score-snapshot">{JSON.stringify(score)}</output>;
+}
+
+describe("harp pedal notation properties", () => {
+  afterEach(() => {
+    cleanup();
+    resetSelectionStore();
+  });
+
+  function harpScore(): Score {
+    const score = buildScore();
+    const harp = structuredClone(score.parts[0]!);
+    harp.name = "Harp";
+    harp._x = { viritura: { instrumentId: "pluck.harp" } };
+    harp.measures.push(structuredClone(harp.measures[0]!));
+    harp.measures[1]!.harpPedals = [
+      {
+        id: "selected-setting",
+        position: { fraction: [1, 4] },
+        tuning: { D: -1, C: 0, B: 0, E: 0, F: 0, G: 1, A: -1 },
+        source: "calculated",
+        manualOffset: [2, -1],
+        avoidCollisions: false,
+      },
+      {
+        id: "other-setting",
+        position: { fraction: [1, 2] },
+        tuning: { D: 0, C: 0, B: 0, E: 0, F: 0, G: 0, A: 0 },
+      },
+    ];
+    score.parts.push(harp);
+    score.global.measures.push({ id: "m2", time: { count: 4, unit: 4 } });
+    return score;
+  }
+
+  it("resolves score-wide pedal IDs and persists display and staff placement without changing tuning", async () => {
+    const user = userEvent.setup();
+    const initialScore = harpScore();
+    render(withProviders(<Harness initialScore={initialScore} elementId="harpPedal/selected-setting" />));
+    const snapshot = () => JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score;
+    const selected = () => snapshot().parts[1]!.measures[1]!.harpPedals![0]!;
+    const choose = async (control: string, option: string) => {
+      await user.click(await screen.findByRole("combobox", { name: control }));
+      await user.click(screen.getByRole("option", { name: option, exact: true }));
+    };
+    const display = await screen.findByRole("combobox", { name: "Harp pedal display" });
+    const loadedScore = snapshot();
+    expect(display.textContent).toContain("Pedal diagram");
+    expect(screen.getByRole("combobox", { name: "Harp pedal placement" }).textContent).toContain("Automatic");
+    expect(screen.getByRole("combobox", { name: "Harp pedal staff" }).textContent).toContain("Automatic");
+    for (const [label, value] of [
+      ["Note names", "names"],
+      ["Changes only", "changes"],
+      ["Pedal diagram", "diagram"],
+    ]) {
+      await choose("Harp pedal display", label!);
+      expect(selected().display).toBe(value);
+    }
+    for (const placement of ["Above", "Between staves", "Below"]) {
+      await choose("Harp pedal placement", placement);
+      expect(selected().placement).toBe(placement === "Between staves" ? "between" : placement.toLowerCase());
+    }
+    await choose("Harp pedal staff", "Staff 2");
+    expect(selected().staff).toBe(2);
+    let persisted = parseMnx(JSON.parse(screen.getByTestId("mnx-snapshot").textContent!));
+    expect(persisted.parts[1]!.measures[1]!.harpPedals).toEqual(snapshot().parts[1]!.measures[1]!.harpPedals);
+    await choose("Harp pedal placement", "Automatic");
+    await choose("Harp pedal staff", "Automatic");
+    expect(selected()).not.toHaveProperty("placement");
+    expect(selected()).not.toHaveProperty("staff");
+    expect(selected()).toEqual({ ...initialScore.parts[1]!.measures[1]!.harpPedals![0], display: "diagram" });
+    expect(snapshot().parts[0]).toEqual(loadedScore.parts[0]);
+    expect(snapshot().parts[1]!.measures[1]!.harpPedals![1]).toEqual(
+      initialScore.parts[1]!.measures[1]!.harpPedals![1],
+    );
+    persisted = parseMnx(JSON.parse(screen.getByTestId("mnx-snapshot").textContent!));
+    expect(persisted.parts[1]!.measures[1]!.harpPedals![0]).toEqual(selected());
+  });
+
+  it("omits unavailable staff choices for a single-staff harp", async () => {
+    const score = harpScore();
+    score.parts[1]!.staves = 1;
+    render(withProviders(<Harness initialScore={score} elementId="harpPedal/selected-setting" />));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("combobox", { name: "Harp pedal placement" }));
+    expect(screen.queryByRole("option", { name: "Between staves" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Harp pedal staff" })).toBeNull();
+  });
+
+  it("shows previously saved display and placement settings", async () => {
+    const score = harpScore();
+    Object.assign(score.parts[1]!.measures[1]!.harpPedals![0]!, {
+      display: "changes",
+      placement: "between",
+      staff: 2,
+    });
+    render(withProviders(<Harness initialScore={score} elementId="harpPedal/selected-setting" />));
+    expect((await screen.findByRole("combobox", { name: "Harp pedal display" })).textContent).toContain("Changes only");
+    expect(screen.getByRole("combobox", { name: "Harp pedal placement" }).textContent).toContain("Between staves");
+    expect(screen.getByRole("combobox", { name: "Harp pedal staff" }).textContent).toContain("Staff 2");
+  });
+
+  it.each(["tuplet1", "imported/tuplet42"])("edits a pedal whose ID is %s", async (id) => {
+    const score = harpScore();
+    score.parts[1]!.measures[1]!.harpPedals![0]!.id = id;
+    const user = userEvent.setup();
+    render(withProviders(<Harness initialScore={score} elementId={`harpPedal/${id}`} />));
+    await user.click(await screen.findByRole("combobox", { name: "Harp pedal display" }));
+    await user.click(screen.getByRole("option", { name: "Changes only", exact: true }));
+    const updated = JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score;
+    expect(updated.parts[1]!.measures[1]!.harpPedals![0]).toMatchObject({ id, display: "changes" });
+  });
+
+  it("composes pedal property changes while the previous layout is pending", async () => {
+    const perf = getGlobalPerfTracker();
+    const previousLayout = perf.fastLayoutCallback;
+    let finishLayout!: () => void;
+    const pendingLayout = new Promise<void>((resolve) => {
+      finishLayout = resolve;
+    });
+    perf.fastLayoutCallback = () => pendingLayout;
+    try {
+      const score = harpScore();
+      const user = userEvent.setup();
+      render(
+        withProviders(
+          <>
+            <Harness initialScore={score} elementId="harpPedal/selected-setting" />
+            <WorkingScoreSnapshot />
+          </>,
+        ),
+      );
+      await user.click(await screen.findByRole("combobox", { name: "Harp pedal display" }));
+      await user.click(screen.getByRole("option", { name: "Note names", exact: true }));
+      await user.click(screen.getByRole("combobox", { name: "Harp pedal placement" }));
+      await user.click(screen.getByRole("option", { name: "Above", exact: true }));
+      await user.click(screen.getByRole("combobox", { name: "Harp pedal staff" }));
+      await user.click(screen.getByRole("option", { name: "Staff 2", exact: true }));
+
+      const working = JSON.parse(screen.getByTestId("working-score-snapshot").textContent!) as Score;
+      const painted = JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score;
+      expect(painted.parts[1]!.measures[1]!.harpPedals![0]!.display).toBeUndefined();
+      expect(working.parts[1]!.measures[1]!.harpPedals![0]).toMatchObject({
+        display: "names",
+        placement: "above",
+        staff: 2,
+      });
+      finishLayout();
+      await waitFor(() => {
+        const published = JSON.parse(screen.getByTestId("score-snapshot").textContent!) as Score;
+        expect(published.parts[1]!.measures[1]!.harpPedals![0]).toMatchObject({
+          display: "names",
+          placement: "above",
+          staff: 2,
+        });
+      });
+    } finally {
+      finishLayout();
+      perf.fastLayoutCallback = previousLayout;
+    }
+  });
+
+  it("undoes and redoes a harp-pedal display change", async () => {
+    const user = userEvent.setup();
+    render(withProviders(<HistoryHarness initialScore={harpScore()} elementId="harpPedal/selected-setting" />));
+    await user.click(await screen.findByRole("combobox", { name: "Harp pedal display" }));
+    await user.click(screen.getByRole("option", { name: "Changes only", exact: true }));
+    const undo = screen.getByRole("button", { name: "Undo inspector edit" });
+    await waitFor(() => expect(undo).toHaveProperty("disabled", false));
+    await user.click(undo);
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Harp pedal display" }).textContent).toContain("Pedal diagram"),
+    );
+    const redo = screen.getByRole("button", { name: "Redo inspector edit" });
+    await waitFor(() => expect(redo).toHaveProperty("disabled", false));
+    await user.click(redo);
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Harp pedal display" }).textContent).toContain("Changes only"),
+    );
+  });
+
+  it("does not show harp controls for a stale pedal ID or another marking", async () => {
+    const score = harpScore();
+    const { rerender } = render(withProviders(<Harness initialScore={score} elementId="harpPedal/missing-setting" />));
+    await screen.findByText("No current selection");
+    expect(screen.queryByRole("combobox", { name: "Harp pedal display" })).toBeNull();
+    rerender(withProviders(<Harness initialScore={score} elementId="p0/m0/pedal0" />));
+    await screen.findByRole("combobox", { name: "Pedal line style" });
+    expect(screen.queryByRole("combobox", { name: "Harp pedal display" })).toBeNull();
+  });
+});
 
 describe("shared system instruction Properties", () => {
   afterEach(() => {
@@ -681,7 +882,15 @@ function buildHistoryScore(withPageFrames: boolean): Score {
   return score;
 }
 
-function HistoryHarnessInner({ elementId, withPageFrames }: { elementId: string; withPageFrames: boolean }) {
+function HistoryHarnessInner({
+  elementId,
+  withPageFrames,
+  initialScore,
+}: {
+  elementId: string;
+  withPageFrames: boolean;
+  initialScore?: Score;
+}) {
   const { loadScore } = useDocumentActions();
   const { score } = useDocument();
   const store = useDocumentStoreApi();
@@ -694,9 +903,9 @@ function HistoryHarnessInner({ elementId, withPageFrames }: { elementId: string;
   useMnxChangeReporter({ store, pushState });
 
   useEffect(() => {
-    loadScore(buildHistoryScore(withPageFrames), "history.mnx");
+    loadScore(initialScore ? structuredClone(initialScore) : buildHistoryScore(withPageFrames), "history.mnx");
     selectElement(elementId);
-  }, [elementId, loadScore, selectElement, withPageFrames]);
+  }, [elementId, initialScore, loadScore, selectElement, withPageFrames]);
 
   return (
     <>
@@ -711,18 +920,20 @@ function HistoryHarnessInner({ elementId, withPageFrames }: { elementId: string;
 function HistoryHarness({
   elementId = "p0/m0/s0/ev1/breath",
   withPageFrames = false,
+  initialScore,
 }: {
   elementId?: string;
   withPageFrames?: boolean;
+  initialScore?: Score;
 }) {
-  const initialMnx = JSON.stringify(serializeMnx(buildHistoryScore(withPageFrames)));
+  const initialMnx = JSON.stringify(serializeMnx(initialScore ?? buildHistoryScore(withPageFrames)));
   const store = useDocumentStoreApi();
   return (
     <HistoryProvider
       initialMnxJson={initialMnx}
       onRestore={(mnxJson) => store.getState().loadScore(parseMnx(JSON.parse(mnxJson)), "history.mnx", mnxJson)}
     >
-      <HistoryHarnessInner elementId={elementId} withPageFrames={withPageFrames} />
+      <HistoryHarnessInner elementId={elementId} withPageFrames={withPageFrames} initialScore={initialScore} />
     </HistoryProvider>
   );
 }

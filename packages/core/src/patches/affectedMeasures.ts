@@ -65,6 +65,10 @@ function patchMeasureIndex(p: ScorePatch): number | null {
       return p.sequencePath.measureIndex;
     case "setGlobalMeasureField":
       return p.measureIndex;
+    // A pedal setting persists until the next one, so later diagrams (for example a
+    // changes-only display) and pedal-state checks depend on it beyond its own bar.
+    case "setHarpPedalSetting":
+    case "removeHarpPedalSetting":
     case "insertMeasures":
     case "removeMeasures":
     case "addPart":

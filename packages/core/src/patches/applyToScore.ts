@@ -30,6 +30,7 @@ import {
   applySetScoreExtension,
   applySetScoreMetadata,
 } from "./scoreEdits";
+import { applyRemoveHarpPedalSetting, applySetHarpPedalSetting } from "./harpPedalEdits";
 import type { ArpeggioMarkKind, ScorePatch } from "./types";
 
 /**
@@ -49,7 +50,7 @@ export function applyPatchesToScore(score: Score, patches: readonly ScorePatch[]
   });
 }
 
-/* eslint-disable-next-line complexity, max-statements -- the statement/branch
+/* eslint-disable-next-line complexity, max-statements, max-lines-per-function -- the statement/branch/line
  * count is one per variant of a closed discriminated union; the exhaustiveness
  * guard at the bottom is what we want the compiler to enforce, not what we want
  * to split across files. */
@@ -239,6 +240,12 @@ function applyOnePatch(draft: Draft<Score>, p: ScorePatch): void {
       return;
     case "setPartMeasureField":
       applySetPartMeasureField(draft, p);
+      return;
+    case "setHarpPedalSetting":
+      applySetHarpPedalSetting(draft, p);
+      return;
+    case "removeHarpPedalSetting":
+      applyRemoveHarpPedalSetting(draft, p);
       return;
     case "setSequenceContent":
       applySetSequenceContent(draft, p);

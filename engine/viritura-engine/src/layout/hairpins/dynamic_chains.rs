@@ -9,7 +9,9 @@
 //! measures of one system.
 
 use super::super::element_id;
-use super::super::render_annotations::{dynamic_places_above, placed_dynamic_midline};
+use super::super::render_annotations::{
+    dynamic_places_above_on_staff, grand_staff_between_y, placed_dynamic_midline,
+};
 use super::super::types::MeasureLayout;
 use crate::model::DynamicGroup;
 use crate::render::{DisplayList, RenderCommand, ShapeGeom};
@@ -54,9 +56,21 @@ pub(super) fn align_dynamic_chains(
     layouts: &[MeasureLayout],
     part_index: usize,
     command_start: usize,
+    staff_y: f64,
     sp: f64,
+    offsets: Option<&[f64]>,
+    source_offsets: Option<&HashMap<usize, Vec<f64>>>,
 ) {
-    let members = collect_members(dl, layouts, part_index, command_start, sp);
+    let members = collect_members(
+        dl,
+        layouts,
+        part_index,
+        command_start,
+        staff_y,
+        sp,
+        offsets,
+        source_offsets,
+    );
     if members.len() < 2 {
         return;
     }
@@ -137,7 +151,10 @@ fn collect_members(
     layouts: &[MeasureLayout],
     part_index: usize,
     command_start: usize,
+    staff_y: f64,
     sp: f64,
+    offsets: Option<&[f64]>,
+    source_offsets: Option<&HashMap<usize, Vec<f64>>>,
 ) -> Vec<Member> {
     let measure_slots: HashMap<&str, usize> = layouts
         .iter()
@@ -149,10 +166,20 @@ fn collect_members(
         let Some(dynamics) = layout.resolved.part.dynamics.as_ref() else {
             continue;
         };
-        for dynamic in dynamics.iter().filter(|dynamic| is_movable(dynamic)) {
+        for dynamic in dynamics
+            .iter()
+            .filter(|dynamic| is_movable(dynamic, staff_y, sp, offsets, source_offsets))
+        {
             let start = normalize(layouts, slot, dynamic.position.beats());
             let voice = dynamic.voice.clone();
-            let above = dynamic_places_above(layout, dynamic);
+            let above = dynamic_places_above_on_staff(
+                layout,
+                dynamic,
+                staff_y,
+                sp,
+                offsets,
+                source_offsets,
+            );
             let source_part = dynamic.source_part_index.unwrap_or(layout.part_index);
             if dynamic.is_gradual() {
                 if dynamic.staff_end.is_some() || dynamic.wedge_type.is_none() {
@@ -199,12 +226,19 @@ fn collect_members(
     members
 }
 
-fn is_movable(dynamic: &DynamicGroup) -> bool {
+fn is_movable(
+    dynamic: &DynamicGroup,
+    staff_y: f64,
+    sp: f64,
+    offsets: Option<&[f64]>,
+    source_offsets: Option<&HashMap<usize, Vec<f64>>>,
+) -> bool {
     dynamic.avoid_collisions != Some(false)
         && dynamic
             .manual_offset
             .is_none_or(|offset| offset == [0.0, 0.0])
         && dynamic.placement != Some(crate::model::MultiStaffPlacement::Between)
+        && grand_staff_between_y(staff_y, sp, offsets, source_offsets, dynamic).is_none()
 }
 
 /// A point at the end of a bar is the same point as the next bar's downbeat.
@@ -231,6 +265,10 @@ pub(super) fn connected_end_position(
     beats: f64,
     hairpin: &DynamicGroup,
     above: bool,
+    staff_y: f64,
+    sp: f64,
+    offsets: Option<&[f64]>,
+    source_offsets: Option<&HashMap<usize, Vec<f64>>>,
 ) -> (usize, f64) {
     let point = normalize(layouts, slot, beats);
     let layout = &layouts[point.measure];
@@ -244,7 +282,14 @@ pub(super) fn connected_end_position(
                 dynamics.iter().any(|dynamic| {
                     dynamic.has_printed_marking()
                         && dynamic.voice == hairpin.voice
-                        && dynamic_places_above(layout, dynamic) == above
+                        && dynamic_places_above_on_staff(
+                            layout,
+                            dynamic,
+                            staff_y,
+                            sp,
+                            offsets,
+                            source_offsets,
+                        ) == above
                         && (dynamic.position.beats() - point.beats).abs() < TIME_EPSILON
                 })
             });

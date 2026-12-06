@@ -90,9 +90,9 @@ export const ClearsAccentArticulation: StoryObj = {
 };
 
 /**
- * Multi-staff dynamics can occupy the space shared by two staves. The `mf`
- * and crescendo explicitly request that shared placement, while the `p`
- * leaves `staff` unset so MNX automatic staff ownership selects its staff.
+ * Shared automatic dynamics and wedges use the same gap as explicit `between`.
+ * This compares an unscoped `p`, an explicit `between` marking, an omitted
+ * wedge placement on staff 1, and an explicit `auto` marking on staff 2.
  */
 export const BetweenStavesAndAutomaticOwnership: StoryObj = {
   render: () => {
@@ -135,26 +135,33 @@ export const BetweenStavesAndAutomaticOwnership: StoryObj = {
                 ],
                 dynamics: [
                   {
+                    id: "automatic-staff-p",
+                    type: "immediate",
+                    value: "p",
+                    position: { fraction: [0, 1] },
+                  },
+                  {
                     id: "between-mf",
                     type: "immediate",
                     value: "mf",
                     placement: "between",
                     staff: 1,
-                    position: { fraction: [0, 1] },
+                    position: { fraction: [1, 4] },
                   },
                   {
-                    id: "between-crescendo",
+                    id: "automatic-crescendo",
                     type: "gradual",
-                    placement: "between",
                     staff: 1,
-                    position: { fraction: [1, 4] },
-                    end: { measure: "m1", position: { fraction: [3, 4] } },
+                    position: { fraction: [3, 8] },
+                    end: { measure: "m1", position: { fraction: [5, 8] } },
                     wedgeType: "increasing",
                   },
                   {
-                    id: "automatic-staff-p",
+                    id: "automatic-lower-f",
                     type: "immediate",
-                    value: "p",
+                    value: "f",
+                    staff: 2,
+                    placement: "auto",
                     position: { fraction: [3, 4] },
                   },
                 ],
@@ -168,5 +175,5 @@ export const BetweenStavesAndAutomaticOwnership: StoryObj = {
     );
     return <ScorePreview mnxJson={mnx} height={500} />;
   },
-  name: "Between staves and automatic staff ownership",
+  name: "Shared automatic and between placement",
 };

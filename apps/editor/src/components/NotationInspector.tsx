@@ -9,6 +9,7 @@ import { TempoRampInspector } from "../tempoRamps";
 import { DirectionTextSections } from "./inspector/DirectionTextSections";
 import { TieSection, SlurSection } from "./inspector/TieSlurSections";
 import { GlissandoSection } from "./inspector/GlissandoSection";
+import { HarpPedalSection } from "./inspector/HarpPedalSection";
 import { BarlineSection, TrillSection, AccidentalDisplaySection } from "./inspector/BarlineSections";
 import { ClefSection } from "./inspector/ClefSection";
 import { MeasureRepeatInspector } from "./inspector/MeasureRepeatInspector";
@@ -95,7 +96,9 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
   const selectedElementType = useSelectedElementType();
   const { score: paintedScore } = useDocument();
   const score = useDocumentStore((state) =>
-    selectedElementType === "chord-symbol" ? (state.workingScore ?? state.score) : paintedScore,
+    selectedElementType === "chord-symbol" || selectedElementType === "harp-pedal"
+      ? (state.workingScore ?? state.score)
+      : paintedScore,
   );
   const { updateScore, commitPatches } = useDocumentActions();
   const [focusedSection, setFocusedSection] = useState<InspectorSection | null>(null);
@@ -249,6 +252,9 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
       <PanelHeader title="Notation Properties" subtitle={selectionSubtitle} />
       <div className="viritura-scroll" style={bodyStyle}>
         <BeamSection state={beam} />
+        {score && target?.elementType === "harp-pedal" && (
+          <HarpPedalSection score={score} target={target} updateScore={updateScore} />
+        )}
         {score && <TempoRampInspector score={score} selection={selection} updateScore={updateScore} />}
 
         {score && target && (target.elementType === "system-text" || /^tempo\d+$/.test(target.elementType)) && (

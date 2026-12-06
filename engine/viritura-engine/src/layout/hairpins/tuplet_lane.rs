@@ -1,6 +1,7 @@
 use crate::layout::config::LayoutConfig;
 use crate::layout::types::MeasureLayout;
 use crate::render::DisplayList;
+use std::collections::HashMap;
 
 pub(crate) fn render_hairpins(
     dl: &mut DisplayList,
@@ -12,6 +13,7 @@ pub(crate) fn render_hairpins(
     command_start: usize,
     slur_start: usize,
     offsets: Option<&[f64]>,
+    source_offsets: Option<&HashMap<usize, Vec<f64>>>,
 ) {
     let has_tuplets = dl
         .element_ids
@@ -40,6 +42,7 @@ pub(crate) fn render_hairpins(
                     command_start,
                     slur_start,
                     offsets,
+                    source_offsets,
                     false,
                 ) {
                     break;
@@ -57,7 +60,17 @@ pub(crate) fn render_hairpins(
         command_start,
         slur_start,
         offsets,
+        source_offsets,
         true,
     );
-    super::dynamic_chains::align_dynamic_chains(dl, layouts, part_index, command_start, sp);
+    super::dynamic_chains::align_dynamic_chains(
+        dl,
+        layouts,
+        part_index,
+        command_start,
+        staff_y,
+        sp,
+        offsets,
+        source_offsets,
+    );
 }

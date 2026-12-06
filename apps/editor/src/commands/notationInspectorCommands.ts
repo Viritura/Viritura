@@ -21,6 +21,7 @@ import {
   resolveEventFromSubElement,
   resolveGraceLocation,
   resolveFullMeasureRestLocation,
+  resolveHarpPedalLocation,
   resolveTupletSelectionLocation,
 } from "../score/ElementPath";
 import { parseElementType } from "../score/elementTypes";
@@ -56,6 +57,7 @@ export interface NotationSelectionTarget {
   glissandoIndex?: number;
   /** Stable owner-measure ID for globally owned system text. */
   systemTextId?: string;
+  harpPedalIndex?: number;
 }
 
 interface EditResult {
@@ -80,6 +82,9 @@ function resolveSingleSelectionTarget(
   const globalFermata = resolveGlobalFermata(elementId, score);
   if (globalFermata)
     return { elementId, elementType: "fermata", partIndex: 0, measureIndex: globalFermata.measureIndex };
+  const specialTarget = resolveSpecialNotationSelectionTarget(selection, score);
+  if (specialTarget !== undefined) return specialTarget;
+
   if (/\/tuplet\d+$/.test(elementId)) {
     const location = resolveTupletSelectionLocation(score, elementId);
     return location
@@ -93,9 +98,6 @@ function resolveSingleSelectionTarget(
         }
       : null;
   }
-  const specialTarget = resolveSpecialNotationSelectionTarget(selection, score);
-  if (specialTarget !== undefined) return specialTarget;
-
   // A grace-note element id (`…/{ev}/grace/{g}`) would otherwise resolve to its
   // principal event via resolveEventLocation (which ignores the trailing
   // /grace/ segment), so check for a grace location first and target the grace
@@ -151,6 +153,18 @@ function resolveSpecialNotationSelectionTarget(
   score: Score,
 ): NotationSelectionTarget | null | undefined {
   const { elementId } = selection;
+  if (elementId.startsWith("harpPedal/")) {
+    const location = resolveHarpPedalLocation(elementId, score);
+    return location
+      ? {
+          elementId,
+          elementType: "harp-pedal",
+          partIndex: location.partIndex,
+          measureIndex: location.measureIndex,
+          harpPedalIndex: location.settingIndex,
+        }
+      : null;
+  }
   const systemTextMatch = elementId.match(/^m(\d+)\/systemText\/(.+)$/);
   if (systemTextMatch) {
     const measureIndex = Number.parseInt(systemTextMatch[1]!, 10);
