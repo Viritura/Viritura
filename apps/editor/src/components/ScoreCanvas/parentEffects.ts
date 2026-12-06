@@ -16,10 +16,15 @@ interface FitToViewArgs {
   setZoom: (zoom: number) => void;
   setScroll: (x: number, y: number) => void;
   safeArea?: { left?: number; right?: number; top?: number; bottom?: number };
+  /**
+   * Center the current page without changing zoom. Responsive pages are sized
+   * from the zoom, so fitting zoom to them would resize them again in a loop.
+   */
+  preserveZoom?: boolean;
 }
 
 export function useFitToViewZoom(args: FitToViewArgs): void {
-  const { enabled, request, displayListVersion, containerRef, viewMode, safeArea } = args;
+  const { enabled, request, displayListVersion, containerRef, viewMode, safeArea, preserveZoom } = args;
   const fit = useEffectEvent(() => {
     fitScoreView({
       displayList: args.displayListRef.current,
@@ -30,6 +35,7 @@ export function useFitToViewZoom(args: FitToViewArgs): void {
       setScroll: args.setScroll,
       safeArea,
       margin: 0,
+      preserveZoom,
     });
   });
   useEffect(() => {
@@ -45,6 +51,7 @@ export function useFitToViewZoom(args: FitToViewArgs): void {
     displayListVersion,
     containerRef,
     viewMode,
+    preserveZoom,
     safeArea?.left,
     safeArea?.right,
     safeArea?.top,

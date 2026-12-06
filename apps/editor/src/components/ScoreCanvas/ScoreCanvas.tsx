@@ -545,6 +545,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     useFitToViewZoom({
       enabled: fitToView,
       request: fitRequest,
+      preserveZoom: readerView?.responsive === true && viewMode !== "horizon",
       displayListRef,
       displayListVersion,
       containerRef,

@@ -188,6 +188,8 @@ interface FitScoreViewArgs {
   setScroll: (x: number, y: number) => void;
   safeArea?: { left?: number; right?: number; top?: number; bottom?: number };
   margin?: number;
+  /** Keep the current zoom and only center the page or spread. */
+  preserveZoom?: boolean;
 }
 
 export function scorePageFrame(
@@ -219,6 +221,7 @@ export function fitScoreView({
   setScroll,
   safeArea,
   margin = 24,
+  preserveZoom = false,
 }: FitScoreViewArgs): void {
   if (!dl || !el || el.clientWidth <= 0 || el.clientHeight <= 0) return;
   const { left = 0, right = 0, top = 0, bottom = 0 } = safeArea ?? {};
@@ -240,8 +243,10 @@ export function fitScoreView({
   const { x, y, width, height } = frame;
   if (width <= 0 || height <= 0) return;
   const fitWidth = viewMode === "page" ? width : Math.max(width, dl.width * 2);
-  const zoom = Math.max(0.05, Math.min(16, usableWidth / fitWidth, usableHeight / height));
-  setZoom(zoom);
+  const zoom = preserveZoom
+    ? viewport.zoom
+    : Math.max(0.05, Math.min(16, usableWidth / fitWidth, usableHeight / height));
+  if (!preserveZoom) setZoom(zoom);
   setScroll(x + width / 2 - centerX / zoom, y + height / 2 - centerY / zoom);
 }
 

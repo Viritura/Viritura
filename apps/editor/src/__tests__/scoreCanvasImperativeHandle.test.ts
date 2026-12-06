@@ -91,6 +91,25 @@ describe("view fitting", () => {
     expect(fit(displayList, "page").setZoom).toHaveBeenCalledWith(0.6);
   });
 
+  it("centers responsive pages without changing the zoom they were sized from", () => {
+    const container = document.createElement("div");
+    Object.defineProperties(container, { clientWidth: { value: 800 }, clientHeight: { value: 600 } });
+    const setZoom = vi.fn();
+    const setScroll = vi.fn();
+    fitScoreView({
+      displayList,
+      container,
+      viewport: { zoom: 1, scrollX: 0, scrollY: 0 },
+      viewMode: "page",
+      setZoom,
+      setScroll,
+      safeArea: { top: 12, bottom: 60 },
+      preserveZoom: true,
+    });
+    expect(setZoom).not.toHaveBeenCalled();
+    expect(setScroll).toHaveBeenCalledWith(-100, 124);
+  });
+
   it.each(["spread", "spread-h"] as const)("fits the current paired frame in %s", (mode) => {
     const layout: DisplayList = {
       ...displayList,
