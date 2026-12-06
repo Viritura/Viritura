@@ -98,7 +98,7 @@ export function RightExportPanel(props: RightExportPanelProps) {
       scrollBody
       footer={
         <>
-          <ProgressOrStatus exporting={exporting} progress={progress} statusMessage={statusMessage} format={format} />
+          <ExportError statusMessage={statusMessage} exporting={exporting} />
           <div className={styles.exportButtonWrap}>
             <Button
               variant="primary"
@@ -107,13 +107,13 @@ export function RightExportPanel(props: RightExportPanelProps) {
               onClick={onExport}
               disabled={!scoreLoaded || (isLayoutFormat(format) && orderedSelectedCount === 0) || exporting}
             >
-              <Download size={18} />
-              {isMusicXmlFormat(format)
-                ? "Export MusicXML"
-                : format !== "pdf"
-                  ? `Export ${format.toUpperCase()}`
-                  : `Export ${orderedSelectedCount} layout${orderedSelectedCount === 1 ? "" : "s"}`}
-              {exportFolder ? ` to "${exportFolder.name}"` : ""}
+              <ExportButtonLabel
+                exporting={exporting}
+                progress={progress}
+                format={format}
+                orderedSelectedCount={orderedSelectedCount}
+                exportFolder={exportFolder}
+              />
             </Button>
             {supportsCancellation(format) && exporting && (
               <Button
@@ -327,39 +327,58 @@ function DestinationRow({
   );
 }
 
-interface ProgressOrStatusProps {
-  exporting: boolean;
-  progress: { done: number; total: number; name: string } | null;
-  statusMessage: { kind: "err"; text: string } | null;
-  format: ExportFormat;
+function ExportError({ statusMessage, exporting }: Pick<RightExportPanelProps, "statusMessage" | "exporting">) {
+  if (!statusMessage || exporting) return null;
+  return (
+    <div className={styles.statusErr} role="status">
+      <AlertCircle size={14} />
+      <span>{statusMessage.text}</span>
+    </div>
+  );
 }
 
-function ProgressOrStatus({ exporting, progress, statusMessage, format }: ProgressOrStatusProps) {
-  if (exporting && progress) {
+function ExportButtonLabel({
+  exporting,
+  progress,
+  format,
+  orderedSelectedCount,
+  exportFolder,
+}: Pick<RightExportPanelProps, "exporting" | "progress" | "format" | "orderedSelectedCount" | "exportFolder">) {
+  if (exporting) {
     return (
-      <div className={styles.progressBox} role="status">
-        <Loader2 size={14} className="spin" />
-        <span>
-          {isMusicXmlFormat(format)
-            ? `Exporting MusicXML: ${progress.done} of ${progress.total}${progress.name ? ` · ${progress.name}` : ""}`
-            : format === "midi"
-              ? "Exporting MIDI"
-              : isAudioFormat(format)
-                ? progress.done === 100
-                  ? `Saving ${format.toUpperCase()}`
-                  : `Rendering ${format.toUpperCase()}: ${progress.done}%`
-                : `Rendering ${progress.done} of ${progress.total}${progress.name ? ` · ${progress.name}` : ""}`}
-        </span>
-      </div>
+      <>
+        <Loader2 size={18} className="spin" aria-hidden="true" />
+        <ExportProgress progress={progress} format={format} />
+      </>
     );
   }
-  if (statusMessage && !exporting) {
-    return (
-      <div className={styles.statusErr} role="status">
-        <AlertCircle size={14} />
-        <span>{statusMessage.text}</span>
-      </div>
-    );
-  }
-  return null;
+  return (
+    <>
+      <Download size={18} />
+      {isMusicXmlFormat(format)
+        ? "Export MusicXML"
+        : format !== "pdf"
+          ? `Export ${format.toUpperCase()}`
+          : `Export ${orderedSelectedCount} layout${orderedSelectedCount === 1 ? "" : "s"}`}
+      {exportFolder ? ` to "${exportFolder.name}"` : ""}
+    </>
+  );
+}
+
+function ExportProgress({ progress, format }: Pick<RightExportPanelProps, "progress" | "format">) {
+  return (
+    <span role="status">
+      {!progress
+        ? `Exporting ${isMusicXmlFormat(format) ? "MusicXML" : format.toUpperCase()}`
+        : isMusicXmlFormat(format)
+          ? `Exporting MusicXML: ${progress.done} of ${progress.total}${progress.name ? ` · ${progress.name}` : ""}`
+          : format === "midi"
+            ? "Exporting MIDI"
+            : isAudioFormat(format)
+              ? progress.done === 100
+                ? `Saving ${format.toUpperCase()}`
+                : `Rendering ${format.toUpperCase()}: ${progress.done}%`
+              : `Rendering ${progress.done} of ${progress.total}${progress.name ? ` · ${progress.name}` : ""}`}
+    </span>
+  );
 }

@@ -6,8 +6,8 @@ It combines layout selection, page-format review, naming, batch PDF and MusicXML
 whole-document MP3 or WAV audio export, and MIDI export.
 
 The export actions stay at the bottom of the panel while its settings scroll.
-Completed exports appear in the global notifications; progress and errors
-remain in the export panel.
+Completed exports appear in the global notifications. While exporting, the
+disabled export button shows live progress and a spinner; errors appear above it.
 
 ## Choose layouts
 
