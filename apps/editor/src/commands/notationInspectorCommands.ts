@@ -82,6 +82,9 @@ function resolveSingleSelectionTarget(
   const globalFermata = resolveGlobalFermata(elementId, score);
   if (globalFermata)
     return { elementId, elementType: "fermata", partIndex: 0, measureIndex: globalFermata.measureIndex };
+  const specialTarget = resolveSpecialNotationSelectionTarget(selection, score);
+  if (specialTarget !== undefined) return specialTarget;
+
   if (/\/tuplet\d+$/.test(elementId)) {
     const location = resolveTupletSelectionLocation(score, elementId);
     return location
@@ -95,9 +98,6 @@ function resolveSingleSelectionTarget(
         }
       : null;
   }
-  const specialTarget = resolveSpecialNotationSelectionTarget(selection, score);
-  if (specialTarget !== undefined) return specialTarget;
-
   // A grace-note element id (`…/{ev}/grace/{g}`) would otherwise resolve to its
   // principal event via resolveEventLocation (which ignores the trailing
   // /grace/ segment), so check for a grace location first and target the grace
