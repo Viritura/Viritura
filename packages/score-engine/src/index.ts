@@ -28,6 +28,7 @@ export type {
   HorizonPaper,
   LayoutOptions,
   LayoutPageSetup,
+  LayoutSpacing,
   LayoutWorker,
   LayoutWorkerOptions,
   LoadEngineOptions,

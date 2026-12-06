@@ -166,7 +166,7 @@ fn ordered_line_changes(configs: &[PositionedStaffConfig]) -> Vec<(f64, u32)> {
     changes
 }
 
-fn rhythmic_position_x(layout: &MeasureLayout, target_beat: f64, sp: f64) -> f64 {
+pub(super) fn rhythmic_position_x(layout: &MeasureLayout, target_beat: f64, sp: f64) -> f64 {
     let total_beats = layout.resolved.active_time.measure_beats();
     let x_origin = layout.x + layout.prefix_width;
     let content_width = rhythmic_content_width(layout, sp);

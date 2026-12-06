@@ -347,6 +347,7 @@ pub(super) fn compute_chunked_global_offsets(
     sp: f64,
     staff_height: f64,
     config: &LayoutConfig,
+    score: &Score,
     mut layout_cache: Option<&mut cache::LayoutCache>,
 ) -> StaffYPlacement {
     let prior_extents = layout_cache
@@ -381,6 +382,11 @@ pub(super) fn compute_chunked_global_offsets(
             .iter()
             .filter_map(|system| system.get(staff_idx))
         {
+            if let Some(bottom) =
+                super::super::tablature::system_bottom(measures, 0.0, config, score)
+            {
+                below = below.max(bottom);
+            }
             for measure in measures {
                 below = below.max(super::super::render_annotations::lowest_point_in_measure(
                     measure,

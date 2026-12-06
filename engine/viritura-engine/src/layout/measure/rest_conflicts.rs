@@ -42,7 +42,7 @@ pub(super) fn resolve_voice_rest_conflicts(
     // same beat with the same duration, suppress voice 1's rest (voice 0
     // renders it at the default centered position).
     {
-        let v0_rests: Vec<(f64, NoteValueBase, Option<u32>)> = all[0]
+        let v0_rests: Vec<_> = all[0]
             .iter()
             .filter(|el| el.event.is_rest())
             .map(|el| {
@@ -50,6 +50,7 @@ pub(super) fn resolve_voice_rest_conflicts(
                     el.beat_position,
                     el.event.duration.base.clone(),
                     el.event.duration.dots,
+                    super::super::enclosures::rest_symbol(&el.event),
                 )
             })
             .collect();
@@ -57,10 +58,12 @@ pub(super) fn resolve_voice_rest_conflicts(
             if !el.event.is_rest() {
                 continue;
             }
-            if v0_rests.iter().any(|(beat, base, dots)| {
+            let enclosure = super::super::enclosures::rest_symbol(&el.event);
+            if v0_rests.iter().any(|(beat, base, dots, v0_enclosure)| {
                 (beat - el.beat_position).abs() < 0.001
                     && *base == el.event.duration.base
                     && *dots == el.event.duration.dots
+                    && *v0_enclosure == enclosure
             }) {
                 el.shared_rest = true;
             }
@@ -80,13 +83,17 @@ pub(super) fn resolve_voice_rest_conflicts(
             // Voice has no notes at all — hide all rests (full-measure rest
             // in a secondary voice is redundant)
             for el in vl.iter_mut() {
-                if el.event.is_rest() {
+                if el.event.is_rest() && super::super::enclosures::rest_symbol(&el.event).is_none()
+                {
                     el.shared_rest = true;
                 }
             }
         } else {
             for el in vl.iter_mut() {
-                if el.event.is_rest() && el.beat_position > last_note_beat + 0.001 {
+                if el.event.is_rest()
+                    && el.beat_position > last_note_beat + 0.001
+                    && super::super::enclosures::rest_symbol(&el.event).is_none()
+                {
                     el.shared_rest = true;
                 }
             }
@@ -200,9 +207,11 @@ fn place_visible_rests(
             if steps > 0 {
                 let position = default_rest_staff_position(&event.event.duration.base)
                     + if event.stem_up { 2 * steps } else { -2 * steps };
-                event.event.rest = Some(Rest {
-                    staff_position: Some(position),
-                });
+                event
+                    .event
+                    .rest
+                    .get_or_insert_with(Rest::default)
+                    .staff_position = Some(position);
                 let centered = measure.voice_layouts[vi].is_centered_bar_rest(total_beats);
                 rests[vi][ei].as_mut().expect("visible rest").bounds =
                     rest_ink(event, position, centered, sp);

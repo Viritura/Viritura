@@ -67,6 +67,8 @@ pub mod smufl {
     pub const NOTEHEAD_WHOLE: u32 = 0xE0A2;
     pub const NOTEHEAD_HALF: u32 = 0xE0A3;
     pub const NOTEHEAD_BLACK: u32 = 0xE0A4;
+    pub const NOTEHEAD_PARENTHESIS_LEFT: u32 = 0xE0F5;
+    pub const NOTEHEAD_PARENTHESIS_RIGHT: u32 = 0xE0F6;
     // Percussion / shape noteheads (SMuFL U+E0A5 - U+E0DF)
     pub const NOTEHEAD_X_DOUBLE_WHOLE: u32 = 0xE0A6;
     pub const NOTEHEAD_X_WHOLE: u32 = 0xE0A7;
@@ -1772,6 +1774,7 @@ pub mod smufl {
     #[allow(clippy::too_many_lines)] // Flat codepoint-to-bbox data table; category extraction would add indirection, not cohesion.
     pub fn glyph_bbox(codepoint: u32) -> (f64, f64, f64, f64) {
         match codepoint {
+            TAB_CLEF_6STR => (-0.012, -3.056, 1.644, 6.048),
             SEGNO => (0.016, -3.036, 2.184, 3.144),
             CODA => (-0.016, -3.592, 3.836, 4.224),
             CODA_SQUARE => (0.0, -3.612, 3.288, 4.228),
@@ -1853,10 +1856,12 @@ pub mod smufl {
             ACCIDENTAL_SHARP => (0.0, -1.4, 0.996, 2.8),
             ACCIDENTAL_DOUBLE_FLAT => (0.0, -1.76, 1.644, 2.26),
             ACCIDENTAL_DOUBLE_SHARP => (0.0, -0.5, 0.988, 1.0),
-            ACCIDENTAL_PARENS_LEFT => (0.0, -0.992, 0.564, 0.988),
-            ACCIDENTAL_PARENS_RIGHT => (0.0, -0.992, 0.564, 0.988),
-            ACCIDENTAL_BRACKET_LEFT => (0.0, -0.748, 0.308, 0.752),
-            ACCIDENTAL_BRACKET_RIGHT => (0.0, -0.748, 0.308, 0.752),
+            NOTEHEAD_PARENTHESIS_LEFT => (0.0, -0.724, 0.436, 1.448),
+            NOTEHEAD_PARENTHESIS_RIGHT => (-0.144, -0.724, 0.436, 1.448),
+            ACCIDENTAL_PARENS_LEFT => (0.0, -0.988, 0.564, 1.980),
+            ACCIDENTAL_PARENS_RIGHT => (0.0, -0.988, 0.564, 1.980),
+            ACCIDENTAL_BRACKET_LEFT => (0.0, -0.752, 0.308, 1.500),
+            ACCIDENTAL_BRACKET_RIGHT => (0.0, -0.752, 0.308, 1.500),
             CHORD_DOUBLE_FLAT => (0.004, -3.0, 2.092, 3.004),
             CHORD_FLAT => (0.004, -3.0, 1.132, 3.004),
             CHORD_NATURAL => (0.0, -3.004, 0.736, 3.004),

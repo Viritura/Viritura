@@ -17,7 +17,7 @@ import type {
   ScoreDefinition,
   PageDefinition,
   SystemDefinition,
-  LayoutChange,
+  StaffChange,
   MultimeasureRestRange,
   PageSetupOverride,
   PageTurnSettings,
@@ -35,7 +35,8 @@ import type {
   Score as RawScoreDef,
   Page as RawPage,
   System as RawSystem,
-  LayoutChange as RawLayoutChange,
+  StaffChange as RawStaffChange,
+  MeasureRhythmicPosition as RawMeasureRhythmicPosition,
   MultimeasureRest as RawMultimeasureRest,
 } from "@viritura/core/raw";
 
@@ -86,6 +87,9 @@ function parseLayoutStaff(raw: RawStaff): LayoutStaff {
     type: "staff",
     sources: (raw.sources ?? []).map(parseLayoutSource),
   };
+  if (raw.id !== undefined) staff.id = raw.id;
+  if (raw._c !== undefined) staff._c = raw._c;
+  if (raw._x !== undefined) staff._x = raw._x;
   if (raw.label !== undefined) staff.label = raw.label;
   if (raw.labelRef) staff.labelRef = raw.labelRef;
   if (raw.symbol) staff.symbol = raw.symbol;
@@ -101,6 +105,9 @@ function parseLayoutSource(raw: RawStaffSource): LayoutSource {
   if (raw.voice) src.voice = raw.voice;
   if (raw.label !== undefined) src.label = raw.label;
   if (raw.labelRef) src.labelRef = raw.labelRef;
+  if (raw.id !== undefined) src.id = raw.id;
+  if (raw._c !== undefined) src._c = raw._c;
+  if (raw._x !== undefined) src._x = raw._x;
   return src;
 }
 
@@ -263,7 +270,15 @@ function parsePageTurnWeights(weightsRaw: Record<string, unknown>): NonNullable<
 
 function parsePageDefinition(raw: RawPage): PageDefinition {
   return {
+    ...(raw.layout ? { layout: raw.layout } : {}),
     systems: (raw.systems ?? []).map(parseSystemDefinition),
+  };
+}
+
+function parseChangePosition(raw: RawMeasureRhythmicPosition): StaffChange["start"] {
+  return {
+    ...raw,
+    position: { ...raw.position, fraction: raw.position.fraction as [number, number] },
   };
 }
 
@@ -272,22 +287,16 @@ function parseSystemDefinition(raw: RawSystem): SystemDefinition {
     measure: raw.measure,
   };
   if (raw.layout) sd.layout = raw.layout;
-  if (raw.layoutChanges && raw.layoutChanges.length > 0) {
-    sd.layoutChanges = raw.layoutChanges.map((lc: RawLayoutChange): LayoutChange => ({
-      layout: lc.layout,
-      location: {
-        measure: lc.location.measure,
-        ...(lc.location.position
-          ? {
-              position: {
-                // Schema types fraction as integer-unsigned[]; the decoded
-                // model uses a [num, den] tuple. Narrow array→tuple here.
-                fraction: lc.location.position.fraction as [number, number],
-              },
-            }
-          : {}),
-      },
-    }));
+  if (raw.staffChanges && raw.staffChanges.length > 0) {
+    sd.staffChanges = raw.staffChanges.map((change: RawStaffChange): StaffChange => {
+      const { start, end, sources, ...attributes } = change;
+      return {
+        ...attributes,
+        start: parseChangePosition(start),
+        ...(end ? { end: parseChangePosition(end) } : {}),
+        sources: sources.map(parseLayoutSource),
+      };
+    });
   }
   return sd;
 }

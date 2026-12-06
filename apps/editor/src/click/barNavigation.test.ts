@@ -3,7 +3,7 @@ import type { Score } from "@viritura/core";
 import { serializeMnx } from "@viritura/format";
 import { compilePlaybackTiming } from "@viritura/midi/timing";
 import { buildClickSessionProgram } from "@viritura/playback/click";
-import rehearsalMarks from "../../../../packages/format/fixtures/mnx/rehearsal-marks.mnx?raw";
+import rehearsalMarks from "../../../../mnx/fixtures/notation/rehearsal-marks.mnx?raw";
 import {
   clickBarAtTime,
   clickBarForMeasure,

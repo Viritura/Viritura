@@ -1,10 +1,4 @@
-import {
-  initialInstrumentState,
-  listInstrumentChanges,
-  type InstrumentDefinition,
-  type Part,
-  type Score,
-} from "@viritura/core";
+import { initialInstrumentState, listInstrumentChanges, type InstrumentDefinition, type Part } from "@viritura/core";
 import type { MidiEvent, TimelineDiagnostic } from "../types";
 import type { TempoModel } from "../tempoModel";
 
@@ -133,88 +127,92 @@ function boundariesForPart(
  * Stamp note destinations before audio look-ahead scheduling. Releases retain
  * their attack's destination even when a tie/legato tail crosses a change.
  * CC envelopes target the lane facade and reach every preloaded timbre.
+ *
+ * `events` holds one part's events; program changes are appended to it.
  */
 export function applyInstrumentPlayback(
-  score: Score,
+  part: Part,
+  partIndex: number,
   events: MidiEvent[],
   timing: InstrumentPlaybackTiming,
-  programs?: InstrumentPrograms,
-  initialPrograms?: readonly number[],
+  programs?: ReadonlyMap<string, number>,
+  initialProgram?: number,
 ): TimelineDiagnostic[] {
   const diagnostics: TimelineDiagnostic[] = [];
-  score.parts.forEach((part, partIndex) => {
-    const instruments = playbackInstruments(part);
-    if (instruments.length === 1) return;
-    const boundaries = boundariesForPart(part, timing, programs?.get(partIndex), initialPrograms?.[partIndex]);
-    const partEvents = events.filter((event) => event.partIndex === partIndex);
-    const lanes = new Set(partEvents.flatMap((event) => (event.playbackLaneId ? [event.playbackLaneId] : [])));
-    if (lanes.size === 0) lanes.add(`part:${partIndex}`);
-    const missingPrograms = [
-      ...new Set(boundaries.filter((boundary) => boundary.program === undefined).map((boundary) => boundary.key)),
-    ];
-    if (missingPrograms.length > 0) {
-      diagnostics.push({
-        code: "instrument-program-unavailable",
-        message: `Physical MIDI cannot select ${missingPrograms.join(", ")} in "${part.name}"; provide resolved instrumentPrograms or a MIDI program fallback.`,
-        playbackLaneIds: [...lanes],
+  const instruments = playbackInstruments(part);
+  if (instruments.length === 1) return diagnostics;
+  const boundaries = boundariesForPart(part, timing, programs, initialProgram);
+  const lanes = new Set(events.flatMap((event) => (event.playbackLaneId ? [event.playbackLaneId] : [])));
+  if (lanes.size === 0) lanes.add(`part:${partIndex}`);
+  const missingPrograms = [
+    ...new Set(boundaries.filter((boundary) => boundary.program === undefined).map((boundary) => boundary.key)),
+  ];
+  if (missingPrograms.length > 0) {
+    diagnostics.push({
+      code: "instrument-program-unavailable",
+      message: `Physical MIDI cannot select ${missingPrograms.join(", ")} in "${part.name}"; provide resolved instrumentPrograms or a MIDI program fallback.`,
+      playbackLaneIds: [...lanes],
+    });
+  }
+  // Legacy part-wide technique events must address every scoped lane, not a
+  // phantom extra lane with no corresponding notes.
+  for (const event of [...events]) {
+    if (event.playbackLaneId) continue;
+    const [first, ...others] = lanes;
+    event.playbackLaneId = first!;
+    for (const lane of others) {
+      const scoped = { ...event, playbackLaneId: lane };
+      events.push(scoped);
+    }
+  }
+  const attackDelays = new Map<string, number>();
+  const attackKey = (event: MidiEvent) =>
+    JSON.stringify([event.playbackLaneId, event.channel, event.midiNote, event.scoreBeat, event.scoreEventId]);
+  for (const event of events) {
+    if (event.type === "controlChange" && event.cc !== 74 && event.cc !== 71) continue;
+    const beat = event.scoreBeat ?? timing.model.beatAtTime(event.time);
+    let instrument = "initial";
+    let instrumentStart = 0;
+    for (const boundary of boundaries) {
+      if (boundary.beat > beat + 1e-9) break;
+      instrument = boundary.key;
+      instrumentStart = boundary.time;
+    }
+    if (event.type === "noteOn") {
+      // Humanization must not move an attack into the preceding timbre region.
+      const delay = Math.max(0, instrumentStart - event.time);
+      attackDelays.set(attackKey(event), delay);
+      event.time = Math.max(event.time, instrumentStart);
+    }
+    event.playbackInstrumentKey = instrument;
+  }
+  for (const event of events) {
+    if (event.type === "noteOff") event.time += attackDelays.get(attackKey(event)) ?? 0;
+  }
+  const channelByLane = new Map<string, number>();
+  for (const event of events) {
+    if (event.playbackLaneId && !channelByLane.has(event.playbackLaneId))
+      channelByLane.set(event.playbackLaneId, event.channel);
+  }
+  for (const lane of lanes) {
+    let previous: string | undefined;
+    for (const boundary of boundaries) {
+      if (boundary.key === previous) continue;
+      previous = boundary.key;
+      events.push({
+        type: "programChange",
+        time: boundary.time,
+        scoreBeat: boundary.beat,
+        midiNote: 0,
+        velocity: 0,
+        partIndex,
+        playbackLaneId: lane,
+        channel: channelByLane.get(lane) ?? 0,
+        playbackInstrumentKey: boundary.key,
+        instrumentChange: true,
+        program: boundary.program,
       });
     }
-    // Legacy part-wide technique events must address every scoped lane, not a
-    // phantom extra lane with no corresponding notes.
-    for (const event of [...partEvents]) {
-      if (event.playbackLaneId) continue;
-      const [first, ...others] = lanes;
-      event.playbackLaneId = first!;
-      for (const lane of others) {
-        const scoped = { ...event, playbackLaneId: lane };
-        events.push(scoped);
-        partEvents.push(scoped);
-      }
-    }
-    const attackDelays = new Map<string, number>();
-    const attackKey = (event: MidiEvent) =>
-      JSON.stringify([event.playbackLaneId, event.channel, event.midiNote, event.scoreBeat, event.scoreEventId]);
-    for (const event of partEvents) {
-      if (event.type === "controlChange" && event.cc !== 74 && event.cc !== 71) continue;
-      const beat = event.scoreBeat ?? timing.model.beatAtTime(event.time);
-      let instrument = "initial";
-      let instrumentStart = 0;
-      for (const boundary of boundaries) {
-        if (boundary.beat > beat + 1e-9) break;
-        instrument = boundary.key;
-        instrumentStart = boundary.time;
-      }
-      if (event.type === "noteOn") {
-        // Humanization must not move an attack into the preceding timbre region.
-        const delay = Math.max(0, instrumentStart - event.time);
-        attackDelays.set(attackKey(event), delay);
-        event.time = Math.max(event.time, instrumentStart);
-      }
-      event.playbackInstrumentKey = instrument;
-    }
-    for (const event of partEvents) {
-      if (event.type === "noteOff") event.time += attackDelays.get(attackKey(event)) ?? 0;
-    }
-    for (const lane of lanes) {
-      let previous: string | undefined;
-      for (const boundary of boundaries) {
-        if (boundary.key === previous) continue;
-        previous = boundary.key;
-        events.push({
-          type: "programChange",
-          time: boundary.time,
-          scoreBeat: boundary.beat,
-          midiNote: 0,
-          velocity: 0,
-          partIndex,
-          playbackLaneId: lane,
-          channel: partEvents.find((event) => event.playbackLaneId === lane)?.channel ?? 0,
-          playbackInstrumentKey: boundary.key,
-          instrumentChange: true,
-          program: boundary.program,
-        });
-      }
-    }
-  });
+  }
   return diagnostics;
 }

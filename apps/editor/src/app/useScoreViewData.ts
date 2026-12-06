@@ -44,10 +44,10 @@ export function useScoreViewData(params: UseScoreViewDataParams): UseScoreViewDa
   }, [scoreScores, scoreDefNames]);
 
   const scoreLayouts = useDocumentStore((s) => s.score?.layouts);
-  const scoreParts = useDocumentStore((s) => s.score?.parts);
+  const hasScore = useDocumentStore((s) => s.score !== null);
   const visiblePartIds = useMemo((): string[] => {
     if (selectedPartIds.length > 0) return selectedPartIds;
-    if (!scoreParts) return [];
+    if (!hasScore) return [];
     if (selectedScoreIndex === 0) return [];
     const sd = resolvedScoreDefs[selectedScoreIndex];
     if (!sd?.layout || !scoreLayouts) return [];
@@ -56,7 +56,7 @@ export function useScoreViewData(params: UseScoreViewDataParams): UseScoreViewDa
     const ids = new Set<string>();
     collectPartIds(layout.content, ids);
     return Array.from(ids);
-  }, [selectedPartIds, selectedScoreIndex, resolvedScoreDefs, scoreLayouts, scoreParts]);
+  }, [selectedPartIds, selectedScoreIndex, resolvedScoreDefs, scoreLayouts, hasScore]);
 
   useEffect(() => {
     onVisiblePartsChange?.(visiblePartIds);

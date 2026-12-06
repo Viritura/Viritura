@@ -1,4 +1,4 @@
-import { act, cleanup, render, renderHook } from "@testing-library/react";
+import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react";
 import { wrap } from "comlink";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -36,8 +36,7 @@ const playback = vi.hoisted(() => ({
   actions: {
     setSelectionPartIds: vi.fn(),
     setSelectionStaffCount: vi.fn(),
-    measureBeatToSeconds: vi.fn((measure: number) => measure * 2),
-    seek: vi.fn(),
+    seekScorePosition: vi.fn(),
   },
 }));
 vi.mock("comlink", () => ({ wrap: vi.fn() }));
@@ -457,7 +456,11 @@ describe("committed staff projection playback selection", () => {
           canvas.result.current();
         });
         const paint = vi.fn(() => {
-          expect(useSelectionStore.getState().renderedStaffSources).toBe(getMeasureSources(canvas.ref.current));
+          // Ink precedes the store snapshot; readers use the live getter.
+          expect(useSelectionStore.getState().renderedStaffSourcesGetter?.()).toBe(
+            getMeasureSources(canvas.ref.current),
+          );
+          expect(publish).not.toHaveBeenCalled();
         });
         let pending: DisplayList | undefined;
         await act(async () => {
@@ -488,6 +491,8 @@ describe("committed staff projection playback selection", () => {
             onDisplayListCommit: publish,
           });
         });
+        await waitFor(() => expect(publish).toHaveBeenCalledOnce());
+        expect(useSelectionStore.getState().renderedStaffSources).toBe(getMeasureSources(canvas.ref.current));
         const committed = canvas.ref.current!;
         expect(committed).toBe(pending);
         expect(committed.finalizeRetainedFrame).toBeUndefined();
@@ -564,14 +569,20 @@ describe("committed staff projection playback selection", () => {
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(["wind.flutes.flute", "strings.cello"]);
   });
 
-  it("selects the effective condensed sources after an explicit mid-system layout change", async () => {
+  it("selects the effective condensed sources after an explicit mid-system staff change", async () => {
     const changing: Score = {
       ...score,
       global: { measures: [{ id: "m0", time: { count: 4, unit: 4 } }, { id: "m1" }, { id: "m2" }] },
       layouts: [
         {
           id: "before",
-          content: [{ type: "staff", sources: [{ part: "wind.flutes.flute" }, { part: "strings.cello" }] }],
+          content: [
+            {
+              type: "staff",
+              id: "changing-staff",
+              sources: [{ part: "wind.flutes.flute" }, { part: "strings.cello" }],
+            },
+          ],
         },
         {
           id: "after",
@@ -586,7 +597,13 @@ describe("committed staff projection playback selection", () => {
                 {
                   measure: "m0",
                   layout: "before",
-                  layoutChanges: [{ layout: "after", location: { measure: "m1", position: { fraction: [0, 1] } } }],
+                  staffChanges: [
+                    {
+                      staff: "changing-staff",
+                      start: { measure: "m1", position: { fraction: [0, 1] } },
+                      sources: [{ part: "wind.flutes.flute" }, { part: "keyboard.piano", staff: 2 }],
+                    },
+                  ],
                 },
               ],
             },
@@ -663,7 +680,7 @@ describe("committed staff projection playback selection", () => {
       "keyboard.piano",
       "strings.cello",
     ]);
-    expect(playback.actions.seek).toHaveBeenLastCalledWith(0);
+    expect(playback.actions.seekScorePosition).toHaveBeenLastCalledWith(0, 0);
   });
 
   it("maps automatic splits before injected expansion staves, without shifting the following instruments", async () => {
@@ -782,7 +799,7 @@ describe("committed staff projection playback selection", () => {
     const bridge = render(<SelectionPlaybackBridge />);
     selectSpan(expanded, 1);
     const selection = useSelectionStore.getState().selection;
-    playback.actions.seek.mockClear();
+    playback.actions.seekScorePosition.mockClear();
     canvas.unmount();
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(["strings.cello"]);
     bridge.unmount();
@@ -796,7 +813,7 @@ describe("committed staff projection playback selection", () => {
     returningCanvas.rerender({ version: 1 });
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(["wind.flutes.flute"]);
     expect(useSelectionStore.getState().selection).toBe(selection);
-    expect(playback.actions.seek).not.toHaveBeenCalled();
+    expect(playback.actions.seekScorePosition).not.toHaveBeenCalled();
   });
 
   it("publishes fast-path commits without a React layout-version render", async () => {
@@ -804,11 +821,11 @@ describe("committed staff projection playback selection", () => {
     const canvas = mountCanvas(expanded);
     render(<SelectionPlaybackBridge />);
     selectSpan(expanded, 1);
-    playback.actions.seek.mockClear();
+    playback.actions.seekScorePosition.mockClear();
     canvas.ref.current = await project(score, 1, ["keyboard.piano", "wind.flutes.flute"]);
     act(() => canvas.result.current());
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(["wind.flutes.flute"]);
-    expect(playback.actions.seek).not.toHaveBeenCalled();
+    expect(playback.actions.seekScorePosition).not.toHaveBeenCalled();
   });
 
   it("drops the projection override when an ordinary layout commits, without changing selection or seeking", async () => {
@@ -817,12 +834,12 @@ describe("committed staff projection playback selection", () => {
     render(<SelectionPlaybackBridge />);
     selectSpan(expanded, 1);
     const selection = useSelectionStore.getState().selection;
-    playback.actions.seek.mockClear();
+    playback.actions.seekScorePosition.mockClear();
     canvas.ref.current = { commands: [], width: 300, height: 300 };
     canvas.rerender({ version: 1 });
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(["keyboard.piano"]);
     expect(useSelectionStore.getState().selection).toBe(selection);
-    expect(playback.actions.seek).not.toHaveBeenCalled();
+    expect(playback.actions.seekScorePosition).not.toHaveBeenCalled();
   });
 
   it("does not let preview canvases or superseded canvas cleanup replace the active mapping", async () => {
@@ -831,14 +848,14 @@ describe("committed staff projection playback selection", () => {
     const currentCanvas = mountCanvas(await project(score, 1, ["keyboard.piano", "wind.flutes.flute"]));
     render(<SelectionPlaybackBridge />);
     selectSpan(currentCanvas.ref.current!, 1);
-    playback.actions.seek.mockClear();
+    playback.actions.seekScorePosition.mockClear();
     renderHook(() => useRenderedStaffSources({ current: expanded }, 0, true));
     oldCanvas.unmount();
     expect(playback.actions.setSelectionPartIds).toHaveBeenLastCalledWith(["wind.flutes.flute"]);
     expect(useSelectionStore.getState().renderedStaffSourcesGetter?.()).toEqual(
       getMeasureSources(currentCanvas.ref.current),
     );
-    expect(playback.actions.seek).not.toHaveBeenCalled();
+    expect(playback.actions.seekScorePosition).not.toHaveBeenCalled();
   });
 
   it("reads the current canvas getter before the next publication rather than retaining a collapsed projection", async () => {

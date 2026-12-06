@@ -1286,7 +1286,7 @@ fn test_bbox_pedal_spanner() {
 fn test_bbox_ottava_spanner() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/ottavas-8va.mnx"
+        "/../../mnx/fixtures/notation/ottavas-8va.mnx"
     ))
     .expect("Failed to read ottavas-8va.mnx");
     let score = parse_mnx(&json).unwrap();

@@ -17,7 +17,7 @@ import { editChordTrackText, removeChordTrackChord } from "../../score/chordTrac
 
 const { previewChord } = vi.hoisted(() => ({ previewChord: vi.fn(async () => {}) }));
 vi.mock("@viritura/playback", () => ({
-  usePlaybackActions: () => ({ previewChord }),
+  latestPlaybackActions: { previewChord },
   usePlaybackState: () => ({ status: "stopped" }),
 }));
 

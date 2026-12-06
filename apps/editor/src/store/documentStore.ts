@@ -6,7 +6,7 @@
  * preventing the 2000+ component re-render cascade that Context causes.
  */
 
-import { markPerformance, measurePerformance } from "@viritura/renderer";
+import { afterNextPaint, beginEditPresentation, markPerformance, measurePerformance } from "@viritura/renderer";
 import { createStore } from "zustand";
 import { toast } from "sonner";
 import type { Score, ScorePatch } from "@viritura/core";
@@ -15,7 +15,8 @@ import { parseMnx, serializeMnx, DeltaSerializer } from "@viritura/format";
 import { repairBeatCounts, type MeasureBeatInfo } from "../commands/measureValidation";
 import { enrichInstrumentIdentities } from "../score/InstrumentCatalog";
 import { getGlobalPerfTracker } from "@viritura/renderer";
-import { produce } from "../score/scoreClone";
+// Disables Immer auto-freeze: updateScore repairs the produced score's parts.
+import "../score/scoreClone";
 import { LayoutCoalescer } from "./layoutCoalescer";
 import { useNoteInputStore, type CursorPosition } from "./noteInputStore";
 import { reconcileScoreMixer } from "./mixerRoster";
@@ -360,7 +361,9 @@ export function createDocumentStore() {
         }
 
         let layoutDone: Promise<void> | null = null;
+        let finishPresentation: (() => void) | undefined;
         if (perf.fastLayoutCallback) {
+          finishPresentation = beginEditPresentation();
           const hasMeasureChanges = result.changedGlobalMeasures.length > 0 || result.changedPartMeasures.size > 0;
           const patchEligible = !result.structuralChange && (hasMeasureChanges || result.timeSignatureSettingsChange);
           // Coalesce onto the single layout worker: fire now if idle, else fold
@@ -399,8 +402,25 @@ export function createDocumentStore() {
             /* */
           }
         };
-        if (layoutDone) void layoutDone.then(publish);
-        else publish();
+        if (layoutDone) {
+          void layoutDone.then(
+            () =>
+              afterNextPaint(() => {
+                try {
+                  publish();
+                } finally {
+                  finishPresentation?.();
+                }
+              }),
+            (error: unknown) => {
+              finishPresentation?.();
+              console.error("[Document] Edit layout failed:", error);
+              toast.error("Score update failed", {
+                description: error instanceof Error ? error.message : String(error),
+              });
+            },
+          );
+        } else publish();
       },
 
       commitPatches: (patches, affectedMeasures) => {
@@ -428,10 +448,8 @@ export function createDocumentStore() {
         if (rejectReadOnly()) return;
         const score = get().workingScore;
         if (!score) return;
-        const newScoreCopy = produce(score, (draft: Score) => {
-          repairBeatCounts(draft);
-        });
-        if (newScoreCopy !== score) {
+        const newScoreCopy = { ...score };
+        if (repairBeatCounts(newScoreCopy) > 0) {
           const json = JSON.stringify(serializeMnx(newScoreCopy));
           set({
             score: newScoreCopy,

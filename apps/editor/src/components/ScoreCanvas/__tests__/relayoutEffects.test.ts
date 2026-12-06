@@ -136,6 +136,20 @@ describe("runFastLayoutAndPaint", () => {
     const spatialIndexRef = { current: {} as SpatialIndex | null };
     const paintNow = vi.fn();
     const onDisplayListCommit = vi.fn();
+    const frames = installAnimationFrameQueue();
+    let deliver!: () => void;
+    vi.stubGlobal(
+      "MessageChannel",
+      class {
+        port1 = {
+          set onmessage(callback: () => void) {
+            deliver = callback;
+          },
+          close: vi.fn(),
+        };
+        port2 = { postMessage: vi.fn(), close: vi.fn() };
+      },
+    );
 
     await runFastLayoutAndPaint({
       json: "{}",
@@ -152,6 +166,10 @@ describe("runFastLayoutAndPaint", () => {
     expect(spatialIndexRef.current?.hitTest(245, 105)).toBe("next");
     expect(spatialIndexRef.current?.hitTest(85, 105)).toBeNull();
     expect(paintNow).toHaveBeenCalledTimes(1);
+    expect(onDisplayListCommit).not.toHaveBeenCalled();
+    runNextFrame(frames);
+    expect(onDisplayListCommit).not.toHaveBeenCalled();
+    deliver();
     expect(onDisplayListCommit).toHaveBeenCalledOnce();
   });
 
@@ -182,6 +200,20 @@ describe("useFastLayoutCallback", () => {
   it("drops a stale deferred paint, drains the latest edit, and keeps current hit targets until final commit", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    const frames = installAnimationFrameQueue();
+    let deliver!: () => void;
+    vi.stubGlobal(
+      "MessageChannel",
+      class {
+        port1 = {
+          set onmessage(callback: () => void) {
+            deliver = callback;
+          },
+          close: vi.fn(),
+        };
+        port2 = { postMessage: vi.fn(), close: vi.fn() };
+      },
+    );
     const scoreA = scoreWithPart("a");
     const scoreB = scoreWithPart("b");
     const firstLayout = deferred<DisplayList>();
@@ -255,6 +287,9 @@ describe("useFastLayoutCallback", () => {
     expect(lastFastPaintedJsonRef.current).toBe("final");
     expect(pendingFastJsonRef.current).toBe("");
     expect(paintNow).toHaveBeenCalledOnce();
+    expect(onDisplayListCommit).not.toHaveBeenCalled();
+    runNextFrame(frames);
+    deliver();
     expect(onDisplayListCommit).toHaveBeenCalledOnce();
     expect(loading).toBe(false);
   });

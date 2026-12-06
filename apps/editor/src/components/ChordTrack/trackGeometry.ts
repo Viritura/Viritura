@@ -5,7 +5,9 @@ import type { TimedChord, TrackPoint, TrackSystem } from "./types";
 export const LANE_HEIGHT = 76;
 const MUSIC_PADDING = 60;
 
-export function buildTrackSystems(displayList: DisplayList): TrackSystem[] {
+export function buildTrackSystems(
+  displayList: DisplayList | Pick<DisplayList, "width" | "measureBounds">,
+): TrackSystem[] {
   const groups = new Map<number, MeasureBounds[]>();
   for (const bounds of displayList.measureBounds ?? []) {
     if (bounds.ghostStaff || bounds.isExpansion || bounds.isHidden) continue;

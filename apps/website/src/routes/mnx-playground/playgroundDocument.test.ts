@@ -1,4 +1,9 @@
+// @vitest-environment node
+
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import upstream from "../../../../../mnx/upstream/upstream.json";
 import { playgroundCatalog, playgroundCatalogGroups } from "./playgroundCatalog";
 import { findPlaygroundDocument, playgroundDocuments } from "./playgroundDocuments";
 import { exampleIdFromHash, hashForExampleId } from "./playgroundHash";
@@ -7,7 +12,9 @@ import { validatePlaygroundSource } from "./usePlaygroundDocument";
 
 describe("MNX playground documents", () => {
   it("includes every published notation example exactly once", () => {
-    expect(publishedExamples).toHaveLength(54);
+    expect(publishedExamples.map((example) => example.id).sort()).toEqual(
+      upstream.examples.map((example) => example.id).sort(),
+    );
     expect(new Set(publishedExamples.map((example) => example.id)).size).toBe(publishedExamples.length);
     expect(new Set(publishedExamples.map((example) => example.filename)).size).toBe(publishedExamples.length);
     expect(playgroundCatalog).toHaveLength(publishedExamples.length + 1);
@@ -15,10 +22,37 @@ describe("MNX playground documents", () => {
     expect(playgroundCatalog.slice(1).every((example) => example.assetUrl?.startsWith("/mnx-samples/"))).toBe(true);
   });
 
+  it("preserves every upstream document and its matching schema byte-for-byte", () => {
+    const fixtures = new URL("../../../../../mnx/upstream/", import.meta.url);
+    expect(readdirSync(new URL("examples/", fixtures)).sort()).toEqual(
+      publishedExamples.map((example) => example.filename).sort(),
+    );
+    for (const example of upstream.examples) {
+      const source = readFileSync(new URL(`examples/${example.filename}`, fixtures));
+      expect(createHash("sha256").update(source).digest("hex"), example.id).toBe(example.sha256);
+      expect(validatePlaygroundSource(source.toString("utf8")).document, example.id).toBeDefined();
+    }
+    const schema = readFileSync(new URL("mnx-schema.json", fixtures));
+    expect(createHash("sha256").update(schema).digest("hex")).toBe(upstream.schema.sha256);
+    expect((JSON.parse(schema.toString("utf8")) as { $id: string }).$id).toBe(upstream.schema.schemaId);
+  });
+
+  it.each([
+    "bracket-square",
+    "notehead-shapes",
+    "key-signature-flips",
+    "key-signature-flips-default",
+    "note-enclosures",
+    "tablature",
+  ])("loads the official example %s through its stable hash and asset", (id) => {
+    expect(playgroundCatalog.find((example) => example.id === id)?.assetUrl).toBe(`/mnx-samples/${id}.mnx`);
+    expect(exampleIdFromHash(hashForExampleId(id))).toBe(id);
+  });
+
   it.each([
     ["jumps-dc-al-fine", "D.C. al Fine"],
     ["jumps-ds-al-coda", "D.S. al Coda"],
-  ])("publishes the native v46 example %s with its asset and stable hash", (id, title) => {
+  ])("publishes the native navigation example %s with its asset and stable hash", (id, title) => {
     expect(publishedExamples.find((example) => example.id === id)).toMatchObject({
       id,
       title,

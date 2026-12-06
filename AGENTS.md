@@ -26,8 +26,8 @@ apps/editor/            # React app (Vite)
 packages/renderer/          # Canvas renderer (TS)
 packages/core/              # Data model types, enums, and constants (TS)
 packages/format/            # MNX parser/serializer (TS, split into 5 modules)
-   fixtures/mnx/              # 71 upstream examples + 15 local fixtures
   schemas/                   # viritura-extensions.json schema
+mnx/                        # Shared upstream examples, fixtures, and scores
 packages/musicxml/          # MusicXML import/export (TS, isomorphic)
 packages/crdt/              # Yjs bridge, live session, awareness
 packages/playback/          # Playback context + transport
@@ -52,7 +52,7 @@ docs/                       # Architecture documents
 - Architecture overview: `docs/overview/project-overview.md` → `docs/overview/architecture.md`
 - Music Notation Reference coverage: `docs/spec/music-notationref-coverage.md`
 - Viritura vendor extensions: `docs/spec/viritura-extensions.md` (schema: `packages/format/schemas/viritura-extensions.json`)
-- MNX spec examples: `packages/format/fixtures/mnx/*.mnx` (71 upstream official examples + 15 locally-authored fixtures; all pass MNX schema validation)
+- Shared MNX corpus: [`mnx/README.md`](mnx/README.md) (official examples, curated fixtures, integration/recovery cases, and larger scores)
 - SMuFL glyphs: `engine/viritura-engine/src/render/smufl.rs`
 - SMuFL specification: `../smufl/`
 - MNX specification: `../mnx-spec/`
@@ -133,6 +133,10 @@ prints the external per-worktree API environment-file path under
 - **Storybook:** New engraving features require a story in `apps/editor/src/stories/mnx-spec/` or `viritura-extensions/` (shown in the MNX storybook). New UI primitives require a story in `packages/ui/src/<Name>/` (shown in the UI storybook). New composed app surfaces go under `apps/editor/src/stories/app/` (shown in the App storybook).
 - **Reuse before adding helpers:** Before writing a private helper, search for an existing implementation and import it if its module is the right owner. PRs get an advisory "Duplicate code" comment listing copied blocks, and an advisory "Duplicate CSS" comment for repeated declaration blocks; address or reply to each entry as described in `docs/setup/duplicate-code.md`. Keeping a copy is acceptable when the copies have different reasons to change.
 - Commit and push frequently with descriptive messages. Never leave unpushed work.
+
+## Learnings
+
+- **Immer draft snapshots:** The editor disables auto-freeze. Avoid `current(score)` or `current(score.parts)` for cross-score scans, because they recursively copy untouched, unfrozen subtrees. Snapshot each draft part with `current(part)` instead, then draft only matching event paths to retain in-flight changes without whole-score copying. Pre-filtering parts on `original(part)` (the pre-edit base) to skip the snapshot is safe only when the edit can remove references but never add them, because the base cannot show references added earlier in the same recipe.
 
 ## Module Structure
 

@@ -87,7 +87,7 @@ export function ChordTrack({
   const size = useTrackSize(root);
   const [hover, setHover] = useState<TrackPoint | null>(null);
   const editing = useChordTrackEditing(displayList);
-  const { score, chords, editor } = editing;
+  const { globalMeasures, chords, editor } = editing;
   const selection = useSelection();
   const grid = useViewStateStore((state) => state.chordTrackGrid);
   const sticky = useViewStateStore((state) => state.chordTrackSticky);
@@ -115,7 +115,7 @@ export function ChordTrack({
   } = useChordTrackGeometry({
     displayList,
     viewport,
-    score,
+    globalMeasures,
     chords,
     grid,
     sticky,

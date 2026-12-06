@@ -33,6 +33,7 @@ const FALLBACK_ACTIONS: PlaybackActions = {
   stop: noop,
   releaseAudio: noopAsync,
   seek: noop,
+  seekScorePosition: noop,
   setSelectionPartIds: noop,
   setSelectionStaffCount: noop,
   setTempo: noop,
@@ -110,6 +111,22 @@ export function usePlaybackState(): PlaybackState {
 export function usePlaybackActions(): PlaybackActions {
   return usePlaybackStore((s: PlaybackStore) => s.actions);
 }
+
+/**
+ * Identity-stable actions that forward to the provider's latest closures.
+ *
+ * The provider rebuilds score-dependent actions whenever the working score
+ * changes, so `usePlaybackActions` re-renders its consumer at the start of
+ * every edit. Event handlers and listeners that only call actions should use
+ * these instead. Effects that must re-run when the provider installs new
+ * actions still need `usePlaybackActions`.
+ */
+export const latestPlaybackActions: PlaybackActions = Object.fromEntries(
+  (Object.keys(FALLBACK_ACTIONS) as (keyof PlaybackActions)[]).map((key) => [
+    key,
+    (...args: unknown[]) => (usePlaybackStore.getState().actions[key] as (...forwarded: unknown[]) => unknown)(...args),
+  ]),
+) as unknown as PlaybackActions;
 
 /**
  * Non-reactive read of playback state and actions.

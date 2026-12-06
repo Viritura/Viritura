@@ -43,7 +43,7 @@ import { CondensedStaffToggles } from "../../condensedStaves";
 
 /** Stable empty set so the overlay's memo isn't invalidated every render. */
 const EMPTY_EXPANDED: Set<string> = new Set();
-import { usePlaybackActions, usePlaybackState, useFollowEnabled } from "@viritura/playback";
+import { latestPlaybackActions, usePlaybackState, useFollowEnabled } from "@viritura/playback";
 import { useLayoutDebugStore } from "../../debug/layoutDebugStore";
 import { usePaginationDebugStore } from "../../debug/pagination";
 import { ContextMenu, type ContextMenuState } from "@viritura/ui";
@@ -85,7 +85,7 @@ import { commitSpannerDragImpl, resolveTrillLineDragTarget } from "./commitSpann
 import { planEndingDrag } from "./endingDrag";
 import { runFastLayoutAndPaint } from "./fastLayout";
 import { computeSelectedIds } from "./computeSelectedIds";
-import { buildScoreCanvasHandle } from "./imperativeHandle";
+import { buildScoreCanvasHandle, scrollToMeasure } from "./imperativeHandle";
 import { runInitialLoad, contentSizeForMode, scoreViewRelayoutKey } from "./initialLoad";
 import { computeDisplayListImpl, prewarmPatchChain } from "./computeDisplayList";
 import { initWasmAndFont } from "./initWasmAndFont";
@@ -121,6 +121,8 @@ import { UnsupportedChordOverlay } from "./UnsupportedChordOverlay";
 import { ClickCanvasOverlays } from "./clickOverlays";
 import { ChordTrack, CHORD_TRACK_INSET, chordTrackScale } from "../ChordTrack";
 import { useViewStateStore } from "../../store/viewStateStore";
+import { registerJumpToMeasure, useRemoteCollaboratorCursors } from "../../live";
+import { CollaboratorCursorBadges } from "./CollaboratorCursorBadges";
 import { produce } from "../../score/scoreClone";
 import { reanchoredSlurElementId, reanchorSlurInScore } from "../../score/ScoreMutations";
 
@@ -192,7 +194,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       key: string;
       viewport: { zoom: number; scrollX: number; scrollY: number };
     } | null>(null);
-    const publishStaffSources = useRenderedStaffSources(displayListRef, displayListVersion, printPreview);
+    useRenderedStaffSources(displayListRef, displayListVersion, printPreview);
     const spatialIndexRef = useRef<SpatialIndex | null>(null);
     const chordTrackEnabled = useViewStateStore((state) => state.chordTrackEnabled);
     const chordTrackPosition = useViewStateStore((state) => state.chordTrackPosition);
@@ -428,7 +430,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
 
     // Playback state for playhead overlay + keyboard shortcuts
     const playback = usePlaybackState();
-    const playbackActions = usePlaybackActions();
+    const playbackActions = latestPlaybackActions;
 
     // Follow-the-playhead: keep the latest viewport in a ref for the per-frame
     // controller, then wire its detach handler back into the viewport gesture
@@ -1183,6 +1185,18 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
      * Body lives in `paintScoreFrame.ts`; this wrapper just gathers refs/state.
      * @param forceDirect If true, bypass tile cache for a fast single-frame render.
      */
+    const remoteCursors = useRemoteCollaboratorCursors();
+
+    useEffect(() => {
+      if (printPreview) return;
+      return registerJumpToMeasure((measureIndex) => {
+        scrollToMeasure(measureIndex, displayListRef, containerRef, viewport, viewMode, (x, y) => {
+          pendingViewportRef.current = null;
+          setScroll(x, y);
+        });
+      });
+    }, [printPreview, viewport, viewMode, containerRef, setScroll]);
+
     const paintNow = useCallback(
       (forceDirect = false) => {
         markPerformance("viritura:paint-callback-entry");
@@ -1198,7 +1212,6 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         const canvas = canvasRef.current;
         const dl = displayListRef.current;
         if (!canvas || !dl) return;
-        publishStaffSources();
         const firstSelectedId = selectedIds?.values().next().value;
         markPerformance("viritura:paint-callback-ready");
         paintScoreFrame({
@@ -1237,6 +1250,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           selectedSlurId: selectedSlurIdRef.current,
           textExpressionDrag: textExpressionDragRef.current,
           spannerDrag: spannerDragRef.current,
+          remoteCursors,
           stickyClefCache: stickyClefCacheRef.current,
         });
       },
@@ -1249,10 +1263,10 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         hitboxOverlayEnabled,
         performanceOverlayEnabled,
         printPreview,
-        publishStaffSources,
         docScoreRef,
         partIdByIndexRef,
         safeArea?.left,
+        remoteCursors,
       ],
     );
 
@@ -1564,9 +1578,20 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           <span id={selectionStatusId} aria-live="polite" style={SCREEN_READER_ONLY_STYLE}>
             {selectionStatus}
           </span>
+          {!printPreview && interactionMode !== "click" && remoteCursors.length > 0 && (
+            <CollaboratorCursorBadges
+              displayList={displayListRef.current}
+              cursors={remoteCursors}
+              scrollX={viewport.scrollX}
+              scrollY={viewport.scrollY}
+              zoom={viewport.zoom}
+              viewMode={viewMode}
+            />
+          )}
           {!printPreview && interactionMode !== "click" && (
             <InputCursor
               displayList={displayListRef.current}
+              displayListRef={displayListRef}
               scrollX={viewport.scrollX}
               scrollY={viewport.scrollY}
               zoom={viewport.zoom}

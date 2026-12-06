@@ -32,11 +32,7 @@ async function openClick(
 }
 
 test("note-input keystrokes do not edit the score during a Click take", async ({ page }) => {
-  await openClick(
-    page,
-    resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "rehearsal-marks.mnx"),
-    true,
-  );
+  await openClick(page, resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "rehearsal-marks.mnx"), true);
   const player = page.getByRole("region", { name: "Click player" });
   await player.getByRole("button", { name: "Start", exact: true }).click();
   await expect(player.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
@@ -54,7 +50,7 @@ test("returning from Click restores a distant Write Horizon position", async ({ 
   const image = () => canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL());
   await openClick(
     page,
-    resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "beethoven-symphony-5-movement-1.mnx"),
+    resolve(import.meta.dirname, "..", "mnx", "scores", "beethoven-symphony-5-movement-1.mnx"),
     false,
     async () => {
       const original = await image();
@@ -118,9 +114,12 @@ async function playheadBounds(page: Page) {
   });
 }
 
-for (const fixture of ["c-major-scale.mnx", "beethoven-symphony-5-movement-1.mnx"]) {
+for (const [fixture, folder] of [
+  ["c-major-scale.mnx", "fixtures/notation"],
+  ["beethoven-symphony-5-movement-1.mnx", "scores"],
+] as const) {
   test(`Click status controls receive mouse clicks and fit the shared score view (${fixture})`, async ({ page }) => {
-    await openClick(page, resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", fixture));
+    await openClick(page, resolve(import.meta.dirname, "..", "mnx", folder, fixture));
     const canvas = page.getByRole("application", { name: "Interactive music score" });
     const zoom = page.getByRole("button", { name: "Reset zoom" });
     const fit = page.getByRole("button", { name: "Zoom to fit" });
@@ -147,10 +146,7 @@ for (const fixture of ["c-major-scale.mnx", "beethoven-symphony-5-movement-1.mnx
 
 test("Click follows selected bars across page, spread and Horizon views", async ({ page }) => {
   test.setTimeout(120_000);
-  await openClick(
-    page,
-    resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "beethoven-symphony-5-movement-1.mnx"),
-  );
+  await openClick(page, resolve(import.meta.dirname, "..", "mnx", "scores", "beethoven-symphony-5-movement-1.mnx"));
   const canvas = page.getByRole("application", { name: "Interactive music score" });
   const bars = page.getByRole("listbox", { name: "Start bar" });
   const selector = page.getByRole("button", { name: "View mode", exact: true });
@@ -388,7 +384,7 @@ for (const mode of ["Page", "Spread", "Spread (H)"]) {
 
 test("click pages honor MNX page and staff sizes when switching score views", async ({ page }) => {
   const fixture = await readFile(
-    resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "c-major-scale.mnx"),
+    resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "c-major-scale.mnx"),
     "utf8",
   );
   const mnx = {
@@ -453,10 +449,7 @@ test("click pages honor MNX page and staff sizes when switching score views", as
 });
 
 test("click score view controls remain usable on a narrow viewport", async ({ page }) => {
-  await openClick(
-    page,
-    resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "beethoven-symphony-5-movement-1.mnx"),
-  );
+  await openClick(page, resolve(import.meta.dirname, "..", "mnx", "scores", "beethoven-symphony-5-movement-1.mnx"));
   const selector = page.getByRole("button", { name: "View mode" });
   await page.setViewportSize({ width: 390, height: 844 });
   for (const control of [
@@ -484,7 +477,7 @@ test("click score view controls remain usable on a narrow viewport", async ({ pa
 
 test("bar numbers stay centered with and without repeat details", async ({ page }) => {
   const fixture = await readFile(
-    resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "rehearsal-marks.mnx"),
+    resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "rehearsal-marks.mnx"),
     "utf8",
   );
   const score = JSON.parse(fixture) as {
@@ -524,10 +517,7 @@ test("bar numbers stay centered with and without repeat details", async ({ page 
 
 test("shows negative countoff clicks before live bar and beat", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await openClick(
-    page,
-    resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "rehearsal-marks.mnx"),
-  );
+  await openClick(page, resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "rehearsal-marks.mnx"));
   await page.getByRole("slider", { name: "Session tempo %" }).fill("50");
   const panel = page.getByRole("region", { name: "Click player" });
   await panel.getByRole("button", { name: "Start", exact: true }).click();
@@ -547,10 +537,7 @@ test("shows negative countoff clicks before live bar and beat", async ({ page })
 
 test("flashes on beats, honors reduced motion, and saves the flash setting", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await openClick(
-    page,
-    resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "rehearsal-marks.mnx"),
-  );
+  await openClick(page, resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "rehearsal-marks.mnx"));
   const panel = page.getByRole("region", { name: "Click player" });
   const pulse = panel.locator("[data-click-flash]");
   const start = () => panel.getByRole("button", { name: "Start", exact: true }).click();
@@ -634,10 +621,7 @@ test("flashes on beats, honors reduced motion, and saves the flash setting", asy
 
 test("shows a theme-colored outline and an unclipped glow outside the compact panel", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await openClick(
-    page,
-    resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "rehearsal-marks.mnx"),
-  );
+  await openClick(page, resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "rehearsal-marks.mnx"));
   const panel = page.getByRole("region", { name: "Click player" });
   await panel.getByRole("button", { name: "Start", exact: true }).click();
   await expect(panel.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
@@ -672,7 +656,7 @@ test("shows a theme-colored outline and an unclipped glow outside the compact pa
 test("keeps the detached flash running on the picture window's frame clock", async ({ page }) => {
   await openClick(
     page,
-    resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "rehearsal-marks.mnx"),
+    resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "rehearsal-marks.mnx"),
     false,
     async () => {
       await page.evaluate(() => {
@@ -751,7 +735,7 @@ test("keeps the detached flash running on the picture window's frame clock", asy
 test("the picture window shrinks to the compact controls on Start and restores on Stop", async ({ page }) => {
   await openClick(
     page,
-    resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "rehearsal-marks.mnx"),
+    resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "rehearsal-marks.mnx"),
     false,
     async () => {
       await page.evaluate(() => {
@@ -804,10 +788,7 @@ test("the picture window shrinks to the compact controls on Start and restores o
 });
 
 test("real Document PiP opens at the panel size and requests a compact resize on Start", async ({ page }) => {
-  await openClick(
-    page,
-    resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "rehearsal-marks.mnx"),
-  );
+  await openClick(page, resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "rehearsal-marks.mnx"));
   test.skip(!(await page.evaluate(() => "documentPictureInPicture" in window)), "Document PiP is unavailable");
   const panel = await page.getByRole("region", { name: "Click player" }).boundingBox();
   if (!panel) throw new Error("Click controls are not visible");
@@ -856,10 +837,7 @@ test("real Document PiP opens at the panel size and requests a compact resize on
 });
 
 test("dragging the click transport does not select its text", async ({ page }) => {
-  await openClick(
-    page,
-    resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "rehearsal-marks.mnx"),
-  );
+  await openClick(page, resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "rehearsal-marks.mnx"));
 
   const panel = page.getByRole("region", { name: "Click player" });
   const details = panel.getByRole("group", { name: "Selected start" });
@@ -885,10 +863,7 @@ test("dragging the click transport does not select its text", async ({ page }) =
 });
 
 test("dragging a navigation dial horizontally selects a later bar", async ({ page }) => {
-  await openClick(
-    page,
-    resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "rehearsal-marks.mnx"),
-  );
+  await openClick(page, resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "rehearsal-marks.mnx"));
 
   const panel = page.getByRole("region", { name: "Click player" });
   await expect(panel.getByRole("option", { name: "Bar 1, rehearsal A" })).toHaveAttribute("aria-selected", "true");
@@ -915,7 +890,7 @@ for (const viewport of [
   test(`playback fills the workspace with compact Click controls at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     const fixture = await readFile(
-      resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "rehearsal-marks.mnx"),
+      resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "rehearsal-marks.mnx"),
       "utf8",
     );
     const score = JSON.parse(fixture) as { global: { measures: { number?: number }[] } };
@@ -1045,10 +1020,7 @@ test.describe("compact transport touch movement", () => {
   test.use({ hasTouch: true });
 
   test("the narrower bar display still supports vertical dragging", async ({ page, context }) => {
-    await openClick(
-      page,
-      resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "rehearsal-marks.mnx"),
-    );
+    await openClick(page, resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "rehearsal-marks.mnx"));
     const panel = page.getByRole("region", { name: "Click player" });
     await panel.getByRole("button", { name: "Start", exact: true }).focus();
     await page.keyboard.press("Enter");
@@ -1088,7 +1060,7 @@ test.describe("score browsing", () => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 390, height: 844 });
     const fixture = await readFile(
-      resolve(import.meta.dirname, "..", "packages", "format", "fixtures", "mnx", "rehearsal-marks.mnx"),
+      resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "rehearsal-marks.mnx"),
       "utf8",
     );
     const score = JSON.parse(fixture) as {

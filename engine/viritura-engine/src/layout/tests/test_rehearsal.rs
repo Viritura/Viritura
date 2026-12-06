@@ -225,7 +225,7 @@ fn rehearsal_house_style_resizes_frames_and_preserves_run_overrides() {
 fn test_rehearsal_marks_parse_and_render() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/rehearsal-marks.mnx"
+        "/../../mnx/fixtures/notation/rehearsal-marks.mnx"
     ))
     .expect("Failed to read rehearsal-marks.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse rehearsal-marks.mnx");
@@ -485,7 +485,7 @@ fn test_rehearsal_mark_default_style_is_boxed() {
 fn test_rehearsal_mark_element_ids_tagged() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/rehearsal-marks.mnx"
+        "/../../mnx/fixtures/notation/rehearsal-marks.mnx"
     ))
     .expect("Failed to read rehearsal-marks.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse rehearsal-marks.mnx");
@@ -1259,7 +1259,7 @@ fn test_rehearsal_mark_bbox_tracks_dodge_over_direction() {
 fn test_rhapsody_tempo_and_rehearsal_hitboxes_match_final_commands() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     ))
     .unwrap();
     let score = parse_mnx(&json).unwrap();

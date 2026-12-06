@@ -39,6 +39,7 @@ export interface NavigationIndex {
 // uildNavigationIndex lives in a sibling so this file stays under the
 // max-lines lint threshold and is purely query/navigation surface.
 export { buildNavigationIndex } from "./navigationIndexBuilder";
+export { reuseNavigationIndex } from "./navigationIndexReuse";
 
 /**
  * Whether an entry is an event (note or rest).

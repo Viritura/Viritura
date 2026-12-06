@@ -72,7 +72,7 @@ pub struct Coda {
     pub color: Option<String>,
 }
 
-/// MNX v46 global-measure jump type.
+/// MNX global-measure jump type.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum JumpType {
     /// D.C. (da capo) — return to the beginning.
@@ -186,7 +186,7 @@ pub struct TempoNoteValue {
     pub dots: Option<u32>,
 }
 
-/// Standard MNX v46 dynamic-group discriminator.
+/// Standard MNX dynamic-group discriminator.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum DynamicGroupType {
@@ -474,9 +474,9 @@ pub struct TextExpression {
     pub frame: Option<super::text_frame::StaffTextFramePresentation>,
     /// Rhythmic position within the measure
     pub position: RhythmicPosition,
-    /// Placement above or below the staff (default: below)
+    /// Placement relative to the owning part's staff or inter-staff gap.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub placement: Option<ExpressionPlacement>,
+    pub placement: Option<MultiStaffPlacement>,
     /// Optional staff number
     #[serde(skip_serializing_if = "Option::is_none")]
     pub staff: Option<u32>,

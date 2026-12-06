@@ -13,7 +13,7 @@
  */
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { EditorScorePreview } from "../storyFixtures/EditorScorePreview";
-import cueMnx from "../../../../../packages/format/fixtures/mnx/caminandes-llamigos-cue.mnx?raw";
+import cueMnx from "../../../../../mnx/scores/caminandes-llamigos-cue.mnx?raw";
 
 const meta: Meta = {
   title: "App/Caminandes Cue",

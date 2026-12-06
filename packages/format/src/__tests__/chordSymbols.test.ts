@@ -417,7 +417,7 @@ describe("central chord-symbol contract", () => {
 
   it("uses only global measures in the local authored fixture", () => {
     const source: unknown = JSON.parse(
-      readFileSync(resolve(__dirname, "../../fixtures/mnx/chord-symbols.mnx"), "utf8"),
+      readFileSync(resolve(__dirname, "../../../../mnx/fixtures/notation/chord-symbols.mnx"), "utf8"),
     );
     expect(validateRawScore(source).ok).toBe(true);
     const parsed = parseMnx(source);

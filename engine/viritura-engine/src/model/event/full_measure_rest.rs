@@ -1,4 +1,4 @@
-use super::{Caesura, Duration, Fermata};
+use super::{Caesura, Duration, Fermata, RestMarkings};
 use serde::{Deserialize, Serialize};
 
 /// Visual duration for a full-measure rest (MNX fullMeasure).
@@ -17,6 +17,9 @@ pub struct FullMeasure {
     /// Fermata attached to this meter-independent bar rest.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fermata: Option<Fermata>,
+    /// Native markings attached to this rest.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub markings: Option<RestMarkings>,
     /// A local caesura at the end of the measure.
     #[serde(
         rename = "_x",

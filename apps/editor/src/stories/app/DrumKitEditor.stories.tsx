@@ -44,7 +44,7 @@ const SAMPLE_TARGET: DrumKitTarget = {
   })),
 };
 
-// The real Percussion part from `packages/format/fixtures/mnx/Rhapsody in Blue.mnx`, resolved
+// The real Percussion part from `mnx/scores/Rhapsody in Blue.mnx`, resolved
 // the same way `resolveDrumKitTarget` reads a loaded score's `kit` +
 // `global.sounds`. Eight kit-components, sorted top-of-staff first; the Tam-tam
 // borrows the Big Gong from the Ethnic kit (drumKit 49). This is the realistic

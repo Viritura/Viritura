@@ -23,10 +23,10 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { CHORDS_PART_ID, type ChordSymbol, type Score } from "@viritura/core";
+import { whenEditsPresented } from "@viritura/renderer";
 import { toast } from "sonner";
 import { dispatchPlayback, getPlaybackSnapshot, setPlaybackActions } from "./usePlayback";
 import {
-  computePartSignature,
   DEFAULT_VOLUME,
   SCORE_CHANGE_DEBOUNCE_MS,
   TIMELINE_REGEN_IDLE_TIMEOUT_MS,
@@ -88,18 +88,30 @@ import type {
 } from "@viritura/audio";
 import { usePercussionPreview } from "./usePercussionPreview";
 import { useMelodicPreview } from "./useMelodicPreview";
-import { getChordPlaybackPart, type MidiTimeline as ScoreMidiTimeline } from "@viritura/midi";
+import {
+  createTimelineCache,
+  getChordPlaybackPart,
+  type MidiTimeline as ScoreMidiTimeline,
+  type TimelineCache,
+} from "@viritura/midi";
 import { buildClickTrack, countInLeadSeconds } from "./clickTrack";
 import type { ClickSessionSource } from "./clickSession";
 import { getMetronomeSound, subscribeMetronomeSound } from "./metronomeSettingsStore";
-import { createPlayheadResolver, sourceMeasureBeatToSeconds } from "./playheadResolver";
-import { requirePlayableTimeline, resolveTransportStart, type PendingPlaybackStart } from "./transportStart";
+import { createPlayheadResolver, sourceMeasureBeatToSeconds, type ScorePosition } from "./playheadResolver";
+import {
+  pendingStartAfterRegeneration,
+  requirePlayableTimeline,
+  reresolvePendingStart,
+  resolveTransportStart,
+  type PendingPlaybackStart,
+} from "./transportStart";
 import type { SoundfontLoader } from "./soundfont";
 import { useSoundfontBuffer } from "./useSoundfontBuffer";
 import { createPublishedChordPreview } from "./chordPreview";
 import { createMixerIdentity, playbackPartIds } from "./mixerIdentity";
 import { applyMasterVolume } from "./masterVolume";
 import { createScorePlaybackTimeline } from "./playbackTimeline";
+import { laneIdsByPart, samplerGraphKey, samplerGraphServes, type SamplerGraphKey } from "./samplerSignature";
 import {
   AIR_EQ_FREQUENCY,
   LIMITER_ATTACK_SECONDS,
@@ -145,29 +157,6 @@ interface PlaybackProviderProps {
   /** Called after the built-in SoundFont is loaded and validated. */
   onSoundfontLoaded?: (buffer: ArrayBuffer) => void;
   children: ReactNode;
-}
-
-function laneIdsByPart(timeline: EngineMidiTimeline | null, partCount: number): Map<number, string[]> {
-  const lanes = new Map<number, Set<string>>();
-  for (const event of timeline?.events ?? []) {
-    if (!event.playbackLaneId) continue;
-    const set = lanes.get(event.partIndex) ?? new Set<string>();
-    set.add(event.playbackLaneId);
-    lanes.set(event.partIndex, set);
-  }
-  return new Map(
-    Array.from({ length: partCount }, (_, partIndex) => [
-      partIndex,
-      [...(lanes.get(partIndex) ?? new Set([`part:${partIndex}`]))].sort(),
-    ]),
-  );
-}
-
-function samplerSignature(score: Score, timeline: EngineMidiTimeline | null): string {
-  const laneMap = laneIdsByPart(timeline, playbackPartIds(score).length);
-  if (getChordPlaybackPart(score)) laneMap.set(score.parts.length, [CHORDS_PART_ID]);
-  const lanes = [...laneMap.entries()].map(([partIndex, ids]) => `${partIndex}:${ids.join(",")}`).join("|");
-  return `${computePartSignature(score)}#${playbackPartIds(score).join("|")}#${JSON.stringify(score.soundProfile ?? null)}#${lanes}`;
 }
 
 function countInLeadForStart(
@@ -271,6 +260,8 @@ export function PlaybackProvider({
   /** Limiter/compressor on master bus. */
   const limiterRef = useRef<DynamicsCompressorNode | null>(null);
   const timelineRef = useRef<EngineMidiTimeline | null>(null);
+  /** Per-part timeline contributions reused across edits. */
+  const timelineCacheRef = useRef<TimelineCache>(createTimelineCache());
   const scoreTimelinePositionRef = useRef<Pick<
     ScoreMidiTimeline,
     "model" | "measureStartBeats" | "expandedMeasureToOriginal" | "playedSpans"
@@ -287,10 +278,14 @@ export function PlaybackProvider({
   /** Live mirror of `countInEnabled` so play()/click rebuilds read it without a
    *  store round-trip (matches how the metronome toggle drives the engine). */
   const countInEnabledRef = useRef(false);
-  /** Signature of part list that samplers were last built for. Used to avoid
-   *  destroying SF2 synths on every note edit — only rebuild when the
-   *  instrument list actually changes. */
-  const samplerPartSignatureRef = useRef<string | null>(null);
+  /** What the installed sampler graph was built for. Note edits keep it;
+   *  only a change it cannot serve (instruments, parts, a new lane) rebuilds. */
+  const samplerGraphKeyRef = useRef<SamplerGraphKey | null>(null);
+  /** Advances only when a sampler graph becomes unusable or unwanted
+   *  (routing change, stop, release, unmount). Score edits advance only
+   *  stopGenerationRef, which cancels stale previews but must not discard a
+   *  graph that still matches the instruments. */
+  const samplerGraphEpochRef = useRef(0);
   /** Section-level SF2 synths (one synth per orchestra section for performance). */
   const sectionSynthsRef = useRef<Map<OrchestraSection, SectionEntry>>(new Map());
   /** Per-part orchestral base pan (-1 to +1) derived from spatial X position relative to listener. */
@@ -318,7 +313,14 @@ export function PlaybackProvider({
   const playStartInFlightRef = useRef(false);
   /** A seek made before the engine/timeline exists still owns the next start. */
   const pendingStartRef = useRef<PendingPlaybackStart | null>(null);
+  /** A selection seek the loaded timeline cannot place yet (for example a
+   *  measure the edit just inserted); the next regeneration resolves it. */
+  const deferredSeekRef = useRef<ScorePosition | null>(null);
   const stopGenerationRef = useRef(0);
+  /** Only explicit stops and unmount; a score publication also bumps the stop
+   *  generation, but should restart a preparing Play rather than cancel it. */
+  const stopRequestsRef = useRef(0);
+  const scoreRevisionRef = useRef(0);
   const chordPreview = useMemo(() => createPublishedChordPreview(), []);
   const reconcileMixer = useMemo(() => createMixerIdentity(), []);
   const mixerMutesRef = useRef(new Map<number, boolean>());
@@ -499,7 +501,7 @@ export function PlaybackProvider({
         }
     }
     sectionSynthsRef.current.clear();
-    samplerPartSignatureRef.current = null;
+    samplerGraphKeyRef.current = null;
     // Disconnect EQ color buses
     for (const bus of eqBusesRef.current) {
       for (const f of bus.filters)
@@ -519,9 +521,12 @@ export function PlaybackProvider({
 
   // Cleanup on unmount
   useEffect(() => {
+    const samplerGraphEpoch = samplerGraphEpochRef;
     return () => {
+      stopRequestsRef.current += 1;
       engineRef.current?.dispose();
       void vstTransportRef.current?.release();
+      samplerGraphEpoch.current++;
       disposeAllSamplers();
       metronomeRef.current?.dispose();
       if (audioCtxRef.current?.state !== "closed") {
@@ -699,18 +704,19 @@ export function PlaybackProvider({
   );
 
   const samplerBuildRef = useRef<{
-    signature: string;
-    generation: number;
+    key: SamplerGraphKey | null;
+    epoch: number;
     promise: ReturnType<typeof buildSamplersForScore>;
   } | null>(null);
   const createSamplersForScore = useCallback(
     (...args: Parameters<typeof buildSamplersForScore>): ReturnType<typeof buildSamplersForScore> => {
-      const signature = score ? samplerSignature(score, args[3]) : "";
-      const generation = stopGenerationRef.current;
+      const key = score ? samplerGraphKey(score, args[3]) : null;
+      const epoch = samplerGraphEpochRef.current;
       const previous = samplerBuildRef.current;
-      // Cancelled consumers may dispose their graph on completion. Only share
-      // within a generation; newer builds wait for that cleanup before starting.
-      if (previous?.signature === signature && previous.generation === generation) return previous.promise;
+      // Consumers discard a graph only when its epoch was invalidated. Share
+      // within an epoch; newer builds wait for that cleanup before starting.
+      const shared = key ? samplerGraphServes(previous?.key ?? null, key) : previous?.key === null;
+      if (previous && shared && previous.epoch === epoch) return previous.promise;
       const promise = (async () => {
         await previous?.promise.catch(() => {});
         disposeAllSamplers();
@@ -718,7 +724,7 @@ export function PlaybackProvider({
       })().finally(() => {
         if (samplerBuildRef.current?.promise === promise) samplerBuildRef.current = null;
       });
-      samplerBuildRef.current = { signature, generation, promise };
+      samplerBuildRef.current = { key, epoch, promise };
       return promise;
     },
     [score, buildSamplersForScore, disposeAllSamplers],
@@ -850,7 +856,12 @@ export function PlaybackProvider({
   const stop = useCallback(() => {
     void chordPreview.cancel();
     stopGenerationRef.current++;
+    // A graph still loading for a stopped preview is released rather than
+    // installed; an installed graph stays warm below.
+    samplerGraphEpochRef.current++;
+    stopRequestsRef.current += 1;
     pendingStartRef.current = null;
+    deferredSeekRef.current = null;
     // Playing -> stopped is synchronized by the engine state callback.
     if (engineRef.current?.getState() !== "playing") stopNativeHost();
     engineRef.current?.stop();
@@ -878,12 +889,14 @@ export function PlaybackProvider({
     ]);
   }, [stop, disposeAllSamplers]);
 
-  const seek = useCallback(
-    (seconds: number) => {
+  const seekTo = useCallback(
+    (seconds: number, scorePosition?: ScorePosition) => {
       void chordPreview.cancel();
+      deferredSeekRef.current = null;
       if (engineRef.current?.getState() !== "playing") {
         pendingStartRef.current = {
           seconds: Math.max(0, Math.min(seconds, timelineRef.current?.duration ?? Infinity)),
+          scorePosition,
         };
       }
       // Publish the requested position first. PlaybackEngine emits the precise
@@ -896,6 +909,7 @@ export function PlaybackProvider({
     },
     [chordPreview, trackNativeControl],
   );
+  const seek = useCallback((seconds: number) => seekTo(seconds), [seekTo]);
 
   const setTempo = useCallback((bpm: number) => {
     engineRef.current?.setTempo(bpm);
@@ -1118,6 +1132,15 @@ export function PlaybackProvider({
     return tl ? sourceMeasureBeatToSeconds(tl, measureIndex, beat) : null;
   }, []);
 
+  const seekScorePosition = useCallback(
+    (measureIndex: number, beat: number) => {
+      const seconds = measureBeatToSeconds(measureIndex, beat);
+      if (seconds !== null) seekTo(seconds, { measureIndex, beat });
+      else deferredSeekRef.current = { measureIndex, beat };
+    },
+    [measureBeatToSeconds, seekTo],
+  );
+
   // Native mode: preview through the same host that drives playback, so a
   // click-to-hear sounds exactly like Play (correct VST/SF2 voice + shared
   // reverb). Lazily load the host on the first click (that first click stalls);
@@ -1169,8 +1192,9 @@ export function PlaybackProvider({
                 const ctx = audioCtxRef.current!;
                 if (ctx.state === "suspended") await ctx.resume();
                 if (!current()) return null;
-                const signature = samplerSignature(score, timelineRef.current);
-                if (samplerPartSignatureRef.current !== signature) {
+                const key = samplerGraphKey(score, timelineRef.current);
+                if (!samplerGraphServes(samplerGraphKeyRef.current, key)) {
+                  const epoch = samplerGraphEpochRef.current;
                   const result = await createSamplersForScore(
                     score.parts,
                     ctx,
@@ -1178,21 +1202,23 @@ export function PlaybackProvider({
                     timelineRef.current,
                   );
 
-                  // A superseded click relinquishes the shared build, not its
-                  // resources: a note preview or Play can still use this graph.
-                  if (generation !== stopGenerationRef.current) {
+                  // A superseded click relinquishes the audition, not the
+                  // graph: a later preview or Play still uses it unless the
+                  // routing changed or audio was released meanwhile.
+                  if (epoch !== samplerGraphEpochRef.current) {
                     disposeAllSamplers();
                     return null;
                   }
                   samplersRef.current = result.samplers;
                   routingSamplersRef.current = result.routingSamplers;
-                  samplerPartSignatureRef.current = signature;
+                  samplerGraphKeyRef.current = key;
                   dispatchPlayback({ type: "SET_PART_PATCHES", patches: result.patches });
                   if (timelineRef.current) {
                     engineRef.current?.loadTimeline(timelineRef.current, result.routingSamplers);
                     engineRef.current?.setPlayheadResolver(playheadResolverRef.current);
                     engineRef.current?.setClickTrack(clickTrackRef.current);
                   }
+                  if (generation !== stopGenerationRef.current) return null;
                 }
                 const sampler = samplersRef.current.get(lane.partIndex);
                 return sampler ? { sampler, context: ctx } : null;
@@ -1249,20 +1275,24 @@ export function PlaybackProvider({
           const ctx = audioCtxRef.current;
           if (ctx) {
             if (ctx.state === "suspended") await ctx.resume();
+            const epoch = samplerGraphEpochRef.current;
             const result = await createSamplersForScore(score.parts, ctx, mixBusRef.current!, timelineRef.current);
-            if (generation !== stopGenerationRef.current) {
+            // An edit published during the build only cancels this preview;
+            // the graph still matches the instruments and is kept.
+            if (epoch !== samplerGraphEpochRef.current) {
               disposeAllSamplers();
               return;
             }
             samplersRef.current = result.samplers;
             routingSamplersRef.current = result.routingSamplers;
-            samplerPartSignatureRef.current = samplerSignature(score, timelineRef.current);
+            samplerGraphKeyRef.current = samplerGraphKey(score, timelineRef.current);
             dispatchPlayback({ type: "SET_PART_PATCHES", patches: result.patches });
             // A score edit can already have loaded this timeline with empty
             // routing while the cancelled build was pending.
             engine.loadTimeline(timelineRef.current, result.routingSamplers);
             engine.setPlayheadResolver(playheadResolverRef.current);
             engine.setClickTrack(clickTrackRef.current);
+            if (generation !== stopGenerationRef.current) return;
             // Now try again
             sampler = previewSampler(
               score,
@@ -1307,6 +1337,68 @@ export function PlaybackProvider({
   );
 
   // --- play() defined here (after createSamplersForScore) ---
+  /** Build samplers when none exist (or were cleared); false after reporting a failure. */
+  const buildPlaybackGraph = useCallback(
+    async (engine: ReturnType<typeof ensureEngine>, ctx: AudioContext): Promise<boolean> => {
+      if (samplersRef.current.size > 0 || !score || !timelineRef.current) return true;
+      // Show loading state while building samplers
+      dispatchPlayback({ type: "SET_STATUS", status: "loading" });
+
+      try {
+        const { samplers, routingSamplers, patches } = await createSamplersForScore(
+          score.parts,
+          ctx,
+          mixBusRef.current!,
+          timelineRef.current,
+        );
+        samplersRef.current = samplers;
+        routingSamplersRef.current = routingSamplers;
+        samplerGraphKeyRef.current = samplerGraphKey(score, timelineRef.current);
+        engine.loadTimeline(timelineRef.current, routingSamplers);
+        engine.setPlayheadResolver(playheadResolverRef.current);
+        engine.setClickTrack(clickTrackRef.current);
+        dispatchPlayback({ type: "SET_PART_PATCHES", patches });
+
+        // createSamplersForScore already ran an initial applyPartLevel pass
+        // for every part, which applies the current mixer volume/mute stored
+        // in mixerVolumeRef (see applyMix). We must NOT clobber that with a
+        // flat 0.9 here, or mute/solo set from any non-mixer view would be
+        // silently reset on the sampler rebuild that play() performs.
+        return true;
+      } catch (err) {
+        console.error("Failed to build samplers:", err);
+        toast.error("Audio engine failed to start", {
+          description: err instanceof Error ? err.message : String(err),
+        });
+        dispatchPlayback({ type: "STOP" });
+        return false;
+      }
+    },
+    [score, createSamplersForScore],
+  );
+
+  const playRef = useRef<(fromSeconds?: number) => Promise<void>>(async () => {});
+  const beginPlayStart = useCallback(
+    () => ({ stopRequests: stopRequestsRef.current, scoreRevision: scoreRevisionRef.current, failed: false }),
+    [],
+  );
+  /** An edit published while Play prepared superseded that start without a
+   *  Stop. Begin again from the latest score once the edit is on screen. */
+  const finishPlayStart = useCallback((start: ReturnType<typeof beginPlayStart>, fromSeconds?: number) => {
+    const superseded =
+      !start.failed &&
+      stopRequestsRef.current === start.stopRequests &&
+      scoreRevisionRef.current !== start.scoreRevision;
+    if (!superseded) {
+      playStartInFlightRef.current = false;
+      return;
+    }
+    whenEditsPresented(() => {
+      playStartInFlightRef.current = false;
+      if (stopRequestsRef.current === start.stopRequests) void playRef.current(fromSeconds);
+    });
+  }, []);
+
   const play = useCallback(
     async (fromSeconds?: number) => {
       // Re-entrancy guard: ignore overlapping start requests (rapid Play clicks
@@ -1317,6 +1409,7 @@ export function PlaybackProvider({
       if (playStartInFlightRef.current) return;
       if (fromSeconds === undefined && engineRef.current?.getState() === "playing") return;
       playStartInFlightRef.current = true;
+      const start = beginPlayStart();
       try {
         const stopGeneration = stopGenerationRef.current;
         if (!(await chordPreview.cancel()) || stopGenerationRef.current !== stopGeneration) return;
@@ -1336,39 +1429,9 @@ export function PlaybackProvider({
         }
         if (stopGenerationRef.current !== stopGeneration) return;
 
-        // If samplers haven't been built yet (or were cleared), build them now
-        if (samplersRef.current.size === 0 && score && timelineRef.current) {
-          // Show loading state while building samplers
-          dispatchPlayback({ type: "SET_STATUS", status: "loading" });
-
-          try {
-            const { samplers, routingSamplers, patches } = await createSamplersForScore(
-              score.parts,
-              ctx,
-              mixBusRef.current!,
-              timelineRef.current,
-            );
-            samplersRef.current = samplers;
-            routingSamplersRef.current = routingSamplers;
-            samplerPartSignatureRef.current = samplerSignature(score, timelineRef.current);
-            engine.loadTimeline(timelineRef.current, routingSamplers);
-            engine.setPlayheadResolver(playheadResolverRef.current);
-            engine.setClickTrack(clickTrackRef.current);
-            dispatchPlayback({ type: "SET_PART_PATCHES", patches });
-
-            // createSamplersForScore already ran an initial applyPartLevel pass
-            // for every part, which applies the current mixer volume/mute stored
-            // in mixerVolumeRef (see applyMix). We must NOT clobber that with a
-            // flat 0.9 here, or mute/solo set from any non-mixer view would be
-            // silently reset on the sampler rebuild that play() performs.
-          } catch (err) {
-            console.error("Failed to build samplers:", err);
-            toast.error("Audio engine failed to start", {
-              description: err instanceof Error ? err.message : String(err),
-            });
-            dispatchPlayback({ type: "STOP" });
-            return;
-          }
+        if (!(await buildPlaybackGraph(engine, ctx))) {
+          start.failed = true;
+          return;
         }
 
         // Ensure timeline is loaded into the engine (may have been skipped if
@@ -1383,7 +1446,7 @@ export function PlaybackProvider({
         // then start both players from the same origin.
         const vstTransport = vstTransportRef.current;
         await prepareNativeHost();
-        if (stopGenerationRef.current !== stopGeneration) return;
+        if (stopGenerationRef.current !== stopGeneration || scoreRevisionRef.current !== start.scoreRevision) return;
         applyViewPartFilter();
         // A newer seek accepted during preparation wins; otherwise preserve
         // explicit-start precedence and the exact pre-rebuild resume position.
@@ -1399,23 +1462,37 @@ export function PlaybackProvider({
           void vstTransport.start(lead === null ? startAt : engine.getScoreTimeSeconds());
         }
       } catch (err) {
+        start.failed = true;
         console.error("Failed to start playback:", err);
         toast.error("Audio engine failed to start", {
           description: err instanceof Error ? err.message : String(err),
         });
         dispatchPlayback({ type: "STOP" });
       } finally {
-        playStartInFlightRef.current = false;
+        finishPlayStart(start, fromSeconds);
       }
     },
-    [ensureEngine, score, createSamplersForScore, prepareNativeHost, applyViewPartFilter, chordPreview],
+    [
+      ensureEngine,
+      buildPlaybackGraph,
+      prepareNativeHost,
+      applyViewPartFilter,
+      chordPreview,
+      beginPlayStart,
+      finishPlayStart,
+    ],
   );
+  useLayoutEffect(() => {
+    playRef.current = play;
+  }, [play]);
 
   // --- Score change → regenerate timeline only ---
   // Samplers are created lazily in play() to ensure AudioContext is from user gesture.
   // Regeneration walks the whole score, so it waits for idle time after the
-  // debounce instead of landing on the next keystroke; play() flushes it.
+  // debounce instead of landing on the next keystroke; play() flushes it, and an
+  // edit during playback regenerates right after the edit's frame is presented.
   useEffect(() => {
+    scoreRevisionRef.current += 1;
     if (!score) return;
 
     if (debounceRef.current !== null) {
@@ -1423,12 +1500,15 @@ export function PlaybackProvider({
     }
 
     let idleHandle: number | null = null;
+    let cancelPresentationWait = () => {};
     const regenerate = () => {
+      cancelPresentationWait();
       flushTimelineRegenRef.current = null;
       if (debounceRef.current !== null) clearTimeout(debounceRef.current);
       debounceRef.current = null;
       if (idleHandle !== null) cancelIdleCallback(idleHandle);
       idleHandle = null;
+      const previousTimeline = scoreTimelinePositionRef.current;
       try {
         const { midiTimeline, timeline } = createScorePlaybackTimeline(
           score,
@@ -1441,52 +1521,74 @@ export function PlaybackProvider({
               });
             }
           },
+          timelineCacheRef.current,
         );
+        // Edits outside the playback inputs (mixer, layout, text) reuse the
+        // previous timeline object; its derived state is already installed.
+        const reused = midiTimeline === scoreTimelinePositionRef.current && timeline === timelineRef.current;
         timelineRef.current = timeline;
         scoreTimelinePositionRef.current = midiTimeline;
 
-        playheadResolverRef.current = createPlayheadResolver(midiTimeline);
-        engineRef.current?.setPlayheadResolver(playheadResolverRef.current);
+        if (!reused) {
+          playheadResolverRef.current = createPlayheadResolver(midiTimeline);
+          engineRef.current?.setPlayheadResolver(playheadResolverRef.current);
 
-        // Pre-schedule the metronome click track from the same tempo model.
-        // Cache the tempo/meter source so the count-in can rebuild it without a
-        // full timeline regen.
-        clickSourceRef.current = {
-          model: midiTimeline.model,
-          duration: midiTimeline.duration,
-          measureStartBeats: midiTimeline.measureStartBeats,
-          measureTimeSignatures: midiTimeline.measureTimeSignatures,
-          playedSpans: midiTimeline.playedSpans,
-          expandedMeasureToOriginal: midiTimeline.expandedMeasureToOriginal,
-          fermataHolds: midiTimeline.fermataHolds,
-          globalMeasures: score.global.measures,
-        };
-        applyClickTrack();
+          // Pre-schedule the metronome click track from the same tempo model.
+          // Cache the tempo/meter source so the count-in can rebuild it without a
+          // full timeline regen.
+          clickSourceRef.current = {
+            model: midiTimeline.model,
+            duration: midiTimeline.duration,
+            measureStartBeats: midiTimeline.measureStartBeats,
+            measureTimeSignatures: midiTimeline.measureTimeSignatures,
+            playedSpans: midiTimeline.playedSpans,
+            expandedMeasureToOriginal: midiTimeline.expandedMeasureToOriginal,
+            fermataHolds: midiTimeline.fermataHolds,
+            globalMeasures: score.global.measures,
+          };
+          applyClickTrack();
 
-        dispatchPlayback({ type: "SET_DURATION", duration: timeline.duration });
-        if (timeline.tempoMap.length > 0) {
-          dispatchPlayback({ type: "SET_SCORE_TEMPO", tempo: timeline.tempoMap[0]!.bpm });
+          dispatchPlayback({ type: "SET_DURATION", duration: timeline.duration });
+          if (timeline.tempoMap.length > 0) {
+            dispatchPlayback({ type: "SET_SCORE_TEMPO", tempo: timeline.tempoMap[0]!.bpm });
+          }
         }
 
-        // Only dispose samplers when the instrument list actually changes.
-        // Note edits within the same part list reuse existing SF2 synths so
-        // note preview keeps working across edits.
-        const newSignature = samplerSignature(score, timeline);
-        const routingChanged = samplerPartSignatureRef.current !== newSignature;
+        // Only dispose samplers when the installed graph cannot play this
+        // timeline (instrument or part changes, or a new lane). Note edits,
+        // including deleting a lane's last note, reuse the existing SF2 synths.
+        const required = samplerGraphKey(score, timeline);
+        const installedKey = samplerGraphKeyRef.current;
+        const routingChanged = !samplerGraphServes(installedKey, required);
         const build = samplerBuildRef.current;
         const buildingCurrentGraph =
-          build?.signature === newSignature && build.generation === stopGenerationRef.current;
+          !!build && samplerGraphServes(build.key, required) && build.epoch === samplerGraphEpochRef.current;
         // A cold commit audition can still be warming the graph for this very
         // publication. Its completion will install the refreshed timeline.
         if (routingChanged && !buildingCurrentGraph) {
+          samplerGraphEpochRef.current++;
           disposeAllSamplers();
-          samplerPartSignatureRef.current = null;
+          samplerGraphKeyRef.current = null;
         }
+        // The engine already holds this timeline; reload only to drop samplers
+        // that were installed with it and have just been disposed.
+        if (reused && (!routingChanged || installedKey === null)) return;
         const engine = engineRef.current;
-        if (engine && engine.getState() !== "stopped") {
-          pendingStartRef.current ??= { seconds: engine.getScoreTimeSeconds() };
-        }
+        pendingStartRef.current = pendingStartAfterRegeneration(
+          pendingStartRef.current,
+          engine && engine.getState() !== "stopped" ? engine.getScoreTimeSeconds() : null,
+          previousTimeline,
+          deferredSeekRef.current,
+        );
+        deferredSeekRef.current = null;
         engine?.loadTimeline(timeline, routingChanged ? new Map() : routingSamplersRef.current);
+        // A seek or resume point captured against the previous timeline (for
+        // example the cursor advance in the edit's own task) follows its note.
+        const movedTo = reresolvePendingStart(pendingStartRef.current, midiTimeline, timeline.duration);
+        if (movedTo !== null) {
+          dispatchPlayback({ type: "SEEK", seconds: movedTo });
+          engine?.seek(movedTo);
+        }
       } catch (err) {
         console.warn("Failed to generate playback timeline:", err);
         stopGenerationRef.current++;
@@ -1501,16 +1603,37 @@ export function PlaybackProvider({
     };
     flushTimelineRegenRef.current = regenerate;
 
-    debounceRef.current = setTimeout(() => {
-      debounceRef.current = null;
-      if (typeof requestIdleCallback === "function") {
-        idleHandle = requestIdleCallback(regenerate, { timeout: TIMELINE_REGEN_IDLE_TIMEOUT_MS });
-      } else {
-        regenerate();
-      }
-    }, SCORE_CHANGE_DEBOUNCE_MS);
+    // The running transport is sounding the previous score, so replace it as
+    // soon as the edit's ink is on screen rather than after debounce and idle.
+    if (engineRef.current?.getState() === "playing") {
+      cancelPresentationWait = whenEditsPresented(regenerate);
+      return () => {
+        cancelPresentationWait();
+        if (flushTimelineRegenRef.current === regenerate) flushTimelineRegenRef.current = null;
+      };
+    }
+
+    cancelPresentationWait = whenEditsPresented(() => {
+      debounceRef.current = setTimeout(() => {
+        debounceRef.current = null;
+        cancelPresentationWait = whenEditsPresented(() => {
+          if (typeof requestIdleCallback === "function") {
+            idleHandle = requestIdleCallback(
+              () => {
+                idleHandle = null;
+                cancelPresentationWait = whenEditsPresented(regenerate);
+              },
+              { timeout: TIMELINE_REGEN_IDLE_TIMEOUT_MS },
+            );
+          } else {
+            regenerate();
+          }
+        });
+      }, SCORE_CHANGE_DEBOUNCE_MS);
+    });
 
     return () => {
+      cancelPresentationWait();
       if (debounceRef.current !== null) {
         clearTimeout(debounceRef.current);
       }
@@ -1536,6 +1659,7 @@ export function PlaybackProvider({
       stop,
       releaseAudio,
       seek,
+      seekScorePosition,
       setSelectionPartIds,
       setSelectionStaffCount,
       setTempo,
@@ -1572,6 +1696,7 @@ export function PlaybackProvider({
       stop,
       releaseAudio,
       seek,
+      seekScorePosition,
       setSelectionPartIds,
       setSelectionStaffCount,
       setTempo,

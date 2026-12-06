@@ -14,7 +14,10 @@ import { useViewStateStore } from "../store/viewStateStore";
 import { eventId, eventSuffix } from "../score/ElementPath";
 
 const { previewChord } = vi.hoisted(() => ({ previewChord: vi.fn(async (_chord: ChordSymbol, _score: Score) => {}) }));
-vi.mock("@viritura/playback", () => ({ usePlaybackActions: () => ({ previewChord }) }));
+vi.mock("@viritura/playback", () => ({
+  usePlaybackActions: () => ({ previewChord }),
+  latestPlaybackActions: { previewChord },
+}));
 
 const target: ChordSymbolPopoverState = {
   position: { x: 100, y: 100 },
@@ -707,14 +710,23 @@ describe("keyboard chord source mapping", () => {
     score.global.measures[0]!.id = "first";
     score.global.measures[1]!.id = "second";
     score.global.measures[1]!.chordSymbols = [parseChordSymbolText("F", { fraction: [0, 1] })];
-    score.layouts!.push({ id: "piano-only", content: [{ type: "staff", sources: [{ part: "keyboard.piano" }] }] });
+    score.layouts!.push({
+      id: "piano-only",
+      content: [{ type: "staff", id: "piano-staff", sources: [{ part: "keyboard.piano" }] }],
+    });
     score.scores![0]!.layout = "piano-only";
     score.scores![0]!.pages = [
       {
         systems: [
           {
             measure: "first",
-            layoutChanges: [{ location: { measure: "second" }, layout: "written-part" }],
+            staffChanges: [
+              {
+                staff: "piano-staff",
+                start: { measure: "second", position: { fraction: [0, 1] } },
+                sources: [{ part: "clarinet" }],
+              },
+            ],
           },
         ],
       },

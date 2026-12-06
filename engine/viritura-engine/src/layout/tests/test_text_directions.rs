@@ -20,7 +20,7 @@ fn test_text_expressions_render_italic_text() {
     // Load text-expressions.mnx: "dolce" at beat 0 in measure 1
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/text-expressions.mnx"
+        "/../../mnx/fixtures/notation/text-expressions.mnx"
     ))
     .expect("Failed to read text-expressions.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse text-expressions.mnx");
@@ -81,7 +81,7 @@ fn test_text_expressions_render_italic_text() {
 fn test_text_expressions_below_staff_position() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/text-expressions.mnx"
+        "/../../mnx/fixtures/notation/text-expressions.mnx"
     ))
     .expect("Failed to read text-expressions.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse text-expressions.mnx");
@@ -650,7 +650,7 @@ fn system_instruction_clears_neighbouring_notes_and_rehearsal_frames() {
 fn test_chord_symbols_render_text() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/chord-symbols.mnx"
+        "/../../mnx/fixtures/notation/chord-symbols.mnx"
     ))
     .expect("Failed to read chord-symbols.mnx");
     let mut score = crate::parse::parse_mnx(&json).expect("Failed to parse chord-symbols.mnx");
@@ -975,7 +975,7 @@ fn test_half_diminished_fallback_honors_minor_house_style() {
 fn test_text_expressions_above_placement() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/text-expressions.mnx"
+        "/../../mnx/fixtures/notation/text-expressions.mnx"
     ))
     .expect("Failed to read text-expressions.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse text-expressions.mnx");
@@ -1136,7 +1136,7 @@ fn test_text_expressions_below_dynamics() {
     // Expression should be placed below dynamics
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/text-expressions.mnx"
+        "/../../mnx/fixtures/notation/text-expressions.mnx"
     ))
     .expect("Failed to read text-expressions.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse text-expressions.mnx");
@@ -1185,7 +1185,7 @@ fn test_text_expressions_below_dynamics() {
 fn test_text_expression_element_ids_tagged() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/text-expressions.mnx"
+        "/../../mnx/fixtures/notation/text-expressions.mnx"
     ))
     .expect("Failed to read text-expressions.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse text-expressions.mnx");
@@ -1223,7 +1223,7 @@ fn test_text_expression_element_ids_tagged() {
 fn test_chord_symbol_element_ids_tagged() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/chord-symbols.mnx"
+        "/../../mnx/fixtures/notation/chord-symbols.mnx"
     ))
     .expect("Failed to read chord-symbols.mnx");
     let mut score = crate::parse::parse_mnx(&json).expect("Failed to parse chord-symbols.mnx");
@@ -1262,7 +1262,7 @@ fn test_text_expressions_left_aligned() {
     // Verify expression text uses Left alignment instead of Center
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/text-expressions.mnx"
+        "/../../mnx/fixtures/notation/text-expressions.mnx"
     ))
     .expect("Failed to read text-expressions.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse text-expressions.mnx");
@@ -2515,7 +2515,7 @@ fn test_metronome_dodges_left_of_rehearsal_frame_instead_of_lifting() {
 
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     ))
     .expect("read Rhapsody");
     let mut score = crate::parse::parse_mnx(&json).expect("parse Rhapsody");

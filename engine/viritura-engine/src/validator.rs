@@ -20,6 +20,7 @@
 mod extensions;
 mod labels;
 mod lyrics;
+pub(crate) mod staff_changes;
 pub(crate) use extensions::{
     validate_staff_text_frame, validate_swing, validate_system_text, validate_tempo_extensions,
     validate_tempo_instruction,
@@ -472,11 +473,19 @@ fn semantic_staff_meter_errors(value: &Value) -> Vec<RawScoreValidationError> {
 /// result. Does not throw.
 #[must_use]
 pub fn validate_raw_score(value: &Value) -> RawScoreValidationResult {
+    if let Err(error) = staff_changes::reject_legacy(value) {
+        return RawScoreValidationResult::Err(vec![error]);
+    }
     let mut errors = schema()
         .validate(value)
         .err()
         .map(|reported| reported.map(normalise_error).collect::<Vec<_>>())
         .unwrap_or_default();
+    if errors.is_empty() {
+        if let Err(error) = staff_changes::validate(value) {
+            errors.push(error);
+        }
+    }
     errors.extend(semantic_dynamic_errors(value));
     errors.extend(semantic_kit_errors(value));
     errors.extend(semantic_beat_structure_errors(value));
@@ -497,6 +506,7 @@ pub fn validate_raw_score(value: &Value) -> RawScoreValidationResult {
 #[must_use]
 pub fn is_raw_score(value: &Value) -> bool {
     schema().is_valid(value)
+        && staff_changes::validate(value).is_ok()
         && semantic_dynamic_errors(value).is_empty()
         && semantic_kit_errors(value).is_empty()
         && semantic_beat_structure_errors(value).is_empty()
@@ -519,19 +529,7 @@ pub fn is_raw_score(value: &Value) -> bool {
 /// Returns `RawScoreValidationFailure` when the value does not match the
 /// MNX schema. The failure carries every error reported (not just the first).
 pub fn assert_raw_score(value: &Value) -> Result<RawScore, RawScoreValidationFailure> {
-    let errors: Vec<_> = match schema().validate(value) {
-        Ok(()) => Vec::new(),
-        Err(es) => es.map(normalise_error).collect(),
-    };
-    let mut errors = errors;
-    errors.extend(semantic_dynamic_errors(value));
-    errors.extend(semantic_kit_errors(value));
-    errors.extend(semantic_beat_structure_errors(value));
-    errors.extend(semantic_staff_meter_errors(value));
-    errors.extend(labels::errors(value));
-    errors.extend(lyrics::errors(value));
-    errors.extend(extensions::extension_errors(value));
-    if !errors.is_empty() {
+    if let RawScoreValidationResult::Err(errors) = validate_raw_score(value) {
         return Err(RawScoreValidationFailure { errors });
     }
     // Schema-validated value deserialises into RawScore by construction; a
@@ -911,36 +909,42 @@ mod tests {
 
     #[test]
     fn fixture_files_all_validate() {
-        // The 71 MNX example files in packages/format/fixtures/mnx/ are
-        // ground-truth conformance fixtures (validated by validate_mnx.py
-        // in CI). They MUST all pass our embedded schema too — if they
-        // don't, our Rust schema copy has drifted from the TS one.
+        // Curated notation fixtures and larger scores must all pass the
+        // embedded schema, or the Rust schema copy has drifted from TS.
         let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .and_then(|p| p.parent())
             .expect("workspace root resolvable")
             .to_path_buf();
-        let scores_dir = workspace.join("packages/format/fixtures/mnx");
-        let entries = std::fs::read_dir(&scores_dir).expect("scores dir exists");
+        let scores_dirs = [
+            workspace.join("mnx/fixtures/notation"),
+            workspace.join("mnx/scores"),
+        ];
         let mut checked = 0usize;
         let mut failures: Vec<(String, RawScoreValidationFailure)> = Vec::new();
-        for entry in entries {
-            let entry = entry.expect("dir entry readable");
-            let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) != Some("mnx") {
-                continue;
+        for scores_dir in scores_dirs {
+            let entries = std::fs::read_dir(&scores_dir).expect("scores dir exists");
+            for entry in entries {
+                let entry = entry.expect("dir entry readable");
+                let path = entry.path();
+                if path.extension().and_then(|e| e.to_str()) != Some("mnx") {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path).expect("fixture readable");
+                let value: Value = serde_json::from_str(&text).expect("fixture is JSON");
+                if let Err(failure) = assert_raw_score(&value) {
+                    failures.push((
+                        path.file_name().unwrap().to_string_lossy().into_owned(),
+                        failure,
+                    ));
+                }
+                checked += 1;
             }
-            let text = std::fs::read_to_string(&path).expect("fixture readable");
-            let value: Value = serde_json::from_str(&text).expect("fixture is JSON");
-            if let Err(failure) = assert_raw_score(&value) {
-                failures.push((
-                    path.file_name().unwrap().to_string_lossy().into_owned(),
-                    failure,
-                ));
-            }
-            checked += 1;
         }
-        assert!(checked >= 50, "expected ~71 fixtures, found {checked}");
+        assert!(
+            checked >= 50,
+            "expected at least 50 fixtures, found {checked}"
+        );
         assert!(
             failures.is_empty(),
             "{} fixture(s) failed validation:\n{}",

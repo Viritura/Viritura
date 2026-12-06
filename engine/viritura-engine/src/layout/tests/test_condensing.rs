@@ -281,14 +281,14 @@ fn condensed_note_slides_preserve_conflicting_sources() {
 }
 
 fn load_condensing_test() -> crate::model::Score {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/condensing-test.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/condensing-test.mnx");
     parse_mnx(json).unwrap()
 }
 
 #[test]
 fn condensing_layout_keeps_piano_staves_separate() {
     let mut value: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/condensing-test.mnx"
+        "../../../../../mnx/fixtures/notation/condensing-test.mnx"
     ))
     .unwrap();
     let part_id = value["parts"][0]["id"].as_str().unwrap().to_owned();
@@ -565,7 +565,7 @@ fn condensed_source_identity_survives_json_and_binary_transport() {
 }
 
 #[test]
-fn explicit_layout_changes_preserve_per_measure_source_identity() {
+fn explicit_staff_changes_preserve_per_measure_source_identity() {
     use serde_json::json;
 
     for (initial_sources, changed_sources) in [
@@ -580,6 +580,7 @@ fn explicit_layout_changes_preserve_per_measure_source_identity() {
                 "id": id,
                 "content": [{
                     "type": "staff",
+                    "id": "changing-staff",
                     "sources": sources.iter().map(|&index| json!({
                         "part": part_ids[index]
                     })).collect::<Vec<_>>()
@@ -604,6 +605,10 @@ fn explicit_layout_changes_preserve_per_measure_source_identity() {
                 })
             })
             .collect();
+        let replacement_sources: Vec<_> = changed_sources
+            .iter()
+            .map(|&index| json!({"part": part_ids[index]}))
+            .collect();
         let score = parse_mnx(
             &json!({
                 "mnx": {"version": 1},
@@ -612,16 +617,14 @@ fn explicit_layout_changes_preserve_per_measure_source_identity() {
                     {"id": "m1"}, {"id": "m2"}
                 ]},
                 "parts": parts,
-                "layouts": [
-                    layout("initial", &initial_sources),
-                    layout("changed", &changed_sources)
-                ],
+                "layouts": [layout("initial", &initial_sources)],
                 "scores": [{"name": "Changing sources", "pages": [{"systems": [{
                     "measure": "m0",
                     "layout": "initial",
-                    "layoutChanges": [{
-                        "layout": "changed",
-                        "location": {"measure": "m1", "position": {"fraction": [0, 1]}}
+                    "staffChanges": [{
+                        "staff": "changing-staff",
+                        "start": {"measure": "m1", "position": {"fraction": [0, 1]}},
+                        "sources": replacement_sources
                     }]
                 }]}]}]
             })
@@ -714,6 +717,535 @@ fn explicit_layout_changes_preserve_per_measure_source_identity() {
             "explicit pages use full frames"
         );
     }
+}
+
+#[test]
+fn staff_changes_keep_flattened_staff_slots_when_sources_are_reordered() {
+    use serde_json::json;
+
+    let measure = || {
+        json!({"sequences": [
+            {"staff": 1, "content": [{"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 5}}]}]},
+            {"staff": 2, "content": [{"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 3}}]}]}
+        ]})
+    };
+    let parts: Vec<_> = ["p", "q"]
+        .iter()
+        .map(|id| {
+            json!({
+                "id": id, "staves": 2, "measures": [measure(), measure(), measure()]
+            })
+        })
+        .collect();
+    let mut document = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [{"id": "m0", "time": {"count": 4, "unit": 4}}, {"id": "m1"}, {"id": "m2"}]},
+        "parts": parts,
+        "layouts": [{"id": "L", "content": [{
+            "type": "staff", "id": "combined", "sources": [{"part": "p", "staff": 1}, {"part": "p", "staff": 2}]
+        }]}],
+        "scores": [{"name": "Score", "layout": "L", "pages": [{"systems": [{
+            "measure": "m0", "staffChanges": [{
+                "staff": "combined",
+                "start": {"measure": "m1", "position": {"fraction": [0, 1]}},
+                "end": {"measure": "m2", "position": {"fraction": [0, 1]}},
+                "sources": [{"part": "q", "staff": 2}, {"part": "q", "staff": 1}]
+            }]
+        }]}]}]
+    });
+    for sources in [
+        json!([{"part": "q", "staff": 2}, {"part": "q", "staff": 1}]),
+        json!([{"part": "q"}]),
+    ] {
+        document["scores"][0]["pages"][0]["systems"][0]["staffChanges"][0]["sources"] = sources;
+        let score = parse_mnx(&document.to_string()).unwrap();
+        let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+        assert_eq!(dl.measure_bounds.len(), 6);
+        let note_y = |id: &str| {
+            dl.commands
+                .iter()
+                .zip(&dl.element_ids)
+                .find_map(|(command, element_id)| match command {
+                    RenderCommand::DrawGlyph { codepoint, y, .. }
+                        if *codepoint == smufl::NOTEHEAD_WHOLE
+                            && element_id.as_deref() == Some(id) =>
+                    {
+                        Some(*y)
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("missing notehead {id}"))
+        };
+        assert!(note_y("p1/m1/s0/__auto_m1_v0_e0/n0") < note_y("p1/m1/s1/__auto_m1_v1_e0/n0"));
+        assert!(note_y("p0/m2/s0/__auto_m2_v0_e0/n0") < note_y("p0/m2/s1/__auto_m2_v1_e0/n0"));
+    }
+}
+
+#[test]
+fn staff_changes_route_events_at_mid_measure_start_and_end() {
+    use serde_json::json;
+    use std::collections::HashSet;
+
+    let quarter = |part: &str, index: usize| {
+        json!({"id": format!("{part}-{index}"), "duration": {"base": "quarter"}, "notes": [{
+            "pitch": {"step": "C", "octave": 4}
+        }]})
+    };
+    let parts: Vec<_> = ["a", "b"].iter().map(|id| json!({
+        "id": id, "measures": [{"sequences": [{"content": (0..4).map(|index| quarter(id, index)).collect::<Vec<_>>()}]}]
+    })).collect();
+    let document = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [{"id": "m0", "time": {"count": 4, "unit": 4}}]},
+        "parts": parts,
+        "layouts": [{"id": "L", "content": [{"type": "staff", "id": "s", "sources": [{"part": "a"}]}]}],
+        "scores": [{"name": "Score", "layout": "L", "pages": [{"systems": [{
+            "measure": "m0", "staffChanges": [{
+                "staff": "s", "start": {"measure": "m0", "position": {"fraction": [1, 4]}},
+                "end": {"measure": "m0", "position": {"fraction": [3, 4]}}, "sources": [{"part": "b"}]
+            }]
+        }]}]}]
+    });
+    let score = parse_mnx(&document.to_string()).unwrap();
+    let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+    let visible: HashSet<_> = dl
+        .commands
+        .iter()
+        .zip(&dl.element_ids)
+        .filter_map(|(command, id)| match command {
+            RenderCommand::DrawGlyph { codepoint, .. } if *codepoint == smufl::NOTEHEAD_BLACK => {
+                id.as_deref()
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        visible,
+        [
+            "p0/m0/s0/a-0/n0",
+            "p1/m0/s0/b-1/n0",
+            "p1/m0/s0/b-2/n0",
+            "p0/m0/s0/a-3/n0",
+        ]
+        .into_iter()
+        .collect()
+    );
+}
+
+#[test]
+fn staff_change_uses_incoming_clef_and_source_written_pitch() {
+    use serde_json::json;
+
+    let part = |id: &str, sign, staff_position| {
+        json!({
+            "id": id,
+            "measures": [{
+                "clefs": [{"clef": {"sign": sign, "staffPosition": staff_position}}],
+                "sequences": [{"content": (0..4).map(|index| json!({
+                    "id": format!("{id}-{index}"), "duration": {"base": "quarter"},
+                    "notes": [{"pitch": {"step": "C", "octave": 4}}]
+                })).collect::<Vec<_>>()}]
+            }]
+        })
+    };
+    let mut clarinet = part("b", "F", 2);
+    clarinet["transposition"] = json!({"interval": {"staffDistance": 1, "halfSteps": 2}});
+    let mut document = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [{"id": "m"}]},
+        "parts": [part("a", "G", -2), clarinet],
+        "layouts": [{"id": "L", "content": [{"type": "staff", "id": "s", "sources": [{"part": "a"}]}]}],
+        "scores": [{"name": "Score", "layout": "L", "pages": [{"systems": [{"measure": "m", "staffChanges": [{
+            "staff": "s", "start": {"measure": "m", "position": {"fraction": [1, 4]}},
+            "end": {"measure": "m", "position": {"fraction": [3, 4]}}, "sources": [{"part": "b"}]
+        }]}]}]}]
+    });
+    let render = |document: &serde_json::Value| {
+        layout_with_mnx_scores(
+            &parse_mnx(&document.to_string()).unwrap(),
+            &default_config(),
+            0,
+        )
+    };
+    let concert = render(&document);
+    document["scores"][0]["useWritten"] = json!(true);
+    let written = render(&document);
+    let y = |dl: &DisplayList, needle: &str| {
+        dl.commands
+            .iter()
+            .zip(&dl.element_ids)
+            .find_map(|(cmd, id)| match cmd {
+                RenderCommand::DrawGlyph { codepoint, y, .. }
+                    if *codepoint == smufl::NOTEHEAD_BLACK && id.as_deref() == Some(needle) =>
+                {
+                    Some(*y)
+                }
+                _ => None,
+            })
+            .unwrap()
+    };
+    let first = "p0/m0/s0/a-0/n0";
+    let incoming = "p1/m0/s0/b-1/n0";
+    let reverted = "p0/m0/s0/a-3/n0";
+    assert_eq!(y(&concert, first), y(&concert, reverted));
+    assert_ne!(y(&concert, incoming), y(&concert, first));
+    assert!(
+        y(&written, incoming) - y(&written, first) < y(&concert, incoming) - y(&concert, first)
+    );
+}
+
+#[test]
+fn staff_change_routes_chord_symbols_to_the_active_staff() {
+    use serde_json::json;
+    let part = |id| {
+        json!({
+            "id": id, "measures": [{"sequences": [{
+                "content": [{"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 4}}]}]
+            }]}]
+        })
+    };
+    let mut guitar = part("guitar");
+    guitar["_x"] = json!({"viritura": {"chordSymbolVisibility": "show"}});
+    let document = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [{"id": "m", "_x": {"viritura": {"chordSymbols": [
+            {"position": {"fraction": [0, 1]}, "root": {"step": "C"}, "quality": "major"},
+            {"position": {"fraction": [1, 2]}, "root": {"step": "C"}, "quality": "major"}
+        ]}}}]},
+        "parts": [guitar, part("piano")],
+        "layouts": [{"id": "L", "content": [
+            {"type": "staff", "id": "s1", "sources": [{"part": "guitar"}]},
+            {"type": "staff", "id": "s2", "sources": [{"part": "piano"}]}
+        ]}],
+        "scores": [{"name": "Score", "layout": "L", "pages": [{"systems": [{"measure": "m", "staffChanges": [
+            {"staff": "s1", "start": {"measure": "m", "position": {"fraction": [1, 2]}}, "sources": [{"part": "piano"}]},
+            {"staff": "s2", "start": {"measure": "m", "position": {"fraction": [1, 2]}}, "sources": [{"part": "guitar"}]}
+        ]}]}]}]
+    });
+    let score = parse_mnx(&document.to_string()).unwrap();
+    let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+    let chord_y = |needle: &str| {
+        dl.commands
+            .iter()
+            .zip(&dl.element_ids)
+            .find_map(|(cmd, id)| match cmd {
+                RenderCommand::DrawText { y, .. } if id.as_deref() == Some(needle) => Some(*y),
+                _ => None,
+            })
+            .unwrap()
+    };
+    assert!(chord_y("m0/chord0") < chord_y("m0/chord1"));
+}
+
+#[test]
+fn staff_change_at_principal_onset_selects_incoming_full_measure_rest() {
+    use serde_json::json;
+    let part = |id| {
+        json!({"id": id, "measures": [{"sequences": [{
+            "fullMeasure": {"id": format!("{id}-rest"), "visualDuration": {"base": "whole"}}
+        }]}]})
+    };
+    let document = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [{"id": "m"}]},
+        "parts": [part("a"), part("b")],
+        "layouts": [{"id": "L", "content": [{"type": "staff", "id": "s", "sources": [{"part": "a"}]}]}],
+        "scores": [{"name": "Score", "layout": "L", "pages": [{"systems": [{"measure": "m", "staffChanges": [{
+            "staff": "s", "start": {"measure": "m", "position": {"fraction": [0, 1], "graceIndex": 0}},
+            "sources": [{"part": "b"}]
+        }]}]}]}]
+    });
+    let score = parse_mnx(&document.to_string()).unwrap();
+    let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+    let rests: Vec<_> = dl
+        .commands
+        .iter()
+        .zip(&dl.element_ids)
+        .filter_map(|(cmd, id)| match cmd {
+            RenderCommand::DrawGlyph { codepoint, .. } if *codepoint == smufl::REST_WHOLE => {
+                id.as_deref()
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(rests, ["p1/m0/s0/b-rest"]);
+}
+
+#[test]
+fn staff_changes_route_inside_tuplets_and_preserve_grace_anchors() {
+    use serde_json::json;
+
+    let event = |id: &str| json!({"id": id, "duration": {"base": "eighth"}, "notes": [{"pitch": {"step": "C", "octave": 4}}]});
+    let part = |id: &str| {
+        json!({"id": id, "measures": [{"sequences": [{"content": [{
+            "type": "tuplet",
+            "inner": {"duration": {"base": "eighth"}, "multiple": 3},
+            "outer": {"duration": {"base": "eighth"}, "multiple": 2},
+            "content": [
+                event(&format!("{id}-0")),
+                {"type": "grace", "content": [event(&format!("{id}-grace"))]},
+                event(&format!("{id}-1")),
+                event(&format!("{id}-2"))
+            ]
+        }]}]}]})
+    };
+    let document = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [{"id": "m0"}]},
+        "parts": [part("a"), part("b")],
+        "layouts": [{"id": "L", "content": [{"type": "staff", "id": "s", "sources": [{"part": "a"}]}]}],
+        "scores": [{"name": "Score", "layout": "L", "pages": [{"systems": [{
+            "measure": "m0", "staffChanges": [{
+                "staff": "s",
+                "start": {"measure": "m0", "position": {"fraction": [1, 12], "graceIndex": 0}},
+                "end": {"measure": "m0", "position": {"fraction": [1, 6]}},
+                "sources": [{"part": "b"}]
+            }]
+        }]}]}]
+    });
+    let score = parse_mnx(&document.to_string()).unwrap();
+    let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+    let x_at = |needle: &str| {
+        dl.commands
+            .iter()
+            .zip(&dl.element_ids)
+            .find_map(|(command, id)| match command {
+                RenderCommand::DrawGlyph { codepoint, x, .. }
+                    if *codepoint == smufl::NOTEHEAD_BLACK
+                        && id.as_deref().is_some_and(|id| id.contains(needle)) =>
+                {
+                    Some(*x)
+                }
+                _ => None,
+            })
+    };
+    let first = x_at("p0/m0/s0/a-0/n0").unwrap();
+    let grace = x_at("a-grace").unwrap();
+    let replacement = x_at("p1/m0/s0/b-1/n0").unwrap();
+    let reverted = x_at("p0/m0/s0/a-2/n0").unwrap();
+    assert!(first < grace && grace < replacement && replacement < reverted);
+    assert!(x_at("b-grace").is_none());
+    assert!(x_at("p0/m0/s0/a-1/n0").is_none());
+}
+
+#[test]
+fn staff_change_grace_boundaries_count_backward_from_the_target_note() {
+    use serde_json::json;
+
+    let event = |id: String| {
+        json!({
+            "id": id, "duration": {"base": "quarter"}, "notes": [{"pitch": {"step": "C", "octave": 4}}]
+        })
+    };
+    let part = |id: &str| {
+        json!({
+            "id": id, "measures": [{"sequences": [{"content": [
+                {"type": "grace", "content": (1..=3).rev().map(|i| event(format!("{id}-grace-{i}"))).collect::<Vec<_>>()},
+                event(format!("{id}-target"))
+            ]}]}]
+        })
+    };
+    let position = |grace: Option<u32>| {
+        let mut position = json!({"fraction": [0, 1]});
+        if let Some(grace) = grace {
+            position["graceIndex"] = json!(grace);
+        }
+        json!({"measure": "m", "position": position})
+    };
+    for (start, end, replacement) in [
+        (None, Some(2), [true, false, false, false]),
+        (Some(2), Some(1), [false, true, false, false]),
+        (Some(1), Some(0), [false, false, true, false]),
+        (Some(0), None, [false, false, false, true]),
+    ] {
+        let mut change =
+            json!({"staff": "s", "start": position(start), "sources": [{"part": "b"}]});
+        if let Some(end) = end {
+            change["end"] = position(Some(end));
+        }
+        let document = json!({
+            "mnx": {"version": 1}, "global": {"measures": [{"id": "m"}]},
+            "parts": [part("a"), part("b")],
+            "layouts": [{"id": "L", "content": [{"type": "staff", "id": "s", "sources": [{"part": "a"}]}]}],
+            "scores": [{"name": "Score", "layout": "L", "pages": [{"systems": [{
+                "measure": "m", "staffChanges": [change]
+            }]}]}]
+        });
+        let score = parse_mnx(&document.to_string()).unwrap();
+        let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+        for (name, replaced) in ["grace-3", "grace-2", "grace-1", "target"]
+            .into_iter()
+            .zip(replacement)
+        {
+            for (source, expected) in [("a", !replaced), ("b", replaced)] {
+                let needle = format!("/{source}-{name}");
+                let shown = dl.commands.iter().zip(&dl.element_ids).any(|(cmd, id)| {
+                    matches!(cmd, RenderCommand::DrawGlyph { codepoint, .. } if *codepoint == smufl::NOTEHEAD_BLACK)
+                        && id.as_deref().is_some_and(|id| id.strip_suffix("/n0").unwrap_or(id).ends_with(&needle))
+                });
+                assert_eq!(shown, expected, "{start:?}..{end:?}: {needle}");
+            }
+        }
+    }
+}
+
+#[test]
+fn staff_change_end_at_default_meter_barline_reverts_next_measure() {
+    use serde_json::json;
+
+    let parts: Vec<_> = ["a", "b"]
+        .iter()
+        .map(|id| {
+            json!({
+                "id": id, "measures": (0..2).map(|_| json!({
+                    "sequences": [{"content": [{
+                        "duration": {"base": "whole"},
+                        "notes": [{"pitch": {"step": "C", "octave": 4}}]
+                    }]}]
+                })).collect::<Vec<_>>()
+            })
+        })
+        .collect();
+    let document = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [{"id": "m0"}, {"id": "m1"}]},
+        "parts": parts,
+        "layouts": [{"id": "L", "content": [{"type": "staff", "id": "s", "sources": [{"part": "a"}]}]}],
+        "scores": [{"name": "Score", "layout": "L", "pages": [{"systems": [{
+            "measure": "m0", "staffChanges": [{
+                "staff": "s", "start": {"measure": "m0", "position": {"fraction": [0, 1]}},
+                "end": {"measure": "m0", "position": {"fraction": [1, 1]}}, "sources": [{"part": "b"}]
+            }]
+        }]}]}]
+    });
+    let score = parse_mnx(&document.to_string()).unwrap();
+    let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+    let sources: Vec<_> = dl
+        .measure_bounds
+        .iter()
+        .map(|bounds| (bounds.index, bounds.part_index))
+        .collect();
+    assert_eq!(sources, [(0, 1), (1, 0)]);
+}
+
+#[test]
+fn open_measure_nominal_meter_is_not_treated_as_bar_end() {
+    use serde_json::json;
+
+    let part = |id| {
+        json!({"id": id, "measures": [{"sequences": [{"content": [
+            {"id": format!("{id}-0"), "duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 4}}]},
+            {"id": format!("{id}-1"), "duration": {"base": "whole"}, "notes": [{"pitch": {"step": "D", "octave": 4}}]}
+        ]}]}]})
+    };
+    let document = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [{"id": "m0", "_x": {"viritura": {"senzaMisura": true}}}]},
+        "parts": [part("a"), part("b")],
+        "layouts": [{"id": "L", "content": [{"type": "staff", "id": "s", "sources": [{"part": "a"}]}]}],
+        "scores": [{"name": "Score", "layout": "L", "pages": [{"systems": [{
+            "measure": "m0", "staffChanges": [{
+                "staff": "s", "start": {"measure": "m0", "position": {"fraction": [0, 1]}},
+                "end": {"measure": "m0", "position": {"fraction": [1, 1]}}, "sources": [{"part": "b"}]
+            }]
+        }]}]}]
+    });
+    let score = parse_mnx(&document.to_string()).unwrap();
+    let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+    let ids: Vec<_> = dl.commands.iter().zip(&dl.element_ids).filter_map(|(command, id)| {
+        matches!(command, RenderCommand::DrawGlyph { codepoint, .. } if *codepoint == smufl::NOTEHEAD_WHOLE)
+            .then_some(id.as_deref()).flatten()
+    }).collect();
+    assert_eq!(ids, ["p1/m0/s0/b-0/n0", "p0/m0/s0/a-1/n0"]);
+}
+
+#[test]
+fn staff_changes_preserve_artificial_breaks_but_end_at_authored_systems() {
+    use serde_json::json;
+
+    let measure = || {
+        json!({"sequences": [{"content": [{
+            "duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 4}}]
+        }]}]})
+    };
+    let parts: Vec<_> = ["a", "b"]
+        .iter()
+        .map(|id| {
+            json!({
+                "id": id, "measures": [measure(), measure(), measure()]
+            })
+        })
+        .collect();
+    let document = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [{"id": "m0", "time": {"count": 4, "unit": 4}}, {"id": "m1"}, {"id": "m2"}]},
+        "parts": parts,
+        "layouts": [{"id": "L", "content": [{"type": "staff", "id": "s", "sources": [{"part": "a"}]}]}],
+        "scores": [{"name": "Score", "layout": "L", "_x": {"viritura": {
+            "layoutBreaks": [{"measure": "m1", "kind": "system"}]
+        }}, "pages": [{"systems": [
+            {"measure": "m0", "staffChanges": [{
+                "staff": "s", "start": {"measure": "m0", "position": {"fraction": [0, 1]}},
+                "sources": [{"part": "b"}]
+            }]},
+            {"measure": "m2"}
+        ]}]}]
+    });
+    let score = parse_mnx(&document.to_string()).unwrap();
+    let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+    let sources: Vec<_> = dl
+        .measure_bounds
+        .iter()
+        .map(|bounds| (bounds.index, bounds.system_index, bounds.part_index))
+        .collect();
+    assert_eq!(sources, [(0, 0, 1), (1, 1, 1), (2, 2, 0)]);
+}
+
+#[test]
+fn authored_systems_use_only_their_own_page_and_score_layouts() {
+    use serde_json::json;
+
+    let measure = || {
+        json!({"sequences": [{"content": [{
+            "duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 4}}]
+        }]}]})
+    };
+    let parts: Vec<_> = ["a", "b", "c"]
+        .iter()
+        .map(|id| {
+            json!({
+                "id": id, "measures": [measure(), measure(), measure(), measure()]
+            })
+        })
+        .collect();
+    let layouts: Vec<_> = ["a", "b", "c"]
+        .iter()
+        .map(|id| {
+            json!({
+                "id": id, "content": [{"type": "staff", "sources": [{"part": id}]}]
+            })
+        })
+        .collect();
+    let document = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"id": "m0", "time": {"count": 4, "unit": 4}}, {"id": "m1"}, {"id": "m2"}, {"id": "m3"}
+        ]},
+        "parts": parts, "layouts": layouts,
+        "scores": [{"name": "Score", "layout": "a", "pages": [
+            {"layout": "b", "systems": [{"measure": "m0", "layout": "c"}, {"measure": "m1"}]},
+            {"systems": [{"measure": "m2"}, {"measure": "m3", "layout": "c"}]}
+        ]}]
+    });
+    let score = parse_mnx(&document.to_string()).unwrap();
+    let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+    assert_eq!(
+        dl.measure_bounds
+            .iter()
+            .map(|bounds| bounds.part_index)
+            .collect::<Vec<_>>(),
+        [2, 1, 0, 2]
+    );
 }
 
 #[test]
@@ -870,7 +1402,7 @@ fn identical_staff_local_meters_remain_condensable_and_render_the_common_signatu
 #[test]
 fn test_condensed_amalgamate_shares_fermatas() {
     let mut value: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/condensing-test.mnx"
+        "../../../../../mnx/fixtures/notation/condensing-test.mnx"
     ))
     .unwrap();
     for part in value["parts"].as_array_mut().expect("parts") {
@@ -893,9 +1425,7 @@ fn test_condensed_amalgamate_shares_fermatas() {
 
 #[test]
 fn test_beethoven_condensed_opening_shares_rest_fermatas() {
-    let json = include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
-    );
+    let json = include_str!("../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx");
     let score = parse_mnx(json).unwrap();
     let dl = layout_with_mnx_scores(&score, &default_config(), 0);
 
@@ -1029,7 +1559,7 @@ fn condensed_player_labels_follow_the_first_sounding_note() {
 #[test]
 fn test_condensing_player_label_clears_actual_notehead_ink() {
     let mut value: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/condensing-test.mnx"
+        "../../../../../mnx/fixtures/notation/condensing-test.mnx"
     ))
     .unwrap();
     let parts = value["parts"].as_array_mut().expect("parts");
@@ -1131,7 +1661,7 @@ fn test_condensed_auto_all_scores_render() {
 #[test]
 fn test_condensed_clarinet_label_includes_in() {
     // Beethoven 5 finale Condensed Score: Clarinets in B♭ should show "in B♭" on the label
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/beethoven-5-finale.mnx");
+    let json = include_str!("../../../../../mnx/scores/beethoven-5-finale.mnx");
     let score = parse_mnx(json).unwrap();
     let config = default_config();
     // Score index 1 = Condensed Score
@@ -1178,7 +1708,7 @@ fn test_condensed_non_transposing_two_column_label() {
     // Non-transposing condensed staves (e.g. Bassoon 1,2) should render:
     //   - Name ("Bassoon") as a DrawText at one x position
     //   - Numbers ("1", "2") as separate DrawText commands at a different (rightward) x
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/beethoven-5-finale.mnx");
+    let json = include_str!("../../../../../mnx/scores/beethoven-5-finale.mnx");
     let score = parse_mnx(json).unwrap();
     let config = default_config();
     let dl = layout_with_mnx_scores(&score, &config, 1);
@@ -1224,7 +1754,7 @@ fn test_condensed_non_transposing_two_column_label() {
 fn test_condensed_non_transposing_numbers_vertically_centered() {
     // The numbers column should be vertically centered on the staff,
     // i.e. "1" and "2" should be equidistant from the name's y position.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/beethoven-5-finale.mnx");
+    let json = include_str!("../../../../../mnx/scores/beethoven-5-finale.mnx");
     let score = parse_mnx(json).unwrap();
     let config = default_config();
     let dl = layout_with_mnx_scores(&score, &config, 1);
@@ -1265,7 +1795,7 @@ fn test_condensed_transposing_number_column() {
     // Standard engraving practice: a transposing condensed staff shows one
     // shared name ("Clarinet" / "in B♭") with the player numbers stacked in a
     // separate column to its right, exactly like non-transposing labels.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/beethoven-5-finale.mnx");
+    let json = include_str!("../../../../../mnx/scores/beethoven-5-finale.mnx");
     let score = parse_mnx(json).unwrap();
     let config = default_config();
     let dl = layout_with_mnx_scores(&score, &config, 1);

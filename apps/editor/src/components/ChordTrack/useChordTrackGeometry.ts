@@ -8,12 +8,12 @@ import { trackHeaderGeometry } from "./trackHeaderGeometry";
 import { trackPositionEqual } from "./useChordTrackEditing";
 import type { ChordTrackProps, TimedChord, TrackPoint, TrackSystem } from "./types";
 
-function buildBeatPoints(system: TrackSystem, score: Score): TrackPoint[] {
+function buildBeatPoints(system: TrackSystem, measures: Score["global"]["measures"]): TrackPoint[] {
   let time = { count: 4, unit: 4 };
   let nextMeasure = 0;
   return system.measures.flatMap((measure) => {
     while (nextMeasure <= measure.index) {
-      time = score.global.measures[nextMeasure]?.time ?? time;
+      time = measures[nextMeasure]?.time ?? time;
       nextMeasure++;
     }
     const step = time.count > 3 && time.count % 3 === 0 && time.unit >= 8 ? 12 / time.unit : 4 / time.unit;
@@ -24,7 +24,8 @@ function buildBeatPoints(system: TrackSystem, score: Score): TrackPoint[] {
 interface GeometryArgs {
   displayList: ChordTrackProps["displayList"];
   viewport: ChordTrackProps["viewport"];
-  score: Score | null;
+  /** Absent when no score is loaded. */
+  globalMeasures: Score["global"]["measures"] | undefined;
   chords: readonly TimedChord[];
   grid: "quarter" | "eighth" | "sixteenth";
   sticky: boolean;
@@ -40,7 +41,7 @@ interface GeometryArgs {
 export function useChordTrackGeometry({
   displayList,
   viewport,
-  score,
+  globalMeasures,
   chords,
   grid,
   sticky,
@@ -52,7 +53,12 @@ export function useChordTrackGeometry({
   hover,
   size,
 }: GeometryArgs) {
-  const system = useMemo(() => buildTrackSystems(displayList)[0], [displayList]);
+  const measureBounds = displayList.measureBounds;
+  const width = displayList.width;
+  const system = useMemo(
+    () => buildTrackSystems({ width, ...(measureBounds ? { measureBounds } : {}) })[0],
+    [measureBounds, width],
+  );
   const scale = useMemo(() => chordTrackScale(displayList), [displayList]);
   const paintSystem = useMemo(() => (system ? scaleTrackSystem(system, 1 / scale) : null), [system, scale]);
   const paper = useMemo(() => computeHorizonPaperGeometry(displayList), [displayList]);
@@ -67,18 +73,22 @@ export function useChordTrackGeometry({
   const pinned = railY !== naturalRailY;
   const railScoreY = railY / viewport.zoom + viewport.scrollY;
   const scoreX = useCallback((x: number) => (x - viewport.scrollX) * viewport.zoom, [viewport.scrollX, viewport.zoom]);
+  const hasScore = globalMeasures !== undefined;
   const allPoints = useMemo(
     () =>
-      system && score
+      system && hasScore
         ? buildTrackPoints(system, grid === "sixteenth" ? 0.25 : grid === "eighth" ? 0.5 : 1, chords)
         : [],
-    [system, score, grid, chords],
+    [system, hasScore, grid, chords],
   );
   const finePoints = useMemo(
-    () => (system && score ? buildTrackPoints(system, 0.25, chords) : []),
-    [system, score, chords],
+    () => (system && hasScore ? buildTrackPoints(system, 0.25, chords) : []),
+    [system, hasScore, chords],
   );
-  const beatPoints = useMemo(() => (system && score ? buildBeatPoints(system, score) : []), [system, score]);
+  const beatPoints = useMemo(
+    () => (system && globalMeasures ? buildBeatPoints(system, globalMeasures) : []),
+    [system, globalMeasures],
+  );
   const header = trackHeaderGeometry(scoreX(system?.measures[0]?.x ?? 0), laneZoom, true, safeAreaLeft);
   const positioned = useMemo(
     () =>

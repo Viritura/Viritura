@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { shallow } from "zustand/shallow";
 import type { OpenFileResult } from "../commands/fileCommands";
 import type { WriteViewMode as ViewMode } from "@viritura/ui";
 import { useViewStateStore } from "../store/viewStateStore";
@@ -7,6 +8,8 @@ import type { WriteLeftTab } from "../components/LeftPanel";
 type InspectorFocus = "tie" | "slur" | "markings" | "directions" | "layout" | null;
 
 export interface AppLocalState {
+  printOverflowPages: number[];
+  handlePrintOverflowChange: (pages: number[]) => void;
   openedFile: OpenFileResult | null;
   setOpenedFile: React.Dispatch<React.SetStateAction<OpenFileResult | null>>;
   fileError: string | null;
@@ -41,6 +44,10 @@ export interface AppLocalState {
  * useState slot.
  */
 export function useAppLocalState(): AppLocalState {
+  const [printOverflowPages, setPrintOverflowPages] = useState<number[]>([]);
+  const handlePrintOverflowChange = useCallback((pages: number[]) => {
+    setPrintOverflowPages((previous) => (shallow(previous, pages) ? previous : pages));
+  }, []);
   const [openedFile, setOpenedFile] = useState<OpenFileResult | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -62,6 +69,8 @@ export function useAppLocalState(): AppLocalState {
   const [paletteSectionRequest, setPaletteSectionRequest] = useState<{ id: string; requestId: number } | null>(null);
 
   return {
+    printOverflowPages,
+    handlePrintOverflowChange,
     openedFile,
     setOpenedFile,
     fileError,

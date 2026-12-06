@@ -26,6 +26,7 @@ apps/desktop/src-tauri/gen/
 
 # Vendored upstream schema, copied byte-for-byte by codegen
 packages/format/schemas/mnx-schema.json
+mnx/upstream/mnx-schema.json
 engine/viritura-engine/src/mnx-schema.json
 
 # Codegen output (owned by `pnpm gen:raw` + git-diff check, not prettier)
@@ -53,7 +54,7 @@ engine/**/*.lock
 server/
 
 # MNX example/test fixtures — keep canonical format from spec
-packages/format/fixtures/mnx/
+mnx/**/*.mnx
 apps/editor/public/reference-images/
 
 # Scratch / temp

@@ -2,8 +2,10 @@ import { describe, it, expect } from "vitest";
 import type { Score, NoteEvent } from "@viritura/core";
 import { isRest } from "@viritura/core";
 import type { Step, Octave } from "@viritura/core";
+import { createTimelineCache, generateTimeline } from "@viritura/midi";
 import { analyzeBeatCounts, analyzeBeatCountsInRange, repairBeatCounts } from "../commands/measureValidation";
 import { sequenceContentBeats } from "../commands/noteCommands";
+import { produce } from "../score/scoreClone";
 
 // ═══════════════════════════════════════════
 // Test helpers
@@ -431,5 +433,51 @@ describe("repairBeatCounts (targeted range)", () => {
     expect(totalBeats(score.parts[0]!.measures[1]!.sequences[0]!.content)).toBeCloseTo(4);
     expect(totalBeats(score.parts[1]!.measures[1]!.sequences[0]!.content)).toBeCloseTo(4);
     expect(totalBeats(score.parts[2]!.measures[1]!.sequences[0]!.content)).toBeCloseTo(4);
+  });
+});
+
+// ═══════════════════════════════════════════
+// repairBeatCounts — structural sharing
+// ═══════════════════════════════════════════
+
+describe("repairBeatCounts (structural sharing)", () => {
+  /** Two parts; part 1 measure 1 is already overfull (whole + half) before the edit. */
+  function scoreWithOverfullNeighbor(): Score {
+    const score = makeScore(2, 2);
+    score.parts[1]!.measures[1]!.sequences[0]!.content = [makeNote("w", "whole", "E"), makeNote("h", "half", "G")];
+    return score;
+  }
+
+  /** An Immer edit of part 0 measure 1, as the editor's commands produce. */
+  function editPartZero(score: Score): Score {
+    return produce(score, (draft) => {
+      draft.parts[0]!.measures[1]!.sequences[0]!.content = [makeNote("x", "whole", "D")];
+    });
+  }
+
+  it("copies repaired containers instead of mutating the previous snapshot", () => {
+    const before = scoreWithOverfullNeighbor();
+    const beforeJson = JSON.stringify(before);
+    const after = editPartZero(before);
+    const editedPart = after.parts[0];
+
+    expect(repairBeatCounts(after, { start: 1, end: 1 })).toBe(1);
+
+    expect(JSON.stringify(before)).toBe(beforeJson);
+    expect(after.parts[0]).toBe(editedPart);
+    expect(after.parts[1]).not.toBe(before.parts[1]);
+    expect(after.parts[1]!.measures[0]).toBe(before.parts[1]!.measures[0]);
+    expect(totalBeats(after.parts[1]!.measures[1]!.sequences[0]!.content)).toBeCloseTo(4);
+  });
+
+  it("keeps the incremental playback timeline equal to a full rebuild", () => {
+    const before = scoreWithOverfullNeighbor();
+    const cache = createTimelineCache();
+    generateTimeline(before, { cache });
+
+    const after = editPartZero(before);
+    repairBeatCounts(after, { start: 1, end: 1 });
+
+    expect(generateTimeline(after, { cache })).toEqual(generateTimeline(after));
   });
 });

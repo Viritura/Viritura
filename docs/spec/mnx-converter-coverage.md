@@ -4,7 +4,7 @@ For the source-validated, row-by-row comparison against the W3C Music Notation
 Reference, see [music-notationref-coverage.md](./music-notationref-coverage.md).
 
 Status snapshot of how Viritura's MNX parser/serializer and MusicXML → MNX
-converter cover MNX schema version 57, including remaining import and
+converter cover MNX schema version 64, including remaining import and
 editor-integration gaps.
 
 ## Integration status
@@ -12,6 +12,12 @@ editor-integration gaps.
 - Explicit dynamic glyphs, shared barline caesuras and note-local
   scoop/plop/falloff/doit use native MNX fields. The four note markings engrave
   with Bravura SMuFL glyphs, not hand-drawn curves.
+- Native note, kit-note and rest enclosures round-trip and engrave without
+  affecting playback. Close-position chord collisions remain unresolved.
+  MusicXML export reports the unsupported enclosure instead of silently
+  omitting it.
+- Unscoped part-measure text applies to its owning part's staves. MusicXML
+  export reports when part-wide or between-staff scope cannot be preserved.
 - MusicXML/MXL imports note slides on their originating chord note, native
   coda destinations and all jump types. To Coda routing is distinct from a
   destination sign; ambiguous multi-sign routes remain unsupported.
@@ -19,12 +25,12 @@ editor-integration gaps.
   Mixed ordinary/explicit lyric intent does not switch off inference globally.
   Structural-edit reference lifecycle and staff-local timing remain under
   integration review; schema acceptance alone does not establish those paths.
-- The pinned Denigma producer was exercised on its eight acceptance scores.
-  The current pin (`66e154a5`) emits document version `57` and gap-report
-  schema v2; all adapted outputs validate against MNX schema 57. Acceptance
-  checks native noteheads, positioned text, and text-formatting ranges. No
-  old-draft adapter is applied; unsupported output requires a producer update.
-- The corpus gate covers native fixtures, v46 fixtures and the embedded
+- The pinned Denigma producer (`21346acd`) emits document version `57` and
+  gap-report schema v4. Its ten acceptance scores validate against MNX schema
+  60, including checks for native noteheads, positioned text, and
+  text-formatting ranges. No old-draft adapter is applied; unsupported output
+  requires a producer update.
+- The corpus gate covers native fixtures, integration fixtures and the embedded
   viewer sample in TypeScript schema/round-trip validation and Rust layout of
   every part and declared score view. Browser/native-host QA, reconnect and
   cross-host packaged-asset checks are separate release gates.
@@ -219,7 +225,7 @@ generated and returns 404 on the Cloudflare Pages website.
 - `keyFifthsFlipAt` for enharmonic respelling of transposed keys (no MusicXML inverse exists)
 - Two-note tremolo `MultiNoteTremolo { marks, outer, individualDuration }`
 - Lyric `syllabic` (`start | middle | end | whole`)
-- Beam hook `direction: "auto"` (engraver auto-detects hook side) — fixture: [`beam-hooks-auto.mnx`](../../packages/format/fixtures/mnx/beam-hooks-auto.mnx)
+- Beam hook `direction: "auto"` (engraver auto-detects hook side) — fixture: [`beam-hooks-auto.mnx`](../../mnx/fixtures/notation/beam-hooks-auto.mnx)
 
 ---
 

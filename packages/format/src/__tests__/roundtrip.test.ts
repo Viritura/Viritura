@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { setKeySignature } from "@viritura/core";
+import { compareStaffChangePositions, layoutSourcesAtPosition, setKeySignature } from "@viritura/core";
 import { parseMnx, parseMnxWithDiagnostics } from "../mnx/parser";
 import { serializeMnx } from "../mnx/serializer";
 import { validateRawScore } from "../mnx/validator";
@@ -15,6 +15,119 @@ import * as fs from "node:fs";
 import { mnxFixtures } from "./mnxCorpus";
 
 describe("MNX round-trip (parse → serialize → parse)", () => {
+  it("round-trips independent, adjacent staff changes and restores default sources at the next system", () => {
+    const loc = (measure: string, fraction: [number, number], graceIndex?: number) => ({
+      measure,
+      position: { fraction, ...(graceIndex === undefined ? {} : { graceIndex }) },
+    });
+    const changes = [
+      {
+        id: "change-a",
+        staff: "upper",
+        start: loc("m0", [1, 4], 2),
+        end: loc("m0", [3, 4]),
+        sources: [{ part: "b", stem: "up" }],
+      },
+      { staff: "upper", start: loc("m0", [3, 4]), end: loc("m1", [1, 2]), sources: [{ part: "c" }] },
+      { staff: "lower", start: loc("m0", [1, 2]), sources: [{ part: "a" }] },
+    ];
+    const input = {
+      mnx: { version: 1 },
+      global: { measures: [{ id: "m0", time: { count: 4, unit: 4 } }, { id: "m1" }, { id: "m2" }] },
+      parts: ["a", "b", "c"].map((id) => ({
+        id,
+        measures: [{ sequences: [] }, { sequences: [] }, { sequences: [] }],
+      })),
+      layouts: [
+        {
+          id: "layout",
+          content: [
+            { type: "staff", id: "upper", _c: "upper staff", sources: [{ part: "a" }] },
+            { type: "staff", id: "lower", sources: [{ part: "b" }] },
+          ],
+        },
+      ],
+      scores: [
+        {
+          name: "Score",
+          pages: [{ layout: "layout", systems: [{ measure: "m0", staffChanges: changes }, { measure: "m2" }] }],
+        },
+      ],
+    };
+    const score = parseMnx(input);
+    const saved = serializeMnx(score);
+    expect(saved.layouts?.[0]?.content).toMatchObject(input.layouts[0]!.content);
+    expect(saved.scores?.[0]?.pages?.[0]?.layout).toBe("layout");
+    expect(saved.scores?.[0]?.pages?.[0]?.systems?.[0]?.staffChanges).toEqual(changes);
+    expect(parseMnx(saved)).toEqual(score);
+    const parts = (measure: number, fraction: [number, number], graceIndex?: number) =>
+      layoutSourcesAtPosition(score, 0, measure, { fraction, ...(graceIndex === undefined ? {} : { graceIndex }) }).map(
+        (sources) => sources.map((source) => source.part),
+      );
+    expect(parts(0, [1, 4], 3)).toEqual([["a"], ["b"]]);
+    expect(parts(0, [1, 4], 2)).toEqual([["b"], ["b"]]);
+    expect(parts(0, [1, 2], 0)).toEqual([["b"], ["a"]]);
+    expect(parts(0, [3, 4])).toEqual([["c"], ["a"]]);
+    expect(parts(1, [1, 2])).toEqual([["a"], ["a"]]);
+    expect(parts(2, [0, 1])).toEqual([["a"], ["b"]]);
+  });
+
+  it("orders staff-change fractions exactly and places grace indices before the principal event", () => {
+    expect(compareStaffChangePositions({ fraction: [9007199254740991, 9007199254740990] }, { fraction: [1, 1] })).toBe(
+      1,
+    );
+    expect(compareStaffChangePositions({ fraction: [1, 2] }, { fraction: [2, 4], graceIndex: 2 })).toBe(-1);
+    expect(compareStaffChangePositions({ fraction: [1, 2], graceIndex: 2 }, { fraction: [1, 2], graceIndex: 0 })).toBe(
+      -1,
+    );
+    expect(() => compareStaffChangePositions({ fraction: [1, 0] }, { fraction: [0, 1] })).toThrow(RangeError);
+  });
+
+  it("uses system, page, then score layouts without carrying overrides forward", () => {
+    const change = (staff: string, part: string) => ({
+      staff,
+      start: { measure: staff === "page" ? "m1" : "m2", position: { fraction: [0, 1] } },
+      sources: [{ part }],
+    });
+    const input = {
+      mnx: { version: 1 },
+      global: { measures: ["m0", "m1", "m2", "m3"].map((id) => ({ id })) },
+      parts: ["a", "b", "c"].map((id) => ({
+        id,
+        measures: Array.from({ length: 4 }, () => ({ sequences: [] })),
+      })),
+      layouts: [
+        { id: "score", content: [{ type: "staff", id: "base", sources: [{ part: "a" }] }] },
+        { id: "page", content: [{ type: "staff", id: "page", sources: [{ part: "b" }] }] },
+        { id: "system", content: [{ type: "staff", id: "system", sources: [{ part: "c" }] }] },
+      ],
+      scores: [
+        {
+          name: "Score",
+          layout: "score",
+          pages: [
+            {
+              layout: "page",
+              systems: [
+                { measure: "m0", layout: "system" },
+                { measure: "m1", staffChanges: [change("page", "c")] },
+              ],
+            },
+            { systems: [{ measure: "m2", staffChanges: [change("base", "b")] }, { measure: "m3" }] },
+          ],
+        },
+      ],
+    };
+    const score = parseMnx(input);
+    expect([0, 1, 2, 3].map((measure) => layoutSourcesAtPosition(score, 0, measure)[0]?.[0]?.part)).toEqual([
+      "c",
+      "c",
+      "b",
+      "a",
+    ]);
+    expect(parseMnx(serializeMnx(score))).toEqual(score);
+  });
+
   it("preserves bar-number defaults and partial layout overrides, including false values", () => {
     const source = {
       mnx: { version: 1 },
@@ -318,7 +431,7 @@ describe("MNX round-trip (parse → serialize → parse)", () => {
 
   it("does not shift encoded pitches while parsing and serializing an ottava", () => {
     const source: ReturnType<typeof serializeMnx> = JSON.parse(
-      fs.readFileSync(mnxFixtures.find((fixture) => fixture.name === "ottavas-8va.mnx")!.path, "utf8"),
+      fs.readFileSync(mnxFixtures.find((fixture) => fixture.name === "fixtures/ottavas-8va.mnx")!.path, "utf8"),
     );
     const parsed = parseMnx(source);
     const serialized = serializeMnx(parsed);

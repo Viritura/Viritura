@@ -130,7 +130,7 @@ export function LiveSessionProvider({ scoreId }: LiveSessionProviderProps) {
     try {
       const transport = parseLiveTransportFromUrl() ?? undefined;
       const signalingUrls = parseLiveSignalingFromUrl() ?? undefined;
-      startLive({ roomId: urlRoomId, identity, scoreId, transport, signalingUrls });
+      startLive({ roomId: urlRoomId, identity, scoreId, role: "guest", transport, signalingUrls });
     } catch (err) {
       console.warn("[live] auto-join failed:", err);
     }
@@ -188,8 +188,11 @@ export function LiveSessionProvider({ scoreId }: LiveSessionProviderProps) {
       onClose={() => {
         // Backdrop / Escape / Cancel — treat as "join with the
         // throwaway 'Guest' name" rather than stranding the user on a
-        // half-loaded editor with no way out.
-        setStoredGuestName("Guest");
+        // half-loaded editor. PromptDialog also invokes onClose right after
+        // onSubmit, so do not clobber a name that was just saved.
+        if (getStoredGuestName() === null) {
+          setStoredGuestName("Guest");
+        }
       }}
       onSubmit={handleGuestNameSubmit}
       title="Join the live session"

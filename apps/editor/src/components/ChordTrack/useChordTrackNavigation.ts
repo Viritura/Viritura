@@ -25,7 +25,7 @@ export function useChordTrackNavigation({
   editing,
   onRevealPoint,
 }: NavigationArgs) {
-  const { editor, setEditor, score } = editing;
+  const { editor, setEditor, globalMeasures } = editing;
   function targetButton(point: TrackPoint) {
     return root.current?.querySelector<HTMLButtonElement>(
       `[data-track-measure="${point.measureIndex}"][data-track-beat="${point.beat}"]`,
@@ -66,7 +66,7 @@ export function useChordTrackNavigation({
     if (point) queueMicrotask(() => targetButton(point)?.focus({ preventScroll: true }));
   }
   function navigate(value: string, command: TextPopoverNavigationCommand): boolean {
-    if (!editor || !score || !editing.commit(value)) return false;
+    if (!editor || !globalMeasures || !editing.commit(value)) return false;
     const backwards = command === "previous" || command === "previousBeat" || command === "previousMeasure";
     const stepping = command === "nextBeat" || command === "previousBeat" ? beatPoints : points;
     const candidates = backwards ? [...stepping].reverse() : stepping;

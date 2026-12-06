@@ -29,7 +29,7 @@ import { readFileSync } from "node:fs";
 
 const ROOM_ID_CHARSET = "abcdefghijkmnpqrstuvwxyz23456789";
 
-function expectV46Features(json: string): void {
+function expectIntegratedFeatures(json: string): void {
   const score: unknown = JSON.parse(json);
   expect(score).toMatchObject({
     mnx: { version: 1, support: { useLyricExtenders: true } },
@@ -117,14 +117,10 @@ async function openPeer(
     }
   });
   page.on("pageerror", (err) => console.log(`[${guestName} pageerror]`, err.message));
-  // Per-page init script: set the guest display name + suppress the
-  // Start Center modal. Tabs in the same context share localStorage, so
-  // each call clobbers the previous name — but each peer reads the
-  // value on first render before the next peer opens, so it sticks
-  // for the lifetime of its identity hook.
+  // Set the tab's name without changing another peer's remembered default.
   await page.addInitScript(
     ({ name }: { name: string }) => {
-      window.localStorage.setItem("viritura.live.guestName", name);
+      window.sessionStorage.setItem("viritura.live.guestName", name);
       window.localStorage.setItem("viritura.startCenter.suppress", "1");
     },
     { name: guestName },
@@ -140,7 +136,7 @@ async function openPeer(
 }
 
 test.describe("live collaboration: two peers awareness", () => {
-  test("@smoke v46 survives collaborative edits, download and file reopen", async ({ browser }) => {
+  test("@smoke integrated MNX features survive collaborative edits, download and file reopen", async ({ browser }) => {
     test.setTimeout(180_000);
     const roomId = freshRoomId();
     const context = await browser.newContext({ acceptDownloads: true });
@@ -150,36 +146,36 @@ test.describe("live collaboration: two peers awareness", () => {
     });
     try {
       const source = readFileSync(
-        new URL("../packages/format/fixtures/mnx-v46/feature-integration.mnx", import.meta.url),
+        new URL("../mnx/fixtures/integration/feature-integration.mnx", import.meta.url),
         "utf8",
       );
-      const host = await openPeer(context, roomId, "V46 Host");
+      const host = await openPeer(context, roomId, "Integration Host");
       await host.keyboard.press("Escape");
-      await openScoreFile(host, source, "v46-integration.mnx");
+      await openScoreFile(host, source, "feature-integration.mnx");
       await expect(host.locator('canvas[tabindex="0"]')).toBeVisible({ timeout: 45_000 });
-      const peer = await openPeer(context, roomId, "V46 Peer");
+      const peer = await openPeer(context, roomId, "Integration Peer");
       await peer.keyboard.press("Escape");
       await expect(peer.locator('canvas[tabindex="0"]')).toBeVisible({ timeout: 45_000 });
       await host.getByRole("button", { name: "Setup", exact: true }).click();
       await host.getByRole("tab", { name: "Project", exact: true }).click();
       const title = host.getByRole("textbox", { name: "Title", exact: true });
-      await title.fill("V46 Shared Score");
+      await title.fill("Integration Shared Score");
       await title.press("Enter");
       await peer.getByRole("button", { name: "Setup", exact: true }).click();
       await peer.getByRole("tab", { name: "Project", exact: true }).click();
-      await expect(peer.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("V46 Shared Score");
+      await expect(peer.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Integration Shared Score");
       const saved = await downloadScore(host);
-      expectV46Features(saved);
-      expect(saved).toContain("V46 Shared Score");
-      expectV46Features(await downloadScore(peer));
+      expectIntegratedFeatures(saved);
+      expect(saved).toContain("Integration Shared Score");
+      expectIntegratedFeatures(await downloadScore(peer));
       await host.goto("/");
       await expect(host.locator('canvas[tabindex="0"]')).toBeVisible({ timeout: 45_000 });
-      await openScoreFile(host, saved, "v46-roundtrip.mnx");
+      await openScoreFile(host, saved, "feature-integration-roundtrip.mnx");
       await expect(host.getByText("Laying out score")).toHaveCount(0, { timeout: 45_000 });
       await host.getByRole("button", { name: "Setup", exact: true }).click();
       await host.getByRole("tab", { name: "Project", exact: true }).click();
-      await expect(host.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("V46 Shared Score");
-      expectV46Features(await downloadScore(host));
+      await expect(host.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Integration Shared Score");
+      expectIntegratedFeatures(await downloadScore(host));
     } finally {
       await context.close();
     }
@@ -294,11 +290,79 @@ test.describe("live collaboration: two peers awareness", () => {
       await hostPage.close();
 
       await expect(guestPage.getByText("Live session ended")).toBeVisible({
+        timeout: 6_000,
+      });
+      await expect(guestPage.getByText("Session ended", { exact: true })).toBeVisible({
+        timeout: 5_000,
+      });
+      await expect(guestPage.getByRole("button", { name: "Dismiss" })).toBeVisible({
         timeout: 5_000,
       });
       await expect(
         guestPage.getByRole("listitem").filter({ hasText: hostName }).filter({ hasNotText: "(you)" }),
       ).toHaveCount(0, { timeout: 5_000 });
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("anonymous guest can rename inline and remote peer sees the updated name", async ({ browser }) => {
+    const roomId = freshRoomId();
+    const context = await browser.newContext();
+
+    try {
+      const host = await openPeer(context, roomId, "Alice");
+
+      // Open a second peer with the default "Guest" name so it renders as an
+      // anonymous Bravura glyph identity with inline rename enabled.
+      const guest = await context.newPage();
+      await guest.addInitScript(() => {
+        window.sessionStorage.setItem("viritura.live.guestName", "Guest");
+        window.localStorage.setItem("viritura.startCenter.suppress", "1");
+      });
+      await guest.goto(`/?live=${roomId}&live-transport=broadcast-channel`);
+
+      const renameTrigger = guest.getByRole("button", { name: /Edit display name/i });
+      await expect(renameTrigger).toBeVisible({ timeout: 45_000 });
+
+      await renameTrigger.click();
+      const input = guest.getByRole("textbox", { name: "Edit display name" });
+      await input.fill("Clara");
+      await input.press("Enter");
+
+      await expect(host.getByRole("listitem").filter({ hasText: "Clara" }).filter({ hasNotText: "(you)" })).toBeVisible(
+        { timeout: 20_000 },
+      );
+      // Re-render Alice's identity after Clara changes the shared default.
+      await host.reload();
+      await expect(host.getByRole("listitem").filter({ hasText: /^Alice \(you\)/ })).toBeVisible({ timeout: 45_000 });
+      await expect(guest.getByRole("listitem").filter({ hasText: /^Clara \(you\)/ })).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("unreachable signaling surfaces failure alert, diagnostics, and Retry", async ({ browser }) => {
+    test.setTimeout(60_000);
+    const roomId = freshRoomId();
+    const context = await browser.newContext();
+
+    try {
+      const page = await context.newPage();
+      await page.addInitScript(() => {
+        window.sessionStorage.setItem("viritura.live.guestName", "Tester");
+        window.localStorage.setItem("viritura.startCenter.suppress", "1");
+      });
+      // Point at a closed local port so WebRTC signaling fails deterministically.
+      await page.goto(`/?live=${roomId}&live-signaling=ws://127.0.0.1:1`);
+
+      await expect(page.getByText("Connection failed")).toBeVisible({ timeout: 25_000 });
+      await expect(page.getByText("Relay unreachable")).toBeVisible({ timeout: 5_000 });
+      await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Dismiss" })).toBeVisible();
+
+      await page.getByRole("button", { name: "Toggle connection diagnostics" }).click();
+      await expect(page.getByText("WebRTC P2P")).toBeVisible();
     } finally {
       await context.close();
     }

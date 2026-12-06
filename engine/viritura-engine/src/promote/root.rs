@@ -151,6 +151,8 @@ fn promote_root_vendor(
 
 /// Convert a full MNX document JSON value into a [`ModelScore`].
 pub fn promote_root(root_json: serde_json::Value) -> Result<ModelScore, PromoteError> {
+    crate::validator::staff_changes::reject_legacy(&root_json)
+        .map_err(|error| PromoteError::InvalidStaffChange(error.to_string()))?;
     crate::drawing_recorder::parse(root_json, promote_root_unrecorded)
 }
 
@@ -160,6 +162,8 @@ fn promote_root_unrecorded(root_json: serde_json::Value) -> Result<ModelScore, P
     // schema-conformant shapes.
     let mut root_json = root_json;
     normalise_durations(&mut root_json);
+    crate::validator::staff_changes::validate(&root_json)
+        .map_err(|error| PromoteError::InvalidStaffChange(error.to_string()))?;
     let raw_root: raw::Root = serde_json::from_value(prepare_root_for_raw(&root_json))
         .map_err(|e| PromoteError::UnsupportedNoteValueBase(format!("root parse: {e}")))?;
 
@@ -227,14 +231,15 @@ fn promote_root_unrecorded(root_json: serde_json::Value) -> Result<ModelScore, P
 
     let vendor_ext = promote_root_vendor(raw_root.x.as_ref())?;
 
-    Ok(ModelScore {
+    let score = ModelScore {
         mnx,
         global,
         parts,
         layouts,
         scores,
         vendor_ext,
-    })
+    };
+    Ok(score)
 }
 
 /// Strip content/sequences from raw JSON so typify's broken anyOf-union

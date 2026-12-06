@@ -2,6 +2,272 @@
 
 use super::*;
 
+fn staff_change_document() -> serde_json::Value {
+    let parts: Vec<_> = ["a", "b"]
+        .iter()
+        .map(|id| {
+            serde_json::json!({
+                "id": id, "measures": [{"sequences": []}, {"sequences": []}, {"sequences": []}]
+            })
+        })
+        .collect();
+    serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"id": "m0", "time": {"count": 4, "unit": 4}},
+            {"id": "m1"}, {"id": "m2"}
+        ]},
+        "parts": parts,
+        "layouts": [{"id": "L", "content": [
+            {"type": "staff", "id": "upper", "sources": [{"part": "a"}]},
+            {"type": "staff", "id": "lower", "sources": [{"part": "b"}]}
+        ]}],
+        "scores": [{"name": "Score", "pages": [{"layout": "L", "systems": [
+            {"measure": "m0", "staffChanges": [
+                {"staff": "upper", "start": {"measure": "m0", "position": {"fraction": [1, 4], "graceIndex": 2}},
+                 "end": {"measure": "m0", "position": {"fraction": [3, 4]}}, "sources": [{"part": "b"}]},
+                {"staff": "upper", "start": {"measure": "m0", "position": {"fraction": [3, 4]}},
+                 "end": {"measure": "m1", "position": {"fraction": [1, 2]}}, "sources": [{"part": "a"}]},
+                {"staff": "lower", "start": {"measure": "m0", "position": {"fraction": [1, 2]}}, "sources": [{"part": "a"}]}
+            ]},
+            {"measure": "m2"}
+        ]}]}]
+    })
+}
+
+#[test]
+fn staff_change_promotion_preserves_ids_positions_and_page_layout() {
+    let document = staff_change_document();
+    for score in [
+        parse_mnx(&document.to_string()).expect("lenient staff-change parse"),
+        parse_mnx_strict_value(&document).expect("strict staff-change parse"),
+    ] {
+        let crate::model::LayoutContent::Staff(staff) = &score.layouts[0].content[0] else {
+            panic!("expected staff");
+        };
+        assert_eq!(staff.id.as_deref(), Some("upper"));
+        let page = &score.scores[0].pages[0];
+        assert_eq!(page.layout.as_deref(), Some("L"));
+        let change = &page.systems[0].staff_changes[0];
+        assert_eq!(change.start.position.fraction, (1, 4));
+        assert_eq!(change.start.position.grace_index, Some(2));
+        assert_eq!(change.sources[0].part, "b");
+    }
+}
+
+#[test]
+fn rejects_legacy_and_invalid_staff_changes_in_both_parse_paths() {
+    let document = staff_change_document();
+    let mut invalid = Vec::new();
+    let mut legacy = document.clone();
+    legacy["scores"][0]["pages"][0]["systems"][0]["layoutChanges"] = serde_json::json!([]);
+    invalid.push((legacy, "layoutChanges"));
+    let mut target = document.clone();
+    target["scores"][0]["pages"][0]["systems"][0]["staffChanges"][0]["staff"] =
+        serde_json::json!("missing");
+    invalid.push((target, "staff"));
+    let mut part = document.clone();
+    part["scores"][0]["pages"][0]["systems"][0]["staffChanges"][0]["sources"][0]["part"] =
+        serde_json::json!("missing");
+    invalid.push((part, "part"));
+    let mut boundary = document.clone();
+    boundary["scores"][0]["pages"][0]["systems"][0]["staffChanges"][0]["start"]["measure"] =
+        serde_json::json!("m2");
+    invalid.push((boundary, "system"));
+    let mut overlap = document.clone();
+    overlap["scores"][0]["pages"][0]["systems"][0]["staffChanges"][1]["start"]["position"]
+        ["fraction"] = serde_json::json!([1, 2]);
+    invalid.push((overlap, "overlap"));
+    for (value, message) in invalid {
+        assert!(parse_mnx(&value.to_string())
+            .unwrap_err()
+            .to_string()
+            .contains(message));
+        assert!(parse_mnx_strict_value(&value)
+            .unwrap_err()
+            .to_string()
+            .contains(message));
+        assert!(!crate::validator::is_raw_score(&value));
+        let crate::validator::RawScoreValidationResult::Err(errors) =
+            crate::validator::validate_raw_score(&value)
+        else {
+            panic!("raw validator accepted invalid staff changes");
+        };
+        assert!(errors.iter().any(|error| error.message.contains(message)));
+    }
+}
+
+#[test]
+fn staff_change_rejects_empty_sources_in_both_parse_paths() {
+    let mut document = staff_change_document();
+    document["scores"][0]["pages"][0]["systems"][0]["staffChanges"][0]["sources"] =
+        serde_json::json!([]);
+    assert!(parse_mnx(&document.to_string())
+        .unwrap_err()
+        .to_string()
+        .contains("at least one source"));
+    assert!(parse_mnx_strict_value(&document).is_err());
+}
+
+#[test]
+fn staff_change_positions_can_exceed_nominal_meter_in_open_measures() {
+    let mut document = staff_change_document();
+    document["global"]["measures"][0]["_x"] =
+        serde_json::json!({"viritura": {"senzaMisura": true}});
+    document["scores"][0]["pages"][0]["systems"][0]["staffChanges"] = serde_json::json!([{
+        "staff": "upper",
+        "start": {"measure": "m0", "position": {"fraction": [5, 4]}},
+        "end": {"measure": "m0", "position": {"fraction": [6, 4]}},
+        "sources": [{"part": "b"}]
+    }]);
+    let events = vec![
+        serde_json::json!({
+            "type": "event", "duration": {"base": "quarter"},
+            "notes": [{"pitch": {"step": "C", "octave": 4}}]
+        });
+        7
+    ];
+    document["parts"][0]["measures"][0]["sequences"] = serde_json::json!([{"content": events}]);
+    assert!(parse_mnx(&document.to_string()).is_ok());
+    assert!(parse_mnx_strict_value(&document).is_ok());
+    assert!(crate::validator::is_raw_score(&document));
+    document["scores"][0]["pages"][0]["systems"][0]["staffChanges"][0]["end"]["position"]
+        ["fraction"] = serde_json::json!([2, 1]);
+    assert!(parse_mnx(&document.to_string())
+        .unwrap_err()
+        .to_string()
+        .contains("within its measure"));
+    assert!(parse_mnx_strict_value(&document)
+        .unwrap_err()
+        .to_string()
+        .contains("within its measure"));
+}
+
+#[test]
+fn staff_change_positions_respect_exact_pickup_length() {
+    let mut document = staff_change_document();
+    document["global"]["measures"][0]["number"] = serde_json::json!(0);
+    document["parts"][0]["measures"][0]["sequences"] = serde_json::json!([{"content": [{
+        "type": "tuplet",
+        "inner": {"duration": {"base": "eighth"}, "multiple": 3},
+        "outer": {"duration": {"base": "eighth"}, "multiple": 2},
+        "content": [
+            {"duration": {"base": "eighth"}, "rest": {}},
+            {"duration": {"base": "eighth"}, "rest": {}},
+            {"duration": {"base": "eighth"}, "rest": {}}
+        ]
+    }, {"type": "space", "duration": [1, 3]}]}]);
+    document["scores"][0]["pages"][0]["systems"][0]["staffChanges"] = serde_json::json!([{
+        "staff": "upper",
+        "start": {"measure": "m0", "position": {"fraction": [1, 2]}},
+        "end": {"measure": "m0", "position": {"fraction": [7, 12]}},
+        "sources": [{"part": "b"}]
+    }]);
+    assert!(parse_mnx(&document.to_string()).is_ok());
+    assert!(parse_mnx_strict_value(&document).is_ok());
+    let change = document["scores"][0]["pages"][0]["systems"][0]["staffChanges"][0]
+        .as_object_mut()
+        .unwrap();
+    change.insert(
+        "start".into(),
+        serde_json::json!({"measure": "m0", "position": {"fraction": [7, 12]}}),
+    );
+    assert!(parse_mnx(&document.to_string())
+        .unwrap_err()
+        .to_string()
+        .contains("within its measure"));
+    assert!(parse_mnx_strict_value(&document)
+        .unwrap_err()
+        .to_string()
+        .contains("within its measure"));
+}
+
+#[test]
+fn staff_change_positions_use_default_meter() {
+    let mut document = staff_change_document();
+    document["global"]["measures"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("time");
+    document["scores"][0]["pages"][0]["systems"][0]["staffChanges"] = serde_json::json!([{
+        "staff": "upper",
+        "start": {"measure": "m0", "position": {"fraction": [5, 4]}},
+        "sources": [{"part": "b"}]
+    }]);
+    assert!(parse_mnx(&document.to_string())
+        .unwrap_err()
+        .to_string()
+        .contains("within its measure"));
+    assert!(parse_mnx_strict_value(&document)
+        .unwrap_err()
+        .to_string()
+        .contains("within its measure"));
+}
+
+#[test]
+fn staff_change_pickup_validation_preserves_lenient_duration_aliases() {
+    let mut document = staff_change_document();
+    document["global"]["measures"][0]["number"] = serde_json::json!(0);
+    document["parts"][0]["measures"][0]["sequences"] = serde_json::json!([{"content": [{
+        "duration": {"base": "dotted-quarter"}, "rest": {}
+    }]}]);
+    document["scores"][0]["pages"][0]["systems"][0]["staffChanges"] = serde_json::json!([{
+        "staff": "upper",
+        "start": {"measure": "m0", "position": {"fraction": [1, 4]}},
+        "end": {"measure": "m0", "position": {"fraction": [3, 8]}},
+        "sources": [{"part": "b"}]
+    }]);
+    assert!(parse_mnx(&document.to_string()).is_ok());
+}
+
+#[test]
+fn staff_change_pickup_validation_rejects_non_string_content_type() {
+    let mut document = staff_change_document();
+    document["global"]["measures"][0]["number"] = serde_json::json!(0);
+    document["parts"][0]["measures"][0]["sequences"] = serde_json::json!([{"content": [{
+        "type": 42, "duration": {"base": "quarter"}, "rest": {}
+    }]}]);
+    document["scores"][0]["pages"][0]["systems"][0]["staffChanges"] = serde_json::json!([{
+        "staff": "upper",
+        "start": {"measure": "m0", "position": {"fraction": [0, 1]}},
+        "sources": [{"part": "b"}]
+    }]);
+    assert!(parse_mnx(&document.to_string())
+        .unwrap_err()
+        .to_string()
+        .contains("sequence content type must be a string"));
+    assert!(parse_mnx_strict_value(&document).is_err());
+}
+
+#[test]
+fn staff_change_targets_use_system_then_page_then_score_layout() {
+    let mut document = staff_change_document();
+    document["layouts"] = serde_json::json!([
+        {"id": "score", "content": [{"type": "staff", "id": "base", "sources": [{"part": "a"}]}]},
+        {"id": "page", "content": [{"type": "staff", "id": "page", "sources": [{"part": "a"}]}]},
+        {"id": "system", "content": [{"type": "staff", "id": "system", "sources": [{"part": "b"}]}]}
+    ]);
+    document["scores"] = serde_json::json!([{
+        "name": "Score", "layout": "score", "pages": [
+            {"layout": "page", "systems": [
+                {"measure": "m0", "layout": "system"},
+                {"measure": "m1", "staffChanges": [
+                    {"staff": "page", "start": {"measure": "m1", "position": {"fraction": [0, 1]}}, "sources": [{"part": "b"}]}
+                ]}
+            ]},
+            {"systems": [{"measure": "m2", "staffChanges": [
+                {"staff": "base", "start": {"measure": "m2", "position": {"fraction": [0, 1]}}, "sources": [{"part": "b"}]}
+            ]}]}
+        ]
+    }]);
+    assert!(parse_mnx(&document.to_string()).is_ok());
+    assert!(parse_mnx_strict_value(&document).is_ok());
+    document["scores"][0]["pages"][0]["systems"][1]["staffChanges"][0]["staff"] =
+        serde_json::json!("system");
+    assert!(parse_mnx(&document.to_string()).is_err());
+    assert!(parse_mnx_strict_value(&document).is_err());
+}
+
 #[test]
 fn formatted_text_chunks_round_trip_and_reject_invalid_types() {
     let chunks = [
@@ -436,8 +702,7 @@ fn test_parse_tuplet() {
 fn test_parse_tuplets_mnx_file() {
     use crate::model::duration::NoteValueBase;
 
-    let json =
-        include_str!("../../../viritura-wasm/../../packages/format/fixtures/mnx/tuplets.mnx");
+    let json = include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/tuplets.mnx");
     let score = parse_mnx(json).expect("Failed to parse tuplets.mnx");
 
     // Measure 1: two tuplets + two quarter notes
@@ -524,8 +789,7 @@ fn test_parse_repeats_with_times() {
 
 #[test]
 fn test_parse_repeats_mnx_file() {
-    let json =
-        include_str!("../../../viritura-wasm/../../packages/format/fixtures/mnx/repeats.mnx");
+    let json = include_str!("../../../viritura-wasm/../../mnx/upstream/examples/repeats.mnx");
     let score = parse_mnx(json).expect("Failed to parse repeats.mnx");
 
     let gm = &score.global.measures[0];
@@ -535,9 +799,8 @@ fn test_parse_repeats_mnx_file() {
 
 #[test]
 fn test_parse_rest_staff_position() {
-    let json = include_str!(
-        "../../../viritura-wasm/../../packages/format/fixtures/mnx/rest-positions.mnx"
-    );
+    let json =
+        include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/rest-positions.mnx");
     let score = parse_mnx(json).expect("Failed to parse rest-positions.mnx");
 
     let seq = &score.parts[0].measures[0].sequences[0];
@@ -581,7 +844,7 @@ fn test_parse_time_signature_glyphs() {
     use crate::model::time::TimeSignatureDisplay;
 
     let json = include_str!(
-        "../../../viritura-wasm/../../packages/format/fixtures/mnx/time-signature-glyphs.mnx"
+        "../../../viritura-wasm/../../mnx/fixtures/notation/time-signature-glyphs.mnx"
     );
     let score = parse_mnx(json).expect("Failed to parse time-signature-glyphs.mnx");
 
@@ -690,8 +953,7 @@ fn test_parse_grace_note_with_grace_type() {
 
 #[test]
 fn test_parse_grace_note_mnx_file() {
-    let json =
-        include_str!("../../../viritura-wasm/../../packages/format/fixtures/mnx/grace-note.mnx");
+    let json = include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/grace-note.mnx");
     let score = parse_mnx(json).expect("Failed to parse grace-note.mnx");
 
     let content = &score.parts[0].measures[0].sequences[0].content;
@@ -712,8 +974,7 @@ fn test_parse_grace_note_mnx_file() {
 
 #[test]
 fn test_parse_articulations_mnx_file() {
-    let json =
-        include_str!("../../../viritura-wasm/../../packages/format/fixtures/mnx/articulations.mnx");
+    let json = include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/articulations.mnx");
     let score = parse_mnx(json).expect("Failed to parse articulations.mnx");
 
     let content = &score.parts[0].measures[0].sequences[0].content;
@@ -743,8 +1004,7 @@ fn test_parse_articulations_mnx_file() {
 
 #[test]
 fn test_parse_staccatissimo_mnx_file() {
-    let json =
-        include_str!("../../../viritura-wasm/../../packages/format/fixtures/mnx/staccatissimo.mnx");
+    let json = include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/staccatissimo.mnx");
     let score = parse_mnx(json).expect("Failed to parse staccatissimo.mnx");
 
     let content = &score.parts[0].measures[0].sequences[0].content;
@@ -839,8 +1099,7 @@ fn test_parse_spiccato_marking() {
 
 #[test]
 fn test_parse_spiccato_mnx_file() {
-    let json =
-        include_str!("../../../viritura-wasm/../../packages/format/fixtures/mnx/spiccato.mnx");
+    let json = include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/spiccato.mnx");
     let score = parse_mnx(json).expect("Failed to parse spiccato.mnx");
 
     let content = &score.parts[0].measures[0].sequences[0].content;
@@ -870,8 +1129,7 @@ fn test_parse_spiccato_mnx_file() {
 
 #[test]
 fn test_parse_dynamics_mnx_file() {
-    let json =
-        include_str!("../../../viritura-wasm/../../packages/format/fixtures/mnx/dynamics.mnx");
+    let json = include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/dynamics.mnx");
     let score = parse_mnx(json).expect("Failed to parse dynamics.mnx");
 
     let dynamics = score.parts[0].measures[0]
@@ -935,9 +1193,8 @@ fn test_parse_multi_note_tremolo() {
 
 #[test]
 fn test_parse_multi_note_tremolo_mnx_file() {
-    let json = include_str!(
-        "../../../viritura-wasm/../../packages/format/fixtures/mnx/tremolos-multi-note.mnx"
-    );
+    let json =
+        include_str!("../../../viritura-wasm/../../mnx/upstream/examples/tremolos-multi-note.mnx");
     let score = parse_mnx(json).expect("Failed to parse tremolos-multi-note.mnx");
 
     // Measure 1: two multi-note tremolos with marks=2
@@ -968,9 +1225,8 @@ fn test_parse_multi_note_tremolo_mnx_file() {
 
 #[test]
 fn test_parse_lyric_line_metadata_mnx_file() {
-    let json = include_str!(
-        "../../../viritura-wasm/../../packages/format/fixtures/mnx/lyric-line-metadata.mnx"
-    );
+    let json =
+        include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/lyric-line-metadata.mnx");
     let score = parse_mnx(json).expect("Failed to parse lyric-line-metadata.mnx");
 
     // Global lyrics metadata
@@ -1041,7 +1297,7 @@ fn test_parse_lyric_extender_and_support_fields() {
         }]
     }"#;
 
-    let score = parse_mnx(json).expect("generated v46 fields should promote to lyric extenders");
+    let score = parse_mnx(json).expect("generated fields should promote to lyric extenders");
     assert_eq!(
         score
             .mnx
@@ -1081,9 +1337,8 @@ fn test_parse_lyric_extender_and_support_fields() {
 fn test_parse_tempo_markings_mnx_file() {
     use crate::model::duration::NoteValueBase;
 
-    let json = include_str!(
-        "../../../viritura-wasm/../../packages/format/fixtures/mnx/tempo-markings.mnx"
-    );
+    let json =
+        include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/tempo-markings.mnx");
     let score = parse_mnx(json).expect("Failed to parse tempo-markings.mnx");
 
     // First global measure should have tempos
@@ -1165,8 +1420,7 @@ fn test_parse_part_measure_staff_configs() {
 fn test_parse_hairpins_mnx_file() {
     use crate::model::direction::{DynamicGroupType, WedgeType};
 
-    let json =
-        include_str!("../../../viritura-wasm/../../packages/format/fixtures/mnx/hairpins.mnx");
+    let json = include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/hairpins.mnx");
     let score = parse_mnx(json).expect("Failed to parse hairpins.mnx");
 
     // First measure: crescendo hairpin
@@ -1259,8 +1513,7 @@ fn test_parse_dashed_tick_short_barlines() {
 #[test]
 fn test_parse_chord_symbols_mnx_file() {
     use crate::model::chord_symbol::ChordQuality;
-    let json =
-        include_str!("../../../viritura-wasm/../../packages/format/fixtures/mnx/chord-symbols.mnx");
+    let json = include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/chord-symbols.mnx");
     let score = parse_mnx(json).expect("Failed to parse chord-symbols.mnx");
 
     // First measure: C, Dm, G7, Cmaj7
@@ -1432,7 +1685,7 @@ fn test_parse_global_measure_vendor_extensions_empty() {
 fn test_parse_global_measure_vendor_extensions_from_mnx_file() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/rehearsal-marks.mnx"
+        "/../../mnx/fixtures/notation/rehearsal-marks.mnx"
     ))
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -1988,8 +2241,7 @@ fn test_parse_mixed_standard_and_extension_markings() {
 
 #[test]
 fn test_parse_fermata_mnx_file() {
-    let json =
-        include_str!("../../../viritura-wasm/../../packages/format/fixtures/mnx/fermatas.mnx");
+    let json = include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/fermatas.mnx");
     let score = parse_mnx(json).expect("Failed to parse fermatas.mnx");
     // At least one event should have a fermata marking
     let has_fermata = score.parts[0].measures.iter().any(|m| {
@@ -2004,8 +2256,7 @@ fn test_parse_fermata_mnx_file() {
 
 #[test]
 fn test_parse_arpeggio_mnx_file() {
-    let json =
-        include_str!("../../../viritura-wasm/../../packages/format/fixtures/mnx/arpeggios.mnx");
+    let json = include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/arpeggios.mnx");
     let score = parse_mnx(json).expect("Failed to parse arpeggios.mnx");
     let has_arpeggio = score.parts[0]
         .measures
@@ -2019,7 +2270,7 @@ fn test_parse_arpeggio_mnx_file() {
 
 #[test]
 fn test_parse_trill_mnx_file() {
-    let json = include_str!("../../../viritura-wasm/../../packages/format/fixtures/mnx/trill.mnx");
+    let json = include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/trill.mnx");
     let score = parse_mnx(json).expect("Failed to parse trill.mnx");
     let has_trill = score.parts[0].measures.iter().any(|m| {
         m.sequences.iter().any(|s| {
@@ -2034,8 +2285,7 @@ fn test_parse_trill_mnx_file() {
 
 #[test]
 fn test_parse_ornaments_mnx_file() {
-    let json =
-        include_str!("../../../viritura-wasm/../../packages/format/fixtures/mnx/ornaments.mnx");
+    let json = include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/ornaments.mnx");
     let score = parse_mnx(json).expect("Failed to parse ornaments.mnx");
     let has_ornaments = score.parts[0].measures.iter().any(|m| {
         m.sequences.iter().any(|s| {
@@ -2053,8 +2303,7 @@ fn test_parse_ornaments_mnx_file() {
 
 #[test]
 fn test_parse_fingerings_mnx_file() {
-    let json =
-        include_str!("../../../viritura-wasm/../../packages/format/fixtures/mnx/fingerings.mnx");
+    let json = include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/fingerings.mnx");
     let score = parse_mnx(json).expect("Failed to parse fingerings.mnx");
     let has_fingerings = score.parts[0].measures.iter().any(|m| {
         m.sequences.iter().any(|s| {
@@ -2266,8 +2515,7 @@ fn test_parse_glissando_vendor_ext_default_style() {
 fn test_parse_glissando_mnx_file() {
     use crate::model::event::GlissandoStyle;
 
-    let json =
-        include_str!("../../../viritura-wasm/../../packages/format/fixtures/mnx/glissando.mnx");
+    let json = include_str!("../../../viritura-wasm/../../mnx/fixtures/notation/glissando.mnx");
     let score = parse_mnx(json).expect("Failed to parse glissando.mnx");
 
     // First measure has 4 events: ev1 (straight gliss to ev2), ev2, ev3 (wavy gliss to ev4), ev4
@@ -2386,7 +2634,7 @@ fn test_parse_strict_rejects_partial_document() {
 
 #[test]
 fn test_parse_strict_round_trips_all_fixtures() {
-    // Every committed fixture in packages/format/fixtures/mnx/ must round-
+    // Every committed notation fixture and large score must round-
     // trip cleanly through the strict pipeline. If this regresses, either
     // the schema and the engine's Score model have drifted, or a fixture is
     // not actually MNX-conformant (which validate_mnx.py would also catch
@@ -2396,26 +2644,34 @@ fn test_parse_strict_round_trips_all_fixtures() {
         .and_then(|p| p.parent())
         .expect("workspace root resolvable")
         .to_path_buf();
-    let scores_dir = workspace.join("packages/format/fixtures/mnx");
-    let entries = std::fs::read_dir(&scores_dir).expect("scores dir exists");
+    let scores_dirs = [
+        workspace.join("mnx/fixtures/notation"),
+        workspace.join("mnx/scores"),
+    ];
     let mut checked = 0usize;
     let mut failures: Vec<(String, String)> = Vec::new();
-    for entry in entries {
-        let entry = entry.expect("dir entry readable");
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("mnx") {
-            continue;
+    for scores_dir in scores_dirs {
+        let entries = std::fs::read_dir(&scores_dir).expect("scores dir exists");
+        for entry in entries {
+            let entry = entry.expect("dir entry readable");
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("mnx") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).expect("fixture readable");
+            if let Err(e) = parse_mnx_strict(&text) {
+                failures.push((
+                    path.file_name().unwrap().to_string_lossy().into_owned(),
+                    e.to_string(),
+                ));
+            }
+            checked += 1;
         }
-        let text = std::fs::read_to_string(&path).expect("fixture readable");
-        if let Err(e) = parse_mnx_strict(&text) {
-            failures.push((
-                path.file_name().unwrap().to_string_lossy().into_owned(),
-                e.to_string(),
-            ));
-        }
-        checked += 1;
     }
-    assert!(checked >= 50, "expected ~71 fixtures, found {checked}");
+    assert!(
+        checked >= 50,
+        "expected at least 50 fixtures, found {checked}"
+    );
     assert!(
         failures.is_empty(),
         "{} fixture(s) failed strict parse:\n{}",

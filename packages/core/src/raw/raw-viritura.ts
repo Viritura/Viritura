@@ -860,7 +860,8 @@ export interface components {
                 /** @enum {string} */
                 type?: "general" | "expression";
                 position: components["schemas"]["rhythmic-position"];
-                placement?: components["schemas"]["expression-placement"];
+                /** @enum {string} */
+                placement?: "above" | "below" | "auto" | "between";
                 staff?: number;
                 voice?: string;
                 manualOffset?: components["schemas"]["sp-delta"];

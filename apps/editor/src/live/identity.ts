@@ -3,10 +3,11 @@
  * for the current user — backed by the signed-in <c>VirituraUser</c> when
  * present, or a per-tab persisted guest profile otherwise.
  *
- * Guest profile rules (per <c>docs/plans/crdt-collaboration.md</c> D1):
+ * Guest profile rules:
  *  - Guest id is a UUID minted on first visit and kept in <c>localStorage</c>
  *    so the same browser keeps the same color across reloads/sessions.
- *  - Guest display name is kept in <c>localStorage</c> too; when missing the
+ *  - Each tab keeps its display name in <c>sessionStorage</c>. The remembered
+ *    <c>localStorage</c> name is only a default for new tabs; when missing the
  *    join flow prompts the user to pick one before publishing presence.
  */
 
@@ -15,6 +16,7 @@ import type { VirituraUser } from "../auth/api";
 
 const GUEST_ID_STORAGE_KEY = "viritura.live.guestId";
 const GUEST_NAME_STORAGE_KEY = "viritura.live.guestName";
+let tabGuestName: string | null | undefined;
 
 /**
  * Listeners notified whenever {@link setStoredGuestName} writes a new
@@ -64,22 +66,32 @@ function getOrCreateGuestId(): string {
   }
 }
 
-/** Read the cached guest display name, if any. */
+/** Read this tab's guest name, initializing from the remembered default once. */
 export function getStoredGuestName(): string | null {
+  if (tabGuestName !== undefined) return tabGuestName;
+  tabGuestName = null;
   try {
-    const stored = localStorage.getItem(GUEST_NAME_STORAGE_KEY);
-    return stored && stored.trim().length > 0 ? stored.trim() : null;
-  } catch {
-    return null;
+    const stored = sessionStorage.getItem(GUEST_NAME_STORAGE_KEY) ?? localStorage.getItem(GUEST_NAME_STORAGE_KEY);
+    tabGuestName = stored?.trim() || null;
+    if (tabGuestName) sessionStorage.setItem(GUEST_NAME_STORAGE_KEY, tabGuestName);
+  } catch (error) {
+    console.warn("[live] Could not restore guest display name:", error);
   }
+  return tabGuestName;
 }
 
-/** Persist the chosen guest display name. */
+/** Update this tab's name and remember it as a default for future tabs. */
 export function setStoredGuestName(name: string): void {
+  tabGuestName = name.trim() || null;
   try {
-    localStorage.setItem(GUEST_NAME_STORAGE_KEY, name.trim());
-  } catch {
-    /* localStorage unavailable — name will only last this session */
+    sessionStorage.setItem(GUEST_NAME_STORAGE_KEY, tabGuestName ?? "");
+  } catch (error) {
+    console.warn("[live] Could not persist this tab's guest display name:", error);
+  }
+  try {
+    localStorage.setItem(GUEST_NAME_STORAGE_KEY, tabGuestName ?? "");
+  } catch (error) {
+    console.warn("[live] Could not remember guest display name:", error);
   }
   for (const listener of guestNameListeners) listener();
 }

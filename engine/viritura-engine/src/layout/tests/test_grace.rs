@@ -59,6 +59,7 @@ fn grace_note_marking_scales_with_its_notehead() {
             .map(|note| note.pitch.clone())
             .collect(),
         event,
+        source_grace_index: None,
         x: 80.0,
         note_positions: vec![0.0],
         stem_up: true,
@@ -143,6 +144,7 @@ fn test_grace_score_renderer_preserves_plain_ink() {
                 let gn = GraceNoteLayout {
                     display_pitches: event.notes().iter().map(|n| n.pitch.clone()).collect(),
                     event,
+                    source_grace_index: None,
                     x,
                     note_positions: vec![pos],
                     stem_up,
@@ -1201,7 +1203,7 @@ fn test_grace_full_score_kit_shapes_exclude_accidentals() {
 #[test]
 fn test_grace_note_layout_and_rendering() {
     // grace-note.mnx: grace B4 (eighth, acciaccatura) + whole C5
-    let mnx = std::fs::read_to_string("../../packages/format/fixtures/mnx/grace-note.mnx").unwrap();
+    let mnx = std::fs::read_to_string("../../mnx/fixtures/notation/grace-note.mnx").unwrap();
     let score = parse_mnx(&mnx).unwrap();
     let config = LayoutConfig::default();
     let sp = config.sp;
@@ -1342,7 +1344,7 @@ fn test_trailing_grace_notes_render_after_main_event() {
 fn test_grace_notes_beamed() {
     // grace-notes-beamed.mnx: 3 grace note groups with beam definitions
     // Group 1: grace1+grace2 (2 eighths), Group 2: grace3+4+5 (3), Group 3: grace6+7+8+9 (4)
-    let mnx = std::fs::read_to_string("../../packages/format/fixtures/mnx/grace-notes-beamed.mnx")
+    let mnx = std::fs::read_to_string("../../mnx/fixtures/notation/grace-notes-beamed.mnx")
         .expect("grace-notes-beamed.mnx missing");
     let score = crate::parse::parse_mnx(&mnx).unwrap();
     let config = LayoutConfig::default();
@@ -1468,7 +1470,7 @@ fn test_grace_slur_only_when_explicit_in_mnx() {
     // Grace slurs are only rendered when explicitly defined in MNX.
     // grace-notes-beamed.mnx does NOT have explicit slur definitions,
     // so no grace-to-main slurs should be rendered.
-    let mnx = std::fs::read_to_string("../../packages/format/fixtures/mnx/grace-notes-beamed.mnx")
+    let mnx = std::fs::read_to_string("../../mnx/fixtures/notation/grace-notes-beamed.mnx")
         .expect("grace-notes-beamed.mnx missing");
     let score = crate::parse::parse_mnx(&mnx).unwrap();
     let config = LayoutConfig::default();
@@ -2122,7 +2124,7 @@ fn test_grace_note_always_stem_up_in_multivoice() {
 fn test_grace_beamed_stems_connect_to_beam() {
     // Verify that beamed grace note stems extend to the beam line,
     // not a fixed stem length.
-    let mnx = std::fs::read_to_string("../../packages/format/fixtures/mnx/grace-notes-beamed.mnx")
+    let mnx = std::fs::read_to_string("../../mnx/fixtures/notation/grace-notes-beamed.mnx")
         .expect("grace-notes-beamed.mnx missing");
     let score = crate::parse::parse_mnx(&mnx).unwrap();
     let config = LayoutConfig::default();
@@ -2214,7 +2216,7 @@ fn test_grace_beamed_stems_connect_to_beam() {
 fn test_grace_beamed_no_fixed_length_stems() {
     // Beamed grace notes should NOT have stems drawn at the fixed stem length.
     // Instead, stems should extend to the beam position.
-    let mnx = std::fs::read_to_string("../../packages/format/fixtures/mnx/grace-notes-beamed.mnx")
+    let mnx = std::fs::read_to_string("../../mnx/fixtures/notation/grace-notes-beamed.mnx")
         .expect("grace-notes-beamed.mnx missing");
     let score = crate::parse::parse_mnx(&mnx).unwrap();
     let config = LayoutConfig::default();
@@ -2410,7 +2412,7 @@ fn test_grace_notes_tagged_separate_from_main_event() {
 #[test]
 fn test_grace_notes_beamed_tagged() {
     // Beamed grace notes should all be tagged
-    let mnx = std::fs::read_to_string("../../packages/format/fixtures/mnx/grace-notes-beamed.mnx")
+    let mnx = std::fs::read_to_string("../../mnx/fixtures/notation/grace-notes-beamed.mnx")
         .expect("grace-notes-beamed.mnx missing");
     let score = crate::parse::parse_mnx(&mnx).unwrap();
     let config = LayoutConfig::default();

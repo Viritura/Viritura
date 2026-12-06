@@ -414,17 +414,19 @@ pub(crate) fn compute_measure_bboxes(
             let element_id_str =
                 element_id::event(voice_part_idx, measure_idx, voice_seq_idx, &event_suffix);
             let is_beamed = el.id.as_deref().is_some_and(|id| beamed_ids.contains(id));
-            bbox_event_notes_or_rest(
-                &mut bboxes,
-                el,
-                staff_y,
-                sp,
-                config,
-                notehead_w,
-                glyph_size,
-                &element_id_str,
-                is_beamed,
-            );
+            if !(el.shared_rest && el.event.rest.is_none() && el.event.is_rest()) {
+                bbox_event_notes_or_rest(
+                    &mut bboxes,
+                    el,
+                    staff_y,
+                    sp,
+                    config,
+                    notehead_w,
+                    glyph_size,
+                    &element_id_str,
+                    is_beamed,
+                );
+            }
             bbox_event_grace_notes(
                 &mut bboxes,
                 el,

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ScorePreview } from "../../storyFixtures/ScorePreview";
 import { buildMnx } from "../../storyFixtures/buildMnx";
-import tupletSpanners from "../../../../../../packages/format/fixtures/mnx/tuplet-spanner-snapping.mnx?raw";
+import tupletSpanners from "../../../../../../mnx/fixtures/notation/tuplet-spanner-snapping.mnx?raw";
 
 const meta: Meta = {
   title: "Viritura Extensions/Techniques & Ornaments/Pedal Marks",

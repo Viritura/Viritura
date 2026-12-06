@@ -1294,9 +1294,7 @@ fn hidden_senza_misura_reserves_no_prefix_or_glyph() {
 
 #[test]
 fn beethoven_cadenza_uses_one_measure_for_the_full_oboe_line() {
-    let json = include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
-    );
+    let json = include_str!("../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx");
     let mut score = parse_mnx(json).unwrap();
     let cadenza_index = score
         .global
@@ -1386,7 +1384,7 @@ fn test_clef_changes_mid_measure() {
             .unwrap()
             .parent()
             .unwrap()
-            .join("packages/format/fixtures/mnx/clef-changes.mnx"),
+            .join("mnx/fixtures/notation/clef-changes.mnx"),
     )
     .expect("clef-changes.mnx should exist");
 
@@ -2242,7 +2240,7 @@ fn test_ottava_clef_from_mnx_file() {
             .unwrap()
             .parent()
             .unwrap()
-            .join("packages/format/fixtures/mnx/ottava-clefs.mnx"),
+            .join("mnx/fixtures/notation/ottava-clefs.mnx"),
     )
     .expect("ottava-clefs.mnx should exist");
 

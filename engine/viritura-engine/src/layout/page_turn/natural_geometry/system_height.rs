@@ -6,7 +6,7 @@
 //! per-measure profile lets the planner evaluate every candidate system with
 //! the same rules the measured packer applies, in a single deterministic pass.
 
-use crate::layout::page::effective_system_gap;
+use crate::layout::page::SystemSpacing;
 
 /// Vertical extent of one visible measure.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -53,7 +53,7 @@ impl MeasureInk {
 /// system contains. `ink` is indexed by visible-measure position.
 pub(crate) struct SystemHeights<'a> {
     pub(crate) ink: &'a [MeasureInk],
-    pub(crate) sp: f64,
+    pub(crate) spacing: SystemSpacing,
 }
 
 impl SystemHeights<'_> {
@@ -66,7 +66,7 @@ impl SystemHeights<'_> {
 
     /// Gap above a system that follows `previous` on the same page.
     pub(super) fn gap(&self, previous: MeasureInk, current: MeasureInk) -> f64 {
-        effective_system_gap(previous.below, current.above, self.sp)
+        self.spacing.gap(previous.below, current.above)
     }
 
     /// Per-system heights and leading gaps for a concrete casting.
@@ -112,7 +112,13 @@ mod tests {
             measure(30.0, 5.0, 20.0),
             measure(10.0, 50.0, 0.0),
         ];
-        let model = SystemHeights { ink: &ink, sp };
+        let model = SystemHeights {
+            ink: &ink,
+            spacing: SystemSpacing {
+                system_gap: 7.0 * sp,
+                clearance: sp,
+            },
+        };
         let (heights, gaps) = model.for_systems(&[vec![0, 1], vec![2]]);
         // A bar number opening measure 1 would not count mid-system.
         assert_eq!(heights, vec![75.0, 100.0]);

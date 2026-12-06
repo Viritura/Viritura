@@ -86,7 +86,10 @@ export function preparePart(score: Score, original: ExportPart, diagnostics: Dia
                     type: "event",
                     id: sequence.fullMeasure.id,
                     duration: sequence.fullMeasure.visualDuration,
-                    rest: { staffPosition: sequence.fullMeasure.staffPosition },
+                    rest: {
+                      staffPosition: sequence.fullMeasure.staffPosition,
+                      markings: sequence.fullMeasure.markings,
+                    },
                     fermata: sequence.fullMeasure.fermata,
                     markings: sequence.fullMeasure.caesura ? { caesura: sequence.fullMeasure.caesura } : undefined,
                   },

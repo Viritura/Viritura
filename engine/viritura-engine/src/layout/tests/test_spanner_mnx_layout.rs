@@ -345,11 +345,12 @@ fn test_pedal_system_continuations_start_after_signatures() {
     );
     let mut score = parse_mnx(&json).unwrap();
     score.scores[0].pages = vec![crate::model::layout::PageDefinition {
+        layout: None,
         systems: (1..=3)
             .map(|index| crate::model::layout::SystemDefinition {
                 measure: format!("m{index}"),
                 layout: None,
-                layout_changes: Vec::new(),
+                staff_changes: Vec::new(),
             })
             .collect(),
     }];

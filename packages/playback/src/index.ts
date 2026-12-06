@@ -17,7 +17,13 @@ export { getSoundfontUrl } from "./soundfont";
 export type { PlaybackPreviewPosition } from "./soundProfileRuntime";
 export { getChordPlaybackPart } from "@viritura/midi";
 export { exportScoreMidi } from "./midiExport";
-export { getPlaybackSnapshot, subscribePlaybackStatus, usePlaybackActions, usePlaybackState } from "./usePlayback";
+export {
+  getPlaybackSnapshot,
+  latestPlaybackActions,
+  subscribePlaybackStatus,
+  usePlaybackActions,
+  usePlaybackState,
+} from "./usePlayback";
 export {
   PAN_RANGE,
   DEFAULT_TEMPO,
@@ -34,6 +40,7 @@ export {
   type PlaybackActions,
   type PlaybackAction,
 } from "./playbackReducer";
+export type { ScorePosition } from "./playheadResolver";
 
 export { TransportBar } from "./TransportBar";
 

@@ -501,6 +501,7 @@ function serializeSequence(seq: Sequence): Obj {
     if (seq.fullMeasure.fermata) {
       fmObj["fermata"] = serializeFermata(seq.fullMeasure.fermata);
     }
+    if (seq.fullMeasure.markings) fmObj["markings"] = structuredClone(seq.fullMeasure.markings);
     if (seq.fullMeasure.caesura) {
       fmObj["_x"] = { viritura: serializeGlobalCaesura(seq.fullMeasure.caesura) };
     }
@@ -613,11 +614,7 @@ export function serializeEvent(ev: NoteEvent): Obj {
     evObj["kitNotes"] = ev.kitNotes.map(serializeKitNote);
   }
   if (ev.rest) {
-    const restObj: Obj = {};
-    if (ev.rest.staffPosition !== undefined) {
-      restObj["staffPosition"] = ev.rest.staffPosition;
-    }
-    evObj["rest"] = restObj;
+    evObj["rest"] = structuredClone(ev.rest);
   }
   if (ev.slurs && ev.slurs.length > 0) {
     evObj["slurs"] = ev.slurs.map(serializeSlur);
@@ -797,15 +794,7 @@ function serializeNote(n: Note): Obj {
     nObj["ties"] = n.ties.map(serializeTie);
   }
   if (n.accidentalDisplay) {
-    // Per MNX spec: only `show` is required; `force` and `enclosure` (with
-    // `symbol: "parentheses" | "brackets"`) are optional. Emit each field
-    // explicitly so we don't leak unknown properties to consumers.
-    const ad: Obj = { show: n.accidentalDisplay.show };
-    if (n.accidentalDisplay.force !== undefined) ad["force"] = n.accidentalDisplay.force;
-    if (n.accidentalDisplay.enclosure) {
-      ad["enclosure"] = { symbol: n.accidentalDisplay.enclosure.symbol };
-    }
-    nObj["accidentalDisplay"] = ad;
+    nObj["accidentalDisplay"] = structuredClone(n.accidentalDisplay);
   }
   if (n.written) {
     const w: Obj = {};
@@ -817,11 +806,13 @@ function serializeNote(n: Note): Obj {
     if (n.markings.id !== undefined) markings["id"] = n.markings.id;
     if (n.markings._c !== undefined) markings["_c"] = n.markings._c;
     if (n.markings._x !== undefined) markings["_x"] = n.markings._x;
+    if (n.markings.enclosure !== undefined) markings["enclosure"] = structuredClone(n.markings.enclosure);
     if (n.markings.slideIn) markings["slideIn"] = serializeNoteSlide(n.markings.slideIn);
     if (n.markings.slideOut) markings["slideOut"] = serializeNoteSlide(n.markings.slideOut);
-    if (Object.keys(markings).length > 0) nObj["markings"] = markings;
+    nObj["markings"] = markings;
   }
   if (n.notehead !== undefined) nObj["notehead"] = n.notehead;
+  if (n.tab !== undefined) nObj["tab"] = structuredClone(n.tab);
   return nObj;
 }
 
@@ -838,6 +829,7 @@ function serializeKitNote(kn: KitNote): Obj {
   if (kn.id) obj["id"] = kn.id;
   if (kn.staff !== undefined) obj["staff"] = kn.staff;
   if (kn.notehead !== undefined) obj["notehead"] = kn.notehead;
+  if (kn.markings !== undefined) obj["markings"] = structuredClone(kn.markings);
   if (kn.ties && kn.ties.length > 0) {
     obj["ties"] = kn.ties.map(serializeTie);
   }

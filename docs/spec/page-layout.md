@@ -135,9 +135,9 @@ The natural width contributed by the gap between two consecutive onsets is a
 **multiplicative power law** anchored at the quarter note
 (`log_duration_width` in `collectors.rs`):
 
-$$ w(\text{gap}) = \text{QUARTER_SPACE_SP} \cdot \left(\frac{\text{gap}}{\text{REFERENCE_BEATS}}\right)^{E} $$
+$$ w(\text{gap}) = \text{quarter_note_space} \cdot \left(\frac{\text{gap}}{\text{REFERENCE_BEATS}}\right)^{E} $$
 
-with `QUARTER_SPACE_SP = 3.5`, `REFERENCE_BEATS = 1.0` (a quarter), and
+with `quarter_note_space = 3.5` (a `LayoutConfig` setting), `REFERENCE_BEATS = 1.0` (a quarter), and
 `E = 0.585 = log2(1.5)`. A zero/negative gap contributes zero.
 
 Why a power law with `0 < E < 1`, and why anchored at a **fixed** quarter
@@ -288,15 +288,17 @@ manual offsets; vertically clear extenders keep their normal barline reach.
 
 The default inter-system gap is `config.inter_system_spacing` (**12.0 sp**,
 ≈3 staff heights). When per-system protrusion extras are available, the gap is
-computed by `effective_system_gap` so that a neighbour's overhang **absorbs
+computed by `SystemSpacing` so that a neighbour's overhang **absorbs
 into** the default gap rather than adding on top of it:
 
 ```
 gap = max(min_skyline_clearance, default_inter_staff − below_prev − above_cur)
 ```
 
-`min_skyline_clearance = 1.0 sp` is the hard floor: an `ff` hanging below one
+The default `min_skyline_clearance = 1.0 sp` is the floor: an `ff` hanging below one
 system and a rehearsal mark atop the next may eat into the gap but never kiss.
+Reader overrides can set the preferred system white space and skyline clearance
+independently, without scaling the measured ink.
 
 ### 2.3 Vertical justification
 
@@ -306,6 +308,13 @@ when its natural content already reaches
 `LAST_PAGE_JUSTIFY_THRESHOLD = 0.65` of usable height; below that it stays
 top-aligned with a ragged bottom (stretching a near-empty final page looks worse
 than leaving it ragged).
+
+An optional reader-level threshold overrides these placement rules for every
+page: `0` always spreads, while `1` never spreads. Intermediate values spread
+only when natural fill reaches the threshold. This does not disable overfull
+page compression or change page breaks. The page-turn optimizer retains its
+own threshold for choosing turns; an explicit reader override takes precedence
+over its ragged-page placement decisions.
 
 When a page justifies, the leftover `usable − natural_height` is distributed
 between inter-system and intra-staff gaps by weight:
