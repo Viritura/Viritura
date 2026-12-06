@@ -246,6 +246,10 @@ pub(crate) fn compute_system_spacing<R: AsRef<[ResolvedMeasure]>>(
     // their barlines). `None` = use every entry (the auto-flow path already
     // passes only the layout's staves).
     shown_parts: Option<&std::collections::HashSet<usize>>,
+    // Per-entry forward index of incoming slur and tie targets, parallel to
+    // `all_resolved` and shared across one pass's systems. `None` scans the
+    // preceding measures for this system alone.
+    mut continuations: Option<&mut [super::IncomingContinuations]>,
 ) -> (Vec<LogSpacing>, Vec<AlignedPrefix>) {
     let part_shown = |pi: usize| -> bool { shown_parts.is_none_or(|s| s.contains(&pi)) };
     let merged_spacings = sys_measure_indices
@@ -296,8 +300,17 @@ pub(crate) fn compute_system_spacing<R: AsRef<[ResolvedMeasure]>>(
                     .iter()
                     .enumerate()
                     .filter(|(pi, _)| part_shown(*pi))
-                    .map(|(_, resolved)| {
-                        system_start_continuation_padding(resolved.as_ref(), mi, sp, config)
+                    .map(|(pi, resolved)| match continuations.as_deref_mut() {
+                        Some(index) => system_start_continuation_padding_indexed(
+                            resolved.as_ref(),
+                            &mut index[pi],
+                            mi,
+                            sp,
+                            config,
+                        ),
+                        None => {
+                            system_start_continuation_padding(resolved.as_ref(), mi, sp, config)
+                        }
                     })
                     .fold(0.0_f64, f64::max);
                 prefix.reserve_first_onset_padding(continuation_padding);

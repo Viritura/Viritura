@@ -1169,16 +1169,30 @@ display list:
   content-hash signature. On the 20-edit Rhapsody probe the salt never
   changed, and each edit rehashed 1 or 2 systems instead of all 134 (editor
   Page) or 504 (816 px). `local_edit_rehashes_constant_system_extras_across_score_lengths`
-  checks that the rehash count is identical at 24, 72, and 240 bars. The
-  lyric part of the salt still scans every part, and every measure when
-  lyrics are present, on each edit.
+  checks that the rehash count is identical at 24, 72, and 240 bars.
+- **Lyric dependency retention.** The lyric dependency (fingerprint plus a
+  per-staff index of resolved extender spans) is built once per layout and
+  retained under the score setup across classified part-measure edits that
+  leave every lyric input unchanged (`ScorePatchChanges::lyrics`). Such an edit
+  collects no score events and scans no part for lyrics, and extender
+  rendering reads the span index instead of collecting every score event per
+  rendered staff. `test_lyric_dependency_is_retained_across_classified_edits`
+  checks both counters and compares each edit with a cold layout.
 - **Lyric presence memo.** Each rendered staff checks whether its part
   carries lyric lines before collecting extender context. A layout pass
   memoizes that answer per part (`LyricPresenceScope`), so the whole-part scan
   runs at most once per part per layout instead of once per rendered staff.
-  Scores with lyrics still collect every score event per rendered staff.
   Paged ottava rendering builds the measure-ID index only when a staff
   reaches an ottava.
+- **Incoming continuation index.** Each system start reserves room for a slur
+  or tie that arrives from an earlier measure. Pass 1 keeps one forward index
+  of slur and tie targets per staff (`IncomingContinuations`) and extends it as
+  systems advance, so a pass scans each measure once per staff instead of
+  every preceding measure per system and staff, which grew with the square of
+  score length whenever whole-system reuse was off.
+  `incoming_continuations_scan_each_measure_once_per_page_layout` guards the
+  scan count. The index is still rebuilt from the first measure on each pass
+  that misses the whole-system fast path.
 - **Patch-dependent validity.** Instrument timelines are retained across
   ordinary part-measure edits, but changed timelines invalidate layout products.
   Advance-reminder anchors are fingerprinted per part, because each reads only

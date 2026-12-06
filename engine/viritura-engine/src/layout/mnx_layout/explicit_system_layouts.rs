@@ -229,6 +229,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
         common_shortest_beats,
         config,
         Some(&shown_parts),
+        None,
     );
     let mut system_ends: Vec<_> = flat_staves
         .iter()

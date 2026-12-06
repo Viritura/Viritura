@@ -248,6 +248,7 @@ pub(super) fn layout_full_score_with_config_cached(
             common_shortest_beats,
             config,
             None,
+            None,
         );
         let natural_total: f64 = sys_measures.iter().map(|&mi| max_widths[mi]).sum();
         let continuation_prefix_extra =
