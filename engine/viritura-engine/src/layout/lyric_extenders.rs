@@ -7,6 +7,13 @@ use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 
+mod presence;
+
+use presence::part_has_lyric_lines;
+#[cfg(test)]
+pub(super) use presence::take_part_lyric_scans;
+pub(super) use presence::LyricPresenceScope;
+
 #[cfg(test)]
 thread_local! {
     static EVENT_COLLECTION_PASSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -40,10 +47,6 @@ struct VisibleEvent<'a> {
     staff_number: u32,
     x: f64,
     end_x: f64,
-}
-
-fn part_has_lyric_lines(part: &Part) -> bool {
-    (1..=part.staves.max(1)).any(|staff| super::resolve::part_staff_has_lyrics(part, staff))
 }
 
 fn collect_score_events(score: &Score) -> Vec<LocatedEvent<'_>> {
@@ -165,7 +168,7 @@ fn collect_score_events(score: &Score) -> Vec<LocatedEvent<'_>> {
 }
 
 pub(super) fn cache_dependency_hash(score: &Score) -> u64 {
-    if !score.parts.iter().any(part_has_lyric_lines) {
+    if !(0..score.parts.len()).any(|part_index| part_has_lyric_lines(score, part_index)) {
         return 0;
     }
     let events = collect_score_events(score);
@@ -424,11 +427,7 @@ pub(super) fn active_line_ids_for_system(
     measure_layouts: &[MeasureLayout],
     staff_number: u32,
 ) -> HashSet<String> {
-    if score
-        .parts
-        .get(part_index)
-        .is_none_or(|part| !part_has_lyric_lines(part))
-    {
+    if !part_has_lyric_lines(score, part_index) {
         return HashSet::new();
     }
     let events = collect_score_events(score);

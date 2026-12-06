@@ -60,6 +60,7 @@ pub fn layout_full_score_cached(
         LayoutContext::Score,
     );
     crate::drawing_recorder::layout(score, || {
+        let _lyric_presence = super::lyric_extenders::LyricPresenceScope::enter(score);
         layout_full_score_with_config_cached(score, merged_config.as_ref().unwrap_or(config), cache)
     })
 }

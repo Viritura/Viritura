@@ -308,6 +308,46 @@ fn test_authored_measure_cache_updates_ottava_pitch_geometry_after_endpoint_edit
 }
 
 #[test]
+fn test_paged_ottava_edits_refresh_index_reused_system_extras() {
+    use crate::layout::cache::{DirtyRegion, LayoutCache};
+    use crate::layout::layout_with_mnx_scores_cached;
+
+    let mut score = piano_ottava_score(-1, 7);
+    let config = LayoutConfig {
+        page_width: Some(500.0),
+        ..LayoutConfig::default()
+    };
+    let mut cache = LayoutCache::new();
+    cache.set_system_layout_reuse_enabled(true);
+    layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    // Like the WASM patch classifier, the dirty region runs from the ottava's
+    // start bar through its old and new end bars; later systems stay
+    // index-reusable even though the score-wide paged ottava salt changes.
+    let mut previous_end = 7;
+    for (end, value) in [(7, -2), (7, 1), (13, 1), (13, -1), (4, -1)] {
+        let ottava = &mut score.parts[0].measures[1].ottavas.as_mut().unwrap()[0];
+        ottava.end.measure = format!("m{}", end + 1);
+        ottava.value = value;
+        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+            1,
+            end.max(previous_end),
+            vec![true],
+        )));
+        previous_end = end;
+        let actual = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let expected = layout_with_mnx_scores(&score, &config, 0);
+        assert!(
+            expected
+                .to_binary()
+                .iter()
+                .map(|number| number.to_bits())
+                .eq(actual.to_binary().iter().map(|number| number.to_bits())),
+            "paged extras must follow ottava end {end}, value {value}"
+        );
+    }
+}
+
+#[test]
 fn test_ottava_paged_fragments_are_dashed_and_clear_notes() {
     use crate::model::{Placement, SequenceContent};
 
