@@ -4,7 +4,7 @@ use super::{RhythmicPosition, Transposition};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
 pub struct InstrumentDefinition {
     pub instrument_id: String,
@@ -34,7 +34,7 @@ pub struct PartInstrumentExtensions {
     pub initial_instrument: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct InstrumentChangeInstruction {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
@@ -42,7 +42,7 @@ pub struct InstrumentChangeInstruction {
     pub hidden: Option<bool>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct InstrumentChange {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub position: Option<RhythmicPosition>,

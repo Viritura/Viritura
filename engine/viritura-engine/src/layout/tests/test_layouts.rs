@@ -34,6 +34,150 @@ fn v57_label_document() -> serde_json::Value {
 }
 
 #[test]
+fn cached_setup_tracks_structural_layout_and_config_changes() {
+    use super::test_helpers::{assert_cached_mnx_matches_fresh, setup_cache_with_scoped_reuse};
+    use crate::layout::cache::{DirtyRegion, LayoutCache, ScorePatchChanges};
+    use serde_json::{json, Value};
+    use std::sync::Arc;
+
+    fn check_structure(value: &Value, config: &LayoutConfig, cache: &mut LayoutCache) {
+        let score = parse_mnx(&value.to_string()).unwrap();
+        let previous = Arc::clone(cache.score_setup.as_ref().unwrap());
+        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+            0,
+            0,
+            vec![true; score.parts.len()],
+        )));
+        assert_cached_mnx_matches_fresh(&score, config, cache);
+        assert!(!Arc::ptr_eq(&previous, cache.score_setup.as_ref().unwrap()));
+    }
+
+    for page_width in [None, Some(360.0)] {
+        let config = LayoutConfig {
+            page_width,
+            horizon_chunk_width: page_width.is_none().then_some(200.0),
+            ..LayoutConfig::default()
+        };
+        let mut value = v57_label_document();
+        let score = parse_mnx(&value.to_string()).unwrap();
+        let mut cache = setup_cache_with_scoped_reuse();
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+
+        value["global"]["measures"]
+            .as_array_mut()
+            .unwrap()
+            .insert(1, json!({"id":"inserted"}));
+        for part in value["parts"].as_array_mut().unwrap() {
+            let measure = part["measures"][0].clone();
+            part["measures"].as_array_mut().unwrap().insert(1, measure);
+        }
+        check_structure(&value, &config, &mut cache);
+
+        value["global"]["measures"]
+            .as_array_mut()
+            .unwrap()
+            .remove(1);
+        for part in value["parts"].as_array_mut().unwrap() {
+            part["measures"].as_array_mut().unwrap().remove(1);
+        }
+        check_structure(&value, &config, &mut cache);
+
+        let mut part = value["parts"][0].clone();
+        part["id"] = json!("p3");
+        part["name"] = json!("Bassoon");
+        value["parts"].as_array_mut().unwrap().push(part);
+        value["layouts"][0]["content"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"type":"staff","sources":[{"part":"p3"}]}));
+        check_structure(&value, &config, &mut cache);
+
+        value["parts"].as_array_mut().unwrap().pop();
+        value["layouts"][0]["content"].as_array_mut().unwrap().pop();
+        check_structure(&value, &config, &mut cache);
+
+        value["layouts"][0]["content"][0]["label"] = json!("Lead");
+        check_structure(&value, &config, &mut cache);
+        value["scores"][0]["multimeasureRests"] = json!([{"start":"m1","duration":2}]);
+        check_structure(&value, &config, &mut cache);
+
+        let score = parse_mnx(&value.to_string()).unwrap();
+        let setup = Arc::clone(cache.score_setup.as_ref().unwrap());
+        let timeline = cache.instrument_timeline().unwrap();
+        let repeat = cache.repeat_glissandos().unwrap();
+        cache.set_pending_classified_dirty_region(
+            DirtyRegion::unchanged(score.parts.len()),
+            ScorePatchChanges::default(),
+        );
+        let changed_config = LayoutConfig {
+            sp: config.sp + 2.0,
+            ..config
+        };
+        assert_cached_mnx_matches_fresh(&score, &changed_config, &mut cache);
+        assert!(Arc::ptr_eq(&setup, cache.score_setup.as_ref().unwrap()));
+        assert!(Arc::ptr_eq(
+            &timeline,
+            &cache.instrument_timeline().unwrap()
+        ));
+        assert_eq!(repeat, cache.repeat_glissandos().unwrap());
+
+        let switched_config = LayoutConfig {
+            page_width: page_width.is_none().then_some(360.0),
+            horizon_chunk_width: page_width.is_some().then_some(200.0),
+            ..changed_config
+        };
+        cache.set_pending_classified_dirty_region(
+            DirtyRegion::unchanged(score.parts.len()),
+            ScorePatchChanges::default(),
+        );
+        assert_cached_mnx_matches_fresh(&score, &switched_config, &mut cache);
+        assert!(!Arc::ptr_eq(&setup, cache.score_setup.as_ref().unwrap()));
+    }
+}
+
+#[test]
+fn cached_authored_setup_matches_fresh_after_note_edit() {
+    use super::test_helpers::{
+        assert_cached_mnx_matches_fresh, set_classified_measure_edit, setup_cache_with_scoped_reuse,
+    };
+    use serde_json::json;
+    use std::sync::Arc;
+
+    for page_width in [None, Some(360.0)] {
+        let config = LayoutConfig {
+            page_width,
+            ..LayoutConfig::default()
+        };
+        let mut value = v57_label_document();
+        value["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1"},{"measure":"m2"}]}]);
+        let mut score = parse_mnx(&value.to_string()).unwrap();
+        let mut cache = setup_cache_with_scoped_reuse();
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let setup = Arc::clone(cache.score_setup.as_ref().unwrap());
+        let timeline = setup.authored_part_timeline(0).unwrap();
+        assert!(setup.authored_part_timeline(1).is_none());
+
+        let previous = score.parts[0].measures[1].clone();
+        value["parts"][0]["measures"][1]["sequences"][0]["content"][0]["notes"][0]["pitch"]
+            ["octave"] = json!(5);
+        score = parse_mnx(&value.to_string()).unwrap();
+        let changes = set_classified_measure_edit(&mut cache, &score, 0, 1, &previous);
+        assert!(!changes.staff_topology);
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        assert!(Arc::ptr_eq(&setup, cache.score_setup.as_ref().unwrap()));
+        assert!(std::ptr::eq(
+            timeline,
+            cache
+                .score_setup
+                .as_ref()
+                .unwrap()
+                .authored_part_timeline(0)
+                .unwrap()
+        ));
+    }
+}
+
+#[test]
 fn v57_label_ref_modes_and_targets_render_on_single_staff_in_both_layout_paths() {
     use serde_json::json;
 
@@ -557,6 +701,9 @@ fn test_auto_hide_keeps_an_instrument_on_fully_silent_systems() {
 
 #[test]
 fn test_auto_hide_cached_layout_restores_an_instrument_after_a_note_edit() {
+    use super::test_helpers::{assert_cached_mnx_matches_fresh, set_classified_measure_edit};
+    use std::sync::Arc;
+
     let mut score = parse_mnx(&auto_hide_fixture().to_string()).unwrap();
     let mut cache = crate::layout::cache::LayoutCache::new();
     let config = auto_hide_config();
@@ -566,14 +713,14 @@ fn test_auto_hide_cached_layout_restores_an_instrument_after_a_note_edit() {
         .measure_bounds
         .iter()
         .any(|bound| bound.part_index == 1 && bound.index == 0));
+    let setup = Arc::clone(cache.score_setup.as_ref().unwrap());
+    let previous = score.parts[1].measures[0].clone();
     score.parts[1].measures[0].sequences[1].content =
         score.parts[1].measures[2].sequences[1].content.clone();
-    let actual = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
-    let expected = layout_with_mnx_scores(&score, &config, 0);
-    assert_eq!(
-        serde_json::to_value(&actual.measure_bounds).unwrap(),
-        serde_json::to_value(&expected.measure_bounds).unwrap()
-    );
+    let changes = set_classified_measure_edit(&mut cache, &score, 1, 0, &previous);
+    assert!(!changes.staff_topology);
+    let actual = assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+    assert!(Arc::ptr_eq(&setup, cache.score_setup.as_ref().unwrap()));
     assert!(actual
         .measure_bounds
         .iter()

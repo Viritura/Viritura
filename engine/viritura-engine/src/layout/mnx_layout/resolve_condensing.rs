@@ -12,8 +12,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 mod repeat_scope;
+mod scoped_resolve;
 mod staff_meter;
 use repeat_scope::{RepeatScopeResult, RepeatStaffEdit};
+use scoped_resolve::resolve_staff_scoped;
 use staff_meter::FlatStaffMeterState;
 pub(super) use staff_meter::{flat_staff_meter_states, has_incompatible_staff_meters};
 
@@ -21,6 +23,7 @@ pub(super) type ResolvedStaffSnapshot = Arc<[ResolvedMeasure]>;
 pub(super) struct ResolvedStaffSet {
     pub(super) measures: Vec<ResolvedStaffSnapshot>,
     pub(super) ottavas: Vec<Arc<[ResolvedOttavaRange]>>,
+    pub(super) spanners: Vec<Arc<super::StaffSpanners>>,
     pub(super) duration_histogram: DurationHistogram,
     pub(super) resolved_start: Option<usize>,
     pub(super) resolved_end: Option<usize>,
@@ -73,6 +76,8 @@ pub(super) fn resolve_staves_with_condensing_labels(
     score: &Score,
     flat_staves: &[FlatStaff],
     use_written: bool,
+    repeat_salt: u64,
+    instrument_state: u64,
     dirty_region: Option<&cache::DirtyRegion>,
     mut cache: Option<&mut cache::LayoutCache>,
 ) -> ResolvedStaffSet {
@@ -105,14 +110,11 @@ pub(super) fn resolve_staves_with_condensing_labels(
         measure_count,
         cache::DEFAULT_RANGE_SCOPE_K,
     );
-    let salt = super::super::instrument_changes::state_salt(
-        score,
-        flat_staves,
-        super::super::glissando::repeat_glissando_state_salt(
-            score,
-            resolve_staves_salt(flat_staves, use_written, measure_count),
-        ),
-    );
+    let mut hasher = DefaultHasher::new();
+    resolve_staves_salt(flat_staves, use_written, measure_count).hash(&mut hasher);
+    repeat_salt.hash(&mut hasher);
+    let repeat_salt = hasher.finish();
+    let salt = super::super::instrument_changes::combine_salt(repeat_salt, instrument_state);
     // The carried accidental state has different semantics in repeat mode.
     let salt = if repeat_navigation {
         salt ^ 0x9e37_79b9_7f4a_7c15
@@ -164,6 +166,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
     let mut all_staff_resolved: Vec<ResolvedStaffSnapshot> = Vec::with_capacity(flat_staves.len());
     let mut all_staff_ottavas: Vec<Arc<[ResolvedOttavaRange]>> =
         Vec::with_capacity(flat_staves.len());
+    let mut all_staff_spanners = Vec::with_capacity(flat_staves.len());
     let mut duration_histogram = [0usize; 12];
     let mut fresh_cache: Vec<cache::CachedResolvedStaff> = Vec::with_capacity(flat_staves.len());
 
@@ -185,25 +188,15 @@ pub(super) fn resolve_staves_with_condensing_labels(
             .map(|region| region.affects_flat_staff(staff_idx))
             .unwrap_or(true);
 
-        if resolved_content_unchanged && prior_valid {
-            let prior = prior_owned.expect("valid prior checked");
-            let resolved = Arc::clone(&prior.resolved);
-            let ottavas = Arc::clone(&prior.ottavas);
-            merge_duration_histogram(&mut duration_histogram, &prior.duration_histogram);
-            fresh_cache.push(prior);
-            all_staff_resolved.push(resolved);
-            all_staff_ottavas.push(ottavas);
-            continue;
-        }
-
         // The common orchestral fast path: a patch in one part leaves every
         // unrelated staff's complete resolved snapshot and carried-state cache
         // untouched. Arc cloning is pointer-only; no measure is visited.
-        if scope_on && !affected && prior_valid {
+        if (resolved_content_unchanged || (scope_on && !affected)) && prior_valid {
             let prior = prior_owned.expect("valid prior checked");
             let resolved = Arc::clone(&prior.resolved);
             let ottavas = Arc::clone(&prior.ottavas);
             merge_duration_histogram(&mut duration_histogram, &prior.duration_histogram);
+            all_staff_spanners.push(Arc::clone(&prior.spanners));
             fresh_cache.push(prior);
             all_staff_resolved.push(resolved);
             all_staff_ottavas.push(ottavas);
@@ -254,6 +247,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
                         resolved_end =
                             Some(resolved_end.map_or(end, |prior: usize| prior.max(end)));
                     }
+                    all_staff_spanners.push(Arc::clone(&prior.spanners));
                     all_staff_resolved.push(Arc::clone(&prior.resolved));
                     all_staff_ottavas.push(Arc::clone(&prior.ottavas));
                     merge_duration_histogram(&mut duration_histogram, &prior.duration_histogram);
@@ -267,7 +261,8 @@ pub(super) fn resolve_staves_with_condensing_labels(
 
         if !repeat_navigation && affected && !flat_staff.is_condensing() && prior_valid {
             let (dirty_start, dirty_end) = effective_range.expect("prior cache requires range");
-            let prior = prior_owned.expect("valid prior checked");
+            let mut prior = prior_owned.expect("valid prior checked");
+            let mut spanners = std::mem::take(&mut prior.spanners);
             let (
                 resolved,
                 ottavas,
@@ -298,6 +293,13 @@ pub(super) fn resolve_staves_with_condensing_labels(
             }
             staff_aux_reuses += usize::from(staff_aux_reused);
             merge_duration_histogram(&mut duration_histogram, &staff_duration_histogram);
+            // Only the cells the scoped walk rewrote get fresh spanner hashes.
+            super::StaffSpanners::refresh(
+                &mut spanners,
+                &resolved,
+                dirty_start..dirty_start + this_span,
+            );
+            all_staff_spanners.push(Arc::clone(&spanners));
             fresh_cache.push(cache::CachedResolvedStaff {
                 resolved: Arc::clone(&resolved),
                 ottavas: Arc::clone(&ottavas),
@@ -307,6 +309,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
                 initial_state,
                 transposition,
                 key_fifths_flip_at,
+                spanners,
             });
             all_staff_resolved.push(resolved);
             all_staff_ottavas.push(ottavas);
@@ -375,6 +378,8 @@ pub(super) fn resolve_staves_with_condensing_labels(
         let resolved: ResolvedStaffSnapshot = resolved.into();
         let (ottavas, staff_duration_histogram) = build_resolved_staff_aux(&resolved);
         merge_duration_histogram(&mut duration_histogram, &staff_duration_histogram);
+        let spanners = Arc::new(super::StaffSpanners::new(&resolved));
+        all_staff_spanners.push(Arc::clone(&spanners));
 
         // Cache and current pass share the immutable measure slice. This keeps
         // the previously-expensive `resolved_mut.clone()` out of both cold and
@@ -389,6 +394,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
                 initial_state,
                 transposition,
                 key_fifths_flip_at,
+                spanners,
             });
         }
 
@@ -408,6 +414,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
     ResolvedStaffSet {
         measures: all_staff_resolved,
         ottavas: all_staff_ottavas,
+        spanners: all_staff_spanners,
         duration_histogram,
         resolved_start,
         resolved_end,
@@ -523,130 +530,6 @@ pub(super) fn resolve_staff_full(
         );
     }
     (resolved, boundary_states, boundary_fps, condensing_modes)
-}
-
-/// Output of [`resolve_staff_scoped`]: the same four arrays as
-/// [`resolve_staff_full`] needed by a non-condensing staff (resolved measures,
-/// boundary states, boundary fingerprints) plus the count of measures that
-/// actually re-ran (the "resolved span") and the measure range, if any, whose
-/// spanning beams changed outside that span.
-pub(super) type ScopedResolveResult = (
-    ResolvedStaffSnapshot,
-    Arc<[ResolvedOttavaRange]>,
-    DurationHistogram,
-    bool,
-    Vec<cache::BoundaryState>,
-    Vec<u64>,
-    usize,
-    Option<(usize, usize)>,
-);
-
-/// Range-scoped per-staff Phase 1 resolve. Restarts at `dirty_start` from the
-/// cached carried state, runs forward, and at each `mi >= dirty_end + 1`
-/// compares the carried-state fingerprint against the cached one — on match
-/// the suffix `[mi+1..]` is spliced from the cache verbatim and the pass
-/// stops. Returns the same shape as [`resolve_staff_full`] plus the count of
-/// measures that actually re-ran (the "resolved span") so the oracle can prove
-/// non-vacuous engagement.
-///
-/// Phase O: `prior` is taken by VALUE so the prefix/suffix ResolvedMeasures
-/// are MOVED (not cloned). The clone of a single ResolvedMeasure dominates the
-/// per-call cost on Rhapsody (the PartMeasure carries Vec<Sequence>), so
-/// avoiding it on the ~99% of measures that are unchanged is essential.
-pub(super) fn resolve_staff_scoped(
-    score: &Score,
-    flat_staff: &FlatStaff,
-    transposition: Option<(i32, i32)>,
-    key_fifths_flip_at: Option<i32>,
-    use_written: bool,
-    dirty_start: usize,
-    dirty_end: usize,
-    measure_count: usize,
-    prior: cache::CachedResolvedStaff,
-) -> ScopedResolveResult {
-    let meter_states = flat_staff_meter_states(flat_staff, score, measure_count);
-    let retained_ottavas = Arc::clone(&prior.ottavas);
-    let mut duration_histogram = prior.duration_histogram;
-    let mut ottavas_unchanged = true;
-    // Restart state going INTO `dirty_start` is the cached boundary state
-    // AFTER `dirty_start - 1` (or the initial state if `dirty_start == 0`).
-    let mut state = if dirty_start == 0 {
-        prior.initial_state.clone()
-    } else {
-        prior
-            .boundary_states
-            .get(dirty_start - 1)
-            .cloned()
-            .unwrap_or_else(|| prior.initial_state.clone())
-    };
-
-    // Phase O: move prior into mutable owned vectors so the prefix below is
-    // a zero-cost truncate and the suffix is a zero-cost append-back. The
-    // dirty range will be overwritten via index assignment.
-    let mut resolved = prior.resolved;
-    let mut boundary_states = prior.boundary_states;
-    let mut boundary_fps = prior.boundary_fps;
-    let resolved_mut = Arc::make_mut(&mut resolved);
-
-    let mut converged_at: Option<usize> = None;
-    for mi in dirty_start..measure_count {
-        let (rm, mode) = resolve_one_measure_phase1(
-            mi,
-            score,
-            flat_staff,
-            use_written,
-            &mut state,
-            &meter_states[mi],
-            false,
-        );
-        update_duration_histogram(&mut duration_histogram, &resolved_mut[mi], &rm);
-        ottavas_unchanged &= resolved_mut[mi].part.ottavas == rm.part.ottavas;
-        // Phase O: in-place overwrite of the cached entries for the re-run
-        // range, instead of building parallel Vecs and clone-extending.
-        resolved_mut[mi] = rm;
-        debug_assert!(mode.is_none(), "scoped resolver is non-condensing only");
-        boundary_states[mi] = state.clone();
-        let fp = cache::boundary_state_fingerprint(&state, transposition, key_fifths_flip_at);
-        let prior_fp = boundary_fps[mi];
-        boundary_fps[mi] = fp;
-
-        // Convergence check: only after we've crossed the dirty range. A
-        // boundary fingerprint match means the carried state going INTO mi+1
-        // matches the prior pass, so the suffix is byte-identical — already
-        // in place (we wrote nothing past `mi`).
-        if mi >= dirty_end
-            && prior_fp == fp
-            && barline_context_matches(resolved_mut, &score.global.measures, mi)
-        {
-            converged_at = Some(mi);
-            break;
-        }
-    }
-
-    // A beam edited inside the dirty span can change the spanning groups
-    // recorded on neighbouring measures outside it.
-    let spanning_changed = crate::layout::resolve::attach_spanning_beams(resolved_mut);
-
-    let this_span = converged_at
-        .map(|c| c - dirty_start + 1)
-        .unwrap_or(measure_count - dirty_start);
-
-    let ottavas = if ottavas_unchanged {
-        retained_ottavas
-    } else {
-        resolve_all_ottavas(&resolved).into()
-    };
-
-    (
-        resolved,
-        ottavas,
-        duration_histogram,
-        ottavas_unchanged,
-        boundary_states,
-        boundary_fps,
-        this_span,
-        spanning_changed,
-    )
 }
 
 /// Pure per-measure Phase 1 helper. Reads `state` (the carried clef/key/time/

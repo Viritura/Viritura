@@ -345,13 +345,17 @@ pub(super) fn precompute_system_layouts(
             // every (measure, staff) pair; any missing entry (cold cache, MMR
             // interior we don't render) forces the safe fall-through path.
             // `natural_widths` is keyed by `cache_key = mi * 1000 + staff_idx`.
-            for staff_idx in 0..flat_staves.len() {
+            for (staff_idx, staff_ottavas) in
+                all_staff_ottavas.iter().enumerate().take(flat_staves.len())
+            {
                 let key = mi * 1000 + staff_idx;
                 match cache
                     .as_deref()
                     .and_then(|c| c.natural_width_content_hash(key))
                 {
-                    Some(h) => h.hash(&mut sys_sig_hasher),
+                    // Natural-width hashes omit carried ottava ranges, which
+                    // move noteheads in bars whose own content is unchanged.
+                    Some(h) => ottava_aware_hash(h, staff_ottavas, mi).hash(&mut sys_sig_hasher),
                     None => {
                         sig_complete = false;
                         break 'sig;

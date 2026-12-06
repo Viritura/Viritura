@@ -86,6 +86,58 @@ pub fn record_split(label: &'static str, since_ms: f64) {
     SPLITS.with(|s| s.borrow_mut().push((label, elapsed)));
 }
 
+/// Add `now_ms() - since` ms to the latest split named `label`, pushing a new
+/// split when none exists. Use for work repeated inside one pass (per slur,
+/// per staff) so the probe reports one total instead of many fragments.
+pub fn accumulate_split(label: &'static str, since_ms: f64) {
+    if !is_enabled() {
+        return;
+    }
+    let elapsed = now_ms() - since_ms;
+    SPLITS.with(|s| {
+        let mut splits = s.borrow_mut();
+        if let Some(split) = splits.iter_mut().rev().find(|(name, _)| *name == label) {
+            split.1 += elapsed;
+        } else {
+            splits.push((label, elapsed));
+        }
+    });
+}
+
+/// Start time for a split, or `None` when collection is off so hot loops
+/// skip the clock read.
+pub fn split_start() -> Option<f64> {
+    is_enabled().then(now_ms)
+}
+
+/// [`accumulate_split`] from a [`split_start`] value; no-op for `None`.
+pub fn accumulate_since(label: &'static str, start: Option<f64>) {
+    if let Some(start) = start {
+        accumulate_split(label, start);
+    }
+}
+
+/// Accumulates the time until it is dropped under one label. Bind it at the top
+/// of a function to time the whole call without touching its caller.
+pub struct SplitScope {
+    label: &'static str,
+    start: Option<f64>,
+}
+
+/// Start a [`SplitScope`]; free when collection is off.
+pub fn split_scope(label: &'static str) -> SplitScope {
+    SplitScope {
+        label,
+        start: split_start(),
+    }
+}
+
+impl Drop for SplitScope {
+    fn drop(&mut self) {
+        accumulate_since(self.label, self.start);
+    }
+}
+
 /// Drain and return the thread-local split buffer. Called by the wasm
 /// wrapper after a layout pass to serialize the splits into the JSON the
 /// browser test reads.

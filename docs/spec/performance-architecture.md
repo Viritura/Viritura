@@ -1122,8 +1122,42 @@ display list:
   the paint path also re-checks currency after `await` and suppresses stale
   display-list/spatial-index commits.
 
-### Cache correctness invariants (audited July 2026)
+### Cache correctness invariants
 
+- **Score setup identity.** ID maps, flattened staves and groups, authored
+  systems, multimeasure-rest maps, and instrument regions are reused only when
+  the structural score identity matches and every replaced part measure has
+  been classified. Unknown changes rebuild setup and invalidate layout
+  products if the derived topology differs. Instrument-change and
+  staff-meter edits also rebuild staff topology.
+- **Instrument-label margins.** Auto-flow caches the first-system and
+  subsequent-system gutters under the retained setup identity, instrument
+  timeline salt, name-display policy, resolved staff-label text style, and
+  spatium. Ordinary note edits skip label snapshots and text measurement;
+  structural, instrument, policy, and style changes remeasure the gutters.
+- **Score dependency facts.** Each auto-flow edit gathers the instrument
+  state, repeat-glissando state, label and ending fingerprints, paged ottava
+  ranges, and lyric dependencies once and hands them to resolve, render
+  retention, and system extras. Label, ending, and instrument-change-index
+  facts are retained while the score setup is reused; paged ottava ranges are
+  rescanned only when a classified patch changes ottavas. The ending
+  fingerprint and label change indices are memoized on the score setup, so
+  authored-system retention and label-margin measurement read the same values
+  instead of rescanning. Spanner topology is
+  combined from per-cell summaries stored beside the cached resolved cells.
+  Resolve re-summarises only the cells it rewrites, and the score combination
+  replaces only those cells' contributions.
+- **Patch-dependent validity.** Instrument timelines are retained across
+  ordinary part-measure edits, but changed timelines invalidate layout products.
+  Advance-reminder anchors are fingerprinted per part, because each reads only
+  the global measures and its own part. They are retained under the score setup
+  and recomputed only for the parts a classified patch touches; each part's
+  notes are walked once for all of its reminders. Authored systems cache each
+  displayed part's timeline independently so changing visible staves does not
+  require rehashing unchanged parts.
+  Repeat-glissando routes are recomputed once when a patch may affect them and
+  reused otherwise. Failed partial patches invalidate the retained layout
+  cache.
 - **Exact config identity.** `LayoutCache::check_config` compares a complete
   `LayoutConfig` snapshot, not a hand-maintained subset hash. The former hash
   covered only 25 of 70 fields and could retain stale geometry after changes to
