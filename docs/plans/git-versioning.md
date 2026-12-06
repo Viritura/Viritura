@@ -57,6 +57,8 @@ Add **File ▸ Save as Project…**. The command should choose a folder, write t
 - Add History filters for manual/automatic snapshots and free-text commit search.
 - Add a guarded command to squash contiguous local auto-snapshots without rewriting commits already published to a remote.
 
+During live sessions, [collaborative-history.md](collaborative-history.md) proposes writing idle snapshots to a private draft ref and compacting them on Save, which would replace most of the squash workflow for those sessions.
+
 ### 4. Restore workflow
 
 Add **Restore this version…** to commit context menus:
