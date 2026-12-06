@@ -319,7 +319,6 @@ export function createDocumentStore() {
         });
       },
 
-      // eslint-disable-next-line complexity -- Local and remote score changes share this incremental layout pipeline.
       updateScore: (
         newScore: Score,
         affectedMeasures?: { start: number; end: number },
@@ -332,6 +331,14 @@ export function createDocumentStore() {
         const sequence = ++publishSequence;
         const previousScore = get().workingScore ?? get().score;
         const cursorBeforeEdit = useNoteInputStore.getState().cursorPosition;
+        const publicationMetadata = options.remote
+          ? { lastChangeOrigin: "remote" as const, lastCommittedPatches: [] }
+          : {
+              lastChangeOrigin: "local" as const,
+              lastCommittedPatches: patches ?? [],
+              dirty: true,
+              lastEditCursorBefore: cursorBeforeEdit,
+            };
         // Commands submitted while the worker is busy must compose against this
         // latest model, but changing only `workingScore` does not invalidate the
         // React-visible `score` selector tree.
@@ -380,10 +387,7 @@ export function createDocumentStore() {
         if (result.structuralChange || changedGlobalHarmony(previousScore, newScore, result.changedGlobalMeasures)) {
           set({
             mnxJson: publishedJson(),
-            ...(options.remote ? {} : { dirty: true }),
-            ...(options.remote ? {} : { lastEditCursorBefore: cursorBeforeEdit }),
-            lastCommittedPatches: options.remote ? [] : (patches ?? []),
-            lastChangeOrigin: options.remote ? "remote" : "local",
+            ...publicationMetadata,
           });
         }
 
@@ -418,10 +422,7 @@ export function createDocumentStore() {
             score: newScore,
             workingScore: newScore,
             mnxJson: jsonForPublication,
-            ...(options.remote ? {} : { dirty: true }),
-            ...(options.remote ? {} : { lastEditCursorBefore: cursorBeforeEdit }),
-            lastCommittedPatches: options.remote ? [] : (patches ?? []),
-            lastChangeOrigin: options.remote ? "remote" : "local",
+            ...publicationMetadata,
           });
           markPerformance("viritura:setState-done");
           try {
