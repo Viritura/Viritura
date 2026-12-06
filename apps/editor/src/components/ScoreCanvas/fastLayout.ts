@@ -1,4 +1,4 @@
-import { afterNextPaint, markPerformance, measurePerformance } from "@viritura/renderer";
+import { afterNextPaint, markPerformance, measurePerformance, trackDeferredWork } from "@viritura/renderer";
 import { type DisplayList, type PatchInfo, type PerfTracker, type SpatialIndex } from "@viritura/renderer";
 import { buildEnrichedSpatialIndex } from "../../store/enrichSpatialIndex";
 import type { Score } from "@viritura/core";
@@ -100,18 +100,24 @@ export async function runFastLayoutAndPaint(
   markPerformance("viritura:raf-callback");
   markPerformance("viritura:repaint-call");
   paintNowRef.current(true);
+  const commit = trackDeferredWork("display-list-commit");
   afterNextPaint(() => {
-    if (spatialIndexRef.current !== spatialIndex) return;
-    onDisplayListCommit?.();
-    prepareWhenIdle(spatialIndex, spatialIndexRef);
+    commit.run(() => {
+      if (spatialIndexRef.current !== spatialIndex) return;
+      onDisplayListCommit?.();
+      prepareWhenIdle(spatialIndex, spatialIndexRef);
+    });
   });
 }
 
 function prepareWhenIdle(index: SpatialIndex, spatialIndexRef: { current: SpatialIndex | null }): void {
   if (typeof requestIdleCallback !== "function") return;
+  const work = trackDeferredWork("index-prepare");
   requestIdleCallback(
     () => {
-      if (spatialIndexRef.current === index) index.prepare();
+      work.run(() => {
+        if (spatialIndexRef.current === index) index.prepare();
+      });
     },
     { timeout: 1000 },
   );
