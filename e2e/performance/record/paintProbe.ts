@@ -89,3 +89,73 @@ export async function settle(page: Page, quietMs: number): Promise<void> {
   await page.evaluate(() => new Promise<void>((resolve) => requestIdleCallback(() => resolve(), { timeout: 500 })));
   await page.waitForTimeout(quietMs);
 }
+
+export interface IdlePoint {
+  /** Relative to keydown; excludes the confirming quiet window. */
+  end: number;
+  quietMs: number;
+  reason: "marks-complete-and-quiet";
+}
+
+/** Explicitly queued app work must drain before a long-task-free quiet window. */
+export async function waitForEditIdle(
+  page: Page,
+  inputTime: number,
+  frameTime: number,
+): Promise<IdlePoint | undefined> {
+  return page.evaluate(
+    async ({ inputTime, frameTime }) => {
+      const quietMs = 150;
+      const deadline = performance.now() + 30_000;
+      const marker = "viritura:deferred-work";
+      // Historical builds have no queued-work accounting. Do not report a
+      // heuristic number under the same metric as instrumented builds.
+      if (!performance.getEntriesByName(marker).length) return undefined;
+      let lastActivity = frameTime;
+      const observer = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          if (entry.entryType === "longtask" || entry.name.startsWith("viritura:")) {
+            if (entry.startTime + entry.duration >= inputTime) {
+              lastActivity = Math.max(lastActivity, entry.startTime + entry.duration);
+            }
+          }
+        }
+      });
+      observer.observe({ entryTypes: ["mark", "measure"] });
+      const longTasks = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          if (entry.startTime + entry.duration >= inputTime) {
+            lastActivity = Math.max(lastActivity, entry.startTime + entry.duration);
+          }
+        }
+      });
+      longTasks.observe({ type: "longtask", buffered: true });
+      try {
+        for (;;) {
+          for (const entry of longTasks.takeRecords()) {
+            if (entry.startTime + entry.duration >= inputTime) {
+              lastActivity = Math.max(lastActivity, entry.startTime + entry.duration);
+            }
+          }
+          for (const entry of [...performance.getEntriesByType("mark"), ...performance.getEntriesByType("measure")]) {
+            if (entry.name.startsWith("viritura:") && entry.startTime >= inputTime) {
+              lastActivity = Math.max(lastActivity, entry.startTime + entry.duration);
+            }
+          }
+          const latest = performance.getEntriesByName(marker, "mark").at(-1) as PerformanceMark;
+          const pending = (latest.detail as { pending: number }).pending;
+          if (pending === 0 && performance.now() - lastActivity >= quietMs) {
+            return { end: lastActivity - inputTime, quietMs, reason: "marks-complete-and-quiet" as const };
+          }
+          if (performance.now() >= deadline)
+            throw new Error(`Edit did not become idle: ${pending} deferred jobs pending`);
+          await new Promise<void>((resolve) => setTimeout(resolve, 25));
+        }
+      } finally {
+        observer.disconnect();
+        longTasks.disconnect();
+      }
+    },
+    { inputTime, frameTime },
+  );
+}

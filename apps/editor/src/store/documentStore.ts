@@ -6,7 +6,13 @@
  * preventing the 2000+ component re-render cascade that Context causes.
  */
 
-import { afterNextPaint, beginEditPresentation, markPerformance, measurePerformance } from "@viritura/renderer";
+import {
+  afterNextPaint,
+  beginEditPresentation,
+  markPerformance,
+  measurePerformance,
+  trackDeferredWork,
+} from "@viritura/renderer";
 import { createStore } from "zustand";
 import { toast } from "sonner";
 import type { Score, ScorePatch } from "@viritura/core";
@@ -432,16 +438,18 @@ export function createDocumentStore() {
           }
         };
         if (layoutDone) {
+          const publication = trackDeferredWork("score-publication");
           void layoutDone.then(
             () =>
               afterNextPaint(() => {
                 try {
-                  publish();
+                  publication.run(publish);
                 } finally {
                   finishPresentation?.();
                 }
               }),
             (error: unknown) => {
+              publication.cancel();
               finishPresentation?.();
               console.error("[Document] Edit layout failed:", error);
               toast.error("Score update failed", {

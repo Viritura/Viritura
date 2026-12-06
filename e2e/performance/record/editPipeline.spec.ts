@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { openRhapsody, selectFirstEvent } from "../rhapsodyScore";
-import { settle } from "./paintProbe";
+import { settle, waitForEditIdle, type IdlePoint } from "./paintProbe";
 
 // Records every viritura:* performance entry plus the worker's engine timings
 // for each trusted edit on Rhapsody in Blue, so `pnpm perf:record` can
@@ -30,6 +30,7 @@ interface RawSample {
   log: TimelineEntry[];
   timings: unknown;
   metrics: unknown;
+  idle?: IdlePoint;
 }
 
 const OUT_DIR = path.join(process.env.PERF_OUT ?? "test-results/perf-record", "edits");
@@ -108,9 +109,11 @@ async function readSample(page: Page, label: string, timeout = 30_000): Promise<
   } finally {
     await handle.dispose();
   }
+  const frame = sample.entries.find((entry) => entry.name === "viritura:next-frame-after")!;
+  sample.idle = await waitForEditIdle(page, sample.input.time, sample.input.time + frame.start);
   // Observer callbacks and any trailing repaint land after the first settled
   // frame; give them time before reading the complete per-edit log.
-  await page.waitForTimeout(400);
+  if (!sample.idle) await page.waitForTimeout(400);
   sample.log = await page.evaluate((inputTime) => {
     const log = (window as ProbeWindow).__VIRITURA_ENTRY_LOG__ ?? [];
     return log
@@ -205,9 +208,20 @@ function installEntryLog(): void {
   new PerformanceObserver((list) => {
     for (const entry of list.getEntries()) {
       if (!entry.name.startsWith("viritura:")) continue;
-      log.push({ name: entry.name, type: entry.entryType, start: entry.startTime, duration: entry.duration });
+      log.push({
+        name: entry.name,
+        type: entry.entryType,
+        start: entry.startTime,
+        duration: entry.duration,
+        ...(entry.entryType === "mark" ? { detail: (entry as PerformanceMark).detail } : {}),
+      });
     }
   }).observe({ entryTypes: ["mark", "measure"] });
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) {
+      log.push({ name: "longtask", type: entry.entryType, start: entry.startTime, duration: entry.duration });
+    }
+  }).observe({ type: "longtask" });
   try {
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries() as (PerformanceEntry & Record<string, unknown>)[]) {
