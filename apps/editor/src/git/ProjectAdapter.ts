@@ -97,6 +97,18 @@ export interface ProjectAdapter {
 
   /** Fetch remote refs without merging. Only meaningful in project mode. */
   fetch(options: { remote?: string; corsProxy: string }): Promise<void>;
+
+  /**
+   * Fast-forward the current branch and working tree to its remote.
+   * Refuses local file changes and divergent history. Returns the updated score,
+   * or null when no update is needed. beforeApply runs synchronously before
+   * checkout so callers can validate the score and reject stale editor state.
+   */
+  pull(options: {
+    remote?: string;
+    corsProxy: string;
+    beforeApply: (scoreJson: string) => void;
+  }): Promise<string | null>;
 }
 
 export class StandaloneNotSupportedError extends Error {
