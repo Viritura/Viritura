@@ -62,6 +62,7 @@
 
 import { useEffect, useRef } from "react";
 import { parseMnx } from "@viritura/format";
+import { diffRemoteScoreContent } from "./remoteScorePatches";
 import { useDocumentStoreApi } from "../store/DocumentContext";
 import { useLiveSessionStore } from "./liveSessionStore";
 
@@ -95,6 +96,10 @@ export function useLiveBridge(): void {
 
     const unsubLocal = documentStore.subscribe((state, prev) => {
       if (state.mnxJson === prev.mnxJson) return;
+      if (state.lastChangeOrigin === "remote") {
+        lastSeenMnxRef.current = state.mnxJson;
+        return;
+      }
       if (state.mnxJson === lastSeenMnxRef.current) return;
       if (state.mnxJson.length === 0) return;
       lastSeenMnxRef.current = state.mnxJson;
@@ -119,14 +124,26 @@ export function useLiveBridge(): void {
         bridge.applyPatches(patches, state.score, state.mnxJson, needsHost ? { claimHost: true } : {});
         return;
       }
-      bridge.setMnxJson(state.mnxJson, needsHost ? { claimHost: true } : {});
+      bridge.setMnxJson(
+        state.mnxJson,
+        needsHost ? { claimHost: true, ...(state.dirty ? {} : { undoable: false }) } : {},
+      );
     });
 
-    const unsubRemote = bridge.onRemoteUpdate((mnxJson) => {
-      if (mnxJson === lastSeenMnxRef.current) return;
-      if (mnxJson.length === 0) return;
-      lastSeenMnxRef.current = mnxJson;
-      applyRemoteMnx(mnxJson);
+    const unsubRemote = bridge.onRemoteUpdate((mnxJson, patches) => {
+      let remoteMnxJson = mnxJson;
+      if (patches) {
+        try {
+          if (documentStore.getState().applyRemotePatches(patches)) return;
+        } catch (err) {
+          console.warn("[live] Failed to apply remote score patches; falling back to full MNX update:", err);
+        }
+        remoteMnxJson = bridge.getMnxJson();
+      }
+      if (remoteMnxJson === lastSeenMnxRef.current) return;
+      if (remoteMnxJson.length === 0) return;
+      lastSeenMnxRef.current = remoteMnxJson;
+      applyRemoteMnx(remoteMnxJson, !patches);
     });
 
     // Defer the seed-arbitration decision until the server snapshot has
@@ -179,11 +196,11 @@ export function useLiveBridge(): void {
         const currentLocal = documentStore.getState().mnxJson;
         if (currentLocal.length === 0) return;
         lastSeenMnxRef.current = currentLocal;
-        bridge.setMnxJson(currentLocal, { claimHost: true });
+        bridge.setMnxJson(currentLocal, { claimHost: true, undoable: false });
       }, SEED_SETTLING_MS);
     }
 
-    function applyRemoteMnx(json: string): void {
+    function applyRemoteMnx(json: string, tryContentPatches = true): void {
       // During the host's initial seed the MNX is delivered as multiple
       // sub-256KB chunks (see SEED_CHUNK_BYTES in MnxYjsBridge). Each
       // intermediate chunk arrives as a syntactically-incomplete prefix
@@ -197,10 +214,18 @@ export function useLiveBridge(): void {
       try {
         const parsed = parseMnx(JSON.parse(json));
         const { fileName, score } = documentStore.getState();
+        if (score && tryContentPatches) {
+          const patches = diffRemoteScoreContent(score, parsed);
+          if (patches && documentStore.getState().applyRemotePatches(patches)) {
+            lastSeenMnxRef.current = json;
+            return;
+          }
+        }
         // Preserve documentGeneration once a score is already loaded so remote
         // edits do not look like opening a new file (which would stop local
         // playback via SelectionPlaybackBridge and remount ScoreCanvas).
-        documentStore.getState().loadScore(parsed, fileName, json, score !== null);
+        documentStore.getState().loadScore(parsed, fileName, json, score !== null, true);
+        lastSeenMnxRef.current = documentStore.getState().mnxJson;
       } catch (err) {
         console.warn("[live] Failed to apply remote MNX update:", err);
       }

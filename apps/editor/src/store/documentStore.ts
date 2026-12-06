@@ -47,6 +47,8 @@ export interface DocumentStoreState {
    * (`applyPatches`) and the schema-blind path (`setMnxJson`).
    */
   lastCommittedPatches: readonly ScorePatch[];
+  /** Source of the latest score publication, used to keep remote edits from echoing to the CRDT. */
+  lastChangeOrigin: "local" | "remote";
   /** Why the open document cannot be edited, or null when it is editable. Opening another document clears it. */
   readOnlyReason: string | null;
 
@@ -55,7 +57,13 @@ export interface DocumentStoreState {
   setReadOnly: (reason: string | null) => void;
   markSaved: (mnxJson: string, documentGeneration: number) => void;
   loadScoreFromUrl: (url: string) => Promise<void>;
-  loadScore: (score: Score, fileName?: string, mnxJson?: string, preserveDocumentGeneration?: boolean) => void;
+  loadScore: (
+    score: Score,
+    fileName?: string,
+    mnxJson?: string,
+    preserveDocumentGeneration?: boolean,
+    remote?: boolean,
+  ) => void;
   updateScore: (
     score: Score,
     affectedMeasures?: { start: number; end: number },
@@ -67,7 +75,10 @@ export interface DocumentStoreState {
      * resets to `[]` in that case.
      */
     patches?: readonly ScorePatch[],
+    options?: { remote?: boolean },
   ) => void;
+  /** Apply a remote patch batch without recording local history or marking it dirty. */
+  applyRemotePatches: (patches: readonly ScorePatch[]) => boolean;
   /**
    * Patch-IR dispatch path. Apply `patches` to the current score via the
    * Immer interpreter, broadcast them on the patch bus (so the live-mode
@@ -159,6 +170,7 @@ export function createDocumentStore() {
       beatCountIssues: [],
       lastEditCursorBefore: null,
       lastCommittedPatches: [],
+      lastChangeOrigin: "local",
       readOnlyReason: null,
 
       // ── Actions ──
@@ -200,13 +212,20 @@ export function createDocumentStore() {
           scoreRevision: nextRevision(),
           beatCountIssues: [],
           lastCommittedPatches: [],
+          lastChangeOrigin: "local",
           readOnlyReason: null,
         });
         // A new document supersedes any in-flight/pending coalesced layout.
         coalescer.reset();
       },
 
-      loadScore: (source: Score, name?: string, preSerializedJson?: string, preserveDocumentGeneration = false) => {
+      loadScore: (
+        source: Score,
+        name?: string,
+        preSerializedJson?: string,
+        preserveDocumentGeneration = false,
+        remote = false,
+      ) => {
         publishSequence += 1;
         const scoreRevision = nextRevision();
         const newScore = reconcileScoreMixer(source);
@@ -289,22 +308,25 @@ export function createDocumentStore() {
           workingScore: newScore,
           mnxJson: json,
           ...(!preserveDocumentGeneration ? { savedMnxJson: json } : {}),
-          dirty: false,
+          ...(remote ? {} : { dirty: false }),
           fileName: name ?? "",
           documentGeneration: get().documentGeneration + (preserveDocumentGeneration ? 0 : 1),
           scoreRevision,
           beatCountIssues: [],
           lastCommittedPatches: [],
+          lastChangeOrigin: remote ? "remote" : "local",
           ...(!preserveDocumentGeneration ? { readOnlyReason: null } : {}),
         });
       },
 
+      // eslint-disable-next-line complexity -- Local and remote score changes share this incremental layout pipeline.
       updateScore: (
         newScore: Score,
         affectedMeasures?: { start: number; end: number },
         patches?: readonly ScorePatch[],
+        options: { remote?: boolean } = {},
       ) => {
-        if (rejectReadOnly()) return;
+        if (!options.remote && rejectReadOnly()) return;
         newScore = reconcileScoreMixer(newScore);
         const perf = getGlobalPerfTracker();
         const sequence = ++publishSequence;
@@ -313,7 +335,11 @@ export function createDocumentStore() {
         // Commands submitted while the worker is busy must compose against this
         // latest model, but changing only `workingScore` does not invalidate the
         // React-visible `score` selector tree.
-        set({ workingScore: newScore, scoreRevision: nextRevision() });
+        set({
+          workingScore: newScore,
+          scoreRevision: nextRevision(),
+          lastChangeOrigin: options.remote ? "remote" : "local",
+        });
         perf.markEditStart();
         markPerformance("viritura:edit-start");
         try {
@@ -329,8 +355,8 @@ export function createDocumentStore() {
         // back to the range derived from the patch list so we don't silently
         // run an O(score) repair scan after every edit on a long score.
         const repairRange = affectedMeasures ?? (patches ? (patchAffectedMeasures(patches) ?? undefined) : undefined);
-        const repaired = repairBeatCounts(newScore, repairRange);
-        if (repaired > 0) invalidateLyricPresence(newScore, repairRange);
+        const repaired = options.remote ? 0 : repairBeatCounts(newScore, repairRange);
+        if (options.remote || repaired > 0) invalidateLyricPresence(newScore, repairRange);
         const repairMs = performance.now() - repairT0;
         if (repairMs > 0.5) {
           console.debug(`[Viritura] Beat count repair: ${repairMs.toFixed(1)}ms`);
@@ -354,9 +380,10 @@ export function createDocumentStore() {
         if (result.structuralChange || changedGlobalHarmony(previousScore, newScore, result.changedGlobalMeasures)) {
           set({
             mnxJson: publishedJson(),
-            dirty: true,
-            lastEditCursorBefore: cursorBeforeEdit,
-            lastCommittedPatches: patches ?? [],
+            ...(options.remote ? {} : { dirty: true }),
+            ...(options.remote ? {} : { lastEditCursorBefore: cursorBeforeEdit }),
+            lastCommittedPatches: options.remote ? [] : (patches ?? []),
+            lastChangeOrigin: options.remote ? "remote" : "local",
           });
         }
 
@@ -391,9 +418,10 @@ export function createDocumentStore() {
             score: newScore,
             workingScore: newScore,
             mnxJson: jsonForPublication,
-            dirty: true,
-            lastEditCursorBefore: cursorBeforeEdit,
-            lastCommittedPatches: patches ?? [],
+            ...(options.remote ? {} : { dirty: true }),
+            ...(options.remote ? {} : { lastEditCursorBefore: cursorBeforeEdit }),
+            lastCommittedPatches: options.remote ? [] : (patches ?? []),
+            lastChangeOrigin: options.remote ? "remote" : "local",
           });
           markPerformance("viritura:setState-done");
           try {
@@ -433,6 +461,15 @@ export function createDocumentStore() {
         get().updateScore(newScore, affectedMeasures, patches);
       },
 
+      applyRemotePatches: (patches) => {
+        if (patches.length === 0) return false;
+        const score = get().workingScore ?? get().score;
+        if (!score) return false;
+        const nextScore = applyPatchesToScore(score, patches);
+        get().updateScore(nextScore, patchAffectedMeasures(patches) ?? undefined, patches, { remote: true });
+        return true;
+      },
+
       commitDocument: (mnxJson: string) => {
         // parseMnx runs the schema assertion and throws on any violation, so an
         // invalid document can never reach updateScore. enrichInstrumentIdentities
@@ -458,6 +495,7 @@ export function createDocumentStore() {
             dirty: true,
             scoreRevision: nextRevision(),
             lastCommittedPatches: [],
+            lastChangeOrigin: "local",
           });
         }
         set({ beatCountIssues: [] });
@@ -481,6 +519,7 @@ export function createDocumentStore() {
           scoreRevision: nextRevision(),
           beatCountIssues: [],
           lastCommittedPatches: [],
+          lastChangeOrigin: "local",
           readOnlyReason: null,
         });
       },

@@ -130,22 +130,21 @@ function applyOnePatch(patch: ScorePatch, newScore: Score, root: Y.Map<unknown>)
     // size (a few dozen items) and the existing structural diff handles
     // the insert/delete shape minimally.
     case "spliceSequenceContent": {
-      const sequenceMap = resolveSequenceYMap(root, patch.sequencePath);
+      syncSequenceContent(root, patch.sequencePath, newScore);
+      return;
+    }
+    case "setSequenceContent": {
+      const sequenceMap = syncSequenceContent(root, patch.sequencePath, newScore);
       const sequence = resolveSequenceInScore(newScore, patch.sequencePath);
-      const wireContent = sequence.content.map(serializeSequenceContent);
-      const existing = sequenceMap.get("content");
-      if (existing instanceof Y.Array) {
-        syncYArray(existing, wireContent);
-      } else {
-        sequenceMap.set("content", toYValue(wireContent));
-      }
+      if (sequence.fullMeasure === undefined) sequenceMap.delete("fullMeasure");
+      else sequenceMap.set("fullMeasure", toYValue(sequence.fullMeasure));
       return;
     }
     // ── Structural / global patches: no bounded sub-tree projection ─────
     //
     // Global-measure, whole-part, and score-level edits (adding measures or
-    // parts, rewriting global tempo/meter/key, replacing a sequence wholesale,
-    // score metadata / extensions) reshape the tree beyond a local sub-map.
+    // parts, rewriting global tempo/meter/key, score metadata / extensions)
+    // reshape the tree beyond a local sub-map.
     // There is no cheap incremental Y projection, so we signal the caller to
     // fall back to a full `setMnxJson` resync — the same recovery path used
     // when any locator fails to resolve (`PatchTargetNotInYDoc`).
@@ -156,7 +155,6 @@ function applyOnePatch(patch: ScorePatch, newScore: Score, root: Y.Map<unknown>)
     case "addMeasureExpression":
     case "setMeasureExpression":
     case "removeMeasureExpression":
-    case "setSequenceContent":
     case "addPart":
     case "removePart":
     case "setPartField":
@@ -173,6 +171,19 @@ function applyOnePatch(patch: ScorePatch, newScore: Score, root: Y.Map<unknown>)
       throw new Error(`Unhandled ScorePatch kind: ${JSON.stringify(_exhaustive)}`);
     }
   }
+}
+
+function syncSequenceContent(root: Y.Map<unknown>, path: SequencePath, score: Score): Y.Map<unknown> {
+  const sequenceMap = resolveSequenceYMap(root, path);
+  const sequence = resolveSequenceInScore(score, path);
+  const wireContent = sequence.content.map(serializeSequenceContent);
+  const existing = sequenceMap.get("content");
+  if (existing instanceof Y.Array) {
+    syncYArray(existing, wireContent);
+  } else {
+    sequenceMap.set("content", toYValue(wireContent));
+  }
+  return sequenceMap;
 }
 
 function syncMnxSupport(root: Y.Map<unknown>, score: Score): void {

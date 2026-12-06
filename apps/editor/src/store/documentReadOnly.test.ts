@@ -49,3 +49,27 @@ describe("read-only documents", () => {
     expect(store.getState().readOnlyReason).toBeNull();
   });
 });
+
+describe("remote document updates", () => {
+  it("preserves local unsaved status across incremental updates", () => {
+    const store = createDocumentStore();
+    store.getState().loadScore(score(), "shared.mnx");
+    store.setState({ dirty: true });
+
+    store.getState().updateScore({ ...score(), global: { measures: [{}, {}] } }, undefined, undefined, {
+      remote: true,
+    });
+
+    expect(store.getState().dirty).toBe(true);
+  });
+
+  it("preserves local unsaved status across full remote loads", () => {
+    const store = createDocumentStore();
+    store.getState().loadScore(score(), "shared.mnx");
+    store.setState({ dirty: true });
+
+    store.getState().loadScore(score(), "shared.mnx", undefined, true, true);
+
+    expect(store.getState().dirty).toBe(true);
+  });
+});
