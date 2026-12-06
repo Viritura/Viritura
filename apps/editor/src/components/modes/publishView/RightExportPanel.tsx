@@ -52,7 +52,7 @@ interface RightExportPanelProps {
 }
 
 function supportsCancellation(format: ExportFormat): boolean {
-  return isAudioFormat(format) || isMusicXmlFormat(format);
+  return format === "pdf" || isAudioFormat(format) || isMusicXmlFormat(format);
 }
 
 export function RightExportPanel(props: RightExportPanelProps) {

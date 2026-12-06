@@ -136,6 +136,7 @@ prints the external per-worktree API environment-file path under
 
 ## Learnings
 
+- **PDF text-font subsets:** Keep each embedded CFF subset nonempty with `font.encodeText(" ")`, including text styles unused by a part. Fontkit's encoder rejects empty subsets; preserve the outlined-only PDF regression test when changing font embedding.
 - **Immer draft snapshots:** The editor disables auto-freeze. Avoid `current(score)` or `current(score.parts)` for cross-score scans, because they recursively copy untouched, unfrozen subtrees. Snapshot each draft part with `current(part)` instead, then draft only matching event paths to retain in-flight changes without whole-score copying. Pre-filtering parts on `original(part)` (the pre-edit base) to skip the snapshot is safe only when the edit can remove references but never add them, because the base cannot show references added earlier in the same recipe.
 
 ## Module Structure

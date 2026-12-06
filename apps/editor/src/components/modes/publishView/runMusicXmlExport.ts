@@ -2,6 +2,7 @@ import type { Score } from "@viritura/core";
 import { convertScoreToMusicXml, convertScoreToMxl, MUSICXML_MIME, MXL_MIME } from "@viritura/musicxml";
 import {
   formatFilename,
+  uniqueFilename,
   triggerDownload,
   writeFileToDirectory,
   zipFiles,
@@ -10,14 +11,6 @@ import {
 import type { MusicXmlFormat } from "./audioFormats";
 import { numberLayoutsInScoreOrder } from "./scoreOrder";
 import type { BundleMode, RunExportResult } from "./runPublishExport";
-
-function uniqueFilename(base: string, format: MusicXmlFormat, used: Set<string>): { name: string; renamed: boolean } {
-  let name = `${base}.${format}`;
-  let suffix = 2;
-  while (used.has(name.normalize("NFC").toLowerCase())) name = `${base} (${suffix++}).${format}`;
-  used.add(name.normalize("NFC").toLowerCase());
-  return { name, renamed: suffix !== 2 };
-}
 
 function selectedScore(score: Score, index: number) {
   const definition = score.scores?.at(index);

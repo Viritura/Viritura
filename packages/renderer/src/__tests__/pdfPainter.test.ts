@@ -1,8 +1,117 @@
 import { describe, expect, it, vi } from "vitest";
-import { decodeXmlText, renderSvgToPdf } from "../pdfPainter";
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { decodeXmlText, exportPdf, renderSvgToPdf } from "../pdfPainter";
+import { PDFDict, PDFDocument, PDFName, PDFRawStream, StandardFonts, decodePDFRawStream } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { readFileSync } from "node:fs";
+import { wasmExportSvg } from "../wasm";
+
+vi.mock("../wasm", () => ({ isWasmReady: () => true, wasmExportSvg: vi.fn(() => []) }));
+
+it("rejects a render with no pages instead of saving an empty PDF", async () => {
+  vi.mocked(wasmExportSvg).mockReturnValueOnce([]);
+  const font = new ArrayBuffer(0);
+  await expect(
+    exportPdf(
+      { commands: [], width: 0, height: 0 },
+      {
+        pageWidthMm: 210,
+        pageHeightMm: 297,
+        spatiumMm: 1.5,
+        spPixels: 18,
+        bravuraFont: font,
+        pdfTextFont: font,
+        pdfTextFontBold: font,
+        pdfTextFontItalic: font,
+        pdfTextFontBoldItalic: font,
+      },
+    ),
+  ).rejects.toThrow("produced no pages");
+});
+
+it("subsets all four text faces while retaining accidental, accented and Cyrillic mappings", async () => {
+  const text = "B♭ Étude Привет";
+  vi.mocked(wasmExportSvg).mockReturnValueOnce([
+    {
+      pageNumber: 1,
+      widthMm: 210,
+      heightMm: 297,
+      svg: `<svg>${[
+        ["normal", "normal"],
+        ["normal", "bold"],
+        ["italic", "normal"],
+        ["italic", "bold"],
+      ]
+        .map(
+          ([style, weight], index) =>
+            `<text x="10" y="${20 + index * 10}" font-size="5" font-family="serif" font-style="${style}" font-weight="${weight}">${text}</text>`,
+        )
+        .join("")}</svg>`,
+    },
+  ]);
+  const font = (style: string) =>
+    new Uint8Array(readFileSync(new URL(`../../../../assets/fonts/LibertinusSerif-${style}.otf`, import.meta.url)))
+      .buffer;
+  const bytes = await exportPdf(
+    { commands: [], width: 2000, height: 3000 },
+    {
+      pageWidthMm: 210,
+      pageHeightMm: 297,
+      spatiumMm: 1.5,
+      spPixels: 18,
+      bravuraFont: new ArrayBuffer(0),
+      pdfTextFont: font("Regular"),
+      pdfTextFontBold: font("Bold"),
+      pdfTextFontItalic: font("Italic"),
+      pdfTextFontBoldItalic: font("BoldItalic"),
+    },
+  );
+  expect(bytes.length).toBeLessThan(40_000);
+  const pdf = await PDFDocument.load(bytes);
+  const fonts = pdf.getPages()[0]!.node.Resources()!.lookup(PDFName.of("Font"), PDFDict);
+  const mappings = new Set<string>();
+  for (const key of fonts.keys()) {
+    const face = fonts.lookup(key, PDFDict);
+    const map = face.lookup(PDFName.of("ToUnicode"));
+    expect(map).toBeInstanceOf(PDFRawStream);
+    if (!(map instanceof PDFRawStream)) throw new Error("Missing font character mapping.");
+    const mapping = new TextDecoder().decode(decodePDFRawStream(map).decode());
+    mappings.add(mapping);
+  }
+  expect(new Set(fonts.entries().map(([, reference]) => reference.toString())).size).toBe(4);
+  for (const character of text) {
+    expect([...mappings].join("").toLowerCase()).toContain(character.codePointAt(0)!.toString(16).padStart(4, "0"));
+  }
+});
+
+it("saves outlined pages even when none of the subset text faces are used", async () => {
+  vi.mocked(wasmExportSvg).mockReturnValueOnce([
+    {
+      pageNumber: 1,
+      widthMm: 210,
+      heightMm: 297,
+      svg: '<svg><path d="M1 2L3 4Z" fill="#000000"/></svg>',
+    },
+  ]);
+  const font = new Uint8Array(
+    readFileSync(new URL("../../../../assets/fonts/LibertinusSerif-Regular.otf", import.meta.url)),
+  ).buffer;
+  const bytes = await exportPdf(
+    { commands: [], width: 2000, height: 3000 },
+    {
+      pageWidthMm: 210,
+      pageHeightMm: 297,
+      spatiumMm: 1.5,
+      spPixels: 18,
+      bravuraFont: new ArrayBuffer(0),
+      pdfTextFont: font,
+      pdfTextFontBold: font,
+      pdfTextFontItalic: font,
+      pdfTextFontBoldItalic: font,
+    },
+  );
+  expect(bytes.length).toBeLessThan(20_000);
+  expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+});
 
 describe("decodeXmlText", () => {
   it("does not decode an entity exposed by decoding an ampersand", () => {
