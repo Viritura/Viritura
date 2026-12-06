@@ -29,6 +29,7 @@ Viritura extends the [MNX specification](https://mnx.formats.music/docs/) using 
 | [tuplet](#cross-barline-tuplet-fragments)          | `...content[]._x.viritura`                      | span                                                                                                                                     |
 | [slur](#slur-extensions)                           | `...content[].slurs[]._x.viritura`              | shape                                                                                                                                    |
 | [kit-component](#kit-component-extensions)         | `parts[].kit[]._x.viritura`                     | drumKit                                                                                                                                  |
+| [layout staff](#layout-staff-extensions)           | `layouts[].content[]..._x.viritura`             | tablature                                                                                                                                |
 
 **Schema**: [`packages/format/schemas/viritura-extensions.json`](../packages/format/schemas/viritura-extensions.json)
 
@@ -1002,9 +1003,45 @@ name** → **Automatic**, **Show**, or **Hide** in Setup for pitched parts.
 
 ## Layout Staff Extensions
 
-The `layout-staff-extensions` schema currently has no properties. Neither
-`chordSymbolVisibility` nor `globalChordSymbolVisibility` is accepted on a
-layout staff. Chord events also have no `displayStaff` property.
+Neither `chordSymbolVisibility` nor `globalChordSymbolVisibility` is accepted
+on a layout staff. Chord events also have no `displayStaff` property.
+
+### `tablature` (provisional)
+
+Chooses how this layout staff presents fretted sources that have a native
+`stringConfigs` tuning. It stays provisional until MNX layouts can select
+tablature staves (w3c-cg/mnx#581).
+
+- `notation`: standard notation only. Any `note.tab` data is kept but not shown.
+- `tab`: a TAB staff replaces the notation staff. Rhythm stems and beams are
+  drawn below the TAB staff.
+- `both`: TAB is paired below the notation staff.
+- Omitted: `both` once any source note has native `tab` data, otherwise
+  `notation`. A tuning alone never requests TAB display.
+
+Because the setting lives on the layout staff, each score definition can
+choose independently. For example, the full score can show notation only while
+one guitar part variant shows TAB only and another shows notation only.
+
+The decoded TypeScript field is `LayoutStaff.tablature`. Serialization stores
+it under the layout staff's `_x.viritura`.
+
+The editor sets it from the Project panel staff menu: **Tablature** →
+**Automatic**, **Notation only**, **TAB only**, or **Notation and TAB**. The
+menu appears only for staves whose sources have a tuning. Tunings are edited
+with **Edit String Tuning** in Setup or the Project panel.
+
+```json
+{
+  "type": "staff",
+  "sources": [{ "part": "guitar" }],
+  "_x": {
+    "viritura": {
+      "tablature": "tab"
+    }
+  }
+}
+```
 
 ## Layout Group Extensions
 
