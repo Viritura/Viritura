@@ -209,6 +209,39 @@ internal static class McpToolCatalog
         },
         new
         {
+            name = "score.calculate_harp_pedals",
+            description = "Run the editor's harp pedal calculator for one pedal-harp part and return its ranked solutions without changing the score: no-respelling, suggest-respelling, and maximum-respell when available. Each solution reports settingChanges and pedalMovements (the ranking cost), calculated settings with measure references, position fractions and full D C B E F G A tunings (-1 flat, 0 natural, 1 sharp), and spelling edits with event and note IDs plus old and new pitches. Optional measure boundaries (1-based ordinals or global measure IDs) only filter the listed settings and edits; the calculation always covers the whole part and honors manual settings as anchors. Apply a solution with preview.apply_harp_pedal_solution, or edit individual settings with setHarpPedalSetting and removeHarpPedalSetting patches.",
+            inputSchema = QuerySchema("""
+                {
+                    "partId": { "type": "string", "minLength": 1 }
+                }
+                """, includeRange: true, required: ["partId"]),
+            annotations = new { readOnlyHint = true, idempotentHint = true }
+        },
+        new
+        {
+            name = "preview.apply_harp_pedal_solution",
+            description = "Recalculate harp pedals for one pedal-harp part on the current score and propose applying the chosen solution kind as one whole-document proposal, exactly like the editor's calculator: previous calculated settings in the part are replaced, manual settings are kept, and the solution's respellings are applied. Requires approval unless the user enabled session auto-accept. Check the returned proposal status.",
+            inputSchema = Schema("""
+                {
+                    "type": "object",
+                    "properties": {
+                        "sessionId": { "type": "string", "minLength": 16 },
+                        "baseRevision": { "type": "string", "minLength": 1 },
+                        "requestId": { "type": "string", "minLength": 1, "maxLength": 64 },
+                        "partId": { "type": "string", "minLength": 1 },
+                        "kind": { "type": "string", "enum": ["no-respelling", "suggest-respelling", "maximum-respell"] },
+                        "summary": { "type": "string", "maxLength": 240 },
+                        "allowRhythmTruncation": { "type": "boolean", "default": false }
+                    },
+                    "required": ["partId", "kind"],
+                    "additionalProperties": false
+                }
+                """),
+            annotations = new { readOnlyHint = false, destructiveHint = false }
+        },
+        new
+        {
             name = "preview.propose_patches",
             description = "Validate ScorePatch objects against the current score and propose edits. To remove staff text annotations, use {kind: \"removeMeasureExpression\", measurePath: {partId, measureIndex}, expressionIndex}; both indices are zero-based. Read the current expressions from score.get_measures at parts[].measures[].text; remove multiple entries in one measure in descending index order. Show an in-app diff for approval, or apply immediately if the user enabled session auto-accept. Check the returned proposal status. For more than 256 patches (up to 4096), send the batches sequentially with the same batchId: earlier calls use final: false and return status \"batching\"; the call with final: true creates ONE proposal containing every batch, approved and undone as a single edit. A batch is discarded if the score changes before it is final.",
             inputSchema = PatchInputSchema("""
@@ -401,11 +434,11 @@ internal static class McpToolCatalog
         "editor.get_selection" or "editor.get_selected_music" => "selection:read",
         "preview.propose_patches" or "preview.propose_mnx" or "preview.reset_stem_directions"
             or "preview.split_orchestral_staves" or "preview.normalize_tritsch_instruments"
-            or "preview.propose_chord_notes" or "preview.change_instrument" or "preview.get_status" or "preview.get_batch"
+            or "preview.propose_chord_notes" or "preview.change_instrument" or "preview.apply_harp_pedal_solution" or "preview.get_status" or "preview.get_batch"
             or "preview.cancel_batch" => "score:propose",
         "score.overview" or "score.get_mnx" or "score.get_measures" or "score.analyze_chords"
             or "score.get_timeline" or "score.get_section_timings" or "score.search_annotations" or "score.get_notes"
-            or "score.validate" or "score.get_video_sync" or "score.get_instruments" or "score.get_instrument_catalog" => "score:read",
+            or "score.validate" or "score.get_video_sync" or "score.get_instruments" or "score.get_instrument_catalog" or "score.calculate_harp_pedals" => "score:read",
         _ => null
     };
 
@@ -454,7 +487,7 @@ internal static class McpToolCatalog
 
     private static JsonElement MeasureRangeSchema() => QuerySchema("{}", includeRange: true, includeParts: true);
 
-    private static JsonElement QuerySchema(string extraProperties, bool includeRange = false, bool includeParts = false)
+    private static JsonElement QuerySchema(string extraProperties, bool includeRange = false, bool includeParts = false, string[]? required = null)
     {
         var schema = JsonNode.Parse("""
             {
@@ -484,6 +517,10 @@ internal static class McpToolCatalog
         foreach (var property in JsonNode.Parse(extraProperties)!.AsObject())
         {
             properties[property.Key] = property.Value?.DeepClone();
+        }
+        if (required is { Length: > 0 })
+        {
+            schema["required"] = new JsonArray(required.Select(name => (JsonNode?)JsonValue.Create(name)).ToArray());
         }
         return JsonSerializer.SerializeToElement(schema);
     }

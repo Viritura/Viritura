@@ -158,6 +158,18 @@ if (!insertedMeasures || typeof insertedMeasures !== "object")
   throw new Error("Missing insertMeasures.globalMeasures.");
 insertedMeasures.minItems = 1;
 
+const harpPedalSetting = definition("HarpPedalSetting").properties;
+const harpStaff = harpPedalSetting?.["staff"];
+if (!harpStaff || typeof harpStaff !== "object") throw new Error("Missing HarpPedalSetting.staff.");
+harpStaff.type = "integer";
+harpStaff.minimum = 1;
+const harpFraction = definition('Pick<RhythmicPosition,"fraction">').properties?.["fraction"];
+if (!harpFraction || typeof harpFraction !== "object") throw new Error("Missing harp pedal position fraction.");
+harpFraction.items = [
+  { type: "integer", minimum: 0 },
+  { type: "integer", minimum: 1 },
+];
+
 const mnx = JSON.parse(readFileSync(resolve(root, "packages/format/schemas/mnx-schema.json"), "utf8")) as {
   $defs: Record<string, Definition>;
 };

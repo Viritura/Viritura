@@ -152,6 +152,8 @@ function applyOnePatch(patch: ScorePatch, newScore: Score, root: Y.Map<unknown>)
     case "insertMeasures":
     case "removeMeasures":
     case "setPartMeasureField":
+    case "setHarpPedalSetting":
+    case "removeHarpPedalSetting":
     case "addMeasureExpression":
     case "setMeasureExpression":
     case "removeMeasureExpression":

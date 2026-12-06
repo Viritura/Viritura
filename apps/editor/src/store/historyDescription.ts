@@ -19,6 +19,8 @@ const patchLabels: Record<ScorePatch["kind"], string> = {
   insertMeasures: "Add measures",
   removeMeasures: "Remove measures",
   setPartMeasureField: "Change staff setup",
+  setHarpPedalSetting: "Set harp pedals",
+  removeHarpPedalSetting: "Remove harp pedals",
   setSequenceContent: "Edit measure content",
   addPart: "Add part",
   removePart: "Remove part",

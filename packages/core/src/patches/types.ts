@@ -45,6 +45,7 @@ import type {
   PositionedStaffConfig,
 } from "../model/measure";
 import type { PositionedClef } from "../model/clef";
+import type { HarpPedalSetting } from "../model/harp";
 import type { TimeSignature } from "../model/time";
 import type { KeySignature } from "../model/key";
 import type { Barline } from "../model/barline";
@@ -367,6 +368,27 @@ export interface SetPartMeasureFieldPatch {
 }
 
 /**
+ * Insert or replace one harp pedal setting in a part measure. A setting is
+ * identified by its rhythmic position (equal fractions such as 1/2 and 2/4 are
+ * the same slot) or by its `id`; either match is replaced by `setting`. The
+ * position must lie in [0, 1) of the measure, the part must be a harp at that
+ * position, and the id must not belong to another setting anywhere in the
+ * score. Omitted `source` means a manual setting.
+ */
+export interface SetHarpPedalSettingPatch {
+  kind: "setHarpPedalSetting";
+  measurePath: MeasurePath;
+  setting: HarpPedalSetting;
+}
+
+/** Remove the harp pedal setting at an exact rhythmic position in a part measure. */
+export interface RemoveHarpPedalSettingPatch {
+  kind: "removeHarpPedalSetting";
+  measurePath: MeasurePath;
+  position: HarpPedalSetting["position"];
+}
+
+/**
  * Replace a voice's content array wholesale. Unlike `spliceSequenceContent`
  * this needs no anchor events, so it is the only patch that can fill an empty
  * (freshly inserted) measure — the empty-measure bootstrap. Non-empty content
@@ -479,6 +501,8 @@ export type ScorePatch =
   | InsertMeasuresPatch
   | RemoveMeasuresPatch
   | SetPartMeasureFieldPatch
+  | SetHarpPedalSettingPatch
+  | RemoveHarpPedalSettingPatch
   | SetSequenceContentPatch
   | AddPartPatch
   | RemovePartPatch
