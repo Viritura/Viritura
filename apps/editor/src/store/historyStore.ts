@@ -134,7 +134,7 @@ interface HistoryActions {
   syncCurrentMnxJson: (mnxJson: string) => void;
 }
 
-export interface CollaborativeUndoDriver {
+interface CollaborativeUndoDriver {
   undo: () => string | undefined;
   redo: () => string | undefined;
 }
