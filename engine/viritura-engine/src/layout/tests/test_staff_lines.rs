@@ -397,6 +397,139 @@ fn tablature_layout_staff_display_overrides_note_presence() {
     );
 }
 
+fn bracket_glyphs(display: &DisplayList) -> Vec<(u32, f64, f64)> {
+    use crate::render::smufl::smufl::{BRACKET_BOTTOM, BRACKET_TOP};
+    display
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawGlyph {
+                codepoint, x, y, ..
+            } if [BRACKET_TOP, BRACKET_BOTTOM].contains(codepoint) => Some((*codepoint, *x, *y)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn tablature_paired_staves_are_bracketed_from_notation_top_to_lowest_string() {
+    let doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    let without_layouts = layout_with_mnx_scores(
+        &parse_mnx(&doc.to_string()).unwrap(),
+        &LayoutConfig::default(),
+        0,
+    );
+    for both in [
+        layout_staff_tablature_display(&doc, Some("both")),
+        without_layouts,
+    ] {
+        assert_pair_bracket(&both);
+    }
+
+    for display in ["notation", "tab"] {
+        assert!(
+            bracket_glyphs(&layout_staff_tablature_display(&doc, Some(display))).is_empty(),
+            "{display} alone is one staff and needs no bracket"
+        );
+    }
+}
+
+fn assert_pair_bracket(both: &DisplayList) {
+    use crate::render::smufl::smufl::{BRACKET_BOTTOM, BRACKET_TOP};
+    let brackets = bracket_glyphs(both);
+    let [(BRACKET_TOP, top_x, top_y), (BRACKET_BOTTOM, bottom_x, bottom_y)] = brackets[..] else {
+        panic!("Notation and TAB need one bracket, got {brackets:?}");
+    };
+    assert_eq!(top_x, bottom_x);
+    let line_rows: Vec<f64> = both
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawLine { y1, y2, x1, x2, .. } if y1 == y2 && x1 != x2 => Some(*y1),
+            _ => None,
+        })
+        .collect();
+    let notation_top = line_rows.iter().copied().fold(f64::INFINITY, f64::min);
+    let lowest_string = line_rows.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    assert!(
+        (top_y - notation_top).abs() < 0.01,
+        "bracket starts at the notation top"
+    );
+    assert!(
+        (bottom_y - lowest_string).abs() < 0.01,
+        "bracket ends at the lowest TAB string"
+    );
+    let system_line = both.commands.iter().any(|command| {
+        matches!(command, RenderCommand::DrawLine { x1, x2, y1, y2, .. }
+            if x1 == x2 && *x1 > top_x
+                && (y1 - notation_top).abs() < 0.01
+                && (y2 - lowest_string).abs() < 0.01)
+    });
+    assert!(system_line, "a system-start line joins notation and TAB");
+}
+
+#[test]
+fn tablature_pair_bracket_nests_inside_an_enclosing_group_bracket() {
+    use crate::render::smufl::smufl::BRACKET_TOP;
+    let mut doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    doc["parts"][0]["id"] = serde_json::json!("guitar");
+    let mut flute = doc["parts"][0].clone();
+    flute["id"] = serde_json::json!("flute");
+    for measure in flute["measures"].as_array_mut().unwrap() {
+        measure.as_object_mut().unwrap().remove("stringConfigs");
+    }
+    doc["parts"].as_array_mut().unwrap().push(flute);
+    doc["layouts"] = serde_json::json!([{"id": "layout", "content": [{
+        "type": "group", "symbol": "bracket", "content": [
+            {"type": "staff", "sources": [{"part": "flute"}]},
+            {"type": "staff", "sources": [{"part": "guitar"}],
+                "_x": {"viritura": {"tablature": "both"}}}
+        ]
+    }]}]);
+    doc["scores"] = serde_json::json!([{"name": "score", "layout": "layout"}]);
+    let display = layout_with_mnx_scores(
+        &parse_mnx(&doc.to_string()).unwrap(),
+        &LayoutConfig::default(),
+        0,
+    );
+    let mut tops: Vec<(f64, f64)> = bracket_glyphs(&display)
+        .into_iter()
+        .filter(|(codepoint, ..)| *codepoint == BRACKET_TOP)
+        .map(|(_, x, y)| (x, y))
+        .collect();
+    tops.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let [(outer_x, outer_y), (pair_x, pair_y)] = tops[..] else {
+        panic!("expected a group bracket and a pair bracket, got {tops:?}");
+    };
+    assert!(
+        outer_x < pair_x,
+        "the group bracket steps outside the pair bracket"
+    );
+    assert!(outer_y < pair_y, "the group bracket starts at the flute");
+    let outer_bottom = bracket_glyphs(&display)
+        .into_iter()
+        .filter(|(codepoint, x, _)| *codepoint != BRACKET_TOP && (*x - outer_x).abs() < 0.01)
+        .map(|(_, _, y)| y)
+        .next()
+        .unwrap();
+    let pair_bottom = bracket_glyphs(&display)
+        .into_iter()
+        .filter(|(codepoint, x, _)| *codepoint != BRACKET_TOP && (*x - pair_x).abs() < 0.01)
+        .map(|(_, _, y)| y)
+        .next()
+        .unwrap();
+    assert!(
+        (outer_bottom - pair_bottom).abs() < 0.01,
+        "the group bracket reaches the guitar's lowest TAB string"
+    );
+}
+
 fn glyph_count(display: &DisplayList, codepoints: &[u32]) -> usize {
     display
         .commands
@@ -1335,6 +1468,17 @@ fn tablature_full_score_reserves_companion_space_between_parts_and_on_the_page()
         assert!(
             display.height > bottom + config.sp,
             "the page must contain its TAB staff"
+        );
+        let mut bracket_columns: Vec<i64> = bracket_glyphs(&display)
+            .iter()
+            .map(|(_, x, _)| (x * 100.0).round() as i64)
+            .collect();
+        bracket_columns.sort_unstable();
+        bracket_columns.dedup();
+        assert_eq!(
+            bracket_columns.len(),
+            2,
+            "the system bracket steps outside the notation/TAB bracket"
         );
     }
 }

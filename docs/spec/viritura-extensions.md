@@ -1015,7 +1015,9 @@ tablature staves (w3c-cg/mnx#581).
 - `notation`: standard notation only. Any `note.tab` data is kept but not shown.
 - `tab`: a TAB staff replaces the notation staff. Rhythm stems and beams are
   drawn below the TAB staff.
-- `both`: TAB is paired below the notation staff.
+- `both`: TAB is paired below the notation staff. A bracket and a
+  system-start barline join the pair at the start of each system, the way a
+  brace joins a grand staff. An enclosing group bracket steps outside it.
 - Omitted: `both` once any source note has native `tab` data, otherwise
   `notation`. A tuning alone never requests TAB display.
 

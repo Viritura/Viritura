@@ -53,6 +53,7 @@ mod staff_brace;
 mod staff_lines;
 mod support_flags;
 mod system;
+mod system_bracket;
 mod system_spacing;
 mod system_text;
 mod text_frames;
