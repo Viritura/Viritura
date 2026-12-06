@@ -150,9 +150,14 @@ harness also records the other grid sizes; they are all 39 to 113 ms.
 > 510 × 33 screenshots from both runs show one staff, and the recorded worker
 > calls contain no score-info request. Before and after hit the same path, so
 > the comparison is like for like, but the absolute numbers understate a real
-> multi-part open. The 510 × 8 rows go through the same path. The pitch-edit
-> scaling and view-switch tables above also open a 4 × 1 grid first and are
-> under review. The Rhapsody edit numbers elsewhere in this record open
+> multi-part open. The 510 × 8 rows go through the same path.
+>
+> The same stale information affects the view-switch table above for every
+> multi-part row (Rhapsody, Beethoven 5, 510 × 8, 510 × 33 and 64 × 33): those
+> switches laid out only the first part. The pitch-edit scaling table is not
+> affected, because the worker lays out edits from its own copy of the score,
+> which has all parts; the first warm-up edit of each view absorbed the
+> full-score cache fill. The Rhapsody edit numbers elsewhere in this record open
 > Rhapsody first in a fresh page and are not affected.
 
 Opened from the Start Center after a tiny score has loaded, with service
