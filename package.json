@@ -39,6 +39,8 @@
     "test:perf": "pnpm wasm:build && pnpm --filter @viritura/editor test:perf",
     "test:perf:browser:build": "pnpm wasm:build && pnpm --filter @viritura/editor build",
     "test:perf:browser": "playwright test --config playwright.performance.config.ts",
+    "test:perf:record": "playwright test --config playwright.perf-record.config.ts",
+    "perf:record": "tsx scripts/perf-record.ts",
     "e2e": "playwright test",
     "e2e:smoke": "playwright test --grep @smoke",
     "e2e:deployed": "playwright test --config playwright.deployed.config.ts",
