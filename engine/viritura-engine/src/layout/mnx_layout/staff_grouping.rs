@@ -67,11 +67,14 @@ pub(super) fn render_group_brackets_and_braces(
                 "square" => {
                     // Standard engraving practice: a sub-bracket sits outside the
                     // enclosing bracket, and its hooks reach the system line.
-                    let bracket_x = if group.depth == 0 {
+                    let base_x = if group.depth == 0 {
                         margin_left - 0.7 * sp
                     } else {
                         margin_left - (0.85 + 0.25 * group.depth as f64) * sp
                     };
+                    let contains_tab =
+                        usize::from((group.first_staff..=group.last_staff).any(&paired_tab));
+                    let bracket_x = base_x - contains_tab as f64 * NESTED_BRACKET_STEP_SP * sp;
                     let hook_thickness = config.staff_line_width * sp;
                     dl.push(RenderCommand::DrawRect {
                         x: bracket_x,
@@ -231,13 +234,21 @@ mod tests {
     }
 
     fn render(groups: &[GroupRange], staff_y_offsets: &[f64]) -> DisplayList {
+        render_with_extents(groups, staff_y_offsets, &[])
+    }
+
+    fn render_with_extents(
+        groups: &[GroupRange],
+        staff_y_offsets: &[f64],
+        staff_extents: &[StaffExtent],
+    ) -> DisplayList {
         let mut dl = DisplayList::new(100.0, 100.0);
         render_group_brackets_and_braces(
             &mut dl,
             &[],
             groups,
             staff_y_offsets,
-            &[],
+            staff_extents,
             20.0,
             20.0 - 2.8,
             4.0,
@@ -289,6 +300,27 @@ mod tests {
         assert_eq!(bracket_tops.len(), 2);
         assert!((bracket_tops[0] - 19.3).abs() < 0.001);
         assert!((bracket_tops[1] - (19.3 - NESTED_BRACKET_STEP_SP)).abs() < 0.001);
+    }
+
+    #[test]
+    fn square_group_outside_a_paired_tab_bracket_shifts_outward() {
+        let extents = [
+            StaffExtent {
+                last_line: 20.0,
+                paired_tab: true,
+            },
+            StaffExtent {
+                last_line: 60.0,
+                paired_tab: false,
+            },
+        ];
+        let dl = render_with_extents(&[group(0, 1, "square", 0)], &[10.0, 50.0], &extents);
+        assert!(dl.commands.iter().any(|command| matches!(
+            command,
+            RenderCommand::DrawRect { x, w, .. }
+                if (*x - (19.3 - NESTED_BRACKET_STEP_SP)).abs() < 0.001
+                    && (*w - smufl::SUB_BRACKET_THICKNESS).abs() < 0.001
+        )));
     }
 
     #[test]

@@ -4,7 +4,7 @@ use crate::model::Score;
 
 use super::tuning::config_changes;
 
-pub(super) const STRING_SPACING: f64 = 1.5;
+pub(in crate::layout) const STRING_SPACING: f64 = 1.5;
 pub(super) const FRET_SIZE: f64 = 1.3;
 /// Clear space between the lowest string and a TAB rhythm stem.
 pub(super) const RHYTHM_STEM_GAP: f64 = 1.0;

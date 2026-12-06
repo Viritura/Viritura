@@ -116,7 +116,7 @@ pub(in crate::layout) fn carry_string_configs(
     }
 }
 
-pub(super) fn config_at_beat(measure: &PartMeasure, beat: f64) -> Option<&StringConfig> {
+pub(in crate::layout) fn config_at_beat(measure: &PartMeasure, beat: f64) -> Option<&StringConfig> {
     config_at_position(measure, beat, None)
 }
 

@@ -7,6 +7,7 @@
 
 use super::tuning::open_string_midi;
 use crate::model::{Note, StringConfig};
+use std::collections::{HashMap, HashSet};
 
 /// Highest fret a default placement will use.
 const MAX_FRET: i64 = 24;
@@ -35,14 +36,21 @@ fn explicit_placement(note: &Note, open: &[Option<i64>]) -> Option<FretPlacement
     })
 }
 
-fn placement_cost(frets: &[i64]) -> i64 {
-    let fretted = frets.iter().copied().filter(|&fret| fret > 0);
-    let span = fretted
-        .clone()
-        .max()
-        .zip(fretted.min())
-        .map_or(0, |(high, low)| high - low);
-    frets.iter().sum::<i64>() + (span - COMFORTABLE_SPAN).max(0) * 10
+fn placement_cost(fret_sum: i64, min_fret: i64, max_fret: i64) -> i64 {
+    let span = if min_fret <= MAX_FRET {
+        max_fret - min_fret
+    } else {
+        0
+    };
+    fret_sum + (span - COMFORTABLE_SPAN).max(0) * 10
+}
+
+#[derive(Hash, PartialEq, Eq)]
+struct SearchState {
+    index: usize,
+    used: Vec<bool>,
+    min_fret: i64,
+    max_fret: i64,
 }
 
 struct ChordSearch<'a> {
@@ -50,17 +58,37 @@ struct ChordSearch<'a> {
     open: &'a [Option<i64>],
     used: Vec<bool>,
     chosen: Vec<Option<usize>>,
-    frets: Vec<i64>,
     best: Vec<Option<usize>>,
     best_placed: usize,
     best_cost: i64,
+    seen: HashMap<SearchState, i64>,
 }
 
 impl ChordSearch<'_> {
-    fn visit(&mut self, i: usize) {
+    fn visit(&mut self, i: usize, placed: usize, fret_sum: i64, min_fret: i64, max_fret: i64) {
+        let remaining = self.pitches.len() - i;
+        if placed + remaining < self.best_placed
+            || (placed + remaining == self.best_placed && fret_sum >= self.best_cost)
+        {
+            return;
+        }
+        let state = SearchState {
+            index: i,
+            used: self.used.clone(),
+            min_fret,
+            max_fret,
+        };
+        if self
+            .seen
+            .get(&state)
+            .is_some_and(|&previous_sum| previous_sum <= fret_sum)
+        {
+            return;
+        }
+        self.seen.insert(state, fret_sum);
+
         let Some(&pitch) = self.pitches.get(i) else {
-            let placed = self.chosen.iter().flatten().count();
-            let cost = placement_cost(&self.frets);
+            let cost = placement_cost(fret_sum, min_fret, max_fret);
             if placed > self.best_placed || (placed == self.best_placed && cost < self.best_cost) {
                 self.best.clone_from(&self.chosen);
                 self.best_placed = placed;
@@ -68,26 +96,57 @@ impl ChordSearch<'_> {
             }
             return;
         };
+        let mut tried_open_strings = HashSet::new();
         for string in 0..self.open.len() {
             let Some(open) = self.open[string] else {
                 continue;
             };
             let fret = pitch - open;
-            if !(0..=MAX_FRET).contains(&fret) || self.used[string] {
+            if !(0..=MAX_FRET).contains(&fret)
+                || self.used[string]
+                || !tried_open_strings.insert(open)
+            {
                 continue;
             }
             self.used[string] = true;
             self.chosen.push(Some(string));
-            self.frets.push(fret);
-            self.visit(i + 1);
-            self.frets.pop();
+            self.visit(
+                i + 1,
+                placed + 1,
+                fret_sum + fret,
+                if fret > 0 {
+                    min_fret.min(fret)
+                } else {
+                    min_fret
+                },
+                if fret > 0 {
+                    max_fret.max(fret)
+                } else {
+                    max_fret
+                },
+            );
             self.chosen.pop();
             self.used[string] = false;
         }
         self.chosen.push(None);
-        self.visit(i + 1);
+        self.visit(i + 1, placed, fret_sum, min_fret, max_fret);
         self.chosen.pop();
     }
+}
+
+fn assign_pitches(pitches: &[i64], open: &[Option<i64>], used: Vec<bool>) -> Vec<Option<usize>> {
+    let mut search = ChordSearch {
+        pitches,
+        open,
+        used,
+        chosen: Vec::with_capacity(pitches.len()),
+        best: vec![None; pitches.len()],
+        best_placed: 0,
+        best_cost: i64::MAX,
+        seen: HashMap::new(),
+    };
+    search.visit(0, 0, 0, MAX_FRET + 1, 0);
+    search.best
 }
 
 /// Place each note of one event. Explicit strings are honoured and reserved;
@@ -127,18 +186,7 @@ pub(super) fn event_placements(
         .iter()
         .map(|&i| i64::from(notes[i].pitch.to_midi()))
         .collect();
-    let mut search = ChordSearch {
-        pitches: &pitches,
-        open: &open,
-        used,
-        chosen: Vec::with_capacity(pitches.len()),
-        frets: Vec::with_capacity(pitches.len()),
-        best: vec![None; pitches.len()],
-        best_placed: 0,
-        best_cost: i64::MAX,
-    };
-    search.visit(0);
-    let best = search.best;
+    let best = assign_pitches(&pitches, &open, used);
     for ((slot, pitch), string) in pending.into_iter().zip(pitches).zip(best) {
         placements[slot] = string.and_then(|string| {
             Some(FretPlacement {
@@ -148,4 +196,17 @@ pub(super) fn event_placements(
         });
     }
     placements
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn places_large_unison_chords_without_string_permutations() {
+        assert_eq!(
+            assign_pitches(&[60; 9], &[Some(60); 9], vec![false; 9]),
+            (0..9).map(Some).collect::<Vec<_>>()
+        );
+    }
 }

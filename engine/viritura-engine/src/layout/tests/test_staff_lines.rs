@@ -347,6 +347,14 @@ fn tab_clef_count(display: &DisplayList) -> usize {
 }
 
 fn layout_staff_tablature_display(doc: &serde_json::Value, tablature: Option<&str>) -> DisplayList {
+    layout_staff_tablature_display_with_config(doc, tablature, &LayoutConfig::default())
+}
+
+fn layout_staff_tablature_display_with_config(
+    doc: &serde_json::Value,
+    tablature: Option<&str>,
+    config: &LayoutConfig,
+) -> DisplayList {
     let mut doc = doc.clone();
     doc["parts"][0]["id"] = serde_json::json!("guitar");
     let mut staff = serde_json::json!({"type": "staff", "sources": [{"part": "guitar"}]});
@@ -355,11 +363,91 @@ fn layout_staff_tablature_display(doc: &serde_json::Value, tablature: Option<&st
     }
     doc["layouts"] = serde_json::json!([{"id": "layout", "content": [staff]}]);
     doc["scores"] = serde_json::json!([{"name": "score", "layout": "layout"}]);
-    layout_with_mnx_scores(
-        &parse_mnx(&doc.to_string()).unwrap(),
-        &LayoutConfig::default(),
-        0,
-    )
+    layout_with_mnx_scores(&parse_mnx(&doc.to_string()).unwrap(), config, 0)
+}
+
+#[test]
+fn tablature_only_keeps_measure_and_event_markings_without_notation_noteheads() {
+    let mut doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    doc["parts"][0]["measures"][0]["dynamics"] = serde_json::json!([{
+        "id": "retained",
+        "type": "immediate",
+        "position": {"fraction": [0, 1]},
+        "value": "f"
+    }]);
+    doc["parts"][0]["measures"][0]["sequences"][0]["content"][0]["markings"] =
+        serde_json::json!({"staccato": {}});
+
+    let tab = layout_staff_tablature_display(&doc, Some("tab"));
+    let has_notehead = tab.commands.iter().any(|command| {
+        matches!(
+            command,
+            RenderCommand::DrawGlyph { codepoint, .. } if (0xE0A0..=0xE0A4).contains(codepoint)
+        )
+    });
+    assert!(!has_notehead, "TAB-only must not draw notation noteheads");
+    assert!(
+        tab.element_ids
+            .iter()
+            .flatten()
+            .any(|id| id.contains("dynretained")),
+        "measure dynamics remain visible"
+    );
+    assert!(
+        tab.commands.iter().any(|command| matches!(
+            command,
+            RenderCommand::DrawGlyph { codepoint, .. }
+                if matches!(
+                    *codepoint,
+                    crate::render::smufl::smufl::ARTIC_STACCATO_ABOVE
+                        | crate::render::smufl::smufl::ARTIC_STACCATO_BELOW
+                )
+        )),
+        "event articulations remain visible"
+    );
+}
+
+#[test]
+fn tablature_only_multimeasure_rest_is_centered_on_the_strings() {
+    let mut doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    for measure in doc["parts"][0]["measures"].as_array_mut().unwrap() {
+        measure["sequences"] = serde_json::json!([{
+            "content": [],
+            "fullMeasure": {"visualDuration": {"base": "whole"}}
+        }]);
+    }
+    let config = LayoutConfig {
+        multimeasure_rests: true,
+        ..LayoutConfig::default()
+    };
+    let tab = layout_staff_tablature_display_with_config(&doc, Some("tab"), &config);
+    let string_rows: Vec<_> = tab
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawLine { x1, x2, y1, y2, .. } if x1 != x2 && y1 == y2 => Some(*y1),
+            _ => None,
+        })
+        .collect();
+    let string_middle = (string_rows.iter().copied().min_by(f64::total_cmp).unwrap()
+        + string_rows.iter().copied().max_by(f64::total_cmp).unwrap())
+        * 0.5;
+    assert!(
+        tab.commands.iter().any(|command| matches!(
+            command,
+            RenderCommand::DrawRect { y, h, w, .. }
+                if (*h - config.sp).abs() < 0.001
+                    && *w > 5.0 * config.sp
+                    && (*y + *h * 0.5 - string_middle).abs() < 0.001
+        )),
+        "the multimeasure-rest bar aligns with the center of the TAB staff"
+    );
 }
 
 #[test]

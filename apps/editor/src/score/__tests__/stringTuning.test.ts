@@ -3,6 +3,7 @@ import type { Part, Score } from "@viritura/core";
 import {
   applyStringTuning,
   assignChordStrings,
+  assignTablatureStrings,
   canEditStringTuning,
   getStringTuningPreset,
   matchStringTuningPreset,
@@ -41,6 +42,93 @@ describe("assignChordStrings", () => {
   it("avoids occupied strings and leaves unreachable pitches unassigned", () => {
     expect(assignChordStrings([64], STANDARD, new Set([1]))).toEqual([2]);
     expect(assignChordStrings([30], STANDARD)).toEqual([null]);
+  });
+
+  it("places large unisons without exploring equivalent string permutations", () => {
+    expect(assignChordStrings(Array(9).fill(64), Array(9).fill(64))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+});
+
+describe("assignTablatureStrings", () => {
+  it("uses the tuning active at each event onset", () => {
+    const part = {
+      id: "gtr",
+      measures: [
+        {
+          stringConfigs: [
+            { config: { strings: [{ pitch: { step: "E", octave: 4 } }] } },
+            {
+              position: { fraction: [3, 8] },
+              config: { strings: [{ pitch: { step: "G", octave: 4 } }] },
+            },
+          ],
+          sequences: [
+            {
+              content: [
+                {
+                  type: "event",
+                  id: "before",
+                  duration: { base: "quarter" },
+                  notes: [{ id: "before-note", pitch: { step: "E", octave: 4 } }],
+                },
+                {
+                  type: "tuplet",
+                  inner: { duration: { base: "eighth" }, multiple: 3 },
+                  outer: { duration: { base: "quarter" }, multiple: 1 },
+                  content: [
+                    {
+                      type: "event",
+                      id: "early-tuplet",
+                      duration: { base: "eighth" },
+                      notes: [{ id: "early-note", pitch: { step: "E", octave: 4 } }],
+                    },
+                    {
+                      type: "event",
+                      id: "middle-tuplet",
+                      duration: { base: "eighth" },
+                      notes: [{ id: "middle-note", pitch: { step: "E", octave: 4 } }],
+                    },
+                    {
+                      type: "event",
+                      id: "late-tuplet",
+                      duration: { base: "eighth" },
+                      notes: [{ id: "late-note", pitch: { step: "G", octave: 4 } }],
+                    },
+                  ],
+                },
+                {
+                  type: "event",
+                  id: "after",
+                  duration: { base: "quarter" },
+                  notes: [{ id: "after-note", pitch: { step: "E", octave: 4 } }],
+                },
+                {
+                  type: "event",
+                  id: "retuned",
+                  duration: { base: "quarter" },
+                  notes: [{ id: "retuned-note", pitch: { step: "G", octave: 4 } }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    } as unknown as Part;
+
+    expect(assignTablatureStrings(part)).toBe(5);
+    const events = part.measures[0]!.sequences[0]!.content;
+    expect(events[0]).toMatchObject({ notes: [{ tab: { string: 1 } }] });
+    expect(events[1]).toMatchObject({
+      content: [
+        { notes: [{ tab: { string: 1 } }] },
+        { notes: [{ tab: { string: 1 } }] },
+        { notes: [{ tab: { string: 1 } }] },
+      ],
+    });
+    const unchanged = events[2];
+    expect(unchanged?.type).toBe("event");
+    if (unchanged?.type === "event") expect(unchanged.notes?.[0]?.tab).toBeUndefined();
+    expect(events[3]).toMatchObject({ notes: [{ tab: { string: 1 } }] });
   });
 });
 
