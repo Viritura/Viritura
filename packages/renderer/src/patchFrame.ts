@@ -26,7 +26,12 @@
  */
 
 import { decodeBinaryDisplayList } from "./binaryDisplayList";
-import { renderCommandBounds, type RenderBounds } from "./renderCommandBounds";
+import {
+  commandBoundsTable,
+  composeCommandBounds,
+  translateCommandBounds,
+  type RenderBounds,
+} from "./renderCommandBounds";
 import { hasEraseRect, normalizeErasingFrameOrder, recordEraseRectPresence } from "./inkMask";
 import type { DisplayList, PageLayout, RenderCommand, RetainedRenderLayer } from "./wasm";
 
@@ -41,23 +46,47 @@ function retainedRenderLayer(displayList: DisplayList): RetainedRenderLayer {
 
   let bounds: RenderBounds | null = null;
   const stateCommands: RetainedRenderLayer["stateCommands"] = [];
-  for (const command of displayList.commands) {
+  const table = commandBoundsTable(displayList.commands);
+  for (let index = 0; index < displayList.commands.length; index++) {
+    const command = displayList.commands[index]!;
     if (command.type === "SetOpacity") stateCommands.push(command);
-    const commandBounds = renderCommandBounds(command);
-    if (!commandBounds) continue;
+    const o = index * 4;
+    const x = table[o]!;
+    if (Number.isNaN(x)) continue;
     if (!bounds) {
-      bounds = { ...commandBounds };
+      bounds = { x, y: table[o + 1]!, x2: table[o + 2]!, y2: table[o + 3]! };
     } else {
-      bounds.x = Math.min(bounds.x, commandBounds.x);
-      bounds.y = Math.min(bounds.y, commandBounds.y);
-      bounds.x2 = Math.max(bounds.x2, commandBounds.x2);
-      bounds.y2 = Math.max(bounds.y2, commandBounds.y2);
+      bounds.x = Math.min(bounds.x, x);
+      bounds.y = Math.min(bounds.y, table[o + 1]!);
+      bounds.x2 = Math.max(bounds.x2, table[o + 2]!);
+      bounds.y2 = Math.max(bounds.y2, table[o + 3]!);
     }
   }
 
   const layer = { displayList, bounds, stateCommands };
   retainedLayerCache.set(displayList, layer);
   return layer;
+}
+
+/**
+ * Prefix and overlay are re-decoded on every patch. Keeping their previous
+ * identities when unchanged lets identity-keyed caches (bounds, recolors, page
+ * partitions, tiles) treat them as retained.
+ */
+function retainGlobalCommands(segment: DisplayList, previous: RetainedRenderLayer | undefined): void {
+  if (!previous) return;
+  const old = previous.displayList;
+  if (JSON.stringify(segment.commands) !== JSON.stringify(old.commands)) return;
+  segment.commands = old.commands;
+  if (JSON.stringify(segment.elementIds) === JSON.stringify(old.elementIds)) segment.elementIds = old.elementIds;
+}
+
+function retainPrefixAndOverlay(
+  patch: { prefix: DisplayList; overlay: DisplayList },
+  previousLayers: readonly RetainedRenderLayer[] | undefined,
+): void {
+  retainGlobalCommands(patch.prefix, previousLayers?.[0]);
+  retainGlobalCommands(patch.overlay, previousLayers?.at(-1));
 }
 
 /** A unit in the reassembled system order. */
@@ -166,6 +195,7 @@ function translateCommandInPlace(cmd: RenderCommand, dx: number, dy: number): vo
 function translateSegmentInPlace(dl: DisplayList, dx: number, dy: number): void {
   if (dx === 0 && dy === 0) return;
   for (const cmd of dl.commands) translateCommandInPlace(cmd, dx, dy);
+  translateCommandBounds(dl.commands, dx, dy);
   if (dl.elementBboxes) {
     for (const eb of dl.elementBboxes) {
       eb.bbox.x += dx;
@@ -218,6 +248,7 @@ function cloneSegmentForTranslation(segment: DisplayList): DisplayList {
     })),
   };
   const layer = retainedLayerCache.get(segment);
+  translateCommandBounds(clone.commands, 0, 0, segment.commands);
   if (layer) {
     retainedLayerCache.set(clone, {
       displayList: clone,
@@ -465,6 +496,7 @@ export class PatchReconstructor {
     }
 
     if (off !== 0) translateSegmentInPlace(patch.overlay, 0, off);
+    retainPrefixAndOverlay(patch, previousAssembled?.retainedRenderLayers);
     const pages =
       patch.pages.length > 0
         ? off !== 0
@@ -479,16 +511,18 @@ export class PatchReconstructor {
       ...(pages ? { pages } : {}),
       ...(patch.overlay.pageOverflows ? { pageOverflows: patch.overlay.pageOverflows } : {}),
     };
+    const segmentCommands = [patch.prefix, ...nextSegments, patch.overlay].map((segment) => segment.commands);
     const finalizeFlattenedStores = (): void => {
       if (
         canUpdateInPlace &&
         previousAssembled &&
         !hasEraseRect(previousAssembled.commands) &&
         ![patch.prefix, ...nextSegments, patch.overlay].some((segment) => hasEraseRect(segment.commands)) &&
-        sameStoreShapeAtRanges(
+        canSpliceFlattenedStores(
           patch.prefix,
           nextSegments,
           patch.overlay,
+          replaceSegmentRanges,
           previousAssembled,
           previousSegments,
           previousPrefixShape,
@@ -496,9 +530,14 @@ export class PatchReconstructor {
         )
       ) {
         copyFlattenedStores(assembled, previousAssembled);
-        updateFlattenedStoresInPlace(assembled, patch.prefix, replaceSegmentRanges, nextSegments, patch.overlay);
+        updateFlattenedStoresInPlace(assembled, patch.prefix, replaceSegmentRanges, nextSegments, patch.overlay, {
+          prefix: previousPrefixShape!,
+          segments: previousSegments,
+          overlay: previousOverlayShape!,
+        });
         // Every contributing range was just verified erase-free.
         recordEraseRectPresence(assembled.commands, false);
+        composeCommandBounds(assembled.commands, segmentCommands);
       } else {
         const rebuilt: DisplayList = { commands: [], width: patch.width, height: patch.height };
         appendSegment(rebuilt, patch.prefix);
@@ -506,6 +545,7 @@ export class PatchReconstructor {
         appendSegment(rebuilt, patch.overlay);
         const normalized = normalizeErasingFrameOrder(rebuilt);
         assembled.commands = normalized.commands;
+        if (normalized.commands === rebuilt.commands) composeCommandBounds(assembled.commands, segmentCommands);
         assembled.elementIds = normalized.elementIds;
         assembled.elementBboxes = rebuilt.elementBboxes;
         assembled.slurGeometries = rebuilt.slurGeometries;
@@ -587,39 +627,44 @@ function equalStoreShape(left: DisplayList, right: DisplayList): boolean {
   return equalStoreShapes(storeShape(left), storeShape(right));
 }
 
-function sameStoreShapeAtRanges(
+/**
+ * The previous flattened stores must be the in-order concatenation of the
+ * previous ranges, and every retained range must keep its extent. Replaced
+ * ranges may change size.
+ */
+function canSpliceFlattenedStores(
   prefix: DisplayList,
   nextSegments: readonly DisplayList[],
   overlay: DisplayList,
+  replaceSegmentRanges: readonly boolean[],
   assembled: DisplayList,
   previousSegments: readonly DisplayList[],
   previousPrefixShape: StoreShape | null,
   previousOverlayShape: StoreShape | null,
 ): boolean {
   if (!previousPrefixShape || !previousOverlayShape) return false;
-  const prefixShape = storeShape(prefix);
-  const overlayShape = storeShape(overlay);
-  if (!equalStoreShapes(prefixShape, previousPrefixShape) || !equalStoreShapes(overlayShape, previousOverlayShape)) {
-    return false;
-  }
   if (nextSegments.length !== previousSegments.length) return false;
-  if (!nextSegments.every((segment, index) => equalStoreShape(segment, previousSegments[index]!))) return false;
-  const expected = [prefix, ...nextSegments, overlay].reduce(
-    (sum, displayList) => {
-      const shape = storeShape(displayList);
-      sum.commands += shape.commands;
-      sum.ids = sum.ids > 0 || shape.ids > 0 ? 1 : 0;
-      sum.bboxes += shape.bboxes;
-      sum.slurs += shape.slurs;
-      sum.measures += shape.measures;
-      sum.selectionGroups += shape.selectionGroups;
-      return sum;
-    },
-    { commands: 0, ids: 0, bboxes: 0, slurs: 0, measures: 0, selectionGroups: 0 },
+  const retainedRangesMatch = nextSegments.every(
+    (segment, index) => replaceSegmentRanges[index] || equalStoreShape(segment, previousSegments[index]!),
   );
+  if (!retainedRangesMatch) return false;
+  const expected = { ...previousPrefixShape };
+  for (const shape of [...previousSegments.map(storeShape), previousOverlayShape]) {
+    expected.commands += shape.commands;
+    expected.ids += shape.ids;
+    expected.bboxes += shape.bboxes;
+    expected.slurs += shape.slurs;
+    expected.measures += shape.measures;
+    expected.selectionGroups += shape.selectionGroups;
+  }
+  const assembledIds = assembled.elementIds?.length ?? 0;
+  const idsMatch =
+    expected.ids > 0
+      ? assembledIds === expected.commands
+      : assembledIds === 0 && ![prefix, ...nextSegments, overlay].some((list) => (list.elementIds?.length ?? 0) > 0);
   return (
+    idsMatch &&
     assembled.commands.length === expected.commands &&
-    (assembled.elementIds?.length ?? 0) === (expected.ids > 0 ? expected.commands : 0) &&
     (assembled.elementBboxes?.length ?? 0) === expected.bboxes &&
     (assembled.slurGeometries?.length ?? 0) === expected.slurs &&
     (assembled.measureBounds?.length ?? 0) === expected.measures &&
@@ -661,40 +706,47 @@ function copyFlattenedStores(target: DisplayList, source: DisplayList): void {
   if (source.selectionGroups) target.selectionGroups = source.selectionGroups.slice();
 }
 
-function replaceStoresAt(target: DisplayList, source: DisplayList, offsets: StoreOffsets): void {
+function replaceStoresAt(target: DisplayList, source: DisplayList, previous: StoreShape, offsets: StoreOffsets): void {
   const shape = storeShape(source);
-  target.commands.splice(offsets.commands, shape.commands, ...source.commands);
+  target.commands.splice(offsets.commands, previous.commands, ...source.commands);
   if (target.elementIds) {
-    target.elementIds.splice(offsets.commands, shape.commands, ...normalizedIds(source));
+    target.elementIds.splice(offsets.commands, previous.commands, ...normalizedIds(source));
   }
-  if (shape.bboxes > 0) {
-    target.elementBboxes!.splice(offsets.bboxes, shape.bboxes, ...source.elementBboxes!);
+  if (shape.bboxes > 0 || previous.bboxes > 0) {
+    (target.elementBboxes ??= []).splice(offsets.bboxes, previous.bboxes, ...(source.elementBboxes ?? []));
   }
-  if (shape.slurs > 0) {
-    target.slurGeometries!.splice(offsets.slurs, shape.slurs, ...source.slurGeometries!);
+  if (shape.slurs > 0 || previous.slurs > 0) {
+    (target.slurGeometries ??= []).splice(offsets.slurs, previous.slurs, ...(source.slurGeometries ?? []));
   }
-  if (shape.measures > 0) {
-    target.measureBounds!.splice(offsets.measures, shape.measures, ...source.measureBounds!);
+  if (shape.measures > 0 || previous.measures > 0) {
+    (target.measureBounds ??= []).splice(offsets.measures, previous.measures, ...(source.measureBounds ?? []));
   }
-  if (shape.selectionGroups > 0) {
-    target.selectionGroups!.splice(offsets.selectionGroups, shape.selectionGroups, ...source.selectionGroups!);
+  if (shape.selectionGroups > 0 || previous.selectionGroups > 0) {
+    (target.selectionGroups ??= []).splice(
+      offsets.selectionGroups,
+      previous.selectionGroups,
+      ...(source.selectionGroups ?? []),
+    );
   }
 }
 
+/** Splice each replaced range over its previous extent, so edits that change a
+ * system's command count still avoid rebuilding the whole flattened list. */
 function updateFlattenedStoresInPlace(
   target: DisplayList,
   prefix: DisplayList,
   replaceSegmentRanges: readonly boolean[],
   segments: readonly DisplayList[],
   overlay: DisplayList,
+  previous: { prefix: StoreShape; segments: readonly DisplayList[]; overlay: StoreShape },
 ): void {
   const offsets: StoreOffsets = { commands: 0, bboxes: 0, slurs: 0, measures: 0, selectionGroups: 0 };
-  replaceStoresAt(target, prefix, offsets);
+  replaceStoresAt(target, prefix, previous.prefix, offsets);
   advanceOffsets(offsets, prefix);
   for (let index = 0; index < segments.length; index++) {
     const segment = segments[index]!;
-    if (replaceSegmentRanges[index]) replaceStoresAt(target, segment, offsets);
+    if (replaceSegmentRanges[index]) replaceStoresAt(target, segment, storeShape(previous.segments[index]!), offsets);
     advanceOffsets(offsets, segment);
   }
-  replaceStoresAt(target, overlay, offsets);
+  replaceStoresAt(target, overlay, previous.overlay, offsets);
 }

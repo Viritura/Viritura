@@ -18,7 +18,8 @@ import { splitCommandsByPage } from "./pageCommandSplit";
 import type { DisplayList, RenderCommand, MeasureBounds } from "./wasm";
 import type { GlyphAtlas } from "./glyphAtlas";
 import { commandBoundsTable, renderCommandBounds } from "./renderCommandBounds";
-import { paintInkCommands } from "./inkMask";
+import { hasEraseRect, paintInkCommands } from "./inkMask";
+import { changedLayerBounds, stackedDirtyBounds } from "./tileInvalidation";
 
 /** Default tile size in CSS pixels. Larger = fewer tiles but more memory per tile. */
 export const DEFAULT_TILE_SIZE = 512;
@@ -55,6 +56,83 @@ interface HorizonIndex {
   minX: number;
   buckets: number[][];
   opacityIndices: number[];
+}
+
+type RetainedLayers = NonNullable<DisplayList["retainedRenderLayers"]>;
+
+function buildHorizonIndex(commands: RenderCommand[], minX: number, maxX: number): HorizonIndex {
+  const bucketWidth = HORIZON_BUCKET_WIDTH;
+  const span = Math.max(1, maxX - minX);
+  const bucketCount = Math.max(1, Math.ceil(span / bucketWidth));
+  const buckets: number[][] = Array.from({ length: bucketCount }, () => []);
+  const opacityIndices: number[] = [];
+  const table = commandBoundsTable(commands);
+  for (let i = 0; i < commands.length; i++) {
+    const x = table[i * 4]!;
+    if (Number.isNaN(x)) {
+      // Position-less (SetOpacity): order-dependent global state, kept apart
+      // and merged into every tile so alpha is correct regardless of band.
+      opacityIndices.push(i);
+      continue;
+    }
+    let b1 = Math.floor((x - minX) / bucketWidth);
+    let b2 = Math.floor((table[i * 4 + 2]! - minX) / bucketWidth);
+    if (b1 < 0) b1 = 0;
+    if (b1 > bucketCount - 1) b1 = bucketCount - 1;
+    if (b2 < 0) b2 = 0;
+    if (b2 > bucketCount - 1) b2 = bucketCount - 1;
+    for (let k = b1; k <= b2; k++) buckets[k]!.push(i);
+  }
+  return { bucketWidth, minX, buckets, opacityIndices };
+}
+
+interface CachedLayerIndex {
+  count: number;
+  minX: number;
+  maxX: number;
+  index: HorizonIndex;
+}
+
+// Retained layers keep their command arrays across patches, so their indices survive edits.
+const layerIndices = new WeakMap<RenderCommand[], CachedLayerIndex>();
+
+function layerHorizonIndex(commands: RenderCommand[], minX: number, maxX: number): HorizonIndex {
+  const cached = layerIndices.get(commands);
+  if (cached && cached.count === commands.length && cached.minX === minX && cached.maxX === maxX) {
+    return cached.index;
+  }
+  const index = buildHorizonIndex(commands, minX, maxX);
+  layerIndices.set(commands, { count: commands.length, minX, maxX, index });
+  return index;
+}
+
+function paintIndexedCommands(
+  ctx: CanvasRenderingContext2D,
+  commands: RenderCommand[],
+  { bucketWidth, minX, buckets, opacityIndices }: HorizonIndex,
+  glyphAtlas: GlyphAtlas | null,
+  cullX1: number,
+  cullX2: number,
+  cullY1: number,
+  cullY2: number,
+): void {
+  const lastBucket = buckets.length - 1;
+  let b1 = Math.floor((cullX1 - minX) / bucketWidth);
+  let b2 = Math.floor((cullX2 - minX) / bucketWidth);
+  if (b1 < 0) b1 = 0;
+  if (b2 > lastBucket) b2 = lastBucket;
+  const indices = b2 < 0 || b1 > lastBucket ? opacityIndices : mergeSortedUnique(buckets, b1, b2, opacityIndices);
+  if (indices.length === 0) return;
+  const tileCmds = new Array<RenderCommand>(indices.length);
+  for (let j = 0; j < indices.length; j++) tileCmds[j] = commands[indices[j]!]!;
+  paintCommandsCulled(ctx, tileCmds, glyphAtlas, cullX1, cullX2, cullY1, cullY2);
+}
+
+/** Layer-wise tile painting is exact only when flattening kept layer order. */
+function paintableLayers(displayList: DisplayList): RetainedLayers | null {
+  const layers = displayList.retainedRenderLayers;
+  if (!layers?.length || layers.some((layer) => hasEraseRect(layer.displayList.commands))) return null;
+  return layers;
 }
 
 /**
@@ -156,14 +234,25 @@ function measureContentBounds(displayList: DisplayList): ContentBounds {
   let maxX = displayList.width;
   let maxY = displayList.height;
 
-  const table = commandBoundsTable(displayList.commands);
-  for (let o = 0; o < table.length; o += 4) {
-    const x = table[o]!;
-    if (Number.isNaN(x)) continue;
-    if (x < minX) minX = x;
-    if (table[o + 1]! < minY) minY = table[o + 1]!;
-    if (table[o + 2]! > maxX) maxX = table[o + 2]!;
-    if (table[o + 3]! > maxY) maxY = table[o + 3]!;
+  const layers = displayList.retainedRenderLayers;
+  if (layers) {
+    for (const { bounds } of layers) {
+      if (!bounds) continue;
+      minX = Math.min(minX, bounds.x);
+      minY = Math.min(minY, bounds.y);
+      maxX = Math.max(maxX, bounds.x2);
+      maxY = Math.max(maxY, bounds.y2);
+    }
+  } else {
+    const table = commandBoundsTable(displayList.commands);
+    for (let o = 0; o < table.length; o += 4) {
+      const x = table[o]!;
+      if (Number.isNaN(x)) continue;
+      if (x < minX) minX = x;
+      if (table[o + 1]! < minY) minY = table[o + 1]!;
+      if (table[o + 2]! > maxX) maxX = table[o + 2]!;
+      if (table[o + 3]! > maxY) maxY = table[o + 3]!;
+    }
   }
 
   // Generous padding so text at edges isn't clipped AND the paper shadow
@@ -449,6 +538,17 @@ export class TileCache {
         margin,
         pageStackGap,
       );
+    } else if (viewMode === "horizon" && paintableLayers(displayList)) {
+      this.paintHorizonLayers(
+        ctx,
+        paintableLayers(displayList)!,
+        glyphAtlas,
+        contentX,
+        contentY,
+        contentW,
+        contentH,
+        margin,
+      );
     } else if (viewMode === "horizon" && this.horizonBuckets) {
       this.paintHorizonBucketed(ctx, displayList, glyphAtlas, contentX, contentY, contentW, contentH, margin);
     } else {
@@ -465,30 +565,37 @@ export class TileCache {
    */
   private buildHorizonBuckets(displayList: DisplayList): HorizonIndex {
     const { minX, maxX } = this.contentBounds;
-    const bucketWidth = HORIZON_BUCKET_WIDTH;
-    const span = Math.max(1, maxX - minX);
-    const bucketCount = Math.max(1, Math.ceil(span / bucketWidth));
-    const buckets: number[][] = Array.from({ length: bucketCount }, () => []);
-    const opacityIndices: number[] = [];
-    const commands = displayList.commands;
-    const table = commandBoundsTable(commands);
-    for (let i = 0; i < commands.length; i++) {
-      const x = table[i * 4]!;
-      if (Number.isNaN(x)) {
-        // Position-less (SetOpacity): order-dependent global state, kept apart
-        // and merged into every tile so alpha is correct regardless of band.
-        opacityIndices.push(i);
+    return buildHorizonIndex(displayList.commands, minX, maxX);
+  }
+
+  /**
+   * Paint one horizon tile through each retained layer's own index, so a local
+   * edit rebuilds only the changed layers' indices.
+   */
+  private paintHorizonLayers(
+    ctx: CanvasRenderingContext2D,
+    layers: RetainedLayers,
+    glyphAtlas: GlyphAtlas | null,
+    contentX: number,
+    contentY: number,
+    contentW: number,
+    contentH: number,
+    margin: number,
+  ): void {
+    const cullX1 = contentX - margin;
+    const cullX2 = contentX + contentW + margin;
+    const cullY1 = contentY - margin;
+    const cullY2 = contentY + contentH + margin;
+    for (const layer of layers) {
+      const bounds = layer.bounds;
+      if (!bounds || bounds.x2 < cullX1 || bounds.x > cullX2 || bounds.y2 < cullY1 || bounds.y > cullY2) {
+        for (const command of layer.stateCommands) paintCommand(ctx, command);
         continue;
       }
-      let b1 = Math.floor((x - minX) / bucketWidth);
-      let b2 = Math.floor((table[i * 4 + 2]! - minX) / bucketWidth);
-      if (b1 < 0) b1 = 0;
-      if (b1 > bucketCount - 1) b1 = bucketCount - 1;
-      if (b2 < 0) b2 = 0;
-      if (b2 > bucketCount - 1) b2 = bucketCount - 1;
-      for (let k = b1; k <= b2; k++) buckets[k]!.push(i);
+      const commands = layer.displayList.commands;
+      const index = layerHorizonIndex(commands, bounds.x, bounds.x2);
+      paintIndexedCommands(ctx, commands, index, glyphAtlas, cullX1, cullX2, cullY1, cullY2);
     }
-    return { bucketWidth, minX, buckets, opacityIndices };
   }
 
   /**
@@ -509,20 +616,7 @@ export class TileCache {
     const cullX2 = contentX + contentW + margin;
     const cullY1 = contentY - margin;
     const cullY2 = contentY + contentH + margin;
-    const { bucketWidth, minX, buckets, opacityIndices } = this.horizonBuckets!;
-    const lastBucket = buckets.length - 1;
-    let b1 = Math.floor((cullX1 - minX) / bucketWidth);
-    let b2 = Math.floor((cullX2 - minX) / bucketWidth);
-    if (b1 < 0) b1 = 0;
-    if (b2 > lastBucket) b2 = lastBucket;
-    if (b2 < 0 || b1 > lastBucket) return;
-
-    const indices = mergeSortedUnique(buckets, b1, b2, opacityIndices);
-    if (indices.length === 0) return;
-    const commands = displayList.commands;
-    const tileCmds = new Array<RenderCommand>(indices.length);
-    for (let j = 0; j < indices.length; j++) tileCmds[j] = commands[indices[j]!]!;
-    paintCommandsCulled(ctx, tileCmds, glyphAtlas, cullX1, cullX2, cullY1, cullY2);
+    paintIndexedCommands(ctx, displayList.commands, this.horizonBuckets!, glyphAtlas, cullX1, cullX2, cullY1, cullY2);
   }
 
   private paintStackedPageCommands(
@@ -538,14 +632,18 @@ export class TileCache {
   ): void {
     const cullX1 = contentX - margin;
     const cullX2 = contentX + contentW + margin;
+    const tileY1 = contentY - margin;
+    const tileY2 = contentY + contentH + margin;
     for (let pi = 0; pi < this.pageCommands!.length; pi++) {
       const cmds = this.pageCommands![pi];
       if (!cmds || cmds.length === 0) continue;
       const dy = pi * pageStackGap;
       const page = displayList.pages?.[pi];
       if (!page) continue;
-      const pageCullY1 = contentY - margin - dy;
-      const pageCullY2 = contentY + contentH + margin - dy;
+      // Page ink is clipped to its sheet, so sheets outside the tile paint nothing.
+      if (page.yOffset + dy > tileY2 || page.yOffset + page.height + dy < tileY1) continue;
+      const pageCullY1 = tileY1 - dy;
+      const pageCullY2 = tileY2 - dy;
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, page.yOffset + dy, displayList.width, page.height);
@@ -655,6 +753,8 @@ export class TileCache {
       this.cachedCanvasBg = canvasBg;
       this.cachedPaperFill = paperFill;
       this.cachedPageStackGap = pageStackGap;
+      this.pageCommands = null;
+      this.horizonBuckets = null;
     }
   }
 
@@ -668,19 +768,61 @@ export class TileCache {
     // as a second revision signal so that one paint with the previous numeric
     // version can never blit tiles from the previous list.
     if (version !== this.cachedVersion || displayList !== this.cachedDisplayList) {
-      this.invalidate();
+      if (displayList !== this.cachedDisplayList) this.invalidateForDisplayList(displayList, viewMode);
       this.prevMeasureBounds = displayList.measureBounds ?? [];
       this.cachedVersion = version;
       this.cachedDisplayList = displayList;
       this.contentBounds = this.computeContentBounds(displayList);
       this.pageCommands = viewMode === "page" ? splitCommandsByPage(displayList).map((p) => p.commands) : null;
-      this.horizonBuckets = viewMode === "horizon" ? this.buildHorizonBuckets(displayList) : null;
+      this.horizonBuckets =
+        viewMode === "horizon" && !paintableLayers(displayList) ? this.buildHorizonBuckets(displayList) : null;
     } else {
       if (viewMode === "page" && !this.pageCommands) {
         this.pageCommands = splitCommandsByPage(displayList).map((p) => p.commands);
       }
-      if (viewMode === "horizon" && !this.horizonBuckets) {
+      if (viewMode === "horizon" && !this.horizonBuckets && !paintableLayers(displayList)) {
         this.horizonBuckets = this.buildHorizonBuckets(displayList);
+      }
+    }
+  }
+
+  /**
+   * Retained patch frames identify changed systems, so only tiles touching
+   * their old or new ink are dropped. Remaining tiles keep showing until they
+   * are re-rendered in this paint, so nothing blanks.
+   */
+  private invalidateForDisplayList(displayList: DisplayList, viewMode: TileRenderOpts["viewMode"]): void {
+    const previous = this.cachedDisplayList;
+    const dirty = previous ? changedLayerBounds(previous, displayList) : null;
+    if (
+      !dirty ||
+      (viewMode !== "page" && viewMode !== "horizon") ||
+      (viewMode === "horizon" &&
+        JSON.stringify(computeHorizonPaperGeometry(previous!)) !==
+          JSON.stringify(computeHorizonPaperGeometry(displayList)))
+    ) {
+      this.invalidate();
+      return;
+    }
+    const bounds = viewMode === "page" ? stackedDirtyBounds(dirty, displayList, this.cachedPageStackGap) : dirty;
+    const zoom = this.cachedZoom;
+    const tileSpan = this.tileSize / zoom;
+    // Matches the paint cull margin, covering antialiasing and approximate glyph extents.
+    const pad = 20 / zoom;
+    for (const key of [...this.tiles.keys()]) {
+      const comma = key.indexOf(",");
+      const x = parseInt(key.slice(0, comma), 10) * tileSpan;
+      const y = parseInt(key.slice(comma + 1), 10) * tileSpan;
+      if (
+        bounds.some(
+          (bound) =>
+            x <= bound.x2 + pad &&
+            x + tileSpan >= bound.x - pad &&
+            y <= bound.y2 + pad &&
+            y + tileSpan >= bound.y - pad,
+        )
+      ) {
+        this.tiles.delete(key);
       }
     }
   }

@@ -6,8 +6,8 @@ import { injectExpandedStaves, injectSyntheticLayout } from "./layoutHelpers";
 import { runLayoutEnginePath } from "./layoutEnginePath";
 import { PX_PER_MM } from "./constants";
 import type { WriteViewMode as ViewMode } from "@viritura/ui";
-import { projectHiddenItemsForWrite, scoreHasHiddenItems, tintHiddenItems } from "../../score/hiddenItems";
-import { highlightOutOfRangeNoteheads } from "./instrumentNoteRangeHighlights";
+import { projectHiddenItemsForWrite, scoreHasHiddenItems } from "../../score/hiddenItems";
+import { decorateScoreColors } from "./scoreColorDecorations";
 import { recordRenderedStaffSources } from "./renderedStaffSources";
 import { sourcePartMnx } from "./sourcePartProjection";
 import { scorePitchMnx } from "./scorePitchProjection";
@@ -126,7 +126,7 @@ export function tryRelayoutScoreView(args: {
   return engine
     .relayoutRetainedScore(sp, pageWidthPx, pageSetupJson, scoreIdx)
     .then((displayList) =>
-      displayList ? recordRenderedStaffSources(highlightOutOfRangeNoteheads(displayList, score), score) : null,
+      displayList ? recordRenderedStaffSources(decorateScoreColors(displayList, score, false), score) : null,
     );
 }
 
@@ -263,10 +263,7 @@ export function computeDisplayListImpl(args: ComputeDisplayListArgs): Promise<Di
       : patchInfo;
   const finish = (promise: Promise<DisplayList>) =>
     promise.then((displayList) =>
-      recordRenderedStaffSources(
-        highlightOutOfRangeNoteheads(showHiddenItems ? tintHiddenItems(displayList, score) : displayList, score),
-        score,
-      ),
+      recordRenderedStaffSources(decorateScoreColors(displayList, score, showHiddenItems), score),
     );
 
   if (sourcePartIndex !== undefined) {
@@ -275,10 +272,7 @@ export function computeDisplayListImpl(args: ComputeDisplayListArgs): Promise<Di
     return engine.computeMnxScoreLayout(json, sp, pageWidthPx, 0, pageSetupJson).then((displayList) => {
       const renderedScore = score && part ? { ...score, parts: [part] } : null;
       return recordRenderedStaffSources(
-        highlightOutOfRangeNoteheads(
-          showHiddenItems ? tintHiddenItems(displayList, renderedScore) : displayList,
-          renderedScore,
-        ),
+        decorateScoreColors(displayList, renderedScore, showHiddenItems),
         renderedScore,
       );
     });

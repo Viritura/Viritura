@@ -81,6 +81,36 @@ Highlighting only copies command arrays when a command actually needs a color.
 Full compatibility-frame publication and spatial-index rebuilding still scale
 with score size.
 
+Retained patch frames keep segment identities through every main-thread pass.
+Unchanged prefix and overlay commands keep their previous arrays. Command bounds
+tables for flattened and recolored lists are composed from cached segment tables,
+and translated segments shift their tables instead of remeasuring. Hidden-item
+and note-range colors are combined into one recolor pass that recolors only
+changed segments (with a stable callback per hidden-chord set and note-range
+map) and copies them into the flattened list once, including the deferred
+Horizon compatibility publication. Per-segment color plans are keyed by the
+segment's element-ID store so translated copies reuse them, and a note-range
+color change carries the changed IDs so layers outside those measures keep their
+colored commands. Part notehead colors are cached per part object as per-measure
+maps, so an edit diffs only the replaced measures' maps. The deferred
+compatibility publication splices each replaced segment over its previous range
+even when its size changed, instead of reassembling every segment. Horizon paper
+geometry aggregates per-segment ink summaries. Selection IDs keep their identity
+across display-list versions while their contents are unchanged, so a publish
+does not schedule a redundant second paint.
+
+The raster tile cache compares retained segment identities and invalidates only
+tiles intersecting the changed segments' old and new ink, clipped per sheet with
+page-stack offsets in Page view. Page command partitions are cached per segment
+and page geometry, each published frame is split once and shared by the frame
+paint and the tile cache, and a Page tile paints only the sheets it overlaps. Horizon
+tiles paint through per-segment horizontal indices, so an edit reindexes only
+changed segments. Full publications, page reflow or count changes, system count
+changes, global opacity changes, knockout-frame reordering, and Horizon paper
+geometry changes invalidate every tile, as do zoom, DPR, view-mode, paper,
+background, and page-gap changes. Remaining tiles stay visible while dirty tiles
+re-render. Selection and hover remain separately painted overlays.
+
 Scores with global fermatas no longer force complete score cloning and
 serialization on every note edit. Incremental full-JSON assembly retains
 projected measure strings and rematerializes only edited part-measures using the
