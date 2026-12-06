@@ -7,6 +7,7 @@
 import type { LayoutContent, LayoutDefinition, LayoutGroup, LayoutStaff, ScoreDefinition } from "@viritura/core";
 import { getCatalogInstrument, type CatalogInstrument, type Player } from "./InstrumentCatalog";
 import { buildOrchestralLayoutGroups, orchestralInstrumentGroup } from "./layoutGrouping";
+import { seedStaffTablature } from "./tablature";
 
 /** Build a brace-grouped multi-staff node (e.g. piano), or a single staff node. */
 export function buildStaffNodeForPart(
@@ -33,8 +34,19 @@ export function buildStaffNodeForPart(
 
 /**
  * Build full-score and per-player layouts from a player list and part IDs.
+ * Players for which `isNewPart` holds get their instrument's default TAB
+ * presentation.
  */
-export function buildLayouts(players: Player[], partIds: string[]): LayoutDefinition[] {
+export function buildLayouts(
+  players: Player[],
+  partIds: string[],
+  isNewPart: (index: number) => boolean = () => true,
+): LayoutDefinition[] {
+  const staffNode = (index: number, labelStaves?: boolean): LayoutContent => {
+    const { instrumentId } = players[index]!;
+    const node = buildStaffNodeForPart(getCatalogInstrument(instrumentId), partIds[index]!, labelStaves);
+    return isNewPart(index) ? seedStaffTablature(node, instrumentId) : node;
+  };
   const layouts: LayoutDefinition[] = [];
   const fullScoreContent = buildOrchestralLayoutGroups(
     players.map((player, index) => {
@@ -42,7 +54,7 @@ export function buildLayouts(players: Player[], partIds: string[]): LayoutDefini
       return {
         family: instrument?.family,
         subGroup: orchestralInstrumentGroup(player.instrumentId),
-        node: buildStaffNodeForPart(instrument, partIds[index]!),
+        node: staffNode(index),
       };
     }),
   );
@@ -53,7 +65,7 @@ export function buildLayouts(players: Player[], partIds: string[]): LayoutDefini
   for (let idx = 0; idx < players.length; idx++) {
     layouts.push({
       id: `L-${partIds[idx]}`,
-      content: [buildStaffNodeForPart(getCatalogInstrument(players[idx]!.instrumentId), partIds[idx]!, false)],
+      content: [staffNode(idx, false)],
     });
   }
 

@@ -1019,12 +1019,25 @@ tablature staves (w3c-cg/mnx#581).
 - Omitted: `both` once any source note has native `tab` data, otherwise
   `notation`. A tuning alone never requests TAB display.
 
+When a staff shows TAB, notes with native `tab` data keep their string. Notes
+without it are drawn at a default placement: one note per string, at the
+lowest and most compact fret position within 24 frets, using strings that
+authored notes leave free. Default placements are display-only and are not
+written to `note.tab`. Notes that no free string can reach still take a rhythm
+stem in TAB-only display but show no fret.
+
 Because the setting lives on the layout staff, each score definition can
 choose independently. For example, the full score can show notation only while
 one guitar part variant shows TAB only and another shows notation only.
 
 The decoded TypeScript field is `LayoutStaff.tablature`. Serialization stores
 it under the layout staff's `_x.viritura`.
+
+A fretted instrument newly added from the editor's catalog (guitar, electric
+guitar, electric bass, ukulele, or mandolin) starts with its standard tuning on
+the first bar and `both` on each of its new staves. Opened and imported scores
+are not changed. When the editor rebuilds score layouts, such as after adding
+an instrument, each existing staff keeps its previous choice.
 
 The editor sets it from the Project panel staff menu: **Tablature** →
 **Automatic**, **Notation only**, **TAB only**, or **Notation and TAB**. The
