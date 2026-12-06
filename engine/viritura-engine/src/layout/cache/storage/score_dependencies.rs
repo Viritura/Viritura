@@ -1,5 +1,6 @@
 use super::{DirtyRegion, LayoutCache, LayoutConfig, ScorePatchChanges};
 use crate::layout::instrument_changes::{InstrumentTimeline, ReminderAnchors};
+use crate::layout::lyric_extenders::{self, LyricDependency};
 use crate::layout::mnx_layout::{CachedScoreSetup, SetupFacts, SpannerTopology, StaffSpanners};
 use crate::layout::text_styles::TextStyle;
 use crate::model::{InstrumentNameDisplaySettings, Score};
@@ -34,6 +35,10 @@ pub(super) struct ScoreDependencySalts {
     setup_facts: Option<CachedSetupFacts>,
     /// Paged ottava fingerprint under the score setup it was computed for.
     paged_ottavas: Option<(Arc<CachedScoreSetup>, u64)>,
+    /// Lyric dependency under the score setup it was computed for.
+    lyrics: Option<(Arc<CachedScoreSetup>, Arc<LyricDependency>)>,
+    #[cfg(test)]
+    lyric_reuses: usize,
     #[cfg(test)]
     last_facts: Option<crate::layout::mnx_layout::ScoreDependencyFacts>,
 }
@@ -142,6 +147,37 @@ impl LayoutCache {
     /// Drop the retained ottava fingerprint after a patch touches ottavas.
     pub(in crate::layout) fn forget_paged_ottava_dependency(&mut self) {
         self.score_dependencies.paged_ottavas = None;
+    }
+
+    /// Install this layout's lyric dependency and return its fingerprint.
+    /// `reuse` keeps the one retained under `setup`: the edit is classified
+    /// and left every lyric input untouched, so no score-wide scan runs.
+    pub(in crate::layout) fn lyric_dependency(
+        &mut self,
+        score: &Score,
+        setup: &Arc<CachedScoreSetup>,
+        reuse: bool,
+    ) -> u64 {
+        let retained = self
+            .score_dependencies
+            .lyrics
+            .take()
+            .filter(|(previous, _)| reuse && Arc::ptr_eq(previous, setup))
+            .map(|(_, dependency)| dependency);
+        #[cfg(test)]
+        {
+            self.score_dependencies.lyric_reuses += usize::from(retained.is_some());
+        }
+        let dependency = lyric_extenders::layout_dependency(score, retained);
+        let hash = dependency.hash;
+        self.score_dependencies.lyrics = Some((Arc::clone(setup), dependency));
+        hash
+    }
+
+    /// Layouts that reused a retained lyric dependency.
+    #[cfg(test)]
+    pub(in crate::layout) fn lyric_dependency_reuses(&self) -> usize {
+        self.score_dependencies.lyric_reuses
     }
 
     #[cfg(test)]

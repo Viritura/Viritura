@@ -11,6 +11,8 @@ pub struct ScorePatchChanges {
     pub(crate) repeat_glissandos: bool,
     pub(crate) staff_topology: bool,
     pub(crate) ottavas: bool,
+    /// Whether a replaced measure changed an input of the lyric dependency.
+    pub(crate) lyrics: bool,
 }
 
 impl ScorePatchChanges {
@@ -26,9 +28,11 @@ impl ScorePatchChanges {
             self.repeat_glissandos = true;
             self.staff_topology = true;
             self.ottavas = true;
+            self.lyrics = true;
             return;
         };
         self.ottavas |= before.ottavas != after.ottavas;
+        self.lyrics |= !crate::layout::lyric_extenders::measure_inputs_match(before, after);
         let instrument_changed = before.instrument_changes != after.instrument_changes;
         self.instrument_timeline |= instrument_changed;
         self.staff_topology |= instrument_changed || before.staff_meters != after.staff_meters;

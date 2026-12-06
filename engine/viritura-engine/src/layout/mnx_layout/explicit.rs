@@ -440,6 +440,10 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         && score_changes
             .as_ref()
             .is_some_and(|changes| !changes.ottavas);
+    let reuse_lyrics = same_identity
+        && score_changes
+            .as_ref()
+            .is_some_and(|changes| !changes.lyrics);
 
     // When no explicit pages/systems or staff-count changes, retain auto-flow.
     if setup.auto_flow {
@@ -475,6 +479,7 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         if let Some(cache) = cache.as_deref_mut() {
             cache.check_score_config(auto_config, reuse_timeline, reuse_repeat, reuse_ottavas);
             cache.score_setup = Some(Arc::clone(&setup));
+            cache.lyric_dependency(score, &setup, reuse_lyrics);
         }
         let mut dl = layout_auto_flow_mnx_score(
             score,
@@ -634,6 +639,7 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
     );
     if let Some(cache) = cache.as_deref_mut() {
         cache.score_setup = Some(Arc::clone(&setup));
+        cache.lyric_dependency(score, &setup, reuse_lyrics);
     }
 
     let first_content_width = config

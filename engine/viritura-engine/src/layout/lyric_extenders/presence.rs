@@ -1,17 +1,23 @@
-//! Per-layout memo of which parts carry lyric lines.
+//! Per-layout memo of which parts carry lyric lines and of the score's lyric
+//! dependency.
 //!
 //! Every rendered staff asks whether its part has lyrics before it collects
 //! extender context, and answering scans every measure of the part. A layout
 //! pass renders each system's staves at least once, so without the memo the
 //! scan repeats once per system and grows with score length on local edits.
+//! The dependency is likewise resolved at most once per layout, or adopted
+//! from the layout cache when an edit left its inputs untouched.
 
+use super::dependency::LyricDependency;
 use crate::model::Score;
 use std::cell::RefCell;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 struct PresenceMemo {
     score: *const Score,
     parts: Vec<Option<bool>>,
+    dependency: Option<Arc<LyricDependency>>,
 }
 
 thread_local! {
@@ -40,6 +46,7 @@ impl<'a> LyricPresenceScope<'a> {
         let memo = PresenceMemo {
             score: std::ptr::from_ref(score),
             parts: vec![None; score.parts.len()],
+            dependency: None,
         };
         Self {
             previous: PRESENCE.with(|presence| presence.replace(Some(memo))),
@@ -91,4 +98,33 @@ pub(super) fn part_has_lyric_lines(score: &Score, part_index: usize) -> bool {
         .any(|staff| crate::layout::resolve::part_staff_has_lyrics(part, staff));
     remember(score, part_index, has_lines);
     has_lines
+}
+
+/// The lyric dependency of `score`, scanned at most once per layout pass.
+pub(super) fn dependency(score: &Score) -> Arc<LyricDependency> {
+    let memoized = PRESENCE.with(|presence| {
+        presence
+            .borrow()
+            .as_ref()
+            .filter(|memo| std::ptr::eq(memo.score, score))
+            .and_then(|memo| memo.dependency.clone())
+    });
+    memoized.unwrap_or_else(|| {
+        let dependency = Arc::new(LyricDependency::scan(score));
+        adopt(score, &dependency);
+        dependency
+    })
+}
+
+/// Use `dependency` for the rest of this layout of `score`.
+pub(super) fn adopt(score: &Score, dependency: &Arc<LyricDependency>) {
+    PRESENCE.with(|presence| {
+        if let Some(memo) = presence
+            .borrow_mut()
+            .as_mut()
+            .filter(|memo| std::ptr::eq(memo.score, score))
+        {
+            memo.dependency = Some(Arc::clone(dependency));
+        }
+    });
 }
