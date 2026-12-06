@@ -35,19 +35,6 @@ impl LayoutCache {
         self.last_paged_ottava_salt.replace(salt) == Some(salt)
     }
 
-    pub(crate) fn set_spanner_bound_counts(&mut self, full: usize, compact: usize) {
-        self.last_spanner_bounds_full = full;
-        self.last_spanner_bounds = compact;
-    }
-
-    pub fn last_spanner_bounds_full(&self) -> usize {
-        self.last_spanner_bounds_full
-    }
-
-    pub fn last_spanner_bounds(&self) -> usize {
-        self.last_spanner_bounds
-    }
-
     pub(crate) fn set_slur_context_systems(&mut self, kept: usize, total: usize) {
         self.last_slur_context_systems = (kept, total);
     }

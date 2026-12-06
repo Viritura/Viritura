@@ -1658,6 +1658,8 @@ impl LayoutEngine {
         serde_json::json!({
             "resolvedCells": self.cache.last_resolved_span(),
             "resolvedFullCells": self.cache.last_resolved_full_span(),
+            "meterStateMeasures": self.cache.last_meter_state_measures(),
+            "beamAttachMeasures": self.cache.last_beam_attach_measures(),
             "widthCells": self.cache.last_width_span(),
             "widthFullCells": self.cache.last_width_full_span(),
             "freshSystems": self.cache.last_patch_fresh_systems(),

@@ -1071,7 +1071,6 @@ fn test_repeat_courtesy_updates_before_an_edited_ending() {
         scoped_resolve: true,
         scoped_breaks: true,
         scoped_precompute: true,
-        scoped_slurs: true,
     });
     let score = parse_mnx(&source.to_string()).unwrap();
     let _ = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
@@ -1160,7 +1159,6 @@ fn test_repeat_score_edit_reuses_unaffected_staves() {
         scoped_resolve: true,
         scoped_breaks: true,
         scoped_precompute: true,
-        scoped_slurs: true,
     });
     let score = parse_mnx(&source.to_string()).unwrap();
     let _ = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
@@ -1187,6 +1185,90 @@ fn test_repeat_score_edit_reuses_unaffected_staves() {
         serde_json::to_value(&cached.commands).unwrap(),
         serde_json::to_value(&cold.commands).unwrap()
     );
+}
+
+/// Replacing a note tied across a barline in a score with repeats must only
+/// re-resolve the edit and the note its tie used to continue into, not the
+/// whole staff. Removed tie targets that no later note consumes keep riding
+/// in the carried state, so later edits must still match a cold layout.
+#[test]
+fn test_repeat_score_tie_removal_stays_local() {
+    let note = |event: &str, note: &str, tie: Option<&str>| {
+        let mut pitch_note = serde_json::json!({
+            "id": note, "pitch": {"step": "F", "octave": 4, "alter": 1}
+        });
+        if let Some(target) = tie {
+            pitch_note["ties"] = serde_json::json!([{"target": target}]);
+        }
+        serde_json::json!({"sequences": [{"content": [
+            {"id": event, "duration": {"base": "whole"}, "notes": [pitch_note]}
+        ]}]})
+    };
+    let rest = || serde_json::json!({"sequences": [{"content": [{"duration": {"base": "whole"}, "rest": {}}]}]});
+    let mut first = note("e0", "n0", None);
+    first["clefs"] = serde_json::json!([{"clef": {"sign": "G", "staffPosition": -2}}]);
+    let mut source = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"id": "m0", "time": {"count": 4, "unit": 4}}, {"id": "m1"}, {"id": "m2"},
+            {"id": "m3"}, {"id": "m4"}, {"id": "m5", "repeatStart": {}},
+            {"id": "m6", "repeatEnd": {}}, {"id": "m7"}
+        ]},
+        "parts": [{"id": "p1", "measures": [
+            first,
+            note("e1", "n1", Some("n2")),
+            note("e2", "n2", Some("n3")),
+            note("e3", "n3", None),
+            rest(), rest(),
+            note("e6", "n6", None),
+            rest()
+        ]}],
+        "layouts": [{"id": "L", "content": [{"type": "staff", "sources": [{"part": "p1"}]}]}],
+        "scores": [{"name": "Score", "layout": "L"}]
+    });
+    let config = LayoutConfig::default();
+    let mut cache = crate::layout::cache::LayoutCache::new();
+    cache.set_range_scope(crate::layout::cache::RangeScope {
+        scoped_resolve: true,
+        scoped_breaks: true,
+        scoped_precompute: true,
+    });
+    let score = parse_mnx(&source.to_string()).unwrap();
+    let _ = crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let mut edit = |source: &serde_json::Value, start: usize, end: usize, expected_span: usize| {
+        let score = parse_mnx(&source.to_string()).unwrap();
+        cache.set_pending_dirty_region(Some(
+            crate::layout::cache::DirtyRegion::local_part_measures(start, end, vec![true]),
+        ));
+        let cached =
+            crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let cold = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+        assert_eq!(
+            serde_json::to_value(&cached.commands).unwrap(),
+            serde_json::to_value(&cold.commands).unwrap(),
+            "edit at measures {start}..={end}"
+        );
+        assert_eq!(cache.last_resolved_full_span(), 8);
+        assert_eq!(
+            cache.last_resolved_span(),
+            expected_span,
+            "edit at measures {start}..={end}"
+        );
+    };
+
+    // Replacing the middle note drops the target of measure 1's tie (never
+    // consumed again) and the tie into measure 3, whose sharp now shows.
+    source["parts"][0]["measures"][2] = note("e2b", "n2b", None);
+    edit(&source, 2, 2, 2);
+    // Replacing the first tied note drops the stale target again.
+    source["parts"][0]["measures"][1] = note("e1b", "n1b", None);
+    edit(&source, 1, 1, 1);
+    // Restoring a tie into a later bar re-resolves the bar it continues into.
+    source["parts"][0]["measures"][2] = note("e2c", "n2c", Some("n3"));
+    edit(&source, 2, 2, 2);
+    // An edit inside the repeat after the carried-state updates.
+    source["parts"][0]["measures"][6] = note("e6b", "n6b", None);
+    edit(&source, 6, 6, 1);
 }
 
 #[test]

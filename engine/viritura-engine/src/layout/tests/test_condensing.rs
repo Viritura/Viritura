@@ -1388,32 +1388,48 @@ fn cached_setup_tracks_condensed_staff_meter_topology() {
                     ));
                 }
                 assert_eq!(cache.resolved_staff_count(), if split { 2 } else { 1 });
-
-                // A later note edit must not reuse staves cached before the
-                // topology change.
-                let note_measure = 1;
-                let previous = score.parts[1].measures[note_measure].clone();
-                let note = score.parts[1].measures[note_measure].sequences[0]
-                    .content
-                    .iter_mut()
-                    .find_map(|content| match content {
-                        crate::model::SequenceContent::Event(event) => {
-                            event.notes.as_mut().and_then(|notes| notes.first_mut())
-                        }
-                        _ => None,
-                    })
-                    .expect("condensing fixture has a note in every bar");
-                note.pitch.octave += 1;
                 if classified {
-                    set_classified_measure_edit(&mut cache, &score, 1, note_measure, &previous);
-                } else {
-                    cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
-                        note_measure,
-                        note_measure,
-                        vec![false, true],
-                    )));
+                    assert!(
+                        cache.last_meter_state_measures() > 0,
+                        "a staff-meter change must rebuild the setup's meter states"
+                    );
                 }
-                assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+
+                // Later note edits must not reuse staves cached before the
+                // topology change. The second one finds the staff's meter
+                // states already retained by the setup.
+                let note_measure = 1;
+                for repeat in 0..2 {
+                    let previous = score.parts[1].measures[note_measure].clone();
+                    let note = score.parts[1].measures[note_measure].sequences[0]
+                        .content
+                        .iter_mut()
+                        .find_map(|content| match content {
+                            crate::model::SequenceContent::Event(event) => {
+                                event.notes.as_mut().and_then(|notes| notes.first_mut())
+                            }
+                            _ => None,
+                        })
+                        .expect("condensing fixture has a note in every bar");
+                    note.pitch.octave += if repeat == 0 { 1 } else { -1 };
+                    if classified {
+                        set_classified_measure_edit(&mut cache, &score, 1, note_measure, &previous);
+                    } else {
+                        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                            note_measure,
+                            note_measure,
+                            vec![false, true],
+                        )));
+                    }
+                    assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+                    if classified && repeat == 1 {
+                        assert_eq!(
+                            cache.last_meter_state_measures(),
+                            0,
+                            "note edits must reuse the setup's staff meter states"
+                        );
+                    }
+                }
             }
         }
     }

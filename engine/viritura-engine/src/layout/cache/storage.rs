@@ -14,8 +14,10 @@ use crate::render::DisplayList;
 
 pub(crate) use mmr_plan::CachedMmrPlan;
 
+mod dependency_compaction;
 mod horizon_chunks;
 mod mmr_plan;
+mod resolve_walks;
 mod score_dependencies;
 mod staff_spanners;
 
@@ -116,6 +118,9 @@ pub(crate) struct CachedResolvedStaff {
     /// Per-cell spanner topology of `resolved`. Scoped resolves replace only
     /// the rewritten cells; reuse paths keep the same `Arc`.
     pub(in crate::layout) spanners: Arc<crate::layout::mnx_layout::StaffSpanners>,
+    /// Barline-crossing beam index for scoped attaches. Built on the first
+    /// scoped resolve of the staff; full resolves start without one.
+    pub(in crate::layout) beam_crossings: Option<crate::layout::resolve::SpanningBeamIndex>,
 }
 
 #[derive(Clone, Copy)]
@@ -157,10 +162,9 @@ pub struct LayoutCache {
     staff_content_reuses: usize,
     staff_content_reuse_runs: usize,
     staff_aux_reuses: usize,
-    last_spanner_bounds_full: usize,
-    last_spanner_bounds: usize,
     /// Paged patch systems whose obstacle shapes fed the last slur context.
     last_slur_context_systems: (usize, usize),
+    dependency_compaction: crate::layout::mnx_layout::DependencyCompaction,
     /// Assembled measures retained for move-based reuse, indexed by `cache_key`.
     /// Rebuilt every auto-flow pass (taken at precompute start, repopulated
     /// after the render loop) so measures dropped by an edit cannot leak.
@@ -250,6 +254,8 @@ pub struct LayoutCache {
     /// (staves × measure_count). The non-vacuous guard requires
     /// `last_resolved_span < last_resolved_full_span` for at least one fixture.
     last_resolved_full_span: usize,
+    /// Extra per-staff walks taken by the most recent resolve pass.
+    resolve_walks: resolve_walks::ResolveWalks,
     /// Number of staff-measure cells whose natural-width content was validated
     /// or recomputed in the most recent pass. Unaffected staff cells served by
     /// the unchecked cache path are excluded.
@@ -424,9 +430,8 @@ impl LayoutCache {
             staff_content_reuses: 0,
             staff_content_reuse_runs: 0,
             staff_aux_reuses: 0,
-            last_spanner_bounds_full: 0,
-            last_spanner_bounds: 0,
             last_slur_context_systems: (0, 0),
+            dependency_compaction: Default::default(),
             retained_measures: HashMap::new(),
             cached_system_layouts: Vec::new(),
             cached_mmr_plan: None,
@@ -447,6 +452,7 @@ impl LayoutCache {
             repeat_accidental_graph: None,
             last_resolved_span: 0,
             last_resolved_full_span: 0,
+            resolve_walks: Default::default(),
             last_width_span: 0,
             last_width_full_span: 0,
             cached_system_spacings: Vec::new(),
@@ -504,9 +510,8 @@ impl LayoutCache {
         self.staff_content_reuses = 0;
         self.staff_content_reuse_runs = 0;
         self.staff_aux_reuses = 0;
-        self.last_spanner_bounds_full = 0;
-        self.last_spanner_bounds = 0;
         self.last_slur_context_systems = (0, 0);
+        self.dependency_compaction = Default::default();
         self.retained_measures.clear();
         self.cached_system_layouts.clear();
         self.last_mmr_plan_reused = false;

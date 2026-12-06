@@ -2052,6 +2052,30 @@ fn scoped_resolve_updates_cross_barline_beam_partners() {
                     cache.system_layout_reuse_hits() > 0,
                     "unrelated systems must exercise whole-system reuse"
                 );
+                if octave == 5 {
+                    assert!(
+                        cache.last_beam_attach_measures() < score.global.measures.len(),
+                        "a retained beam index must reindex only rewritten measures"
+                    );
+                }
+            }
+
+            // Shortening the beam in its declaring measure must clear the
+            // partner's record outside the rewritten measure, and relinking
+            // must restore it.
+            for events in [vec!["a", "b"], vec!["a", "b", "c", "d"]] {
+                let previous = score.parts[0].measures[0].clone();
+                score.parts[0].measures[0].beams.as_mut().unwrap()[0].events =
+                    events.iter().map(|id| (*id).to_string()).collect();
+                reconcile_score_range(&mut score, 0, 0);
+                set_classified_measure_edit(&mut cache, &score, 0, 0, &previous);
+                assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+                let resolved = resolve_measures(&score, 0);
+                assert_eq!(
+                    resolved[1].spanning_beams.is_empty(),
+                    events.len() == 2,
+                    "the partner measure follows the declaring beam"
+                );
             }
         }
     }

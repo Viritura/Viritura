@@ -2,9 +2,11 @@ use super::{resolve_one_measure_phase1, update_duration_histogram, FlatStaffMete
 use crate::layout::cache::{BoundaryState, CachedResolvedStaff};
 use crate::layout::full_score::FlatStaff;
 use crate::layout::mnx_layout::StaffSpanners;
-use crate::layout::resolve::{attach_spanning_beams, RepeatAccidentalGraph};
+use crate::layout::resolve::{
+    collect_tie_targets, consume_tie_targets, RepeatAccidentalGraph, SpanningBeamIndex,
+};
 use crate::model::{ResolvedMeasure, Score};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
@@ -14,30 +16,69 @@ pub(super) struct RepeatStaffEdit<'a> {
     pub use_written: bool,
     pub dirty: RangeInclusive<usize>,
     pub graph: &'a RepeatAccidentalGraph,
+    pub meter_states: &'a [FlatStaffMeterState],
 }
 
 pub(super) struct RepeatScopeResult {
     pub visited: usize,
     pub changed_outside_dirty: Option<(usize, usize)>,
+    pub beam_walked: usize,
 }
 
 impl RepeatStaffEdit<'_> {
     pub(super) fn resolve(self, prior: &mut CachedResolvedStaff) -> Option<RepeatScopeResult> {
-        let meter_states =
-            super::flat_staff_meter_states(self.staff, self.score, prior.resolved.len());
+        let meter_states = self.meter_states;
         let mut staged = BTreeMap::new();
+        let mut carried = BTreeMap::new();
         let mut successors = BTreeSet::new();
-        for index in self.dirty.clone() {
-            let (resolved, state) = self.resolve_cell(prior, &meter_states[index], index)?;
-            if state.accidental_state != prior.boundary_states[index].accidental_state {
-                successors.extend(self.graph.successors(index).iter().copied());
+        // Tie targets whose membership in the carried state differs from the
+        // retained state. A later bar only needs resolving when it names one
+        // of them; other bars carry the new membership through unchanged.
+        let mut pending = HashSet::new();
+        let mut index = *self.dirty.start();
+        while index < prior.resolved.len() && (index <= *self.dirty.end() || !pending.is_empty()) {
+            if self.dirty.contains(&index) || mentions_any(&prior.resolved[index], &pending) {
+                let incoming = incoming_state(prior, &staged, &carried, index).clone();
+                let (resolved, state) =
+                    self.resolve_cell(prior, incoming, &meter_states[index], index)?;
+                let old = &prior.boundary_states[index];
+                if state.accidental_state != old.accidental_state {
+                    successors.extend(self.graph.successors(index).iter().copied());
+                }
+                pending = state
+                    .tie_targets
+                    .symmetric_difference(&old.tie_targets)
+                    .cloned()
+                    .collect();
+                staged.insert(index, (resolved, state));
+            } else {
+                let incoming = &incoming_state(prior, &staged, &carried, index).tie_targets;
+                let mut state = prior.boundary_states[index].clone();
+                for id in &pending {
+                    if incoming.contains(id) {
+                        state.tie_targets.insert(id.clone());
+                    } else {
+                        state.tie_targets.remove(id);
+                    }
+                }
+                carried.insert(index, state);
             }
-            staged.insert(index, (resolved, state));
+            index += 1;
         }
         for index in successors {
-            if let std::collections::btree_map::Entry::Vacant(slot) = staged.entry(index) {
-                slot.insert(self.resolve_cell(prior, &meter_states[index], index)?);
+            if staged.contains_key(&index) {
+                continue;
             }
+            let incoming = incoming_state(prior, &staged, &carried, index).clone();
+            let (resolved, state) =
+                self.resolve_cell(prior, incoming, &meter_states[index], index)?;
+            let expected = carried
+                .remove(&index)
+                .unwrap_or_else(|| prior.boundary_states[index].clone());
+            if state.tie_targets != expected.tie_targets {
+                return None;
+            }
+            staged.insert(index, (resolved, state));
         }
 
         // The fallible checks are complete before modifying the retained state.
@@ -47,6 +88,9 @@ impl RepeatStaffEdit<'_> {
         let resolved = Arc::make_mut(&mut prior.resolved);
         for (&index, (_, state)) in &mut staged {
             std::mem::swap(&mut prior.boundary_states[index], state);
+        }
+        for (index, state) in carried {
+            prior.boundary_states[index] = state;
         }
         let mut changed_outside_dirty = None;
         let mut rewritten = Vec::with_capacity(visited);
@@ -64,27 +108,29 @@ impl RepeatStaffEdit<'_> {
             fresh.spanning_beams = std::mem::take(&mut old.spanning_beams);
             *old = fresh;
         }
-        if let Some((start, end)) = attach_spanning_beams(resolved) {
+        let (spanning_changed, beam_walked) = SpanningBeamIndex::attach(
+            &mut prior.beam_crossings,
+            resolved,
+            rewritten.iter().copied(),
+        );
+        if let Some((start, end)) = spanning_changed {
             extend_range(&mut changed_outside_dirty, start, end);
         }
         StaffSpanners::refresh(&mut prior.spanners, resolved, rewritten);
         Some(RepeatScopeResult {
             visited,
             changed_outside_dirty,
+            beam_walked,
         })
     }
 
     fn resolve_cell(
         &self,
         prior: &CachedResolvedStaff,
+        mut state: BoundaryState,
         meter: &FlatStaffMeterState,
         index: usize,
     ) -> Option<(ResolvedMeasure, BoundaryState)> {
-        let mut state = if index == 0 {
-            prior.initial_state.clone()
-        } else {
-            prior.boundary_states[index - 1].clone()
-        };
         let (mut fresh, mode) = resolve_one_measure_phase1(
             index,
             self.score,
@@ -98,12 +144,15 @@ impl RepeatStaffEdit<'_> {
 
         let old = &prior.resolved[index];
         let prior_state = &prior.boundary_states[index];
+        // Accidentals and tie targets are reconciled by the caller.
         let outgoing = std::mem::replace(
             &mut state.accidental_state,
             prior_state.accidental_state.clone(),
         );
+        let ties = std::mem::replace(&mut state.tie_targets, prior_state.tie_targets.clone());
         let written_boundary_unchanged = state == *prior_state;
         state.accidental_state = outgoing;
+        state.tie_targets = ties;
         if !written_boundary_unchanged
             || fresh.global != old.global
             || fresh.staff_has_lyrics != old.staff_has_lyrics
@@ -138,6 +187,38 @@ impl RepeatStaffEdit<'_> {
         fresh.trailing_barline_kind = old.trailing_barline_kind;
         Some((fresh, state))
     }
+}
+
+/// The carried state entering `index`, preferring states staged by this edit.
+fn incoming_state<'s>(
+    prior: &'s CachedResolvedStaff,
+    staged: &'s BTreeMap<usize, (ResolvedMeasure, BoundaryState)>,
+    carried: &'s BTreeMap<usize, BoundaryState>,
+    index: usize,
+) -> &'s BoundaryState {
+    let Some(previous) = index.checked_sub(1) else {
+        return &prior.initial_state;
+    };
+    staged
+        .get(&previous)
+        .map(|(_, state)| state)
+        .or_else(|| carried.get(&previous))
+        .unwrap_or(&prior.boundary_states[previous])
+}
+
+/// Whether a retained bar consumes or targets any of `ids`. Other bars
+/// resolve identically whatever those ids' incoming membership.
+fn mentions_any(measure: &ResolvedMeasure, ids: &HashSet<String>) -> bool {
+    if ids.is_empty() {
+        return false;
+    }
+    let mut remaining = ids.clone();
+    let mut targets = Vec::new();
+    for sequence in &measure.part.sequences {
+        consume_tie_targets(&sequence.content, &mut remaining);
+        collect_tie_targets(&sequence.content, &mut targets);
+    }
+    remaining.len() != ids.len() || targets.iter().any(|target| ids.contains(target))
 }
 
 fn extend_range(range: &mut Option<(usize, usize)>, start: usize, end: usize) {
