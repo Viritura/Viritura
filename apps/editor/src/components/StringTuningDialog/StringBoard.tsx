@@ -4,6 +4,7 @@ import { Button, IconButton } from "@viritura/ui";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { MAX_STRING_MIDI, MIN_STRING_MIDI, tuningPitchLabel } from "../../score/tablature";
 import styles from "./StringTuningDialog.module.css";
+import { useStrum } from "./useStrum";
 
 export interface StringBoardProps {
   strings: readonly Pitch[];
@@ -23,8 +24,12 @@ function gauge(pitch: Pitch): number {
  * the nut at the left and the lowest string at the bottom.
  */
 export function StringBoard({ strings, onRetune, onRemove, onPreview }: StringBoardProps) {
+  const strum = useStrum((index) => {
+    const pitch = strings[index];
+    if (pitch) onPreview?.(pitchToMidi(pitch));
+  });
   return (
-    <ol className={styles.board} aria-label="Strings, highest first">
+    <ol className={styles.board} aria-label="Strings, highest first" {...strum}>
       {strings.map((pitch, index) => {
         const midi = pitchToMidi(pitch);
         const label = tuningPitchLabel(pitch);
@@ -60,8 +65,8 @@ export function StringBoard({ strings, onRetune, onRemove, onPreview }: StringBo
                 <ChevronUp size={14} />
               </IconButton>
             </div>
-            <div className={styles.neck} aria-hidden>
-              <span className={styles.string} style={stringStyle} />
+            <div className={styles.neck} data-string-index={index} aria-hidden>
+              <span className={styles.string} style={stringStyle} data-string-line />
             </div>
             <IconButton
               size="sm"

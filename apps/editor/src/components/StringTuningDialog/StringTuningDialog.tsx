@@ -122,8 +122,8 @@ export function StringTuningDialog({ open, onClose, target, onApply, onPreview, 
               label="Place notes without tablature on strings automatically"
             />
             <p className={styles.hint}>
-              Pitches are sounding pitches. Choose Notation, TAB or both for each score from the staff menu in the
-              Project panel.
+              Pitches are sounding pitches. Click a pitch to hear it, or press and drag across the strings to strum.
+              Choose Notation, TAB or both for each score from the staff menu in the Project panel.
             </p>
           </div>
         )}

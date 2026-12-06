@@ -84,7 +84,14 @@
       transparent 0 calc(100% / 9 - 1px),
       var(--border) calc(100% / 9 - 1px) calc(100% / 9)
     );
+  cursor: grab;
   display: flex;
+  touch-action: none;
+  user-select: none;
+}
+
+.board:active .neck {
+  cursor: grabbing;
 }
 
 .string {
