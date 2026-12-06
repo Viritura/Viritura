@@ -50,6 +50,49 @@ pub(crate) struct GraceRenderContext<'a> {
     pub tie_accidentals: Option<&'a HashMap<String, bool>>,
 }
 
+/// Staff geometry shared by every grace note attached to one event.
+pub(crate) struct GraceStaff<'a> {
+    pub staff_y: f64,
+    pub sp: f64,
+    pub config: &'a LayoutConfig,
+    pub beamed_ids: &'a HashSet<String>,
+}
+
+/// Render an event's leading (`after_main == false`) or trailing grace notes,
+/// tagging each note's untagged commands with its element ID.
+pub(crate) fn render_tagged_grace_notes(
+    dl: &mut DisplayList,
+    grace_notes: &[GraceNoteLayout],
+    after_main: bool,
+    staff: &GraceStaff<'_>,
+    context: &mut GraceRenderContext<'_>,
+    element_id: impl Fn(usize, &GraceNoteLayout) -> String,
+) {
+    for (gi, gn) in grace_notes
+        .iter()
+        .enumerate()
+        .filter(|(_, gn)| gn.after_main == after_main)
+    {
+        let id = element_id(gi, gn);
+        let start = dl.commands.len();
+        render_grace_event(
+            dl,
+            gn,
+            staff.staff_y,
+            staff.sp,
+            staff.config,
+            staff.beamed_ids,
+            context,
+            &id,
+        );
+        for ci in start..dl.commands.len() {
+            if !dl.is_tagged(ci) {
+                dl.tag_command(ci, id.clone());
+            }
+        }
+    }
+}
+
 /// Render reduced-size ink on the full staff grid. Group beams own their stems.
 #[allow(clippy::too_many_arguments)] // grace geometry and score-resolved accidental context are independent inputs
 pub(crate) fn render_grace_event(

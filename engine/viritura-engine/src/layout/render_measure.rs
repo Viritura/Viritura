@@ -614,39 +614,29 @@ pub(crate) fn render_measure(
                 element_id::event(voice_part_index, rm.index, voice_seq_index, &event_suffix);
 
             // Render grace notes before the main event
-            for (gi, gn) in events
-                .grace_notes(ei)
-                .iter()
-                .enumerate()
-                .filter(|(_, gn)| !ml.resolved.staff_tablature_only && !gn.after_main)
-            {
-                let grace_cmd_idx = dl.commands.len();
-                let grace_suffix = element_id::event_suffix(gn.id.as_deref(), gi);
-                let grace_element_id = element_id::grace(
-                    voice_part_index,
-                    rm.index,
-                    voice_seq_index,
-                    &event_suffix,
-                    &grace_suffix,
-                );
-                render_grace_event(
+            if !ml.resolved.staff_tablature_only {
+                render_tagged_grace_notes(
                     dl,
-                    gn,
-                    event_staff_y,
-                    sp,
-                    config,
-                    global_beamed_ids,
+                    events.grace_notes(ei),
+                    false,
+                    &GraceStaff {
+                        staff_y: event_staff_y,
+                        sp,
+                        config,
+                        beamed_ids: global_beamed_ids,
+                    },
                     &mut grace_context,
-                    &grace_element_id,
+                    |gi, gn| {
+                        let grace_suffix = element_id::event_suffix(gn.id.as_deref(), gi);
+                        element_id::grace(
+                            voice_part_index,
+                            rm.index,
+                            voice_seq_index,
+                            &event_suffix,
+                            &grace_suffix,
+                        )
+                    },
                 );
-                let grace_cmd_end = dl.commands.len();
-                if grace_cmd_end > grace_cmd_idx {
-                    for ci in grace_cmd_idx..grace_cmd_end {
-                        if !dl.is_tagged(ci) {
-                            dl.tag_command(ci, grace_element_id.clone());
-                        }
-                    }
-                }
             }
 
             // Compute clipped ledger-line extensions to maintain minimum gap
@@ -830,39 +820,29 @@ pub(crate) fn render_measure(
                 }
             }
 
-            for (gi, gn) in events
-                .grace_notes(ei)
-                .iter()
-                .enumerate()
-                .filter(|(_, gn)| !ml.resolved.staff_tablature_only && gn.after_main)
-            {
-                let grace_cmd_idx = dl.commands.len();
-                let grace_suffix = element_id::event_suffix(gn.id.as_deref(), gi);
-                let grace_element_id = element_id::grace(
-                    voice_part_index,
-                    rm.index,
-                    voice_seq_index,
-                    &event_suffix,
-                    &grace_suffix,
-                );
-                render_grace_event(
+            if !ml.resolved.staff_tablature_only {
+                render_tagged_grace_notes(
                     dl,
-                    gn,
-                    event_staff_y,
-                    sp,
-                    config,
-                    global_beamed_ids,
+                    events.grace_notes(ei),
+                    true,
+                    &GraceStaff {
+                        staff_y: event_staff_y,
+                        sp,
+                        config,
+                        beamed_ids: global_beamed_ids,
+                    },
                     &mut grace_context,
-                    &grace_element_id,
+                    |gi, gn| {
+                        let grace_suffix = element_id::event_suffix(gn.id.as_deref(), gi);
+                        element_id::grace(
+                            voice_part_index,
+                            rm.index,
+                            voice_seq_index,
+                            &event_suffix,
+                            &grace_suffix,
+                        )
+                    },
                 );
-                let grace_cmd_end = dl.commands.len();
-                if grace_cmd_end > grace_cmd_idx {
-                    for ci in grace_cmd_idx..grace_cmd_end {
-                        if !dl.is_tagged(ci) {
-                            dl.tag_command(ci, grace_element_id.clone());
-                        }
-                    }
-                }
             }
             // Grace note slurs are only rendered when explicitly defined in MNX
             // (via slur elements on the grace group). We do NOT auto-add them.

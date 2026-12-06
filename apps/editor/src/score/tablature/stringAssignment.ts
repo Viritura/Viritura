@@ -1,13 +1,5 @@
-import type {
-  Duration,
-  MultiNoteTremolo,
-  Note,
-  Part,
-  PositionedStringConfig,
-  SequenceContent,
-  Tuplet,
-} from "@viritura/core";
-import { DURATION_BEATS, pitchToMidi, tupletTimeScale } from "@viritura/core";
+import type { MultiNoteTremolo, Note, Part, PositionedStringConfig, SequenceContent, Tuplet } from "@viritura/core";
+import { dottedDurationBeats, pitchToMidi, tupletTimeScale } from "@viritura/core";
 
 /** Highest fret the automatic assignment will use. */
 const MAX_FRET = 24;
@@ -90,22 +82,12 @@ function configBeat(config: PositionedStringConfig): number {
   return fraction ? (fraction[0] / fraction[1]) * 4 : 0;
 }
 
-function durationBeats(duration: Duration): number {
-  let beats = DURATION_BEATS[duration.base];
-  let dotValue = beats / 2;
-  for (let dot = 0; dot < (duration.dots ?? 0); dot++) {
-    beats += dotValue;
-    dotValue /= 2;
-  }
-  return beats;
-}
-
 function tupletBeats(tuplet: Tuplet, scale: number): number {
-  return durationBeats(tuplet.outer.duration) * tuplet.outer.multiple * scale;
+  return dottedDurationBeats(tuplet.outer.duration) * tuplet.outer.multiple * scale;
 }
 
 function tremoloBeats(tremolo: MultiNoteTremolo, scale: number): number {
-  return durationBeats(tremolo.outer.duration) * tremolo.outer.multiple * scale;
+  return dottedDurationBeats(tremolo.outer.duration) * tremolo.outer.multiple * scale;
 }
 
 function walkTimedContent(
@@ -119,7 +101,7 @@ function walkTimedContent(
     switch (item.type) {
       case "event":
         visit(item, beat);
-        beat += durationBeats(item.duration) * scale;
+        beat += dottedDurationBeats(item.duration) * scale;
         break;
       case "space":
         beat += (item.duration[0] / item.duration[1]) * 4 * scale;
@@ -133,17 +115,17 @@ function walkTimedContent(
       case "grace": {
         for (const event of item.content) {
           visit(event, beat);
-          beat += durationBeats(event.duration) * scale;
+          beat += dottedDurationBeats(event.duration) * scale;
         }
         break;
       }
       case "tremolo": {
         const outerBeats = tremoloBeats(item, scale);
-        const writtenBeats = item.content.reduce((sum, event) => sum + durationBeats(event.duration), 0);
+        const writtenBeats = item.content.reduce((sum, event) => sum + dottedDurationBeats(event.duration), 0);
         const eventScale = outerBeats / Math.max(1, writtenBeats);
         for (const event of item.content) {
           visit(event, beat);
-          beat += durationBeats(event.duration) * eventScale;
+          beat += dottedDurationBeats(event.duration) * eventScale;
         }
         break;
       }
