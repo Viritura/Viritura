@@ -142,6 +142,19 @@ harness also records the other grid sizes; they are all 39 to 113 ms.
 
 ### Opening a large score
 
+> **Correction.** The 510 × 33 and Rhapsody rows below did not measure a
+> full-score layout. Both builds have a bug: a score opened after another score
+> in the same editor session is laid out with the previous score's part and
+> score-view information. The harness opens a 4 × 1 grid first, so these opens
+> took the single-part layout path and drew only the first part. The recorded
+> 510 × 33 screenshots from both runs show one staff, and the recorded worker
+> calls contain no score-info request. Before and after hit the same path, so
+> the comparison is like for like, but the absolute numbers understate a real
+> multi-part open. The 510 × 8 rows go through the same path. The pitch-edit
+> scaling and view-switch tables above also open a 4 × 1 grid first and are
+> under review. The Rhapsody edit numbers elsewhere in this record open
+> Rhapsody first in a fresh page and are not affected.
+
 Opened from the Start Center after a tiny score has loaded, with service
 workers blocked. Three opens in one session, time to the first paint of the
 opened score, ms. The value in parentheses is the first paint of anything; on
