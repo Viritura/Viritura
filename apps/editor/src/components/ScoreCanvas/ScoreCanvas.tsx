@@ -152,6 +152,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       showChordTrack = false,
       scrollAnchor,
       safeArea,
+      layoutSafeArea,
       fitToWidth = false,
       interactionMode = "write",
       onClickMeasure,
@@ -388,6 +389,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       safeArea,
       onUserInteract: handleUserInteract,
     });
+    const readingArea = readerView?.responsive ? (layoutSafeArea ?? safeArea) : safeArea;
     const pageSetupOverride = useReaderPageSetup({
       readerView,
       pageSetupOverride: callerPageSetupOverride,
@@ -396,7 +398,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       viewMode,
       containerRef,
       zoom: viewport.zoom,
-      safeArea,
+      safeArea: readingArea,
     });
 
     const layoutKey = scoreViewRelayoutKey(
@@ -550,7 +552,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       viewMode,
       setZoom,
       setScroll,
-      safeArea,
+      safeArea: readingArea,
     });
     useFitToWidthZoom({
       fitToWidth,

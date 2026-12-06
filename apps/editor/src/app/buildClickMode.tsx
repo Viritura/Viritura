@@ -39,6 +39,8 @@ export function buildClickMode({
       fitRequest: config.fitRequest,
       useWrittenOverride: config.useWritten,
       readerView,
+      // Reading uses the full canvas; the panel recovery handle and transport are overlays.
+      layoutSafeArea: { left: 12, top: 12, right: 12, bottom: 12 },
     },
     panels: [],
     statusBar: (

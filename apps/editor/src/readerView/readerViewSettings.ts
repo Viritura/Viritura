@@ -42,7 +42,7 @@ export interface LayoutPageSetup extends PageSetup {
   readonly spacing?: LayoutSpacingOverrides;
 }
 
-/** Visible canvas area available to one view's pages, in mm at the current zoom. */
+/** Reading surface in mm at the current zoom, excluding persistent panels but not transient controls. */
 export interface ReaderPageArea {
   readonly widthMm: number;
   readonly heightMm: number;

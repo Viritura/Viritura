@@ -176,6 +176,12 @@ export interface ScoreCanvasProps {
    * Applied on top of `pageSetupOverride` or the score's own page setup.
    */
   readerView?: ReaderViewSettings;
+  /**
+   * Stable reading bounds for responsive sizing and fitting. Excludes transient
+   * overlays; `safeArea` still keeps scrolling and interaction clear of them.
+   * Defaults to `safeArea` for standalone canvases.
+   */
+  layoutSafeArea?: ScoreCanvasProps["safeArea"];
   /** Override displayed pitch without editing the authored score definition. */
   useWrittenOverride?: boolean;
   /** Keep the current page/spread, or Horizon staff height, fitted to the viewport. */

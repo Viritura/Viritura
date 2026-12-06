@@ -70,8 +70,6 @@ export interface WorkspaceShellProps {
   statusBar?: ReactNode;
   /** When true, the status zone is pinned visible (otherwise hover-only). */
   statusVisible?: boolean;
-  /** Keep the status inset stable for responsive content, even while the bar is hidden. */
-  reserveStatusSpace?: boolean;
   /** Shows a persistent edge affordance when side panels are hidden. */
   showPanelHandle?: boolean;
   /** Reopens the hidden side panels. */
@@ -87,7 +85,6 @@ export function WorkspaceShell({
   canvas,
   statusBar,
   statusVisible = false,
-  reserveStatusSpace = false,
   showPanelHandle = false,
   onTogglePanels,
   className,
@@ -99,7 +96,7 @@ export function WorkspaceShell({
   const insets: WorkspaceInsets = {
     ...panelInsets,
     left: showPanelHandle ? Math.max(panelInsets.left, PANEL_HANDLE_INSET) : panelInsets.left,
-    bottom: statusBar !== undefined && (statusVisible || reserveStatusSpace) ? STATUS_ZONE_HEIGHT : panelInsets.bottom,
+    bottom: statusBar !== undefined && statusVisible ? STATUS_ZONE_HEIGHT : panelInsets.bottom,
   };
 
   const rootClass = className ? `${styles.shell} ${className}` : styles.shell;
