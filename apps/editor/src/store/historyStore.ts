@@ -109,6 +109,7 @@ interface HistoryState {
   entries: HistoryEntry[];
   /** Points to the current (active) entry in the stack. -1 when empty. */
   currentIndex: number;
+  collaborativeUndoEnabled: boolean;
 }
 
 interface HistoryActions {
@@ -129,6 +130,13 @@ interface HistoryActions {
   /** Force-resolve a single entry's description (used on render). */
   resolveDescription: (index: number) => void;
   reset: (mnxJson: string) => void;
+  setCollaborativeUndoDriver: (driver: CollaborativeUndoDriver | undefined) => void;
+  syncCurrentMnxJson: (mnxJson: string) => void;
+}
+
+interface CollaborativeUndoDriver {
+  undo: () => string | undefined;
+  redo: () => string | undefined;
 }
 
 interface HistoryInfo {
@@ -172,6 +180,7 @@ export function createHistoryStore(
   onRestoreRef: { current: ((mnxJson: string, cursorPosition?: CursorPosition | null) => void) | undefined },
 ) {
   const contents = new WeakMap<HistoryEntry, EntryContent>();
+  let collaborativeUndoDriver: CollaborativeUndoDriver | undefined;
 
   const createInitialEntry = (mnxJson: string): HistoryEntry => {
     const entry: HistoryEntry = {
@@ -202,6 +211,7 @@ export function createHistoryStore(
     const materialize = (target: number): string | undefined => {
       const { entries, currentIndex, currentMnxJson } = get();
       if (currentMnxJson === undefined || target < 0 || target >= entries.length) return undefined;
+      if (collaborativeUndoDriver) return undefined;
       if (target === currentIndex) return currentMnxJson;
       const text = new PieceText(currentMnxJson);
       if (target < currentIndex) {
@@ -235,6 +245,7 @@ export function createHistoryStore(
     return {
       entries: initialEntries,
       currentIndex: initialIndex,
+      collaborativeUndoEnabled: false,
       ...computeDerived(initialEntries, initialIndex, initialMnxJson),
 
       pushState: (
@@ -272,12 +283,26 @@ export function createHistoryStore(
 
       undo: () => {
         const { entries, currentIndex } = get();
+        if (collaborativeUndoDriver) {
+          const restored = collaborativeUndoDriver.undo();
+          if (restored === undefined) return undefined;
+          const nextIndex = Math.max(0, currentIndex - 1);
+          set({ currentIndex: nextIndex, ...computeDerived(entries, nextIndex, restored) });
+          return restored;
+        }
         if (currentIndex <= 0) return undefined;
         return restore(currentIndex - 1, entries[currentIndex]?.cursorBefore ?? entries[currentIndex - 1]?.cursorAfter);
       },
 
       redo: () => {
         const { entries, currentIndex } = get();
+        if (collaborativeUndoDriver) {
+          const restored = collaborativeUndoDriver.redo();
+          if (restored === undefined) return undefined;
+          const nextIndex = Math.min(entries.length - 1, currentIndex + 1);
+          set({ currentIndex: nextIndex, ...computeDerived(entries, nextIndex, restored) });
+          return restored;
+        }
         if (currentIndex >= entries.length - 1) return undefined;
         const target = entries[currentIndex + 1];
         return restore(currentIndex + 1, target?.cursorAfter ?? target?.cursorBefore);
@@ -285,6 +310,7 @@ export function createHistoryStore(
 
       jumpTo: (index: number) => {
         const { entries, currentIndex } = get();
+        if (collaborativeUndoDriver) return undefined;
         if (index < 0 || index >= entries.length || index === currentIndex) return undefined;
         const target = entries[index];
         return restore(index, target?.cursorAfter ?? target?.cursorBefore);
@@ -312,6 +338,24 @@ export function createHistoryStore(
       reset: (mnxJson: string) => {
         const newEntries: HistoryEntry[] = [createInitialEntry(mnxJson)];
         set({ entries: newEntries, currentIndex: 0, ...computeDerived(newEntries, 0, mnxJson) });
+      },
+
+      setCollaborativeUndoDriver: (driver) => {
+        collaborativeUndoDriver = driver;
+        set({ collaborativeUndoEnabled: driver !== undefined });
+      },
+
+      syncCurrentMnxJson: (mnxJson) => {
+        const { entries, currentIndex } = get();
+        const currentEntry = entries[currentIndex];
+        if (currentEntry) {
+          const content = contents.get(currentEntry);
+          if (content) content.length = mnxJson.length;
+        }
+        const nextEntries = entries.map((entry) =>
+          entry.descriptionResolved ? entry : { ...entry, descriptionResolved: true },
+        );
+        set({ entries: nextEntries, ...computeDerived(nextEntries, currentIndex, mnxJson) });
       },
     };
   });

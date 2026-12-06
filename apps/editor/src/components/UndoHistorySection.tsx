@@ -13,6 +13,7 @@ import { ListRow } from "@viritura/ui";
 export function UndoHistorySection() {
   const entries = useHistoryStore((s) => s.entries);
   const currentIndex = useHistoryStore((s) => s.currentIndex);
+  const collaborativeUndoEnabled = useHistoryStore((s) => s.collaborativeUndoEnabled);
   const jumpTo = useHistoryStore((s) => s.jumpTo);
   const store = useHistoryStoreInstance();
   const onJump = useCallback(
@@ -57,6 +58,7 @@ export function UndoHistorySection() {
           timeLabel={formatHistoryTime(entry.timestamp)}
           isCurrent={index === currentIndex}
           isFuture={index > currentIndex}
+          jumpDisabled={collaborativeUndoEnabled}
           onJump={onJump}
         />
       ))}
@@ -71,6 +73,7 @@ interface HistoryRowProps {
   timeLabel: string;
   isCurrent: boolean;
   isFuture: boolean;
+  jumpDisabled: boolean;
   onJump: (id: number) => void;
 }
 
@@ -81,11 +84,12 @@ const HistoryRow = memo(function HistoryRow({
   timeLabel,
   isCurrent,
   isFuture,
+  jumpDisabled,
   onJump,
 }: HistoryRowProps) {
   const handleClick = useCallback(() => {
-    if (!isCurrent) onJump(id);
-  }, [id, isCurrent, onJump]);
+    if (!isCurrent && !jumpDisabled) onJump(id);
+  }, [id, isCurrent, jumpDisabled, onJump]);
 
   const labelText = descriptionResolved ? cleanDescription(description) : null;
 
@@ -93,8 +97,16 @@ const HistoryRow = memo(function HistoryRow({
     <ListRow
       density="compact"
       selected={isCurrent}
-      onClick={handleClick}
-      tooltip={isCurrent ? "Current state" : isFuture ? "Redo to this state" : "Undo to this state"}
+      onClick={jumpDisabled && !isCurrent ? undefined : handleClick}
+      tooltip={
+        jumpDisabled && !isCurrent
+          ? "Jumping to history entries is unavailable during live sessions"
+          : isCurrent
+            ? "Current state"
+            : isFuture
+              ? "Redo to this state"
+              : "Undo to this state"
+      }
       style={isFuture ? rowFutureStyle : undefined}
       leading={
         <span aria-hidden="true" style={iconStyle}>
