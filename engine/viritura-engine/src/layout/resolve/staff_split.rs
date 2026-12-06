@@ -342,6 +342,7 @@ pub(crate) fn resolve_measures_for_staff(
                 kit: rm.kit.clone(),
                 staff_has_lyrics: super::part_staff_has_lyrics(&score.parts[part_index], staff_num),
                 staff_has_tablature: rm.staff_has_tablature,
+                staff_tablature_only: rm.staff_tablature_only,
                 effective_staff_meter: staff_meter_table
                     .get(rm.index)
                     .and_then(|staves| staves.get(&staff_num))

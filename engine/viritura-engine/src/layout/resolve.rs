@@ -451,6 +451,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             kit: part.kit.clone(),
             staff_has_lyrics: part_has_lyrics,
             staff_has_tablature: part_has_tablature,
+            staff_tablature_only: false,
             effective_staff_meter: staff_meter_table.get(i).and_then(|s| s.get(&1)).cloned(),
         });
         if repeat_navigation {

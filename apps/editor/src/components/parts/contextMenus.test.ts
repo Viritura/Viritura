@@ -143,3 +143,53 @@ describe("source Part chord-symbol visibility", () => {
     expect(chordMenu(makeDeps({ layoutContent: [{ type: "group", content: [] }] }))).toBeUndefined();
   });
 });
+
+describe("string tuning removal", () => {
+  const tunedGuitar: Part = {
+    id: "gtr",
+    name: "Guitar",
+    measures: [
+      {
+        sequences: [],
+        stringConfigs: [{ config: { strings: [{ pitch: { step: "E", octave: 4 } }] } }],
+      },
+    ],
+  };
+
+  it("offers removal for a tuned source, but not an untuned one", () => {
+    const onRemoveStringTuning = vi.fn();
+    const deps = makeDeps({
+      sourceParts: [tunedGuitar],
+      layoutContent: [{ type: "staff", sources: [{ part: "gtr" }] }],
+      canEditStringTuningPartId: () => true,
+      onRemoveStringTuning,
+    });
+    const items = buildStaffContextMenuItems("gtr", [0], 0, deps);
+    items.find((item) => item.label === "Remove String Tuning")?.action?.();
+    expect(onRemoveStringTuning).toHaveBeenCalledExactlyOnceWith("gtr");
+
+    const untuned = makeDeps({ ...deps, sourceParts: [{ ...tunedGuitar, measures: [] }] });
+    expect(buildStaffContextMenuItems("gtr", [0], 0, untuned).map((item) => item.label)).not.toContain(
+      "Remove String Tuning",
+    );
+    expect(buildStaffContextMenuItems("gtr", [5], 0, deps).map((item) => item.label)).not.toContain(
+      "Remove String Tuning",
+    );
+  });
+
+  it("identifies the affected part on a shared staff", () => {
+    const onRemoveStringTuning = vi.fn();
+    const deps = makeDeps({
+      sourceParts: [tunedGuitar, { ...tunedGuitar, id: "bass", name: "Bass" }],
+      layoutContent: [{ type: "staff", sources: [{ part: "gtr" }, { part: "bass" }] }],
+      canEditStringTuningPartId: () => true,
+      onRemoveStringTuning,
+    });
+    const items = buildStaffContextMenuItems("bass", [0], 0, deps);
+    items.find((item) => item.label === "Remove String Tuning (bass)")?.action?.();
+    expect(onRemoveStringTuning).toHaveBeenCalledExactlyOnceWith("bass");
+    expect(buildStaffContextMenuItems("other", [0], 0, deps).map((item) => item.label)).not.toContain(
+      "Remove String Tuning (other)",
+    );
+  });
+});

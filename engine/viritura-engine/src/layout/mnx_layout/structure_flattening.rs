@@ -198,6 +198,7 @@ fn flatten_content_recursive(
                     condensed_numbers,
                     chord_symbol_source: None,
                     chord_symbol_transposition: None,
+                    tablature: staff.tablature,
                 };
                 if sources_cover_distinct_staves_of_one_part(&flat_staff)
                     || super::resolve_condensing::has_incompatible_staff_meters(&flat_staff, score)

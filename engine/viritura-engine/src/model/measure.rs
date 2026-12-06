@@ -428,6 +428,8 @@ pub struct ResolvedMeasure {
     /// Whether the source part has native tablature anywhere in the document.
     /// Tuning alone does not request a companion staff.
     pub(crate) staff_has_tablature: bool,
+    /// Whether a TAB staff replaces this staff's notation (`tablature: "tab"`).
+    pub(crate) staff_tablature_only: bool,
     /// The staff-local synchronous meter in effect for this staff at this
     /// measure (`_x.viritura.staffMeters`, inherited until changed/reset),
     /// or `None` when this staff follows the global meter. Only populated by

@@ -157,6 +157,7 @@ impl RepeatStaffEdit<'_> {
             || fresh.global != old.global
             || fresh.staff_has_lyrics != old.staff_has_lyrics
             || fresh.staff_has_tablature != old.staff_has_tablature
+            || fresh.staff_tablature_only != old.staff_tablature_only
             || fresh.measure_repeat_covered != old.measure_repeat_covered
             || fresh.kit.is_some() != old.kit.is_some()
         {

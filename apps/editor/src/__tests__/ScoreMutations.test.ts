@@ -173,6 +173,53 @@ describe("applyPlayerChanges", () => {
   });
 });
 
+describe("fretted instruments", () => {
+  const guitarStaves = (score: Score, partId: string) =>
+    score.layouts!.map((layout) => {
+      const find = (content: readonly (LayoutStaff | LayoutGroup)[]): LayoutStaff | undefined =>
+        content
+          .flatMap((node) => (node.type === "group" ? [find(node.content as (LayoutStaff | LayoutGroup)[])] : [node]))
+          .find((node) => node?.sources.some((source) => source.part === partId));
+      return [layout.id, find(layout.content as (LayoutStaff | LayoutGroup)[])?.tablature] as const;
+    });
+
+  it("start with standard tuning and notation paired with TAB", () => {
+    const score = makeScore("pluck.guitar", "wind.flutes.flute");
+    const [guitar, flute] = score.parts;
+    expect(guitar!.measures[0]!.stringConfigs?.[0]!.config.strings.map((s) => s.pitch)).toEqual([
+      { step: "E", octave: 4 },
+      { step: "B", octave: 3 },
+      { step: "G", octave: 3 },
+      { step: "D", octave: 3 },
+      { step: "A", octave: 2 },
+      { step: "E", octave: 2 },
+    ]);
+    expect(flute!.measures[0]!.stringConfigs).toBeUndefined();
+    expect(guitarStaves(score, guitar!.id!).filter(([, tab]) => tab)).toEqual([
+      ["FullScore", "both"],
+      [`L-${guitar!.id}`, "both"],
+    ]);
+  });
+
+  it("keep each existing staff's TAB choice when the roster is rebuilt", () => {
+    const score = makeScore("pluck.guitar");
+    const guitarId = score.parts[0]!.id!;
+    const full = score.layouts!.find((layout) => layout.id === "FullScore")!;
+    (full.content[0] as LayoutStaff).tablature = "notation";
+    delete (score.layouts!.find((layout) => layout.id === `L-${guitarId}`)!.content[0] as LayoutStaff).tablature;
+
+    const players = renumberPlayers([createPlayer("pluck.guitar"), createPlayer("pluck.guitar")]);
+    const rebuilt = applyPlayerChanges(score, { players, originalPartIndices: [0, -1] });
+    expect(guitarStaves(rebuilt, guitarId)).toContainEqual(["FullScore", "notation"]);
+    expect(guitarStaves(rebuilt, guitarId)).toContainEqual([`L-${guitarId}`, undefined]);
+    const added = rebuilt.parts[1]!.id!;
+    expect(guitarStaves(rebuilt, added)).toContainEqual(["FullScore", "both"]);
+
+    const withFlute = addInstrumentToScore(score, "wind.flutes.flute");
+    expect(guitarStaves(withFlute, guitarId)).toContainEqual(["FullScore", "notation"]);
+  });
+});
+
 describe("buildLayouts", () => {
   it("creates full-score layout with brackets", () => {
     const players = renumberPlayers([createPlayer("wind.flutes.flute"), createPlayer("wind.reed.oboe")]);

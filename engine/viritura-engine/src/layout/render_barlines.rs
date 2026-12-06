@@ -665,3 +665,45 @@ pub(crate) fn render_repeat_counts(
         }
     }
 }
+
+/// System-end courtesy signatures and the selectable closing barline.
+pub(crate) fn render_system_final_barline(
+    dl: &mut DisplayList,
+    last: &MeasureLayout,
+    staff_y: f64,
+    sp: f64,
+    config: &LayoutConfig,
+    globals: &[GlobalMeasure],
+    is_last_system: bool,
+) {
+    let end_x = last.x + last.width;
+    let barline_kind = trailing_barline_kind(last, globals, is_last_system);
+
+    super::courtesy_signatures::render_system_end_courtesy(
+        dl,
+        &last.resolved,
+        end_x,
+        staff_y,
+        sp,
+        config,
+    );
+
+    let barline_tag = super::element_id::barline(trailing_barline_index(last));
+    let cmd_idx = dl.commands.len();
+    render_barline(dl, end_x, staff_y, 4.0 * sp, sp, config, &barline_kind);
+    for ci in cmd_idx..dl.commands.len() {
+        dl.tag_command(ci, barline_tag.clone());
+    }
+
+    // Add selectable bbox for the final barline
+    let barline_w = config.barline_width * sp;
+    dl.push_element_bbox_with_shape(ElementBBox {
+        element_id: barline_tag,
+        bbox: BoundingBox::new(
+            end_x - barline_w * 0.5,
+            staff_y,
+            barline_w.max(1.0 * sp),
+            4.0 * sp,
+        ),
+    });
+}

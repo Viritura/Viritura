@@ -60,6 +60,14 @@ pub(in crate::layout) fn render_systems_pass2(
             None,
             None,
         );
+        let staff_extents = tablature::system_staff_extents(
+            std::slice::from_ref(sys_measure_layouts),
+            &[staff_y],
+            4.0 * sp,
+            config,
+            score,
+        );
+        tablature::render_pair_brackets(dl, &[staff_y], &staff_extents, margin_left, config);
 
         render_glissandos(
             dl,

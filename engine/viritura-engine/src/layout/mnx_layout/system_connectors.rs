@@ -18,6 +18,7 @@ use std::collections::HashSet;
 pub(super) fn render_system_start_barline(
     dl: &mut DisplayList,
     staff_y_offsets: &[f64],
+    staff_extents: &[crate::layout::tablature::StaffExtent],
     staff_height: f64,
     margin_left: f64,
     barline_w: f64,
@@ -25,7 +26,10 @@ pub(super) fn render_system_start_barline(
     let Some(&system_top) = staff_y_offsets.first() else {
         return;
     };
-    let system_bottom = staff_y_offsets.last().copied().unwrap_or(system_top) + staff_height;
+    let system_bottom = staff_extents.last().map_or(
+        staff_y_offsets.last().copied().unwrap_or(system_top) + staff_height,
+        |extent| extent.last_line,
+    );
     dl.push(RenderCommand::DrawLine {
         x1: margin_left,
         y1: system_top,

@@ -168,6 +168,7 @@ fn default_flat_staves(score: &Score) -> StaffGroupLayout {
             condensed_numbers: Vec::new(),
             chord_symbol_source: None,
             chord_symbol_transposition: None,
+            tablature: None,
         })
         .collect();
     super::structure_flattening::resolve_chord_symbol_sources(&mut staves, score);

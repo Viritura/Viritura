@@ -219,6 +219,7 @@ pub fn compute_note_preview(input: &NotePreviewInput) -> Vec<RenderCommand> {
         0,
         &[],
         &[],
+        true,
         f64::INFINITY,
     );
     dl.commands
