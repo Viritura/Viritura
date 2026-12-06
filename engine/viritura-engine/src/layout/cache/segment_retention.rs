@@ -54,6 +54,7 @@ pub(crate) struct RetainedStaffContentLayer {
 
 /// Per-system slur/tie collection output captured at the rendered origin.
 pub(crate) struct RetainedSlurData {
+    pub system_idx: usize,
     pub bounds: Vec<((usize, usize, usize), super::slurs::SystemSlurBounds)>,
     pub events: Vec<super::slurs::GlobalSlurEvent>,
     pub notes: Vec<super::ties::GlobalTieNote>,
@@ -79,6 +80,7 @@ pub(crate) struct SlurDataSummary {
 /// One system's contiguous contribution to the global slur and tie lists.
 pub(crate) struct SlurDataBlock {
     pub system_idx: usize,
+    pub fresh_bounds: usize,
     /// Render identity of the retained segment carrying this block's data.
     pub retained_key: Option<u64>,
     pub events: std::ops::Range<usize>,

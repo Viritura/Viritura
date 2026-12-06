@@ -25,6 +25,7 @@ pub(super) type SlurNestDepths = (
 /// upstream data isn't yet plumbed — see field comments for the consuming
 /// phase and current best-effort status.
 #[derive(Clone)]
+#[cfg_attr(test, derive(Debug, PartialEq))]
 pub(crate) struct EndpointSnapshot {
     pub(crate) x: f64,
     /// Representative Y staff position (topmost note in half-spaces from top line)

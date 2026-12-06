@@ -212,7 +212,7 @@ as traced.
 | Deletion: whole-score clone before the edit                                                                            | about 400            | #691             | 15 (input and patch build)    |
 | Engine pass 1 walking all 95 systems                                                                                   | 19.5 / 20.8          | #698, #712       | 2                             |
 | Cross-system curves (slurs)                                                                                            | 19.7 / 49            | #663, #698, #709 | 7 (H)                         |
-| Insertion p95 when a measure overflows and all cells re-resolve                                                        | p95 1600 to 2000     | not addressed    | p95 252 / 688                 |
+| Insertion p95 when a spanner topology change expands retained bounds collection                                        | p95 1600 to 2000     | not addressed    | p95 252 / 688                 |
 
 Notes for reading future traces:
 
@@ -228,8 +228,15 @@ Notes for reading future traces:
 
 - **Page engine time.** The engine is 77 to 87 ms of a 105 to 126 ms Page edit,
   the largest remaining stage.
-- **Insertion p95.** 252 ms in Horizon and 688 ms in Page, from measure overflow
-  cascading through re-resolve.
+- **Insertion p95.** 252 ms in Horizon and 688 ms in Page. The per-sample
+  records identify spanner-bounds expansion, not overflow cascading through
+  re-resolve: insertion ordinals 6-9, 11, 18 and 19 resolve only 2 of 17,340
+  cells and measure widths for 2-3 cells, but `spannerBoundsFull` expands from
+  about 920 to 3,230 in Horizon and about 1,150 to 4,556 in Page. Replacing
+  Clarinet slur/tie sources or targets changes the score-wide topology bit,
+  clearing every retained system's compacted slur data. Page also disables
+  whole-system precompute reuse and repeats system-start continuation scans
+  (377-381 ms in ordinals 6, 7 and 11); system-break planning is only 0-1 ms.
 - **Horizon deletion finalize and paint.** 71 ms and 47 ms because the system
   reflows.
 - **Dense scores.** On the 510 × 33 grid a pitch edit still takes about 2 s in
