@@ -2,7 +2,7 @@
 
 > **Status:** Local live collaboration is shipped. The per-element Yjs projection, IndexedDB persistence, WebRTC transport, signaling relay, snapshot sidecar, awareness, host lifecycle, and concurrent editing are documented in [collaboration-system.md](../spec/collaboration-system.md). This plan tracks product capabilities that still depend on that foundation.
 
-Project-wide scheduling is maintained in GitHub. Git-backed history and local branches are tracked in [git-versioning.md](git-versioning.md).
+Project-wide scheduling is maintained in GitHub. Git-backed history and local branches are tracked in [git-versioning.md](git-versioning.md). Contributor attribution, private draft history, and MCP participation in live sessions are tracked in [collaborative-history.md](collaborative-history.md).
 
 ## Shipped baseline
 

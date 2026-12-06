@@ -36,6 +36,7 @@ guides, and operational runbooks.
 - **Working on the editor UI:** [spec/engrave-mode.md](spec/engrave-mode.md), [spec/keyboard-shortcuts.md](spec/keyboard-shortcuts.md), [plans/score-and-parts.md](plans/score-and-parts.md).
 - **Planning harp pedals:** [plans/harp-support.md](plans/harp-support.md) covers explicit settings, ranked pedal solutions with enharmonic alternatives, pedal-aware glissandos, and red noteheads.
 - **Working on external MCP integration:** [spec/mcp-integration.md](spec/mcp-integration.md).
+- **Planning live-session attribution and history:** [plans/collaborative-history.md](plans/collaborative-history.md) connects live collaboration, Git versioning, and MCP proposals.
 - **Working on film/video scoring:** [spec/video-sync.md](spec/video-sync.md) — native Picture-in-Picture, Picture activity, shared transport synchronization, and future frame-critical scoring proposals.
 - **Working on click sessions (Click activity):** [spec/click-sessions.md](spec/click-sessions.md): click-only engine, countoff, programmable subdivisions, folder and Gist setlists, and recording qualification.
 - **Reviewing the server-synchronized click track experiment:** [experiments/server-synchronized-click-track.md](experiments/server-synchronized-click-track.md).
