@@ -43,6 +43,8 @@ export interface CoalescerInput {
   changedPartMeasures: Map<number, number[]>;
   structuralChange: boolean;
   timeSignatureSettingsChange?: boolean;
+  /** A newly loaded document: the layout must rebuild per-document state. */
+  documentLoad?: boolean;
 }
 
 export class LayoutCoalescer {
@@ -59,6 +61,7 @@ export class LayoutCoalescer {
   private readonly pendingPart = new Map<number, Set<number>>();
   private pendingStructural = false;
   private pendingTimeSignatureSettings = false;
+  private pendingDocumentLoad = false;
   private pendingWaiters: Array<() => void> = [];
 
   /**
@@ -73,7 +76,11 @@ export class LayoutCoalescer {
       part: Map<number, number[]>,
       includeTimeSignatureSettings: boolean,
     ) => string,
-    private readonly dispatch: (json: string, patchInfo: PatchInfo | undefined) => void | Promise<void>,
+    private readonly dispatch: (
+      json: string,
+      patchInfo: PatchInfo | undefined,
+      documentLoad: boolean,
+    ) => void | Promise<void>,
   ) {}
 
   /** True when no layout is in flight (and therefore none is pending). */
@@ -95,6 +102,7 @@ export class LayoutCoalescer {
         input.changedPartMeasures,
         input.structuralChange,
         input.timeSignatureSettingsChange ?? false,
+        input.documentLoad ?? false,
         [resolve],
       );
     });
@@ -110,6 +118,7 @@ export class LayoutCoalescer {
     this.pendingPart.clear();
     this.pendingStructural = false;
     this.pendingTimeSignatureSettings = false;
+    this.pendingDocumentLoad = false;
     for (const resolve of this.pendingWaiters) resolve();
     this.pendingWaiters = [];
   }
@@ -119,6 +128,7 @@ export class LayoutCoalescer {
     this.pendingFallbackJson = input.fallbackJson;
     if (input.structuralChange) this.pendingStructural = true;
     if (input.timeSignatureSettingsChange) this.pendingTimeSignatureSettings = true;
+    if (input.documentLoad) this.pendingDocumentLoad = true;
     for (const mi of input.changedGlobalMeasures) this.pendingGlobal.add(mi);
     for (const [pi, indices] of input.changedPartMeasures) {
       let set = this.pendingPart.get(pi);
@@ -138,6 +148,7 @@ export class LayoutCoalescer {
     part: Map<number, number[]>,
     structural: boolean,
     timeSignatureSettings: boolean,
+    documentLoad: boolean,
     waiters: Array<() => void>,
   ): void {
     const hasPatch = global.length > 0 || part.size > 0 || timeSignatureSettings;
@@ -158,7 +169,7 @@ export class LayoutCoalescer {
 
     const generation = this.generation;
     this.inFlight = true;
-    Promise.resolve(this.dispatch(dispatchJson, patchInfo))
+    Promise.resolve(this.dispatch(dispatchJson, patchInfo, documentLoad))
       .catch(() => {
         // Layout errors are handled inside the layout path (it falls back to a
         // full relayout); keep draining so a queued edit still lands.
@@ -182,6 +193,7 @@ export class LayoutCoalescer {
     const part = new Map<number, number[]>([...this.pendingPart].map(([pi, set]) => [pi, [...set]]));
     const structural = this.pendingStructural;
     const timeSignatureSettings = this.pendingTimeSignatureSettings;
+    const documentLoad = this.pendingDocumentLoad;
     const waiters = this.pendingWaiters;
     this.pendingJson = null;
     this.pendingFallbackJson = undefined;
@@ -189,7 +201,8 @@ export class LayoutCoalescer {
     this.pendingPart.clear();
     this.pendingStructural = false;
     this.pendingTimeSignatureSettings = false;
+    this.pendingDocumentLoad = false;
     this.pendingWaiters = [];
-    this.fire(json, fallbackJson, global, part, structural, timeSignatureSettings, waiters);
+    this.fire(json, fallbackJson, global, part, structural, timeSignatureSettings, documentLoad, waiters);
   }
 }
