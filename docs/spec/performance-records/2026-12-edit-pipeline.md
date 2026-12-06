@@ -142,6 +142,24 @@ harness also records the other grid sizes; they are all 39 to 113 ms.
 
 ### Opening a large score
 
+> **Correction.** The 510 × 33 and Rhapsody rows below did not measure a
+> full-score layout. Both builds have a bug: a score opened after another score
+> in the same editor session is laid out with the previous score's part and
+> score-view information. The harness opens a 4 × 1 grid first, so these opens
+> took the single-part layout path and drew only the first part. The recorded
+> 510 × 33 screenshots from both runs show one staff, and the recorded worker
+> calls contain no score-info request. Before and after hit the same path, so
+> the comparison is like for like, but the absolute numbers understate a real
+> multi-part open. The 510 × 8 rows go through the same path.
+>
+> The same stale information affects the view-switch table above for every
+> multi-part row (Rhapsody, Beethoven 5, 510 × 8, 510 × 33 and 64 × 33): those
+> switches laid out only the first part. The pitch-edit scaling table is not
+> affected, because the worker lays out edits from its own copy of the score,
+> which has all parts; the first warm-up edit of each view absorbed the
+> full-score cache fill. The Rhapsody edit numbers elsewhere in this record open
+> Rhapsody first in a fresh page and are not affected.
+
 Opened from the Start Center after a tiny score has loaded, with service
 workers blocked. Three opens in one session, time to the first paint of the
 opened score, ms. The value in parentheses is the first paint of anything; on
@@ -219,8 +237,8 @@ Notes for reading future traces:
 - **Work after the frame.** React publish (finishing about 5 ms after the frame
   in Horizon) and playback timeline regeneration now run after the frame, so the
   headline metric does not see them. A regression there would block the next
-  keystroke without changing these numbers. Measure keydown to idle as well as
-  keydown to frame next time.
+  keystroke without changing these numbers. The harness now records keydown to
+  idle alongside keydown to frame; this historical run has no idle samples.
 - **Cold open.** 5 to 11 s for the largest scores, with a bimodal cold layout.
 - **PWA precache.** The glob `wasm/*.{js,wasm,json}` matches both the unhashed and
   the hash-named WASM copies staged by `scripts/build-wasm.ts`, so installing the
@@ -282,6 +300,45 @@ than 2921 ms).
 
 Do not use `viritura:edit-to-paint` as the headline metric. It ends before the
 frame is presented, and before React work that used to run ahead of the frame.
+
+### Supplemental end point: keydown to idle
+
+New edit samples include an optional `idle: { end, quietMs, reason }`, where `end` is
+milliseconds since the same trusted keydown. The headline frame metric and
+existing raw fields are unchanged. Older samples still parse and have no idle
+metric, displayed as `n/a`, not a heuristic estimate.
+
+Idle is the last observed main-thread activity endpoint at or after the headline
+frame, confirmed by **150 ms without a Viritura mark/measure or main-thread long
+task**, with **zero explicitly tracked deferred jobs pending**. The confirming
+quiet window is excluded from the reported duration. A long task is the browser's
+Long Tasks API entry (at least 50 ms), including tasks that started before the
+probe began observing. The harness fails after 30 s rather than reporting a
+partial result if work never drains.
+Successful samples record `reason: "marks-complete-and-quiet"`; a timeout is an
+explicit failed sample, not a capped duration.
+
+`viritura:deferred-work` marks carry `{ pending }` for scheduled app work, not
+just running callbacks. This prevents a quiet debounce or idle wait from being
+mistaken for completion. Completion and cancellation both release the job:
+
+- Score JSON assembly and store publication after the edited frame.
+- Display-list publication and idle-time spatial-index preparation.
+- Idle-time staff detection.
+- Playback timeline regeneration, including its debounce and idle wait.
+
+`viritura:react-score-commit` marks the score canvas's React layout-effect commit.
+React follow-up effects, repaint measures, and long tasks extend the quiet
+boundary. `viritura:deferred-<stage>` measures report callback execution; the
+supplemental post-frame table clips these to the interval from the headline frame
+to idle and deduplicates re-recorded measures. Scheduling delay is included in
+keydown to idle, but not in callback execution durations. These stages are not
+a complete additive breakdown of the idle interval.
+
+This is main-thread edit quiescence, not network, worker, audio or whole-browser
+idleness. Uninstrumented tasks under 50 ms and future jobs scheduled outside the
+quiet window are not guaranteed to be captured. Any new deferred edit job must
+use `trackDeferredWork` and finish or cancel it on every path.
 
 ### Stage boundaries
 

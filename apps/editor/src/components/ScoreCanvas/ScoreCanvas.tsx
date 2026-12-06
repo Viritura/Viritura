@@ -318,6 +318,9 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     } = useNoteInput();
 
     const { mnxJson, score: docScore, dirty, documentGeneration } = useDocument();
+    useLayoutEffect(() => {
+      markPerformance("viritura:react-score-commit");
+    }, [docScore]);
     usePublishRenderedPageCount(
       displayListRef,
       displayListVersion,
