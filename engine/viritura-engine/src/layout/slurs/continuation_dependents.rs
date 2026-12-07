@@ -174,7 +174,7 @@ impl PostpassShapeIndex {
         self.paged.len()
     }
 
-    fn intersects_scope(&self, dx: f64, dy: f64, scope: &DependentScope) -> bool {
+    pub(crate) fn intersects_scope(&self, dx: f64, dy: f64, scope: &DependentScope) -> bool {
         if self.unbounded_dependents {
             return true;
         }
@@ -384,14 +384,23 @@ pub(crate) struct DependentShiftSolver<'a> {
     geometries: &'a [SlurGeometry],
     sp: f64,
     shifts: HashMap<String, f64>,
+    /// Candidate lookup: each visit only tests geometries its shifted box
+    /// can still reach, in the original geometry order.
+    candidates: DependentScope,
 }
 
 impl<'a> DependentShiftSolver<'a> {
     pub(crate) fn new(geometries: &'a [SlurGeometry], sp: f64) -> Self {
+        Self::with_axis(geometries, sp, false)
+    }
+
+    /// `stitched` sorts the candidate lookup along X, as for a horizon strip.
+    pub(crate) fn with_axis(geometries: &'a [SlurGeometry], sp: f64, stitched: bool) -> Self {
         Self {
             geometries,
             sp,
             shifts: HashMap::new(),
+            candidates: DependentScope::new(geometries, sp, stitched),
         }
     }
 
@@ -426,28 +435,39 @@ impl<'a> DependentShiftSolver<'a> {
         index.dependents.len()
     }
 
+    /// Visit only the dependents whose id is in `ids`, keeping shape order.
+    /// Returns how many dependents were visited.
+    pub(crate) fn visit_segment_ids(
+        &mut self,
+        segment: &DisplayList,
+        index: &PostpassShapeIndex,
+        dx: f64,
+        dy: f64,
+        ids: &HashSet<&str>,
+    ) -> usize {
+        let mut visited = 0;
+        for &idx in &index.dependents {
+            let shape = &segment.element_shapes[idx];
+            if !ids.contains(shape.element_id.as_str()) {
+                continue;
+            }
+            visited += 1;
+            if let Some(bbox) = placed_bbox(segment, shape, dx, dy) {
+                self.visit(&shape.element_id, &bbox);
+            }
+        }
+        visited
+    }
+
     fn visit(&mut self, id: &str, bbox: &BoundingBox) {
         let center_x = bbox.x + bbox.width * 0.5;
         let mut shift: f64 = 0.0;
-        for slur in self.geometries {
-            let x_lo = slur.p0_x.min(slur.p3_x);
-            let x_hi = slur.p0_x.max(slur.p3_x);
-            if bbox.x + bbox.width <= x_lo || bbox.x >= x_hi {
-                continue;
-            }
-            let curve_y = slur_y_near_x(slur, center_x.clamp(x_lo, x_hi));
-            let clearance = slur.thickness * 0.5 + 0.35 * self.sp;
-            if slur.curve_dir < 0.0 {
-                let desired_bottom = curve_y - clearance;
-                if bbox.y + shift < curve_y && bbox.y + bbox.height + shift > desired_bottom {
-                    shift = shift.min(desired_bottom - bbox.y - bbox.height);
-                }
-            } else {
-                let desired_top = curve_y + clearance;
-                if bbox.y + bbox.height + shift > curve_y && bbox.y + shift < desired_top {
-                    shift = shift.max(desired_top - bbox.y);
-                }
-            }
+        let mut after = None;
+        // A geometry whose bounds miss the currently shifted box cannot move
+        // it, so skipping it keeps the full in-order result.
+        while let Some(index) = self.next_candidate(bbox, shift, after) {
+            self.step(&self.geometries[index], bbox, center_x, &mut shift);
+            after = Some(index);
         }
         if shift.abs() > 0.001 {
             self.shifts
@@ -460,6 +480,48 @@ impl<'a> DependentShiftSolver<'a> {
                     };
                 })
                 .or_insert(shift);
+        }
+    }
+
+    fn next_candidate(
+        &self,
+        bbox: &BoundingBox,
+        shift: f64,
+        after: Option<usize>,
+    ) -> Option<usize> {
+        // Floating-point slack: loosening the query only adds candidates.
+        const SLACK: f64 = 1e-6;
+        let first = after.map_or(0, |index| index + 1);
+        let bounds = Bounds::new(
+            (bbox.x - SLACK, bbox.x + bbox.width + SLACK),
+            (bbox.y + shift - SLACK, bbox.y + bbox.height + shift + SLACK),
+        );
+        match bounds {
+            Some(bounds) if !self.candidates.unbounded => {
+                self.candidates.first_intersecting(bounds, first)
+            }
+            _ => (first < self.geometries.len()).then_some(first),
+        }
+    }
+
+    fn step(&self, slur: &SlurGeometry, bbox: &BoundingBox, center_x: f64, shift: &mut f64) {
+        let x_lo = slur.p0_x.min(slur.p3_x);
+        let x_hi = slur.p0_x.max(slur.p3_x);
+        if bbox.x + bbox.width <= x_lo || bbox.x >= x_hi {
+            return;
+        }
+        let curve_y = slur_y_near_x(slur, center_x.clamp(x_lo, x_hi));
+        let clearance = slur.thickness * 0.5 + 0.35 * self.sp;
+        if slur.curve_dir < 0.0 {
+            let desired_bottom = curve_y - clearance;
+            if bbox.y + *shift < curve_y && bbox.y + bbox.height + *shift > desired_bottom {
+                *shift = shift.min(desired_bottom - bbox.y - bbox.height);
+            }
+        } else {
+            let desired_top = curve_y + clearance;
+            if bbox.y + bbox.height + *shift > curve_y && bbox.y + *shift < desired_top {
+                *shift = shift.max(desired_top - bbox.y);
+            }
         }
     }
 
@@ -481,7 +543,8 @@ fn placed_bbox(
 }
 
 pub(crate) struct DependentScope {
-    entries: Vec<(Bounds, f64)>,
+    /// (bounds, running maximum of the sort-axis end, geometry index).
+    entries: Vec<(Bounds, f64, usize)>,
     stitched: bool,
     unbounded: bool,
 }
@@ -490,7 +553,7 @@ impl DependentScope {
     pub(crate) fn new(geometries: &[SlurGeometry], sp: f64, stitched: bool) -> Self {
         let mut entries = Vec::with_capacity(geometries.len());
         let mut unbounded = false;
-        for slur in geometries {
+        for (geometry_index, slur) in geometries.iter().enumerate() {
             let xs = [slur.p0_x, slur.p1_x, slur.p2_x, slur.p3_x];
             let ys = [slur.p0_y, slur.p1_y, slur.p2_y, slur.p3_y];
             let clearance = slur.thickness * 0.5 + 0.35 * sp;
@@ -520,20 +583,20 @@ impl DependentScope {
                 unbounded = true;
                 break;
             }
-            entries.push((Bounds { x, y }, 0.0));
+            entries.push((Bounds { x, y }, 0.0, geometry_index));
         }
         let mut scope = Self {
             entries,
             stitched,
             unbounded,
         };
-        scope.entries.sort_by(|(left, _), (right, _)| {
+        scope.entries.sort_by(|(left, _, _), (right, _, _)| {
             Self::axis(*left, stitched)
                 .0
                 .total_cmp(&Self::axis(*right, stitched).0)
         });
         let mut largest_end = f64::NEG_INFINITY;
-        for (bounds, prefix_end) in &mut scope.entries {
+        for (bounds, prefix_end, _) in &mut scope.entries {
             largest_end = largest_end.max(Self::axis(*bounds, stitched).1);
             *prefix_end = largest_end;
         }
@@ -548,21 +611,30 @@ impl DependentScope {
         }
     }
 
-    fn intersects(&self, bounds: Bounds) -> bool {
-        if self.unbounded {
-            return true;
-        }
+    fn candidates(&self, bounds: Bounds) -> impl Iterator<Item = &(Bounds, f64, usize)> {
         let (lo, hi) = Self::axis(bounds, self.stitched);
         let start = self.entries.partition_point(|entry| entry.1 < lo);
         self.entries[start..]
             .iter()
-            .take_while(|(slur, _)| Self::axis(*slur, self.stitched).0 <= hi)
-            .any(|(slur, _)| {
+            .take_while(move |(slur, _, _)| Self::axis(*slur, self.stitched).0 <= hi)
+            .filter(move |(slur, _, _)| {
                 slur.x.0 <= bounds.x.1
                     && slur.x.1 >= bounds.x.0
                     && slur.y.0 <= bounds.y.1
                     && slur.y.1 >= bounds.y.0
             })
+    }
+
+    fn intersects(&self, bounds: Bounds) -> bool {
+        self.unbounded || self.candidates(bounds).next().is_some()
+    }
+
+    /// Lowest geometry index at or after `first` whose bounds meet `bounds`.
+    fn first_intersecting(&self, bounds: Bounds, first: usize) -> Option<usize> {
+        self.candidates(bounds)
+            .map(|&(_, _, index)| index)
+            .filter(|&index| index >= first)
+            .min()
     }
 }
 
@@ -607,105 +679,4 @@ pub(crate) fn translate_dependents(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn slur(y: f64, curve_dir: f64) -> SlurGeometry {
-        SlurGeometry {
-            element_id: format!("slur/{y}"),
-            p0_x: 0.0,
-            p0_y: y,
-            p1_x: 25.0,
-            p1_y: y,
-            p2_x: 75.0,
-            p2_y: y,
-            p3_x: 100.0,
-            p3_y: y,
-            thickness: 2.0,
-            curve_dir,
-            sp: 10.0,
-        }
-    }
-
-    fn marking(x: f64, y: f64) -> DisplayList {
-        let mut segment = DisplayList::new(1_000.0, 1_000.0);
-        segment.push_shape_rect(
-            BoundingBox::new(x, y, 4.0, 4.0),
-            "duplicate".to_owned(),
-            ElementKind::Articulation,
-            None,
-            None,
-        );
-        segment
-    }
-
-    #[test]
-    fn dependent_scope_preserves_duplicate_order_and_bounds_shape_visits() {
-        let segments = [marking(50.0, 17.0), marking(50.0, 39.0)];
-        let geometries = [slur(20.0, -1.0), slur(40.0, 1.0)];
-        let mut reference = DependentShiftSolver::new(&geometries, 10.0);
-        for segment in segments.iter().rev() {
-            reference.visit_prefix(segment, segment.element_shapes.len());
-        }
-        let expected = reference.finish();
-        assert!(
-            expected["duplicate"] < 0.0,
-            "last contributor wins direction"
-        );
-
-        for stitched in [false, true] {
-            let scope = DependentScope::new(&geometries, 10.0, stitched);
-            let unrelated_segments: Vec<_> = (0..100)
-                .map(|i| {
-                    let offset = 120.0 + f64::from(i) * 120.0;
-                    let (segment, dx, dy) = if stitched {
-                        (marking(offset, 17.0), 5.0, 0.0)
-                    } else {
-                        (marking(50.0, offset), 0.0, 5.0)
-                    };
-                    let index = PostpassShapeIndex::new(&segment);
-                    (segment, index, dx, dy)
-                })
-                .collect();
-            for unrelated in [10, 100] {
-                let mut scoped = DependentShiftSolver::new(&geometries, 10.0);
-                let mut visited = 0;
-                for segment in segments.iter().rev() {
-                    visited += scoped.visit_segment(
-                        segment,
-                        &PostpassShapeIndex::new(segment),
-                        0.0,
-                        0.0,
-                        &scope,
-                    );
-                }
-                for (segment, index, dx, dy) in &unrelated_segments[..unrelated] {
-                    visited += scoped.visit_segment(segment, index, *dx, *dy, &scope);
-                }
-                assert_eq!(visited, 2);
-                assert_eq!(scoped.finish(), expected);
-            }
-        }
-    }
-
-    #[test]
-    fn dependent_scope_uses_midspan_samples_and_placed_bounds() {
-        let mut geometry = slur(20.0, -1.0);
-        geometry.p1_y = -100.0;
-        geometry.p2_y = -100.0;
-        let geometries = [geometry];
-        let scope = DependentScope::new(&geometries, 10.0, true);
-        let placed = marking(50.0, -73.0);
-        let mut reference = DependentShiftSolver::new(&geometries, 10.0);
-        reference.visit_prefix(&placed, placed.element_shapes.len());
-        let expected = reference.finish();
-        assert!(expected["duplicate"] < 0.0);
-        for dx in [0.0, -100.0] {
-            let segment = marking(50.0 - dx, -73.0);
-            let index = PostpassShapeIndex::new(&segment);
-            let mut scoped = DependentShiftSolver::new(&geometries, 10.0);
-            assert_eq!(scoped.visit_segment(&segment, &index, dx, 0.0, &scope), 1);
-            assert_eq!(scoped.finish(), expected);
-        }
-    }
-}
+mod tests;

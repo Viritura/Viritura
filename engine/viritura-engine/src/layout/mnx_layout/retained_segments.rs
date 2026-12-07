@@ -143,6 +143,17 @@ pub(super) fn extract_overlay_segment(
     overlay
 }
 
+/// The cached cross-system overlay, when spanners are stable and its input
+/// signature still matches.
+pub(super) fn cached_cross_system_overlay(
+    cache: Option<&cache::LayoutCache>,
+    spanners_stable: bool,
+    signature: Option<u64>,
+) -> Option<DisplayList> {
+    let signature = signature.filter(|_| spanners_stable)?;
+    cache?.get_cached_overlay(signature).cloned()
+}
+
 pub(in crate::layout) fn display_list_store_marker(
     dl: &DisplayList,
 ) -> cache::DisplayListStoreMarker {
