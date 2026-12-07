@@ -1112,6 +1112,43 @@ measures to systems are still linear in the score, but no geometry work is.
 layout and bounds the systems given pedal context and the pedals re-rendered
 at 24, 72, and 240 bars.
 
+Cross-system dependency compaction and the cross-system slur plan are
+incremental per system block. Compaction keeps a reference-counted keep index
+(slur, glissando and tie targets, tie notes and slur context) with one record
+per retained block. A pass withdraws the sources of departed and re-collected
+blocks and adds the fresh ones. It filters only those blocks, plus retained
+blocks holding a predicate element that was released. Unchanged blocks keep
+their filtered data. The slur plan keeps per-system records keyed by system
+index: a tie and event occurrence graph, each authored slur's resolution and
+the ids that resolution read. A system whose compaction planning hash changed
+is re-indexed, and only its slurs and the slurs that read one of its ids are
+re-resolved. A pitch edit produces a new render key but the same planning
+hash, so it replans nothing. When more than half of the blocks changed, both
+structures rebuild from empty instead of withdrawing blocks one by one, and
+slur context is recomputed only for ids that are slur targets.
+`dependency_rebuild_fallback_matches_fresh_layout` checks the rebuild pass,
+and the per-block passes after it, against cold layout. Each block's planning hash
+(`SlurPlanMemo.blocks: Option<Vec<CompactedBlock { system_idx, events, plan }>>`)
+is the seam between the two. Untracked layouts (no cache, blocks without
+distinct retained keys, or blocks not in system order) fall back to the full
+filter and full plan. `insertion_spanner_bounds_stop_at_dependency_frontier`
+in `test_perf_split.rs` checks Page and Horizon against cold layout. It keeps
+the systems rebuilt, contexts cleared, events compacted and slur entries
+planned equal at 24, 72 and 240 bars across pitch, slur retarget, distant
+slur and tie edits. Still linear in the score: materializing the plan
+(O(blocks + planned cross-system slurs)), keying every planned paged slur,
+building the Horizon stitched-span index, and copying a re-collected system's
+slur bounds.
+On the Page browser configuration of the native Rhapsody insertion probe
+(24 edits on a contended shared host, so diagnostic only), main and this
+change ran alternately three times each. Per run, the 22 edits that re-render
+one to five systems spent 15.1 ms in total on compaction (main: 60.3 ms) and
+3.6 ms on slur planning (main: 38.7 ms). On main, each miss cost 3-7 ms of
+compaction and 6-9 ms of planning. The two reflow edits that re-render 34 and
+131 systems take the rebuild path and stay at parity with main: medians of
+9.1 and 23.8 ms of compaction (main: 6.9 and 28.1 ms) and 4.5 and 8.2 ms of
+planning (main: 4.8 and 7.5 ms), within run-to-run noise.
+
 Three further pass-3 costs grew with the number of systems on a local edit.
 Fresh-system chrome resolved instrument labels by walking every earlier
 instrument change for each fresh system; score setup now records label
@@ -1469,10 +1506,12 @@ the July timings are not a revalidation of this HEAD.
    reconstruction medians. The [December edit record](performance-records/2026-12-edit-pipeline.md#still-open)
    isolates another tail: ordinals 6-9, 11, 18 and 19 resolve only 2 of 17,340
    cells with 2-3 width cells, while `spannerBoundsFull` expands from about
-   920 to 3,230 (Horizon) and 1,150 to 4,556 (Page). This is score-wide
-   invalidation of compacted slur/tie snapshots after a local topology change,
-   not overflow cascading through measure resolution. Page precompute also
-   loses whole-system reuse; break planning itself takes only 0-1 ms.
+   920 to 3,230 (Horizon) and 1,150 to 4,556 (Page). Proportional topology
+   invalidation removed the large Page tail: at `cbbd2c8a`, Page insertion
+   measured 88 ms p50 and 149 ms p95 (December: 122 and 688 ms). Dependency
+   compaction and slur planning are now incremental per system (see above).
+   Horizon insertion tails at `cbbd2c8a` come from worker transfer, unmarked
+   main-thread time and frame scheduling, not the engine.
 3. **Automate an actual pointer drag.** Slur mutation is now a permanent trusted
    scenario and uses `ScorePatch`; the existing immediate drag preview still
    needs a stable headed selector/geometry hook for pointer automation.
