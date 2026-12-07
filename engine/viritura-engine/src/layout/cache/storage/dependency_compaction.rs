@@ -38,6 +38,16 @@ impl LayoutCache {
         self.dependency_compaction.last_filtered
     }
 
+    /// (compaction, planning) work of the last pass: events, notes and staff
+    /// bounds that cross-system dependency compaction examined, and events
+    /// the slur plan indexed or scanned.
+    pub fn last_dependency_work(&self) -> (usize, usize) {
+        (
+            self.dependency_compaction.examined,
+            self.dependency_compaction.plan.examined,
+        )
+    }
+
     /// Whether the last cross-system slur plan replayed cached records.
     pub fn last_slur_plan_reused(&self) -> bool {
         self.dependency_compaction.plan.last_reused()

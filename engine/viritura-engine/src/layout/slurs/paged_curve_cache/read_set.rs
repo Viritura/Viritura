@@ -157,7 +157,7 @@ impl Reads<'_, '_> {
                 continue;
             };
             (true, bounds.left_x.to_bits(), bounds.right_x.to_bits()).hash(&mut hash);
-            let Some(&(first, last)) = plan.staff_events.extremes.get(&staff) else {
+            let Some((first, last)) = plan.staff_events.extremes(staff) else {
                 continue;
             };
             let (first, last) = (events[first].eff_staff_y, events[last].eff_staff_y);
