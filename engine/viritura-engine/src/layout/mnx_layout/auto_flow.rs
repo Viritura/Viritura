@@ -837,8 +837,13 @@ pub(super) fn layout_auto_flow_mnx_score(
     // salt. Hashing them here avoids a second O(all events/notes) identity
     // walk. Absolute system Y is added because `system_render_hash` deliberately
     // excludes rigid vertical translation while the overlay emits absolute Y.
+    // A scoped paged edit pass (some systems reused, some re-rendered) replays
+    // unchanged broken slurs from the paged curve cache instead: a changed
+    // render identity misses the signature, and hashing and storing the whole
+    // overlay would cost time proportional to the score on every edit.
     let split = crate::timing::split_start();
-    let overlay_signature = patch_valid.then(|| {
+    let paged_edit = patch_skip_append_safe && !chunked && _ret_hits > 0 && _ret_misses > 0;
+    let overlay_signature = (patch_valid && !paged_edit).then(|| {
         cross_system_overlay_hash(&patch_order, &system_y_positions, &slur_bounds, chunked, sp)
     });
     crate::timing::accumulate_since("curves.overlay_hash", split);
@@ -856,7 +861,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         stitched: chunked,
         solve: cache::LayoutCache::take_dependent_solve(cache.as_deref_mut()).into(),
         curves: super::patch_dependents::PagedCurveSources {
-            tie_notes: &slur_lists.notes,
+            lists: &slur_lists,
             bounds: &slur_bounds,
             config,
         },

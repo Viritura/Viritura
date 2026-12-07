@@ -14,9 +14,10 @@
 use super::retained_segments::{insert_retained_bounds, splice_retained_slur_data};
 use crate::layout::cache::{LayoutCache, RetainedSegment, RetainedSlurData, SlurDataBlock};
 use crate::layout::slurs::{GlobalSlurEvent, SystemSlurBounds};
-use crate::layout::ties::GlobalTieNote;
+use crate::layout::ties::{GlobalTieNote, TieBlock, TieBlockSummary};
 use std::collections::HashMap;
 use std::ops::Range;
+use std::rc::Rc;
 
 type StaffKey = (usize, usize, usize);
 type Offset = (u64, u64);
@@ -152,6 +153,38 @@ impl SlurLists {
     pub(super) fn collected(&mut self, key: Option<u64>) {
         self.offsets
             .push(key.map(|key| (key, (0f64.to_bits(), 0f64.to_bits()))));
+    }
+
+    /// The compacted tie-note list split into its retained blocks, each with
+    /// the tie summary stored on its retained data. `None` when a block has
+    /// no retained data or the blocks do not tile the list.
+    pub(super) fn tie_blocks(
+        &self,
+        retained: &HashMap<u64, RetainedSegment>,
+    ) -> Option<Vec<TieBlock>> {
+        let mut blocks = Vec::with_capacity(self.offsets.len());
+        let mut end = 0;
+        for entry in &self.offsets {
+            let (key, _) = (*entry)?;
+            let data = retained.get(&key)?.slur_data.as_ref()?;
+            let notes = end..end + data.notes.len();
+            end = notes.end;
+            let mut cell = data.tie_summary.borrow_mut();
+            let summary = match cell.as_ref() {
+                Some(summary) if summary.describes(&data.notes) => Rc::clone(summary),
+                _ => {
+                    let summary = Rc::new(TieBlockSummary::new(&data.notes));
+                    *cell = Some(Rc::clone(&summary));
+                    summary
+                }
+            };
+            blocks.push(TieBlock {
+                key,
+                notes,
+                summary,
+            });
+        }
+        (end == self.notes.len()).then_some(blocks)
     }
 
     /// Keep the compacted lists for the next pass when every block maps to

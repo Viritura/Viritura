@@ -1902,3 +1902,124 @@ fn test_tie_across_chunk_seam_stays_continuous_in_stitched_horizon() {
         "a stitched chunk seam must NOT split the tie into halves; got: {stitched_ids:?}"
     );
 }
+/// Every bar ties its last note into the next bar's first note, so a tie
+/// crosses each system break.
+fn tie_chain_document(count: usize) -> serde_json::Value {
+    use serde_json::json;
+    let mut globals = vec![json!({}); count];
+    globals[0] = json!({"time": {"count": 4, "unit": 4}});
+    let measures = (0..count)
+        .map(|bar| {
+            let mut last = json!({"id": format!("m{bar}c"), "pitch": {"step": "G", "octave": 4}});
+            if bar + 1 < count {
+                last["ties"] = json!([{"target": format!("m{}a", bar + 1)}]);
+            }
+            json!({"sequences": [{"content": [
+                {"duration": {"base": "half"}, "notes": [
+                    {"id": format!("m{bar}a"), "pitch": {"step": "G", "octave": 4}}
+                ]},
+                {"duration": {"base": "quarter"}, "notes": [
+                    {"id": format!("m{bar}b"), "pitch": {"step": "E", "octave": 5}}
+                ]},
+                {"duration": {"base": "quarter"}, "notes": [last]}
+            ]}]})
+        })
+        .collect::<Vec<_>>();
+    json!({
+        "mnx": {"version": 1},
+        "global": {"measures": globals},
+        "parts": [{"id": "P", "measures": measures}],
+        "layouts": [{"id": "L", "content": [{"type": "staff", "sources": [{"part": "P"}]}]}],
+        "scores": [{"name": "Full score", "layout": "L"}]
+    })
+}
+
+/// Local edits summarise only the edited systems' tie notes for the
+/// cross-system tie pass, and every frame matches a layout from scratch
+/// (Horizon against a fresh cache with the same chunk partition).
+#[test]
+fn cross_system_tie_lookups_summarise_only_edited_systems() {
+    use super::test_patch_frame::{assert_binary_matches, reconstruct};
+    use crate::layout::layout_with_mnx_scores_cached;
+    use crate::layout::ties::cross_system_tie_notes_summarised;
+    use serde_json::json;
+    const EDIT: usize = 5;
+    // A few systems of tied notes; compaction keeps two notes per bar.
+    const MAX_SUMMARISED: usize = 48;
+    let configs = [
+        (
+            "page",
+            LayoutConfig {
+                page_width: Some(816.0),
+                ..LayoutConfig::default()
+            },
+        ),
+        (
+            "horizon",
+            LayoutConfig {
+                horizon_chunk_width: Some(300.0),
+                ..LayoutConfig::default()
+            },
+        ),
+    ];
+    for (label, config) in configs {
+        for count in [24, 72, 240] {
+            let mut document = tie_chain_document(count);
+            let parse = |document: &serde_json::Value| {
+                let mut score = parse_mnx(&document.to_string()).unwrap();
+                crate::reconcile::reconcile_score(&mut score);
+                score
+            };
+            let mut score = parse(&document);
+            let mut cache = setup_cache_with_scoped_reuse();
+            cache.set_patch_frame_enabled(true);
+            layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let seed = cache.take_pending_patch().expect("patch frames enabled");
+            let mut segments = reconstruct(&seed, &[]).1;
+            let mut summarised = Vec::new();
+            for step in 0..4 {
+                let previous = score.parts[0].measures[EDIT].clone();
+                let content =
+                    &mut document["parts"][0]["measures"][EDIT]["sequences"][0]["content"];
+                match step {
+                    0 => content[1]["notes"][0]["pitch"]["step"] = json!("D"),
+                    1 => content[1]["markings"] = json!({"accent": {}}),
+                    2 => {
+                        content[2]["notes"][0]
+                            .as_object_mut()
+                            .unwrap()
+                            .remove("ties");
+                    }
+                    _ => {
+                        content[2]["notes"][0]["ties"] =
+                            json!([{"target": format!("m{}a", EDIT + 1)}])
+                    }
+                }
+                score = parse(&document);
+                set_classified_measure_edit(&mut cache, &score, 0, EDIT, &previous);
+                let before = cross_system_tie_notes_summarised();
+                layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+                summarised.push(cross_system_tie_notes_summarised() - before);
+                let patch = cache.take_pending_patch().expect("edit emits a patch");
+                let actual;
+                (actual, segments) = reconstruct(&patch, &segments);
+                let expected = if config.horizon_chunk_width.is_some() {
+                    let mut fresh = cache.fresh_cache_with_horizon_partition(&config);
+                    layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut fresh))
+                } else {
+                    layout_with_mnx_scores(&score, &config, 0)
+                };
+                assert_binary_matches(
+                    &expected,
+                    &actual,
+                    &format!("{label} bars={count} step={step}"),
+                );
+            }
+            eprintln!("{label} bars={count} summarised={summarised:?}");
+            assert!(
+                summarised.iter().all(|&notes| notes <= MAX_SUMMARISED),
+                "{label} bars={count}: summarised {summarised:?}"
+            );
+        }
+    }
+}

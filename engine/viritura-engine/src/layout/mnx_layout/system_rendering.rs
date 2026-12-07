@@ -448,9 +448,9 @@ pub(super) fn render_auto_flow_systems(
                         &mut slur_lists.notes,
                     );
                     retained.slur_data = Some(capture_system_slur_data(
+                        system_staff_routes(flat_staves, all_staff_layouts.len(), sys_idx),
                         sys_idx,
-                        event_start,
-                        note_start,
+                        (event_start, note_start),
                         slur_bounds,
                         &slur_lists.events,
                         &slur_lists.notes,
@@ -754,9 +754,9 @@ pub(super) fn render_auto_flow_systems(
         // will have a `render_hash` (the cache key); other systems pay no cost.
         let fresh_slur_data = render_hash.is_some().then(|| {
             capture_system_slur_data(
+                system_staff_routes(flat_staves, all_staff_layouts.len(), sys_idx),
                 sys_idx,
-                pre_events_len,
-                pre_notes_len,
+                (pre_events_len, pre_notes_len),
                 slur_bounds,
                 &slur_lists.events,
                 &slur_lists.notes,

@@ -20,6 +20,12 @@ impl LayoutCache {
         Some(&mut self.curve_caches.paged)
     }
 
+    pub(crate) fn cross_system_tie_index(
+        &mut self,
+    ) -> &mut crate::layout::ties::CrossSystemTieIndex {
+        &mut self.curve_caches.ties
+    }
+
     /// (paged slurs replayed, paged slurs emitted) in the last post-pass.
     pub fn last_paged_curves(&self) -> (usize, usize) {
         self.curve_caches.paged.counts()
@@ -68,13 +74,15 @@ impl LayoutCache {
         (self.last_slur_context.0, self.last_slur_context.1)
     }
 
-    pub(crate) fn take_horizon_staff_spanners(&mut self) -> Vec<Option<(u64, DisplayList)>> {
+    pub(crate) fn take_horizon_staff_spanners(
+        &mut self,
+    ) -> Vec<Option<crate::layout::mnx_layout::CachedStaffSpanners>> {
         std::mem::take(&mut self.horizon_staff_spanners)
     }
 
     pub(crate) fn set_horizon_staff_spanners(
         &mut self,
-        entries: Vec<Option<(u64, DisplayList)>>,
+        entries: Vec<Option<crate::layout::mnx_layout::CachedStaffSpanners>>,
         hits: usize,
     ) {
         self.horizon_staff_spanners = entries;

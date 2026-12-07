@@ -96,6 +96,7 @@ impl PagedCurveCache {
 pub(crate) struct CurveCaches {
     pub(crate) stitched: StitchedCurveCache,
     pub(crate) paged: PagedCurveCache,
+    pub(crate) ties: crate::layout::ties::CrossSystemTieIndex,
 }
 
 /// The curve cache one emission pass replays from and captures into.

@@ -41,6 +41,10 @@ fn test_ottava_start_snaps_to_tuplet_onset() {
 }
 
 fn piano_ottava_score(value: i32, end_measure: usize) -> crate::model::Score {
+    piano_ottava_score_bars(value, end_measure, 24)
+}
+
+fn piano_ottava_score_bars(value: i32, end_measure: usize, bars: usize) -> crate::model::Score {
     let upper = serde_json::json!({
         "staff": 1,
         "content": (0..4).map(|_| serde_json::json!({
@@ -57,7 +61,7 @@ fn piano_ottava_score(value: i32, end_measure: usize) -> crate::model::Score {
             "notes": [{"pitch": {"step": "C", "octave": 3}}]
         })).collect::<Vec<_>>()
     });
-    let mut measures = vec![serde_json::json!({"sequences": [upper, lower]}); 24];
+    let mut measures = vec![serde_json::json!({"sequences": [upper, lower]}); bars];
     measures[0]["clefs"] = serde_json::json!([
         {"staff": 1, "clef": {"sign": "G", "staffPosition": -2}},
         {"staff": 2, "clef": {"sign": "F", "staffPosition": 2}}
@@ -68,7 +72,7 @@ fn piano_ottava_score(value: i32, end_measure: usize) -> crate::model::Score {
         "position": {"fraction": [0, 1]},
         "end": {"measure": format!("m{}", end_measure + 1), "position": {"fraction": [1, 1]}}
     }]);
-    let mut global = (1..=24)
+    let mut global = (1..=bars)
         .map(|index| serde_json::json!({"id": format!("m{index}")}))
         .collect::<Vec<_>>();
     global[0]["time"] = serde_json::json!({"count": 4, "unit": 4});
@@ -348,6 +352,82 @@ fn horizon_staff_spanner_cache_matches_fresh_layout_after_edits() {
     assert!(
         hits[1] > hits[2] && hits[1] > hits[3],
         "only the distant edit may reuse the ottava staff: {hits:?}"
+    );
+}
+
+#[test]
+fn horizon_staff_spanners_rescan_only_edited_chunks() {
+    use super::test_patch_frame::{assert_binary_matches, reconstruct};
+    use crate::layout::layout_with_mnx_scores_cached;
+    use crate::layout::mnx_layout::horizon_staff_spanner_measures_scanned;
+    use crate::model::SequenceContent;
+
+    const MAX_SCANNED: usize = 16;
+    let config = LayoutConfig {
+        page_width: None,
+        horizon_chunk_width: Some(1.0),
+        ..LayoutConfig::default()
+    };
+    let mut scanned_by_length = Vec::new();
+    for bars in [24, 72, 240] {
+        let mut score = piano_ottava_score_bars(-1, 6, bars);
+        score.global.measures[9].ending = Some(crate::model::Ending {
+            duration: 2,
+            numbers: vec![1],
+            open: None,
+            color: None,
+        });
+        let mut cache = super::test_helpers::setup_cache_with_scoped_reuse();
+        cache.set_patch_frame_enabled(true);
+        layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let patch = cache.take_pending_patch().expect("layout emits a patch");
+        let (_, mut segments) = reconstruct(&patch, &[]);
+        let mut scanned = Vec::new();
+        // Distant edits on either staff, away from the ottava and the ending.
+        for (step, (measure, sequence)) in [(bars - 3, 1), (bars - 8, 0), (bars - 3, 1)]
+            .into_iter()
+            .enumerate()
+        {
+            let previous = score.parts[0].measures[measure].clone();
+            let SequenceContent::Event(event) =
+                &mut score.parts[0].measures[measure].sequences[sequence].content[0]
+            else {
+                panic!("fixture contains notes");
+            };
+            let pitch = &mut event.notes.as_mut().unwrap()[0].pitch;
+            pitch.octave += if step == 2 { -1 } else { 1 };
+            crate::reconcile::reconcile_score(&mut score);
+            super::test_helpers::set_classified_measure_edit(
+                &mut cache, &score, 0, measure, &previous,
+            );
+            let before = horizon_staff_spanner_measures_scanned();
+            layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            scanned.push(horizon_staff_spanner_measures_scanned() - before);
+            let patch = cache.take_pending_patch().expect("layout emits a patch");
+            let (actual, next) = reconstruct(&patch, &segments);
+            segments = next;
+            let mut fresh = cache.fresh_cache_with_horizon_partition(&config);
+            let expected = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut fresh));
+            assert!(
+                !ottava_commands(&expected).is_empty(),
+                "fixture must draw a cross-chunk ottava"
+            );
+            assert_binary_matches(&expected, &actual, &format!("{bars} bars, step {step}"));
+            assert_eq!(
+                cache.last_horizon_staff_spanner_hits(),
+                2,
+                "{bars} bars, step {step}"
+            );
+        }
+        assert!(
+            scanned.iter().all(|&count| count <= MAX_SCANNED),
+            "{bars} bars scanned {scanned:?}"
+        );
+        scanned_by_length.push(scanned);
+    }
+    assert!(
+        scanned_by_length.windows(2).all(|pair| pair[0] == pair[1]),
+        "staff spanner scans must not grow with score length: {scanned_by_length:?}"
     );
 }
 
