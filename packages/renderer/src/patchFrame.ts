@@ -33,7 +33,8 @@ import {
   type RenderBounds,
 } from "./renderCommandBounds";
 import { hasEraseRect, normalizeErasingFrameOrder, recordEraseRectPresence } from "./inkMask";
-import type { DisplayList, PageLayout, RenderCommand, RetainedRenderLayer } from "./wasm";
+import { translateCommandInPlace, translatedSegment } from "./segmentTranslation";
+import type { DisplayList, PageLayout, RetainedRenderLayer } from "./wasm";
 
 const PLACEMENT_REUSE = 0.0;
 const PLACEMENT_FRESH = 1.0;
@@ -111,83 +112,6 @@ export interface PatchFrame {
 export type DecodedFrame = { kind: "full"; displayList: DisplayList } | { kind: "patch"; patch: PatchFrame };
 
 /**
- * Shift every coordinate-bearing field of a {@link RenderCommand} in place.
- * Mirrors `RenderCommand::translate_in_place` in
- * engine/viritura-engine/src/render/command.rs.
- */
-function translateCommandInPlace(cmd: RenderCommand, dx: number, dy: number): void {
-  switch (cmd.type) {
-    case "DrawEllipse":
-    case "DrawCircle":
-      cmd.cx += dx;
-      cmd.cy += dy;
-      break;
-    case "DrawLine":
-      cmd.x1 += dx;
-      cmd.y1 += dy;
-      cmd.x2 += dx;
-      cmd.y2 += dy;
-      break;
-    case "DrawBezier":
-      cmd.x1 += dx;
-      cmd.y1 += dy;
-      cmd.cx1 += dx;
-      cmd.cy1 += dy;
-      cmd.cx2 += dx;
-      cmd.cy2 += dy;
-      cmd.x2 += dx;
-      cmd.y2 += dy;
-      break;
-    case "DrawQuadratic":
-      cmd.x1 += dx;
-      cmd.y1 += dy;
-      cmd.cx += dx;
-      cmd.cy += dy;
-      cmd.x2 += dx;
-      cmd.y2 += dy;
-      break;
-    case "DrawRect":
-    case "EraseRect":
-      cmd.x += dx;
-      cmd.y += dy;
-      break;
-    case "DrawText":
-    case "DrawRotatedText":
-    case "DrawGlyph":
-    case "DrawStretchedGlyph":
-      cmd.x += dx;
-      cmd.y += dy;
-      break;
-    case "DrawPolygon":
-      for (const point of cmd.points) {
-        point[0] += dx;
-        point[1] += dy;
-      }
-      break;
-    case "DrawFilledBezier":
-      cmd.x1 += dx;
-      cmd.y1 += dy;
-      cmd.x2 += dx;
-      cmd.y2 += dy;
-      cmd.ocx1 += dx;
-      cmd.ocy1 += dy;
-      cmd.ocx2 += dx;
-      cmd.ocy2 += dy;
-      cmd.icx1 += dx;
-      cmd.icy1 += dy;
-      cmd.icx2 += dx;
-      cmd.icy2 += dy;
-      cmd.ix1 += dx;
-      cmd.iy1 += dy;
-      cmd.ix2 += dx;
-      cmd.iy2 += dy;
-      break;
-    case "SetOpacity":
-      break;
-  }
-}
-
-/**
  * Shift every coordinate-bearing store of a per-system segment in place.
  * Mirrors `DisplayList::translate` (minus `pages`/`layout_debug`/`element_shapes`,
  * which segments never carry over the binary protocol).
@@ -231,32 +155,18 @@ function translateSegmentInPlace(dl: DisplayList, dx: number, dy: number): void 
   }
 }
 
-function cloneSegmentForTranslation(segment: DisplayList): DisplayList {
-  // Copy only coordinates that translation mutates; IDs and selection groups
-  // are immutable. Structured cloning every field stalls long horizon reflows.
-  const clone: DisplayList = {
-    ...segment,
-    commands: segment.commands.map((command) =>
-      command.type === "DrawPolygon" ? { ...command, points: command.points.map(([x, y]) => [x, y]) } : { ...command },
-    ),
-    elementBboxes: segment.elementBboxes?.map((entry) => ({ ...entry, bbox: { ...entry.bbox } })),
-    slurGeometries: segment.slurGeometries?.map((geometry) => ({ ...geometry })),
-    measureBounds: segment.measureBounds?.map((bound) => ({
-      ...bound,
-      beatAnchors: bound.beatAnchors.map(([beat, x]) => [beat, x]),
-      clefChanges: bound.clefChanges?.map((change) => ({ ...change })),
-    })),
-  };
+function shiftedSegment(segment: DisplayList, dx: number, dy: number): DisplayList {
+  const shifted = translatedSegment(segment, dx, dy);
   const layer = retainedLayerCache.get(segment);
-  translateCommandBounds(clone.commands, 0, 0, segment.commands);
   if (layer) {
-    retainedLayerCache.set(clone, {
-      displayList: clone,
-      bounds: layer.bounds ? { ...layer.bounds } : null,
+    const bounds = layer.bounds;
+    retainedLayerCache.set(shifted, {
+      displayList: shifted,
+      bounds: bounds ? { x: bounds.x + dx, y: bounds.y + dy, x2: bounds.x2 + dx, y2: bounds.y2 + dy } : null,
       stateCommands: layer.stateCommands,
     });
   }
-  return clone;
+  return shifted;
 }
 
 /**
@@ -471,10 +381,7 @@ export class PatchReconstructor {
         const currentDy = this.shownDy[placement.prevIndex] ?? 0;
         const deltaX = placement.dx - currentDx;
         const deltaY = placement.dy - currentDy;
-        if (deltaX !== 0 || deltaY !== 0) {
-          segment = cloneSegmentForTranslation(segment);
-          translateSegmentInPlace(segment, deltaX, deltaY);
-        }
+        if (deltaX !== 0 || deltaY !== 0) segment = shiftedSegment(segment, deltaX, deltaY);
         // An in-place flattened view can retain a reused range only when its
         // ordinal is unchanged. Reordering is uncommon (membership changes)
         // and safely falls back to a full compatibility rebuild.
