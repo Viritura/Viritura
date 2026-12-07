@@ -40,9 +40,15 @@ function collectKeyRuns(displayList: DisplayList): Map<string, KeyRun[]> {
   let current: KeyRun | undefined;
   for (let i = 0; i < displayList.commands.length; i++) {
     const command = displayList.commands[i]!;
+    // Cheap command checks first: almost every command fails them, and the
+    // element ID regex was most of this full-list scan.
+    if (command.type !== "DrawGlyph" || !isKeyAccidental(command.codepoint)) {
+      current = undefined;
+      continue;
+    }
     const elementId = displayList.elementIds?.[i];
     const match = elementId?.match(KEY_ELEMENT_ID);
-    if (command.type !== "DrawGlyph" || !match || !isKeyAccidental(command.codepoint)) {
+    if (!match) {
       current = undefined;
       continue;
     }

@@ -143,6 +143,20 @@ export function loadEditStages(root: string): Map<EditScenario, EditStages[]> {
   return new Map([...loadEditSamples(root)].map(([scenario, samples]) => [scenario, samples.map(attribute)]));
 }
 
+/**
+ * Samples whose page lost focus or visibility while the edit was measured.
+ * Background or occluded windows throttle frames and idle callbacks, so their
+ * timings describe the host, not the editor.
+ */
+export function disturbedSamples(root: string): [EditScenario, number[]][] {
+  return [...loadEditSamples(root)]
+    .map(([scenario, samples]): [EditScenario, number[]] => [
+      scenario,
+      samples.flatMap((sample, index) => (sample.log.some((entry) => entry.name.startsWith("page:")) ? [index] : [])),
+    ])
+    .filter(([, indices]) => indices.length > 0);
+}
+
 /** Median of each stage, rounded to 0.1 ms. */
 export function stageMedians(samples: EditStages[]): EditStages {
   const pick = (key: keyof EditStages): number => +median(samples.map((sample) => sample[key])).toFixed(1);
