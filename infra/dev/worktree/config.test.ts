@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { deriveSlug, getCoordinationRoot, getProfiles, getStateRoot, needsWasm, useWslNativeWatch } from "./config.ts";
+import {
+  deriveSlug,
+  getCoordinationRoot,
+  getHostUserEnvironment,
+  getProfiles,
+  getStateRoot,
+  needsWasm,
+  useWslNativeWatch,
+} from "./config.ts";
 import { runStackCommand } from "./stack.ts";
 
 test("uses native per-user state directories", () => {
@@ -36,6 +44,15 @@ test("native container watching is enabled only for WSL Linux filesystems", () =
   assert.equal(useWslNativeWatch("linux", { WSL_DISTRO_NAME: "Ubuntu" }, 0x01021997), false);
   assert.equal(useWslNativeWatch("linux", {}, 0xef53), false);
   assert.equal(useWslNativeWatch("win32", {}, 0xef53), false);
+});
+
+test("containers run as the host user only on Linux hosts", () => {
+  assert.deepEqual(getHostUserEnvironment("linux", 1000, 1001), {
+    VIRITURA_HOST_UID: "1000",
+    VIRITURA_HOST_GID: "1001",
+  });
+  assert.deepEqual(getHostUserEnvironment("win32", undefined, undefined), {});
+  assert.deepEqual(getHostUserEnvironment("darwin", 501, 20), {});
 });
 
 test("derives a stable DNS-safe worktree slug", () => {

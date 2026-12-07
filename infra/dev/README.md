@@ -61,6 +61,15 @@ filesystem events for the editor, website, and App Storybook Vite watchers.
 Windows-mounted worktrees retain polling. The optional Rust/WASM watcher still
 polls in either case.
 
+On Linux and WSL hosts, containers start as root only long enough to return
+root-owned worktree output and writable cache volumes to the host user, then
+run their command as that user's UID and GID. Generated files such as `dist`,
+staged public assets, and WASM packages therefore stay writable by host `pnpm`
+commands without `sudo`. Windows and macOS hosts translate bind-mount ownership
+and keep running containers as root. `docker exec` still enters as root, so
+pass `-u "$(id -u):$(id -g)"` to commands that write to the worktree; any
+root-owned output left behind is repaired the next time the stack starts.
+
 ## Stack targets
 
 Targets select Compose profiles and can be combined:

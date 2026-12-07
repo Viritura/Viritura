@@ -95,6 +95,21 @@ export function useWslNativeWatch(
   return platform === "linux" && Boolean(environment.WSL_DISTRO_NAME) && filesystemType === 0xef53;
 }
 
+/**
+ * Linux bind mounts, including WSL distributions under Docker Desktop, keep the
+ * container UID on written files. Running container commands as the host user
+ * keeps generated worktree output writable without sudo. Other hosts translate
+ * ownership themselves, so their containers keep running as root.
+ */
+export function getHostUserEnvironment(
+  platform: NodeJS.Platform,
+  uid: number | undefined,
+  gid: number | undefined,
+): { VIRITURA_HOST_UID?: string; VIRITURA_HOST_GID?: string } {
+  if (platform !== "linux" || uid === undefined || gid === undefined) return {};
+  return { VIRITURA_HOST_UID: String(uid), VIRITURA_HOST_GID: String(gid) };
+}
+
 export function deriveSlug(repositoryRoot: string, branch: string | undefined): string {
   const source = branch && branch !== "HEAD" ? branch : basename(repositoryRoot);
   const normalized = source

@@ -7,6 +7,7 @@ import type { CommandRunner } from "./commandRunner.ts";
 import {
   deriveSlug,
   getCoordinationRoot,
+  getHostUserEnvironment,
   getProfiles,
   getStateRoot,
   needsWasm,
@@ -111,6 +112,7 @@ async function createContext(runner: CommandRunner, productionEditor: boolean): 
     VIRITURA_API_IMAGE_TAG: apiRestoreHash,
     VIRITURA_EDITOR_SCRIPT: productionEditor ? "preview:prod" : "dev",
     VIRITURA_CONTAINER_NATIVE_WATCH: String(useWslNativeWatch(process.platform, process.env, filesystemType)),
+    ...getHostUserEnvironment(process.platform, process.getuid?.(), process.getgid?.()),
   };
   const scriptDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   return {
