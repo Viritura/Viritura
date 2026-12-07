@@ -19,6 +19,31 @@ use crate::render::smufl::smufl;
 use crate::render::*;
 use std::collections::{HashMap, HashSet};
 
+pub(crate) fn ornament_baseline_y(
+    el: &EventLayout,
+    staff_y: f64,
+    sp: f64,
+    stem_length: f64,
+    above_staff: f64,
+) -> f64 {
+    let default_y = staff_y - above_staff * sp;
+    if el.note_positions.is_empty() {
+        return default_y;
+    }
+    let top_pos = el
+        .note_positions
+        .iter()
+        .copied()
+        .fold(f64::INFINITY, f64::min);
+    let note_y = staff_y + top_pos * sp * 0.5;
+    let top_y = if el.stem_up && el.event.has_stem() {
+        note_y - stem_length * sp
+    } else {
+        note_y
+    };
+    default_y.min(top_y - sp)
+}
+
 /// X of the next event after onset `current_beat`, across all voices.
 ///
 /// The "next event" is selected by **onset beat**, not by rendered x. A
@@ -503,24 +528,13 @@ pub(crate) fn render_ornaments(
             // Compute base y: above note/staff with clearance
             // Ref: industry-standard engravers — ornaments placed above the highest
             // point (top of staff or highest note/stem, whichever is higher).
-            let default_y = staff_y - config.ornament_above_staff * sp;
-            let highest_note_y = if !el.note_positions.is_empty() {
-                let top_pos = el
-                    .note_positions
-                    .iter()
-                    .cloned()
-                    .fold(f64::INFINITY, f64::min);
-                let note_y = staff_y + top_pos * sp * 0.5;
-                let stem_tip_y = if el.stem_up && el.event.has_stem() {
-                    note_y - config.stem_length * sp
-                } else {
-                    note_y
-                };
-                stem_tip_y - 1.0 * sp
-            } else {
-                default_y
-            };
-            let mut base_oy = default_y.min(highest_note_y);
+            let mut base_oy = ornament_baseline_y(
+                el,
+                staff_y,
+                sp,
+                config.stem_length,
+                config.ornament_above_staff,
+            );
 
             // Sit above any articulation already stacked above this notehead —
             // same priority order as trills (notehead, then articulation, then

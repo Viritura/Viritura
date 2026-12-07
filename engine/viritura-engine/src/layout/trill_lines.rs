@@ -7,6 +7,7 @@
 
 use super::config::LayoutConfig;
 use super::element_id;
+use super::render_articulations::ornament_baseline_y;
 use super::render_measure::cross_staff_y_scalar;
 use super::types::*;
 use crate::model::TrillExtensionTargetEdge;
@@ -44,22 +45,13 @@ pub(crate) fn trill_baseline_y(
     sp: f64,
     config: &LayoutConfig,
 ) -> f64 {
-    let default_y = staff_y - config.trill_above_staff * sp;
-    if el.note_positions.is_empty() {
-        return default_y;
-    }
-    let top_pos = el
-        .note_positions
-        .iter()
-        .copied()
-        .fold(f64::INFINITY, f64::min);
-    let note_y = staff_y + top_pos * sp * 0.5;
-    let stem_tip_y = if el.stem_up && el.event.has_stem() {
-        note_y - config.stem_length * sp
-    } else {
-        note_y
-    };
-    default_y.min(stem_tip_y - sp)
+    ornament_baseline_y(
+        el,
+        staff_y,
+        sp,
+        config.stem_length,
+        config.trill_above_staff,
+    )
 }
 
 pub(crate) fn render_trill_lines(

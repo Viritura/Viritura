@@ -126,7 +126,7 @@ describe("useFileSaveActions external changes", () => {
   });
 
   it.each(["handleSave", "handleSaveAs", "handleDownload"] as const)(
-    "%s writes muted Chords from the real document store and restores them on reopen",
+    "%s writes explicitly unmuted Chords from the real document store and restores them on reopen",
     async (action) => {
       const store = createDocumentStore();
       const unbind = bindMixerDocument(store);
@@ -167,7 +167,7 @@ describe("useFileSaveActions external changes", () => {
         expect(written).toBe(expected);
         expect(store.getState().savedMnxJson).toBe(expected);
         const reopened = parseMnx(JSON.parse(expected));
-        expect(reopened.mixer?.channels?.[CHORDS_PART_ID]?.muted).toBe(true);
+        expect(reopened.mixer?.channels?.[CHORDS_PART_ID]?.muted).toBe(false);
         expect(reopened.parts).toHaveLength(1);
       } finally {
         unbind();
