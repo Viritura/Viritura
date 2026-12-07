@@ -137,8 +137,15 @@ describe("production PWA assets", () => {
           mkdirSync(resolve(publicRoot, directory), { recursive: true });
         }
         writeFileSync(resolve(root, "index.html"), "<html><head></head><body>Viritura</body></html>");
-        writeFileSync(resolve(publicRoot, "wasm", "engine.wasm"), new Uint8Array(3 * 1024 * 1024));
-        writeFileSync(resolve(publicRoot, "wasm", "engine.js"), "export default {}");
+        const wasmBytes = new Uint8Array(3 * 1024 * 1024);
+        const wasmGlue = "export default {}";
+        const wasmBinaryPath = "wasm/viritura_wasm_bg.0123456789abcdef.wasm";
+        const wasmGluePath = "wasm/viritura_wasm.0123456789abcdef.js";
+        writeFileSync(resolve(publicRoot, wasmBinaryPath), wasmBytes);
+        writeFileSync(resolve(publicRoot, wasmGluePath), wasmGlue);
+        writeFileSync(resolve(publicRoot, "wasm", "viritura_wasm_bg.wasm"), wasmBytes);
+        writeFileSync(resolve(publicRoot, "wasm", "viritura_wasm.js"), wasmGlue);
+        writeFileSync(resolve(publicRoot, "wasm", "asset-version.json"), '{"assetHash":"0123456789abcdef"}');
         writeFileSync(resolve(publicRoot, "fonts", "Bravura.otf"), "test font");
         writeFileSync(resolve(publicRoot, "scores", "example.mnx"), "{}");
         writeFileSync(resolve(publicRoot, "sounds", "library.sf2"), "not precached");
@@ -184,8 +191,8 @@ describe("production PWA assets", () => {
         const worker = readFileSync(resolve(dist, "sw.js"), "utf8");
         for (const asset of [
           "index.html",
-          "wasm/engine.wasm",
-          "wasm/engine.js",
+          wasmBinaryPath,
+          wasmGluePath,
           "fonts/Bravura.otf",
           "scores/example.mnx",
           "sounds/viritura-sf2-processor.js",
@@ -198,10 +205,11 @@ describe("production PWA assets", () => {
         expect(worker).not.toContain("denigma.wasm");
         const skipWaiting = vi.fn();
         const addEventListener = vi.fn();
+        const precacheAndRoute = vi.fn<(entries: Array<{ url: string }>) => void>();
         const define = (_dependencies: string[], factory: (workbox: object) => void): void => {
           factory({
             clientsClaim: vi.fn(),
-            precacheAndRoute: vi.fn(),
+            precacheAndRoute,
             cleanupOutdatedCaches: vi.fn(),
             registerRoute: vi.fn(),
             NavigationRoute: vi.fn(),
@@ -209,6 +217,11 @@ describe("production PWA assets", () => {
           });
         };
         runInNewContext(worker, { self: { define, skipWaiting, addEventListener }, define });
+        const precacheEntries = precacheAndRoute.mock.calls[0][0];
+        const wasmUrls = precacheEntries.map(({ url }) => url).filter((url) => url.startsWith("wasm/"));
+        expect(wasmUrls.filter((url) => url.endsWith(".wasm"))).toEqual([wasmBinaryPath]);
+        expect(wasmUrls).toEqual(expect.arrayContaining([wasmGluePath]));
+        expect(wasmUrls).not.toContain("wasm/viritura_wasm.js");
         expect(skipWaiting).not.toHaveBeenCalled();
         expect(addEventListener).toHaveBeenCalledWith("message", expect.any(Function));
         expect(pwaOptions.workbox?.skipWaiting).toBe(false);
@@ -238,6 +251,13 @@ describe("production PWA assets", () => {
         Object.defineProperty(navigation, "mode", { value: "navigate" });
         const shell = await relaunched.dispatch("fetch", navigation);
         expect(await shell?.text()).toContain("Viritura");
+        // Main-thread and layout-worker realms independently request the same cached assets.
+        for (let realm = 0; realm < 2; realm += 1) {
+          const binary = await relaunched.dispatch("fetch", new Request(`https://app.viritura.test/${wasmBinaryPath}`));
+          expect(Buffer.from(await binary!.arrayBuffer())).toEqual(Buffer.from(wasmBytes));
+          const glue = await relaunched.dispatch("fetch", new Request(`https://app.viritura.test/${wasmGluePath}`));
+          expect(await glue?.text()).toBe(wasmGlue);
+        }
         const soundfontRequest = new Request(new URL(sf2Url, "https://app.viritura.test"));
         vi.stubGlobal("caches", caches);
         vi.stubGlobal("window", new EventTarget());

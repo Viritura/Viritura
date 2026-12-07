@@ -46,7 +46,9 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     globPatterns: [
       "index.html",
       "assets/**/*.{js,css,wasm,woff,woff2,ttf,otf}",
-      "wasm/*.{js,wasm,json}",
+      // Production main-thread and layout-worker initialization share these hash-named assets.
+      "wasm/viritura_wasm.*.js",
+      "wasm/viritura_wasm_bg.*.wasm",
       "fonts/*.{otf,ttf,json}",
       "sounds/**/*.{js,wav}",
       "scores/*.mnx",

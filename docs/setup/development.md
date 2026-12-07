@@ -213,6 +213,12 @@ Cached responses retain the cross-origin-isolation headers required
 by the engraving engine. A failed precache install must not report offline
 readiness.
 
+The engraving precache includes only the hash-named WASM binary and JS glue
+selected by the production editor build. The main thread and layout worker
+initialize separately but request the same URLs, so both use the installed
+precache offline. Unhashed assets remain staged for development and other
+consumers, but are not downloaded again during service-worker installation.
+
 Updates wait for all editor clients to close instead of forcing a reload or
 discarding unsaved documents. Keep `skipWaiting: false` and prompt-mode
 registration. Workbox's service-worker generator still requires Babel 7; the
