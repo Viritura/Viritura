@@ -6,7 +6,10 @@
 //! its segment's retained data translated by the splice offset, and that data
 //! does not change until the segment is next rendered. The next pass therefore
 //! moves a block out of the prior lists when its segment is reused at the same
-//! offset, and clones the retained data otherwise.
+//! offset, and clones the retained data otherwise. Offsets equal within
+//! [`OFFSET_EPSILON`] count as the same: summing system heights can move every
+//! later system by a few ulps when an edit changes one height by an ulp
+//! (platform libm results differ at that scale), which is not a visible move.
 
 use super::retained_segments::{insert_retained_bounds, splice_retained_slur_data};
 use crate::layout::cache::{LayoutCache, RetainedSegment, RetainedSlurData, SlurDataBlock};
@@ -18,6 +21,15 @@ use std::rc::Rc;
 
 type StaffKey = (usize, usize, usize);
 type Offset = (u64, u64);
+
+/// Largest splice offset difference treated as no move, matching the retained
+/// dependent solve's geometry tolerance.
+const OFFSET_EPSILON: f64 = 1e-9;
+
+fn same_offset(a: Offset, b: Offset) -> bool {
+    let near = |a: u64, b: u64| (f64::from_bits(a) - f64::from_bits(b)).abs() <= OFFSET_EPSILON;
+    a == b || (near(a.0, b.0) && near(a.1, b.1))
+}
 
 #[cfg(test)]
 thread_local! {
@@ -53,29 +65,28 @@ struct PriorLists {
 
 impl PriorLists {
     /// Move `key`'s block onto the current lists when it was spliced at
-    /// `offset` and lies after every block already moved.
+    /// `offset` and lies after every block already moved. Returns the offset
+    /// the moved data actually carries.
     fn move_block(
         &mut self,
         key: u64,
         offset: Offset,
         events: &mut Vec<GlobalSlurEvent>,
         notes: &mut Vec<GlobalTieNote>,
-    ) -> bool {
-        let Some(block) = self.blocks.remove(&key) else {
-            return false;
-        };
-        if block.offset != offset
+    ) -> Option<Offset> {
+        let block = self.blocks.remove(&key)?;
+        if !same_offset(block.offset, offset)
             || block.events.start < self.consumed.0
             || block.notes.start < self.consumed.1
         {
-            return false;
+            return None;
         }
         advance(&mut self.events, block.events.start - self.consumed.0);
         advance(&mut self.notes, block.notes.start - self.consumed.1);
         events.extend(self.events.by_ref().take(block.events.len()));
         notes.extend(self.notes.by_ref().take(block.notes.len()));
         self.consumed = (block.events.end, block.notes.end);
-        true
+        Some(block.offset)
     }
 }
 
@@ -121,12 +132,14 @@ impl SlurLists {
         bounds: &mut HashMap<StaffKey, SystemSlurBounds>,
     ) {
         let offset = (dx.to_bits(), dy.to_bits());
-        self.offsets.push(Some((key, offset)));
         let moved = self
             .prior
             .as_mut()
-            .is_some_and(|prior| prior.move_block(key, offset, &mut self.events, &mut self.notes));
-        if moved {
+            .and_then(|prior| prior.move_block(key, offset, &mut self.events, &mut self.notes));
+        // Record the translation the block's data carries, so tolerance never
+        // accumulates across passes.
+        self.offsets.push(Some((key, moved.unwrap_or(offset))));
+        if moved.is_some() {
             insert_retained_bounds(data, dx, bounds);
             return;
         }
