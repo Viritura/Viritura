@@ -169,11 +169,39 @@ describe("PWA installation and update notifications", () => {
     expect(messageSkipWaiting).not.toHaveBeenCalled();
   });
 
+  it("does not activate automatically after the user starts interacting with the page", async () => {
+    const windowCheck = Promise.withResolvers<"only">();
+    vi.mocked(getEditorWindowPresence).mockReturnValueOnce(windowCheck.promise);
+    await registerWorker();
+    callbacks.get("waiting")?.({ wasWaitingBeforeRegister: true });
+    window.dispatchEvent(new Event("pointerdown"));
+    windowCheck.resolve("only");
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith(
+        "A Viritura update is ready. Save your work, then reload to apply it.",
+        expect.objectContaining({ id: "pwa-update", action: expect.objectContaining({ label: "Reload" }) }),
+      ),
+    );
+    expect(messageSkipWaiting).not.toHaveBeenCalled();
+  });
+
   it("asks to save if the document changes before the new worker takes control", async () => {
     await registerWorker();
     callbacks.get("waiting")?.({ wasWaitingBeforeRegister: true });
     await waitFor(() => expect(messageSkipWaiting).toHaveBeenCalledTimes(1));
     vi.mocked(hasUnsavedChanges).mockReturnValue(true);
+    callbacks.get("controlling")?.({});
+    expect(toast.info).toHaveBeenCalledWith(
+      "A Viritura update is ready. Save your work, then reload to apply it.",
+      expect.objectContaining({ id: "pwa-update", action: expect.objectContaining({ label: "Reload" }) }),
+    );
+  });
+
+  it("does not reload automatically if the user interacts while the worker is activating", async () => {
+    await registerWorker();
+    callbacks.get("waiting")?.({ wasWaitingBeforeRegister: true });
+    await waitFor(() => expect(messageSkipWaiting).toHaveBeenCalledTimes(1));
+    window.dispatchEvent(new Event("keydown"));
     callbacks.get("controlling")?.({});
     expect(toast.info).toHaveBeenCalledWith(
       "A Viritura update is ready. Save your work, then reload to apply it.",

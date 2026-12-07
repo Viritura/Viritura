@@ -225,8 +225,9 @@ registration. Because an ordinary reload keeps the old page as a client until
 the replacement loads, a page that starts with an update already waiting
 activates it and reloads once, but only when the waiting worker confirms it is
 the sole window client, including uncontrolled clients. File launches, unsaved
-documents, and failed client checks never trigger an automatic reload. Workbox's
-service-worker generator still requires Babel 7; the
+documents, user interaction during startup, and failed client checks never
+trigger an automatic reload. Workbox's service-worker generator still requires
+Babel 7; the
 scoped `workbox-build>@babel/core` override retains the patched Babel 7 line
 without changing the editor's Babel tooling.
 

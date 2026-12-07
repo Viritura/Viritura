@@ -36,8 +36,12 @@ export function PwaNotifications(): null {
   useEffect(() => {
     if (!import.meta.env.PROD || isDesktopHost() || !("serviceWorker" in navigator)) return;
     let disposed = false;
+    let userInteracted = false;
     let updateTimer: ReturnType<typeof setInterval> | undefined;
     const installed = window.matchMedia("(display-mode: standalone)").matches;
+    const markInteraction = (): void => {
+      userInteracted = true;
+    };
     const showReloadToast = (): void => {
       toast.info("A Viritura update is ready. Save your work, then reload to apply it.", {
         id: "pwa-update",
@@ -70,6 +74,8 @@ export function PwaNotifications(): null {
       toast.dismiss("pwa-install");
       toast.success("Viritura installed");
     };
+    window.addEventListener("keydown", markInteraction, true);
+    window.addEventListener("pointerdown", markInteraction, true);
     window.addEventListener("beforeinstallprompt", onInstallPrompt);
     window.addEventListener("appinstalled", onInstalled);
     void import("workbox-window")
@@ -92,12 +98,13 @@ export function PwaNotifications(): null {
               presence === "only" &&
               !fileLaunch &&
               event.wasWaitingBeforeRegister &&
+              !userInteracted &&
               !hasUnsavedChanges(store.getState())
             ) {
               if (claimUpdateReload()) {
                 worker.addEventListener("controlling", () => {
                   if (disposed) return;
-                  if (hasUnsavedChanges(store.getState())) showReloadToast();
+                  if (userInteracted || hasUnsavedChanges(store.getState())) showReloadToast();
                   else window.location.reload();
                 });
                 worker.messageSkipWaiting();
@@ -148,6 +155,8 @@ export function PwaNotifications(): null {
     return () => {
       disposed = true;
       if (updateTimer) clearInterval(updateTimer);
+      window.removeEventListener("keydown", markInteraction, true);
+      window.removeEventListener("pointerdown", markInteraction, true);
       window.removeEventListener("beforeinstallprompt", onInstallPrompt);
       window.removeEventListener("appinstalled", onInstalled);
     };
