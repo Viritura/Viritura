@@ -37,7 +37,6 @@ pub(super) struct SystemRenderContext<'a> {
     pub intra_clearances: &'a [f64],
     pub all_staff_resolved: &'a [ResolvedStaffSnapshot],
     pub chunked_global_offsets: Option<&'a StaffYPlacement>,
-    pub horizon_ottava_obstacles: &'a [Vec<super::super::render_annotations::FixedAboveInkBox>],
     pub prior_staff_y_rel: &'a [cache::RetainedStaffY],
     pub fresh_staff_y_rel: &'a mut [cache::RetainedStaffY],
     pub dbg_bottom_staff_y: &'a mut Vec<f64>,
@@ -103,7 +102,6 @@ pub(super) fn render_auto_flow_systems(
         intra_clearances,
         all_staff_resolved,
         chunked_global_offsets,
-        horizon_ottava_obstacles,
         prior_staff_y_rel,
         fresh_staff_y_rel,
         dbg_bottom_staff_y,
@@ -140,6 +138,8 @@ pub(super) fn render_auto_flow_systems(
         staff_content_reuses,
         staff_content_reuse_runs,
     } = context;
+    let horizon_ottava_obstacles =
+        &super::horizon_spanners::ottava_obstacles(precomp_layouts, chunked_global_offsets, sp);
 
     // Extender segments can depend on remote events outside this system. Fold
     // the score-wide lyric dependency into retained identities conservatively
