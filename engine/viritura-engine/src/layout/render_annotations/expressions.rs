@@ -59,26 +59,14 @@ fn below_expression_baseline(
     (staff_bottom + config.expression_min_distance * sp).max(lowest_y + clearance + text_ascent)
 }
 
-/// Render text expressions (e.g. "dolce", "espressivo", "rit.", "a tempo") below the staff.
-///
-/// Text expressions are positioned at the x coordinate corresponding to their
-/// rhythmic position. They sit below the staff, below dynamics, rendered in
-/// italic serif font. Collision avoidance ensures they don't overlap with
-/// notes, stems, or dynamics.
-pub(crate) fn render_text_expressions(
-    dl: &mut DisplayList,
-    ml: &MeasureLayout,
-    staff_y: f64,
-    sp: f64,
-    config: &LayoutConfig,
-    above_glyph_boxes: &[AboveGlyphBox],
-    dynamic_boxes: &[PlacedDynamic],
-    staff_y_offsets: Option<&[f64]>,
-    source_staff_y_offsets: Option<&HashMap<usize, Vec<f64>>>,
-) {
+/// A text expression or harp-pedal marking with its element ID and, for a
+/// pedal diagram, the bar-to-baseline offset used when it sits between staves.
+type MeasureExpression = (TextExpression, String, Option<f64>);
+
+fn measure_expressions(ml: &MeasureLayout, config: &LayoutConfig) -> Vec<MeasureExpression> {
     let mi = ml.resolved.index;
     let pi = ml.part_index;
-    let mut expressions: Vec<(TextExpression, String, Option<f64>)> = ml
+    let mut expressions: Vec<MeasureExpression> = ml
         .resolved
         .part
         .expressions
@@ -114,6 +102,44 @@ pub(crate) fn render_text_expressions(
             }
         }
     }
+    expressions
+}
+
+fn uses_between_lane(expr: &TextExpression) -> bool {
+    expr.placement == Some(MultiStaffPlacement::Between)
+        || (expr.text_type == PositionedTextType::Expression
+            && matches!(expr.placement, None | Some(MultiStaffPlacement::Auto)))
+}
+
+/// Element IDs of markings centered in a grand staff's shared inter-staff
+/// lane. Staff placement reserves that lane separately, so these must not also
+/// count as protrusion from either adjoining staff.
+pub(crate) fn between_lane_element_ids(ml: &MeasureLayout, config: &LayoutConfig) -> Vec<String> {
+    measure_expressions(ml, config)
+        .into_iter()
+        .filter(|(expr, _, _)| uses_between_lane(expr))
+        .map(|(_, id, _)| id)
+        .collect()
+}
+
+/// Render text expressions (e.g. "dolce", "espressivo", "rit.", "a tempo") below the staff.
+///
+/// Text expressions are positioned at the x coordinate corresponding to their
+/// rhythmic position. They sit below the staff, below dynamics, rendered in
+/// italic serif font. Collision avoidance ensures they don't overlap with
+/// notes, stems, or dynamics.
+pub(crate) fn render_text_expressions(
+    dl: &mut DisplayList,
+    ml: &MeasureLayout,
+    staff_y: f64,
+    sp: f64,
+    config: &LayoutConfig,
+    above_glyph_boxes: &[AboveGlyphBox],
+    dynamic_boxes: &[PlacedDynamic],
+    staff_y_offsets: Option<&[f64]>,
+    source_staff_y_offsets: Option<&HashMap<usize, Vec<f64>>>,
+) {
+    let expressions = measure_expressions(ml, config);
     if expressions.is_empty() {
         return;
     }
@@ -138,9 +164,7 @@ pub(crate) fn render_text_expressions(
     for (expr, text_element_id, between_baseline_offset) in &expressions {
         let is_expression = expr.text_type == PositionedTextType::Expression;
         let automatic = matches!(expr.placement, None | Some(MultiStaffPlacement::Auto));
-        let between_center = if expr.placement == Some(MultiStaffPlacement::Between)
-            || (is_expression && automatic)
-        {
+        let between_center = if uses_between_lane(expr) {
             let offsets = expr
                 .source_part_index
                 .and_then(|part| source_staff_y_offsets.and_then(|offsets| offsets.get(&part)))

@@ -337,6 +337,11 @@ justification-threshold overrides. Scores that also contain gaps between
 different instruments keep the weighted distribution above. Overflow
 compression is unchanged.
 
+Within a grand staff, dynamics, pedal diagrams, and other markings centered
+between the staves share one reserved lane, sized like the space below the upper
+staff for an ordinary dynamic. That lane is reserved once: its markings do not
+also count as ink protruding above the lower staff.
+
 ### 2.4 Overflow squish
 
 If natural content _exceeds_ usable height, intra-staff gaps are reduced first,
