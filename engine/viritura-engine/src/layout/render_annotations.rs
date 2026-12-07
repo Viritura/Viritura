@@ -54,7 +54,9 @@ pub(crate) use dynamics::{
     dynamic_optical_midline_y, dynamic_places_above_on_staff, dynamic_staff_offsets,
     dynamic_voice_index, grand_staff_between_y, render_dynamics,
 };
-pub(crate) use expressions::{render_text_expressions, system_text_vertical_extras};
+pub(crate) use expressions::{
+    between_lane_element_ids, render_text_expressions, system_text_vertical_extras,
+};
 pub(crate) use jump_markers::render_jump_markers;
 #[cfg(test)]
 pub(crate) use measure_numbers::below_staff_number_top_y;

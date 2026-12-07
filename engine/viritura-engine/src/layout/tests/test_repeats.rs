@@ -2867,3 +2867,377 @@ fn test_clef_change_after_end_repeat_barline() {
         assert!(clef_left > repeat_right, "clef must follow the end repeat");
     }
 }
+
+/// A navigation fixture with `count` bars on two staves. Every structure also
+/// ends with a repeated tail so score length adds playback edges.
+fn repeat_navigation_document(structure: &str, count: usize) -> serde_json::Value {
+    use serde_json::json;
+    let mut global: Vec<_> = (0..count)
+        .map(|index| json!({"id": format!("m{index}")}))
+        .collect();
+    global[0]["time"] = json!({"count": 4, "unit": 4});
+    global[2]["repeatStart"] = json!({});
+    match structure {
+        "repeat" => global[9]["repeatEnd"] = json!({}),
+        "endings" => {
+            global[8]["ending"] = json!({"numbers": [1], "duration": 1});
+            global[8]["repeatEnd"] = json!({});
+            global[9]["ending"] = json!({"numbers": [2], "duration": 1});
+        }
+        _ => {
+            global[1]["segno"] = json!({"location": {"fraction": [0, 1]}});
+            global[5]["repeatEnd"] = json!({});
+            global[6]["coda"] = json!({"location": {"fraction": [1, 1]}});
+            global[10]["jump"] = json!({"type": "dsAlCoda", "location": {"fraction": [1, 1]}});
+            global[12]["coda"] = json!({"location": {"fraction": [0, 1]}});
+        }
+    }
+    global[count - 4]["repeatStart"] = json!({});
+    global[count - 1]["repeatEnd"] = json!({});
+    let part = |id: &str| {
+        let mut measures: Vec<_> = (0..count)
+            .map(|index| {
+                json!({"sequences": [{"content": [{
+                    "id": format!("{id}e{index}"),
+                    "duration": {"base": "whole"},
+                    "notes": [{"id": format!("{id}n{index}"), "pitch": {"step": "G", "octave": 4}}]
+                }]}]})
+            })
+            .collect();
+        measures[0]["clefs"] = json!([{"clef": {"sign": "G", "staffPosition": -2}}]);
+        json!({"id": id, "measures": measures})
+    };
+    json!({
+        "mnx": {"version": 1},
+        "global": {"measures": global},
+        "parts": [part("p1"), part("p2")],
+        "layouts": [{"id": "L", "content": [
+            {"type": "staff", "sources": [{"part": "p1"}]},
+            {"type": "staff", "sources": [{"part": "p2"}]}
+        ]}],
+        "scores": [{"name": "Score", "layout": "L"}]
+    })
+}
+
+/// Local edits under repeats, endings and D.S./coda resolve only the edited
+/// bar and its playback successors, however long the score is, and every
+/// cached frame matches a cold layout in Page, Horizon and galley views.
+#[test]
+fn repeat_navigation_edits_resolve_in_proportion_to_the_edit() {
+    use serde_json::json;
+    let modes = [
+        (
+            "page",
+            LayoutConfig {
+                page_width: Some(816.0),
+                ..LayoutConfig::default()
+            },
+        ),
+        (
+            "horizon",
+            LayoutConfig {
+                horizon_chunk_width: Some(400.0),
+                ..LayoutConfig::default()
+            },
+        ),
+        ("galley", LayoutConfig::default()),
+    ];
+    let edits = ["pitch", "articulation", "dynamic", "ottava", "undo"];
+    for (mode, config) in &modes {
+        for (structure, edit_bar) in [("repeat", 9), ("endings", 8), ("dsAlCoda", 5)] {
+            let mut first_spans = None;
+            for count in [24, 72, 240] {
+                let mut value = repeat_navigation_document(structure, count);
+                let mut score = parse_mnx(&value.to_string()).unwrap();
+                let mut cache = setup_cache_with_scoped_reuse();
+                assert_cached_mnx_matches_fresh(&score, config, &mut cache);
+                let original = value["parts"][0]["measures"][edit_bar].clone();
+                let mut spans = Vec::new();
+                for edit in edits {
+                    let measure = &mut value["parts"][0]["measures"][edit_bar];
+                    let event = &mut measure["sequences"][0]["content"][0];
+                    match edit {
+                        // The sharp changes the courtesy at the repeat return.
+                        "pitch" => event["notes"][0]["pitch"]["alter"] = json!(1),
+                        "articulation" => {
+                            event["markings"] = json!({"staccato": {"placement": "below"}});
+                        }
+                        "dynamic" => {
+                            measure["dynamics"] = json!([{
+                                "type": "immediate", "value": "f",
+                                "position": {"fraction": [0, 1]}
+                            }]);
+                        }
+                        "ottava" => {
+                            measure["ottavas"] = json!([{
+                                "value": 1,
+                                "position": {"fraction": [0, 1]},
+                                "end": {"measure": format!("m{edit_bar}"), "position": {"fraction": [3, 4]}}
+                            }]);
+                        }
+                        _ => *measure = original.clone(),
+                    }
+                    let previous = score.parts[0].measures[edit_bar].clone();
+                    score = parse_mnx(&value.to_string()).unwrap();
+                    set_classified_measure_edit(&mut cache, &score, 0, edit_bar, &previous);
+                    if *mode == "horizon" {
+                        assert_cached_mnx_matches_fresh_within(&score, config, &mut cache, 1e-9);
+                    } else {
+                        assert_cached_mnx_matches_fresh(&score, config, &mut cache);
+                    }
+                    assert_eq!(cache.last_resolved_full_span(), 2 * count);
+                    spans.push(cache.last_resolved_span());
+                }
+                assert!(
+                    spans.iter().all(|&span| (1..=3).contains(&span)),
+                    "{mode}/{structure}/{count}: resolved {spans:?} for {edits:?}"
+                );
+                let first = first_spans.get_or_insert_with(|| spans.clone());
+                assert_eq!(
+                    *first, spans,
+                    "{mode}/{structure}: resolved cells must not grow with score length"
+                );
+            }
+        }
+    }
+}
+
+/// A named edit to one measure's MNX, with the editor's dirty bar range.
+type MarkingStep<'a> = (
+    &'static str,
+    std::ops::RangeInclusive<usize>,
+    Box<dyn Fn(&mut serde_json::Value) + 'a>,
+);
+
+/// Apply each step in turn and compare the cached layout with a cold one.
+/// `expected` holds resolved cells per step; `None` is a full staff resolve.
+fn assert_marking_steps_match_cold(
+    mut value: serde_json::Value,
+    config: &LayoutConfig,
+    steps: &[MarkingStep<'_>],
+    expected: &[Option<usize>],
+    context: &str,
+) {
+    let count = value["parts"][0]["measures"].as_array().unwrap().len();
+    let mut score = parse_mnx(&value.to_string()).unwrap();
+    let mut cache = setup_cache_with_scoped_reuse();
+    assert_cached_mnx_matches_fresh(&score, config, &mut cache);
+    for ((name, dirty, edit), expected) in steps.iter().zip(expected) {
+        let bar = *dirty.start();
+        edit(&mut value["parts"][0]["measures"][bar]);
+        let previous = score.parts[0].measures[bar].clone();
+        score = parse_mnx(&value.to_string()).unwrap();
+        set_classified_measure_range_edit(&mut cache, &score, 0, dirty.clone(), &previous);
+        if config.horizon_chunk_width.is_some() {
+            assert_cached_horizon_matches_cold_partition(&score, config, &mut cache, 1e-9);
+        } else {
+            assert_cached_mnx_matches_fresh(&score, config, &mut cache);
+        }
+        assert_eq!(
+            cache.last_resolved_full_span(),
+            2 * count,
+            "{context}: {name}"
+        );
+        assert_eq!(
+            cache.last_resolved_span(),
+            expected.unwrap_or(count),
+            "{context}: {name}"
+        );
+    }
+}
+
+/// Edits to markings that cross barlines in a repeated score: hairpin and
+/// pedal ends moved across the repeat barline or into an ending, pitches under
+/// a beam that crosses a barline inside the repeated section, and an ottava
+/// whose end moves across the repeat start. Dirty regions follow the editor.
+/// Every cached frame must match a cold layout in Page, Horizon and galley
+/// views, and the resolved cells must stay the same at every score length. A
+/// clef change in the repeated section is the control that must fall back to
+/// resolving the whole staff.
+#[test]
+fn repeat_navigation_cross_bar_marking_edits_match_cold_layout() {
+    use serde_json::{json, Value};
+    let modes = [
+        (
+            "page",
+            LayoutConfig {
+                page_width: Some(816.0),
+                ..LayoutConfig::default()
+            },
+        ),
+        (
+            "horizon",
+            LayoutConfig {
+                horizon_chunk_width: Some(400.0),
+                ..LayoutConfig::default()
+            },
+        ),
+        ("galley", LayoutConfig::default()),
+    ];
+    let eighth = |id: &str, step: &str| {
+        json!({"id": id, "duration": {"base": "eighth"},
+            "notes": [{"id": format!("{id}n"), "pitch": {"step": step, "octave": 5}}]})
+    };
+    // A beam from the end of bar 3 into bar 4, inside every structure's
+    // repeated section.
+    let add_cross_bar_beam = |value: &mut Value| {
+        value["mnx"]["support"] = json!({"useBeams": true});
+        let measures = &mut value["parts"][0]["measures"];
+        measures[3]["sequences"][0]["content"] = json!([
+            {"duration": {"base": "half"}, "rest": {}},
+            {"duration": {"base": "quarter"}, "rest": {}},
+            eighth("b3a", "C"),
+            eighth("b3b", "D")
+        ]);
+        measures[4]["sequences"][0]["content"] = json!([
+            eighth("b4a", "E"),
+            eighth("b4b", "F"),
+            {"duration": {"base": "quarter"}, "rest": {}},
+            {"duration": {"base": "half"}, "rest": {}}
+        ]);
+        measures[3]["beams"] = json!([{"events": ["b3a", "b3b", "b4a", "b4b"]}]);
+    };
+    for (structure, barline_bar) in [("repeat", 9), ("endings", 8), ("dsAlCoda", 5)] {
+        // Spanners start in the bar before the barline and end either inside
+        // their own bar or past the barline.
+        let start = barline_bar - 1;
+        let past = format!("m{}", barline_bar + 1);
+        let own = format!("m{start}");
+        let hairpin = |end: &str| {
+            json!([{"type": "gradual", "wedgeType": "increasing",
+                "position": {"fraction": [0, 1]},
+                "end": {"measure": end, "position": {"fraction": [1, 2]}}}])
+        };
+        let pedal = |end: &str| {
+            json!({"viritura": {"pedals": [{"type": "sustain",
+                "position": {"fraction": [0, 1]},
+                "end": {"measure": end, "position": {"fraction": [1, 2]}}}]}})
+        };
+        let ottava = |end: &str| {
+            json!([{"value": 1, "position": {"fraction": [0, 1]},
+                "end": {"measure": end, "position": {"fraction": [3, 4]}}}])
+        };
+        // Dirty regions follow the editor, which widens an edit through the
+        // old and new end bars of its ottavas and pedals.
+        let pedal_dirty = start..=barline_bar + 1;
+        let steps: Vec<MarkingStep<'_>> = vec![
+            (
+                "hairpin across",
+                start..=start,
+                Box::new(|m| m["dynamics"] = hairpin(&past)),
+            ),
+            (
+                "hairpin back",
+                start..=start,
+                Box::new(|m| m["dynamics"] = hairpin(&own)),
+            ),
+            (
+                "hairpin across again",
+                start..=start,
+                Box::new(|m| m["dynamics"] = hairpin(&past)),
+            ),
+            (
+                "hairpin removed",
+                start..=start,
+                Box::new(|m| m["dynamics"] = json!([])),
+            ),
+            (
+                "pedal across",
+                pedal_dirty.clone(),
+                Box::new(|m| m["_x"] = pedal(&past)),
+            ),
+            (
+                "pedal back",
+                pedal_dirty.clone(),
+                Box::new(|m| m["_x"] = pedal(&own)),
+            ),
+            (
+                "pedal across again",
+                pedal_dirty.clone(),
+                Box::new(|m| m["_x"] = pedal(&past)),
+            ),
+            (
+                "pedal removed",
+                pedal_dirty,
+                Box::new(|m| m["_x"] = json!({})),
+            ),
+            (
+                "beam start pitch",
+                3..=3,
+                Box::new(|m| {
+                    m["sequences"][0]["content"][3]["notes"][0]["pitch"]["alter"] = json!(1)
+                }),
+            ),
+            (
+                "beam end pitch",
+                4..=4,
+                Box::new(|m| {
+                    m["sequences"][0]["content"][1]["notes"][0]["pitch"]["octave"] = json!(4);
+                }),
+            ),
+            ("beam removed", 3..=3, Box::new(|m| m["beams"] = json!([]))),
+            (
+                "beam restored",
+                3..=3,
+                Box::new(|m| m["beams"] = json!([{"events": ["b3a", "b3b", "b4a", "b4b"]}])),
+            ),
+            (
+                "ottava across repeat start",
+                1..=3,
+                Box::new(|m| m["ottavas"] = ottava("m3")),
+            ),
+            (
+                "ottava back",
+                1..=3,
+                Box::new(|m| m["ottavas"] = ottava("m1")),
+            ),
+            (
+                "ottava across again",
+                1..=3,
+                Box::new(|m| m["ottavas"] = ottava("m3")),
+            ),
+            (
+                "ottava removed",
+                1..=3,
+                Box::new(|m| m["ottavas"] = json!([])),
+            ),
+            // Repeated passages restate clefs, so this must fall back.
+            (
+                "clef in repeated section",
+                4..=4,
+                Box::new(|m| m["clefs"] = json!([{"clef": {"sign": "F", "staffPosition": 2}}])),
+            ),
+            ("clef removed", 4..=4, Box::new(|m| m["clefs"] = json!([]))),
+        ];
+        // Resolved cells per step; `None` is a full resolve of the edited staff.
+        let expected = [
+            Some(1),
+            Some(1),
+            Some(1),
+            Some(1),
+            Some(3),
+            Some(3),
+            Some(3),
+            Some(3),
+            Some(2),
+            Some(2),
+            Some(1),
+            Some(1),
+            Some(3),
+            Some(3),
+            Some(3),
+            Some(3),
+            None,
+            None,
+        ];
+        assert_eq!(steps.len(), expected.len());
+        for (mode, config) in &modes {
+            for count in [24, 72, 240] {
+                let mut value = repeat_navigation_document(structure, count);
+                add_cross_bar_beam(&mut value);
+                let context = format!("{mode}/{structure}/{count}");
+                assert_marking_steps_match_cold(value, config, &steps, &expected, &context);
+            }
+        }
+    }
+}

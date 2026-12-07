@@ -40,6 +40,7 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     cleanupOutdatedCaches: true,
     clientsClaim: true,
     skipWaiting: false,
+    importScripts: ["/pwa-update.js"],
     navigateFallback: "index.html",
     // Never serve the editor HTML in place of an asset or an API response.
     navigateFallbackDenylist: [/^\/(?:api|assets|wasm|fonts|sounds|denigma|scores|pwa-icons)(?:\/|$)/],

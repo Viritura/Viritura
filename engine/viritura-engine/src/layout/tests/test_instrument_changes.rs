@@ -193,6 +193,23 @@ fn cached_auto_label_margins_follow_instruments_policies_styles_and_groups() {
         assert_eq!(note_edit.0, initial.0);
         assert_eq!(note_edit.1, initial.1 + 1);
 
+        // Without classification the score setup is rebuilt, so the
+        // setup-keyed margins are recomputed even for the same local edit.
+        value["parts"][0]["measures"][2]["sequences"][0]["content"][0]["notes"][0]["pitch"]
+            ["octave"] = json!(4);
+        score = parse(&value);
+        cache.set_pending_dirty_region(Some(
+            crate::layout::cache::DirtyRegion::local_part_measures(
+                2,
+                2,
+                vec![true; score.parts.len()],
+            ),
+        ));
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let unclassified = cache.auto_label_margin_state().unwrap();
+        assert_eq!(unclassified.0, initial.0);
+        assert_eq!(unclassified.1, 0);
+
         let previous = score.parts[0].measures[1].clone();
         value["parts"][0]["measures"][1]["_x"] =
             json!({"viritura":{"instrumentChanges":[{"instrument":"flute"}]}});

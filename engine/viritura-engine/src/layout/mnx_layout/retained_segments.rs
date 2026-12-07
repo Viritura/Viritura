@@ -347,7 +347,9 @@ pub(super) fn compute_chunked_global_offsets(
                 super::staff_placement::has_between_annotation(&measures, upper, lower)
             });
         let below = if between {
-            extents[staff_idx - 1].below.max(staff_height + 5.5 * sp)
+            extents[staff_idx - 1]
+                .below
+                .max(staff_height + super::staff_placement::BETWEEN_LANE_FLOOR_SP * sp)
         } else {
             extents[staff_idx - 1].below
         };

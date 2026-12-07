@@ -3,7 +3,8 @@
 use super::super::config::LayoutConfig;
 use super::super::full_score::{FlatStaff, GroupRange};
 use super::super::page::{
-    compute_page_breaks_with_extras, compute_system_y_positions, title_block_height,
+    compute_page_breaks_with_extras, compute_system_y_positions_with_spacing_policy,
+    title_block_height,
 };
 use super::explicit_system_sizing::{fit_explicit_staff_spacing, ExplicitSystemSize};
 use crate::model::Score;
@@ -102,16 +103,29 @@ pub(super) fn paginate_explicit_pages(
         .map(|(staves, _)| staves.len())
         .collect();
     let (system_y_positions, justified_gaps, intra_clearances) = if config.page_width.is_some() {
-        let (mut positions, mut gaps, mut clearances) = compute_system_y_positions(
-            &staves_per_system,
-            staff_height,
-            &pages,
-            config,
-            title_height_px,
-            Some(&system_heights),
-            Some(&extras),
-            None,
-        );
+        let stretch_staff_gaps = !system_flat_staves.iter().all(|(staves, groups)| {
+            (1..staves.len()).all(|index| {
+                super::staff_sources::shares_part(&staves[index - 1], &staves[index])
+                    || groups.iter().any(|group| {
+                        group.symbol == "brace"
+                            && group.first_staff < index
+                            && group.last_staff >= index
+                    })
+            })
+        });
+        let (mut positions, mut gaps, mut clearances) =
+            compute_system_y_positions_with_spacing_policy(
+                &staves_per_system,
+                staff_height,
+                &pages,
+                config,
+                title_height_px,
+                Some(&system_heights),
+                Some(&extras),
+                None,
+                None,
+                stretch_staff_gaps,
+            );
         fit_explicit_staff_spacing(
             system_sizes,
             &pages,
