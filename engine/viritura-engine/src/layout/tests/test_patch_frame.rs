@@ -1460,7 +1460,9 @@ fn paged_slur_context_scope_matches_fresh_layout_and_skips_distant_systems() {
             panic!("fixture contains an event");
         };
         match step {
-            1 | 2 => event.notes.as_mut().unwrap()[0].pitch.octave = 6,
+            // An in-staff pitch keeps the system extent, so no system moves.
+            1 => event.notes.as_mut().unwrap()[0].pitch.step = "F".to_string(),
+            2 => event.notes.as_mut().unwrap()[0].pitch.octave = 6,
             3 => event.slurs.as_mut().unwrap()[0].target = "e3".to_string(),
             _ => event.slurs.as_mut().unwrap()[0].side = Some("down".to_string()),
         }
@@ -1480,10 +1482,24 @@ fn paged_slur_context_scope_matches_fresh_layout_and_skips_distant_systems() {
         );
         assert_binary_matches(&expected, &actual, &format!("paged slur scope step {step}"));
         let (kept, total) = cache.last_slur_context_systems();
-        assert!(
-            kept > 0 && kept < total,
-            "slur context must keep only reachable systems at step {step}: {kept}/{total}"
-        );
+        let (replayed, emitted) = cache.last_paged_curves();
+        if step == 1 {
+            assert_eq!(
+                (replayed, emitted, kept),
+                (1, 0, 0),
+                "a distant edit must replay the broken slur without context"
+            );
+        } else {
+            assert_eq!(
+                (replayed, emitted),
+                (0, 1),
+                "step {step} must re-emit the slur"
+            );
+            assert!(
+                kept > 0 && kept < total,
+                "slur context must keep only reachable systems at step {step}: {kept}/{total}"
+            );
+        }
     }
 }
 

@@ -9,7 +9,25 @@ impl LayoutCache {
         if std::env::var_os("PROBE_NO_STITCHED_CURVE_CACHE").is_some() {
             return None;
         }
-        Some(&mut self.stitched_curve_cache)
+        Some(&mut self.curve_caches.stitched)
+    }
+
+    pub(crate) fn paged_curves(&mut self) -> Option<&mut crate::layout::slurs::PagedCurveCache> {
+        #[cfg(test)]
+        if std::env::var_os("PROBE_NO_PAGED_CURVE_CACHE").is_some() {
+            return None;
+        }
+        Some(&mut self.curve_caches.paged)
+    }
+
+    /// (paged slurs replayed, paged slurs emitted) in the last post-pass.
+    pub fn last_paged_curves(&self) -> (usize, usize) {
+        self.curve_caches.paged.counts()
+    }
+
+    /// Obstacle shapes assembled into the last paged slur context.
+    pub fn last_slur_context_shapes(&self) -> usize {
+        self.last_slur_context.2
     }
 
     /// Phase R: get the cached overlay if its signature matches. Returns
@@ -35,13 +53,13 @@ impl LayoutCache {
         self.last_paged_ottava_salt.replace(salt) == Some(salt)
     }
 
-    pub(crate) fn set_slur_context_systems(&mut self, kept: usize, total: usize) {
-        self.last_slur_context_systems = (kept, total);
+    pub(crate) fn set_slur_context(&mut self, kept: usize, total: usize, shapes: usize) {
+        self.last_slur_context = (kept, total, shapes);
     }
 
     /// (systems with obstacle shapes, patch systems) in the last slur context.
     pub fn last_slur_context_systems(&self) -> (usize, usize) {
-        self.last_slur_context_systems
+        (self.last_slur_context.0, self.last_slur_context.1)
     }
 
     pub(crate) fn take_horizon_staff_spanners(&mut self) -> Vec<Option<(u64, DisplayList)>> {

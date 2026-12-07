@@ -143,7 +143,9 @@ pub(super) fn extract_overlay_segment(
     overlay
 }
 
-pub(super) fn display_list_store_marker(dl: &DisplayList) -> cache::DisplayListStoreMarker {
+pub(in crate::layout) fn display_list_store_marker(
+    dl: &DisplayList,
+) -> cache::DisplayListStoreMarker {
     cache::DisplayListStoreMarker {
         commands: dl.commands.len(),
         element_bboxes: dl.element_bboxes.len(),
@@ -184,7 +186,7 @@ pub(super) fn remap_store_marker(
     }
 }
 
-pub(super) fn extract_display_list_range(
+pub(in crate::layout) fn extract_display_list_range(
     dl: &DisplayList,
     start: cache::DisplayListStoreMarker,
     end: cache::DisplayListStoreMarker,
