@@ -18,6 +18,8 @@ use viritura_engine::render::svg::{display_list_to_svg_pages, SvgExportConfig};
 use viritura_engine::render::DisplayList;
 use wasm_bindgen::prelude::*;
 
+#[cfg(any(target_arch = "wasm32", test))]
+mod heap_growth;
 mod patch_cache;
 
 #[cfg(test)]
