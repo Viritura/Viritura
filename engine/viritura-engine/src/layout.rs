@@ -953,6 +953,7 @@ fn render_system_contents(
         staff_shape_start,
     );
     render_annotations::push_marks_outside_curves(dl, staff_cmd_start, slur_geom_start, sp);
+    volta::render_ottavas_for_view(dl, measure_layouts, staff_y, config, score, staff_sources);
     render_annotations::flow_above_staff_dependents(
         dl,
         staff_cmd_start,
@@ -991,7 +992,6 @@ fn render_system_contents(
         score,
         staff_shape_start..staff_shape_end,
     );
-    volta::render_ottavas_for_view(dl, measure_layouts, staff_y, config, score, staff_sources);
     render_hairpins(
         dl,
         measure_layouts,

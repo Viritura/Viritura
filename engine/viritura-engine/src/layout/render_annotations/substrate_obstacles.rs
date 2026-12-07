@@ -185,6 +185,7 @@ pub(crate) fn collect_fixed_above_ink_boxes(
                     || id.contains("/tuplet")
                     || id.starts_with("tie/")
                     || id.starts_with("slur/")
+                    || super::super::element_id::is_global_chord_symbol(id)
             }) {
                 return None;
             }

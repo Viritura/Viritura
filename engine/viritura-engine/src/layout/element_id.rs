@@ -203,6 +203,15 @@ pub fn global_chord_symbol(measure: usize, index: usize) -> String {
     format!("m{}/chord{}", measure, index)
 }
 
+/// Whether `id` was produced by [`global_chord_symbol`].
+pub fn is_global_chord_symbol(id: &str) -> bool {
+    let is_index = |digits: &str| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
+    id.split_once('/').is_some_and(|(measure, chord)| {
+        measure.strip_prefix('m').is_some_and(is_index)
+            && chord.strip_prefix("chord").is_some_and(is_index)
+    })
+}
+
 /// Globally owned system text: `m{measure}/systemText/{id}`.
 pub fn system_text(measure: usize, id: &str) -> String {
     format!("m{}/systemText/{}", measure, id)

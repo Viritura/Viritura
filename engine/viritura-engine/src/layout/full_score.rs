@@ -664,6 +664,9 @@ fn render_one_staff_for_system(
         staff_shape_start,
     );
     super::render_annotations::push_marks_outside_curves(dl, staff_cmd_start, slur_geom_start, sp);
+    let actual_part_index = visual_staves[vi].0;
+    let actual_staff_idx = visual_staves[vi].1 as usize;
+    render_ottavas(dl, measure_layouts, staff_y, sp, actual_part_index);
     super::render_annotations::flow_above_staff_dependents(
         dl,
         staff_cmd_start,
@@ -682,9 +685,6 @@ fn render_one_staff_for_system(
         Some(&part_staff_y_offsets),
         None,
     );
-    let actual_part_index = visual_staves[vi].0;
-    let actual_staff_idx = visual_staves[vi].1 as usize;
-    render_ottavas(dl, measure_layouts, staff_y, sp, actual_part_index);
     render_hairpins(
         dl,
         measure_layouts,

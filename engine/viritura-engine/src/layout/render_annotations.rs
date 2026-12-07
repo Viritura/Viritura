@@ -1,5 +1,6 @@
 // Extracted from render_measure.rs — render_annotations
 
+use super::element_id;
 use super::placement_metrics::PlacementTable;
 use super::types::*;
 use crate::render::smufl::smufl;
@@ -616,10 +617,11 @@ pub(crate) fn flow_above_staff_dependents(
         }
     }
 
-    // --- Collect movable dependents: above-staff expressions + tempo markings.
-    // Each carries its grounded stack_rank so the outward order is data-driven:
-    // expressions (rank 4) settle nearer the staff, tempo (rank 6) rises above
-    // them, all in one pass.
+    // --- Collect movable dependents: above-staff expressions, chord symbols and
+    // tempo markings. Each carries its grounded stack_rank so the outward order
+    // is data-driven: expressions (rank 4) settle nearer the staff, chord
+    // symbols (rank 5) clear them, tempo (rank 6) rises above both, all in one
+    // pass.
     struct Mover {
         eid: String,
         rank: i32,
@@ -638,7 +640,9 @@ pub(crate) fn flow_above_staff_dependents(
         let Some(id) = dl.element_ids.get(idx).and_then(|o| o.as_ref()).cloned() else {
             continue;
         };
-        let kind = if id.contains("/expr") {
+        let kind = if element_id::is_global_chord_symbol(&id) {
+            ElementKind::ChordSymbol
+        } else if id.contains("/expr") {
             // Only above-staff expressions. Both above- and below-staff
             // expressions now render on the alphabetic baseline (matching
             // tempo); the `y < staff_y` test (ink centre above the top line) is
@@ -838,7 +842,11 @@ pub(crate) fn flow_above_staff_dependents(
         // that slide *fully* removes the column overlap (a partial slide pays
         // the "text drifts off its beat" cost without buying the lower stack).
         for ft in placed_tops.iter_mut() {
-            if ft.eid.ends_with("/caesura") || marking_is_pinned(measure_layouts, &ft.eid) {
+            if ft.eid.ends_with("/caesura")
+                || ft.kind == ElementKind::ChordSymbol
+                || marking_is_pinned(measure_layouts, &ft.eid)
+            {
+                // Chord symbols stay on their harmonic-rhythm beat.
                 continue;
             }
             if ft.rank >= m.rank {
@@ -889,7 +897,10 @@ pub(crate) fn flow_above_staff_dependents(
 
         // Vertical lift, outward staging. Stage A: curves (slurs + ties) and the
         // flat tops already placed by nearer movers, gated on horizontal overlap.
-        let mut ceiling = if matches!(m.kind, ElementKind::Tempo | ElementKind::Caesura) {
+        let mut ceiling = if matches!(
+            m.kind,
+            ElementKind::Tempo | ElementKind::Caesura | ElementKind::ChordSymbol
+        ) {
             fixed_ink_boxes
                 .iter()
                 .filter(|(ink_left, ink_right, _, _)| *ink_right >= left && *ink_left <= right)
@@ -965,7 +976,7 @@ pub(crate) fn flow_above_staff_dependents(
 
         // One lift, applied to commands + bbox + shapes together.
         shift_marking(dl, staff_cmd_start, &m.eid, total_dy);
-        if m.kind == ElementKind::Expression {
+        if matches!(m.kind, ElementKind::Expression | ElementKind::ChordSymbol) {
             for frame in &mut rehearsal_boxes {
                 if frame.right < left || frame.left > right {
                     continue;
