@@ -1112,6 +1112,31 @@ measures to systems are still linear in the score, but no geometry work is.
 layout and bounds the systems given pedal context and the pedals re-rendered
 at 24, 72, and 240 bars.
 
+Three further pass-3 costs grew with the number of systems on a local edit.
+Fresh-system chrome resolved instrument labels by walking every earlier
+instrument change for each fresh system; score setup now records label
+epochs (the measures where any part's displayed name can change), and the
+render loop looks up the epoch for each system once
+(`test_instrument_changes.rs` bounds the label resolutions). The
+start-of-measure clef-change set was rebuilt from every resolved cell of every
+shown staff; the layout cache now keeps a per-staff clef-change index and
+rescans only the cells inside the classified dirty region, widened to the
+measures the resolver rewrote, so clefs restated where a repeat returns stay
+current (`test_signatures.rs` holds a pitch edit's rescan flat at 24, 72 and
+240 bars; adding or removing a clef carries clef state to the end of the score
+and rescans as far as the resolver walks). The retained cross-system slur
+event and tie-note lists were cloned in full for every reused system; the
+cache now stores the post-compaction range of each system block and moves an
+unchanged block, rather than cloning it, when the system is reused at the
+same offset (`test_dependent_solve.rs` bounds the cloned items at 24, 72 and
+240 bars and compares against cold layout or a same-partition fresh Horizon
+cache). On a contended shared host, the native Rhapsody probe's median
+`pass3 render loop` fell from about 10 to 4 ms in browser Page, 9 to 3 ms in
+816 Page, and 11 to 8 ms in Horizon; these are diagnostics, not production
+latency. Still open: re-rendered systems copy their slur bounds, paged slur
+keying visits every broken slur and tie shape, and Horizon fresh staff content
+dominates the remaining Horizon render loop.
+
 On the rebuilt production Chrome preview, 30 trusted edits per scenario
 measured 101.7/127.4 ms p50/p95 input to authoritative pitch paint and
 92.9/114.6 ms for articulation. Worker RPC medians were 52.7 and 53.4 ms;
