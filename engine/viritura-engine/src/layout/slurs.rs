@@ -318,6 +318,8 @@ mod voice_span;
 pub(crate) use continuation_dependents::*;
 pub(crate) use cross_system::*;
 pub(crate) use global_endpoints::*;
+#[cfg(test)]
+pub(crate) use paged_curve_cache::PagedKeyWork;
 pub(crate) use paged_curve_cache::{
     plan_paged_curve_keys, CurveCaches, CurveReuse, PagedCurveCache, PagedCurveInputs,
     PagedSystemIdentity,

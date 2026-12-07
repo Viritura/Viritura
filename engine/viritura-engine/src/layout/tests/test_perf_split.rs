@@ -1261,10 +1261,25 @@ fn probe_split_count() -> usize {
         .unwrap_or(12)
 }
 
-fn print_paged_curve_hit_rate(paged_curves: &[(usize, usize)]) {
+fn print_paged_curve_hit_rate(
+    paged_curves: &[(usize, usize)],
+    key_work: &[crate::layout::slurs::PagedKeyWork],
+) {
     if paged_curves.is_empty() {
         return;
     }
+    let counts: Vec<_> = key_work
+        .iter()
+        .map(|work| {
+            (
+                work.slurs,
+                work.tie_shapes,
+                work.formatted_shapes,
+                work.member_ids,
+            )
+        })
+        .collect();
+    eprintln!("paged keys (slurs, tie shapes, formatted shapes, member ids) per iter: {counts:?}");
     let (reused, emitted) = paged_curves
         .iter()
         .fold((0, 0), |(r, e), &(dr, de)| (r + dr, e + de));
@@ -1397,13 +1412,9 @@ fn perf_split_rhapsody_scoped() {
     }
 
     const ITERS: usize = 20;
-    let iters = std::env::var("PROBE_ITERS")
-        .map(|value| {
-            value
-                .parse::<usize>()
-                .expect("PROBE_ITERS must be an integer")
-        })
-        .unwrap_or(ITERS);
+    let iters = std::env::var("PROBE_ITERS").map_or(ITERS, |value| {
+        value.parse().expect("PROBE_ITERS must be an integer")
+    });
     assert!((1..=ITERS).contains(&iters), "PROBE_ITERS must be 1..=20");
     let candidates = pitched_measure_indices(&score);
     let audit = std::env::var("PROBE_AUDIT").is_ok();
@@ -1419,6 +1430,7 @@ fn perf_split_rhapsody_scoped() {
     let mut staff_content_reuses = Vec::with_capacity(ITERS);
     let mut mmr_plan_reuses = Vec::with_capacity(ITERS);
     let mut paged_curves = Vec::with_capacity(ITERS);
+    let mut paged_key_work = Vec::with_capacity(ITERS);
     for i in 0..iters {
         // Evenly sample valid pitched measures from the beginning through the
         // end of the score. The previous probe used 0,100,â€¦,700; indices 600
@@ -1463,6 +1475,7 @@ fn perf_split_rhapsody_scoped() {
         mmr_plan_reuses.push(cache.last_mmr_plan_reused());
         if config.page_width.is_some() {
             paged_curves.push(cache.last_paged_curves());
+            paged_key_work.push(cache.last_paged_key_work());
         }
         let patch = cache.take_pending_patch();
         if audit {
@@ -1510,7 +1523,7 @@ fn perf_split_rhapsody_scoped() {
     eprintln!("sampled changed parts:  {:?}", sampled_parts);
     eprintln!("staff-content layer reuses per iter: {staff_content_reuses:?}");
     eprintln!("MMR plan reuses per iter: {:?}", mmr_plan_reuses);
-    print_paged_curve_hit_rate(&paged_curves);
+    print_paged_curve_hit_rate(&paged_curves, &paged_key_work);
     eprintln!("resolved span (scoped vs full) per iter: {:?}", spans);
     eprintln!("width span (scoped vs full) per iter:    {:?}", width_spans);
     let avg_span: f64 = spans.iter().map(|(s, _)| *s as f64).sum::<f64>() / spans.len() as f64;
