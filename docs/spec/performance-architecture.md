@@ -1088,9 +1088,18 @@ prefix, or a non-patch layout, falls back to a full solve.
 `test_dependent_solve.rs` checks Page, editor Page, Horizon, and galley against
 cold layout and bounds the replayed segments and markings at 24, 72, and 240
 bars. An edit that changes a system's height can still move later
-systems vertically, and every moved segment is then replayed. Context assembly
-for cross-system curves (pedal continuations and the measure-bounds copy)
-remains score-wide.
+systems vertically, and every moved segment is then replayed.
+
+Pedal continuations that cross a system break no longer add every system's
+measure bounds to the patch scratch context. On a scoped patch, the layout
+cache keeps each continuation's rendered segment, keyed by the pedal, the
+engraving metrics, and the order hash and placement of each system it spans.
+A matching key replays the stored segment. A changed key renders that pedal
+against the bounds of only its own systems. Enumerating pedals and mapping
+measures to systems are still linear in the score, but no geometry work is.
+`test_pedal_context.rs` checks editor Page, 816 Page, and Horizon against cold
+layout and bounds the systems given pedal context and the pedals re-rendered
+at 24, 72, and 240 bars.
 
 On the rebuilt production Chrome preview, 30 trusted edits per scenario
 measured 101.7/127.4 ms p50/p95 input to authoritative pitch paint and

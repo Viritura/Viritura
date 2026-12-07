@@ -260,16 +260,25 @@ impl<'s> ContinuationIndex<'s> {
     }
 }
 
-#[allow(clippy::too_many_arguments)] // one staff's routing plus the pass-wide lookup tables
-fn render_staff_spanner_continuations_with_routing<'s>(
-    dl: &mut DisplayList,
+/// One authored pedal on a staff whose end lies in a later measure.
+#[derive(Clone, Copy)]
+pub(crate) struct PedalContinuation<'s> {
+    pub(crate) part_index: usize,
+    pub(crate) staff_number: u32,
+    pub(crate) start_measure: usize,
+    pub(crate) end_measure: usize,
+    /// Index among the start measure's pedals, which the element id uses.
+    pub(crate) pedal_index: usize,
+    pub(crate) pedal: &'s crate::model::Pedal,
+}
+
+/// Visit the staff's pedals that end in a later measure, in render order.
+fn visit_staff_pedal_continuations<'s>(
     score: &'s Score,
     part_index: usize,
     staff_number: u32,
-    routing: &StaffRouting<'_>,
-    sp: f64,
-    config: &LayoutConfig,
     index: &mut ContinuationIndex<'s>,
+    mut visit: impl FnMut(PedalContinuation<'s>, &mut ContinuationIndex<'s>),
 ) {
     let Some(part) = score.parts.get(part_index) else {
         return;
@@ -285,27 +294,111 @@ fn render_staff_spanner_continuations_with_routing<'s>(
             if end_measure <= start_measure {
                 continue;
             }
-            let bounds = index.bounds(dl);
-            render_pedal_fragments(
-                dl,
-                bounds,
-                &PedalRoute {
-                    part_index,
-                    staff_number,
-                    routing,
-                },
+            let continuation = PedalContinuation {
+                part_index,
+                staff_number,
                 start_measure,
                 end_measure,
-                pedal.position.beats(),
-                pedal.end.position.beats(),
-                &pedal.pedal_type,
-                pedal.style.as_ref(),
                 pedal_index,
-                sp,
-                config,
+                pedal,
+            };
+            visit(continuation, index);
+        }
+    }
+}
+
+/// Visit every flat staff's pedal continuations in the order
+/// [`render_layout_staff_spanner_continuations`] renders them, with the flat
+/// staff index their measure bounds carry.
+pub(crate) fn visit_layout_pedal_continuations<'s>(
+    score: &'s Score,
+    flat_staves: &[super::full_score::FlatStaff],
+    mut visit: impl FnMut(usize, PedalContinuation<'s>),
+) {
+    let mut index = ContinuationIndex::default();
+    for (bounds_staff_index, staff) in flat_staves.iter().enumerate() {
+        for source in &staff.sources {
+            visit_staff_pedal_continuations(
+                score,
+                source.part_index,
+                source.staff_number.unwrap_or(1),
+                &mut index,
+                |continuation, _| visit(bounds_staff_index, continuation),
             );
         }
     }
+}
+
+/// Render one pedal continuation from the measure bounds already in `dl`.
+pub(crate) fn render_layout_pedal_continuation(
+    dl: &mut DisplayList,
+    bounds_staff_index: usize,
+    continuation: &PedalContinuation<'_>,
+    sp: f64,
+    config: &LayoutConfig,
+) {
+    let mut index = ContinuationIndex::default();
+    let bounds = index.bounds(dl);
+    render_pedal(
+        dl,
+        bounds,
+        &StaffRouting::Fixed(bounds_staff_index),
+        continuation,
+        sp,
+        config,
+    );
+}
+
+fn render_pedal(
+    dl: &mut DisplayList,
+    bounds: &BoundsIndex,
+    routing: &StaffRouting<'_>,
+    continuation: &PedalContinuation<'_>,
+    sp: f64,
+    config: &LayoutConfig,
+) {
+    let pedal = continuation.pedal;
+    render_pedal_fragments(
+        dl,
+        bounds,
+        &PedalRoute {
+            part_index: continuation.part_index,
+            staff_number: continuation.staff_number,
+            routing,
+        },
+        continuation.start_measure,
+        continuation.end_measure,
+        pedal.position.beats(),
+        pedal.end.position.beats(),
+        &pedal.pedal_type,
+        pedal.style.as_ref(),
+        continuation.pedal_index,
+        sp,
+        config,
+    );
+}
+
+#[allow(clippy::too_many_arguments)] // one staff's routing plus the pass-wide lookup tables
+fn render_staff_spanner_continuations_with_routing<'s>(
+    dl: &mut DisplayList,
+    score: &'s Score,
+    part_index: usize,
+    staff_number: u32,
+    routing: &StaffRouting<'_>,
+    sp: f64,
+    config: &LayoutConfig,
+    index: &mut ContinuationIndex<'s>,
+) {
+    visit_staff_pedal_continuations(
+        score,
+        part_index,
+        staff_number,
+        index,
+        |continuation, index| {
+            let bounds = index.bounds(dl);
+            render_pedal(dl, bounds, routing, &continuation, sp, config);
+        },
+    );
 }
 
 struct PedalRoute<'r, 'a> {

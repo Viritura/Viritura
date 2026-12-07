@@ -844,7 +844,6 @@ pub(super) fn layout_auto_flow_mnx_score(
         cached_cross_system_overlay(cache.as_deref(), spanners.stable, overlay_signature);
 
     let dependents = super::patch_dependents::PatchDependentSources {
-        score,
         sp,
         scoped: patch_skip_append_safe && patch_valid,
         prefix_shape_end: dl.element_shapes.len(),
@@ -896,6 +895,7 @@ pub(super) fn layout_auto_flow_mnx_score(
                 score,
                 volta_skylines: &volta_skylines,
                 identities: patch_valid.then_some((&patch_order[..], &system_y_positions[..])),
+                patch: dependents.scoped.then_some(&dependents),
                 sp,
                 config,
             },

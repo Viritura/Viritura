@@ -10,7 +10,6 @@ use super::super::slurs::{
     SystemSlurBounds,
 };
 use super::super::ties::GlobalTieNote;
-use crate::model::Score;
 use crate::render::DisplayList;
 use std::cell::RefCell;
 use std::collections::hash_map::DefaultHasher;
@@ -21,13 +20,12 @@ use std::sync::Arc;
 mod retained_solve;
 pub(in crate::layout) use retained_solve::{DependentSolveState, DependentSolveVisits};
 
-/// Append each patch system's slur obstacles and pedal bounds as scratch
-/// context. Paged systems no planned slur piece can query skip their shapes;
-/// returns (systems with shapes, systems, paged shapes) for the cache metrics.
-#[allow(clippy::too_many_arguments)] // patch placements plus the slur scope
+/// Append each patch system's slur obstacles as scratch context. Paged
+/// systems no planned slur piece can query skip their shapes; returns
+/// (systems with shapes, systems, paged shapes) for the cache metrics. Pedal
+/// continuations copy their own systems' bounds when they render.
 fn append_postpass_context(
     display_list: &mut DisplayList,
-    score: &Score,
     has_slurs: bool,
     slur_scope: Option<&SlurContextScope<'_>>,
     placements: &[SystemPlacement],
@@ -35,22 +33,14 @@ fn append_postpass_context(
     retained: &HashMap<u64, RetainedSegment>,
     stitched: bool,
 ) -> (usize, usize, usize) {
-    let pedals = score.parts.iter().any(|part| {
-        part.measures.iter().any(|measure| {
-            measure
-                .pedals
-                .as_ref()
-                .is_some_and(|pedals| !pedals.is_empty())
-        })
-    });
-    if !has_slurs && !pedals {
+    if !has_slurs {
         return (0, 0, 0);
     }
-    let shapes = has_slurs.then_some(if stitched {
+    let shapes = if stitched {
         PostpassShapes::Stitched
     } else {
         PostpassShapes::Paged
-    });
+    };
     let start = crate::timing::is_enabled().then(crate::timing::now_ms);
     assert_eq!(placements.len(), order.len(), "patch system order mismatch");
     let mut kept = 0;
@@ -59,25 +49,14 @@ fn append_postpass_context(
         let system = retained.get(hash).expect("patch system is retained");
         let (segment, dx, dy) = postpass_segment(placement, system);
         let index = system.postpass_shapes();
-        let system_shapes = shapes.filter(|_| {
-            stitched || slur_scope.is_none_or(|scope| index.may_feed_slur_context(dy, scope))
-        });
-        kept += usize::from(system_shapes.is_some());
-        if matches!(system_shapes, Some(PostpassShapes::Paged)) {
-            paged_shapes += index.paged_len();
-        }
-        if system_shapes.is_none() && !pedals {
+        if !stitched && slur_scope.is_some_and(|scope| !index.may_feed_slur_context(dy, scope)) {
             continue;
         }
-        append_cross_system_dependencies(
-            display_list,
-            segment,
-            index,
-            dx,
-            dy,
-            system_shapes,
-            pedals,
-        );
+        kept += 1;
+        if !stitched {
+            paged_shapes += index.paged_len();
+        }
+        append_cross_system_dependencies(display_list, segment, index, dx, dy, shapes);
     }
     if let Some(start) = start {
         crate::timing::record_split("curves.context_assembly", start);
@@ -85,7 +64,7 @@ fn append_postpass_context(
     (kept, placements.len(), paged_shapes)
 }
 
-fn postpass_segment<'a>(
+pub(super) fn postpass_segment<'a>(
     placement: &'a SystemPlacement,
     system: &'a RetainedSegment,
 ) -> (&'a DisplayList, f64, f64) {
@@ -100,7 +79,6 @@ fn postpass_segment<'a>(
 }
 
 pub(super) struct PatchDependentSources<'a> {
-    pub score: &'a Score,
     pub sp: f64,
     pub scoped: bool,
     pub prefix_shape_end: usize,
@@ -150,7 +128,6 @@ impl PatchDependentSources<'_> {
         let (kept, total, shapes) = if self.scoped {
             append_postpass_context(
                 display_list,
-                self.score,
                 plan.has_slurs(),
                 scope.as_ref(),
                 self.placements,

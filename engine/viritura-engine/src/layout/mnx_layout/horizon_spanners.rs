@@ -6,6 +6,8 @@ use super::super::volta::{
     ottava_spans_across_chunks, render_ottavas_across_chunks, render_volta_brackets_across_chunks,
     VoltaSkyline,
 };
+use super::patch_dependents::PatchDependentSources;
+use super::pedal_continuations::render_scoped_pedal_continuations;
 use super::retained_segments::{display_list_store_marker, extract_overlay_segment};
 use super::staff_placement::StaffYPlacement;
 use crate::model::Score;
@@ -25,6 +27,9 @@ pub(super) struct StaffSpannerInputs<'a> {
     pub volta_skylines: &'a [VoltaSkyline],
     /// Patch render identity and absolute Y of each chunk, when valid.
     pub identities: Option<(&'a [u64], &'a [f64])>,
+    /// Scoped patch systems; pedal continuations then read only the bounds of
+    /// the systems they span.
+    pub patch: Option<&'a PatchDependentSources<'a>>,
     pub sp: f64,
     pub config: &'a LayoutConfig,
 }
@@ -59,9 +64,13 @@ pub(super) fn render_staff_spanners(
                 )
             })
             .collect();
-        if let Some(cache) = cache {
+        if let Some(cache) = cache.as_deref_mut() {
             cache.set_horizon_staff_spanners(next, hits);
         }
+    }
+    if let Some(patch) = inputs.patch {
+        render_scoped_pedal_continuations(dl, inputs, patch, cache);
+        return;
     }
     super::super::cross_system::render_layout_staff_spanner_continuations(
         dl,

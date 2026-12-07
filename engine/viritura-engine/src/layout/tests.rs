@@ -43,6 +43,7 @@ mod test_page_system;
 mod test_page_turns;
 mod test_paged_curve_cache;
 mod test_patch_frame;
+mod test_pedal_context;
 mod test_pedals;
 mod test_percussion;
 mod test_perf_cold_open;
