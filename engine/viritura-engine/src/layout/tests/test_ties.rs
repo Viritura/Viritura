@@ -1579,8 +1579,10 @@ fn incoming_quarter_note_ties_reserve_space_after_system_signatures() {
 /// scan only the bars since the previous one, so the widest scan is the same
 /// at 24, 72 and 240 bars instead of growing with the preceding systems. Edits
 /// that change continuation state across a system break, and a break-plan
-/// change, must match a cold layout in 816 Page, editor Page, Horizon and
-/// galley.
+/// change, must match a cold layout in 816 Page, editor Page and galley. In
+/// Horizon, the continuation edits match a cold layout; the widening edit
+/// matches a fresh layout over the same chunk partition, and a chunk-width
+/// change matches a cold layout.
 #[test]
 fn incoming_continuations_scan_each_measure_once_per_layout() {
     use crate::layout::cache::{DirtyRegion, LayoutCache};
@@ -1740,20 +1742,51 @@ fn incoming_continuations_scan_each_measure_once_per_layout() {
                 // Horizon keeps its chunk partition across width edits by
                 // design, so its break-plan change is a new chunk width, which
                 // replans every chunk the way a cold layout does.
-                let step_config = match (step, config.horizon_chunk_width) {
-                    ("break plan", Some(width)) => LayoutConfig {
-                        horizon_chunk_width: Some(width * 0.75),
-                        ..config.clone()
-                    },
-                    _ => config.clone(),
-                };
+                if step == "break plan" {
+                    if let Some(width) = config.horizon_chunk_width {
+                        // Horizon keeps its chunk partition across width edits
+                        // by design (#712), so the widening edit's oracle is a
+                        // fresh layout over the same partition. A chunk-width
+                        // change then replans every chunk and must match cold.
+                        take_continuation_measure_scans();
+                        let warm = crate::layout::layout_with_mnx_scores_cached(
+                            &score,
+                            config,
+                            0,
+                            Some(&mut cache),
+                        );
+                        let mut fresh = cache.fresh_cache_with_horizon_partition(config);
+                        let expected = crate::layout::layout_with_mnx_scores_cached(
+                            &score,
+                            config,
+                            0,
+                            Some(&mut fresh),
+                        );
+                        assert_eq!(
+                            serde_json::to_value(&warm).unwrap(),
+                            serde_json::to_value(&expected).unwrap(),
+                            "{count} bars: Horizon same-partition oracle"
+                        );
+                        let scans = take_continuation_measure_scans();
+                        assert!(
+                            scans <= 2 * count,
+                            "{count} bars, {step}: {scans} continuation scans (Horizon)"
+                        );
+                        let rechunked = LayoutConfig {
+                            horizon_chunk_width: Some(width * 0.75),
+                            ..config.clone()
+                        };
+                        assert_cached_mnx_matches_fresh(&score, &rechunked, &mut cache);
+                        continue;
+                    }
+                }
                 take_continuation_measure_scans();
-                let warm = assert_cached_mnx_matches_fresh(&score, &step_config, &mut cache);
+                let warm = assert_cached_mnx_matches_fresh(&score, config, &mut cache);
                 let scans = take_continuation_measure_scans();
                 // The cached pass and the cold oracle layout each scan at most once.
                 assert!(
                     scans <= 2 * count,
-                    "{count} bars, {step}: {scans} continuation scans ({step_config:?})"
+                    "{count} bars, {step}: {scans} continuation scans ({config:?})"
                 );
                 if step == "break plan" && *config == page {
                     assert_ne!(
