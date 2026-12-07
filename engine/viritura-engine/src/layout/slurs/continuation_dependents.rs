@@ -42,7 +42,7 @@ pub(crate) fn render_cross_system_slurs_cached(
         sp,
         config,
         stitched_horizon,
-        curves,
+        curves.map_or(super::CurveReuse::None, super::CurveReuse::Stitched),
     );
     resolve_cross_system_slur_dependents(dl, dependent_shape_end, slur_geometry_start, sp)
 }
@@ -162,6 +162,16 @@ impl PostpassShapeIndex {
 
     pub(crate) fn dependent_ids(&self) -> impl Iterator<Item = &str> {
         self.dependent_ids.iter().map(String::as_str)
+    }
+
+    /// Centre-Y range of the paged shapes before translation.
+    pub(crate) fn paged_center_y(&self) -> Option<(f64, f64)> {
+        self.paged_center_y
+    }
+
+    /// Paged obstacle shapes this segment contributes to a slur context.
+    pub(crate) fn paged_len(&self) -> usize {
+        self.paged.len()
     }
 
     fn intersects_scope(&self, dx: f64, dy: f64, scope: &DependentScope) -> bool {

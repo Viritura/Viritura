@@ -132,7 +132,8 @@ impl<'a> CrossSystemSlurPlan<'a> {
     }
 
     /// Systems and staff bands any broken piece of a planned slur can query.
-    pub(crate) fn context_scope(&self, sp: f64) -> SlurContextScope<'a> {
+    /// `emitted` limits the scope to the slurs that will emit this pass.
+    pub(crate) fn context_scope(&self, sp: f64, emitted: Option<&[bool]>) -> SlurContextScope<'a> {
         let events = self.events;
         let mut scope = SlurContextScope {
             bands: Vec::new(),
@@ -143,7 +144,10 @@ impl<'a> CrossSystemSlurPlan<'a> {
             return scope;
         };
         let mut touched = vec![false; max_system + 1];
-        for planned in &self.slurs {
+        for (index, planned) in self.slurs.iter().enumerate() {
+            if emitted.is_some_and(|emitted| !emitted[index]) {
+                continue;
+            }
             let source = events[planned.effective_source].system_idx;
             let target = events[planned.target].system_idx;
             touched[source.min(target)..=source.max(target)].fill(true);

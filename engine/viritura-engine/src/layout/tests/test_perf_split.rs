@@ -1261,6 +1261,20 @@ fn probe_split_count() -> usize {
         .unwrap_or(12)
 }
 
+fn print_paged_curve_hit_rate(paged_curves: &[(usize, usize)]) {
+    if paged_curves.is_empty() {
+        return;
+    }
+    let (reused, emitted) = paged_curves
+        .iter()
+        .fold((0, 0), |(r, e), &(dr, de)| (r + dr, e + de));
+    eprintln!(
+        "paged curves (reused, emitted) per iter: {paged_curves:?}; hit rate {reused}/{} ({:.1}%)",
+        reused + emitted,
+        100.0 * reused as f64 / (reused + emitted).max(1) as f64
+    );
+}
+
 /// Phase A scoped perf probe. Engages `RangeScope::scoped_resolve = true` so
 /// the range-scoped resolve path can early-exit at carried-state convergence.
 /// Simulates a real edit pattern: parse + warm layout with the live cache
@@ -1404,6 +1418,7 @@ fn perf_split_rhapsody_scoped() {
     let mut sampled_parts = Vec::with_capacity(ITERS);
     let mut staff_content_reuses = Vec::with_capacity(ITERS);
     let mut mmr_plan_reuses = Vec::with_capacity(ITERS);
+    let mut paged_curves = Vec::with_capacity(ITERS);
     for i in 0..iters {
         // Evenly sample valid pitched measures from the beginning through the
         // end of the score. The previous probe used 0,100,â€¦,700; indices 600
@@ -1432,8 +1447,8 @@ fn perf_split_rhapsody_scoped() {
                 "m{mi} {:.0} ms (number-ink hits {}, stitched curves reused/rebuilt {}/{}): {:?}",
                 layout_ms.last().unwrap(),
                 cache.last_horizon_number_ink_hits(),
-                cache.stitched_curve_cache.reused,
-                cache.stitched_curve_cache.rebuilt,
+                cache.curve_caches.stitched.reused,
+                cache.curve_caches.stitched.rebuilt,
                 splits
                     .iter()
                     .map(|(l, ms)| format!("{}={ms:.2}", l.trim()))
@@ -1446,6 +1461,9 @@ fn perf_split_rhapsody_scoped() {
         sampled_parts.push(part_index);
         staff_content_reuses.push(cache.staff_content_reuses());
         mmr_plan_reuses.push(cache.last_mmr_plan_reused());
+        if config.page_width.is_some() {
+            paged_curves.push(cache.last_paged_curves());
+        }
         let patch = cache.take_pending_patch();
         if audit {
             let (reemitted, fresh, systems, shifted_reuse) = placement_work(&dl, patch.as_ref());
@@ -1490,11 +1508,9 @@ fn perf_split_rhapsody_scoped() {
     eprintln!("layout (warm cache + scoped) p50: {:.1} ms", layout_p50);
     eprintln!("sampled valid measures: {:?}", sampled_measures);
     eprintln!("sampled changed parts:  {:?}", sampled_parts);
-    eprintln!(
-        "staff-content layer reuses per iter: {:?}",
-        staff_content_reuses
-    );
+    eprintln!("staff-content layer reuses per iter: {staff_content_reuses:?}");
     eprintln!("MMR plan reuses per iter: {:?}", mmr_plan_reuses);
+    print_paged_curve_hit_rate(&paged_curves);
     eprintln!("resolved span (scoped vs full) per iter: {:?}", spans);
     eprintln!("width span (scoped vs full) per iter:    {:?}", width_spans);
     let avg_span: f64 = spans.iter().map(|(s, _)| *s as f64).sum::<f64>() / spans.len() as f64;
