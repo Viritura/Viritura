@@ -50,9 +50,37 @@ test("containers run as the host user only on Linux hosts", () => {
   assert.deepEqual(getHostUserEnvironment("linux", 1000, 1001), {
     VIRITURA_HOST_UID: "1000",
     VIRITURA_HOST_GID: "1001",
+    VIRITURA_CACHE_IDENTITY: "linux-1000-1001",
   });
-  assert.deepEqual(getHostUserEnvironment("win32", undefined, undefined), {});
-  assert.deepEqual(getHostUserEnvironment("darwin", 501, 20), {});
+  assert.deepEqual(getHostUserEnvironment("win32", undefined, undefined), {
+    VIRITURA_HOST_UID: "0",
+    VIRITURA_HOST_GID: "0",
+    VIRITURA_CACHE_IDENTITY: "win32-root",
+  });
+  assert.deepEqual(getHostUserEnvironment("darwin", 501, 20), {
+    VIRITURA_HOST_UID: "0",
+    VIRITURA_HOST_GID: "0",
+    VIRITURA_CACHE_IDENTITY: "darwin-root",
+  });
+});
+
+test("isolates writable caches by platform, Linux UID, and Linux GID", () => {
+  const identity = (platform: NodeJS.Platform, uid?: number, gid?: number) =>
+    getHostUserEnvironment(platform, uid, gid).VIRITURA_CACHE_IDENTITY;
+  assert.equal(identity("linux", 1000, 1000), identity("linux", 1000, 1000));
+  assert.equal(
+    new Set([
+      identity("linux", 1000, 1000),
+      identity("linux", 1001, 1000),
+      identity("linux", 1000, 1001),
+      identity("linux", 0, 0),
+      identity("win32"),
+      identity("darwin", 501, 20),
+    ]).size,
+    6,
+  );
+  assert.throws(() => identity("linux", undefined, 1000), /UID and GID/);
+  assert.throws(() => identity("linux", 1000, -1), /UID and GID/);
 });
 
 test("derives a stable DNS-safe worktree slug", () => {

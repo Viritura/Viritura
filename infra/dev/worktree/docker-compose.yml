@@ -445,16 +445,16 @@ volumes:
     name: viritura-dev-api-data
   cargo_registry:
     external: true
-    name: viritura-dev-cargo-registry
+    name: viritura-dev-cargo-registry-${VIRITURA_CACHE_IDENTITY:?set by pnpm dev:stack}
   cargo_git:
     external: true
-    name: viritura-dev-cargo-git
+    name: viritura-dev-cargo-git-${VIRITURA_CACHE_IDENTITY:?set by pnpm dev:stack}
   wasm_pack_cache:
     external: true
-    name: viritura-dev-wasm-pack-cache
+    name: viritura-dev-wasm-pack-cache-${VIRITURA_CACHE_IDENTITY:?set by pnpm dev:stack}
   wasm_target:
     external: true
-    name: viritura-${VIRITURA_SLUG}-wasm-target
+    name: viritura-${VIRITURA_SLUG}-wasm-target-${VIRITURA_CACHE_IDENTITY:?set by pnpm dev:stack}
 
 networks:
   default:

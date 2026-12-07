@@ -238,11 +238,16 @@ worktree names. Node dependency volumes use the same dependency hash and are
 mounted read-only by every matching worktree. Vite, Storybook, and asset-staging
 caches remain private in container tmpfs storage.
 
-Cargo registry and Git downloads, wasm-pack tools, and NuGet packages use
-machine-wide external cache volumes. Rust `target`, .NET `bin`/`obj`, and other
-branch-dependent compiler output remain worktree-specific. Normal `stop` and
-`down` preserve this output; `prune` removes it. All lifecycle commands preserve
-the shared API volume.
+Cargo registry and Git downloads and wasm-pack tools use external cache volumes
+shared by worktrees on the same host platform and container UID/GID. Windows,
+macOS, and different Linux/WSL identities use separate volumes, so one user
+cannot change another user's cache ownership. Existing unscoped download caches
+are left untouched; the first build for each identity starts with cold caches.
+NuGet packages use a machine-wide volume. Rust `target` is scoped to the
+worktree and host identity; .NET `bin`/`obj` and other branch-dependent compiler
+output remain worktree-specific. Normal `stop` and `down` preserve this output;
+`prune` removes the current identity's Rust target. All lifecycle commands
+preserve the shared API volume.
 
 Only the primary checkout may start the backend profile, preventing competing
 worktree APIs from migrating the shared SQLite schema. The shared database also
