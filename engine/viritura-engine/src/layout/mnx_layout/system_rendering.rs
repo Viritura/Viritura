@@ -9,7 +9,10 @@ use super::render_setup::HorizonTieAccidentals;
 use super::resolve_condensing::ResolvedStaffSnapshot;
 use super::retained_segments::*;
 use super::shared::*;
-use super::staff_content_retention::{plan_staff_content_reuse, StaffContentReuseContext};
+use super::staff_content_retention::{
+    fresh_accidental_isolation, plan_staff_content_reuse, AccidentalReuseGuard,
+    StaffContentReuseContext,
+};
 use crate::model::*;
 use crate::render::*;
 use std::collections::{HashMap, HashSet};
@@ -582,88 +585,82 @@ pub(super) fn render_auto_flow_systems(
             horizon_ottava_obstacles,
             &mut reusable_staffs,
         );
+        let mut accidental_guard = AccidentalReuseGuard::default();
         let mut staff_idx = 0usize;
         while staff_idx < all_staff_layouts.len() {
             if reusable_staffs[staff_idx] {
+                let layers = prior_layers.expect("reusable staff requires prior layers");
                 let run_start = staff_idx;
-                let run_layer =
-                    &prior_layers.expect("reusable staff requires prior layers")[run_start];
+                let run_layer = &layers[run_start];
                 let run_dx = current_x0 - run_layer.rendered_x0;
                 let run_dy = staff_y_offsets[run_start] - run_layer.rendered_y;
-                let mut run_end = run_start + 1;
-                while run_end < all_staff_layouts.len()
-                    && reusable_staffs[run_end]
-                    && (current_x0 - prior_layers.unwrap()[run_end].rendered_x0).to_bits()
-                        == run_dx.to_bits()
-                    && (staff_y_offsets[run_end] - prior_layers.unwrap()[run_end].rendered_y)
-                        .to_bits()
-                        == run_dy.to_bits()
-                {
-                    run_end += 1;
-                }
-                if let (Some(source), Some(layers)) = (prior_staff_source.as_ref(), prior_layers) {
-                    let source_start = layers[run_start].start;
-                    let source_end = layers[run_end - 1].end;
-                    if let Some(mut run_segment) = extract_display_list_range(
-                        &source.segment,
-                        source_start,
-                        source_end,
-                        page_w,
-                        total_height,
-                    ) {
-                        let destination_start = display_list_store_marker(&seg);
-                        if run_dx != 0.0 || run_dy != 0.0 {
-                            run_segment.translate(-run_layer.rendered_x0, -run_layer.rendered_y);
-                            run_segment.translate(current_x0, staff_y_offsets[run_start]);
+                let guard_before = accidental_guard;
+                let run_obstacles = accidental_guard.admit_run(
+                    layers,
+                    &reusable_staffs,
+                    run_start,
+                    current_x0,
+                    &staff_y_offsets,
+                    &accidental_obstacles,
+                    sp,
+                );
+                let run_end = run_start + run_obstacles.len();
+                if run_end > run_start {
+                    if let Some(source) = prior_staff_source.as_ref() {
+                        let source_start = layers[run_start].start;
+                        let source_end = layers[run_end - 1].end;
+                        if let Some(mut run_segment) = extract_display_list_range(
+                            &source.segment,
+                            source_start,
+                            source_end,
+                            page_w,
+                            total_height,
+                        ) {
+                            let destination_start = display_list_store_marker(&seg);
+                            if run_dx != 0.0 || run_dy != 0.0 {
+                                run_segment
+                                    .translate(-run_layer.rendered_x0, -run_layer.rendered_y);
+                                run_segment.translate(current_x0, staff_y_offsets[run_start]);
+                            }
+                            seg.append(run_segment);
+                            for ((layer_idx, layer), (translated_obstacles, isolated)) in (run_start
+                                ..run_end)
+                                .zip(&layers[run_start..run_end])
+                                .zip(run_obstacles)
+                            {
+                                accidental_obstacles.extend(translated_obstacles.iter().copied());
+                                fresh_staff_layers.push(cache::RetainedStaffContentLayer {
+                                    render_hash: staff_hashes[layer_idx],
+                                    rendered_x0: current_x0,
+                                    rendered_y: staff_y_offsets[layer_idx],
+                                    start: remap_store_marker(
+                                        destination_start,
+                                        layer.start,
+                                        source_start,
+                                    ),
+                                    end: remap_store_marker(
+                                        destination_start,
+                                        layer.end,
+                                        source_start,
+                                    ),
+                                    accidental_obstacles: translated_obstacles,
+                                    accidental_isolated: isolated,
+                                });
+                            }
+                            *staff_content_reuses += run_end - run_start;
+                            *staff_content_reuse_runs += 1;
+                            staff_idx = run_end;
+                            continue;
                         }
-                        seg.append(run_segment);
-                        for layer_idx in run_start..run_end {
-                            let layer = &layers[layer_idx];
-                            debug_assert_eq!(
-                                (staff_y_offsets[layer_idx] - layer.rendered_y).to_bits(),
-                                run_dy.to_bits(),
-                                "reused staff run must share one rigid system translation"
-                            );
-                            let translated_obstacles: Vec<_> = layer
-                                .accidental_obstacles
-                                .iter()
-                                .map(|obstacle| AccidentalObstacle {
-                                    visual_staff: obstacle.visual_staff,
-                                    top: (obstacle.top - layer.rendered_y)
-                                        + staff_y_offsets[layer_idx],
-                                    bottom: (obstacle.bottom - layer.rendered_y)
-                                        + staff_y_offsets[layer_idx],
-                                    left: (obstacle.left - layer.rendered_x0) + current_x0,
-                                    right: (obstacle.right - layer.rendered_x0) + current_x0,
-                                    is_accidental: obstacle.is_accidental,
-                                    alter: obstacle.alter,
-                                })
-                                .collect();
-                            accidental_obstacles.extend(translated_obstacles.iter().copied());
-                            fresh_staff_layers.push(cache::RetainedStaffContentLayer {
-                                render_hash: staff_hashes[layer_idx],
-                                rendered_x0: current_x0,
-                                rendered_y: staff_y_offsets[layer_idx],
-                                start: remap_store_marker(
-                                    destination_start,
-                                    layer.start,
-                                    source_start,
-                                ),
-                                end: remap_store_marker(destination_start, layer.end, source_start),
-                                accidental_obstacles: translated_obstacles,
-                            });
-                        }
-                        *staff_content_reuses += run_end - run_start;
-                        *staff_content_reuse_runs += 1;
-                        staff_idx = run_end;
-                        continue;
                     }
+                    accidental_guard = guard_before;
+                    reusable_staffs[staff_idx..].fill(false);
                 }
-                reusable_staffs[staff_idx..].fill(false);
             }
 
             let start = display_list_store_marker(&seg);
             let obstacle_start = accidental_obstacles.len();
+            accidental_guard.record_fresh();
             render_system_staff_content(
                 &mut seg,
                 all_staff_layouts,
@@ -693,6 +690,11 @@ pub(super) fn render_auto_flow_systems(
                 rendered_y: staff_y_offsets[staff_idx],
                 start,
                 end,
+                accidental_isolated: fresh_accidental_isolation(
+                    &accidental_obstacles,
+                    obstacle_start,
+                    sp,
+                ),
                 accidental_obstacles: accidental_obstacles[obstacle_start..].to_vec(),
             });
             staff_idx += 1;

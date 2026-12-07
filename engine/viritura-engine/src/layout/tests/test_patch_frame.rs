@@ -864,6 +864,354 @@ fn stitched_horizon_reuses_independent_staff_ink_across_repeated_gap_changes() {
     }
 }
 
+/// Four single-staff parts in two measures. Staff 0 starts with an altered
+/// note at `upper` (step, octave); staff 1 has an altered note at `lower` on
+/// beat three of each measure. Far-apart octaves push both accidentals into
+/// the gap between the staves so their vertical bands overlap; middle
+/// octaves keep each accidental inside its own staff. Staff 3 opens with an
+/// in-staff double flat that is wider than either respelling, so respelling
+/// staff 0 leaves column widths unchanged while staff 3 stays accidental-bearing.
+fn accidental_reach_fixture(upper: (&str, i32), lower: (&str, i32), authored: bool) -> Score {
+    let quarter = |id: String, step: &str, octave: i32, alter: Option<i32>| {
+        let mut pitch = serde_json::json!({"step": step, "octave": octave});
+        if let Some(alter) = alter {
+            pitch["alter"] = serde_json::json!(alter);
+        }
+        serde_json::json!({
+            "id": id,
+            "duration": {"base": "quarter"},
+            "notes": [{"id": format!("{id}-note"), "pitch": pitch}]
+        })
+    };
+    let parts: Vec<_> = (0..4)
+        .map(|part| {
+            let measures: Vec<_> = (0..2)
+                .map(|measure| {
+                    let content: Vec<_> = (0..4)
+                        .map(|beat| {
+                            let id = format!("e-{part}-{measure}-{beat}");
+                            match (part, beat) {
+                                (0, 0) => quarter(id, upper.0, upper.1, Some(1)),
+                                (1, 2) => quarter(id, lower.0, lower.1, Some(1)),
+                                (3, 0) => quarter(id, "B", 4, Some(-2)),
+                                _ => quarter(id, "B", 4, None),
+                            }
+                        })
+                        .collect();
+                    serde_json::json!({"sequences": [{"content": content}]})
+                })
+                .collect();
+            serde_json::json!({"id": format!("P{part}"), "measures": measures})
+        })
+        .collect();
+    let staves: Vec<_> = (0..4)
+        .map(|part| serde_json::json!({"type": "staff", "sources": [{"part": format!("P{part}")}]}))
+        .collect();
+    let pages = if authored {
+        serde_json::json!([{"systems": [{"measure": "m0"}, {"measure": "m1"}]}])
+    } else {
+        serde_json::json!([])
+    };
+    let json = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"id": "m0", "time": {"count": 4, "unit": 4}}, {"id": "m1"}
+        ]},
+        "parts": parts,
+        "layouts": [{"id": "L1", "content": staves}],
+        "scores": [{"name": "Full score", "layout": "L1", "pages": pages}]
+    });
+    let mut score = parse_mnx(&json.to_string()).expect("accidental-reach fixture parses");
+    reconcile_score(&mut score);
+    score
+}
+
+/// Respells staff 0's first note between sharp and flat, changing its
+/// accidental while keeping the note's staff position.
+fn respell_upper_accidental(score: &mut Score, step: usize) {
+    let SequenceContent::Event(event) = &mut score.parts[0].measures[0].sequences[0].content[0]
+    else {
+        panic!("fixture begins with an event");
+    };
+    event.notes.as_mut().expect("event has notes")[0]
+        .pitch
+        .alter = Some(if step.is_multiple_of(2) { -1 } else { 1 });
+    reconcile_score(score);
+}
+
+const FAR_ACCIDENTALS: [(&str, i32); 2] = [("C", 2), ("A", 7)];
+const NEAR_ACCIDENTALS: [(&str, i32); 2] = [("F", 4), ("F", 4)];
+
+#[test]
+fn stitched_horizon_reuses_accidental_staves_only_outside_edited_accidental_reach() {
+    use crate::layout::cache::{DirtyRegion, RangeScope};
+
+    let config = LayoutConfig {
+        page_width: None,
+        horizon_chunk_width: Some(1.0),
+        ..LayoutConfig::default()
+    };
+    let configured_cache = || {
+        let mut cache = LayoutCache::new();
+        cache.set_range_scope(RangeScope {
+            scoped_resolve: true,
+            scoped_precompute: true,
+            ..Default::default()
+        });
+        cache.set_system_layout_reuse_enabled(true);
+        cache.set_patch_frame_enabled(true);
+        cache
+    };
+    // Both one-measure chunks re-render staff 0. Staves 2 and 3 replay in
+    // each chunk; staff 1 also replays only when out of staff 0's reach.
+    for (pitches, expected_reuses) in [(FAR_ACCIDENTALS, 4), (NEAR_ACCIDENTALS, 6)] {
+        let [upper, lower] = pitches;
+        let mut score = accidental_reach_fixture(upper, lower, false);
+        let mut cache = configured_cache();
+        let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let seed = cache.take_pending_patch().expect("seed emits a patch");
+        assert!(seed.placements.len() > 1, "fixture must span chunks");
+        let (_, mut segments) = reconstruct(&seed, &[]);
+
+        for step in 0..4 {
+            respell_upper_accidental(&mut score, step);
+            let mut affected = vec![false; score.parts.len()];
+            affected[0] = true;
+            cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(0, 0, affected)));
+            let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let reuses = cache.staff_content_reuses();
+            let patch = cache.take_pending_patch().expect("edit emits a patch");
+            let (actual, next) = reconstruct(&patch, &segments);
+            segments = next;
+
+            // A fresh cache plans the same one-measure chunk partition.
+            let mut fresh = configured_cache();
+            let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut fresh));
+            let fresh_patch = fresh
+                .take_pending_patch()
+                .expect("fresh layout emits a patch");
+            assert_eq!(
+                fresh_patch.placements.len(),
+                patch.placements.len(),
+                "fresh cache must plan the same chunk partition"
+            );
+            let (expected, _) = reconstruct(&fresh_patch, &[]);
+            assert_eq!(
+                reuses, expected_reuses,
+                "{upper:?}/{lower:?} respelling {step}: staff 1 reuse must follow accidental reach"
+            );
+            assert_eq!(
+                binary_bits(&expected),
+                binary_bits(&actual),
+                "{upper:?}/{lower:?} respelling {step}: reused staves differ from a fresh cache"
+            );
+        }
+    }
+}
+
+#[test]
+fn authored_pages_reuse_accidental_staves_only_outside_edited_accidental_reach() {
+    let config = LayoutConfig {
+        page_width: Some(800.0),
+        ..LayoutConfig::default()
+    };
+    // The edited first system reuses staves 2 and 3 (and staff 1 when it is
+    // out of reach) as one run; the untouched second system is one more run.
+    for (pitches, expected_reuses) in [(FAR_ACCIDENTALS, 6), (NEAR_ACCIDENTALS, 7)] {
+        let [upper, lower] = pitches;
+        let mut score = accidental_reach_fixture(upper, lower, true);
+        let mut cache = LayoutCache::new();
+        let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        for step in 0..4 {
+            respell_upper_accidental(&mut score, step);
+            let warm = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let cold = layout_with_mnx_scores_cached(&score, &config, 0, None);
+            assert_eq!(
+                cache.staff_content_reuses(),
+                expected_reuses,
+                "{upper:?}/{lower:?} respelling {step}: staff 1 reuse must follow accidental reach"
+            );
+            assert_eq!(
+                cache.staff_content_reuse_runs(),
+                2,
+                "{upper:?}/{lower:?} respelling {step}: contiguous replays form one run per system"
+            );
+            assert_eq!(
+                binary_bits(&cold),
+                binary_bits(&warm),
+                "{upper:?}/{lower:?} respelling {step}: replayed staves differ from cold layout"
+            );
+        }
+    }
+}
+
+/// Three single-staff parts over two measures. Staff 0's first note is
+/// `upper`; staff 1 opens each measure with an in-staff F sharp and carries a
+/// below-staff crescendo between two dynamics, so its ink depends on the
+/// staff's skyline. Staff 2 keeps staff 1's gap below it constant when staff 1
+/// moves, so staff 1's retained ink stays eligible for translated replay.
+fn translated_hairpin_fixture(upper: (&str, i32), authored: bool) -> Score {
+    let parts: Vec<_> = (0..3)
+        .map(|part| {
+            let measures: Vec<_> = (0..2)
+                .map(|measure| {
+                    let content: Vec<_> = (0..4)
+                        .map(|beat| {
+                            let (step, octave, alter) = match (part, measure, beat) {
+                                (0, 0, 0) => (upper.0, upper.1, None),
+                                (1, _, 0) => ("F", 4, Some(1)),
+                                _ => ("B", 4, None),
+                            };
+                            let mut pitch = serde_json::json!({"step": step, "octave": octave});
+                            if let Some(alter) = alter {
+                                pitch["alter"] = serde_json::json!(alter);
+                            }
+                            let id = format!("h-{part}-{measure}-{beat}");
+                            serde_json::json!({
+                                "id": id,
+                                "duration": {"base": "quarter"},
+                                "notes": [{"id": format!("{id}-note"), "pitch": pitch}]
+                            })
+                        })
+                        .collect();
+                    let mut measure_json = serde_json::json!({"sequences": [{"content": content}]});
+                    if part == 1 && measure == 0 {
+                        measure_json["dynamics"] = serde_json::json!([
+                            {"id": "quiet", "type": "immediate", "value": "p",
+                             "position": {"fraction": [0, 1]}, "placement": "below"},
+                            {"id": "grow", "type": "gradual", "wedgeType": "increasing",
+                             "position": {"fraction": [0, 1]},
+                             "end": {"measure": "m1", "position": {"fraction": [1, 2]}},
+                             "placement": "below"}
+                        ]);
+                    }
+                    if part == 1 && measure == 1 {
+                        measure_json["dynamics"] = serde_json::json!([
+                            {"id": "loud", "type": "immediate", "value": "f",
+                             "position": {"fraction": [1, 2]}, "placement": "below"}
+                        ]);
+                    }
+                    measure_json
+                })
+                .collect();
+            serde_json::json!({"id": format!("P{part}"), "measures": measures})
+        })
+        .collect();
+    let staves: Vec<_> = (0..3)
+        .map(|part| serde_json::json!({"type": "staff", "sources": [{"part": format!("P{part}")}]}))
+        .collect();
+    let pages = if authored {
+        serde_json::json!([{"systems": [{"measure": "m0"}, {"measure": "m1"}]}])
+    } else {
+        serde_json::json!([])
+    };
+    let json = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"id": "m0", "time": {"count": 4, "unit": 4}}, {"id": "m1"}
+        ]},
+        "parts": parts,
+        "layouts": [{"id": "L1", "content": staves}],
+        "scores": [{"name": "Full score", "layout": "L1", "pages": pages}]
+    });
+    let mut score = parse_mnx(&json.to_string()).expect("translated-hairpin fixture parses");
+    reconcile_score(&mut score);
+    score
+}
+
+/// Moves staff 0's first note between the staff and far below it, changing
+/// staff 0's lower extent and therefore staff 1's vertical position.
+fn move_upper_note(score: &mut Score, step: usize) {
+    let SequenceContent::Event(event) = &mut score.parts[0].measures[0].sequences[0].content[0]
+    else {
+        panic!("fixture begins with an event");
+    };
+    event.notes.as_mut().expect("event has notes")[0]
+        .pitch
+        .octave = if step.is_multiple_of(2) { 0 } else { 4 };
+    reconcile_score(score);
+}
+
+/// Translated replay is not bit-identical to a fresh render, so an
+/// accidental-bearing staff below a re-rendered staff may bypass the rigid
+/// rule only when it is replayed untranslated. When an edit above moves it,
+/// the staff and its skyline-placed hairpin are re-rendered.
+#[test]
+fn accidental_staff_moved_by_an_edit_above_matches_fresh_ink_exactly() {
+    use crate::layout::cache::{DirtyRegion, RangeScope};
+
+    let exact = |dl: &DisplayList| format!("{:?}", dl.commands);
+    let horizon = LayoutConfig {
+        page_width: None,
+        horizon_chunk_width: Some(1.0),
+        ..LayoutConfig::default()
+    };
+    let configured_cache = || {
+        let mut cache = LayoutCache::new();
+        cache.set_range_scope(RangeScope {
+            scoped_resolve: true,
+            scoped_precompute: true,
+            ..Default::default()
+        });
+        cache.set_system_layout_reuse_enabled(true);
+        cache.set_patch_frame_enabled(true);
+        cache
+    };
+    let mut score = translated_hairpin_fixture(("B", 4), false);
+    let mut cache = configured_cache();
+    let _ = layout_with_mnx_scores_cached(&score, &horizon, 0, Some(&mut cache));
+    let seed = cache.take_pending_patch().expect("seed emits a patch");
+    let (_, mut segments) = reconstruct(&seed, &[]);
+    for step in 0..4 {
+        move_upper_note(&mut score, step);
+        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+            0,
+            0,
+            vec![true, false],
+        )));
+        let _ = layout_with_mnx_scores_cached(&score, &horizon, 0, Some(&mut cache));
+        assert_eq!(
+            cache.staff_content_reuses(),
+            2,
+            "Horizon step {step}: only staff 2 is replayed in each chunk; the moved accidental staff is re-rendered"
+        );
+        let patch = cache.take_pending_patch().expect("edit emits a patch");
+        let (actual, next) = reconstruct(&patch, &segments);
+        segments = next;
+        let mut fresh = configured_cache();
+        let _ = layout_with_mnx_scores_cached(&score, &horizon, 0, Some(&mut fresh));
+        let fresh_patch = fresh
+            .take_pending_patch()
+            .expect("fresh layout emits a patch");
+        let (expected, _) = reconstruct(&fresh_patch, &[]);
+        // Accidental-free staves were already replayed translated before
+        // this guard existed, which agrees with fresh ink only to f32.
+        assert_eq!(
+            binary_bits(&expected),
+            binary_bits(&actual),
+            "Horizon step {step}: warm ink differs from a fresh cache"
+        );
+    }
+
+    let page = LayoutConfig {
+        page_width: Some(800.0),
+        ..LayoutConfig::default()
+    };
+    let mut score = translated_hairpin_fixture(("B", 4), true);
+    let mut cache = LayoutCache::new();
+    let _ = layout_with_mnx_scores_cached(&score, &page, 0, Some(&mut cache));
+    for step in 0..4 {
+        move_upper_note(&mut score, step);
+        let warm = layout_with_mnx_scores_cached(&score, &page, 0, Some(&mut cache));
+        let cold = layout_with_mnx_scores_cached(&score, &page, 0, None);
+        assert_eq!(
+            exact(&cold),
+            exact(&warm),
+            "Page step {step}: warm ink differs from cold layout"
+        );
+    }
+}
+
 #[test]
 fn stitched_horizon_refreshes_shared_part_beam_selection_after_one_staff_changes() {
     use crate::layout::cache::{DirtyRegion, RangeScope};
