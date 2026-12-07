@@ -11,6 +11,7 @@
 
 mod auto_flow;
 mod break_planning;
+mod clef_change_index;
 mod cross_staff_ink;
 mod dependency_compaction;
 mod dependency_facts;
@@ -51,6 +52,7 @@ mod instrument_labels;
 mod instrument_regions;
 mod inter_staff_barlines;
 mod shared;
+mod slur_list_reuse;
 mod slur_tie_collection;
 mod staff_changes;
 pub(super) use staff_changes::StaffSourceSpan;
@@ -62,6 +64,7 @@ mod structure_flattening;
 mod system_connectors;
 
 pub(super) use chord_symbols::above_staff_protrusion;
+pub(super) use clef_change_index::ClefChangeIndex;
 pub(super) use dependency_compaction::DependencyCompaction;
 pub(super) use dependency_facts::SetupFacts;
 #[cfg(test)]
@@ -69,12 +72,17 @@ pub(super) use dependency_facts::{
     retained_and_fresh as retained_and_fresh_dependency_facts, ScoreDependencyFacts,
 };
 pub use entry::{layout_with_mnx_scores, layout_with_mnx_scores_cached};
+#[cfg(test)]
+pub(super) use instrument_labels::label_resolution_count;
 pub(super) use patch_dependents::{DependentSolveState, DependentSolveVisits};
 pub(super) use pedal_continuations::PedalContinuationCache;
 #[cfg(test)]
 pub(super) use pedal_continuations::PedalContinuationVisits;
 pub(super) use retained_segments::{display_list_store_marker, extract_display_list_range};
 pub(super) use score_setup::CachedScoreSetup;
+#[cfg(test)]
+pub(super) use slur_list_reuse::cloned_slur_list_items;
+pub(super) use slur_list_reuse::RetainedSlurLists;
 #[cfg(test)]
 pub(super) use spanner_topology::legacy_spanner_topology_hash;
 pub(super) use spanner_topology::{SpannerTopology, StaffSpanners};

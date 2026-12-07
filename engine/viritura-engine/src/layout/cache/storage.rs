@@ -163,6 +163,9 @@ pub struct LayoutCache {
     /// auto-flow pass (taken out at the start, repopulated during the loop) so
     /// stale entries from reflowed systems cannot accumulate.
     retained_segments: HashMap<u64, RetainedSegment>,
+    /// Compacted global slur and tie lists of the last pass, for move-based
+    /// reuse. Valid only alongside the `retained_segments` stored with them.
+    slur_lists: Option<crate::layout::mnx_layout::RetainedSlurLists>,
     /// Number of staff-content prefixes copied from retained system segments
     /// during the most recent pass.
     staff_content_reuses: usize,
@@ -432,6 +435,7 @@ impl LayoutCache {
             natural_widths: HashMap::new(),
             full_layouts: HashMap::new(),
             retained_segments: HashMap::new(),
+            slur_lists: None,
             staff_content_reuses: 0,
             staff_content_reuse_runs: 0,
             staff_aux_reuses: 0,
@@ -518,6 +522,7 @@ impl LayoutCache {
         self.natural_widths.clear();
         self.full_layouts.clear();
         self.retained_segments.clear();
+        self.slur_lists = None;
         self.staff_content_reuses = 0;
         self.staff_content_reuse_runs = 0;
         self.staff_aux_reuses = 0;

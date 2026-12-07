@@ -4,11 +4,15 @@ use crate::model::{InstrumentNameDisplayPolicy, InstrumentNameDisplaySettings};
 use crate::render::{DisplayList, RenderCommand, TextAlign, TextBaseline};
 mod active_names;
 mod auto_margins;
+mod label_epochs;
+#[cfg(test)]
+pub(in crate::layout) use active_names::resolution_count as label_resolution_count;
 pub(super) use active_names::{
     change_indices as label_change_indices, dependency_hash_at as label_dependency_hash_at,
     groups_at as active_groups_at, resolve_components, staves_at as active_staves_at,
 };
 pub(super) use auto_margins::auto_label_margins;
+pub(in crate::layout) use label_epochs::LabelEpochs;
 
 /// Color used for expansion source staves — blue-tinted gray derived from primary accent #2a7bc8.
 pub(super) const EXPANSION_COLOR: &str = "#667890";

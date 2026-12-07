@@ -44,15 +44,7 @@ pub(super) fn splice_retained_slur_data(
     global_slur_events: &mut Vec<super::super::slurs::GlobalSlurEvent>,
     global_tie_notes: &mut Vec<super::super::ties::GlobalTieNote>,
 ) {
-    for &(key, bounds) in &src.bounds {
-        slur_bounds.insert(
-            key,
-            super::super::slurs::SystemSlurBounds {
-                left_x: bounds.left_x + dx,
-                right_x: bounds.right_x + dx,
-            },
-        );
-    }
+    insert_retained_bounds(src, dx, slur_bounds);
     if dx == 0.0 && dy == 0.0 {
         global_slur_events.extend(src.events.iter().cloned());
         global_tie_notes.extend(src.notes.iter().cloned());
@@ -82,6 +74,22 @@ pub(super) fn splice_retained_slur_data(
             n.eff_staff_y += dy;
             global_tie_notes.push(n);
         }
+    }
+}
+
+pub(super) fn insert_retained_bounds(
+    src: &cache::RetainedSlurData,
+    dx: f64,
+    slur_bounds: &mut HashMap<(usize, usize, usize), super::super::slurs::SystemSlurBounds>,
+) {
+    for &(key, bounds) in &src.bounds {
+        slur_bounds.insert(
+            key,
+            super::super::slurs::SystemSlurBounds {
+                left_x: bounds.left_x + dx,
+                right_x: bounds.right_x + dx,
+            },
+        );
     }
 }
 

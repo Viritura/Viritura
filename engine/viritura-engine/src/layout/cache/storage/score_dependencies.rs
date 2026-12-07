@@ -1,7 +1,9 @@
 use super::{DirtyRegion, LayoutCache, LayoutConfig, ScorePatchChanges};
 use crate::layout::instrument_changes::{InstrumentTimeline, ReminderAnchors};
 use crate::layout::lyric_extenders::{self, LyricDependency};
-use crate::layout::mnx_layout::{CachedScoreSetup, SetupFacts, SpannerTopology, StaffSpanners};
+use crate::layout::mnx_layout::{
+    CachedScoreSetup, ClefChangeIndex, SetupFacts, SpannerTopology, StaffSpanners,
+};
 use crate::layout::text_styles::TextStyle;
 use crate::model::{InstrumentNameDisplaySettings, Score};
 use std::sync::Arc;
@@ -35,6 +37,8 @@ pub(super) struct ScoreDependencySalts {
     setup_facts: Option<CachedSetupFacts>,
     /// Paged ottava fingerprint under the score setup it was computed for.
     paged_ottavas: Option<(Arc<CachedScoreSetup>, u64)>,
+    /// Shown-staff clef changes under the score setup they were indexed for.
+    clef_changes: Option<(Arc<CachedScoreSetup>, ClefChangeIndex)>,
     /// Lyric dependency under the score setup it was computed for.
     lyrics: Option<(Arc<CachedScoreSetup>, Arc<LyricDependency>)>,
     #[cfg(test)]
@@ -60,6 +64,58 @@ impl LayoutCache {
             }
             _ => *anchors = Some((Arc::clone(setup), ReminderAnchors::default())),
         }
+    }
+
+    /// Keep the clef-change index only under the retained setup, recording
+    /// the classified edit for the next refresh; any other edit drops it.
+    pub(in crate::layout) fn prune_clef_changes(
+        &mut self,
+        setup: &Arc<CachedScoreSetup>,
+        reused: Option<&DirtyRegion>,
+    ) {
+        let slot = &mut self.score_dependencies.clef_changes;
+        match (slot.as_mut(), reused) {
+            (Some((retained, index)), Some(region)) if Arc::ptr_eq(retained, setup) => {
+                index.invalidate(region);
+            }
+            _ => *slot = None,
+        }
+    }
+
+    /// Widen the pending clef-change edit to the measures staff resolution
+    /// changed outside the classified region.
+    pub(in crate::layout) fn widen_clef_changes(
+        &mut self,
+        start: Option<usize>,
+        end: Option<usize>,
+    ) {
+        if let Some((_, index)) = self.score_dependencies.clef_changes.as_mut() {
+            index.widen(start, end);
+        }
+    }
+
+    /// The clef-change index retained for the current score setup, or none.
+    pub(in crate::layout) fn take_clef_changes(&mut self) -> Option<ClefChangeIndex> {
+        match (
+            self.score_setup.as_ref(),
+            self.score_dependencies.clef_changes.take(),
+        ) {
+            (Some(setup), Some((retained, index))) if Arc::ptr_eq(setup, &retained) => Some(index),
+            _ => None,
+        }
+    }
+
+    pub(in crate::layout) fn set_clef_changes(&mut self, index: ClefChangeIndex) {
+        if let Some(setup) = self.score_setup.clone() {
+            self.score_dependencies.clef_changes = Some((setup, index));
+        }
+    }
+
+    /// Resolved measures the last clef-change refresh read.
+    #[cfg(test)]
+    pub(in crate::layout) fn clef_change_cells_scanned(&self) -> Option<usize> {
+        let (_, index) = self.score_dependencies.clef_changes.as_ref()?;
+        Some(index.scanned)
     }
 
     /// Reminder anchors retained for the current score setup, or none.

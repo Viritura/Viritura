@@ -4052,3 +4052,109 @@ fn test_hidden_clef_still_governs_pitch_reference() {
         "hiding a clef must not change the pitch reference used to place notes"
     );
 }
+
+/// Two parts with a clef change late in the second, edited in the first.
+fn clef_index_document(count: usize) -> serde_json::Value {
+    use serde_json::json;
+    let measure = json!({"sequences":[{"content":[
+        {"duration":{"base":"whole"},"notes":[{"pitch":{"step":"C","octave":4}}]}
+    ]}]});
+    let mut globals = vec![json!({}); count];
+    globals[0] = json!({"time":{"count":4,"unit":4}});
+    let part = |id: &str| json!({"id":id,"measures":vec![measure.clone(); count]});
+    let mut value = json!({
+        "mnx":{"version":1},
+        "global":{"measures":globals},
+        "parts":[part("p1"), part("p2")],
+        "layouts":[{"id":"L","content":[
+            {"type":"staff","sources":[{"part":"p1"}]},
+            {"type":"staff","sources":[{"part":"p2"}]}
+        ]}],
+        "scores":[{"name":"Score","layout":"L"}]
+    });
+    value["parts"][1]["measures"][count - 3]["clefs"] =
+        json!([{"clef":{"sign":"F","staffPosition":2}}]);
+    value
+}
+
+/// Local edits rescan only the edited cells for start-of-measure clef
+/// changes, and adding or removing a clef there matches a cold layout.
+#[test]
+fn clef_change_index_rescans_only_edited_cells() {
+    use super::test_helpers::{set_classified_measure_edit, setup_cache_with_scoped_reuse};
+    use serde_json::json;
+    const EDIT: usize = 5;
+    for (label, config) in [
+        (
+            "page",
+            LayoutConfig {
+                page_width: Some(816.0),
+                ..LayoutConfig::default()
+            },
+        ),
+        (
+            "horizon",
+            LayoutConfig {
+                horizon_chunk_width: Some(300.0),
+                ..LayoutConfig::default()
+            },
+        ),
+    ] {
+        let mut first_scans: Vec<usize> = Vec::new();
+        for count in [24, 72, 240] {
+            let mut value = clef_index_document(count);
+            let mut score = crate::parse::parse_mnx(&value.to_string()).unwrap();
+            let mut cache = setup_cache_with_scoped_reuse();
+            crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            for step in 0..3 {
+                let previous = score.parts[0].measures[EDIT].clone();
+                let edited = &mut value["parts"][0]["measures"][EDIT];
+                match step {
+                    0 => {
+                        edited["sequences"][0]["content"][0]["notes"][0]["pitch"]["step"] =
+                            json!("D")
+                    }
+                    1 => edited["clefs"] = json!([{"clef":{"sign":"F","staffPosition":2}}]),
+                    _ => {
+                        edited.as_object_mut().unwrap().remove("clefs");
+                    }
+                }
+                score = crate::parse::parse_mnx(&value.to_string()).unwrap();
+                set_classified_measure_edit(&mut cache, &score, 0, EDIT, &previous);
+                let cached = crate::layout::layout_with_mnx_scores_cached(
+                    &score,
+                    &config,
+                    0,
+                    Some(&mut cache),
+                );
+                let scanned = cache.clef_change_cells_scanned();
+                let expected = if config.horizon_chunk_width.is_some() {
+                    let mut cold = cache.fresh_cache_with_horizon_partition(&config);
+                    crate::layout::layout_with_mnx_scores_cached(
+                        &score,
+                        &config,
+                        0,
+                        Some(&mut cold),
+                    )
+                } else {
+                    crate::layout::layout_with_mnx_scores(&score, &config, 0)
+                };
+                assert_eq!(
+                    serde_json::to_value(&cached).unwrap(),
+                    serde_json::to_value(&expected).unwrap(),
+                    "{label} bars={count} step={step}"
+                );
+                // A pitch edit rescans the edited cell plus the short scoped
+                // walk, independent of score length. Adding or removing a clef
+                // carries new clef state to the end, which the resolver walks
+                // as well, so only the pitch edit is held flat.
+                if step == 0 {
+                    let scanned = scanned.expect("index refreshed");
+                    assert!(scanned <= 4, "{label} bars={count}: {scanned}");
+                    first_scans.push(scanned);
+                    assert_eq!(scanned, first_scans[0], "{label} bars={count}");
+                }
+            }
+        }
+    }
+}

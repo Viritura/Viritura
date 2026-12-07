@@ -8,7 +8,7 @@
 //! untouched. Reminder anchors are retained per part and recomputed only for
 //! the parts such an edit touches.
 
-use super::instrument_labels::{label_change_indices, label_dependency_hash_at};
+use super::instrument_labels::{label_change_indices, LabelEpochs};
 use super::CachedScoreSetup;
 use crate::layout::cache::{DirtyRegion, LayoutCache};
 use crate::layout::full_score::{FlatStaff, GroupRange};
@@ -25,6 +25,8 @@ pub(in crate::layout) struct SetupFacts {
     pub(in crate::layout) change_indices: Arc<[usize]>,
     pub(in crate::layout) labels: u64,
     pub(in crate::layout) endings: u64,
+    /// Labels resolved at each change index, shared by every system start.
+    pub(in crate::layout) label_epochs: LabelEpochs,
 }
 
 impl SetupFacts {
@@ -39,8 +41,10 @@ impl SetupFacts {
             Some(setup) => setup.label_change_indices(score),
             None => label_change_indices(score).into(),
         };
+        let label_epochs = LabelEpochs::resolve(score, staves, groups, change_indices.clone());
         Self {
-            labels: label_dependency_hash_at(score, staves, groups, &change_indices, 0),
+            labels: label_epochs.dependency_hash(0),
+            label_epochs,
             endings: setup.map_or_else(
                 || volta::ending_dependency_hash(score, 0),
                 |setup| setup.ending_dependency(score),

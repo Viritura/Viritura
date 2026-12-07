@@ -42,6 +42,7 @@ pub(super) fn prepare(
     if let Some(cache) = cache.as_deref_mut() {
         let region = dirty_region.as_ref().filter(|_| reuse && !changed_topology);
         cache.prune_reminder_anchors(&setup, region);
+        cache.prune_clef_changes(&setup, region);
     }
     if changed_topology {
         *dirty_region = None;
