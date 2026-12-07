@@ -287,9 +287,10 @@ edit-latency claims.
   **1.7 ms**.
 
 The native probe p50 moved from **128 ms** to **88 ms** on a loaded host. In
-the browser worker, remaining per-edit cost is led by the affected staff's full
-resolve under repeats, `cross_system_curves`, the pass-3 render loop, and pass-2
-vertical allocation. Browser worker samples are bimodal (about 80 ms and
+the browser worker, remaining per-edit cost was then led by the affected
+staff's full resolve under repeats, `cross_system_curves`, the pass-3 render
+loop, and pass-2 vertical allocation. The repeat resolve has since been bounded
+(see "No-reflow scaling check"). Browser worker samples are bimodal (about 80 ms and
 300+ ms) on a shared host, so headed numbers above should be read as
 indicative rather than controlled.
 
@@ -1001,8 +1002,18 @@ playback successors only if the outgoing accidental state changed. Each
 visited successor considers all of its performed predecessors, so backward
 repeat returns and alternate endings work without scanning the full staff
 for courtesy changes. If written boundary state or repeat signature inputs
-change, the resolver uses the full pass instead. Condensing still uses its
-full-staff pass.
+change, the resolver uses the full pass instead. Repeat signature inputs are a
+bar's clefs and staff meters; measure repeats, instrument changes, harp pedals
+and condensing overrides also use the full pass because other bars project from
+them. Other bar content, such as dynamics, text, ottavas, beams and pedals,
+stays local, and the staff's ottava ranges are rebuilt only when an edit
+changes them. Condensing still uses its full-staff pass.
+
+`repeat_navigation_edits_resolve_in_proportion_to_the_edit` guards this in CI.
+It applies pitch, articulation, dynamic, ottava and undo edits to two-staff
+scores with repeats, endings, and D.S. al coda at 24, 72, and 240 bars in Page,
+Horizon, and galley views. Each frame must match cold layout, and the resolved
+cell counts must stay between one and three and be identical at every length.
 
 The probe now asserts two resolved cells for its pitch edit and one for its
 articulation edit at every score length. All 12 comparisons pass with the

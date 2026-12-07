@@ -3,9 +3,10 @@ use crate::layout::cache::{BoundaryState, CachedResolvedStaff};
 use crate::layout::full_score::FlatStaff;
 use crate::layout::mnx_layout::StaffSpanners;
 use crate::layout::resolve::{
-    collect_tie_targets, consume_tie_targets, RepeatAccidentalGraph, SpanningBeamIndex,
+    collect_tie_targets, consume_tie_targets, resolve_all_ottavas, RepeatAccidentalGraph,
+    SpanningBeamIndex,
 };
-use crate::model::{ResolvedMeasure, Score};
+use crate::model::{PartMeasure, ResolvedMeasure, Score};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ops::RangeInclusive;
 use std::sync::Arc;
@@ -93,6 +94,7 @@ impl RepeatStaffEdit<'_> {
             prior.boundary_states[index] = state;
         }
         let mut changed_outside_dirty = None;
+        let mut ottavas_changed = false;
         let mut rewritten = Vec::with_capacity(visited);
         for (index, (mut fresh, _)) in staged {
             rewritten.push(index);
@@ -104,6 +106,7 @@ impl RepeatStaffEdit<'_> {
             if !self.dirty.contains(&index) && fresh.part.sequences != old.part.sequences {
                 extend_range(&mut changed_outside_dirty, index, index);
             }
+            ottavas_changed |= fresh.part.ottavas != old.part.ottavas;
             update_duration_histogram(&mut prior.duration_histogram, old, &fresh);
             fresh.spanning_beams = std::mem::take(&mut old.spanning_beams);
             *old = fresh;
@@ -115,6 +118,9 @@ impl RepeatStaffEdit<'_> {
         );
         if let Some((start, end)) = spanning_changed {
             extend_range(&mut changed_outside_dirty, start, end);
+        }
+        if ottavas_changed {
+            prior.ottavas = resolve_all_ottavas(resolved).into();
         }
         StaffSpanners::refresh(&mut prior.spanners, resolved, rewritten);
         Some(RepeatScopeResult {
@@ -165,17 +171,10 @@ impl RepeatStaffEdit<'_> {
         }
 
         // Reuse signature restatements only if their phase-one inputs are
-        // unchanged. The retained restated clef was prepended by that pass.
-        let mut written_part = old.part.clone();
-        if old.repeat_clef_restatement {
-            written_part.clefs.as_mut()?.remove(0);
-        }
-        let sequences = std::mem::take(&mut fresh.part.sequences);
-        written_part.sequences.clear();
-        if fresh.part != written_part {
+        // unchanged. Other content comes from the fresh resolve.
+        if !restatement_inputs_match(&fresh.part, &old.part, old.repeat_clef_restatement) {
             return None;
         }
-        fresh.part.sequences = sequences;
         fresh.part.clefs.clone_from(&old.part.clefs);
         fresh
             .repeat_key_restatement_from
@@ -188,6 +187,93 @@ impl RepeatStaffEdit<'_> {
         fresh.trailing_barline_kind = old.trailing_barline_kind;
         Some((fresh, state))
     }
+}
+
+/// Whether a freshly resolved bar keeps the part inputs that repeat
+/// restatements read (clefs and staff meters), plus the rarer inputs that
+/// other bars project from (measure repeats, instrument changes, harp pedals
+/// and condensing overrides). The retained clefs may start with the clef the
+/// restatement pass prepended.
+///
+/// Both destructures list every field without `..`, so a new `PartMeasure`
+/// field fails to compile until it is classified. "Compared" fields feed the
+/// restatement, projection or condensing passes. "Local" fields do not; the
+/// fresh resolve of this bar refreshes them.
+fn restatement_inputs_match(fresh: &PartMeasure, old: &PartMeasure, restated_clef: bool) -> bool {
+    let PartMeasure {
+        // Compared: repeat restatements read the active clef.
+        clefs,
+        // Local: changes outside the dirty range widen the rewritten range.
+        sequences: _,
+        // Local: drawn from this bar's events only.
+        arpeggios: _,
+        // Local: drawn from this bar's events only.
+        non_arpeggios: _,
+        // Local: cross-bar beams are reattached by `SpanningBeamIndex`.
+        beams: _,
+        // Local: hairpin topology is refreshed through `StaffSpanners`.
+        dynamics: _,
+        // Local: the staff's ottava ranges are rebuilt when they change.
+        ottavas: _,
+        // Compared: later bars project the repeated content.
+        measure_repeat,
+        // Local: carried staff-line state is compared as boundary state.
+        staff_configs: _,
+        // Local: carried tuning state is compared as boundary state.
+        string_configs: _,
+        // Local: derived from this bar's span and the carried tuning.
+        projected_string_configs: _,
+        // Compared: later bars read the preceding pedal tuning.
+        harp_pedals,
+        // Local: pedal topology is refreshed through `StaffSpanners`.
+        pedals: _,
+        // Local: positioned text belongs to this bar.
+        expressions: _,
+        // Compared: selects the condensing merge mode, not reconciled here.
+        condensing_override,
+        // Local: only this bar's time signature reads it.
+        grouping_display_overrides: _,
+        // Compared: repeat restatements read the effective meter.
+        staff_meters,
+        // Compared: later bars project instrument and transposition state.
+        instrument_changes,
+    } = fresh;
+    // The same classification for the retained bar, so neither side can
+    // gain a field that escapes it.
+    let PartMeasure {
+        clefs: old_clefs,
+        sequences: _,
+        arpeggios: _,
+        non_arpeggios: _,
+        beams: _,
+        dynamics: _,
+        ottavas: _,
+        measure_repeat: old_measure_repeat,
+        staff_configs: _,
+        string_configs: _,
+        projected_string_configs: _,
+        harp_pedals: old_harp_pedals,
+        pedals: _,
+        expressions: _,
+        condensing_override: old_condensing_override,
+        grouping_display_overrides: _,
+        staff_meters: old_staff_meters,
+        instrument_changes: old_instrument_changes,
+    } = old;
+    let old_clefs = match (old_clefs.as_deref(), restated_clef) {
+        (Some(clefs), true) => match clefs.get(1..) {
+            Some(written) => Some(written),
+            None => return false,
+        },
+        (None, true) => return false,
+        (clefs, false) => clefs,
+    };
+    clefs.as_deref() == old_clefs
+        && staff_meters == old_staff_meters
+        && measure_repeat == old_measure_repeat
+        && instrument_changes == old_instrument_changes
+        && harp_pedals == old_harp_pedals
+        && condensing_override == old_condensing_override
 }
 
 /// The carried state entering `index`, preferring states staged by this edit.
