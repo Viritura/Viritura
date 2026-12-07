@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { getNodeDependencyInputs } from "./contentHash.ts";
-import { dependencyVolumeSuffixes } from "./stack.ts";
+import { dependencyVolumeSuffixes, wasmDownloadCacheNames } from "./stack.ts";
 
 const worktreeDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(worktreeDirectory, "..", "..", "..");
@@ -66,4 +66,14 @@ test("compose dependency volumes match the volumes the stack creates", () => {
     ...compose.matchAll(/name: viritura-dev-node-\$\{VIRITURA_DEPENDENCY_HASH\}-([a-z0-9-]+)/g),
   ].map((match) => match[1]);
   assert.deepEqual([...composeSuffixes].sort(), [...dependencyVolumeSuffixes].sort());
+});
+
+test("compose scopes each writable WASM cache and target by host identity", () => {
+  const composeNames = [
+    ...compose.matchAll(/name: viritura-dev-([a-z-]+)-\$\{VIRITURA_CACHE_IDENTITY:\?set by pnpm dev:stack\}/g),
+  ].map((match) => match[1]);
+  assert.deepEqual([...composeNames].sort(), [...wasmDownloadCacheNames].sort());
+  assert.ok(
+    compose.includes("name: viritura-${VIRITURA_SLUG}-wasm-target-${VIRITURA_CACHE_IDENTITY:?set by pnpm dev:stack}"),
+  );
 });

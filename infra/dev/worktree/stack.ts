@@ -7,6 +7,7 @@ import type { CommandRunner } from "./commandRunner.ts";
 import {
   deriveSlug,
   getCoordinationRoot,
+  getHostUserEnvironment,
   getProfiles,
   getStateRoot,
   needsWasm,
@@ -51,12 +52,7 @@ export const dependencyVolumeSuffixes = [
   "app-website",
 ] as const;
 
-const sharedBuildVolumes = [
-  "viritura-dev-cargo-registry",
-  "viritura-dev-cargo-git",
-  "viritura-dev-wasm-pack-cache",
-  "viritura-dev-nuget-packages",
-] as const;
+export const wasmDownloadCacheNames = ["cargo-registry", "cargo-git", "wasm-pack-cache"] as const;
 
 interface StackContext {
   readonly repositoryRoot: string;
@@ -74,6 +70,7 @@ interface StackContext {
   readonly nodeImage: string;
   readonly dependencyVolumes: readonly string[];
   readonly wasmTargetVolume: string;
+  readonly cacheIdentity: string;
   readonly env: NodeJS.ProcessEnv;
 }
 
@@ -100,6 +97,7 @@ async function createContext(runner: CommandRunner, productionEditor: boolean): 
   const apiEnvFile = join(apiStateRoot, "api.env");
   const filesystemType =
     process.platform === "linux" && process.env.WSL_DISTRO_NAME ? statfsSync(repositoryRoot).type : undefined;
+  const hostUser = getHostUserEnvironment(process.platform, process.getuid?.(), process.getgid?.());
   mkdirSync(apiStateRoot, { recursive: true, mode: 0o700 });
   mkdirSync(stateRoot, { recursive: true, mode: 0o700 });
   const env = {
@@ -111,6 +109,7 @@ async function createContext(runner: CommandRunner, productionEditor: boolean): 
     VIRITURA_API_IMAGE_TAG: apiRestoreHash,
     VIRITURA_EDITOR_SCRIPT: productionEditor ? "preview:prod" : "dev",
     VIRITURA_CONTAINER_NATIVE_WATCH: String(useWslNativeWatch(process.platform, process.env, filesystemType)),
+    ...hostUser,
   };
   const scriptDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   return {
@@ -128,7 +127,8 @@ async function createContext(runner: CommandRunner, productionEditor: boolean): 
     apiImageTag: apiRestoreHash,
     nodeImage: `viritura-dev-worktree:${dependencyHash}`,
     dependencyVolumes: dependencyVolumeSuffixes.map((suffix) => `viritura-dev-node-${dependencyHash}-${suffix}`),
-    wasmTargetVolume: `${project}-wasm-target`,
+    wasmTargetVolume: `${project}-wasm-target-${hostUser.VIRITURA_CACHE_IDENTITY}`,
+    cacheIdentity: hostUser.VIRITURA_CACHE_IDENTITY,
     env,
   };
 }
@@ -157,8 +157,11 @@ async function ensureProxy(docker: DockerClient, context: StackContext): Promise
   await docker.compose(["-f", context.proxyCompose, "up", "-d"]);
 }
 
-async function ensureSharedBuildCaches(docker: DockerClient): Promise<void> {
-  for (const volume of sharedBuildVolumes) await ensureExternalVolume(docker, volume, "shared-build-cache");
+async function ensureSharedBuildCaches(docker: DockerClient, context: StackContext): Promise<void> {
+  for (const name of wasmDownloadCacheNames) {
+    await ensureExternalVolume(docker, `viritura-dev-${name}-${context.cacheIdentity}`, "shared-build-cache");
+  }
+  await ensureExternalVolume(docker, "viritura-dev-nuget-packages", "shared-build-cache");
 }
 
 async function initializeNodeDependencies(docker: DockerClient, context: StackContext): Promise<void> {
@@ -283,7 +286,7 @@ function requirePrimaryCheckoutForBackend(context: StackContext, targets: readon
 async function prepareStack(docker: DockerClient, context: StackContext, targets: readonly string[]): Promise<void> {
   await ensureProxy(docker, context);
   await ensureExternalVolume(docker, "viritura-dev-api-data", "shared-api-data");
-  await ensureSharedBuildCaches(docker);
+  await ensureSharedBuildCaches(docker, context);
   await initializeNodeDependencies(docker, context);
   if (needsWasm(targets)) {
     await ensureExternalVolume(docker, context.wasmTargetVolume, "worktree-wasm-target", { project: context.project });
@@ -380,7 +383,7 @@ export async function runStackCommand(
         async () => {
           await ensureProxy(docker, context);
           await ensureExternalVolume(docker, "viritura-dev-api-data", "shared-api-data");
-          await ensureSharedBuildCaches(docker);
+          await ensureSharedBuildCaches(docker, context);
           await docker.compose([...composeBase, "--profile", "*", "down", "-v"]);
           await docker.compose([...composeBase, "--profile", "images", "build", "node-image"]);
           await initializeNodeDependencies(docker, context);
@@ -421,7 +424,7 @@ export async function runStackCommand(
     case "wasm":
       await withLeaseLock(context.lockDirectory, context.project, async () => {
         writeLease(context.leaseFile, activeLease(context));
-        await ensureSharedBuildCaches(docker);
+        await ensureSharedBuildCaches(docker, context);
         await ensureExternalVolume(docker, context.wasmTargetVolume, "worktree-wasm-target", {
           project: context.project,
         });
