@@ -30,6 +30,7 @@ export interface AudioExportSettings {
 }
 
 export interface AudioExportOptions {
+  accompanimentSeed?: string;
   mix?: readonly AudioPartMix[];
   /** Playback stage and effects; omitted renders the default stage without effects. */
   settings?: AudioExportSettings;
@@ -123,6 +124,7 @@ export async function exportScoreAudio(
       const copy = soundfont.slice(0);
       const request: AudioRenderRequest = {
         score,
+        accompanimentSeed: options.accompanimentSeed,
         soundfont: copy,
         encoding,
         mix: options.mix,

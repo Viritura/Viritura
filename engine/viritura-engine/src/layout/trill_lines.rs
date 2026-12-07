@@ -54,7 +54,7 @@ pub(crate) fn trill_baseline_y(
         .copied()
         .fold(f64::INFINITY, f64::min);
     let note_y = staff_y + top_pos * sp * 0.5;
-    let stem_tip_y = if el.stem_up && el.event.duration.base.has_stem() {
+    let stem_tip_y = if el.stem_up && el.event.has_stem() {
         note_y - config.stem_length * sp
     } else {
         note_y

@@ -50,6 +50,7 @@ export type AudioEncoding = Mp3Encoding | WavEncoding;
 
 export interface AudioRenderRequest {
   score: Score;
+  accompanimentSeed?: string;
   soundfont: ArrayBuffer;
   encoding: AudioEncoding;
   mix?: readonly AudioPartMix[];

@@ -717,6 +717,9 @@ pub(crate) fn render_beams(
             })
             .collect();
         let beam_events: Vec<_> = resolved.iter().map(|(event, _, _)| event).collect();
+        if beam_events.iter().any(|event| event.event.is_free_slash()) {
+            continue;
+        }
 
         // Skip cross-barline beams (not all events found in this measure);
         // these are handled by render_cross_barline_beams

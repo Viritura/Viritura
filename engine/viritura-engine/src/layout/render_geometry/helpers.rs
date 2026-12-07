@@ -98,7 +98,7 @@ pub(crate) fn stem_tip_pos(
     let notehead_w = config.notehead_rx * 2.0 * sp;
     let (top_pos, bottom_pos) = el.staff_position_span();
 
-    if el.event.duration.base.has_stem() {
+    if el.event.has_stem() {
         if el.stem_up {
             let stem_x = el.x + notehead_w;
             let stem_top = stem_tip_y(top_pos, true, staff_y, sp, config.stem_length);

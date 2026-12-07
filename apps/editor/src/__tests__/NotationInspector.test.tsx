@@ -1300,6 +1300,27 @@ describe("NotationInspector", () => {
     });
   });
 
+  it("switches slash notes between written rhythm and free comping and persists the mode", async () => {
+    const user = userEvent.setup();
+    render(withProviders(<Harness elementId="p0/m0/s0/ev1/n0" />));
+    const palette = await screen.findByRole("radiogroup", { name: "Notehead shape" });
+    await user.click(within(palette).getByRole("radio", { name: "Slash" }));
+    const control = await screen.findByRole("radiogroup", { name: "Slash notation" });
+    await user.click(within(control).getByRole("radio", { name: "Free comping" }));
+    const score = currentScore();
+    const event = score.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+    if (event.type !== "event") throw new Error("Expected event");
+    expect(event.notes?.map((note) => note.notehead?._x?.viritura?.slashNotation)).toEqual(["free", "free"]);
+    const reopened = parseMnx(serializeMnx(score));
+    expect(reopened.parts[0]!.measures[0]!.sequences[0]!.content[0]).toMatchObject({
+      notes: event.notes?.map((note) => ({ pitch: note.pitch, notehead: note.notehead })),
+    });
+    await user.click(within(control).getByRole("radio", { name: "Written rhythm" }));
+    const rhythmic = currentScore().parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+    if (rhythmic.type !== "event") throw new Error("Expected event");
+    expect(rhythmic.notes?.map((note) => note.notehead?._x?.viritura?.slashNotation)).toEqual(["rhythm", "rhythm"]);
+  });
+
   it("supports roving keyboard navigation in text and glyph pickers", async () => {
     const user = userEvent.setup();
     render(withProviders(<Harness elementId="p0/m0/s0/ev1/n0" />));

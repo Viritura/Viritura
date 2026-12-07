@@ -225,7 +225,7 @@ pub(crate) fn render_fermatas(
             // Ref: standard engraving practice — fermatas above the staff sit a fixed
             // distance above the top line, but yield to high notes/stems with a
             // minimum clearance. Mirror behaviour for the below case.
-            let has_stem = el.event.duration.base.has_stem();
+            let has_stem = el.event.has_stem();
             let fy = if place_below {
                 let staff_bottom = staff_y + 4.0 * sp;
                 let default_y = staff_bottom + config.fermata_above_staff * sp;
@@ -511,7 +511,7 @@ pub(crate) fn render_ornaments(
                     .cloned()
                     .fold(f64::INFINITY, f64::min);
                 let note_y = staff_y + top_pos * sp * 0.5;
-                let stem_tip_y = if el.stem_up && el.event.duration.base.has_stem() {
+                let stem_tip_y = if el.stem_up && el.event.has_stem() {
                     note_y - config.stem_length * sp
                 } else {
                     note_y

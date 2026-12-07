@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 mod full_measure_rest;
+mod slash_notation;
 pub use full_measure_rest::FullMeasure;
 
 /// A rest marker with optional staff position override.

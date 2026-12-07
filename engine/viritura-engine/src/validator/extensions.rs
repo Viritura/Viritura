@@ -24,6 +24,7 @@ const DEFINITIONS: &[&str] = &[
     "fermata-extensions",
     "event-markings-extensions",
     "note-extensions",
+    "notehead-extensions",
     "slur-extensions",
     "system-layout-extensions",
     "layout-group-extensions",
@@ -174,12 +175,28 @@ fn visit_content(
                     consumed,
                     errors,
                 );
+                validate_at(
+                    note.get("notehead"),
+                    &format!("{item_pointer}/notes/{note_index}/notehead"),
+                    "notehead-extensions",
+                    consumed,
+                    errors,
+                );
             }
             for (slur_index, slur) in array(item, "slurs").iter().enumerate() {
                 validate_at(
                     Some(slur),
                     &format!("{item_pointer}/slurs/{slur_index}"),
                     "slur-extensions",
+                    consumed,
+                    errors,
+                );
+            }
+            for (note_index, note) in array(item, "kitNotes").iter().enumerate() {
+                validate_at(
+                    note.get("notehead"),
+                    &format!("{item_pointer}/kitNotes/{note_index}/notehead"),
+                    "notehead-extensions",
                     consumed,
                     errors,
                 );
@@ -309,6 +326,16 @@ pub(super) fn extension_errors(root: &Value) -> Vec<RawScoreValidationError> {
                     Some(component),
                     &format!("{part_pointer}/kit/{}", pointer_token(component_id)),
                     "kit-component-extensions",
+                    &mut consumed,
+                    &mut errors,
+                );
+                validate_at(
+                    component.get("notehead"),
+                    &format!(
+                        "{part_pointer}/kit/{}/notehead",
+                        pointer_token(component_id)
+                    ),
+                    "notehead-extensions",
                     &mut consumed,
                     &mut errors,
                 );

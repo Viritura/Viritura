@@ -106,6 +106,7 @@ pub(crate) fn auto_beam_groups(
             let event = vl.events.event(i);
             let flag_count = event.duration.base.flag_count();
             if flag_count > 0
+                && event.has_stem()
                 && !event.is_rest()
                 && vl.events.id(i).is_some_and(|id| !exclude_ids.contains(id))
             {
@@ -138,7 +139,7 @@ pub(crate) fn auto_beam_groups(
         for event_idx in 0..event_count {
             let event = vl.events.event(event_idx);
             let flag_count = event.duration.base.flag_count();
-            let has_flags = flag_count > 0;
+            let has_flags = flag_count > 0 && event.has_stem();
             let is_rest = event.is_rest();
             let beat_cursor = vl.events.beat_position(event_idx);
 

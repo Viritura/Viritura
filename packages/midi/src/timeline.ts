@@ -66,6 +66,7 @@ import {
 import { realizeNavigation, realizePartPlayback, type PartPassContext } from "./partPlayback";
 import { withSoundingNotes } from "./unpitchedNoteheads";
 import { compileChordPlayback, chordMidiEvents } from "./chordPlayback";
+import { realizeSlashPlayback } from "./slashPlayback";
 import { analyzeImpliedSectionDynamics, type ImpliedSectionDynamicAnchor } from "./sectionDynamics";
 import { buildHoldSchedule, fermataResumeBeat, type HoldSchedule, type MeasureHold } from "./holds";
 import { playbackGlobalMeasures } from "./cadenzaTiming";
@@ -143,6 +144,8 @@ export function fractionToBeats(frac: readonly [number, number]): number {
 
 /** Options for timeline generation. */
 export interface TimelineOptions {
+  /** Filename-derived, stable seed for generated slash accompaniment. */
+  accompanimentSeed?: string;
   /** Native generation requires a collector when a swing/local-meter scope is unsupported. */
   onDiagnostic?: (diagnostic: TimelineDiagnostic) => void;
   /** GM program number per part index (used for tremolo sound selection). */
@@ -274,7 +277,7 @@ export function generateTimeline(inputScore: Score, options?: TimelineOptions): 
   if (unchanged) return unchanged;
   // Simile marks stand in for earlier bars; substitute the real music before
   // anything downstream reads part measures.
-  const score = expandRepeatsCached(cache, inputScore);
+  const score = realizeSlashPlayback(expandRepeatsCached(cache, inputScore), options);
   const impliedSectionDynamics = analyzeImpliedSectionDynamics(score, cache.activity);
   const globalMeasures = score.global.measures;
   if (globalMeasures.length === 0) {
@@ -474,6 +477,7 @@ function timelineOptionsKey(options: TimelineOptions): string {
   return JSON.stringify([
     ...timingOptions(options),
     options.includeGlobalChords ?? true,
+    options.accompanimentSeed ?? "",
     options.partPrograms ?? [],
     [...(options.instrumentPrograms ?? [])].map(([partIndex, programs]) => [partIndex, [...programs]]),
   ]);
