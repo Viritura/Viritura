@@ -5,15 +5,20 @@ import { isDesktopHost } from "../instrumentProfiles";
 import { PwaNotifications } from "./PwaNotifications";
 
 const { Workbox, register, callbacks, messageSkipWaiting } = vi.hoisted(() => {
-  const callbacks = new Map<string, (event: { isUpdate?: boolean; sw?: object }) => void>();
+  const callbacks = new Map<
+    string,
+    (event: { isUpdate?: boolean; sw?: object; wasWaitingBeforeRegister?: boolean }) => void
+  >();
   const register = vi.fn();
   const messageSkipWaiting = vi.fn();
   const Workbox = vi.fn(function () {
     return {
       register,
       messageSkipWaiting,
-      addEventListener: (event: string, callback: (event: { isUpdate?: boolean; sw?: object }) => void) =>
-        callbacks.set(event, callback),
+      addEventListener: (
+        event: string,
+        callback: (event: { isUpdate?: boolean; sw?: object; wasWaitingBeforeRegister?: boolean }) => void,
+      ) => callbacks.set(event, callback),
     };
   });
   return { Workbox, register, callbacks, messageSkipWaiting };
@@ -22,12 +27,28 @@ vi.mock("workbox-window", () => ({ Workbox }));
 vi.mock("../instrumentProfiles", () => ({ isDesktopHost: vi.fn(() => false) }));
 vi.mock("sonner", () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
 
+let windowHolders = 1;
+
 beforeEach(() => {
   vi.clearAllMocks();
   callbacks.clear();
+  sessionStorage.clear();
+  windowHolders = 1;
   register.mockResolvedValue({ update: vi.fn() });
   vi.stubEnv("PROD", true);
   Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {} });
+  Object.defineProperty(navigator, "locks", {
+    configurable: true,
+    value: {
+      request: (_name: string, _options: object, callback: () => Promise<void>) => {
+        void callback();
+        return Promise.resolve();
+      },
+      query: async () => ({
+        held: Array.from({ length: windowHolders }, () => ({ name: "viritura-editor-window", mode: "shared" })),
+      }),
+    },
+  });
 });
 
 afterEach(() => {
@@ -35,6 +56,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.useRealTimers();
   Reflect.deleteProperty(navigator, "serviceWorker");
+  Reflect.deleteProperty(navigator, "locks");
 });
 
 async function registerWorker(): Promise<void> {
@@ -54,14 +76,43 @@ describe("PWA installation and update notifications", () => {
     );
   });
 
-  it("prompts to close windows for updates without forcing activation", async () => {
+  it("asks for other windows to close when an update arrives while several windows are open", async () => {
+    windowHolders = 2;
     await registerWorker();
-    callbacks.get("waiting")?.({});
-    expect(toast.info).toHaveBeenCalledWith(expect.stringContaining("Save your work and close all"), {
-      id: "pwa-update",
-      duration: Infinity,
-    });
+    callbacks.get("waiting")?.({ wasWaitingBeforeRegister: true });
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith(expect.stringContaining("close all other Viritura windows"), {
+        id: "pwa-update",
+        duration: Infinity,
+      }),
+    );
     expect(messageSkipWaiting).not.toHaveBeenCalled();
+  });
+
+  it("offers a reload without forcing activation when an update arrives in the only window", async () => {
+    await registerWorker();
+    callbacks.get("waiting")?.({ wasWaitingBeforeRegister: false });
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith(
+        "A Viritura update is ready. Save your work, then reload to apply it.",
+        expect.objectContaining({ id: "pwa-update", action: expect.objectContaining({ label: "Reload" }) }),
+      ),
+    );
+    expect(messageSkipWaiting).not.toHaveBeenCalled();
+  });
+
+  it("applies a pending update when the only window reloads", async () => {
+    await registerWorker();
+    callbacks.get("waiting")?.({ wasWaitingBeforeRegister: true });
+    await waitFor(() => expect(messageSkipWaiting).toHaveBeenCalledTimes(1));
+    expect(callbacks.has("controlling")).toBe(true);
+    expect(toast.info).not.toHaveBeenCalled();
+
+    // A worker that never takes control must not cause a reload loop.
+    callbacks.delete("controlling");
+    callbacks.get("waiting")?.({ wasWaitingBeforeRegister: true });
+    await waitFor(() => expect(toast.info).toHaveBeenCalledTimes(1));
+    expect(messageSkipWaiting).toHaveBeenCalledTimes(1);
   });
 
   it("surfaces offline setup failures without claiming offline readiness", async () => {

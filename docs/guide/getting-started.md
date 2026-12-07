@@ -192,8 +192,9 @@ that need the converter download still require a connection. The installed web
 app does not provide the native desktop app's VST hosting.
 
 Updates download in the background without reloading an open document. When an
-update is ready, save your work and close all Viritura windows and browser tabs;
-the next launch uses the update.
+update is ready, save your work and reload the page. If Viritura is open in
+other windows or browser tabs, close them first; otherwise the update waits until
+every Viritura window has closed.
 
 ## Where to next
 

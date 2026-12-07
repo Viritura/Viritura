@@ -221,7 +221,11 @@ consumers, but are not downloaded again during service-worker installation.
 
 Updates wait for all editor clients to close instead of forcing a reload or
 discarding unsaved documents. Keep `skipWaiting: false` and prompt-mode
-registration. Workbox's service-worker generator still requires Babel 7; the
+registration. Because an ordinary reload keeps the old page as a client until
+the replacement loads, a page that starts with an update already waiting
+activates it and reloads once, but only when a shared Web Lock shows no other
+editor window and the URL is not a file launch. Workbox's service-worker
+generator still requires Babel 7; the
 scoped `workbox-build>@babel/core` override retains the patched Babel 7 line
 without changing the editor's Babel tooling.
 
