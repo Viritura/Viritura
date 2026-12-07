@@ -2867,3 +2867,137 @@ fn test_clef_change_after_end_repeat_barline() {
         assert!(clef_left > repeat_right, "clef must follow the end repeat");
     }
 }
+
+/// A navigation fixture with `count` bars on two staves. Every structure also
+/// ends with a repeated tail so score length adds playback edges.
+fn repeat_navigation_document(structure: &str, count: usize) -> serde_json::Value {
+    use serde_json::json;
+    let mut global: Vec<_> = (0..count)
+        .map(|index| json!({"id": format!("m{index}")}))
+        .collect();
+    global[0]["time"] = json!({"count": 4, "unit": 4});
+    global[2]["repeatStart"] = json!({});
+    match structure {
+        "repeat" => global[9]["repeatEnd"] = json!({}),
+        "endings" => {
+            global[8]["ending"] = json!({"numbers": [1], "duration": 1});
+            global[8]["repeatEnd"] = json!({});
+            global[9]["ending"] = json!({"numbers": [2], "duration": 1});
+        }
+        _ => {
+            global[1]["segno"] = json!({"location": {"fraction": [0, 1]}});
+            global[5]["repeatEnd"] = json!({});
+            global[6]["coda"] = json!({"location": {"fraction": [1, 1]}});
+            global[10]["jump"] = json!({"type": "dsAlCoda", "location": {"fraction": [1, 1]}});
+            global[12]["coda"] = json!({"location": {"fraction": [0, 1]}});
+        }
+    }
+    global[count - 4]["repeatStart"] = json!({});
+    global[count - 1]["repeatEnd"] = json!({});
+    let part = |id: &str| {
+        let mut measures: Vec<_> = (0..count)
+            .map(|index| {
+                json!({"sequences": [{"content": [{
+                    "id": format!("{id}e{index}"),
+                    "duration": {"base": "whole"},
+                    "notes": [{"id": format!("{id}n{index}"), "pitch": {"step": "G", "octave": 4}}]
+                }]}]})
+            })
+            .collect();
+        measures[0]["clefs"] = json!([{"clef": {"sign": "G", "staffPosition": -2}}]);
+        json!({"id": id, "measures": measures})
+    };
+    json!({
+        "mnx": {"version": 1},
+        "global": {"measures": global},
+        "parts": [part("p1"), part("p2")],
+        "layouts": [{"id": "L", "content": [
+            {"type": "staff", "sources": [{"part": "p1"}]},
+            {"type": "staff", "sources": [{"part": "p2"}]}
+        ]}],
+        "scores": [{"name": "Score", "layout": "L"}]
+    })
+}
+
+/// Local edits under repeats, endings and D.S./coda resolve only the edited
+/// bar and its playback successors, however long the score is, and every
+/// cached frame matches a cold layout in Page, Horizon and galley views.
+#[test]
+fn repeat_navigation_edits_resolve_in_proportion_to_the_edit() {
+    use serde_json::json;
+    let modes = [
+        (
+            "page",
+            LayoutConfig {
+                page_width: Some(816.0),
+                ..LayoutConfig::default()
+            },
+        ),
+        (
+            "horizon",
+            LayoutConfig {
+                horizon_chunk_width: Some(400.0),
+                ..LayoutConfig::default()
+            },
+        ),
+        ("galley", LayoutConfig::default()),
+    ];
+    let edits = ["pitch", "articulation", "dynamic", "ottava", "undo"];
+    for (mode, config) in &modes {
+        for (structure, edit_bar) in [("repeat", 9), ("endings", 8), ("dsAlCoda", 5)] {
+            let mut first_spans = None;
+            for count in [24, 72, 240] {
+                let mut value = repeat_navigation_document(structure, count);
+                let mut score = parse_mnx(&value.to_string()).unwrap();
+                let mut cache = setup_cache_with_scoped_reuse();
+                assert_cached_mnx_matches_fresh(&score, config, &mut cache);
+                let original = value["parts"][0]["measures"][edit_bar].clone();
+                let mut spans = Vec::new();
+                for edit in edits {
+                    let measure = &mut value["parts"][0]["measures"][edit_bar];
+                    let event = &mut measure["sequences"][0]["content"][0];
+                    match edit {
+                        // The sharp changes the courtesy at the repeat return.
+                        "pitch" => event["notes"][0]["pitch"]["alter"] = json!(1),
+                        "articulation" => {
+                            event["markings"] = json!({"staccato": {"placement": "below"}});
+                        }
+                        "dynamic" => {
+                            measure["dynamics"] = json!([{
+                                "type": "immediate", "value": "f",
+                                "position": {"fraction": [0, 1]}
+                            }]);
+                        }
+                        "ottava" => {
+                            measure["ottavas"] = json!([{
+                                "value": 1,
+                                "position": {"fraction": [0, 1]},
+                                "end": {"measure": format!("m{edit_bar}"), "position": {"fraction": [3, 4]}}
+                            }]);
+                        }
+                        _ => *measure = original.clone(),
+                    }
+                    let previous = score.parts[0].measures[edit_bar].clone();
+                    score = parse_mnx(&value.to_string()).unwrap();
+                    set_classified_measure_edit(&mut cache, &score, 0, edit_bar, &previous);
+                    if *mode == "horizon" {
+                        assert_cached_mnx_matches_fresh_within(&score, config, &mut cache, 1e-9);
+                    } else {
+                        assert_cached_mnx_matches_fresh(&score, config, &mut cache);
+                    }
+                    assert_eq!(cache.last_resolved_full_span(), 2 * count);
+                    spans.push(cache.last_resolved_span());
+                }
+                assert!(
+                    spans.iter().all(|&span| (1..=3).contains(&span)),
+                    "{mode}/{structure}/{count}: resolved {spans:?} for {edits:?}"
+                );
+                let first = first_spans.get_or_insert_with(|| spans.clone());
+                assert_eq!(
+                    *first, spans,
+                    "{mode}/{structure}: resolved cells must not grow with score length"
+                );
+            }
+        }
+    }
+}

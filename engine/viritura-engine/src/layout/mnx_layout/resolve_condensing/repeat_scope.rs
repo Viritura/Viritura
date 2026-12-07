@@ -3,9 +3,10 @@ use crate::layout::cache::{BoundaryState, CachedResolvedStaff};
 use crate::layout::full_score::FlatStaff;
 use crate::layout::mnx_layout::StaffSpanners;
 use crate::layout::resolve::{
-    collect_tie_targets, consume_tie_targets, RepeatAccidentalGraph, SpanningBeamIndex,
+    collect_tie_targets, consume_tie_targets, resolve_all_ottavas, RepeatAccidentalGraph,
+    SpanningBeamIndex,
 };
-use crate::model::{ResolvedMeasure, Score};
+use crate::model::{PartMeasure, ResolvedMeasure, Score};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ops::RangeInclusive;
 use std::sync::Arc;
@@ -93,6 +94,7 @@ impl RepeatStaffEdit<'_> {
             prior.boundary_states[index] = state;
         }
         let mut changed_outside_dirty = None;
+        let mut ottavas_changed = false;
         let mut rewritten = Vec::with_capacity(visited);
         for (index, (mut fresh, _)) in staged {
             rewritten.push(index);
@@ -104,6 +106,7 @@ impl RepeatStaffEdit<'_> {
             if !self.dirty.contains(&index) && fresh.part.sequences != old.part.sequences {
                 extend_range(&mut changed_outside_dirty, index, index);
             }
+            ottavas_changed |= fresh.part.ottavas != old.part.ottavas;
             update_duration_histogram(&mut prior.duration_histogram, old, &fresh);
             fresh.spanning_beams = std::mem::take(&mut old.spanning_beams);
             *old = fresh;
@@ -115,6 +118,9 @@ impl RepeatStaffEdit<'_> {
         );
         if let Some((start, end)) = spanning_changed {
             extend_range(&mut changed_outside_dirty, start, end);
+        }
+        if ottavas_changed {
+            prior.ottavas = resolve_all_ottavas(resolved).into();
         }
         StaffSpanners::refresh(&mut prior.spanners, resolved, rewritten);
         Some(RepeatScopeResult {
@@ -165,17 +171,10 @@ impl RepeatStaffEdit<'_> {
         }
 
         // Reuse signature restatements only if their phase-one inputs are
-        // unchanged. The retained restated clef was prepended by that pass.
-        let mut written_part = old.part.clone();
-        if old.repeat_clef_restatement {
-            written_part.clefs.as_mut()?.remove(0);
-        }
-        let sequences = std::mem::take(&mut fresh.part.sequences);
-        written_part.sequences.clear();
-        if fresh.part != written_part {
+        // unchanged. Other content comes from the fresh resolve.
+        if !restatement_inputs_match(&fresh.part, &old.part, old.repeat_clef_restatement) {
             return None;
         }
-        fresh.part.sequences = sequences;
         fresh.part.clefs.clone_from(&old.part.clefs);
         fresh
             .repeat_key_restatement_from
@@ -188,6 +187,28 @@ impl RepeatStaffEdit<'_> {
         fresh.trailing_barline_kind = old.trailing_barline_kind;
         Some((fresh, state))
     }
+}
+
+/// Whether a freshly resolved bar keeps the part inputs that repeat
+/// restatements read (clefs and staff meters), plus the rarer inputs that
+/// other bars project from (measure repeats, instrument changes, harp pedals
+/// and condensing overrides). The retained clefs may start with the clef the
+/// restatement pass prepended.
+fn restatement_inputs_match(fresh: &PartMeasure, old: &PartMeasure, restated_clef: bool) -> bool {
+    let old_clefs = match (old.clefs.as_deref(), restated_clef) {
+        (Some(clefs), true) => match clefs.get(1..) {
+            Some(written) => Some(written),
+            None => return false,
+        },
+        (None, true) => return false,
+        (clefs, false) => clefs,
+    };
+    fresh.clefs.as_deref() == old_clefs
+        && fresh.staff_meters == old.staff_meters
+        && fresh.measure_repeat == old.measure_repeat
+        && fresh.instrument_changes == old.instrument_changes
+        && fresh.harp_pedals == old.harp_pedals
+        && fresh.condensing_override == old.condensing_override
 }
 
 /// The carried state entering `index`, preferring states staged by this edit.
