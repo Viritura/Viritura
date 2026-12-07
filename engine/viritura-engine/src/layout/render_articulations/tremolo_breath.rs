@@ -55,7 +55,7 @@ pub(crate) fn render_tremolo(
     let notehead_w = config.notehead_rx * 2.0 * sp;
     let (top_pos, bottom_pos) = staff_position_span(note_positions);
 
-    let has_stem = event.duration.base.has_stem();
+    let has_stem = event.has_stem();
 
     let (trem_x, mid_y) = if !has_stem {
         // Stemless notes (whole notes, breves): center tremolo on the notehead.

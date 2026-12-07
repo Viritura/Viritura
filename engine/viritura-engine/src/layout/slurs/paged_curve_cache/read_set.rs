@@ -27,6 +27,22 @@ pub(crate) struct PagedSystemIdentity {
     pub(crate) identity: u64,
     /// Placed centre-Y range of the system's slur obstacle shapes.
     pub(crate) center_y: Option<(f64, f64)>,
+    /// Compaction's planning hash of the events kept on the system, which
+    /// fixes the members of each of its staves. `None` hashes the members.
+    pub(crate) members: Option<u64>,
+}
+
+/// Work done keying one pass, counted by the scaling guards.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PagedKeyWork {
+    /// Broken slurs keyed.
+    pub(crate) slurs: usize,
+    /// Cross-system tie shapes fingerprinted.
+    pub(crate) tie_shapes: usize,
+    /// Command-backed obstacle shapes fingerprinted through their `Debug` text.
+    pub(crate) formatted_shapes: usize,
+    /// Staff members hashed one by one, for systems without a compaction hash.
+    pub(crate) member_ids: usize,
 }
 
 pub(crate) struct PagedCurveInputs<'a> {
@@ -46,10 +62,16 @@ pub(crate) struct PagedCurveInputs<'a> {
 pub(crate) fn plan_paged_curve_keys(
     plan: &CrossSystemSlurPlan<'_>,
     inputs: &PagedCurveInputs<'_>,
-) -> Vec<Option<u64>> {
+) -> (Vec<Option<u64>>, PagedKeyWork) {
     let start = crate::timing::is_enabled().then(crate::timing::now_ms);
-    let pass = pass_hash(inputs);
-    let ties = pass.and_then(|_| shape_intervals(inputs.ties));
+    let split = crate::timing::split_start();
+    let mut work = PagedKeyWork::default();
+    let pass = pass_hash(inputs, &mut work);
+    crate::timing::accumulate_since("curves.slurs.paged_keys.pass", split);
+    let split = crate::timing::split_start();
+    let ties = pass.and_then(|_| shape_intervals(inputs.ties, &mut work));
+    crate::timing::accumulate_since("curves.slurs.paged_keys.tie_shapes", split);
+    let split = crate::timing::split_start();
     let keys = match (pass, ties) {
         (Some(pass), Some(ties)) => {
             let systems = IntervalIndex::new(
@@ -70,14 +92,18 @@ pub(crate) fn plan_paged_curve_keys(
                 ties: &ties,
                 pass,
             };
-            (0..plan.slurs.len()).map(|slur| reads.key(slur)).collect()
+            work.slurs = plan.slurs.len();
+            (0..plan.slurs.len())
+                .map(|slur| reads.key(slur, &mut work))
+                .collect()
         }
         _ => vec![None; plan.slurs.len()],
     };
+    crate::timing::accumulate_since("curves.slurs.paged_keys.slurs", split);
     if let Some(start) = start {
         crate::timing::record_split("curves.slurs.paged_keys", start);
     }
-    keys
+    (keys, work)
 }
 
 struct Reads<'r, 'p> {
@@ -89,7 +115,7 @@ struct Reads<'r, 'p> {
 }
 
 impl Reads<'_, '_> {
-    fn key(&self, slur: usize) -> Option<u64> {
+    fn key(&self, slur: usize, work: &mut PagedKeyWork) -> Option<u64> {
         let plan = self.plan;
         let events = plan.events;
         let planned = &plan.slurs[slur];
@@ -113,12 +139,18 @@ impl Reads<'_, '_> {
         }
         let mut found = Vec::new();
         for system in src.system_idx..=tgt.system_idx.max(src.system_idx) {
-            self.inputs.systems.get(system)?.identity.hash(&mut hash);
+            let identity = self.inputs.systems.get(system)?;
+            identity.identity.hash(&mut hash);
             let staff = (system, src.part_index, src.staff_idx);
             // Compaction decides which events of a staff survive; the
             // survivors' contents follow from their system's identity.
-            for &member in plan.staff_events.members(staff) {
-                events[member].event_id.hash(&mut hash);
+            if let Some(members) = identity.members {
+                members.hash(&mut hash);
+            } else {
+                for &member in plan.staff_events.members(staff) {
+                    events[member].event_id.hash(&mut hash);
+                    work.member_ids += 1;
+                }
             }
             let Some(bounds) = self.inputs.bounds.get(&staff) else {
                 false.hash(&mut hash);
@@ -145,14 +177,14 @@ impl Reads<'_, '_> {
 
 /// Spacing, configuration and the obstacle shapes preceding the context,
 /// which every piece's shape index can see.
-fn pass_hash(inputs: &PagedCurveInputs<'_>) -> Option<u64> {
+fn pass_hash(inputs: &PagedCurveInputs<'_>, work: &mut PagedKeyWork) -> Option<u64> {
     let mut hash = DefaultHasher::new();
     inputs.sp.to_bits().hash(&mut hash);
     write!(HashWriter(&mut hash), "{:?}", inputs.config).ok()?;
     let prefix = inputs.prefix;
     for shape in &prefix.element_shapes[..inputs.prefix_shape_end] {
         if is_slur_obstacle_kind(shape.kind) {
-            hash_shape(&mut hash, prefix, shape)?;
+            hash_shape(&mut hash, prefix, shape, work)?;
         }
     }
     Some(hash.finish())
@@ -160,7 +192,7 @@ fn pass_hash(inputs: &PagedCurveInputs<'_>) -> Option<u64> {
 
 /// Centre-Y intervals of a display list's obstacle shapes, or `None` when one
 /// merges by owner instead of by band.
-fn shape_intervals(dl: &DisplayList) -> Option<IntervalIndex> {
+fn shape_intervals(dl: &DisplayList, work: &mut PagedKeyWork) -> Option<IntervalIndex> {
     let mut entries = Vec::new();
     for (index, shape) in dl.element_shapes.iter().enumerate() {
         if !is_slur_obstacle_kind(shape.kind) {
@@ -188,16 +220,48 @@ fn shape_intervals(dl: &DisplayList) -> Option<IntervalIndex> {
         };
         let (lo, hi) = finite.fold((first, first), |(lo, hi), y| (lo.min(y), hi.max(y)));
         let mut hash = DefaultHasher::new();
-        hash_shape(&mut hash, dl, shape)?;
+        work.tie_shapes += 1;
+        hash_shape(&mut hash, dl, shape, work)?;
         entries.push((index, lo - SLACK, hi + SLACK, hash.finish()));
     }
     Some(IntervalIndex::new(entries))
 }
 
-fn hash_shape(hash: &mut DefaultHasher, dl: &DisplayList, shape: &ElementShape) -> Option<()> {
-    write!(HashWriter(hash), "{shape:?}").ok()?;
-    if let ShapeGeom::Cmd { cmd_idx } = &shape.geom {
-        write!(HashWriter(hash), "{:?}", dl.commands.get(*cmd_idx as usize)).ok()?;
+/// Hash everything a slur obstacle reads from `shape`. Owned geometry hashes
+/// field by field; only command-backed shapes format their command.
+fn hash_shape(
+    hash: &mut DefaultHasher,
+    dl: &DisplayList,
+    shape: &ElementShape,
+    work: &mut PagedKeyWork,
+) -> Option<()> {
+    let ElementShape {
+        element_id,
+        kind,
+        geom,
+        authored_bounds,
+        system_idx,
+        staff_idx,
+    } = shape;
+    (element_id, kind, authored_bounds, system_idx, staff_idx).hash(hash);
+    match geom {
+        ShapeGeom::Band { samples } => {
+            (0u8, samples.len()).hash(hash);
+            for &(x, top, bottom) in samples {
+                [x, top, bottom].map(f64::to_bits).hash(hash);
+            }
+        }
+        ShapeGeom::Rect { bbox } => {
+            1u8.hash(hash);
+            [bbox.x, bbox.y, bbox.width, bbox.height]
+                .map(f64::to_bits)
+                .hash(hash);
+        }
+        ShapeGeom::Cmd { cmd_idx } => {
+            work.formatted_shapes += 1;
+            2u8.hash(hash);
+            write!(HashWriter(hash), "{:?}", dl.commands.get(*cmd_idx as usize)).ok()?;
+        }
     }
     Some(())
 }

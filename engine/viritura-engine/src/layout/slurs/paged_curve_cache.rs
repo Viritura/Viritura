@@ -12,7 +12,9 @@ use crate::render::DisplayList;
 use std::collections::{HashMap, HashSet};
 
 mod read_set;
-pub(crate) use read_set::{plan_paged_curve_keys, PagedCurveInputs, PagedSystemIdentity};
+pub(crate) use read_set::{
+    plan_paged_curve_keys, PagedCurveInputs, PagedKeyWork, PagedSystemIdentity,
+};
 
 #[derive(Default)]
 pub(crate) struct PagedCurveCache {
@@ -22,12 +24,14 @@ pub(crate) struct PagedCurveCache {
     planned: Vec<(Option<u64>, bool)>,
     reused: usize,
     rebuilt: usize,
+    key_work: PagedKeyWork,
 }
 
 impl PagedCurveCache {
     /// Record this pass's keys and return which planned slurs replay. A key
     /// replays at most once per pass, so every other slur emits normally.
-    pub(crate) fn plan(&mut self, keys: Vec<Option<u64>>) -> Vec<bool> {
+    pub(crate) fn plan(&mut self, keys: Vec<Option<u64>>, work: PagedKeyWork) -> Vec<bool> {
+        self.key_work = work;
         let mut seen = HashSet::new();
         self.planned = keys
             .into_iter()
@@ -42,6 +46,11 @@ impl PagedCurveCache {
 
     pub(crate) fn counts(&self) -> (usize, usize) {
         (self.reused, self.rebuilt)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn key_work(&self) -> PagedKeyWork {
+        self.key_work
     }
 
     fn begin(&mut self) {

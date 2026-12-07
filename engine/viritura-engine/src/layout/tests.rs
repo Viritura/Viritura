@@ -26,6 +26,7 @@ mod test_grand_staff_dynamics;
 mod test_hairpins;
 mod test_harp_pedals;
 mod test_helpers;
+mod test_incoming_continuations;
 mod test_instrument_changes;
 mod test_instrument_names;
 mod test_layouts;

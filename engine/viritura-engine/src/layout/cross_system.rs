@@ -111,7 +111,11 @@ pub(super) fn render_cross_system_curves_cached(
                 crate::timing::record_split("curves.ties", start);
             }
         }
-        CrossSystemTies::Rendered(layer) => dl.append(*layer),
+        CrossSystemTies::Rendered(layer) => {
+            let split = crate::timing::split_start();
+            dl.append(*layer);
+            crate::timing::accumulate_since("curves.tie_append", split);
+        }
     }
     let start = timing.then(crate::timing::now_ms);
     let dependent_shape_end = dl.element_shapes.len();

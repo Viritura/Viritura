@@ -49,6 +49,7 @@ import {
 } from "../../commands/articulationCommands";
 import { setEventNotehead, getEventNotehead } from "../../commands/drumKitCommands";
 import type { NoteheadShape } from "@viritura/core";
+import type { SlashNotation } from "@viritura/core";
 import { hiddenRestPlaceholderId, setRestHiddenInScore, setRestStaffPositionInScore } from "../../score/ScoreMutations";
 import { useSelectionActions } from "../../store/selectionStore";
 
@@ -782,6 +783,8 @@ export interface NoteheadHandler {
   /** Current notehead of the selected event, or null when no event is selected. */
   notehead: NoteheadShape | null;
   handleNoteheadChange: (shape: NoteheadShape) => void;
+  slashNotation: SlashNotation | undefined;
+  handleSlashNotationChange: (mode: SlashNotation) => void;
 }
 
 export function useNoteheadHandler({ score, target, updateScore }: SelectionArgs): NoteheadHandler {
@@ -812,5 +815,31 @@ export function useNoteheadHandler({ score, target, updateScore }: SelectionArgs
     [score, target, updateScore],
   );
 
-  return { notehead, handleNoteheadChange };
+  const content = score && target ? selectedContent(score, target) : undefined;
+  const slashNotation =
+    content?.type === "event" &&
+    content.notes?.length &&
+    content.notes.every((note) => note.notehead?.shape === "slash")
+      ? (content.notes?.find((note) => note.notehead?.shape === "slash")?.notehead?._x?.viritura?.slashNotation ??
+        "rhythm")
+      : undefined;
+  const handleSlashNotationChange = useCallback(
+    (mode: SlashNotation) => {
+      if (!score || !target) return;
+      const nextScore = produce(score, (draft) => {
+        const event = selectedContent(draft, target);
+        if (event?.type !== "event") return;
+        for (const note of event.notes ?? []) {
+          if (note.notehead?.shape !== "slash") continue;
+          note.notehead._x = {
+            ...note.notehead._x,
+            viritura: { ...note.notehead._x?.viritura, slashNotation: mode },
+          };
+        }
+      });
+      if (nextScore !== score) updateScore(nextScore);
+    },
+    [score, target, updateScore],
+  );
+  return { notehead, handleNoteheadChange, slashNotation, handleSlashNotationChange };
 }

@@ -15,7 +15,12 @@
 
 import { CHORDS_PART_ID, type Score } from "@viritura/core";
 import type { Sf2PartAssignment, VstPartAssignment, VstPreparePlan, VstTransport } from "@viritura/playback";
-import { generatePerformanceEvents, getChordPlaybackPart, partHasGlissando } from "@viritura/midi";
+import {
+  generatePerformanceEvents,
+  getChordPlaybackPart,
+  partHasGlissando,
+  type TimelineOptions,
+} from "@viritura/midi";
 import type { SlotBinding, ProfileSlot, VstInstrumentProfile } from "@viritura/instrument-profiles";
 import { isDesktopHost } from "./profileHostBridge";
 import { readInstrumentProfileState, useInstrumentProfileStore } from "./instrumentProfileStore";
@@ -326,9 +331,9 @@ function clampByte(value: number): number {
  * host requires) plus CC11 expression from the dynamics ramp. Percussion kits are
  * excluded upstream, so every event is a pitched note on channel 0.
  */
-function sf2Schedule(score: Score, partIndex: number): PartScheduledMidiWire[] {
+function sf2Schedule(score: Score, partIndex: number, options: TimelineOptions): PartScheduledMidiWire[] {
   const out: PartScheduledMidiWire[] = [];
-  for (const ev of generatePerformanceEvents(score, partIndex)) {
+  for (const ev of generatePerformanceEvents(score, partIndex, options)) {
     const atSeconds = Math.max(0, ev.time);
     if (ev.kind === "noteOn") {
       out.push({
@@ -494,6 +499,7 @@ async function buildVstSlots(
   reverbSend: number,
   builds: Map<string, SlotBuild>,
   owned: Set<number>,
+  options: TimelineOptions,
 ): Promise<void> {
   const profiles = useInstrumentProfileStore.getState().profiles;
   for (const { partIndex, vst } of parts) {
@@ -510,7 +516,7 @@ async function buildVstSlots(
     // A partially-configured slot can't be hosted: leave the part on SF2 (§3.8).
     if (!binding?.luaScriptPath || !binding.pluginPath) continue;
 
-    const events = generatePerformanceEvents(score, partIndex);
+    const events = generatePerformanceEvents(score, partIndex, options);
     const compiled = await compilePart(partIndex, binding.luaScriptPath, events);
     if (!compiled) continue;
 
@@ -543,6 +549,7 @@ async function buildSf2Slots(
   reverbSend: number,
   builds: Map<string, SlotBuild>,
   owned: Set<number>,
+  options: TimelineOptions,
 ): Promise<void> {
   const playableParts = parts.filter(({ partIndex }) => {
     if (!partHasGlissando(score, partIndex)) return true;
@@ -557,7 +564,7 @@ async function buildSf2Slots(
   for (const { partIndex, program, isDrum } of playableParts) {
     const isChords = partIndex === chords?.partIndex;
     if (!Number.isInteger(partIndex) || partIndex < 0 || (partIndex >= score.parts.length && !isChords)) continue;
-    const events = sf2Schedule(score, partIndex);
+    const events = sf2Schedule(score, partIndex, options);
     const slotKey = isChords ? CHORDS_PART_ID : `sf2:${partIndex}`;
     builds.set(slotKey, {
       slotKey,
@@ -591,8 +598,15 @@ async function prepareSlots(score: Score, plan: VstPreparePlan, mixer: DesiredMi
   const fx = readFxChains();
   const reverbSend = fx.reverb.plugins.length > 0 ? fx.reverb.send : 0;
 
-  await buildVstSlots(score, plan.vstParts, reverbSend, builds, owned);
-  await buildSf2Slots(score, plan.sf2Parts, reverbSend, builds, owned);
+  const options: TimelineOptions = { accompanimentSeed: plan.accompanimentSeed };
+  options.partPrograms = score.parts.map(
+    (part, index) =>
+      plan.sf2Parts.find((assignment) => assignment.partIndex === index)?.program ??
+      part._x?.viritura?.midiProgram ??
+      -1,
+  );
+  await buildVstSlots(score, plan.vstParts, reverbSend, builds, owned, options);
+  await buildSf2Slots(score, plan.sf2Parts, reverbSend, builds, owned, options);
 
   // Signature each slot's schedule so the host reconcile can send only the deltas.
   const sigs = new Map<string, string>();

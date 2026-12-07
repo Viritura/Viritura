@@ -46,6 +46,7 @@ export interface Sf2PartAssignment {
  * the VST-assigned parts and `sf2Parts` every remaining pitched part.
  */
 export interface VstPreparePlan {
+  readonly accompanimentSeed?: string;
   readonly vstParts: readonly VstPartAssignment[];
   readonly sf2Parts: readonly Sf2PartAssignment[];
 }

@@ -15,8 +15,112 @@ use crate::render::DisplayList;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
+pub(super) fn ottava_obstacles(
+    chunks: &[Vec<Vec<MeasureLayout>>],
+    placement: Option<&StaffYPlacement>,
+    sp: f64,
+) -> Vec<Vec<super::super::render_annotations::FixedAboveInkBox>> {
+    let Some(placement) = placement else {
+        return Vec::new();
+    };
+    placement
+        .offsets
+        .iter()
+        .enumerate()
+        .map(|(staff, &y)| {
+            let measures: Vec<_> = chunks
+                .iter()
+                .filter_map(|system| system.get(staff))
+                .flatten()
+                .collect();
+            if !measures.iter().any(|measure| has_chord_symbols(measure)) {
+                return Vec::new();
+            }
+            super::super::render_annotations::collect_ottava_obstacles(&measures, y, sp)
+        })
+        .collect()
+}
+
+/// Whether any staff's chord symbols must clear cross-chunk ottava ink.
+pub(super) fn chords_meet_ottavas(
+    obstacles: &[Vec<super::super::render_annotations::FixedAboveInkBox>],
+    layouts: &[Vec<MeasureLayout>],
+) -> bool {
+    layouts
+        .iter()
+        .zip(obstacles)
+        .any(|(measures, boxes)| !boxes.is_empty() && measures.iter().any(has_chord_symbols))
+}
+
+pub(super) fn chunk_ottava_salt(
+    obstacles: &[Vec<super::super::render_annotations::FixedAboveInkBox>],
+    layouts: &[Vec<MeasureLayout>],
+    offsets: &[f64],
+    salt: u64,
+) -> u64 {
+    if !layouts.iter().flatten().any(has_chord_symbols) {
+        return salt;
+    }
+    let mut hasher = DefaultHasher::new();
+    salt.hash(&mut hasher);
+    for (staff, boxes) in obstacles.iter().enumerate() {
+        if !layouts[staff].iter().any(has_chord_symbols) {
+            continue;
+        }
+        let Some((first, last)) = layouts[staff].first().zip(layouts[staff].last()) else {
+            continue;
+        };
+        for &(left, right, top, measure) in boxes {
+            if right >= first.x && left <= last.x + last.width {
+                staff.hash(&mut hasher);
+                (left - first.x).to_bits().hash(&mut hasher);
+                (right - first.x).to_bits().hash(&mut hasher);
+                (top - offsets[staff]).to_bits().hash(&mut hasher);
+                measure.hash(&mut hasher);
+            }
+        }
+    }
+    hasher.finish()
+}
+
+pub(super) fn has_chord_symbols(measure: &MeasureLayout) -> bool {
+    measure
+        .resolved
+        .chord_symbols
+        .as_ref()
+        .is_some_and(|chords| !chords.is_empty())
+}
+
 /// One staff's stitched-galley ottava and volta output with its input key.
 type CachedStaffSpanners = Option<(u64, DisplayList)>;
+
+pub(super) fn capture_volta_skylines(
+    skylines: &mut [VoltaSkyline],
+    display: &DisplayList,
+    staff_layers: &[super::super::cache::RetainedStaffContentLayer],
+    staff_layouts: &[Vec<MeasureLayout>],
+    staff_y_offsets: &[f64],
+    dx: f64,
+    dy: f64,
+) {
+    for (index, layouts) in staff_layouts.iter().enumerate() {
+        if layouts
+            .first()
+            .is_some_and(|layout| layout.show_system_objects)
+        {
+            // Lower layers can place cross-staff markings above this staff.
+            for layer in &staff_layers[index..] {
+                skylines[index].capture(
+                    display,
+                    layer.start.element_shapes..layer.end.element_shapes,
+                    staff_y_offsets[index],
+                    dx,
+                    dy,
+                );
+            }
+        }
+    }
+}
 
 /// Staff-attached spanners drawn after the per-system loop.
 pub(super) struct StaffSpannerInputs<'a> {

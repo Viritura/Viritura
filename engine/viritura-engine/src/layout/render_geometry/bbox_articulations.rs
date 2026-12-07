@@ -36,6 +36,73 @@ pub(crate) fn measure_articulation_extent(
     sp: f64,
     config: &LayoutConfig,
 ) -> (f64, f64) {
+    articulation_extent_over(ml, staff_y, sp, config, None)
+}
+
+/// Topmost edge of the articulations, ornaments, and trill marks attached to
+/// notes whose noteheads overlap `[left, right]`, or `staff_y` when none
+/// protrude. Text dependents that settle above this note-attached ink (chord
+/// symbols) use it to reserve their final height before rendering.
+pub(crate) fn above_marking_top_in_range(
+    ml: &MeasureLayout,
+    staff_y: f64,
+    sp: f64,
+    config: &LayoutConfig,
+    left: f64,
+    right: f64,
+) -> f64 {
+    let glyph_size = 4.0 * sp;
+    let notehead_w = config.notehead_rx * 2.0 * sp;
+    let mut top = articulation_extent_over(ml, staff_y, sp, config, Some((left, right))).0;
+    let mut scratch: Vec<ElementBBox> = Vec::new();
+    for vl in &ml.voice_layouts {
+        for i in 0..vl.events.len() {
+            let x = vl.events.x(i);
+            if x + notehead_w < left || x > right {
+                continue;
+            }
+            let el = vl.events.to_event_layout(i);
+            let Some(markings) = &el.event.markings else {
+                continue;
+            };
+            scratch.clear();
+            push_ornament_and_trill_bboxes(
+                &mut scratch,
+                &el,
+                markings,
+                "",
+                staff_y,
+                sp,
+                config,
+                notehead_w,
+                glyph_size,
+            );
+            if let Some(trill) = markings
+                .trill
+                .as_ref()
+                .filter(|t| t.show_symbol != Some(false))
+            {
+                let codepoint = smufl::trill_glyph(&trill.accidental);
+                let (_, _, gw, _) = smufl::glyph_bbox(codepoint);
+                let tx = el.x + notehead_w * 0.5 - gw * sp * 0.5;
+                let ty = staff_y - config.trill_above_staff * sp;
+                top = top.min(glyph_pixel_bbox(tx, ty, codepoint, glyph_size).y);
+            }
+            for b in &scratch {
+                top = top.min(b.bbox.y);
+            }
+        }
+    }
+    top
+}
+
+fn articulation_extent_over(
+    ml: &MeasureLayout,
+    staff_y: f64,
+    sp: f64,
+    config: &LayoutConfig,
+    span: Option<(f64, f64)>,
+) -> (f64, f64) {
     let glyph_size = 4.0 * sp;
     let notehead_w = config.notehead_rx * 2.0 * sp;
     let staff_bottom = staff_y + 4.0 * sp;
@@ -44,6 +111,10 @@ pub(crate) fn measure_articulation_extent(
     let mut scratch: Vec<ElementBBox> = Vec::new();
     for (voice_idx_0based, vl) in ml.voice_layouts.iter().enumerate() {
         for i in 0..vl.events.len() {
+            let x = vl.events.x(i);
+            if span.is_some_and(|(left, right)| x + notehead_w < left || x > right) {
+                continue;
+            }
             let el = vl.events.to_event_layout(i);
             let markings = match &el.event.markings {
                 Some(m) => m,
@@ -141,7 +212,7 @@ pub(super) fn stack_articulations(
         top_pos,
         bottom_pos,
         stem_tip_pos,
-        el.event.duration.base.has_stem(),
+        el.event.has_stem(),
         el.stem_up,
         place_below,
         boundary_extra,

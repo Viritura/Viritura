@@ -26,6 +26,7 @@ import { nativeFormattedText } from "./textRuns";
 import { sourceOttavaSpans, sourcePitchTimeline } from "./pitchTimeline";
 import { HarpPedalImport } from "./harpPedals";
 import { isMuseScoreExport, restoreMuseScoreWrittenClefs } from "./museScoreConcertClefs";
+import { importTablature } from "./tablature";
 
 function collectLyricLineIds(content: readonly MnxSequenceContent[], ids: Set<string>): void {
   for (const item of content) {
@@ -229,6 +230,7 @@ export function buildParts(
     }
 
     const { forPart, partTranspose, transposition } = parsePartTransposition(partEl, concertScore);
+    const tablature = importTablature(partEl, partIdx, partTranspose, flags.diagnostics);
     const noteTranspositions = sourcePitchTimeline(partEl);
     if (transposition) mnxPart.transposition = transposition;
 
@@ -324,7 +326,7 @@ export function buildParts(
         partMeasureEls.length,
         vendorExt,
         partTranspose,
-        { ...flags, harmonyTranspositions, noteTranspositions },
+        { ...flags, harmonyTranspositions, noteTranspositions, noteTabs: tablature.tabs },
         activeClefs,
         activeTuplets,
         activeBeams,
@@ -334,6 +336,9 @@ export function buildParts(
       if (result.clefs.length > 0) {
         mnxMeasure.clefs = result.clefs;
       }
+
+      const tuning = tablature.tunings.get(measureEl);
+      if (tuning) mnxMeasure.stringConfigs = [{ config: tuning }];
 
       if (result.dynamics.length > 0) {
         mnxMeasure.dynamics = result.dynamics;

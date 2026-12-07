@@ -2221,6 +2221,78 @@ fn system_layout_reuse_byte_identical_and_non_vacuous() {
     }
 }
 
+/// Deterministic scaling guard: a local pitch edit that keeps widths and
+/// breaks must walk the extras content-hash grid for the same number of
+/// systems regardless of score length, in Page and Horizon.
+#[test]
+fn local_edit_rehashes_constant_system_extras_across_score_lengths() {
+    use crate::layout::cache::DirtyRegion;
+    use serde_json::json;
+
+    const EDIT: usize = 3;
+    for config in [
+        LayoutConfig {
+            page_width: Some(816.0),
+            ..LayoutConfig::default()
+        },
+        LayoutConfig {
+            horizon_chunk_width: Some(816.0),
+            ..LayoutConfig::default()
+        },
+    ] {
+        let mut rehashes = Vec::new();
+        for count in [24, 72, 240] {
+            let mut global = vec![json!({}); count];
+            global[0] = json!({"time": {"count": 4, "unit": 4}});
+            let mut measures = (0..count)
+                .map(|_| {
+                    json!({"sequences": [{"content": (0..4).map(|_| json!({
+                        "duration": {"base": "quarter"},
+                        "notes": [{"pitch": {"step": "G", "octave": 4}}]
+                    })).collect::<Vec<_>>()}]})
+                })
+                .collect::<Vec<_>>();
+            measures[0]["clefs"] = json!([{"clef": {"sign": "G", "staffPosition": -2}}]);
+            let mut source = json!({
+                "mnx": {"version": 1},
+                "global": {"measures": global},
+                "parts": [{"id": "p1", "measures": measures}],
+                "layouts": [{"id": "L", "content": [{"type": "staff", "sources": [{"part": "p1"}]}]}],
+                "scores": [{"name": "Score", "layout": "L"}]
+            });
+            let mut cache = LayoutCache::new();
+            cache.set_system_layout_reuse_enabled(true);
+            let score = parse_mnx(&source.to_string()).unwrap();
+            layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            source["parts"][0]["measures"][EDIT]["sequences"][0]["content"][0]["notes"][0]
+                ["pitch"]["step"] = json!("A");
+            let score = parse_mnx(&source.to_string()).unwrap();
+            cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                EDIT,
+                EDIT,
+                vec![true],
+            )));
+            crate::layout::lyric_extenders::take_part_lyric_scans();
+            let warm = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            assert!(
+                crate::layout::lyric_extenders::take_part_lyric_scans() <= score.parts.len(),
+                "{count} bars: each part's lyric presence is scanned at most once per layout"
+            );
+            let cold = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+            assert_eq!(binary_bits(&warm), binary_bits(&cold), "{count} bars");
+            assert!(
+                cache.system_extras_reuse_hits() > 0,
+                "{count} bars must reuse clean system extras"
+            );
+            rehashes.push(cache.system_extras_rehashes());
+        }
+        assert!(
+            rehashes.iter().all(|&count| count == rehashes[0]),
+            "extras rehashes must not grow with score length: {rehashes:?} ({config:?})"
+        );
+    }
+}
+
 /// Step-4 probe (NOT an assertion). Drives the warm per-edit patch path on a
 /// large real score and dumps `precompute_system_layouts`'s internal sub-timing
 /// buckets (solver vs hash vs reuse-move vs fresh-build vs cross-staff), once

@@ -590,7 +590,7 @@ pub(crate) fn render_articulations(
     voice_index: usize,
 ) {
     let event = events.event(ei);
-    let has_stem = event.duration.base.has_stem();
+    let has_stem = event.has_stem();
     let stem_up = events.stem_up(ei);
     let note_positions = events.note_positions(ei);
     let markings = match &event.markings {

@@ -13,6 +13,8 @@ use super::postpass_segment;
 use crate::render::{DisplayList, FieldRole, SlurGeometry};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+const DEPENDENT_GEOMETRY_EPSILON: f64 = 1e-9;
+
 /// Work done by the latest patch dependent solve.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DependentSolveVisits {
@@ -83,6 +85,19 @@ fn offset_bits(dx: f64, dy: f64) -> (u64, u64) {
     (dx.to_bits(), dy.to_bits())
 }
 
+fn stable_geometry_bits(value: f64) -> u64 {
+    let scaled = value / DEPENDENT_GEOMETRY_EPSILON;
+    if scaled.is_finite() {
+        (scaled.round() * DEPENDENT_GEOMETRY_EPSILON).to_bits()
+    } else {
+        value.to_bits()
+    }
+}
+
+fn same_position(a: f64, b: f64) -> bool {
+    a == b || (a.is_finite() && b.is_finite() && (a - b).abs() <= DEPENDENT_GEOMETRY_EPSILON)
+}
+
 fn geometry_key(geometry: &SlurGeometry) -> (&str, [u64; 11]) {
     let values = [
         geometry.p0_x,
@@ -97,7 +112,10 @@ fn geometry_key(geometry: &SlurGeometry) -> (&str, [u64; 11]) {
         geometry.curve_dir,
         geometry.sp,
     ];
-    (geometry.element_id.as_str(), values.map(f64::to_bits))
+    (
+        geometry.element_id.as_str(),
+        values.map(stable_geometry_bits),
+    )
 }
 
 /// Geometries present in only one of the two passes, counted as a multiset.
@@ -191,9 +209,11 @@ impl DependentSolveState {
                 let (system, _, dx, dy) = inputs.position(index);
                 let solved = &self.positions[index];
                 let fresh = matches!(inputs.placements[index], SystemPlacement::Fresh { .. });
+                let placement_changed = !same_position(f64::from_bits(solved.offset.0), dx)
+                    || !same_position(f64::from_bits(solved.offset.1), dy);
                 fresh
                     || solved.hash != inputs.order[index]
-                    || solved.offset != offset_bits(dx, dy)
+                    || placement_changed
                     || scope.as_ref().is_some_and(|scope| {
                         system.postpass_shapes().intersects_scope(dx, dy, scope)
                     })

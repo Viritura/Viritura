@@ -3,6 +3,7 @@
 use super::super::condensing::*;
 use super::super::*;
 use super::shared::*;
+use crate::layout::measure::IncomingContinuations;
 use crate::layout::resolve::{
     barline_context_matches, measure_barline_context, RepeatAccidentalGraph, SpanningBeamIndex,
 };
@@ -25,6 +26,7 @@ pub(super) struct ResolvedStaffSet {
     pub(super) measures: Vec<ResolvedStaffSnapshot>,
     pub(super) ottavas: Vec<Arc<[ResolvedOttavaRange]>>,
     pub(super) spanners: Vec<Arc<super::StaffSpanners>>,
+    pub(super) continuations: Vec<Arc<IncomingContinuations>>,
     pub(super) duration_histogram: DurationHistogram,
     pub(super) resolved_start: Option<usize>,
     pub(super) resolved_end: Option<usize>,
@@ -168,6 +170,8 @@ pub(super) fn resolve_staves_with_condensing_labels(
     let mut all_staff_ottavas: Vec<Arc<[ResolvedOttavaRange]>> =
         Vec::with_capacity(flat_staves.len());
     let mut all_staff_spanners = Vec::with_capacity(flat_staves.len());
+    let mut all_staff_continuations = Vec::with_capacity(flat_staves.len());
+    let mut continuation_measures_indexed = 0usize;
     let mut duration_histogram = [0usize; 12];
     let mut fresh_cache: Vec<cache::CachedResolvedStaff> = Vec::with_capacity(flat_staves.len());
     // Staves that skip resolve never need meter states, so fetch them lazily.
@@ -213,6 +217,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
             let ottavas = Arc::clone(&prior.ottavas);
             merge_duration_histogram(&mut duration_histogram, &prior.duration_histogram);
             all_staff_spanners.push(Arc::clone(&prior.spanners));
+            all_staff_continuations.push(Arc::clone(&prior.continuations));
             fresh_cache.push(prior);
             all_staff_resolved.push(resolved);
             all_staff_ottavas.push(ottavas);
@@ -257,10 +262,12 @@ pub(super) fn resolve_staves_with_condensing_labels(
                     visited,
                     changed_outside_dirty,
                     beam_walked,
+                    continuations_indexed,
                 }) = edit.resolve(prior)
                 {
                     resolved_span += visited;
                     beam_attach_measures += beam_walked;
+                    continuation_measures_indexed += continuations_indexed;
                     if let Some((start, end)) = changed_outside_dirty {
                         resolved_start =
                             Some(resolved_start.map_or(start, |prior: usize| prior.min(start)));
@@ -268,6 +275,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
                             Some(resolved_end.map_or(end, |prior: usize| prior.max(end)));
                     }
                     all_staff_spanners.push(Arc::clone(&prior.spanners));
+                    all_staff_continuations.push(Arc::clone(&prior.continuations));
                     all_staff_resolved.push(Arc::clone(&prior.resolved));
                     all_staff_ottavas.push(Arc::clone(&prior.ottavas));
                     merge_duration_histogram(&mut duration_histogram, &prior.duration_histogram);
@@ -283,6 +291,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
             let (dirty_start, dirty_end) = effective_range.expect("prior cache requires range");
             let mut prior = prior_owned.expect("valid prior checked");
             let mut spanners = std::mem::take(&mut prior.spanners);
+            let mut continuations = std::mem::take(&mut prior.continuations);
             let mut beam_crossings = prior.beam_crossings.take();
             let meter_states = meter_states_for(staff_idx, flat_staff);
             let (
@@ -325,6 +334,12 @@ pub(super) fn resolve_staves_with_condensing_labels(
                 dirty_start..dirty_start + this_span,
             );
             all_staff_spanners.push(Arc::clone(&spanners));
+            continuation_measures_indexed += IncomingContinuations::refresh(
+                &mut continuations,
+                &resolved,
+                dirty_start..dirty_start + this_span,
+            );
+            all_staff_continuations.push(Arc::clone(&continuations));
             fresh_cache.push(cache::CachedResolvedStaff {
                 resolved: Arc::clone(&resolved),
                 ottavas: Arc::clone(&ottavas),
@@ -335,6 +350,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
                 transposition,
                 key_fifths_flip_at,
                 spanners,
+                continuations,
                 beam_crossings,
             });
             all_staff_resolved.push(resolved);
@@ -410,6 +426,9 @@ pub(super) fn resolve_staves_with_condensing_labels(
         merge_duration_histogram(&mut duration_histogram, &staff_duration_histogram);
         let spanners = Arc::new(super::StaffSpanners::new(&resolved));
         all_staff_spanners.push(Arc::clone(&spanners));
+        let continuations = Arc::new(IncomingContinuations::new(&resolved));
+        continuation_measures_indexed += resolved.len();
+        all_staff_continuations.push(Arc::clone(&continuations));
 
         // Cache and current pass share the immutable measure slice. This keeps
         // the previously-expensive `resolved_mut.clone()` out of both cold and
@@ -425,6 +444,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
                 transposition,
                 key_fifths_flip_at,
                 spanners,
+                continuations,
                 beam_crossings: None,
             });
         }
@@ -438,7 +458,11 @@ pub(super) fn resolve_staves_with_condensing_labels(
             c.set_resolved_staves(salt, fresh_cache);
             c.repeat_accidental_graph = repeat_graph;
             c.set_last_resolved_span(resolved_span, full_span);
-            c.set_last_resolve_walks(meter_state_measures, beam_attach_measures);
+            c.set_last_resolve_walks(
+                meter_state_measures,
+                beam_attach_measures,
+                continuation_measures_indexed,
+            );
             c.set_staff_aux_reuses(staff_aux_reuses);
         }
     }
@@ -447,6 +471,7 @@ pub(super) fn resolve_staves_with_condensing_labels(
         measures: all_staff_resolved,
         ottavas: all_staff_ottavas,
         spanners: all_staff_spanners,
+        continuations: all_staff_continuations,
         duration_histogram,
         resolved_start,
         resolved_end,

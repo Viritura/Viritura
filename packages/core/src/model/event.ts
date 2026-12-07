@@ -73,7 +73,7 @@ export type Written = RawWritten;
  *
  * `notehead` overrides the default notehead for this individual note.
  */
-export type Note = Narrow<RawNote, { pitch: Pitch }>;
+export type Note = Narrow<RawNote, { pitch: Pitch; notehead?: import("./kit").Notehead }>;
 
 /** MNX-generated slide-in type; these are notation marks, not timed playback curves. */
 export type SlideInType = RawSlideIntoNote["type"];

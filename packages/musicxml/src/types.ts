@@ -143,6 +143,7 @@ export interface MnxPartMeasure {
   beams?: MnxBeam[];
   ottavas?: MnxOttava[];
   nonArpeggios?: MnxNonArpeggio[];
+  stringConfigs?: Array<{ config: MnxStringConfig }>;
   staffConfigs?: Array<{
     config: { lines?: number };
     position?: MnxRhythmicPosition;
@@ -340,6 +341,16 @@ export interface MnxNote {
   staff?: number;
   /** Native MNX notehead (also consumed for the percussion kit-component map). */
   notehead?: Notehead;
+  tab?: MnxNoteTab;
+}
+
+export interface MnxNoteTab {
+  string: number;
+  fret?: number;
+}
+
+export interface MnxStringConfig {
+  strings: Array<{ pitch: MnxPitch }>;
 }
 
 export interface MnxTie {

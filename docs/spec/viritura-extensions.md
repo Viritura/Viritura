@@ -26,6 +26,7 @@ Viritura extends the [MNX specification](https://mnx.formats.music/docs/) using 
 | [full-measure rest](#full-measure-rest-extensions) | `...sequences[].fullMeasure._x.viritura`        | caesura                                                                                                                                  |
 | [event-markings](#event-markings-extensions)       | `...content[].markings._x.viritura`             | staccatissimoWedge, trill, ornaments, fingerings, arpeggiate                                                                             |
 | [event](#event-extensions)                         | `...content[]._x.viritura`                      | glissandos                                                                                                                               |
+| [slash notehead](#slash-notehead-extensions)       | `...content[].notes[].notehead._x.viritura`     | slashNotation                                                                                                                            |
 | [tuplet](#cross-barline-tuplet-fragments)          | `...content[]._x.viritura`                      | span                                                                                                                                     |
 | [slur](#slur-extensions)                           | `...content[].slurs[]._x.viritura`              | shape                                                                                                                                    |
 | [kit-component](#kit-component-extensions)         | `parts[].kit[]._x.viritura`                     | drumKit                                                                                                                                  |
@@ -1530,7 +1531,9 @@ Each channel may specify `volume` (linear gain, 0 to +6 dB), `pan` (-1 to 1),
 `masterVolume` and `masterMuted` control the output bus.
 
 Omitted controls retain editor defaults: channels start at -6 dB, centered,
-unmuted, not soloed, ensemble enabled, in stage mode; group and master gain
+unmuted, not soloed, ensemble enabled, in stage mode. The derived Chords channel
+starts muted to avoid doubling authored accompaniment; a saved explicit unmute
+overrides that default. Group and master gain
 start at unity. Opening a different document restores its own settings rather
 than carrying over the previous mix. Mixer edits mark the document unsaved and
 use the normal save and collaboration paths. Hidden Chords retain their saved
@@ -1977,6 +1980,13 @@ converts both using the inverse of the source part's MNX sounding-to-written
 interval. Rendering projects both into written pitch when the view requires
 it, without changing stored harmony.
 
+Visible chord symbols use the shared above-staff collision flow: they rise
+above music ink and overlapping expression text, while tempo and rehearsal
+marks occupy the outer layers. Ottava lines crossing Horizon render chunks
+also participate. Inter-staff spacing reserves the final lifted chord ink.
+Each symbol clears its own obstacles; symbols are not aligned to a common
+baseline across a system.
+
 | Property       | Type                                   | Required | Description                                                    |
 | -------------- | -------------------------------------- | -------- | -------------------------------------------------------------- |
 | `position`     | [RhythmicPosition](#rhythmic-position) | **Yes**  | Exact rhythmic position, including optional grace index        |
@@ -2164,7 +2174,7 @@ Any global chord symbols create a runtime-only **Chords** mixer lane, including
 when all symbols are unsupported or silent. Its identity is
 `viritura:derived:chords`, with runtime part index `score.parts.length`; it is
 never serialized as a `Part` or assigned a user instrument profile. It starts
-unmuted unless restored from `_x.viritura.mixer`, and uses the GM program 0
+muted unless restored from `_x.viritura.mixer`, and uses the GM program 0
 SoundFont piano on web and native playback.
 
 `voiceChordSymbol` uses a fixed-register voicing: one root/slash bass at MIDI
@@ -2823,6 +2833,40 @@ A rolled-chord (arpeggio) indication on a chord event. Preserved from MusicXML i
 | `direction` | `"up"` \| `"down"` | No       | Roll direction. Omitted = renderer default (upward). |
 
 ---
+
+## Slash Notehead Extensions
+
+Slash noteheads always sit at the staff center, regardless of stored pitch,
+clef, transposition, or staff line count. They do not show pitch accidentals.
+The inspector's **Slash notation** control writes
+`notes[].notehead._x.viritura.slashNotation`:
+
+- `rhythm` (default): keep stems and written attacks; realize the active chord
+  with the part's instrument. A chord change releases the previous voicing
+  without adding an unwritten attack.
+- `free`: hide stems, flags, beams, and duration dots; generate accompaniment
+  only within that slash event's duration. Piano uses short quarter-note comping,
+  guitar strums the full tuned chord shape in an eighth-note strumming pattern
+  chosen per part from the filename seed (upstrokes sound only the top four
+  strings), and bass uses quarter-note walking tones
+  with chromatic approaches to the next chord.
+
+Harmony is the score-wide concert-pitch progression and carries across bars
+until changed or cancelled by NC. Generated notes are playback-only and never
+replace the authored slash pitches. Ordinary notes and rests remain unchanged.
+Percussion kit slashes retain their existing mapped playback.
+
+Guitar shapes use native part-measure `stringConfigs[].config.strings`, including
+inherited and positioned tuning changes, or standard six-string guitar tuning
+when no tuning is provided. Shapes use open/muted strings and a four-fret hand
+position, honor slash basses, and prioritize thirds and sevenths. Bass uses the
+provided tuning or standard four-string bass tuning.
+
+The document filename (without its directory) seeds repeatable walking-tone and approach choices in browser playback, native playback, MIDI export, and audio export.
+Unnamed scores use a stable fallback. Playback patterns are instrument defaults,
+not saved styles; regeneration controls and style customization are deferred.
+The independent global Chords lane remains sustained piano and can be unmuted
+in the mixer.
 
 ## Event Extensions
 

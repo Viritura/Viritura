@@ -25,6 +25,12 @@ impl LayoutCache {
         self.curve_caches.paged.counts()
     }
 
+    /// Work done keying paged broken slurs in the last planned post-pass.
+    #[cfg(test)]
+    pub(crate) fn last_paged_key_work(&self) -> crate::layout::slurs::PagedKeyWork {
+        self.curve_caches.paged.key_work()
+    }
+
     /// Obstacle shapes assembled into the last paged slur context.
     pub fn last_slur_context_shapes(&self) -> usize {
         self.last_slur_context.2

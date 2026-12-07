@@ -43,7 +43,11 @@ pub(super) fn bbox_event_notes_or_rest(
         return;
     }
 
-    let notehead_codepoint = smufl::notehead_glyph(&event.duration.base);
+    let notehead_codepoint = if event.is_free_slash() {
+        smufl::NOTEHEAD_SLASH_BLACK
+    } else {
+        smufl::notehead_glyph(&event.duration.base)
+    };
 
     let first_pos = el.note_positions.first().copied().unwrap_or(4.0);
     let first_y = staff_y + first_pos * sp * 0.5;
@@ -57,7 +61,7 @@ pub(super) fn bbox_event_notes_or_rest(
         combined = combined.union(&nh_bbox);
     }
 
-    if event.duration.base.has_stem() && !el.note_positions.is_empty() {
+    if event.has_stem() && !el.note_positions.is_empty() {
         let (top_pos, bottom_pos) = el.staff_position_span();
         let stem_w = config.stem_width * sp;
         // Unbeamed flagged notes render a LENGTHENED stem (so the flag clears
@@ -195,7 +199,7 @@ pub(super) fn bbox_event_grace_notes(
             combined = combined.union(&nh_bbox);
         }
 
-        if gn.event.duration.base.has_stem() && !gn.note_positions.is_empty() {
+        if gn.event.has_stem() && !gn.note_positions.is_empty() {
             let (top_pos, bottom_pos) = gn.staff_position_span();
             let stem_len = config.stem_length * sp * grace_scale;
 

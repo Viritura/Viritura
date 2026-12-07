@@ -38,7 +38,10 @@ beforeEach(() => {
 
 describe("audio export delivery", () => {
   it("downloads an audio/mpeg file with the full-score filename and playback warnings", async () => {
-    const options = args({ mix: [{ volume: 0.5, pan: -0.3, muted: true, ensembleEnabled: false }] });
+    const options = args({
+      accompanimentSeed: "quartet.mnx",
+      mix: [{ volume: 0.5, pan: -0.3, muted: true, ensembleEnabled: false }],
+    });
     await expect(runAudioExport(options)).resolves.toEqual({
       kind: "ok",
       text: "Exported Quartet - Full Score - All.mp3. Playback warning.",
@@ -46,7 +49,12 @@ describe("audio export delivery", () => {
     expect(exportScoreAudio).toHaveBeenCalledWith(
       score,
       { format: "mp3", bitrate: 192 },
-      expect.objectContaining({ signal: options.signal, onProgress: options.onProgress, mix: options.mix }),
+      expect.objectContaining({
+        accompanimentSeed: "quartet.mnx",
+        signal: options.signal,
+        onProgress: options.onProgress,
+        mix: options.mix,
+      }),
     );
     expect(triggerDownload).toHaveBeenCalledExactlyOnceWith(bytes, "Quartet - Full Score - All.mp3", "audio/mpeg");
   });

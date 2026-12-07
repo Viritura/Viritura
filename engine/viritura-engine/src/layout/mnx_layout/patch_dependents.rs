@@ -124,7 +124,9 @@ impl PatchDependentSources<'_> {
             .as_deref_mut()
             .filter(|_| paged)
             .and_then(|cache| self.plan_paged_curves(&plan, display_list, cache, &mut ties));
+        let split = crate::timing::split_start();
         let scope = paged.then(|| plan.context_scope(self.sp, emitted.as_deref()));
+        crate::timing::accumulate_since("curves.context_scope", split);
         let (kept, total, shapes) = if self.scoped {
             append_postpass_context(
                 display_list,
@@ -190,7 +192,9 @@ impl PatchDependentSources<'_> {
     ) -> Option<Vec<bool>> {
         cache.paged_curves()?;
         let curves = &self.curves;
+        let split = crate::timing::split_start();
         let systems = self.paged_system_identities()?;
+        crate::timing::accumulate_since("curves.paged_identities", split);
         let layer = render_cross_system_tie_layer(
             display_list,
             curves.tie_notes,
@@ -199,7 +203,7 @@ impl PatchDependentSources<'_> {
             curves.config,
             false,
         );
-        let keys = plan_paged_curve_keys(
+        let (keys, work) = plan_paged_curve_keys(
             plan,
             &PagedCurveInputs {
                 systems: &systems,
@@ -211,7 +215,9 @@ impl PatchDependentSources<'_> {
                 config: curves.config,
             },
         );
-        let hits = cache.paged_curves()?.plan(keys);
+        let split = crate::timing::split_start();
+        let hits = cache.paged_curves()?.plan(keys, work);
+        crate::timing::accumulate_since("curves.paged_plan", split);
         *ties = Some(layer);
         Some(hits.into_iter().map(|hit| !hit).collect())
     }
@@ -240,9 +246,11 @@ impl PatchDependentSources<'_> {
                 let mut identity = DefaultHasher::new();
                 (index, hash, origins.map(f64::to_bits)).hash(&mut identity);
                 let center_y = system.postpass_shapes().paged_center_y();
+                let members = system.slur_data.as_ref().and_then(|data| data.compaction);
                 Some(PagedSystemIdentity {
                     identity: identity.finish(),
                     center_y: center_y.map(|(lo, hi)| (lo + dy, hi + dy)),
+                    members: members.map(|summary| summary.plan),
                 })
             })
             .collect()

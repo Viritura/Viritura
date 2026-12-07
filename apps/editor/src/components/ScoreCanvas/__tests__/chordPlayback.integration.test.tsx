@@ -232,6 +232,7 @@ async function mount(id: string, mode: "write" | "engrave", collapsed = true, de
       mnxJson: JSON.stringify(serializeMnx(score)),
     }),
   );
+  await act(async () => mixer.actions.toggleMute(2));
   await waitFor(() => expect(view.container.textContent).not.toContain("Loading score"));
   // A ready timeline makes the real selection subscription seek, rather than
   // accidentally hiding the regression behind measureBeatToSeconds === null.

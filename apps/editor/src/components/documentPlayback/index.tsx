@@ -11,10 +11,12 @@ interface DocumentPlaybackProviderProps extends Omit<ComponentProps<typeof Playb
 
 export function DocumentPlaybackProvider({ children, ...props }: DocumentPlaybackProviderProps) {
   const score = useDocumentStore((state) => state.workingScore);
+  const fileName = useDocumentStore((state) => state.fileName);
   return (
     <PlaybackProvider
       {...props}
       score={score}
+      accompanimentSeed={fileName}
       onSoundfontLoaded={props.soundfontLoader ? undefined : cachePlaybackInBackground}
     >
       <DocumentMixerBridge />

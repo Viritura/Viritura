@@ -1,5 +1,6 @@
 // Extracted from render_measure.rs — render_annotations
 
+use super::element_id;
 use super::placement_metrics::PlacementTable;
 use super::types::*;
 use crate::render::smufl::smufl;
@@ -25,6 +26,7 @@ mod jump_markers;
 mod marking_geometry;
 #[path = "render_annotations/measure_numbers.rs"]
 mod measure_numbers;
+mod ottava_obstacles;
 pub(super) use marking_geometry::publish_marking_geometry;
 use marking_geometry::{
     marking_extent, marking_is_pinned, sync_marking_geometry, translate_authored_bounds,
@@ -54,7 +56,9 @@ pub(crate) use dynamics::{
     dynamic_optical_midline_y, dynamic_places_above_on_staff, dynamic_staff_offsets,
     dynamic_voice_index, grand_staff_between_y, render_dynamics,
 };
-pub(crate) use expressions::{render_text_expressions, system_text_vertical_extras};
+pub(crate) use expressions::{
+    between_lane_element_ids, render_text_expressions, system_text_vertical_extras,
+};
 pub(crate) use jump_markers::render_jump_markers;
 #[cfg(test)]
 pub(crate) use measure_numbers::below_staff_number_top_y;
@@ -63,6 +67,7 @@ pub(crate) use measure_numbers::{
     number_label, number_location_key, number_staff_context, render_measure_numbers,
     reserves_number_ink, start_clef, BarNumberRowPositions, BarNumberStaffContext,
 };
+pub(crate) use ottava_obstacles::collect_ottava_obstacles;
 #[allow(unused_imports)]
 // Public annotation barrel; tempo consumes the rehearsal API through its sibling module.
 pub(crate) use rehearsal_marks::{
@@ -73,8 +78,9 @@ pub(crate) use rehearsal_marks::{
 // Public annotation barrel; extracted siblings import private substrate APIs directly.
 pub(crate) use substrate_obstacles::{
     above_glyph_top_in_range, collect_above_glyph_boxes, collect_articulation_boxes,
-    collect_fixed_above_ink_boxes, glyph_screen_bbox, highest_point_in_measure,
-    highest_point_in_range, lowest_point_in_measure, AboveGlyphBox, ArticBox,
+    collect_fixed_above_ink_boxes, collect_foreign_above_ink_boxes, glyph_screen_bbox,
+    highest_point_in_measure, highest_point_in_range, lowest_point_in_measure, AboveGlyphBox,
+    ArticBox, FixedAboveInkBox,
 };
 
 pub(crate) use text_content::{content_width, emit_content};
@@ -544,7 +550,6 @@ fn shift_marking_x(dl: &mut DisplayList, staff_cmd_start: usize, eid: &str, dx: 
 /// staff; later movers clear the flat tops already placed. This replaces the two
 /// hardcoded expression→tempo stages with one rank-ordered, order-independent
 /// pass — re-emitting the source markings in any order yields the same result.
-#[allow(clippy::too_many_lines)] // single rank-ordered stacking sweep; splitting would scatter the shared cursor state
 pub(crate) fn flow_above_staff_dependents(
     dl: &mut DisplayList,
     staff_cmd_start: usize,
@@ -553,6 +558,30 @@ pub(crate) fn flow_above_staff_dependents(
     placement: &PlacementTable,
     staff_y: f64,
     sp: f64,
+) {
+    flow_above_staff_dependents_with_obstacles(
+        dl,
+        staff_cmd_start,
+        slur_geom_start,
+        measure_layouts,
+        placement,
+        staff_y,
+        sp,
+        &[],
+    );
+}
+
+#[allow(clippy::too_many_lines)] // Single rank-ordered sweep keeps the shared stacking cursor together.
+#[allow(clippy::too_many_arguments)] // External connector ink supplements the staff-local collision inputs.
+pub(crate) fn flow_above_staff_dependents_with_obstacles(
+    dl: &mut DisplayList,
+    staff_cmd_start: usize,
+    slur_geom_start: usize,
+    measure_layouts: &[MeasureLayout],
+    placement: &PlacementTable,
+    staff_y: f64,
+    sp: f64,
+    external_fixed_ink_boxes: &[substrate_obstacles::FixedAboveInkBox],
 ) {
     global_caesuras::align_barline_caesuras(dl, staff_cmd_start, measure_layouts, staff_y, sp);
     // Per-mover stacking clearance comes from each kind's `padding.vertical` in
@@ -575,11 +604,12 @@ pub(crate) fn flow_above_staff_dependents(
     // and silently disables the whole rehearsal-box keep-out stage.
     let mut rehearsal_boxes = collect_gated_boxes(dl, staff_cmd_start, "/rehearsal");
     let tuplet_boxes = collect_gated_boxes(dl, staff_cmd_start, "/tuplet");
-    let fixed_ink_boxes = collect_fixed_above_ink_boxes(
+    let mut fixed_ink_boxes = collect_fixed_above_ink_boxes(
         &dl.commands[staff_cmd_start..],
         dl.element_ids.get(staff_cmd_start..).unwrap_or(&[]),
         staff_y,
     );
+    fixed_ink_boxes.extend_from_slice(external_fixed_ink_boxes);
     let rehearsal_clearance = placement
         .resolve(ElementKind::RehearsalMark)
         .padding
@@ -616,10 +646,11 @@ pub(crate) fn flow_above_staff_dependents(
         }
     }
 
-    // --- Collect movable dependents: above-staff expressions + tempo markings.
-    // Each carries its grounded stack_rank so the outward order is data-driven:
-    // expressions (rank 4) settle nearer the staff, tempo (rank 6) rises above
-    // them, all in one pass.
+    // --- Collect movable dependents: above-staff expressions, chord symbols and
+    // tempo markings. Each carries its grounded stack_rank so the outward order
+    // is data-driven: expressions (rank 4) settle nearer the staff, chord
+    // symbols (rank 5) clear them, tempo (rank 6) rises above both, all in one
+    // pass.
     struct Mover {
         eid: String,
         rank: i32,
@@ -638,7 +669,9 @@ pub(crate) fn flow_above_staff_dependents(
         let Some(id) = dl.element_ids.get(idx).and_then(|o| o.as_ref()).cloned() else {
             continue;
         };
-        let kind = if id.contains("/expr") {
+        let kind = if element_id::is_global_chord_symbol(&id) {
+            ElementKind::ChordSymbol
+        } else if id.contains("/expr") {
             // Only above-staff expressions. Both above- and below-staff
             // expressions now render on the alphabetic baseline (matching
             // tempo); the `y < staff_y` test (ink centre above the top line) is
@@ -838,7 +871,11 @@ pub(crate) fn flow_above_staff_dependents(
         // that slide *fully* removes the column overlap (a partial slide pays
         // the "text drifts off its beat" cost without buying the lower stack).
         for ft in placed_tops.iter_mut() {
-            if ft.eid.ends_with("/caesura") || marking_is_pinned(measure_layouts, &ft.eid) {
+            if ft.eid.ends_with("/caesura")
+                || ft.kind == ElementKind::ChordSymbol
+                || marking_is_pinned(measure_layouts, &ft.eid)
+            {
+                // Chord symbols stay on their harmonic-rhythm beat.
                 continue;
             }
             if ft.rank >= m.rank {
@@ -889,7 +926,10 @@ pub(crate) fn flow_above_staff_dependents(
 
         // Vertical lift, outward staging. Stage A: curves (slurs + ties) and the
         // flat tops already placed by nearer movers, gated on horizontal overlap.
-        let mut ceiling = if matches!(m.kind, ElementKind::Tempo | ElementKind::Caesura) {
+        let mut ceiling = if matches!(
+            m.kind,
+            ElementKind::Tempo | ElementKind::Caesura | ElementKind::ChordSymbol
+        ) {
             fixed_ink_boxes
                 .iter()
                 .filter(|(ink_left, ink_right, _, _)| *ink_right >= left && *ink_left <= right)
@@ -965,7 +1005,7 @@ pub(crate) fn flow_above_staff_dependents(
 
         // One lift, applied to commands + bbox + shapes together.
         shift_marking(dl, staff_cmd_start, &m.eid, total_dy);
-        if m.kind == ElementKind::Expression {
+        if matches!(m.kind, ElementKind::Expression | ElementKind::ChordSymbol) {
             for frame in &mut rehearsal_boxes {
                 if frame.right < left || frame.left > right {
                     continue;

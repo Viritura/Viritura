@@ -93,7 +93,7 @@ describe("Mixer Chords row", () => {
       expect(row.getAttribute("data-testid")).toBe("mixer-channel-2");
       expect(row.getAttribute("data-part-id")).toBe(CHORDS_PART_ID);
       expect(within(row).getByRole("slider", { name: "Volume Chords" }).textContent).toContain("Chords");
-      expect(state.current.channels[2]).toMatchObject({ volume: MIXER_DEFAULT_GAIN, muted: false, solo: false });
+      expect(state.current.channels[2]).toMatchObject({ volume: MIXER_DEFAULT_GAIN, muted: true, solo: false });
       expect(within(row).queryByRole("button", { name: /^Sound for/ })).toBeNull();
       expect(within(row).queryByRole("button", { name: /spatial mode/ })).toBeNull();
       expect(screen.getAllByRole("button", { name: /^Sound for/ })).toHaveLength(2);
@@ -133,12 +133,12 @@ describe("Mixer Chords row", () => {
     expect(fader.getAttribute("aria-valuetext")).toBe("+5.5 dB");
     await user.click(screen.getByRole("button", { name: "Mute Chords" }));
     await user.click(screen.getByRole("button", { name: "Solo Chords" }));
-    expect(state.current.channels[2]).toMatchObject({ muted: true, solo: true });
+    expect(state.current.channels[2]).toMatchObject({ muted: false, solo: true });
     expect(screen.getByTestId("mixer-channel-0").getAttribute("data-dimmed")).toBe("true");
     expect(state.current.channels[0]).toMatchObject({ volume: MIXER_DEFAULT_GAIN, muted: false, solo: false });
     await user.click(screen.getByRole("button", { name: "Mute Chords" }));
     await user.click(screen.getByRole("button", { name: "Solo Chords" }));
-    expect(state.current.channels[2]).toMatchObject({ muted: false, solo: false });
+    expect(state.current.channels[2]).toMatchObject({ muted: true, solo: false });
     expect(screen.getByTestId("mixer-channel-0").getAttribute("data-dimmed")).toBeNull();
     expect(score).toEqual(before);
     expect(onSoundSourceChange).not.toHaveBeenCalled();

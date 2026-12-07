@@ -9,6 +9,7 @@ const MIME_TYPES: Record<AudioEncoding["format"], string> = { mp3: "audio/mpeg",
 
 export interface RunAudioExportArgs {
   score: Score;
+  accompanimentSeed?: string;
   encoding: AudioEncoding;
   mix?: readonly AudioPartMix[];
   settings?: AudioExportSettings;
@@ -20,6 +21,7 @@ export interface RunAudioExportArgs {
 
 export async function runAudioExport({
   score,
+  accompanimentSeed,
   encoding,
   mix,
   settings,
@@ -29,6 +31,7 @@ export async function runAudioExport({
   onProgress,
 }: RunAudioExportArgs): Promise<RunExportResult> {
   const { bytes, warnings } = await exportScoreAudio(score, encoding, {
+    accompanimentSeed,
     mix,
     settings,
     soundfontLoader: getDesktopSoundfontLoader(),

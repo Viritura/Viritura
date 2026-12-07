@@ -261,6 +261,16 @@ pub(super) fn compute_chunked_global_offsets(
         .as_deref_mut()
         .map(cache::LayoutCache::take_horizon_staff_extents)
         .unwrap_or_default();
+    let horizon_staff_layouts: Vec<Vec<&MeasureLayout>> = (0..flat_staves.len())
+        .map(|staff_idx| {
+            precomp_layouts
+                .iter()
+                .filter_map(|system| system.get(staff_idx))
+                .flatten()
+                .collect()
+        })
+        .collect();
+    let zero_offsets = vec![0.0; flat_staves.len()];
     let can_reuse = !config.emit_layout_debug && prior_extents.len() == flat_staves.len();
     let mut reused = 0usize;
     let mut extents = Vec::with_capacity(flat_staves.len());
@@ -331,6 +341,24 @@ pub(super) fn compute_chunked_global_offsets(
                 has_lyrics |= super::staff_placement::measure_has_lyrics(measure);
             }
         }
+        let has_chord_symbols = horizon_staff_layouts[staff_idx].iter().any(|measure| {
+            measure
+                .resolved
+                .chord_symbols
+                .as_ref()
+                .is_some_and(|chords| !chords.is_empty())
+        });
+        if has_chord_symbols {
+            above = above.max(super::system_ink::staff_above_protrusion(
+                &horizon_staff_layouts,
+                flat_staves,
+                &zero_offsets,
+                score,
+                config,
+                staff_idx,
+                group_ranges,
+            ));
+        }
         if has_dynamics {
             below = below.max(staff_height + 4.5 * sp);
         }
@@ -358,7 +386,9 @@ pub(super) fn compute_chunked_global_offsets(
                 super::staff_placement::has_between_annotation(&measures, upper, lower)
             });
         let below = if between {
-            extents[staff_idx - 1].below.max(staff_height + 5.5 * sp)
+            extents[staff_idx - 1]
+                .below
+                .max(staff_height + super::staff_placement::BETWEEN_LANE_FLOOR_SP * sp)
         } else {
             extents[staff_idx - 1].below
         };

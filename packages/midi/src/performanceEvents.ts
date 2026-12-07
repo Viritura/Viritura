@@ -36,6 +36,7 @@ import {
 } from "./navigation";
 import { compileRhythmProgram, realizeRhythmEvent, type RhythmTimings } from "./rhythmRealization";
 import { withSoundingNotes } from "./unpitchedNoteheads";
+import { realizeSlashPlayback } from "./slashPlayback";
 
 export interface Articulations {
   staccato: boolean;
@@ -466,7 +467,7 @@ export function generatePerformanceEvents(
   partIndex: number,
   options?: TimelineOptions,
 ): PerformanceEvent[] {
-  const score = expandScoreMeasureRepeats(inputScore);
+  const score = realizeSlashPlayback(expandScoreMeasureRepeats(inputScore), options);
   const spans = options?.expandRepeats === false ? undefined : scorePlaybackItinerary(score);
   const crossJumpContinuations = new Map<number, PerformanceNote[]>();
   const events = generateFullPerformanceEvents(score, partIndex, options, spans, crossJumpContinuations);

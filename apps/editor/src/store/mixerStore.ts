@@ -303,7 +303,7 @@ function syncReducer(state: MixerState, action: MixerAction): MixerState | null 
       const hasChords = action.hasChords ?? wasVisible;
       const realPartCount = state.channels.length - Number(wasVisible);
       if (partCount === realPartCount && hasChords === wasVisible) return state;
-      const chords = state.derivedChannels?.[CHORDS_PART_ID] ?? defaultChannel();
+      const chords = state.derivedChannels?.[CHORDS_PART_ID] ?? { ...defaultChannel(), muted: true };
       const channels: MixerChannelState[] = [];
       for (let i = 0; i < partCount; i++) {
         channels.push((i < realPartCount ? state.channels[i] : undefined) ?? defaultChannel());
