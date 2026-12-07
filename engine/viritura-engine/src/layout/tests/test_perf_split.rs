@@ -126,6 +126,162 @@ fn perf_no_reflow_local_edit_scaling() {
     }
 }
 
+/// Multi-staff, multi-system companion to `perf_no_reflow_local_edit_scaling`:
+/// one local pitch edit on a quarter-note grid of `PROBE_STAVES` staves at
+/// `PROBE_COUNTS` lengths, printing every timing split so stages that grow
+/// with score length stand out. Run with:
+///   cargo test --release -p viritura-engine --lib perf_local_edit_split_scaling \
+///     -- --ignored --nocapture --test-threads=1
+#[test]
+#[ignore = "manual release-mode per-split score-length scaling probe"]
+fn perf_local_edit_split_scaling() {
+    use crate::layout::cache::{DirtyRegion, RangeScope};
+    use serde_json::json;
+
+    let staves: usize = std::env::var("PROBE_STAVES")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(8);
+    let counts: Vec<usize> = std::env::var("PROBE_COUNTS")
+        .ok()
+        .map(|value| value.split(',').map(|c| c.parse().unwrap()).collect())
+        .unwrap_or_else(|| vec![64, 256, 1024]);
+    let config = LayoutConfig {
+        sp: 15.0,
+        page_width: Some(2520.0),
+        page_height: 297.0 / 1.25,
+        page_margin_top: 12.0,
+        page_margin_bottom: 12.0,
+        page_margin_left: 12.0,
+        page_margin_right: 12.0,
+        ..LayoutConfig::default()
+    };
+    let mut table: Vec<(usize, Vec<(&'static str, f64)>)> = Vec::new();
+    for &count in &counts {
+        let mut measures = vec![json!({}); count];
+        measures[0] = json!({"time": {"count": 4, "unit": 4}});
+        let steps = ["C", "D", "E", "F", "G", "A", "B"];
+        let parts: Vec<_> = (0..staves)
+            .map(|staff| {
+                let mut part_measures: Vec<_> = (0..count)
+                    .map(|index| {
+                        let content: Vec<_> = (0..4)
+                            .map(|beat| {
+                                json!({
+                                    "id": format!("e{staff}_{index}_{beat}"),
+                                    "duration": {"base": "quarter"},
+                                    "notes": [{"pitch": {"step": steps[(index + beat) % 7], "octave": 4}}]
+                                })
+                            })
+                            .collect();
+                        json!({"sequences": [{"content": content}]})
+                    })
+                    .collect();
+                part_measures[0]["clefs"] = json!([{"clef": {"sign": "G", "staffPosition": -2}}]);
+                json!({"id": format!("p{staff}"), "measures": part_measures})
+            })
+            .collect();
+        let layout_content: Vec<_> = (0..staves)
+            .map(|staff| json!({"type": "staff", "sources": [{"part": format!("p{staff}")}]}))
+            .collect();
+        let mut source = json!({
+            "mnx": {"version": 1},
+            "global": {"measures": measures},
+            "parts": parts,
+            "layouts": [{"id": "L", "content": layout_content}],
+            "scores": [{"name": "Score", "layout": "L"}]
+        });
+        let mut cache = LayoutCache::new();
+        cache.set_range_scope(RangeScope {
+            scoped_resolve: true,
+            scoped_precompute: true,
+            ..RangeScope::default()
+        });
+        cache.set_system_layout_reuse_enabled(true);
+        cache.set_patch_frame_enabled(true);
+        let score = parse_mnx(&source.to_string()).unwrap();
+        let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        cache.take_pending_patch();
+        let edit = count / 2;
+        let mut samples: Vec<Vec<(&'static str, f64)>> = Vec::new();
+        for round in 0..5 {
+            let step = if round % 2 == 0 { "A" } else { "B" };
+            source["parts"][0]["measures"][edit]["sequences"][0]["content"][1]["notes"][0]
+                ["pitch"]["step"] = json!(step);
+            let score = parse_mnx(&source.to_string()).unwrap();
+            cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(edit, edit, {
+                let mut parts = vec![false; staves];
+                parts[0] = true;
+                parts
+            })));
+            crate::timing::set_enabled(true);
+            let start = Instant::now();
+            let dl = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let total = start.elapsed().as_secs_f64() * 1000.0;
+            crate::timing::set_enabled(false);
+            std::hint::black_box(&dl);
+            cache.take_pending_patch();
+            let mut splits = crate::timing::take_collected_splits();
+            splits.push(("TOTAL", total));
+            samples.push(splits);
+        }
+        eprintln!(
+            "{count} measures x {staves} staves: systems {} fresh {}",
+            cache.last_system_order().len(),
+            cache.last_patch_fresh_systems()
+        );
+        let mut labels: Vec<&'static str> = samples
+            .iter()
+            .flat_map(|split| split.iter().map(|(label, _)| *label))
+            .collect();
+        labels.sort_unstable();
+        labels.dedup();
+        let medians = labels
+            .into_iter()
+            .map(|label| {
+                let mut values: Vec<f64> = samples
+                    .iter()
+                    .map(|split| {
+                        split
+                            .iter()
+                            .filter(|(name, _)| *name == label)
+                            .map(|(_, ms)| ms)
+                            .sum()
+                    })
+                    .collect();
+                values.sort_by(f64::total_cmp);
+                (label, values[values.len() / 2])
+            })
+            .collect();
+        table.push((count, medians));
+    }
+    let labels: Vec<&'static str> = table[0].1.iter().map(|(label, _)| *label).collect();
+    let mut rows: Vec<(f64, String)> = labels
+        .iter()
+        .map(|label| {
+            let values: Vec<f64> = table
+                .iter()
+                .map(|(_, medians)| {
+                    medians
+                        .iter()
+                        .find(|(name, _)| name == label)
+                        .map_or(0.0, |(_, ms)| *ms)
+                })
+                .collect();
+            let line = values
+                .iter()
+                .map(|ms| format!("{ms:8.2}"))
+                .collect::<String>();
+            (*values.last().unwrap(), format!("{line}  {}", label.trim()))
+        })
+        .collect();
+    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    eprintln!("median ms per split for lengths {counts:?}:");
+    for (_, row) in rows.iter().take(40) {
+        eprintln!("{row}");
+    }
+}
+
 #[test]
 fn insertion_spanner_bounds_stop_at_dependency_frontier() {
     use crate::layout::cache::DirtyRegion;
@@ -1138,6 +1294,27 @@ fn pitched_measure_indices(score: &Score) -> Vec<usize> {
         .collect()
 }
 
+fn reuse_counter_summary(cache: &LayoutCache) -> String {
+    format!(
+        "number-ink hits {}, stitched curves reused/rebuilt {}/{}, systems {}: layout reused {}, \
+         measures reused {}, spacing reused {}, extras reused {}, extras rehashed {}, \
+         extras salt changed {}, render-hash skips {}, patch fresh/reused {}/{}",
+        cache.last_horizon_number_ink_hits(),
+        cache.curve_caches.stitched.reused,
+        cache.curve_caches.stitched.rebuilt,
+        cache.last_system_order().len(),
+        cache.system_layout_reuse_hits(),
+        cache.system_measure_reuse_hits(),
+        cache.system_spacing_reuse_hits(),
+        cache.system_extras_reuse_hits(),
+        cache.system_extras_rehashes(),
+        cache.system_extras_knobs_changed(),
+        cache.render_hash_skips(),
+        cache.last_patch_fresh_systems(),
+        cache.last_patch_reused_systems(),
+    )
+}
+
 /// Change one pitched note in exactly `measure_index`, returning the changed
 /// part index (or `None` only if the fixture no longer matches
 /// [`pitched_measure_indices`]'s assumptions).
@@ -1261,10 +1438,25 @@ fn probe_split_count() -> usize {
         .unwrap_or(12)
 }
 
-fn print_paged_curve_hit_rate(paged_curves: &[(usize, usize)]) {
+fn print_paged_curve_hit_rate(
+    paged_curves: &[(usize, usize)],
+    key_work: &[crate::layout::slurs::PagedKeyWork],
+) {
     if paged_curves.is_empty() {
         return;
     }
+    let counts: Vec<_> = key_work
+        .iter()
+        .map(|work| {
+            (
+                work.slurs,
+                work.tie_shapes,
+                work.formatted_shapes,
+                work.member_ids,
+            )
+        })
+        .collect();
+    eprintln!("paged keys (slurs, tie shapes, formatted shapes, member ids) per iter: {counts:?}");
     let (reused, emitted) = paged_curves
         .iter()
         .fold((0, 0), |(r, e), &(dr, de)| (r + dr, e + de));
@@ -1397,13 +1589,9 @@ fn perf_split_rhapsody_scoped() {
     }
 
     const ITERS: usize = 20;
-    let iters = std::env::var("PROBE_ITERS")
-        .map(|value| {
-            value
-                .parse::<usize>()
-                .expect("PROBE_ITERS must be an integer")
-        })
-        .unwrap_or(ITERS);
+    let iters = std::env::var("PROBE_ITERS").map_or(ITERS, |value| {
+        value.parse().expect("PROBE_ITERS must be an integer")
+    });
     assert!((1..=ITERS).contains(&iters), "PROBE_ITERS must be 1..=20");
     let candidates = pitched_measure_indices(&score);
     let audit = std::env::var("PROBE_AUDIT").is_ok();
@@ -1419,6 +1607,7 @@ fn perf_split_rhapsody_scoped() {
     let mut staff_content_reuses = Vec::with_capacity(ITERS);
     let mut mmr_plan_reuses = Vec::with_capacity(ITERS);
     let mut paged_curves = Vec::with_capacity(ITERS);
+    let mut paged_key_work = Vec::with_capacity(ITERS);
     for i in 0..iters {
         // Evenly sample valid pitched measures from the beginning through the
         // end of the score. The previous probe used 0,100,â€¦,700; indices 600
@@ -1444,11 +1633,9 @@ fn perf_split_rhapsody_scoped() {
             splits.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
             splits.truncate(probe_split_count());
             eprintln!(
-                "m{mi} {:.0} ms (number-ink hits {}, stitched curves reused/rebuilt {}/{}): {:?}",
+                "m{mi} {:.0} ms ({}): {:?}",
                 layout_ms.last().unwrap(),
-                cache.last_horizon_number_ink_hits(),
-                cache.curve_caches.stitched.reused,
-                cache.curve_caches.stitched.rebuilt,
+                reuse_counter_summary(&cache),
                 splits
                     .iter()
                     .map(|(l, ms)| format!("{}={ms:.2}", l.trim()))
@@ -1463,6 +1650,7 @@ fn perf_split_rhapsody_scoped() {
         mmr_plan_reuses.push(cache.last_mmr_plan_reused());
         if config.page_width.is_some() {
             paged_curves.push(cache.last_paged_curves());
+            paged_key_work.push(cache.last_paged_key_work());
         }
         let patch = cache.take_pending_patch();
         if audit {
@@ -1510,7 +1698,7 @@ fn perf_split_rhapsody_scoped() {
     eprintln!("sampled changed parts:  {:?}", sampled_parts);
     eprintln!("staff-content layer reuses per iter: {staff_content_reuses:?}");
     eprintln!("MMR plan reuses per iter: {:?}", mmr_plan_reuses);
-    print_paged_curve_hit_rate(&paged_curves);
+    print_paged_curve_hit_rate(&paged_curves, &paged_key_work);
     eprintln!("resolved span (scoped vs full) per iter: {:?}", spans);
     eprintln!("width span (scoped vs full) per iter:    {:?}", width_spans);
     let avg_span: f64 = spans.iter().map(|(s, _)| *s as f64).sum::<f64>() / spans.len() as f64;

@@ -10,7 +10,8 @@ use super::test_helpers::{
 use crate::layout::cache::{DirtyRegion, LayoutCache, ScorePatchChanges};
 use crate::layout::measure::{
     indexed_system_start_continuation_padding, system_start_continuation_padding,
-    IncomingContinuations,
+    system_start_continuation_padding_indexed, take_continuation_measure_scans,
+    take_widest_continuation_extension, IncomingContinuations,
 };
 use crate::layout::*;
 use crate::parse::parse_mnx;
@@ -140,18 +141,67 @@ fn assert_index_matches_scan(cache: &LayoutCache, label: &str) -> usize {
         "{label}: retained index drifted from a fresh build"
     );
     let mut incoming = 0;
+    let mut forward = IncomingContinuations::default();
     for measure in 0..resolved.len() {
         let scanned = system_start_continuation_padding(resolved, measure, config.sp, &config);
         let indexed =
             indexed_system_start_continuation_padding(resolved, index, measure, config.sp, &config);
+        let forwarded = system_start_continuation_padding_indexed(
+            resolved,
+            &mut forward,
+            measure,
+            config.sp,
+            &config,
+        );
         assert_eq!(
             indexed.to_bits(),
             scanned.to_bits(),
             "{label}: m{measure} opening padding differs from the scan"
         );
+        assert_eq!(
+            forwarded.to_bits(),
+            scanned.to_bits(),
+            "{label}: m{measure} pass-local padding differs from the scan"
+        );
         incoming += usize::from(scanned > 0.0);
     }
     incoming
+}
+
+#[test]
+fn forward_continuations_extend_only_over_unindexed_measures() {
+    let (_, config) = views().into_iter().next().unwrap();
+    let score = parse_mnx(&continuation_document(24).to_string()).unwrap();
+    let mut cache = setup_cache_with_scoped_reuse();
+    layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let (resolved, _) = cache.resolved_staff_continuations(0).unwrap();
+    let mut forward = IncomingContinuations::default();
+    take_continuation_measure_scans();
+    take_widest_continuation_extension();
+
+    for measure in 0..resolved.len() {
+        system_start_continuation_padding_indexed(
+            resolved,
+            &mut forward,
+            measure,
+            config.sp,
+            &config,
+        );
+    }
+    assert_eq!(take_continuation_measure_scans(), resolved.len() - 1);
+    assert_eq!(take_widest_continuation_extension(), 1);
+
+    for measure in [1, resolved.len() / 2, resolved.len() - 1] {
+        system_start_continuation_padding_indexed(
+            resolved,
+            &mut forward,
+            measure,
+            config.sp,
+            &config,
+        );
+    }
+    assert_eq!(take_continuation_measure_scans(), 0);
+    assert_eq!(take_widest_continuation_extension(), 0);
 }
 
 #[test]

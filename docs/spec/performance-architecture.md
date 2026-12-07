@@ -1101,6 +1101,19 @@ measure input to authoritative canvas paint and the first subsequent hit test.
 The native probe cannot establish either browser latency or bounded work in
 frame publication and hit testing.
 
+Paged broken slurs replay from a cache keyed by what their pieces read:
+their systems' render identities and bounds, and the identities of system
+and cross-system tie shapes in their staff bands. Keying fingerprints each
+tie shape from its fields, without formatting it, and reads staff
+membership from compaction's per-system planning hash instead of hashing
+every kept event on each piece staff. Keying still visits every broken slur
+and tie shape once per pass, in proportion to the tie pass itself. A
+24/72/240-bar count guard keeps the slurs emitted, the context shapes, the
+formatted shapes and the hashed members flat. The `curves.*` splits under
+`PROBE_TIMING` separate key planning (`curves.slurs.paged_keys.*`), system
+identities, the pedal scan, context scoping, the overlay hash and tie
+appending from the remainder of `cross_system_curves`.
+
 ---
 
 ## What exists today (shipped architecture)
@@ -1177,6 +1190,40 @@ display list:
   combined from per-cell summaries stored beside the cached resolved cells.
   Resolve re-summarises only the cells it rewrites, and the score combination
   replaces only those cells' contributions.
+- **System extras index reuse.** Page and Horizon reuse a clean system's
+  extras (staff protrusion and system height) by prior index when the
+  score-global extras knobs and the system's pass-1 layout signature both
+  match the stored entry. Page extras render against the whole score, so the
+  knobs include the paged ottava, ending, and lyric extender salt from the
+  dependency facts; a salt change sends every system back through the
+  content-hash signature. On the 20-edit Rhapsody probe the salt never
+  changed, and each edit rehashed 1 or 2 systems instead of all 134 (editor
+  Page) or 504 (816 px). `local_edit_rehashes_constant_system_extras_across_score_lengths`
+  checks that the rehash count is identical at 24, 72, and 240 bars.
+- **Lyric dependency retention.** The lyric dependency (fingerprint plus a
+  per-staff index of resolved extender spans) is built once per layout and
+  retained under the score setup across classified part-measure edits that
+  leave every lyric input unchanged (`ScorePatchChanges::lyrics`). Such an edit
+  collects no score events and scans no part for lyrics, and extender
+  rendering reads the span index instead of collecting every score event per
+  rendered staff. `test_lyric_dependency_is_retained_across_classified_edits`
+  checks both counters and compares each edit with a cold layout.
+- **Lyric presence memo.** Each rendered staff checks whether its part
+  carries lyric lines before collecting extender context. A layout pass
+  memoizes that answer per part (`LyricPresenceScope`), so the whole-part scan
+  runs at most once per part per layout instead of once per rendered staff.
+  Paged ottava rendering builds the measure-ID index only when a staff
+  reaches an ottava.
+- **Incoming continuation index.** Each system start reserves room for a slur
+  or tie that arrives from an earlier measure. Each resolved staff retains an
+  index of target IDs and source measures (`IncomingContinuations`): a full
+  resolve indexes each measure once, and a scoped edit reindexes only the
+  rewritten measures. Pass 1 hashes the indexed opening padding and reuses it
+  in the spacing solver. When a retained index is unavailable, its pass-local
+  index extends only as systems advance.
+  `incoming_continuations_scan_each_measure_once_per_layout` guards cold scans,
+  and `incoming_continuation_reindexing_is_flat_in_score_length` guards local
+  edits.
 - **Patch-dependent validity.** Instrument timelines are retained across
   ordinary part-measure edits, but changed timelines invalidate layout products.
   Advance-reminder anchors are fingerprinted per part, because each reads only

@@ -173,6 +173,13 @@ pub(super) fn precompute_system_layouts(
     // re-store each assembled system into the wholesale-reuse store after the
     // render loop (parallel to `restore_meta` for the per-measure store).
     let mut sys_signatures: Vec<u64> = Vec::with_capacity(system_count);
+    // One forward index per staff, extended as systems advance, so incoming
+    // slur and tie continuations scan each measure once per pass rather than
+    // every preceding measure once per system.
+    let mut continuations: Vec<super::super::measure::IncomingContinuations> =
+        std::iter::repeat_with(Default::default)
+            .take(all_staff_resolved.len())
+            .collect();
 
     // Stitched-horizon (`chunked`) lays every chunk on ONE galley row at
     // continuous x: chunk N starts where chunk N-1 ended, not at the left
@@ -335,8 +342,9 @@ pub(super) fn precompute_system_layouts(
                             config,
                         )
                     }
-                    None => super::super::measure::system_start_continuation_padding(
+                    None => super::super::measure::system_start_continuation_padding_indexed(
                         resolved,
+                        &mut continuations[staff_idx],
                         first_measure,
                         sp,
                         config,
@@ -415,7 +423,7 @@ pub(super) fn precompute_system_layouts(
                 // Auto-flow already resolves only the layout's staves, so every
                 // entry of `all_staff_resolved` is shown — no filter needed.
                 None,
-                Some(opening_continuation_padding),
+                opening_continuation_padding,
             );
             if sig_complete {
                 if let Some(c) = cache.as_deref_mut() {

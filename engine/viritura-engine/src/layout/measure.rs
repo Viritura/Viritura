@@ -21,6 +21,10 @@ pub(crate) use helpers::{
     collect_flat_events, compute_note_staff_positions, compute_seconds_displacement,
 };
 pub(crate) use incoming_continuations::IncomingContinuations;
+#[cfg(test)]
+pub(crate) use incoming_continuations::{
+    take_continuation_measure_scans, take_widest_continuation_extension,
+};
 pub(crate) use orchestrate::*;
 pub(crate) use prefix_width::*;
 pub(crate) use stem_direction::{

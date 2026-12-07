@@ -120,6 +120,7 @@ pub fn layout_score_cached(
 ) -> DisplayList {
     let merged_config = config_with_document_overrides(score, config, LayoutContext::Score);
     crate::drawing_recorder::layout(score, || {
+        let _lyric_presence = lyric_extenders::LyricPresenceScope::enter(score);
         layout_score_with_config_cached(
             score,
             part_index,

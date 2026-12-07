@@ -11,8 +11,30 @@
 
 use super::helpers::collect_flat_events;
 use crate::model::ResolvedMeasure;
+use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+
+#[cfg(test)]
+thread_local! {
+    static MEASURE_SCANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static WIDEST_EXTENSION: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(super) fn record_continuation_measure_scan() {
+    MEASURE_SCANS.with(|scans| scans.set(scans.get() + 1));
+}
+
+#[cfg(test)]
+pub(crate) fn take_continuation_measure_scans() -> usize {
+    MEASURE_SCANS.with(|scans| scans.replace(0))
+}
+
+#[cfg(test)]
+pub(crate) fn take_widest_continuation_extension() -> usize {
+    WIDEST_EXTENSION.with(|widest| widest.replace(0))
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct MeasureSources {
@@ -22,6 +44,8 @@ struct MeasureSources {
 
 impl MeasureSources {
     fn new(measure: &ResolvedMeasure) -> Self {
+        #[cfg(test)]
+        record_continuation_measure_scan();
         let mut sources = Self::default();
         for sequence in &measure.part.sequences {
             for (_, event) in collect_flat_events(&sequence.content, 0.0, 1.0) {
@@ -88,11 +112,25 @@ impl IncomingContinuations {
             measures: Vec::with_capacity(staff.len()),
             ..Self::default()
         };
-        for (measure_index, measure) in staff.iter().enumerate() {
-            index.measures.push(MeasureSources::default());
-            index.replace(measure_index, MeasureSources::new(measure));
+        for measure in staff {
+            index.push_measure(measure);
         }
         index
+    }
+
+    /// Extend a pass-local index only as far as the requested system opening.
+    pub(crate) fn extend_to<R: Borrow<ResolvedMeasure>>(
+        &mut self,
+        resolved: &[R],
+        measure_index: usize,
+    ) {
+        let end = measure_index.min(resolved.len());
+        let start = self.measures.len().min(end);
+        #[cfg(test)]
+        WIDEST_EXTENSION.with(|widest| widest.set(widest.get().max(end - start)));
+        for measure in &resolved[start..end] {
+            self.push_measure(measure.borrow());
+        }
     }
 
     /// Re-index only the measures resolve rewrote and return how many were
@@ -117,6 +155,12 @@ impl IncomingContinuations {
             indexed += 1;
         }
         indexed
+    }
+
+    fn push_measure(&mut self, measure: &ResolvedMeasure) {
+        let measure_index = self.measures.len();
+        self.measures.push(MeasureSources::default());
+        self.replace(measure_index, MeasureSources::new(measure));
     }
 
     fn replace(&mut self, measure_index: usize, sources: MeasureSources) {

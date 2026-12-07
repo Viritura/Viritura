@@ -817,6 +817,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         &slur_blocks,
         cache.as_deref_mut(),
     );
+    let split = crate::timing::split_start();
     HorizonTieAccidentals::retain(cache.as_deref_mut(), horizon_ties);
     if let Some(c) = cache.as_mut() {
         c.set_render_hash_skips(render_hash_skips);
@@ -825,6 +826,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         c.set_staff_y_rel(fresh_staff_y_rel);
         c.set_system_gaps(fresh_gaps);
     }
+    crate::timing::accumulate_since("curves.retain_tie_accidentals", split);
 
     // Phase R: cache the cross-system slur+tie overlay keyed on a complete hash
     // of its rendering inputs. Page-turn hints are deliberately NOT part of
@@ -837,9 +839,11 @@ pub(super) fn layout_auto_flow_mnx_score(
     // salt. Hashing them here avoids a second O(all events/notes) identity
     // walk. Absolute system Y is added because `system_render_hash` deliberately
     // excludes rigid vertical translation while the overlay emits absolute Y.
+    let split = crate::timing::split_start();
     let overlay_signature = patch_valid.then(|| {
         cross_system_overlay_hash(&patch_order, &system_y_positions, &slur_bounds, chunked, sp)
     });
+    crate::timing::accumulate_since("curves.overlay_hash", split);
 
     let cached_overlay_hit = cache
         .as_deref()

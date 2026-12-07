@@ -390,6 +390,8 @@ pub(crate) fn system_start_continuation_padding<R: Borrow<ResolvedMeasure>>(
         config,
         |event_ids, note_ids| {
             resolved[..measure_index].iter().any(|previous| {
+                #[cfg(test)]
+                super::incoming_continuations::record_continuation_measure_scan();
                 previous.borrow().part.sequences.iter().any(|sequence| {
                     collect_flat_events(&sequence.content, 0.0, 1.0)
                         .iter()
@@ -435,6 +437,26 @@ pub(crate) fn indexed_system_start_continuation_padding(
     )
 }
 
+/// Read from a pass-local index, extending it only as systems advance.
+pub(crate) fn system_start_continuation_padding_indexed<R: Borrow<ResolvedMeasure>>(
+    resolved: &[R],
+    index: &mut IncomingContinuations,
+    measure_index: usize,
+    sp: f64,
+    config: &LayoutConfig,
+) -> f64 {
+    continuation_padding(
+        resolved,
+        measure_index,
+        sp,
+        config,
+        |event_ids, note_ids| {
+            index.extend_to(resolved, measure_index);
+            index.sourced_before(measure_index, event_ids, note_ids)
+        },
+    )
+}
+
 fn continuation_padding<R: Borrow<ResolvedMeasure>>(
     resolved: &[R],
     measure_index: usize,
@@ -466,6 +488,9 @@ fn continuation_padding<R: Borrow<ResolvedMeasure>>(
         .flat_map(|event| event.notes())
         .filter_map(|note| note.id.as_deref())
         .collect();
+    if event_ids.is_empty() && note_ids.is_empty() {
+        return 0.0;
+    }
     if !has_continuation(&event_ids, &note_ids) {
         return 0.0;
     }

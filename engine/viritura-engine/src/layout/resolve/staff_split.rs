@@ -266,6 +266,10 @@ pub(crate) fn resolve_measures_for_staff(
             crate::model::staff_meter::resolve_staff_meter_table(&part.measures, &global_time_at)
         })
         .unwrap_or_else(|| (Vec::new(), Vec::new()));
+    let staff_has_lyrics = score
+        .parts
+        .get(part_index)
+        .is_some_and(|part| super::part_staff_has_lyrics(part, staff_num));
 
     let mut resolved: Vec<_> = base
         .into_iter()
@@ -340,7 +344,7 @@ pub(crate) fn resolve_measures_for_staff(
                 source_transpositions: Default::default(),
                 condensing_change: rm.condensing_change,
                 kit: rm.kit.clone(),
-                staff_has_lyrics: super::part_staff_has_lyrics(&score.parts[part_index], staff_num),
+                staff_has_lyrics,
                 staff_has_tablature: rm.staff_has_tablature,
                 staff_tablature_only: rm.staff_tablature_only,
                 effective_staff_meter: staff_meter_table

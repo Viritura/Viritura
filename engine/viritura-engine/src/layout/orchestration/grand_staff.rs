@@ -549,6 +549,7 @@ pub(in crate::layout) fn layout_grand_staff_score_cached(
             common_shortest_beats,
             config,
             None,
+            None,
         );
         let continuation_prefix_extra = sys_measures
             .first()

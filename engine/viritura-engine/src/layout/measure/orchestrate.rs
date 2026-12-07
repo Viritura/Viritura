@@ -246,7 +246,28 @@ pub(crate) fn compute_system_spacing<R: AsRef<[ResolvedMeasure]>>(
     // their barlines). `None` = use every entry (the auto-flow path already
     // passes only the layout's staves).
     shown_parts: Option<&std::collections::HashSet<usize>>,
+    // Per-entry forward index of incoming slur and tie targets, parallel to
+    // `all_resolved` and shared across one pass's systems. `None` scans the
+    // preceding measures for this system alone.
+    mut continuations: Option<&mut [super::IncomingContinuations]>,
 ) -> (Vec<LogSpacing>, Vec<AlignedPrefix>) {
+    let opening_continuation_padding = sys_measure_indices.first().map_or(0.0, |&mi| {
+        all_resolved
+            .iter()
+            .enumerate()
+            .filter(|(pi, _)| shown_parts.is_none_or(|parts| parts.contains(pi)))
+            .map(|(pi, resolved)| match continuations.as_deref_mut() {
+                Some(index) => system_start_continuation_padding_indexed(
+                    resolved.as_ref(),
+                    &mut index[pi],
+                    mi,
+                    sp,
+                    config,
+                ),
+                None => system_start_continuation_padding(resolved.as_ref(), mi, sp, config),
+            })
+            .fold(0.0_f64, f64::max)
+    });
     compute_system_spacing_with_opening(
         all_resolved,
         sys_measure_indices,
@@ -254,13 +275,13 @@ pub(crate) fn compute_system_spacing<R: AsRef<[ResolvedMeasure]>>(
         common_shortest_beats,
         config,
         shown_parts,
-        None,
+        opening_continuation_padding,
     )
 }
 
 /// [`compute_system_spacing`] with the opening measure's incoming-continuation
 /// padding supplied by a caller that already has it (the widest over the
-/// shown staves). `None` computes it by scanning earlier measures.
+/// shown staves).
 pub(crate) fn compute_system_spacing_with_opening<R: AsRef<[ResolvedMeasure]>>(
     all_resolved: &[R],
     sys_measure_indices: &[usize],
@@ -268,7 +289,7 @@ pub(crate) fn compute_system_spacing_with_opening<R: AsRef<[ResolvedMeasure]>>(
     common_shortest_beats: f64,
     config: &LayoutConfig,
     shown_parts: Option<&std::collections::HashSet<usize>>,
-    opening_continuation_padding: Option<f64>,
+    opening_continuation_padding: f64,
 ) -> (Vec<LogSpacing>, Vec<AlignedPrefix>) {
     let part_shown = |pi: usize| -> bool { shown_parts.is_none_or(|s| s.contains(&pi)) };
     let merged_spacings = sys_measure_indices
@@ -315,17 +336,7 @@ pub(crate) fn compute_system_spacing_with_opening<R: AsRef<[ResolvedMeasure]>>(
                 config,
             );
             if is_system_start {
-                let continuation_padding = opening_continuation_padding.unwrap_or_else(|| {
-                    all_resolved
-                        .iter()
-                        .enumerate()
-                        .filter(|(pi, _)| part_shown(*pi))
-                        .map(|(_, resolved)| {
-                            system_start_continuation_padding(resolved.as_ref(), mi, sp, config)
-                        })
-                        .fold(0.0_f64, f64::max)
-                });
-                prefix.reserve_first_onset_padding(continuation_padding);
+                prefix.reserve_first_onset_padding(opening_continuation_padding);
             }
             prefix
         })
