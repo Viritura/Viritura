@@ -1215,14 +1215,15 @@ display list:
   Paged ottava rendering builds the measure-ID index only when a staff
   reaches an ottava.
 - **Incoming continuation index.** Each system start reserves room for a slur
-  or tie that arrives from an earlier measure. Pass 1 keeps one forward index
-  of slur and tie targets per staff (`IncomingContinuations`) and extends it as
-  systems advance, so a pass scans each measure once per staff instead of
-  every preceding measure per system and staff, which grew with the square of
-  score length whenever whole-system reuse was off.
-  `incoming_continuations_scan_each_measure_once_per_page_layout` guards the
-  scan count. The index is still rebuilt from the first measure on each pass
-  that misses the whole-system fast path.
+  or tie that arrives from an earlier measure. Each resolved staff retains an
+  index of target IDs and source measures (`IncomingContinuations`): a full
+  resolve indexes each measure once, and a scoped edit reindexes only the
+  rewritten measures. Pass 1 hashes the indexed opening padding and reuses it
+  in the spacing solver. When a retained index is unavailable, its pass-local
+  index extends only as systems advance.
+  `incoming_continuations_scan_each_measure_once_per_layout` guards cold scans,
+  and `incoming_continuation_reindexing_is_flat_in_score_length` guards local
+  edits.
 - **Patch-dependent validity.** Instrument timelines are retained across
   ordinary part-measure edits, but changed timelines invalidate layout products.
   Advance-reminder anchors are fingerprinted per part, because each reads only

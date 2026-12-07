@@ -15,11 +15,9 @@ use super::super::full_score::{
 };
 use super::super::measure::*;
 use super::super::page::*;
-use super::super::page::{render_page_numbers, render_title_block, title_block_height};
 use super::super::page_turn;
 use super::super::render_barlines::render_barline_connector;
 use super::super::resolve::*;
-use super::super::spacing::LogSpacing;
 use super::super::spacing::*;
 use super::super::system::*;
 use super::super::text_frames::append_text_frames_by_plan;
@@ -171,6 +169,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         measures: all_staff_resolved,
         ottavas: all_staff_ottavas,
         spanners: all_staff_spanners,
+        continuations: all_staff_continuations,
         duration_histogram,
         resolved_start,
         resolved_end,
@@ -258,6 +257,7 @@ pub(super) fn layout_auto_flow_mnx_score(
                     flat_staves,
                     group_ranges,
                     resolved: &all_staff_resolved,
+                    continuations: &all_staff_continuations,
                     ottavas: &all_staff_ottavas,
                     mmr: &mmr,
                     mmr_labels: mmr_label_map,
@@ -322,6 +322,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         flat_staves,
         group_ranges,
         &all_staff_resolved,
+        Some(&all_staff_continuations),
         &all_staff_ottavas,
         &mmr,
         mmr_label_map,

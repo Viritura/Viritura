@@ -1573,12 +1573,10 @@ fn incoming_quarter_note_ties_reserve_space_after_system_signatures() {
     }
 }
 
-/// Deterministic scaling guard and cold oracle: every system start asks
-/// whether a slur or tie arrives from an earlier measure. One layout must scan
-/// each measure at most once per staff for that, and each system start must
-/// scan only the bars since the previous one, so the widest scan is the same
-/// at 24, 72 and 240 bars instead of growing with the preceding systems. Edits
-/// that change continuation state across a system break, and a break-plan
+/// Deterministic scaling guard and cold oracle: the retained index scans each
+/// measure at most once per staff on a cold layout, and system openings do not
+/// build another forward index. Edits that change continuation state across a
+/// system break, and a break-plan
 /// change, must match a cold layout in 816 Page, editor Page and galley. In
 /// Horizon, the continuation edits match a cold layout; the widening edit
 /// matches a fresh layout over the same chunk partition, and a chunk-width
@@ -1625,7 +1623,6 @@ fn incoming_continuations_scan_each_measure_once_per_layout() {
             .find(|&measure| system(measure) != system(measure - 1))
             .map(|measure| measure - 1)
     };
-    let mut widest_scans = Vec::new();
     for count in [24, 72, 240] {
         let mut global = (0..count)
             .map(|index| json!({"id": format!("m{index}")}))
@@ -1659,23 +1656,20 @@ fn incoming_continuations_scan_each_measure_once_per_layout() {
         let cold =
             crate::layout::layout_with_mnx_scores(&parse_mnx(&base.to_string()).unwrap(), &page, 0);
         let scans = take_continuation_measure_scans();
-        widest_scans.push(take_widest_continuation_extension());
+        let widest_scan = take_widest_continuation_extension();
         let mut bars_per_system = std::collections::BTreeMap::<usize, usize>::new();
         for bound in &cold.measure_bounds {
             *bars_per_system.entry(bound.system_index).or_default() += 1;
         }
         let systems = bars_per_system.len();
-        let widest = bars_per_system.values().copied().max().unwrap_or(0);
         assert!(systems > 3, "{count} bars must span several systems");
         assert!(
             scans > 0 && scans <= count,
             "{count} bars: {scans} continuation scans, expected one per measure at most"
         );
-        // Rescanning the prefix would make one system start scan every
-        // preceding system; the index scans only the previous system's bars.
-        assert!(
-            *widest_scans.last().unwrap() <= widest,
-            "{count} bars: one system start scanned more than one system ({widest} bars)"
+        assert_eq!(
+            widest_scan, 0,
+            "{count} bars: system openings rebuilt a pass-local index"
         );
         // The last bar of the first 816 Page system; configurations without a
         // break of their own reuse it.
@@ -1798,10 +1792,6 @@ fn incoming_continuations_scan_each_measure_once_per_layout() {
             }
         }
     }
-    assert!(
-        widest_scans.iter().all(|&widest| widest == widest_scans[0]),
-        "measures scanned per system start must not grow with score length: {widest_scans:?}"
-    );
 }
 
 #[test]

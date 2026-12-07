@@ -373,30 +373,96 @@ pub(crate) fn compute_max_prefix_width<'a>(
     }
 }
 
+/// First-onset padding a system opening on `measure_index` reserves for an
+/// incoming slur or tie, found by scanning every earlier measure of the staff.
+/// [`indexed_system_start_continuation_padding`] gives the same answer from
+/// the staff's retained index.
 pub(crate) fn system_start_continuation_padding<R: Borrow<ResolvedMeasure>>(
     resolved: &[R],
     measure_index: usize,
     sp: f64,
     config: &LayoutConfig,
 ) -> f64 {
-    system_start_continuation_padding_indexed(
+    continuation_padding(
         resolved,
-        &mut IncomingContinuations::default(),
         measure_index,
         sp,
         config,
+        |event_ids, note_ids| {
+            resolved[..measure_index].iter().any(|previous| {
+                #[cfg(test)]
+                super::incoming_continuations::record_continuation_measure_scan();
+                previous.borrow().part.sequences.iter().any(|sequence| {
+                    collect_flat_events(&sequence.content, 0.0, 1.0)
+                        .iter()
+                        .any(|(_, event)| {
+                            event
+                                .slurs
+                                .iter()
+                                .flatten()
+                                .any(|slur| event_ids.contains(slur.target.as_str()))
+                                || event.notes().iter().any(|note| {
+                                    note.ties.iter().flatten().any(|tie| {
+                                        tie.target
+                                            .as_deref()
+                                            .is_some_and(|target| note_ids.contains(target))
+                                    })
+                                })
+                        })
+                })
+            })
+        },
     )
 }
 
-/// [`system_start_continuation_padding`] reading slur and tie targets from
-/// `continuations`, a forward index of `resolved` shared across the systems
-/// of one layout pass so each measure is scanned once per staff.
-pub(crate) fn system_start_continuation_padding_indexed<R: Borrow<ResolvedMeasure>>(
-    resolved: &[R],
-    continuations: &mut IncomingContinuations,
+/// [`system_start_continuation_padding`] answered from the staff's retained
+/// [`IncomingContinuations`], visiting only the opening measure. An index
+/// built for a different staff length falls back to the scan.
+pub(crate) fn indexed_system_start_continuation_padding(
+    resolved: &[ResolvedMeasure],
+    index: &IncomingContinuations,
     measure_index: usize,
     sp: f64,
     config: &LayoutConfig,
+) -> f64 {
+    if index.len() != resolved.len() {
+        return system_start_continuation_padding(resolved, measure_index, sp, config);
+    }
+    continuation_padding(
+        resolved,
+        measure_index,
+        sp,
+        config,
+        |event_ids, note_ids| index.sourced_before(measure_index, event_ids, note_ids),
+    )
+}
+
+/// Read from a pass-local index, extending it only as systems advance.
+pub(crate) fn system_start_continuation_padding_indexed<R: Borrow<ResolvedMeasure>>(
+    resolved: &[R],
+    index: &mut IncomingContinuations,
+    measure_index: usize,
+    sp: f64,
+    config: &LayoutConfig,
+) -> f64 {
+    continuation_padding(
+        resolved,
+        measure_index,
+        sp,
+        config,
+        |event_ids, note_ids| {
+            index.extend_to(resolved, measure_index);
+            index.sourced_before(measure_index, event_ids, note_ids)
+        },
+    )
+}
+
+fn continuation_padding<R: Borrow<ResolvedMeasure>>(
+    resolved: &[R],
+    measure_index: usize,
+    sp: f64,
+    config: &LayoutConfig,
+    has_continuation: impl FnOnce(&HashSet<&str>, &HashSet<&str>) -> bool,
 ) -> f64 {
     if measure_index == 0 || (config.page_width.is_none() && config.horizon_chunk_width.is_some()) {
         return 0.0;
@@ -413,11 +479,11 @@ pub(crate) fn system_start_continuation_padding_indexed<R: Borrow<ResolvedMeasur
         .filter(|(beat, event)| *beat <= 0.001 && !event.notes().is_empty())
         .map(|(_, event)| event)
         .collect();
-    let event_ids: Vec<_> = first_events
+    let event_ids: HashSet<_> = first_events
         .iter()
         .filter_map(|event| event.id.as_deref())
         .collect();
-    let note_ids: Vec<_> = first_events
+    let note_ids: HashSet<_> = first_events
         .iter()
         .flat_map(|event| event.notes())
         .filter_map(|note| note.id.as_deref())
@@ -425,12 +491,7 @@ pub(crate) fn system_start_continuation_padding_indexed<R: Borrow<ResolvedMeasur
     if event_ids.is_empty() && note_ids.is_empty() {
         return 0.0;
     }
-    continuations.extend_to(resolved, measure_index);
-    if !continuations.reaches(
-        measure_index,
-        event_ids.iter().copied(),
-        note_ids.iter().copied(),
-    ) {
+    if !has_continuation(&event_ids, &note_ids) {
         return 0.0;
     }
     // Standard engraving practice: reserve space for the broken curve rather
