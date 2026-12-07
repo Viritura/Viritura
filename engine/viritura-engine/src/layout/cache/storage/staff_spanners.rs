@@ -85,4 +85,25 @@ impl LayoutCache {
     pub fn last_horizon_staff_spanner_hits(&self) -> usize {
         self.last_horizon_staff_spanner_hits
     }
+
+    pub(in crate::layout) fn take_pedal_continuations(
+        &mut self,
+    ) -> crate::layout::mnx_layout::PedalContinuationCache {
+        std::mem::take(&mut self.pedal_continuations)
+    }
+
+    pub(in crate::layout) fn set_pedal_continuations(
+        &mut self,
+        continuations: crate::layout::mnx_layout::PedalContinuationCache,
+    ) {
+        self.pedal_continuations = continuations;
+    }
+
+    /// Work done by the last scoped pedal continuation pass.
+    #[cfg(test)]
+    pub(in crate::layout) fn last_pedal_continuation_visits(
+        &self,
+    ) -> crate::layout::mnx_layout::PedalContinuationVisits {
+        self.pedal_continuations.last
+    }
 }

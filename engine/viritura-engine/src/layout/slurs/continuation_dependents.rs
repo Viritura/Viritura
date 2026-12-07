@@ -200,31 +200,25 @@ pub(crate) fn append_cross_system_dependencies(
     index: &PostpassShapeIndex,
     dx: f64,
     dy: f64,
-    shapes: Option<PostpassShapes>,
-    include_measure_bounds: bool,
+    shapes: PostpassShapes,
 ) {
     let mut context = DisplayList::new(display_list.width, display_list.height);
-    if let Some(shapes) = shapes {
-        let indices = match shapes {
-            PostpassShapes::Stitched => &index.stitched,
-            PostpassShapes::Paged => &index.paged,
-        };
-        for &idx in indices {
-            let mut shape = segment.element_shapes[idx].clone();
-            if let ShapeGeom::Cmd { cmd_idx } = &mut shape.geom {
-                let command = segment
-                    .commands
-                    .get(*cmd_idx as usize)
-                    .expect("retained shape references a valid command")
-                    .clone();
-                *cmd_idx = context.commands.len() as u32;
-                context.commands.push(command);
-            }
-            context.element_shapes.push(shape);
+    let indices = match shapes {
+        PostpassShapes::Stitched => &index.stitched,
+        PostpassShapes::Paged => &index.paged,
+    };
+    for &idx in indices {
+        let mut shape = segment.element_shapes[idx].clone();
+        if let ShapeGeom::Cmd { cmd_idx } = &mut shape.geom {
+            let command = segment
+                .commands
+                .get(*cmd_idx as usize)
+                .expect("retained shape references a valid command")
+                .clone();
+            *cmd_idx = context.commands.len() as u32;
+            context.commands.push(command);
         }
-    }
-    if include_measure_bounds {
-        context.measure_bounds.clone_from(&segment.measure_bounds);
+        context.element_shapes.push(shape);
     }
     context.translate(dx, dy);
     display_list.append(context);

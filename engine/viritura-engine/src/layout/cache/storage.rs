@@ -174,6 +174,8 @@ pub struct LayoutCache {
     /// Cross-system dependent solve over `retained_segments`.
     dependent_solve: crate::layout::mnx_layout::DependentSolveState,
     last_dependent_solve_visits: crate::layout::mnx_layout::DependentSolveVisits,
+    /// Cross-system pedal continuations of the last scoped pass.
+    pedal_continuations: crate::layout::mnx_layout::PedalContinuationCache,
     dependency_compaction: crate::layout::mnx_layout::DependencyCompaction,
     /// Assembled measures retained for move-based reuse, indexed by `cache_key`.
     /// Rebuilt every auto-flow pass (taken at precompute start, repopulated
@@ -436,6 +438,7 @@ impl LayoutCache {
             last_slur_context: (0, 0, 0),
             dependent_solve: Default::default(),
             last_dependent_solve_visits: Default::default(),
+            pedal_continuations: Default::default(),
             dependency_compaction: Default::default(),
             retained_measures: HashMap::new(),
             cached_system_layouts: Vec::new(),
@@ -521,6 +524,7 @@ impl LayoutCache {
         self.last_slur_context = (0, 0, 0);
         self.dependent_solve = Default::default();
         self.last_dependent_solve_visits = Default::default();
+        self.pedal_continuations = Default::default();
         self.dependency_compaction.invalidate();
         self.retained_measures.clear();
         self.cached_system_layouts.clear();

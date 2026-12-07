@@ -22,6 +22,7 @@ mod mmr_grouping;
 mod number_ink_memo;
 mod page_turn_planning;
 mod patch_dependents;
+mod pedal_continuations;
 mod render_hashing;
 mod render_setup;
 mod resolve_condensing;
@@ -69,6 +70,9 @@ pub(super) use dependency_facts::{
 };
 pub use entry::{layout_with_mnx_scores, layout_with_mnx_scores_cached};
 pub(super) use patch_dependents::{DependentSolveState, DependentSolveVisits};
+pub(super) use pedal_continuations::PedalContinuationCache;
+#[cfg(test)]
+pub(super) use pedal_continuations::PedalContinuationVisits;
 pub(super) use retained_segments::{display_list_store_marker, extract_display_list_range};
 pub(super) use score_setup::CachedScoreSetup;
 #[cfg(test)]
