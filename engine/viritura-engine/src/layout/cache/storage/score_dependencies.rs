@@ -82,6 +82,18 @@ impl LayoutCache {
         }
     }
 
+    /// Widen the pending clef-change edit to the measures staff resolution
+    /// changed outside the classified region.
+    pub(in crate::layout) fn widen_clef_changes(
+        &mut self,
+        start: Option<usize>,
+        end: Option<usize>,
+    ) {
+        if let Some((_, index)) = self.score_dependencies.clef_changes.as_mut() {
+            index.widen(start, end);
+        }
+    }
+
     /// The clef-change index retained for the current score setup, or none.
     pub(in crate::layout) fn take_clef_changes(&mut self) -> Option<ClefChangeIndex> {
         match (

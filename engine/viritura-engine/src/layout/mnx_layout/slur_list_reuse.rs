@@ -1,0 +1,193 @@
+//! Move-based reuse of the global cross-system slur and tie lists.
+//!
+//! Every pass appends each reused system's retained slur data to the global
+//! lists. Cloning that data costs time proportional to the whole score on a
+//! local edit. After compaction, each keyed block of the global lists equals
+//! its segment's retained data translated by the splice offset, and that data
+//! does not change until the segment is next rendered. The next pass therefore
+//! moves a block out of the prior lists when its segment is reused at the same
+//! offset, and clones the retained data otherwise.
+
+use super::retained_segments::{insert_retained_bounds, splice_retained_slur_data};
+use crate::layout::cache::{LayoutCache, RetainedSegment, RetainedSlurData, SlurDataBlock};
+use crate::layout::slurs::{GlobalSlurEvent, SystemSlurBounds};
+use crate::layout::ties::GlobalTieNote;
+use std::collections::HashMap;
+use std::ops::Range;
+
+type StaffKey = (usize, usize, usize);
+type Offset = (u64, u64);
+
+#[cfg(test)]
+thread_local! {
+    static CLONED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Retained events and notes cloned by the splice fallback on this thread.
+#[cfg(test)]
+pub(in crate::layout) fn cloned_slur_list_items() -> usize {
+    CLONED.with(std::cell::Cell::get)
+}
+
+/// The previous pass's compacted lists, with each keyed block's range and
+/// splice offset.
+pub(in crate::layout) struct RetainedSlurLists {
+    events: Vec<GlobalSlurEvent>,
+    notes: Vec<GlobalTieNote>,
+    blocks: HashMap<u64, PriorBlock>,
+}
+
+struct PriorBlock {
+    events: Range<usize>,
+    notes: Range<usize>,
+    offset: Offset,
+}
+
+struct PriorLists {
+    events: std::vec::IntoIter<GlobalSlurEvent>,
+    notes: std::vec::IntoIter<GlobalTieNote>,
+    consumed: (usize, usize),
+    blocks: HashMap<u64, PriorBlock>,
+}
+
+impl PriorLists {
+    /// Move `key`'s block onto the current lists when it was spliced at
+    /// `offset` and lies after every block already moved.
+    fn move_block(
+        &mut self,
+        key: u64,
+        offset: Offset,
+        events: &mut Vec<GlobalSlurEvent>,
+        notes: &mut Vec<GlobalTieNote>,
+    ) -> bool {
+        let Some(block) = self.blocks.remove(&key) else {
+            return false;
+        };
+        if block.offset != offset
+            || block.events.start < self.consumed.0
+            || block.notes.start < self.consumed.1
+        {
+            return false;
+        }
+        advance(&mut self.events, block.events.start - self.consumed.0);
+        advance(&mut self.notes, block.notes.start - self.consumed.1);
+        events.extend(self.events.by_ref().take(block.events.len()));
+        notes.extend(self.notes.by_ref().take(block.notes.len()));
+        self.consumed = (block.events.end, block.notes.end);
+        true
+    }
+}
+
+fn advance<T>(items: &mut std::vec::IntoIter<T>, count: usize) {
+    if let Some(last) = count.checked_sub(1) {
+        items.nth(last);
+    }
+}
+
+/// The global slur and tie lists a pass builds.
+pub(in crate::layout) struct SlurLists {
+    pub events: Vec<GlobalSlurEvent>,
+    pub notes: Vec<GlobalTieNote>,
+    prior: Option<PriorLists>,
+    /// Retained key and splice offset of every appended block, in order.
+    offsets: Vec<Option<(u64, Offset)>>,
+}
+
+impl SlurLists {
+    pub(super) fn take(cache: Option<&mut LayoutCache>) -> Self {
+        let prior = cache
+            .and_then(LayoutCache::take_slur_lists)
+            .map(|lists| PriorLists {
+                events: lists.events.into_iter(),
+                notes: lists.notes.into_iter(),
+                consumed: (0, 0),
+                blocks: lists.blocks,
+            });
+        Self {
+            events: Vec::new(),
+            notes: Vec::new(),
+            prior,
+            offsets: Vec::new(),
+        }
+    }
+
+    /// Append a reused system's retained data translated by `(dx, dy)`.
+    pub(super) fn splice(
+        &mut self,
+        key: u64,
+        data: &RetainedSlurData,
+        (dx, dy): (f64, f64),
+        bounds: &mut HashMap<StaffKey, SystemSlurBounds>,
+    ) {
+        let offset = (dx.to_bits(), dy.to_bits());
+        self.offsets.push(Some((key, offset)));
+        let moved = self
+            .prior
+            .as_mut()
+            .is_some_and(|prior| prior.move_block(key, offset, &mut self.events, &mut self.notes));
+        if moved {
+            insert_retained_bounds(data, dx, bounds);
+            return;
+        }
+        #[cfg(test)]
+        CLONED.with(|cloned| cloned.set(cloned.get() + data.events.len() + data.notes.len()));
+        splice_retained_slur_data(data, dx, dy, bounds, &mut self.events, &mut self.notes);
+    }
+
+    /// Record a block collected fresh this pass and captured at its origin
+    /// under `key`.
+    pub(super) fn collected(&mut self, key: Option<u64>) {
+        self.offsets
+            .push(key.map(|key| (key, (0f64.to_bits(), 0f64.to_bits()))));
+    }
+
+    /// Keep the compacted lists for the next pass when every block maps to
+    /// the retained data it was built from.
+    pub(super) fn retain(
+        self,
+        cache: &mut LayoutCache,
+        blocks: &[SlurDataBlock],
+        retained: &HashMap<u64, RetainedSegment>,
+    ) {
+        cache.set_slur_lists(self.into_retained(blocks, retained));
+    }
+
+    fn into_retained(
+        self,
+        blocks: &[SlurDataBlock],
+        retained: &HashMap<u64, RetainedSegment>,
+    ) -> Option<RetainedSlurLists> {
+        if self.offsets.len() != blocks.len() {
+            return None;
+        }
+        let mut ranges = HashMap::with_capacity(blocks.len());
+        let (mut event_end, mut note_end) = (0, 0);
+        for (block, entry) in blocks.iter().zip(&self.offsets) {
+            let (key, offset) = (*entry)?;
+            if block.retained_key != Some(key) {
+                return None;
+            }
+            // Compaction filters a block and its retained data with the same
+            // predicate, so the retained lengths locate the compacted block.
+            let data = retained.get(&key)?.slur_data.as_ref()?;
+            let events = event_end..event_end + data.events.len();
+            let notes = note_end..note_end + data.notes.len();
+            (event_end, note_end) = (events.end, notes.end);
+            let block = PriorBlock {
+                events,
+                notes,
+                offset,
+            };
+            if ranges.insert(key, block).is_some() {
+                return None;
+            }
+        }
+        (event_end == self.events.len() && note_end == self.notes.len()).then_some(
+            RetainedSlurLists {
+                events: self.events,
+                notes: self.notes,
+                blocks: ranges,
+            },
+        )
+    }
+}

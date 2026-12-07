@@ -3,9 +3,10 @@
 //! A start-of-measure clef change shifts the barline every shown staff
 //! shares, so the render loop needs the set of such measures over all shown
 //! staves. Clefs come from the model's part measures, so a classified edit
-//! can change them only inside its dirty region. The index keeps each shown
-//! staff's clef-change measures and rescans only the cells of edited parts
-//! inside the regions recorded since the last automatic-flow pass.
+//! can change them only inside its dirty region, widened by staff resolution
+//! to every measure whose carried state the edit changed. The index keeps each
+//! shown staff's clef-change measures and rescans only the cells of edited
+//! parts inside the regions recorded since the last automatic-flow pass.
 
 use super::render_setup::clef_change_hash;
 use super::resolve_condensing::ResolvedStaffSnapshot;
@@ -31,6 +32,16 @@ impl ClefChangeIndex {
     /// Record a classified edit to rescan at the next refresh.
     pub(in crate::layout) fn invalidate(&mut self, region: &DirtyRegion) {
         self.pending.push(region.clone());
+    }
+
+    /// Widen the latest recorded edit to the measures whose resolved state
+    /// it changed, such as clefs restated where a repeat returns.
+    pub(in crate::layout) fn widen(&mut self, start: Option<usize>, end: Option<usize>) {
+        if let Some(region) = self.pending.last_mut() {
+            region.measure_start =
+                start.map_or(region.measure_start, |s| s.min(region.measure_start));
+            region.measure_end = end.map_or(region.measure_end, |e| e.max(region.measure_end));
+        }
     }
 
     fn scan(resolved: &[ResolvedStaffSnapshot]) -> Self {

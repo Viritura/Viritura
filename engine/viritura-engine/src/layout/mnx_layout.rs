@@ -52,6 +52,7 @@ mod instrument_labels;
 mod instrument_regions;
 mod inter_staff_barlines;
 mod shared;
+mod slur_list_reuse;
 mod slur_tie_collection;
 mod staff_changes;
 pub(super) use staff_changes::StaffSourceSpan;
@@ -79,6 +80,9 @@ pub(super) use pedal_continuations::PedalContinuationCache;
 pub(super) use pedal_continuations::PedalContinuationVisits;
 pub(super) use retained_segments::{display_list_store_marker, extract_display_list_range};
 pub(super) use score_setup::CachedScoreSetup;
+#[cfg(test)]
+pub(super) use slur_list_reuse::cloned_slur_list_items;
+pub(super) use slur_list_reuse::RetainedSlurLists;
 #[cfg(test)]
 pub(super) use spanner_topology::legacy_spanner_topology_hash;
 pub(super) use spanner_topology::{SpannerTopology, StaffSpanners};

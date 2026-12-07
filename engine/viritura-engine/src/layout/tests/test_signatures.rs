@@ -4100,6 +4100,7 @@ fn clef_change_index_rescans_only_edited_cells() {
             },
         ),
     ] {
+        let mut first_scans: Vec<usize> = Vec::new();
         for count in [24, 72, 240] {
             let mut value = clef_index_document(count);
             let mut score = crate::parse::parse_mnx(&value.to_string()).unwrap();
@@ -4143,7 +4144,16 @@ fn clef_change_index_rescans_only_edited_cells() {
                     serde_json::to_value(&expected).unwrap(),
                     "{label} bars={count} step={step}"
                 );
-                assert_eq!(scanned, Some(1), "{label} bars={count} step={step}");
+                // A pitch edit rescans the edited cell plus the short scoped
+                // walk, independent of score length. Adding or removing a clef
+                // carries new clef state to the end, which the resolver walks
+                // as well, so only the pitch edit is held flat.
+                if step == 0 {
+                    let scanned = scanned.expect("index refreshed");
+                    assert!(scanned <= 4, "{label} bars={count}: {scanned}");
+                    first_scans.push(scanned);
+                    assert_eq!(scanned, first_scans[0], "{label} bars={count}");
+                }
             }
         }
     }
