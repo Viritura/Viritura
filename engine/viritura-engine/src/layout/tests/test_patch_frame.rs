@@ -58,6 +58,79 @@ fn binary_bits(dl: &DisplayList) -> Vec<u32> {
     dl.to_binary().iter().map(|f| f.to_bits()).collect()
 }
 
+#[test]
+fn part_annotation_edits_after_multimeasure_rests_match_fresh_patch_frames() {
+    let measures: Vec<_> = (0..30)
+        .map(|index| {
+            let event = if [0, 1, 16, 17].contains(&index) {
+                serde_json::json!({"id":format!("e{index}"),"duration":{"base":"whole"},"rest":{}})
+            } else {
+                serde_json::json!({"id":format!("e{index}"),"duration":{"base":"whole"},
+                "notes":[{"pitch":{"step":"C","octave":4}}]})
+            };
+            let mut measure = serde_json::json!({"sequences":[{"content":[event]}]});
+            if index == 18 {
+                measure["sequences"][0]["content"][0]["slurs"] =
+                    serde_json::json!([{"target":"e19"}]);
+                measure["dynamics"] = serde_json::json!([{
+                    "id":"dynamic","position":{"fraction":[0,1]},"type":"immediate","value":"p"
+                }]);
+            }
+            measure
+        })
+        .collect();
+    let json = serde_json::json!({
+        "mnx":{"version":1},
+        "global":{"measures":(0..30).map(|index| {
+            if index == 0 { serde_json::json!({"time":{"count":4,"unit":4}}) }
+            else { serde_json::json!({}) }
+        }).collect::<Vec<_>>()},
+        "parts":[{"id":"other","measures":measures},{"id":"part","measures":measures}],
+        "layouts":[{"id":"part","content":[{"type":"staff","sources":[{"part":"part"}]}]}],
+        "scores":[{"name":"Part","layout":"part"}]
+    });
+    for page_width in [Some(800.0), None] {
+        let mut score = parse_mnx(&json.to_string()).unwrap();
+        reconcile_score(&mut score);
+        let config = LayoutConfig {
+            page_width,
+            horizon_chunk_width: page_width.is_none().then_some(800.0),
+            ..LayoutConfig::default()
+        };
+        let mut cache = super::test_helpers::setup_cache_with_scoped_reuse();
+        cache.set_patch_frame_enabled(true);
+        layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let seed = cache.take_pending_patch().unwrap();
+        let (_, mut segments) = reconstruct(&seed, &[]);
+        let mut saved_slurs = None;
+        for step in 0..4 {
+            let previous = score.parts[1].measures[18].clone();
+            let measure = &mut score.parts[1].measures[18];
+            let SequenceContent::Event(event) = &mut measure.sequences[0].content[0] else {
+                panic!("fixture contains an event");
+            };
+            match step {
+                0 => saved_slurs = event.slurs.take(),
+                1 => event.slurs = saved_slurs.take(),
+                2 => measure.dynamics.as_mut().unwrap()[0].manual_offset = Some([1.0, 2.0]),
+                3 => measure.dynamics.as_mut().unwrap()[0].manual_offset = None,
+                _ => unreachable!(),
+            }
+            super::test_helpers::set_classified_measure_edit(&mut cache, &score, 1, 18, &previous);
+            layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let patch = cache.take_pending_patch().unwrap();
+            let (actual, next) = reconstruct(&patch, &segments);
+            segments = next;
+            let expected = layout_with_mnx_scores_cached(&score, &config, 0, None);
+            assert_binary_matches(
+                &expected,
+                &actual,
+                &format!("annotation step {step}, width {page_width:?}"),
+            );
+        }
+    }
+}
+
 pub(super) fn assert_binary_matches(expected: &DisplayList, actual: &DisplayList, context: &str) {
     let expected_bits = binary_bits(expected);
     let actual_bits = binary_bits(actual);
