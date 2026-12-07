@@ -524,6 +524,71 @@ fn harp_pedal_changes_are_not_hidden_inside_collapsed_rest_ranges() {
     );
 }
 
+fn grand_staff_gap_sp(document: &Value) -> f64 {
+    use crate::model::score::BarNumberPlacement;
+    let document = mnx_document(document);
+    let score = parse_mnx(&document.to_string()).unwrap();
+    let mut config = LayoutConfig {
+        page_width: Some(1200.0),
+        page_height: 2000.0,
+        ..LayoutConfig::default()
+    };
+    // Multiple bar-number locations make staff placement measure each lower
+    // staff's rendered ink, which is where lane markings were double-counted.
+    config.bar_numbers.placements = Some(vec![
+        BarNumberPlacement::AboveSystem,
+        BarNumberPlacement::BelowSystem,
+    ]);
+    let dl = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+    let mut tops: Vec<f64> = dl.measure_bounds.iter().map(|bounds| bounds.y).collect();
+    tops.sort_by(f64::total_cmp);
+    tops.dedup_by(|a, b| (*a - *b).abs() < 0.01);
+    assert_eq!(tops.len(), 2, "expected one two-staff system: {tops:?}");
+    (tops[1] - tops[0]) / config.sp - 4.0
+}
+
+#[test]
+fn pedal_markings_in_grand_staff_lane_do_not_widen_staff_gap() {
+    let mut plain = document();
+    plain["parts"][0]["measures"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("_x");
+    let without_pedals = grand_staff_gap_sp(&plain);
+    for display in [None, Some("names"), Some("changes")] {
+        let mut input = document();
+        if let Some(display) = display {
+            input["parts"][0]["measures"][0]["_x"]["viritura"]["harpPedals"][0]["display"] =
+                json!(display);
+        }
+        let with_pedals = grand_staff_gap_sp(&input);
+        assert!(
+            (with_pedals - without_pedals).abs() < 0.01,
+            "pedal {display:?} widened the grand staff: {with_pedals} sp vs {without_pedals} sp"
+        );
+    }
+}
+
+#[test]
+fn between_dynamic_needs_no_more_room_than_below_dynamic() {
+    let gap_for = |placement: &str| {
+        let mut doc = document();
+        let measure = &mut doc["parts"][0]["measures"][0];
+        measure.as_object_mut().unwrap().remove("_x");
+        measure["dynamics"] = json!([{
+            "type": "immediate", "value": "p",
+            "position": {"fraction": [0, 1]}, "placement": placement
+        }]);
+        grand_staff_gap_sp(&doc)
+    };
+    let between = gap_for("between");
+    let below = gap_for("below");
+    assert!(
+        between <= below + 0.01,
+        "between lane {between} sp exceeds below placement {below} sp"
+    );
+}
+
 fn mnx_document(input: &Value) -> Value {
     let mut mnx_input = input.clone();
     mnx_input["layouts"] = json!([{"id": "harp-layout", "content": [
