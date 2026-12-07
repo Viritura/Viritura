@@ -842,12 +842,12 @@ pub(super) fn layout_auto_flow_mnx_score(
     let overlay_signature = patch_valid.then(|| {
         cross_system_overlay_hash(&patch_order, &system_y_positions, &slur_bounds, chunked, sp)
     });
+    crate::timing::accumulate_since("curves.overlay_hash", split);
 
     let cached_overlay_hit = cache
         .as_deref()
         .filter(|_| spanners.stable)
         .and_then(|c| overlay_signature.and_then(|sig| c.get_cached_overlay(sig).cloned()));
-    crate::timing::accumulate_since("curves.overlay_hash", split);
 
     let dependents = super::patch_dependents::PatchDependentSources {
         score,
