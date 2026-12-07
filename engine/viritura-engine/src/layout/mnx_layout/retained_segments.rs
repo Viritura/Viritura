@@ -93,23 +93,25 @@ pub(super) fn insert_retained_bounds(
     }
 }
 
+/// Capture the slur/tie collection a system just appended. `routes` are the
+/// system's staff bound keys, so the copy reads only this system's bounds.
 pub(super) fn capture_system_slur_data(
+    routes: impl Iterator<Item = (usize, usize, usize)>,
     system_index: usize,
-    event_start: usize,
-    note_start: usize,
+    (event_start, note_start): (usize, usize),
     bounds: &HashMap<(usize, usize, usize), super::super::slurs::SystemSlurBounds>,
     events: &[super::super::slurs::GlobalSlurEvent],
     notes: &[super::super::ties::GlobalTieNote],
 ) -> cache::RetainedSlurData {
     cache::RetainedSlurData {
         system_idx: system_index,
-        bounds: bounds
-            .iter()
-            .filter_map(|(&key, &value)| (key.0 == system_index).then_some((key, value)))
+        bounds: routes
+            .filter_map(|key| bounds.get(&key).map(|&value| (key, value)))
             .collect(),
         events: events[event_start..].to_vec(),
         notes: notes[note_start..].to_vec(),
         compaction: None,
+        tie_summary: Default::default(),
     }
 }
 

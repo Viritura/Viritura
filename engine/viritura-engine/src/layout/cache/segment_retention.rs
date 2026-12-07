@@ -61,6 +61,8 @@ pub(crate) struct RetainedSlurData {
     /// Dependency summary of `events` / `notes` after cross-system compaction;
     /// `None` while the data is still the raw collection output.
     pub compaction: Option<SlurDataSummary>,
+    /// What the cross-system tie pass last read from `notes`.
+    pub tie_summary: std::cell::RefCell<Option<std::rc::Rc<super::ties::TieBlockSummary>>>,
 }
 
 /// What cross-system compaction learned about one system's dependency data.

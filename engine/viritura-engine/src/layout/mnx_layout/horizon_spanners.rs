@@ -15,6 +15,12 @@ use crate::render::DisplayList;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
+mod chunk_stamps;
+
+#[cfg(test)]
+pub(crate) use chunk_stamps::horizon_staff_spanner_measures_scanned;
+use chunk_stamps::{count_scanned, ChunkIdentities, StaffFrame};
+
 pub(super) fn ottava_obstacles(
     chunks: &[Vec<Vec<MeasureLayout>>],
     placement: Option<&StaffYPlacement>,
@@ -91,8 +97,13 @@ pub(super) fn has_chord_symbols(measure: &MeasureLayout) -> bool {
         .is_some_and(|chords| !chords.is_empty())
 }
 
-/// One staff's stitched-galley ottava and volta output with its input key.
-type CachedStaffSpanners = Option<(u64, DisplayList)>;
+/// One staff's stitched-galley ottava and volta output (None when the staff
+/// draws none), its input key, and the per-chunk inputs behind that key.
+pub(crate) struct CachedStaffSpanners {
+    key: u64,
+    segment: Option<DisplayList>,
+    frame: StaffFrame,
+}
 
 pub(super) fn capture_volta_skylines(
     skylines: &mut [VoltaSkyline],
@@ -143,6 +154,7 @@ pub(super) fn render_staff_spanners(
     inputs: &StaffSpannerInputs<'_>,
     mut cache: Option<&mut LayoutCache>,
 ) {
+    let split = crate::timing::split_start();
     if let Some(placement) = inputs.placement {
         let identities = inputs.identities.filter(|(order, ys)| {
             order.len() == inputs.chunks.len() && ys.len() >= inputs.chunks.len()
@@ -152,7 +164,8 @@ pub(super) fn render_staff_spanners(
             .map(LayoutCache::take_horizon_staff_spanners)
             .unwrap_or_default();
         let mut hits = 0;
-        let next: Vec<CachedStaffSpanners> = (0..inputs.flat_staves.len())
+        let endings = identities.map(|_| endings_signature(inputs.score));
+        let next: Vec<Option<CachedStaffSpanners>> = (0..inputs.flat_staves.len())
             .map(|staff_index| {
                 let previous = previous.get_mut(staff_index).and_then(Option::take);
                 render_staff(
@@ -162,7 +175,7 @@ pub(super) fn render_staff_spanners(
                         index: staff_index,
                         y: placement.offsets[staff_index],
                     },
-                    identities,
+                    identities.zip(endings),
                     previous,
                     &mut hits,
                 )
@@ -172,6 +185,7 @@ pub(super) fn render_staff_spanners(
             cache.set_horizon_staff_spanners(next, hits);
         }
     }
+    crate::timing::accumulate_since("staff_spanners.ottavas_voltas", split);
     if let Some(patch) = inputs.patch {
         render_scoped_pedal_continuations(dl, inputs, patch, cache);
         return;
@@ -195,11 +209,44 @@ fn render_staff(
     dl: &mut DisplayList,
     inputs: &StaffSpannerInputs<'_>,
     staff: StaffTarget,
-    identities: Option<(&[u64], &[f64])>,
-    previous: CachedStaffSpanners,
+    identities: Option<(ChunkIdentities<'_>, u64)>,
+    mut previous: Option<CachedStaffSpanners>,
     hits: &mut usize,
-) -> CachedStaffSpanners {
+) -> Option<CachedStaffSpanners> {
     let staff_index = staff.index;
+    let part_index = inputs.flat_staves[staff_index]
+        .sources
+        .first()
+        .map_or(staff_index, |source| source.part_index);
+    let scoped = identities.map(|(identities, endings)| {
+        let mut hasher = DefaultHasher::new();
+        (
+            staff_index,
+            part_index,
+            staff.y.to_bits(),
+            inputs.sp.to_bits(),
+        )
+            .hash(&mut hasher);
+        (inputs.score.global.measures.len(), endings).hash(&mut hasher);
+        (identities, hasher.finish())
+    });
+    let advanced = scoped
+        .zip(previous.as_ref())
+        .and_then(|((identities, scope), previous)| {
+            previous
+                .frame
+                .advance(scope, identities, inputs.chunks, staff_index)
+        });
+    if let Some((frame, mut previous)) =
+        advanced.and_then(|frame| previous.take().map(|p| (frame, p)))
+    {
+        if let Some(segment) = &previous.segment {
+            dl.append(segment.clone());
+            *hits += 1;
+        }
+        previous.frame = frame;
+        return Some(previous);
+    }
     let staff_measures = || {
         inputs
             .chunks
@@ -219,7 +266,17 @@ fn render_staff(
         .next()
         .is_some_and(|measure| measure.show_system_objects);
     if !has_ottavas && !has_voltas {
-        return None;
+        return scoped.map(|(identities, scope)| CachedStaffSpanners {
+            key: 0,
+            segment: None,
+            frame: StaffFrame::capture(
+                scope,
+                identities,
+                inputs.chunks,
+                staff_index,
+                vec![false; inputs.chunks.len()],
+            ),
+        });
     }
     let (chunk_of, measures): (Vec<usize>, Vec<&MeasureLayout>) = inputs
         .chunks
@@ -231,32 +288,22 @@ fn render_staff(
                 .map(move |measure| (chunk_index, measure))
         })
         .unzip();
-    let part_index = inputs.flat_staves[staff_index]
-        .sources
-        .first()
-        .map_or(staff_index, |source| source.part_index);
+    count_scanned(measures.len());
     let ottava_spans = if has_ottavas {
         ottava_spans_across_chunks(&chunk_of, &measures)
     } else {
         Vec::new()
     };
-    let key = identities.map(|identities| {
+    let keyed = scoped.map(|(identities, scope)| {
         let mut hasher = DefaultHasher::new();
-        (staff_index, part_index, has_voltas).hash(&mut hasher);
-        (staff.y.to_bits(), inputs.sp.to_bits()).hash(&mut hasher);
+        (scope, has_voltas).hash(&mut hasher);
         let mut covered = vec![false; inputs.chunks.len()];
         for &(start, end) in &ottava_spans {
             (measures[start].resolved.index, measures[end].resolved.index).hash(&mut hasher);
             cover(&mut covered, chunk_of[start], chunk_of[end], 0);
         }
         if has_voltas {
-            hash_endings(
-                &mut hasher,
-                &mut covered,
-                inputs.score,
-                &chunk_of,
-                &measures,
-            );
+            cover_endings(&mut covered, inputs.score, &chunk_of, &measures);
         }
         hash_covered_chunks(
             &mut hasher,
@@ -265,13 +312,20 @@ fn render_staff(
             inputs.chunks,
             staff_index,
         );
-        hasher.finish()
+        let frame = StaffFrame::capture(scope, identities, inputs.chunks, staff_index, covered);
+        (hasher.finish(), frame)
     });
-    if let (Some(key), Some((previous_key, segment))) = (key, &previous) {
-        if *previous_key == key {
-            dl.append(segment.clone());
-            *hits += 1;
-            return previous;
+    if let (Some((key, frame)), Some(previous)) = (&keyed, previous) {
+        if previous.key == *key {
+            if let Some(segment) = &previous.segment {
+                dl.append(segment.clone());
+                *hits += 1;
+                return Some(CachedStaffSpanners {
+                    key: *key,
+                    segment: previous.segment,
+                    frame: frame.clone(),
+                });
+            }
         }
     }
     let marker = display_list_store_marker(dl);
@@ -291,34 +345,46 @@ fn render_staff(
             &inputs.volta_skylines[staff_index],
         );
     }
-    key.map(|key| {
+    keyed.map(|(key, frame)| {
         let mut segment = extract_overlay_segment(dl, marker, 0.0, 0.0);
         segment.parts.clear();
-        (key, segment)
+        CachedStaffSpanners {
+            key,
+            segment: Some(segment),
+            frame,
+        }
     })
+}
+
+/// Every ending's number, span, openness and colour, in score order.
+fn endings_signature(score: &Score) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    for (measure_index, global) in score.global.measures.iter().enumerate() {
+        if let Some(ending) = &global.ending {
+            measure_index.hash(&mut hasher);
+            ending.duration.hash(&mut hasher);
+            ending.numbers.hash(&mut hasher);
+            ending.open.hash(&mut hasher);
+            ending.color.hash(&mut hasher);
+        }
+    }
+    hasher.finish()
 }
 
 /// Endings depend on their own measures, the following measure (whose
 /// rehearsal mark can shorten the bracket), and skyline ink that may sit in
 /// a neighbouring chunk near the seam.
-fn hash_endings(
-    hasher: &mut DefaultHasher,
+fn cover_endings(
     covered: &mut [bool],
     score: &Score,
     chunk_of: &[usize],
     measures: &[&MeasureLayout],
 ) {
     let count = score.global.measures.len();
-    count.hash(hasher);
     for (measure_index, global) in score.global.measures.iter().enumerate() {
         let Some(ending) = &global.ending else {
             continue;
         };
-        measure_index.hash(hasher);
-        ending.duration.hash(hasher);
-        ending.numbers.hash(hasher);
-        ending.open.hash(hasher);
-        ending.color.hash(hasher);
         let end_measure = measure_index
             .saturating_add(ending.duration as usize)
             .min(count);

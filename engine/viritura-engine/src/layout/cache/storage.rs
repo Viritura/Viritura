@@ -306,7 +306,7 @@ pub struct LayoutCache {
     cached_overlay: Option<(u64, DisplayList)>,
     pub(crate) curve_caches: crate::layout::slurs::CurveCaches,
     /// Per-staff stitched-galley ottava and volta output keyed on its inputs.
-    horizon_staff_spanners: Vec<Option<(u64, DisplayList)>>,
+    horizon_staff_spanners: Vec<Option<crate::layout::mnx_layout::CachedStaffSpanners>>,
     last_horizon_staff_spanner_hits: usize,
     last_paged_ottava_salt: Option<u64>,
     /// Exact config snapshot from the last layout pass. `LayoutConfig` has

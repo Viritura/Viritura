@@ -1133,9 +1133,33 @@ same offset (`test_dependent_solve.rs` bounds the cloned items at 24, 72 and
 cache). On a contended shared host, the native Rhapsody probe's median
 `pass3 render loop` fell from about 10 to 4 ms in browser Page, 9 to 3 ms in
 816 Page, and 11 to 8 ms in Horizon; these are diagnostics, not production
-latency. Still open: re-rendered systems copy their slur bounds, paged slur
-keying visits every broken slur and tie shape, and Horizon fresh staff content
-dominates the remaining Horizon render loop.
+latency.
+
+Four more curve-pass costs were proportional to the score. The cross-system
+tie pass rebuilt an id and target map over every tie note; each retained
+system now carries an offset-independent tie summary (its note ids, non-l.v.
+targets and outgoing ties), and the layout cache keeps an index of these
+summaries that it updates only for blocks whose retained data changed, so the
+pass looks up just the outgoing ties (`test_ties.rs` bounds the summarised
+notes at 24, 72 and 240 bars against cold Page and same-partition Horizon).
+A scoped paged edit pass, which both reuses and re-renders systems, no longer
+hashes or stores the cross-system overlay: its signature covers every
+system's render identity, so it always missed, and the paged curve cache
+already replays unchanged broken slurs. Cold and unchanged passes still hash,
+reuse and store it. Horizon ottava and volta output kept one key per staff
+that was rebuilt from every measure on every pass; each staff now also stores
+a per-chunk stamp (render identity, position, measure outline and ottava
+presence), and a pass rescans only chunks whose stamp moved, reusing the
+staff's output when those chunks are outside the spanners' reach and hold no
+ottava (`test_ottava.rs` bounds the scanned measures at 24, 72 and 240 bars).
+Capturing a re-rendered system's slur bounds filtered the whole score's bounds
+map; it now looks up the system's own staff keys. On a contended shared host
+the native Rhapsody probe's median `cross_system_curves` fell from about 5.5
+to 4.1 ms in 816 Page, 4.2 to 2.9 ms in Horizon and 2.6 to 1.8 ms in browser
+Page. Still open: Page still renders every cross-system tie on each edit, paged
+slur keying visits every broken slur and tie shape, a reused Horizon staff
+spanner segment is cloned in full, and Horizon fresh staff content dominates
+the remaining Horizon render loop.
 
 On the rebuilt production Chrome preview, 30 trusted edits per scenario
 measured 101.7/127.4 ms p50/p95 input to authoritative pitch paint and

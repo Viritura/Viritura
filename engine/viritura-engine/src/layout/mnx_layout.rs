@@ -73,6 +73,9 @@ pub(super) use dependency_facts::{
 };
 pub use entry::{layout_with_mnx_scores, layout_with_mnx_scores_cached};
 #[cfg(test)]
+pub(crate) use horizon_spanners::horizon_staff_spanner_measures_scanned;
+pub(crate) use horizon_spanners::CachedStaffSpanners;
+#[cfg(test)]
 pub(super) use instrument_labels::label_resolution_count;
 pub(super) use patch_dependents::{DependentSolveState, DependentSolveVisits};
 pub(super) use pedal_continuations::PedalContinuationCache;
