@@ -24,6 +24,16 @@ fn fixture() -> Score {
 
 /// `count` measures, one per system, with `slurs(measure)` on each event.
 fn fixture_with(count: usize, slurs: impl Fn(usize) -> Option<serde_json::Value>) -> Score {
+    fixture_with_ties(count, slurs, |_| false)
+}
+
+/// Like [`fixture_with`], tying each note where `tied(measure)` across the
+/// following system break.
+fn fixture_with_ties(
+    count: usize,
+    slurs: impl Fn(usize) -> Option<serde_json::Value>,
+    tied: impl Fn(usize) -> bool,
+) -> Score {
     let measures = (0..count)
         .map(|measure| {
             let mut event = serde_json::json!({
@@ -34,6 +44,10 @@ fn fixture_with(count: usize, slurs: impl Fn(usize) -> Option<serde_json::Value>
             });
             if let Some(slurs) = slurs(measure) {
                 event["slurs"] = slurs;
+            }
+            if tied(measure) && measure + 1 < count {
+                event["notes"][0]["ties"] =
+                    serde_json::json!([{"target": format!("n{}", measure + 1)}]);
             }
             serde_json::json!({"sequences": [{"content": [event]}]})
         })
@@ -202,17 +216,25 @@ fn paged_broken_slurs_replay_only_while_their_read_set_holds() {
 }
 
 /// A local edit emits and assembles the same curve work at any score length;
-/// every other broken slur replays.
+/// every other broken slur replays. Keying reads each broken slur and tie
+/// shape once, but formats no shape and hashes no staff member one by one.
 #[test]
 fn paged_curve_work_per_local_edit_is_independent_of_score_length() {
     const EDIT: usize = 5;
     let mut first = None;
     for count in [24, 72, 240] {
-        // A slur across every system break.
-        let mut score = fixture_with(count, |measure| {
-            (measure % 2 == 1 && measure + 1 < count)
-                .then(|| serde_json::json!([{"target": format!("e{}", measure + 1)}]))
-        });
+        // A slur across every other system break, and a tie across every
+        // fourth after the first page, which holds 24 systems: tied staves
+        // there would justify the edited page differently at 24 bars.
+        let mut score = fixture_with_ties(
+            count,
+            |measure| {
+                (measure % 2 == 1 && measure + 1 < count)
+                    .then(|| serde_json::json!([{"target": format!("e{}", measure + 1)}]))
+            },
+            |measure| measure >= 24 && measure % 4 == 0,
+        );
+        let ties = (24..count - 1).step_by(4).count();
         let broken = (1..count - 1).step_by(2).count();
         let mut session = Session::new(&score);
         let mut work = Vec::new();
@@ -225,9 +247,29 @@ fn paged_curve_work_per_local_edit_is_independent_of_score_length() {
                 broken,
                 "{context}: every broken slur is planned"
             );
-            work.push((emitted, session.cache.last_slur_context_shapes()));
+            let keyed = session.cache.last_paged_key_work();
+            eprintln!("paged key work {context}: {keyed:?}");
+            assert_eq!(keyed.slurs, broken, "{context}: every broken slur is keyed");
+            assert!(
+                keyed.tie_shapes >= ties,
+                "{context}: every tie shape is keyed"
+            );
+            assert_eq!(
+                (keyed.formatted_shapes, keyed.member_ids),
+                (0, 0),
+                "{context}: keys format no shape and read membership per system"
+            );
+            work.push((
+                emitted,
+                session.cache.last_slur_context_shapes(),
+                keyed.formatted_shapes,
+                keyed.member_ids,
+            ));
         }
-        eprintln!("paged curve work bars={count} (emitted, context shapes)={work:?}");
+        eprintln!(
+            "paged curve work bars={count} \
+             (emitted, context shapes, formatted shapes, member ids)={work:?}"
+        );
         match &first {
             Some(first) => assert_eq!(
                 &work, first,

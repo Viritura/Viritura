@@ -1077,6 +1077,19 @@ frames matched cold layout, including hit geometry. System preparation
 still took approximately 14–17 ms, and paged scratch assembly 10–14 ms;
 the remaining work is not bounded by the current local-edit path.
 
+Paged broken slurs replay from a cache keyed by what their pieces read:
+their systems' render identities and bounds, and the identities of system
+and cross-system tie shapes in their staff bands. Keying fingerprints each
+tie shape from its fields, without formatting it, and reads staff
+membership from compaction's per-system planning hash instead of hashing
+every kept event on each piece staff. Keying still visits every broken slur
+and tie shape once per pass, in proportion to the tie pass itself. A
+24/72/240-bar count guard keeps the slurs emitted, the context shapes, the
+formatted shapes and the hashed members flat. The `curves.*` splits under
+`PROBE_TIMING` separate key planning (`curves.slurs.paged_keys.*`), system
+identities, the pedal scan, context scoping, the overlay hash and tie
+appending from the remainder of `cross_system_curves`.
+
 On the rebuilt production Chrome preview, 30 trusted edits per scenario
 measured 101.7/127.4 ms p50/p95 input to authoritative pitch paint and
 92.9/114.6 ms for articulation. Worker RPC medians were 52.7 and 53.4 ms;
