@@ -15,7 +15,7 @@ worker.addEventListener("message", ({ data }: MessageEvent<AudioRenderRequest>) 
       worker.postMessage(response);
     },
     data.mix,
-    { stage: data.stage, effects: data.effects },
+    { stage: data.stage, effects: data.effects, accompanimentSeed: data.accompanimentSeed },
   ).then(
     ({ bytes, warnings }) => {
       const response: AudioRenderResponse = { type: "complete", bytes: bytes.buffer, warnings };

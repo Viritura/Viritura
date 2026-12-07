@@ -34,7 +34,7 @@ export function diatonicPosition(pitch: Pitch): number {
 /**
  * Compute MIDI note number for a pitch.
  */
-export function pitchToMidi(pitch: Pitch): number {
+export function pitchToMidi(pitch: Pick<RawPitch, "step" | "octave" | "alter">): number {
   const stepSemitones: Record<string, number> = {
     C: 0,
     D: 2,
@@ -45,6 +45,16 @@ export function pitchToMidi(pitch: Pitch): number {
     B: 11,
   };
   return (pitch.octave + 1) * 12 + stepSemitones[pitch.step]! + (pitch.alter ?? 0);
+}
+
+/** Spell a generated sounding pitch using sharps; authored spelling is unchanged. */
+export function midiToPitch(midi: number): Pitch {
+  if (!Number.isInteger(midi) || midi < 12 || midi > 127) {
+    throw new RangeError("Generated MIDI pitch is outside the supported octave range.");
+  }
+  const steps: readonly Step[] = ["C", "C", "D", "D", "E", "F", "F", "G", "G", "A", "A", "B"];
+  const sharp = [1, 3, 6, 8, 10].includes(midi % 12);
+  return { step: steps[midi % 12]!, octave: (Math.floor(midi / 12) - 1) as Octave, ...(sharp ? { alter: 1 } : {}) };
 }
 
 const STEPS_ASCENDING: readonly Step[] = ["C", "D", "E", "F", "G", "A", "B"];

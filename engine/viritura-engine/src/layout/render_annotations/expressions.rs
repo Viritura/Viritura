@@ -381,7 +381,7 @@ fn above_expression_baseline(
                 // Only real, drawn stems widen the skyline. Whole notes carry a
                 // notional stem direction for ties and slurs but render no stem.
                 if vl.events.stem_up(i)
-                    && vl.events.event(i).duration.base.has_stem()
+                    && vl.events.event(i).has_stem()
                     && !note_positions.is_empty()
                 {
                     let top_pos = note_positions.iter().copied().fold(f64::INFINITY, f64::min);

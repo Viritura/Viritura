@@ -121,7 +121,14 @@ pub(crate) fn compute_note_staff_positions(
     notes
         .iter()
         .map(|note| {
-            if let Some(kc_id) = &note.kit_component {
+            let shape = note.notehead.as_ref().or_else(|| {
+                note.kit_component
+                    .as_ref()
+                    .and_then(|id| kit?.get(id)?.notehead.as_ref())
+            });
+            if shape == Some(&crate::model::kit::NoteheadShape::Slash) {
+                4.0
+            } else if let Some(kc_id) = &note.kit_component {
                 let kit_pos = kit
                     .and_then(|k| k.get(kc_id.as_str()))
                     .map(|c| c.staff_position)
@@ -529,7 +536,7 @@ pub(crate) fn skyline_min_content_width(
                         .as_ref()
                         .and_then(|m| m.tremolo.as_ref())
                         .is_some()
-                        && ev.duration.base.has_stem()
+                        && ev.has_stem()
                     {
                         let trem_overhang = 0.6 * sp;
                         right = right.max(notehead_w + trem_overhang);
@@ -596,7 +603,7 @@ pub(crate) fn skyline_min_content_width(
                         .as_ref()
                         .and_then(|m| m.tremolo.as_ref())
                         .is_some()
-                        && ev.duration.base.has_stem()
+                        && ev.has_stem()
                     {
                         let trem_overhang = 0.6 * sp;
                         left = left.max(trem_overhang);

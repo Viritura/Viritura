@@ -212,7 +212,7 @@ pub(super) fn stack_articulations(
         top_pos,
         bottom_pos,
         stem_tip_pos,
-        el.event.duration.base.has_stem(),
+        el.event.has_stem(),
         el.stem_up,
         place_below,
         boundary_extra,

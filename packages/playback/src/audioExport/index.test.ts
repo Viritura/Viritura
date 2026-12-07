@@ -57,13 +57,18 @@ describe("audio export worker", () => {
     vi.mocked(loadSoundfont).mockResolvedValue(soundfont);
     const onProgress = vi.fn();
     const mix = [{ volume: 0.4, pan: -0.5, muted: true, ensembleEnabled: false }];
-    const result = exportScoreAudio(score, { format: "wav", bitDepth: 24 }, { onProgress, mix });
+    const result = exportScoreAudio(
+      score,
+      { format: "wav", bitDepth: 24 },
+      { onProgress, mix, accompanimentSeed: "practice.mnx" },
+    );
     await vi.waitFor(() => expect(TestWorker.instances).toHaveLength(1));
     const worker = TestWorker.instances[0]!;
 
     expect(soundfont.byteLength).toBe(3);
     expect(worker.request?.soundfont).toEqual(soundfont);
     expect(worker.request?.mix).toEqual(mix);
+    expect(worker.request?.accompanimentSeed).toBe("practice.mnx");
     expect(worker.request?.encoding).toEqual({ format: "wav", bitDepth: 24 });
     worker.emit({ type: "progress", fraction: 0.4 });
     worker.emit({ type: "complete", bytes: new Uint8Array([4, 5]).buffer, warnings: ["A warning"] });

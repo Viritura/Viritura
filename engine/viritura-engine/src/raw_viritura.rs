@@ -8858,6 +8858,134 @@ impl ::std::default::Default for NoteExtensions {
         Self {}
     }
 }
+///Presentation and realization of a slash notehead.
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "Presentation and realization of a slash notehead.",
+///  "type": "object",
+///  "properties": {
+///    "slashNotation": {
+///      "description": "Free comping hides stems and generates accompaniment within the written duration. Written rhythm retains stems and realizes the chord at the written attack. Omission means written rhythm.",
+///      "type": "string",
+///      "enum": [
+///        "free",
+///        "rhythm"
+///      ]
+///    }
+///  },
+///  "additionalProperties": false
+///}
+/// ```
+/// </details>
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct NoteheadExtensions {
+    ///Free comping hides stems and generates accompaniment within the written duration. Written rhythm retains stems and realizes the chord at the written attack. Omission means written rhythm.
+    #[serde(
+        rename = "slashNotation",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub slash_notation: ::std::option::Option<NoteheadExtensionsSlashNotation>,
+}
+impl ::std::convert::From<&NoteheadExtensions> for NoteheadExtensions {
+    fn from(value: &NoteheadExtensions) -> Self {
+        value.clone()
+    }
+}
+impl ::std::default::Default for NoteheadExtensions {
+    fn default() -> Self {
+        Self {
+            slash_notation: Default::default(),
+        }
+    }
+}
+///Free comping hides stems and generates accompaniment within the written duration. Written rhythm retains stems and realizes the chord at the written attack. Omission means written rhythm.
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "Free comping hides stems and generates accompaniment within the written duration. Written rhythm retains stems and realizes the chord at the written attack. Omission means written rhythm.",
+///  "type": "string",
+///  "enum": [
+///    "free",
+///    "rhythm"
+///  ]
+///}
+/// ```
+/// </details>
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum NoteheadExtensionsSlashNotation {
+    #[serde(rename = "free")]
+    Free,
+    #[serde(rename = "rhythm")]
+    Rhythm,
+}
+impl ::std::convert::From<&Self> for NoteheadExtensionsSlashNotation {
+    fn from(value: &NoteheadExtensionsSlashNotation) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for NoteheadExtensionsSlashNotation {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Free => f.write_str("free"),
+            Self::Rhythm => f.write_str("rhythm"),
+        }
+    }
+}
+impl ::std::str::FromStr for NoteheadExtensionsSlashNotation {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "free" => Ok(Self::Free),
+            "rhythm" => Ok(Self::Rhythm),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for NoteheadExtensionsSlashNotation {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String>
+for NoteheadExtensionsSlashNotation {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for NoteheadExtensionsSlashNotation {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
 ///Ornament type. Each maps to a SMuFL ornament glyph.
 ///
 /// <details><summary>JSON schema</summary>
@@ -19960,6 +20088,9 @@ impl ::std::convert::TryFrom<::std::string::String> for VideoSyncFrameRate {
 ///    "note-extensions": {
 ///      "$ref": "#/$defs/note-extensions"
 ///    },
+///    "notehead-extensions": {
+///      "$ref": "#/$defs/notehead-extensions"
+///    },
 ///    "ornament-type": {
 ///      "$ref": "#/$defs/ornament-type"
 ///    },
@@ -20488,6 +20619,12 @@ pub struct VirituraExtensionsRoot {
     )]
     pub note_extensions: ::std::option::Option<NoteExtensions>,
     #[serde(
+        rename = "notehead-extensions",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub notehead_extensions: ::std::option::Option<NoteheadExtensions>,
+    #[serde(
         rename = "ornament-type",
         default,
         skip_serializing_if = "::std::option::Option::is_none"
@@ -20954,6 +21091,7 @@ impl ::std::default::Default for VirituraExtensionsRoot {
             mixer_bus_settings: Default::default(),
             mixer_channel_settings: Default::default(),
             note_extensions: Default::default(),
+            notehead_extensions: Default::default(),
             ornament_type: Default::default(),
             page_margins: Default::default(),
             page_setup: Default::default(),

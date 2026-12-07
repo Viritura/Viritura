@@ -39,6 +39,7 @@ import {
   fermataExtensions,
   eventMarkingsExtensions,
   noteExtensions,
+  noteheadExtensions,
   slurExtensions,
   systemLayoutExtensions,
   layoutStaffExtensions,
@@ -65,6 +66,7 @@ type ExtensionDefinition =
   | "fermata-extensions"
   | "event-markings-extensions"
   | "note-extensions"
+  | "notehead-extensions"
   | "slur-extensions"
   | "system-layout-extensions"
   | "layout-staff-extensions"
@@ -92,6 +94,7 @@ const extensionValidators: Record<ExtensionDefinition, StandaloneValidateFunctio
   "fermata-extensions": fermataExtensions,
   "event-markings-extensions": eventMarkingsExtensions,
   "note-extensions": noteExtensions,
+  "notehead-extensions": noteheadExtensions,
   "slur-extensions": slurExtensions,
   "system-layout-extensions": systemLayoutExtensions,
   "layout-staff-extensions": layoutStaffExtensions,
@@ -244,9 +247,17 @@ function validateVirituraExtensions(document: unknown): RawScoreValidationError[
         validateAt(asObject(object["fermata"]), `${itemPointer}/fermata`, "fermata-extensions");
         const markings = asObject(object["markings"]);
         validateAt(markings, `${itemPointer}/markings`, "event-markings-extensions");
-        asObjects(object["notes"]).forEach((note, noteIndex) =>
-          validateAt(note, `${itemPointer}/notes/${noteIndex}`, "note-extensions"),
-        );
+        asObjects(object["notes"]).forEach((note, noteIndex) => {
+          validateAt(note, `${itemPointer}/notes/${noteIndex}`, "note-extensions");
+          validateAt(asObject(note["notehead"]), `${itemPointer}/notes/${noteIndex}/notehead`, "notehead-extensions");
+        });
+        asObjects(object["kitNotes"]).forEach((note, noteIndex) => {
+          validateAt(
+            asObject(note["notehead"]),
+            `${itemPointer}/kitNotes/${noteIndex}/notehead`,
+            "notehead-extensions",
+          );
+        });
         asObjects(object["slurs"]).forEach((slur, slurIndex) =>
           validateAt(slur, `${itemPointer}/slurs/${slurIndex}`, "slur-extensions"),
         );
@@ -297,6 +308,11 @@ function validateVirituraExtensions(document: unknown): RawScoreValidationError[
     const kit = asObject(part["kit"]);
     for (const [componentId, component] of Object.entries(kit ?? {})) {
       validateAt(asObject(component), `${partPointer}/kit/${pointerToken(componentId)}`, "kit-component-extensions");
+      validateAt(
+        asObject(asObject(component)?.["notehead"]),
+        `${partPointer}/kit/${pointerToken(componentId)}/notehead`,
+        "notehead-extensions",
+      );
     }
 
     asObjects(part["measures"]).forEach((measure, measureIndex) => {

@@ -44,6 +44,16 @@ pub(super) fn normalize_beam_group_stem_directions(
     };
     let mut beamed_ids: HashSet<String> = beams
         .iter()
+        .filter(|beam| {
+            !beam.events.iter().any(|id| {
+                voice_layouts.iter().any(|voice| {
+                    (0..voice.events.len()).any(|index| {
+                        voice.events.id(index) == Some(id.as_str())
+                            && voice.events.event(index).is_free_slash()
+                    })
+                })
+            })
+        })
         .flat_map(|beam| beam.events.iter().cloned())
         .collect();
     beamed_ids.extend(spanning_ids.iter().cloned());

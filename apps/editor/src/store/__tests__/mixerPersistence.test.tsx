@@ -46,20 +46,21 @@ describe("document mixer persistence", () => {
     act(() => result.current.actions.setMetronomeVolume(1));
   });
 
-  it("saves chord mute synchronously, marks dirty, and restores it after reopening", () => {
+  it("starts chords muted and saves an explicit unmute synchronously across reopening", () => {
     const { store, result } = setup();
+    expect(result.current.mixer.channels[2]?.muted).toBe(true);
     expect(store.getState().dirty).toBe(false);
     act(() => result.current.actions.toggleMute(2));
     const saved = store.getState().mnxJson;
     expect(store.getState().dirty).toBe(true);
-    expect(parseMnx(JSON.parse(saved)).mixer?.channels?.[CHORDS_PART_ID]?.muted).toBe(true);
+    expect(parseMnx(JSON.parse(saved)).mixer?.channels?.[CHORDS_PART_ID]?.muted).toBe(false);
     expect(store.getState().lastCommittedPatches[0]?.kind).toBe("setScoreExtension");
     act(() => {
       store.getState().markSaved(saved, store.getState().documentGeneration);
       store.getState().newScore();
       store.getState().loadScore(parseMnx(JSON.parse(saved)));
     });
-    expect(result.current.mixer.channels[2]?.muted).toBe(true);
+    expect(result.current.mixer.channels[2]?.muted).toBe(false);
     expect(store.getState().dirty).toBe(false);
     expect(store.getState().score?.parts).toHaveLength(2);
   });
@@ -102,7 +103,8 @@ describe("document mixer persistence", () => {
       result.current.actions.toggleMasterMute();
       store.getState().loadScore(scoreWithChords());
     });
-    expect(result.current.mixer.channels.every((channel) => !channel.muted)).toBe(true);
+    expect(result.current.mixer.channels.slice(0, 2).every((channel) => !channel.muted)).toBe(true);
+    expect(result.current.mixer.channels[2]?.muted).toBe(true);
     expect(result.current.mixer.groups["Woodwinds"]?.muted).toBe(false);
     expect(result.current.mixer.masterMuted).toBe(false);
     expect(store.getState().score?.mixer).toBeUndefined();
@@ -124,7 +126,7 @@ describe("document mixer persistence", () => {
     expect(result.current.mixer.channels[0]?.pan).toBe(0.6);
     expect(result.current.mixer.channels[1]?.volume).toBe(MIXER_DEFAULT_GAIN);
     expect(result.current.mixer.channels[2]?.volume).toBe(0.3);
-    expect(result.current.mixer.channels[3]?.muted).toBe(true);
+    expect(result.current.mixer.channels[3]?.muted).toBe(false);
     act(() => {
       const score = store.getState().workingScore!;
       store.getState().updateScore({ ...score, parts: score.parts.slice(1) });
@@ -137,7 +139,7 @@ describe("document mixer persistence", () => {
     const saved = parseMnx(JSON.parse(store.getState().mnxJson)).mixer;
     expect(saved?.channels?.["violin"]).toBeUndefined();
     expect(saved?.channels?.["clarinet"]?.muted).toBe(true);
-    expect(saved?.channels?.[CHORDS_PART_ID]?.muted).toBe(true);
+    expect(saved?.channels?.[CHORDS_PART_ID]?.muted).toBe(false);
   });
 
   it("preserves channel and family controls across renaming and same-family instrument changes", () => {
@@ -204,7 +206,7 @@ describe("document mixer persistence", () => {
     const deleted = parseMnx(JSON.parse(store.getState().mnxJson)).mixer;
     expect(deleted?.channels?.["violin"]).toBeUndefined();
     expect(deleted?.groups?.["Strings"]).toBeUndefined();
-    expect(deleted?.channels?.[CHORDS_PART_ID]?.muted).toBe(true);
+    expect(deleted?.channels?.[CHORDS_PART_ID]?.muted).toBe(false);
     act(() => store.getState().updateScore(addInstrumentToScore(store.getState().workingScore!, "strings.violin")));
     const violinIndex = store.getState().workingScore!.parts.findIndex((part) => part.name === "Violin");
     expect(result.current.mixer.channels[violinIndex]).toMatchObject({
@@ -253,7 +255,7 @@ describe("document mixer persistence", () => {
       const score = store.getState().workingScore!;
       store.getState().updateScore({ ...score, global: scoreWithChords().global });
     });
-    expect(result.current.mixer.channels[2]).toMatchObject({ muted: true, solo: true });
+    expect(result.current.mixer.channels[2]).toMatchObject({ muted: false, solo: true });
     expect(result.current.mixer.masterVolume).toBe(0.7);
   });
 
@@ -274,7 +276,7 @@ describe("document mixer persistence", () => {
       masterVolume: 0.4,
     });
     act(() => store.getState().commitPatches([patch.setScoreExtension({ field: "mixer", value: undefined })]));
-    expect(result.current.mixer.channels[2]?.muted).toBe(false);
+    expect(result.current.mixer.channels[2]?.muted).toBe(true);
     expect(result.current.mixer.masterVolume).toBe(1);
   });
 
@@ -284,9 +286,9 @@ describe("document mixer persistence", () => {
     act(() => result.current.actions.toggleMute(2));
     expect(store.getState().dirty).toBe(false);
     act(() => subscriptions.push(bindMixerDocument(store)));
-    expect(result.current.mixer.channels[2]?.muted).toBe(false);
+    expect(result.current.mixer.channels[2]?.muted).toBe(true);
     expect(store.getState().dirty).toBe(false);
     act(() => result.current.actions.toggleMute(2));
-    expect(parseMnx(JSON.parse(store.getState().mnxJson)).mixer?.channels?.[CHORDS_PART_ID]?.muted).toBe(true);
+    expect(parseMnx(JSON.parse(store.getState().mnxJson)).mixer?.channels?.[CHORDS_PART_ID]?.muted).toBe(false);
   });
 });

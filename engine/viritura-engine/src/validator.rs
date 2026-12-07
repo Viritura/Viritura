@@ -611,6 +611,28 @@ mod tests {
     }
 
     #[test]
+    fn validates_slash_notation_mode_on_noteheads() {
+        let mut value = serde_json::json!({
+            "mnx": { "version": 1 },
+            "global": { "measures": [{}] },
+            "parts": [{ "measures": [{ "sequences": [{ "content": [{
+                "duration": { "base": "whole" },
+                "notes": [{ "pitch": { "step": "C", "octave": 4 },
+                    "notehead": { "shape": "slash", "_x": { "viritura": { "slashNotation": "free" } } }
+                }]
+            }] }] }] }]
+        });
+        assert!(is_raw_score(&value));
+        let pointer =
+            "/parts/0/measures/0/sequences/0/content/0/notes/0/notehead/_x/viritura/slashNotation";
+        *value.pointer_mut(pointer).unwrap() = serde_json::json!("random");
+        let RawScoreValidationResult::Err(errors) = validate_raw_score(&value) else {
+            panic!("unknown slash notation mode should fail validation");
+        };
+        assert!(errors.iter().any(|error| error.pointer == pointer));
+    }
+
+    #[test]
     fn accepts_valid_time_signature_beat_structure() {
         let value = serde_json::json!({
             "mnx": { "version": 1 },

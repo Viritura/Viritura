@@ -28,11 +28,13 @@ describe("MIDI export delivery", () => {
   it("downloads a MIDI file and reports warnings", async () => {
     const result = await runMidiExport({
       score,
+      accompanimentSeed: "quartet.mnx",
       filenamePattern: "%TITLE% - %PART% - %PART_NUMBER%",
       exportFolder: null,
       signal,
     });
     expect(result.text).toBe("Exported Quartet - Full Score - All.mid. MIDI warning.");
+    expect(exportScoreMidi).toHaveBeenCalledWith(score, "quartet.mnx");
     expect(triggerDownload).toHaveBeenCalledExactlyOnceWith(bytes, "Quartet - Full Score - All.mid", "audio/midi");
   });
 

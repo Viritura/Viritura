@@ -143,7 +143,7 @@ fn collect_voice(
         }
         // Every pitched event is fretted: notes without native string data
         // receive a default placement on the TAB staff.
-        if event.notes().is_empty() || !event.duration.base.has_stem() {
+        if event.notes().is_empty() || !event.has_stem() {
             continue;
         }
         stems.push(RhythmStem {

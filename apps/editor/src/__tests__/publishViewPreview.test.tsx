@@ -20,6 +20,7 @@ import { DEFAULT_PAGE_SETUP } from "@viritura/core";
 import { setCssPxPerMm, getLifeSizeZoom } from "../zoomScale";
 import { useDialogStore } from "../store/dialogStore";
 import { useProjectStore } from "../store/projectStore";
+import { DocumentProvider } from "../store/DocumentContext";
 import { initialMixerState, mixerReducer, restoreMixerState } from "../store/mixerStore";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 
@@ -27,7 +28,11 @@ import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 // Radix don't throw "must be used within `TooltipProvider`". Delay is 0 so
 // the provider is effectively transparent for non-tooltip assertions.
 function renderWithTooltips(node: React.ReactElement) {
-  return render(<TooltipPrimitives.Provider delayDuration={0}>{node}</TooltipPrimitives.Provider>);
+  return render(
+    <DocumentProvider>
+      <TooltipPrimitives.Provider delayDuration={0}>{node}</TooltipPrimitives.Provider>
+    </DocumentProvider>,
+  );
 }
 
 const scoreCanvasProps: Array<Record<string, unknown>> = [];
@@ -344,6 +349,7 @@ describe("Publish destinations", () => {
       },
     };
     let mixer = mixerReducer(initialMixerState(), { type: "SYNC_PARTS", partCount: 2, hasChords: true });
+    mixer = mixerReducer(mixer, { type: "TOGGLE_MUTE", partIndex: 2 });
     restoreMixerState(mixer);
     renderWithTooltips(<PublishHarness score={score} />);
     await user.click(screen.getByRole("combobox", { name: "Export format" }));

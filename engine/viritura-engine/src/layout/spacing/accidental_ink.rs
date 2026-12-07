@@ -217,7 +217,13 @@ fn rhythmic_ink(
 ) -> (Vec<InkRect>, Option<InkRect>) {
     let mut ink = Vec::new();
     let base = &event.event.duration.base;
-    let notehead_at = |index: usize| notehead_for_note(event.event.notes().get(index), base, None);
+    let notehead_at = |index: usize| {
+        if event.event.is_free_slash() {
+            smufl::NOTEHEAD_SLASH_BLACK
+        } else {
+            notehead_for_note(event.event.notes().get(index), base, None)
+        }
+    };
     let displacement =
         if crate::layout::enclosures::separated_chord_columns(event.event, &event.offsets) {
             config.notehead_rx * 2.0
@@ -236,9 +242,7 @@ fn rhythmic_ink(
         add_ledger_ink(&mut ink, position, note_x, head_width, config);
     }
 
-    if !event.event.duration.base.has_stem()
-        || event.positions.is_empty()
-        || (event.is_beamed && !estimate_beams)
+    if !event.event.has_stem() || event.positions.is_empty() || (event.is_beamed && !estimate_beams)
     {
         return (ink, None);
     }
@@ -376,7 +380,9 @@ fn visible_accidentals(
 ) -> Vec<VisibleAccidental> {
     let mut accidentals = Vec::new();
     for (index, note) in event.event.notes().iter().enumerate() {
-        if note.kit_component.is_some() {
+        if note.kit_component.is_some()
+            || note.notehead == Some(crate::model::kit::NoteheadShape::Slash)
+        {
             continue;
         }
         let display_pitch = spacing_display_pitch(note, transposition);

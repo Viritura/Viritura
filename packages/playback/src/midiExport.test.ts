@@ -58,6 +58,27 @@ function makeScore(): Score {
 }
 
 describe("score MIDI export", () => {
+  it("exports the same walking line for the same source filename, regardless of directory", () => {
+    const score = makeScore();
+    score.parts = [score.parts[0]!];
+    score.parts[0]!._x = { viritura: { instrumentId: "pluck.bass", midiProgram: 32 } };
+    score.parts[0]!.measures[0]!.sequences[0]!.content = [
+      {
+        type: "event",
+        duration: { base: "whole" },
+        notes: [
+          {
+            pitch: { step: "C", octave: 7 },
+            notehead: { shape: "slash", _x: { viritura: { slashNotation: "free" } } },
+          },
+        ],
+      },
+    ];
+    const first = exportScoreMidi(score, "/scores/practice.mnx");
+    expect(exportScoreMidi(score, "C:\\scores\\practice.mnx").bytes).toEqual(first.bytes);
+    expect(exportScoreMidi(score, "different.mnx").bytes).not.toEqual(first.bytes);
+  });
+
   it("exports every instrument without the generated Chords track", () => {
     const result = exportScoreMidi(makeScore());
     const header = new DataView(result.bytes.buffer, result.bytes.byteOffset, result.bytes.byteLength);

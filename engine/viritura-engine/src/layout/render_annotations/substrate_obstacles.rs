@@ -295,10 +295,7 @@ pub(crate) fn highest_point_in_range(
                     highest = note_y;
                 }
             }
-            if vl.events.stem_up(i)
-                && vl.events.event(i).duration.base.has_stem()
-                && !note_positions.is_empty()
-            {
+            if vl.events.stem_up(i) && vl.events.event(i).has_stem() && !note_positions.is_empty() {
                 let top_pos = note_positions.iter().copied().fold(f64::INFINITY, f64::min);
                 let tip = stem_tip_y(top_pos, true, staff_y, sp, stem_length);
                 if tip < highest {

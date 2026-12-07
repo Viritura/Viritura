@@ -5,7 +5,7 @@ import type {
   KitComponent as RawKitComponent,
   Notehead as RawNotehead,
 } from "../raw";
-import type { Narrow, HoistVendor } from "./_derive";
+import type { Narrow, HoistVendor, WithVendor } from "./_derive";
 import type { Tie } from "./event";
 
 /**
@@ -46,7 +46,9 @@ export type NoteheadShape =
   | "square"
   | "custom";
 
-export type Notehead = RawNotehead;
+export type SlashNotation = "free" | "rhythm";
+
+export type Notehead = WithVendor<RawNotehead, { slashNotation?: SlashNotation }>;
 
 /** Convert editor shape names to the native MNX spelling. */
 export function noteheadFromEditorShape(shape: NoteheadShape): Notehead {
@@ -67,11 +69,11 @@ export function noteheadEditorShape(notehead: Notehead | undefined): NoteheadSha
  *  - `drumKit`: optional GS drum-kit program (bank 128) this component's sound
  *    plays on, overriding the part's default kit (e.g. a Tam-tam borrowed from
  *    the Ethnic kit). */
-export type KitComponent = HoistVendor<RawKitComponent, { drumKit?: number }>;
+export type KitComponent = Narrow<HoistVendor<RawKitComponent, { drumKit?: number }>, { notehead?: Notehead }>;
 
 /**
  * A drum-hit "note" within an event (MNX `kit-note`). Unlike a pitched `Note`
  * it carries no pitch; it references a kit-component on the part's kit.
  * Derived from MNX raw, narrowing `ties` to the decoded `Tie` type.
  */
-export type KitNote = Narrow<RawKitNote, { ties?: Tie[] }>;
+export type KitNote = Narrow<RawKitNote, { ties?: Tie[]; notehead?: Notehead }>;
