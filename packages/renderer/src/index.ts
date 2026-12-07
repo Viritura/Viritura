@@ -139,6 +139,8 @@ export { beatToX, paintPlayhead, paintPlayheadAtPosition, findSystemYExtent, fin
 export type { PlayheadPosition, PlayheadDraw } from "./playheadPainter";
 export { exportPdf } from "./pdfPainter";
 export type { PdfExportOptions } from "./pdfPainter";
+export { exportPdfBatch } from "./pdfBatch";
+export type { PdfBatchJob, PdfBatchResult, PdfFontAssets } from "./pdfBatch";
 export { exportSvg, exportSvgPages } from "./svgPainter";
 export type { SvgExportOptions, SvgPage } from "./svgPainter";
 export { resolveBasePath, setAssetBasePath } from "./basePath";

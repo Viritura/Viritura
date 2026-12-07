@@ -13,8 +13,9 @@
 import type { Score, PageSetup } from "@viritura/core";
 import { resolveScorePageSetup, pageTurnConfigForLayout } from "@viritura/core";
 import {
-  exportPdf,
-  type PdfExportOptions,
+  exportPdfBatch,
+  type PdfBatchJob,
+  type PdfFontAssets,
   getScoreInfo,
   wasmComputeMnxScoreLayout,
   wasmComputeFullScoreLayout,
@@ -61,15 +62,7 @@ export function renderScoreDisplayList(mnxJson: string, scoreIndex: number, page
   const sp = pageSetup.spatiumMm * PX_PER_MM;
   const pageWidthPx = Math.round(pageSetup.width * PX_PER_MM);
 
-  const pageSetupJson = JSON.stringify({
-    page_height: pageSetup.height / pageSetup.spatiumMm,
-    page_margin_top: pageSetup.margins.top / pageSetup.spatiumMm,
-    page_margin_bottom: pageSetup.margins.bottom / pageSetup.spatiumMm,
-    page_margin_left: pageSetup.margins.left / pageSetup.spatiumMm,
-    page_margin_right: pageSetup.margins.right / pageSetup.spatiumMm,
-    ...(pageSetup.pageTurns ? { page_turns: pageTurnConfigForLayout(pageSetup.pageTurns) } : {}),
-  });
-
+  const pageSetupJson = exportPageSetupJson(pageSetup);
   const info = getScoreInfo(mnxJson);
   if (info.scoreCount > 0) {
     return wasmComputeMnxScoreLayout(mnxJson, sp, pageWidthPx, scoreIndex, pageSetupJson);
@@ -80,6 +73,17 @@ export function renderScoreDisplayList(mnxJson: string, scoreIndex: number, page
   return wasmComputeFullScoreLayout(mnxJson, sp, pageWidthPx, pageSetupJson);
 }
 
+function exportPageSetupJson(pageSetup: PageSetup): string {
+  return JSON.stringify({
+    page_height: pageSetup.height / pageSetup.spatiumMm,
+    page_margin_top: pageSetup.margins.top / pageSetup.spatiumMm,
+    page_margin_bottom: pageSetup.margins.bottom / pageSetup.spatiumMm,
+    page_margin_left: pageSetup.margins.left / pageSetup.spatiumMm,
+    page_margin_right: pageSetup.margins.right / pageSetup.spatiumMm,
+    ...(pageSetup.pageTurns ? { page_turns: pageTurnConfigForLayout(pageSetup.pageTurns) } : {}),
+  });
+}
+
 // ─── PDF batch export ─────────────────────────────────────────────
 
 /** Bytes + display name for one rendered score, ready to be saved. */
@@ -87,16 +91,6 @@ export interface RenderedScorePdf {
   scoreIndex: number;
   name: string;
   bytes: Uint8Array;
-}
-
-/** Shared font/asset paths needed to drive `exportPdf`. */
-interface PdfFontAssets {
-  bravuraFont: string;
-  serifFont: string;
-  pdfTextFont: string;
-  pdfTextFontBold: string;
-  pdfTextFontItalic: string;
-  pdfTextFontBoldItalic: string;
 }
 
 /**
@@ -125,81 +119,43 @@ export interface BatchExportOptions {
   embedMnx?: boolean;
   /** Font asset URLs (defaults to `defaultPdfFontAssets()`). */
   fonts?: PdfFontAssets;
+  signal?: AbortSignal;
 }
 
 /**
- * Verify all required fonts are reachable. Throws a clear error listing
- * any missing fonts so the user sees a useful message instead of a
- * cryptic PDF-export failure deep inside pdf-lib.
- */
-async function verifyPdfFonts(fonts: PdfFontAssets): Promise<void> {
-  const urls = [
-    fonts.bravuraFont,
-    fonts.serifFont,
-    fonts.pdfTextFont,
-    fonts.pdfTextFontBold,
-    fonts.pdfTextFontItalic,
-    fonts.pdfTextFontBoldItalic,
-  ];
-  const unique = Array.from(new Set(urls));
-  const missing: string[] = [];
-  await Promise.all(
-    unique.map(async (url) => {
-      try {
-        const res = await fetch(url, { method: "HEAD" });
-        if (!res.ok) missing.push(`${url} (HTTP ${res.status})`);
-      } catch (err) {
-        missing.push(`${url} (${err instanceof Error ? err.message : String(err)})`);
-      }
-    }),
-  );
-  if (missing.length > 0) {
-    throw new Error(
-      `PDF export blocked — missing font assets:\n  • ${missing.join("\n  • ")}\n\n` +
-        `These files must be served from /fonts/ for export to work.`,
-    );
-  }
-}
-
-/**
- * Render each requested score and return its PDF bytes. Renders
- * sequentially — WASM is single-threaded and large scores can be
- * heavy, so progress events let the UI show a spinner.
+ * Render in a dedicated worker, retaining the parsed score and font bytes
+ * across layouts. Only finished PDFs cross back to the editor.
  */
 export async function exportScoresToPdf(score: Score, options: BatchExportOptions): Promise<RenderedScorePdf[]> {
+  options.signal?.throwIfAborted();
+  if (!options.scoreIndices.length) throw new Error("Select at least one layout to export.");
+  if (new Set(options.scoreIndices).size !== options.scoreIndices.length)
+    throw new Error("The export selection contains duplicate layouts.");
+  for (const index of options.scoreIndices) {
+    if (!Number.isInteger(index) || index < 0 || index >= (score.scores?.length || 1))
+      throw new Error("A selected layout no longer exists.");
+  }
   const fonts = options.fonts ?? defaultPdfFontAssets();
-  await verifyPdfFonts(fonts);
-  const mnxJson = JSON.stringify(serializeMnx(score));
-  const embedded = options.embedMnx ? JSON.stringify(serializeMnx(score), null, 2) : undefined;
-
-  const results: RenderedScorePdf[] = [];
-  const total = options.scoreIndices.length;
-  let done = 0;
-  for (const scoreIndex of options.scoreIndices) {
+  const canonical = serializeMnx(score);
+  const mnxJson = JSON.stringify(canonical);
+  const jobs: PdfBatchJob[] = options.scoreIndices.map((scoreIndex) => {
     const name = getScoreDisplayName(score, scoreIndex);
     const ps = resolvePageSetupForScore(score, scoreIndex);
-    const dl = renderScoreDisplayList(mnxJson, scoreIndex, ps);
-    const sp = ps.spatiumMm * PX_PER_MM;
-    const pdfOpts: PdfExportOptions = {
-      pageWidthMm: ps.width,
-      pageHeightMm: ps.height,
-      spatiumMm: ps.spatiumMm,
-      spPixels: sp,
-      bravuraFont: fonts.bravuraFont,
-      serifFont: fonts.serifFont,
-      pdfTextFont: fonts.pdfTextFont,
-      pdfTextFontBold: fonts.pdfTextFontBold,
-      pdfTextFontItalic: fonts.pdfTextFontItalic,
-      pdfTextFontBoldItalic: fonts.pdfTextFontBoldItalic,
-      mnxJson: embedded,
-      title: score.metadata?.title ? `${score.metadata.title} — ${name}` : name,
+    return {
+      scoreIndex,
+      name,
+      pageSetupJson: exportPageSetupJson(ps),
+      options: {
+        pageWidthMm: ps.width,
+        pageHeightMm: ps.height,
+        spatiumMm: ps.spatiumMm,
+        spPixels: ps.spatiumMm * PX_PER_MM,
+        title: score.metadata?.title ? `${score.metadata.title} — ${name}` : name,
+      },
     };
-    const bytes = await exportPdf(dl, pdfOpts);
-    results.push({ scoreIndex, name, bytes });
-    done += 1;
-    options.onProgress?.(done, total, name);
-  }
-  return results;
+  });
+  const embeddedMnxJson = options.embedMnx ? JSON.stringify(canonical, null, 2) : undefined;
+  return exportPdfBatch({ mnxJson, embeddedMnxJson, fonts, jobs }, options.onProgress, options.signal);
 }
 
 // ─── Filename templating ──────────────────────────────────────────
@@ -214,11 +170,25 @@ export function formatFilename(
   pattern: string,
   ctx: { title: string | undefined; part: string; partNumber: string },
 ): string {
-  return pattern
-    .replace(/%PART_NUMBER%/g, ctx.partNumber)
-    .replace(/%TITLE%/g, ctx.title ?? "score")
-    .replace(/%PART%/g, ctx.part)
-    .replace(/[<>:"/\\|?*]/g, "-");
+  const tokens = { "%PART_NUMBER%": ctx.partNumber, "%TITLE%": ctx.title ?? "score", "%PART%": ctx.part };
+  const name = pattern
+    .replace(/%PART_NUMBER%|%TITLE%|%PART%/g, (token) => tokens[token as keyof typeof tokens])
+    .normalize("NFC")
+    .replace(/\s+/g, " ")
+    // eslint-disable-next-line no-control-regex -- Control characters are invalid Windows filenames and ZIP entries.
+    .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, "-")
+    .trim()
+    .replace(/[. ]+$/g, "");
+  if (!name) return "score";
+  return /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(name) ? `_${name}` : name;
+}
+
+export function uniqueFilename(base: string, extension: string, used: Set<string>): { name: string; renamed: boolean } {
+  let name = `${base}.${extension}`;
+  let suffix = 2;
+  while (used.has(name.normalize("NFC").toLowerCase())) name = `${base} (${suffix++}).${extension}`;
+  used.add(name.normalize("NFC").toLowerCase());
+  return { name, renamed: suffix !== 2 };
 }
 
 // ─── Bundling ────────────────────────────────────────────────────
