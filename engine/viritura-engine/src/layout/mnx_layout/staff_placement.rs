@@ -249,6 +249,24 @@ pub(super) fn compute_staff_y_offsets_memoized(
                 layout, sp, config,
             ));
         }
+        let has_chord_symbols = all_staff_layouts[staff_index].iter().any(|layout| {
+            layout
+                .resolved
+                .chord_symbols
+                .as_ref()
+                .is_some_and(|chords| !chords.is_empty())
+        });
+        if has_chord_symbols {
+            above_protrusion = above_protrusion.max(super::system_ink::staff_above_protrusion(
+                all_staff_layouts,
+                flat_staves,
+                &provisional,
+                score,
+                config,
+                staff_index,
+                group_ranges,
+            ));
+        }
 
         if number_row.is_some()
             || (super::super::render_annotations::reserves_number_ink(&config.bar_numbers)

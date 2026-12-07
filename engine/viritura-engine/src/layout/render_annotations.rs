@@ -26,6 +26,7 @@ mod jump_markers;
 mod marking_geometry;
 #[path = "render_annotations/measure_numbers.rs"]
 mod measure_numbers;
+mod ottava_obstacles;
 pub(super) use marking_geometry::publish_marking_geometry;
 use marking_geometry::{
     marking_extent, marking_is_pinned, sync_marking_geometry, translate_authored_bounds,
@@ -64,6 +65,7 @@ pub(crate) use measure_numbers::{
     number_label, number_location_key, number_staff_context, render_measure_numbers,
     reserves_number_ink, start_clef, BarNumberRowPositions, BarNumberStaffContext,
 };
+pub(crate) use ottava_obstacles::collect_ottava_obstacles;
 #[allow(unused_imports)]
 // Public annotation barrel; tempo consumes the rehearsal API through its sibling module.
 pub(crate) use rehearsal_marks::{
@@ -75,7 +77,7 @@ pub(crate) use rehearsal_marks::{
 pub(crate) use substrate_obstacles::{
     above_glyph_top_in_range, collect_above_glyph_boxes, collect_articulation_boxes,
     collect_fixed_above_ink_boxes, glyph_screen_bbox, highest_point_in_measure,
-    highest_point_in_range, lowest_point_in_measure, AboveGlyphBox, ArticBox,
+    highest_point_in_range, lowest_point_in_measure, AboveGlyphBox, ArticBox, FixedAboveInkBox,
 };
 
 pub(crate) use text_content::{content_width, emit_content};
@@ -545,7 +547,6 @@ fn shift_marking_x(dl: &mut DisplayList, staff_cmd_start: usize, eid: &str, dx: 
 /// staff; later movers clear the flat tops already placed. This replaces the two
 /// hardcoded expression→tempo stages with one rank-ordered, order-independent
 /// pass — re-emitting the source markings in any order yields the same result.
-#[allow(clippy::too_many_lines)] // single rank-ordered stacking sweep; splitting would scatter the shared cursor state
 pub(crate) fn flow_above_staff_dependents(
     dl: &mut DisplayList,
     staff_cmd_start: usize,
@@ -554,6 +555,30 @@ pub(crate) fn flow_above_staff_dependents(
     placement: &PlacementTable,
     staff_y: f64,
     sp: f64,
+) {
+    flow_above_staff_dependents_with_obstacles(
+        dl,
+        staff_cmd_start,
+        slur_geom_start,
+        measure_layouts,
+        placement,
+        staff_y,
+        sp,
+        &[],
+    );
+}
+
+#[allow(clippy::too_many_lines)] // Single rank-ordered sweep keeps the shared stacking cursor together.
+#[allow(clippy::too_many_arguments)] // External connector ink supplements the staff-local collision inputs.
+pub(crate) fn flow_above_staff_dependents_with_obstacles(
+    dl: &mut DisplayList,
+    staff_cmd_start: usize,
+    slur_geom_start: usize,
+    measure_layouts: &[MeasureLayout],
+    placement: &PlacementTable,
+    staff_y: f64,
+    sp: f64,
+    external_fixed_ink_boxes: &[substrate_obstacles::FixedAboveInkBox],
 ) {
     global_caesuras::align_barline_caesuras(dl, staff_cmd_start, measure_layouts, staff_y, sp);
     // Per-mover stacking clearance comes from each kind's `padding.vertical` in
@@ -576,11 +601,12 @@ pub(crate) fn flow_above_staff_dependents(
     // and silently disables the whole rehearsal-box keep-out stage.
     let mut rehearsal_boxes = collect_gated_boxes(dl, staff_cmd_start, "/rehearsal");
     let tuplet_boxes = collect_gated_boxes(dl, staff_cmd_start, "/tuplet");
-    let fixed_ink_boxes = collect_fixed_above_ink_boxes(
+    let mut fixed_ink_boxes = collect_fixed_above_ink_boxes(
         &dl.commands[staff_cmd_start..],
         dl.element_ids.get(staff_cmd_start..).unwrap_or(&[]),
         staff_y,
     );
+    fixed_ink_boxes.extend_from_slice(external_fixed_ink_boxes);
     let rehearsal_clearance = placement
         .resolve(ElementKind::RehearsalMark)
         .padding

@@ -1977,6 +1977,13 @@ converts both using the inverse of the source part's MNX sounding-to-written
 interval. Rendering projects both into written pitch when the view requires
 it, without changing stored harmony.
 
+Visible chord symbols use the shared above-staff collision flow: they rise
+above music ink and overlapping expression text, while tempo and rehearsal
+marks occupy the outer layers. Ottava lines crossing Horizon render chunks
+also participate. Inter-staff spacing reserves the final lifted chord ink.
+Each symbol clears its own obstacles; symbols are not aligned to a common
+baseline across a system.
+
 | Property       | Type                                   | Required | Description                                                    |
 | -------------- | -------------------------------------- | -------- | -------------------------------------------------------------- |
 | `position`     | [RhythmicPosition](#rhythmic-position) | **Yes**  | Exact rhythmic position, including optional grace index        |

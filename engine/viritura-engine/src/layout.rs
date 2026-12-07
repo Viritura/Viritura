@@ -845,6 +845,7 @@ fn render_system_contents(
     // suppressed — a per-chunk map can't see the target note in the next chunk.
     tie_accidentals_override: Option<&HashMap<String, bool>>,
     number_context: Option<&render_annotations::BarNumberStaffContext>,
+    external_fixed_ink_boxes: &[render_annotations::FixedAboveInkBox],
 ) {
     let (staff_lyric_line_order, lyric_staff_number) = lyric_extenders::system_lyric_context(
         score,
@@ -954,7 +955,7 @@ fn render_system_contents(
     );
     render_annotations::push_marks_outside_curves(dl, staff_cmd_start, slur_geom_start, sp);
     volta::render_ottavas_for_view(dl, measure_layouts, staff_y, config, score, staff_sources);
-    render_annotations::flow_above_staff_dependents(
+    render_annotations::flow_above_staff_dependents_with_obstacles(
         dl,
         staff_cmd_start,
         slur_geom_start,
@@ -962,6 +963,7 @@ fn render_system_contents(
         &config.placement,
         staff_y,
         sp,
+        external_fixed_ink_boxes,
     );
     render_annotations::push_below_dynamics_under_slurs(
         dl,

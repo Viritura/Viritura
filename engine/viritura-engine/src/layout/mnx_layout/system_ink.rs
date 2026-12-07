@@ -149,6 +149,7 @@ fn render_single_staff_ink(
         &mut Vec::new(),
         None,
         groups,
+        &[],
     );
     scratch
 }
@@ -268,6 +269,7 @@ fn render_staff_ink(
             &mut accidentals,
             None,
             groups,
+            &[],
         );
     }
     let staff_layouts: Vec<_> = layouts
