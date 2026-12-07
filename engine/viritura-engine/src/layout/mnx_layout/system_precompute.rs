@@ -774,6 +774,7 @@ pub(super) fn precompute_system_layouts(
                         time_signature_x_offset: entry.time_signature_x_offset,
                         trailing_barline_extra,
                         mid_clef_changes: entry.mid_clef_changes,
+                        chord_symbol_offsets: entry.chord_symbol_offsets,
                         multimeasure_rest_count: None,
                         multimeasure_rest_label: None,
                         multimeasure_rest_trailing_barline: None,

@@ -18,13 +18,11 @@ pub(crate) fn above_staff_protrusion(
         return 0.0;
     }
     let metrics = config.placement.resolve(ElementKind::ChordSymbol);
-    let total_beats = layout.resolved.active_time.measure_beats();
-    let content_width = super::super::render_barlines::rhythmic_content_width(layout, sp);
-    let x_origin = layout.x + layout.prefix_width;
     chords
         .iter()
-        .map(|chord| {
-            let x = x_origin + (chord.position.beats() / total_beats) * content_width;
+        .enumerate()
+        .map(|(index, chord)| {
+            let x = super::super::render_annotations::chord_symbol_x(layout, index);
             let (width, height) = super::super::render_annotations::chord_symbol_dimensions(
                 chord,
                 config.chord_symbol_style,

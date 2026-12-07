@@ -512,45 +512,44 @@ pub(crate) fn chord_symbol_dimensions(
     }
 }
 
-/// Minimum rhythmic content width that keeps sequential chord symbols clear
-/// of one another and the closing barline.
+/// Each beat that carries a chord symbol, in order, with the room its widest
+/// chord needs before the next chord or the barline, in staff spaces.
+pub(crate) fn chord_symbol_advances(
+    chords: &[ChordSymbol],
+    style: ChordSymbolStyle,
+) -> Vec<(f64, f64)> {
+    let mut advances: Vec<(f64, f64)> = chords
+        .iter()
+        .map(|chord| {
+            let (width, _) = chord_symbol_dimensions(chord, style, 1.0);
+            (chord.position.beats(), width + CHORD_GAP_SP)
+        })
+        .collect();
+    advances.sort_by(|left, right| left.0.total_cmp(&right.0));
+    advances.dedup_by(|next, kept| {
+        let same_beat = (next.0 - kept.0).abs() < 1e-9;
+        if same_beat {
+            kept.1 = kept.1.max(next.1);
+        }
+        same_beat
+    });
+    advances
+}
+
+/// Narrowest rhythmic content that holds a measure's chord symbols end to end,
+/// however its notes are spaced.
 pub(crate) fn chord_symbols_min_content_width(
     chords: Option<&[ChordSymbol]>,
-    total_beats: f64,
     style: ChordSymbolStyle,
     sp: f64,
 ) -> f64 {
-    let Some(chords) = chords.filter(|chords| !chords.is_empty()) else {
-        return 0.0;
-    };
-    if total_beats <= 0.0 {
-        return 0.0;
-    }
-
-    let mut extents: Vec<_> = chords
-        .iter()
-        .map(|chord| {
-            let (width, _) = chord_symbol_dimensions(chord, style, sp);
-            (chord.position.beats() / total_beats, width)
-        })
-        .collect();
-    extents.sort_by(|left, right| left.0.total_cmp(&right.0));
-
-    let gap = CHORD_GAP_SP * sp;
-    let mut required = 0.0_f64;
-    for pair in extents.windows(2) {
-        let fraction = pair[1].0 - pair[0].0;
-        if fraction > f64::EPSILON {
-            required = required.max((pair[0].1 + gap) / fraction);
-        }
-    }
-    if let Some((fraction, width)) = extents.last() {
-        let remaining = 1.0 - fraction;
-        if remaining > f64::EPSILON {
-            required = required.max((width + gap) / remaining);
-        }
-    }
-    required
+    chords.map_or(0.0, |chords| {
+        chord_symbol_advances(chords, style)
+            .iter()
+            .map(|(_, advance)| advance)
+            .sum::<f64>()
+            * sp
+    })
 }
 
 /// Extra upward movement needed for a chord symbol to clear noteheads and
@@ -580,6 +579,11 @@ pub(crate) fn chord_symbol_vertical_lift(
     (chord_bottom - note_top + CHORD_NOTE_CLEARANCE_SP * sp).max(0.0)
 }
 
+/// Where the chord symbol at `index` starts: its beat's column in the spacing grid.
+pub(crate) fn chord_symbol_x(ml: &MeasureLayout, index: usize) -> f64 {
+    ml.x + ml.chord_symbol_offsets[index]
+}
+
 /// Render chord symbols above the staff at their rhythmic positions.
 pub(crate) fn render_chord_symbols(
     dl: &mut DisplayList,
@@ -593,9 +597,6 @@ pub(crate) fn render_chord_symbols(
         _ => return,
     };
 
-    let total_beats = ml.resolved.active_time.measure_beats();
-    let content_width = super::super::render_barlines::rhythmic_content_width(ml, sp);
-    let x_origin = ml.x + ml.prefix_width;
     let attach_gap = config
         .placement
         .resolve(ElementKind::ChordSymbol)
@@ -603,7 +604,7 @@ pub(crate) fn render_chord_symbols(
     let measure_index = ml.resolved.index;
 
     for (index, chord) in chords.iter().enumerate() {
-        let chord_x = x_origin + (chord.position.beats() / total_beats) * content_width;
+        let chord_x = chord_symbol_x(ml, index);
         let source_index = chord.source_index.unwrap_or(index);
         let element_id = element_id::global_chord_symbol(measure_index, source_index);
         let (runs, _, ascent) = chord_symbol_runs(chord, config.chord_symbol_style, sp);

@@ -147,10 +147,9 @@ fn chord_diagrams_reserve_width_between_anchors_and_before_the_barline() {
     let gap = CHORD_GAP_SP * sp;
     let (first_width, _) = chord_symbol_dimensions(&chords[0], Default::default(), sp);
     let (last_width, _) = chord_symbol_dimensions(&chords[1], Default::default(), sp);
-    let required = chord_symbols_min_content_width(Some(&chords), 4.0, Default::default(), sp);
+    let required = chord_symbols_min_content_width(Some(&chords), Default::default(), sp);
 
-    assert!(required * 0.25 >= first_width + gap);
-    assert!(required * 0.75 >= last_width + gap);
+    assert!(required >= first_width + gap + last_width + gap - 1e-9);
 }
 
 #[test]
@@ -1020,4 +1019,151 @@ fn extreme_intervals_do_not_overflow_or_expand_authored_text() {
     }));
     let written = chord_symbol_for_display(&symbol, Some((i32::MIN, i32::MAX)));
     assert_eq!(written, symbol);
+}
+
+fn laid_out_measure(
+    chords: serde_json::Value,
+    content: serde_json::Value,
+    forced_width: Option<f64>,
+) -> MeasureLayout {
+    let value = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [{
+            "time": {"count": 4, "unit": 4},
+            "_x": {"viritura": {"chordSymbols": chords}}
+        }]},
+        "parts": [{
+            "_x": {"viritura": {"chordSymbolVisibility": "show"}},
+            "measures": [{"sequences": [{"content": content}]}]
+        }]
+    });
+    let score = crate::parse::parse_mnx_strict_value(&value).unwrap();
+    let resolved = crate::layout::resolve::resolve_measures(&score, 0);
+    let config = LayoutConfig::default();
+    crate::layout::measure::layout_measure(
+        &resolved[0],
+        config.sp,
+        0.0,
+        &config,
+        forced_width,
+        &[],
+        1.0,
+    )
+}
+
+fn note(base: &str) -> serde_json::Value {
+    json!({"duration": {"base": base}, "notes": [{"pitch": {"step": "C", "octave": 5}}]})
+}
+
+fn raw_chord(beat_fraction: [u32; 2], text: &str) -> serde_json::Value {
+    json!({"position": {"fraction": beat_fraction}, "rawText": text})
+}
+
+/// Whether the chord at `next` starts clear of the chord before it.
+fn clears_previous_chord(ml: &MeasureLayout, next: usize) -> bool {
+    let config = LayoutConfig::default();
+    let chords = ml.resolved.chord_symbols.as_ref().unwrap();
+    let (width, _) =
+        chord_symbol_dimensions(&chords[next - 1], config.chord_symbol_style, config.sp);
+    chord_symbol_x(ml, next)
+        >= chord_symbol_x(ml, next - 1) + width + CHORD_GAP_SP * config.sp - 1e-9
+}
+
+#[test]
+fn chord_symbols_start_at_the_notes_on_their_beats() {
+    let ml = laid_out_measure(
+        json!([
+            raw_chord([0, 1], "C"),
+            raw_chord([1, 8], "Dm"),
+            raw_chord([1, 4], "F"),
+            raw_chord([1, 2], "G"),
+        ]),
+        json!([
+            note("16th"),
+            note("16th"),
+            note("16th"),
+            note("16th"),
+            note("quarter"),
+            note("half"),
+        ]),
+        None,
+    );
+    let events = &ml.voice_layouts[0].events;
+    for (index, beat) in [0.0, 0.5, 1.0, 2.0].into_iter().enumerate() {
+        let note = (0..events.len())
+            .find(|&i| (events.beat_position(i) - beat).abs() < 1e-9)
+            .unwrap();
+        assert!(
+            (chord_symbol_x(&ml, index) - events.x(note)).abs() < 1e-9,
+            "chord {index} should start at the note on beat {beat}"
+        );
+    }
+}
+
+#[test]
+fn a_wide_chord_spreads_the_short_notes_under_it_at_any_width() {
+    let chords = json!([raw_chord([0, 1], "Cmaj7(#11)/G"), raw_chord([1, 4], "F")]);
+    let content = json!([
+        note("16th"),
+        note("16th"),
+        note("16th"),
+        note("16th"),
+        note("quarter"),
+        note("half"),
+    ]);
+    let natural = laid_out_measure(chords.clone(), content.clone(), None);
+    let config = LayoutConfig::default();
+    let notehead_width = 2.0 * config.notehead_rx * config.sp;
+
+    for scale in [1.0, 0.8, 0.5] {
+        let ml = laid_out_measure(chords.clone(), content.clone(), Some(natural.width * scale));
+        let events = &ml.voice_layouts[0].events;
+        let gaps: Vec<f64> = (0..4).map(|i| events.x(i + 1) - events.x(i)).collect();
+        assert!(
+            gaps.iter().all(|&gap| gap >= notehead_width),
+            "at {scale} of natural width, the 16ths under the chord are {gaps:?} apart"
+        );
+        assert!(
+            gaps.iter().all(|&gap| (gap - gaps[0]).abs() < 1e-6),
+            "at {scale} of natural width, the 16ths share the chord's width evenly: {gaps:?}"
+        );
+        assert!(clears_previous_chord(&ml, 1), "at {scale} of natural width");
+    }
+}
+
+#[test]
+fn a_chord_that_fits_over_its_notes_leaves_their_spacing_alone() {
+    let content = json!([note("half"), note("quarter"), note("quarter")]);
+    let plain = laid_out_measure(json!([]), content.clone(), None);
+    let with_chords = laid_out_measure(
+        json!([raw_chord([0, 1], "C"), raw_chord([1, 2], "F")]),
+        content,
+        None,
+    );
+
+    assert_eq!(with_chords.width, plain.width);
+    let events = (
+        &with_chords.voice_layouts[0].events,
+        &plain.voice_layouts[0].events,
+    );
+    for i in 0..events.1.len() {
+        assert_eq!(events.0.x(i), events.1.x(i));
+    }
+}
+
+#[test]
+fn a_chord_during_a_held_note_gets_a_column_clear_of_its_neighbors() {
+    let ml = laid_out_measure(
+        json!([raw_chord([0, 1], "Cmaj7(#11)/G"), raw_chord([1, 2], "F")]),
+        json!([note("whole")]),
+        None,
+    );
+    let config = LayoutConfig::default();
+    let last = &ml.resolved.chord_symbols.as_ref().unwrap()[1];
+    let (width, _) = chord_symbol_dimensions(last, config.chord_symbol_style, config.sp);
+
+    assert!(clears_previous_chord(&ml, 1));
+    assert!(chord_symbol_x(&ml, 1) + width <= ml.x + ml.width);
+    let (_, anchors) = crate::layout::beat_anchors::build_beat_anchors(&ml);
+    assert!(anchors.contains(&(2.0, chord_symbol_x(&ml, 1))));
 }

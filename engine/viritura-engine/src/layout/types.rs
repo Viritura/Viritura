@@ -19,6 +19,8 @@ pub(crate) struct MeasureLayout {
     /// Structural width reserved for trailing barline ink beyond a regular stroke.
     pub(crate) trailing_barline_extra: f64,
     pub(crate) mid_clef_changes: Vec<MidClefChange>,
+    /// Where each of `resolved.chord_symbols` starts, as an offset from `x`.
+    pub(crate) chord_symbol_offsets: Vec<f64>,
     /// If Some(n), this measure is a collapsed multimeasure rest spanning n measures.
     pub(crate) multimeasure_rest_count: Option<u32>,
     /// Optional display label override for multimeasure rests (from MNX `label` property).
