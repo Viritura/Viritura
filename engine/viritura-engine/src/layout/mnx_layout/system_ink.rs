@@ -6,7 +6,7 @@ use super::super::page::vertical_ink_extent;
 use super::super::render_annotations::substrate_obstacles::text_command_bbox;
 use super::super::render_annotations::{
     between_lane_element_ids, has_multiple_number_locations, number_ink_boxes, number_location_key,
-    reserves_number_ink, BarNumberRowPositions,
+    reserves_number_ink, BarNumberRowPositions, FixedAboveInkBox,
 };
 use super::super::types::MeasureLayout;
 use super::shared::render_system_staff_content;
@@ -42,7 +42,7 @@ pub(super) fn number_ink_bounds(
     {
         return None;
     }
-    let ink = render_single_staff_ink(layouts, staves, offsets, score, config, staff, groups);
+    let ink = render_single_staff_ink(layouts, staves, offsets, score, config, staff, groups, &[]);
     number_ink_boxes(&ink)
         .cloned()
         .reduce(|bounds, next| bounds.union(&next))
@@ -58,7 +58,7 @@ pub(super) fn number_row_positions(
     staff: usize,
     groups: &[GroupRange],
 ) -> BarNumberRowPositions {
-    let ink = render_single_staff_ink(layouts, staves, offsets, score, config, staff, groups);
+    let ink = render_single_staff_ink(layouts, staves, offsets, score, config, staff, groups, &[]);
     let mut rows = BarNumberRowPositions::default();
     for element in ink
         .element_bboxes
@@ -91,7 +91,18 @@ pub(super) fn staff_above_protrusion(
     staff: usize,
     groups: &[GroupRange],
 ) -> f64 {
-    let ink = render_single_staff_ink(layouts, staves, offsets, score, config, staff, groups);
+    let foreign =
+        super::cross_staff_ink::foreign_above_ink(layouts, staves, offsets, score, config, groups);
+    let ink = render_single_staff_ink(
+        layouts,
+        staves,
+        offsets,
+        score,
+        config,
+        staff,
+        groups,
+        &foreign[staff],
+    );
     let lane_ids = shared_lane_element_ids(layouts, staves, config, staff);
     ink.commands
         .iter()
@@ -141,7 +152,8 @@ fn is_lane_element(id: &str, lane_ids: &[String]) -> bool {
     })
 }
 
-fn render_single_staff_ink(
+#[allow(clippy::too_many_arguments)] // Scratch staff renders need the full staff context plus sibling obstacles.
+pub(super) fn render_single_staff_ink(
     layouts: &[Vec<&MeasureLayout>],
     staves: &[FlatStaff],
     offsets: &[f64],
@@ -149,6 +161,7 @@ fn render_single_staff_ink(
     config: &LayoutConfig,
     staff: usize,
     groups: &[GroupRange],
+    external_fixed_ink_boxes: &[FixedAboveInkBox],
 ) -> DisplayList {
     // The staff renderer reads only its own staff's measures; the clef-change
     // set is the one input spanning every staff, so only `staff` is cloned.
@@ -185,7 +198,7 @@ fn render_single_staff_ink(
         &mut Vec::new(),
         None,
         groups,
-        &[],
+        external_fixed_ink_boxes,
     );
     scratch
 }
@@ -284,7 +297,9 @@ fn render_staff_ink(
     let clef_changes = super::super::render_measure::clef_change_measure_set_from_layouts(layouts);
     let mut scratch = DisplayList::new(0.0, 0.0);
     let mut accidentals = Vec::new();
-    for staff in 0..layouts.len() {
+    let foreign =
+        super::cross_staff_ink::foreign_above_ink(layouts, staves, offsets, score, config, groups);
+    for (staff, foreign) in foreign.iter().enumerate() {
         render_system_staff_content(
             &mut scratch,
             layouts,
@@ -305,7 +320,7 @@ fn render_staff_ink(
             &mut accidentals,
             None,
             groups,
-            &[],
+            foreign,
         );
     }
     let staff_layouts: Vec<_> = layouts

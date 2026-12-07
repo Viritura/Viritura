@@ -39,6 +39,17 @@ pub(super) fn ottava_obstacles(
         .collect()
 }
 
+/// Whether any staff's chord symbols must clear cross-chunk ottava ink.
+pub(super) fn chords_meet_ottavas(
+    obstacles: &[Vec<super::super::render_annotations::FixedAboveInkBox>],
+    layouts: &[Vec<MeasureLayout>],
+) -> bool {
+    layouts
+        .iter()
+        .zip(obstacles)
+        .any(|(measures, boxes)| !boxes.is_empty() && measures.iter().any(has_chord_symbols))
+}
+
 pub(super) fn chunk_ottava_salt(
     obstacles: &[Vec<super::super::render_annotations::FixedAboveInkBox>],
     layouts: &[Vec<MeasureLayout>],

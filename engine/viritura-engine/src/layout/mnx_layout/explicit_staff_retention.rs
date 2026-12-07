@@ -227,6 +227,14 @@ pub(super) fn render_system_staves_and_contents(
     };
     let clef_hash = clef_change_hash(clef_change_measures);
     let mut acc_obstacles = Vec::new();
+    let foreign_ink = super::cross_staff_ink::foreign_above_ink(
+        all_staff_layouts,
+        flat_staves,
+        staff_y_offsets,
+        score,
+        config,
+        group_ranges,
+    );
     for staff_idx in 0..all_staff_layouts.len() {
         let hash = retain.then(|| {
             let content_hashes: Vec<_> = all_staff_layouts[staff_idx]
@@ -279,7 +287,7 @@ pub(super) fn render_system_staves_and_contents(
             &mut acc_obstacles,
             None,
             group_ranges,
-            &[],
+            &foreign_ink[staff_idx],
         );
         if let (Some(retention), Some(hash)) = (retention.as_deref_mut(), hash) {
             retention.capture(hash, dl, start, &acc_obstacles[obstacle_start..]);

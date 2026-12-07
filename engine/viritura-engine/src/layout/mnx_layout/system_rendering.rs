@@ -37,7 +37,6 @@ pub(super) struct SystemRenderContext<'a> {
     pub intra_clearances: &'a [f64],
     pub all_staff_resolved: &'a [ResolvedStaffSnapshot],
     pub chunked_global_offsets: Option<&'a StaffYPlacement>,
-    pub horizon_ottava_obstacles: &'a [Vec<super::super::render_annotations::FixedAboveInkBox>],
     pub prior_staff_y_rel: &'a [cache::RetainedStaffY],
     pub fresh_staff_y_rel: &'a mut [cache::RetainedStaffY],
     pub dbg_bottom_staff_y: &'a mut Vec<f64>,
@@ -103,7 +102,6 @@ pub(super) fn render_auto_flow_systems(
         intra_clearances,
         all_staff_resolved,
         chunked_global_offsets,
-        horizon_ottava_obstacles,
         prior_staff_y_rel,
         fresh_staff_y_rel,
         dbg_bottom_staff_y,
@@ -140,6 +138,8 @@ pub(super) fn render_auto_flow_systems(
         staff_content_reuses,
         staff_content_reuse_runs,
     } = context;
+    let horizon_ottava_obstacles =
+        &super::horizon_spanners::ottava_obstacles(precomp_layouts, chunked_global_offsets, sp);
 
     // Extender segments can depend on remote events outside this system. Fold
     // the score-wide lyric dependency into retained identities conservatively
@@ -188,17 +188,10 @@ pub(super) fn render_auto_flow_systems(
             && gaps_stable[sys_idx]
             && !dirty_systems[sys_idx]
             && successor_stable
-            && !all_staff_layouts
-                .iter()
-                .enumerate()
-                .any(|(staff, measures)| {
-                    measures
-                        .iter()
-                        .any(super::horizon_spanners::has_chord_symbols)
-                        && horizon_ottava_obstacles
-                            .get(staff)
-                            .is_some_and(|boxes| !boxes.is_empty())
-                })
+            && !super::horizon_spanners::chords_meet_ottavas(
+                horizon_ottava_obstacles,
+                all_staff_layouts,
+            )
             && horizon_ties.is_none_or(|ties| !ties.affects_chunk(all_staff_layouts));
 
         // Stitched-horizon chunks after the first carry no system-start
@@ -583,6 +576,16 @@ pub(super) fn render_auto_flow_systems(
             });
         step!("pass3.fresh.staff_reuse_plan");
 
+        let external_ink = super::cross_staff_ink::staff_external_ink(
+            all_staff_layouts,
+            flat_staves,
+            &staff_y_offsets,
+            score,
+            config,
+            group_ranges,
+            horizon_ottava_obstacles,
+            &mut reusable_staffs,
+        );
         let mut staff_idx = 0usize;
         while staff_idx < all_staff_layouts.len() {
             if reusable_staffs[staff_idx] {
@@ -685,14 +688,7 @@ pub(super) fn render_auto_flow_systems(
                 &mut accidental_obstacles,
                 Some(&number_staff_y),
                 group_ranges,
-                horizon_ottava_obstacles
-                    .get(staff_idx)
-                    .filter(|_| {
-                        all_staff_layouts[staff_idx]
-                            .iter()
-                            .any(super::horizon_spanners::has_chord_symbols)
-                    })
-                    .map_or(&[], Vec::as_slice),
+                &external_ink[staff_idx],
             );
             let end = display_list_store_marker(&seg);
             fresh_staff_layers.push(cache::RetainedStaffContentLayer {
