@@ -55,25 +55,25 @@ DirtyRegion (measures x staves)
        -> republished systems
 ```
 
-Two retained indexes serve several items, so each should have one owner:
+Two retained indexes serve several items, so each has one owner:
 
-- **Spanner-to-system adjacency.** For every cross-system slur and tie: the
-  systems it spans, and for every system: the spanners that touch it. Items
-  2 and 3 both need it. It belongs in
+- **Spanner-to-system adjacency (owner: Insertion).** For every
+  cross-system slur and tie: the systems it spans, and for every system: the
+  spanners that touch it. Items 2 and 3 both need it. It belongs in
   `engine/viritura-engine/src/layout/cache/storage/staff_spanners.rs`, beside
   the existing per-system `RetainedSlurData`, and is refreshed only for
   systems rebuilt this pass.
-- **Dependent-ID-to-system map.** For every dependent mark (articulation,
+- **Dependent-ID-to-system map (owner: Page engine).** For every dependent mark (articulation,
   dynamic, and so on) that a slur can push: its owning system. Today each
   retained segment's `PostpassShapeIndex` lists its own dependent IDs
   (`slurs/continuation_dependents.rs`), so finding a mark's system means
   scanning all segments. Item 3 needs the reverse map; item 2 can use it to
   narrow the overlay-hit case.
 
-Whichever session lands first owns the index's API; the others consume it
-rather than adding a parallel structure. `mnx_layout/patch_dependents.rs` is
-edited by both items 2 and 3, so those changes should be rebased on each
-other promptly and kept to separate functions where possible.
+Each owner defines its index's API; the other sessions consume it rather
+than adding a parallel structure. `mnx_layout/patch_dependents.rs` is edited
+by both items 2 and 3, so those changes should merge each other's branches
+promptly and be kept to separate functions where possible.
 
 ## 1. Affected staff's full resolve under repeats (in progress)
 
