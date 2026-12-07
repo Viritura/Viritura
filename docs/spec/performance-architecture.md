@@ -960,6 +960,12 @@ system/page membership reconverges with the retained layout. Viritura's content
 hashes, worker, EventArena, and patch frames are good foundations; the next step
 is finer dependency granularity.
 
+Whole-system signature reuse requires a complete content signature. Multimeasure
+rest starts can lack natural-width cache hashes; an incomplete signature must
+fall back to per-measure validation, not authorize reuse of later measures in
+that system. This applies to paged parts and chunked Horizon alike, including
+slur add/remove and manual dynamic-position edits that do not change note widths.
+
 Do not promise every operation a final globally-correct frame in 16.6 ms. Use
 three SLO classes:
 
