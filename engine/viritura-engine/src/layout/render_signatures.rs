@@ -174,10 +174,10 @@ pub(crate) fn key_signature_layout(
     staff_y: f64,
     sp: f64,
     key: &KeySignature,
-    clef_sign: &ClefSign,
+    clef: &Clef,
     cancel_prev: Option<&KeySignature>,
 ) -> KeySignatureLayout {
-    if *clef_sign == ClefSign::P {
+    if clef.sign == ClefSign::P {
         return KeySignatureLayout {
             glyphs: Vec::new(),
             advance: x,
@@ -185,23 +185,7 @@ pub(crate) fn key_signature_layout(
         };
     }
     let count = key.accidental_count();
-    // Staff positions for sharps/flats in half-spaces from top line.
-    // Values are tuned per clef so key signatures align with the active clef context
-    // rather than always using treble placement.
-    let (sharp_positions, flat_positions): (&[f64; 7], &[f64; 7]) = match clef_sign {
-        ClefSign::F => (
-            &[2.0, 5.0, 1.0, 4.0, 7.0, 3.0, 6.0],
-            &[6.0, 3.0, 7.0, 4.0, 8.0, 5.0, 2.0],
-        ),
-        ClefSign::C => (
-            &[1.0, 4.0, 0.0, 3.0, 6.0, 2.0, 5.0],
-            &[5.0, 2.0, 6.0, 3.0, 7.0, 4.0, 8.0],
-        ),
-        _ => (
-            &[0.0, 3.0, -1.0, 2.0, 5.0, 1.0, 4.0],
-            &[4.0, 1.0, 5.0, 2.0, 6.0, 3.0, 7.0],
-        ),
-    };
+    let (sharp_positions, flat_positions) = key_signature_staff_positions(clef);
 
     let mut glyphs = Vec::new();
     let mut x_cur = x;
@@ -293,13 +277,81 @@ pub(crate) fn key_signature_layout(
     }
 }
 
-/// Staff-space offsets for a key signature, without change-of-key naturals.
+type AccidentalPositions = [f64; 7];
+
+const TREBLE_KEY_POSITIONS: (AccidentalPositions, AccidentalPositions) = (
+    [0.0, 3.0, -1.0, 2.0, 5.0, 1.0, 4.0],
+    [4.0, 1.0, 5.0, 2.0, 6.0, 3.0, 7.0],
+);
+const BASS_KEY_POSITIONS: (AccidentalPositions, AccidentalPositions) = (
+    [2.0, 5.0, 1.0, 4.0, 7.0, 3.0, 6.0],
+    [6.0, 3.0, 7.0, 4.0, 8.0, 5.0, 2.0],
+);
+const ALTO_KEY_POSITIONS: (AccidentalPositions, AccidentalPositions) = (
+    [1.0, 4.0, 0.0, 3.0, 6.0, 2.0, 5.0],
+    [5.0, 2.0, 6.0, 3.0, 7.0, 4.0, 8.0],
+);
+// Standard engraving practice: tenor-clef sharps start low (F♯ on the second
+// line) rather than above the staff, giving a pattern distinct from alto.
+const TENOR_KEY_POSITIONS: (AccidentalPositions, AccidentalPositions) = (
+    [6.0, 2.0, 5.0, 1.0, 4.0, 0.0, 3.0],
+    [3.0, 0.0, 4.0, 1.0, 5.0, 2.0, 6.0],
+);
+
+/// Sharp and flat positions, in signature order, as half-spaces below the top
+/// staff line. The clef's line matters, not just its sign: a tenor clef reads
+/// a third lower than an alto clef.
+///
+/// Rarer clef lines (soprano, mezzo-soprano, baritone, French violin,
+/// sub-bass) move their sign's standard pattern with the clef, folding any
+/// accidental that leaves the staff back by an octave.
+fn key_signature_staff_positions(clef: &Clef) -> (AccidentalPositions, AccidentalPositions) {
+    let (standard_position, (sharps, flats)) = match (clef.sign, clef.staff_position) {
+        (ClefSign::C, 2) => return TENOR_KEY_POSITIONS,
+        (ClefSign::G, _) => (-2, TREBLE_KEY_POSITIONS),
+        (ClefSign::F, _) => (2, BASS_KEY_POSITIONS),
+        (ClefSign::C | ClefSign::P, _) => (0, ALTO_KEY_POSITIONS),
+    };
+    // A clef one half-space higher reads every pitch one half-space lower.
+    let shift = f64::from(standard_position) - f64::from(clef.staff_position);
+    if shift == 0.0 {
+        return (sharps, flats);
+    }
+    let fold = |position: f64| {
+        let moved = position + shift;
+        if moved < -1.0 {
+            -1.0 + (moved + 1.0).rem_euclid(7.0)
+        } else if moved > 8.0 {
+            8.0 - (8.0 - moved).rem_euclid(7.0)
+        } else {
+            moved
+        }
+    };
+    (sharps.map(fold), flats.map(fold))
+}
+
+/// Staff-space offsets for a key signature on a sign's standard clef, without
+/// change-of-key naturals.
 pub fn compute_key_signature_positions(fifths: i32, clef_sign: ClefSign) -> Vec<f64> {
+    let clef = Clef::standard(clef_sign);
+    compute_key_signature_positions_for_clef(fifths, clef_sign, clef.staff_position)
+}
+
+/// Staff-space offsets for a key signature on a clef at the given staff position.
+pub fn compute_key_signature_positions_for_clef(
+    fifths: i32,
+    clef_sign: ClefSign,
+    staff_position: i32,
+) -> Vec<f64> {
     let key = KeySignature {
         fifths,
         ..Default::default()
     };
-    key_signature_layout(0.0, 0.0, 1.0, &key, &clef_sign, None)
+    let clef = Clef {
+        staff_position,
+        ..Clef::standard(clef_sign)
+    };
+    key_signature_layout(0.0, 0.0, 1.0, &key, &clef, None)
         .glyphs
         .into_iter()
         .map(|glyph| glyph.y)
@@ -399,11 +451,11 @@ pub(crate) fn render_key_signature(
     staff_y: f64,
     sp: f64,
     key: &KeySignature,
-    clef_sign: &ClefSign,
+    clef: &Clef,
     cancel_prev: Option<&KeySignature>,
 ) -> f64 {
     let color: &str = key.color.as_deref().unwrap_or("#000000");
-    let layout = key_signature_layout(x, staff_y, sp, key, clef_sign, cancel_prev);
+    let layout = key_signature_layout(x, staff_y, sp, key, clef, cancel_prev);
 
     for glyph in &layout.glyphs {
         dl.push(RenderCommand::DrawGlyph {
@@ -435,7 +487,7 @@ pub(crate) fn render_tagged_key_signature(
         staff_y,
         sp,
         &ml.resolved.active_key,
-        ml.resolved.part.first_clef_sign_or_treble(),
+        &ml.resolved.part.first_clef_or_treble(),
         cancel_prev,
     );
     // Highlighting needs every accidental tagged, not just the first.

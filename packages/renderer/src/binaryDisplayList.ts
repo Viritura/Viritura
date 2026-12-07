@@ -195,6 +195,31 @@ function readClefContexts(r: BinaryReader, bounds: MeasureBounds[]): void {
   }
 }
 
+function readStaffPosition(r: BinaryReader): number | undefined {
+  const high = r.f32();
+  const low = r.f32();
+  if (high === -1 && low === 0) return undefined;
+  if (!Number.isInteger(high) || high < 0 || high > 0xffff || !Number.isInteger(low) || low < 0 || low > 0xffff) {
+    throw new Error("Invalid binary clef staff position");
+  }
+  return (high << 16) | low;
+}
+
+function readClefStaffPositions(r: BinaryReader, bounds: MeasureBounds[], length: number): void {
+  const count = r.f32();
+  if (count !== bounds.length) throw new Error("Binary clef staff position count does not match measure bounds");
+  const words = bounds.reduce((total, bound) => total + 2 * (1 + (bound.clefChanges?.length ?? 0)), 0);
+  if (r.pos + words > length) throw new Error("Truncated binary clef staff positions");
+  for (const bound of bounds) {
+    const position = readStaffPosition(r);
+    if (position !== undefined) bound.clefStaffPosition = position;
+    for (const change of bound.clefChanges ?? []) {
+      const changePosition = readStaffPosition(r);
+      if (changePosition !== undefined) change.staffPosition = changePosition;
+    }
+  }
+}
+
 function readSourcePartIndices(r: BinaryReader, measureBounds: MeasureBounds[]): void {
   const entryCount = r.f32();
   for (let i = 0; i < entryCount; i++) {
@@ -294,6 +319,7 @@ export function decodeBinaryDisplayList(data: Float32Array): DisplayList {
   const parts = r.pos < data.length ? readPartSummaries(r, measureBounds) : [];
   if (r.pos < data.length) readClefContexts(r, measureBounds);
   const pageOverflows = r.pos < data.length ? readPageOverflows(r) : [];
+  if (r.pos < data.length) readClefStaffPositions(r, measureBounds, data.length);
 
   const result: DisplayList = { commands, width, height };
   if (pages.length > 0) result.pages = pages;

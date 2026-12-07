@@ -1,13 +1,21 @@
 use super::super::cache::{LayoutCache, RetainedSegment, SystemPlacement};
-use super::super::slurs::{
-    append_cross_system_dependencies, apply_cross_system_dependent_shifts,
-    resolve_cross_system_slur_dependents, translate_dependents, CrossSystemSlurPlan,
-    GlobalSlurEvent, PostpassShapes, SlurContextScope,
+use super::super::config::LayoutConfig;
+use super::super::cross_system::{
+    render_cross_system_curves_cached, render_cross_system_tie_layer, CrossSystemTies,
 };
+use super::super::slurs::{
+    append_cross_system_dependencies, apply_cross_system_dependent_shifts, plan_paged_curve_keys,
+    resolve_cross_system_slur_dependents, translate_dependents, CrossSystemSlurPlan, CurveReuse,
+    GlobalSlurEvent, PagedCurveInputs, PagedSystemIdentity, PostpassShapes, SlurContextScope,
+    SystemSlurBounds,
+};
+use super::super::ties::GlobalTieNote;
 use crate::model::Score;
 use crate::render::DisplayList;
 use std::cell::RefCell;
+use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 mod retained_solve;
@@ -15,7 +23,7 @@ pub(in crate::layout) use retained_solve::{DependentSolveState, DependentSolveVi
 
 /// Append each patch system's slur obstacles and pedal bounds as scratch
 /// context. Paged systems no planned slur piece can query skip their shapes;
-/// returns (systems with shapes, systems) for the cache metric.
+/// returns (systems with shapes, systems, paged shapes) for the cache metrics.
 #[allow(clippy::too_many_arguments)] // patch placements plus the slur scope
 fn append_postpass_context(
     display_list: &mut DisplayList,
@@ -26,7 +34,7 @@ fn append_postpass_context(
     order: &[u64],
     retained: &HashMap<u64, RetainedSegment>,
     stitched: bool,
-) -> (usize, usize) {
+) -> (usize, usize, usize) {
     let pedals = score.parts.iter().any(|part| {
         part.measures.iter().any(|measure| {
             measure
@@ -36,7 +44,7 @@ fn append_postpass_context(
         })
     });
     if !has_slurs && !pedals {
-        return (0, 0);
+        return (0, 0, 0);
     }
     let shapes = has_slurs.then_some(if stitched {
         PostpassShapes::Stitched
@@ -46,6 +54,7 @@ fn append_postpass_context(
     let start = crate::timing::is_enabled().then(crate::timing::now_ms);
     assert_eq!(placements.len(), order.len(), "patch system order mismatch");
     let mut kept = 0;
+    let mut paged_shapes = 0;
     for (placement, hash) in placements.iter().zip(order) {
         let system = retained.get(hash).expect("patch system is retained");
         let (segment, dx, dy) = postpass_segment(placement, system);
@@ -54,6 +63,9 @@ fn append_postpass_context(
             stitched || slur_scope.is_none_or(|scope| index.may_feed_slur_context(dy, scope))
         });
         kept += usize::from(system_shapes.is_some());
+        if matches!(system_shapes, Some(PostpassShapes::Paged)) {
+            paged_shapes += index.paged_len();
+        }
         if system_shapes.is_none() && !pedals {
             continue;
         }
@@ -70,7 +82,7 @@ fn append_postpass_context(
     if let Some(start) = start {
         crate::timing::record_split("curves.context_assembly", start);
     }
-    (kept, placements.len())
+    (kept, placements.len(), paged_shapes)
 }
 
 fn postpass_segment<'a>(
@@ -98,22 +110,44 @@ pub(super) struct PatchDependentSources<'a> {
     pub stitched: bool,
     /// Retained solve, taken from the cache for this pass.
     pub solve: RefCell<DependentSolveState>,
+    pub curves: PagedCurveSources<'a>,
+}
+
+/// Cross-system curve inputs that paged broken-slur keys also read.
+pub(super) struct PagedCurveSources<'a> {
+    pub tie_notes: &'a [GlobalTieNote],
+    pub bounds: &'a HashMap<(usize, usize, usize), SystemSlurBounds>,
+    pub config: &'a LayoutConfig,
+}
+
+pub(super) struct PlannedCurves<'e> {
+    pub plan: CrossSystemSlurPlan<'e>,
+    /// Cross-system ties rendered ahead of the keys that read them; present
+    /// exactly when the paged curve cache planned this pass.
+    pub ties: Option<DisplayList>,
 }
 
 impl PatchDependentSources<'_> {
     /// Plan this pass's cross-system slurs and append their scratch context.
     /// Paged pieces only query their own systems' staff bands, so other
-    /// systems' obstacle shapes stay out of the context.
+    /// systems' obstacle shapes stay out of the context, and slurs whose read
+    /// set is unchanged replay without contributing any context.
     pub(super) fn plan_slurs<'e>(
         &self,
         display_list: &mut DisplayList,
         events: &'e [GlobalSlurEvent],
         mut cache: Option<&mut LayoutCache>,
-    ) -> CrossSystemSlurPlan<'e> {
+    ) -> PlannedCurves<'e> {
         let memo = cache.as_deref_mut().map(LayoutCache::slur_plan_memo);
         let plan = CrossSystemSlurPlan::new(events, memo);
-        let scope = (self.scoped && !self.stitched).then(|| plan.context_scope(self.sp));
-        let (kept, total) = if self.scoped {
+        let paged = self.scoped && !self.stitched;
+        let mut ties = None;
+        let emitted = cache
+            .as_deref_mut()
+            .filter(|_| paged)
+            .and_then(|cache| self.plan_paged_curves(&plan, display_list, cache, &mut ties));
+        let scope = paged.then(|| plan.context_scope(self.sp, emitted.as_deref()));
+        let (kept, total, shapes) = if self.scoped {
             append_postpass_context(
                 display_list,
                 self.score,
@@ -125,12 +159,116 @@ impl PatchDependentSources<'_> {
                 self.stitched,
             )
         } else {
-            (0, 0)
+            (0, 0, 0)
         };
         if let Some(cache) = cache {
-            cache.set_slur_context_systems(kept, total);
+            cache.set_slur_context(kept, total, shapes);
         }
-        plan
+        PlannedCurves { plan, ties }
+    }
+
+    /// Emit the planned cross-system curves, replaying from the stitched
+    /// cache for chunked galleys or the paged cache when it planned.
+    pub(super) fn emit_curves(
+        &self,
+        display_list: &mut DisplayList,
+        planned: PlannedCurves<'_>,
+        events: &[GlobalSlurEvent],
+        cache: Option<&mut LayoutCache>,
+    ) -> HashMap<String, f64> {
+        let paged = planned.ties.is_some();
+        let ties = planned
+            .ties
+            .map_or(CrossSystemTies::Render(self.curves.tie_notes), |layer| {
+                CrossSystemTies::Rendered(Box::new(layer))
+            });
+        let reuse = match cache {
+            Some(c) if self.stitched => c
+                .stitched_curves()
+                .map_or(CurveReuse::None, CurveReuse::Stitched),
+            Some(c) if paged => c.paged_curves().map_or(CurveReuse::None, CurveReuse::Paged),
+            _ => CurveReuse::None,
+        };
+        render_cross_system_curves_cached(
+            display_list,
+            ties,
+            events,
+            &planned.plan,
+            self.curves.bounds,
+            self.sp,
+            self.curves.config,
+            self.stitched,
+            reuse,
+            |dl, shape_end, slur_start, sp| self.resolve(dl, shape_end, slur_start, sp),
+        )
+    }
+
+    /// Key the planned slurs and return which of them emit this pass.
+    fn plan_paged_curves(
+        &self,
+        plan: &CrossSystemSlurPlan<'_>,
+        display_list: &DisplayList,
+        cache: &mut LayoutCache,
+        ties: &mut Option<DisplayList>,
+    ) -> Option<Vec<bool>> {
+        cache.paged_curves()?;
+        let curves = &self.curves;
+        let systems = self.paged_system_identities()?;
+        let layer = render_cross_system_tie_layer(
+            display_list,
+            curves.tie_notes,
+            curves.bounds,
+            self.sp,
+            curves.config,
+            false,
+        );
+        let keys = plan_paged_curve_keys(
+            plan,
+            &PagedCurveInputs {
+                systems: &systems,
+                bounds: curves.bounds,
+                ties: &layer,
+                prefix: display_list,
+                prefix_shape_end: self.prefix_shape_end,
+                sp: self.sp,
+                config: curves.config,
+            },
+        );
+        let hits = cache.paged_curves()?.plan(keys);
+        *ties = Some(layer);
+        Some(hits.into_iter().map(|hit| !hit).collect())
+    }
+
+    /// Each patch system's placed identity, as broken-slur pieces read it:
+    /// render identity, origins (translation rounding included) and the
+    /// placed centre range of its obstacle shapes.
+    fn paged_system_identities(&self) -> Option<Vec<PagedSystemIdentity>> {
+        if self.placements.len() != self.order.len() {
+            return None;
+        }
+        let systems = self.placements.iter().zip(self.order).enumerate();
+        systems
+            .map(|(index, (placement, hash))| {
+                let system = self.retained.get(hash)?;
+                let (_, _, dy) = postpass_segment(placement, system);
+                let origins = [
+                    system.current_x0,
+                    system.current_y0,
+                    system.rendered_x0,
+                    system.rendered_y0,
+                    system.slur_data_x0,
+                    system.slur_data_y0,
+                    dy,
+                ];
+                let mut identity = DefaultHasher::new();
+                (index, hash, origins.map(f64::to_bits)).hash(&mut identity);
+                let center_y = system.postpass_shapes().paged_center_y();
+                Some(PagedSystemIdentity {
+                    identity: identity.finish(),
+                    center_y: center_y.map(|(lo, hi)| (lo + dy, hi + dy)),
+                })
+            })
+            .collect()
     }
 
     pub(super) fn resolve(

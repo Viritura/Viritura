@@ -41,6 +41,7 @@ mod test_ornaments;
 mod test_ottava;
 mod test_page_system;
 mod test_page_turns;
+mod test_paged_curve_cache;
 mod test_patch_frame;
 mod test_pedals;
 mod test_percussion;

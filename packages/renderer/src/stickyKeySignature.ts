@@ -22,9 +22,13 @@ interface KeyRun {
 
 type KeyClefSign = "G" | "F" | "C" | "P";
 
-export interface StickyClefContext {
-  x: number;
+interface ActiveClef {
   sign: KeyClefSign;
+  staffPosition?: number;
+}
+
+export interface StickyClefContext extends ActiveClef {
+  x: number;
 }
 
 function isKeyAccidental(codepoint: number): boolean {
@@ -157,10 +161,9 @@ export function extractStickyClefContexts(
       matching.length === 0
         ? bound.x
         : matching.reduce((best, x) => (Math.abs(x - bound.x) < Math.abs(best - bound.x) ? x : best));
-    const sign = bound.clefSign;
-    result[index]!.push({ x: clefX, sign });
+    result[index]!.push({ x: clefX, sign: bound.clefSign, staffPosition: bound.clefStaffPosition });
     for (const change of bound.clefChanges ?? []) {
-      result[index]!.push({ x: change.x, sign: change.sign });
+      result[index]!.push({ x: change.x, sign: change.sign, staffPosition: change.staffPosition });
     }
   }
   for (const contexts of result) contexts.sort((a, b) => a.x - b.x);
@@ -170,7 +173,7 @@ export function extractStickyClefContexts(
 export function activeStickyClefContext(
   contexts: readonly StickyClefContext[],
   contentX: number,
-): KeyClefSign | undefined {
+): StickyClefContext | undefined {
   if (contexts.length === 0) return undefined;
   let lo = 0;
   let hi = contexts.length;
@@ -179,7 +182,7 @@ export function activeStickyClefContext(
     if (contexts[mid]!.x <= contentX) lo = mid + 1;
     else hi = mid;
   }
-  return lo > 0 ? contexts[lo - 1]!.sign : undefined;
+  return lo > 0 ? contexts[lo - 1] : undefined;
 }
 
 export function activeStickyKey(
@@ -217,14 +220,17 @@ export function clefSignFromGlyph(codepoint: number): KeyClefSign {
 
 const keyPositions = new Map<string, readonly number[]>();
 
-function positionsForClef(signature: StickyKeySignature, sign: KeyClefSign): readonly number[] {
-  if (sign === "P") return [];
+function positionsForClef(signature: StickyKeySignature, clef: ActiveClef): readonly number[] {
+  if (clef.sign === "P") return [];
   const count = signature.glyphs.length;
   const fifths = signature.glyphs[0]!.codepoint === SHARP ? count : -count;
-  const cacheKey = `${sign}:${fifths}`;
+  const cacheKey = `${clef.sign}:${clef.staffPosition ?? "standard"}:${fifths}`;
   let positions = keyPositions.get(cacheKey);
   if (!positions) {
-    positions = computeKeySignaturePositions(fifths, sign);
+    positions =
+      clef.staffPosition === undefined
+        ? computeKeySignaturePositions(fifths, clef.sign)
+        : computeKeySignaturePositions(fifths, clef.sign, clef.staffPosition);
     keyPositions.set(cacheKey, positions);
   }
   return positions;
@@ -234,15 +240,18 @@ export function paintStickyKeySignature(
   ctx: CanvasRenderingContext2D,
   signature: StickyKeySignature | undefined,
   staff: StaffInfo,
-  sign: KeyClefSign,
-  sourceSign: KeyClefSign,
+  clef: ActiveClef,
+  sourceClef: ActiveClef,
   keyX: number,
   railSpatium: number,
   snapContentPoint?: (x: number, y: number) => { x: number; y: number },
 ): void {
   const first = signature?.glyphs[0];
-  if (!signature || !first || sign === "P") return;
-  const positions = sign === sourceSign ? undefined : positionsForClef(signature, sign);
+  if (!signature || !first || clef.sign === "P") return;
+  const positions =
+    clef.sign === sourceClef.sign && clef.staffPosition === sourceClef.staffPosition
+      ? undefined
+      : positionsForClef(signature, clef);
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   for (let i = 0; i < signature.glyphs.length; i++) {

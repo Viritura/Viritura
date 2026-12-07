@@ -163,8 +163,9 @@ pub struct LayoutCache {
     staff_content_reuses: usize,
     staff_content_reuse_runs: usize,
     staff_aux_reuses: usize,
-    /// Paged patch systems whose obstacle shapes fed the last slur context.
-    last_slur_context_systems: (usize, usize),
+    /// Paged patch systems kept of total, and obstacle shapes copied, by the
+    /// last slur context.
+    last_slur_context: (usize, usize, usize),
     /// Cross-system dependent solve over `retained_segments`.
     dependent_solve: crate::layout::mnx_layout::DependentSolveState,
     last_dependent_solve_visits: crate::layout::mnx_layout::DependentSolveVisits,
@@ -293,7 +294,7 @@ pub struct LayoutCache {
     /// only to the patch-frame overlay, not this cache. Keyed by a complete
     /// hash of the global slur/tie snapshots, bounds, and seam mode.
     cached_overlay: Option<(u64, DisplayList)>,
-    pub(crate) stitched_curve_cache: crate::layout::slurs::StitchedCurveCache,
+    pub(crate) curve_caches: crate::layout::slurs::CurveCaches,
     /// Per-staff stitched-galley ottava and volta output keyed on its inputs.
     horizon_staff_spanners: Vec<Option<(u64, DisplayList)>>,
     last_horizon_staff_spanner_hits: usize,
@@ -434,7 +435,7 @@ impl LayoutCache {
             staff_content_reuses: 0,
             staff_content_reuse_runs: 0,
             staff_aux_reuses: 0,
-            last_slur_context_systems: (0, 0),
+            last_slur_context: (0, 0, 0),
             dependent_solve: Default::default(),
             last_dependent_solve_visits: Default::default(),
             dependency_compaction: Default::default(),
@@ -465,7 +466,7 @@ impl LayoutCache {
             cached_system_extras: Vec::new(),
             cached_max_widths: Vec::new(),
             cached_overlay: None,
-            stitched_curve_cache: Default::default(),
+            curve_caches: Default::default(),
             horizon_staff_spanners: Vec::new(),
             last_horizon_staff_spanner_hits: 0,
             last_paged_ottava_salt: None,
@@ -516,7 +517,7 @@ impl LayoutCache {
         self.staff_content_reuses = 0;
         self.staff_content_reuse_runs = 0;
         self.staff_aux_reuses = 0;
-        self.last_slur_context_systems = (0, 0);
+        self.last_slur_context = (0, 0, 0);
         self.dependent_solve = Default::default();
         self.last_dependent_solve_visits = Default::default();
         self.dependency_compaction.invalidate();
@@ -532,7 +533,7 @@ impl LayoutCache {
         self.cached_system_extras.clear();
         self.cached_max_widths.clear();
         self.cached_overlay = None;
-        self.stitched_curve_cache = Default::default();
+        self.curve_caches = Default::default();
         self.horizon_staff_spanners.clear();
         self.last_horizon_staff_spanner_hits = 0;
         self.last_paged_ottava_salt = None;

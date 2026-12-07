@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use viritura_engine::layout::cache::{DirtyRegion, LayoutCache, RangeScope, ScorePatchChanges};
 use viritura_engine::layout::{
     compute_key_signature_positions as compute_engine_key_signature_positions,
+    compute_key_signature_positions_for_clef as compute_engine_key_signature_positions_for_clef,
     compute_note_preview as compute_engine_note_preview,
     compute_slur_preview as compute_engine_slur_preview, layout_full_score,
     layout_full_score_cached, layout_score, layout_score_cached, layout_with_mnx_scores,
@@ -1045,6 +1046,26 @@ pub fn compute_note_preview(preview_json: &str) -> Result<String, JsValue> {
 /// Engrave the vertical positions of a key signature in staff spaces.
 #[wasm_bindgen]
 pub fn compute_key_signature_positions(fifths: i32, clef_sign: &str) -> Result<Vec<f64>, JsValue> {
+    let sign = parse_key_signature_clef(fifths, clef_sign)?;
+    Ok(compute_engine_key_signature_positions(fifths, sign))
+}
+
+/// Engrave the vertical positions of a key signature for a specific clef line.
+#[wasm_bindgen]
+pub fn compute_key_signature_positions_for_clef(
+    fifths: i32,
+    clef_sign: &str,
+    staff_position: i32,
+) -> Result<Vec<f64>, JsValue> {
+    let sign = parse_key_signature_clef(fifths, clef_sign)?;
+    Ok(compute_engine_key_signature_positions_for_clef(
+        fifths,
+        sign,
+        staff_position,
+    ))
+}
+
+fn parse_key_signature_clef(fifths: i32, clef_sign: &str) -> Result<ClefSign, JsValue> {
     if !(-7..=7).contains(&fifths) {
         return Err(JsValue::from_str(
             "Key signature fifths must be between -7 and 7",
@@ -1056,7 +1077,7 @@ pub fn compute_key_signature_positions(fifths: i32, clef_sign: &str) -> Result<V
         "C" => ClefSign::C,
         _ => return Err(JsValue::from_str("Invalid key signature clef sign")),
     };
-    Ok(compute_engine_key_signature_positions(fifths, sign))
+    Ok(sign)
 }
 
 #[cfg(test)]
@@ -1073,6 +1094,18 @@ mod key_signature_position_tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn binding_uses_the_clef_line() {
+        assert_eq!(
+            compute_key_signature_positions_for_clef(-2, "C", 2).unwrap(),
+            vec![1.5, 0.0]
+        );
+        assert_eq!(
+            compute_key_signature_positions_for_clef(-2, "C", 0).unwrap(),
+            vec![2.5, 1.0]
+        );
     }
 }
 

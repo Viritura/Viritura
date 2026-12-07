@@ -43,23 +43,18 @@ pub(crate) fn measure_bounds_geometry(
 pub(crate) fn measure_clef_context(
     ml: &MeasureLayout,
     sp: f64,
-) -> (ClefSign, Vec<StaffClefChange>) {
-    let sign = ml
-        .resolved
-        .part
-        .clefs
-        .as_ref()
-        .and_then(|clefs| clefs.first())
-        .map_or(ClefSign::G, |clef| clef.clef.sign);
+) -> (ClefSign, i32, Vec<StaffClefChange>) {
+    let clef = ml.resolved.part.first_clef_or_treble();
     let changes = ml
         .mid_clef_changes
         .iter()
         .map(|change| StaffClefChange {
             x: change.x + super::super::measure::MID_CLEF_LEFT_PAD_SP * sp,
             sign: change.clef.sign,
+            staff_position: Some(change.clef.staff_position),
         })
         .collect();
-    (sign, changes)
+    (clef.sign, clef.staff_position, changes)
 }
 
 /// Measures carrying a start-of-measure clef change in any resolved shown staff.

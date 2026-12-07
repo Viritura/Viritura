@@ -300,6 +300,7 @@ mod endpoint_spring;
 mod global_endpoints;
 mod notehead_clearance;
 mod obstacle_shapes;
+mod paged_curve_cache;
 pub(super) mod participation;
 mod participation_roles;
 mod render;
@@ -317,6 +318,10 @@ mod voice_span;
 pub(crate) use continuation_dependents::*;
 pub(crate) use cross_system::*;
 pub(crate) use global_endpoints::*;
+pub(crate) use paged_curve_cache::{
+    plan_paged_curve_keys, CurveCaches, CurveReuse, PagedCurveCache, PagedCurveInputs,
+    PagedSystemIdentity,
+};
 pub(crate) use participation_roles::*;
 pub(crate) use render::*;
 pub(crate) use stitched_curve_cache::StitchedCurveCache;

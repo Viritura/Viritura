@@ -529,8 +529,9 @@ export interface MeasureBounds {
   beatAnchors: [number, number][];
   /** Semantic clef at the start of this staff's measure. */
   clefSign?: "G" | "F" | "C" | "P";
+  clefStaffPosition?: number;
   /** Semantic mid-measure clef changes, including hidden clefs. */
-  clefChanges?: Array<{ x: number; sign: "G" | "F" | "C" | "P" }>;
+  clefChanges?: Array<{ x: number; sign: "G" | "F" | "C" | "P"; staffPosition?: number }>;
   /** True when this bound represents a ghost rail for an omitted part at this system. */
   ghostStaff?: boolean;
   /** True when the part is hidden at this system (always true for ghost rails). */

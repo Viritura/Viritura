@@ -790,6 +790,53 @@ describe("measure bounds decoding", () => {
     expect(next.measureBounds?.[0]?.clefChanges).toEqual([{ x: 160, sign: "F" }]);
   });
 
+  it("decodes exact clef staff positions, including hidden changes", () => {
+    const bounds = [-1, 0, 0, 0, 0, 10, 200, 50, 40, 25, 4, 0, 0, 0, 0, 0];
+    const base = buildBinaryBuffer(100, 50, [], [], undefined, [], [bounds]);
+    const segment = new Float32Array([
+      ...base,
+      0,
+      0,
+      0,
+      1,
+      ...encodeId("#0"), // groups, sources, parts, identities
+      1,
+      3,
+      1,
+      150,
+      3, // C clef and C clef change
+      0, // page overflows
+      1,
+      32768,
+      0,
+      32767,
+      65535, // clef positions: i32 min and max
+    ]);
+    const decoded = decodeBinaryDisplayList(segment);
+    expect(decoded.measureBounds?.[0]).toMatchObject({
+      clefSign: "C",
+      clefStaffPosition: -2147483648,
+      clefChanges: [{ x: 150, sign: "C", staffPosition: 2147483647 }],
+    });
+
+    const reconstructor = new PatchReconstructor();
+    reconstructor.apply(decodeFrame(retainedPatchFrame([freshPlacement(segment)])));
+    const next = reconstructor.apply(decodeFrame(retainedPatchFrame([reusePlacement(0, 10, 20)])));
+    expect(next.measureBounds?.[0]).toMatchObject({
+      clefStaffPosition: -2147483648,
+      clefChanges: [{ x: 160, sign: "C", staffPosition: 2147483647 }],
+    });
+  });
+
+  it("rejects malformed or truncated clef staff positions", () => {
+    const bounds = [-1, 0, 0, 0, 0, 10, 200, 50, 40, 25, 4, 0, 0, 0, 0, 0];
+    const base = buildBinaryBuffer(100, 50, [], [], undefined, [], [bounds]);
+    const prefix = [...base, 0, 0, 0, 1, ...encodeId("#0"), 1, 3, 0, 0];
+    expect(() => decodeBinaryDisplayList(new Float32Array([...prefix, 0]))).toThrow(/position count/);
+    expect(() => decodeBinaryDisplayList(new Float32Array([...prefix, 1, 2]))).toThrow(/Truncated/);
+    expect(() => decodeBinaryDisplayList(new Float32Array([...prefix, 1, 65536, 0]))).toThrow(/staff position/);
+  });
+
   it("rejects malformed semantic clef context trailers", () => {
     const bounds = [-1, 0, 0, 0, 0, 10, 200, 50, 40, 25, 4, 0, 0, 0, 0, 0];
     const base = buildBinaryBuffer(100, 50, [], [], undefined, [], [bounds]);

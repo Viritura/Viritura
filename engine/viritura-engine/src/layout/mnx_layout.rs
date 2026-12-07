@@ -68,6 +68,7 @@ pub(super) use dependency_facts::{
 };
 pub use entry::{layout_with_mnx_scores, layout_with_mnx_scores_cached};
 pub(super) use patch_dependents::{DependentSolveState, DependentSolveVisits};
+pub(super) use retained_segments::{display_list_store_marker, extract_display_list_range};
 pub(super) use score_setup::CachedScoreSetup;
 #[cfg(test)]
 pub(super) use spanner_topology::legacy_spanner_topology_hash;
