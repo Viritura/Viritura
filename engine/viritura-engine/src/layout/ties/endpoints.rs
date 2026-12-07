@@ -24,6 +24,7 @@ pub(crate) struct NoteRenderInfo {
 /// `render_cross_system_ties` after all systems are laid out, emitting endpoint
 /// fragments for system breaks and navigation ties.
 #[derive(Clone)]
+#[cfg_attr(test, derive(Debug, PartialEq))]
 pub(crate) struct GlobalTieNote {
     // Lever 2: `Rc<str>` (not `String`) so the per-edit retention path
     // (`splice_retained_slur_data` clones every retained note on reuse) is a

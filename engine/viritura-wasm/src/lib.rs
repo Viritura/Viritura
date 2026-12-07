@@ -1671,6 +1671,8 @@ impl LayoutEngine {
             "staffAuxReuses": self.cache.staff_aux_reuses(),
             "systemMeasureReuses": self.cache.system_measure_reuse_hits(),
             "spannerBoundsFull": self.cache.last_spanner_bounds_full(),
+            "spannerBoundsRebuilt": self.cache.last_spanner_bounds_rebuilt(),
+            "spannerContextClears": self.cache.last_spanner_context_clears(),
             "spannerBounds": self.cache.last_spanner_bounds(),
             "mmrPlanReused": self.cache.last_mmr_plan_reused(),
             "frameBytes": self.last_frame_bytes,

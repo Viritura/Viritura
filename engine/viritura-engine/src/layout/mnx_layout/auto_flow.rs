@@ -49,6 +49,8 @@ use super::system_precompute::*;
 use super::system_rendering::*;
 
 mod diagnostics;
+mod spanner_invalidation;
+use spanner_invalidation::SpannerInvalidation;
 
 /// Per-staff resolve pass: for every flat staff, walk the score's measures
 /// building [`ResolvedMeasure`]s (virtual part measures with clef carry-forward
@@ -277,9 +279,9 @@ pub(super) fn layout_auto_flow_mnx_score(
     // byte-identical to the single-system galley.
     let chunked =
         config.page_width.is_none() && config.horizon_chunk_width.is_some_and(|w| w > 0.0);
-    let spanner_topology_stable = cache
-        .as_deref_mut()
-        .is_some_and(|cache| cache.update_spanner_topology(&all_staff_spanners));
+    let spanners =
+        SpannerInvalidation::update(cache.as_deref_mut(), &all_staff_spanners, dirty_range);
+    let dirty_range = spanners.dirty_range;
 
     // Unpack into the local names the downstream pipeline expects (refs only,
     // so we can still pass `&mmr`/`&budget`/`&plan` to extracted helpers).
@@ -304,7 +306,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         visible_indices,
         &prior_system_indices,
         dirty_range,
-        chunked || spanner_topology_stable,
+        chunked || spanners.reuse_safe,
     );
 
     // Pass 1: pre-compute measure layouts for ALL systems so we can measure
@@ -666,16 +668,15 @@ pub(super) fn layout_auto_flow_mnx_score(
         .as_deref()
         .map(|c| c.last_system_order().to_vec())
         .unwrap_or_default();
-    let plan_stable = cache
-        .as_deref_mut()
-        .map(|c| c.update_break_plan_stability(break_plan_hash))
-        .unwrap_or(false);
     // Compaction may have discarded events needed by the new span graph.
-    if !plan_stable || !spanner_topology_stable {
-        for retained in old_retained.values_mut() {
-            retained.slur_data = None;
-        }
-    }
+    let dirty_systems = dirty_system_flags(systems, visible_indices, dirty_range);
+    let plan_stable = spanners.invalidate_context(
+        cache.as_deref_mut(),
+        break_plan_hash,
+        &prior_system_indices,
+        &dirty_systems,
+        &mut old_retained,
+    );
     // Per-system justification stability: a clean system is reusable only when
     // its OWN `(justified_gap, intra_clearance)` is byte-identical to last pass.
     // Compared via `to_bits` for exact equality. `false` for every system when
@@ -707,12 +708,11 @@ pub(super) fn layout_auto_flow_mnx_score(
         && dirty_range.is_some()
         && !prev_order.is_empty()
         && plan_stable
-        && (chunked || spanner_topology_stable)
+        && (chunked || spanners.reuse_safe)
         && horizon_ties.as_ref().is_none_or(|ties| ties.prior_valid)
         && paged_ottavas_stable;
     // A system is dirty if any of its visible measures maps to a raw measure
     // index inside the patch's dirty range.
-    let dirty_systems = dirty_system_flags(systems, visible_indices, dirty_range);
     let mut render_hash_skips = 0usize;
     // Lever 1: per-system relative staff offsets carried from the prior pass
     // (taken out so the loop can read them while rebuilding a fresh vector to
@@ -842,7 +842,7 @@ pub(super) fn layout_auto_flow_mnx_score(
 
     let cached_overlay_hit = cache
         .as_deref()
-        .filter(|_| spanner_topology_stable)
+        .filter(|_| spanners.stable)
         .and_then(|c| overlay_signature.and_then(|sig| c.get_cached_overlay(sig).cloned()));
 
     let dependents = super::patch_dependents::PatchDependentSources {

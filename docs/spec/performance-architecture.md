@@ -1353,7 +1353,13 @@ the July timings are not a revalidation of this HEAD.
 2. **Harden insertion tails.** Note insertion meets the 50 ms p50 contract at
    34.99 ms but has a 198.31 ms p95 and one 1.06 s host outlier. Trace and split
    command/coalescer scheduling from the 23.88 ms worker and 6.37 ms retained
-   reconstruction medians.
+   reconstruction medians. The [December edit record](performance-records/2026-12-edit-pipeline.md#still-open)
+   isolates another tail: ordinals 6-9, 11, 18 and 19 resolve only 2 of 17,340
+   cells with 2-3 width cells, while `spannerBoundsFull` expands from about
+   920 to 3,230 (Horizon) and 1,150 to 4,556 (Page). This is score-wide
+   invalidation of compacted slur/tie snapshots after a local topology change,
+   not overflow cascading through measure resolution. Page precompute also
+   loses whole-system reuse; break planning itself takes only 0-1 ms.
 3. **Automate an actual pointer drag.** Slur mutation is now a permanent trusted
    scenario and uses `ScorePatch`; the existing immediate drag preview still
    needs a stable headed selector/geometry hook for pointer automation.
