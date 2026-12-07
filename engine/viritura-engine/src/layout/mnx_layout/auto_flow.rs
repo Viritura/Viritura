@@ -513,8 +513,7 @@ pub(super) fn layout_auto_flow_mnx_score(
     // calls per-staff `render_slurs`, which silently drops slurs whose target
     // lives in a different system; we capture all events globally here and
     // render the cross-system slurs as two half-beziers after the loop ends.
-    let mut global_slur_events: Vec<super::super::slurs::GlobalSlurEvent> = Vec::new();
-    let mut global_tie_notes: Vec<super::super::ties::GlobalTieNote> = Vec::new();
+    let mut slur_lists = super::slur_list_reuse::SlurLists::take(cache.as_deref_mut());
     let mut slur_bounds: HashMap<(usize, usize, usize), super::super::slurs::SystemSlurBounds> =
         HashMap::new();
 
@@ -734,9 +733,8 @@ pub(super) fn layout_auto_flow_mnx_score(
     // another part must NOT reserve a gap here. Used for both the inter-staff
     // connectors and the per-staff barlines/clefs/rehearsal marks so render and
     // the (already staff-scoped) width budget agree.
-    let clef_change_measures =
-        super::super::render_measure::clef_change_measure_set_resolved(&all_staff_resolved);
-    let clef_change_hash = clef_change_hash(&clef_change_measures);
+    let (clef_change_measures, clef_change_hash) =
+        super::clef_change_index::shown(cache.as_deref_mut(), flat_staves, &all_staff_resolved);
     let mut staff_content_reuses = 0usize;
     let mut staff_content_reuse_runs = 0usize;
     let mut volta_skylines: Vec<_> = (0..flat_staves.len())
@@ -750,6 +748,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         instrument_name_display,
         flat_staves,
         group_ranges,
+        label_epochs: &facts.setup.label_epochs,
         systems,
         visible_indices,
         precomp_margins: &precomp_margins,
@@ -769,8 +768,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         fresh_staff_y_rel: &mut fresh_staff_y_rel,
         dbg_bottom_staff_y: &mut dbg_bottom_staff_y,
         dbg_staff_pairs: &mut dbg_staff_pairs,
-        global_slur_events: &mut global_slur_events,
-        global_tie_notes: &mut global_tie_notes,
+        slur_lists: &mut slur_lists,
         slur_bounds: &mut slur_bounds,
         volta_skylines: &mut volta_skylines,
         old_retained: &mut old_retained,
@@ -810,8 +808,8 @@ pub(super) fn layout_auto_flow_mnx_score(
     }
 
     super::dependency_compaction::compact_cross_system_dependencies(
-        &mut global_slur_events,
-        &mut global_tie_notes,
+        &mut slur_lists.events,
+        &mut slur_lists.notes,
         &mut slur_bounds,
         &mut new_retained,
         &slur_blocks,
@@ -839,8 +837,13 @@ pub(super) fn layout_auto_flow_mnx_score(
     // salt. Hashing them here avoids a second O(all events/notes) identity
     // walk. Absolute system Y is added because `system_render_hash` deliberately
     // excludes rigid vertical translation while the overlay emits absolute Y.
+    // A scoped paged edit pass (some systems reused, some re-rendered) replays
+    // unchanged broken slurs from the paged curve cache instead: a changed
+    // render identity misses the signature, and hashing and storing the whole
+    // overlay would cost time proportional to the score on every edit.
     let split = crate::timing::split_start();
-    let overlay_signature = patch_valid.then(|| {
+    let paged_edit = patch_skip_append_safe && !chunked && _ret_hits > 0 && _ret_misses > 0;
+    let overlay_signature = (patch_valid && !paged_edit).then(|| {
         cross_system_overlay_hash(&patch_order, &system_y_positions, &slur_bounds, chunked, sp)
     });
     crate::timing::accumulate_since("curves.overlay_hash", split);
@@ -858,14 +861,14 @@ pub(super) fn layout_auto_flow_mnx_score(
         stitched: chunked,
         solve: cache::LayoutCache::take_dependent_solve(cache.as_deref_mut()).into(),
         curves: super::patch_dependents::PagedCurveSources {
-            tie_notes: &global_tie_notes,
+            lists: &slur_lists,
             bounds: &slur_bounds,
             config,
         },
     };
     let planned_curves = cached_overlay_hit
         .is_none()
-        .then(|| dependents.plan_slurs(&mut dl, &global_slur_events, cache.as_deref_mut()));
+        .then(|| dependents.plan_slurs(&mut dl, &slur_lists.events, cache.as_deref_mut()));
     // The scratch context precedes this marker and is never published.
     let overlay_marker = patch_valid.then(|| display_list_store_marker(&dl));
     let resolve_dependents = |dl: &mut DisplayList, shape_end, slur_start, sp| {
@@ -887,7 +890,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         let shifts = dependents.emit_curves(
             &mut dl,
             planned_curves.expect("planned on overlay miss"),
-            &global_slur_events,
+            &slur_lists.events,
             cache.as_deref_mut(),
         );
         tick!("  cross_system_curves");
@@ -933,6 +936,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         );
     }
     if let (true, Some(c)) = (retention_enabled, cache.as_mut()) {
+        slur_lists.retain(c, &slur_blocks, &new_retained);
         c.set_patch_segments(new_retained, dependent_solve);
     }
 

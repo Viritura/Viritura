@@ -9,7 +9,8 @@ use super::super::slurs::{
     GlobalSlurEvent, PagedCurveInputs, PagedSystemIdentity, PostpassShapes, SlurContextScope,
     SystemSlurBounds,
 };
-use super::super::ties::GlobalTieNote;
+use super::super::ties::CrossSystemTiePass;
+use super::slur_list_reuse::SlurLists;
 use crate::render::DisplayList;
 use std::cell::RefCell;
 use std::collections::hash_map::DefaultHasher;
@@ -93,7 +94,7 @@ pub(super) struct PatchDependentSources<'a> {
 
 /// Cross-system curve inputs that paged broken-slur keys also read.
 pub(super) struct PagedCurveSources<'a> {
-    pub tie_notes: &'a [GlobalTieNote],
+    pub lists: &'a SlurLists,
     pub bounds: &'a HashMap<(usize, usize, usize), SystemSlurBounds>,
     pub config: &'a LayoutConfig,
 }
@@ -153,14 +154,17 @@ impl PatchDependentSources<'_> {
         display_list: &mut DisplayList,
         planned: PlannedCurves<'_>,
         events: &[GlobalSlurEvent],
-        cache: Option<&mut LayoutCache>,
+        mut cache: Option<&mut LayoutCache>,
     ) -> HashMap<String, f64> {
         let paged = planned.ties.is_some();
-        let ties = planned
-            .ties
-            .map_or(CrossSystemTies::Render(self.curves.tie_notes), |layer| {
-                CrossSystemTies::Rendered(Box::new(layer))
-            });
+        let layer = match planned.ties {
+            Some(layer) => Some(layer),
+            None if self.scoped => Some(self.tie_layer(display_list, cache.as_deref_mut())),
+            None => None,
+        };
+        let ties = layer.map_or(CrossSystemTies::Render(&self.curves.lists.notes), |layer| {
+            CrossSystemTies::Rendered(Box::new(layer))
+        });
         let reuse = match cache {
             Some(c) if self.stitched => c
                 .stitched_curves()
@@ -195,14 +199,7 @@ impl PatchDependentSources<'_> {
         let split = crate::timing::split_start();
         let systems = self.paged_system_identities()?;
         crate::timing::accumulate_since("curves.paged_identities", split);
-        let layer = render_cross_system_tie_layer(
-            display_list,
-            curves.tie_notes,
-            curves.bounds,
-            self.sp,
-            curves.config,
-            false,
-        );
+        let layer = self.tie_layer(display_list, Some(cache));
         let (keys, work) = plan_paged_curve_keys(
             plan,
             &PagedCurveInputs {
@@ -220,6 +217,46 @@ impl PatchDependentSources<'_> {
         crate::timing::accumulate_since("curves.paged_plan", split);
         *ties = Some(layer);
         Some(hits.into_iter().map(|hit| !hit).collect())
+    }
+
+    /// Cross-system ties rendered into their own layer, from the retained tie
+    /// lookups when the tie-note list tiles into retained blocks.
+    fn tie_layer(
+        &self,
+        display_list: &DisplayList,
+        cache: Option<&mut LayoutCache>,
+    ) -> DisplayList {
+        let curves = &self.curves;
+        let notes = &curves.lists.notes;
+        let start = crate::timing::is_enabled().then(crate::timing::now_ms);
+        let blocks = cache.and_then(|cache| {
+            let blocks = curves.lists.tie_blocks(self.retained)?;
+            let index = cache.cross_system_tie_index();
+            index.update(&blocks).then_some((index, blocks))
+        });
+        let Some((index, blocks)) = blocks else {
+            return render_cross_system_tie_layer(
+                display_list,
+                notes,
+                curves.bounds,
+                self.sp,
+                curves.config,
+                self.stitched,
+            );
+        };
+        let mut layer = DisplayList::new(display_list.width, display_list.height);
+        let pass = CrossSystemTiePass {
+            notes,
+            bounds: curves.bounds,
+            sp: self.sp,
+            config: curves.config,
+            stitched_horizon: self.stitched,
+        };
+        index.render(&mut layer, &pass, &blocks);
+        if let Some(start) = start {
+            crate::timing::record_split("curves.ties", start);
+        }
+        layer
     }
 
     /// Each patch system's placed identity, as broken-slur pieces read it:

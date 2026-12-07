@@ -40,7 +40,7 @@ pub(super) use super::horizon_bounds::fit_unpaged_bounds;
 pub(super) use super::instrument_labels::{
     build_label_lines, label_gutter_extent, split_label_transposition, EXPANSION_COLOR,
 };
-pub(super) use super::slur_tie_collection::collect_system_slur_data;
+pub(super) use super::slur_tie_collection::{collect_system_slur_data, system_staff_routes};
 pub(super) use super::staff_grouping::staves_share_group;
 pub(super) use super::staff_placement::{compute_staff_y_offsets_for_system, StaffYPlacement};
 pub(super) use super::structure_flattening::{

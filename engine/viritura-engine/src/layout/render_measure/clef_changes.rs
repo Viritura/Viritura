@@ -66,20 +66,26 @@ pub(crate) fn clef_change_measure_set_resolved<R: AsRef<[ResolvedMeasure]>>(
     let _split = crate::timing::split_scope("clef_change_set");
     let mut set = HashSet::new();
     for staff in all_resolved {
-        for measure in staff.as_ref() {
-            if measure.index == 0 {
-                continue;
-            }
-            if measure.part.clefs.as_ref().is_some_and(|clefs| {
-                clefs
-                    .iter()
-                    .any(|clef| clef.position.is_none() && !clef.clef.is_hidden())
-            }) {
-                set.insert(measure.index);
-            }
-        }
+        set.extend(
+            staff
+                .as_ref()
+                .iter()
+                .filter(|measure| starts_with_clef_change(measure))
+                .map(|measure| measure.index),
+        );
     }
     set
+}
+
+/// Whether a shown, start-of-measure clef change after the first measure
+/// reserves a leading gap at this measure's barline.
+pub(crate) fn starts_with_clef_change(measure: &ResolvedMeasure) -> bool {
+    measure.index != 0
+        && measure.part.clefs.as_ref().is_some_and(|clefs| {
+            clefs
+                .iter()
+                .any(|clef| clef.position.is_none() && !clef.clef.is_hidden())
+        })
 }
 
 /// Measures carrying a start-of-measure clef change in laid-out shown staves.

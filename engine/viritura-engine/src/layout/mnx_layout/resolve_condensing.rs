@@ -453,6 +453,9 @@ pub(super) fn resolve_staves_with_condensing_labels(
         all_staff_ottavas.push(ottavas);
     }
 
+    if let Some(c) = cache.as_deref_mut() {
+        c.widen_clef_changes(resolved_start, resolved_end);
+    }
     if scope_on {
         if let Some(c) = cache {
             c.set_resolved_staves(salt, fresh_cache);

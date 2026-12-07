@@ -5,7 +5,7 @@
 use super::test_patch_frame::{assert_binary_matches, reconstruct};
 use crate::layout::config::LayoutConfig;
 use crate::layout::layout_with_mnx_scores_cached;
-use crate::layout::mnx_layout::DependentSolveVisits;
+use crate::layout::mnx_layout::{cloned_slur_list_items, DependentSolveVisits};
 use crate::model::Score;
 use crate::parse::parse_mnx;
 use crate::reconcile::reconcile_score;
@@ -79,6 +79,9 @@ const RETARGET: usize = 3;
 /// each system holds a handful of slur-dependent markings.
 const MAX_SEGMENTS: usize = 2;
 const MAX_DEPENDENTS: usize = 24;
+/// Systems the edit moves on its own page re-splice their retained copy; a
+/// few systems' worth of slur and tie items bounds that.
+const MAX_CLONED: usize = 64;
 
 fn parse(document: &Value) -> Score {
     let mut score = parse_mnx(&document.to_string()).expect("slur chain parses");
@@ -115,8 +118,13 @@ fn horizon_config() -> LayoutConfig {
 }
 
 /// Runs the edit sequence with patch frames and checks every frame against a
-/// layout from scratch. Returns the solve work of each edit.
-fn run_edits(count: usize, config: &LayoutConfig, label: &str) -> Vec<DependentSolveVisits> {
+/// layout from scratch. Returns the solve work of each edit and the retained
+/// slur and tie items it cloned instead of moving.
+fn run_edits(
+    count: usize,
+    config: &LayoutConfig,
+    label: &str,
+) -> (Vec<DependentSolveVisits>, Vec<usize>) {
     let mut document = slur_chain_document(count);
     let mut score = parse(&document);
     let mut cache = super::test_helpers::setup_cache_with_scoped_reuse();
@@ -129,13 +137,15 @@ fn run_edits(count: usize, config: &LayoutConfig, label: &str) -> Vec<DependentS
         !patched || cache.has_published_dependent_shifts(),
         "{label}: fixture must move slur-dependent markings"
     );
-    let mut visits = Vec::new();
+    let (mut visits, mut cloned) = (Vec::new(), Vec::new());
     for step in 0..STEPS {
         let previous = score.parts[0].measures[EDIT].clone();
         apply_edit(&mut document, step);
         score = parse(&document);
         super::test_helpers::set_classified_measure_edit(&mut cache, &score, 0, EDIT, &previous);
+        let before = cloned_slur_list_items();
         let mut actual = layout_with_mnx_scores_cached(&score, config, 0, Some(&mut cache));
+        cloned.push(cloned_slur_list_items() - before);
         if patched {
             let patch = cache.take_pending_patch().expect("edit emits a patch");
             (actual, segments) = reconstruct(&patch, &segments);
@@ -148,7 +158,7 @@ fn run_edits(count: usize, config: &LayoutConfig, label: &str) -> Vec<DependentS
         );
         visits.push(cache.last_dependent_solve_visits());
     }
-    visits
+    (visits, cloned)
 }
 
 #[test]
@@ -164,7 +174,7 @@ fn retained_dependent_solve_visits_constant_work_across_score_lengths() {
         ("horizon", horizon_config()),
     ] {
         for count in [24, 72, 240] {
-            let visits = run_edits(count, &config, label);
+            let (visits, _) = run_edits(count, &config, label);
             eprintln!("{label} bars={count} visits={visits:?}");
             assert!(
                 visits.iter().any(|visit| visit.dependents > 0),
@@ -179,6 +189,28 @@ fn retained_dependent_solve_visits_constant_work_across_score_lengths() {
                         && visit.published <= MAX_SEGMENTS
                         && visit.dependents <= MAX_DEPENDENTS,
                     "{label} bars={count}: dependent solve work grew with score size: {visit:?}"
+                );
+            }
+        }
+    }
+}
+
+/// A local edit moves the unchanged systems' compacted slur and tie data from
+/// the previous pass instead of cloning every reused system's retained copy.
+#[test]
+fn retained_slur_lists_move_unchanged_systems_across_score_lengths() {
+    for (label, config) in [
+        ("page", page_config()),
+        ("editor page", editor_page_config()),
+        ("horizon", horizon_config()),
+    ] {
+        for count in [24, 72, 240] {
+            let (_, cloned) = run_edits(count, &config, label);
+            eprintln!("{label} bars={count} cloned={cloned:?}");
+            for (step, &items) in cloned[..RETARGET].iter().enumerate() {
+                assert!(
+                    items <= MAX_CLONED,
+                    "{label} bars={count} step={step}: cloned {items} retained slur items"
                 );
             }
         }

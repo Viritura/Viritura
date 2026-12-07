@@ -25,6 +25,7 @@ pub(super) struct SystemRenderContext<'a> {
     pub instrument_name_display: Option<&'a InstrumentNameDisplaySettings>,
     pub flat_staves: &'a [FlatStaff],
     pub group_ranges: &'a [GroupRange],
+    pub label_epochs: &'a super::instrument_labels::LabelEpochs,
     pub systems: &'a [Vec<usize>],
     pub visible_indices: &'a [usize],
     pub precomp_margins: &'a [f64],
@@ -44,8 +45,7 @@ pub(super) struct SystemRenderContext<'a> {
     pub fresh_staff_y_rel: &'a mut [cache::RetainedStaffY],
     pub dbg_bottom_staff_y: &'a mut Vec<f64>,
     pub dbg_staff_pairs: &'a mut Vec<Vec<crate::render::StaffPairDebug>>,
-    pub global_slur_events: &'a mut Vec<super::super::slurs::GlobalSlurEvent>,
-    pub global_tie_notes: &'a mut Vec<super::super::ties::GlobalTieNote>,
+    pub slur_lists: &'a mut super::slur_list_reuse::SlurLists,
     pub slur_bounds: &'a mut HashMap<(usize, usize, usize), super::super::slurs::SystemSlurBounds>,
     pub volta_skylines: &'a mut [super::super::volta::VoltaSkyline],
     pub old_retained: &'a mut HashMap<u64, cache::RetainedSegment>,
@@ -90,6 +90,7 @@ pub(super) fn render_auto_flow_systems(
         instrument_name_display,
         flat_staves,
         group_ranges,
+        label_epochs,
         systems,
         visible_indices,
         precomp_margins,
@@ -109,8 +110,7 @@ pub(super) fn render_auto_flow_systems(
         fresh_staff_y_rel,
         dbg_bottom_staff_y,
         dbg_staff_pairs,
-        global_slur_events,
-        global_tie_notes,
+        slur_lists,
         slur_bounds,
         volta_skylines,
         old_retained,
@@ -368,7 +368,7 @@ pub(super) fn render_auto_flow_systems(
         // Segment retention: when a system is unchanged from the previous pass
         // (same render-identity hash), reuse its rendered segment — rigidly
         // shifted by Δy — instead of re-rendering. The slur-capture pass still
-        // runs for reused systems so `global_slur_events` / `slur_bounds` stay
+        // runs for reused systems so `slur_lists` / `slur_bounds` stay
         // byte-identical for the cross-system slur post-pass.
         let render_hash = if retention_enabled && !staff_y_offsets.is_empty() {
             // Lever 1 skip: a clean system (see `skippable` above) reuses its
@@ -423,22 +423,17 @@ pub(super) fn render_auto_flow_systems(
                 // re-running `collect_system_slur_data`. Saves ~5-15 µs per
                 // staff × 285 reused systems × N staves on Rhapsody. A
                 // topology or break-plan change requires fresh collection.
-                let event_start = global_slur_events.len();
-                let note_start = global_tie_notes.len();
+                let event_start = slur_lists.events.len();
+                let note_start = slur_lists.notes.len();
                 let fresh_bounds = if retained.slur_data.is_none() {
                     all_staff_layouts.len()
                 } else {
                     0
                 };
                 if let Some(slur_data) = retained.slur_data.as_ref() {
-                    splice_retained_slur_data(
-                        slur_data,
-                        current_x0 - retained.slur_data_x0,
-                        staff_y_offsets[0] - retained.slur_data_y0,
-                        slur_bounds,
-                        global_slur_events,
-                        global_tie_notes,
-                    );
+                    let dx = current_x0 - retained.slur_data_x0;
+                    let dy = staff_y_offsets[0] - retained.slur_data_y0;
+                    slur_lists.splice(hash, slur_data, (dx, dy), slur_bounds);
                 } else {
                     collect_system_slur_data(
                         all_staff_layouts,
@@ -449,17 +444,18 @@ pub(super) fn render_auto_flow_systems(
                         config,
                         sys_idx,
                         slur_bounds,
-                        global_slur_events,
-                        global_tie_notes,
+                        &mut slur_lists.events,
+                        &mut slur_lists.notes,
                     );
                     retained.slur_data = Some(capture_system_slur_data(
+                        system_staff_routes(flat_staves, all_staff_layouts.len(), sys_idx),
                         sys_idx,
-                        event_start,
-                        note_start,
+                        (event_start, note_start),
                         slur_bounds,
-                        global_slur_events,
-                        global_tie_notes,
+                        &slur_lists.events,
+                        &slur_lists.notes,
                     ));
+                    slur_lists.collected(Some(hash));
                     retained.slur_data_x0 = current_x0;
                     retained.slur_data_y0 = staff_y_offsets[0];
                 }
@@ -467,8 +463,8 @@ pub(super) fn render_auto_flow_systems(
                     system_idx: sys_idx,
                     fresh_bounds,
                     retained_key: Some(hash),
-                    events: event_start..global_slur_events.len(),
-                    notes: note_start..global_tie_notes.len(),
+                    events: event_start..slur_lists.events.len(),
+                    notes: note_start..slur_lists.notes.len(),
                 });
                 step!("pass3.reuse.slur_data");
                 if *patch_valid {
@@ -540,8 +536,8 @@ pub(super) fn render_auto_flow_systems(
             .and_then(|prior_hash| old_retained.remove(prior_hash));
         let mut seg = DisplayList::new(page_w, total_height);
         // Snapshot the global stores so this system's dependencies can be retained.
-        let pre_events_len = global_slur_events.len();
-        let pre_notes_len = global_tie_notes.len();
+        let pre_events_len = slur_lists.events.len();
+        let pre_notes_len = slur_lists.notes.len();
         render_system_staff_lines(
             &mut seg,
             all_staff_layouts,
@@ -750,28 +746,29 @@ pub(super) fn render_auto_flow_systems(
             config,
             sys_idx,
             slur_bounds,
-            global_slur_events,
-            global_tie_notes,
+            &mut slur_lists.events,
+            &mut slur_lists.notes,
         );
         // Phase M: capture this system's contribution to the slur/tie collection
         // for later splicing on reuse. We only build the cache when this system
         // will have a `render_hash` (the cache key); other systems pay no cost.
         let fresh_slur_data = render_hash.is_some().then(|| {
             capture_system_slur_data(
+                system_staff_routes(flat_staves, all_staff_layouts.len(), sys_idx),
                 sys_idx,
-                pre_events_len,
-                pre_notes_len,
+                (pre_events_len, pre_notes_len),
                 slur_bounds,
-                global_slur_events,
-                global_tie_notes,
+                &slur_lists.events,
+                &slur_lists.notes,
             )
         });
+        slur_lists.collected(render_hash);
         slur_blocks.push(cache::SlurDataBlock {
             system_idx: sys_idx,
             fresh_bounds: all_staff_layouts.len(),
             retained_key: render_hash,
-            events: pre_events_len..global_slur_events.len(),
-            notes: pre_notes_len..global_tie_notes.len(),
+            events: pre_events_len..slur_lists.events.len(),
+            notes: pre_notes_len..slur_lists.notes.len(),
         });
         step!("pass3.fresh.slur_data");
 
@@ -825,17 +822,14 @@ pub(super) fn render_auto_flow_systems(
                 .map(|measure| measure.resolved.index)
                 .min()
                 .unwrap_or(0);
-            let active_groups =
-                super::instrument_labels::active_groups_at(group_ranges, score, measure_index);
-            let active_labels =
-                super::instrument_labels::active_staves_at(flat_staves, score, measure_index);
+            let (active_labels, active_groups) = label_epochs.at(measure_index);
             let name_policy = policy_for_system(instrument_name_display, sys_idx);
             let label_x = margin_left - 2.8 * sp;
 
             render_group_brackets_and_braces(
                 &mut seg,
-                &active_labels,
-                &active_groups,
+                active_labels,
+                active_groups,
                 &staff_y_offsets,
                 &staff_extents,
                 margin_left,
@@ -848,8 +842,8 @@ pub(super) fn render_auto_flow_systems(
             );
             render_staff_labels(
                 &mut seg,
-                &active_labels,
-                &active_groups,
+                active_labels,
+                active_groups,
                 &staff_y_offsets,
                 &staff_extents,
                 label_x,

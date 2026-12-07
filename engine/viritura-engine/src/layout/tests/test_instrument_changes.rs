@@ -2347,3 +2347,114 @@ fn instrument_changes_reminders_keep_unrelated_edits_scoped() {
         serde_json::to_value(fresh).unwrap()
     );
 }
+
+/// A long two-flute score whose first flute switches to horn halfway through,
+/// so later system labels differ from the first system's.
+fn label_epoch_document(count: usize) -> Value {
+    let measure = json!({"sequences":[{"content":[
+        {"duration":{"base":"whole"},"notes":[{"pitch":{"step":"C","octave":5}}]}
+    ]}]});
+    let mut globals = vec![json!({}); count];
+    globals[0] = json!({"time":{"count":4,"unit":4}});
+    let part = |id: &str| {
+        json!({
+            "id":id,"name":"Flute","shortName":"Fl.",
+            "_x":{"viritura":{
+                "initialInstrument":"flute",
+                "instruments":{
+                    "flute":{"instrumentId":"wind.flutes.flute","name":"Flute","shortName":"Fl."},
+                    "horn":{"instrumentId":"brass.french-horn","name":"Horn","shortName":"Hn.","transposition":interval(7,4)}
+                }
+            }},
+            "measures":vec![measure.clone(); count]
+        })
+    };
+    let mut value = json!({
+        "mnx":{"version":1},
+        "global":{"measures":globals},
+        "parts":[part("p1"), part("p2")],
+        "layouts":[{"id":"score","content":[
+            {"type":"staff","sources":[{"part":"p1"}],"labelRef":{"ref":"auto"}},
+            {"type":"staff","sources":[{"part":"p2"}],"labelRef":{"ref":"auto"}}
+        ]}],
+        "scores":[{"name":"Score","layout":"score","pages":[]}]
+    });
+    value["parts"][0]["measures"][count / 2]["_x"] =
+        json!({"viritura":{"instrumentChanges":[{"instrument":"horn"}]}});
+    value
+}
+
+/// Pitch edits rerender the edited system's chrome from labels resolved once
+/// per instrument epoch, so label resolution stays flat as the score grows and
+/// systems after the change still show the changed instrument.
+#[test]
+fn fresh_system_labels_resolve_once_per_instrument_epoch() {
+    use super::test_helpers::{set_classified_measure_edit, setup_cache_with_scoped_reuse};
+    use crate::layout::layout_with_mnx_scores_cached;
+    use crate::layout::mnx_layout::label_resolution_count;
+
+    let configs = [
+        (
+            "page",
+            LayoutConfig {
+                page_width: Some(816.0),
+                ..LayoutConfig::default()
+            },
+        ),
+        (
+            "editor page",
+            LayoutConfig {
+                sp: 15.0,
+                page_width: Some(2520.0),
+                page_height: 297.0 / 1.25,
+                ..LayoutConfig::default()
+            },
+        ),
+        (
+            "horizon",
+            LayoutConfig {
+                horizon_chunk_width: Some(300.0),
+                ..LayoutConfig::default()
+            },
+        ),
+    ];
+    for (label, config) in configs {
+        for count in [24, 72, 240] {
+            let mut value = label_epoch_document(count);
+            let mut score = parse(&value);
+            let mut cache = setup_cache_with_scoped_reuse();
+            layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            for (step, edit) in [3, 4, 5].into_iter().enumerate() {
+                let previous = score.parts[0].measures[edit].clone();
+                value["parts"][0]["measures"][edit]["sequences"][0]["content"][0]["notes"][0]
+                    ["pitch"]["step"] = json!(["D", "E", "F"][step]);
+                score = parse(&value);
+                set_classified_measure_edit(&mut cache, &score, 0, edit, &previous);
+                let before = label_resolution_count();
+                let cached = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+                let resolutions = label_resolution_count() - before;
+                let expected = if config.horizon_chunk_width.is_some() {
+                    let mut cold = cache.fresh_cache_with_horizon_partition(&config);
+                    layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cold))
+                } else {
+                    layout_with_mnx_scores(&score, &config, 0)
+                };
+                assert_eq!(
+                    serde_json::to_value(&cached).unwrap(),
+                    serde_json::to_value(&expected).unwrap(),
+                    "{label} bars={count} step={step}"
+                );
+                assert_eq!(
+                    resolutions, 0,
+                    "{label} bars={count}: a pitch edit re-resolved instrument labels"
+                );
+                if label != "horizon" {
+                    assert!(
+                        serde_json::to_string(&cached).unwrap().contains("Hn."),
+                        "{label} bars={count}: systems after the change show the horn"
+                    );
+                }
+            }
+        }
+    }
+}

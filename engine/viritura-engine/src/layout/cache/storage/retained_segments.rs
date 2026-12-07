@@ -1,6 +1,6 @@
 use super::LayoutCache;
 use crate::layout::cache::RetainedSegment;
-use crate::layout::mnx_layout::DependentSolveState;
+use crate::layout::mnx_layout::{DependentSolveState, RetainedSlurLists};
 use std::collections::HashMap;
 
 impl LayoutCache {
@@ -12,6 +12,7 @@ impl LayoutCache {
     /// in-place mutation) guarantees segments belonging to reflowed systems are
     /// evicted rather than leaking across the session.
     pub(crate) fn take_retained_segments(&mut self) -> HashMap<u64, RetainedSegment> {
+        self.slur_lists = None;
         std::mem::take(&mut self.retained_segments)
     }
 
@@ -19,7 +20,18 @@ impl LayoutCache {
     /// The retained dependent solve described the previous store.
     pub(crate) fn set_retained_segments(&mut self, segments: HashMap<u64, RetainedSegment>) {
         self.retained_segments = segments;
+        self.slur_lists = None;
         self.dependent_solve = Default::default();
+    }
+
+    /// Take the slur lists stored with the retained segments. Taking the
+    /// segments themselves discards the lists.
+    pub(in crate::layout) fn take_slur_lists(&mut self) -> Option<RetainedSlurLists> {
+        self.slur_lists.take()
+    }
+
+    pub(in crate::layout) fn set_slur_lists(&mut self, lists: Option<RetainedSlurLists>) {
+        self.slur_lists = lists;
     }
 
     /// Number of retained system segments currently held. For tests/diagnostics.

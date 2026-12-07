@@ -4,7 +4,6 @@ use super::super::super::full_score::{FlatLabel, FlatStaff, GroupRange};
 use super::super::super::page::{resolve_part_display_names_at, PartDisplayInfo};
 use crate::model::Score;
 use crate::raw::LabelRefType;
-use std::hash::{Hash, Hasher};
 
 pub(in crate::layout::mnx_layout) struct ResolvedLabels {
     pub first: Option<String>,
@@ -74,7 +73,7 @@ pub(in crate::layout::mnx_layout) fn staves_at(
     score: &Score,
     measure_index: usize,
 ) -> Vec<FlatStaff> {
-    let active = resolve_part_display_names_at(&score.parts, measure_index);
+    let active = resolve_active_names(score, measure_index);
     staves
         .iter()
         .map(|staff| {
@@ -94,7 +93,7 @@ pub(in crate::layout::mnx_layout) fn groups_at(
     score: &Score,
     measure_index: usize,
 ) -> Vec<GroupRange> {
-    let names = resolve_part_display_names_at(&score.parts, measure_index);
+    let names = resolve_active_names(score, measure_index);
     groups
         .iter()
         .map(|group| {
@@ -135,26 +134,22 @@ pub(in crate::layout::mnx_layout) fn dependency_hash_at(
     indices: &[usize],
     context: u64,
 ) -> u64 {
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    context.hash(&mut hasher);
-    for staff in indices
-        .iter()
-        .flat_map(|&index| staves_at(staves, score, index))
-    {
-        staff.label.hash(&mut hasher);
-        staff.short_label.hash(&mut hasher);
-        staff.resolved_full_label.hash(&mut hasher);
-        staff.resolved_short_label.hash(&mut hasher);
-    }
-    for group in indices
-        .iter()
-        .flat_map(|&index| groups_at(groups, score, index))
-    {
-        group.show_group_name.hash(&mut hasher);
-        group.label.hash(&mut hasher);
-        group.short_label.hash(&mut hasher);
-        group.resolved_full_label.hash(&mut hasher);
-        group.resolved_short_label.hash(&mut hasher);
-    }
-    hasher.finish()
+    super::LabelEpochs::resolve(score, staves, groups, indices.into()).dependency_hash(context)
+}
+
+#[cfg(test)]
+thread_local! {
+    static RESOLUTIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Active-name resolutions on this thread, each a scan of every part.
+#[cfg(test)]
+pub(in crate::layout) fn resolution_count() -> usize {
+    RESOLUTIONS.with(std::cell::Cell::get)
+}
+
+fn resolve_active_names(score: &Score, measure_index: usize) -> Vec<PartDisplayInfo> {
+    #[cfg(test)]
+    RESOLUTIONS.with(|count| count.set(count.get() + 1));
+    resolve_part_display_names_at(&score.parts, measure_index)
 }

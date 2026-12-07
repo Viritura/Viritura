@@ -44,15 +44,7 @@ pub(super) fn splice_retained_slur_data(
     global_slur_events: &mut Vec<super::super::slurs::GlobalSlurEvent>,
     global_tie_notes: &mut Vec<super::super::ties::GlobalTieNote>,
 ) {
-    for &(key, bounds) in &src.bounds {
-        slur_bounds.insert(
-            key,
-            super::super::slurs::SystemSlurBounds {
-                left_x: bounds.left_x + dx,
-                right_x: bounds.right_x + dx,
-            },
-        );
-    }
+    insert_retained_bounds(src, dx, slur_bounds);
     if dx == 0.0 && dy == 0.0 {
         global_slur_events.extend(src.events.iter().cloned());
         global_tie_notes.extend(src.notes.iter().cloned());
@@ -85,23 +77,41 @@ pub(super) fn splice_retained_slur_data(
     }
 }
 
+pub(super) fn insert_retained_bounds(
+    src: &cache::RetainedSlurData,
+    dx: f64,
+    slur_bounds: &mut HashMap<(usize, usize, usize), super::super::slurs::SystemSlurBounds>,
+) {
+    for &(key, bounds) in &src.bounds {
+        slur_bounds.insert(
+            key,
+            super::super::slurs::SystemSlurBounds {
+                left_x: bounds.left_x + dx,
+                right_x: bounds.right_x + dx,
+            },
+        );
+    }
+}
+
+/// Capture the slur/tie collection a system just appended. `routes` are the
+/// system's staff bound keys, so the copy reads only this system's bounds.
 pub(super) fn capture_system_slur_data(
+    routes: impl Iterator<Item = (usize, usize, usize)>,
     system_index: usize,
-    event_start: usize,
-    note_start: usize,
+    (event_start, note_start): (usize, usize),
     bounds: &HashMap<(usize, usize, usize), super::super::slurs::SystemSlurBounds>,
     events: &[super::super::slurs::GlobalSlurEvent],
     notes: &[super::super::ties::GlobalTieNote],
 ) -> cache::RetainedSlurData {
     cache::RetainedSlurData {
         system_idx: system_index,
-        bounds: bounds
-            .iter()
-            .filter_map(|(&key, &value)| (key.0 == system_index).then_some((key, value)))
+        bounds: routes
+            .filter_map(|key| bounds.get(&key).map(|&value| (key, value)))
             .collect(),
         events: events[event_start..].to_vec(),
         notes: notes[note_start..].to_vec(),
         compaction: None,
+        tie_summary: Default::default(),
     }
 }
 
