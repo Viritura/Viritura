@@ -21,10 +21,18 @@ use crate::render::smufl::smufl;
 use crate::render::*;
 
 fn trailers_after_sources_len(dl: &DisplayList) -> usize {
-    let clef_context_len = if dl
-        .measure_bounds
-        .iter()
-        .any(|bounds| bounds.clef_sign.is_some() || !bounds.clef_changes.is_empty())
+    let has_clef_positions = dl.measure_bounds.iter().any(|bounds| {
+        bounds.clef_staff_position.is_some()
+            || bounds
+                .clef_changes
+                .iter()
+                .any(|change| change.staff_position.is_some())
+    });
+    let clef_context_len = if has_clef_positions
+        || dl
+            .measure_bounds
+            .iter()
+            .any(|bounds| bounds.clef_sign.is_some() || !bounds.clef_changes.is_empty())
     {
         1 + dl
             .measure_bounds
@@ -34,7 +42,17 @@ fn trailers_after_sources_len(dl: &DisplayList) -> usize {
     } else {
         0
     };
+    let clef_position_len = if has_clef_positions {
+        2 + dl
+            .measure_bounds
+            .iter()
+            .map(|bounds| 2 + 2 * bounds.clef_changes.len())
+            .sum::<usize>()
+    } else {
+        0
+    };
     clef_context_len
+        + clef_position_len
         + 2
         + dl.parts
             .iter()
@@ -499,6 +517,7 @@ fn source_trailer_boundary_is_independent_of_optional_clef_contexts() {
     dl.measure_bounds[0].clef_changes.push(StaffClefChange {
         x: 150.0,
         sign: crate::model::ClefSign::F,
+        staff_position: Some(2),
     });
     assert_eq!(
         dl.to_binary().len() - trailers_after_sources_len(&dl),

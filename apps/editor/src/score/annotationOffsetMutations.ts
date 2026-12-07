@@ -1,9 +1,9 @@
 /**
  * annotationOffsetMutations — engrave-mode manual placement (manualOffset +
  * avoidCollisions) for movable text annotations: text expressions, dynamics,
- * tempo markings, and rehearsal marks.
+ * tempo markings, rehearsal marks, and harp pedals.
  *
- * All four model types carry the same two optional fields:
+ * These model types carry the same two optional fields:
  *   - `manualOffset?: [dx, dy]` in spatia (sp); +x right, +y up.
  *   - `avoidCollisions?: boolean` — unset/true = auto-flow; false = pinned.
  *
@@ -11,7 +11,7 @@
  * accumulates the offset; the inspector can toggle the flag or reset both.
  */
 import type { Score } from "@viritura/core";
-import { resolveAnnotationLocation, type AnnotationLocation } from "./ElementPath";
+import { resolveAnnotationLocation, resolveHarpPedalLocation, type AnnotationLocation } from "./ElementPath";
 import { produce } from "./scoreClone";
 
 /** The shared shape carried by every movable annotation. */
@@ -24,6 +24,8 @@ interface Placeable {
  *  `null` when the id isn't a movable annotation. Works on a draft or a frozen
  *  score (the produce closure passes its draft). */
 function resolvePlaceable(score: Score, elementId: string): Placeable | null {
+  const harp = resolveHarpPedalLocation(elementId, score);
+  if (harp) return score.parts[harp.partIndex]!.measures[harp.measureIndex]!.harpPedals![harp.settingIndex]!;
   const loc = resolveAnnotationLocation(elementId);
   if (!loc) return null;
   return loc.kind === "part" ? resolvePartPlaceable(score, loc) : resolveGlobalPlaceable(score, loc);
@@ -59,6 +61,7 @@ function resolveGlobalPlaceable(score: Score, loc: AnnotationLocation): Placeabl
 /** True when an element id resolves to a movable annotation (expr/dyn/tempo/
  *  rehearsal). Cheap structural check; does not require a score. */
 export function isMovableAnnotationId(elementId: string): boolean {
+  if (elementId.startsWith("harpPedal/") && elementId.length > "harpPedal/".length) return true;
   const loc = resolveAnnotationLocation(elementId);
   if (!loc) return false;
   if (loc.kind === "part") {

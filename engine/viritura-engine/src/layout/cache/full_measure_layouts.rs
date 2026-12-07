@@ -30,6 +30,17 @@ pub(crate) fn compound_layout_hash(
         x.to_bits().hash(&mut hasher);
     }
     spacing.total_width.to_bits().hash(&mut hasher);
+    // Compressed systems place onsets from the rigid and minimum widths, which
+    // can change while the elastic mapping stays the same.
+    for widths in [&spacing.rigid_widths, &spacing.minimum_widths] {
+        widths.len().hash(&mut hasher);
+        for width in widths {
+            width.to_bits().hash(&mut hasher);
+        }
+    }
+    spacing.rigid_total.to_bits().hash(&mut hasher);
+    spacing.minimum_total.to_bits().hash(&mut hasher);
+    spacing.base_sp.to_bits().hash(&mut hasher);
     for &beat in part_mid_clef_beats {
         beat.to_bits().hash(&mut hasher);
     }
@@ -116,4 +127,38 @@ pub(crate) fn place_full_measure_layout(
     };
     layout.translate_x(x);
     layout
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compound_hash_covers_compression_floors() {
+        let spacing = LogSpacing {
+            mapping: vec![(0.0, 0.0), (1.0, 4.0)],
+            total_width: 8.0,
+            rigid_widths: vec![0.0, 1.0],
+            rigid_total: 2.0,
+            minimum_widths: vec![0.0, 2.0],
+            minimum_total: 4.0,
+            base_sp: 10.0,
+        };
+        let hash = |spacing: &LogSpacing| {
+            compound_layout_hash(1, 100.0, spacing, AlignedPrefix::default(), &[])
+        };
+        let original = hash(&spacing);
+        let variants: [fn(&mut LogSpacing); 5] = [
+            |s| s.rigid_widths[1] = 1.5,
+            |s| s.rigid_total = 2.5,
+            |s| s.minimum_widths[1] = 2.5,
+            |s| s.minimum_total = 4.5,
+            |s| s.base_sp = 12.0,
+        ];
+        for change in variants {
+            let mut changed = spacing.clone();
+            change(&mut changed);
+            assert_ne!(original, hash(&changed));
+        }
+    }
 }

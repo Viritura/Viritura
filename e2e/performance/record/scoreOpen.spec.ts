@@ -20,6 +20,7 @@ interface OpenResult {
   anyPaint: number | null;
   layoutDone: number;
   layoutMs: number;
+  layoutRpc: string;
   targetPaint: number;
   rpcs: string[];
 }
@@ -60,7 +61,11 @@ async function openScore(page: Page, name: string, shot?: string): Promise<OpenR
   const handle = await page.waitForFunction(
     (start) => {
       const probe = window as PaintProbeWindow;
-      const layout = probe.__RPC__.find((rpc) => rpc.sent >= start && rpc.name.endsWith("engineComputeLayout"));
+      // Single-part documents use the part route; multi-part documents and
+      // documents with score views use the full-score route.
+      const layout = probe.__RPC__.find(
+        (rpc) => rpc.sent >= start && /engineCompute(?:FullScore)?Layout(?:Binary)?$/.test(rpc.name),
+      );
       if (layout?.done === undefined) return false;
       const done = layout.done;
       const target = probe.__PAINTS__.find((paint) => paint.start >= done - 50 && paint.after !== undefined);
@@ -70,6 +75,7 @@ async function openScore(page: Page, name: string, shot?: string): Promise<OpenR
         anyPaint: any ? any.after! - start : null,
         layoutDone: done - start,
         layoutMs: done - layout.sent,
+        layoutRpc: layout.name,
         targetPaint: target.after! - start,
         rpcs: probe.__RPC__
           .filter((rpc) => rpc.sent >= start && (rpc.done ?? 0) - rpc.sent > 50)

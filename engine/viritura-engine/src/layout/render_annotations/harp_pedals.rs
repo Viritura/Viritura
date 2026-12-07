@@ -7,6 +7,9 @@ use crate::render::smufl::smufl;
 
 const DIAGRAM_SIZE: f64 = 2.0;
 
+mod placement;
+pub(in crate::layout) use placement::render_harp_pedal_diagrams;
+
 /// The optional third result is the bar-to-baseline offset in text font sizes.
 pub(super) fn diagram_expression(
     setting: &HarpPedalSetting,

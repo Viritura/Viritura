@@ -2274,6 +2274,9 @@ When `staff` is omitted, `"above"` uses the top staff and `"below"` the bottom
 staff; an explicit `staff` makes those placements relative to that staff.
 Optional `manualOffset` is a `[dx, dy]` adjustment in spatia (sp), with positive
 `dy` moving up; `avoidCollisions` defaults to `true`.
+In engrave mode, harp markings use the same drag and numeric offset controls
+as dynamics. Dragging sets `avoidCollisions` to `false`; resetting the position
+clears both fields and restores automatic placement.
 
 Diagram order is D C B, divider, E F G A.
 Bravura glyphs U+E680 (flat), U+E681 (natural), U+E682 (sharp), and U+E683
@@ -2281,6 +2284,13 @@ Bravura glyphs U+E680 (flat), U+E681 (natural), U+E682 (sharp), and U+E683
 positioned-annotation placement, collision, and selection geometry pipeline.
 Between staves, the horizontal pedal bar is centered in the gap before manual
 offsets and collision avoidance.
+An automatic diagram starts at its rhythmic anchor. An immediate dynamic
+without prefix or suffix text at the same position and in the same effective
+above, below, or inter-staff lane moves the diagram to the right of the dynamic.
+Hairpins and text-affixed dynamics do not trigger this horizontal adjustment.
+If the diagram would extend past its measure's barline, including after that
+adjustment, it returns to its rhythmic anchor above its associated staff.
+Pinned manual placement overrides these automatic rules.
 
 Optional `display` selects how the setting is printed:
 

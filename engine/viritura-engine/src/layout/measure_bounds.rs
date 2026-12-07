@@ -19,7 +19,8 @@ pub(super) fn build_measure_bounds(
     let (total_beats, beat_anchors) = build_beat_anchors(ml);
     let leading_clef_gap = render_measure::measure_leading_clef_gap(ml, sp, clef_change_measures);
     let (x, width, prefix_width) = render_measure::measure_bounds_geometry(ml, leading_clef_gap);
-    let (clef_sign, clef_changes) = render_measure::measure_clef_context(ml, sp);
+    let (clef_sign, clef_staff_position, clef_changes) =
+        render_measure::measure_clef_context(ml, sp);
     MeasureBounds {
         index: ml.resolved.index,
         measure_id: ml.resolved.global.id.clone(),
@@ -36,6 +37,7 @@ pub(super) fn build_measure_bounds(
         total_beats,
         beat_anchors,
         clef_sign: Some(clef_sign),
+        clef_staff_position: Some(clef_staff_position),
         clef_changes,
         ghost_staff: false,
         is_hidden: false,

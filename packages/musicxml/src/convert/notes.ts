@@ -77,7 +77,8 @@ export function buildNote(
   voiceNum: string,
   tieIds: Map<string, MnxTie>,
   ids: IdGenerator,
-  transpose?: TransposeInterval,
+  transpose: TransposeInterval | undefined,
+  tab: MnxNote["tab"],
 ): MnxNote {
   const pitchEl = findChild(noteEl, "pitch");
   const unpitchedEl = findChild(noteEl, "unpitched");
@@ -190,6 +191,7 @@ export function buildNote(
   }
 
   note.markings = extractNoteMarkings(noteEl);
+  if (tab) note.tab = tab;
   return note;
 }
 

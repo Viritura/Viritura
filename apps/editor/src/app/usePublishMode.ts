@@ -280,6 +280,7 @@ export function usePublishMode({
                 filenamePattern,
                 embedMnx,
                 exportFolder,
+                signal: controller.signal,
                 onProgress,
               });
       notifyExport(result, format);
@@ -309,7 +310,6 @@ export function usePublishMode({
   } = usePanelState({ storageKey: "viritura.publish.leftW", defaultWidth: 290, min: 240, max: 480 });
   const [rightWidth, setRightWidth] = useStoredWidth("viritura.publish.rightW", 360, 300, 600);
 
-  const onExport = useCallback(() => void handleExport(), [handleExport]);
   const onPickFolder = useCallback(() => void handlePickFolder(), [handlePickFolder]);
 
   return {
@@ -348,7 +348,7 @@ export function usePublishMode({
     onEmbedMnxChange: setEmbedMnx,
     progress,
     statusMessage,
-    onExport,
+    onExport: handleExport,
     onCancelExport: () => exportAbortRef.current?.abort(),
     rightWidth,
     setRightWidth,

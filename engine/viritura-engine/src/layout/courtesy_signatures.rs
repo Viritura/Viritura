@@ -74,28 +74,14 @@ fn courtesy_key(current: &ResolvedMeasure, next: &ResolvedMeasure) -> Option<Cou
     {
         return None;
     }
-    let clef_sign = next
-        .part
-        .clefs
-        .as_ref()
-        .and_then(|clefs| clefs.first())
-        .map_or(ClefSign::G, |pc| pc.clef.sign);
     Some(CourtesyKeySignature {
         key: next.active_key.clone(),
-        clef_sign,
+        clef: next.part.first_clef_or_treble(),
     })
 }
 
 fn key_width_sp(rm: &ResolvedMeasure, key: &CourtesyKeySignature) -> f64 {
-    key_signature_layout(
-        0.0,
-        0.0,
-        1.0,
-        &key.key,
-        &key.clef_sign,
-        Some(&rm.active_key),
-    )
-    .advance
+    key_signature_layout(0.0, 0.0, 1.0, &key.key, &key.clef, Some(&rm.active_key)).advance
 }
 
 fn time_width_sp(rm: &ResolvedMeasure, time: &TimeSignature, config: &LayoutConfig) -> f64 {
@@ -287,7 +273,7 @@ pub(crate) fn render_system_end_courtesy(
             staff_y,
             sp,
             &key.key,
-            &key.clef_sign,
+            &key.clef,
             Some(&rm.active_key),
         );
     }

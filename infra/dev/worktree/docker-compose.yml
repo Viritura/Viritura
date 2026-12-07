@@ -18,6 +18,22 @@ x-api-build: &api-build
 x-wasm-image: &wasm-image
   image: viritura-wasm-dev:rust-1.93.1-wasm-pack-0.14.0
 
+# Containers run their commands as this host user through entrypoint.sh, so
+# bind-mounted output is not root-owned on Linux and WSL hosts. UID 0 keeps root.
+x-host-user-environment: &host-user-environment
+  VIRITURA_HOST_UID: ${VIRITURA_HOST_UID:-0}
+  VIRITURA_HOST_GID: ${VIRITURA_HOST_GID:-0}
+
+x-wasm-environment: &wasm-environment
+  <<: *host-user-environment
+  CARGO_INCREMENTAL: "0"
+  WASM_PACK_CACHE: /opt/wasm-pack-cache
+  VIRITURA_OWNED_PATHS: >-
+    /usr/local/cargo/registry
+    /usr/local/cargo/git
+    /opt/wasm-pack-cache
+    /workspace/engine/target
+
 x-public-environment: &public-environment
   VIRITURA_PUBLIC_EDITOR_URL: http://editor.${VIRITURA_SLUG}.viritura.localhost
   VIRITURA_PUBLIC_WEBSITE_URL: http://web.${VIRITURA_SLUG}.viritura.localhost
@@ -31,7 +47,14 @@ x-public-environment: &public-environment
 # pool. Module reads then queue behind poll stats, so page loads took seconds
 # per module. A larger pool keeps request I/O moving. See infra/dev/README.md.
 x-node-environment: &node-environment
-  <<: *public-environment
+  <<: [*public-environment, *host-user-environment]
+  VIRITURA_OWNED_PATHS: >-
+    /workspace/apps/editor/node_modules/.cache
+    /workspace/apps/editor/node_modules/.vite-temp
+    /workspace/apps/server-ui/node_modules/.vite-temp
+    /workspace/apps/website/node_modules/.vite
+    /workspace/apps/website/node_modules/.vite-temp
+    /workspace/packages/ui/node_modules/.cache
   UV_THREADPOOL_SIZE: "64"
   VIRITURA_CONTAINER_NATIVE_WATCH: "${VIRITURA_CONTAINER_NATIVE_WATCH:-false}"
 x-managed-labels: &managed-labels
@@ -134,21 +157,23 @@ services:
       dockerfile: infra/dev/worktree/wasm.Dockerfile
     command: ["node", "--experimental-strip-types", "scripts/build-wasm.ts"]
     working_dir: /workspace
+    entrypoint: ["sh", "/workspace/infra/dev/worktree/entrypoint.sh"]
     environment:
-      CARGO_INCREMENTAL: "0"
+      <<: *wasm-environment
     volumes:
       - ../../..:/workspace
       - cargo_registry:/usr/local/cargo/registry
       - cargo_git:/usr/local/cargo/git
-      - wasm_pack_cache:/root/.cache/.wasm-pack
+      - wasm_pack_cache:/opt/wasm-pack-cache
       - wasm_target:/workspace/engine/target
 
   wasm-watch:
     <<: *wasm-image
     profiles: ["watch"]
     command: ["node", "--experimental-strip-types", "scripts/watch-wasm.ts"]
+    entrypoint: ["sh", "/workspace/infra/dev/worktree/entrypoint.sh"]
     environment:
-      CARGO_INCREMENTAL: "0"
+      <<: *wasm-environment
       # Keep watch artifacts smaller and faster for browser startup while
       # reusing Cargo's compiled dependency artifacts without incremental state.
       CARGO_PROFILE_DEV_OPT_LEVEL: "1"
@@ -159,7 +184,7 @@ services:
       - ../../..:/workspace
       - cargo_registry:/usr/local/cargo/registry
       - cargo_git:/usr/local/cargo/git
-      - wasm_pack_cache:/root/.cache/.wasm-pack
+      - wasm_pack_cache:/opt/wasm-pack-cache
       - wasm_target:/workspace/engine/target
 
   editor:
@@ -420,16 +445,16 @@ volumes:
     name: viritura-dev-api-data
   cargo_registry:
     external: true
-    name: viritura-dev-cargo-registry
+    name: viritura-dev-cargo-registry-${VIRITURA_CACHE_IDENTITY:?set by pnpm dev:stack}
   cargo_git:
     external: true
-    name: viritura-dev-cargo-git
+    name: viritura-dev-cargo-git-${VIRITURA_CACHE_IDENTITY:?set by pnpm dev:stack}
   wasm_pack_cache:
     external: true
-    name: viritura-dev-wasm-pack-cache
+    name: viritura-dev-wasm-pack-cache-${VIRITURA_CACHE_IDENTITY:?set by pnpm dev:stack}
   wasm_target:
     external: true
-    name: viritura-${VIRITURA_SLUG}-wasm-target
+    name: viritura-${VIRITURA_SLUG}-wasm-target-${VIRITURA_CACHE_IDENTITY:?set by pnpm dev:stack}
 
 networks:
   default:

@@ -94,6 +94,7 @@ pub(super) fn capture_system_slur_data(
     notes: &[super::super::ties::GlobalTieNote],
 ) -> cache::RetainedSlurData {
     cache::RetainedSlurData {
+        system_idx: system_index,
         bounds: bounds
             .iter()
             .filter_map(|(&key, &value)| (key.0 == system_index).then_some((key, value)))

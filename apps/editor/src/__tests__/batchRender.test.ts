@@ -4,7 +4,7 @@ import { DEFAULT_PAGE_SETUP, DEFAULT_PART_PAGE_SETUP } from "@viritura/core";
 import { serializeMnx } from "@viritura/format";
 import {
   type DisplayList,
-  exportPdf,
+  exportPdfBatch,
   getScoreInfo,
   wasmComputeMnxScoreLayout,
   wasmComputeFullScoreLayout,
@@ -16,10 +16,11 @@ import {
   resolvePageSetupForScore,
   getScoreDisplayName,
   isDirectoryPickerSupported,
+  renderScoreDisplayList,
 } from "../publish/batchRender";
 
 vi.mock("@viritura/renderer", () => ({
-  exportPdf: vi.fn(),
+  exportPdfBatch: vi.fn(),
   getScoreInfo: vi.fn(),
   wasmComputeMnxScoreLayout: vi.fn(),
   wasmComputeFullScoreLayout: vi.fn(),
@@ -85,6 +86,7 @@ describe("exportScoresToPdf layout routing", () => {
         partCount,
         scoreNames: score.scores!.map((sd) => sd.name!),
         partNames: score.parts.map((part) => part.name),
+        partIds: score.parts.map((part) => part.id),
         measureCount: 0,
         layoutCount: 0,
       });
@@ -96,15 +98,14 @@ describe("exportScoresToPdf layout routing", () => {
       const displayList: DisplayList = { commands: [], width: 2400, height: 3500 };
       renderers[route].mockReturnValue(displayList);
       const bytes = new Uint8Array([37, 80, 68, 70]);
-      vi.mocked(exportPdf).mockResolvedValue(bytes);
       const onProgress = vi.fn();
-
-      const results = await exportScoresToPdf(score, { scoreIndices: [scoreIndex], embedMnx: true, onProgress });
-
       const name = scoreCount === 0 ? "Full score" : `Edition ${scoreIndex + 1}`;
-      expect(results).toEqual([{ scoreIndex, name, bytes }]);
-      expect(getScoreInfo).toHaveBeenCalledExactlyOnceWith(mnxJson);
       const ps = resolvePageSetupForScore(score, scoreIndex);
+      expect(renderScoreDisplayList(mnxJson, scoreIndex, ps)).toBe(displayList);
+      expect(getScoreInfo).toHaveBeenCalledExactlyOnceWith(mnxJson);
+      vi.mocked(exportPdfBatch).mockResolvedValue([{ scoreIndex, name, bytes }]);
+      const results = await exportScoresToPdf(score, { scoreIndices: [scoreIndex], embedMnx: true, onProgress });
+      expect(results).toEqual([{ scoreIndex, name, bytes }]);
       const pageSetupJson = JSON.stringify({
         page_height: ps.height / ps.spatiumMm,
         page_margin_top: ps.margins.top / ps.spatiumMm,
@@ -123,19 +124,28 @@ describe("exportScoresToPdf layout routing", () => {
       for (const [key, renderer] of Object.entries(renderers)) {
         if (key !== route) expect(renderer).not.toHaveBeenCalled();
       }
-      expect(exportPdf).toHaveBeenCalledExactlyOnceWith(
-        displayList,
+      expect(exportPdfBatch).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
-          pageWidthMm: ps.width,
-          pageHeightMm: ps.height,
-          spatiumMm: ps.spatiumMm,
-          spPixels: sp,
-          title: `My Étude — ${name}`,
-          mnxJson: JSON.stringify(serializeMnx(score), null, 2),
+          mnxJson,
+          embeddedMnxJson: JSON.stringify(serializeMnx(score), null, 2),
+          jobs: [
+            {
+              scoreIndex,
+              name,
+              pageSetupJson,
+              options: {
+                pageWidthMm: ps.width,
+                pageHeightMm: ps.height,
+                spatiumMm: ps.spatiumMm,
+                spPixels: sp,
+                title: `My Étude — ${name}`,
+              },
+            },
+          ],
         }),
+        onProgress,
+        undefined,
       );
-      expect(vi.mocked(exportPdf).mock.calls[0]?.[0]).toBe(displayList);
-      expect(onProgress).toHaveBeenCalledExactlyOnceWith(1, 1, name);
     },
   );
 
@@ -186,6 +196,7 @@ describe("exportScoresToPdf layout routing", () => {
         partCount: 2,
         scoreNames: ["Clarinet part"],
         partNames: ["Flute", "Clarinet"],
+        partIds: ["wind.flutes.flute", "clarinet"],
         measureCount: 1,
         layoutCount: 1,
       });
@@ -195,17 +206,9 @@ describe("exportScoresToPdf layout routing", () => {
         commands: [{ type: "DrawText", x: 10, y: 20, text: "C7(", font: "serif", size: 12, color: "#000000" }],
       };
       vi.mocked(wasmComputeMnxScoreLayout).mockReturnValue(displayList);
-      vi.mocked(exportPdf).mockResolvedValue(new Uint8Array([37, 80, 68, 70]));
+      vi.mocked(exportPdfBatch).mockResolvedValue([]);
 
       await exportScoresToPdf(score, { scoreIndices: [0], embedMnx: true });
-
-      expect(wasmComputeMnxScoreLayout).toHaveBeenCalledExactlyOnceWith(
-        JSON.stringify(canonical),
-        expect.any(Number),
-        expect.any(Number),
-        0,
-        expect.any(String),
-      );
       expect(canonical).toMatchObject({
         global: {
           measures: [
@@ -230,11 +233,19 @@ describe("exportScoresToPdf layout routing", () => {
       });
       expect(wasmComputeLayout).not.toHaveBeenCalled();
       expect(wasmComputeFullScoreLayout).not.toHaveBeenCalled();
-      expect(exportPdf).toHaveBeenCalledExactlyOnceWith(
-        displayList,
-        expect.objectContaining({ mnxJson: JSON.stringify(canonical, null, 2) }),
+      expect(exportPdfBatch).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          mnxJson: JSON.stringify(canonical),
+          embeddedMnxJson: JSON.stringify(canonical, null, 2),
+          jobs: [
+            expect.objectContaining({
+              scoreIndex: 0,
+            }),
+          ],
+        }),
+        undefined,
+        undefined,
       );
-      expect(vi.mocked(exportPdf).mock.calls[0]![0]).toBe(displayList);
       expect(score).toEqual(before);
     },
   );
@@ -275,6 +286,19 @@ describe("publish/batchRender helpers", () => {
         partNumber: "03",
       });
       expect(out).toBe("03-Part %PART_NUMBER%-03");
+    });
+
+    it.each([
+      ["Battle Medley\n", "Battle Medley"],
+      [" A\r\nB\tC\u0000 ", "A B C-"],
+      ["CON", "_CON"],
+      ["LPT1.part", "_LPT1.part"],
+      [" ... ", "score"],
+      ["", "score"],
+      ["Sonata. ", "Sonata"],
+      ["$& %PART%", "$& %PART%"],
+    ])("makes %j a portable filename without changing literal tokens", (title, expected) => {
+      expect(formatFilename("%TITLE%", { title, part: "Flute", partNumber: "01" })).toBe(expected);
     });
   });
 

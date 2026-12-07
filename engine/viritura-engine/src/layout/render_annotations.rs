@@ -17,6 +17,7 @@ pub(super) use dynamic_lane::{clear_tuplet_lane, placed_dynamic_midline, Dynamic
 mod expressions;
 mod global_caesuras;
 mod harp_pedals;
+pub(super) use harp_pedals::render_harp_pedal_diagrams;
 mod system_instruction;
 pub(crate) use global_caesuras::global_caesura_top;
 #[path = "render_annotations/jump_markers.rs"]

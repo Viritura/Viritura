@@ -176,7 +176,10 @@ fn harp_pedals_support_above_between_below_and_manual_offsets() {
 
 #[test]
 fn unscoped_harp_pedal_placement_uses_the_outer_or_between_staves() {
-    let config = LayoutConfig::default();
+    let config = LayoutConfig {
+        min_note_spacing: 24.0,
+        ..LayoutConfig::default()
+    };
     for display in ["diagram", "names", "changes"] {
         let mut input = document();
         let template = input["parts"][0]["measures"][0].clone();
@@ -296,7 +299,10 @@ fn harp_pedals_center_between_staves_on_the_horizontal_bar() {
     input["parts"][0]["measures"] = json!(measures);
     input["global"]["measures"] = json!([{"time": {"count": 4, "unit": 4}}, {}, {}]);
     let score = parse_mnx(&input.to_string()).unwrap();
-    let config = LayoutConfig::default();
+    let config = LayoutConfig {
+        min_note_spacing: 24.0,
+        ..LayoutConfig::default()
+    };
     for dl in [
         layout_score(&score, 0, &config),
         crate::layout::layout_full_score(&score, &config),
@@ -520,12 +526,7 @@ fn harp_pedal_changes_are_not_hidden_inside_collapsed_rest_ranges() {
 
 fn grand_staff_gap_sp(document: &Value) -> f64 {
     use crate::model::score::BarNumberPlacement;
-    let mut document = document.clone();
-    document["layouts"] = json!([{"id": "harp-layout", "content": [
-        {"type": "staff", "sources": [{"part": "harp", "staff": 1}]},
-        {"type": "staff", "sources": [{"part": "harp", "staff": 2}]}
-    ]}]);
-    document["scores"] = json!([{"name": "Harp", "layout": "harp-layout"}]);
+    let document = mnx_document(document);
     let score = parse_mnx(&document.to_string()).unwrap();
     let mut config = LayoutConfig {
         page_width: Some(1200.0),
@@ -547,18 +548,25 @@ fn grand_staff_gap_sp(document: &Value) -> f64 {
 }
 
 #[test]
-fn pedal_diagram_in_grand_staff_lane_does_not_widen_staff_gap() {
+fn pedal_markings_in_grand_staff_lane_do_not_widen_staff_gap() {
     let mut plain = document();
     plain["parts"][0]["measures"][0]
         .as_object_mut()
         .unwrap()
         .remove("_x");
-    let with_pedals = grand_staff_gap_sp(&document());
     let without_pedals = grand_staff_gap_sp(&plain);
-    assert!(
-        (with_pedals - without_pedals).abs() < 0.01,
-        "pedal diagram widened the grand staff: {with_pedals} sp vs {without_pedals} sp"
-    );
+    for display in [None, Some("names"), Some("changes")] {
+        let mut input = document();
+        if let Some(display) = display {
+            input["parts"][0]["measures"][0]["_x"]["viritura"]["harpPedals"][0]["display"] =
+                json!(display);
+        }
+        let with_pedals = grand_staff_gap_sp(&input);
+        assert!(
+            (with_pedals - without_pedals).abs() < 0.01,
+            "pedal {display:?} widened the grand staff: {with_pedals} sp vs {without_pedals} sp"
+        );
+    }
 }
 
 #[test]
@@ -579,4 +587,234 @@ fn between_dynamic_needs_no_more_room_than_below_dynamic() {
         between <= below + 0.01,
         "between lane {between} sp exceeds below placement {below} sp"
     );
+}
+
+fn mnx_document(input: &Value) -> Value {
+    let mut mnx_input = input.clone();
+    mnx_input["layouts"] = json!([{"id": "harp-layout", "content": [
+        {"type": "staff", "sources": [{"part": "harp", "staff": 1}]},
+        {"type": "staff", "sources": [{"part": "harp", "staff": 2}]}
+    ]}]);
+    mnx_input["scores"] = json!([{"name": "Harp", "layout": "harp-layout"}]);
+    mnx_input
+}
+
+fn layout_variants(input: &Value, config: &LayoutConfig) -> Vec<crate::render::DisplayList> {
+    let score = parse_mnx(&input.to_string()).unwrap();
+    let mnx_input = mnx_document(input);
+    let mnx_score = parse_mnx(&mnx_input.to_string()).unwrap();
+    let mut explicit_input = mnx_input.clone();
+    explicit_input["global"]["measures"][0]["id"] = json!("m1");
+    explicit_input["scores"][0]["pages"] = json!([{"systems": [{"measure": "m1"}]}]);
+    let explicit_score = parse_mnx(&explicit_input.to_string()).unwrap();
+    vec![
+        layout_score(&score, 0, config),
+        crate::layout::layout_full_score(&score, config),
+        crate::layout::layout_with_mnx_scores(&mnx_score, config, 0),
+        crate::layout::layout_with_mnx_scores(&explicit_score, config, 0),
+    ]
+}
+
+fn bounds<'a>(dl: &'a crate::render::DisplayList, id: &str) -> &'a crate::render::BoundingBox {
+    &dl.element_bboxes
+        .iter()
+        .find(|b| b.element_id == id)
+        .unwrap()
+        .bbox
+}
+
+#[test]
+fn harp_diagrams_dodge_only_immediate_glyph_dynamics_in_the_same_effective_lane() {
+    let config = LayoutConfig {
+        min_note_spacing: 24.0,
+        ..LayoutConfig::default()
+    };
+    for (pedal, dynamic, pedal_staff, dynamic_staff, dodge) in [
+        ("auto", "auto", 2, 1, true),
+        ("between", "between", 1, 2, true),
+        ("above", "above", 1, 1, true),
+        ("below", "below", 2, 2, true),
+        ("auto", "between", 2, 1, true),
+        ("between", "below", 1, 1, false),
+        ("above", "below", 1, 1, false),
+    ] {
+        let mut input = document();
+        let setting = &mut input["parts"][0]["measures"][0]["_x"]["viritura"]["harpPedals"][0];
+        setting["placement"] = json!(pedal);
+        setting["staff"] = json!(pedal_staff);
+        let before = layout_variants(&input, &config);
+        input["parts"][0]["measures"][0]["dynamics"] = json!([{
+            "id": "d", "type": "immediate", "value": "ff",
+            "position": {"fraction": [0, 2]}, "placement": dynamic, "staff": dynamic_staff
+        }]);
+        for (original, dl) in before.iter().zip(layout_variants(&input, &config)) {
+            let hp = bounds(&dl, "harpPedal/hp");
+            let dynamic = bounds(&dl, "p0/m0/dynd");
+            if dodge {
+                assert!(
+                    hp.x >= dynamic.x + dynamic.width + 0.5 * config.sp - 0.01,
+                    "{pedal}/{dynamic_staff}: diagram must clear dynamic horizontally"
+                );
+            } else {
+                assert!((hp.x - bounds(original, "harpPedal/hp").x).abs() < 1e-6);
+            }
+        }
+    }
+}
+
+#[test]
+fn harp_diagrams_do_not_dodge_hairpins_text_affixes_or_other_beats() {
+    let config = LayoutConfig {
+        min_note_spacing: 24.0,
+        ..LayoutConfig::default()
+    };
+    let baseline = layout_variants(&document(), &config);
+    for dynamic in [
+        json!({"id": "d", "type": "immediate", "value": "p", "position": {"fraction": [0, 1]}, "prefix": "subito"}),
+        json!({"id": "d", "type": "immediate", "value": "p", "position": {"fraction": [0, 1]}, "suffix": "dolce"}),
+        json!({"id": "d", "type": "immediate", "value": "p", "position": {"fraction": [1, 2]}}),
+        json!({"id": "d", "type": "gradual", "value": "p", "position": {"fraction": [0, 1]}, "end": {"measure": "m1", "position": {"fraction": [1, 2]}}, "wedgeType": "increasing"}),
+    ] {
+        let mut input = document();
+        input["global"]["measures"][0]["id"] = json!("m1");
+        input["parts"][0]["measures"][0]["dynamics"] = json!([dynamic]);
+        for (original, dl) in baseline.iter().zip(layout_variants(&input, &config)) {
+            assert!(
+                (bounds(&dl, "harpPedal/hp").x - bounds(original, "harpPedal/hp").x).abs() < 1e-6
+            );
+        }
+    }
+}
+
+#[test]
+fn harp_diagram_barline_overflow_moves_above_but_pinned_offsets_override_it() {
+    let config = LayoutConfig {
+        min_note_spacing: 24.0,
+        ..LayoutConfig::default()
+    };
+    let mut input = document();
+    let setting = &mut input["parts"][0]["measures"][0]["_x"]["viritura"]["harpPedals"][0];
+    setting["position"] = json!({"fraction": [1, 1]});
+    setting["staff"] = json!(1);
+    let automatic = layout_variants(&input, &config);
+    input["parts"][0]["measures"][0]["_x"]["viritura"]["harpPedals"][0]["avoidCollisions"] =
+        json!(false);
+    input["parts"][0]["measures"][0]["_x"]["viritura"]["harpPedals"][0]["manualOffset"] =
+        json!([0.5, -0.25]);
+    for (auto, pinned) in automatic.iter().zip(layout_variants(&input, &config)) {
+        let staff_top = auto
+            .measure_bounds
+            .iter()
+            .map(|b| b.y)
+            .fold(f64::INFINITY, f64::min);
+        let hp = bounds(auto, "harpPedal/hp");
+        assert!(
+            hp.y + hp.height < staff_top,
+            "overflow must move above the associated staff"
+        );
+        let manual = bounds(&pinned, "harpPedal/hp");
+        assert!(manual.y > staff_top + 4.0 * config.sp);
+        assert!((manual.x - hp.x - 0.5 * config.sp).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn harp_diagram_that_only_overflows_after_dynamic_dodge_returns_to_its_anchor_above() {
+    let config = LayoutConfig {
+        min_note_spacing: 24.0,
+        ..LayoutConfig::default()
+    };
+    let mut input = document();
+    let setting = &mut input["parts"][0]["measures"][0]["_x"]["viritura"]["harpPedals"][0];
+    setting["staff"] = json!(1);
+    setting["position"] = json!({"fraction": [1, 2]});
+    let baseline = layout_variants(&input, &config);
+    input["parts"][0]["measures"][0]["dynamics"] = json!([{
+        "id": "d", "type": "immediate", "value": "ffffff",
+        "position": {"fraction": [1, 2]}, "placement": "between", "staff": 2,
+        "_x": {"viritura": {"manualOffset": [20, 0]}}
+    }]);
+    // Put the dynamic's ink just inside the barline, so clearing it would
+    // leave too little room for the full diagram.
+    for (index, (original, dl)) in baseline
+        .iter()
+        .zip(layout_variants(&input, &config))
+        .enumerate()
+    {
+        let hp = bounds(original, "harpPedal/hp");
+        assert!(hp.y > original.measure_bounds[0].y);
+        let right = original.measure_bounds[0].x + original.measure_bounds[0].width;
+        let dynamic = bounds(&dl, "p0/m0/dynd").clone();
+        let offset = (right - dynamic.width - 0.25 * config.sp - dynamic.x) / config.sp + 20.0;
+        let mut adjusted = input.clone();
+        adjusted["parts"][0]["measures"][0]["dynamics"][0]["_x"]["viritura"]["manualOffset"] =
+            json!([offset, 0]);
+        let variants = layout_variants(&adjusted, &config);
+        let placed = bounds(&variants[index], "harpPedal/hp");
+        assert!(placed.y + placed.height < variants[index].measure_bounds[0].y);
+        assert!((placed.x - hp.x).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn harp_diagrams_recompute_across_retained_staff_layers_when_a_peer_dynamic_changes() {
+    let config = LayoutConfig {
+        min_note_spacing: 24.0,
+        ..LayoutConfig::default()
+    };
+    let mut input = mnx_document(&document());
+    let mut cache = crate::layout::cache::LayoutCache::new();
+    for value in [None, Some("p"), Some("ff"), None] {
+        input["parts"][0]["measures"][0]["dynamics"] = value.map_or_else(
+            || json!([]),
+            |value| {
+                json!([{
+                    "id": "d", "type": "immediate", "value": value,
+                    "position": {"fraction": [0, 1]}, "staff": 1
+                }])
+            },
+        );
+        let score = parse_mnx(&input.to_string()).unwrap();
+        cache.set_pending_dirty_range(Some((0, 0)));
+        let cold = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+        for _ in 0..2 {
+            let warm =
+                crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            assert_eq!(
+                cold.to_binary()
+                    .iter()
+                    .map(|v| v.to_bits())
+                    .collect::<Vec<_>>(),
+                warm.to_binary()
+                    .iter()
+                    .map(|v| v.to_bits())
+                    .collect::<Vec<_>>(),
+                "retained rendering must match fresh rendering for {value:?}",
+            );
+        }
+    }
+}
+
+#[test]
+fn harp_diagram_barline_fallback_uses_its_full_width_and_allows_an_exact_fit() {
+    let config = LayoutConfig {
+        min_note_spacing: 24.0,
+        ..LayoutConfig::default()
+    };
+    let mut input = document();
+    input["parts"][0]["measures"][0]["_x"]["viritura"]["harpPedals"][0]["staff"] = json!(1);
+    for (index, original) in layout_variants(&input, &config).iter().enumerate() {
+        let hp = bounds(original, "harpPedal/hp");
+        let right = original.measure_bounds[0].x + original.measure_bounds[0].width;
+        let exact_offset = (right - hp.x - hp.width) / config.sp;
+        for (extra, above) in [(0.0, false), (0.01, true)] {
+            let mut adjusted = input.clone();
+            adjusted["parts"][0]["measures"][0]["_x"]["viritura"]["harpPedals"][0]
+                ["manualOffset"] = json!([exact_offset + extra, 0]);
+            let dl = &layout_variants(&adjusted, &config)[index];
+            let hp = bounds(dl, "harpPedal/hp");
+            let staff_top = dl.measure_bounds[0].y;
+            assert_eq!(hp.y + hp.height < staff_top, above, "overflow by {extra}sp");
+        }
+    }
 }

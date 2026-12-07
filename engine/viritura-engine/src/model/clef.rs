@@ -40,9 +40,20 @@ impl Clef {
     /// Treble clef (G on the second line), the conventional fallback when a
     /// staff declares no clef.
     pub(crate) fn treble() -> Self {
+        Self::standard(ClefSign::G)
+    }
+
+    /// The conventional clef for a sign: treble (G, second line), bass
+    /// (F, fourth line), alto (C, middle line), or percussion (middle line).
+    pub(crate) fn standard(sign: ClefSign) -> Self {
+        let staff_position = match sign {
+            ClefSign::G => -2,
+            ClefSign::F => 2,
+            ClefSign::C | ClefSign::P => 0,
+        };
         Self {
-            sign: ClefSign::G,
-            staff_position: -2,
+            sign,
+            staff_position,
             color: None,
             glyph: None,
             octave: None,
@@ -148,14 +159,6 @@ impl PartMeasure {
             .as_deref()
             .and_then(<[PositionedClef]>::first)
             .map_or_else(Clef::treble, |clef| clef.clef.clone())
-    }
-
-    /// Sign of the first declared clef, falling back to treble.
-    pub(crate) fn first_clef_sign_or_treble(&self) -> &ClefSign {
-        self.clefs
-            .as_deref()
-            .and_then(<[PositionedClef]>::first)
-            .map_or(&ClefSign::G, |clef| &clef.clef.sign)
     }
 
     /// Declared clef changes as `(beat, clef)` pairs, stably sorted by beat.

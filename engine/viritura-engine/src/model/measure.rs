@@ -1,7 +1,7 @@
 use super::barline::Barline;
 use super::beam::Beam;
 use super::chord_symbol::ChordSymbol;
-use super::clef::{Clef, ClefSign, PositionedClef, RhythmicPosition};
+use super::clef::{Clef, PositionedClef, RhythmicPosition};
 use super::direction::{
     Coda, DynamicGroup, Fine, Jump, MarkerTexts, MultiStaffPlacement, Ottava, Pedal, RehearsalMark,
     Segno, Tempo, TextExpression,
@@ -442,7 +442,7 @@ pub struct ResolvedMeasure {
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct CourtesyKeySignature {
     pub(crate) key: KeySignature,
-    pub(crate) clef_sign: ClefSign,
+    pub(crate) clef: Clef,
 }
 
 /// Courtesy furniture at a system break: a clef before an ordinary barline or

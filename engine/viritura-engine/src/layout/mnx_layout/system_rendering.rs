@@ -437,6 +437,11 @@ pub(super) fn render_auto_flow_systems(
                 // topology or break-plan change requires fresh collection.
                 let event_start = global_slur_events.len();
                 let note_start = global_tie_notes.len();
+                let fresh_bounds = if retained.slur_data.is_none() {
+                    all_staff_layouts.len()
+                } else {
+                    0
+                };
                 if let Some(slur_data) = retained.slur_data.as_ref() {
                     splice_retained_slur_data(
                         slur_data,
@@ -472,6 +477,7 @@ pub(super) fn render_auto_flow_systems(
                 }
                 slur_blocks.push(cache::SlurDataBlock {
                     system_idx: sys_idx,
+                    fresh_bounds,
                     retained_key: Some(hash),
                     events: event_start..global_slur_events.len(),
                     notes: note_start..global_tie_notes.len(),
@@ -721,6 +727,7 @@ pub(super) fn render_auto_flow_systems(
             .enumerate()
             .map(|(idx, layouts)| (layouts.as_slice(), staff_y_offsets[idx]))
             .collect();
+        render_annotations::render_harp_pedal_diagrams(&mut seg, &gliss_staves, config, 0);
         super::super::render_glissandos(
             &mut seg,
             &gliss_staves,
@@ -763,6 +770,7 @@ pub(super) fn render_auto_flow_systems(
         });
         slur_blocks.push(cache::SlurDataBlock {
             system_idx: sys_idx,
+            fresh_bounds: all_staff_layouts.len(),
             retained_key: render_hash,
             events: pre_events_len..global_slur_events.len(),
             notes: pre_notes_len..global_tie_notes.len(),
