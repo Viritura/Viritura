@@ -70,8 +70,8 @@ Two retained indexes serve several items, so each has one owner:
   scanning all segments. Item 3 needs the reverse map; item 2 can use it to
   narrow the overlay-hit case.
 
-Each owner defines its index's API; the other sessions consume it rather
-than adding a parallel structure. `mnx_layout/patch_dependents.rs` is edited
+Each owner defines its index's API; other sessions merge the owner's branch
+rather than adding a parallel structure. `mnx_layout/patch_dependents.rs` is edited
 by both items 2 and 3, so those changes should merge each other's branches
 promptly and be kept to separate functions where possible.
 
