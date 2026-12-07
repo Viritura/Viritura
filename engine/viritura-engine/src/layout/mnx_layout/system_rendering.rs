@@ -22,6 +22,7 @@ pub(super) struct SystemRenderContext<'a> {
     pub instrument_name_display: Option<&'a InstrumentNameDisplaySettings>,
     pub flat_staves: &'a [FlatStaff],
     pub group_ranges: &'a [GroupRange],
+    pub label_epochs: &'a super::instrument_labels::LabelEpochs,
     pub systems: &'a [Vec<usize>],
     pub visible_indices: &'a [usize],
     pub precomp_margins: &'a [f64],
@@ -87,6 +88,7 @@ pub(super) fn render_auto_flow_systems(
         instrument_name_display,
         flat_staves,
         group_ranges,
+        label_epochs,
         systems,
         visible_indices,
         precomp_margins,
@@ -823,17 +825,14 @@ pub(super) fn render_auto_flow_systems(
                 .map(|measure| measure.resolved.index)
                 .min()
                 .unwrap_or(0);
-            let active_groups =
-                super::instrument_labels::active_groups_at(group_ranges, score, measure_index);
-            let active_labels =
-                super::instrument_labels::active_staves_at(flat_staves, score, measure_index);
+            let (active_labels, active_groups) = label_epochs.at(measure_index);
             let name_policy = policy_for_system(instrument_name_display, sys_idx);
             let label_x = margin_left - 2.8 * sp;
 
             render_group_brackets_and_braces(
                 &mut seg,
-                &active_labels,
-                &active_groups,
+                active_labels,
+                active_groups,
                 &staff_y_offsets,
                 &staff_extents,
                 margin_left,
@@ -846,8 +845,8 @@ pub(super) fn render_auto_flow_systems(
             );
             render_staff_labels(
                 &mut seg,
-                &active_labels,
-                &active_groups,
+                active_labels,
+                active_groups,
                 &staff_y_offsets,
                 &staff_extents,
                 label_x,

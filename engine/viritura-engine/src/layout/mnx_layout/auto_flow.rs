@@ -734,9 +734,8 @@ pub(super) fn layout_auto_flow_mnx_score(
     // another part must NOT reserve a gap here. Used for both the inter-staff
     // connectors and the per-staff barlines/clefs/rehearsal marks so render and
     // the (already staff-scoped) width budget agree.
-    let clef_change_measures =
-        super::super::render_measure::clef_change_measure_set_resolved(&all_staff_resolved);
-    let clef_change_hash = clef_change_hash(&clef_change_measures);
+    let (clef_change_measures, clef_change_hash) =
+        super::clef_change_index::shown(cache.as_deref_mut(), flat_staves, &all_staff_resolved);
     let mut staff_content_reuses = 0usize;
     let mut staff_content_reuse_runs = 0usize;
     let mut volta_skylines: Vec<_> = (0..flat_staves.len())
@@ -750,6 +749,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         instrument_name_display,
         flat_staves,
         group_ranges,
+        label_epochs: &facts.setup.label_epochs,
         systems,
         visible_indices,
         precomp_margins: &precomp_margins,
