@@ -33,11 +33,11 @@ settings disable the flash.
 
 ## Read responsively
 
-Enable **Responsive** in the status bar, then open **Reader**. The reading
-surface uses the available canvas instead of the printed page size. Choose
-one or two columns. Two columns turn together and have a center seam. The
-first screen starts in the left column instead of reserving a blank opening
-column.
+Choose **Responsive** from **View mode** in the status bar, then open
+**Reader**. The reading surface uses the available canvas instead of the
+printed page size. Choose one or two columns. Two columns turn together and
+have a center seam. The first screen starts in the left column instead of
+reserving a blank opening column.
 
 With one column, choose **Screen turns** or **Vertical scroll**. Screen turns
 can show the top half of the next screen while you play the current screen's
@@ -47,10 +47,11 @@ a seamless sequence of systems, without page breaks or gaps between sheets;
 drag or scroll by whatever amount you prefer.
 
 Responsive fixes viewport zoom at calibrated **100%** and replaces the normal
-view, zoom, and fit controls with Reader settings. Use **Staff size**, **System
-spacing**, and **Note spacing** to change reading density. These preferences
-stay on this device and do not change the printed layout or shared score.
-The reading surface expands when playback hides the editor chrome.
+zoom and fit controls with Reader settings. Choose another **View mode** to
+leave Responsive. Use **Staff size**, **System spacing**, and **Note spacing**
+to change reading density. These preferences stay on this device and do not
+change the printed layout or shared score. The reading surface expands when
+playback hides the editor chrome.
 
 > [!NOTE]
 > **Availability: Supported picture-in-picture hosts**

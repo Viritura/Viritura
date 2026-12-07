@@ -73,7 +73,7 @@ export const ScoreAndFloatingTransport: Story = {
     docs: {
       description: {
         story:
-          "Click controls sits beside session tempo. Enable Responsive to choose reader columns, screen turns, or seamless vertical scroll.",
+          "Click controls sits beside session tempo. Choose Responsive from View mode to set reader columns, screen turns, or seamless vertical scroll.",
       },
     },
   },

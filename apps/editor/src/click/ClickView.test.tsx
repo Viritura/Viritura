@@ -356,10 +356,69 @@ describe("click activity", () => {
     expect(audio.start).toHaveBeenCalledOnce();
   });
 
+  it("switches between Responsive and paper modes without losing reader preferences", async () => {
+    const user = userEvent.setup();
+    await renderClick();
+    const selector = screen.getByRole("button", { name: "View mode" });
+    const canvas = screen.getByTestId("shared-click-canvas");
+    expect(selector.textContent).toContain("Horizon");
+    expect(screen.queryByRole("button", { name: "Responsive mode" })).toBeNull();
+
+    await user.click(selector);
+    const options = within(screen.getByRole("listbox", { name: "View mode" }));
+    expect(options.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Page",
+      "Spread",
+      "Spread (H)",
+      "Horizon",
+      "Responsive",
+    ]);
+    await user.click(options.getByRole("option", { name: "Responsive", exact: true }));
+    act(() => useReaderViewStore.getState().updateSettings({ columns: 2, staffSizeMm: 6, noteSpacing: 4 }));
+    expect(selector.textContent).toContain("Responsive");
+    expect(canvas.dataset.mode).toBe("reader-spread");
+    expect(screen.getByRole("button", { name: "Reader view settings" })).toBeTruthy();
+    expect(screen.queryByRole("slider", { name: "Zoom slider" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Zoom to fit" })).toBeNull();
+
+    await user.click(selector);
+    expect(screen.getByRole("option", { name: "Responsive", exact: true }).getAttribute("aria-selected")).toBe("true");
+    await user.click(screen.getByRole("option", { name: "Horizon", exact: true }));
+    expect(selector.textContent).toContain("Horizon");
+    expect(canvas.dataset.mode).toBe("horizon");
+    expect(useReaderViewStore.getState().settings).toEqual({
+      responsive: false,
+      columns: 2,
+      staffSizeMm: 6,
+      noteSpacing: 4,
+    });
+    expect(screen.queryByRole("button", { name: "Reader view settings" })).toBeNull();
+    expect(screen.getByRole("slider", { name: "Zoom slider" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Zoom to fit" })).toBeTruthy();
+
+    await user.click(selector);
+    await user.click(screen.getByRole("option", { name: "Responsive", exact: true }));
+    expect(canvas.dataset.mode).toBe("reader-spread");
+    expect(useReaderViewStore.getState().settings).toEqual({
+      responsive: true,
+      columns: 2,
+      staffSizeMm: 6,
+      noteSpacing: 4,
+    });
+
+    await user.click(selector);
+    await user.click(screen.getByRole("option", { name: "Spread (H)", exact: true }));
+    expect(selector.textContent).toContain("Spread (H)");
+    expect(canvas.dataset.mode).toBe("spread-h");
+    expect(useReaderViewStore.getState().settings.responsive).toBe(false);
+    expect(audio.create).not.toHaveBeenCalled();
+  });
+
   it("keeps reader settings through chrome-free playback and restores their controls on stop", async () => {
     const user = userEvent.setup();
     await renderClick();
-    await user.click(screen.getByRole("button", { name: "Responsive mode" }));
+    await user.click(screen.getByRole("button", { name: "View mode" }));
+    await user.click(screen.getByRole("option", { name: "Responsive", exact: true }));
     act(() => useReaderViewStore.getState().updateSettings({ staffSizeMm: 6, noteSpacing: 4 }));
     expect(screen.getByRole("button", { name: "Reader view settings" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Start", exact: true }));
@@ -369,7 +428,7 @@ describe("click activity", () => {
     expect(useReaderViewStore.getState().settings).toEqual({ responsive: true, staffSizeMm: 6, noteSpacing: 4 });
     fireEvent.click(screen.getByRole("button", { name: "Stop", exact: true }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Reader view settings" })).toBeTruthy());
-    expect(screen.getByRole("button", { name: "Responsive mode" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "View mode" }).textContent).toContain("Responsive");
   });
 
   it("uses status-bar zoom and fit controls and keeps the view across document edits", async () => {

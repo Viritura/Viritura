@@ -7,7 +7,7 @@
  * It holds only the active controls that the user reaches for:
  *
  *   - center: transient beat-count warning + repair/dismiss actions
- *   - right:  concert/written toggle, view-mode select, Responsive toggle and its settings, zoom/reset/fit controls
+ *   - right:  concert/written toggle, view-mode select, reader settings, zoom/reset/fit controls
  *
  * Purely presentational: the caller pre-formats the zoom label and supplies
  * primitive props. Display-calibration and editor-specific Score wiring stay
@@ -56,9 +56,9 @@ export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | 
   onViewModeChange?: ((mode: Exclude<ViewMode, "reader-spread" | "reader-scroll">) => void) | undefined;
   /** Whether Responsive mode (pages sized to the window, reader overrides applied) is on. */
   responsive?: boolean;
-  /** Called when the user toggles Responsive mode. Omit to hide the toggle. */
+  /** Called when the user enters or leaves Responsive mode. Omit to exclude it from the view-mode select. */
   onResponsiveChange?: (responsive: boolean) => void;
-  /** Responsive view settings control (e.g. a `StatusPopover`), shown after the toggle only while `responsive` is on. */
+  /** Responsive view settings control (e.g. a `StatusPopover`), shown only while `responsive` is on. */
   viewSettings?: ReactNode;
   /** Whether written pitch is active (false = concert pitch) */
   useWritten?: boolean;
@@ -132,29 +132,34 @@ export function WriteStatusBar({
           onChange={(v) => onConcertPitchToggle(v === "written")}
         />
       )}
-      {!responsive && onViewModeChange && (
+      {onViewModeChange && (
         <StatusSelect
-          value={viewMode}
-          onChange={(v) => onViewModeChange(v as Exclude<ViewMode, "reader-spread" | "reader-scroll">)}
+          value={responsive ? "responsive" : viewMode}
+          onChange={(v) => {
+            switch (v) {
+              case "responsive":
+                if (!responsive) onResponsiveChange?.(true);
+                break;
+              case "page":
+              case "spread":
+              case "spread-h":
+              case "horizon":
+                onViewModeChange(v);
+                if (responsive) onResponsiveChange?.(false);
+                break;
+              default:
+                throw new Error(`Unknown view mode: ${v}`);
+            }
+          }}
           options={[
             { value: "page", label: "Page" },
             { value: "spread", label: "Spread" },
             { value: "spread-h", label: "Spread (H)" },
             { value: "horizon", label: "Horizon" },
+            ...(onResponsiveChange ? [{ value: "responsive", label: "Responsive" }] : []),
           ]}
           ariaLabel="View mode"
           tooltip="View mode"
-        />
-      )}
-      {onResponsiveChange && (
-        <Button
-          variant="ghost"
-          size="sm"
-          label="Responsive"
-          onClick={() => onResponsiveChange(!responsive)}
-          tooltip="Size pages to the window and adjust staff size and spacing (this device only)"
-          ariaLabel="Responsive mode"
-          aria-pressed={responsive}
         />
       )}
       {responsive && viewSettings}

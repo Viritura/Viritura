@@ -10,6 +10,7 @@ const BASE: WriteStatusBarProps = {
   maxZoom: 4,
   onZoomChange: () => undefined,
   onResetZoom: () => undefined,
+  onViewModeChange: () => undefined,
   onResponsiveChange: () => undefined,
   viewSettings: <span data-testid="view-settings" />,
 };
@@ -23,14 +24,17 @@ function render(props: Partial<WriteStatusBarProps>): string {
 }
 
 describe("WriteStatusBar Responsive mode", () => {
-  it("replaces paper modes and normal zoom controls with reader settings", () => {
-    const props = { onViewModeChange: () => undefined, onZoomToFit: () => undefined };
+  it("keeps the view selector available while replacing zoom controls with reader settings", () => {
+    const props = { onZoomToFit: () => undefined };
     const off = render({ ...props, responsive: false });
     expect(off).toContain('aria-label="View mode"');
+    expect(off).toContain(">Page</span>");
     expect(off).toContain('aria-label="Zoom slider"');
     expect(off).toContain('aria-label="Zoom to fit"');
     const on = render({ ...props, responsive: true });
-    expect(on).not.toContain('aria-label="View mode"');
+    expect(on).toContain('aria-label="View mode"');
+    expect(on).toContain(">Responsive</span>");
+    expect(on).not.toContain('aria-label="Responsive mode"');
     expect(on).not.toContain('aria-label="Zoom slider"');
     expect(on).not.toContain('aria-label="Zoom to fit"');
     expect(on).toContain("view-settings");
@@ -38,11 +42,9 @@ describe("WriteStatusBar Responsive mode", () => {
 
   it("shows the view settings only while Responsive mode is on", () => {
     const off = render({ responsive: false });
-    expect(off).toContain('aria-pressed="false"');
     expect(off).not.toContain("view-settings");
 
     const on = render({ responsive: true });
-    expect(on).toContain('aria-pressed="true"');
     expect(on).toContain("view-settings");
   });
 });

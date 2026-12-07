@@ -35,13 +35,13 @@ scheduler. Opening the activity creates no audio.
   and **Session tempo %** (0 to 100% in 1% steps; 0% disables Start).
   The toggle and tempo are grouped on the right.
 - The status bar is shared with Write: Concert/Written, view mode (**Page**,
-  **Spread**, **Spread (H)**, **Horizon**), zoom, the percentage (click to
-  restore calibrated 100%), and **Fit**. Click defaults to fit-height Horizon.
-  In Click the status bar collapses to one row on narrow screens.
-- **Responsive** replaces paper modes and Zoom/Fit with the device-local
-  **Reader** settings. It locks viewport scale to calibrated 100%, including
-  wheel, pinch, reset, and programmatic zoom. Staff size and spacing reflow the
-  score rather than magnifying a paper page.
+  **Spread**, **Spread (H)**, **Horizon**, **Responsive**), zoom, the percentage
+  (click to restore calibrated 100%), and **Fit**. Click defaults to fit-height
+  Horizon. In Click the status bar collapses to one row on narrow screens.
+- Selecting **Responsive** replaces Zoom/Fit with the device-local **Reader**
+  settings while keeping the view-mode selector available. It locks viewport
+  scale to calibrated 100%, including wheel, pinch, reset, and programmatic zoom.
+  Staff size and spacing reflow the score rather than magnifying a paper page.
   - One-column screen turns optionally preview half of the next page.
   - Two-column screen turns pair pages from index 0, with no opening recto gap.
   - One-column vertical scroll requests width-constrained continuous vertical
