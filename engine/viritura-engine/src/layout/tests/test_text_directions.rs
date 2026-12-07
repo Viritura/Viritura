@@ -765,6 +765,77 @@ fn test_global_harmony_renders_with_global_element_id() {
     );
 }
 
+fn ink_extent(dl: &DisplayList, keep: impl Fn(&RenderCommand, &str) -> bool) -> (f64, f64) {
+    dl.commands
+        .iter()
+        .zip(dl.element_ids.iter())
+        .filter(|(command, id)| keep(command, id.as_deref().unwrap_or("")))
+        .filter_map(|(command, _)| match command {
+            RenderCommand::DrawText { .. } => {
+                crate::layout::render_annotations::substrate_obstacles::text_command_bbox(command)
+            }
+            _ => command.bbox(),
+        })
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(top, bottom), bbox| {
+            (top.min(bbox.y), bottom.max(bbox.y + bbox.height))
+        })
+}
+
+#[test]
+fn test_chord_symbols_clear_ornaments_and_ottava_lines() {
+    let mut score = crate::parse::parse_mnx(
+        r#"{
+            "mnx": {"version": 1},
+            "global": {"measures": [
+                {"time": {"count": 4, "unit": 4},
+                 "_x": {"viritura": {"chordSymbols": [{
+                    "position": {"fraction": [1, 4]},
+                    "root": {"step": "D"}, "quality": "minor"
+                 }]}}},
+                {"_x": {"viritura": {"chordSymbols": [{
+                    "position": {"fraction": [0, 1]},
+                    "root": {"step": "G"}, "quality": "minor"
+                 }]}}}
+            ]},
+            "parts": [{"measures": [
+                {"sequences": [{"content": [
+                    {"duration": {"base": "quarter"}, "rest": {}},
+                    {"duration": {"base": "quarter"}, "notes": [{"pitch": {"step": "A", "octave": 4}}],
+                     "markings": {"_x": {"viritura": {"ornaments": ["mordent"]}}}},
+                    {"duration": {"base": "half"}, "rest": {}}
+                ]}]},
+                {"ottavas": [{"value": 1, "position": {"fraction": [0, 1]},
+                              "end": {"measure": "m1", "position": {"fraction": [1, 1]}}}],
+                 "sequences": [{"content": [
+                    {"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "B", "octave": 5}}]}
+                ]}]}
+            ]}]
+        }"#,
+    )
+    .expect("parse chord/ornament/ottava score");
+    score.global.measures[1].id = Some("m1".into());
+    score.parts[0].chord_symbol_visibility = Some(crate::model::ChordSymbolVisibility::Show);
+    let dl = layout_score(&score, 0, &LayoutConfig::default());
+
+    let (_, dm_bottom) = ink_extent(&dl, |_, id| id == "m0/chord0");
+    let (mordent_top, _) = ink_extent(&dl, |command, _| {
+        matches!(command, RenderCommand::DrawGlyph { codepoint, .. }
+            if *codepoint == crate::render::smufl::smufl::ORNAMENT_MORDENT)
+    });
+    assert!(
+        dm_bottom < mordent_top,
+        "Dm (bottom {dm_bottom}) must clear the mordent (top {mordent_top})"
+    );
+
+    let (_, gm_bottom) = ink_extent(&dl, |_, id| id == "m1/chord0");
+    let (ottava_top, _) = ink_extent(&dl, |_, id| id.contains("/ottava"));
+    assert!(ottava_top.is_finite(), "ottava should render");
+    assert!(
+        gm_bottom < ottava_top,
+        "Gm (bottom {gm_bottom}) must clear the ottava (top {ottava_top})"
+    );
+}
+
 #[test]
 fn test_chord_symbol_accidentals_use_smufl_glyphs() {
     let mut score = crate::parse::parse_mnx(

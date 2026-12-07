@@ -272,6 +272,14 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
             staff_shape_start,
         );
         render_annotations::push_marks_outside_curves(dl, staff_cmd_start, slur_geom_start, sp);
+        render_source_ottavas(
+            dl,
+            layouts,
+            staff_y,
+            config,
+            score,
+            (part_index, si as u32 + 1),
+        );
         render_annotations::flow_above_staff_dependents(
             dl,
             staff_cmd_start,
@@ -289,14 +297,6 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
             slur_geom_start,
             Some(staff_y_offsets),
             None,
-        );
-        render_source_ottavas(
-            dl,
-            layouts,
-            staff_y,
-            config,
-            score,
-            (part_index, si as u32 + 1),
         );
         render_hairpins(
             dl,

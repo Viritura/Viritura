@@ -17,30 +17,41 @@ pub(crate) fn above_staff_protrusion(
     if chords.is_empty() {
         return 0.0;
     }
-    let attach_gap = config
-        .placement
-        .resolve(ElementKind::ChordSymbol)
-        .attach_gap;
+    let metrics = config.placement.resolve(ElementKind::ChordSymbol);
     let total_beats = layout.resolved.active_time.measure_beats();
     let content_width = super::super::render_barlines::rhythmic_content_width(layout, sp);
     let x_origin = layout.x + layout.prefix_width;
-    let max_ascent = chords
+    chords
         .iter()
         .map(|chord| {
             let x = x_origin + (chord.position.beats() / total_beats) * content_width;
-            let height = super::super::render_annotations::chord_symbol_dimensions(
+            let (width, height) = super::super::render_annotations::chord_symbol_dimensions(
                 chord,
                 config.chord_symbol_style,
                 sp,
-            )
-            .1;
-            height
+            );
+            let note_clear_bottom = metrics.attach_gap * sp
                 + super::super::render_annotations::chord_symbol_vertical_lift(
                     layout, chord, x, 0.0, sp, config,
-                )
+                );
+            // The above-staff flow also lifts chord symbols over note-attached
+            // markings in their span; reserve that final height.
+            let marking_top = super::super::render_geometry::above_marking_top_in_range(
+                layout,
+                0.0,
+                sp,
+                config,
+                x,
+                x + width,
+            );
+            let marking_clear_bottom = if marking_top < 0.0 {
+                -marking_top + metrics.padding.vertical * sp
+            } else {
+                0.0
+            };
+            note_clear_bottom.max(marking_clear_bottom) + height
         })
-        .fold(0.0_f64, f64::max);
-    attach_gap * sp + max_ascent
+        .fold(0.0_f64, f64::max)
 }
 
 pub(super) fn display_transposition(

@@ -33,7 +33,6 @@ use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use super::break_planning::*;
 use super::measure_widths::*;
 use super::mmr_grouping::*;
 use super::page_turn_planning::*;
@@ -45,6 +44,7 @@ use super::shared::*;
 use super::system_extras::*;
 use super::system_precompute::*;
 use super::system_rendering::*;
+use super::{break_planning::*, horizon_spanners::ottava_obstacles};
 
 mod diagnostics;
 mod spanner_invalidation;
@@ -743,6 +743,8 @@ pub(super) fn layout_auto_flow_mnx_score(
         .map(|_| super::super::volta::VoltaSkyline::default())
         .collect();
 
+    let ottava_ink = ottava_obstacles(&precomp_layouts, chunked_global_offsets.as_ref(), sp);
+
     let slur_blocks = render_auto_flow_systems(SystemRenderContext {
         dl: &mut dl,
         score,
@@ -765,6 +767,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         intra_clearances: &intra_clearances,
         all_staff_resolved: &all_staff_resolved,
         chunked_global_offsets: chunked_global_offsets.as_ref(),
+        horizon_ottava_obstacles: &ottava_ink,
         prior_staff_y_rel: &prior_staff_y_rel,
         fresh_staff_y_rel: &mut fresh_staff_y_rel,
         dbg_bottom_staff_y: &mut dbg_bottom_staff_y,

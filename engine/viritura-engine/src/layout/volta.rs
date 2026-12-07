@@ -494,9 +494,9 @@ fn render_volta_brackets_filtered<M: Borrow<MeasureLayout>>(
 /// in another (or the same) measure. Renders: SMuFL glyph label at the start,
 /// a dashed horizontal line, and a short vertical hook at the end.
 /// The Y position is adjusted to avoid colliding with notes under the ottava.
-pub(crate) fn render_ottavas(
+pub(crate) fn render_ottavas<M: Borrow<MeasureLayout>>(
     dl: &mut DisplayList,
-    measure_layouts: &[MeasureLayout],
+    measure_layouts: &[M],
     staff_y: f64,
     sp: f64,
     part_index: usize,

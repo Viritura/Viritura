@@ -693,6 +693,7 @@ pub(super) fn render_system_staff_content(
     acc_obstacles: &mut Vec<AccidentalObstacle>,
     number_staff_y: Option<&[super::super::render_annotations::BarNumberRowPositions]>,
     number_groups: &[GroupRange],
+    external_fixed_ink_boxes: &[super::super::render_annotations::FixedAboveInkBox],
 ) {
     let Some(measure_layouts) = all_staff_layouts.get(staff_idx) else {
         return;
@@ -762,6 +763,7 @@ pub(super) fn render_system_staff_content(
         acc_obstacles,
         tie_override,
         Some(&number_context),
+        external_fixed_ink_boxes,
     );
     super::staff_sources::assign_measure_sources(
         &mut dl.measure_bounds[bounds_start..],
