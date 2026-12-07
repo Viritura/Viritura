@@ -3,8 +3,8 @@ use super::super::config::LayoutConfig;
 use super::super::full_score::FlatStaff;
 use super::super::types::MeasureLayout;
 use super::super::volta::{
-    ottava_spans_across_chunks, render_ottavas_across_chunks, render_volta_brackets_across_chunks,
-    VoltaSkyline,
+    hash_ending, ottava_spans_across_chunks, render_ottavas_across_chunks,
+    render_volta_brackets_across_chunks, VoltaSkyline,
 };
 use super::patch_dependents::PatchDependentSources;
 use super::pedal_continuations::render_scoped_pedal_continuations;
@@ -361,11 +361,7 @@ fn endings_signature(score: &Score) -> u64 {
     let mut hasher = DefaultHasher::new();
     for (measure_index, global) in score.global.measures.iter().enumerate() {
         if let Some(ending) = &global.ending {
-            measure_index.hash(&mut hasher);
-            ending.duration.hash(&mut hasher);
-            ending.numbers.hash(&mut hasher);
-            ending.open.hash(&mut hasher);
-            ending.color.hash(&mut hasher);
+            hash_ending(measure_index, ending, &mut hasher);
         }
     }
     hasher.finish()

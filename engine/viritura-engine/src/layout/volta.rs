@@ -190,17 +190,22 @@ pub(crate) fn render_volta_brackets_across_chunks(
     );
 }
 
+/// Hashes every ending field that affects the bracket's layout.
+pub(crate) fn hash_ending(measure_index: usize, ending: &Ending, hasher: &mut impl Hasher) {
+    measure_index.hash(hasher);
+    ending.duration.hash(hasher);
+    ending.numbers.hash(hasher);
+    ending.open.hash(hasher);
+    ending.color.hash(hasher);
+}
+
 pub(crate) fn ending_dependency_hash(score: &Score, context_hash: u64) -> u64 {
     let mut hasher = DefaultHasher::new();
     context_hash.hash(&mut hasher);
     score.global.measures.len().hash(&mut hasher);
     for (index, measure) in score.global.measures.iter().enumerate() {
         if let Some(ending) = &measure.ending {
-            index.hash(&mut hasher);
-            ending.duration.hash(&mut hasher);
-            ending.numbers.hash(&mut hasher);
-            ending.open.hash(&mut hasher);
-            ending.color.hash(&mut hasher);
+            hash_ending(index, ending, &mut hasher);
         }
         if measure.repeat_end.is_some() {
             index.hash(&mut hasher);
