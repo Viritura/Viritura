@@ -4,8 +4,8 @@
 > implemented in parallel by separate sessions. This document defines how
 > those pieces fit together and specifies the remaining two. It makes no new
 > timing claims: every number quoted comes from
-> [performance-architecture.md](../spec/performance-architecture.md), and
-> results will come from HQ's batch timing checkpoints.
+> [performance-architecture.md](../spec/performance-architecture.md) or from
+> HQ's batch timing checkpoints, and results will come from those checkpoints.
 
 ## Goal
 
@@ -30,12 +30,22 @@ caches:
 | #   | Cost                                                  | Pass / timer                                   | Measured cost (source)                                                                       |
 | --- | ----------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | 1   | Affected staff's full resolve under repeats           | `resolve_staves + mmr_grouping`                | Common case already bounded to 1-3 cells; fallbacks still resolve every measure of the staff |
-| 2   | Score-wide scratch geometry for `cross_system_curves` | `curves.context_assembly`                      | 9-11 ms on cache hits before scoping; Page overlay misses still 10-14 ms                     |
-| 3   | Publishing dependent-marking shifts                   | `curves.dependents.publish`                    | 10-11 ms on four cache-hit edits                                                             |
+| 2   | Score-wide scratch geometry for `cross_system_curves` | `curves.context_assembly`                      | About 6-8 ms on current main (HQ checkpoint); 9-11 ms on cache hits before scoping           |
+| 3   | Solving dependent-marking shifts                      | `curves.dependents.solve`                      | About 6-8 ms on current main (HQ checkpoint); `dependents.publish` is now about 0.4-0.5 ms   |
 | 4   | Pass-3 render loop                                    | `pass3 render loop`                            | Historical ~16-19 ms; remeasure before ranking                                               |
 | 5   | Pass-2 vertical allocation                            | `pass2 Yalloc+extras+pageturn+retention-setup` | Not separately measured in the current record                                                |
 
 Items 1 to 3 are in progress. Items 4 and 5 are specified here.
+
+`plan_system_breaks` was investigated as a sixth candidate and dropped. Its
+apparent per-edit cost on Page was a probe artifact: the Rhapsody probes set
+unclassified dirty regions, which rebuild the score setup and miss every
+setup-keyed cache, including the instrument-label margins that planning
+reads. The editor's patch path always classifies part-measure edits, and
+with classified edits the greedy breaker and the cached margins are
+negligible. The probes now classify their edits like the editor (#742). Probe
+figures recorded before that change may overstate other setup-keyed costs
+too, so remeasure before ranking.
 
 ## Shared model: one dirty island, carried through every pass
 
@@ -163,10 +173,11 @@ a `PROBE_NO_STITCHED_CURVE_CACHE=1` paired control. Add a scaling assertion
 that the `last_slur_context_systems` kept and total counts do not grow with
 score length for an edit outside any slur.
 
-**Expected gain.** Up to the 10-14 ms Page-miss assembly, leaving a constant
-proportional to slurs actually touched. Horizon hits are already 2-3 ms.
+**Expected gain.** Most of the about 6-8 ms assembly on current main,
+leaving a constant proportional to slurs actually touched. Horizon hits are
+already 2-3 ms.
 
-## 3. Publishing dependent-marking shifts (in progress)
+## 3. Solving and publishing dependent-marking shifts (in progress)
 
 **What grows with length.** `DependentShiftSolver` visits every segment's
 indexed shapes. `shifts_by_owner` then walks every system's dependent IDs to
@@ -192,8 +203,9 @@ cross-system retention oracle, and the Rhapsody cold oracle. Add counters
 for dependents visited and systems compared, and assert both are constant
 across score lengths for an edit that does not touch a slur.
 
-**Expected gain.** Most of the measured 10-11 ms publish cost, leaving work
-proportional to changed slurs.
+**Expected gain.** Most of the about 6-8 ms `dependents.solve` cost, leaving
+work proportional to changed slurs. Publication is already about 0.4-0.5 ms,
+so the ID diff matters for keeping it bounded rather than for a large gain.
 
 ## 4. Pass-3 render loop
 
@@ -314,8 +326,9 @@ at the next HQ checkpoint before committing to an estimate.
 
 ## Sequencing
 
-1. Items 1 to 3 land independently. The first of items 2 and 3 to merge
-   introduces the shared adjacency and dependent-owner indexes.
+1. Items 1 to 3 land independently. The shared indexes come from their named
+   owners: Insertion's branch introduces the spanner-to-system adjacency
+   index and Page engine's branch introduces the dependent-ID-to-system map.
 2. Item 4's run-length placements depend on item 3, because publication can
    turn a `Reuse` into `Fresh`. The incremental clef-change set depends only
    on item 1's rewritten-cell report and can land at any time.
