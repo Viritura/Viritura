@@ -458,6 +458,17 @@ changes invalidate compacted continuation snapshots. Cross-system post-passes
 receive the obstacle and measure context they need, and a reused segment is
 republished if a slur-dependent marking moves or its previous shift disappears.
 
+Accidental placement on a staff reads only earlier staves' accidental
+obstacles that overlap its accidental band vertically. Horizon and authored
+replay therefore admit a retained accidental-bearing staff after an earlier
+staff was re-rendered when no earlier accidental overlaps its band (padded by
+one staff space) both when the staff was produced and now. Otherwise the
+staff still requires every earlier staff to be replayed by one rigid
+translation. `staffContentReuseRuns` counts contiguous replayed staff runs in
+both paths; authored pages previously reported one run per replayed staff.
+On the Rhapsody first-note octave edit (Clarinet 1), this raises Horizon reuse
+from 22 staves in 5 runs to 31 in 3; the edited staff and the two Piano staves
+are re-rendered.
 On the shared host, a release-mode YOASOBI Horizon run built its cache in
 **3.99 s**, relaid out the unchanged score in **129 ms**, and measured
 **246.5 ms** median across 20 note edits. The three spacing-changing edits

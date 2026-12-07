@@ -50,6 +50,9 @@ pub(crate) struct RetainedStaffContentLayer {
     pub end: DisplayListStoreMarker,
     /// Accidental obstacles appended while this staff rendered.
     pub accidental_obstacles: Vec<AccidentalObstacle>,
+    /// No earlier staff's accidental overlapped this staff's accidental band
+    /// when this ink was rendered or last admitted for reuse.
+    pub accidental_isolated: bool,
 }
 
 /// Per-system slur/tie collection output captured at the rendered origin.
