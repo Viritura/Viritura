@@ -294,6 +294,10 @@ fn insertion_spanner_bounds_stop_at_dependency_frontier() {
         let mut first_counts = None;
         for count in [24, 72, 240] {
             let mut value = spanner_grid_document(count, PARTS);
+            // A slur spanning several systems keeps intervening staves in
+            // cross-system context, so plain edits there reach compaction.
+            value["parts"][2]["measures"][1]["sequences"][0]["content"][0]["slurs"] =
+                json!([{"target": "p2e13"}]);
             let config = LayoutConfig {
                 page_width: page.then_some(360.0),
                 horizon_chunk_width: (!page).then_some(200.0),
@@ -312,10 +316,16 @@ fn insertion_spanner_bounds_stop_at_dependency_frontier() {
 
             // Overwrite a slur source, insert/retarget a tie, then overwrite its
             // remote target. Unrelated spanners remain on every other staff/bar.
-            for step in 0..4 {
-                let measure = if step == 3 { EDIT + 3 } else { EDIT };
+            // Plain pitch and articulation edits follow, outside and inside
+            // the long slur's context staves.
+            for step in 0..7 {
+                let (part, measure) = match step {
+                    3 => (0, EDIT + 3),
+                    6 => (2, EDIT + 4),
+                    _ => (0, EDIT),
+                };
                 let event =
-                    &mut value["parts"][0]["measures"][measure]["sequences"][0]["content"][0];
+                    &mut value["parts"][part]["measures"][measure]["sequences"][0]["content"][0];
                 match step {
                     0 => {
                         event.as_object_mut().unwrap().remove("slurs");
@@ -323,18 +333,27 @@ fn insertion_spanner_bounds_stop_at_dependency_frontier() {
                     }
                     1 => event["notes"][0]["ties"] = json!([{"target": "p0n5"}]),
                     2 => event["notes"][0]["ties"] = json!([{"target": "p0n7"}]),
-                    _ => event["id"] = json!("replaced-target"),
+                    3 => event["id"] = json!("replaced-target"),
+                    4 => event["notes"][0]["pitch"]["octave"] = json!(5),
+                    5 => event["markings"] = json!({"accent": {}}),
+                    _ => event["notes"][0]["pitch"]["octave"] = json!(3),
                 }
-                score.parts[0].measures[measure] =
-                    promote_part_measure_json(&value["parts"][0]["measures"][measure]).unwrap();
+                score.parts[part].measures[measure] =
+                    promote_part_measure_json(&value["parts"][part]["measures"][measure]).unwrap();
+                let mut edited = vec![false; PARTS];
+                edited[part] = true;
                 cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
-                    measure,
-                    measure,
-                    vec![true, false, false, false],
+                    measure, measure, edited,
                 )));
                 let display = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
                 let rebuilt = cache.last_spanner_bounds_rebuilt();
-                counts.push((rebuilt, cache.last_spanner_context_clears()));
+                let (compacted, planned) = cache.last_dependency_work();
+                counts.push((
+                    rebuilt,
+                    cache.last_spanner_context_clears(),
+                    compacted,
+                    planned,
+                ));
                 assert!(
                     (1..=PARTS * 6).contains(&rebuilt),
                     "page={page} bars={count} step={step}: recomputed {rebuilt} staff bounds"
@@ -364,7 +383,10 @@ fn insertion_spanner_bounds_stop_at_dependency_frontier() {
                 assert_frame_metadata_matches(measure, &expected, &frame);
                 cache.assert_spanner_snapshot_matches(&fresh);
             }
-            eprintln!("spanner frontier page={page} bars={count} (rebuilt, cleared)={counts:?}");
+            eprintln!(
+                "spanner frontier page={page} bars={count} \
+                 (rebuilt, cleared, compacted, planned)={counts:?}"
+            );
             if let Some(first) = first_counts.as_ref() {
                 assert_eq!(
                     &counts, first,

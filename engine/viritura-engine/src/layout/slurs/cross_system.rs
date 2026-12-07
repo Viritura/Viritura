@@ -21,7 +21,7 @@ use std::collections::{hash_map::DefaultHasher, HashMap};
 use std::hash::{Hash, Hasher};
 
 mod plan;
-pub(crate) use plan::{CrossSystemSlurPlan, SlurContextScope, SlurPlanMemo};
+pub(crate) use plan::{CompactedBlock, CrossSystemSlurPlan, SlurContextScope, SlurPlanMemo};
 
 // ═══════════════════════════════════════════
 // Cross-system slur rendering
@@ -258,7 +258,7 @@ fn emit_cross_system_slur(
         src.part_index,
         src.staff_idx,
         bounds,
-        &staff_events.extremes,
+        |key| staff_events.extremes(key),
     );
     let (Some(src_piece), Some(tgt_piece)) = (pieces.first(), pieces.last()) else {
         return;
