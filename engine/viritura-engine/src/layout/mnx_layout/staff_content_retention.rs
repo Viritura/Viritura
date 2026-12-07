@@ -199,8 +199,9 @@ pub(super) fn translated_accidental_obstacles(
 ///
 /// A staff's accidentals read the accidentals already placed by earlier
 /// staves. A retained staff is therefore replayed only when it has no
-/// accidentals; when no earlier accidental overlapped its accidental band
-/// either when its ink was produced or now; or when every earlier staff was
+/// accidentals; when it replays untranslated and no earlier accidental
+/// overlapped its accidental band either when its ink was produced or now; or
+/// when every earlier staff was
 /// retained and every earlier retained accidental moved by the same rigid
 /// translation.
 #[derive(Clone, Copy, Default)]
@@ -226,13 +227,16 @@ impl AccidentalReuseGuard {
             return Some(true);
         }
         let isolated = accidental_isolated(own, dy, earlier, margin);
+        // Translated replay is not bit-identical to a fresh render, so only
+        // an untranslated layer may bypass the rigid rule.
+        let untranslated = translation.0 == 0.0 && translation.1 == 0.0;
         let translation = (translation.0.to_bits(), translation.1.to_bits());
         let rigid = !self.changed_prefix
             && !self.mixed_translations
             && self
                 .translation
                 .is_none_or(|previous| previous == translation);
-        if !(rigid || (layer.accidental_isolated && isolated)) {
+        if !(rigid || (untranslated && layer.accidental_isolated && isolated)) {
             return None;
         }
         match self.translation {

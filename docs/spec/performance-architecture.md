@@ -462,9 +462,11 @@ Accidental placement on a staff reads only earlier staves' accidental
 obstacles that overlap its accidental band vertically. Horizon and authored
 replay therefore admit a retained accidental-bearing staff after an earlier
 staff was re-rendered when no earlier accidental overlaps its band (padded by
-one staff space) both when the staff was produced and now. Otherwise the
-staff still requires every earlier staff to be replayed by one rigid
-translation. `staffContentReuseRuns` counts contiguous replayed staff runs in
+one staff space) both when the staff was produced and now, and only when the
+staff replays at its original position: translated replay is not
+bit-identical in f64 to a fresh render, so a moved staff could otherwise
+round across the cold oracle's quantum. Otherwise the staff still requires
+every earlier staff to be replayed by one rigid translation. `staffContentReuseRuns` counts contiguous replayed staff runs in
 both paths; authored pages previously reported one run per replayed staff.
 On the Rhapsody first-note octave edit (Clarinet 1), this raises Horizon reuse
 from 22 staves in 5 runs to 31 in 3; the edited staff and the two Piano staves
