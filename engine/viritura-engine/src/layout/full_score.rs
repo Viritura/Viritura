@@ -290,6 +290,7 @@ pub(super) fn layout_full_score_with_config_cached(
         fix_cross_staff_note_positions(&mut all_sys_layouts, &visual_staves, sp, config);
 
         let system_shape_start = dl.element_shapes.len();
+        let annotation_start = dl.commands.len();
         for (vi, measure_layouts) in all_sys_layouts.iter().enumerate() {
             render_one_staff_for_system(
                 &mut dl,
@@ -320,6 +321,12 @@ pub(super) fn layout_full_score_with_config_cached(
             .enumerate()
             .map(|(vi, layouts)| (layouts.as_slice(), staff_y_offsets[vi]))
             .collect();
+        super::render_annotations::render_harp_pedal_diagrams(
+            &mut dl,
+            &gliss_staves,
+            config,
+            annotation_start,
+        );
         render_glissandos(&mut dl, &gliss_staves, sp, config, Some(&staff_y_offsets));
         render_trill_lines_for_system(&mut dl, &all_sys_layouts, &staff_y_offsets, sp, config);
 

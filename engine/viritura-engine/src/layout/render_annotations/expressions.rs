@@ -13,6 +13,10 @@ use crate::model::{
 use crate::render::*;
 use std::collections::HashMap;
 
+#[path = "expressions/rhythmic_anchor.rs"]
+mod rhythmic_anchor;
+pub(super) use rhythmic_anchor::expression_anchor;
+
 fn expression_span(anchor: f64, width: f64, right_aligned: bool) -> (f64, f64) {
     if right_aligned {
         (anchor - width, anchor)
@@ -100,6 +104,15 @@ pub(crate) fn render_text_expressions(
             .harp_pedals
             .iter()
             .flatten()
+            .filter(|setting| {
+                matches!(
+                    setting.display,
+                    Some(
+                        crate::model::HarpPedalDisplay::Names
+                            | crate::model::HarpPedalDisplay::Changes
+                    )
+                )
+            })
             .map(super::harp_pedals::diagram_expression),
     );
     if let Some(system_text) = ml.resolved.global.system_text() {
@@ -114,18 +127,40 @@ pub(crate) fn render_text_expressions(
             }
         }
     }
+    render_expressions(
+        dl,
+        ml,
+        staff_y,
+        sp,
+        config,
+        above_glyph_boxes,
+        dynamic_boxes,
+        staff_y_offsets,
+        source_staff_y_offsets,
+        &expressions,
+    );
+}
+
+pub(super) fn render_expressions(
+    dl: &mut DisplayList,
+    ml: &MeasureLayout,
+    staff_y: f64,
+    sp: f64,
+    config: &LayoutConfig,
+    above_glyph_boxes: &[AboveGlyphBox],
+    dynamic_boxes: &[PlacedDynamic],
+    staff_y_offsets: Option<&[f64]>,
+    source_staff_y_offsets: Option<&HashMap<usize, Vec<f64>>>,
+    expressions: &[(TextExpression, String, Option<f64>)],
+) {
     if expressions.is_empty() {
         return;
     }
 
-    let total_beats = ml.resolved.active_time.measure_beats();
-    let content_width = super::super::render_barlines::rhythmic_content_width(ml, sp);
-    let x_origin = ml.x + ml.prefix_width;
     let staff_bottom = staff_y + 4.0 * sp;
     let font_size = 2.0 * sp; // ~10pt = 2.0sp (standard engraving default)
     let expr_y = below_expression_baseline(ml, staff_y, sp, config, font_size);
     let text_ascent = 0.8 * font_size;
-    let notehead_w = 1.18 * sp;
 
     // Stack multiple Above/Below expressions that share an ink column. The
     // per-kind clearances come from the placement table and feed the shared
@@ -135,7 +170,7 @@ pub(crate) fn render_text_expressions(
 
     let mut pending: Vec<PendingExpr> = Vec::new();
 
-    for (expr, text_element_id, between_baseline_offset) in &expressions {
+    for (expr, text_element_id, between_baseline_offset) in expressions {
         let is_expression = expr.text_type == PositionedTextType::Expression;
         let automatic = matches!(expr.placement, None | Some(MultiStaffPlacement::Auto));
         let between_center = if expr.placement == Some(MultiStaffPlacement::Between)
@@ -157,36 +192,8 @@ pub(crate) fn render_text_expressions(
 
         let beat = expr.position.beats();
 
-        // A centered bar rest's visual position is not a rhythmic anchor.
-        let event_x = ml.rhythmic_voice_layouts().find_map(|vl| {
-            (0..vl.events.len())
-                .find(|&i| {
-                    (vl.events.beat_position(i) - beat).abs() < 0.01
-                        && (!expr.instrument_reminder || !vl.events.event(i).is_rest())
-                })
-                .map(|i| vl.events.x(i))
-        });
-        // A position at or past the measure's own duration (e.g. `[1,1]` in a
-        // 2/4 bar) is the standard idiom for "anchor this to the barline",
-        // used by repeat/jump instructions (D.C. al Coda, D.S. al Fine, ...)
-        // that conclude the bar they're written in rather than opening it.
-        // Such text is right-aligned so it hugs the barline instead of
-        // spilling left-anchored into (or past) the next measure.
-        let right_aligned = event_x.is_none() && beat >= total_beats - 1e-6;
-        let measure_right = x_origin + content_width;
-        // Left edge of the notehead — text is left-aligned with the note
-        // (right edge of the measure for a barline-anchored instruction).
-        let note_x = match event_x {
-            // A change reminder belongs after the final notehead, not at the
-            // onset of the following rest.
-            Some(ex) if expr.instrument_reminder => ex + notehead_w + 0.5 * sp,
-            Some(ex) => ex,
-            None if right_aligned => measure_right,
-            None => {
-                let beat_pos = beat / total_beats;
-                x_origin + beat_pos * content_width
-            }
-        };
+        let (note_x, right_aligned) = expression_anchor(ml, expr, sp);
+        let right_aligned = right_aligned && between_baseline_offset.is_none();
         let note_x = mmr_text_anchor_x(ml, expr, is_above, note_x, sp, config);
 
         // The text's LEFT border is its rhythmic anchor, so it is always
@@ -211,6 +218,7 @@ pub(crate) fn render_text_expressions(
         // position and side with a dynamic continues inline after that dynamic.
         let inline_dynamic = dynamic_boxes.iter().find(|dynamic| {
             is_expression
+                && between_baseline_offset.is_none()
                 && !expr.instrument_reminder
                 && dynamic.above == is_above
                 && (dynamic.beat - beat).abs() < 0.01
@@ -267,7 +275,11 @@ pub(crate) fn render_text_expressions(
                 staff_y,
                 sp,
                 config,
-                note_x,
+                if between_baseline_offset.is_some() {
+                    draw_x
+                } else {
+                    note_x
+                },
                 text_width,
                 alignment,
                 right_aligned,
@@ -301,7 +313,8 @@ pub(crate) fn render_text_expressions(
             element_id: text_element_id.clone(),
             // Computed above; unset defaults to true (auto-avoidance on).
             avoid_collisions: avoid,
-            inline: inline_dynamic.is_some(),
+            inline: inline_dynamic.is_some()
+                || (between_baseline_offset.is_some() && between_center.is_some()),
         });
     }
 
