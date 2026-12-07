@@ -195,9 +195,10 @@ impl RepeatStaffEdit<'_> {
 /// and condensing overrides). The retained clefs may start with the clef the
 /// restatement pass prepended.
 ///
-/// The destructure lists every field without `..`, so a new `PartMeasure`
-/// field fails to compile until it is classified as compared here or as local
-/// to this bar and refreshed by the fresh resolve.
+/// Both destructures list every field without `..`, so a new `PartMeasure`
+/// field fails to compile until it is classified. "Compared" fields feed the
+/// restatement, projection or condensing passes. "Local" fields do not; the
+/// fresh resolve of this bar refreshes them.
 fn restatement_inputs_match(fresh: &PartMeasure, old: &PartMeasure, restated_clef: bool) -> bool {
     let PartMeasure {
         // Compared: repeat restatements read the active clef.
@@ -237,7 +238,29 @@ fn restatement_inputs_match(fresh: &PartMeasure, old: &PartMeasure, restated_cle
         // Compared: later bars project instrument and transposition state.
         instrument_changes,
     } = fresh;
-    let old_clefs = match (old.clefs.as_deref(), restated_clef) {
+    // The same classification for the retained bar, so neither side can
+    // gain a field that escapes it.
+    let PartMeasure {
+        clefs: old_clefs,
+        sequences: _,
+        arpeggios: _,
+        non_arpeggios: _,
+        beams: _,
+        dynamics: _,
+        ottavas: _,
+        measure_repeat: old_measure_repeat,
+        staff_configs: _,
+        string_configs: _,
+        projected_string_configs: _,
+        harp_pedals: old_harp_pedals,
+        pedals: _,
+        expressions: _,
+        condensing_override: old_condensing_override,
+        grouping_display_overrides: _,
+        staff_meters: old_staff_meters,
+        instrument_changes: old_instrument_changes,
+    } = old;
+    let old_clefs = match (old_clefs.as_deref(), restated_clef) {
         (Some(clefs), true) => match clefs.get(1..) {
             Some(written) => Some(written),
             None => return false,
@@ -246,11 +269,11 @@ fn restatement_inputs_match(fresh: &PartMeasure, old: &PartMeasure, restated_cle
         (clefs, false) => clefs,
     };
     clefs.as_deref() == old_clefs
-        && *staff_meters == old.staff_meters
-        && *measure_repeat == old.measure_repeat
-        && *instrument_changes == old.instrument_changes
-        && *harp_pedals == old.harp_pedals
-        && *condensing_override == old.condensing_override
+        && staff_meters == old_staff_meters
+        && measure_repeat == old_measure_repeat
+        && instrument_changes == old_instrument_changes
+        && harp_pedals == old_harp_pedals
+        && condensing_override == old_condensing_override
 }
 
 /// The carried state entering `index`, preferring states staged by this edit.
