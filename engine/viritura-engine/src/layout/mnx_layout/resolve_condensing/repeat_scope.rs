@@ -194,7 +194,49 @@ impl RepeatStaffEdit<'_> {
 /// other bars project from (measure repeats, instrument changes, harp pedals
 /// and condensing overrides). The retained clefs may start with the clef the
 /// restatement pass prepended.
+///
+/// The destructure lists every field without `..`, so a new `PartMeasure`
+/// field fails to compile until it is classified as compared here or as local
+/// to this bar and refreshed by the fresh resolve.
 fn restatement_inputs_match(fresh: &PartMeasure, old: &PartMeasure, restated_clef: bool) -> bool {
+    let PartMeasure {
+        // Compared: repeat restatements read the active clef.
+        clefs,
+        // Local: changes outside the dirty range widen the rewritten range.
+        sequences: _,
+        // Local: drawn from this bar's events only.
+        arpeggios: _,
+        // Local: drawn from this bar's events only.
+        non_arpeggios: _,
+        // Local: cross-bar beams are reattached by `SpanningBeamIndex`.
+        beams: _,
+        // Local: hairpin topology is refreshed through `StaffSpanners`.
+        dynamics: _,
+        // Local: the staff's ottava ranges are rebuilt when they change.
+        ottavas: _,
+        // Compared: later bars project the repeated content.
+        measure_repeat,
+        // Local: carried staff-line state is compared as boundary state.
+        staff_configs: _,
+        // Local: carried tuning state is compared as boundary state.
+        string_configs: _,
+        // Local: derived from this bar's span and the carried tuning.
+        projected_string_configs: _,
+        // Compared: later bars read the preceding pedal tuning.
+        harp_pedals,
+        // Local: pedal topology is refreshed through `StaffSpanners`.
+        pedals: _,
+        // Local: positioned text belongs to this bar.
+        expressions: _,
+        // Compared: selects the condensing merge mode, not reconciled here.
+        condensing_override,
+        // Local: only this bar's time signature reads it.
+        grouping_display_overrides: _,
+        // Compared: repeat restatements read the effective meter.
+        staff_meters,
+        // Compared: later bars project instrument and transposition state.
+        instrument_changes,
+    } = fresh;
     let old_clefs = match (old.clefs.as_deref(), restated_clef) {
         (Some(clefs), true) => match clefs.get(1..) {
             Some(written) => Some(written),
@@ -203,12 +245,12 @@ fn restatement_inputs_match(fresh: &PartMeasure, old: &PartMeasure, restated_cle
         (None, true) => return false,
         (clefs, false) => clefs,
     };
-    fresh.clefs.as_deref() == old_clefs
-        && fresh.staff_meters == old.staff_meters
-        && fresh.measure_repeat == old.measure_repeat
-        && fresh.instrument_changes == old.instrument_changes
-        && fresh.harp_pedals == old.harp_pedals
-        && fresh.condensing_override == old.condensing_override
+    clefs.as_deref() == old_clefs
+        && *staff_meters == old.staff_meters
+        && *measure_repeat == old.measure_repeat
+        && *instrument_changes == old.instrument_changes
+        && *harp_pedals == old.harp_pedals
+        && *condensing_override == old.condensing_override
 }
 
 /// The carried state entering `index`, preferring states staged by this edit.
