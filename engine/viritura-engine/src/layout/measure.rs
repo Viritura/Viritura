@@ -4,6 +4,7 @@ mod beam_spacing;
 mod beam_stems;
 mod cross_staff;
 mod helpers;
+mod incoming_continuations;
 mod orchestrate;
 mod prefix_width;
 mod rest_conflicts;
@@ -18,6 +19,11 @@ pub(crate) use beam_spacing::auto_beamed_event_indices_for_spacing;
 pub(crate) use cross_staff::*;
 pub(crate) use helpers::{
     collect_flat_events, compute_note_staff_positions, compute_seconds_displacement,
+};
+pub(crate) use incoming_continuations::IncomingContinuations;
+#[cfg(test)]
+pub(crate) use incoming_continuations::{
+    take_continuation_measure_scans, take_widest_continuation_extension,
 };
 pub(crate) use orchestrate::*;
 pub(crate) use prefix_width::*;

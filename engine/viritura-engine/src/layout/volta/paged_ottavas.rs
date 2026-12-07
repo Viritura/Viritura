@@ -58,7 +58,9 @@ pub(crate) fn render_paged_ottavas(
     let (Some(first), Some(last)) = (layouts.first(), layouts.last()) else {
         return;
     };
-    let measure_indices = score.measure_indices_by_id();
+    // Built on first use: most staves of a system carry no ottava, and the
+    // index covers every measure of the score.
+    let mut measure_indices = None;
     let mut rendered_ranges = HashSet::new();
     for source in sources {
         let part = &score.parts[source.part_index];
@@ -73,7 +75,10 @@ pub(crate) fn render_paged_ottavas(
                 {
                     continue;
                 }
-                let Some(&end_measure) = measure_indices.get(ottava.end.measure.as_str()) else {
+                let Some(&end_measure) = measure_indices
+                    .get_or_insert_with(|| score.measure_indices_by_id())
+                    .get(ottava.end.measure.as_str())
+                else {
                     continue;
                 };
                 if end_measure < first.resolved.index || end_measure < start_measure {

@@ -3,9 +3,19 @@ use super::element_id;
 use super::types::MeasureLayout;
 use crate::model::*;
 use crate::render::*;
-use std::collections::hash_map::DefaultHasher;
-use std::collections::{HashMap, HashSet};
-use std::hash::{Hash, Hasher};
+use std::collections::HashSet;
+use std::sync::Arc;
+
+mod dependency;
+mod measure_inputs;
+mod presence;
+
+pub(super) use dependency::LyricDependency;
+use dependency::{EventKey, ExtenderSpan};
+pub(super) use measure_inputs::measure_inputs_match;
+#[cfg(test)]
+pub(super) use presence::take_part_lyric_scans;
+pub(super) use presence::LyricPresenceScope;
 
 #[cfg(test)]
 thread_local! {
@@ -40,10 +50,6 @@ struct VisibleEvent<'a> {
     staff_number: u32,
     x: f64,
     end_x: f64,
-}
-
-fn part_has_lyric_lines(part: &Part) -> bool {
-    (1..=part.staves.max(1)).any(|staff| super::resolve::part_staff_has_lyrics(part, staff))
 }
 
 fn collect_score_events(score: &Score) -> Vec<LocatedEvent<'_>> {
@@ -164,69 +170,26 @@ fn collect_score_events(score: &Score) -> Vec<LocatedEvent<'_>> {
     output
 }
 
+/// Fingerprint of every lyric extender input; zero for a lyric-free score.
 pub(super) fn cache_dependency_hash(score: &Score) -> u64 {
-    if !score.parts.iter().any(part_has_lyric_lines) {
-        return 0;
-    }
-    let events = collect_score_events(score);
-    if !events.iter().any(|located| {
-        located
-            .event
-            .lyrics
-            .as_ref()
-            .and_then(|lyrics| lyrics.lines.as_ref())
-            .is_some_and(|lines| !lines.is_empty())
-    }) {
-        return 0;
-    }
-
-    let mut hasher = DefaultHasher::new();
-    score
-        .mnx
-        .support
-        .as_ref()
-        .and_then(|support| support.use_lyric_extenders)
-        .hash(&mut hasher);
-    for (part_index, part) in score.parts.iter().enumerate() {
-        for (measure_index, measure) in part.measures.iter().enumerate() {
-            for (sequence_index, sequence) in measure.sequences.iter().enumerate() {
-                if sequence.full_measure.is_some() {
-                    part_index.hash(&mut hasher);
-                    measure_index.hash(&mut hasher);
-                    sequence_index.hash(&mut hasher);
-                    sequence.staff.hash(&mut hasher);
-                    sequence.voice.hash(&mut hasher);
-                }
-            }
-        }
-    }
-    for located in events {
-        located.part_index.hash(&mut hasher);
-        located.sequence_index.hash(&mut hasher);
-        located.voice.hash(&mut hasher);
-        located.event_index.hash(&mut hasher);
-        located.staff_number.hash(&mut hasher);
-        located.measure_index.hash(&mut hasher);
-        located.order.hash(&mut hasher);
-        located.measure_start_beat.to_bits().hash(&mut hasher);
-        located.start_beat.to_bits().hash(&mut hasher);
-        located.duration_beats.to_bits().hash(&mut hasher);
-        located.event.id.hash(&mut hasher);
-        located.event.is_rest().hash(&mut hasher);
-        located
-            .event
-            .lyrics
-            .as_ref()
-            .map(|lyrics| {
-                serde_json::to_value(lyrics)
-                    .expect("score lyrics are serializable")
-                    .to_string()
-            })
-            .hash(&mut hasher);
-    }
-    hasher.finish()
+    presence::dependency(score).hash
 }
 
+/// The lyric dependency for this layout of `score`: `retained` when the
+/// layout cache kept it across an edit that left lyric inputs untouched,
+/// otherwise the one scanned during this layout.
+pub(super) fn layout_dependency(
+    score: &Score,
+    retained: Option<Arc<LyricDependency>>,
+) -> Arc<LyricDependency> {
+    match retained {
+        Some(dependency) => {
+            presence::adopt(score, &dependency);
+            dependency
+        }
+        None => presence::dependency(score),
+    }
+}
 fn visible_events(measure_layouts: &[MeasureLayout]) -> Vec<VisibleEvent<'_>> {
     let mut output = Vec::new();
     for measure in measure_layouts {
@@ -274,14 +237,11 @@ fn measure_x_at_beat(measure: &MeasureLayout, beat: f64) -> f64 {
         .map_or(measure.x + measure.width, |anchor| anchor.1)
 }
 
-fn target_end_x(target: &LocatedEvent<'_>, measure_layouts: &[MeasureLayout]) -> Option<f64> {
+fn target_end_x(target: &ExtenderSpan, measure_layouts: &[MeasureLayout]) -> Option<f64> {
     let measure = measure_layouts
         .iter()
-        .find(|measure| measure.resolved.index == target.measure_index)?;
-    Some(measure_x_at_beat(
-        measure,
-        target.start_beat - target.measure_start_beat + target.duration_beats,
-    ))
+        .find(|measure| measure.resolved.index == target.target.measure_index)?;
+    Some(measure_x_at_beat(measure, target.target_end_beat))
 }
 
 fn same_lyric_voice(source: &LocatedEvent<'_>, candidate: &LocatedEvent<'_>) -> bool {
@@ -397,8 +357,8 @@ fn crosses_later_syllable(
     })
 }
 
-fn source_element_id(source: &LocatedEvent<'_>) -> String {
-    let suffix = element_id::event_suffix(source.event.id.as_deref(), source.event_index);
+fn source_element_id(source: &EventKey) -> String {
+    let suffix = element_id::event_suffix(source.id.as_deref(), source.event_index);
     element_id::event(
         source.part_index,
         source.measure_index,
@@ -407,31 +367,18 @@ fn source_element_id(source: &LocatedEvent<'_>) -> String {
     )
 }
 
-fn matches_visible(source: &LocatedEvent<'_>, candidate: &VisibleEvent<'_>) -> bool {
+fn matches_visible(source: &EventKey, candidate: &VisibleEvent<'_>) -> bool {
     candidate.part_index == source.part_index
         && candidate.sequence_index == source.sequence_index
         && candidate.staff_number == source.staff_number
         && candidate.measure_index == source.measure_index
-        && source.event.id.as_ref().map_or_else(
+        && source.id.as_ref().map_or_else(
             || candidate.event.id.is_none() && candidate.event_index == source.event_index,
             |id| candidate.event.id.as_ref() == Some(id),
         )
 }
 
-pub(super) fn active_line_ids_for_system(
-    score: &Score,
-    part_index: usize,
-    measure_layouts: &[MeasureLayout],
-    staff_number: u32,
-) -> HashSet<String> {
-    if score
-        .parts
-        .get(part_index)
-        .is_none_or(|part| !part_has_lyric_lines(part))
-    {
-        return HashSet::new();
-    }
-    let events = collect_score_events(score);
+fn measure_range(measure_layouts: &[MeasureLayout]) -> (usize, usize) {
     let first_measure = measure_layouts
         .iter()
         .map(|measure| measure.resolved.index)
@@ -442,47 +389,25 @@ pub(super) fn active_line_ids_for_system(
         .map(|measure| measure.resolved.index)
         .max()
         .unwrap_or(first_measure);
-    let explicit_policy = score
-        .mnx
-        .support
-        .as_ref()
-        .and_then(|support| support.use_lyric_extenders)
-        .unwrap_or(false);
-    let mut active = HashSet::new();
-    for source in events
+    (first_measure, last_measure)
+}
+
+pub(super) fn active_line_ids_for_system(
+    score: &Score,
+    part_index: usize,
+    measure_layouts: &[MeasureLayout],
+    staff_number: u32,
+) -> HashSet<String> {
+    let dependency = presence::dependency(score);
+    let (first_measure, last_measure) = measure_range(measure_layouts);
+    dependency
+        .sources(part_index, staff_number)
         .iter()
-        .filter(|source| source.part_index == part_index && source.staff_number == staff_number)
-    {
-        let Some(lines) = source
-            .event
-            .lyrics
-            .as_ref()
-            .and_then(|lyrics| lyrics.lines.as_ref())
-        else {
-            continue;
-        };
-        for (line_id, line) in lines {
-            let Some(target) = target_for(score, source, line_id, line, &events, explicit_policy)
-            else {
-                continue;
-            };
-            let conflicts = target.order != source.order
-                && target
-                    .event
-                    .lyrics
-                    .as_ref()
-                    .and_then(|lyrics| lyrics.lines.as_ref())
-                    .is_some_and(|target_lines| target_lines.contains_key(line_id));
-            if !conflicts
-                && !crosses_later_syllable(source, target, line_id, &events)
-                && source.measure_index <= last_measure
-                && target.measure_index >= first_measure
-            {
-                active.insert(line_id.clone());
-            }
-        }
-    }
-    active
+        .filter(|extenders| extenders.source.measure_index <= last_measure)
+        .flat_map(|extenders| &extenders.spans)
+        .filter(|span| span.target.measure_index >= first_measure)
+        .map(|span| span.line_id.clone())
+        .collect()
 }
 
 pub(super) fn system_lyric_context(
@@ -532,21 +457,21 @@ pub(super) fn render_part_system_extenders(
     );
 }
 
-/// Visit an event's lyric lines in the system's row order so the display list
+/// Visit a source's extenders in the system's row order so the display list
 /// does not depend on hash-map iteration order. Lines missing from the row
 /// order follow, sorted by ID.
-fn lines_in_draw_order<'a>(
-    lines: &'a HashMap<String, LyricLine>,
+fn spans_in_draw_order<'a>(
+    spans: &'a [ExtenderSpan],
     ordered_lines: &[String],
-) -> Vec<(&'a String, &'a LyricLine)> {
-    let mut entries: Vec<_> = lines.iter().collect();
-    entries.sort_by_key(|(line_id, _)| {
+) -> Vec<&'a ExtenderSpan> {
+    let mut entries: Vec<_> = spans.iter().collect();
+    entries.sort_by_key(|span| {
         (
             ordered_lines
                 .iter()
-                .position(|id| id == *line_id)
+                .position(|id| *id == span.line_id)
                 .unwrap_or(usize::MAX),
-            *line_id,
+            &span.line_id,
         )
     });
     entries
@@ -567,7 +492,7 @@ pub(super) fn render_system_extenders(
     if measure_layouts.is_empty() || system_line_order.is_none() {
         return;
     }
-    let events = collect_score_events(score);
+    let dependency = presence::dependency(score);
     let staff_visible = visible_events(measure_layouts);
     let visible = all_system_layouts.map_or_else(
         || visible_events(measure_layouts),
@@ -578,26 +503,11 @@ pub(super) fn render_system_extenders(
                 .collect()
         },
     );
-    let first_measure = measure_layouts
-        .iter()
-        .map(|measure| measure.resolved.index)
-        .min()
-        .unwrap_or(0);
-    let last_measure = measure_layouts
-        .iter()
-        .map(|measure| measure.resolved.index)
-        .max()
-        .unwrap_or(first_measure);
+    let (first_measure, last_measure) = measure_range(measure_layouts);
     let left_x = measure_layouts.first().map_or(0.0, |measure| measure.x);
     let right_x = measure_layouts
         .last()
         .map_or(left_x, |measure| measure.x + measure.width);
-    let explicit_policy = score
-        .mnx
-        .support
-        .as_ref()
-        .and_then(|support| support.use_lyric_extenders)
-        .unwrap_or(false);
     let Some(ordered_lines) = system_line_order else {
         return;
     };
@@ -606,38 +516,14 @@ pub(super) fn render_system_extenders(
     let base_lyric_y = staff_y + 4.0 * sp + lyric_metrics.attach_gap * sp;
     let line_spacing = lyric_metrics.padding.vertical * sp;
 
-    for source in &events {
-        if source.part_index != part_index
-            || source.staff_number != staff_number
-            || source.measure_index > last_measure
-        {
+    for extenders in dependency.sources(part_index, staff_number) {
+        let source = &extenders.source;
+        if source.measure_index > last_measure {
             continue;
         }
-        let Some(lines) = source
-            .event
-            .lyrics
-            .as_ref()
-            .and_then(|lyrics| lyrics.lines.as_ref())
-        else {
-            continue;
-        };
-        for (line_id, line) in lines_in_draw_order(lines, ordered_lines) {
-            let Some(target) = target_for(score, source, line_id, line, &events, explicit_policy)
-            else {
-                continue;
-            };
-            if target.start_beat < source.start_beat
-                || target.measure_index < first_measure
-                || source.measure_index > last_measure
-                || (target.order != source.order
-                    && target
-                        .event
-                        .lyrics
-                        .as_ref()
-                        .and_then(|lyrics| lyrics.lines.as_ref())
-                        .is_some_and(|target_lines| target_lines.contains_key(line_id)))
-                || crosses_later_syllable(source, target, line_id, &events)
-            {
+        for span in spans_in_draw_order(&extenders.spans, ordered_lines) {
+            let (line_id, target) = (&span.line_id, &span.target);
+            if span.backward || target.measure_index < first_measure {
                 continue;
             }
             let line_index = ordered_lines
@@ -658,14 +544,14 @@ pub(super) fn render_system_extenders(
                 target.measure_index >= first_measure && target.measure_index <= last_measure;
             let segment_start = if starts_here {
                 source_visible.map_or(left_x, |anchor| {
-                    super::render_lyrics::lyric_text_bounds(&line.text, anchor.x, sp).1
+                    super::render_lyrics::lyric_text_bounds(&span.text, anchor.x, sp).1
                 })
             } else {
                 left_x
             };
             let segment_end = if ends_here {
                 target_visible.map_or_else(
-                    || target_end_x(target, measure_layouts).unwrap_or(right_x),
+                    || target_end_x(span, measure_layouts).unwrap_or(right_x),
                     |anchor| anchor.end_x,
                 )
             } else {

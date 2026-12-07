@@ -18,6 +18,7 @@ use super::super::resolve::*;
 use super::super::spacing::{
     accidental_padding_sp, event_accidental_extent_sp, notes_contain_second,
 };
+use super::incoming_continuations::IncomingContinuations;
 use crate::model::*;
 use crate::render::smufl::smufl;
 use std::borrow::Borrow;
@@ -378,6 +379,25 @@ pub(crate) fn system_start_continuation_padding<R: Borrow<ResolvedMeasure>>(
     sp: f64,
     config: &LayoutConfig,
 ) -> f64 {
+    system_start_continuation_padding_indexed(
+        resolved,
+        &mut IncomingContinuations::default(),
+        measure_index,
+        sp,
+        config,
+    )
+}
+
+/// [`system_start_continuation_padding`] reading slur and tie targets from
+/// `continuations`, a forward index of `resolved` shared across the systems
+/// of one layout pass so each measure is scanned once per staff.
+pub(crate) fn system_start_continuation_padding_indexed<R: Borrow<ResolvedMeasure>>(
+    resolved: &[R],
+    continuations: &mut IncomingContinuations,
+    measure_index: usize,
+    sp: f64,
+    config: &LayoutConfig,
+) -> f64 {
     if measure_index == 0 || (config.page_width.is_none() && config.horizon_chunk_width.is_some()) {
         return 0.0;
     }
@@ -393,36 +413,24 @@ pub(crate) fn system_start_continuation_padding<R: Borrow<ResolvedMeasure>>(
         .filter(|(beat, event)| *beat <= 0.001 && !event.notes().is_empty())
         .map(|(_, event)| event)
         .collect();
-    let event_ids: HashSet<_> = first_events
+    let event_ids: Vec<_> = first_events
         .iter()
         .filter_map(|event| event.id.as_deref())
         .collect();
-    let note_ids: HashSet<_> = first_events
+    let note_ids: Vec<_> = first_events
         .iter()
         .flat_map(|event| event.notes())
         .filter_map(|note| note.id.as_deref())
         .collect();
-    let has_continuation = resolved[..measure_index].iter().any(|previous| {
-        previous.borrow().part.sequences.iter().any(|sequence| {
-            collect_flat_events(&sequence.content, 0.0, 1.0)
-                .iter()
-                .any(|(_, event)| {
-                    event
-                        .slurs
-                        .iter()
-                        .flatten()
-                        .any(|slur| event_ids.contains(slur.target.as_str()))
-                        || event.notes().iter().any(|note| {
-                            note.ties.iter().flatten().any(|tie| {
-                                tie.target
-                                    .as_deref()
-                                    .is_some_and(|target| note_ids.contains(target))
-                            })
-                        })
-                })
-        })
-    });
-    if !has_continuation {
+    if event_ids.is_empty() && note_ids.is_empty() {
+        return 0.0;
+    }
+    continuations.extend_to(resolved, measure_index);
+    if !continuations.reaches(
+        measure_index,
+        event_ids.iter().copied(),
+        note_ids.iter().copied(),
+    ) {
         return 0.0;
     }
     // Standard engraving practice: reserve space for the broken curve rather
