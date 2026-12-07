@@ -177,16 +177,7 @@ pub(crate) fn collect_fixed_above_ink_boxes(
                 return None;
             }
             let id = element_ids.get(index).and_then(|id| id.as_deref());
-            if id.is_some_and(|id| {
-                id.contains("/tempo")
-                    || id.contains("/systemText/")
-                    || id.contains("/expr")
-                    || id.contains("/rehearsal")
-                    || id.contains("/tuplet")
-                    || id.starts_with("tie/")
-                    || id.starts_with("slur/")
-                    || super::super::element_id::is_global_chord_symbol(id)
-            }) {
+            if id.is_some_and(|id| is_flowed_or_curve(id) || id.contains("/tuplet")) {
                 return None;
             }
             let bbox = match command {
@@ -201,6 +192,54 @@ pub(crate) fn collect_fixed_above_ink_boxes(
             ))
         })
         .collect()
+}
+
+/// Collect ink that another staff of the same part draws above `staff_y`:
+/// cross-staff noteheads, stems, beams, and their tuplets. This staff's flow
+/// has no tuplet stage for a sibling's brackets, so they count as fixed ink.
+pub(crate) fn collect_foreign_above_ink_boxes(
+    commands: &[RenderCommand],
+    element_ids: &[Option<String>],
+    staff_y: f64,
+) -> Vec<FixedAboveInkBox> {
+    commands
+        .iter()
+        .enumerate()
+        .filter_map(|(index, command)| {
+            let id = element_ids.get(index).and_then(|id| id.as_deref());
+            if id.is_some_and(is_flowed_or_curve) {
+                return None;
+            }
+            let bbox = match command {
+                RenderCommand::DrawGlyph {
+                    x,
+                    y,
+                    codepoint,
+                    size,
+                    ..
+                } => glyph_screen_bbox(*x, *y, *codepoint, *size).to_bbox(),
+                RenderCommand::DrawText { .. } => text_command_bbox(command)?,
+                _ => command.bbox()?,
+            };
+            (bbox.y < staff_y).then_some((
+                bbox.x,
+                bbox.x + bbox.width,
+                bbox.y,
+                element_measure_index(id),
+            ))
+        })
+        .collect()
+}
+
+/// Movable dependents and curves, which the outward flow or curve stages place.
+fn is_flowed_or_curve(id: &str) -> bool {
+    id.contains("/tempo")
+        || id.contains("/systemText/")
+        || id.contains("/expr")
+        || id.contains("/rehearsal")
+        || id.starts_with("tie/")
+        || id.starts_with("slur/")
+        || super::super::element_id::is_global_chord_symbol(id)
 }
 
 /// Topmost edge among glyph bands overlapping `[x_left, x_right]`.

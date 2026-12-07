@@ -78,8 +78,9 @@ pub(crate) use rehearsal_marks::{
 // Public annotation barrel; extracted siblings import private substrate APIs directly.
 pub(crate) use substrate_obstacles::{
     above_glyph_top_in_range, collect_above_glyph_boxes, collect_articulation_boxes,
-    collect_fixed_above_ink_boxes, glyph_screen_bbox, highest_point_in_measure,
-    highest_point_in_range, lowest_point_in_measure, AboveGlyphBox, ArticBox, FixedAboveInkBox,
+    collect_fixed_above_ink_boxes, collect_foreign_above_ink_boxes, glyph_screen_bbox,
+    highest_point_in_measure, highest_point_in_range, lowest_point_in_measure, AboveGlyphBox,
+    ArticBox, FixedAboveInkBox,
 };
 
 pub(crate) use text_content::{content_width, emit_content};
