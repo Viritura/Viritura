@@ -187,6 +187,7 @@ pub(super) fn render_system_staves_and_contents(
     group_ranges: &[GroupRange],
     mut retention: Option<&mut ExplicitStaffRetention<'_>>,
 ) {
+    let annotation_start = dl.commands.len();
     render_system_staff_lines(
         dl,
         all_staff_layouts,
@@ -288,6 +289,12 @@ pub(super) fn render_system_staves_and_contents(
         .enumerate()
         .map(|(index, layouts)| (layouts.as_slice(), staff_y_offsets[index]))
         .collect();
+    super::super::render_annotations::render_harp_pedal_diagrams(
+        dl,
+        &gliss_staves,
+        config,
+        annotation_start,
+    );
     super::super::render_glissandos(dl, &gliss_staves, sp, config, Some(staff_y_offsets));
     super::super::trill_lines::render_trill_lines_for_system(
         dl,

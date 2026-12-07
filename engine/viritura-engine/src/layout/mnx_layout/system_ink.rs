@@ -270,5 +270,16 @@ fn render_staff_ink(
             groups,
         );
     }
+    let staff_layouts: Vec<_> = layouts
+        .iter()
+        .zip(offsets)
+        .map(|(layouts, y)| (layouts.as_slice(), *y))
+        .collect();
+    super::super::render_annotations::render_harp_pedal_diagrams(
+        &mut scratch,
+        &staff_layouts,
+        config,
+        0,
+    );
     scratch
 }
