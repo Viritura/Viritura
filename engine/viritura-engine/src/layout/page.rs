@@ -255,6 +255,35 @@ pub fn compute_system_y_positions_with_ragged_pages(
     spread_partners: Option<&[Option<usize>]>,
     ragged_pages: Option<&[usize]>,
 ) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+    compute_system_y_positions_with_spacing_policy(
+        staves_per_system,
+        staff_height,
+        pages,
+        config,
+        title_height_px,
+        system_content_heights,
+        protrusion_extras,
+        spread_partners,
+        ragged_pages,
+        true,
+    )
+}
+
+/// Grand-staff layouts disable staff-gap stretching so page fill cannot
+/// separate staves that must be read together. Compression remains available.
+#[allow(clippy::too_many_arguments)] // established page geometry inputs plus the staff-spacing policy
+pub(crate) fn compute_system_y_positions_with_spacing_policy(
+    staves_per_system: &[usize],
+    staff_height: f64,
+    pages: &[PageLayout],
+    config: &LayoutConfig,
+    title_height_px: f64,
+    system_content_heights: Option<&[f64]>,
+    protrusion_extras: Option<&[(f64, f64)]>,
+    spread_partners: Option<&[Option<usize>]>,
+    ragged_pages: Option<&[usize]>,
+    stretch_staff_gaps: bool,
+) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let sp = config.sp;
     let margin_top = config.page_margin_top * sp;
     let margin_bottom = config.page_margin_bottom * sp;
@@ -484,12 +513,17 @@ pub fn compute_system_y_positions_with_ragged_pages(
                 // margin. An explicit threshold overrides the default page
                 // and page-turn policies. A justified page fills completely.
                 let leftover = (usable - natural_height).max(0.0);
+                let intra_weight = if stretch_staff_gaps {
+                    INTRA_WEIGHT
+                } else {
+                    0.0
+                };
                 let total_weight =
-                    n_inter as f64 * INTER_WEIGHT + total_intra_gap_count as f64 * INTRA_WEIGHT;
+                    n_inter as f64 * INTER_WEIGHT + total_intra_gap_count as f64 * intra_weight;
                 if total_weight > 0.0 {
                     let extra_per_unit = leftover / total_weight;
                     (
-                        extra_per_unit * INTRA_WEIGHT,
+                        extra_per_unit * intra_weight,
                         extra_per_unit * INTER_WEIGHT,
                         true,
                     )

@@ -6,6 +6,7 @@ use super::broken_segments::{
 };
 use super::global_endpoints::{GlobalSlurEvent, SystemSlurBounds};
 use super::obstacle_shapes::{append_span_tie_obstacles, ShapeObstacleIndex};
+use super::paged_curve_cache::CurveReuse;
 use super::participation::*;
 use super::participation_roles::compute_slur_direction;
 use super::render::*;
@@ -57,16 +58,17 @@ pub(crate) fn emit_cross_system_slurs_cached(
     sp: f64,
     config: &LayoutConfig,
     stitched_horizon: bool,
-    mut curves: Option<&mut StitchedCurveCache>,
+    mut curves: CurveReuse<'_>,
 ) {
-    if let Some(cache) = curves.as_deref_mut() {
-        cache.begin();
-    }
+    curves.begin();
     let events = plan.events;
     let timing = crate::timing::is_enabled();
     let mut shape_index: Option<ShapeObstacleIndex> = None;
     let mut span_index = None;
-    for planned in &plan.slurs {
+    for (slur, planned) in plan.slurs.iter().enumerate() {
+        let Err(marker) = curves.replay_or_mark(slur, dl) else {
+            continue;
+        };
         // Ties are already published and continuation segments are not
         // obstacle kinds, so one index serves every slur in this pass.
         let shape_index = shape_index.get_or_insert_with(|| {
@@ -80,7 +82,7 @@ pub(crate) fn emit_cross_system_slurs_cached(
         let span_index = stitched_horizon.then(|| {
             &*span_index.get_or_insert_with(|| {
                 let start = timing.then(crate::timing::now_ms);
-                let index = StitchedSpanIndex::new(events, curves.is_some());
+                let index = StitchedSpanIndex::new(events, curves.is_stitched());
                 if let Some(start) = start {
                     crate::timing::record_split("curves.slurs.span_index", start);
                 }
@@ -101,15 +103,14 @@ pub(crate) fn emit_cross_system_slurs_cached(
             sp,
             config,
             span_index,
-            curves.as_deref_mut(),
+            curves.stitched(),
         );
+        curves.capture(slur, dl, marker);
         if let Some(start) = start {
             crate::timing::accumulate_split("curves.slurs.emit", start);
         }
     }
-    if let Some(cache) = curves {
-        cache.finish();
-    }
+    curves.finish();
 }
 
 fn stitched_span_obstacles(

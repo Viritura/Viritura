@@ -855,8 +855,13 @@ pub(super) fn layout_auto_flow_mnx_score(
         order: &patch_order,
         retained: &new_retained,
         stitched: chunked,
+        curves: super::patch_dependents::PagedCurveSources {
+            tie_notes: &global_tie_notes,
+            bounds: &slur_bounds,
+            config,
+        },
     };
-    let slur_plan = cached_overlay_hit
+    let planned_curves = cached_overlay_hit
         .is_none()
         .then(|| dependents.plan_slurs(&mut dl, &global_slur_events, cache.as_deref_mut()));
     // The scratch context precedes this marker and is never published.
@@ -877,20 +882,11 @@ pub(super) fn layout_auto_flow_mnx_score(
         tick!("  overlay (cached)");
         shifts
     } else {
-        let shifts = super::super::cross_system::render_cross_system_curves_cached(
+        let shifts = dependents.emit_curves(
             &mut dl,
-            &global_tie_notes,
+            planned_curves.expect("planned on overlay miss"),
             &global_slur_events,
-            slur_plan.as_ref().expect("planned on overlay miss"),
-            &slur_bounds,
-            sp,
-            config,
-            chunked,
-            cache
-                .as_deref_mut()
-                .filter(|_| chunked)
-                .and_then(cache::LayoutCache::stitched_curves),
-            resolve_dependents,
+            cache.as_deref_mut(),
         );
         tick!("  cross_system_curves");
         super::horizon_spanners::render_staff_spanners(

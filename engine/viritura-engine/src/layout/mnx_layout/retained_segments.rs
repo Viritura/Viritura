@@ -143,7 +143,9 @@ pub(super) fn extract_overlay_segment(
     overlay
 }
 
-pub(super) fn display_list_store_marker(dl: &DisplayList) -> cache::DisplayListStoreMarker {
+pub(in crate::layout) fn display_list_store_marker(
+    dl: &DisplayList,
+) -> cache::DisplayListStoreMarker {
     cache::DisplayListStoreMarker {
         commands: dl.commands.len(),
         element_bboxes: dl.element_bboxes.len(),
@@ -184,7 +186,7 @@ pub(super) fn remap_store_marker(
     }
 }
 
-pub(super) fn extract_display_list_range(
+pub(in crate::layout) fn extract_display_list_range(
     dl: &DisplayList,
     start: cache::DisplayListStoreMarker,
     end: cache::DisplayListStoreMarker,
@@ -345,7 +347,9 @@ pub(super) fn compute_chunked_global_offsets(
                 super::staff_placement::has_between_annotation(&measures, upper, lower)
             });
         let below = if between {
-            extents[staff_idx - 1].below.max(staff_height + 5.5 * sp)
+            extents[staff_idx - 1]
+                .below
+                .max(staff_height + super::staff_placement::BETWEEN_LANE_FLOOR_SP * sp)
         } else {
             extents[staff_idx - 1].below
         };

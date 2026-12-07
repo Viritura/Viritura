@@ -62,7 +62,7 @@ storage.
 
 Signing in, opening remote shares, live collaboration, and GitHub
 synchronization still need an internet connection. Downloaded editor updates
-apply after all Viritura windows and tabs close, without interrupting an open
+wait until you reload or close Viritura, rather than interrupting an open
 editing session.
 
 ## Setup mode
@@ -192,8 +192,10 @@ that need the converter download still require a connection. The installed web
 app does not provide the native desktop app's VST hosting.
 
 Updates download in the background without reloading an open document. When an
-update is ready, save your work and close all Viritura windows and browser tabs;
-the next launch uses the update.
+update is ready, save your work and reload the page. If Viritura is open in
+other windows or browser tabs, close them first. If you opened the document by
+double-clicking its file, or the update notification asks you to close all
+windows, save your work and close every Viritura window before reopening it.
 
 ## Where to next
 

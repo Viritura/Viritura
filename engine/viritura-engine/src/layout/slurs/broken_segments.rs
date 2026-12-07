@@ -46,7 +46,7 @@ impl<'a> StaffEvents<'a> {
         }
     }
 
-    fn members(&self, key: StaffKey) -> &[usize] {
+    pub(in crate::layout::slurs) fn members(&self, key: StaffKey) -> &[usize] {
         self.members
             .get_or_init(|| {
                 let mut members: HashMap<StaffKey, Vec<usize>> = HashMap::new();
