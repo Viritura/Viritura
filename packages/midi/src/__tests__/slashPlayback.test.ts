@@ -70,7 +70,7 @@ describe("slash accompaniment", () => {
     expect(Math.min(...shape)).toBe(55);
   });
 
-  it("uses tuned strings for guitar arpeggios and slash-chord bass in written shapes", () => {
+  it("strums tuned guitar shapes in a seeded eighth pattern and uses slash-chord bass in written shapes", () => {
     const input = score(24);
     input.parts[0]!.measures[0]!.stringConfigs = [
       {
@@ -86,7 +86,18 @@ describe("slash accompaniment", () => {
         },
       },
     ];
-    expect(onsets(input)).toHaveLength(16);
+    const strums = new Map<number, number[]>();
+    for (const note of onsets(input))
+      strums.set(note.scoreBeat!, [...(strums.get(note.scoreBeat!) ?? []), note.midiNote]);
+    const attacks = [...strums.keys()].filter((beat) => beat < 4);
+    expect(attacks).toHaveLength(6);
+    expect(attacks.slice(0, 2)).toEqual([0, 1]);
+    const down = strums.get(0)!;
+    expect(down.length).toBeGreaterThan(4);
+    expect(Math.min(...down)).toBe(48);
+    const up = strums.get(attacks.find((beat) => beat % 1 !== 0)!)!;
+    expect(up).toHaveLength(4);
+    expect(Math.min(...up)).toBeGreaterThan(Math.min(...down));
     const written = score(24, "rhythm");
     written.parts[0]!.measures[0]!.stringConfigs = input.parts[0]!.measures[0]!.stringConfigs;
     written.global.measures[0]!.chordSymbols = [parseChordSymbolText("C7/E", { fraction: [0, 1] })];
@@ -160,7 +171,9 @@ describe("slash accompaniment", () => {
     const notes = generateTimeline(input, { ...options, partPrograms: [24] }).events.filter(
       (event) => event.type === "noteOn",
     );
-    expect(notes.filter((note) => note.scoreBeat! < 4).map((note) => note.scoreBeat)).toEqual([0, 0.5, 1, 1.5, 2, 3]);
+    expect([...new Set(notes.filter((note) => note.scoreBeat! < 4).map((note) => note.scoreBeat))]).toEqual([
+      0, 1, 1.5, 2, 3,
+    ]);
     expect(notes.filter((note) => note.scoreBeat! >= 2).every((note) => note.midiNote < 52)).toBe(true);
   });
 

@@ -196,7 +196,10 @@ function notesAt(run: Generation, beat: number, free: boolean): number[] {
       shape = stringVoicing(chord, resolveChordSymbolDegrees(point.symbol), tuning);
       run.voicings.set(key, shape);
     }
-    return free ? [shape[Math.floor(beat * 2) % shape.length]!].filter(Number.isFinite) : shape;
+    const eighth = (beat / value(run.pulseScale)) * 2;
+    const upstroke = free && Math.abs(eighth - Math.round(eighth)) < 1e-9 && Math.round(eighth) % 2 === 1;
+    // An upstroke catches only the treble strings.
+    return upstroke ? [...shape].sort((a, b) => a - b).slice(-Math.min(shape.length, 4)) : shape;
   }
   const degrees = resolveChordSymbolDegrees(point.symbol);
   const bass = 48 + chord.bassPitchClass;
@@ -208,6 +211,19 @@ function notesAt(run: Generation, beat: number, free: boolean): number[] {
   );
   const upper = chord.pitchClasses.map((pitch) => 60 + pitch);
   return [...new Set([bass, ...guideTones, ...upper])];
+}
+
+// Common eighth-note strumming patterns, one attack flag per eighth of a 4/4 bar.
+// Unflagged eighths sustain the previous strum.
+const STRUM_PATTERNS: readonly (readonly boolean[])[] = [
+  [true, false, true, true, false, true, true, true],
+  [true, false, true, true, true, false, true, true],
+  [true, false, true, false, true, true, true, true],
+];
+
+function strumAttacks(run: Generation, eighth: number): boolean {
+  const pattern = STRUM_PATTERNS[hash(`${run.seed}:${run.part.id ?? run.partIndex}:strum`) % STRUM_PATTERNS.length]!;
+  return pattern[eighth % pattern.length]!;
 }
 
 function generatedEvent(
@@ -241,7 +257,8 @@ function realizeEvent(run: Generation, event: NoteEvent, start: Fraction, length
     for (let tick = Math.floor((globalStart / value(run.pulseScale)) * 2) + 1; ; tick++) {
       const pulse = multiply(run.pulseScale, [tick, 2]);
       if (value(pulse) >= globalEnd - 1e-9) break;
-      if (tick % 2 !== 0 && roleAt(run, value(pulse)) !== "guitar") continue;
+      const role = roleAt(run, value(pulse));
+      if (role === "guitar" ? !strumAttacks(run, tick) : tick % 2 !== 0) continue;
       const origin = run.originFraction ?? [0, 1];
       boundaries.push(multiply(add(pulse, [-origin[0], origin[1]]), [run.scale[1], run.scale[0]]));
     }

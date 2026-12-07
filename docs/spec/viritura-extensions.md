@@ -2839,7 +2839,9 @@ The inspector's **Slash notation** control writes
   without adding an unwritten attack.
 - `free`: hide stems, flags, beams, and duration dots; generate accompaniment
   only within that slash event's duration. Piano uses short quarter-note comping,
-  guitar uses eighth-note arpeggios, and bass uses quarter-note walking tones
+  guitar strums the full tuned chord shape in an eighth-note strumming pattern
+  chosen per part from the filename seed (upstrokes sound only the top four
+  strings), and bass uses quarter-note walking tones
   with chromatic approaches to the next chord.
 
 Harmony is the score-wide concert-pitch progression and carries across bars
