@@ -1124,8 +1124,10 @@ the ids that resolution read. A system whose compaction planning hash changed
 is re-indexed, and only its slurs and the slurs that read one of its ids are
 re-resolved. A pitch edit produces a new render key but the same planning
 hash, so it replans nothing. When more than half of the blocks changed, both
-structures rebuild instead, because withdrawing most blocks one by one costs
-more. Each block's planning hash
+structures rebuild from empty instead of withdrawing blocks one by one, and
+slur context is recomputed only for ids that are slur targets.
+`dependency_rebuild_fallback_matches_fresh_layout` checks the rebuild pass,
+and the per-block passes after it, against cold layout. Each block's planning hash
 (`SlurPlanMemo.blocks: Option<Vec<CompactedBlock { system_idx, events, plan }>>`)
 is the seam between the two. Untracked layouts (no cache, blocks without
 distinct retained keys, or blocks not in system order) fall back to the full
@@ -1138,14 +1140,14 @@ slur and tie edits. Still linear in the score: materializing the plan
 building the Horizon stitched-span index, and copying a re-collected system's
 slur bounds.
 On the Page browser configuration of the native Rhapsody insertion probe
-(24 edits on a contended shared host, so diagnostic only), the 22 edits that
-re-render one to five systems spent 14.5 ms in total on compaction (before:
-55.5 ms) and 3.1 ms on slur planning (before: 34.6 ms). Before the change,
-each miss cost 3-7 ms of compaction and 6-9 ms of planning. The two reflow
-edits that re-render 34 and 131 systems hit the rebuild path. Planning costs
-the same as before on those edits, but compaction measured 40 ms against
-28 ms on the 131-system edit, because the keep index allocates more than a
-one-shot predicate.
+(24 edits on a contended shared host, so diagnostic only), main and this
+change ran alternately three times each. Per run, the 22 edits that re-render
+one to five systems spent 15.1 ms in total on compaction (main: 60.3 ms) and
+3.6 ms on slur planning (main: 38.7 ms). On main, each miss cost 3-7 ms of
+compaction and 6-9 ms of planning. The two reflow edits that re-render 34 and
+131 systems take the rebuild path and stay at parity with main: medians of
+9.1 and 23.8 ms of compaction (main: 6.9 and 28.1 ms) and 4.5 and 8.2 ms of
+planning (main: 4.8 and 7.5 ms), within run-to-run noise.
 
 On the rebuilt production Chrome preview, 30 trusted edits per scenario
 measured 101.7/127.4 ms p50/p95 input to authoritative pitch paint and
