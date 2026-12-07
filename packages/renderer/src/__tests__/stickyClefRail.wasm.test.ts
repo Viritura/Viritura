@@ -22,6 +22,7 @@ const wasmGluePath = resolve(wasmDirectory, "viritura_wasm.js");
 interface EngineGlue {
   initSync(options: { module: WebAssembly.Module }): void;
   compute_key_signature_positions(fifths: number, clefSign: string): Float64Array;
+  compute_key_signature_positions_for_clef(fifths: number, clefSign: string, staffPosition: number): Float64Array;
   compute_layout_binary(json: string, partIndex: number, spatium: number, pageWidth: number): Float32Array;
   compute_full_score_layout_binary(json: string, spatium: number, pageWidth: number): Float32Array;
 }
@@ -99,11 +100,57 @@ describe.skipIf(!existsSync(wasmBytesPath) || !existsSync(wasmGluePath))("sticky
     const nextKey = info[0]!.keySignatures[1]!;
     expect(clefChange.x).toBeLessThan(nextKey.x);
     paintStickyClefs(ctx, staves, info, clefChange.x + 0.01, 1);
-    expect(positions).toHaveBeenCalledWith(2, "F");
+    expect(positions).toHaveBeenCalledWith(2, "F", 2);
     const sharpCalls = fillText.mock.calls.filter(([text]) => text === String.fromCodePoint(0xe262));
     const staffTop = staves[0]!.y;
     const sp = staves[0]!.spatium;
     expect(sharpCalls.map((call) => call[2])).toEqual([staffTop + sp, staffTop + 2.5 * sp]);
+  });
+
+  it.each([
+    { sourceSign: "C", source: 0, target: 2, hidden: false },
+    { sourceSign: "C", source: 2, target: 0, hidden: true },
+    { sourceSign: "F", source: 2, target: 2, hidden: false },
+  ])("engraves an inherited key for the active C-clef line", ({ sourceSign, source, target, hidden }) => {
+    const score = JSON.stringify({
+      mnx: { version: 1 },
+      global: { measures: [{ time: { count: 4, unit: 4 }, key: { fifths: -2 } }, {}] },
+      parts: [
+        {
+          measures: [
+            { clefs: [{ clef: { sign: sourceSign, staffPosition: source } }], sequences: [{ content: [note] }] },
+            { clefs: [{ clef: { sign: "C", staffPosition: target, hide: hidden } }], sequences: [{ content: [note] }] },
+          ],
+        },
+      ],
+    });
+    const dl = decodeBinaryDisplayList(glue.compute_layout_binary(score, 0, 10, 0));
+    const staves = detectHorizonStaves(dl);
+    const info = extractStickyClefInfo(dl, staves);
+    const change = info[0]!.clefContexts.find((context) => context.sign === "C" && context.staffPosition === target)!;
+    expect(change).toBeDefined();
+    vi.spyOn(wasm, "computeKeySignaturePositions").mockImplementation((fifths, sign, position) =>
+      position === undefined
+        ? Array.from(glue.compute_key_signature_positions(fifths, sign))
+        : Array.from(glue.compute_key_signature_positions_for_clef(fifths, sign, position)),
+    );
+    const fillText = vi.fn();
+    const ctx = {
+      fillRect: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
+      fillText,
+    } as unknown as CanvasRenderingContext2D;
+    paintStickyClefs(ctx, staves, info, change.x + 0.01, 1);
+    const flats = fillText.mock.calls.filter(([text]) => text === String.fromCodePoint(0xe260));
+    expect(flats.map((call) => call[2])).toEqual(
+      Array.from(
+        glue.compute_key_signature_positions_for_clef(-2, "C", target),
+        (y) => staves[0]!.y + y * staves[0]!.spatium,
+      ),
+    );
   });
 
   it.each([

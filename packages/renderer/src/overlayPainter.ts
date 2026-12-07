@@ -655,7 +655,7 @@ export function stickyClefRailWidth(
     if (!staffInfo || !firstClef || contentX < firstClef.x + staff.spatium * STICKY_CLEF_THRESHOLD_SPATIA) continue;
     active = true;
     const clef = pickActiveClef(staffInfo.clefs, contentX);
-    const sign = activeStickyClefContext(staffInfo.clefContexts, contentX) ?? clefSignFromGlyph(clef.codepoint);
+    const sign = activeStickyClefContext(staffInfo.clefContexts, contentX)?.sign ?? clefSignFromGlyph(clef.codepoint);
     if (sign === "P") continue;
     const signature = activeStickyKey(staffInfo.keySignatures, contentX);
     maxKeyWidth = Math.max(maxKeyWidth, stickyKeyWidth(signature, staff, railSpatium));
@@ -727,16 +727,19 @@ export function paintStickyClefs(
     paintStickyClefGlyph(ctx, clef, staff, stickyX, fullClefSize, snapContentPoint);
     const signature = activeStickyKey(info.keySignatures, contentLeftEdge);
     if (signature) {
-      const sourceClef = pickActiveClef(clefs, signature.x);
-      const sign = activeStickyClefContext(info.clefContexts, contentLeftEdge) ?? clefSignFromGlyph(clef.codepoint);
-      const sourceSign =
-        activeStickyClefContext(info.clefContexts, signature.x) ?? clefSignFromGlyph(sourceClef.codepoint);
+      const sourceGlyph = pickActiveClef(clefs, signature.x);
+      const activeClef = activeStickyClefContext(info.clefContexts, contentLeftEdge) ?? {
+        sign: clefSignFromGlyph(clef.codepoint),
+      };
+      const sourceClef = activeStickyClefContext(info.clefContexts, signature.x) ?? {
+        sign: clefSignFromGlyph(sourceGlyph.codepoint),
+      };
       paintStickyKeySignature(
         ctx,
         signature,
         staff,
-        sign,
-        sourceSign,
+        activeClef,
+        sourceClef,
         stickyX + clefWidth,
         railSpatium,
         snapContentPoint,
