@@ -18,6 +18,7 @@ mod dependency_compaction;
 mod horizon_chunks;
 mod mmr_plan;
 mod resolve_walks;
+mod retained_segments;
 mod score_dependencies;
 mod staff_spanners;
 
@@ -164,6 +165,9 @@ pub struct LayoutCache {
     staff_aux_reuses: usize,
     /// Paged patch systems whose obstacle shapes fed the last slur context.
     last_slur_context_systems: (usize, usize),
+    /// Cross-system dependent solve over `retained_segments`.
+    dependent_solve: crate::layout::mnx_layout::DependentSolveState,
+    last_dependent_solve_visits: crate::layout::mnx_layout::DependentSolveVisits,
     dependency_compaction: crate::layout::mnx_layout::DependencyCompaction,
     /// Assembled measures retained for move-based reuse, indexed by `cache_key`.
     /// Rebuilt every auto-flow pass (taken at precompute start, repopulated
@@ -431,6 +435,8 @@ impl LayoutCache {
             staff_content_reuse_runs: 0,
             staff_aux_reuses: 0,
             last_slur_context_systems: (0, 0),
+            dependent_solve: Default::default(),
+            last_dependent_solve_visits: Default::default(),
             dependency_compaction: Default::default(),
             retained_measures: HashMap::new(),
             cached_system_layouts: Vec::new(),
@@ -511,6 +517,8 @@ impl LayoutCache {
         self.staff_content_reuse_runs = 0;
         self.staff_aux_reuses = 0;
         self.last_slur_context_systems = (0, 0);
+        self.dependent_solve = Default::default();
+        self.last_dependent_solve_visits = Default::default();
         self.dependency_compaction.invalidate();
         self.retained_measures.clear();
         self.cached_system_layouts.clear();
@@ -886,22 +894,6 @@ impl LayoutCache {
         );
     }
 
-    /// Take ownership of the retained-segment store, leaving it empty.
-    ///
-    /// The auto-flow render loop drains the old store at the start of a pass,
-    /// reuses entries that still match, and re-inserts the survivors into a
-    /// fresh map that is handed back via `set_retained_segments`. Draining (vs.
-    /// in-place mutation) guarantees segments belonging to reflowed systems are
-    /// evicted rather than leaking across the session.
-    pub(crate) fn take_retained_segments(&mut self) -> HashMap<u64, RetainedSegment> {
-        std::mem::take(&mut self.retained_segments)
-    }
-
-    /// Install the retained-segment store rebuilt during a layout pass.
-    pub(crate) fn set_retained_segments(&mut self, segments: HashMap<u64, RetainedSegment>) {
-        self.retained_segments = segments;
-    }
-
     pub(crate) fn set_staff_content_reuses(&mut self, count: usize) {
         self.staff_content_reuses = count;
     }
@@ -1223,12 +1215,6 @@ impl LayoutCache {
         if let Some(patch) = self.pending_patch.as_mut() {
             patch.overlay.append(seg);
         }
-    }
-
-    /// Number of retained system segments currently held. For tests/diagnostics.
-    #[cfg(test)]
-    pub(crate) fn retained_segment_count(&self) -> usize {
-        self.retained_segments.len()
     }
 
     /// Take ownership of the retained-measure store, leaving it empty.

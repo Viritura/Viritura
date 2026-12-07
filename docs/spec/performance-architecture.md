@@ -1071,6 +1071,21 @@ frames matched cold layout, including hit geometry. System preparation
 still took approximately 14–17 ms, and paged scratch assembly 10–14 ms;
 the remaining work is not bounded by the current local-edit path.
 
+The cost recorded above as publishing dependent-marking shifts was mostly the
+cross-system dependent solve, which replayed every retained segment and every
+slur-dependent marking in the score on each edit. The layout cache now retains
+that solve. A local edit replays only the segments whose geometry, hash, or
+offset changed, plus the markings their slur bands can reach, in the original
+visit order so per-ID shift merging is unchanged. Publishing walks only the
+replayed owners through the ID-to-holder index. Any change to the segment
+prefix, or a non-patch layout, falls back to a full solve.
+`test_dependent_solve.rs` checks Page, editor Page, Horizon, and galley against
+cold layout and bounds the replayed segments and markings at 24, 72, and 240
+bars. An edit that changes a system's height can still move later
+systems vertically, and every moved segment is then replayed. Context assembly
+for cross-system curves (pedal continuations and the measure-bounds copy)
+remains score-wide.
+
 On the rebuilt production Chrome preview, 30 trusted edits per scenario
 measured 101.7/127.4 ms p50/p95 input to authoritative pitch paint and
 92.9/114.6 ms for articulation. Worker RPC medians were 52.7 and 53.4 ms;

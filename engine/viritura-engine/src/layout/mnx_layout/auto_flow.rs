@@ -840,10 +840,8 @@ pub(super) fn layout_auto_flow_mnx_score(
         cross_system_overlay_hash(&patch_order, &system_y_positions, &slur_bounds, chunked, sp)
     });
 
-    let cached_overlay_hit = cache
-        .as_deref()
-        .filter(|_| spanners.stable)
-        .and_then(|c| overlay_signature.and_then(|sig| c.get_cached_overlay(sig).cloned()));
+    let cached_overlay_hit =
+        cached_cross_system_overlay(cache.as_deref(), spanners.stable, overlay_signature);
 
     let dependents = super::patch_dependents::PatchDependentSources {
         score,
@@ -854,6 +852,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         order: &patch_order,
         retained: &new_retained,
         stitched: chunked,
+        solve: cache::LayoutCache::take_dependent_solve(cache.as_deref_mut()).into(),
     };
     let slur_plan = cached_overlay_hit
         .is_none()
@@ -921,6 +920,7 @@ pub(super) fn layout_auto_flow_mnx_score(
         shifts
     };
 
+    let dependent_solve = dependents.solve.into_inner();
     if patch_valid {
         super::patch_dependents::publish_dependent_shifts(
             patch_prefix.as_mut(),
@@ -928,10 +928,11 @@ pub(super) fn layout_auto_flow_mnx_score(
             &patch_order,
             &mut new_retained,
             &dependent_shifts,
+            dependent_solve.publish_positions(),
         );
     }
     if let (true, Some(c)) = (retention_enabled, cache.as_mut()) {
-        c.set_retained_segments(new_retained);
+        c.set_patch_segments(new_retained, dependent_solve);
     }
 
     dl.pages = pages;

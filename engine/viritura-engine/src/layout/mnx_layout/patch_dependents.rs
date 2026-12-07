@@ -2,12 +2,16 @@ use super::super::cache::{LayoutCache, RetainedSegment, SystemPlacement};
 use super::super::slurs::{
     append_cross_system_dependencies, apply_cross_system_dependent_shifts,
     resolve_cross_system_slur_dependents, translate_dependents, CrossSystemSlurPlan,
-    DependentScope, DependentShiftSolver, GlobalSlurEvent, PostpassShapes, SlurContextScope,
+    GlobalSlurEvent, PostpassShapes, SlurContextScope,
 };
 use crate::model::Score;
 use crate::render::DisplayList;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
+
+mod retained_solve;
+pub(in crate::layout) use retained_solve::{DependentSolveState, DependentSolveVisits};
 
 /// Append each patch system's slur obstacles and pedal bounds as scratch
 /// context. Paged systems no planned slur piece can query skip their shapes;
@@ -92,6 +96,8 @@ pub(super) struct PatchDependentSources<'a> {
     pub order: &'a [u64],
     pub retained: &'a HashMap<u64, RetainedSegment>,
     pub stitched: bool,
+    /// Retained solve, taken from the cache for this pass.
+    pub solve: RefCell<DependentSolveState>,
 }
 
 impl PatchDependentSources<'_> {
@@ -135,6 +141,7 @@ impl PatchDependentSources<'_> {
         sp: f64,
     ) -> HashMap<String, f64> {
         if !self.scoped {
+            *self.solve.borrow_mut() = DependentSolveState::default();
             return resolve_cross_system_slur_dependents(
                 display_list,
                 scratch_shape_end,
@@ -142,25 +149,22 @@ impl PatchDependentSources<'_> {
                 sp,
             );
         }
-        let geometries = &display_list.slur_geometries[slur_geometry_start..];
-        if geometries.is_empty() {
-            return HashMap::new();
-        }
         let start = crate::timing::is_enabled().then(crate::timing::now_ms);
-        let scope = DependentScope::new(geometries, sp, self.stitched);
-        let mut solver = DependentShiftSolver::new(geometries, sp);
-        solver.visit_prefix(display_list, self.prefix_shape_end);
         assert_eq!(
             self.placements.len(),
             self.order.len(),
             "patch system order mismatch"
         );
-        for (placement, hash) in self.placements.iter().zip(self.order) {
-            let system = self.retained.get(hash).expect("patch system is retained");
-            let (segment, dx, dy) = postpass_segment(placement, system);
-            solver.visit_segment(segment, system.postpass_shapes(), dx, dy, &scope);
-        }
-        let shifts = solver.finish();
+        let shifts = self.solve.borrow_mut().solve(&retained_solve::SolveInputs {
+            display_list,
+            prefix_shape_end: self.prefix_shape_end,
+            geometries: &display_list.slur_geometries[slur_geometry_start..],
+            sp,
+            stitched: self.stitched,
+            placements: self.placements,
+            order: self.order,
+            retained: self.retained,
+        });
         if let Some(start) = start {
             crate::timing::record_split("curves.dependents.solve", start);
         }
@@ -173,42 +177,46 @@ impl PatchDependentSources<'_> {
     }
 }
 
-fn shifts_by_owner(
-    order: &[u64],
-    retained: &HashMap<u64, RetainedSegment>,
-    shifts: &HashMap<String, f64>,
-) -> HashMap<u64, HashMap<String, f64>> {
-    let mut result = HashMap::<_, HashMap<_, _>>::new();
+fn owner_shifts(system: &RetainedSegment, shifts: &HashMap<String, f64>) -> HashMap<String, f64> {
     if shifts.is_empty() {
-        return result;
+        return HashMap::new();
     }
-    for &hash in order {
-        let system = retained.get(&hash).expect("patch system is retained");
-        for id in system.postpass_shapes().dependent_ids() {
-            if let Some(&dy) = shifts.get(id) {
-                result.entry(hash).or_default().insert(id.to_owned(), dy);
-            }
-        }
-    }
-    result
+    system
+        .postpass_shapes()
+        .dependent_ids()
+        .filter_map(|id| shifts.get(id).map(|&dy| (id.to_owned(), dy)))
+        .collect()
 }
 
+/// Publish `shifts` to the patch prefix and to the systems at `positions`
+/// (every system when `None`). Unlisted systems must already carry their
+/// published shifts.
 pub(super) fn publish_dependent_shifts(
     prefix: Option<&mut DisplayList>,
     placements: &mut [SystemPlacement],
     order: &[u64],
     retained: &mut HashMap<u64, RetainedSegment>,
     shifts: &HashMap<String, f64>,
+    positions: Option<&[usize]>,
 ) {
     let start = crate::timing::is_enabled().then(crate::timing::now_ms);
     if let Some(prefix) = prefix {
         apply_cross_system_dependent_shifts(prefix, shifts);
     }
-    let mut by_owner = shifts_by_owner(order, retained, shifts);
     assert_eq!(placements.len(), order.len(), "patch system order mismatch");
-    for (placement, hash) in placements.iter_mut().zip(order) {
-        let system = retained.get_mut(hash).expect("patch system is retained");
-        let current_shifts = by_owner.remove(hash).unwrap_or_default();
+    let all: Vec<usize>;
+    let positions = if let Some(positions) = positions {
+        positions
+    } else {
+        all = (0..order.len()).collect();
+        &all
+    };
+    for &index in positions {
+        let placement = &mut placements[index];
+        let system = retained
+            .get_mut(&order[index])
+            .expect("patch system is retained");
+        let current_shifts = owner_shifts(system, shifts);
         match placement {
             SystemPlacement::Fresh { segment } => {
                 if !current_shifts.is_empty() {
