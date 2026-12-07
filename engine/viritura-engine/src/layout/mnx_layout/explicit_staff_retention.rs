@@ -12,6 +12,7 @@ use super::score_setup::CachedScoreSetup;
 use super::shared::{
     collect_system_slur_data, render_system_staff_content, render_system_staff_lines,
 };
+use super::staff_content_retention::{fresh_accidental_isolation, AccidentalReuseGuard};
 use crate::model::{Clef, Score};
 use crate::render::DisplayList;
 use std::collections::hash_map::DefaultHasher;
@@ -23,6 +24,7 @@ pub(super) struct ExplicitStaffRetention<'a> {
     prior: HashMap<u64, RetainedSegment>,
     next: HashMap<u64, RetainedSegment>,
     reused: usize,
+    runs: usize,
     score_dependency_hash: u64,
     instrument_parts: &'a [OnceLock<InstrumentTimeline>],
     instrument_states: HashMap<Vec<usize>, u64>,
@@ -50,6 +52,7 @@ impl<'a> ExplicitStaffRetention<'a> {
             prior: cache.take_retained_segments(),
             next: HashMap::new(),
             reused: 0,
+            runs: 0,
             score_dependency_hash: hasher.finish(),
             instrument_parts: &setup.authored_part_timelines,
             instrument_states: HashMap::new(),
@@ -95,30 +98,44 @@ impl<'a> ExplicitStaffRetention<'a> {
         cache.restore_reminder_anchors(self.reminder_anchors);
         cache.set_retained_segments(self.next);
         cache.set_staff_content_reuses(self.reused);
-        cache.set_staff_content_reuse_runs(self.reused);
+        cache.set_staff_content_reuse_runs(self.runs);
     }
 
+    /// Replays the retained staff with `hash` when its accidental context is
+    /// unchanged. `continues_run` reports that the previous staff of this
+    /// system was also replayed, so both belong to one contiguous run.
     fn replay(
         &mut self,
         hash: u64,
         dl: &mut DisplayList,
         obstacles: &mut Vec<AccidentalObstacle>,
+        guard: &mut AccidentalReuseGuard,
+        margin: f64,
+        continues_run: bool,
     ) -> bool {
-        let Some(retained) = self.prior.remove(&hash) else {
+        let Some(retained) = self.prior.get_mut(&hash) else {
             return false;
         };
         let layer = retained
             .staff_content_layers
-            .as_ref()
-            .and_then(|layers| layers.first())
+            .as_mut()
+            .and_then(|layers| layers.first_mut())
             .expect("retained authored staff must include accidental obstacles");
+        let Some(isolated) = guard.admit(layer, 0.0, (0.0, 0.0), obstacles.iter(), margin) else {
+            return false;
+        };
+        layer.accidental_isolated = isolated;
         obstacles.extend(layer.accidental_obstacles.iter().copied());
+        let retained = self.prior.remove(&hash).expect("retained staff was found");
         let mut segment = retained.segment.as_ref().clone();
         segment.width = dl.width;
         segment.height = dl.height;
         dl.append(segment);
         self.next.insert(hash, retained);
         self.reused += 1;
+        if !continues_run {
+            self.runs += 1;
+        }
         true
     }
 
@@ -128,6 +145,7 @@ impl<'a> ExplicitStaffRetention<'a> {
         dl: &DisplayList,
         start: super::super::cache::DisplayListStoreMarker,
         obstacles: &[AccidentalObstacle],
+        accidental_isolated: bool,
     ) {
         let end = display_list_store_marker(dl);
         let mut segment = extract_display_list_range(dl, start, end, dl.width, dl.height)
@@ -140,6 +158,7 @@ impl<'a> ExplicitStaffRetention<'a> {
             start: Default::default(),
             end: display_list_store_marker(&segment),
             accidental_obstacles: obstacles.to_vec(),
+            accidental_isolated,
         };
         self.next.insert(
             hash,
@@ -227,6 +246,8 @@ pub(super) fn render_system_staves_and_contents(
     };
     let clef_hash = clef_change_hash(clef_change_measures);
     let mut acc_obstacles = Vec::new();
+    let mut accidental_guard = AccidentalReuseGuard::default();
+    let mut previous_replayed = false;
     let foreign_ink = super::cross_staff_ink::foreign_above_ink(
         all_staff_layouts,
         flat_staves,
@@ -261,10 +282,20 @@ pub(super) fn render_system_staves_and_contents(
             hasher.finish()
         });
         if let (Some(retention), Some(hash)) = (retention.as_deref_mut(), hash) {
-            if retention.replay(hash, dl, &mut acc_obstacles) {
+            if retention.replay(
+                hash,
+                dl,
+                &mut acc_obstacles,
+                &mut accidental_guard,
+                sp,
+                previous_replayed,
+            ) {
+                previous_replayed = true;
                 continue;
             }
         }
+        previous_replayed = false;
+        accidental_guard.record_fresh();
         let start = display_list_store_marker(dl);
         let obstacle_start = acc_obstacles.len();
         render_system_staff_content(
@@ -290,7 +321,8 @@ pub(super) fn render_system_staves_and_contents(
             &foreign_ink[staff_idx],
         );
         if let (Some(retention), Some(hash)) = (retention.as_deref_mut(), hash) {
-            retention.capture(hash, dl, start, &acc_obstacles[obstacle_start..]);
+            let isolated = fresh_accidental_isolation(&acc_obstacles, obstacle_start, sp);
+            retention.capture(hash, dl, start, &acc_obstacles[obstacle_start..], isolated);
         }
     }
     let gliss_staves: Vec<super::super::glissando::GlissandoStaff<'_>> = all_staff_layouts
