@@ -1,22 +1,13 @@
 import { computeKeySignaturePositions, type DisplayList, type DrawGlyph } from "./wasm";
+import { NATURAL, SHARP, type KeyRun } from "./stickyLayerScan";
 import type { StaffInfo, StickyClefInfo } from "./overlayPainter";
 
-const FLAT = 0xe260;
-const NATURAL = 0xe261;
-const SHARP = 0xe262;
-const KEY_ELEMENT_ID = /^p\d+\/m(\d+)\/key$/;
 const KEY_GAP_SPATIA = 0.2;
 const ACCIDENTAL_ADVANCE_SPATIA = 1.1;
 
 export interface StickyKeySignature {
   x: number;
   initial: boolean;
-  glyphs: DrawGlyph[];
-}
-
-interface KeyRun {
-  elementId: string;
-  measureIndex: number;
   glyphs: DrawGlyph[];
 }
 
@@ -29,34 +20,6 @@ interface ActiveClef {
 
 export interface StickyClefContext extends ActiveClef {
   x: number;
-}
-
-function isKeyAccidental(codepoint: number): boolean {
-  return codepoint === FLAT || codepoint === NATURAL || codepoint === SHARP;
-}
-
-function collectKeyRuns(displayList: DisplayList): Map<string, KeyRun[]> {
-  const runs = new Map<string, KeyRun[]>();
-  let current: KeyRun | undefined;
-  for (let i = 0; i < displayList.commands.length; i++) {
-    const command = displayList.commands[i]!;
-    const elementId = displayList.elementIds?.[i];
-    const match = elementId?.match(KEY_ELEMENT_ID);
-    if (command.type !== "DrawGlyph" || !match || !isKeyAccidental(command.codepoint)) {
-      current = undefined;
-      continue;
-    }
-
-    const previous = current?.glyphs.at(-1);
-    if (!current || current.elementId !== elementId || (previous && command.x <= previous.x)) {
-      current = { elementId: elementId!, measureIndex: Number(match[1]), glyphs: [] };
-      const entries = runs.get(elementId!);
-      if (entries) entries.push(current);
-      else runs.set(elementId!, [current]);
-    }
-    current.glyphs.push(command);
-  }
-  return runs;
 }
 
 function nearestStaff(staves: readonly StaffInfo[], y: number, candidates: readonly number[]): number | undefined {
@@ -85,9 +48,9 @@ function runY(run: KeyRun): number {
 export function extractStickyKeySignatures(
   displayList: DisplayList,
   staves: readonly StaffInfo[],
+  runsById: Map<string, KeyRun[]>,
 ): StickyKeySignature[][] {
   const result: StickyKeySignature[][] = staves.map(() => []);
-  const runsById = collectKeyRuns(displayList);
   if (runsById.size === 0) return result;
   const candidatesById = new Map<string, Set<number>>();
   const firstMeasures = staves.map(() => Number.POSITIVE_INFINITY);

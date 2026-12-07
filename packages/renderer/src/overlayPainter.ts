@@ -20,6 +20,7 @@ import {
   type StickyClefContext,
   type StickyKeySignature,
 } from "./stickyKeySignature";
+import { stickySources } from "./stickyLayerScan";
 
 type ContentPointSnapper = (x: number, y: number) => { x: number; y: number };
 
@@ -413,15 +414,6 @@ export function paintGhostClef(ctx: CanvasRenderingContext2D, opts: GhostClefOpt
   ctx.restore();
 }
 
-// ─── SMuFL Clef Codepoint Range ─────────────────────────
-// Clefs occupy U+E050–U+E07F in SMuFL
-const CLEF_RANGE_MIN = 0xe050;
-const CLEF_RANGE_MAX = 0xe07f;
-
-function isClefCodepoint(cp: number): boolean {
-  return cp >= CLEF_RANGE_MIN && cp <= CLEF_RANGE_MAX;
-}
-
 /** Per-staff clef, key signature and label info extracted from a display list. */
 export interface StickyClefInfo {
   /** Staff index (parallel to detectStaves result). */
@@ -462,7 +454,8 @@ function closestStickyStaff(staves: readonly StaffInfo[], y: number, labelX?: nu
  * Extract per-staff clef, key signature and label info from a display list.
  * For each staff, collects every clef glyph that sits on the staff's row
  * (the initial clef and any mid-staff clef changes), plus the label text
- * that appears near the staff's left edge.
+ * that appears near the staff's left edge. Command scans are cached per
+ * retained patch-frame layer, so a local edit rescans only its fresh systems.
  */
 export function extractStickyClefInfo(displayList: DisplayList, staves: StaffInfo[]): StickyClefInfo[] {
   if (staves.length === 0) return [];
@@ -474,44 +467,41 @@ export function extractStickyClefInfo(displayList: DisplayList, staves: StaffInf
     keySignatures: [],
     label: null,
   }));
+  const sources = stickySources(displayList);
 
-  for (let commandIndex = 0; commandIndex < displayList.commands.length; commandIndex++) {
-    const cmd = displayList.commands[commandIndex]!;
-    if (cmd.type === "DrawGlyph" && isClefCodepoint(cmd.codepoint)) {
-      // Match by Y only so mid-staff changes and stitched chunks share a row.
-      // The nearest row disambiguates tightly spaced staves.
-      const si = closestStickyStaff(staves, cmd.y);
-      if (si !== undefined) {
-        const elementId = displayList.elementIds?.[commandIndex];
-        result[si]!.clefs.push({
-          x: cmd.x,
-          y: cmd.y,
-          codepoint: cmd.codepoint,
-          size: cmd.size,
-          color: cmd.color,
-          ...(elementId?.endsWith("/clef") ? { elementId } : {}),
-        });
-      }
-    } else if (cmd.type === "DrawText" && cmd.font === "serif") {
-      // Staff labels are rendered in serif font to the left of the staff
-      const si = closestStickyStaff(staves, cmd.y, cmd.x);
-      if (si !== undefined && !result[si]!.label) {
-        result[si]!.label = {
-          x: cmd.x,
-          y: cmd.y,
-          text: cmd.text,
-          font: cmd.font,
-          size: cmd.size,
-          align: cmd.align,
-          baseline: cmd.baseline,
-        };
-      }
+  for (const { command: cmd, elementId } of sources.clefs) {
+    // Match by Y only so mid-staff changes and stitched chunks share a row.
+    // The nearest row disambiguates tightly spaced staves.
+    const si = closestStickyStaff(staves, cmd.y);
+    if (si === undefined) continue;
+    result[si]!.clefs.push({
+      x: cmd.x,
+      y: cmd.y,
+      codepoint: cmd.codepoint,
+      size: cmd.size,
+      color: cmd.color,
+      ...(elementId?.endsWith("/clef") ? { elementId } : {}),
+    });
+  }
+  for (const cmd of sources.labels) {
+    // Staff labels are rendered in serif font to the left of the staff
+    const si = closestStickyStaff(staves, cmd.y, cmd.x);
+    if (si !== undefined && !result[si]!.label) {
+      result[si]!.label = {
+        x: cmd.x,
+        y: cmd.y,
+        text: cmd.text,
+        font: cmd.font,
+        size: cmd.size,
+        align: cmd.align,
+        baseline: cmd.baseline,
+      };
     }
   }
 
   // Sort each staff's clefs left-to-right so the painter can pick the most
   // recent one (the last clef whose x is at or before the scroll position).
-  const keySignatures = extractStickyKeySignatures(displayList, staves);
+  const keySignatures = extractStickyKeySignatures(displayList, staves, sources.keyRuns);
   const clefContexts = extractStickyClefContexts(displayList, staves, result);
   for (const info of result) {
     info.clefs.sort((a, b) => a.x - b.x);
