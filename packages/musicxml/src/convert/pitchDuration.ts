@@ -50,7 +50,7 @@ function naturalMidi(step: string, octave: number): number {
  *   written-pitch + chromatic semitones (+ 12 * octave-change) = sounding-pitch.
  *   Diatonic gives the staff-step distance (signed).
  */
-function transposeWrittenToSounding(written: MnxPitch, t: TransposeInterval): MnxPitch {
+export function transposeWrittenToSounding(written: MnxPitch, t: TransposeInterval): MnxPitch {
   const writtenStepIdx = STEPS.indexOf(written.step as (typeof STEPS)[number]);
   if (writtenStepIdx < 0) return written;
 
