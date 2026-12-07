@@ -58,6 +58,7 @@ fn apply_edit(document: &mut Value, step: usize) {
             content[0].as_object_mut().unwrap().remove("markings");
         }
         2 => content[1]["slurs"][0]["side"] = json!("down"),
+        RETARGET => content[1]["slurs"][0]["target"] = json!(format!("m{}a", EDIT + 2)),
         _ => {
             content[0]["notes"][0]["pitch"]["step"] = json!("E");
             content[0]["markings"] = json!({"accent": {}});
@@ -66,7 +67,13 @@ fn apply_edit(document: &mut Value, step: usize) {
     }
 }
 
-const STEPS: usize = 4;
+const STEPS: usize = 5;
+
+/// Retargeting the slur lengthens it, which can raise the system's height in
+/// Page and move later systems vertically; every moved segment then replays.
+/// This step and the restore after it stay in the cold oracle but are outside
+/// the work guard.
+const RETARGET: usize = 3;
 
 /// Work ceilings for one edit: the edited slur spans at most two systems, and
 /// each system holds a handful of slur-dependent markings.
@@ -165,7 +172,7 @@ fn retained_dependent_solve_visits_constant_work_across_score_lengths() {
             );
             // The edited slur may land on one or two systems depending on where
             // breaks fall, so bound the work by the edited region, not equality.
-            for visit in &visits {
+            for visit in &visits[..RETARGET] {
                 assert!(
                     !visit.full
                         && visit.segments <= MAX_SEGMENTS
