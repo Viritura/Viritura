@@ -4,6 +4,7 @@ mod beam_spacing;
 mod beam_stems;
 mod cross_staff;
 mod helpers;
+mod incoming_continuations;
 mod orchestrate;
 mod prefix_width;
 mod rest_conflicts;
@@ -19,6 +20,7 @@ pub(crate) use cross_staff::*;
 pub(crate) use helpers::{
     collect_flat_events, compute_note_staff_positions, compute_seconds_displacement,
 };
+pub(crate) use incoming_continuations::IncomingContinuations;
 pub(crate) use orchestrate::*;
 pub(crate) use prefix_width::*;
 pub(crate) use stem_direction::{

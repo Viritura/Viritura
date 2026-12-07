@@ -18,6 +18,7 @@ use super::super::resolve::*;
 use super::super::spacing::{
     accidental_padding_sp, event_accidental_extent_sp, notes_contain_second,
 };
+use super::incoming_continuations::IncomingContinuations;
 use crate::model::*;
 use crate::render::smufl::smufl;
 use std::borrow::Borrow;
@@ -372,11 +373,74 @@ pub(crate) fn compute_max_prefix_width<'a>(
     }
 }
 
+/// First-onset padding a system opening on `measure_index` reserves for an
+/// incoming slur or tie, found by scanning every earlier measure of the staff.
+/// [`indexed_system_start_continuation_padding`] gives the same answer from
+/// the staff's retained index.
 pub(crate) fn system_start_continuation_padding<R: Borrow<ResolvedMeasure>>(
     resolved: &[R],
     measure_index: usize,
     sp: f64,
     config: &LayoutConfig,
+) -> f64 {
+    continuation_padding(
+        resolved,
+        measure_index,
+        sp,
+        config,
+        |event_ids, note_ids| {
+            resolved[..measure_index].iter().any(|previous| {
+                previous.borrow().part.sequences.iter().any(|sequence| {
+                    collect_flat_events(&sequence.content, 0.0, 1.0)
+                        .iter()
+                        .any(|(_, event)| {
+                            event
+                                .slurs
+                                .iter()
+                                .flatten()
+                                .any(|slur| event_ids.contains(slur.target.as_str()))
+                                || event.notes().iter().any(|note| {
+                                    note.ties.iter().flatten().any(|tie| {
+                                        tie.target
+                                            .as_deref()
+                                            .is_some_and(|target| note_ids.contains(target))
+                                    })
+                                })
+                        })
+                })
+            })
+        },
+    )
+}
+
+/// [`system_start_continuation_padding`] answered from the staff's retained
+/// [`IncomingContinuations`], visiting only the opening measure. An index
+/// built for a different staff length falls back to the scan.
+pub(crate) fn indexed_system_start_continuation_padding(
+    resolved: &[ResolvedMeasure],
+    index: &IncomingContinuations,
+    measure_index: usize,
+    sp: f64,
+    config: &LayoutConfig,
+) -> f64 {
+    if index.len() != resolved.len() {
+        return system_start_continuation_padding(resolved, measure_index, sp, config);
+    }
+    continuation_padding(
+        resolved,
+        measure_index,
+        sp,
+        config,
+        |event_ids, note_ids| index.sourced_before(measure_index, event_ids, note_ids),
+    )
+}
+
+fn continuation_padding<R: Borrow<ResolvedMeasure>>(
+    resolved: &[R],
+    measure_index: usize,
+    sp: f64,
+    config: &LayoutConfig,
+    has_continuation: impl FnOnce(&HashSet<&str>, &HashSet<&str>) -> bool,
 ) -> f64 {
     if measure_index == 0 || (config.page_width.is_none() && config.horizon_chunk_width.is_some()) {
         return 0.0;
@@ -402,27 +466,7 @@ pub(crate) fn system_start_continuation_padding<R: Borrow<ResolvedMeasure>>(
         .flat_map(|event| event.notes())
         .filter_map(|note| note.id.as_deref())
         .collect();
-    let has_continuation = resolved[..measure_index].iter().any(|previous| {
-        previous.borrow().part.sequences.iter().any(|sequence| {
-            collect_flat_events(&sequence.content, 0.0, 1.0)
-                .iter()
-                .any(|(_, event)| {
-                    event
-                        .slurs
-                        .iter()
-                        .flatten()
-                        .any(|slur| event_ids.contains(slur.target.as_str()))
-                        || event.notes().iter().any(|note| {
-                            note.ties.iter().flatten().any(|tie| {
-                                tie.target
-                                    .as_deref()
-                                    .is_some_and(|target| note_ids.contains(target))
-                            })
-                        })
-                })
-        })
-    });
-    if !has_continuation {
+    if !has_continuation(&event_ids, &note_ids) {
         return 0.0;
     }
     // Standard engraving practice: reserve space for the broken curve rather
