@@ -21,6 +21,26 @@ pub(super) fn set_classified_measure_edit(
     measure_index: usize,
     previous: &crate::model::PartMeasure,
 ) -> crate::layout::cache::ScorePatchChanges {
+    set_classified_measure_range_edit(
+        cache,
+        score,
+        part_index,
+        measure_index..=measure_index,
+        previous,
+    )
+}
+
+/// Like [`set_classified_measure_edit`] for an edit of the first measure in
+/// `dirty`, where the editor widens the dirty region through the measures
+/// that depend on it (such as the old and new ends of an ottava or pedal).
+pub(super) fn set_classified_measure_range_edit(
+    cache: &mut crate::layout::cache::LayoutCache,
+    score: &crate::model::Score,
+    part_index: usize,
+    dirty: std::ops::RangeInclusive<usize>,
+    previous: &crate::model::PartMeasure,
+) -> crate::layout::cache::ScorePatchChanges {
+    let measure_index = *dirty.start();
     let mut changes = crate::layout::cache::ScorePatchChanges::default();
     changes.include_part_measure(
         previous,
@@ -31,7 +51,7 @@ pub(super) fn set_classified_measure_edit(
     let mut parts = vec![false; score.parts.len()];
     parts[part_index] = true;
     cache.set_pending_classified_dirty_region(
-        crate::layout::cache::DirtyRegion::local_part_measures(measure_index, measure_index, parts),
+        crate::layout::cache::DirtyRegion::local_part_measures(measure_index, *dirty.end(), parts),
         changes.clone(),
     );
     changes
@@ -84,6 +104,27 @@ pub(super) fn assert_cached_mnx_matches_fresh_within(
     let fresh_json = serde_json::to_value(&fresh).unwrap();
     if let Some(difference) = first_json_difference(&cached_json, &fresh_json, tolerance, "") {
         panic!("cached layout differs from fresh at {difference}");
+    }
+    cached
+}
+
+/// Like [`assert_cached_mnx_matches_fresh_within`] for Horizon, where the
+/// chunk partition is kept stable across width-only edits. The oracle is a
+/// cold layout that starts from the same retained partition.
+#[track_caller]
+pub(super) fn assert_cached_horizon_matches_cold_partition(
+    score: &crate::model::Score,
+    config: &crate::layout::LayoutConfig,
+    cache: &mut crate::layout::cache::LayoutCache,
+    tolerance: f64,
+) -> DisplayList {
+    let cached = crate::layout::layout_with_mnx_scores_cached(score, config, 0, Some(cache));
+    let mut cold = cache.fresh_cache_with_horizon_partition(config);
+    let fresh = crate::layout::layout_with_mnx_scores_cached(score, config, 0, Some(&mut cold));
+    let cached_json = serde_json::to_value(&cached).unwrap();
+    let fresh_json = serde_json::to_value(&fresh).unwrap();
+    if let Some(difference) = first_json_difference(&cached_json, &fresh_json, tolerance, "") {
+        panic!("cached layout differs from cold at {difference}");
     }
     cached
 }
