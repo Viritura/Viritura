@@ -957,13 +957,24 @@ fn captured_insertion_probe(horizon: bool, timing: bool) {
         let measure = edit["measure"].as_u64().expect("measure index") as usize;
         let start = edit["dirty"][0].as_u64().expect("dirty start") as usize;
         let end = edit["dirty"][1].as_u64().expect("dirty end") as usize;
-        score.parts[5].measures[measure] =
-            promote_part_measure_json(&edit["contents"]).expect("captured part measure parses");
+        let previous = std::mem::replace(
+            &mut score.parts[5].measures[measure],
+            promote_part_measure_json(&edit["contents"]).expect("captured part measure parses"),
+        );
         reconcile_score_range(&mut score, start, end);
+        let mut changes = crate::layout::cache::ScorePatchChanges::default();
+        changes.include_part_measure(
+            &previous,
+            &score.parts[5].measures[measure],
+            measure,
+            &score.global.measures,
+        );
         let mut affected = vec![false; score.parts.len()];
         affected[5] = true;
-        cache
-            .set_pending_dirty_region(Some(DirtyRegion::local_part_measures(start, end, affected)));
+        cache.set_pending_classified_dirty_region(
+            DirtyRegion::local_part_measures(start, end, affected),
+            changes,
+        );
         crate::timing::set_enabled(timing);
         let started = Instant::now();
         let display = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
@@ -1149,6 +1160,31 @@ fn bump_first_note_in_measure(score: &mut Score, measure_index: usize) -> Option
     None
 }
 
+/// Bump one note in `measure_index` and queue the edit classified as the
+/// editor's patch path does. An unclassified region rebuilds the score setup
+/// and misses every setup-keyed cache, overstating per-edit cost.
+fn bump_classified_note(score: &mut Score, cache: &mut LayoutCache, measure_index: usize) -> usize {
+    let before: Vec<_> = score
+        .parts
+        .iter()
+        .map(|part| part.measures.get(measure_index).cloned())
+        .collect();
+    let part_index = bump_first_note_in_measure(score, measure_index)
+        .expect("candidate measure must contain a pitched event");
+    reconcile_score(score);
+    let previous = before[part_index]
+        .as_ref()
+        .expect("the bumped part has the measure");
+    super::test_helpers::set_classified_measure_edit(
+        cache,
+        score,
+        part_index,
+        measure_index,
+        previous,
+    );
+    part_index
+}
+
 #[test]
 #[ignore = "manual perf probe; run with --ignored --nocapture"]
 fn perf_split_rhapsody_layout_vs_encode() {
@@ -1248,7 +1284,8 @@ fn probe_split_count() -> usize {
 /// `PROBE_REUSE_STALE_OVERLAY` measures an upper bound on the savings from
 /// retaining the cross-system overlay. Its geometry is not authoritative.
 /// `PROBE_UNSCOPED`, `PROBE_NO_SYSTEM_REUSE`, `PROBE_NO_SCOPED_RESOLVE`, and
-/// `PROBE_NO_SCOPED_PRECOMPUTE` disable one reuse layer each.
+/// `PROBE_NO_SCOPED_PRECOMPUTE` disable one reuse layer each. Scoped edits are
+/// classified like the editor's patches, so setup-keyed caches stay warm.
 /// `PROBE_SPLITS` sets how many of the largest timing splits each edit prints.
 #[test]
 #[ignore = "manual perf probe; run with --ignored --nocapture"]
@@ -1373,14 +1410,15 @@ fn perf_split_rhapsody_scoped() {
         // and 700 were out of range and manufactured a full-scope fallback.
         let slot = i * (candidates.len() - 1) / (ITERS - 1);
         let mi = candidates[slot];
-        let part_index = bump_first_note_in_measure(&mut score, mi)
-            .expect("candidate measure must contain a pitched event");
-        reconcile_score(&mut score);
-        let mut affected_parts = vec![false; score.parts.len()];
-        affected_parts[part_index] = true;
-        cache.set_pending_dirty_region(std::env::var("PROBE_UNSCOPED").is_err().then(|| {
-            crate::layout::cache::DirtyRegion::local_part_measures(mi, mi, affected_parts)
-        }));
+        let part_index = if std::env::var("PROBE_UNSCOPED").is_ok() {
+            let part_index = bump_first_note_in_measure(&mut score, mi)
+                .expect("candidate measure must contain a pitched event");
+            reconcile_score(&mut score);
+            cache.set_pending_dirty_region(None);
+            part_index
+        } else {
+            bump_classified_note(&mut score, &mut cache, mi)
+        };
         let timing = std::env::var("PROBE_TIMING").is_ok();
         crate::timing::set_enabled(timing);
         let t = Instant::now();
@@ -1477,7 +1515,7 @@ fn perf_split_rhapsody_scoped() {
 #[test]
 #[ignore = "manual perf probe; run with --ignored --nocapture"]
 fn perf_split_rhapsody_part_score() {
-    use crate::layout::cache::{DirtyRegion, RangeScope};
+    use crate::layout::cache::RangeScope;
     use crate::model::LayoutContent;
 
     fn sources(content: &[LayoutContent], out: &mut Vec<String>) {
@@ -1566,6 +1604,7 @@ fn perf_split_rhapsody_part_score() {
     assert!(candidates.len() >= ITERS);
     for i in 0..ITERS {
         let mi = candidates[i * (candidates.len() - 1) / (ITERS - 1)];
+        let previous = score.parts[part_index].measures[mi].clone();
         let measure = &mut score.parts[part_index].measures[mi];
         let note = measure
             .sequences
@@ -1578,9 +1617,9 @@ fn perf_split_rhapsody_part_score() {
             .expect("pitched event");
         note.pitch.octave += if i % 2 == 0 { 1 } else { -1 };
         reconcile_score(&mut score);
-        let mut affected = vec![false; score.parts.len()];
-        affected[part_index] = true;
-        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(mi, mi, affected)));
+        super::test_helpers::set_classified_measure_edit(
+            &mut cache, &score, part_index, mi, &previous,
+        );
         let t = Instant::now();
         let dl = layout_with_mnx_scores_cached(&score, &config, score_index, Some(&mut cache));
         let ms = t.elapsed().as_secs_f64() * 1000.0;
