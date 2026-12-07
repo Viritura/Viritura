@@ -1,5 +1,6 @@
 #![allow(unused_imports)]
 
+use super::super::measure::{compute_system_spacing_with_opening, IncomingContinuations};
 use super::super::*;
 use super::break_planning::SystemBreakPlan;
 use super::measure_widths::MeasureWidthBudget;
@@ -93,6 +94,7 @@ pub(super) fn precompute_system_layouts(
     flat_staves: &[FlatStaff],
     group_ranges: &[GroupRange],
     all_staff_resolved: &[ResolvedStaffSnapshot],
+    all_staff_continuations: Option<&[Arc<IncomingContinuations>]>,
     all_staff_ottavas: &[Arc<[ResolvedOttavaRange]>],
     mmr: &MmrPlan,
     mmr_label_map: &HashMap<usize, String>,
@@ -320,16 +322,28 @@ pub(super) fn precompute_system_layouts(
             .to_bits()
             .hash(&mut sys_sig_hasher);
         chunked.hash(&mut sys_sig_hasher);
+        let mut opening_continuation_padding = 0.0_f64;
         if let Some(&first_measure) = sys_measure_indices.first() {
-            for resolved in all_staff_resolved {
-                super::super::measure::system_start_continuation_padding(
-                    resolved,
-                    first_measure,
-                    sp,
-                    config,
-                )
-                .to_bits()
-                .hash(&mut sys_sig_hasher);
+            for (staff_idx, resolved) in all_staff_resolved.iter().enumerate() {
+                let padding = match all_staff_continuations.and_then(|index| index.get(staff_idx)) {
+                    Some(index) => {
+                        super::super::measure::indexed_system_start_continuation_padding(
+                            resolved,
+                            index,
+                            first_measure,
+                            sp,
+                            config,
+                        )
+                    }
+                    None => super::super::measure::system_start_continuation_padding(
+                        resolved,
+                        first_measure,
+                        sp,
+                        config,
+                    ),
+                };
+                padding.to_bits().hash(&mut sys_sig_hasher);
+                opening_continuation_padding = opening_continuation_padding.max(padding);
             }
         }
         if sys_measure_indices.iter().any(|&mi| {
@@ -392,7 +406,7 @@ pub(super) fn precompute_system_layouts(
             }
             out
         } else {
-            let out = compute_system_spacing(
+            let out = compute_system_spacing_with_opening(
                 all_staff_resolved,
                 &sys_measure_indices,
                 sp,
@@ -401,6 +415,7 @@ pub(super) fn precompute_system_layouts(
                 // Auto-flow already resolves only the layout's staves, so every
                 // entry of `all_staff_resolved` is shown — no filter needed.
                 None,
+                Some(opening_continuation_padding),
             );
             if sig_complete {
                 if let Some(c) = cache.as_deref_mut() {

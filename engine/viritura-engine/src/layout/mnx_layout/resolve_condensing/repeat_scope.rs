@@ -1,6 +1,7 @@
 use super::{resolve_one_measure_phase1, update_duration_histogram, FlatStaffMeterState};
 use crate::layout::cache::{BoundaryState, CachedResolvedStaff};
 use crate::layout::full_score::FlatStaff;
+use crate::layout::measure::IncomingContinuations;
 use crate::layout::mnx_layout::StaffSpanners;
 use crate::layout::resolve::{
     collect_tie_targets, consume_tie_targets, RepeatAccidentalGraph, SpanningBeamIndex,
@@ -23,6 +24,7 @@ pub(super) struct RepeatScopeResult {
     pub visited: usize,
     pub changed_outside_dirty: Option<(usize, usize)>,
     pub beam_walked: usize,
+    pub continuations_indexed: usize,
 }
 
 impl RepeatStaffEdit<'_> {
@@ -116,11 +118,17 @@ impl RepeatStaffEdit<'_> {
         if let Some((start, end)) = spanning_changed {
             extend_range(&mut changed_outside_dirty, start, end);
         }
+        let continuations_indexed = IncomingContinuations::refresh(
+            &mut prior.continuations,
+            resolved,
+            rewritten.iter().copied(),
+        );
         StaffSpanners::refresh(&mut prior.spanners, resolved, rewritten);
         Some(RepeatScopeResult {
             visited,
             changed_outside_dirty,
             beam_walked,
+            continuations_indexed,
         })
     }
 

@@ -118,6 +118,9 @@ pub(crate) struct CachedResolvedStaff {
     /// Per-cell spanner topology of `resolved`. Scoped resolves replace only
     /// the rewritten cells; reuse paths keep the same `Arc`.
     pub(in crate::layout) spanners: Arc<crate::layout::mnx_layout::StaffSpanners>,
+    /// Slur and tie sources of `resolved` by measure, maintained alongside
+    /// `spanners` so system openings find incoming curves without a scan.
+    pub(in crate::layout) continuations: Arc<crate::layout::measure::IncomingContinuations>,
     /// Barline-crossing beam index for scoped attaches. Built on the first
     /// scoped resolve of the staff; full resolves start without one.
     pub(in crate::layout) beam_crossings: Option<crate::layout::resolve::SpanningBeamIndex>,
