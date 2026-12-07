@@ -60,6 +60,7 @@ pub(in crate::layout) fn render_systems_pass2(
             &mut Vec::new(),
             None,
             None,
+            &[],
         );
         render_annotations::render_harp_pedal_diagrams(
             dl,

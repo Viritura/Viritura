@@ -24,6 +24,7 @@ export function createScorePlaybackTimeline(
   registry: SoundProfileRegistry | undefined,
   onDiagnostic: (diagnostic: TimelineDiagnostic) => void,
   cache?: TimelineCache,
+  accompanimentSeed?: string,
 ): { midiTimeline: ScoreMidiTimeline; timeline: EngineMidiTimeline } {
   const parts = resolveScorePlaybackParts(score, registry);
   const { partPrograms, instrumentPrograms } = resolvePlaybackPrograms(parts);
@@ -33,6 +34,7 @@ export function createScorePlaybackTimeline(
     includeGlobalChords: true,
     onDiagnostic,
     cache,
+    accompanimentSeed,
   });
   const reused = engineTimelines.get(midiTimeline);
   if (reused) return { midiTimeline, timeline: reused };

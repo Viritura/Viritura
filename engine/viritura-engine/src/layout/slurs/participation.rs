@@ -364,7 +364,7 @@ pub(super) fn build_slur_event_obstacle_maps(
                         y_top,
                         y_bottom,
                         ev_stem_up,
-                        ev.duration.base.has_stem(),
+                        ev.has_stem(),
                         notehead_w,
                         ev.notes().len(),
                         eff_staff_y,
@@ -426,7 +426,7 @@ pub(super) fn build_slur_event_obstacle_maps(
                                     gn_y_top,
                                     gn_y_bottom,
                                     gn.stem_up,
-                                    gn.event.duration.base.has_stem(),
+                                    gn.event.has_stem(),
                                     grace_nh_w,
                                     gn.event.notes().len(),
                                     eff_staff_y,
@@ -446,7 +446,7 @@ pub(super) fn build_slur_event_obstacle_maps(
                 let note_y_top_px = eff_staff_y + y_top * sp * 0.5 - nh_h;
                 let note_y_bot_px = eff_staff_y + y_bottom * sp * 0.5 + nh_h;
 
-                let (obs_top, obs_bot) = if ev.duration.base.has_stem() {
+                let (obs_top, obs_bot) = if ev.has_stem() {
                     if ev_stem_up {
                         let stem_tip = eff_staff_y + y_top * sp * 0.5 - config.stem_length * sp;
                         let middle_y = eff_staff_y + 4.0 * sp * 0.5;

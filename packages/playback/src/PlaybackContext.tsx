@@ -152,6 +152,8 @@ interface PlaybackProviderProps {
    * (default) the native host is unused and everything plays in the browser.
    */
   audioRenderMode?: "web" | "native";
+  /** Document filename used to seed repeatable slash accompaniment. */
+  accompanimentSeed?: string;
   /** Host-owned built-in SoundFont source. Omit for the configured browser asset URL. */
   soundfontLoader?: SoundfontLoader;
   /** Called after the built-in SoundFont is loaded and validated. */
@@ -175,6 +177,7 @@ export function PlaybackProvider({
   soundProfileRegistry,
   vstTransport,
   audioRenderMode = "web",
+  accompanimentSeed,
   soundfontLoader,
   onSoundfontLoaded,
   children,
@@ -808,6 +811,7 @@ export function PlaybackProvider({
           });
         }
         const plan: VstPreparePlan = {
+          accompanimentSeed,
           vstParts: collectVstAssignments(resolved),
           sf2Parts: collectSf2Assignments(resolved),
         };
@@ -843,7 +847,7 @@ export function PlaybackProvider({
         applyViewPartFilter();
       }
     },
-    [score, applyViewPartFilter, nativeMutedParts],
+    [score, accompanimentSeed, applyViewPartFilter, nativeMutedParts],
   );
 
   const pause = useCallback(() => {
@@ -1523,6 +1527,7 @@ export function PlaybackProvider({
             }
           },
           timelineCacheRef.current,
+          accompanimentSeed,
         );
         // Edits outside the playback inputs (mixer, layout, text) reuse the
         // previous timeline object; its derived state is already installed.
@@ -1644,7 +1649,7 @@ export function PlaybackProvider({
       if (idleHandle !== null) cancelIdleCallback(idleHandle);
       if (flushTimelineRegenRef.current === runRegeneration) flushTimelineRegenRef.current = null;
     };
-  }, [score, disposeAllSamplers, applyClickTrack]);
+  }, [score, accompanimentSeed, disposeAllSamplers, applyClickTrack]);
 
   // --- Sync view-based part filter to the engine ---
   useEffect(() => {

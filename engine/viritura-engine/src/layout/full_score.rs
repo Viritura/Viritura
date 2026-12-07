@@ -60,6 +60,7 @@ pub fn layout_full_score_cached(
         LayoutContext::Score,
     );
     crate::drawing_recorder::layout(score, || {
+        let _lyric_presence = super::lyric_extenders::LyricPresenceScope::enter(score);
         layout_full_score_with_config_cached(score, merged_config.as_ref().unwrap_or(config), cache)
     })
 }
@@ -246,6 +247,7 @@ pub(super) fn layout_full_score_with_config_cached(
             sp,
             common_shortest_beats,
             config,
+            None,
             None,
         );
         let natural_total: f64 = sys_measures.iter().map(|&mi| max_widths[mi]).sum();
@@ -664,6 +666,9 @@ fn render_one_staff_for_system(
         staff_shape_start,
     );
     super::render_annotations::push_marks_outside_curves(dl, staff_cmd_start, slur_geom_start, sp);
+    let actual_part_index = visual_staves[vi].0;
+    let actual_staff_idx = visual_staves[vi].1 as usize;
+    render_ottavas(dl, measure_layouts, staff_y, sp, actual_part_index);
     super::render_annotations::flow_above_staff_dependents(
         dl,
         staff_cmd_start,
@@ -682,9 +687,6 @@ fn render_one_staff_for_system(
         Some(&part_staff_y_offsets),
         None,
     );
-    let actual_part_index = visual_staves[vi].0;
-    let actual_staff_idx = visual_staves[vi].1 as usize;
-    render_ottavas(dl, measure_layouts, staff_y, sp, actual_part_index);
     render_hairpins(
         dl,
         measure_layouts,

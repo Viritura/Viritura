@@ -241,8 +241,9 @@ fn v57_notehead_geometry_matches_bravura_metadata() {
 #[test]
 fn beamed_slash_stems_attach_where_unbeamed_ones_do() {
     let slash = |id: &str, base: &str, step: &str| {
+        let stem = if id.starts_with("up") { "up" } else { "down" };
         format!(
-            r#"{{"id": "{id}", "duration": {{"base": "{base}"}}, "notes": [{{"pitch": {{"step": "{step}", "octave": 4}}, "notehead": {{"shape": "slash"}}}}]}}"#
+            r#"{{"id": "{id}", "stemDirection": "{stem}", "duration": {{"base": "{base}"}}, "notes": [{{"pitch": {{"step": "{step}", "octave": 4}}, "notehead": {{"shape": "slash"}}}}]}}"#
         )
     };
     let content = [
@@ -285,6 +286,7 @@ fn beamed_slash_stems_attach_where_unbeamed_ones_do() {
             RenderCommand::DrawLine { x1, y1, x2, y2, .. } if x1 == x2 => {
                 Some((*x1, y1.min(*y2), y1.max(*y2)))
             }
+
             _ => None,
         })
         .collect();
@@ -319,6 +321,85 @@ fn beamed_slash_stems_attach_where_unbeamed_ones_do() {
             "note {beamed}: {b:?}, unbeamed: {a:?}"
         );
     }
+}
+
+#[test]
+fn slash_noteheads_ignore_pitch_and_clef_and_do_not_draw_accidentals() {
+    for clef in [
+        r#"{"sign":"G","staffPosition":-2}"#,
+        r#"{"sign":"F","staffPosition":2}"#,
+    ] {
+        let score = parse_mnx(&format!(
+            r#"{{"mnx":{{"version":1}},"global":{{"measures":[{{"time":{{"count":4,"unit":4}}}}]}},
+            "parts":[{{"measures":[{{"clefs":[{{"clef":{clef}}}],"sequences":[{{"content":[
+                {{"duration":{{"base":"quarter"}},"notes":[{{"pitch":{{"step":"C","octave":1,"alter":1}},"notehead":{{"shape":"slash"}}}}]}},
+                {{"duration":{{"base":"quarter"}},"notes":[{{"pitch":{{"step":"G","octave":8,"alter":-1}},"notehead":{{"shape":"slash"}}}}]}},
+                {{"duration":{{"base":"half"}},"notes":[{{"pitch":{{"step":"B","octave":4}},"notehead":{{"shape":"slash"}}}}]}}
+            ]}}]}}]}}]}}"#
+        )).unwrap();
+        let dl = layout_score(&score, 0, &LayoutConfig::default());
+        let ys: Vec<_> = dl
+            .commands
+            .iter()
+            .filter_map(|command| match command {
+                RenderCommand::DrawGlyph { y, codepoint, .. } if smufl::is_notehead(*codepoint) => {
+                    Some(*y)
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(ys.len(), 3);
+        let lines: Vec<_> = dl
+            .commands
+            .iter()
+            .filter_map(|command| match command {
+                RenderCommand::DrawLine { x1, x2, y1, y2, .. }
+                    if y1 == y2 && (x2 - x1).abs() > 100.0 =>
+                {
+                    Some(*y1)
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(lines.len(), 5);
+        let center = lines.iter().sum::<f64>() / lines.len() as f64;
+        assert!(ys.iter().all(|y| (*y - center).abs() < 1e-9));
+        assert!(!dl.commands.iter().any(|command| matches!(command,
+            RenderCommand::DrawGlyph { codepoint, .. } if *codepoint == smufl::ACCIDENTAL_SHARP || *codepoint == smufl::ACCIDENTAL_FLAT
+        )));
+    }
+}
+
+#[test]
+fn free_comping_slashes_have_no_stems_flags_or_beams() {
+    let score = parse_mnx(
+        r#"{
+        "mnx":{"version":1},"global":{"measures":[{"time":{"count":4,"unit":4}}]},
+        "parts":[{"measures":[{"beams":[{"events":["a","b"]}],"sequences":[{"content":[
+            {"id":"a","duration":{"base":"eighth"},"notes":[{"pitch":{"step":"C","octave":2},
+                "notehead":{"shape":"slash","_x":{"viritura":{"slashNotation":"free"}}}}]},
+            {"id":"b","duration":{"base":"eighth"},"notes":[{"pitch":{"step":"C","octave":6},
+                "notehead":{"shape":"slash","_x":{"viritura":{"slashNotation":"free"}}}}]}
+        ]}]}]}]
+    }"#,
+    )
+    .unwrap();
+    let dl = layout_score(&score, 0, &LayoutConfig::default());
+    assert!(!dl
+        .element_shapes
+        .iter()
+        .any(|shape| shape.kind == crate::render::ElementKind::Stem));
+    assert!(!dl.commands.iter().any(|command| matches!(command,
+        RenderCommand::DrawGlyph { codepoint, .. } if *codepoint == smufl::FLAG_8TH_UP || *codepoint == smufl::FLAG_8TH_DOWN
+    )));
+    assert!(!dl
+        .commands
+        .iter()
+        .any(|command| matches!(command, RenderCommand::DrawPolygon { .. })));
+    let slashes = dl.commands.iter().filter(|command| matches!(command,
+        RenderCommand::DrawGlyph { codepoint, .. } if *codepoint == smufl::NOTEHEAD_SLASH_BLACK
+    )).count();
+    assert_eq!(slashes, 2);
 }
 
 #[test]

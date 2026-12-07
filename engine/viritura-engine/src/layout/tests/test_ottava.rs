@@ -97,6 +97,182 @@ fn ottava_commands(display: &DisplayList) -> Vec<&RenderCommand> {
 }
 
 #[test]
+fn chord_symbols_clear_ottavas_spanning_horizon_chunks() {
+    let mut score = piano_ottava_score(1, 6);
+    score.parts[0].chord_symbol_visibility = Some(crate::model::ChordSymbolVisibility::Show);
+    score.parts[0].measures[1].ottavas.as_mut().unwrap()[0].staff = Some(1);
+    let chord = serde_json::from_value(serde_json::json!({
+        "position": {"fraction": [0, 1]},
+        "root": {"step": "C"},
+        "quality": "minor"
+    }))
+    .unwrap();
+    let vendor = score.global.measures[3]
+        .extensions
+        .get_or_insert_with(Default::default)
+        .viritura
+        .get_or_insert_with(crate::model::GlobalMeasureExtensions::default);
+    vendor.chord_symbols = Some(vec![chord]);
+    let config = LayoutConfig {
+        page_width: None,
+        horizon_chunk_width: Some(1.0),
+        ..LayoutConfig::default()
+    };
+    let display = layout_with_mnx_scores(&score, &config, 0);
+    let bbox = |command: &RenderCommand| match command {
+        RenderCommand::DrawText { .. } => {
+            crate::layout::render_annotations::substrate_obstacles::text_command_bbox(command)
+        }
+        _ => command.bbox(),
+    };
+    let chord_bottom = display
+        .commands
+        .iter()
+        .zip(&display.element_ids)
+        .filter(|(_, id)| id.as_deref() == Some("m3/chord0"))
+        .filter_map(|(command, _)| bbox(command))
+        .map(|bbox| bbox.y + bbox.height)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let ottava_top = display
+        .commands
+        .iter()
+        .zip(&display.element_ids)
+        .filter(|(_, id)| id.as_deref() == Some("p0/m1/ottava0"))
+        .filter_map(|(command, _)| bbox(command))
+        .map(|bbox| bbox.y)
+        .fold(f64::INFINITY, f64::min);
+    assert!(chord_bottom.is_finite(), "chord symbol should render");
+    assert!(ottava_top.is_finite(), "cross-chunk ottava should render");
+    assert!(
+        chord_bottom < ottava_top,
+        "chord bottom {chord_bottom} must clear cross-chunk ottava top {ottava_top}"
+    );
+    use super::test_patch_frame::{assert_binary_matches, reconstruct};
+    use crate::layout::layout_with_mnx_scores_cached;
+    use crate::model::SequenceContent;
+
+    let mut cache = super::test_helpers::setup_cache_with_scoped_reuse();
+    cache.set_patch_frame_enabled(true);
+    layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let seed = cache.take_pending_patch().expect("seed emits a patch");
+    let (_, segments) = reconstruct(&seed, &[]);
+    let previous = score.parts[0].measures[5].clone();
+    let SequenceContent::Event(event) = &mut score.parts[0].measures[5].sequences[0].content[0]
+    else {
+        panic!("fixture contains an upper-staff note");
+    };
+    event.notes.as_mut().unwrap()[0].pitch.octave = 8;
+    crate::reconcile::reconcile_score(&mut score);
+    super::test_helpers::set_classified_measure_edit(&mut cache, &score, 0, 5, &previous);
+    layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let patch = cache.take_pending_patch().expect("edit emits a patch");
+    let (actual, _) = reconstruct(&patch, &segments);
+    let expected = layout_with_mnx_scores(&score, &config, 0);
+    assert_binary_matches(&expected, &actual, "remote ottava note lifts chord");
+}
+
+#[test]
+fn inter_staff_gap_reserves_chords_lifted_over_ottavas() {
+    let score_json = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {
+                "id": "m0",
+                "time": {"count": 4, "unit": 4},
+                "_x": {"viritura": {"chordSymbols": [{
+                    "position": {"fraction": [0, 1]},
+                    "root": {"step": "C"},
+                    "quality": "minor"
+                }]}}
+            },
+            {"id": "m1"}
+        ]},
+        "parts": [
+            {
+                "id": "flute",
+                "name": "Flute",
+                "measures": [
+                    {"sequences": [{"content": [{"duration": {"base": "whole"}, "rest": {}}]}]},
+                    {"sequences": [{"content": [{"duration": {"base": "whole"}, "rest": {}}]}]}
+                ]
+            },
+            {
+                "id": "piano",
+                "name": "Piano",
+                "_x": {"viritura": {"chordSymbolVisibility": "show"}},
+                "measures": [
+                    {
+                        "ottavas": [{
+                            "value": 1,
+                            "position": {"fraction": [0, 1]},
+                            "end": {"measure": "m1", "position": {"fraction": [1, 1]}}
+                        }],
+                        "sequences": [{"content": [{
+                            "duration": {"base": "whole"},
+                            "notes": [{"pitch": {"step": "C", "octave": 7}}]
+                        }]}]
+                    },
+                    {"sequences": [{"content": [{"duration": {"base": "whole"}, "rest": {}}]}]}
+                ]
+            }
+        ],
+        "layouts": [{
+            "id": "two-staves",
+            "content": [
+                {"type": "staff", "sources": [{"part": "flute"}]},
+                {"type": "staff", "sources": [{"part": "piano"}]}
+            ]
+        }],
+        "scores": [{"name": "Two staves", "layout": "two-staves"}]
+    });
+    let score = crate::parse::parse_mnx(&score_json.to_string()).unwrap();
+    for horizon_chunk_width in [None, Some(1.0)] {
+        let config = LayoutConfig {
+            page_width: None,
+            horizon_chunk_width,
+            ..LayoutConfig::default()
+        };
+        let display = layout_with_mnx_scores(&score, &config, 0);
+        let chord_top = display
+            .commands
+            .iter()
+            .zip(&display.element_ids)
+            .filter(|(_, id)| id.as_deref() == Some("m0/chord0"))
+            .filter_map(|(command, _)| match command {
+                RenderCommand::DrawText { .. } => {
+                    crate::layout::render_annotations::substrate_obstacles::text_command_bbox(
+                        command,
+                    )
+                }
+                _ => command.bbox(),
+            })
+            .map(|bbox| bbox.y)
+            .fold(f64::INFINITY, f64::min);
+        let mut staff_lines: Vec<_> = display
+            .commands
+            .iter()
+            .filter_map(|command| match command {
+                RenderCommand::DrawLine { x1, y1, x2, y2, .. }
+                    if (y1 - y2).abs() < 0.001 && x2 - x1 > 100.0 =>
+                {
+                    Some(*y1)
+                }
+                _ => None,
+            })
+            .collect();
+        staff_lines.sort_by(f64::total_cmp);
+        staff_lines.dedup_by(|left, right| (*left - *right).abs() < 0.001);
+        assert!(chord_top.is_finite(), "lower staff chord should render");
+        assert!(staff_lines.len() >= 10, "both staves should render");
+        assert!(
+            chord_top > staff_lines[4],
+            "chord top {chord_top} must remain below the upper staff bottom {}",
+            staff_lines[4]
+        );
+    }
+}
+
+#[test]
 fn horizon_staff_spanner_cache_matches_fresh_layout_after_edits() {
     use super::test_patch_frame::{assert_binary_matches, reconstruct};
     use crate::layout::layout_with_mnx_scores_cached;
@@ -304,6 +480,46 @@ fn test_authored_measure_cache_updates_ottava_pitch_geometry_after_endpoint_edit
                 "authored cached geometry must follow ottava endpoint {end}, value {value} and voice {voice:?}"
             );
         }
+    }
+}
+
+#[test]
+fn test_paged_ottava_edits_refresh_index_reused_system_extras() {
+    use crate::layout::cache::{DirtyRegion, LayoutCache};
+    use crate::layout::layout_with_mnx_scores_cached;
+
+    let mut score = piano_ottava_score(-1, 7);
+    let config = LayoutConfig {
+        page_width: Some(500.0),
+        ..LayoutConfig::default()
+    };
+    let mut cache = LayoutCache::new();
+    cache.set_system_layout_reuse_enabled(true);
+    layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    // Like the WASM patch classifier, the dirty region runs from the ottava's
+    // start bar through its old and new end bars; later systems stay
+    // index-reusable even though the score-wide paged ottava salt changes.
+    let mut previous_end = 7;
+    for (end, value) in [(7, -2), (7, 1), (13, 1), (13, -1), (4, -1)] {
+        let ottava = &mut score.parts[0].measures[1].ottavas.as_mut().unwrap()[0];
+        ottava.end.measure = format!("m{}", end + 1);
+        ottava.value = value;
+        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+            1,
+            end.max(previous_end),
+            vec![true],
+        )));
+        previous_end = end;
+        let actual = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let expected = layout_with_mnx_scores(&score, &config, 0);
+        assert!(
+            expected
+                .to_binary()
+                .iter()
+                .map(|number| number.to_bits())
+                .eq(actual.to_binary().iter().map(|number| number.to_bits())),
+            "paged extras must follow ottava end {end}, value {value}"
+        );
     }
 }
 

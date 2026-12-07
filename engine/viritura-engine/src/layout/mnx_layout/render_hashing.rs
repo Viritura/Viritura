@@ -167,15 +167,7 @@ pub(super) fn staff_content_render_hash(
 }
 
 pub(super) fn system_has_cross_staff_events(all_staff_layouts: &[Vec<MeasureLayout>]) -> bool {
-    all_staff_layouts.iter().flatten().any(|measure| {
-        measure.voice_layouts.iter().any(|voice| {
-            (0..voice.events.len()).any(|event_index| {
-                voice
-                    .events
-                    .event(event_index)
-                    .staff
-                    .is_some_and(|target| target != voice.events.sequence_staff(event_index))
-            })
-        })
-    })
+    all_staff_layouts
+        .iter()
+        .any(|measures| super::cross_staff_ink::has_cross_staff_events(measures))
 }

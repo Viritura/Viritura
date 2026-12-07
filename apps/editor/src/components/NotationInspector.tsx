@@ -172,7 +172,12 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
     canEnableTrillExtension,
   } = useAccidentalAndTrillHandlers({ score, target, updateScore, commitPatches });
 
-  const { notehead: selectedNotehead, handleNoteheadChange } = useNoteheadHandler({ score, target, updateScore });
+  const {
+    notehead: selectedNotehead,
+    handleNoteheadChange,
+    slashNotation,
+    handleSlashNotationChange,
+  } = useNoteheadHandler({ score, target, updateScore });
   const noteMarkingHandlers = useNoteMarkingHandler({
     score,
     selection,
@@ -459,7 +464,12 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
           )}
 
         {!isLyricSelected && isEvent && selectedNotehead !== null && (
-          <NoteheadSection notehead={selectedNotehead} onNoteheadChange={handleNoteheadChange} />
+          <NoteheadSection
+            notehead={selectedNotehead}
+            onNoteheadChange={handleNoteheadChange}
+            slashNotation={slashNotation}
+            onSlashNotationChange={handleSlashNotationChange}
+          />
         )}
 
         {colorTarget && (

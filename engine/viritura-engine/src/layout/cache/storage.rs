@@ -13,6 +13,7 @@ use crate::model::measure::ResolvedMeasure;
 use crate::render::DisplayList;
 
 pub(crate) use mmr_plan::CachedMmrPlan;
+pub(crate) use system_extras::CachedSystemExtras;
 
 mod dependency_compaction;
 mod horizon_chunks;
@@ -21,6 +22,7 @@ mod resolve_walks;
 mod retained_segments;
 mod score_dependencies;
 mod staff_spanners;
+mod system_extras;
 
 /// Per-system staff placement relative to the system base, retained so a
 /// clean system can skip the content-aware placement scan. Bar-number rows are
@@ -119,6 +121,9 @@ pub(crate) struct CachedResolvedStaff {
     /// Per-cell spanner topology of `resolved`. Scoped resolves replace only
     /// the rewritten cells; reuse paths keep the same `Arc`.
     pub(in crate::layout) spanners: Arc<crate::layout::mnx_layout::StaffSpanners>,
+    /// Slur and tie sources of `resolved` by measure, maintained alongside
+    /// `spanners` so system openings find incoming curves without a scan.
+    pub(in crate::layout) continuations: Arc<crate::layout::measure::IncomingContinuations>,
     /// Barline-crossing beam index for scoped attaches. Built on the first
     /// scoped resolve of the staff; full resolves start without one.
     pub(in crate::layout) beam_crossings: Option<crate::layout::resolve::SpanningBeamIndex>,
@@ -329,6 +334,13 @@ pub struct LayoutCache {
     /// reused from cache (skipped the highest/lowest scans) on the most
     /// recent pass. Reset by [`Self::reset_stats`].
     system_extras_reuse_hits: usize,
+    /// Systems whose extras signature walked the full content-hash grid in
+    /// the most recent pass (index reuse avoids this walk).
+    system_extras_rehashes: usize,
+    /// Score-global extras knobs from the most recent pass, and whether they
+    /// differed from the pass before it.
+    last_system_extras_knobs: Option<u64>,
+    system_extras_knobs_changed: bool,
     /// Lever 1 (per-region skip): number of systems whose `system_render_hash`
     /// recompute was skipped on the most recent pass because the break plan was
     /// stable and the system (and its successor) were outside the dirty range.
@@ -383,20 +395,6 @@ pub(crate) struct CachedSystemSpacing {
     pub signature: u64,
     pub merged_spacings: Vec<LogSpacing>,
     pub sys_prefix_widths: Vec<AlignedPrefix>,
-}
-
-/// Phase T cached output of `compute_system_extras` for one system. The
-/// signature folds the per-(measure, staff) content hashes for every staff in
-/// the system plus the layout knobs the extras depend on (sp, stem_length,
-/// default_intra_staff_clearance). When it matches, the three extras values
-/// are reused verbatim — skipping the per-measure highest/lowest scans that
-/// otherwise scale with total score size on every edit.
-#[derive(Clone, Copy)]
-pub(crate) struct CachedSystemExtras {
-    pub signature: u64,
-    pub below_staff_extra: f64,
-    pub above_staff_extra: f64,
-    pub system_height_px: f64,
 }
 
 /// Step 4 (B-full) cached assembled layouts for one whole system. The
@@ -479,6 +477,9 @@ impl LayoutCache {
             system_layout_reuse_hits: 0,
             system_measure_reuse_hits: 0,
             system_extras_reuse_hits: 0,
+            system_extras_rehashes: 0,
+            last_system_extras_knobs: None,
+            system_extras_knobs_changed: false,
             render_hash_skips: 0,
             last_patch_fresh_systems: 0,
             last_patch_reused_systems: 0,
@@ -531,6 +532,7 @@ impl LayoutCache {
         self.pending_patch = None;
         self.cached_system_spacings.clear();
         self.cached_system_extras.clear();
+        self.last_system_extras_knobs = None;
         self.cached_max_widths.clear();
         self.cached_overlay = None;
         self.curve_caches = Default::default();
@@ -560,6 +562,8 @@ impl LayoutCache {
         self.system_layout_reuse_hits = 0;
         self.system_measure_reuse_hits = 0;
         self.system_extras_reuse_hits = 0;
+        self.system_extras_rehashes = 0;
+        self.system_extras_knobs_changed = false;
         self.render_hash_skips = 0;
     }
 
@@ -650,59 +654,6 @@ impl LayoutCache {
     /// dead trailing entries.
     pub(crate) fn truncate_cached_system_spacings(&mut self, system_count: usize) {
         self.cached_system_spacings.truncate(system_count);
-    }
-
-    /// Phase T: bump the per-pass system-extras reuse counter.
-    pub(crate) fn bump_system_extras_reuse(&mut self) {
-        self.system_extras_reuse_hits += 1;
-    }
-
-    /// (test) Phase T system-extras reuse hits from the most recent pass.
-    #[cfg(test)]
-    #[allow(dead_code)] // instrumentation accessor; called only by ignored perf probes
-    pub(crate) fn system_extras_reuse_hits(&self) -> usize {
-        self.system_extras_reuse_hits
-    }
-
-    /// Phase T: lookup the cached extras entry for `sys_idx`. Returns
-    /// `Some(entry)` only when an entry exists at that index AND its signature
-    /// matches `signature`. Caller re-stores fresh on miss via
-    /// [`Self::set_cached_system_extras`].
-    pub(crate) fn get_cached_system_extras(
-        &self,
-        sys_idx: usize,
-        signature: u64,
-    ) -> Option<&CachedSystemExtras> {
-        self.cached_system_extras
-            .get(sys_idx)
-            .and_then(|slot| slot.as_ref())
-            .filter(|entry| entry.signature == signature)
-    }
-
-    pub(crate) fn get_cached_system_extras_unchecked(
-        &self,
-        sys_idx: usize,
-    ) -> Option<&CachedSystemExtras> {
-        self.cached_system_extras
-            .get(sys_idx)
-            .and_then(|slot| slot.as_ref())
-    }
-
-    /// Phase T: store a fresh extras entry at `sys_idx`, growing the vector as
-    /// needed. Called on cache miss after a fresh `compute_system_extras`
-    /// call.
-    pub(crate) fn set_cached_system_extras(&mut self, sys_idx: usize, entry: CachedSystemExtras) {
-        if sys_idx >= self.cached_system_extras.len() {
-            self.cached_system_extras.resize_with(sys_idx + 1, || None);
-        }
-        self.cached_system_extras[sys_idx] = Some(entry);
-    }
-
-    /// Phase T: trim the cached extras vector to `system_count`. Call at the
-    /// end of a pass so a layout that shrunk the system count drops the dead
-    /// trailing entries.
-    pub(crate) fn truncate_cached_system_extras(&mut self, system_count: usize) {
-        self.cached_system_extras.truncate(system_count);
     }
 
     /// Phase P: take the cached max_widths vector if its length matches

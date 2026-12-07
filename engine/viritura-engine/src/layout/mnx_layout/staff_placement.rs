@@ -14,6 +14,10 @@ pub(super) fn measure_has_lyrics(layout: &MeasureLayout) -> bool {
     })
 }
 
+/// Minimum distance, in staff spaces, from an upper staff's bottom line to
+/// the reserved floor of a dynamics or inter-staff marking lane.
+pub(super) const BETWEEN_LANE_FLOOR_SP: f64 = 4.5;
+
 pub(super) fn has_between_annotation(
     layouts: &[&MeasureLayout],
     upper: &FlatStaff,
@@ -175,13 +179,11 @@ pub(super) fn compute_staff_y_offsets_memoized(
         let has_lyrics = all_staff_layouts[staff_index - 1]
             .iter()
             .any(|layout| measure_has_lyrics(layout));
-        if has_between_annotations {
-            // Standard engraving practice: an inter-staff direction reserves a
-            // shared lane large enough for the glyph and clearance on both
-            // adjoining staves, rather than moving outside the grand staff.
-            lowest_above = lowest_above.max(staff_bottom + 5.5 * sp);
-        } else if has_dynamics {
-            lowest_above = lowest_above.max(staff_bottom + 4.5 * sp);
+        if has_between_annotations || has_dynamics {
+            // Standard engraving practice: an inter-staff direction shares one
+            // lane with clearance on both adjoining staves, so it needs no more
+            // room than an ordinary dynamic and the grand staff stays compact.
+            lowest_above = lowest_above.max(staff_bottom + BETWEEN_LANE_FLOOR_SP * sp);
         }
         if has_lyrics {
             lowest_above = lowest_above.max(staff_bottom + 5.0 * sp);
@@ -247,6 +249,24 @@ pub(super) fn compute_staff_y_offsets_memoized(
             );
             above_protrusion = above_protrusion.max(super::chord_symbols::above_staff_protrusion(
                 layout, sp, config,
+            ));
+        }
+        let has_chord_symbols = all_staff_layouts[staff_index].iter().any(|layout| {
+            layout
+                .resolved
+                .chord_symbols
+                .as_ref()
+                .is_some_and(|chords| !chords.is_empty())
+        });
+        if has_chord_symbols {
+            above_protrusion = above_protrusion.max(super::system_ink::staff_above_protrusion(
+                all_staff_layouts,
+                flat_staves,
+                &provisional,
+                score,
+                config,
+                staff_index,
+                group_ranges,
             ));
         }
 

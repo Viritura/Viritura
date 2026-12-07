@@ -11,6 +11,7 @@
 
 mod auto_flow;
 mod break_planning;
+mod cross_staff_ink;
 mod dependency_compaction;
 mod dependency_facts;
 mod horizon_bounds;

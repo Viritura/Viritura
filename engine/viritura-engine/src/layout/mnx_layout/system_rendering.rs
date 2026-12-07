@@ -1,6 +1,7 @@
 #![allow(clippy::too_many_arguments, clippy::too_many_lines, unused_imports)]
 
 use super::super::*;
+use super::horizon_spanners::capture_volta_skylines;
 use super::instrument_labels::{policy_for_system, render_staff_labels};
 use super::inter_staff_barlines::render_inter_staff_barlines;
 use super::render_hashing::*;
@@ -73,34 +74,6 @@ pub(super) struct SystemRenderContext<'a> {
     pub staff_content_reuse_runs: &'a mut usize,
 }
 
-fn capture_volta_skylines(
-    skylines: &mut [super::super::volta::VoltaSkyline],
-    display: &DisplayList,
-    staff_layers: &[cache::RetainedStaffContentLayer],
-    staff_layouts: &[Vec<MeasureLayout>],
-    staff_y_offsets: &[f64],
-    dx: f64,
-    dy: f64,
-) {
-    for (index, layouts) in staff_layouts.iter().enumerate() {
-        if layouts
-            .first()
-            .is_some_and(|layout| layout.show_system_objects)
-        {
-            // Lower layers can place cross-staff markings above this staff.
-            for layer in &staff_layers[index..] {
-                skylines[index].capture(
-                    display,
-                    layer.start.element_shapes..layer.end.element_shapes,
-                    staff_y_offsets[index],
-                    dx,
-                    dy,
-                );
-            }
-        }
-    }
-}
-
 /// Renders every system and returns the per-system ranges each appended to
 /// the global slur and tie lists, in order.
 pub(super) fn render_auto_flow_systems(
@@ -165,6 +138,8 @@ pub(super) fn render_auto_flow_systems(
         staff_content_reuses,
         staff_content_reuse_runs,
     } = context;
+    let horizon_ottava_obstacles =
+        &super::horizon_spanners::ottava_obstacles(precomp_layouts, chunked_global_offsets, sp);
 
     // Extender segments can depend on remote events outside this system. Fold
     // the score-wide lyric dependency into retained identities conservatively
@@ -213,6 +188,10 @@ pub(super) fn render_auto_flow_systems(
             && gaps_stable[sys_idx]
             && !dirty_systems[sys_idx]
             && successor_stable
+            && !super::horizon_spanners::chords_meet_ottavas(
+                horizon_ottava_obstacles,
+                all_staff_layouts,
+            )
             && horizon_ties.is_none_or(|ties| !ties.affects_chunk(all_staff_layouts));
 
         // Stitched-horizon chunks after the first carry no system-start
@@ -280,9 +259,15 @@ pub(super) fn render_auto_flow_systems(
         let chunk_render_salt = std::cell::OnceCell::new();
         let chunk_salt = || {
             *chunk_render_salt.get_or_init(|| {
-                horizon_ties.map_or(render_salt, |ties| {
+                let salt = horizon_ties.map_or(render_salt, |ties| {
                     ties.chunk_salt(all_staff_layouts, render_salt)
-                })
+                });
+                super::horizon_spanners::chunk_ottava_salt(
+                    horizon_ottava_obstacles,
+                    all_staff_layouts,
+                    &staff_y_offsets,
+                    salt,
+                )
             })
         };
         let system_salt = || {
@@ -591,6 +576,16 @@ pub(super) fn render_auto_flow_systems(
             });
         step!("pass3.fresh.staff_reuse_plan");
 
+        let external_ink = super::cross_staff_ink::staff_external_ink(
+            all_staff_layouts,
+            flat_staves,
+            &staff_y_offsets,
+            score,
+            config,
+            group_ranges,
+            horizon_ottava_obstacles,
+            &mut reusable_staffs,
+        );
         let mut staff_idx = 0usize;
         while staff_idx < all_staff_layouts.len() {
             if reusable_staffs[staff_idx] {
@@ -693,6 +688,7 @@ pub(super) fn render_auto_flow_systems(
                 &mut accidental_obstacles,
                 Some(&number_staff_y),
                 group_ranges,
+                &external_ink[staff_idx],
             );
             let end = display_list_store_marker(&seg);
             fresh_staff_layers.push(cache::RetainedStaffContentLayer {

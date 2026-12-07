@@ -1,5 +1,7 @@
 use crate::layout::config::LayoutConfig;
-use crate::layout::page::{compute_page_breaks_with_extras, compute_system_y_positions};
+use crate::layout::page::{
+    compute_page_breaks_with_extras, compute_system_y_positions_with_spacing_policy,
+};
 use crate::layout::types::MeasureLayout;
 use crate::layout::{compute_above_staff_extra, compute_below_staff_extra_from_layouts};
 use crate::model::Score;
@@ -112,7 +114,7 @@ pub(super) fn position_grand_staff_pages(
         &[],
     );
     let (positions, gaps, total_height) = if config.page_width.is_some() {
-        let (mut positions, mut gaps, _) = compute_system_y_positions(
+        let (mut positions, mut gaps, _) = compute_system_y_positions_with_spacing_policy(
             &vec![staff_count; system_count],
             staff_height,
             &pages,
@@ -121,6 +123,8 @@ pub(super) fn position_grand_staff_pages(
             Some(&heights),
             Some(&extras),
             None,
+            None,
+            false,
         );
         for (index, position) in positions.iter_mut().enumerate() {
             *position += extras[index].0;
