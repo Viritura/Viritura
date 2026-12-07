@@ -43,6 +43,7 @@ mod test_page_turns;
 mod test_patch_frame;
 mod test_pedals;
 mod test_percussion;
+mod test_perf_cold_open;
 mod test_perf_split;
 mod test_pipeline;
 mod test_placement;
