@@ -453,7 +453,7 @@ pub(super) fn position_auto_flow_pages(
             .then(|| super::super::page::spread_partners(pages.len(), first_page_recto));
         let stretch_staff_gaps = !flat_staves
             .windows(2)
-            .any(|pair| super::staff_sources::shares_part(&pair[0], &pair[1]));
+            .all(|pair| super::staff_sources::shares_part(&pair[0], &pair[1]));
         super::super::page::compute_system_y_positions_with_spacing_policy(
             &staves_per_system,
             4.0 * sp,

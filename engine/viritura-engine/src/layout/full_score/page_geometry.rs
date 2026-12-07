@@ -2,8 +2,7 @@
 
 use super::super::config::LayoutConfig;
 use super::super::page::{
-    compute_page_breaks_with_extras, compute_system_y_positions_with_spacing_policy,
-    title_block_height,
+    compute_page_breaks_with_extras, compute_system_y_positions, title_block_height,
 };
 use super::super::render_annotations::global_tempo_widths;
 use super::super::system::{break_into_systems, enforce_tempo_system_breaks};
@@ -249,7 +248,7 @@ pub(super) fn compute_full_score_page_layout(
     );
     let staves_per_system = vec![visual_staff_count; system_count];
     let (system_y_positions, justified_gaps) = if config.page_width.is_some() {
-        let (mut positions, mut gaps, _) = compute_system_y_positions_with_spacing_policy(
+        let (mut positions, mut gaps, _) = compute_system_y_positions(
             &staves_per_system,
             staff_height,
             &pages,
@@ -258,8 +257,6 @@ pub(super) fn compute_full_score_page_layout(
             Some(&system_heights_px),
             Some(&extras),
             None,
-            None,
-            !has_grand_staff,
         );
         for (index, (position, (above, _))) in positions.iter_mut().zip(&extras).enumerate() {
             *position += above;

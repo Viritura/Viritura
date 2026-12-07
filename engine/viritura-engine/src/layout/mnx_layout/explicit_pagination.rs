@@ -103,11 +103,15 @@ pub(super) fn paginate_explicit_pages(
         .map(|(staves, _)| staves.len())
         .collect();
     let (system_y_positions, justified_gaps, intra_clearances) = if config.page_width.is_some() {
-        let stretch_staff_gaps = !system_flat_staves.iter().any(|(staves, groups)| {
-            groups.iter().any(|group| group.symbol == "brace")
-                || staves
-                    .windows(2)
-                    .any(|pair| super::staff_sources::shares_part(&pair[0], &pair[1]))
+        let stretch_staff_gaps = !system_flat_staves.iter().all(|(staves, groups)| {
+            (1..staves.len()).all(|index| {
+                super::staff_sources::shares_part(&staves[index - 1], &staves[index])
+                    || groups.iter().any(|group| {
+                        group.symbol == "brace"
+                            && group.first_staff < index
+                            && group.last_staff >= index
+                    })
+            })
         });
         let (mut positions, mut gaps, mut clearances) =
             compute_system_y_positions_with_spacing_policy(

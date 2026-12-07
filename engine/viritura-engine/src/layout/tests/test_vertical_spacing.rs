@@ -385,6 +385,24 @@ fn explicit_score_spacing_fixture() -> crate::model::Score {
 }
 
 #[test]
+fn mixed_ensemble_with_grand_staff_still_fills_single_system_page() {
+    let score = explicit_score_spacing_fixture();
+    let render = |threshold| {
+        let config = LayoutConfig {
+            page_width: Some(1000.0),
+            page_height: 300.0,
+            vertical_justify_threshold: Some(threshold),
+            ..LayoutConfig::default()
+        };
+        let display = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+        let mut tops: Vec<_> = display.measure_bounds.iter().map(|bound| bound.y).collect();
+        tops.sort_by(f64::total_cmp);
+        tops[1] - tops[0]
+    };
+    assert!(render(0.0) > render(1.0) + 1.0);
+}
+
+#[test]
 fn test_explicit_score_page_fit_preserves_notation_clearance_and_outer_extents() {
     let score = explicit_score_spacing_fixture();
     for page_height in [105.0, 160.0] {
