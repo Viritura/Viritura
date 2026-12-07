@@ -57,41 +57,7 @@ impl TieChainIndex {
         authored_note_id: Option<&str>,
         toward_start: bool,
     ) -> ResolvedTieEndpoint {
-        let links = if toward_start {
-            &self.incoming
-        } else {
-            &self.outgoing
-        };
-        let start_note = authored_note_id.map(str::to_string).or_else(|| {
-            self.event_notes
-                .get(event_id)
-                .and_then(|notes| notes.iter().find(|note| links.contains_key(*note)).cloned())
-        });
-        let Some(mut note_id) = start_note else {
-            return ResolvedTieEndpoint {
-                event_id: event_id.to_string(),
-                note_id: authored_note_id.map(str::to_string),
-            };
-        };
-
-        let mut visited = HashSet::from([note_id.clone()]);
-        for _ in 0..64 {
-            let Some(next) = links.get(&note_id) else {
-                break;
-            };
-            if !visited.insert(next.clone()) {
-                break;
-            }
-            note_id.clone_from(next);
-        }
-        ResolvedTieEndpoint {
-            event_id: self
-                .note_to_event
-                .get(&note_id)
-                .cloned()
-                .unwrap_or_else(|| event_id.to_string()),
-            note_id: Some(note_id),
-        }
+        resolve_endpoint(self, event_id, authored_note_id, toward_start, &mut |_| {})
     }
 
     /// Resolve a slur target according to connector semantics. Phrase slurs
@@ -103,14 +69,110 @@ impl TieChainIndex {
         authored_note_id: Option<&str>,
         source_is_grace: bool,
     ) -> ResolvedTieEndpoint {
-        if source_is_grace {
-            ResolvedTieEndpoint {
-                event_id: event_id.to_string(),
-                note_id: authored_note_id.map(str::to_string),
-            }
+        resolve_slur_target(
+            self,
+            event_id,
+            authored_note_id,
+            source_is_grace,
+            &mut |_| {},
+        )
+    }
+}
+
+/// The tie links and note ownership endpoint resolution reads.
+pub(super) trait TieGraph {
+    /// Notes of every occurrence of `event_id`, in first-appearance order.
+    fn event_notes(&self, event_id: &str) -> Vec<&str>;
+    /// The first link from `note_id`, backward when `toward_start`.
+    fn link(&self, note_id: &str, toward_start: bool) -> Option<&str>;
+    /// The first event owning `note_id`.
+    fn note_owner(&self, note_id: &str) -> Option<&str>;
+}
+
+impl TieGraph for TieChainIndex {
+    fn event_notes(&self, event_id: &str) -> Vec<&str> {
+        self.event_notes
+            .get(event_id)
+            .map(|notes| notes.iter().map(String::as_str).collect())
+            .unwrap_or_default()
+    }
+
+    fn link(&self, note_id: &str, toward_start: bool) -> Option<&str> {
+        let links = if toward_start {
+            &self.incoming
         } else {
-            self.resolve(event_id, authored_note_id, false)
+            &self.outgoing
+        };
+        links.get(note_id).map(String::as_str)
+    }
+
+    fn note_owner(&self, note_id: &str) -> Option<&str> {
+        self.note_to_event.get(note_id).map(String::as_str)
+    }
+}
+
+/// Follow an endpoint's tie chain to its far end. `visit` sees every note
+/// whose links or ownership the result depends on.
+pub(super) fn resolve_endpoint(
+    graph: &impl TieGraph,
+    event_id: &str,
+    authored_note_id: Option<&str>,
+    toward_start: bool,
+    visit: &mut dyn FnMut(&str),
+) -> ResolvedTieEndpoint {
+    let start_note = match authored_note_id {
+        Some(note_id) => Some(note_id.to_string()),
+        None => graph
+            .event_notes(event_id)
+            .into_iter()
+            .find(|note_id| {
+                visit(note_id);
+                graph.link(note_id, toward_start).is_some()
+            })
+            .map(str::to_string),
+    };
+    let Some(mut note_id) = start_note else {
+        return ResolvedTieEndpoint {
+            event_id: event_id.to_string(),
+            note_id: None,
+        };
+    };
+    visit(&note_id);
+    let mut visited = HashSet::from([note_id.clone()]);
+    for _ in 0..64 {
+        let Some(next) = graph.link(&note_id, toward_start) else {
+            break;
+        };
+        if !visited.insert(next.to_string()) {
+            break;
         }
+        note_id = next.to_string();
+        visit(&note_id);
+    }
+    ResolvedTieEndpoint {
+        event_id: graph
+            .note_owner(&note_id)
+            .map_or_else(|| event_id.to_string(), str::to_string),
+        note_id: Some(note_id),
+    }
+}
+
+/// [`resolve_endpoint`] toward the end, except that a grace-to-principal
+/// slur stays at the first principal notehead.
+pub(super) fn resolve_slur_target(
+    graph: &impl TieGraph,
+    event_id: &str,
+    authored_note_id: Option<&str>,
+    source_is_grace: bool,
+    visit: &mut dyn FnMut(&str),
+) -> ResolvedTieEndpoint {
+    if source_is_grace {
+        ResolvedTieEndpoint {
+            event_id: event_id.to_string(),
+            note_id: authored_note_id.map(str::to_string),
+        }
+    } else {
+        resolve_endpoint(graph, event_id, authored_note_id, false, visit)
     }
 }
 

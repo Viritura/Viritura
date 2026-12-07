@@ -5,6 +5,7 @@
 //! cached compaction predicate and slur plan.
 
 use super::test_patch_frame::{assert_binary_matches, reconstruct};
+use crate::layout::cache::LayoutCache;
 use crate::layout::config::LayoutConfig;
 use crate::layout::layout_with_mnx_scores_cached;
 use crate::model::{Score, SequenceContent};
@@ -126,7 +127,7 @@ fn apply(score: &mut Score, part: usize, measure: usize, edit: Edit) {
 fn dependency_compaction_reuse_matches_fresh_layout_across_edit_kinds() {
     // Consecutive edits land in different systems, a sharp widens a system
     // inside the slur span (shifting later Horizon chunks), and dependency
-    // edits must rebuild the predicate before the next local edit reuses it.
+    // edits must update the predicate before the next local edit reuses it.
     let steps = [
         (1, 7, Edit::Octave),
         (0, 2, Edit::Sharp),
@@ -180,13 +181,69 @@ fn dependency_compaction_reuse_matches_fresh_layout_across_edit_kinds() {
                     "{context}: plan must be reused"
                 );
             } else {
-                assert_eq!(filtered, collected, "{context}: predicate must be rebuilt");
                 assert_eq!(
                     cache.last_slur_plan_reused(),
                     !edit.changes_slurs(),
                     "{context}: plan reuse must follow slur changes"
                 );
             }
+        }
+    }
+}
+
+#[test]
+fn dependency_rebuild_fallback_matches_fresh_layout() {
+    // A distant slur re-collects most systems, so compaction and planning
+    // take the rebuild path. That pass and the local edits after it, which
+    // go back to per-block updates, must match a cold layout.
+    let steps = [
+        (1, 7, Edit::Octave, (false, false)),
+        (1, 1, Edit::AddDistantSlur, (true, true)),
+        (0, 3, Edit::Octave, (false, false)),
+        (1, 5, Edit::Step, (false, false)),
+    ];
+    for chunked in [false, true] {
+        let mut score = fixture();
+        let config = LayoutConfig {
+            page_width: (!chunked).then_some(600.0),
+            horizon_chunk_width: chunked.then_some(1.0),
+            ..LayoutConfig::default()
+        };
+        let mut cache = super::test_helpers::setup_cache_with_scoped_reuse();
+        cache.set_patch_frame_enabled(true);
+        cache.capture_spanner_snapshot();
+        layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let seed = cache.take_pending_patch().expect("seed emits a patch");
+        let (_, mut segments) = reconstruct(&seed, &[]);
+
+        for (step, &(part, measure, edit, rebuilds)) in steps.iter().enumerate() {
+            let context = format!("step {step} {edit:?}, chunked={chunked}");
+            let previous = score.parts[part].measures[measure].clone();
+            apply(&mut score, part, measure, edit);
+            reconcile_score(&mut score);
+            super::test_helpers::set_classified_measure_edit(
+                &mut cache, &score, part, measure, &previous,
+            );
+            layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            assert_eq!(cache.last_dependency_rebuilds(), rebuilds, "{context}");
+            if !rebuilds.1 {
+                assert!(
+                    cache.last_slur_plan_reused(),
+                    "{context}: plan must be reused"
+                );
+            }
+            let patch = cache.take_pending_patch().expect("edit emits a patch");
+            let (actual, next) = reconstruct(&patch, &segments);
+            segments = next;
+            let mut fresh = if chunked {
+                cache.fresh_cache_with_horizon_partition(&config)
+            } else {
+                LayoutCache::new()
+            };
+            fresh.capture_spanner_snapshot();
+            let expected = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut fresh));
+            assert_binary_matches(&expected, &actual, &context);
+            cache.assert_spanner_snapshot_matches(&fresh);
         }
     }
 }

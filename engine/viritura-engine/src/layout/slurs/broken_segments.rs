@@ -11,24 +11,40 @@ use crate::layout::config::LayoutConfig;
 use crate::render::{DisplayList, ElementKind, RenderCommand, SlurGeometry};
 use std::cell::OnceCell;
 use std::collections::HashMap;
+use std::ops::Range;
 
 type StaffKey = (usize, usize, usize);
 
 /// Global slur events grouped by rendered (system, part, staff). Extremes
 /// locate each broken piece's edge events; members replace whole-score
-/// filters with the same events in global order.
+/// filters with the same events in global order. When the events tile into
+/// per-system ranges, each system is grouped only once a piece reads it.
 pub(super) struct StaffEvents<'a> {
     pub(super) events: &'a [GlobalSlurEvent],
-    pub(super) extremes: HashMap<StaffKey, (usize, usize)>,
-    members: OnceCell<HashMap<StaffKey, Vec<usize>>>,
+    systems: Option<HashMap<usize, SystemEvents>>,
+    all: OnceCell<StaffGroups>,
 }
 
-impl<'a> StaffEvents<'a> {
-    pub(super) fn new(events: &'a [GlobalSlurEvent]) -> Self {
-        let mut extremes: HashMap<StaffKey, (usize, usize)> = HashMap::new();
-        for (i, e) in events.iter().enumerate() {
-            extremes
-                .entry((e.system_idx, e.part_index, e.staff_idx))
+struct SystemEvents {
+    range: Range<usize>,
+    groups: OnceCell<StaffGroups>,
+}
+
+#[derive(Default)]
+struct StaffGroups {
+    extremes: HashMap<StaffKey, (usize, usize)>,
+    members: HashMap<StaffKey, Vec<usize>>,
+}
+
+impl StaffGroups {
+    fn new(events: &[GlobalSlurEvent], range: Range<usize>) -> Self {
+        let mut groups = Self::default();
+        for i in range {
+            let e = &events[i];
+            let key = (e.system_idx, e.part_index, e.staff_idx);
+            groups
+                .extremes
+                .entry(key)
                 .and_modify(|(lo, hi)| {
                     if e.x < events[*lo].x {
                         *lo = i;
@@ -38,27 +54,65 @@ impl<'a> StaffEvents<'a> {
                     }
                 })
                 .or_insert((i, i));
+            groups.members.entry(key).or_default().push(i);
         }
+        groups
+    }
+}
+
+impl<'a> StaffEvents<'a> {
+    pub(super) fn new(events: &'a [GlobalSlurEvent]) -> Self {
         Self {
             events,
-            extremes,
-            members: OnceCell::new(),
+            systems: None,
+            all: OnceCell::new(),
         }
     }
 
-    pub(in crate::layout::slurs) fn members(&self, key: StaffKey) -> &[usize] {
-        self.members
-            .get_or_init(|| {
-                let mut members: HashMap<StaffKey, Vec<usize>> = HashMap::new();
-                for (i, e) in self.events.iter().enumerate() {
-                    members
-                        .entry((e.system_idx, e.part_index, e.staff_idx))
-                        .or_default()
-                        .push(i);
-                }
-                members
+    /// Group lazily by system. `systems` are `(system, event range)` pairs
+    /// whose ranges hold exactly that system's events.
+    pub(super) fn by_system(
+        events: &'a [GlobalSlurEvent],
+        systems: impl Iterator<Item = (usize, Range<usize>)>,
+    ) -> Self {
+        let systems = systems
+            .map(|(system, range)| {
+                let groups = OnceCell::new();
+                (system, SystemEvents { range, groups })
             })
-            .get(&key)
+            .collect();
+        Self {
+            events,
+            systems: Some(systems),
+            all: OnceCell::new(),
+        }
+    }
+
+    fn groups(&self, system: usize) -> Option<&StaffGroups> {
+        match &self.systems {
+            Some(systems) => {
+                let entry = systems.get(&system)?;
+                Some(
+                    entry
+                        .groups
+                        .get_or_init(|| StaffGroups::new(self.events, entry.range.clone())),
+                )
+            }
+            None => Some(
+                self.all
+                    .get_or_init(|| StaffGroups::new(self.events, 0..self.events.len())),
+            ),
+        }
+    }
+
+    /// The leftmost and rightmost event of a rendered staff.
+    pub(in crate::layout::slurs) fn extremes(&self, key: StaffKey) -> Option<(usize, usize)> {
+        self.groups(key.0)?.extremes.get(&key).copied()
+    }
+
+    pub(in crate::layout::slurs) fn members(&self, key: StaffKey) -> &[usize] {
+        self.groups(key.0)
+            .and_then(|groups| groups.members.get(&key))
             .map_or(&[], Vec::as_slice)
     }
 }
@@ -108,7 +162,7 @@ pub(super) fn plan_broken_segments(
     part_index: usize,
     staff_index: usize,
     bounds: &HashMap<(usize, usize, usize), SystemSlurBounds>,
-    extremes: &HashMap<(usize, usize, usize), (usize, usize)>,
+    extremes: impl Fn(StaffKey) -> Option<(usize, usize)>,
 ) -> Vec<BrokenSegment> {
     if target_system <= source_system {
         return Vec::new();
@@ -117,7 +171,7 @@ pub(super) fn plan_broken_segments(
         .filter_map(|system_idx| {
             let key = (system_idx, part_index, staff_index);
             let bounds = *bounds.get(&key)?;
-            let &(first_event_idx, last_event_idx) = extremes.get(&key)?;
+            let (first_event_idx, last_event_idx) = extremes(key)?;
             let kind = if system_idx == source_system {
                 BrokenSegmentKind::Begin
             } else if system_idx == target_system {
@@ -534,7 +588,7 @@ mod tests {
             );
             extremes.insert((system_idx, 3, 1), (system_idx * 2, system_idx * 2 + 1));
         }
-        let pieces = plan_broken_segments(2, 5, 3, 1, &bounds, &extremes);
+        let pieces = plan_broken_segments(2, 5, 3, 1, &bounds, |key| extremes.get(&key).copied());
 
         assert_eq!(pieces.len(), 4);
         assert_eq!(pieces[0].kind, BrokenSegmentKind::Begin);

@@ -1,16 +1,22 @@
 //! One pass of endpoint resolution for cross-system slurs.
 //!
-//! Every authored slur's endpoints are resolved through tie chains once,
-//! before context assembly. The emission pass replays the planned slurs in
+//! Every authored slur's endpoints are resolved through tie chains before
+//! context assembly. When compaction tiles the events by system, the plan
+//! memo keeps per-system records and replans only the slurs whose inputs a
+//! changed system touched. The emission pass replays the planned slurs in
 //! event order, and paged context assembly uses the touched systems to skip
 //! obstacle shapes no broken piece can query.
+
+mod block_records;
 
 use super::super::broken_segments::StaffEvents;
 use super::super::global_endpoints::GlobalSlurEvent;
 use super::super::tie_chains::build_global_tie_chain_index;
 use crate::layout::render_geometry::staff_obstacle_band;
 use crate::model::event::Slur;
+use block_records::BlockRecords;
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
 pub(in crate::layout::slurs) struct PlannedSlur {
     pub(in crate::layout::slurs) source: usize,
@@ -20,9 +26,8 @@ pub(in crate::layout::slurs) struct PlannedSlur {
     pub(in crate::layout::slurs) slur: Slur,
 }
 
-/// Position-free planning output. It reads only event identities, staff
-/// locations, slur and tie links and grace size, so it stays valid while the
-/// compacted event list keeps the same planning topology in the same order.
+/// Position-free planning output: event indices, resolved note ids and
+/// which events hold the referenced notes.
 #[derive(Default)]
 struct PlanRecords {
     has_slurs: bool,
@@ -40,21 +45,52 @@ struct PlannedSlurRecord {
     end_note: Option<String>,
 }
 
-/// Plan records carried across passes, keyed on the planning topology that
-/// cross-system compaction computes for the current event list.
+/// One system's slice of the compacted event list, as cross-system
+/// compaction leaves it. Blocks tile the list in ascending system order.
+pub(crate) struct CompactedBlock {
+    pub(crate) system_idx: usize,
+    pub(crate) events: Range<usize>,
+    /// Ordered hash of everything planning reads from the block's events,
+    /// when summarized.
+    pub(crate) plan: Option<u64>,
+}
+
+/// Plan state carried across passes.
 #[derive(Default)]
 pub(crate) struct SlurPlanMemo {
-    /// Planning topology of this pass's compacted events, when known.
-    pub(crate) topology: Option<u64>,
-    records: Option<(u64, PlanRecords)>,
+    /// This pass's compacted blocks, when compaction tracked them.
+    pub(crate) blocks: Option<Vec<CompactedBlock>>,
+    records: BlockRecords,
     last_reused: bool,
+    /// Whether the most recent plan rebuilt every system's records.
+    last_rebuilt: bool,
+    /// Items indexed, withdrawn or replanned by the most recent plan.
+    pub(crate) examined: usize,
 }
 
 impl SlurPlanMemo {
-    /// Whether the most recent plan replayed cached records.
+    /// Whether the most recent plan replanned nothing.
     pub(crate) fn last_reused(&self) -> bool {
         self.last_reused
     }
+
+    pub(crate) fn last_rebuilt(&self) -> bool {
+        self.last_rebuilt
+    }
+}
+
+/// Whether `blocks` tile `events` in ascending system order.
+fn tiles(blocks: &[CompactedBlock], events: usize) -> bool {
+    let mut end = 0;
+    let mut previous = None;
+    for block in blocks {
+        if block.events.start != end || previous.is_some_and(|system| system >= block.system_idx) {
+            return false;
+        }
+        end = block.events.end;
+        previous = Some(block.system_idx);
+    }
+    end == events
 }
 
 /// Cross-system slurs of one pass, in global event order.
@@ -64,29 +100,31 @@ pub(crate) struct CrossSystemSlurPlan<'a> {
     pub(in crate::layout::slurs) slurs: Vec<PlannedSlur>,
     pub(in crate::layout::slurs) note_map: HashMap<String, (f64, f64)>,
     pub(in crate::layout::slurs) staff_events: StaffEvents<'a>,
+    /// Event range of each system, when the events tile by system.
+    systems: Option<HashMap<usize, Range<usize>>>,
 }
 
 impl<'a> CrossSystemSlurPlan<'a> {
     pub(crate) fn new(events: &'a [GlobalSlurEvent], memo: Option<&mut SlurPlanMemo>) -> Self {
         let start = crate::timing::is_enabled().then(crate::timing::now_ms);
         let plan = match memo {
-            Some(memo) => {
-                let topology = memo.topology;
-                let cached = memo
-                    .records
-                    .as_ref()
-                    .filter(|(key, _)| Some(*key) == topology);
-                memo.last_reused = cached.is_some();
-                if let Some((_, records)) = cached {
-                    Self::from_records(events, records)
-                } else {
-                    let records = plan_records(events);
-                    let plan = Self::from_records(events, &records);
-                    memo.records = topology.map(|key| (key, records));
-                    plan
+            Some(memo) => match memo.blocks.take() {
+                Some(blocks) if tiles(&blocks, events.len()) => {
+                    let update = memo.records.update(events, &blocks);
+                    memo.last_reused = update.reused;
+                    memo.last_rebuilt = update.rebuilt;
+                    memo.examined = update.work;
+                    Self::from_records(events, &update.records, Some(&blocks))
                 }
-            }
-            None => Self::from_records(events, &plan_records(events)),
+                _ => {
+                    memo.records = BlockRecords::default();
+                    memo.last_reused = false;
+                    memo.last_rebuilt = false;
+                    memo.examined = 2 * events.len();
+                    Self::from_records(events, &plan_records(events), None)
+                }
+            },
+            None => Self::from_records(events, &plan_records(events), None),
         };
         if let Some(start) = start {
             crate::timing::record_split("curves.slur_plan", start);
@@ -101,13 +139,18 @@ impl<'a> CrossSystemSlurPlan<'a> {
 
     /// Materialize records against the current event positions. Slurs are
     /// cloned from their current events so style edits never reuse stale data.
-    fn from_records(events: &'a [GlobalSlurEvent], records: &PlanRecords) -> Self {
+    fn from_records(
+        events: &'a [GlobalSlurEvent],
+        records: &PlanRecords,
+        blocks: Option<&[CompactedBlock]>,
+    ) -> Self {
         let mut plan = Self {
             events,
             has_slurs: records.has_slurs,
             slurs: Vec::with_capacity(records.slurs.len()),
             note_map: HashMap::new(),
             staff_events: StaffEvents::new(&[]),
+            systems: None,
         };
         for record in &records.slurs {
             let mut slur = events[record.source].slurs[record.slur_index].clone();
@@ -127,7 +170,16 @@ impl<'a> CrossSystemSlurPlan<'a> {
             let (note_id, y, eff) = &events[event].note_positions[position];
             plan.note_map.insert(note_id.to_string(), (*y, *eff));
         }
-        plan.staff_events = StaffEvents::new(events);
+        plan.staff_events = match blocks {
+            Some(blocks) => {
+                let systems = blocks
+                    .iter()
+                    .map(|block| (block.system_idx, block.events.clone()));
+                plan.systems = Some(systems.clone().collect());
+                StaffEvents::by_system(events, systems)
+            }
+            None => StaffEvents::new(events),
+        };
         plan
     }
 
@@ -140,20 +192,32 @@ impl<'a> CrossSystemSlurPlan<'a> {
             event_ids: HashSet::new(),
             unbounded: false,
         };
-        let Some(max_system) = events.iter().map(|event| event.system_idx).max() else {
-            return scope;
-        };
-        let mut touched = vec![false; max_system + 1];
+        let mut touched: Vec<usize> = Vec::new();
         for (index, planned) in self.slurs.iter().enumerate() {
             if emitted.is_some_and(|emitted| !emitted[index]) {
                 continue;
             }
             let source = events[planned.effective_source].system_idx;
             let target = events[planned.target].system_idx;
-            touched[source.min(target)..=source.max(target)].fill(true);
+            touched.extend(source.min(target)..=source.max(target));
         }
+        touched.sort_unstable();
+        touched.dedup();
+        let touched_events: Box<dyn Iterator<Item = &'a GlobalSlurEvent>> = match &self.systems {
+            Some(systems) => Box::new(
+                touched
+                    .iter()
+                    .filter_map(|system| systems.get(system))
+                    .flat_map(|range| &events[range.clone()]),
+            ),
+            None => Box::new(
+                events
+                    .iter()
+                    .filter(|event| touched.binary_search(&event.system_idx).is_ok()),
+            ),
+        };
         let mut extents: HashMap<usize, (f64, f64)> = HashMap::new();
-        for event in events.iter().filter(|event| touched[event.system_idx]) {
+        for event in touched_events {
             let y = event.eff_staff_y;
             if !y.is_finite() {
                 scope.unbounded = true;
@@ -230,13 +294,14 @@ fn plan_records(events: &[GlobalSlurEvent]) -> PlanRecords {
     }
 
     for (i, k, source, target) in &resolved {
-        let Some((effective_source, target_idx)) = plan_slur(
-            events,
-            &idx_map,
-            &events[*i],
-            &source.event_id,
-            &target.event_id,
+        let (Some(sources), Some(targets)) = (
+            idx_map.get(source.event_id.as_str()),
+            idx_map.get(target.event_id.as_str()),
         ) else {
+            continue;
+        };
+        let Some((effective_source, target_idx)) = plan_slur(events, sources, targets, &events[*i])
+        else {
             continue;
         };
         records.slurs.push(PlannedSlurRecord {
@@ -272,14 +337,14 @@ fn plan_records(events: &[GlobalSlurEvent]) -> PlanRecords {
     records
 }
 
-/// Resolve the rendered source and target indices of one slur, or `None`
-/// when the per-staff pass owns it or an endpoint is missing.
+/// Resolve the rendered source and target indices of one slur from every
+/// occurrence of its resolved endpoints, or `None` when the per-staff pass
+/// owns it.
 fn plan_slur(
     events: &[GlobalSlurEvent],
-    idx_map: &HashMap<&str, Vec<usize>>,
+    source_indices: &[usize],
+    target_indices: &[usize],
     src: &GlobalSlurEvent,
-    source_id: &str,
-    target_id: &str,
 ) -> Option<(usize, usize)> {
     let prefer = |candidates: &[usize], part, staff| {
         crate::layout::cross_system::prefer_target(
@@ -290,9 +355,8 @@ fn plan_slur(
             |i| events[i].staff_idx,
         )
     };
-    let src_i = prefer(idx_map.get(source_id)?, src.part_index, src.staff_idx)?;
+    let src_i = prefer(source_indices, src.part_index, src.staff_idx)?;
     let effective = &events[src_i];
-    let target_indices = idx_map.get(target_id)?;
     let src_key = (
         effective.system_idx,
         effective.part_index,

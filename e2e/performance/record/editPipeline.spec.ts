@@ -205,6 +205,14 @@ function installEntryLog(): void {
   }) as typeof performance.measure;
   const log: (TimelineEntry & Record<string, unknown>)[] = [];
   (window as ProbeWindow).__VIRITURA_ENTRY_LOG__ = log;
+  // Another headed window taking focus or occluding this one throttles frames
+  // and idle callbacks; `perf:record` flags samples that saw such a change.
+  const pageEvent = (name: string): void => {
+    log.push({ name: `page:${name}`, type: "page", start: performance.now(), duration: 0 });
+  };
+  document.addEventListener("visibilitychange", () => pageEvent(document.visibilityState));
+  window.addEventListener("blur", () => pageEvent("blur"));
+  window.addEventListener("focus", () => pageEvent("focus"));
   new PerformanceObserver((list) => {
     for (const entry of list.getEntries()) {
       if (!entry.name.startsWith("viritura:")) continue;
@@ -222,6 +230,24 @@ function installEntryLog(): void {
       log.push({ name: "longtask", type: entry.entryType, start: entry.startTime, duration: entry.duration });
     }
   }).observe({ type: "longtask" });
+  try {
+    // Discrete input handlers (for example the key release after an edit) can
+    // occupy the main thread between the paint and the next frame.
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & Record<string, unknown>)[]) {
+        log.push({
+          name: `event:${entry.name}`,
+          type: entry.entryType,
+          start: entry.startTime,
+          duration: entry.duration,
+          processingStart: entry.processingStart,
+          processingEnd: entry.processingEnd,
+        });
+      }
+    }).observe({ type: "event", durationThreshold: 16, buffered: false } as PerformanceObserverInit);
+  } catch {
+    // Event Timing is Chromium-only.
+  }
   try {
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries() as (PerformanceEntry & Record<string, unknown>)[]) {
@@ -279,7 +305,10 @@ for (const view of (process.env.PERF_VIEWS ?? "horizon,page").split(",")) {
     const record = async (name: string, run: () => Promise<void>): Promise<void> => {
       const completed = new Promise<{ stream?: string }>((resolve) => cdp.once("Tracing.tracingComplete", resolve));
       await cdp.send("Tracing.start", {
+        // PERF_TRACE_CATEGORIES swaps in a lighter set (for example compositor
+        // and GPU only) when the CPU profiler would hide frame-pipeline stalls.
         categories:
+          process.env.PERF_TRACE_CATEGORIES ??
           "devtools.timeline,blink.user_timing,v8.execute,disabled-by-default-v8.cpu_profiler,disabled-by-default-devtools.timeline",
         transferMode: "ReturnAsStream",
       });

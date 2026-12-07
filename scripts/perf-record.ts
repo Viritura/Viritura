@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import {
   EDIT_SCENARIOS,
   STAGE_NAMES,
+  disturbedSamples,
   formatMs,
   loadEditStages,
   p95,
@@ -91,6 +92,17 @@ function stagesTable(): string | undefined {
     return cells;
   };
   return markdownTable(header, [...STAGE_NAMES.map(([key, name]) => row(name, key)), row("Total", "total")]);
+}
+
+for (const [label, root] of [
+  [values["before-label"], before],
+  [values["after-label"], after],
+] as const) {
+  for (const [scenario, indices] of disturbedSamples(root)) {
+    console.warn(
+      `Warning: ${label} ${scenario} samples ${indices.join(", ")} lost page focus or visibility; rerun them on a quiet host.`,
+    );
+  }
 }
 
 const sections: [string, string | undefined][] = [
