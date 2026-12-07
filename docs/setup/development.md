@@ -223,9 +223,10 @@ Updates wait for all editor clients to close instead of forcing a reload or
 discarding unsaved documents. Keep `skipWaiting: false` and prompt-mode
 registration. Because an ordinary reload keeps the old page as a client until
 the replacement loads, a page that starts with an update already waiting
-activates it and reloads once, but only when a shared Web Lock shows no other
-editor window and the URL is not a file launch. Workbox's service-worker
-generator still requires Babel 7; the
+activates it and reloads once, but only when the waiting worker confirms it is
+the sole window client, including uncontrolled clients. File launches, unsaved
+documents, and failed client checks never trigger an automatic reload. Workbox's
+service-worker generator still requires Babel 7; the
 scoped `workbox-build>@babel/core` override retains the patched Babel 7 line
 without changing the editor's Babel tooling.
 

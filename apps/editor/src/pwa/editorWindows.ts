@@ -1,37 +1,48 @@
-const EDITOR_WINDOW_LOCK = "viritura-editor-window";
+export type EditorWindowPresence = "only" | "other" | "unknown";
 
-export interface EditorWindowPresence {
-  /** Resolves true only when no other Viritura window or tab is open; false when that cannot be determined. */
-  isOnlyWindow: () => Promise<boolean>;
-  release: () => void;
-}
+const WINDOW_COUNT_TIMEOUT_MS = 5_000;
 
-/** Every editor window holds a shared Web Lock, so lock holders count the open windows. */
-export function holdEditorWindowPresence(): EditorWindowPresence {
-  const locks = (navigator as Partial<Navigator>).locks;
-  if (!locks) return { isOnlyWindow: () => Promise.resolve(false), release: () => {} };
-  let release = (): void => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const acquired = new Promise<boolean>((resolve) => {
-    locks
-      .request(EDITOR_WINDOW_LOCK, { mode: "shared" }, () => {
-        resolve(true);
-        return held;
-      })
-      .catch(() => resolve(false));
-  });
-  return {
-    isOnlyWindow: async () => {
-      if (!(await acquired)) return false;
-      try {
-        const { held: holders = [] } = await locks.query();
-        return holders.filter((lock) => lock.name === EDITOR_WINDOW_LOCK).length <= 1;
-      } catch {
-        return false;
+export function getEditorWindowPresence(worker: ServiceWorker | undefined): Promise<EditorWindowPresence> {
+  if (!worker || typeof MessageChannel === "undefined") {
+    console.warn("Could not check for other Viritura windows.");
+    return Promise.resolve("unknown");
+  }
+
+  return new Promise((resolve) => {
+    let channel: MessageChannel;
+    try {
+      channel = new MessageChannel();
+    } catch (error) {
+      console.warn("Could not check for other Viritura windows:", error);
+      resolve("unknown");
+      return;
+    }
+    const finish = (presence: EditorWindowPresence): void => {
+      clearTimeout(timeout);
+      channel.port1.close();
+      resolve(presence);
+    };
+    const timeout = setTimeout(() => {
+      console.warn("Timed out checking for other Viritura windows.");
+      finish("unknown");
+    }, WINDOW_COUNT_TIMEOUT_MS);
+    channel.port1.onmessage = (event: MessageEvent<unknown>) => {
+      if (typeof event.data !== "number" || !Number.isSafeInteger(event.data) || event.data < 1) {
+        console.warn("Could not verify the number of Viritura windows.");
+        finish("unknown");
+        return;
       }
-    },
-    release: () => release(),
-  };
+      finish(event.data === 1 ? "only" : "other");
+    };
+    channel.port1.onmessageerror = () => {
+      console.warn("Could not read the number of Viritura windows.");
+      finish("unknown");
+    };
+    try {
+      worker.postMessage({ type: "VIRITURA_COUNT_EDITOR_WINDOWS" }, [channel.port2]);
+    } catch (error) {
+      console.warn("Could not check for other Viritura windows:", error);
+      finish("unknown");
+    }
+  });
 }

@@ -2,9 +2,11 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { isDesktopHost } from "../instrumentProfiles";
+import { hasUnsavedChanges } from "../store/documentStore";
+import { getEditorWindowPresence } from "./editorWindows";
 import { PwaNotifications } from "./PwaNotifications";
 
-const { Workbox, register, callbacks, messageSkipWaiting } = vi.hoisted(() => {
+const { Workbox, register, callbacks, messageSkipWaiting, store } = vi.hoisted(() => {
   const callbacks = new Map<
     string,
     (event: { isUpdate?: boolean; sw?: object; wasWaitingBeforeRegister?: boolean }) => void
@@ -21,42 +23,34 @@ const { Workbox, register, callbacks, messageSkipWaiting } = vi.hoisted(() => {
       ) => callbacks.set(event, callback),
     };
   });
-  return { Workbox, register, callbacks, messageSkipWaiting };
+  return { Workbox, register, callbacks, messageSkipWaiting, store: { getState: vi.fn() } };
 });
 vi.mock("workbox-window", () => ({ Workbox }));
 vi.mock("../instrumentProfiles", () => ({ isDesktopHost: vi.fn(() => false) }));
+vi.mock("../store/DocumentContext", () => ({ useDocumentStoreApi: () => store }));
+vi.mock("../store/documentStore", () => ({ hasUnsavedChanges: vi.fn() }));
+vi.mock("./editorWindows", () => ({ getEditorWindowPresence: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
-
-let windowHolders = 1;
 
 beforeEach(() => {
   vi.clearAllMocks();
   callbacks.clear();
   sessionStorage.clear();
-  windowHolders = 1;
+  window.history.replaceState({}, "", "/");
+  vi.mocked(getEditorWindowPresence).mockResolvedValue("only");
+  vi.mocked(hasUnsavedChanges).mockReturnValue(false);
   register.mockResolvedValue({ update: vi.fn() });
   vi.stubEnv("PROD", true);
   Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {} });
-  Object.defineProperty(navigator, "locks", {
-    configurable: true,
-    value: {
-      request: (_name: string, _options: object, callback: () => Promise<void>) => {
-        void callback();
-        return Promise.resolve();
-      },
-      query: async () => ({
-        held: Array.from({ length: windowHolders }, () => ({ name: "viritura-editor-window", mode: "shared" })),
-      }),
-    },
-  });
 });
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   Reflect.deleteProperty(navigator, "serviceWorker");
-  Reflect.deleteProperty(navigator, "locks");
 });
 
 async function registerWorker(): Promise<void> {
@@ -67,7 +61,7 @@ async function registerWorker(): Promise<void> {
 describe("PWA installation and update notifications", () => {
   it("registers once under StrictMode and only reports readiness after successful installation", async () => {
     await registerWorker();
-    expect(Workbox).toHaveBeenCalledExactlyOnceWith("/sw.js", { scope: "/" });
+    expect(Workbox).toHaveBeenCalledExactlyOnceWith("/sw.js", { scope: "/", updateViaCache: "none" });
     expect(register).toHaveBeenCalledWith({ immediate: true });
     expect(toast.success).not.toHaveBeenCalled();
     callbacks.get("installed")?.({ isUpdate: false, sw: {} });
@@ -77,7 +71,7 @@ describe("PWA installation and update notifications", () => {
   });
 
   it("asks for other windows to close when an update arrives while several windows are open", async () => {
-    windowHolders = 2;
+    vi.mocked(getEditorWindowPresence).mockResolvedValue("other");
     await registerWorker();
     callbacks.get("waiting")?.({ wasWaitingBeforeRegister: true });
     await waitFor(() =>
@@ -111,8 +105,80 @@ describe("PWA installation and update notifications", () => {
     // A worker that never takes control must not cause a reload loop.
     callbacks.delete("controlling");
     callbacks.get("waiting")?.({ wasWaitingBeforeRegister: true });
-    await waitFor(() => expect(toast.info).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith(
+        "A Viritura update is ready. Save your work and close all Viritura windows to apply it.",
+        { id: "pwa-update", duration: Infinity },
+      ),
+    );
     expect(messageSkipWaiting).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks to close all windows if the reload guard cannot access session storage", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await registerWorker();
+    vi.stubGlobal("sessionStorage", {
+      getItem: () => {
+        throw new Error("Storage unavailable");
+      },
+    });
+    callbacks.get("waiting")?.({ wasWaitingBeforeRegister: true });
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith(
+        "A Viritura update is ready. Save your work and close all Viritura windows to apply it.",
+        { id: "pwa-update", duration: Infinity },
+      ),
+    );
+    expect(messageSkipWaiting).not.toHaveBeenCalled();
+  });
+
+  it("asks to close all windows when it cannot verify the window count", async () => {
+    vi.mocked(getEditorWindowPresence).mockResolvedValue("unknown");
+    await registerWorker();
+    callbacks.get("waiting")?.({ wasWaitingBeforeRegister: true });
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith(
+        "A Viritura update is ready. Save your work and close all Viritura windows to apply it.",
+        { id: "pwa-update", duration: Infinity },
+      ),
+    );
+    expect(messageSkipWaiting).not.toHaveBeenCalled();
+  });
+
+  it("does not reload a file launch even after its URL has been cleaned up", async () => {
+    window.history.replaceState({}, "", "/?open-file=1");
+    await registerWorker();
+    window.history.replaceState({}, "", "/");
+    callbacks.get("waiting")?.({ wasWaitingBeforeRegister: true });
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith(
+        "A Viritura update is ready. Save your work and close all Viritura windows to apply it.",
+        { id: "pwa-update", duration: Infinity },
+      ),
+    );
+    expect(messageSkipWaiting).not.toHaveBeenCalled();
+  });
+
+  it("does not activate a pending update when the reloaded document has unsaved changes", async () => {
+    vi.mocked(hasUnsavedChanges).mockReturnValue(true);
+    await registerWorker();
+    callbacks.get("waiting")?.({ wasWaitingBeforeRegister: true });
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith(expect.stringContaining("Save your work"), expect.anything()),
+    );
+    expect(messageSkipWaiting).not.toHaveBeenCalled();
+  });
+
+  it("asks to save if the document changes before the new worker takes control", async () => {
+    await registerWorker();
+    callbacks.get("waiting")?.({ wasWaitingBeforeRegister: true });
+    await waitFor(() => expect(messageSkipWaiting).toHaveBeenCalledTimes(1));
+    vi.mocked(hasUnsavedChanges).mockReturnValue(true);
+    callbacks.get("controlling")?.({});
+    expect(toast.info).toHaveBeenCalledWith(
+      "A Viritura update is ready. Save your work, then reload to apply it.",
+      expect.objectContaining({ id: "pwa-update", action: expect.objectContaining({ label: "Reload" }) }),
+    );
   });
 
   it("surfaces offline setup failures without claiming offline readiness", async () => {
