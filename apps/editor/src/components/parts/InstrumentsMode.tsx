@@ -11,6 +11,7 @@ import { isPercussionPart } from "../../score/kitInput";
 import { resolveDrumKitTarget } from "../../commands/drumKitCommands";
 import type { PartListPanelProps } from "../PartListPanel";
 import { usePartListDrumKit } from "./usePartListDrumKit";
+import { usePartListStringTuning } from "./usePartListStringTuning";
 import { useDragAutoscroll } from "../../hooks/useDragAutoscroll";
 import { ConfirmationDialog } from "../ConfirmationDialog";
 import { useChangeInstrument } from "./useChangeInstrument";
@@ -65,6 +66,7 @@ export function InstrumentsMode({
   const [dropTarget, setDropTarget] = useState<InstrumentDropTarget | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const { onEditDrumKit } = usePartListDrumKit(score);
+  const { onEditStringTuning, onRemoveStringTuning } = usePartListStringTuning(score);
   const changeInstrument = useChangeInstrument({ score, updateScore, onAddInstrument });
   const conductorScores = useMemo<ConductorScore[]>(() => (score ? collectConductorScores(score) : []), [score]);
   // Auto-scroll the roster when a dragged part hovers near the top/bottom edge.
@@ -168,6 +170,8 @@ export function InstrumentsMode({
               onUpdate={onPartUpdate}
               onChangeInstrument={changeInstrument.setPartId}
               onEditDrumKit={onEditDrumKit}
+              onEditStringTuning={onEditStringTuning}
+              onRemoveStringTuning={onRemoveStringTuning}
               onRemove={onRemoveInstrument}
               onDrop={() => handleDrop(score.parts)}
               setDragPartId={setDragPartId}

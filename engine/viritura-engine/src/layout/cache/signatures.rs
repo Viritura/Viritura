@@ -49,6 +49,7 @@ pub(crate) fn measure_content_hash(rm: &ResolvedMeasure) -> u64 {
     rm.written_diatonic_adjustment.hash(&mut hasher);
     rm.staff_has_lyrics.hash(&mut hasher);
     rm.staff_has_tablature.hash(&mut hasher);
+    rm.staff_tablature_only.hash(&mut hasher);
     if let Some(ref kit) = rm.kit {
         hash_json(kit, &mut hasher, &mut buffer);
     }

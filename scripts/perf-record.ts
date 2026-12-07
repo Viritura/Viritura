@@ -12,6 +12,7 @@ import {
   type EditStages,
 } from "./perf-record/editStages";
 import { stageChart } from "./perf-record/stageCharts";
+import { idleTables } from "./perf-record/editIdle";
 import { markdownTable, openTable, scalingTable, viewSwitchTable } from "./perf-record/scoreTables";
 
 // Summarizes two runs of the performance record harness (e2e/performance/record)
@@ -95,6 +96,7 @@ function stagesTable(): string | undefined {
 const sections: [string, string | undefined][] = [
   ["Rhapsody edits, keydown to presented frame, p50 / p95 ms", headlineTable()],
   ["Edit stages", stagesTable()],
+  ...idleTables(before, after),
   ["Pitch-edit scaling, median ms", scalingTable(before, after)],
   ["View switch, first paint, ms", viewSwitchTable(before, after)],
   ["Opening, first paint of the opened score (first paint of anything), ms", openTable(before, after)],

@@ -143,25 +143,7 @@ export async function exportPdf(displayList: DisplayList, options: PdfExportOpti
 
   const svgPages = wasmExportSvg(dlJson, bravuraBytes, textBytes, spatiumMm, spPixels, pageWidthMm, pageHeightMm);
 
-  // Debug: check SVG content
-  if (svgPages.length > 0) {
-    const svg = svgPages[0]!.svg;
-    const pathCount = (svg.match(/<path /g) ?? []).length;
-    const lineCount = (svg.match(/<line /g) ?? []).length;
-    const ellipseCount = (svg.match(/<ellipse /g) ?? []).length;
-    console.log(
-      `[PDF Export] SVG page 1: ${svg.length} chars, ${pathCount} paths, ${lineCount} lines, ${ellipseCount} ellipses`,
-    );
-    console.log(`[PDF Export] Font sizes: bravura=${bravuraBytes.length} bytes, text=${textBytes.length} bytes`);
-    console.log(`[PDF Export] DL JSON: ${dlJson.length} chars, commands=${displayList.commands.length}`);
-    // Log first path element
-    const pathMatch = svg.match(/<path [^>]*>/);
-    if (pathMatch) {
-      console.log(`[PDF Export] First path: ${pathMatch[0].substring(0, 200)}...`);
-    } else {
-      console.warn("[PDF Export] NO <path> elements found in SVG!");
-    }
-  }
+  if (!svgPages.length) throw new Error("PDF export produced no pages.");
 
   // 2. Create PDF document
   const pdfDoc = await PDFDocument.create();
@@ -178,10 +160,12 @@ export async function exportPdf(displayList: DisplayList, options: PdfExportOpti
     loadFontBytes(options.pdfTextFontItalic),
     loadFontBytes(options.pdfTextFontBoldItalic),
   ]);
-  const serifFont = await pdfDoc.embedFont(textFontBytes);
-  const serifBoldFont = await pdfDoc.embedFont(textBoldBytes);
-  const serifItalicFont = await pdfDoc.embedFont(textItalicBytes);
-  const serifBoldItalicFont = await pdfDoc.embedFont(textBoldItalicBytes);
+  const serifFont = await pdfDoc.embedFont(textFontBytes, { subset: true });
+  const serifBoldFont = await pdfDoc.embedFont(textBoldBytes, { subset: true });
+  const serifItalicFont = await pdfDoc.embedFont(textItalicBytes, { subset: true });
+  const serifBoldItalicFont = await pdfDoc.embedFont(textBoldItalicBytes, { subset: true });
+  // Fontkit's CFF encoder rejects empty subsets, including faces unused by a part.
+  for (const font of [serifFont, serifBoldFont, serifItalicFont, serifBoldItalicFont]) font.encodeText(" ");
   const needsSans = svgPages.some((p) => p.svg.includes('font-family="Arial, sans-serif"'));
   const needsMono = svgPages.some((p) => p.svg.includes('font-family="monospace"'));
   if (needsSans || needsMono) {

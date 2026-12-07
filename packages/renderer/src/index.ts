@@ -9,7 +9,13 @@ export { hasEraseRect, paintInkCommands, raiseStaffEraseFrames } from "./inkMask
 export { composeCommandBounds } from "./renderCommandBounds";
 export type { FontLoadResult, LoadMusicFontOptions } from "./displayListPainter";
 export { markPerformance, measurePerformance } from "./performanceTimeline";
-export { afterNextPaint, beginEditPresentation, whenEditsPresented, whenPresentedAndIdle } from "./editPresentation";
+export {
+  afterNextPaint,
+  beginEditPresentation,
+  whenEditsPresented,
+  whenPresentedAndIdle,
+  trackDeferredWork,
+} from "./editPresentation";
 export { canvasFontFamily, canvasTextFont, TEXT_FONT_FAMILY } from "./textFont";
 export {
   decodeBinaryDisplayList,
@@ -133,6 +139,8 @@ export { beatToX, paintPlayhead, paintPlayheadAtPosition, findSystemYExtent, fin
 export type { PlayheadPosition, PlayheadDraw } from "./playheadPainter";
 export { exportPdf } from "./pdfPainter";
 export type { PdfExportOptions } from "./pdfPainter";
+export { exportPdfBatch } from "./pdfBatch";
+export type { PdfBatchJob, PdfBatchResult, PdfFontAssets } from "./pdfBatch";
 export { exportSvg, exportSvgPages } from "./svgPainter";
 export type { SvgExportOptions, SvgPage } from "./svgPainter";
 export { resolveBasePath, setAssetBasePath } from "./basePath";

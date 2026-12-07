@@ -451,6 +451,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             kit: part.kit.clone(),
             staff_has_lyrics: part_has_lyrics,
             staff_has_tablature: part_has_tablature,
+            staff_tablature_only: false,
             effective_staff_meter: staff_meter_table.get(i).and_then(|s| s.get(&1)).cloned(),
         });
         if repeat_navigation {
@@ -885,7 +886,7 @@ pub(crate) fn resolve_all_ottavas(
 }
 
 mod staff_split;
-pub(crate) use staff_split::preferred_direction_staff;
+pub(crate) use staff_split::{dynamic_presentation_staff, preferred_direction_staff};
 // `default_clef_for_staff` and `split_part_measure_by_staff` are exercised
 // directly by `layout::tests::test_misc`/`test_grand_staff`/`test_layouts`
 // (per-staff incremental resolution is prepared but not yet a production

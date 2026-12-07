@@ -26,6 +26,7 @@ export type DialogId =
   | "harpPedals"
   | "orchestralStaffSplit"
   | "drumKit"
+  | "stringTuning"
   | "condensingPopover"
   | "source"
   | "help";
@@ -48,6 +49,7 @@ const allClosed: Record<DialogId, boolean> = {
   harpPedals: false,
   orchestralStaffSplit: false,
   drumKit: false,
+  stringTuning: false,
   condensingPopover: false,
   source: false,
   help: false,

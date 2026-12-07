@@ -47,7 +47,7 @@ test("@smoke boots the editor and opens contextual help", async ({ page }) => {
   expect(bounds?.height).toBeGreaterThan(0);
 
   await page.keyboard.press("F1");
-  await expect(page.getByRole("dialog", { name: "Viritura — Help" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Help Viritura", exact: true })).toBeVisible();
 });
 
 test("@smoke edits and undoes the current document", async ({ page }) => {

@@ -437,6 +437,11 @@ pub(super) fn render_auto_flow_systems(
                 // topology or break-plan change requires fresh collection.
                 let event_start = global_slur_events.len();
                 let note_start = global_tie_notes.len();
+                let fresh_bounds = if retained.slur_data.is_none() {
+                    all_staff_layouts.len()
+                } else {
+                    0
+                };
                 if let Some(slur_data) = retained.slur_data.as_ref() {
                     splice_retained_slur_data(
                         slur_data,
@@ -472,6 +477,7 @@ pub(super) fn render_auto_flow_systems(
                 }
                 slur_blocks.push(cache::SlurDataBlock {
                     system_idx: sys_idx,
+                    fresh_bounds,
                     retained_key: Some(hash),
                     events: event_start..global_slur_events.len(),
                     notes: note_start..global_tie_notes.len(),
@@ -763,12 +769,20 @@ pub(super) fn render_auto_flow_systems(
         });
         slur_blocks.push(cache::SlurDataBlock {
             system_idx: sys_idx,
+            fresh_bounds: all_staff_layouts.len(),
             retained_key: render_hash,
             events: pre_events_len..global_slur_events.len(),
             notes: pre_notes_len..global_tie_notes.len(),
         });
         step!("pass3.fresh.slur_data");
 
+        let staff_extents = crate::layout::tablature::system_staff_extents(
+            all_staff_layouts,
+            &staff_y_offsets,
+            staff_height,
+            config,
+            score,
+        );
         if flat_staves.len() > 1 {
             if let Some(first_layouts) = all_staff_layouts.first() {
                 render_inter_staff_barlines(
@@ -790,8 +804,9 @@ pub(super) fn render_auto_flow_systems(
             // shows no internal system-start barline.
             if !staff_y_offsets.is_empty() && !seam_continuation {
                 let system_top = staff_y_offsets[0];
-                let system_bottom =
-                    staff_y_offsets.last().copied().unwrap_or(system_top) + staff_height;
+                let system_bottom = staff_extents
+                    .last()
+                    .map_or(system_top + staff_height, |extent| extent.last_line);
                 seg.push(RenderCommand::DrawLine {
                     x1: margin_left,
                     y1: system_top,
@@ -823,6 +838,7 @@ pub(super) fn render_auto_flow_systems(
                 &active_labels,
                 &active_groups,
                 &staff_y_offsets,
+                &staff_extents,
                 margin_left,
                 label_x,
                 staff_height,
@@ -836,6 +852,7 @@ pub(super) fn render_auto_flow_systems(
                 &active_labels,
                 &active_groups,
                 &staff_y_offsets,
+                &staff_extents,
                 label_x,
                 staff_height,
                 sp,

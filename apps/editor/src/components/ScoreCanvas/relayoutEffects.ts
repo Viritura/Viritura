@@ -10,6 +10,7 @@ import { tryRelayoutScoreView } from "./computeDisplayList";
 import { runFastLayoutAndPaint } from "./fastLayout";
 import { contentSizeForMode, scoreViewRelayoutKey } from "./initialLoad";
 import type { LayoutBackend } from "./layoutBackend";
+import { scoreInfoFromScore } from "./scoreInfo";
 import type { WriteViewMode as ViewMode } from "@viritura/ui";
 
 interface FastLayoutCallbackArgs {
@@ -36,6 +37,9 @@ interface FastLayoutCallbackArgs {
    *  layout is still in flight. */
   pendingFastJsonRef: { current: string };
   lastInitialLoadJsonRef: { current: string };
+  /** Starts the canvas's full initial load for a newly loaded document and
+   *  resolves once it has committed. */
+  initialLoadRef: { current: ((json: string) => Promise<void>) | null };
 }
 
 /**
@@ -60,6 +64,7 @@ export function useFastLayoutCallback(args: FastLayoutCallbackArgs): void {
     lastFastPaintedJsonRef,
     pendingFastJsonRef,
     lastInitialLoadJsonRef,
+    initialLoadRef,
   } = args;
 
   useEffect(() => {
@@ -68,13 +73,25 @@ export function useFastLayoutCallback(args: FastLayoutCallbackArgs): void {
     // reset/new request supersedes the old result even when the serialized JSON
     // is identical (or only selectedScoreIndex changed).
     let latestRequestId = 0;
-    perf.fastLayoutCallback = (json: string, patchInfo?: PatchInfo) => {
-      const capturedScoreInfo = cachedScoreInfoRef.current;
-      if (!wasmReady || !capturedScoreInfo) return;
+    perf.fastLayoutCallback = (json: string, patchInfo?: PatchInfo, documentLoad?: boolean) => {
+      if (!wasmReady) return;
+      const startInitialLoad = initialLoadRef.current;
+      if (documentLoad && startInitialLoad) {
+        // A new document supersedes any in-flight edit of the previous one.
+        latestRequestId += 1;
+        return startInitialLoad(json);
+      }
+      const cachedScoreInfo = cachedScoreInfoRef.current;
+      if (!cachedScoreInfo) return;
+      const capturedScore = docScoreRef.current;
+      // A full layout may follow a structural change (parts or score views
+      // added or removed), so route it from the model it lays out.
+      const capturedScoreInfo =
+        patchInfo === undefined && capturedScore ? scoreInfoFromScore(capturedScore) : cachedScoreInfo;
+      cachedScoreInfoRef.current = capturedScoreInfo;
       // Undo may restore the original JSON while this edit mutates the retained engine score.
       lastInitialLoadJsonRef.current = "";
       const requestId = ++latestRequestId;
-      const capturedScore = docScoreRef.current;
       const capturedDocScoreRef = { current: capturedScore };
       // Mark this JSON as in-flight synchronously so the mnxJson useEffect
       // (which runs ~32 ms later, before the worker resolves) skips it instead
@@ -126,7 +143,7 @@ export function useFastLayoutCallback(args: FastLayoutCallbackArgs): void {
       latestRequestId += 1;
       perf.fastLayoutCallback = null;
     };
-  }, [wasmReady, computeDisplayList, selectedScoreIndex, onDisplayListCommit, lastInitialLoadJsonRef]);
+  }, [wasmReady, computeDisplayList, selectedScoreIndex, onDisplayListCommit, lastInitialLoadJsonRef, initialLoadRef]);
 }
 
 interface SecondaryRelayoutArgs {

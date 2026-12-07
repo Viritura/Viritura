@@ -42,10 +42,11 @@ interface Entry {
   duration: number;
 }
 
-interface EditSample {
+export interface EditSample {
   entries: Entry[];
   log: Entry[];
   timings?: { outer?: Record<string, number | string> } | null;
+  idle?: { end: number; quietMs: number };
 }
 
 const end = (entry: Entry): number => entry.start + entry.duration;
@@ -124,17 +125,22 @@ export function p95(values: number[]): number {
 }
 
 /** Stage values for every sample of each edit scenario found in `<root>/edits`. */
-export function loadEditStages(root: string): Map<EditScenario, EditStages[]> {
+export function loadEditSamples(root: string): Map<EditScenario, EditSample[]> {
   const dir = path.join(root, "edits");
-  const result = new Map<EditScenario, EditStages[]>();
+  const result = new Map<EditScenario, EditSample[]>();
   if (!existsSync(dir)) return result;
   const files = new Set(readdirSync(dir));
   for (const [scenario] of EDIT_SCENARIOS) {
     if (!files.has(`${scenario}.json`)) continue;
     const samples = JSON.parse(readFileSync(path.join(dir, `${scenario}.json`), "utf8")) as EditSample[];
-    result.set(scenario, samples.map(attribute));
+    result.set(scenario, samples);
   }
+
   return result;
+}
+
+export function loadEditStages(root: string): Map<EditScenario, EditStages[]> {
+  return new Map([...loadEditSamples(root)].map(([scenario, samples]) => [scenario, samples.map(attribute)]));
 }
 
 /** Median of each stage, rounded to 0.1 ms. */

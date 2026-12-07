@@ -592,6 +592,7 @@ mod tests {
             condensed_numbers: Vec::new(),
             chord_symbol_source: None,
             chord_symbol_transposition: None,
+            tablature: None,
         }];
         let mut config = LayoutConfig {
             sp: 1.0,

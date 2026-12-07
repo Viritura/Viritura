@@ -29,6 +29,7 @@ Viritura extends the [MNX specification](https://mnx.formats.music/docs/) using 
 | [tuplet](#cross-barline-tuplet-fragments)          | `...content[]._x.viritura`                      | span                                                                                                                                     |
 | [slur](#slur-extensions)                           | `...content[].slurs[]._x.viritura`              | shape                                                                                                                                    |
 | [kit-component](#kit-component-extensions)         | `parts[].kit[]._x.viritura`                     | drumKit                                                                                                                                  |
+| [layout staff](#layout-staff-extensions)           | `layouts[].content[]..._x.viritura`             | tablature                                                                                                                                |
 
 **Schema**: [`packages/format/schemas/viritura-extensions.json`](../packages/format/schemas/viritura-extensions.json)
 
@@ -1002,9 +1003,63 @@ name** → **Automatic**, **Show**, or **Hide** in Setup for pitched parts.
 
 ## Layout Staff Extensions
 
-The `layout-staff-extensions` schema currently has no properties. Neither
-`chordSymbolVisibility` nor `globalChordSymbolVisibility` is accepted on a
-layout staff. Chord events also have no `displayStaff` property.
+Neither `chordSymbolVisibility` nor `globalChordSymbolVisibility` is accepted
+on a layout staff. Chord events also have no `displayStaff` property.
+
+### `tablature` (provisional)
+
+Chooses how this layout staff presents fretted sources that have a native
+`stringConfigs` tuning. It stays provisional until MNX layouts can select
+tablature staves (w3c-cg/mnx#581).
+
+- `notation`: standard notation only. Any `note.tab` data is kept but not shown.
+- `tab`: a TAB staff replaces the notation staff. Rhythm stems and beams are
+  drawn below the TAB staff.
+- `both`: TAB is paired below the notation staff. A bracket and a
+  system-start barline join the pair at the start of each system, the way a
+  brace joins a grand staff. An enclosing group bracket steps outside it.
+- Omitted: `both` once any source note has native `tab` data, otherwise
+  `notation`. A tuning alone never requests TAB display.
+
+When a staff shows TAB, notes with native `tab` data keep their string. Notes
+without it are drawn at a default placement: one note per string, at the
+lowest and most compact fret position within 24 frets, using strings that
+authored notes leave free. Default placements are display-only and are not
+written to `note.tab`. Notes that no free string can reach still take a rhythm
+stem in TAB-only display but show no fret.
+
+Because the setting lives on the layout staff, each score definition can
+choose independently. For example, the full score can show notation only while
+one guitar part variant shows TAB only and another shows notation only.
+
+The decoded TypeScript field is `LayoutStaff.tablature`. Serialization stores
+it under the layout staff's `_x.viritura`.
+
+A fretted instrument newly added from the editor's catalog (guitar, electric
+guitar, electric bass, ukulele, or mandolin) starts with its standard tuning on
+the first bar and `both` on each of its new staves. Opened and imported scores
+are not changed. When the editor rebuilds score layouts, such as after adding
+an instrument, each existing staff keeps its previous choice.
+
+The editor sets it from the Project panel staff menu: **Tablature** →
+**Automatic**, **Notation only**, **TAB only**, or **Notation and TAB**. The
+menu appears only for staves whose sources have a tuning. Tunings are edited
+with **Edit String Tuning** in Setup or the Project panel. **Remove String
+Tuning** in the same menus removes all tuning configurations for the
+instrument throughout the piece, including later tuning changes, in every
+score layout. Notes and their string assignments are retained.
+
+```json
+{
+  "type": "staff",
+  "sources": [{ "part": "guitar" }],
+  "_x": {
+    "viritura": {
+      "tablature": "tab"
+    }
+  }
+}
+```
 
 ## Layout Group Extensions
 
@@ -2241,6 +2296,13 @@ compares against the latest earlier setting of the same part in written order;
 repeats and jumps are not followed. It prints all seven names when there is no
 earlier setting or no pedal differs, so the marking never disappears. `display`
 affects printing only; the stored `tuning` is always the full snapshot.
+
+Selecting a harp-pedal marking exposes Display (Pedal diagram, Note names,
+Changes only), Placement (Automatic, Above, Between staves, Below), and Staff
+controls in Notation Properties. Staff selection affects printing only, not
+the part-wide pedal tuning. Automatic staff selection restores the placement
+rules described above; single-staff parts omit the staff selector and the
+Between staves choice unless those values are already saved.
 
 Manual pedal editing, ranked whole-part calculation, harp-pedal glissando
 playback, and red notehead mismatch overlays are implemented. Calculation

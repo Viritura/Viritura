@@ -509,7 +509,7 @@ impl LayoutCache {
         self.staff_content_reuse_runs = 0;
         self.staff_aux_reuses = 0;
         self.last_slur_context_systems = (0, 0);
-        self.dependency_compaction = Default::default();
+        self.dependency_compaction.invalidate();
         self.retained_measures.clear();
         self.cached_system_layouts.clear();
         self.last_mmr_plan_reused = false;

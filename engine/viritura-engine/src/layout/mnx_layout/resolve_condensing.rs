@@ -707,6 +707,7 @@ pub(super) fn resolve_one_measure_phase1(
             .and_then(|p| p.kit.clone()),
         staff_has_lyrics: flat_staff.has_lyrics(score),
         staff_has_tablature: flat_staff.has_tablature(score),
+        staff_tablature_only: flat_staff.tablature_only(score),
         effective_staff_meter: meter_state.effective.clone(),
     };
     state.prev_display_key = display_key;

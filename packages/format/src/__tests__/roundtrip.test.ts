@@ -503,6 +503,30 @@ describe("MNX round-trip (parse → serialize → parse)", () => {
     expect(serializeMnx(parseMnx(source)).layouts).toEqual(source.layouts);
   });
 
+  it.each(["notation", "tab", "both"] as const)("round-trips layout-staff tablature=%s", (tablature) => {
+    const source = {
+      mnx: { version: 1 },
+      global: { measures: [] },
+      parts: [{ id: "gtr", name: "Guitar", measures: [] }],
+      layouts: [
+        {
+          id: "part",
+          content: [
+            { type: "staff", _x: { viritura: { tablature }, other: { kept: true } }, sources: [{ part: "gtr" }] },
+          ],
+        },
+      ],
+    };
+    const score = parseMnx(source);
+    expect(score.layouts![0]!.content[0]).toEqual({
+      type: "staff",
+      tablature,
+      _x: { other: { kept: true } },
+      sources: [{ part: "gtr" }],
+    });
+    expect(serializeMnx(score).layouts).toEqual(source.layouts);
+  });
+
   it.each([true, false])("round-trips section group names with showGroupName=%s", (showGroupName) => {
     const source = {
       mnx: { version: 1 },

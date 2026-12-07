@@ -281,6 +281,9 @@ fn render_multimeasure_rest_prefix(
     config: &LayoutConfig,
     prefix: &MultimeasureRestPrefix,
 ) {
+    if ml.resolved.staff_tablature_only {
+        return;
+    }
     let staff_height = 4.0 * sp;
     let is_first = ml.resolved.index == 0;
     let prev_has_repeat_end = !ml.is_first_on_system && ml.resolved.prev_has_repeat_end;

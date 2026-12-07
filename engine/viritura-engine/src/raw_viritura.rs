@@ -7411,13 +7411,28 @@ impl ::std::convert::TryFrom<::std::string::String> for LayoutProfileRole {
 ///{
 ///  "description": "Viritura engraving properties on a layout staff.",
 ///  "type": "object",
+///  "properties": {
+///    "tablature": {
+///      "description": "Provisional, until MNX layouts select tablature staves (w3c-cg/mnx#581): which presentation this layout staff shows for fretted sources with a native `stringConfigs` tuning. notation shows standard notation only; tab replaces it with a TAB staff carrying rhythm stems and beams; both pairs TAB below the notation. Omitted shows both once any source note has native `tab` data, and notation otherwise. A tuning alone never requests TAB display.",
+///      "type": "string",
+///      "enum": [
+///        "notation",
+///        "tab",
+///        "both"
+///      ]
+///    }
+///  },
 ///  "additionalProperties": false
 ///}
 /// ```
 /// </details>
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
-pub struct LayoutStaffExtensions {}
+pub struct LayoutStaffExtensions {
+    ///Provisional, until MNX layouts select tablature staves (w3c-cg/mnx#581): which presentation this layout staff shows for fretted sources with a native `stringConfigs` tuning. notation shows standard notation only; tab replaces it with a TAB staff carrying rhythm stems and beams; both pairs TAB below the notation. Omitted shows both once any source note has native `tab` data, and notation otherwise. A tuning alone never requests TAB display.
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub tablature: ::std::option::Option<LayoutStaffExtensionsTablature>,
+}
 impl ::std::convert::From<&LayoutStaffExtensions> for LayoutStaffExtensions {
     fn from(value: &LayoutStaffExtensions) -> Self {
         value.clone()
@@ -7425,7 +7440,96 @@ impl ::std::convert::From<&LayoutStaffExtensions> for LayoutStaffExtensions {
 }
 impl ::std::default::Default for LayoutStaffExtensions {
     fn default() -> Self {
-        Self {}
+        Self {
+            tablature: Default::default(),
+        }
+    }
+}
+///Provisional, until MNX layouts select tablature staves (w3c-cg/mnx#581): which presentation this layout staff shows for fretted sources with a native `stringConfigs` tuning. notation shows standard notation only; tab replaces it with a TAB staff carrying rhythm stems and beams; both pairs TAB below the notation. Omitted shows both once any source note has native `tab` data, and notation otherwise. A tuning alone never requests TAB display.
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "Provisional, until MNX layouts select tablature staves (w3c-cg/mnx#581): which presentation this layout staff shows for fretted sources with a native `stringConfigs` tuning. notation shows standard notation only; tab replaces it with a TAB staff carrying rhythm stems and beams; both pairs TAB below the notation. Omitted shows both once any source note has native `tab` data, and notation otherwise. A tuning alone never requests TAB display.",
+///  "type": "string",
+///  "enum": [
+///    "notation",
+///    "tab",
+///    "both"
+///  ]
+///}
+/// ```
+/// </details>
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum LayoutStaffExtensionsTablature {
+    #[serde(rename = "notation")]
+    Notation,
+    #[serde(rename = "tab")]
+    Tab,
+    #[serde(rename = "both")]
+    Both,
+}
+impl ::std::convert::From<&Self> for LayoutStaffExtensionsTablature {
+    fn from(value: &LayoutStaffExtensionsTablature) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for LayoutStaffExtensionsTablature {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Notation => f.write_str("notation"),
+            Self::Tab => f.write_str("tab"),
+            Self::Both => f.write_str("both"),
+        }
+    }
+}
+impl ::std::str::FromStr for LayoutStaffExtensionsTablature {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "notation" => Ok(Self::Notation),
+            "tab" => Ok(Self::Tab),
+            "both" => Ok(Self::Both),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for LayoutStaffExtensionsTablature {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for LayoutStaffExtensionsTablature {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for LayoutStaffExtensionsTablature {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
     }
 }
 ///Source text and stable anchors for previewed lyric distribution and repair.

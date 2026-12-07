@@ -457,15 +457,35 @@ pub(crate) fn render_measure(
 
     // Handle multimeasure rest rendering
     if let Some(count) = ml.multimeasure_rest_count {
+        let tab_middle_y = super::tablature::config_at_beat(&ml.resolved.part, 0.0).map_or(
+            staff_y + 2.0 * sp,
+            |tuning| {
+                staff_y
+                    + tuning.strings.len().saturating_sub(1) as f64
+                        * super::tablature::STRING_SPACING
+                        * sp
+                        * 0.5
+            },
+        );
+        let rest_staff_y = if ml.resolved.staff_tablature_only {
+            tab_middle_y - 2.0 * sp
+        } else {
+            staff_y
+        };
+        let count_y = if ml.resolved.staff_tablature_only {
+            Some(tab_middle_y)
+        } else {
+            shared_lane.center_y
+        };
         render_multimeasure_rest(
             dl,
             ml,
-            staff_y,
+            rest_staff_y,
             sp,
             config,
             count,
             shared_lane.is_top,
-            shared_lane.center_y,
+            count_y,
         );
         // Above-staff system objects still belong on a multimeasure rest (a
         // tempo or rehearsal mark at the start of a long rest must show). The
@@ -518,8 +538,9 @@ pub(crate) fn render_measure(
 
     // Render barline + start/change clef + key sig + time sig.
     // The returned x cursor sits just to the right of the prefix region.
-    let _x_cursor_after_prefix =
+    if !ml.resolved.staff_tablature_only {
         render_measure_prefix(dl, ml, staff_y, sp, config, clef_change_measures);
+    }
     let rm = &ml.resolved;
 
     // The simile sign replaces the bar's notated content; MNX still permits
@@ -593,37 +614,29 @@ pub(crate) fn render_measure(
                 element_id::event(voice_part_index, rm.index, voice_seq_index, &event_suffix);
 
             // Render grace notes before the main event
-            for (gi, gn) in events.grace_notes(ei).iter().enumerate() {
-                if gn.after_main {
-                    continue;
-                }
-                let grace_cmd_idx = dl.commands.len();
-                let grace_suffix = element_id::event_suffix(gn.id.as_deref(), gi);
-                let grace_element_id = element_id::grace(
-                    voice_part_index,
-                    rm.index,
-                    voice_seq_index,
-                    &event_suffix,
-                    &grace_suffix,
-                );
-                render_grace_event(
+            if !ml.resolved.staff_tablature_only {
+                render_tagged_grace_notes(
                     dl,
-                    gn,
-                    event_staff_y,
-                    sp,
-                    config,
-                    global_beamed_ids,
+                    events.grace_notes(ei),
+                    false,
+                    &GraceStaff {
+                        staff_y: event_staff_y,
+                        sp,
+                        config,
+                        beamed_ids: global_beamed_ids,
+                    },
                     &mut grace_context,
-                    &grace_element_id,
+                    |gi, gn| {
+                        let grace_suffix = element_id::event_suffix(gn.id.as_deref(), gi);
+                        element_id::grace(
+                            voice_part_index,
+                            rm.index,
+                            voice_seq_index,
+                            &event_suffix,
+                            &grace_suffix,
+                        )
+                    },
                 );
-                let grace_cmd_end = dl.commands.len();
-                if grace_cmd_end > grace_cmd_idx {
-                    for ci in grace_cmd_idx..grace_cmd_end {
-                        if !dl.is_tagged(ci) {
-                            dl.tag_command(ci, grace_element_id.clone());
-                        }
-                    }
-                }
             }
 
             // Compute clipped ledger-line extensions to maintain minimum gap
@@ -733,6 +746,7 @@ pub(crate) fn render_measure(
                 voice_idx_0based,
                 &sibling_noteheads,
                 &sibling_accidentals,
+                !ml.resolved.staff_tablature_only,
                 ml.resolved.active_time.measure_beats(),
             );
 
@@ -806,39 +820,29 @@ pub(crate) fn render_measure(
                 }
             }
 
-            for (gi, gn) in events
-                .grace_notes(ei)
-                .iter()
-                .enumerate()
-                .filter(|(_, gn)| gn.after_main)
-            {
-                let grace_cmd_idx = dl.commands.len();
-                let grace_suffix = element_id::event_suffix(gn.id.as_deref(), gi);
-                let grace_element_id = element_id::grace(
-                    voice_part_index,
-                    rm.index,
-                    voice_seq_index,
-                    &event_suffix,
-                    &grace_suffix,
-                );
-                render_grace_event(
+            if !ml.resolved.staff_tablature_only {
+                render_tagged_grace_notes(
                     dl,
-                    gn,
-                    event_staff_y,
-                    sp,
-                    config,
-                    global_beamed_ids,
+                    events.grace_notes(ei),
+                    true,
+                    &GraceStaff {
+                        staff_y: event_staff_y,
+                        sp,
+                        config,
+                        beamed_ids: global_beamed_ids,
+                    },
                     &mut grace_context,
-                    &grace_element_id,
+                    |gi, gn| {
+                        let grace_suffix = element_id::event_suffix(gn.id.as_deref(), gi);
+                        element_id::grace(
+                            voice_part_index,
+                            rm.index,
+                            voice_seq_index,
+                            &event_suffix,
+                            &grace_suffix,
+                        )
+                    },
                 );
-                let grace_cmd_end = dl.commands.len();
-                if grace_cmd_end > grace_cmd_idx {
-                    for ci in grace_cmd_idx..grace_cmd_end {
-                        if !dl.is_tagged(ci) {
-                            dl.tag_command(ci, grace_element_id.clone());
-                        }
-                    }
-                }
             }
             // Grace note slurs are only rendered when explicitly defined in MNX
             // (via slur elements on the grace group). We do NOT auto-add them.
@@ -846,16 +850,21 @@ pub(crate) fn render_measure(
     }
 
     // Render mid-measure clef changes
-    for mc in &ml.mid_clef_changes {
-        render_change_clef(dl, mc.x + MID_CLEF_LEFT_PAD_SP * sp, staff_y, sp, &mc.clef);
+    if !ml.resolved.staff_tablature_only {
+        for mc in &ml.mid_clef_changes {
+            render_change_clef(dl, mc.x + MID_CLEF_LEFT_PAD_SP * sp, staff_y, sp, &mc.clef);
+        }
     }
 
     // Render beam groups
-    let beams = measure_beams(ml, explicit_beamed_ids, use_beams);
-    render_beams(dl, ml, staff_y, sp, config, &beams, staff_y_offsets);
-
-    // Render beam groups for grace notes
-    render_grace_beams(dl, ml, staff_y, sp, config, use_beams);
+    let beams = if ml.resolved.staff_tablature_only {
+        Vec::new()
+    } else {
+        let beams = measure_beams(ml, explicit_beamed_ids, use_beams);
+        render_beams(dl, ml, staff_y, sp, config, &beams, staff_y_offsets);
+        render_grace_beams(dl, ml, staff_y, sp, config, use_beams);
+        beams
+    };
 
     // Render tuplet brackets and numbers
     let tuplet_artic_boxes = super::render_annotations::collect_articulation_boxes(
@@ -891,7 +900,16 @@ pub(crate) fn render_measure(
     // Tuplet brackets are obstacles too: a below-staff dynamic must clear a
     // below-staff bracket (and vice versa) rather than collide with it.
     artic_boxes.extend(tuplet_bracket_boxes);
-    let dynamic_boxes = render_dynamics(dl, ml, staff_y, sp, config, &artic_boxes, staff_y_offsets);
+    let dynamic_boxes = render_dynamics(
+        dl,
+        ml,
+        staff_y,
+        sp,
+        config,
+        &artic_boxes,
+        shared_lane_staff_y_offsets,
+        source_staff_y_offsets,
+    );
 
     // Render text expressions below staff (below dynamics)
     let expr_cmd_start = dl.commands.len();

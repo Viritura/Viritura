@@ -52,6 +52,11 @@ function serializeLayoutStaff(s: LayoutStaff): Obj {
   if (s.id !== undefined) obj["id"] = s.id;
   if (s._c !== undefined) obj["_c"] = s._c;
   if (s._x !== undefined) obj["_x"] = s._x;
+  if (s.tablature !== undefined) {
+    const viritura = s._x?.["viritura"];
+    const base = viritura && typeof viritura === "object" && !Array.isArray(viritura) ? viritura : {};
+    obj["_x"] = { ...s._x, viritura: { ...base, tablature: s.tablature } };
+  }
   if (s.label !== undefined) obj["label"] = s.label;
   if (s.labelRef) obj["labelRef"] = s.labelRef;
   if (s.symbol) obj["symbol"] = s.symbol;

@@ -185,6 +185,7 @@ fn render_explicit_system(
         .filter(|mi| !ctx.mmr_skip_measures.contains(mi))
         .collect();
 
+    let mut staff_extents = Vec::new();
     if sys_measure_indices.is_empty() {
         // No measures ΓÇö draw empty staff lines with default width
         let default_width = content_width.unwrap_or(30.0 * sp);
@@ -322,12 +323,20 @@ fn render_explicit_system(
                 globals: &ctx.score.global.measures,
             },
         );
+        staff_extents = crate::layout::tablature::system_staff_extents(
+            &all_staff_layouts,
+            &staff_y_offsets,
+            staff_height,
+            ctx.config,
+            ctx.score,
+        );
     }
 
     // System start barline connecting all staves (even for empty systems)
     render_system_start_barline(
         dl,
         &staff_y_offsets,
+        &staff_extents,
         staff_height,
         margin_left,
         ctx.barline_w,
@@ -345,6 +354,7 @@ fn render_explicit_system(
         &active_labels,
         &active_groups,
         &staff_y_offsets,
+        &staff_extents,
         margin_left,
         label_x,
         staff_height,
@@ -359,6 +369,7 @@ fn render_explicit_system(
         &active_labels,
         &active_groups,
         &staff_y_offsets,
+        &staff_extents,
         label_x,
         staff_height,
         sp,

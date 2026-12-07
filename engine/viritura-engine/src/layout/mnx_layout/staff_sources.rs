@@ -6,18 +6,26 @@ pub(super) fn shared_lane_staff_offsets(
     flat_staves: &[FlatStaff],
     staff_y_offsets: &[f64],
     part_index: usize,
+    staff_index: usize,
 ) -> Vec<f64> {
-    flat_staves
-        .iter()
-        .enumerate()
-        .filter(|(_, staff)| {
-            staff
-                .sources
-                .iter()
-                .any(|source| source.part_index == part_index)
-        })
-        .map(|(index, _)| staff_y_offsets[index])
-        .collect()
+    let belongs_to_part = |staff: &FlatStaff| {
+        staff
+            .sources
+            .iter()
+            .any(|source| source.part_index == part_index)
+    };
+    if !flat_staves.get(staff_index).is_some_and(belongs_to_part) {
+        return Vec::new();
+    }
+    let mut first = staff_index;
+    while first > 0 && belongs_to_part(&flat_staves[first - 1]) {
+        first -= 1;
+    }
+    let mut end = staff_index + 1;
+    while end < flat_staves.len() && belongs_to_part(&flat_staves[end]) {
+        end += 1;
+    }
+    staff_y_offsets[first..end].to_vec()
 }
 
 pub(super) fn shares_part(left: &FlatStaff, right: &FlatStaff) -> bool {

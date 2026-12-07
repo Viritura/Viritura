@@ -9,6 +9,7 @@
 #![allow(unused_imports)]
 
 use super::*;
+use crate::layout::system_bracket::{render_bracket, NESTED_BRACKET_STEP_SP};
 use crate::render::smufl::smufl;
 
 /// Draw all per-system chrome (system-start barline, system bracket, grand-staff
@@ -39,8 +40,17 @@ pub(super) fn render_system_chrome(
     let barline_w = config.barline_width * sp;
     let part_count = score.parts.len();
 
+    let staff_extents = crate::layout::tablature::system_staff_extents(
+        all_sys_layouts,
+        staff_y_offsets,
+        staff_height,
+        config,
+        score,
+    );
     let system_top = staff_y_offsets[0];
-    let system_bottom = staff_y_offsets.last().copied().unwrap_or(system_top) + staff_height;
+    let system_bottom = staff_extents
+        .last()
+        .map_or(system_top + staff_height, |extent| extent.last_line);
 
     // System start barline
     dl.push(RenderCommand::DrawLine {
@@ -51,41 +61,24 @@ pub(super) fn render_system_chrome(
         width: barline_w * 1.5,
         color: "#000000".into(),
     });
+    crate::layout::tablature::render_pair_brackets(
+        dl,
+        staff_y_offsets,
+        &staff_extents,
+        margin_left,
+        config,
+    );
 
-    // Bracket for the whole system (when multiple parts)
-    // SMuFL spec Section 4.1: bracketTop + filled rect + bracketBottom
+    // Bracket for the whole system (when multiple parts), stepped outside any
+    // notation/TAB pair bracket.
     if part_count > 1 {
-        let bracket_x = margin_left - 0.7 * sp - brace_margin;
-        let glyph_size = 4.0 * sp;
-        let line_w = smufl::BRACKET_THICKNESS * sp;
-
-        dl.push(RenderCommand::DrawGlyph {
-            x: bracket_x,
-            y: system_top,
-            codepoint: smufl::BRACKET_TOP,
-            font: "Bravura".into(),
-            size: glyph_size,
-            color: "#000000".into(),
-            rotation: 0.0,
-        });
-
-        dl.push(RenderCommand::DrawRect {
-            x: bracket_x,
-            y: system_top,
-            w: line_w,
-            h: system_bottom - system_top,
-            color: "#000000".into(),
-        });
-
-        dl.push(RenderCommand::DrawGlyph {
-            x: bracket_x,
-            y: system_bottom,
-            codepoint: smufl::BRACKET_BOTTOM,
-            font: "Bravura".into(),
-            size: glyph_size,
-            color: "#000000".into(),
-            rotation: 0.0,
-        });
+        let tab_level = if staff_extents.iter().any(|extent| extent.paired_tab) {
+            NESTED_BRACKET_STEP_SP * sp
+        } else {
+            0.0
+        };
+        let bracket_x = margin_left - 0.7 * sp - brace_margin - tab_level;
+        render_bracket(dl, bracket_x, system_top, system_bottom, sp);
     }
 
     // Braces for grand staff parts
@@ -149,7 +142,7 @@ pub(super) fn render_system_chrome(
             continue;
         };
         let part_top = staff_y_offsets[first_vi];
-        let part_bottom = staff_y_offsets[last_vi] + staff_height;
+        let part_bottom = staff_extents[last_vi].last_line;
         let label_y = (part_top + part_bottom) / 2.0;
         let info = &part_display[pi];
         let label_text = if sys_idx == 0 {

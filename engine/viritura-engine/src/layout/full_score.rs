@@ -674,6 +674,8 @@ fn render_one_staff_for_system(
         staff_y,
         sp,
         slur_geom_start,
+        Some(&part_staff_y_offsets),
+        None,
     );
     let actual_part_index = visual_staves[vi].0;
     let actual_staff_idx = visual_staves[vi].1 as usize;
@@ -688,6 +690,7 @@ fn render_one_staff_for_system(
         staff_cmd_start,
         slur_geom_start,
         Some(&part_staff_y_offsets),
+        None,
     );
     render_pedals(dl, measure_layouts, staff_y, sp, config, actual_part_index);
     let number_context = super::render_annotations::BarNumberStaffContext::simple(
@@ -769,6 +772,8 @@ pub(super) struct FlatStaff {
     /// Source part selected for the single global harmony lane on this staff.
     pub(crate) chord_symbol_source: Option<usize>,
     pub(crate) chord_symbol_transposition: Option<(i32, i32)>,
+    /// Authored layout-staff TAB presentation; unset is automatic.
+    pub(crate) tablature: Option<crate::model::TablatureDisplay>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -818,8 +823,13 @@ impl FlatStaff {
             score
                 .parts
                 .get(source.part_index)
-                .is_some_and(super::tablature::part_has_tablature)
+                .is_some_and(|part| super::tablature::part_shows_tablature(part, self.tablature))
         })
+    }
+
+    /// Whether a TAB staff replaces notation rather than pairing with it.
+    pub(crate) fn tablature_only(&self, score: &Score) -> bool {
+        self.tablature == Some(crate::model::TablatureDisplay::Tab) && self.has_tablature(score)
     }
 }
 

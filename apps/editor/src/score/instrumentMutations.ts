@@ -19,6 +19,7 @@ import { buildLayouts, buildScoreDefinitions, buildStaffNodeForPart } from "./la
 import { buildEmptyMeasures, createCatalogPart, persistedPartNames } from "./catalogPart";
 import { buildOrchestralLayoutGroups, orchestralInstrumentGroup } from "./layoutGrouping";
 import { preserveCondensedStaves } from "../app/condensedLayout";
+import { carryStaffTablature, seedStaffTablature } from "./tablature";
 
 export { buildStaffNodeForPart } from "./layoutBuilder";
 
@@ -206,6 +207,7 @@ export function applyPlayerChanges(score: Score, change: PlayerChange): Score {
   const measureCount = score.global.measures.length;
   const newParts: Part[] = [];
   const partIds: string[] = [];
+  const isNew: boolean[] = [];
   const usedIds = new Set(score.parts.flatMap((part) => (part.id ? [part.id] : [])));
   let newPartNumber = score.parts.length + 1;
 
@@ -222,6 +224,7 @@ export function applyPlayerChanges(score: Score, change: PlayerChange): Score {
     }
     partIds.push(partId);
 
+    isNew.push(!existing);
     if (existing) {
       newParts.push(updateExistingPart(existing, player, partId));
     } else {
@@ -229,7 +232,11 @@ export function applyPlayerChanges(score: Score, change: PlayerChange): Score {
     }
   }
 
-  const layouts = buildLayouts(players, partIds);
+  const previousLayouts = new Map((score.layouts ?? []).map((layout) => [layout.id, layout.content]));
+  const layouts = buildLayouts(players, partIds, (i) => isNew[i]!).map((layout) => ({
+    ...layout,
+    content: carryStaffTablature(layout.content, previousLayouts.get(layout.id)),
+  }));
   const scores = buildScoreDefinitions(players, partIds);
 
   return pruneMixerSettings({ ...score, parts: newParts, layouts, scores });
@@ -366,7 +373,9 @@ function canonicalLayoutContent(
           subGroup: orchestralInstrumentGroup(instrument?.id),
           node:
             instrument && part.id
-              ? buildStaffNodeForPart(instrument, part.id)
+              ? part.id === newPartId
+                ? seedStaffTablature(buildStaffNodeForPart(instrument, part.id), instrument.id)
+                : buildStaffNodeForPart(instrument, part.id)
               : ({ type: "staff", sources: [{ part: part.id!, labelRef: { ref: "auto" } }] } as LayoutStaff),
         };
       }),
@@ -438,7 +447,7 @@ export function addInstrumentToScore(score: Score, instrumentId: string, targetL
 
   const newParts = sortPartsInScoreOrder([...score.parts.map((p) => ({ ...p })), newPart]);
   const scoreWithPart = { ...score, parts: newParts };
-  const newStaffNode = buildStaffNodeForPart(inst, newPartId);
+  const newStaffNode = seedStaffTablature(buildStaffNodeForPart(inst, newPartId), inst.id);
   const familyLabel = FAMILY_META[inst.family]?.label;
   const targetIds = targetLayoutIds ? new Set(targetLayoutIds) : collectFullScoreLayoutIds(score);
   const canonicalIds = collectFullScoreLayoutIds(score);
@@ -448,14 +457,20 @@ export function addInstrumentToScore(score: Score, instrumentId: string, targetL
       ? {
           ...layout,
           content: canonicalIds.has(layout.id)
-            ? preserveCondensedStaves(canonicalLayoutContent(scoreWithPart, layout, newPartId), layout.content)
+            ? preserveCondensedStaves(
+                carryStaffTablature(canonicalLayoutContent(scoreWithPart, layout, newPartId), layout.content),
+                layout.content,
+              )
             : appendStaffToFullScoreContent(layout.content, familyLabel, newStaffNode),
         }
       : layout,
   );
 
   // Per-part layout
-  newLayouts.push({ id: `L-${newPartId}`, content: [buildStaffNodeForPart(inst, newPartId, false)] });
+  newLayouts.push({
+    id: `L-${newPartId}`,
+    content: [seedStaffTablature(buildStaffNodeForPart(inst, newPartId, false), inst.id)],
+  });
 
   // Per-part score definition
   const newScoreDef: ScoreDefinition = {

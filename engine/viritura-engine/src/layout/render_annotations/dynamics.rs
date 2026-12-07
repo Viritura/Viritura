@@ -6,6 +6,7 @@ use super::substrate_obstacles::{glyph_screen_bbox, stem_tip_y, ArticBox};
 use crate::model::*;
 use crate::render::smufl::smufl;
 use crate::render::*;
+use std::collections::HashMap;
 
 fn consolidate_dynamic_letters(codepoints: Vec<u32>) -> Vec<u32> {
     let spelling: Option<String> = codepoints
@@ -37,7 +38,9 @@ pub(crate) fn dynamic_voice_index(ml: &MeasureLayout, dynamic: &DynamicGroup) ->
 }
 
 pub(crate) fn dynamic_places_above(ml: &MeasureLayout, dynamic: &DynamicGroup) -> bool {
-    if dynamic.placement.is_some() || dynamic.placement_above.is_some() {
+    if !matches!(dynamic.placement, None | Some(MultiStaffPlacement::Auto))
+        || dynamic.placement_above.is_some()
+    {
         return dynamic.places_above();
     }
     // Standard engraving practice: vocal staves reserve the area below the
@@ -48,6 +51,29 @@ pub(crate) fn dynamic_places_above(ml: &MeasureLayout, dynamic: &DynamicGroup) -
     dynamic_voice_index(ml, dynamic).is_some_and(|index| {
         dynamic.voice.is_some() && ml.voice_layouts.len() > 1 && index % 2 == 0
     })
+}
+
+pub(crate) fn dynamic_places_above_on_staff(
+    ml: &MeasureLayout,
+    dynamic: &DynamicGroup,
+    staff_y: f64,
+    sp: f64,
+    staff_y_offsets: Option<&[f64]>,
+    source_staff_y_offsets: Option<&HashMap<usize, Vec<f64>>>,
+) -> bool {
+    if let Some(center) = grand_staff_between_y(
+        staff_y,
+        sp,
+        staff_y_offsets,
+        source_staff_y_offsets,
+        dynamic,
+    ) {
+        return center < staff_y;
+    }
+    if dynamic.placement == Some(MultiStaffPlacement::Between) {
+        return false;
+    }
+    dynamic_places_above(ml, dynamic)
 }
 
 /// Render dynamic markings (pp, ff, etc.) on their resolved staff side.
@@ -308,6 +334,7 @@ pub(crate) fn render_dynamics(
     config: &LayoutConfig,
     artic_boxes: &[ArticBox],
     staff_y_offsets: Option<&[f64]>,
+    source_staff_y_offsets: Option<&HashMap<usize, Vec<f64>>>,
 ) -> Vec<PlacedDynamic> {
     let dynamics = match &ml.resolved.part.dynamics {
         Some(d) if !d.is_empty() => d,
@@ -433,14 +460,27 @@ pub(crate) fn render_dynamics(
             } else {
                 0.0
             };
-        let is_above = dynamic_places_above(ml, dyn_mark);
+        let is_above = dynamic_places_above_on_staff(
+            ml,
+            dyn_mark,
+            staff_y,
+            sp,
+            staff_y_offsets,
+            source_staff_y_offsets,
+        );
         // Manual placement: a pinned dynamic (`avoidCollisions == false`) sits at
         // the bare datum (just below/above the staff) and ignores the per-event
         // skyline; otherwise it auto-clears notes/articulations as before. The
         // manual [dx, dy] offset (+x right, +y up) is applied on top either way.
         let avoid = dyn_mark.avoid_collisions.unwrap_or(true);
         let [off_x_sp, off_y_sp] = dyn_mark.manual_offset.unwrap_or([0.0, 0.0]);
-        let between_y = grand_staff_between_y(staff_y, sp, staff_y_offsets, dyn_mark);
+        let between_y = grand_staff_between_y(
+            staff_y,
+            sp,
+            staff_y_offsets,
+            source_staff_y_offsets,
+            dyn_mark,
+        );
         let dynamics_y = if let Some(center_y) = between_y {
             center_y - dynamic_ink_center_from_baseline(&codepoints) * sp - off_y_sp * sp
         } else if !avoid {
@@ -641,12 +681,28 @@ pub(crate) fn grand_staff_between_y(
     staff_y: f64,
     sp: f64,
     staff_y_offsets: Option<&[f64]>,
+    source_staff_y_offsets: Option<&HashMap<usize, Vec<f64>>>,
     dynamic: &DynamicGroup,
 ) -> Option<f64> {
-    if dynamic.placement != Some(MultiStaffPlacement::Between) {
+    if !dynamic.requests_between_lane() {
         return None;
     }
-    grand_staff_gap_center(staff_y, sp, staff_y_offsets)
+    grand_staff_gap_center(
+        staff_y,
+        sp,
+        dynamic_staff_offsets(dynamic, staff_y_offsets, source_staff_y_offsets),
+    )
+}
+
+pub(crate) fn dynamic_staff_offsets<'a>(
+    dynamic: &DynamicGroup,
+    staff_y_offsets: Option<&'a [f64]>,
+    source_staff_y_offsets: Option<&'a HashMap<usize, Vec<f64>>>,
+) -> Option<&'a [f64]> {
+    match (dynamic.source_part_index, source_staff_y_offsets) {
+        (Some(part), Some(offsets)) => offsets.get(&part).map(Vec::as_slice),
+        _ => staff_y_offsets,
+    }
 }
 
 pub(crate) fn grand_staff_gap_center(

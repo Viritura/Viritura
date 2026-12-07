@@ -6,8 +6,8 @@ It combines layout selection, page-format review, naming, batch PDF and MusicXML
 whole-document MP3 or WAV audio export, and MIDI export.
 
 The export actions stay at the bottom of the panel while its settings scroll.
-Completed exports appear in the global notifications; progress and errors
-remain in the export panel.
+Completed exports appear in the global notifications. While exporting, the
+disabled export button shows live progress and a spinner; errors appear above it.
 
 ## Choose layouts
 
@@ -33,6 +33,12 @@ Select **PDF**, then choose a bundle mode:
 - **Separate files** writes one PDF per layout directly to a selected folder.
   This option is only available with a folder destination: browsers can block
   batches of separate downloads.
+
+PDF preparation runs in a background worker so the editor remains responsive.
+The batch reuses the loaded fonts and parsed document between layouts. Use
+**Cancel export** to stop preparation; files already saved to a folder remain.
+An incomplete render is reported as an error rather than saved as an empty archive.
+Each PDF embeds only the text-font glyphs it uses to keep the output smaller.
 
 ## Export MusicXML
 
@@ -115,8 +121,10 @@ folder or clearing it, **Use project folder** selects it again. Selecting either
 folder destination switches PDF and MusicXML export
 to **Separate files**. PDFs, MusicXML, MIDI, and audio files are then saved directly to disk without
 browser downloads. Existing files with matching names are replaced. Matching
-names within one MusicXML batch receive numeric suffixes so no selected score
+names within one PDF or MusicXML batch receive numeric suffixes so no selected score
 is overwritten by another.
+Line breaks and other characters that cannot be used in filenames are cleaned
+up automatically without changing the printed titles or instrumental-part names.
 
 Use **Clear** to return to browser downloads; separate-file output switches
 back to ZIP automatically.

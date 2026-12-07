@@ -694,7 +694,13 @@ export interface components {
             showGroupName?: boolean;
         };
         /** @description Viritura engraving properties on a layout staff. */
-        "layout-staff-extensions": Record<string, never>;
+        "layout-staff-extensions": {
+            /**
+             * @description Provisional, until MNX layouts select tablature staves (w3c-cg/mnx#581): which presentation this layout staff shows for fretted sources with a native `stringConfigs` tuning. notation shows standard notation only; tab replaces it with a TAB staff carrying rhythm stems and beams; both pairs TAB below the notation. Omitted shows both once any source note has native `tab` data, and notation otherwise. A tuning alone never requests TAB display.
+             * @enum {string}
+             */
+            tablature?: "notation" | "tab" | "both";
+        };
         "page-turn-weights": {
             density?: number;
             turn?: number;

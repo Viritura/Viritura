@@ -146,11 +146,14 @@ export class PerfTracker {
    * @param mnxJson Full MNX JSON string (always valid, always complete).
    * @param patchInfo Optional — when present, indicates which measures changed
    *   so the WASM engine can use the patch API instead of full re-parse.
+   * @param documentLoad True when `mnxJson` is a newly loaded document rather
+   *   than an edit of the current one, so per-document state must be rebuilt.
    * @returns A promise that resolves once the off-thread layout has resolved
    *   and painted, so a caller can coalesce a burst of edits onto the single
    *   layout worker (fire the next layout only when the previous one is done).
    */
-  fastLayoutCallback: ((mnxJson: string, patchInfo?: PatchInfo) => void | Promise<void>) | null = null;
+  fastLayoutCallback:
+    ((mnxJson: string, patchInfo?: PatchInfo, documentLoad?: boolean) => void | Promise<void>) | null = null;
 
   /** Mark the start of an edit action (call from updateScore). */
   markEditStart(): void {

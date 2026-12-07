@@ -6,7 +6,13 @@
  * preventing the 2000+ component re-render cascade that Context causes.
  */
 
-import { afterNextPaint, beginEditPresentation, markPerformance, measurePerformance } from "@viritura/renderer";
+import {
+  afterNextPaint,
+  beginEditPresentation,
+  markPerformance,
+  measurePerformance,
+  trackDeferredWork,
+} from "@viritura/renderer";
 import { createStore } from "zustand";
 import { toast } from "sonner";
 import type { Score, ScorePatch } from "@viritura/core";
@@ -146,7 +152,7 @@ export function createDocumentStore() {
   // byte-identical to firing every edit (see layoutCoalescer.ts).
   const coalescer = new LayoutCoalescer(
     (global, part, timeSignatureSettings) => deltaSerializer.buildPatch(global, part, timeSignatureSettings),
-    (json, patchInfo) => getGlobalPerfTracker().fastLayoutCallback?.(json, patchInfo),
+    (json, patchInfo, documentLoad) => getGlobalPerfTracker().fastLayoutCallback?.(json, patchInfo, documentLoad),
   );
 
   // eslint-disable-next-line max-lines-per-function -- The Zustand initializer keeps document state and its mutation actions together.
@@ -299,6 +305,10 @@ export function createDocumentStore() {
               changedPartMeasures: new Map(),
               structuralChange: true,
               timeSignatureSettingsChange: false,
+              // A different document must rebuild the canvas's per-document
+              // state (score info, views, content size); a history restore
+              // keeps it and only needs its layout routed from the new model.
+              documentLoad: !preserveDocumentGeneration,
             });
           }
         }
@@ -432,16 +442,18 @@ export function createDocumentStore() {
           }
         };
         if (layoutDone) {
+          const publication = trackDeferredWork("score-publication");
           void layoutDone.then(
             () =>
               afterNextPaint(() => {
                 try {
-                  publish();
+                  publication.run(publish);
                 } finally {
                   finishPresentation?.();
                 }
               }),
             (error: unknown) => {
+              publication.cancel();
               finishPresentation?.();
               console.error("[Document] Edit layout failed:", error);
               toast.error("Score update failed", {

@@ -230,6 +230,10 @@ pub(crate) fn highest_point_in_range(
     let notehead_w = 1.18 * sp;
     let ledger_ext = 0.4 * sp;
     let mut highest = staff_y;
+    // A TAB-only staff draws no notation noteheads or stems above it.
+    if ml.resolved.staff_tablature_only {
+        return highest;
+    }
     for vl in &ml.voice_layouts {
         for i in 0..vl.events.len() {
             if vl.events.event(i).is_rest() {
@@ -292,6 +296,10 @@ pub(crate) fn lowest_point_in_measure(
 ) -> f64 {
     let staff_bottom = staff_y + 4.0 * sp;
     let mut lowest = staff_bottom;
+    // TAB-only ink below the staff is reserved by `tablature::system_bottom`.
+    if ml.resolved.staff_tablature_only {
+        return lowest;
+    }
     for vl in &ml.voice_layouts {
         for i in 0..vl.events.len() {
             if vl.events.event(i).is_rest() {

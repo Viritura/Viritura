@@ -1,6 +1,8 @@
 use super::super::config::LayoutConfig;
 use super::super::full_score::{FlatStaff, GroupRange};
 use crate::layout::staff_brace::brace_geometry;
+use crate::layout::system_bracket::{render_bracket, NESTED_BRACKET_STEP_SP};
+use crate::layout::tablature::StaffExtent;
 use crate::layout::text_styles::{TextRole, TextStyle};
 use crate::model::InstrumentNameDisplayPolicy;
 use crate::render::smufl::smufl;
@@ -20,6 +22,7 @@ pub(super) fn render_group_brackets_and_braces(
     staves: &[FlatStaff],
     groups: &[GroupRange],
     staff_y_offsets: &[f64],
+    staff_extents: &[StaffExtent],
     margin_left: f64,
     label_x: f64,
     staff_height: f64,
@@ -28,6 +31,21 @@ pub(super) fn render_group_brackets_and_braces(
     is_first_system: bool,
     policy: Option<InstrumentNameDisplayPolicy>,
 ) {
+    let last_line = |staff: usize| {
+        staff_extents
+            .get(staff)
+            .map_or(staff_y_offsets[staff] + staff_height, |extent| {
+                extent.last_line
+            })
+    };
+    let paired_tab = |staff: usize| staff_extents.get(staff).is_some_and(|e| e.paired_tab);
+    crate::layout::tablature::render_pair_brackets(
+        dl,
+        staff_y_offsets,
+        staff_extents,
+        margin_left,
+        config,
+    );
     let style = config.text_styles.resolve(TextRole::StaffLabel);
     let (_, label_offsets) = super::instrument_labels::label_column_layout(
         staves,
@@ -42,18 +60,21 @@ pub(super) fn render_group_brackets_and_braces(
             continue;
         }
         let top_y = staff_y_offsets[group.first_staff];
-        let bottom_y = staff_y_offsets[group.last_staff] + staff_height;
+        let bottom_y = last_line(group.last_staff);
 
         if is_rendered_group(group, staff_y_offsets.len()) {
             match group.symbol.as_str() {
                 "square" => {
                     // Standard engraving practice: a sub-bracket sits outside the
                     // enclosing bracket, and its hooks reach the system line.
-                    let bracket_x = if group.depth == 0 {
+                    let base_x = if group.depth == 0 {
                         margin_left - 0.7 * sp
                     } else {
                         margin_left - (0.85 + 0.25 * group.depth as f64) * sp
                     };
+                    let contains_tab =
+                        usize::from((group.first_staff..=group.last_staff).any(&paired_tab));
+                    let bracket_x = base_x - contains_tab as f64 * NESTED_BRACKET_STEP_SP * sp;
                     let hook_thickness = config.staff_line_width * sp;
                     dl.push(RenderCommand::DrawRect {
                         x: bracket_x,
@@ -76,35 +97,13 @@ pub(super) fn render_group_brackets_and_braces(
                     // Standard engraving practice: nested brackets keep the
                     // innermost bracket beside the staff and step enclosing
                     // brackets outward.
-                    let levels = nested_bracket_levels(group, groups, staff_y_offsets.len());
+                    let tab_level =
+                        usize::from((group.first_staff..=group.last_staff).any(&paired_tab));
+                    let levels =
+                        nested_bracket_levels(group, groups, staff_y_offsets.len()) + tab_level;
                     let bracket_x =
                         margin_left - (0.7 + levels as f64 * NESTED_BRACKET_STEP_SP) * sp;
-                    let glyph_size = 4.0 * sp;
-                    dl.push(RenderCommand::DrawGlyph {
-                        x: bracket_x,
-                        y: top_y,
-                        codepoint: smufl::BRACKET_TOP,
-                        font: "Bravura".into(),
-                        size: glyph_size,
-                        color: "#000000".into(),
-                        rotation: 0.0,
-                    });
-                    dl.push(RenderCommand::DrawRect {
-                        x: bracket_x,
-                        y: top_y,
-                        w: smufl::BRACKET_THICKNESS * sp,
-                        h: bottom_y - top_y,
-                        color: "#000000".into(),
-                    });
-                    dl.push(RenderCommand::DrawGlyph {
-                        x: bracket_x,
-                        y: bottom_y,
-                        codepoint: smufl::BRACKET_BOTTOM,
-                        font: "Bravura".into(),
-                        size: glyph_size,
-                        color: "#000000".into(),
-                        rotation: 0.0,
-                    });
+                    render_bracket(dl, bracket_x, top_y, bottom_y, sp);
                 }
                 "brace" => {
                     let staff_count = group.last_staff - group.first_staff + 1;
@@ -138,10 +137,6 @@ pub(super) fn render_group_brackets_and_braces(
         }
     }
 }
-
-/// Horizontal step between nested full brackets, in staff spaces: the bracket
-/// thickness plus a clear gap.
-const NESTED_BRACKET_STEP_SP: f64 = smufl::BRACKET_THICKNESS + 0.25;
 
 /// A secondary bracket spanning one staff carries no grouping information, so
 /// standard engraving practice omits it.
@@ -239,12 +234,21 @@ mod tests {
     }
 
     fn render(groups: &[GroupRange], staff_y_offsets: &[f64]) -> DisplayList {
+        render_with_extents(groups, staff_y_offsets, &[])
+    }
+
+    fn render_with_extents(
+        groups: &[GroupRange],
+        staff_y_offsets: &[f64],
+        staff_extents: &[StaffExtent],
+    ) -> DisplayList {
         let mut dl = DisplayList::new(100.0, 100.0);
         render_group_brackets_and_braces(
             &mut dl,
             &[],
             groups,
             staff_y_offsets,
+            staff_extents,
             20.0,
             20.0 - 2.8,
             4.0,
@@ -296,6 +300,27 @@ mod tests {
         assert_eq!(bracket_tops.len(), 2);
         assert!((bracket_tops[0] - 19.3).abs() < 0.001);
         assert!((bracket_tops[1] - (19.3 - NESTED_BRACKET_STEP_SP)).abs() < 0.001);
+    }
+
+    #[test]
+    fn square_group_outside_a_paired_tab_bracket_shifts_outward() {
+        let extents = [
+            StaffExtent {
+                last_line: 20.0,
+                paired_tab: true,
+            },
+            StaffExtent {
+                last_line: 60.0,
+                paired_tab: false,
+            },
+        ];
+        let dl = render_with_extents(&[group(0, 1, "square", 0)], &[10.0, 50.0], &extents);
+        assert!(dl.commands.iter().any(|command| matches!(
+            command,
+            RenderCommand::DrawRect { x, w, .. }
+                if (*x - (19.3 - NESTED_BRACKET_STEP_SP)).abs() < 0.001
+                    && (*w - smufl::SUB_BRACKET_THICKNESS).abs() < 0.001
+        )));
     }
 
     #[test]

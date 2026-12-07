@@ -155,11 +155,10 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
     // voice clears the later voice's noteheads too, not just vice versa).
     let mut acc_obstacles: Vec<AccidentalObstacle> = Vec::new();
     for (si, layouts) in all_sys_layouts.iter().enumerate() {
-        let sy = staff_y_offsets[si];
         for ml in layouts {
             render_measure::collect_measure_notehead_obstacles(
                 ml,
-                sy,
+                staff_y_offsets[si],
                 Some(staff_y_offsets),
                 sp,
                 config,
@@ -286,6 +285,8 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
             staff_y,
             sp,
             slur_geom_start,
+            Some(staff_y_offsets),
+            None,
         );
         render_source_ottavas(
             dl,
@@ -305,6 +306,7 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
             staff_cmd_start,
             slur_geom_start,
             Some(staff_y_offsets),
+            None,
         );
         render_pedals(dl, layouts, staff_y, sp, config, part_index);
         let number_context = render_annotations::BarNumberStaffContext::simple(

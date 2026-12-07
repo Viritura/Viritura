@@ -15,6 +15,7 @@ import { OrchestralStaffSplitDialog } from "../orchestralStaffSplit";
 import { BarInstrumentChangeDialogs } from "../instrumentChanges";
 import { HarpPedalPopover } from "../harpPedals";
 import { DrumKitDialogHost } from "../components/DrumKitDialog";
+import { StringTuningDialogHost } from "../components/StringTuningDialog";
 import { ImportErrorLogDialogHost } from "../importErrorLog";
 import type { CondensingMode } from "../components/CondensingPopover";
 import { LyricInput } from "../components/LyricInput";
@@ -367,6 +368,7 @@ export function AppOverlays(props: AppOverlaysProps) {
       <BarInstrumentChangeDialogs store={store} selection={selection} updateScore={updateScore} />
 
       <DrumKitDialogHost open={dialogs.drumKit} onClose={() => closeDialog("drumKit")} />
+      <StringTuningDialogHost open={dialogs.stringTuning} onClose={() => closeDialog("stringTuning")} />
 
       <ImportErrorLogDialogHost />
 
