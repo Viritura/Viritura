@@ -107,6 +107,8 @@ pub(super) struct RecordUpdate {
     /// Items indexed or withdrawn plus slurs replanned.
     pub(super) work: usize,
     pub(super) reused: bool,
+    /// Whether most systems changed, so every record was rebuilt.
+    pub(super) rebuilt: bool,
 }
 
 struct View<'a> {
@@ -184,7 +186,8 @@ impl BlockRecords {
             })
             .collect();
         // Withdrawing most systems one by one costs more than a rebuild.
-        if 2 * changed.len() > blocks.len() {
+        let rebuilt = 2 * changed.len() > blocks.len();
+        if rebuilt {
             *self = Self::default();
             changed = blocks.iter().collect();
         }
@@ -237,6 +240,7 @@ impl BlockRecords {
             records: self.records(events, blocks, &starts),
             work,
             reused,
+            rebuilt,
         }
     }
 

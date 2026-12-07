@@ -62,6 +62,8 @@ pub(crate) struct SlurPlanMemo {
     pub(crate) blocks: Option<Vec<CompactedBlock>>,
     records: BlockRecords,
     last_reused: bool,
+    /// Whether the most recent plan rebuilt every system's records.
+    last_rebuilt: bool,
     /// Items indexed, withdrawn or replanned by the most recent plan.
     pub(crate) examined: usize,
 }
@@ -70,6 +72,10 @@ impl SlurPlanMemo {
     /// Whether the most recent plan replanned nothing.
     pub(crate) fn last_reused(&self) -> bool {
         self.last_reused
+    }
+
+    pub(crate) fn last_rebuilt(&self) -> bool {
+        self.last_rebuilt
     }
 }
 
@@ -106,12 +112,14 @@ impl<'a> CrossSystemSlurPlan<'a> {
                 Some(blocks) if tiles(&blocks, events.len()) => {
                     let update = memo.records.update(events, &blocks);
                     memo.last_reused = update.reused;
+                    memo.last_rebuilt = update.rebuilt;
                     memo.examined = update.work;
                     Self::from_records(events, &update.records, Some(&blocks))
                 }
                 _ => {
                     memo.records = BlockRecords::default();
                     memo.last_reused = false;
+                    memo.last_rebuilt = false;
                     memo.examined = 2 * events.len();
                     Self::from_records(events, &plan_records(events), None)
                 }

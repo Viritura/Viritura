@@ -37,6 +37,9 @@ pub(in crate::layout) struct DependencyCompaction {
     pub(in crate::layout) last_filtered: (usize, usize),
     /// Events, notes and staff bounds examined in the most recent pass.
     pub(in crate::layout) examined: usize,
+    /// Whether the most recent tracked pass rebuilt the keep index because
+    /// most blocks changed.
+    pub(in crate::layout) rebuilt: bool,
     /// (collected, kept) spanner bounds in the most recent pass.
     pub(in crate::layout) spanner_bounds: (usize, usize),
     pub(in crate::layout) fresh_spanner_bounds: usize,
@@ -99,6 +102,7 @@ pub(super) fn compact_cross_system_dependencies(
             if let Some(state) = state {
                 state.index.reset();
                 state.plan.blocks = None;
+                state.rebuilt = false;
             }
             lists.compact_all();
             (collected, 2 * collected + lists.notes.len() + full_bounds)
@@ -189,7 +193,7 @@ impl Lists<'_> {
         blocks: &[SlurDataBlock],
         state: &mut DependencyCompaction,
     ) -> (usize, usize) {
-        let index = &mut state.index;
+        let index = &state.index;
         let mut pending: Vec<bool> = blocks
             .iter()
             .map(|block| {
@@ -198,7 +202,9 @@ impl Lists<'_> {
             })
             .collect();
         // Withdrawing most blocks one by one costs more than a rebuild.
-        if 2 * pending.iter().filter(|&&pending| pending).count() > blocks.len() {
+        state.rebuilt = 2 * pending.iter().filter(|&&pending| pending).count() > blocks.len();
+        let index = &mut state.index;
+        if state.rebuilt {
             index.reset();
             pending.fill(true);
         }

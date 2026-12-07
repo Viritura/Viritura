@@ -200,6 +200,10 @@ impl KeepIndex {
             .collect();
         let mut touched: HashSet<Rc<str>> = HashSet::new();
         let mut examined = 0;
+        // Only slur targets carry context. Ids whose slurs come from fresh
+        // sources are added from those sources below, so checking the
+        // current slurs is enough for every other id.
+        let slurs = &self.slurs_by_target.0;
         for record in &old {
             examined += record.kept.len();
             touched.extend(
@@ -209,12 +213,14 @@ impl KeepIndex {
                     .iter()
                     .map(|(target, _)| Rc::clone(target)),
             );
-            touched.extend(record.kept.events.iter().map(|(id, _)| Rc::clone(id)));
+            let kept = record.kept.events.iter().map(|(id, _)| id);
+            touched.extend(kept.filter(|id| slurs.contains_key(*id)).cloned());
         }
         for &(events, sources) in fresh {
             examined += events.len();
             touched.extend(sources.slurs.iter().map(|(target, _)| Rc::clone(target)));
-            touched.extend(events.iter().map(|event| Rc::clone(&event.event_id)));
+            let ids = events.iter().map(|event| &event.event_id);
+            touched.extend(ids.filter(|id| slurs.contains_key(*id)).cloned());
         }
         for target in &touched {
             self.slur_context_pairs(target, false);

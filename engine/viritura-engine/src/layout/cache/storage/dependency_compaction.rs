@@ -48,9 +48,18 @@ impl LayoutCache {
         )
     }
 
-    /// Whether the last cross-system slur plan replayed cached records.
+    /// Whether the last slur plan replayed cached records.
     pub fn last_slur_plan_reused(&self) -> bool {
         self.dependency_compaction.plan.last_reused()
+    }
+
+    /// (compaction, planning): whether the last pass rebuilt the keep index
+    /// and the slur-plan records because most systems changed.
+    pub fn last_dependency_rebuilds(&self) -> (bool, bool) {
+        (
+            self.dependency_compaction.rebuilt,
+            self.dependency_compaction.plan.last_rebuilt(),
+        )
     }
 
     /// Spanner bounds collected by the last pass, before compaction.
