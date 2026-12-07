@@ -842,6 +842,32 @@ fn key_signature_accidentals_land_on_standard_line_and_space_centers() {
 }
 
 #[test]
+fn key_signature_extreme_clef_positions_fold_in_constant_time() {
+    let key = KeySignature {
+        fifths: 7,
+        ..Default::default()
+    };
+    for (staff_position, expected) in [
+        (i32::MIN, [3.0, 6.0, 2.0, 5.0, 8.0, 4.0, 7.0]),
+        (i32::MAX, [0.0, 3.0, -1.0, 2.0, 5.0, 1.0, 4.0]),
+    ] {
+        let clef = Clef {
+            staff_position,
+            ..Clef::standard(ClefSign::C)
+        };
+        let layout = key_signature_layout(0.0, 0.0, 2.0, &key, &clef, None);
+        assert_eq!(
+            layout
+                .glyphs
+                .iter()
+                .map(|glyph| glyph.y)
+                .collect::<Vec<_>>(),
+            expected
+        );
+    }
+}
+
+#[test]
 fn sticky_key_positions_match_scaled_signature_engraving() {
     for clef_sign in [ClefSign::G, ClefSign::F, ClefSign::C] {
         for fifths in -7..=7 {

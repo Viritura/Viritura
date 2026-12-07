@@ -710,9 +710,11 @@ mod translate_tests {
             total_beats: 4.0,
             beat_anchors: vec![(0.0, 12.0), (1.0, 24.0), (2.0, 36.0)],
             clef_sign: Some(crate::model::ClefSign::G),
+            clef_staff_position: Some(-2),
             clef_changes: vec![StaffClefChange {
                 x: 30.0,
                 sign: crate::model::ClefSign::F,
+                staff_position: Some(2),
             }],
             ghost_staff: false,
             is_hidden: false,

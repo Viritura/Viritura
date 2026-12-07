@@ -313,19 +313,19 @@ fn key_signature_staff_positions(clef: &Clef) -> (AccidentalPositions, Accidenta
         (ClefSign::C | ClefSign::P, _) => (0, ALTO_KEY_POSITIONS),
     };
     // A clef one half-space higher reads every pitch one half-space lower.
-    let shift = f64::from(standard_position - clef.staff_position);
+    let shift = f64::from(standard_position) - f64::from(clef.staff_position);
     if shift == 0.0 {
         return (sharps, flats);
     }
     let fold = |position: f64| {
-        let mut moved = position + shift;
-        while moved < -1.0 {
-            moved += 7.0;
+        let moved = position + shift;
+        if moved < -1.0 {
+            -1.0 + (moved + 1.0).rem_euclid(7.0)
+        } else if moved > 8.0 {
+            8.0 - (8.0 - moved).rem_euclid(7.0)
+        } else {
+            moved
         }
-        while moved > 8.0 {
-            moved -= 7.0;
-        }
-        moved
     };
     (sharps.map(fold), flats.map(fold))
 }
@@ -333,11 +333,25 @@ fn key_signature_staff_positions(clef: &Clef) -> (AccidentalPositions, Accidenta
 /// Staff-space offsets for a key signature on a sign's standard clef, without
 /// change-of-key naturals.
 pub fn compute_key_signature_positions(fifths: i32, clef_sign: ClefSign) -> Vec<f64> {
+    let clef = Clef::standard(clef_sign);
+    compute_key_signature_positions_for_clef(fifths, clef_sign, clef.staff_position)
+}
+
+/// Staff-space offsets for a key signature on a clef at the given staff position.
+pub fn compute_key_signature_positions_for_clef(
+    fifths: i32,
+    clef_sign: ClefSign,
+    staff_position: i32,
+) -> Vec<f64> {
     let key = KeySignature {
         fifths,
         ..Default::default()
     };
-    key_signature_layout(0.0, 0.0, 1.0, &key, &Clef::standard(clef_sign), None)
+    let clef = Clef {
+        staff_position,
+        ..Clef::standard(clef_sign)
+    };
+    key_signature_layout(0.0, 0.0, 1.0, &key, &clef, None)
         .glyphs
         .into_iter()
         .map(|glyph| glyph.y)
