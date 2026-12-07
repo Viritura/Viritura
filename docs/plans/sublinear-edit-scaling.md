@@ -2,10 +2,12 @@
 
 > **Status:** Proposed design for review. The first three costs below are being
 > implemented in parallel by separate sessions. This document defines how
-> those pieces fit together and specifies the remaining two. It makes no new
-> timing claims: every number quoted comes from
-> [performance-architecture.md](../spec/performance-architecture.md) or from
-> HQ's batch timing checkpoints, and results will come from those checkpoints.
+> those pieces fit together and specifies the remaining two. It makes no
+> timing claims. Costs are described by what each step visits and how that
+> grows with score length; the only figures quoted are historical ones from
+> dated audits in
+> [performance-architecture.md](../spec/performance-architecture.md). Current
+> figures will come from HQ's batch timing checkpoints on main.
 
 ## Goal
 
@@ -27,17 +29,18 @@ The architecture document lists these as the remaining per-edit costs on
 the Rhapsody workload after scoped resolve, retained layers and the overlay
 caches:
 
-| #   | Cost                                                  | Pass / timer                                   | Measured cost (source)                                                                       |
-| --- | ----------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| 1   | Affected staff's full resolve under repeats           | `resolve_staves + mmr_grouping`                | Common case already bounded to 1-3 cells; fallbacks still resolve every measure of the staff |
-| 2   | Score-wide scratch geometry for `cross_system_curves` | `curves.context_assembly`                      | About 6-8 ms on current main (HQ checkpoint); 9-11 ms on cache hits before scoping           |
-| 3   | Solving dependent-marking shifts                      | `curves.dependents.solve`                      | About 6-8 ms on current main (HQ checkpoint); `dependents.publish` is now about 0.4-0.5 ms   |
-| 4   | Pass-3 render loop                                    | `pass3 render loop`                            | Historical ~16-19 ms; remeasure before ranking                                               |
-| 5   | Pass-2 vertical allocation                            | `pass2 Yalloc+extras+pageturn+retention-setup` | Not separately measured in the current record                                                |
+| #   | Cost                                                  | Pass / timer                                   | What it visits and how that grows with length                                                                                                                 |
+| --- | ----------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Affected staff's full resolve under repeats           | `resolve_staves + mmr_grouping`                | Common case already bounded to 1-3 cells; fallbacks still resolve every measure of the staff                                                                  |
+| 2   | Score-wide scratch geometry for `cross_system_curves` | `curves.context_assembly`                      | Every system that may feed a slur on a Page miss, plus a pedal check over every part measure; grows with systems and measures                                 |
+| 3   | Solving dependent-marking shifts                      | `curves.dependents.solve`                      | Every segment's indexed shapes; grows with segments. Publication (`dependents.publish`) republishes only systems whose shifts changed                         |
+| 4   | Pass-3 render loop                                    | `pass3 render loop`                            | Every system, to classify it and append reused segments; grows with systems. Historical ~16-19 ms in the July and historical audits; remeasure before ranking |
+| 5   | Pass-2 vertical allocation                            | `pass2 Yalloc+extras+pageturn+retention-setup` | Every system's height and extras, repacked into pages; grows with systems. Not separately measured in the current record                                      |
 
 Items 1 to 3 are in progress. Items 4 and 5 are specified here.
 
-`plan_system_breaks` was investigated as a sixth candidate and dropped. Its
+`plan_system_breaks` was investigated as a sixth candidate (owner: Idle
+metric) and dropped. Its
 apparent per-edit cost on Page was a probe artifact: the Rhapsody probes set
 unclassified dirty regions, which rebuild the score setup and miss every
 setup-keyed cache, including the instrument-label margins that planning
@@ -173,9 +176,11 @@ a `PROBE_NO_STITCHED_CURVE_CACHE=1` paired control. Add a scaling assertion
 that the `last_slur_context_systems` kept and total counts do not grow with
 score length for an edit outside any slur.
 
-**Expected gain.** Most of the about 6-8 ms assembly on current main,
-leaving a constant proportional to slurs actually touched. Horizon hits are
-already 2-3 ms.
+**Expected gain.** Assembly stops visiting every slur-feeding system and
+visits only the systems adjacent to changed slurs, so its work becomes
+proportional to slurs actually touched rather than to score length. Stitched
+Horizon hits already skip the full collision shape set. The size of the gain
+awaits an HQ checkpoint on main.
 
 ## 3. Solving and publishing dependent-marking shifts (in progress)
 
@@ -203,9 +208,16 @@ cross-system retention oracle, and the Rhapsody cold oracle. Add counters
 for dependents visited and systems compared, and assert both are constant
 across score lengths for an edit that does not touch a slur.
 
-**Expected gain.** Most of the about 6-8 ms `dependents.solve` cost, leaving
-work proportional to changed slurs. Publication is already about 0.4-0.5 ms,
-so the ID diff matters for keeping it bounded rather than for a large gain.
+**Status.** Page engine's retained solve, building on #743 and heading to a
+PR, makes `dependents.solve` visit only the segments an edit reaches.
+Context assembly (item 2) remains score-wide after that change and is Page
+engine's follow-up.
+
+**Expected gain.** `dependents.solve` stops visiting every segment and does
+work proportional to changed slurs. Publication already republishes only
+changed systems, so the ID diff matters for keeping its traversal bounded
+rather than for a large gain. The size of the gain awaits an HQ checkpoint on
+main.
 
 ## 4. Pass-3 render loop
 
