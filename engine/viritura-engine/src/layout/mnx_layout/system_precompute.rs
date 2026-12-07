@@ -566,14 +566,16 @@ pub(super) fn precompute_system_layouts(
         // recompute, and the cross-staff fix entirely. Byte-identical because a
         // matching signature guarantees every measure would have reused
         // unchanged on the per-measure path (and the fresh==reuse invariant
-        // holds), with only a rigid x-shift between passes.
+        // holds), with only a rigid x-shift between passes. Missing natural-width
+        // hashes at MMR starts leave the signature incomplete, so it cannot
+        // authorize whole-system reuse.
         let mut prior_dirty_system = if sys_retain {
             old_sys_layouts.get_mut(sys_idx).and_then(Option::take)
         } else {
             None
         };
         if let Some(entry) = prior_dirty_system.as_ref() {
-            if entry.signature == layout_signature {
+            if sig_complete && entry.signature == layout_signature {
                 let mut entry = prior_dirty_system.take().expect("matching retained system");
                 let _t_reuse = now_ms!();
                 let delta = margin_left - entry.margin_left;

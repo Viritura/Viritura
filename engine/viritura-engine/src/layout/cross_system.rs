@@ -37,36 +37,81 @@ pub(crate) fn render_cross_system_curves(
     let slur_plan = super::slurs::CrossSystemSlurPlan::new(slur_events, None);
     render_cross_system_curves_cached(
         dl,
-        tie_notes,
+        CrossSystemTies::Render(tie_notes),
         slur_events,
         &slur_plan,
         bounds,
         sp,
         config,
         stitched_horizon,
-        None,
+        super::slurs::CurveReuse::None,
         super::slurs::resolve_cross_system_slur_dependents,
     )
+}
+
+/// Cross-system ties for one curve pass: rendered in place, or already
+/// rendered into their own layer so slur keys could read them.
+pub(super) enum CrossSystemTies<'t> {
+    Render(&'t [GlobalTieNote]),
+    Rendered(Box<DisplayList>),
+}
+
+/// Render cross-system ties into a layer that appends exactly as if they had
+/// been rendered in place: they only push commands and shapes.
+pub(super) fn render_cross_system_tie_layer(
+    dl: &DisplayList,
+    tie_notes: &[GlobalTieNote],
+    bounds: &HashMap<(usize, usize, usize), SystemSlurBounds>,
+    sp: f64,
+    config: &LayoutConfig,
+    stitched_horizon: bool,
+) -> DisplayList {
+    let start = crate::timing::is_enabled().then(crate::timing::now_ms);
+    let mut layer = DisplayList::new(dl.width, dl.height);
+    super::ties::render_cross_system_ties(
+        &mut layer,
+        tie_notes,
+        bounds,
+        sp,
+        config,
+        stitched_horizon,
+    );
+    if let Some(start) = start {
+        crate::timing::record_split("curves.ties", start);
+    }
+    layer
 }
 
 #[allow(clippy::too_many_arguments)] // shared connector inputs plus their caller-specific dependent solve
 pub(super) fn render_cross_system_curves_cached(
     dl: &mut DisplayList,
-    tie_notes: &[GlobalTieNote],
+    ties: CrossSystemTies<'_>,
     slur_events: &[GlobalSlurEvent],
     slur_plan: &super::slurs::CrossSystemSlurPlan<'_>,
     bounds: &HashMap<(usize, usize, usize), SystemSlurBounds>,
     sp: f64,
     config: &LayoutConfig,
     stitched_horizon: bool,
-    cache: Option<&mut super::slurs::StitchedCurveCache>,
+    curves: super::slurs::CurveReuse<'_>,
     resolve_dependents: impl FnOnce(&mut DisplayList, usize, usize, f64) -> HashMap<String, f64>,
 ) -> HashMap<String, f64> {
     let timing = crate::timing::is_enabled();
-    let start = timing.then(crate::timing::now_ms);
-    super::ties::render_cross_system_ties(dl, tie_notes, bounds, sp, config, stitched_horizon);
-    if let Some(start) = start {
-        crate::timing::record_split("curves.ties", start);
+    match ties {
+        CrossSystemTies::Render(tie_notes) => {
+            let start = timing.then(crate::timing::now_ms);
+            super::ties::render_cross_system_ties(
+                dl,
+                tie_notes,
+                bounds,
+                sp,
+                config,
+                stitched_horizon,
+            );
+            if let Some(start) = start {
+                crate::timing::record_split("curves.ties", start);
+            }
+        }
+        CrossSystemTies::Rendered(layer) => dl.append(*layer),
     }
     let start = timing.then(crate::timing::now_ms);
     let dependent_shape_end = dl.element_shapes.len();
@@ -78,7 +123,7 @@ pub(super) fn render_cross_system_curves_cached(
         sp,
         config,
         stitched_horizon,
-        cache,
+        curves,
     );
     let shifts = resolve_dependents(dl, dependent_shape_end, slur_geometry_start, sp);
     if let Some(start) = start {

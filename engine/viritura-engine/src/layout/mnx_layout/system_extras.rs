@@ -70,6 +70,16 @@ pub(super) fn compute_system_extras(
     for sys_idx in 0..system_count {
         let sys_layouts = &precomp_layouts[sys_idx];
         let sys_hashes = precomp_content_hashes.get(sys_idx);
+        let mut reuse_extras = |c: &mut cache::LayoutCache, entry: cache::CachedSystemExtras| {
+            let below = entry.below_staff_extra;
+            let above = entry.above_staff_extra;
+            let intra = (entry.system_height_px - staff_height - below - above).max(0.0);
+            below_staff_extras.push(below);
+            above_staff_extras.push(above);
+            content_aware_intra_total.push(intra);
+            c.bump_system_extras_reuse();
+            next_entries.push(Some(entry));
+        };
 
         // Membership reconverged and this system lies outside the patch's
         // measure range: its own content is unchanged. Paged extras also read
@@ -89,14 +99,7 @@ pub(super) fn compute_system_extras(
                     precomp_sys_signatures[sys_idx],
                 ) {
                     let entry = *entry;
-                    let below = entry.below_staff_extra;
-                    let above = entry.above_staff_extra;
-                    let intra = (entry.system_height_px - staff_height - below - above).max(0.0);
-                    below_staff_extras.push(below);
-                    above_staff_extras.push(above);
-                    content_aware_intra_total.push(intra);
-                    c.bump_system_extras_reuse();
-                    next_entries.push(Some(entry));
+                    reuse_extras(c, entry);
                     continue;
                 }
             }
@@ -131,14 +134,7 @@ pub(super) fn compute_system_extras(
         if let Some(c) = cache.as_deref_mut() {
             if let Some(entry) = c.get_cached_system_extras(sys_idx, signature) {
                 let entry = *entry;
-                let below = entry.below_staff_extra;
-                let above = entry.above_staff_extra;
-                let intra = (entry.system_height_px - staff_height - below - above).max(0.0);
-                below_staff_extras.push(below);
-                above_staff_extras.push(above);
-                content_aware_intra_total.push(intra);
-                c.bump_system_extras_reuse();
-                next_entries.push(Some(entry));
+                reuse_extras(c, entry);
                 continue;
             }
         }

@@ -251,6 +251,14 @@ integration; it does not promise an MCP release date. Viritura's reviewable
 proposal workflow is already available, subject to the opted-in tab and
 protocol limitations described here.
 
+### Live-session participation
+
+Accepted proposals currently reach a live room as ordinary edits by the tab's
+user. [collaborative-history.md](../plans/collaborative-history.md) proposes
+relay-supplied agent attribution, agent presence in rooms, Git co-author
+credit, and auto-accept for room tabs. Room auto-accept would change the
+per-connection auto-accept rule above; update this specification when it ships.
+
 ### MCP protocol compatibility
 
 The relay currently advertises `2025-06-18` and implements the

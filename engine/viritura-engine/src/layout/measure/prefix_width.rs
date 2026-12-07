@@ -165,15 +165,9 @@ pub(crate) fn key_signature_prefix_width(rm: &ResolvedMeasure, sp: f64, restates
     } else {
         0
     };
-    let clef_sign = rm
-        .part
-        .clefs
-        .as_ref()
-        .and_then(|clefs| clefs.first())
-        .map(|pc| &pc.clef.sign)
-        .unwrap_or(&ClefSign::G);
+    let clef = rm.part.first_clef_or_treble();
     let cancel_prev = (cancel_count > 0).then_some(cancel_from);
-    key_signature_layout(0.0, 0.0, sp, &rm.active_key, clef_sign, cancel_prev).advance
+    key_signature_layout(0.0, 0.0, sp, &rm.active_key, &clef, cancel_prev).advance
 }
 
 /// Compute the canonical prefix geometry used by measurement and rendering.

@@ -727,6 +727,7 @@ pub(super) fn render_auto_flow_systems(
             .enumerate()
             .map(|(idx, layouts)| (layouts.as_slice(), staff_y_offsets[idx]))
             .collect();
+        render_annotations::render_harp_pedal_diagrams(&mut seg, &gliss_staves, config, 0);
         super::super::render_glissandos(
             &mut seg,
             &gliss_staves,

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { createContext, runInContext, runInNewContext } from "node:vm";
@@ -84,8 +84,10 @@ async function startWorker(
   dist: string,
   caches: ReturnType<typeof workerCaches>,
   fetchAsset: (request: Request) => Promise<Response>,
+  windowClients: Array<{ id: string }> = [],
 ) {
   const listeners = new Map<string, Array<(event: RuntimeWorkerEvent) => void>>();
+  const matchAll = vi.fn(async () => windowClients);
   const context = createContext({
     URL,
     URLSearchParams,
@@ -97,7 +99,7 @@ async function startWorker(
     FetchEvent: RuntimeWorkerEvent,
     location: new URL("https://app.viritura.test/sw.js"),
     registration: { scope: "https://app.viritura.test/" },
-    clients: { claim: async () => {} },
+    clients: { claim: async () => {}, matchAll },
     caches,
     fetch: fetchAsset,
     setTimeout,
@@ -116,10 +118,23 @@ async function startWorker(
   runInContext(readFileSync(resolve(dist, "sw.js"), "utf8"), context);
   await new Promise<void>((done) => setImmediate(done));
   return {
+    matchAll,
     async dispatch(type: string, request?: Request): Promise<Response | undefined> {
       const event = new RuntimeWorkerEvent(type, request);
       for (const listener of listeners.get(type) ?? []) listener(event);
       const response = await event.response;
+      await Promise.all(event.pending);
+      return response;
+    },
+    async countWindows(senderId: string): Promise<unknown> {
+      let response: unknown;
+      const event = new RuntimeWorkerEvent("message");
+      Object.assign(event, {
+        data: { type: "VIRITURA_COUNT_EDITOR_WINDOWS" },
+        source: { id: senderId },
+        ports: [{ postMessage: (value: unknown) => (response = value) }],
+      });
+      for (const listener of listeners.get("message") ?? []) listener(event);
       await Promise.all(event.pending);
       return response;
     },
@@ -136,6 +151,7 @@ describe("production PWA assets", () => {
         for (const directory of ["wasm", "fonts", "scores", "sounds/ir", "denigma"]) {
           mkdirSync(resolve(publicRoot, directory), { recursive: true });
         }
+        copyFileSync(resolve(__dirname, "../../public/pwa-update.js"), resolve(publicRoot, "pwa-update.js"));
         writeFileSync(resolve(root, "index.html"), "<html><head></head><body>Viritura</body></html>");
         const wasmBytes = new Uint8Array(3 * 1024 * 1024);
         const wasmGlue = "export default {}";
@@ -205,6 +221,7 @@ describe("production PWA assets", () => {
         expect(worker).not.toContain("denigma.wasm");
         const skipWaiting = vi.fn();
         const addEventListener = vi.fn();
+        const importScripts = vi.fn();
         const precacheAndRoute = vi.fn<(entries: Array<{ url: string }>) => void>();
         const define = (_dependencies: string[], factory: (workbox: object) => void): void => {
           factory({
@@ -216,7 +233,7 @@ describe("production PWA assets", () => {
             createHandlerBoundToURL: vi.fn(),
           });
         };
-        runInNewContext(worker, { self: { define, skipWaiting, addEventListener }, define });
+        runInNewContext(worker, { self: { define, skipWaiting, addEventListener }, define, importScripts });
         const precacheEntries = precacheAndRoute.mock.calls[0][0];
         const wasmUrls = precacheEntries.map(({ url }) => url).filter((url) => url.startsWith("wasm/"));
         expect(wasmUrls.filter((url) => url.endsWith(".wasm"))).toEqual([wasmBinaryPath]);
@@ -224,6 +241,7 @@ describe("production PWA assets", () => {
         expect(wasmUrls).not.toContain("wasm/viritura_wasm.js");
         expect(skipWaiting).not.toHaveBeenCalled();
         expect(addEventListener).toHaveBeenCalledWith("message", expect.any(Function));
+        expect(importScripts).toHaveBeenCalledWith("/pwa-update.js");
         expect(pwaOptions.workbox?.skipWaiting).toBe(false);
         expect(pwaOptions.workbox?.runtimeCaching).toEqual([]);
         expect(pwaOptions.devOptions?.enabled).toBe(false);
@@ -237,9 +255,15 @@ describe("production PWA assets", () => {
             headers: { "Cross-Origin-Resource-Policy": "cross-origin" },
           });
         });
-        const initial = await startWorker(dist, caches, fetchAsset);
+        const windowClients = [{ id: "current" }, { id: "older-window" }];
+        const initial = await startWorker(dist, caches, fetchAsset, windowClients);
         await initial.dispatch("install");
         await initial.dispatch("activate");
+        expect(await initial.countWindows("current")).toBe(2);
+        expect(initial.matchAll).toHaveBeenCalledWith({ type: "window", includeUncontrolled: true });
+        windowClients.pop();
+        expect(await initial.countWindows("current")).toBe(1);
+        expect(await initial.countWindows("missing")).toBeNull();
         expect(fetchAsset.mock.calls.map(([request]) => new URL(request.url).pathname)).not.toContain(
           "/sounds/Shan-SGM-Pro-15.sf2",
         );

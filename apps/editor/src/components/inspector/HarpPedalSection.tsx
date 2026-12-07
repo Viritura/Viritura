@@ -2,6 +2,12 @@ import type { HarpPedalSetting, Score } from "@viritura/core";
 import { Select } from "@viritura/ui";
 import type { NotationSelectionTarget } from "../../commands/notationInspectorCommands";
 import { produce } from "../../score/scoreClone";
+import {
+  resetAnnotationPlacementInScore,
+  setAnnotationAvoidCollisionsInScore,
+  setAnnotationOffsetAxisInScore,
+} from "../../score/annotationOffsetMutations";
+import { ManualOffsetFields } from "./DirectionTextSection";
 import { labelStyle, legendStyle, sectionStyle } from "./types";
 
 const DISPLAY_OPTIONS = [
@@ -94,6 +100,29 @@ export function HarpPedalSection({ score, target, updateScore }: HarpPedalSectio
           />
         </label>
       )}
+      <ManualOffsetFields
+        offset={{
+          value: setting.manualOffset ?? [0, 0],
+          onChange: (axis, value) =>
+            updateScore(setAnnotationOffsetAxisInScore(score, target.elementId, axis, value), {
+              start: measureIndex,
+              end: measureIndex,
+            }),
+          onReset: () =>
+            updateScore(resetAnnotationPlacementInScore(score, target.elementId), {
+              start: measureIndex,
+              end: measureIndex,
+            }),
+          avoidCollisions: {
+            value: setting.avoidCollisions ?? true,
+            onChange: (avoid) =>
+              updateScore(setAnnotationAvoidCollisionsInScore(score, target.elementId, avoid), {
+                start: measureIndex,
+                end: measureIndex,
+              }),
+          },
+        }}
+      />
     </fieldset>
   );
 }

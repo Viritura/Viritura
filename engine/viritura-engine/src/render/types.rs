@@ -467,6 +467,8 @@ pub struct SlurGeometry {
 pub struct StaffClefChange {
     pub x: f64,
     pub sign: crate::model::ClefSign,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub staff_position: Option<i32>,
 }
 
 /// Layout bounds for a single measure, exported for the editor's cursor/ruler.
@@ -512,6 +514,9 @@ pub struct MeasureBounds {
     /// Semantic clef at the start of this staff's measure.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clef_sign: Option<crate::model::ClefSign>,
+    /// Staff position of the semantic clef at the start of the measure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clef_staff_position: Option<i32>,
     /// Semantic clef changes within the measure, including hidden clefs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub clef_changes: Vec<StaffClefChange>,

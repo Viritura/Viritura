@@ -331,7 +331,7 @@ fn courtesy_keys_follow_written_keys_and_clear_a_simultaneous_clef_change() {
                 fifths: -1,
                 ..Default::default()
             },
-            &ClefSign::F,
+            &Clef::standard(ClefSign::F),
             Some(&KeySignature {
                 fifths: 4,
                 ..Default::default()
@@ -776,44 +776,94 @@ fn test_key_signature_advance_is_relative_to_origin() {
     };
     let mut at_zero = DisplayList::new(400.0, 200.0);
     let mut at_offset = DisplayList::new(400.0, 200.0);
-    let zero_advance =
-        render_key_signature(&mut at_zero, 0.0, 80.0, 12.0, &key, &ClefSign::G, None);
-    let offset_advance =
-        render_key_signature(&mut at_offset, 120.0, 80.0, 12.0, &key, &ClefSign::G, None);
+    let zero_advance = render_key_signature(
+        &mut at_zero,
+        0.0,
+        80.0,
+        12.0,
+        &key,
+        &Clef::standard(ClefSign::G),
+        None,
+    );
+    let offset_advance = render_key_signature(
+        &mut at_offset,
+        120.0,
+        80.0,
+        12.0,
+        &key,
+        &Clef::standard(ClefSign::G),
+        None,
+    );
 
     assert!((zero_advance - offset_advance).abs() < 1.0e-9);
 }
 
 #[test]
 fn key_signature_accidentals_land_on_standard_line_and_space_centers() {
+    let tenor = Clef {
+        staff_position: 2,
+        ..Clef::standard(ClefSign::C)
+    };
     let cases = [
         (
-            ClefSign::G,
+            Clef::standard(ClefSign::G),
             [0.0, 3.0, -1.0, 2.0, 5.0, 1.0, 4.0],
             [4.0, 1.0, 5.0, 2.0, 6.0, 3.0, 7.0],
         ),
         (
-            ClefSign::F,
+            Clef::standard(ClefSign::F),
             [2.0, 5.0, 1.0, 4.0, 7.0, 3.0, 6.0],
             [6.0, 3.0, 7.0, 4.0, 8.0, 5.0, 2.0],
         ),
         (
-            ClefSign::C,
+            Clef::standard(ClefSign::C),
             [1.0, 4.0, 0.0, 3.0, 6.0, 2.0, 5.0],
             [5.0, 2.0, 6.0, 3.0, 7.0, 4.0, 8.0],
         ),
+        // Tenor clef reads a third below alto; its sharps start low on F3.
+        (
+            tenor,
+            [6.0, 2.0, 5.0, 1.0, 4.0, 0.0, 3.0],
+            [3.0, 0.0, 4.0, 1.0, 5.0, 2.0, 6.0],
+        ),
     ];
 
-    for (clef_sign, expected_sharps, expected_flats) in cases {
+    for (clef, expected_sharps, expected_flats) in cases {
         for (fifths, expected) in [(7, expected_sharps), (-7, expected_flats)] {
             let key = KeySignature {
                 fifths,
                 ..Default::default()
             };
-            let layout = key_signature_layout(0.0, 0.0, 2.0, &key, &clef_sign, None);
+            let layout = key_signature_layout(0.0, 0.0, 2.0, &key, &clef, None);
             let positions: Vec<_> = layout.glyphs.iter().map(|glyph| glyph.y).collect();
             assert_eq!(positions, expected);
         }
+    }
+}
+
+#[test]
+fn key_signature_extreme_clef_positions_fold_in_constant_time() {
+    let key = KeySignature {
+        fifths: 7,
+        ..Default::default()
+    };
+    for (staff_position, expected) in [
+        (i32::MIN, [3.0, 6.0, 2.0, 5.0, 8.0, 4.0, 7.0]),
+        (i32::MAX, [0.0, 3.0, -1.0, 2.0, 5.0, 1.0, 4.0]),
+    ] {
+        let clef = Clef {
+            staff_position,
+            ..Clef::standard(ClefSign::C)
+        };
+        let layout = key_signature_layout(0.0, 0.0, 2.0, &key, &clef, None);
+        assert_eq!(
+            layout
+                .glyphs
+                .iter()
+                .map(|glyph| glyph.y)
+                .collect::<Vec<_>>(),
+            expected
+        );
     }
 }
 
@@ -825,7 +875,8 @@ fn sticky_key_positions_match_scaled_signature_engraving() {
                 fifths,
                 ..Default::default()
             };
-            let layout = key_signature_layout(80.0, 100.0, 12.0, &key, &clef_sign, None);
+            let layout =
+                key_signature_layout(80.0, 100.0, 12.0, &key, &Clef::standard(clef_sign), None);
             let expected: Vec<_> = layout
                 .glyphs
                 .iter()
@@ -846,7 +897,7 @@ fn extended_key_signatures_render_double_and_triple_accidentals() {
             fifths: 9,
             ..Default::default()
         },
-        &ClefSign::G,
+        &Clef::standard(ClefSign::G),
         None,
     );
     assert_eq!(sharp_nine.glyphs.len(), 7);
@@ -875,7 +926,7 @@ fn extended_key_signatures_render_double_and_triple_accidentals() {
             fifths: 15,
             ..Default::default()
         },
-        &ClefSign::G,
+        &Clef::standard(ClefSign::G),
         None,
     );
     assert_eq!(
@@ -2031,6 +2082,48 @@ fn test_key_signature_vertical_position_follows_clef() {
         bass_sharp_ys[0],
         treble_sharp_ys[0]
     );
+}
+
+#[test]
+fn tenor_clef_key_signature_sits_a_third_above_alto() {
+    let flat_ys = |staff_position: i32| {
+        let json = format!(
+            r#"{{
+                "mnx": {{"version": 1}},
+                "global": {{"measures": [{{"time": {{"count": 4, "unit": 4}}, "key": {{"fifths": -2}}}}]}},
+                "parts": [{{"measures": [{{
+                    "clefs": [{{"clef": {{"sign": "C", "staffPosition": {staff_position}}}}}],
+                    "sequences": [{{"content": [
+                        {{"duration": {{"base": "whole"}}, "notes": [{{"pitch": {{"step": "C", "octave": 4}}}}]}}
+                    ]}}]
+                }}]}}]
+            }}"#
+        );
+        let dl = layout_score(&parse_mnx(&json).unwrap(), 0, &LayoutConfig::default());
+        dl.commands
+            .iter()
+            .filter_map(|cmd| match cmd {
+                RenderCommand::DrawGlyph { codepoint, y, .. }
+                    if *codepoint == smufl::ACCIDENTAL_FLAT =>
+                {
+                    Some(*y)
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+
+    let sp = LayoutConfig::default().sp;
+    let alto = flat_ys(0);
+    let tenor = flat_ys(2);
+    assert_eq!(alto.len(), 2);
+    assert_eq!(tenor.len(), 2);
+    for (alto_y, tenor_y) in alto.iter().zip(&tenor) {
+        assert!(
+            (alto_y - tenor_y - sp).abs() < 1.0e-9,
+            "tenor flats should sit one space above alto: alto {alto_y:.2}, tenor {tenor_y:.2}"
+        );
+    }
 }
 
 #[test]

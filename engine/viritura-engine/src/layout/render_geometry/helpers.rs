@@ -327,7 +327,7 @@ pub(crate) fn compute_measure_bboxes(
         } else {
             0
         };
-        let clef_sign = ml.resolved.part.first_clef_sign_or_treble();
+        let clef = ml.resolved.part.first_clef_or_treble();
         let cancel_prev = if key_cancel_count > 0 {
             Some(&ml.resolved.prev_key)
         } else {
@@ -339,7 +339,7 @@ pub(crate) fn compute_measure_bboxes(
             staff_y,
             sp,
             &ml.resolved.active_key,
-            clef_sign,
+            &clef,
             cancel_prev,
         );
         if let Some(bbox) = key_signature_bbox(&placement, staff_y, sp) {

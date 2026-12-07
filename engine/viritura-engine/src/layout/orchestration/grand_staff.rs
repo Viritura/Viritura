@@ -109,6 +109,7 @@ pub(in crate::layout) fn layout_grand_staff_system_measures(
 /// content, beams, ties, slurs, glissandos, ottavas, hairpins, pedals, and
 /// per-staff slur-bound accumulation for the cross-system pass.
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_lines)] // Staff-local obstacle accumulation and system-wide dependents share one rendering pass.
 pub(in crate::layout) fn render_grand_staff_system_staves(
     dl: &mut DisplayList,
     all_sys_layouts: &[Vec<MeasureLayout>],
@@ -153,6 +154,7 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
     // depend on accidental placement, so seeding them before any voice renders
     // makes accidental-vs-notehead clearance bidirectional (the first-rendered
     // voice clears the later voice's noteheads too, not just vice versa).
+    let annotation_start = dl.commands.len();
     let mut acc_obstacles: Vec<AccidentalObstacle> = Vec::new();
     for (si, layouts) in all_sys_layouts.iter().enumerate() {
         for ml in layouts {
@@ -346,6 +348,7 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
         .enumerate()
         .map(|(si, layouts)| (layouts.as_slice(), staff_y_offsets[si]))
         .collect();
+    render_annotations::render_harp_pedal_diagrams(dl, &gliss_staves, config, annotation_start);
     render_glissandos(dl, &gliss_staves, sp, config, Some(staff_y_offsets));
     render_trill_lines_for_system(dl, all_sys_layouts, staff_y_offsets, sp, config);
 }

@@ -31,8 +31,13 @@
 //! | 12  | DrawStretchedGlyph | 8    |
 //! | 13  | EraseRect        | 5      |
 //! | 14  | DrawRotatedText  | 10+len |
+//!
+//! Optional trailers follow the command and ID payload. The final clef-position
+//! trailer contains one start position and one position per clef change for
+//! each measure bound. Each position is two unsigned 16-bit words, or `[-1, 0]`
+//! when absent; the words preserve the full signed i32 range.
 
-use super::{DisplayList, PageLayout, RenderCommand, TextAlign, TextBaseline};
+use super::{DisplayList, MeasureBounds, PageLayout, RenderCommand, TextAlign, TextBaseline};
 
 pub(crate) fn encode_pages(buf: &mut Vec<f32>, pages: &[PageLayout]) {
     for page in pages {
@@ -282,7 +287,14 @@ impl DisplayList {
             .enumerate()
             .filter(|(_, mb)| !mb.source_part_indices.is_empty())
             .collect();
-        let has_overflows = !self.page_overflows.is_empty();
+        let has_clef_positions = self.measure_bounds.iter().any(|bounds| {
+            bounds.clef_staff_position.is_some()
+                || bounds
+                    .clef_changes
+                    .iter()
+                    .any(|change| change.staff_position.is_some())
+        });
+        let has_overflows = has_clef_positions || !self.page_overflows.is_empty();
         let has_clefs = has_overflows
             || self
                 .measure_bounds
@@ -386,7 +398,33 @@ impl DisplayList {
             }
         }
 
+        if has_clef_positions {
+            encode_clef_staff_positions(&mut buf, &self.measure_bounds);
+        }
+
         buf
+    }
+}
+
+fn encode_clef_staff_positions(buf: &mut Vec<f32>, bounds: &[MeasureBounds]) {
+    buf.push(bounds.len() as f32);
+    for bound in bounds {
+        encode_staff_position(buf, bound.clef_staff_position);
+        for change in &bound.clef_changes {
+            encode_staff_position(buf, change.staff_position);
+        }
+    }
+}
+
+// Two 16-bit words preserve every i32 exactly through the Float32Array.
+fn encode_staff_position(buf: &mut Vec<f32>, position: Option<i32>) {
+    if let Some(position) = position {
+        let bits = position as u32;
+        buf.push((bits >> 16) as f32);
+        buf.push((bits & 0xffff) as f32);
+    } else {
+        buf.push(-1.0);
+        buf.push(0.0);
     }
 }
 
@@ -779,6 +817,7 @@ mod tests {
                     total_beats: 4.0,
                     beat_anchors: vec![],
                     clef_sign: None,
+                    clef_staff_position: None,
                     clef_changes: Vec::new(),
                     ghost_staff: false,
                     is_hidden: false,
@@ -835,8 +874,13 @@ mod tests {
                 dl.measure_bounds[0].clef_changes.push(StaffClefChange {
                     x: 42.0,
                     sign: crate::model::ClefSign::F,
+                    staff_position: None,
                 });
                 expected.extend([2.0, 1.0, 1.0, 42.0, 2.0, 0.0, 0.0]);
+                assert_eq!(dl.to_binary(), expected);
+                dl.measure_bounds[0].clef_staff_position = Some(i32::MIN);
+                dl.measure_bounds[0].clef_changes[0].staff_position = Some(i32::MAX);
+                expected.extend([0.0, 2.0, 32768.0, 0.0, 32767.0, 65535.0, -1.0, 0.0]);
                 assert_eq!(dl.to_binary(), expected);
             }
         }

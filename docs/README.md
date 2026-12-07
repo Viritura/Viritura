@@ -36,6 +36,7 @@ guides, and operational runbooks.
 - **Working on the editor UI:** [spec/engrave-mode.md](spec/engrave-mode.md), [spec/keyboard-shortcuts.md](spec/keyboard-shortcuts.md), [plans/score-and-parts.md](plans/score-and-parts.md).
 - **Planning harp pedals:** [plans/harp-support.md](plans/harp-support.md) covers explicit settings, ranked pedal solutions with enharmonic alternatives, pedal-aware glissandos, and red noteheads.
 - **Working on external MCP integration:** [spec/mcp-integration.md](spec/mcp-integration.md).
+- **Planning live-session attribution and history:** [plans/collaborative-history.md](plans/collaborative-history.md) connects live collaboration, Git versioning, and MCP proposals.
 - **Working on film/video scoring:** [spec/video-sync.md](spec/video-sync.md) — native Picture-in-Picture, Picture activity, shared transport synchronization, and future frame-critical scoring proposals.
 - **Working on click sessions (Click activity):** [spec/click-sessions.md](spec/click-sessions.md): click-only engine, countoff, programmable subdivisions, folder and Gist setlists, and recording qualification.
 - **Reviewing the server-synchronized click track experiment:** [experiments/server-synchronized-click-track.md](experiments/server-synchronized-click-track.md).
@@ -117,6 +118,7 @@ animation stops as soon as a reader focuses or interacts with the control.
 | [collaboration-system](spec/collaboration-system.md)                                           | CRDT design, P2P WebRTC/IndexedDB architecture, conflict resolution                                                                                     |
 | [performance-architecture](spec/performance-architecture.md)                                   | **Single source of truth** for shipped worker/retention architecture, PatchFrame v3, measurements, rejected experiments, and remaining performance work |
 | [performance-records/2026-12-edit-pipeline](spec/performance-records/2026-12-edit-pipeline.md) | December 2026 before and after edit pipeline baseline, with per-stage breakdowns and the measurement method                                             |
+| [sublinear-edit-scaling](plans/sublinear-edit-scaling.md)                                      | Proposed design for per-edit cost independent of score length: bounded resolve, curve context, dependent shifts, render loop and page packing           |
 | [video-sync](spec/video-sync.md)                                                               | Shipped Video Reference & Picture activity architecture plus proposed frame-critical scoring features                                                   |
 | [keyboard-shortcuts](spec/keyboard-shortcuts.md)                                               | Authoritative list (drives the in-app help dialog) + reservation policy for new bindings                                                                |
 | [selection-behavior-matrix](spec/selection-behavior-matrix.md)                                 | What each editing action does for every selection kind (capability contract)                                                                            |

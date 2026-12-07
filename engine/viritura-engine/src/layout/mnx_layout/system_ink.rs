@@ -5,8 +5,8 @@ use super::super::full_score::{FlatStaff, GroupRange};
 use super::super::page::vertical_ink_extent;
 use super::super::render_annotations::substrate_obstacles::text_command_bbox;
 use super::super::render_annotations::{
-    has_multiple_number_locations, number_ink_boxes, number_location_key, reserves_number_ink,
-    BarNumberRowPositions,
+    between_lane_element_ids, has_multiple_number_locations, number_ink_boxes, number_location_key,
+    reserves_number_ink, BarNumberRowPositions,
 };
 use super::super::types::MeasureLayout;
 use super::shared::render_system_staff_content;
@@ -92,9 +92,12 @@ pub(super) fn staff_above_protrusion(
     groups: &[GroupRange],
 ) -> f64 {
     let ink = render_single_staff_ink(layouts, staves, offsets, score, config, staff, groups);
+    let lane_ids = shared_lane_element_ids(layouts, staves, config, staff);
     ink.commands
         .iter()
-        .filter_map(vertical_ink_extent)
+        .zip(ink.element_ids.iter().chain(std::iter::repeat(&None)))
+        .filter(|(_, id)| !id.as_ref().is_some_and(|id| is_lane_element(id, &lane_ids)))
+        .filter_map(|(command, _)| vertical_ink_extent(command))
         .chain(
             ink.element_bboxes
                 .iter()
@@ -103,6 +106,39 @@ pub(super) fn staff_above_protrusion(
         )
         .map(|(top, _)| offsets[staff] - top)
         .fold(0.0_f64, f64::max)
+}
+
+/// Markings in the inter-staff lane shared with the staff above. Staff
+/// placement reserves that lane on its own, so counting their ink as this
+/// staff's upward protrusion would reserve the same space twice.
+fn shared_lane_element_ids(
+    layouts: &[Vec<&MeasureLayout>],
+    staves: &[FlatStaff],
+    config: &LayoutConfig,
+    staff: usize,
+) -> Vec<String> {
+    let part_of = |index: usize| {
+        staves
+            .get(index)
+            .and_then(|flat| flat.sources.first())
+            .map(|source| source.part_index)
+    };
+    if staff == 0 || part_of(staff).is_none() || part_of(staff) != part_of(staff - 1) {
+        return Vec::new();
+    }
+    layouts
+        .get(staff)
+        .into_iter()
+        .flatten()
+        .flat_map(|measure| between_lane_element_ids(measure, config))
+        .collect()
+}
+
+fn is_lane_element(id: &str, lane_ids: &[String]) -> bool {
+    lane_ids.iter().any(|lane| {
+        id.strip_prefix(lane.as_str())
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    })
 }
 
 fn render_single_staff_ink(
@@ -270,5 +306,16 @@ fn render_staff_ink(
             groups,
         );
     }
+    let staff_layouts: Vec<_> = layouts
+        .iter()
+        .zip(offsets)
+        .map(|(layouts, y)| (layouts.as_slice(), *y))
+        .collect();
+    super::super::render_annotations::render_harp_pedal_diagrams(
+        &mut scratch,
+        &staff_layouts,
+        config,
+        0,
+    );
     scratch
 }
