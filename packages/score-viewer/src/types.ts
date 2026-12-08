@@ -1,6 +1,22 @@
-import type { DisplayList, Engine, PlayheadGeometry, ScoreMeasurements, ScorePosition } from "@viritura/score-engine";
+import type {
+  DisplayList,
+  Engine,
+  LayoutSpacing,
+  PlayheadGeometry,
+  ScoreMeasurements,
+  ScorePosition,
+} from "@viritura/score-engine";
 
-export type ScoreViewMode = "page" | "horizontal" | "spread" | "spread-horizontal" | "horizon";
+export type ScoreViewMode =
+  | "page"
+  | "horizontal"
+  | "spread"
+  | "spread-horizontal"
+  | "horizon"
+  | "reader-page"
+  | "reader-spread"
+  | "reader-scroll";
+export type ScoreCoverPagePolicy = "auto" | "on" | "off";
 export type ScoreContentAlign = "start" | "center" | "page";
 export type ScoreSpreadFirstPage = "single" | "paired";
 
@@ -42,6 +58,10 @@ export interface ScoreViewerOptions {
   pageBackground?: string;
   /** `"center"` centers small content; `"page"` centers and separates page/spread frames. Default `"start"`. */
   contentAlign?: ScoreContentAlign;
+  /** Cover-page policy for reader spreads. Auto uses the actual reflowed layout. */
+  coverPage?: ScoreCoverPagePolicy;
+  /** Density overrides for responsive reader layouts, measured in staff spaces. */
+  spacing?: Pick<LayoutSpacing, "quarterNote" | "systems">;
   ink?: string;
   background?: string;
   playhead?: (ScorePosition & { readonly follow?: boolean }) | null;

@@ -4,6 +4,7 @@ import { arrangePages, contentOffset, pageFrame, pageFrameGap } from "../pageArr
 import { fitZoom } from "../zoom";
 import { followOffset } from "../playheadFollow";
 import { needsArrangement, needsLayout } from "../presentationChanges";
+import { readerCoverPageOffset } from "../readerSpread";
 import type { ScoreViewMode } from "../types";
 
 const pages = [
@@ -13,6 +14,14 @@ const pages = [
 ];
 
 describe("page arrangements", () => {
+  it("uses an empty opening page as the automatic reader cover", () => {
+    const systems = [{ index: 0, page: 1, x: 0, y: 0, width: 100, height: 50 }];
+    expect(readerCoverPageOffset("auto", systems)).toBe(true);
+    expect(readerCoverPageOffset("off", systems)).toBe(false);
+    expect(readerCoverPageOffset("on", [])).toBe(true);
+    expect(readerCoverPageOffset("auto", [{ ...systems[0]!, page: 0 }])).toBe(false);
+  });
+
   it.each([
     ["page", [0, 0, 0], [0, 196, 412]],
     ["horizontal", [0, 116, 232], [0, 0, 0]],
@@ -34,6 +43,27 @@ describe("page arrangements", () => {
         (page) => page.x,
       ),
     ).toEqual([0, 116, 58]);
+  });
+
+  it("places a reader cover alone on the right, then pairs subsequent pages", () => {
+    const result = arrangePages({
+      pages: [...pages, pages[0]!],
+      viewMode: "reader-spread",
+      zoom: 1,
+      gap: 16,
+      spreadFirstPage: "paired",
+      coverPageOffset: true,
+    });
+    expect(result.positions.map(({ x, y }) => [x, y])).toEqual([
+      [116, 0],
+      [0, 196],
+      [116, 196],
+      [58, 412],
+    ]);
+    expect(pageFrame(result.positions, 0, "reader-spread", "paired", true)).toEqual(result.positions[0]);
+    expect(pageFrame(result.positions, 1, "reader-spread", "paired", true)).toEqual(
+      pageFrame(result.positions, 2, "reader-spread", "paired", true),
+    );
   });
 
   it.each(["spread", "spread-horizontal"] as const)(
@@ -118,12 +148,14 @@ describe("zoom and follow", () => {
       expect(needsLayout({ pageMargins: margins }, { pageMargins: { ...margins } })).toBe(false);
       expect(needsLayout({ pageMargins: margins }, { pageMargins: { ...margins, left: 20 } })).toBe(true);
       expect(needsLayout({ viewMode: "page" }, { viewMode: "horizon" })).toBe(true);
+      expect(needsLayout({ spacing: { quarterNote: 4 } }, { spacing: { quarterNote: 5 } })).toBe(true);
     });
     it("rearranges for zoom and repaints for ink updates", () => {
       expect(needsArrangement({ zoom: 1 }, { zoom: 2 })).toBe(true);
       expect(needsArrangement({ ink: "#000" }, { ink: "#fff" })).toBe(true);
       expect(needsArrangement({ pageBackground: "#fff" }, { pageBackground: "#fff" })).toBe(false);
       expect(needsArrangement({}, { contentAlign: "center" })).toBe(true);
+      expect(needsArrangement({ coverPage: "off" }, { coverPage: "on" })).toBe(true);
     });
   });
   it("follows only when the cursor leaves the viewport", () => {
@@ -150,5 +182,27 @@ describe("layoutOptionsFor", () => {
     const opts = layoutOptionsFor({ viewMode: "horizon", pageWidth: 210, pageMargins: margins });
     expect(opts.pageWidth).toBe(0);
     expect(opts.pageSetup).toEqual({ height: 297, margins });
+  });
+
+  it("fits reader pages to the viewport and maps density and vertical-flow options", () => {
+    const options = layoutOptionsFor(
+      {
+        viewMode: "reader-spread",
+        pageGap: 20,
+        coverPage: "auto",
+        spacing: { quarterNote: 4, systems: 10 },
+      },
+      { width: 820, height: 600 },
+    );
+    expect(options).toMatchObject({
+      pageWidth: 400,
+      spatium: 7,
+      scoreIndex: 0,
+      pageSetup: { height: 600 },
+      spacing: { quarterNote: 4, systems: 10 },
+    });
+    expect(options.pageSetup?.margins.top).toBeCloseTo(600 / 21);
+    expect(options.pageSetup?.margins.right).toBeCloseTo(600 / 21);
+    expect(layoutOptionsFor({ viewMode: "reader-scroll" }, { width: 500, height: 300 }).continuousVertical).toBe(true);
   });
 });

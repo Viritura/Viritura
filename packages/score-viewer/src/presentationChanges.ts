@@ -12,7 +12,9 @@ export function needsLayout(previous: ScoreViewerOptions, next: ScoreViewerOptio
     previous.spatium !== next.spatium ||
     previous.scoreIndex !== next.scoreIndex ||
     previous.useWorker !== next.useWorker ||
-    previous.engine !== next.engine
+    previous.engine !== next.engine ||
+    previous.spacing?.quarterNote !== next.spacing?.quarterNote ||
+    previous.spacing?.systems !== next.spacing?.systems
   );
 }
 
@@ -24,6 +26,7 @@ export function needsArrangement(previous: ScoreViewerOptions, next: ScoreViewer
     previous.spreadFirstPage !== next.spreadFirstPage ||
     previous.ink !== next.ink ||
     previous.pageBackground !== next.pageBackground ||
-    previous.contentAlign !== next.contentAlign
+    previous.contentAlign !== next.contentAlign ||
+    previous.coverPage !== next.coverPage
   );
 }

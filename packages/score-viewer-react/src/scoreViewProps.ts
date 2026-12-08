@@ -1,6 +1,19 @@
 import type { CSSProperties, ReactNode } from "react";
-import type { DisplayList, Engine, EngineLoadError, LayoutError, ParseError } from "@viritura/score-engine";
-import type { ScoreContentAlign, ScorePageMargins, ScoreSpreadFirstPage, ScoreViewMode } from "@viritura/score-viewer";
+import type {
+  DisplayList,
+  Engine,
+  EngineLoadError,
+  LayoutError,
+  LayoutSpacing,
+  ParseError,
+} from "@viritura/score-engine";
+import type {
+  ScoreContentAlign,
+  ScoreCoverPagePolicy,
+  ScorePageMargins,
+  ScoreSpreadFirstPage,
+  ScoreViewMode,
+} from "@viritura/score-viewer";
 
 export interface ScoreViewProps {
   mnx: string | object;
@@ -15,6 +28,8 @@ export interface ScoreViewProps {
   zoom?: number | "fit-width" | "fit-page";
   gap?: number;
   spreadFirstPage?: ScoreSpreadFirstPage;
+  coverPage?: ScoreCoverPagePolicy;
+  spacing?: Pick<LayoutSpacing, "quarterNote" | "systems">;
   pagesPerRow?: number;
   onReady?: (info: { engine: Engine; displayList: DisplayList }) => void;
   onPaint?: (info: { engine: Engine; displayList: DisplayList }) => void;

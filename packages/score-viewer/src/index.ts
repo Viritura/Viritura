@@ -3,6 +3,7 @@ export type {
   ScoreArrangement,
   ScorePageMargins,
   ScorePagePosition,
+  ScoreCoverPagePolicy,
   ScoreSpreadFirstPage,
   ScoreViewerHandle,
   ScoreViewerOptions,

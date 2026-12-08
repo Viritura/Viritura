@@ -3,13 +3,20 @@ import type {
   DisplayList,
   Engine,
   EngineLoadError,
+  LayoutSpacing,
   LayoutError,
   ParseError,
   ScoreMeasurements,
 } from "@viritura/score-engine";
 import { ScoreView } from "./ScoreView";
 import { useScoreView } from "./scoreViewContext";
-import type { ScoreContentAlign, ScorePageMargins, ScoreSpreadFirstPage, ScoreViewMode } from "@viritura/score-viewer";
+import type {
+  ScoreContentAlign,
+  ScoreCoverPagePolicy,
+  ScorePageMargins,
+  ScoreSpreadFirstPage,
+  ScoreViewMode,
+} from "@viritura/score-viewer";
 import {
   ScoreViewerControls,
   type ScoreFitMode,
@@ -44,6 +51,8 @@ export interface ScoreViewerProps {
   readonly scoreOptions?: readonly ScoreViewerScoreOption[];
   readonly gap?: number;
   readonly spreadFirstPage?: ScoreSpreadFirstPage;
+  readonly coverPage?: ScoreCoverPagePolicy;
+  readonly spacing?: Pick<LayoutSpacing, "quarterNote" | "systems">;
   readonly viewMode?: ScoreViewMode;
   readonly defaultViewMode?: ScoreViewMode;
   readonly onViewModeChange?: (viewMode: ScoreViewMode) => void;
@@ -97,14 +106,6 @@ function ViewportObserver({ onResize }: { readonly onResize: (size: ViewportSize
   return null;
 }
 
-const defaultAvailableViewModes: readonly ScoreViewMode[] = [
-  "page",
-  "horizontal",
-  "spread",
-  "spread-horizontal",
-  "horizon",
-];
-
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
@@ -136,7 +137,7 @@ function computeFitZoom(args: {
   const usableWidth = Math.max(1, viewportSize.width - padding);
   const usableHeight = Math.max(1, viewportSize.height - padding);
   const layoutWidth = measurements?.pages[0]?.width ?? Math.max(1, pageWidth);
-  const spread = viewMode === "spread" || viewMode === "spread-horizontal";
+  const spread = viewMode === "spread" || viewMode === "spread-horizontal" || viewMode === "reader-spread";
   const contentWidth = layoutWidth * (spread ? 2 : 1);
   const primaryPageHeight = getPrimaryPageHeight(measurements, pageHeight);
   if (fitMode === "height") {
@@ -160,7 +161,10 @@ function clearFitForHorizon(args: {
   readonly onFitModeChange?: (fitMode: ScoreFitMode) => void;
 }): void {
   const { nextViewMode, fitMode, controlledFitMode, setUncontrolledFitMode, onFitModeChange } = args;
-  if (nextViewMode !== "horizon" || fitMode === "none" || fitMode === "height") return;
+  const unpaged = nextViewMode === "horizon";
+  const continuousReader = nextViewMode === "reader-scroll";
+  if ((!unpaged && !continuousReader) || fitMode === "none" || (unpaged && fitMode === "height")) return;
+  if (continuousReader && fitMode === "width") return;
   if (controlledFitMode == null) setUncontrolledFitMode("none");
   onFitModeChange?.("none");
 }
@@ -188,10 +192,12 @@ export function ScoreViewer({
   scoreOptions = [],
   gap = 16,
   spreadFirstPage = "single",
+  coverPage,
+  spacing,
   viewMode: controlledViewMode,
   defaultViewMode = "page",
   onViewModeChange,
-  availableViewModes = defaultAvailableViewModes,
+  availableViewModes: providedViewModes,
   zoom: controlledZoom,
   defaultZoom = 1,
   onZoomChange,
@@ -398,6 +404,8 @@ export function ScoreViewer({
           zoom={zoom}
           gap={gap}
           spreadFirstPage={spreadFirstPage}
+          coverPage={coverPage}
+          spacing={spacing}
           pageClassName={pageClassName}
           pageStyle={pageStyle}
           pageBackground={pageBackground}
@@ -428,7 +436,7 @@ export function ScoreViewer({
         showLayoutSettings={viewMode !== "horizon"}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
-        availableViewModes={availableViewModes}
+        availableViewModes={providedViewModes}
         zoom={zoom}
         onZoomChange={setZoom}
         fitMode={fitMode}

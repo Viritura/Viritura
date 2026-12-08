@@ -24,12 +24,22 @@ canvases, horizon tiles, loading/error states, resize/scroll handling, and
 playhead follow. Only the currently visible pages have canvases.
 
 Options include `engine` (or lazy `loadEngine` with `assetBaseUrl` and `textFont`),
-`viewMode` (`page`, `horizontal`, `spread`, `spread-horizontal`, `horizon`),
+`viewMode` (`page`, `horizontal`, `spread`, `spread-horizontal`, `horizon`,
+`reader-page`, `reader-spread`, `reader-scroll`),
 `pageWidth`, `pageHeight`, `pageMargins`, `spatium`, `scoreIndex`,
 `zoom` (number, `fit-width`, `fit-page`), `pageGap`, `pagesPerRow`,
 `spreadFirstPage`, `pageBackground`, `ink`, `background`, `playhead`,
 `useWorker`, `onLoading`, `onReady`, `onLayout`, `onError`, and `onPaint`.
 Pass `useWorker: true` to offload layouts; always call `destroy()` on unmount.
+
+Reader modes (`reader-page`, `reader-spread`, and `reader-scroll`) reflow to
+the host viewport after it settles at a new size. `reader-spread` fits a pair
+of pages across the viewport; its `coverPage` option accepts `"auto"` (the
+default), `"on"`, or `"off"`. Auto places the first page on its own only when
+the current layout has no systems on it. `reader-scroll` requests continuous
+vertical packing and paints through the tile renderer. Optional `spacing`
+overrides `quarterNote` and `systems` are expressed in staff spaces. These
+options do not change the source MNX.
 
 In a bundled app, copy the engine's runtime files into your static assets and
 pass their URL as `assetBaseUrl`; see the

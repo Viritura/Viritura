@@ -102,6 +102,7 @@ export interface ScoreViewerControlsProps {
 }
 
 const defaultViewModes: readonly ScoreViewMode[] = ["page", "horizontal", "spread", "spread-horizontal", "horizon"];
+const readerViewModes: readonly ScoreViewMode[] = ["reader-page", "reader-spread", "reader-scroll"];
 
 const controlLabels: Record<ScoreViewMode, string> = {
   page: "Single page",
@@ -109,6 +110,9 @@ const controlLabels: Record<ScoreViewMode, string> = {
   spread: "Page spread",
   "spread-horizontal": "Horizontal spreads",
   horizon: "Horizon",
+  "reader-page": "Reader page",
+  "reader-spread": "Reader spread",
+  "reader-scroll": "Vertical scroll",
 };
 
 function normalizeControls(
@@ -132,6 +136,7 @@ function resolveControlVisibility(args: {
   readonly scoreOptions: readonly ScoreViewerScoreOption[];
   readonly onScoreIndexChange?: (scoreIndex: number) => void;
   readonly showLayoutSettings: boolean;
+  readonly viewMode: ScoreViewMode;
   readonly pageSizeId?: string;
   readonly onPageSizeChange?: (pageSizeId: string) => void;
   readonly pageSizeOptions: readonly ScoreViewerPageSizeOption[];
@@ -144,6 +149,7 @@ function resolveControlVisibility(args: {
     scoreOptions,
     onScoreIndexChange,
     showLayoutSettings,
+    viewMode,
     pageSizeId,
     onPageSizeChange,
     pageSizeOptions,
@@ -153,7 +159,12 @@ function resolveControlVisibility(args: {
   } = args;
   const showScoreSelector = Boolean(visibleControls.score && scoreOptions.length > 1 && onScoreIndexChange);
   const showPageSize = Boolean(
-    showLayoutSettings && visibleControls.pageSize && pageSizeId && onPageSizeChange && pageSizeOptions.length > 0,
+    showLayoutSettings &&
+    !readerViewModes.includes(viewMode) &&
+    visibleControls.pageSize &&
+    pageSizeId &&
+    onPageSizeChange &&
+    pageSizeOptions.length > 0,
   );
   const showStaffSize = Boolean(
     showLayoutSettings &&
@@ -178,8 +189,10 @@ function ViewModeIcon({ viewMode }: { readonly viewMode: ScoreViewMode }) {
   const size = 15;
   if (viewMode === "horizontal") return <Rows3 size={size} />;
   if (viewMode === "spread") return <BookOpen size={size} />;
+  if (viewMode === "reader-spread") return <BookOpen size={size} />;
   if (viewMode === "spread-horizontal") return <Columns3 size={size} />;
   if (viewMode === "horizon") return <MoveRight size={size} />;
+  if (viewMode === "reader-scroll") return <Rows3 size={size} />;
   return <FileText size={size} />;
 }
 
@@ -220,7 +233,7 @@ export function ScoreViewerControls({
   showLayoutSettings = true,
   viewMode,
   onViewModeChange,
-  availableViewModes = defaultViewModes,
+  availableViewModes: providedViewModes,
   zoom,
   onZoomChange,
   fitMode,
@@ -235,12 +248,21 @@ export function ScoreViewerControls({
 }: ScoreViewerControlsProps) {
   if (surface === "none") return null;
 
+  const availableViewModes =
+    providedViewModes ??
+    (readerViewModes.includes(viewMode) ? [...defaultViewModes, ...readerViewModes] : defaultViewModes);
   const visibleControls = normalizeControls(controls);
-  const { showScoreSelector, showPageSize, showStaffSize, showLayoutSelectors } = resolveControlVisibility({
+  const {
+    showScoreSelector,
+    showPageSize: showPageSizeControl,
+    showStaffSize,
+    showLayoutSelectors,
+  } = resolveControlVisibility({
     visibleControls,
     scoreOptions,
     onScoreIndexChange,
     showLayoutSettings,
+    viewMode,
     pageSizeId,
     onPageSizeChange,
     pageSizeOptions,
@@ -248,7 +270,12 @@ export function ScoreViewerControls({
     onStaffSizeChange,
     staffSizeOptions,
   });
-  if (!hasVisibleControls({ showScoreSelector, showPageSize, showStaffSize, showLayoutSelectors }, visibleControls))
+  if (
+    !hasVisibleControls(
+      { showScoreSelector, showPageSize: showPageSizeControl, showStaffSize, showLayoutSelectors },
+      visibleControls,
+    )
+  )
     return null;
 
   const isFloating = surface === "floating-status";
@@ -269,7 +296,7 @@ export function ScoreViewerControls({
         }
       />
       <LayoutSelectors
-        showPageSize={showPageSize}
+        showPageSize={showPageSizeControl}
         pageSizeId={pageSizeId}
         onPageSizeChange={onPageSizeChange}
         pageSizeOptions={pageSizeOptions}

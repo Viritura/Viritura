@@ -11,6 +11,7 @@ describe("reader layout overrides", () => {
         margins: { top: 50, right: 50, bottom: 50, left: 50 },
       },
       verticalJustifyThreshold: 0.65,
+      continuousVertical: true,
       spacing: {
         quarterNote: 4,
         staves: 8,
@@ -22,6 +23,7 @@ describe("reader layout overrides", () => {
     expect(JSON.parse(result.pageSetupJson!)).toMatchObject({
       page_height: 100,
       vertical_justify_threshold: 0.65,
+      continuous_vertical: true,
       quarter_note_space: 4,
       staff_spacing: 8,
       system_spacing: 12,
@@ -40,5 +42,10 @@ describe("reader layout overrides", () => {
     const result = layoutArgs("{}", { pageWidth: 100, verticalJustifyThreshold: 1 });
     expect(JSON.parse(result.pageSetupJson!)).toEqual({ vertical_justify_threshold: 1 });
     expect(layoutArgs("{}", { pageWidth: 100 }).pageSetupJson).toBeUndefined();
+  });
+
+  it("requests continuous vertical packing without finite page geometry", () => {
+    const result = layoutArgs("{}", { pageWidth: 400, continuousVertical: true });
+    expect(JSON.parse(result.pageSetupJson!)).toEqual({ continuous_vertical: true });
   });
 });

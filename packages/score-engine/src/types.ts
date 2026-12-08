@@ -90,6 +90,8 @@ export interface LayoutOptions {
   scoreIndex?: number;
   /** Page geometry. Omit for the engine's default page proportions. */
   pageSetup?: LayoutPageSetup;
+  /** Pack systems into one naturally tall page without printed page breaks. */
+  continuousVertical?: boolean;
   /** Minimum natural page fill for justification. 0 always, 1 never. Omit for existing defaults. */
   verticalJustifyThreshold?: number;
   /** How loosely the music is spaced. Omit for the engine's defaults. */
