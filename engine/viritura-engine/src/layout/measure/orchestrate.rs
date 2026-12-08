@@ -882,6 +882,13 @@ pub(super) fn layout_measure_inner(
         }
     }
 
+    let chord_symbol_offsets = rm
+        .chord_symbols
+        .iter()
+        .flatten()
+        .map(|chord| log_spacing.lookup_x(chord.position.beats(), content_width, prefix_width))
+        .collect();
+
     let mut measure = MeasureLayout {
         x: start_x,
         width: measure_width,
@@ -892,6 +899,7 @@ pub(super) fn layout_measure_inner(
         time_signature_x_offset: prefix.time_signature_x_offset,
         trailing_barline_extra,
         mid_clef_changes: mid_clef_layouts,
+        chord_symbol_offsets,
         multimeasure_rest_count: None,
         multimeasure_rest_label: None,
         multimeasure_rest_trailing_barline: None,

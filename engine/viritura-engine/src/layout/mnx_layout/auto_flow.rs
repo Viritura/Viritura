@@ -1071,20 +1071,8 @@ pub(super) fn layout_auto_flow_mnx_score(
             for (staff_layouts, staff_restore) in sys_layouts.into_iter().zip(sys_restore) {
                 for (ml, (cache_key, compound_hash)) in staff_layouts.into_iter().zip(staff_restore)
                 {
-                    new_measures.insert(
-                        cache_key,
-                        cache::RetainedMeasure {
-                            compound_hash,
-                            x: ml.x,
-                            width: ml.width,
-                            prefix_width: ml.prefix_width,
-                            first_onset_padding: ml.first_onset_padding,
-                            time_signature_x_offset: ml.time_signature_x_offset,
-                            resolved: ml.resolved,
-                            voice_layouts: ml.voice_layouts,
-                            mid_clef_changes: ml.mid_clef_changes,
-                        },
-                    );
+                    new_measures
+                        .insert(cache_key, cache::RetainedMeasure::retain(ml, compound_hash));
                 }
             }
         }

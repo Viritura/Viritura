@@ -68,6 +68,7 @@ pub(crate) struct RetainedMeasure {
     pub resolved: ResolvedMeasure,
     pub voice_layouts: Vec<VoiceLayout>,
     pub mid_clef_changes: Vec<MidClefChange>,
+    pub chord_symbol_offsets: Vec<f64>,
 }
 
 /// Cached full measure layout data (voice layouts, prefix, clef changes).
@@ -80,6 +81,7 @@ pub(crate) struct CachedMeasureData {
     first_onset_padding: f64,
     time_signature_x_offset: Option<f64>,
     mid_clef_changes: Vec<MidClefChange>,
+    chord_symbol_offsets: Vec<f64>,
 }
 
 pub(crate) struct CachedMeasureLayout {
@@ -88,6 +90,7 @@ pub(crate) struct CachedMeasureLayout {
     pub(crate) first_onset_padding: f64,
     pub(crate) time_signature_x_offset: Option<f64>,
     pub(crate) mid_clef_changes: Vec<MidClefChange>,
+    pub(crate) chord_symbol_offsets: Vec<f64>,
     pub(crate) width: f64,
 }
 
@@ -796,6 +799,7 @@ impl LayoutCache {
                     first_onset_padding: cached.first_onset_padding,
                     time_signature_x_offset: cached.time_signature_x_offset,
                     mid_clef_changes: cached.mid_clef_changes.clone(),
+                    chord_symbol_offsets: cached.chord_symbol_offsets.clone(),
                     width: cached.width,
                 });
             }
@@ -820,6 +824,7 @@ impl LayoutCache {
                 first_onset_padding: c.first_onset_padding,
                 time_signature_x_offset: c.time_signature_x_offset,
                 mid_clef_changes: c.mid_clef_changes.clone(),
+                chord_symbol_offsets: c.chord_symbol_offsets.clone(),
                 width: c.width,
             });
         if r.is_some() {
@@ -840,6 +845,7 @@ impl LayoutCache {
         first_onset_padding: f64,
         time_signature_x_offset: Option<f64>,
         mid_clef_changes: &[MidClefChange],
+        chord_symbol_offsets: &[f64],
     ) {
         self.full_layouts.insert(
             cache_key,
@@ -851,6 +857,7 @@ impl LayoutCache {
                 first_onset_padding,
                 time_signature_x_offset,
                 mid_clef_changes: mid_clef_changes.to_vec(),
+                chord_symbol_offsets: chord_symbol_offsets.to_vec(),
             },
         );
     }

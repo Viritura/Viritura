@@ -3,7 +3,7 @@
 
 use super::config::LayoutConfig;
 use super::spacing::LogSpacing;
-use super::storage::{CachedMeasureLayout, LayoutCache};
+use super::storage::{CachedMeasureLayout, LayoutCache, RetainedMeasure};
 use super::types::MeasureLayout;
 use crate::layout::measure::AlignedPrefix;
 use crate::model::measure::ResolvedMeasure;
@@ -68,6 +68,7 @@ impl CachedMeasureLayout {
                 resolved, config, sp,
             ),
             mid_clef_changes: self.mid_clef_changes,
+            chord_symbol_offsets: self.chord_symbol_offsets,
             multimeasure_rest_count: None,
             multimeasure_rest_label: None,
             multimeasure_rest_trailing_barline: None,
@@ -76,6 +77,24 @@ impl CachedMeasureLayout {
             show_system_objects: true,
             is_first_staff: true,
             is_last_staff: true,
+        }
+    }
+}
+
+impl RetainedMeasure {
+    /// Keep a measure, laid out at its final x, for reuse in the next pass.
+    pub(crate) fn retain(ml: MeasureLayout, compound_hash: u64) -> Self {
+        Self {
+            compound_hash,
+            x: ml.x,
+            width: ml.width,
+            prefix_width: ml.prefix_width,
+            first_onset_padding: ml.first_onset_padding,
+            time_signature_x_offset: ml.time_signature_x_offset,
+            resolved: ml.resolved,
+            voice_layouts: ml.voice_layouts,
+            mid_clef_changes: ml.mid_clef_changes,
+            chord_symbol_offsets: ml.chord_symbol_offsets,
         }
     }
 }
@@ -97,6 +116,7 @@ impl LayoutCache {
             layout.first_onset_padding,
             layout.time_signature_x_offset,
             &layout.mid_clef_changes,
+            &layout.chord_symbol_offsets,
         );
     }
 }

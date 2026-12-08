@@ -153,6 +153,7 @@ pub(in crate::layout) fn compute_natural_widths(
                     ml.first_onset_padding,
                     ml.time_signature_x_offset,
                     &ml.mid_clef_changes,
+                    &ml.chord_symbol_offsets,
                 );
                 w
             }

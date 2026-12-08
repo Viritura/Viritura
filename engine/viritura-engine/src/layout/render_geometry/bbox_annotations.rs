@@ -28,9 +28,6 @@ pub(crate) fn chord_symbol_bboxes(
         return Vec::new();
     };
     let mut bboxes = Vec::with_capacity(chords.len());
-    let total_beats = ml.resolved.active_time.measure_beats();
-    let content_width = super::super::render_barlines::rhythmic_content_width(ml, sp);
-    let x_origin = ml.x + ml.prefix_width;
     // Mirror `render_chord_symbols`: the box bottom is the alphabetic baseline,
     // lifted when needed to clear notes and stems within the chord's ink span.
     let attach_gap = config
@@ -39,9 +36,7 @@ pub(crate) fn chord_symbol_bboxes(
         .attach_gap;
     let chord_baseline_y = staff_y - attach_gap * sp;
     for (i, chord) in chords.iter().enumerate() {
-        let beat = chord.position.beats();
-        let beat_pos = beat / total_beats;
-        let chord_x = x_origin + beat_pos * content_width;
+        let chord_x = super::super::render_annotations::chord_symbol_x(ml, i);
         let (width, ascent) = chord_symbol_dimensions(chord, config.chord_symbol_style, sp);
         let vertical_lift = super::super::render_annotations::chord_symbol_vertical_lift(
             ml, chord, chord_x, staff_y, sp, config,

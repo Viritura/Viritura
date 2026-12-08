@@ -13,7 +13,6 @@ pub(crate) fn chord_symbol_content_width(
 ) -> f64 {
     super::super::render_annotations::chord_symbols_min_content_width(
         rm.chord_symbols.as_deref(),
-        rm.active_time.measure_beats(),
         config.chord_symbol_style,
         sp,
     )

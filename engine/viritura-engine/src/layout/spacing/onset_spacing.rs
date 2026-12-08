@@ -5,7 +5,7 @@ use super::collectors::*;
 use super::geometry_snapshot::{build_spacing_snapshot, SpacingSnapshot};
 use super::timing::BeatKey;
 use crate::render::smufl::smufl;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 #[derive(Clone, Copy)]
 struct TrailingSpace {
@@ -171,6 +171,7 @@ pub(crate) fn build_log_spacing_for_part_measure(
         &HashSet::new(),
         &suppressed_note_ids,
         None,
+        &[],
         TrailingSpace::regular(config),
     )
 }
@@ -211,6 +212,7 @@ pub(crate) fn build_log_spacing_for_resolved_measure(
         &auto_beamed_indices,
         &suppressed_note_ids,
         measure.kit.as_ref(),
+        &chord_advances(&[measure], config),
         TrailingSpace::for_measure(measure, config),
     );
     spacing
@@ -230,6 +232,7 @@ fn build_log_spacing_with_arpeggios(
     auto_beamed_indices: &HashSet<(usize, usize)>,
     suppressed_note_ids: &HashSet<String>,
     kit: Option<&HashMap<String, KitComponent>>,
+    chord_advances: &[(f64, f64)],
     trailing_space: TrailingSpace,
 ) -> LogSpacing {
     let all_sequences: Vec<&[Sequence]> = vec![sequences];
@@ -254,6 +257,7 @@ fn build_log_spacing_with_arpeggios(
         &auto_beamed_indices,
         &suppressed_note_ids,
         &[kit],
+        chord_advances,
         trailing_space,
     )
 }
@@ -299,6 +303,7 @@ pub(crate) fn build_merged_log_spacing_for_part_measures(
         &auto_beamed_indices,
         &suppressed_note_ids,
         &vec![None; part_measures.len()],
+        &[],
         TrailingSpace::regular(config),
     )
 }
@@ -381,12 +386,26 @@ pub(crate) fn build_merged_log_spacing_for_resolved_measures(
             .iter()
             .map(|measure| measure.kit.as_ref())
             .collect::<Vec<_>>(),
+        &chord_advances(measures, config),
         measures
             .iter()
             .map(|measure| TrailingSpace::for_measure(measure, config))
             .reduce(TrailingSpace::merge)
             .unwrap_or_else(|| TrailingSpace::regular(config)),
     )
+}
+
+fn chord_advances(measures: &[&ResolvedMeasure], config: &LayoutConfig) -> Vec<(f64, f64)> {
+    measures
+        .iter()
+        .filter_map(|measure| measure.chord_symbols.as_deref())
+        .flat_map(|chords| {
+            super::super::render_annotations::chord_symbol_advances(
+                chords,
+                config.chord_symbol_style,
+            )
+        })
+        .collect()
 }
 
 fn collect_mid_clef_columns(
@@ -525,10 +544,11 @@ fn build_spacing_from_sequences(
     auto_beamed_indices: &[HashSet<(usize, usize)>],
     suppressed_note_ids: &[HashSet<String>],
     kits: &[Option<&HashMap<String, KitComponent>>],
+    chord_advances: &[(f64, f64)],
     trailing_space: TrailingSpace,
 ) -> LogSpacing {
     let centered_rest_width = minimum_enclosed_bar_rest_width(all_sequences, total_beats);
-    let snapshot = build_spacing_snapshot(
+    let mut snapshot = build_spacing_snapshot(
         all_sequences,
         staff_ratios,
         active_keys,
@@ -540,6 +560,21 @@ fn build_spacing_from_sequences(
         kits,
         config,
     );
+    // Each chord symbol gets a column at its beat, even where no note starts.
+    let mut chord_columns: BTreeMap<BeatKey, f64> = BTreeMap::new();
+    for &(beat, advance) in chord_advances {
+        let column = chord_columns.entry(BeatKey::new(beat)).or_default();
+        *column = column.max(advance);
+    }
+    if !chord_columns.is_empty() {
+        let onsets: BTreeSet<BeatKey> = snapshot
+            .onsets
+            .iter()
+            .chain(chord_columns.keys())
+            .copied()
+            .collect();
+        snapshot.onsets = onsets.into_iter().collect();
+    }
     let mut arp_set = snapshot.arpeggio_onsets.clone();
     arp_set.extend(standard_arpeggio_set.iter().copied());
 
@@ -566,6 +601,7 @@ fn build_spacing_from_sequences(
     let mut cum_width = 0.0;
     let mut cum_rigid = 0.0;
     let mut cum_minimum: f64 = 0.0;
+    let mut chords = Vec::new();
     for (index, &beat_key) in snapshot.onsets.iter().enumerate() {
         let onset = beat_key.beats();
         let rigid_before_onset = cum_rigid;
@@ -600,6 +636,9 @@ fn build_spacing_from_sequences(
         }
 
         cum_minimum += cum_rigid - rigid_before_onset;
+        if let Some(&advance) = chord_columns.get(&beat_key) {
+            chords.push(ChordColumn { index, advance });
+        }
         mapping.push((onset, cum_width));
         rigid_widths.push(cum_rigid);
         minimum_widths.push(cum_minimum);
@@ -697,6 +736,28 @@ fn build_spacing_from_sequences(
         );
     }
 
+    if !chords.is_empty() {
+        let mut natural: Vec<f64> = mapping.iter().map(|&(_, x)| x).chain([cum_width]).collect();
+        let mut minimum: Vec<f64> = minimum_widths
+            .iter()
+            .copied()
+            .chain([cum_minimum])
+            .collect();
+        let gaps: Vec<f64> = natural
+            .windows(2)
+            .map(|edges| edges[1] - edges[0])
+            .collect();
+        clear_chord_spans(&mut natural, &gaps, &chords);
+        clear_chord_spans(&mut minimum, &gaps, &chords);
+        cum_width = natural[natural.len() - 1];
+        cum_minimum = minimum[minimum.len() - 1];
+        for ((_, x), natural) in mapping.iter_mut().zip(natural) {
+            *x = natural;
+        }
+        minimum.pop();
+        minimum_widths = minimum;
+    }
+
     LogSpacing {
         mapping,
         total_width: cum_width.max(centered_rest_width),
@@ -705,6 +766,39 @@ fn build_spacing_from_sequences(
         minimum_widths,
         minimum_total: cum_minimum.max(cum_rigid).max(centered_rest_width),
         base_sp: config.sp,
+    }
+}
+
+/// A chord symbol's onset, which the next chord column (or the end of the bar)
+/// must clear by `advance`.
+struct ChordColumn {
+    index: usize,
+    advance: f64,
+}
+
+/// Widens every gap under a chord symbol that its notes leave too narrow,
+/// sharing the shortfall by `weights`, so the music under a long symbol keeps
+/// its proportions instead of one gap taking it all. `edges` holds each
+/// onset's offset followed by the end of the bar.
+fn clear_chord_spans(edges: &mut [f64], weights: &[f64], chords: &[ChordColumn]) {
+    for (position, chord) in chords.iter().enumerate() {
+        let start = chord.index;
+        let end = chords
+            .get(position + 1)
+            .map_or(edges.len() - 1, |next| next.index);
+        let shortfall = chord.advance - (edges[end] - edges[start]);
+        if shortfall <= 0.0 {
+            continue;
+        }
+        let span_weight: f64 = weights[start..end].iter().sum();
+        let mut added = 0.0;
+        for gap in start..end {
+            added += shortfall * weights[gap] / span_weight;
+            edges[gap + 1] += added;
+        }
+        for edge in &mut edges[end + 1..] {
+            *edge += shortfall;
+        }
     }
 }
 
