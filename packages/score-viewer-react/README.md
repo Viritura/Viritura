@@ -71,14 +71,20 @@ horizontal scrolling. In Horizon this uses the engraved content/paper height,
 not the width of the entire piece.
 
 The reader modes size their page layout to the available viewport and reflow
-after it settles at a new size. `reader-spread` fits two pages across; set
-`coverPage="on"` or `"off"` to override the default `"auto"` first-page
-pairing. `reader-scroll` uses continuous vertical packing and the tile
-renderer, keeping long scores from requiring one tall canvas. Use the existing
-`spatium`/staff-size controls for staff size and pass `spacing={{
-quarterNote: 4, systems: 10 }}` to tune rhythmic and system density in staff
-spaces. These options affect only the rendered layout, not the MNX source. The
-reader modes need a host element with a measurable width and height.
+after it settles at a new size. By default, reader pages and spreads fit the
+page, while vertical scroll fits the width; set `defaultFitMode` or `fitMode`
+to override. The floating controls expose a navigation toggle, disabled in
+two-column mode, and a cover-page selector in reader spread mode. `reader-spread`
+fits two pages across; cover policy defaults to `"auto"` based on the reflowed
+layout and can be overridden with `"on"` or `"off"`. `reader-scroll` uses
+continuous vertical packing and the tile renderer, keeping long scores from
+requiring one tall canvas and preventing horizontal scrolling.
+
+Use the existing `spatium`/staff-size controls for staff size and pass
+`spacing={{ quarterNote: 4, systems: 10 }}` to tune rhythmic and system
+density in staff spaces. These options affect only the rendered layout, not
+the MNX source. Reader modes need a host element with a measurable width and
+height.
 
 Hosts can expose page and staff-size selectors with `pageSizeOptions`,
 `staffSizeOptions`, and the corresponding `controls` flags. The page-size
@@ -154,29 +160,33 @@ function CustomViewer({ mnx }: { mnx: string }) {
 
 ## Props
 
-| Prop              | Type                                                          | Default  | Notes                                                            |
-| ----------------- | ------------------------------------------------------------- | -------- | ---------------------------------------------------------------- |
-| `mnx`             | `string \| object`                                            | —        | MNX JSON (string or parsed)                                      |
-| `pageWidth`       | `number`                                                      | `800`    | Page width; ignored in `horizon`                                 |
-| `pageHeight`      | `number`                                                      | A4 ratio | Page height in display-list units                                |
-| `pageMargins`     | `{ top, right, bottom, left }`                                | 15 mm    | Margins scaled to the default A4 width                           |
-| `spatium`         | `number`                                                      | `7`      | Staff-space height in display-list units                         |
-| `scoreIndex`      | `number`                                                      | `0`      | Which `scores[]` entry to render                                 |
-| `scoreOptions`    | `{ index: number; label: string }[]`                          | `[]`     | Options for the score selector                                   |
-| `zoom`            | `number \| "fit-width" \| "fit-page"`                         | `1`      | 1.0 = 1 display-list pixel = 1 CSS px                            |
-| `viewMode`        | `ScoreViewMode`                                               | `"page"` | Also accepts `reader-page`, `reader-spread`, and `reader-scroll` |
-| `coverPage`       | `"auto" \| "on" \| "off"`                                     | `"auto"` | First-page pairing for `reader-spread`                           |
-| `spacing`         | `{ quarterNote?, systems? }`                                  | —        | Reader density in staff spaces                                   |
-| `gap`             | `number`                                                      | `16`     | CSS px between pages                                             |
-| `assetBaseUrl`    | `string`                                                      | —        | Base URL of the engine's `wasm/`, `fonts/` and worker            |
-| `useWorker`       | `boolean`                                                     | `false`  | Run layout in a dedicated Web Worker                             |
-| `pagesPerRow`     | `number`                                                      | `1`      | Multi-page layout                                                |
-| `onReady`         | `(info: { engine, displayList }) => void`                     | —        |                                                                  |
-| `onError`         | `(err: EngineLoadError \| ParseError \| LayoutError) => void` | —        |                                                                  |
-| `loadingFallback` | `ReactNode`                                                   | text     | Custom loading UI                                                |
-| `errorFallback`   | `(err: Error) => ReactNode`                                   | text     | Custom error UI                                                  |
-| `className`       | `string`                                                      | —        |                                                                  |
-| `style`           | `CSSProperties`                                               | —        |                                                                  |
+| Prop                      | Type                                                          | Default  | Notes                                                            |
+| ------------------------- | ------------------------------------------------------------- | -------- | ---------------------------------------------------------------- |
+| `mnx`                     | `string \| object`                                            | —        | MNX JSON (string or parsed)                                      |
+| `pageWidth`               | `number`                                                      | `800`    | Page width; ignored in `horizon`                                 |
+| `pageHeight`              | `number`                                                      | A4 ratio | Page height in display-list units                                |
+| `pageMargins`             | `{ top, right, bottom, left }`                                | 15 mm    | Margins scaled to the default A4 width                           |
+| `spatium`                 | `number`                                                      | `7`      | Staff-space height in display-list units                         |
+| `scoreIndex`              | `number`                                                      | `0`      | Which `scores[]` entry to render                                 |
+| `scoreOptions`            | `{ index: number; label: string }[]`                          | `[]`     | Options for the score selector                                   |
+| `zoom`                    | `number \| "fit-width" \| "fit-page"`                         | `1`      | 1.0 = 1 display-list pixel = 1 CSS px                            |
+| `viewMode`                | `ScoreViewMode`                                               | `"page"` | Also accepts `reader-page`, `reader-spread`, and `reader-scroll` |
+| `coverPage`               | `"auto" \| "on" \| "off"`                                     | `"auto"` | First-page pairing for `reader-spread`                           |
+| `defaultCoverPage`        | `"auto" \| "on" \| "off"`                                     | `"auto"` | Uncontrolled cover-page preference                               |
+| `onCoverPageChange`       | `(policy) => void`                                            | —        | Called when the reader cover selector changes                    |
+| `defaultFitMode`          | `ScoreFitMode`                                                | `none`   | Reader defaults to page fit, or width for vertical scroll        |
+| `controls.readerSettings` | `boolean`                                                     | `true`   | Show reader navigation and cover-page controls                   |
+| `spacing`                 | `{ quarterNote?, systems? }`                                  | —        | Reader density in staff spaces                                   |
+| `gap`                     | `number`                                                      | `16`     | CSS px between pages                                             |
+| `assetBaseUrl`            | `string`                                                      | —        | Base URL of the engine's `wasm/`, `fonts/` and worker            |
+| `useWorker`               | `boolean`                                                     | `false`  | Run layout in a dedicated Web Worker                             |
+| `pagesPerRow`             | `number`                                                      | `1`      | Multi-page layout                                                |
+| `onReady`                 | `(info: { engine, displayList }) => void`                     | —        |                                                                  |
+| `onError`                 | `(err: EngineLoadError \| ParseError \| LayoutError) => void` | —        |                                                                  |
+| `loadingFallback`         | `ReactNode`                                                   | text     | Custom loading UI                                                |
+| `errorFallback`           | `(err: Error) => ReactNode`                                   | text     | Custom error UI                                                  |
+| `className`               | `string`                                                      | —        |                                                                  |
+| `style`                   | `CSSProperties`                                               | —        |                                                                  |
 
 `viewMode="horizontal"` arranges rendered pages in one row; it does not select
 the engine's unpaged layout. Use `viewMode="horizon"` for one continuous,

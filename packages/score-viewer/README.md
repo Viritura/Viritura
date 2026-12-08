@@ -39,7 +39,9 @@ default), `"on"`, or `"off"`. Auto places the first page on its own only when
 the current layout has no systems on it. `reader-scroll` requests continuous
 vertical packing and paints through the tile renderer. Optional `spacing`
 overrides `quarterNote` and `systems` are expressed in staff spaces. These
-options do not change the source MNX.
+options do not change the source MNX. Vertical reader scrolling disables
+horizontal overflow and keeps programmatic page/position scrolling on the
+vertical axis.
 
 In a bundled app, copy the engine's runtime files into your static assets and
 pass their URL as `assetBaseUrl`; see the
