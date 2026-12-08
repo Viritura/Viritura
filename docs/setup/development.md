@@ -368,7 +368,9 @@ it discards the most valuable local build cache.
 ### WASM
 
 `pnpm wasm:build` hashes the Rust engine/WASM sources, Cargo manifests and lock
-file, Rust configuration, `rustc -Vv`, and the `wasm-pack` version. It invokes
+file, Rust configuration, `rustc -Vv`, the `wasm-pack` version, and the
+version of any `wasm-opt` on `PATH` (wasm-pack prefers it over its own
+download, so a host Binaryen changes the optimized output). It invokes
 `wasm-pack` only when that digest changes or an expected output is missing. The
 marker lives beside the ignored generated package at
 `engine/viritura-wasm/pkg-browser/.build-cache.json`.

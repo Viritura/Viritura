@@ -85,6 +85,13 @@ function toolVersion(command: string, args: string[]): string {
   return result.stdout.trim();
 }
 
+// wasm-pack runs the wasm-opt found on PATH and downloads its own only when
+// none is installed, so the optimizer that shapes the output varies by host.
+function wasmOptVersion(): string {
+  const result = spawnSync("wasm-opt", ["--version"], { cwd: root, encoding: "utf8" });
+  return result.status === 0 ? result.stdout.trim() : "wasm-pack managed";
+}
+
 const files = inputRoots.flatMap(collectInput).sort((left, right) => left.localeCompare(right));
 
 const hash = createHash("sha256");
@@ -92,6 +99,7 @@ hash.update(development ? "wasm-build:dev" : "wasm-build:release");
 if (development) hash.update(`opt-level:${developmentOptLevel}`);
 hash.update(toolVersion("rustc", ["-Vv"]));
 hash.update(toolVersion("wasm-pack", ["--version"]));
+hash.update(`wasm-opt:${wasmOptVersion()}`);
 for (const file of files) {
   hash.update(relative(root, file).replaceAll("\\", "/"));
   hash.update(readFileSync(file));
