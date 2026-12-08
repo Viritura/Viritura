@@ -62,7 +62,7 @@ export function readerAdvance(
     if (current < Math.floor(bars.length / 2)) return undefined;
     return { sourcePage: page + 1, targetPage: page - 1, fraction: 1 };
   }
-  if (mode !== "page") return undefined;
+  if (mode !== "page" && mode !== "reader-page") return undefined;
   const last = systems.filter((system) => system.page === page).at(-1);
   if (!last || position.systemIndex !== last.index || last.y < pageHeights[page]! / 2) return undefined;
   return { sourcePage: page + 1, targetPage: page, fraction: 0.5 };

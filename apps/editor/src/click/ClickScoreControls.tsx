@@ -1,8 +1,9 @@
-import { WriteStatusBar } from "@viritura/ui";
+import { StatusBar, WriteStatusBar } from "@viritura/ui";
 import type { ScoreFitMode, ScoreViewMode } from "@viritura/score-viewer-react";
 import { formatZoomPercent, getLifeSizeZoom, useCalibrationRerender } from "../zoomScale";
 import { MIN_ZOOM, MAX_ZOOM } from "../viewport";
 import { ReaderViewPopover, setReaderResponsive, useReaderViewStore } from "../readerView";
+import { FullscreenButton } from "../fullscreen";
 import styles from "./ClickView.module.css";
 
 export interface ClickScoreSettings {
@@ -17,12 +18,16 @@ export interface ClickScoreSettings {
 interface ClickScoreControlsProps {
   readonly settings: ClickScoreSettings;
   readonly onChange: (settings: ClickScoreSettings) => void;
+  readonly playing?: boolean;
 }
 
-export function ClickScoreControls({ settings, onChange }: ClickScoreControlsProps) {
+export function ClickScoreControls({ settings, onChange, playing = false }: ClickScoreControlsProps) {
   useCalibrationRerender();
   const responsive = useReaderViewStore((state) => state.settings.responsive);
   const fitMode = settings.viewMode === "horizon" ? "height" : "page";
+  if (playing) {
+    return <StatusBar ariaLabel="Click score view" className={styles.statusBar} right={<FullscreenButton />} />;
+  }
   return (
     <WriteStatusBar
       ariaLabel="Click score view"
@@ -50,6 +55,7 @@ export function ClickScoreControls({ settings, onChange }: ClickScoreControlsPro
       responsive={responsive}
       onResponsiveChange={setReaderResponsive}
       viewSettings={<ReaderViewPopover scoreIndex={settings.viewIndex} />}
+      fullscreenControl={<FullscreenButton />}
     />
   );
 }

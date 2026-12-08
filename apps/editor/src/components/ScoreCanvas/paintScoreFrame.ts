@@ -286,6 +286,7 @@ export function paintScoreFrame(args: PaintScoreFrameArgs): void {
     isTileCacheDisabled() ||
     viewMode === "spread" ||
     viewMode === "spread-h" ||
+    viewMode === "reader-page" ||
     viewMode === "reader-spread"
   ) {
     repaintCanvas({

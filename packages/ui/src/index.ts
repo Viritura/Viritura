@@ -35,7 +35,12 @@ export {
   type PanelState,
   type PanelStateOptions,
 } from "./Panel";
-export { WorkspaceShell, type WorkspaceShellProps, type WorkspaceInsets } from "./WorkspaceShell";
+export {
+  WorkspaceShell,
+  WORKSPACE_STATUS_ZONE_HEIGHT,
+  type WorkspaceShellProps,
+  type WorkspaceInsets,
+} from "./WorkspaceShell";
 
 // ── Composite Components ──
 export { Tabs, type TabsProps, type TabDef } from "./Tabs/Tabs";

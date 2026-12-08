@@ -1,5 +1,5 @@
 import type { DisplayList, SpatialIndex } from "@viritura/renderer";
-import { computeHorizonPaperGeometry } from "@viritura/renderer";
+import { computeHorizonPaperGeometry, readerSpreadOffset } from "@viritura/renderer";
 import { computePagePlacements, PAGE_STACK_GAP } from "./viewportGeometry";
 import { resolveScorePageSetup } from "@viritura/core";
 import type { PageSetup, Score } from "@viritura/core";
@@ -36,6 +36,8 @@ export interface ScoreCanvasHandle {
   getViewport: () => { zoom: number; scrollX: number; scrollY: number };
   getPageCount: () => number;
   scrollToPage: (index: number) => void;
+  /** Scroll position that centers a page's Responsive frame, or null outside frame-centered modes. */
+  getPageScroll: (index: number) => { x: number; y: number } | null;
   scrollToMeasure: (measureIndex: number) => void;
   getCurrentPageIndex: () => number;
   fitPage: () => void;
@@ -60,6 +62,19 @@ export function buildScoreCanvasHandle(args: ImperativeHandleArgs): ScoreCanvasH
     viewMode,
     readerResponsive,
   } = args;
+  const frameCentered =
+    viewMode !== "reader-scroll" && (readerResponsive || viewMode === "reader-spread" || viewMode === "reader-page");
+  const pageScroll = (index: number): { x: number; y: number } | null => {
+    if (!frameCentered) return null;
+    const dl = displayListRef.current;
+    const container = containerRef.current;
+    const frame = dl && scorePageFrame(dl, viewMode, index);
+    if (!frame || !container) return null;
+    return {
+      x: frame.x + frame.width / 2 - container.clientWidth / (2 * viewport.zoom),
+      y: frame.y + frame.height / 2 - container.clientHeight / (2 * viewport.zoom),
+    };
+  };
   return {
     setZoom,
     setScroll,
@@ -74,18 +89,11 @@ export function buildScoreCanvasHandle(args: ImperativeHandleArgs): ScoreCanvasH
     getViewport: () => ({ zoom: viewport.zoom, scrollX: viewport.scrollX, scrollY: viewport.scrollY }),
     getPageCount: () => displayListRef.current?.pages?.length ?? 0,
     scrollToPage: (index: number) => {
-      if (viewMode === "reader-scroll" || (!readerResponsive && viewMode !== "reader-spread")) {
-        return scrollToPage(index, displayListRef, setScroll);
-      }
-      const dl = displayListRef.current;
-      const container = containerRef.current;
-      const frame = dl && scorePageFrame(dl, viewMode, index);
-      if (!frame || !container) return;
-      setScroll(
-        frame.x + frame.width / 2 - container.clientWidth / (2 * viewport.zoom),
-        frame.y + frame.height / 2 - container.clientHeight / (2 * viewport.zoom),
-      );
+      if (!frameCentered) return scrollToPage(index, displayListRef, setScroll);
+      const target = pageScroll(index);
+      if (target) setScroll(target.x, target.y);
     },
+    getPageScroll: pageScroll,
     scrollToMeasure: (measureIndex: number) =>
       scrollToMeasure(measureIndex, displayListRef, containerRef, viewport, viewMode, setScroll),
     getCurrentPageIndex: () => currentPageIndex(displayListRef, containerRef, viewport, viewMode),
@@ -115,9 +123,17 @@ export function measureVisualPosition(
   const top = Math.min(...matchingBounds.map((bound) => bound.y));
   const bottom = Math.max(...matchingBounds.map((bound) => bound.y + bound.height));
   const engineCenter = { x: (left + right) / 2, y: (top + bottom) / 2 };
-  const placement = computePagePlacements(displayList, viewMode).find(
-    (page) => engineCenter.y >= page.engineYOffset && engineCenter.y < page.engineYOffset + page.height,
-  );
+  const placements = computePagePlacements(displayList, viewMode);
+  const systemIndex = matchingBounds.find((bound) => bound.systemIndex !== undefined)?.systemIndex;
+  const systemPageIndex =
+    systemIndex === undefined
+      ? -1
+      : (displayList.pages?.findIndex((page) => page.systemIndices.includes(systemIndex)) ?? -1);
+  const placement =
+    placements.find((page) => page.pageIndex === systemPageIndex) ??
+    placements.find(
+      (page) => engineCenter.y >= page.engineYOffset && engineCenter.y < page.engineYOffset + page.height,
+    );
   if (!placement) return engineCenter;
   return {
     x: engineCenter.x + placement.x,
@@ -213,10 +229,11 @@ export function scorePageFrame(
   viewMode: ImperativeHandleArgs["viewMode"],
   index: number,
 ): { x: number; y: number; width: number; height: number } | null {
-  const single = viewMode === "page" || viewMode === "reader-scroll";
+  const single = viewMode === "page" || viewMode === "reader-page" || viewMode === "reader-scroll";
+  const offset = viewMode === "reader-spread" ? readerSpreadOffset(dl) : 0;
   const first =
     viewMode === "reader-spread"
-      ? index - (index % 2)
+      ? Math.max(0, index - ((index + offset) % 2))
       : single || index === 0
         ? index
         : index % 2 === 1
@@ -225,10 +242,10 @@ export function scorePageFrame(
   const frame = computePagePlacements(dl, viewMode).filter(
     (page) =>
       page.pageIndex === first ||
-      (!single && (first > 0 || viewMode === "reader-spread") && page.pageIndex === first + 1),
+      (!single && (first > 0 || (viewMode === "reader-spread" && offset === 0)) && page.pageIndex === first + 1),
   );
   if (frame.length === 0) return null;
-  const x = Math.min(...frame.map((page) => page.x));
+  const x = viewMode === "reader-spread" && offset === 1 && first === 0 ? 0 : Math.min(...frame.map((page) => page.x));
   const y = Math.min(...frame.map((page) => page.y));
   return {
     x,
@@ -271,7 +288,10 @@ export function fitScoreView({
   if (!frame) return;
   const { x, y, width, height } = frame;
   if (width <= 0 || height <= 0) return;
-  const fitWidth = viewMode === "page" || viewMode === "reader-scroll" ? width : Math.max(width, dl.width * 2);
+  const fitWidth =
+    viewMode === "page" || viewMode === "reader-page" || viewMode === "reader-scroll"
+      ? width
+      : Math.max(width, dl.width * 2);
   const zoom = preserveZoom
     ? viewport.zoom
     : Math.max(0.05, Math.min(16, usableWidth / fitWidth, usableHeight / height));

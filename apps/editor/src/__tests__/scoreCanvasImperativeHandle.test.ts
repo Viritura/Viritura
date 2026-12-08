@@ -63,17 +63,17 @@ describe("current viewport page", () => {
     expect(setScroll).toHaveBeenLastCalledWith(-100, 1280);
   });
 
-  it("follows the current galley system instead of centering the entire tall page", () => {
+  it("follows the current galley system vertically without moving horizontally", () => {
     const next = clickFollowScroll({
       displayList,
       position: { measureIndex: 124, beat: 0 },
       page: 0,
       viewMode: "reader-scroll",
-      viewport: { zoom: 1, scrollX: 0, scrollY: 0 },
+      viewport: { zoom: 1, scrollX: 42, scrollY: 0 },
       width: 600,
       height: 400,
     });
-    expect(next?.y).toBe(924);
+    expect(next).toEqual({ x: 42, y: 924 });
   });
 
   it.each([
@@ -93,7 +93,7 @@ describe("current viewport page", () => {
         position: { measureIndex, beat: 0 },
         page: 0,
         viewMode: "reader-scroll",
-        viewport: { zoom: 1, scrollX: 4000, scrollY },
+        viewport: { zoom: 1, scrollX: -20, scrollY },
         width: 800,
         height: 600,
         safeArea: { left: 20, right: 20, top: 20, bottom: 20 },
@@ -248,6 +248,20 @@ describe("measureVisualPosition", () => {
 
   it("accounts for page placement in vertical Spread view", () => {
     expect(measureVisualPosition(displayList, 124, "spread")).toEqual({ x: 250, y: 1004 });
+  });
+
+  it("uses the measure's system to disambiguate vertically expanded reader pages", () => {
+    const expanded: DisplayList = {
+      ...displayList,
+      readerVerticalPan: true,
+      readerOverflowSpPx: 1,
+      pageOverflows: [
+        { pageNumber: 0, topOverflowSp: 0, bottomOverflowSp: 300 },
+        { pageNumber: 1, topOverflowSp: 300, bottomOverflowSp: 0 },
+      ],
+      measureBounds: [{ ...measure(124, 150, 1100), systemIndex: 1 }],
+    };
+    expect(measureVisualPosition(expanded, 124, "reader-page")).toEqual({ x: 970, y: 424 });
   });
 
   it("returns null when the measure is not in the current display list", () => {

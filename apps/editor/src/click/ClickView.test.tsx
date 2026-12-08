@@ -3,7 +3,7 @@ import type { PropsWithChildren } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import type { ClickEngineEvent, ClickSound } from "@viritura/audio/click";
-import { Button } from "@viritura/ui";
+import { Button, WorkspaceShell } from "@viritura/ui";
 import score from "../../../../packages/format/fixtures/mnx/c-major-scale.mnx?raw";
 import rehearsals from "../../../../packages/format/fixtures/mnx/rehearsal-marks.mnx?raw";
 import multipleLayouts from "../../../../packages/format/fixtures/mnx/multiple-layouts.mnx?raw";
@@ -156,6 +156,18 @@ async function holdStill(): Promise<void> {
 }
 
 describe("click activity", () => {
+  it("keeps the transport outside the reveal zone and fullscreen available during playback", async () => {
+    render(<WorkspaceShell statusVisible={false} statusBar={<ClickView mnx={score} />} />, { wrapper: ClickTestShell });
+    fireEvent.click(await screen.findByRole("button", { name: "Click controls" }));
+    const transport = await screen.findByRole("region", { name: "Click player" });
+    await waitFor(() => expect(transport.getAttribute("aria-busy")).toBe("false"));
+    expect(transport.closest("[data-workspace-status-zone]")).toBeNull();
+    expect(scoreControls().getByRole("button", { name: "Enter fullscreen" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start", exact: true }));
+    await screen.findByRole("button", { name: "Stop", exact: true });
+    expect(scoreControls().getByRole("button", { name: "Enter fullscreen" })).toBeTruthy();
+  });
+
   it("starts with the floating controls hidden and toggles them from the toolbar without losing the selection", async () => {
     const user = userEvent.setup();
     render(<ClickView mnx={rehearsals} />, { wrapper: ClickTestShell });

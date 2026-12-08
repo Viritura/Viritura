@@ -50,7 +50,7 @@ const PANEL_HANDLE_INSET = 32;
 /** Height of the peek-on-hover status zone (see WorkspaceShell.module.css).
  *  Reported as a bottom inset while pinned so the canvas scroll cap never
  *  parks content underneath it. */
-const STATUS_ZONE_HEIGHT = 56;
+export const WORKSPACE_STATUS_ZONE_HEIGHT = 56;
 
 export interface WorkspaceInsets {
   left: number;
@@ -70,6 +70,8 @@ export interface WorkspaceShellProps {
   statusBar?: ReactNode;
   /** When true, the status zone is pinned visible (otherwise hover-only). */
   statusVisible?: boolean;
+  /** Temporarily hides panels without discarding their state or reserving canvas space. */
+  panelsHidden?: boolean;
   /** Shows a persistent edge affordance when side panels are hidden. */
   showPanelHandle?: boolean;
   /** Reopens the hidden side panels. */
@@ -85,6 +87,7 @@ export function WorkspaceShell({
   canvas,
   statusBar,
   statusVisible = false,
+  panelsHidden = false,
   showPanelHandle = false,
   onTogglePanels,
   className,
@@ -95,26 +98,31 @@ export function WorkspaceShell({
   const { positioned, insets: panelInsets } = layoutPanels(panels);
   const insets: WorkspaceInsets = {
     ...panelInsets,
-    left: showPanelHandle ? Math.max(panelInsets.left, PANEL_HANDLE_INSET) : panelInsets.left,
-    bottom: statusBar !== undefined && statusVisible ? STATUS_ZONE_HEIGHT : panelInsets.bottom,
+    left: panelsHidden ? 0 : showPanelHandle ? Math.max(panelInsets.left, PANEL_HANDLE_INSET) : panelInsets.left,
+    right: panelsHidden ? 0 : panelInsets.right,
+    bottom: statusBar !== undefined && statusVisible ? WORKSPACE_STATUS_ZONE_HEIGHT : panelInsets.bottom,
   };
 
   const rootClass = className ? `${styles.shell} ${className}` : styles.shell;
   const statusClass = statusVisible ? `${styles.statusZone} ${styles.statusZoneVisible}` : styles.statusZone;
   const shellStyle: CSSProperties & { "--workspace-status-zone-height": string } = {
     ...style,
-    "--workspace-status-zone-height": `${statusBar !== undefined ? STATUS_ZONE_HEIGHT : 0}px`,
+    "--workspace-status-zone-height": `${statusBar !== undefined ? WORKSPACE_STATUS_ZONE_HEIGHT : 0}px`,
   };
 
   return (
     <div className={rootClass} style={shellStyle}>
       {canvas !== undefined && <div className={styles.canvasLayer}>{canvas(insets)}</div>}
-      {positioned}
+      <div hidden={panelsHidden}>{positioned}</div>
       {others}
-      {showPanelHandle && onTogglePanels !== undefined && (
+      {!panelsHidden && showPanelHandle && onTogglePanels !== undefined && (
         <button type="button" className={styles.panelHandle} onClick={onTogglePanels} aria-label="Show panels" />
       )}
-      {statusBar !== undefined && <div className={statusClass}>{statusBar}</div>}
+      {statusBar !== undefined && (
+        <div className={statusClass} data-workspace-status-zone>
+          {statusBar}
+        </div>
+      )}
     </div>
   );
 }

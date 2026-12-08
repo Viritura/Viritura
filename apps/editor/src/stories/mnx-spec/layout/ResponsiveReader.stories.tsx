@@ -40,3 +40,6 @@ export const TwoColumns: Story = {
 export const VerticalGalley: Story = {
   args: { viewMode: "reader-scroll", readerView: { responsive: true, columns: 1, navigation: "scroll" } },
 };
+export const TwoColumnsWithCover: Story = {
+  args: { viewMode: "reader-spread", readerView: { responsive: true, columns: 2, coverPage: "on" } },
+};

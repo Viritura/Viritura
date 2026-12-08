@@ -22,7 +22,7 @@ import { StatusSelect } from "./StatusSelect";
 import { StatusZoomControls } from "./StatusZoomControls";
 import styles from "./WriteStatusBar.module.css";
 
-export type ViewMode = "page" | "spread" | "spread-h" | "horizon" | "reader-spread" | "reader-scroll";
+export type ViewMode = "page" | "spread" | "spread-h" | "horizon" | "reader-page" | "reader-spread" | "reader-scroll";
 
 export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | "ariaLabel"> {
   /** Current zoom level (1.0 = 100%) */
@@ -53,13 +53,15 @@ export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | 
   /** Current view mode */
   viewMode?: ViewMode | undefined;
   /** Called when user toggles view mode */
-  onViewModeChange?: ((mode: Exclude<ViewMode, "reader-spread" | "reader-scroll">) => void) | undefined;
+  onViewModeChange?: ((mode: Exclude<ViewMode, "reader-page" | "reader-spread" | "reader-scroll">) => void) | undefined;
   /** Whether Responsive mode (pages sized to the window, reader overrides applied) is on. */
   responsive?: boolean;
   /** Called when the user enters or leaves Responsive mode. Omit to exclude it from the view-mode select. */
   onResponsiveChange?: (responsive: boolean) => void;
   /** Responsive view settings control (e.g. a `StatusPopover`), shown only while `responsive` is on. */
   viewSettings?: ReactNode;
+  /** Browser or host fullscreen control. */
+  fullscreenControl?: ReactNode;
   /** Whether written pitch is active (false = concert pitch) */
   useWritten?: boolean;
   /** Called when user toggles concert/written pitch */
@@ -115,6 +117,7 @@ export function WriteStatusBar({
   responsive = false,
   onResponsiveChange,
   viewSettings,
+  fullscreenControl,
   useWritten,
   onConcertPitchToggle,
   className,
@@ -176,6 +179,7 @@ export function WriteStatusBar({
           {...(onCalibrate ? { onCalibrate } : {})}
         />
       )}
+      {fullscreenControl}
     </>
   );
 

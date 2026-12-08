@@ -19,6 +19,7 @@ import { WorkspaceToolbar } from "../components/WorkspaceToolbar";
 import { ScoreSwitcher } from "../scoreSwitcher";
 import { ProjectFileSwitcher } from "../projectFiles";
 import { ReaderViewPopover, readerViewMode, setReaderResponsive, type ReaderViewSettings } from "../readerView";
+import { FullscreenButton } from "../fullscreen";
 import { LeftPanel, type WriteLeftTab } from "../components/LeftPanel";
 import { NotationInspector } from "../components/NotationInspector";
 import { MnxSourcePanel } from "../components/MnxSourcePanel";
@@ -171,6 +172,7 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
         responsive={args.readerView.responsive}
         onResponsiveChange={setReaderResponsive}
         viewSettings={<ReaderViewPopover scoreIndex={args.selectedScoreIndex} />}
+        fullscreenControl={<FullscreenButton />}
         useWritten={args.useWritten}
         onConcertPitchToggle={args.handleConcertPitchToggle}
       />

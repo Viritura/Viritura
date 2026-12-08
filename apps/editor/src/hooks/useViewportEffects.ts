@@ -81,7 +81,7 @@ export function useViewportReclamp(deps: ReclampDeps) {
     setViewport(makeReclampUpdater(el, deps));
     // deps object is recreated each render; we intentionally only depend on the
     // primitive inputs that actually affect the clamp.
-  }, [contentWidth, contentHeight, clampScrollX, clampScrollY, restScrollX, restScrollY]);
+  }, [contentWidth, contentHeight, clampScrollX, clampScrollY, restScrollX, restScrollY, setViewport]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -91,7 +91,7 @@ export function useViewportReclamp(deps: ReclampDeps) {
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [contentWidth, contentHeight, clampScrollX, clampScrollY, restScrollX, restScrollY]);
+  }, [contentWidth, contentHeight, clampScrollX, clampScrollY, restScrollX, restScrollY, setViewport]);
 }
 
 /** Wheel handler: ctrl/cmd → zoom, shift → horizontal, else vertical/trackpad. */
@@ -169,7 +169,7 @@ export function useViewportWheel(deps: ViewportEffectDeps) {
 
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [contentWidth, contentHeight, deps.zoomEnabled]);
+  }, [contentWidth, contentHeight, clampScrollX, clampScrollY, deps.zoomEnabled, setViewport]);
 }
 
 /** Two-finger pinch-to-zoom on touch devices. */
@@ -240,7 +240,7 @@ export function useViewportPinch(deps: ViewportEffectDeps) {
       el.removeEventListener("touchmove", onTouchMove);
       el.removeEventListener("touchend", onTouchEnd);
     };
-  }, [contentWidth, contentHeight, deps.zoomEnabled]);
+  }, [contentWidth, contentHeight, clampScrollX, clampScrollY, deps.zoomEnabled, setViewport]);
 }
 
 interface MouseDragDeps extends ViewportEffectDeps {
@@ -317,5 +317,5 @@ export function useViewportMouseDrag(deps: MouseDragDeps) {
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
     };
-  }, [contentWidth, contentHeight, enabled]);
+  }, [contentWidth, contentHeight, clampScrollX, clampScrollY, enabled, setViewport]);
 }

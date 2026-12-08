@@ -15,6 +15,14 @@ import { scorePitchMnx } from "./scorePitchProjection";
 
 const retainedSourceScores = new WeakMap<LayoutBackend, Score | null>();
 
+function withReaderCoverPage(displayList: DisplayList, pageSetup?: LayoutPageSetup): DisplayList {
+  displayList.readerCoverPage = pageSetup?.readerCoverPage;
+  displayList.readerAutoFit = pageSetup?.readerAutoFit;
+  displayList.readerVerticalPan = pageSetup?.readerVerticalPan;
+  displayList.readerOverflowSpPx = pageSetup ? pageSetup.spatiumMm * PX_PER_MM : undefined;
+  return displayList;
+}
+
 interface ComputeDisplayListArgs {
   mnxJson: string;
   info: ScoreInfo;
@@ -130,7 +138,12 @@ export function tryRelayoutScoreView(args: {
   return engine
     .relayoutRetainedScore(sp, pageWidthPx, pageSetupJson, scoreIdx)
     .then((displayList) =>
-      displayList ? recordRenderedStaffSources(highlightOutOfRangeNoteheads(displayList, score), score) : null,
+      displayList
+        ? recordRenderedStaffSources(
+            highlightOutOfRangeNoteheads(withReaderCoverPage(displayList, pageSetupOverride), score),
+            score,
+          )
+        : null,
     );
 }
 
@@ -266,18 +279,20 @@ export function computeDisplayListImpl(args: ComputeDisplayListArgs): Promise<Di
         }
       : patchInfo;
   const finish = (promise: Promise<DisplayList>) =>
-    promise.then((displayList) =>
-      recordRenderedStaffSources(
+    promise.then((result) => {
+      const displayList = withReaderCoverPage(result, pageSetupOverride);
+      return recordRenderedStaffSources(
         highlightOutOfRangeNoteheads(showHiddenItems ? tintHiddenItems(displayList, score) : displayList, score),
         score,
-      ),
-    );
+      );
+    });
 
   if (sourcePartIndex !== undefined) {
     const json = sourcePartMnx(layoutJson, sourcePartIndex, useWrittenOverride);
     const part = score?.parts[sourcePartIndex];
     return engine.computeMnxScoreLayout(json, sp, pageWidthPx, 0, pageSetupJson).then((displayList) => {
       const renderedScore = score && part ? { ...score, parts: [part] } : null;
+      withReaderCoverPage(displayList, pageSetupOverride);
       return recordRenderedStaffSources(
         highlightOutOfRangeNoteheads(
           showHiddenItems ? tintHiddenItems(displayList, renderedScore) : displayList,

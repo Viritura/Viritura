@@ -18,7 +18,7 @@ import type { WriteViewMode as ViewMode } from "@viritura/ui";
 
 /** Return the content-size needed by the viewport for the current view mode. */
 export function contentSizeForMode(displayList: DisplayList, viewMode: ViewMode): { width: number; height: number } {
-  if (viewMode === "reader-spread" || viewMode === "reader-scroll")
+  if (viewMode === "reader-page" || viewMode === "reader-spread" || viewMode === "reader-scroll")
     return computeReaderContentSize(displayList, viewMode);
   if (viewMode === "spread") return computeSpreadContentSize(displayList);
   if (viewMode === "spread-h") return computeSpreadHContentSize(displayList);

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { PanelBottom } from "lucide-react";
-import { Button, Slider } from "@viritura/ui";
+import { readerSpreadOffset } from "@viritura/renderer";
+import { Button, Slider, WORKSPACE_STATUS_ZONE_HEIGHT } from "@viritura/ui";
 import { ToolbarPortal } from "../components/AppShell";
 import { WorkspaceToolbar, WorkspaceToolbarGroup } from "../components/WorkspaceToolbar";
 import { ScoreSwitcherPicker } from "../scoreSwitcher";
@@ -14,7 +16,7 @@ import { useClickSpaceShortcut } from "./useClickSpaceShortcut";
 import { useExclusiveClickAudio } from "./useExclusiveClickAudio";
 import { publishClickCanvasConfig, publishClickCanvasPlayback } from "../store/clickCanvasStore";
 import { useDocumentStore } from "../store/DocumentContext";
-import { ClickScoreInteractions } from "./ClickScoreInteractions";
+import { ClickScoreInteractions, type ReaderScreen } from "./ClickScoreInteractions";
 import { getLifeSizeZoom } from "../zoomScale";
 import { readerViewMode, readerScreenTurns, useReaderViewStore } from "../readerView";
 import styles from "./ClickView.module.css";
@@ -155,9 +157,9 @@ const DEFAULT_SCORE_SETTINGS: ClickScoreSettings = {
   fitRequest: 0,
 };
 
-// The status zone enables pointer events and transforms on its direct children;
-// the full-screen controller host must remain pass-through and viewport-anchored.
-const CONTROLLER_STYLE: CSSProperties = { pointerEvents: "none", transform: "none" };
+const CONTROLLER_STYLE: CSSProperties & { "--workspace-status-zone-height": string } = {
+  "--workspace-status-zone-height": `${WORKSPACE_STATUS_ZONE_HEIGHT}px`,
+};
 
 function applyScoreSettings(
   next: ClickScoreSettings,
@@ -186,15 +188,20 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
   const [dialSettling, setDialSettling] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(false);
   const readerSettings = useReaderViewStore((state) => state.settings);
-  const turnReader = useCallback(
-    (direction: -1 | 1) => {
+  /** Centered scroll for the screen `direction` screens away from `page`, or null past either end. */
+  const readerScreen = useCallback(
+    (page: number, direction: -1 | 0 | 1): ReaderScreen | null => {
       const canvas = activeCanvasRef.current;
-      if (!canvas) return;
+      if (!canvas) return null;
       const columns = readerSettings.columns ?? 1;
-      const first = Math.floor(canvas.getCurrentPageIndex() / columns) * columns;
-      const target = first + columns * direction;
-      if (target < 0 || target >= canvas.getPageCount()) return;
-      canvas.scrollToPage(target);
+      const displayList = canvas.getDisplayList();
+      const offset = columns === 2 && displayList ? readerSpreadOffset(displayList) : 0;
+      const slot = Math.floor((page + offset) / columns) * columns + columns * direction;
+      if (slot < 0) return null;
+      const target = Math.max(0, slot - offset);
+      if (target >= canvas.getPageCount()) return null;
+      const scroll = canvas.getPageScroll(target);
+      return scroll && { page: target, ...scroll };
     },
     [activeCanvasRef, readerSettings.columns],
   );
@@ -284,35 +291,40 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
           onToggleControls={() => setControlsVisible((visible) => !visible)}
         />
       )}
-      {player.document && !active && <ClickScoreControls settings={scoreSettings} onChange={changeScoreSettings} />}
-      <div className={`${styles.controller} ${active ? styles.performing : ""}`} style={CONTROLLER_STYLE}>
-        {!player.document && !player.error && (
-          <p className={styles.empty}>Open or create a score to set up a click track.</p>
-        )}
-        {player.document && (
-          <ClickScoreInteractions
-            canvasRef={activeCanvasRef}
-            enabled={scoreInteractionsEnabled(active, player.busy, dialSettling, readerSettings.responsive)}
-            onTurn={readerScreenTurns(readerSettings) ? turnReader : undefined}
-          />
-        )}
-        {(player.document || player.error || player.busy) && (
-          <ClickControllerHost
-            player={player}
-            active={active}
-            visible={controlsVisible || active || player.busy}
-            barIndex={barIndex}
-            dialSettling={dialSettling}
-            onSettlingChange={setDialSettling}
-            toggle={toggle}
-            status={
-              <div id={statusId} className={styles.srOnly} role="status" aria-label="Playback status">
-                {status}
-              </div>
-            }
-          />
-        )}
-      </div>
+      {player.document && (
+        <ClickScoreControls settings={scoreSettings} onChange={changeScoreSettings} playing={active} />
+      )}
+      {createPortal(
+        <div className={`${styles.controller} ${active ? styles.performing : ""}`} style={CONTROLLER_STYLE}>
+          {!player.document && !player.error && (
+            <p className={styles.empty}>Open or create a score to set up a click track.</p>
+          )}
+          {player.document && (
+            <ClickScoreInteractions
+              canvasRef={activeCanvasRef}
+              enabled={scoreInteractionsEnabled(active, player.busy, dialSettling, readerSettings.responsive)}
+              readerScreen={readerScreenTurns(readerSettings) ? readerScreen : undefined}
+            />
+          )}
+          {(player.document || player.error || player.busy) && (
+            <ClickControllerHost
+              player={player}
+              active={active}
+              visible={controlsVisible || active || player.busy}
+              barIndex={barIndex}
+              dialSettling={dialSettling}
+              onSettlingChange={setDialSettling}
+              toggle={toggle}
+              status={
+                <div id={statusId} className={styles.srOnly} role="status" aria-label="Playback status">
+                  {status}
+                </div>
+              }
+            />
+          )}
+        </div>,
+        document.body,
+      )}
     </>
   );
 }

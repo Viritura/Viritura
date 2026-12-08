@@ -176,6 +176,7 @@ function HistoryBridge({
 function printViewMode(mode: ViewMode): PreviewViewMode {
   switch (mode) {
     case "page":
+    case "reader-page":
     case "reader-scroll":
       return "page";
     case "spread":
@@ -785,7 +786,7 @@ function AppInner({
     handleViewportChange,
     handleLayoutsChange,
     handlePrintOverflowChange,
-    statusVisible: modeKind === "click" || statusVisible,
+    statusVisible,
     mode,
   };
   const overlays = {

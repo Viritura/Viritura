@@ -146,7 +146,8 @@
 }
 
 .statusZoneVisible > *,
-.statusZone:focus-within > * {
+.statusZone:has(:focus-visible) > *,
+.statusZone:has([data-state="open"]) > * {
   opacity: 1;
   pointer-events: auto;
   transform: translateY(0);

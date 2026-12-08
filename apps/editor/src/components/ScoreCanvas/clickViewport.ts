@@ -64,7 +64,7 @@ export function clickFollowScroll({
     const startY = -top / zoom;
     const endY = Math.max(startY, displayList.height - (top + usableHeight) / zoom);
     return {
-      x: displayList.width / 2 - (left + usableWidth / 2) / zoom,
+      x: scrollX,
       y: Math.min(endY, Math.max(startY, nextY)),
     };
   }

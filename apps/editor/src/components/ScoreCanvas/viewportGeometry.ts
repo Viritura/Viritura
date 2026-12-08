@@ -1,4 +1,5 @@
 import type { DisplayList } from "@viritura/renderer";
+import { readerSpreadOffset, readerSpreadPageX } from "@viritura/renderer";
 import type { WriteViewMode as ViewMode } from "@viritura/ui";
 
 /** Constants for spread layout positioning. */
@@ -37,7 +38,7 @@ export interface PagePlacement {
   y: number;
   width: number;
   height: number;
-  /** Engine Y where this page's content starts (`page.yOffset`). */
+  /** Engine Y corresponding to the top of this visual page frame. */
   engineYOffset: number;
 }
 
@@ -57,15 +58,33 @@ export function computePagePlacements(dl: DisplayList, viewMode: ViewMode): Page
   const pages = dl.pages;
   const pageW = dl.width;
 
+  if (viewMode === "reader-page") {
+    return pages.map((page, i) => {
+      const overflow = readerOverflow(dl, i);
+      return {
+        pageIndex: i,
+        x: i * (pageW + SPREAD_TURN_GAP),
+        y: 0,
+        width: pageW,
+        height: page.height + overflow.height,
+        engineYOffset: page.yOffset - overflow.top,
+      };
+    });
+  }
+
   if (viewMode === "reader-spread") {
-    return pages.map((page, i) => ({
-      pageIndex: i,
-      x: Math.floor(i / 2) * (pageW * 2 + SPREAD_TURN_GAP) + (i % 2) * pageW,
-      y: 0,
-      width: pageW,
-      height: page.height,
-      engineYOffset: page.yOffset,
-    }));
+    const offset = readerSpreadOffset(dl);
+    return pages.map((page, i) => {
+      const overflow = readerOverflow(dl, i);
+      return {
+        pageIndex: i,
+        x: readerSpreadPageX(i, pageW, offset),
+        y: 0,
+        width: pageW,
+        height: page.height + overflow.height,
+        engineYOffset: page.yOffset - overflow.top,
+      };
+    });
   }
 
   if (viewMode === "spread-h") {
@@ -78,6 +97,15 @@ export function computePagePlacements(dl: DisplayList, viewMode: ViewMode): Page
       height: page.height,
       engineYOffset: page.yOffset,
     }));
+  }
+
+  function readerOverflow(dl: DisplayList, pageIndex: number): { top: number; height: number } {
+    if (!dl.readerVerticalPan || !dl.readerOverflowSpPx) return { top: 0, height: 0 };
+    const overflow = dl.pageOverflows?.find((page) => page.pageNumber === pageIndex);
+    if (!overflow) return { top: 0, height: 0 };
+    const top = Math.max(0, overflow.topOverflowSp) * dl.readerOverflowSpPx;
+    const bottom = Math.max(0, overflow.bottomOverflowSp) * dl.readerOverflowSpPx;
+    return { top, height: top + bottom };
   }
 
   if (viewMode === "spread") {
@@ -104,16 +132,63 @@ export function computePagePlacements(dl: DisplayList, viewMode: ViewMode): Page
   }));
 }
 
-export function computeReaderContentSize(dl: DisplayList, mode: "reader-spread" | "reader-scroll") {
+export function computeReaderContentSize(dl: DisplayList, mode: "reader-page" | "reader-spread" | "reader-scroll") {
   const placements = computePagePlacements(dl, mode);
+  const turns =
+    mode === "reader-spread" ? Math.ceil((placements.length + readerSpreadOffset(dl)) / 2) : placements.length;
   return {
     width:
-      mode === "reader-spread"
-        ? Math.ceil(placements.length / 2) * dl.width * 2 +
-          Math.max(0, Math.ceil(placements.length / 2) - 1) * SPREAD_TURN_GAP
-        : dl.width,
+      mode === "reader-scroll"
+        ? dl.width
+        : turns * dl.width * (mode === "reader-spread" ? 2 : 1) + Math.max(0, turns - 1) * SPREAD_TURN_GAP,
     height: Math.max(0, ...placements.map((page) => page.y + page.height)),
   };
+}
+
+interface ReaderScreenFrame {
+  x: number;
+  width: number;
+  height: number;
+}
+
+/** Group page placements into the screens that share one vertical viewport. */
+export function computeReaderScreenFrames(dl: DisplayList, mode: "reader-page" | "reader-spread"): ReaderScreenFrame[] {
+  const columns = mode === "reader-spread" ? 2 : 1;
+  const offset = mode === "reader-spread" ? readerSpreadOffset(dl) : 0;
+  const width = dl.width * columns;
+  const frames: ReaderScreenFrame[] = [];
+  for (const page of computePagePlacements(dl, mode)) {
+    const index = Math.floor((page.pageIndex + offset) / columns);
+    const frame = (frames[index] ??= { x: index * (width + SPREAD_TURN_GAP), width, height: 0 });
+    frame.height = Math.max(frame.height, page.height);
+  }
+  return frames;
+}
+
+/** Keep a fitting screen fixed, or constrain scrolling to its actual overflow. */
+export function clampReaderScreenScrollY(
+  frames: readonly ReaderScreenFrame[],
+  scroll: { x: number; y: number; zoom: number },
+  viewport: { width: number; height: number },
+  insets: { left: number; right: number; top: number; bottom: number },
+): number {
+  if (frames.length === 0) return scroll.y;
+  const safeWidth = viewport.width - insets.left - insets.right;
+  const safeHeight = viewport.height - insets.top - insets.bottom;
+  const left = safeWidth > 0 ? insets.left : 0;
+  const top = safeHeight > 0 ? insets.top : 0;
+  const usableWidth = safeWidth > 0 ? safeWidth : viewport.width;
+  const usableHeight = safeHeight > 0 ? safeHeight : viewport.height;
+  const centerX = scroll.x + (left + usableWidth / 2) / scroll.zoom;
+  const frame = frames.reduce((closest, candidate) =>
+    Math.abs(candidate.x + candidate.width / 2 - centerX) < Math.abs(closest.x + closest.width / 2 - centerX)
+      ? candidate
+      : closest,
+  );
+  const visibleHeight = usableHeight / scroll.zoom;
+  const start = top === 0 ? 0 : -top / scroll.zoom;
+  if (frame.height <= visibleHeight) return start + (frame.height - visibleHeight) / 2;
+  return Math.min(start + frame.height - visibleHeight, Math.max(start, scroll.y));
 }
 
 /**
@@ -251,7 +326,7 @@ export function visualToEngineCoords(
   dl: DisplayList,
   viewMode: ViewMode,
 ): { engineX: number; engineY: number } | null {
-  if (viewMode === "reader-spread") {
+  if (viewMode === "reader-page" || viewMode === "reader-spread") {
     const page = computePagePlacements(dl, viewMode).find(
       (p) => visualX >= p.x && visualX < p.x + p.width && visualY >= p.y && visualY < p.y + p.height,
     );

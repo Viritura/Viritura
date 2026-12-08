@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState, type RefObject } from "react";
 import { resolveScorePageSetup, type PageSetup, type Score } from "@viritura/core";
 import type { WriteViewMode as ViewMode } from "@viritura/ui";
-import { applyReaderView, type LayoutPageSetup, type ReaderPageArea, type ReaderViewSettings } from "../../readerView";
+import {
+  applyReaderView,
+  readerPageMarginMm,
+  type LayoutPageSetup,
+  type ReaderPageArea,
+  type ReaderViewSettings,
+} from "../../readerView";
 import { PX_PER_MM } from "./constants";
 
 /** Zoom changes smaller than this fraction keep the current page size. */
@@ -19,6 +25,8 @@ interface ReaderPageSetupArgs {
   containerRef: RefObject<HTMLElement | null>;
   zoom: number;
   safeArea: SafeArea;
+  displayList: import("@viritura/renderer").DisplayList | null;
+  documentGeneration: number;
 }
 
 /**
@@ -78,13 +86,81 @@ function useReaderPageArea(
  * only rerun on real changes.
  */
 export function useReaderPageSetup(args: ReaderPageSetupArgs): LayoutPageSetup | undefined {
-  const { readerView, pageSetupOverride, score, scoreIndex, viewMode, containerRef, zoom, safeArea } = args;
+  const {
+    readerView,
+    pageSetupOverride,
+    score,
+    scoreIndex,
+    viewMode,
+    containerRef,
+    zoom,
+    safeArea,
+    displayList,
+    documentGeneration,
+  } = args;
   const fit = readerView?.responsive === true && viewMode !== "horizon";
   const area = useReaderPageArea(containerRef, zoom, safeArea, fit);
-  const resolved = readerView
-    ? applyReaderView(pageSetupOverride ?? resolveScorePageSetup(score, scoreIndex), readerView, viewMode, area)
-    : undefined;
+  const base = pageSetupOverride ?? resolveScorePageSetup(score, scoreIndex);
+  const autoFit =
+    readerView?.responsive &&
+    readerView.staffSizeMm === undefined &&
+    (viewMode === "reader-page" || viewMode === "reader-spread") &&
+    area
+      ? readerAutoFit(base.spatiumMm * 4, area, displayList, viewMode, documentGeneration, scoreIndex)
+      : undefined;
+  const autoFitBase = autoFit ? { ...base, spatiumMm: autoFit.staffSizeMm / 4 } : base;
+  const applied = readerView ? applyReaderView(autoFitBase, readerView, viewMode, area) : undefined;
+  const resolved = applied && autoFit ? { ...applied, readerAutoFit: autoFit } : applied;
   const key = resolved ? JSON.stringify(resolved) : "";
   const stable = useMemo(() => (key ? (JSON.parse(key) as LayoutPageSetup) : undefined), [key]);
   return stable ?? pageSetupOverride;
+}
+
+const MIN_AUTO_STAFF_SIZE_MM = 1;
+const AUTO_FIT_SAFETY = 0.98;
+
+function readerAutoFit(
+  baseStaffSizeMm: number,
+  area: ReaderPageArea,
+  displayList: import("@viritura/renderer").DisplayList | null,
+  viewMode: "reader-page" | "reader-spread",
+  documentGeneration: number,
+  scoreIndex: number,
+): NonNullable<LayoutPageSetup["readerAutoFit"]> {
+  const previous = displayList?.readerAutoFit;
+  const sameLayout =
+    previous !== undefined &&
+    Math.abs(previous.baseStaffSizeMm - baseStaffSizeMm) < 0.01 &&
+    Math.abs(previous.areaWidthMm - area.widthMm) < 0.1 &&
+    Math.abs(previous.areaHeightMm - area.heightMm) < 0.1 &&
+    previous.documentGeneration === documentGeneration &&
+    previous.scoreIndex === scoreIndex &&
+    previous.viewMode === viewMode;
+  let staffSizeMm = sameLayout ? previous.staffSizeMm : baseStaffSizeMm;
+
+  if (sameLayout && displayList?.pageOverflows?.length) {
+    const overflowSp = Math.max(...displayList.pageOverflows.map((page) => page.topOverflowSp + page.bottomOverflowSp));
+    const availableMm = Math.max(1, area.heightMm - 2 * readerPageMargin(area, viewMode));
+    const overflowMm = overflowSp * (staffSizeMm / 4);
+    staffSizeMm = Math.max(
+      MIN_AUTO_STAFF_SIZE_MM,
+      Math.min(staffSizeMm, (staffSizeMm * availableMm * AUTO_FIT_SAFETY) / (availableMm + overflowMm)),
+    );
+  }
+
+  return {
+    baseStaffSizeMm,
+    staffSizeMm,
+    areaWidthMm: area.widthMm,
+    areaHeightMm: area.heightMm,
+    documentGeneration,
+    scoreIndex,
+    viewMode,
+  };
+}
+
+function readerPageMargin(area: ReaderPageArea, viewMode: "reader-page" | "reader-spread"): number {
+  const width = Math.floor((area.widthMm / (viewMode === "reader-spread" ? 2 : 1)) * 10) / 10;
+  const height = Math.floor(area.heightMm * 10) / 10;
+  return readerPageMarginMm(width, height);
 }

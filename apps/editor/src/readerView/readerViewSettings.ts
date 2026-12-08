@@ -14,9 +14,14 @@ export interface ReaderViewSettings {
    */
   readonly responsive: boolean;
   readonly columns?: 1 | 2;
+  /** Whether the first reflowed page is shown alone in two-column mode. */
+  readonly coverPage?: "auto" | "on" | "off";
   readonly navigation?: "turn" | "scroll";
   readonly preview?: boolean;
-  /** Staff height in mm (four staff spaces). Omitted keeps the publisher's staff size. */
+  /**
+   * Staff height in mm (four staff spaces). Omitted keeps the score's size,
+   * except Responsive screen turns may auto-fit overflow.
+   */
   readonly staffSizeMm?: number;
   /** Minimum white space between systems, in staff spaces. Omitted keeps the engine default. */
   readonly systemSpacing?: number;
@@ -44,6 +49,17 @@ interface LayoutSpacingOverrides {
 export interface LayoutPageSetup extends PageSetup {
   readonly spacing?: LayoutSpacingOverrides;
   readonly continuousVertical?: boolean;
+  readonly readerCoverPage?: "auto" | "on" | "off";
+  readonly readerAutoFit?: {
+    readonly baseStaffSizeMm: number;
+    readonly staffSizeMm: number;
+    readonly areaWidthMm: number;
+    readonly areaHeightMm: number;
+    readonly documentGeneration: number;
+    readonly scoreIndex: number;
+    readonly viewMode: "reader-page" | "reader-spread";
+  };
+  readonly readerVerticalPan?: boolean;
 }
 
 /** Reading surface in mm at the current zoom, excluding persistent panels but not transient controls. */
@@ -59,7 +75,7 @@ const MARGIN_FRACTION = 0.05;
 
 export function readerViewMode(settings: ReaderViewSettings): ViewMode {
   if (settings.columns === 2) return "reader-spread";
-  return settings.navigation === "scroll" ? "reader-scroll" : "page";
+  return settings.navigation === "scroll" ? "reader-scroll" : "reader-page";
 }
 
 export function readerScreenTurns(settings: ReaderViewSettings): boolean {
@@ -79,16 +95,10 @@ function floorTenth(value: number): number {
 
 function fitPageToArea(pageSetup: PageSetup, area: ReaderPageArea, viewMode: ViewMode): PageSetup {
   // Spreads show two pages side by side, so each page takes half the width.
-  const pagesAcross = viewMode === "page" || viewMode === "reader-scroll" ? 1 : 2;
+  const pagesAcross = viewMode === "reader-spread" || viewMode === "spread" || viewMode === "spread-h" ? 2 : 1;
   const width = Math.max(MIN_PAGE_MM, floorTenth(area.widthMm / pagesAcross));
   const height = Math.max(MIN_PAGE_MM, floorTenth(area.heightMm));
-  const margin = floorTenth(
-    Math.min(
-      Math.min(width, height) / 4,
-      MAX_MARGIN_MM,
-      Math.max(MIN_MARGIN_MM, Math.min(width, height) * MARGIN_FRACTION),
-    ),
-  );
+  const margin = readerPageMarginMm(width, height);
   return {
     ...pageSetup,
     width,
@@ -96,6 +106,11 @@ function fitPageToArea(pageSetup: PageSetup, area: ReaderPageArea, viewMode: Vie
     orientation: width > height ? "landscape" : "portrait",
     margins: { top: margin, right: margin, bottom: margin, left: margin },
   };
+}
+
+export function readerPageMarginMm(width: number, height: number): number {
+  const shortestSide = Math.min(width, height);
+  return floorTenth(Math.min(shortestSide / 4, MAX_MARGIN_MM, Math.max(MIN_MARGIN_MM, shortestSide * MARGIN_FRACTION)));
 }
 
 /**
@@ -123,6 +138,8 @@ export function applyReaderView(
     ...pageSetup,
     ...(Object.keys(spacing).length > 0 ? { spacing } : {}),
     ...(viewMode === "reader-scroll" ? { continuousVertical: true } : {}),
+    ...(viewMode === "reader-spread" ? { readerCoverPage: settings.coverPage ?? "auto" } : {}),
+    ...(viewMode === "reader-page" || viewMode === "reader-spread" ? { readerVerticalPan: true } : {}),
   };
 }
 
@@ -142,6 +159,9 @@ export function parseReaderViewSettings(raw: unknown): ReaderViewSettings {
   return {
     responsive: value.responsive === true,
     ...(value.columns === 1 || value.columns === 2 ? { columns: value.columns } : {}),
+    ...(value.coverPage === "auto" || value.coverPage === "on" || value.coverPage === "off"
+      ? { coverPage: value.coverPage }
+      : {}),
     ...(value.navigation === "turn" || value.navigation === "scroll" ? { navigation: value.navigation } : {}),
     ...(typeof value.preview === "boolean" ? { preview: value.preview } : {}),
     ...(staffSizeMm === undefined ? {} : { staffSizeMm }),

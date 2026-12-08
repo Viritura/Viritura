@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { createRef, useState } from "react";
-import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { clampScroll, type ViewportState } from "../viewport";
+import { useViewport } from "./useViewport";
 import { useViewportWheel, useViewportPinch } from "./useViewportEffects";
 import { useSyncedWheel, useSyncedPinch } from "./useSyncedViewportEffects";
+import { clampReaderScreenScrollY, computeReaderScreenFrames } from "../components/ScoreCanvas/viewportGeometry";
 
 function container(left: number, top: number) {
   const ref = createRef<HTMLDivElement>();
@@ -32,7 +34,153 @@ function wheelEvent(options: WheelEventInit): WheelEvent {
   return event;
 }
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe("viewport gesture policies", () => {
+  it("locks fitting reader screens and bounds overflow across wheel, drag, navigation, and resize", () => {
+    let notifyResize: (() => void) | undefined;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          notifyResize = () => callback([], this);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    let height = 600;
+    const element = document.createElement("div");
+    const canvas = document.createElement("canvas");
+    element.append(canvas);
+    Object.defineProperties(element, {
+      clientWidth: { value: 800 },
+      clientHeight: { get: () => height },
+    });
+    const frames = computeReaderScreenFrames(
+      {
+        commands: [],
+        width: 800,
+        height: 1800,
+        pages: Array.from({ length: 3 }, (_, index) => ({
+          pageNumber: index,
+          systemIndices: [],
+          yOffset: index * 600,
+          height: 600,
+        })),
+        readerVerticalPan: true,
+        readerOverflowSpPx: 1,
+        pageOverflows: [{ pageNumber: 1, topOverflowSp: 0, bottomOverflowSp: 40 }],
+      },
+      "reader-page",
+    );
+    const constrainScrollY = (y: number, x: number, width: number, height: number, zoom: number) =>
+      clampReaderScreenScrollY(frames, { x, y, zoom }, { width, height }, { left: 0, right: 0, top: 0, bottom: 0 });
+    const { result } = renderHook(() => {
+      const viewport = useViewport({
+        contentWidth: 2640,
+        contentHeight: 640,
+        initialZoom: 1,
+        constrainScrollY,
+        scrollAnchor: "start",
+      });
+      viewport.containerRef.current = element;
+      return viewport;
+    });
+
+    act(() => result.current.setScroll(0, 100));
+    act(() => element.dispatchEvent(wheelEvent({ deltaY: 100, cancelable: true })));
+    fireEvent.mouseDown(canvas, { button: 0, clientX: 400, clientY: 200 });
+    fireEvent.mouseMove(window, { buttons: 1, clientX: 400, clientY: 100 });
+    fireEvent.mouseUp(window);
+    expect(result.current.viewport.scrollY).toBe(0);
+
+    act(() => result.current.setScroll(920, 1000));
+    expect(result.current.viewport.scrollY).toBe(40);
+    act(() => element.dispatchEvent(wheelEvent({ deltaY: -100, cancelable: true })));
+    expect(result.current.viewport.scrollY).toBe(0);
+    fireEvent.mouseDown(canvas, { button: 0, clientX: 400, clientY: 200 });
+    fireEvent.mouseMove(window, { buttons: 1, clientX: 400, clientY: 170 });
+    fireEvent.mouseUp(window);
+    expect(result.current.viewport.scrollY).toBe(30);
+
+    act(() => result.current.setScroll(1840, 30));
+    expect(result.current.viewport.scrollY).toBe(0);
+    act(() => result.current.setScroll(920, 30));
+    height = 700;
+    act(() => notifyResize!());
+    expect(result.current.viewport.scrollY).toBe(-30);
+  });
+
+  it("locks horizontal scrolling to the reading area across gestures, relayout, and resize", () => {
+    let notifyResize: (() => void) | undefined;
+    class TestResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        notifyResize = () => callback([], this);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", TestResizeObserver);
+    let width = 800;
+    const element = document.createElement("div");
+    const canvas = document.createElement("canvas");
+    element.append(canvas);
+    Object.defineProperties(element, {
+      clientWidth: { get: () => width },
+      clientHeight: { value: 600 },
+    });
+    const { result, rerender, unmount } = renderHook(
+      ({ locked, contentWidth, left }: { locked: boolean; contentWidth: number; left: number }) => {
+        const viewport = useViewport({
+          contentWidth,
+          contentHeight: 3000,
+          initialZoom: 1,
+          safeArea: { left: 20, right: 200 },
+          lockedScrollX: locked ? { left, right: 20 } : undefined,
+        });
+        viewport.containerRef.current = element;
+        return viewport;
+      },
+      { initialProps: { locked: false, contentWidth: 600, left: 100 } },
+    );
+
+    act(() => result.current.setScroll(-70, 200));
+    expect(result.current.viewport.scrollX).toBe(-70);
+    rerender({ locked: true, contentWidth: 600, left: 100 });
+    expect(result.current.viewport.scrollX).toBe(-140);
+
+    act(() => element.dispatchEvent(wheelEvent({ deltaX: 120, deltaY: 60, cancelable: true })));
+    expect(result.current.viewport).toEqual({ zoom: 1, scrollX: -140, scrollY: 260 });
+    act(() => element.dispatchEvent(wheelEvent({ shiftKey: true, deltaY: 90, cancelable: true })));
+    expect(result.current.viewport).toEqual({ zoom: 1, scrollX: -140, scrollY: 260 });
+
+    fireEvent.mouseDown(canvas, { button: 0, clientX: 300, clientY: 200 });
+    fireEvent.mouseMove(window, { buttons: 1, clientX: 200, clientY: 160 });
+    fireEvent.mouseUp(window);
+    expect(result.current.viewport).toEqual({ zoom: 1, scrollX: -140, scrollY: 300 });
+    act(() => result.current.setScroll(999, 400));
+    expect(result.current.viewport).toEqual({ zoom: 1, scrollX: -140, scrollY: 400 });
+    act(() => result.current.setZoom(2));
+    expect(result.current.viewport.scrollX).toBe(80);
+    act(() => result.current.setZoom(1));
+    expect(result.current.viewport.scrollX).toBe(-140);
+
+    rerender({ locked: true, contentWidth: 1600, left: 100 });
+    expect(result.current.viewport.scrollX).toBe(360);
+    width = 1000;
+    act(() => notifyResize!());
+    expect(result.current.viewport.scrollX).toBe(260);
+    rerender({ locked: true, contentWidth: 1600, left: 200 });
+    expect(result.current.viewport.scrollX).toBe(210);
+
+    rerender({ locked: false, contentWidth: 1600, left: 200 });
+    act(() => element.dispatchEvent(wheelEvent({ deltaX: 40, cancelable: true })));
+    expect(result.current.viewport.scrollX).toBe(250);
+    unmount();
+  });
+
   it("blocks wheel and pinch zoom for responsive reading but keeps wheel scrolling", () => {
     const containerRef = container(0, 0);
     const { result } = renderHook(() => {

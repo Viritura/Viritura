@@ -61,6 +61,19 @@ describe("applyReaderView", () => {
 });
 
 describe("parseReaderViewSettings", () => {
+  it("persists only valid cover policies and applies them only to responsive spreads", () => {
+    for (const coverPage of ["auto", "on", "off"] as const) {
+      const settings = parseReaderViewSettings({ responsive: true, columns: 2, coverPage });
+      expect(settings.coverPage).toBe(coverPage);
+      expect(applyReaderView(DEFAULT_PAGE_SETUP, settings, "reader-spread", AREA)?.readerCoverPage).toBe(coverPage);
+      expect(applyReaderView(DEFAULT_PAGE_SETUP, settings, "reader-page", AREA)?.readerCoverPage).toBeUndefined();
+    }
+    expect(parseReaderViewSettings({ responsive: true, coverPage: true }).coverPage).toBeUndefined();
+    expect(applyReaderView(DEFAULT_PAGE_SETUP, { responsive: true }, "reader-spread", AREA)?.readerCoverPage).toBe(
+      "auto",
+    );
+  });
+
   it("drops malformed and out-of-range persisted values", () => {
     expect(
       parseReaderViewSettings({ responsive: "yes", staffSizeMm: 99, systemSpacing: Number.NaN, noteSpacing: 5 }),

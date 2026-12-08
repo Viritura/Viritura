@@ -50,16 +50,37 @@ export function ReaderViewPopover({ scoreIndex }: ReaderViewPopoverProps) {
           onChange={(value) => updateSettings({ columns: value === "2" ? 2 : 1 })}
         />
       </SettingsRow>
-      {settings.columns !== 2 && (
-        <SettingsRow label="Navigation" layout="stacked">
+      <SettingsRow
+        label="Navigation"
+        description={settings.columns === 2 ? "Two columns use screen turns." : undefined}
+        layout="stacked"
+      >
+        <ButtonGroup
+          ariaLabel="Reader navigation"
+          disabled={settings.columns === 2}
+          options={[
+            { value: "turn", label: "Screen turns" },
+            { value: "scroll", label: "Vertical scroll" },
+          ]}
+          value={settings.columns === 2 ? "turn" : (settings.navigation ?? "turn")}
+          onChange={(value) => updateSettings({ navigation: value === "scroll" ? "scroll" : "turn" })}
+        />
+      </SettingsRow>
+      {settings.columns === 2 && (
+        <SettingsRow
+          label="Cover page"
+          description="Auto detects a separate cover in the reflowed layout. On shows the first page alone."
+          layout="stacked"
+        >
           <ButtonGroup
-            ariaLabel="Reader navigation"
+            ariaLabel="Reader cover page"
             options={[
-              { value: "turn", label: "Screen turns" },
-              { value: "scroll", label: "Vertical scroll" },
+              { value: "auto", label: "Auto" },
+              { value: "on", label: "On" },
+              { value: "off", label: "Off" },
             ]}
-            value={settings.navigation ?? "turn"}
-            onChange={(value) => updateSettings({ navigation: value === "scroll" ? "scroll" : "turn" })}
+            value={settings.coverPage ?? "auto"}
+            onChange={(value) => updateSettings({ coverPage: value })}
           />
         </SettingsRow>
       )}
@@ -88,7 +109,7 @@ export function ReaderViewPopover({ scoreIndex }: ReaderViewPopoverProps) {
         )}
       </SettingsRow>
       <SettingsRow
-        label="System spacing"
+        label="Minimum system spacing"
         description={`${formatSpaces(systemSpacing)}${settings.systemSpacing === undefined ? " (default)" : ""}`}
         layout="stacked"
       >

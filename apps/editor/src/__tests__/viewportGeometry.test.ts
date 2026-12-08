@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { DisplayList } from "@viritura/renderer";
+import { scorePageFrame } from "../components/ScoreCanvas/imperativeHandle";
 import {
   computePagePlacements,
   placementCommandOffset,
@@ -7,6 +8,8 @@ import {
   SPREAD_ROW_GAP,
   PAGE_STACK_GAP,
   computeReaderContentSize,
+  computeReaderScreenFrames,
+  clampReaderScreenScrollY,
 } from "../components/ScoreCanvas/viewportGeometry";
 
 const PAGE_W = 800;
@@ -28,6 +31,39 @@ function makeDisplayList(heights: number[]): DisplayList {
 }
 
 describe("computePagePlacements", () => {
+  it("auto-detects a reflowed cover and keeps painting, hit testing, and screen frames aligned", () => {
+    const dl = makeDisplayList([1000, 1000, 1000, 1000]);
+    dl.pages![1]!.systemIndices = [0];
+    dl.pages![2]!.systemIndices = [1];
+    const placements = computePagePlacements(dl, "reader-spread");
+    expect(placements.map((page) => page.x)).toEqual([800, 1720, 2520, 3440]);
+    expect(scorePageFrame(dl, "reader-spread", 0)).toEqual({ x: 0, y: 0, width: 1600, height: 1000 });
+    expect(scorePageFrame(dl, "reader-spread", 1)).toEqual(scorePageFrame(dl, "reader-spread", 2));
+    expect(scorePageFrame(dl, "reader-spread", 3)?.width).toBe(1600);
+    expect(computeReaderContentSize(dl, "reader-spread").width).toBe(5040);
+    expect(visualToEngineCoords(placements[1]!.x + 25, 30, dl, "reader-spread")).toEqual({
+      engineX: 25,
+      engineY: 1030,
+    });
+    expect(visualToEngineCoords(100, 30, dl, "reader-spread")).toBeNull();
+
+    // Reflow now fits music on the first page: Auto must stop offsetting.
+    dl.pages![0]!.systemIndices = [0];
+    expect(computePagePlacements(dl, "reader-spread")[0]!.x).toBe(0);
+  });
+
+  it("honors cover overrides regardless of reflowed page contents", () => {
+    const dl = makeDisplayList([1000, 1000]);
+    dl.pages![0]!.systemIndices = [0];
+    dl.pages![1]!.systemIndices = [1];
+    dl.readerCoverPage = "on";
+    expect(computePagePlacements(dl, "reader-spread")[0]!.x).toBe(PAGE_W);
+    dl.pages![0]!.systemIndices = [];
+    dl.readerCoverPage = "off";
+    expect(computePagePlacements(dl, "reader-spread").map((page) => page.x)).toEqual([0, PAGE_W]);
+    expect(scorePageFrame(dl, "reader-spread", 0)).toEqual(scorePageFrame(dl, "reader-spread", 1));
+  });
+
   it("pairs reader columns from the first screen and uses the same transform for hit testing", () => {
     const dl = makeDisplayList([1000, 1000, 1000, 1000, 1000]);
     const placements = computePagePlacements(dl, "reader-spread");
@@ -40,6 +76,37 @@ describe("computePagePlacements", () => {
       engineY: third.engineYOffset + 60,
     });
     expect(computeReaderContentSize(dl, "reader-spread").width).toBeGreaterThan(placements[4]!.x + PAGE_W);
+  });
+
+  it("extends explicit-size reader frames through measured vertical overflow", () => {
+    const dl = makeDisplayList([1000]);
+    dl.readerVerticalPan = true;
+    dl.readerOverflowSpPx = 2;
+    dl.pageOverflows = [{ pageNumber: 0, topOverflowSp: 10, bottomOverflowSp: 15 }];
+
+    const placement = computePagePlacements(dl, "reader-page")[0]!;
+    expect(placement).toMatchObject({ y: 0, height: 1050, engineYOffset: -20 });
+    expect(placementCommandOffset(placement)).toEqual({ dx: 0, dy: 20 });
+    expect(visualToEngineCoords(10, 20, dl, "reader-page")).toEqual({ engineX: 10, engineY: 0 });
+    expect(computeReaderContentSize(dl, "reader-page").height).toBe(1050);
+  });
+
+  it("restricts vertical movement to the overflow of the current reader screen", () => {
+    const dl = makeDisplayList([600, 600, 600, 600, 600]);
+    dl.readerCoverPage = "on";
+    dl.readerVerticalPan = true;
+    dl.readerOverflowSpPx = 2;
+    dl.pageOverflows = [{ pageNumber: 2, topOverflowSp: 5, bottomOverflowSp: 15 }];
+    const frames = computeReaderScreenFrames(dl, "reader-spread");
+    const viewport = { width: 1600, height: 630 };
+    const insets = { left: 0, right: 0, top: 10, bottom: 20 };
+    const at = (x: number, y: number) => clampReaderScreenScrollY(frames, { x, y, zoom: 1 }, viewport, insets);
+
+    expect(frames.map((frame) => frame.height)).toEqual([600, 640, 600]);
+    expect(at(0, 100)).toBe(-10);
+    expect(at(1720, -100)).toBe(-10);
+    expect(at(1720, 100)).toBe(30);
+    expect(at(3440, 30)).toBe(-10);
   });
 
   it("keeps a vertical galley in raw engine coordinates without paper gaps", () => {
