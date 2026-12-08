@@ -279,8 +279,61 @@ renderability, **not faithful rhythm**. Recover the inherited meter from source
 context before relying on editing or playback. The untouched generated MNX and
 MusicXML remain available separately from this repaired editor view.
 
-No OMR-NED, blind pitch-accuracy score, human review-time comparison, or new
-frontier correction run has been measured.
+### One-page system-review follow-up
+
+The same five-system scan was run through Audiveris 5.11, then reviewed in two
+different ways. GPT-6.2-Sol received the source page, enlarged system crops,
+Audiveris event audits, and the inherited 6/8/key/instrument context. It could
+not inspect Legato output or the reference. It transcribed all five systems
+from the image, using Audiveris as a scaffold, and recorded 153 correction
+entries. Its rebuilt MusicXML has 48 measures and 852 noteheads; all 192
+part-measures pass the 6/8 duration check. Review and validation took about
+2 minutes 17 seconds. This was source-grounded visual correction, not merely
+patching the remaining Audiveris discrepancies.
+
+Legato is not instruction-following, so its reviewer arm was implemented as a
+teacher-forced likelihood comparison, not a claim that the model can proofread
+in natural language. For 110 aligned measure/instrument cells where the
+Audiveris and Legato event readings differed, each candidate was rendered in
+Legato's ABC dialect and scored against the system image, conditioned on the
+accepted preceding systems. The Audiveris-starting run chose Legato in 106
+cells and Audiveris in four. Nine Legato measures had no Audiveris match,
+mostly where Audiveris merged bars. The Legato-starting run chose Legato in
+all 110 cells, effectively returning its original transcription. The two runs
+took 4 minutes 53 to 57 seconds each (115 scoring calls apiece).
+
+Scores use the OpenScore CC0 transcription of the same edition, with two
+explicit visual adjudications: the source has a 48th, final full-rest measure
+missing from OpenScore, and the second violin's repeated m9 note is D5 rather
+than the encoded E5. The benchmark reference was extended by that rest measure
+and corrected for the three repeated m9 noteheads. It contains 852 noteheads.
+The remaining m29 difference is one viola pitch (reference C5, Sol B4).
+This is still a one-page, non-adjudicated reference comparison, not OMR-NED.
+Legato may also have seen OpenScore quartet data during training, so the
+reference is not guaranteed independent of the model.
+
+| Arm                                   | Exact note F1 | Perfect measures | Output noteheads | Recognition and review time |
+| ------------------------------------- | ------------: | ---------------: | ---------------: | --------------------------- |
+| Audiveris                             |        0.4654 |             2/48 |              940 | 69 s                        |
+| Legato 2                              |        0.8913 |            24/48 |              869 | 111.6 s                     |
+| Audiveris + GPT-6.2-Sol visual review |    **0.9988** |        **47/48** |              852 | 69 s + about 137 s          |
+| Audiveris + Legato likelihood review  |        0.8807 |            23/48 |              858 | 69 s + 296.8 s              |
+| Legato + Legato likelihood review     |        0.8913 |            24/48 |              869 | 111.6 s + 292.9 s           |
+
+Exact note F1 matches spelled pitch including octave, onset, and duration after
+dynamic-programming measure alignment. The Sol arm has one remaining note
+substitution; the other 47 measures match the amended reference. The Legato
+reviewer did not improve either starting transcription: from Audiveris it
+slightly reduced F1 compared with raw Legato, and from Legato it made no
+changes. Its image-conditioned token likelihood is therefore not a substitute
+for source-grounded, instruction-following review on this example.
+
+These are encouraging feasibility results for system-by-system visual review,
+not evidence that one reviewer generalizes. The Sol review time and model/API
+cost were not measured under a controlled budget; the model's training overlap
+with the reference is unknown; and the benchmark is a single page from the
+Legato example itself. Do not compare these numbers directly to the paper's
+OMR-NED scores.
 
 Verified GPU access with both `rocminfo` and a real PyTorch GPU matrix
 multiplication. A fresh login shell also detects the RX 7900 XTX.
@@ -301,6 +354,7 @@ multiplication. A fresh login shell also detects the RX 7900 XTX.
   rendering; missing-meter repair adds rests as described above. No exhaustive
   source-versus-render accuracy review was performed.
 
-Recommendation: continue with paired arms C/D, preserving source-system
-provenance and independent visual adjudication. Do not replace Audiveris or
-advertise production-quality PDF import on the strength of this smoke test.
+Recommendation: continue with multi-piece, blinded paired tests using
+independently adjudicated references, a fixed review budget, and the same
+notation metric for every arm. This one-page result does not justify replacing
+Audiveris or advertising production-quality PDF import.
