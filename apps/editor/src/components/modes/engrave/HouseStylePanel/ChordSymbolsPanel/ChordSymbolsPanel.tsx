@@ -75,7 +75,10 @@ function PresetPreview({ style }: { style: Required<ChordSymbolStyle> }) {
         {extension("7")}
       </span>
       <span>
-        E<Glyph>{GLYPH.halfDiminished}</Glyph>
+        E
+        <Extension>
+          <Glyph>{GLYPH.halfDiminished}</Glyph>
+        </Extension>
         {extension("7")}
       </span>
     </span>
@@ -161,7 +164,10 @@ const DIMINISHED_CHOICES: readonly Choice<Required<ChordSymbolStyle>["diminished
     label: "Circle",
     preview: (
       <span>
-        D<Glyph>{GLYPH.diminished}</Glyph>
+        D
+        <Extension>
+          <Glyph>{GLYPH.diminished}</Glyph>
+        </Extension>
         <Extension>7</Extension>
       </span>
     ),
@@ -182,7 +188,10 @@ const HALF_DIMINISHED_CHOICES: readonly Choice<Required<ChordSymbolStyle>["halfD
     label: "Slashed circle",
     preview: (
       <span>
-        E<Glyph>{GLYPH.halfDiminished}</Glyph>
+        E
+        <Extension>
+          <Glyph>{GLYPH.halfDiminished}</Glyph>
+        </Extension>
         <Extension>7</Extension>
       </span>
     ),
