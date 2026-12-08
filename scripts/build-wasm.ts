@@ -11,7 +11,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { delimiter, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
@@ -88,8 +88,26 @@ function toolVersion(command: string, args: string[]): string {
 // wasm-pack runs the wasm-opt found on PATH and downloads its own only when
 // none is installed, so the optimizer that shapes the output varies by host.
 function wasmOptVersion(): string {
-  const result = spawnSync("wasm-opt", ["--version"], { cwd: root, encoding: "utf8" });
-  return result.status === 0 ? result.stdout.trim() : "wasm-pack managed";
+  const result = spawnSync("wasm-opt", ["--version"], { cwd: wasmCrate, encoding: "utf8" });
+  if (result.error?.code === "ENOENT") {
+    // ENOENT can also mean an existing executable has a missing interpreter.
+    const extensions =
+      process.platform === "win32" ? ["", ...(process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";")] : [""];
+    const candidateExists = (process.env.PATH ?? "")
+      .split(delimiter)
+      .some((directory) =>
+        extensions.some((extension) => existsSync(resolve(wasmCrate, directory, `wasm-opt${extension}`))),
+      );
+    if (!candidateExists) return "wasm-pack managed";
+  }
+  if (result.status !== 0) {
+    throw new Error(
+      `wasm-opt --version failed: ${result.stderr || result.error?.message || `status ${result.status}, signal ${result.signal}`}`,
+    );
+  }
+  const version = result.stdout.trim();
+  if (!version) throw new Error("wasm-opt --version returned an empty version");
+  return version;
 }
 
 const files = inputRoots.flatMap(collectInput).sort((left, right) => left.localeCompare(right));

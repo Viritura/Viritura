@@ -373,7 +373,9 @@ version of any `wasm-opt` on `PATH` (wasm-pack prefers it over its own
 download, so a host Binaryen changes the optimized output). It invokes
 `wasm-pack` only when that digest changes or an expected output is missing. The
 marker lives beside the ignored generated package at
-`engine/viritura-wasm/pkg-browser/.build-cache.json`.
+`engine/viritura-wasm/pkg-browser/.build-cache.json`. If an installed
+`wasm-opt` cannot report its version, the build fails rather than reusing a
+potentially mismatched cache.
 
 Use `pnpm wasm:build:force` after changing external tooling that is not part of
 the recorded inputs or when diagnosing a suspected stale artifact.
