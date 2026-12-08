@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ScorePreview } from "../../storyFixtures/ScorePreview";
 import { buildMnx } from "../../storyFixtures/buildMnx";
-import repeatReturnMnx from "../../../../../../packages/format/fixtures/mnx/glissando-repeat-return.mnx?raw";
+import repeatReturnMnx from "../../../../../../mnx/fixtures/notation/glissando-repeat-return.mnx?raw";
 
 const meta: Meta = {
   title: "Viritura Extensions/Techniques & Ornaments/Glissandi",

@@ -12,7 +12,7 @@ use std::collections::HashSet;
 #[test]
 fn test_pedal_voice_filter_and_unsnapped_tuplet_release() {
     let mut score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tuplet-spanner-snapping.mnx"
+        "../../../../../mnx/fixtures/notation/tuplet-spanner-snapping.mnx"
     ))
     .unwrap();
     let part = &mut score.parts[0].measures[0];
@@ -59,7 +59,7 @@ fn test_pedal_voice_filter_and_unsnapped_tuplet_release() {
 #[test]
 fn test_pedal_endpoints_snap_to_tuplet_onsets() {
     let score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tuplet-spanner-snapping.mnx"
+        "../../../../../mnx/fixtures/notation/tuplet-spanner-snapping.mnx"
     ))
     .unwrap();
     let dl = layout_score(&score, 0, &LayoutConfig::default());
@@ -405,7 +405,7 @@ fn test_pedal_start_glyph_helper() {
 
 #[test]
 fn test_pedal_mnx_score_parses() {
-    let json = std::fs::read_to_string("../packages/format/fixtures/mnx/pedal-markings.mnx")
+    let json = std::fs::read_to_string("../mnx/fixtures/notation/pedal-markings.mnx")
         .unwrap_or_else(|_| {
             // Fallback if running from different working directory
             r#"{
@@ -698,4 +698,117 @@ fn test_pedal_una_corda_element_ids_tagged() {
         1,
         "Both una corda text commands should share the same element ID"
     );
+}
+
+#[test]
+fn test_pedal_continuations_follow_their_staff_across_systems() {
+    use super::test_helpers::{assert_cached_mnx_matches_fresh, setup_cache_with_scoped_reuse};
+    use crate::layout::layout_with_mnx_scores;
+
+    let count = 8;
+    let notes = |step: &str| {
+        (0..count)
+            .map(|index| {
+                serde_json::json!({"sequences": [{"content": [{
+                    "id": format!("{step}{index}"),
+                    "duration": {"base": "whole"},
+                    "notes": [{"pitch": {"step": step, "octave": 4}}]
+                }]}]})
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut lower = notes("E");
+    lower[0]["_x"] = serde_json::json!({"viritura": {"pedals": [{
+        "type": "sustain", "style": "bracket",
+        "position": {"fraction": [0, 1]},
+        "end": {"measure": "m7", "position": {"fraction": [1, 1]}}
+    }]}});
+    let mut measures: Vec<_> = (0..count)
+        .map(|index| serde_json::json!({"id": format!("m{index}")}))
+        .collect();
+    measures[0]["time"] = serde_json::json!({"count": 4, "unit": 4});
+    let json = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": measures},
+        "parts": [
+            {"id": "P0", "measures": notes("C")},
+            {"id": "P1", "measures": lower}
+        ],
+        "layouts": [{"id": "L", "content": [
+            {"type": "staff", "sources": [{"part": "P0"}]},
+            {"type": "staff", "sources": [{"part": "P1"}]}
+        ]}],
+        "scores": [{"name": "Score", "layout": "L", "_x": {"viritura": {
+            "layoutBreaks": (1..count).map(|measure| {
+                serde_json::json!({"measure": format!("m{measure}"), "kind": "system"})
+            }).collect::<Vec<_>>()
+        }}}]
+    });
+    let mut score = parse_mnx(&json.to_string()).unwrap();
+    crate::reconcile::reconcile_score(&mut score);
+    let config = LayoutConfig {
+        page_width: Some(600.0),
+        ..LayoutConfig::default()
+    };
+    let display = layout_with_mnx_scores(&score, &config, 0);
+    let id = crate::layout::element_id::pedal(1, 0, 0);
+    let lines: Vec<_> = display
+        .commands
+        .iter()
+        .zip(&display.element_ids)
+        .filter_map(|(command, owner)| match command {
+            RenderCommand::DrawLine { y1, y2, .. }
+                if owner.as_deref() == Some(id.as_str()) && (y1 - y2).abs() < 1e-6 =>
+            {
+                Some(*y1)
+            }
+            _ => None,
+        })
+        .collect();
+    let mut systems: Vec<_> = display
+        .measure_bounds
+        .iter()
+        .filter(|bound| bound.part_index == 1)
+        .map(|bound| (bound.system_index, bound.y))
+        .collect();
+    systems.sort_by_key(|(system, _)| *system);
+    systems.dedup_by_key(|(system, _)| *system);
+    assert!(systems.len() >= 3, "the pedal must cross several systems");
+    assert_eq!(lines.len(), systems.len(), "one pedal line per system");
+    let offset = 4.0 * config.sp + config.pedal_min_distance * config.sp;
+    for (_, staff_y) in &systems {
+        assert!(
+            lines.iter().any(|y| (y - staff_y - offset).abs() < 1e-6),
+            "every system's line must sit below the lower staff"
+        );
+    }
+    let upper_rows: Vec<_> = display
+        .measure_bounds
+        .iter()
+        .filter(|bound| bound.part_index == 0)
+        .map(|bound| bound.y)
+        .collect();
+    assert!(
+        lines.iter().all(|y| upper_rows
+            .iter()
+            .all(|upper| (y - upper - offset).abs() > 1e-6)),
+        "the upper staff must not receive the pedal"
+    );
+
+    let mut cache = setup_cache_with_scoped_reuse();
+    assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+    for (part, measure) in [(0, 3), (1, 5)] {
+        let SequenceContent::Event(event) =
+            &mut score.parts[part].measures[measure].sequences[0].content[0]
+        else {
+            panic!("fixture contains a note");
+        };
+        event.notes.as_mut().unwrap()[0].pitch.octave += 1;
+        let mut parts = vec![false; score.parts.len()];
+        parts[part] = true;
+        cache.set_pending_dirty_region(Some(
+            crate::layout::cache::DirtyRegion::local_part_measures(measure, measure, parts),
+        ));
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+    }
 }

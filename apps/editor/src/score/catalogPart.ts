@@ -9,6 +9,7 @@ import {
 import type { CatalogInstrument, KitComponentDef } from "./InstrumentCatalog";
 import { buildPartTransposition } from "./InstrumentCatalog";
 import { allocateKitSoundId, kitSoundScope } from "./kitSoundIds";
+import { defaultStringTuningPreset, hasDefaultStringTuning } from "./tablature";
 
 export interface CatalogPartNames {
   name: string;
@@ -67,7 +68,8 @@ export function persistedPartNames(
 
 /**
  * Build empty full-measure-rest measures for a new part. Bar 1 carries the
- * catalog instrument's clefs and staff configuration; without an instrument
+ * catalog instrument's clefs, staff configuration and, for fretted
+ * instruments, standard string tuning; without an instrument
  * the part gets a single staff and no initial clef.
  */
 export function buildEmptyMeasures(instrument: CatalogInstrument | undefined, measureCount: number): Part["measures"] {
@@ -90,11 +92,16 @@ export function buildEmptyMeasures(instrument: CatalogInstrument | undefined, me
             sign: definition.sign as ClefSign,
             staffPosition: definition.staffPosition,
             ...(definition.glyph ? { glyph: definition.glyph } : {}),
+            ...(definition.octave ? { octave: definition.octave } : {}),
           },
           ...(staves > 1 ? { staff } : {}),
         };
       }).filter((clef): clef is NonNullable<typeof clef> => clef !== null);
       measure.staffConfigs = buildInitialStaffConfigs(instrument);
+      if (hasDefaultStringTuning(instrument.id)) {
+        const { strings } = defaultStringTuningPreset(instrument.id);
+        measure.stringConfigs = [{ config: { strings: strings.map((pitch) => ({ pitch: { ...pitch } })) } }];
+      }
     }
     return measure;
   });

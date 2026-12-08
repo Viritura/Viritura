@@ -3,10 +3,16 @@ use crate::layout::text_styles::TextStyle;
 use crate::model::{InstrumentNameDisplayPolicy, InstrumentNameDisplaySettings};
 use crate::render::{DisplayList, RenderCommand, TextAlign, TextBaseline};
 mod active_names;
+mod auto_margins;
+mod label_epochs;
+#[cfg(test)]
+pub(in crate::layout) use active_names::resolution_count as label_resolution_count;
 pub(super) use active_names::{
-    dependency_salt as label_dependency_salt, groups_at as active_groups_at, resolve_components,
-    staves_at as active_staves_at,
+    change_indices as label_change_indices, dependency_hash_at as label_dependency_hash_at,
+    groups_at as active_groups_at, resolve_components, staves_at as active_staves_at,
 };
+pub(super) use auto_margins::auto_label_margins;
+pub(in crate::layout) use label_epochs::LabelEpochs;
 
 /// Color used for expansion source staves — blue-tinted gray derived from primary accent #2a7bc8.
 pub(super) const EXPANSION_COLOR: &str = "#667890";
@@ -82,10 +88,11 @@ pub(super) fn label_snapshots(
     staves: &[FlatStaff],
     groups: &[GroupRange],
     score: &crate::model::Score,
+    change_indices: &[usize],
 ) -> Vec<(Vec<FlatStaff>, Vec<GroupRange>)> {
-    active_names::change_indices(score)
-        .into_iter()
-        .map(|index| {
+    change_indices
+        .iter()
+        .map(|&index| {
             (
                 active_staves_at(staves, score, index),
                 active_groups_at(groups, score, index),
@@ -154,10 +161,11 @@ pub(super) fn explicit_label_margins(
     sp: f64,
     label_style: &TextStyle,
     score: &crate::model::Score,
+    change_indices: &[usize],
 ) -> (f64, f64) {
     let variants: Vec<_> = system_flat_staves
         .iter()
-        .flat_map(|(staves, groups)| label_snapshots(staves, groups, score))
+        .flat_map(|(staves, groups)| label_snapshots(staves, groups, score, change_indices))
         .collect();
     let margin = |policy: Option<InstrumentNameDisplayPolicy>, is_first_system: bool| {
         let widest = variants
@@ -191,6 +199,7 @@ pub(super) fn render_staff_labels(
     flat_staves: &[FlatStaff],
     group_ranges: &[GroupRange],
     staff_y_offsets: &[f64],
+    staff_extents: &[crate::layout::tablature::StaffExtent],
     label_x: f64,
     staff_height: f64,
     sp: f64,
@@ -199,6 +208,13 @@ pub(super) fn render_staff_labels(
     style: &TextStyle,
 ) {
     let is_first_system = sys_idx == 0;
+    let last_line = |staff: usize| {
+        staff_extents
+            .get(staff)
+            .map_or(staff_y_offsets[staff] + staff_height, |extent| {
+                extent.last_line
+            })
+    };
     let label_font_size = style.size_px(sp);
     let cap_offset =
         crate::layout::text_styles::cap_center_offset_from_baseline(style.family, label_font_size);
@@ -232,7 +248,7 @@ pub(super) fn render_staff_labels(
                 continue;
             };
             let group_top = staff_y_offsets[group.first_staff];
-            let group_bottom = staff_y_offsets[group.last_staff] + staff_height;
+            let group_bottom = last_line(group.last_staff);
             (
                 label_staff,
                 (group_top + group_bottom) * 0.5,
@@ -241,7 +257,7 @@ pub(super) fn render_staff_labels(
         } else {
             (
                 flat_staff,
-                staff_y_offsets[index] + staff_height * 0.5,
+                (staff_y_offsets[index] + last_line(index)) * 0.5,
                 flat_staff.expansion,
             )
         };

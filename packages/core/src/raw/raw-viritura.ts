@@ -645,6 +645,14 @@ export interface components {
             /** @description GS drum-kit program (bank 128) that this component's `sound.midiNumber` should play on, overriding the percussion part's default kit. Lets a single percussion staff borrow a sound from another kit (e.g. a Tam-tam/Big Gong from the Ethnic kit, pgm 49) that the part's main kit lacks. The audio engine routes such hits to a dedicated drum channel loaded with this program. */
             drumKit?: number;
         };
+        /** @description Presentation and realization of a slash notehead. */
+        "notehead-extensions": {
+            /**
+             * @description Free comping hides stems and generates accompaniment within the written duration. Written rhythm retains stems and realizes the chord at the written attack. Omission means written rhythm.
+             * @enum {string}
+             */
+            slashNotation?: "free" | "rhythm";
+        };
         /** @description Viritura vendor extensions on an MNX note object (the `_x.viritura` dict on a pitched note). */
         "note-extensions": Record<string, never>;
         /** @description A 2D position on the concert-hall stage, in meters. X runs left (negative) to right (positive); Y runs from the audience (negative) toward backstage (positive). */
@@ -694,7 +702,13 @@ export interface components {
             showGroupName?: boolean;
         };
         /** @description Viritura engraving properties on a layout staff. */
-        "layout-staff-extensions": Record<string, never>;
+        "layout-staff-extensions": {
+            /**
+             * @description Provisional, until MNX layouts select tablature staves (w3c-cg/mnx#581): which presentation this layout staff shows for fretted sources with a native `stringConfigs` tuning. notation shows standard notation only; tab replaces it with a TAB staff carrying rhythm stems and beams; both pairs TAB below the notation. Omitted shows both once any source note has native `tab` data, and notation otherwise. A tuning alone never requests TAB display.
+             * @enum {string}
+             */
+            tablature?: "notation" | "tab" | "both";
+        };
         "page-turn-weights": {
             density?: number;
             turn?: number;
@@ -1337,6 +1351,7 @@ export type Arpeggio = components["schemas"]["arpeggio"];
 export type EventExtensions = components["schemas"]["event-extensions"];
 export type FermataExtensions = components["schemas"]["fermata-extensions"];
 export type KitComponentExtensions = components["schemas"]["kit-component-extensions"];
+export type NoteheadExtensions = components["schemas"]["notehead-extensions"];
 export type NoteExtensions = components["schemas"]["note-extensions"];
 export type StagePosition = components["schemas"]["stage-position"];
 export type PartExtensions = components["schemas"]["part-extensions"];

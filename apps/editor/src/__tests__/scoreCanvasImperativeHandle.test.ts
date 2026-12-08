@@ -8,6 +8,7 @@ import {
   measureVisualPosition,
 } from "../components/ScoreCanvas/imperativeHandle";
 import { clickFollowScroll, clickFrameClip } from "../components/ScoreCanvas/clickViewport";
+import { measuresInViewport } from "../components/ScoreCanvas/viewportMeasure";
 
 function measure(index: number, x: number, y: number): MeasureBounds {
   return {
@@ -262,9 +263,70 @@ describe("measureVisualPosition", () => {
       measureBounds: [{ ...measure(124, 150, 1100), systemIndex: 1 }],
     };
     expect(measureVisualPosition(expanded, 124, "reader-page")).toEqual({ x: 970, y: 424 });
+    expect(
+      measuresInViewport(expanded, { x: 900, y: 350, width: 200, height: 150 }, "reader-page")?.visibleMeasureIndices,
+    ).toEqual([124]);
   });
 
   it("returns null when the measure is not in the current display list", () => {
     expect(measureVisualPosition(displayList, 999, "page")).toBeNull();
+  });
+});
+
+describe("measuresInViewport", () => {
+  const row: DisplayList = {
+    commands: [],
+    width: 600,
+    height: 1800,
+    pages: displayList.pages,
+    measureBounds: [measure(0, 0, 100), measure(1, 200, 100), measure(2, 400, 100), measure(3, 0, 1100)],
+  };
+
+  it.each(["page", "spread", "horizon"] as const)("inverts scrollToMeasure centering in %s", (viewMode) => {
+    for (const index of [0, 1, 2, 3]) {
+      const center = measureVisualPosition(row, index, viewMode)!;
+      const viewport = { x: center.x - 150, y: center.y - 100, width: 300, height: 200 };
+      expect(measuresInViewport(row, viewport, viewMode)?.measureIndex).toBe(index);
+    }
+  });
+
+  it("picks the nearest measure when the center falls below the system", () => {
+    const result = measuresInViewport(row, { x: 250, y: 120, width: 100, height: 100 }, "horizon");
+    expect(result).toEqual({
+      measureIndex: 1,
+      visibleMeasureIndices: [1],
+      visibleCursorStaffs: [{ measureIndex: 1, partIndex: 0, staffIndex: 0, staffCount: 1 }],
+    });
+  });
+
+  it("maps later pages through Page view gaps for visibility", () => {
+    const result = measuresInViewport(row, { x: 0, y: 1150, width: 200, height: 100 }, "page");
+    expect(result).toEqual({
+      measureIndex: 3,
+      visibleMeasureIndices: [3],
+      visibleCursorStaffs: [{ measureIndex: 3, partIndex: 0, staffIndex: 0, staffCount: 1 }],
+    });
+  });
+
+  it("reports visible staff slots separately when one measure spans multiple staves", () => {
+    const multiStaff: DisplayList = {
+      ...row,
+      measureBounds: [measure(0, 0, 100), { ...measure(0, 0, 300), staffIndex: 1 }],
+    };
+    expect(measuresInViewport(multiStaff, { x: 0, y: 100, width: 200, height: 48 }, "horizon")).toEqual({
+      measureIndex: 0,
+      visibleMeasureIndices: [0],
+      visibleCursorStaffs: [{ measureIndex: 0, partIndex: 0, staffIndex: 0, staffCount: 2 }],
+    });
+  });
+
+  it("breaks distance ties toward the earlier measure", () => {
+    expect(measuresInViewport(row, { x: 100, y: 0, width: 200, height: 48 }, "horizon")?.measureIndex).toBe(0);
+  });
+
+  it("returns null without measure bounds", () => {
+    expect(
+      measuresInViewport({ commands: [], width: 0, height: 0 }, { x: 0, y: 0, width: 1, height: 1 }, "page"),
+    ).toBeNull();
   });
 });

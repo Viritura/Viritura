@@ -109,6 +109,9 @@ pub(crate) fn promote_staff(r: raw::Staff, original_json: &serde_json::Value) ->
         expansion,
         condensed_numbers_override,
         condensed_number_rows_override,
+        tablature: original_json
+            .pointer("/_x/viritura/tablature")
+            .and_then(|value| serde_json::from_value(value.clone()).ok()),
     }
 }
 

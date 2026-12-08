@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ScorePreview } from "../../storyFixtures/ScorePreview";
-import tablatureMnx from "../../../../../../packages/format/fixtures/mnx/tablature.mnx?raw";
+import tablatureMnx from "../../../../../../mnx/fixtures/notation/tablature.mnx?raw";
 
 const meta: Meta = {
   title: "MNX Spec/Instruments & Parts/Tablature",

@@ -9,8 +9,25 @@
 
 use crate::model::*;
 
-fn automatic_dynamic_staff(pm: &PartMeasure, group: &DynamicGroup, staff_count: u32) -> u32 {
-    preferred_direction_staff(pm, group.voice.as_deref(), group.placement, staff_count)
+pub(crate) fn dynamic_presentation_staff(
+    pm: &PartMeasure,
+    group: &DynamicGroup,
+    staff_count: u32,
+    visible_staves: &[u32],
+) -> u32 {
+    if let Some(staff) = group.staff {
+        return staff;
+    }
+    let preferred =
+        preferred_direction_staff(pm, group.voice.as_deref(), group.placement, staff_count);
+    if visible_staves.is_empty() || visible_staves.contains(&preferred) || group.voice.is_some() {
+        return preferred;
+    }
+    if group.placement == Some(MultiStaffPlacement::Below) {
+        visible_staves.last().copied().unwrap_or(preferred)
+    } else {
+        visible_staves.first().copied().unwrap_or(preferred)
+    }
 }
 
 pub(crate) fn preferred_direction_staff(
@@ -105,10 +122,7 @@ pub(super) fn split_part_measure_by_staff_count(
             groups
                 .iter()
                 .filter(|group| {
-                    group
-                        .staff
-                        .unwrap_or_else(|| automatic_dynamic_staff(pm, group, staff_count))
-                        == staff_num
+                    dynamic_presentation_staff(pm, group, staff_count, &[]) == staff_num
                 })
                 .cloned()
                 .map(|mut group| {
@@ -252,6 +266,10 @@ pub(crate) fn resolve_measures_for_staff(
             crate::model::staff_meter::resolve_staff_meter_table(&part.measures, &global_time_at)
         })
         .unwrap_or_else(|| (Vec::new(), Vec::new()));
+    let staff_has_lyrics = score
+        .parts
+        .get(part_index)
+        .is_some_and(|part| super::part_staff_has_lyrics(part, staff_num));
 
     let mut resolved: Vec<_> = base
         .into_iter()
@@ -326,8 +344,9 @@ pub(crate) fn resolve_measures_for_staff(
                 source_transpositions: Default::default(),
                 condensing_change: rm.condensing_change,
                 kit: rm.kit.clone(),
-                staff_has_lyrics: super::part_staff_has_lyrics(&score.parts[part_index], staff_num),
+                staff_has_lyrics,
                 staff_has_tablature: rm.staff_has_tablature,
+                staff_tablature_only: rm.staff_tablature_only,
                 effective_staff_meter: staff_meter_table
                     .get(rm.index)
                     .and_then(|staves| staves.get(&staff_num))

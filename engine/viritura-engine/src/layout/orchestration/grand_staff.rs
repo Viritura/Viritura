@@ -109,6 +109,7 @@ pub(in crate::layout) fn layout_grand_staff_system_measures(
 /// content, beams, ties, slurs, glissandos, ottavas, hairpins, pedals, and
 /// per-staff slur-bound accumulation for the cross-system pass.
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_lines)] // Staff-local obstacle accumulation and system-wide dependents share one rendering pass.
 pub(in crate::layout) fn render_grand_staff_system_staves(
     dl: &mut DisplayList,
     all_sys_layouts: &[Vec<MeasureLayout>],
@@ -153,13 +154,13 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
     // depend on accidental placement, so seeding them before any voice renders
     // makes accidental-vs-notehead clearance bidirectional (the first-rendered
     // voice clears the later voice's noteheads too, not just vice versa).
+    let annotation_start = dl.commands.len();
     let mut acc_obstacles: Vec<AccidentalObstacle> = Vec::new();
     for (si, layouts) in all_sys_layouts.iter().enumerate() {
-        let sy = staff_y_offsets[si];
         for ml in layouts {
             render_measure::collect_measure_notehead_obstacles(
                 ml,
-                sy,
+                staff_y_offsets[si],
                 Some(staff_y_offsets),
                 sp,
                 config,
@@ -271,6 +272,14 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
             staff_shape_start,
         );
         render_annotations::push_marks_outside_curves(dl, staff_cmd_start, slur_geom_start, sp);
+        render_source_ottavas(
+            dl,
+            layouts,
+            staff_y,
+            config,
+            score,
+            (part_index, si as u32 + 1),
+        );
         render_annotations::flow_above_staff_dependents(
             dl,
             staff_cmd_start,
@@ -286,14 +295,8 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
             staff_y,
             sp,
             slur_geom_start,
-        );
-        render_source_ottavas(
-            dl,
-            layouts,
-            staff_y,
-            config,
-            score,
-            (part_index, si as u32 + 1),
+            Some(staff_y_offsets),
+            None,
         );
         render_hairpins(
             dl,
@@ -305,6 +308,7 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
             staff_cmd_start,
             slur_geom_start,
             Some(staff_y_offsets),
+            None,
         );
         render_pedals(dl, layouts, staff_y, sp, config, part_index);
         let number_context = render_annotations::BarNumberStaffContext::simple(
@@ -344,6 +348,7 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
         .enumerate()
         .map(|(si, layouts)| (layouts.as_slice(), staff_y_offsets[si]))
         .collect();
+    render_annotations::render_harp_pedal_diagrams(dl, &gliss_staves, config, annotation_start);
     render_glissandos(dl, &gliss_staves, sp, config, Some(staff_y_offsets));
     render_trill_lines_for_system(dl, all_sys_layouts, staff_y_offsets, sp, config);
 }
@@ -543,6 +548,7 @@ pub(in crate::layout) fn layout_grand_staff_score_cached(
             sp,
             common_shortest_beats,
             config,
+            None,
             None,
         );
         let continuation_prefix_extra = sys_measures

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { splitCommandsByPage } from "../pageCommandSplit";
 import type { DisplayList, RenderCommand, PageLayout } from "../wasm";
+import { PatchReconstructor, type PatchFrame } from "../patchFrame";
 
 function makeDisplayList(commands: RenderCommand[], pages?: PageLayout[]): DisplayList {
   const totalHeight = pages ? pages.reduce((h, p) => Math.max(h, p.yOffset + p.height), 0) : 600;
@@ -16,6 +17,83 @@ function makeDisplayList(commands: RenderCommand[], pages?: PageLayout[]): Displ
 }
 
 describe("splitCommandsByPage", () => {
+  it("repartitions only changed segments and keeps untouched page arrays when an edit changes command count", () => {
+    const reconstructor = new PatchReconstructor();
+    const segment = (y: number): DisplayList =>
+      makeDisplayList([{ type: "DrawRect", x: 10, y, w: 20, h: 20, color: "#000" }]);
+    const frame: PatchFrame = {
+      width: 800,
+      height: 600,
+      galleyOffsetY: 0,
+      pages: [
+        { pageNumber: 1, systemIndices: [0], yOffset: 0, height: 300 },
+        { pageNumber: 2, systemIndices: [1], yOffset: 300, height: 300 },
+      ],
+      prefix: makeDisplayList([]),
+      overlay: makeDisplayList([]),
+      placements: [
+        { kind: "fresh", segment: segment(100) },
+        { kind: "fresh", segment: segment(400) },
+      ],
+    };
+    const before = reconstructor.apply({ kind: "patch", patch: frame });
+    const split = splitCommandsByPage(before);
+    const fresh = segment(120);
+    fresh.commands.push({ type: "DrawRect", x: 15, y: 120, w: 5, h: 5, color: "#f00" });
+    const after = reconstructor.apply({
+      kind: "patch",
+      patch: {
+        ...frame,
+        placements: [
+          { kind: "fresh", segment: fresh },
+          { kind: "reuse", prevIndex: 1, dx: 0, dy: 0 },
+        ],
+      },
+    });
+    const updated = splitCommandsByPage(after);
+    expect(updated[0]!.commands).toHaveLength(2);
+    expect(updated[1]!.commands).toBe(split[1]!.commands);
+    expect(updated.map((entry) => entry.commands)).toEqual(
+      splitCommandsByPage({
+        commands: after.commands,
+        width: after.width,
+        height: after.height,
+        pages: after.pages,
+      }).map((entry) => entry.commands),
+    );
+    const reflowed = splitCommandsByPage({
+      ...after,
+      pages: [{ pageNumber: 1, systemIndices: [0, 1], yOffset: 0, height: 600 }],
+    });
+    expect(reflowed[0]!.commands).toHaveLength(3);
+  });
+  it("splits each published frame once, even when another frame is split in between", () => {
+    const pages: PageLayout[] = [
+      { pageNumber: 1, systemIndices: [0], yOffset: 0, height: 300 },
+      { pageNumber: 2, systemIndices: [1], yOffset: 300, height: 300 },
+    ];
+    let yReads = 0;
+    const counted = { type: "DrawRect", x: 10, w: 20, h: 20, color: "#000" } as RenderCommand & { y: number };
+    Object.defineProperty(counted, "y", {
+      get: () => {
+        yReads++;
+        return 100;
+      },
+    });
+    const frame = makeDisplayList([counted, { type: "DrawRect", x: 10, y: 400, w: 20, h: 20, color: "#000" }], pages);
+    const first = splitCommandsByPage(frame);
+    const readsAfterFirst = yReads;
+    splitCommandsByPage(
+      makeDisplayList(
+        [{ type: "DrawRect", x: 10, y: 50, w: 20, h: 20, color: "#000" }],
+        [{ pageNumber: 1, systemIndices: [0], yOffset: 0, height: 600 }],
+      ),
+    );
+    const second = splitCommandsByPage(frame);
+    expect(second).toBe(first);
+    expect(yReads).toBe(readsAfterFirst);
+    expect(second.map((page) => page.commands.length)).toEqual([1, 1]);
+  });
   it("should treat entire list as one page when no pages metadata", () => {
     const dl = makeDisplayList([{ type: "DrawRect", x: 0, y: 0, w: 100, h: 50, color: "#000" }]);
     const result = splitCommandsByPage(dl);

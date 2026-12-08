@@ -50,6 +50,7 @@ The server catalogue is defined in [server/Viritura.Api/Mcp/McpToolCatalog.cs](.
 | `score.get_video_sync`         | Return persisted score-to-picture synchronization settings.             |
 | `score.get_instruments`        | Return instrument identities, ranges, clefs, and paginated violations.  |
 | `score.get_instrument_catalog` | Find catalog IDs and ranges for instrument changes.                     |
+| `score.calculate_harp_pedals`  | Run the harp pedal solver for one harp part and report its solutions.   |
 
 Catalog ranges use sounding MIDI notes and include modeled optional instrument
 extensions and special registers. The editor shows these caution notes in yellow.
@@ -90,6 +91,7 @@ page through all located violations.
 | `preview.propose_mnx`                   | Validate and review a complete replacement MNX document.                                  |
 | `preview.propose_chord_notes`           | Add pitches to existing events through generated typed patches.                           |
 | `preview.change_instrument`             | Safely migrate a part to a catalog instrument through a document proposal.                |
+| `preview.apply_harp_pedal_solution`     | Apply one calculated harp pedal solution through a document proposal.                     |
 | `preview.reset_stem_directions`         | Remove explicit stem directions and review the resulting document.                        |
 | `preview.split_orchestral_staves`       | Split supported combined orchestral parts and create a condensed score.                   |
 | `preview.normalize_tritsch_instruments` | Normalize the known Tritsch score's identities, voices, stems, and playback sources.      |
@@ -137,6 +139,50 @@ expression is removed; music, neighboring text, and other annotations are
 preserved. This patch targets staff expressions, not system text or page text
 frames.
 
+### Harp pedals
+
+`setHarpPedalSetting` inserts or replaces one pedal diagram on a harp part
+measure. `setting` is a model `HarpPedalSetting`: a unique `id`, a measure
+`position.fraction` in `[0, 1)`, a complete `tuning` for D C B E F G A where
+each pedal is `-1` (flat), `0` (natural), or `1` (sharp), and optional
+`source` (`"manual"` or `"calculated"`; omitted means manual), `staff`,
+`placement`, `manualOffset`, `avoidCollisions`, and `display`. A setting at an
+equivalent fraction or with the same `id` in that measure is replaced.
+`removeHarpPedalSetting` removes the setting at `position`. Targets that are not
+harps at that position, missing staves, invalid tunings, and IDs used in another
+measure are rejected. Manual settings act as fixed anchors for the solver.
+
+```json
+{
+  "patches": [
+    {
+      "kind": "setHarpPedalSetting",
+      "measurePath": { "partId": "P5", "measureIndex": 17 },
+      "setting": {
+        "id": "harp-pedals-18",
+        "position": { "fraction": [0, 1] },
+        "tuning": { "D": 0, "C": 0, "B": -1, "E": 0, "F": 0, "G": 0, "A": 0 },
+        "source": "manual"
+      }
+    }
+  ]
+}
+```
+
+`score.calculate_harp_pedals` runs the editor's pedal solver for `partId` and
+returns up to three ranked solutions: `no-respelling`, `suggest-respelling`
+(the fewest respellings that lower the pedal cost), and `maximum-respell` (the
+lowest pedal cost). Each reports `settingChanges`, `pedalMovements`, the
+calculated `settings` (measure reference, fraction, tuning), and
+`spellingEdits` (measure reference, voice, event and note IDs, old and new
+pitch). The optional measure range filters the reported settings and edits;
+`totalSettings` and `totalSpellingEdits` always cover the whole part, because
+the solver plans across the entire part. `existingSettings` lists the settings
+already in the range. `preview.apply_harp_pedal_solution` recalculates on the
+current score and proposes the chosen `kind` exactly as the editor's calculator
+does: it replaces every calculated setting in the part, keeps manual settings,
+and applies the respellings. To apply a modified plan instead, combine
+`setHarpPedalSetting` and `removeHarpPedalSetting` with `setNotePitch` patches.
 Accepted patch proposals enter the editor's normal `commitPatches()` path and therefore retain validation, undo grouping, and Yjs collaboration behavior. Whole-document proposals use `commitDocument()`. Both manual and automatic acceptance check the preconditions described below. Proposal tools return `pending` for manual review or `accepted` after successful auto-accept; `preview.get_status` exposes the recorded outcome. Commit failures mark the proposal stale and return an MCP error rather than reporting acceptance.
 
 ### Patch input and rhythm safety
@@ -204,6 +250,14 @@ describes command-system groundwork that could eventually enable MCP or AI
 integration; it does not promise an MCP release date. Viritura's reviewable
 proposal workflow is already available, subject to the opted-in tab and
 protocol limitations described here.
+
+### Live-session participation
+
+Accepted proposals currently reach a live room as ordinary edits by the tab's
+user. [collaborative-history.md](../plans/collaborative-history.md) proposes
+relay-supplied agent attribution, agent presence in rooms, Git co-author
+credit, and auto-accept for room tabs. Room auto-accept would change the
+per-connection auto-accept rule above; update this specification when it ships.
 
 ### MCP protocol compatibility
 

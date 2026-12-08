@@ -155,7 +155,10 @@ describe("MixerSyncBridge derived Chords integration", () => {
 
     view.rerender(<MixerSyncBridge score={scoreWith()} />);
     expect(state.current.mixer.channels).toHaveLength(3);
-    act(() => state.current.actions.toggleSolo(2));
+    act(() => {
+      state.current.actions.toggleMute(2);
+      state.current.actions.toggleSolo(2);
+    });
     expectMuted(true, true, false);
     view.rerender(<MixerSyncBridge score={null} />);
     expect(state.current.mixer.channels).toHaveLength(0);
@@ -171,7 +174,6 @@ describe("MixerSyncBridge derived Chords integration", () => {
       state.current.actions.setPan(1, 0.2);
       state.current.actions.setVolume(2, 0.3);
       state.current.actions.setPan(2, -0.6);
-      state.current.actions.toggleMute(2);
       state.current.actions.toggleEnsemble(2);
       state.current.actions.toggleSpatialMode(2);
     });
@@ -210,6 +212,7 @@ describe("MixerSyncBridge derived Chords integration", () => {
     act(() => {
       state.current.actions.setVolume(2, 0.27);
       state.current.actions.setPan(2, 0.4);
+      state.current.actions.toggleMute(2);
       state.current.actions.toggleSolo(2);
       state.current.actions.toggleEnsemble(2);
       state.current.actions.toggleSpatialMode(2);
@@ -243,6 +246,7 @@ describe("MixerSyncBridge derived Chords integration", () => {
     const view = render(<MixerSyncBridge score={scoreWith()} />);
     act(() => {
       state.current.actions.setVolume(2, 0.15);
+      state.current.actions.toggleMute(2);
       state.current.actions.toggleSolo(2);
     });
     boundary.playback.applyMix.mockClear();
@@ -277,10 +281,10 @@ describe("MixerSyncBridge derived Chords integration", () => {
     render(<MixerSyncBridge score={scoreWith()} />);
     expect(state.current.mixer.channels[2]).toMatchObject({
       volume: MIXER_DEFAULT_GAIN,
-      muted: false,
+      muted: true,
       solo: false,
     });
-    expectMuted(false, false, false);
+    expectMuted(false, false, true);
   });
 
   it("applies master and channel gain/mute while keeping Chords outside all family buses", () => {
@@ -294,6 +298,7 @@ describe("MixerSyncBridge derived Chords integration", () => {
       state.current.actions.setVolume(1, 0.6);
       state.current.actions.setVolume(2, 0.4);
       state.current.actions.setPan(2, -0.25);
+      state.current.actions.toggleMute(2);
       state.current.actions.setMasterVolume(0.5);
       state.current.actions.setGroupVolume("Woodwinds", 0.25);
       state.current.actions.setGroupVolume("Strings", 0.1);
@@ -317,6 +322,8 @@ describe("MixerSyncBridge derived Chords integration", () => {
   it("composes Chords solo with real-channel and family-group solo using normal ungrouped semantics", () => {
     const state = observeMixer();
     render(<MixerSyncBridge score={scoreWith()} />);
+    expectMuted(false, false, true);
+    act(() => state.current.actions.toggleMute(2));
     expectMuted(false, false, false);
     act(() => state.current.actions.toggleSolo(0));
     expectMuted(false, true, true);

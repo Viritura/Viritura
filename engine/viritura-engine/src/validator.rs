@@ -611,6 +611,28 @@ mod tests {
     }
 
     #[test]
+    fn validates_slash_notation_mode_on_noteheads() {
+        let mut value = serde_json::json!({
+            "mnx": { "version": 1 },
+            "global": { "measures": [{}] },
+            "parts": [{ "measures": [{ "sequences": [{ "content": [{
+                "duration": { "base": "whole" },
+                "notes": [{ "pitch": { "step": "C", "octave": 4 },
+                    "notehead": { "shape": "slash", "_x": { "viritura": { "slashNotation": "free" } } }
+                }]
+            }] }] }] }]
+        });
+        assert!(is_raw_score(&value));
+        let pointer =
+            "/parts/0/measures/0/sequences/0/content/0/notes/0/notehead/_x/viritura/slashNotation";
+        *value.pointer_mut(pointer).unwrap() = serde_json::json!("random");
+        let RawScoreValidationResult::Err(errors) = validate_raw_score(&value) else {
+            panic!("unknown slash notation mode should fail validation");
+        };
+        assert!(errors.iter().any(|error| error.pointer == pointer));
+    }
+
+    #[test]
     fn accepts_valid_time_signature_beat_structure() {
         let value = serde_json::json!({
             "mnx": { "version": 1 },
@@ -909,36 +931,42 @@ mod tests {
 
     #[test]
     fn fixture_files_all_validate() {
-        // The 71 MNX example files in packages/format/fixtures/mnx/ are
-        // ground-truth conformance fixtures (validated by validate_mnx.py
-        // in CI). They MUST all pass our embedded schema too — if they
-        // don't, our Rust schema copy has drifted from the TS one.
+        // Curated notation fixtures and larger scores must all pass the
+        // embedded schema, or the Rust schema copy has drifted from TS.
         let workspace = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .and_then(|p| p.parent())
             .expect("workspace root resolvable")
             .to_path_buf();
-        let scores_dir = workspace.join("packages/format/fixtures/mnx");
-        let entries = std::fs::read_dir(&scores_dir).expect("scores dir exists");
+        let scores_dirs = [
+            workspace.join("mnx/fixtures/notation"),
+            workspace.join("mnx/scores"),
+        ];
         let mut checked = 0usize;
         let mut failures: Vec<(String, RawScoreValidationFailure)> = Vec::new();
-        for entry in entries {
-            let entry = entry.expect("dir entry readable");
-            let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) != Some("mnx") {
-                continue;
+        for scores_dir in scores_dirs {
+            let entries = std::fs::read_dir(&scores_dir).expect("scores dir exists");
+            for entry in entries {
+                let entry = entry.expect("dir entry readable");
+                let path = entry.path();
+                if path.extension().and_then(|e| e.to_str()) != Some("mnx") {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path).expect("fixture readable");
+                let value: Value = serde_json::from_str(&text).expect("fixture is JSON");
+                if let Err(failure) = assert_raw_score(&value) {
+                    failures.push((
+                        path.file_name().unwrap().to_string_lossy().into_owned(),
+                        failure,
+                    ));
+                }
+                checked += 1;
             }
-            let text = std::fs::read_to_string(&path).expect("fixture readable");
-            let value: Value = serde_json::from_str(&text).expect("fixture is JSON");
-            if let Err(failure) = assert_raw_score(&value) {
-                failures.push((
-                    path.file_name().unwrap().to_string_lossy().into_owned(),
-                    failure,
-                ));
-            }
-            checked += 1;
         }
-        assert!(checked >= 50, "expected ~71 fixtures, found {checked}");
+        assert!(
+            checked >= 50,
+            "expected at least 50 fixtures, found {checked}"
+        );
         assert!(
             failures.is_empty(),
             "{} fixture(s) failed validation:\n{}",

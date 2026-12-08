@@ -2,7 +2,7 @@ import type { Score } from "@viritura/core";
 import { generateTimeline, writeMidiFile } from "@viritura/midi";
 import { requireSf2Sound, resolvePlaybackPrograms, resolveScorePlaybackParts } from "./soundProfileRuntime";
 
-export function exportScoreMidi(score: Score): { bytes: Uint8Array; warnings: string[] } {
+export function exportScoreMidi(score: Score, accompanimentSeed?: string): { bytes: Uint8Array; warnings: string[] } {
   const parts = resolveScorePlaybackParts(score).slice(0, score.parts.length);
   const { partPrograms, instrumentPrograms } = resolvePlaybackPrograms(parts);
   const timeline = generateTimeline(score, {
@@ -10,6 +10,7 @@ export function exportScoreMidi(score: Score): { bytes: Uint8Array; warnings: st
     instrumentPrograms,
     includeGlobalChords: false,
     humanizeTiming: false,
+    accompanimentSeed,
   });
   const warnings = new Set(timeline.diagnostics?.map((diagnostic) => diagnostic.message));
   const percussionParts = new Set(

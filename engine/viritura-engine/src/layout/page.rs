@@ -255,6 +255,59 @@ pub fn compute_system_y_positions_with_ragged_pages(
     spread_partners: Option<&[Option<usize>]>,
     ragged_pages: Option<&[usize]>,
 ) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+    compute_system_y_positions_with_spacing_policy(
+        staves_per_system,
+        staff_height,
+        pages,
+        config,
+        title_height_px,
+        system_content_heights,
+        protrusion_extras,
+        spread_partners,
+        ragged_pages,
+        true,
+    )
+}
+
+fn justify_page_gaps(
+    leftover: f64,
+    inter_gap_count: usize,
+    intra_gap_count: usize,
+    stretch_staff_gaps: bool,
+) -> (f64, f64, bool) {
+    // Inter-system gaps grow faster so systems remain distinct. On a single
+    // system page, all leftover goes to intra-staff gaps when allowed.
+    const INTER_WEIGHT: f64 = 1.5;
+    let intra_weight = if stretch_staff_gaps { 1.0 } else { 0.0 };
+    let total_weight =
+        inter_gap_count as f64 * INTER_WEIGHT + intra_gap_count as f64 * intra_weight;
+    if total_weight == 0.0 {
+        // Nothing to stretch. Leave the page ragged so top padding can balance it.
+        return (0.0, 0.0, false);
+    }
+    let extra_per_unit = leftover / total_weight;
+    (
+        extra_per_unit * intra_weight,
+        extra_per_unit * INTER_WEIGHT,
+        true,
+    )
+}
+
+/// Grand-staff layouts disable staff-gap stretching so page fill cannot
+/// separate staves that must be read together. Compression remains available.
+#[allow(clippy::too_many_arguments)] // established page geometry inputs plus the staff-spacing policy
+pub(crate) fn compute_system_y_positions_with_spacing_policy(
+    staves_per_system: &[usize],
+    staff_height: f64,
+    pages: &[PageLayout],
+    config: &LayoutConfig,
+    title_height_px: f64,
+    system_content_heights: Option<&[f64]>,
+    protrusion_extras: Option<&[(f64, f64)]>,
+    spread_partners: Option<&[Option<usize>]>,
+    ragged_pages: Option<&[usize]>,
+    stretch_staff_gaps: bool,
+) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let sp = config.sp;
     let margin_top = config.page_margin_top * sp;
     let margin_bottom = config.page_margin_bottom * sp;
@@ -273,14 +326,6 @@ pub fn compute_system_y_positions_with_ragged_pages(
     let mut positions = vec![0.0; n_systems];
     let mut gaps = vec![default_inter_staff; n_systems];
     let mut clearances = vec![default_clearance; n_systems];
-
-    // Weights for distributing leftover page space between inter-system gaps
-    // and intra-staff gaps. Inter-system gaps grow faster so systems remain
-    // visually distinct from one another. When a page contains a single
-    // system (n_gaps == 0) all leftover space flows into intra-staff gaps,
-    // which fixes large orchestral scores wasting half the page.
-    const INTER_WEIGHT: f64 = 1.5;
-    const INTRA_WEIGHT: f64 = 1.0;
 
     // The last (or only) page is left ragged when its natural content fills
     // less than this fraction of the usable height — stretching a nearly-empty
@@ -488,20 +533,7 @@ pub fn compute_system_y_positions_with_ragged_pages(
             // margin. An explicit threshold overrides the default page
             // and page-turn policies. A justified page fills completely.
             let leftover = (usable - natural_height).max(0.0);
-            let total_weight =
-                n_inter as f64 * INTER_WEIGHT + total_intra_gap_count as f64 * INTRA_WEIGHT;
-            if total_weight > 0.0 {
-                let extra_per_unit = leftover / total_weight;
-                (
-                    extra_per_unit * INTRA_WEIGHT,
-                    extra_per_unit * INTER_WEIGHT,
-                    true,
-                )
-            } else {
-                // Single system, nothing to spread into — leave ragged so
-                // `pad_top` can balance protrusion asymmetry below.
-                (0.0, 0.0, false)
-            }
+            justify_page_gaps(leftover, n_inter, total_intra_gap_count, stretch_staff_gaps)
         } else {
             // Under-full last/only page: ragged bottom (top-aligned, default
             // gaps). Leftover pools below the final system.

@@ -334,7 +334,7 @@ fn test_tempo_markings_render() {
     // Load tempo-markings.mnx: quarter = 200 in measure 1
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/tempo-markings.mnx"
+        "/../../mnx/fixtures/notation/tempo-markings.mnx"
     ))
     .expect("Failed to read tempo-markings.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse tempo-markings.mnx");
@@ -396,7 +396,7 @@ fn test_tempo_markings_render() {
 fn test_jumps_dal_segno_render() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/jumps-dal-segno.mnx"
+        "/../../mnx/fixtures/notation/jumps-dal-segno.mnx"
     ))
     .expect("Failed to read jumps-dal-segno.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse jumps-dal-segno.mnx");
@@ -450,7 +450,7 @@ fn layout_with_marker_text(
     marker_text: serde_json::Value,
 ) -> (DisplayList, f64) {
     let path = format!(
-        "{}/../../packages/format/fixtures/mnx/{fixture}",
+        "{}/../../mnx/fixtures/notation/{fixture}",
         env!("CARGO_MANIFEST_DIR")
     );
     let json = std::fs::read_to_string(&path).expect("Failed to read marker fixture");
@@ -636,7 +636,7 @@ fn test_authored_coda_text_before_glyph_keeps_destination_row_at_location() {
     );
     let plain = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/jumps-coda.mnx"
+        "/../../mnx/fixtures/notation/jumps-coda.mnx"
     ))
     .expect("Failed to read jumps-coda.mnx");
     let plain = crate::parse::parse_mnx(&plain).expect("Failed to parse jumps-coda.mnx");
@@ -802,7 +802,7 @@ fn test_native_navigation_positions_glyphs_colors_and_collision_bounds() {
 fn test_marker_text_without_owner_is_rejected() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/jumps-ds-al-fine.mnx"
+        "/../../mnx/fixtures/notation/jumps-ds-al-fine.mnx"
     ))
     .expect("Failed to read jumps-ds-al-fine.mnx");
     let mut source: serde_json::Value =
@@ -817,7 +817,7 @@ fn test_marker_text_without_owner_is_rejected() {
 fn test_jumps_ds_al_fine_render() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/jumps-ds-al-fine.mnx"
+        "/../../mnx/fixtures/notation/jumps-ds-al-fine.mnx"
     ))
     .expect("Failed to read jumps-ds-al-fine.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse jumps-ds-al-fine.mnx");
@@ -883,7 +883,7 @@ fn test_jumps_ds_al_fine_render() {
 fn test_jump_marker_sizes_proportional() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/jumps-ds-al-fine.mnx"
+        "/../../mnx/fixtures/notation/jumps-ds-al-fine.mnx"
     ))
     .expect("Failed to read jumps-ds-al-fine.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse jumps-ds-al-fine.mnx");
@@ -969,7 +969,7 @@ fn test_jump_marker_sizes_proportional() {
 fn test_jumps_coda_render() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/jumps-coda.mnx"
+        "/../../mnx/fixtures/notation/jumps-coda.mnx"
     ))
     .expect("Failed to read jumps-coda.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse jumps-coda.mnx");
@@ -1050,7 +1050,7 @@ fn test_jumps_coda_render() {
 fn test_jump_text_sits_left_of_coda_on_shared_barline() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/jumps-coda.mnx"
+        "/../../mnx/fixtures/notation/jumps-coda.mnx"
     ))
     .expect("Failed to read jumps-coda.mnx");
     let mut score = crate::parse::parse_mnx(&json).expect("Failed to parse jumps-coda.mnx");
@@ -1172,7 +1172,7 @@ fn test_dc_al_coda_lifts_clear_of_overlapping_ink() {
 fn test_tempo_marking_element_ids_tagged() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/tempo-markings.mnx"
+        "/../../mnx/fixtures/notation/tempo-markings.mnx"
     ))
     .expect("Failed to read tempo-markings.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse tempo-markings.mnx");
@@ -1209,7 +1209,7 @@ fn test_tempo_marking_element_ids_tagged() {
 fn test_jump_marker_element_ids_tagged() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/jumps-ds-al-fine.mnx"
+        "/../../mnx/fixtures/notation/jumps-ds-al-fine.mnx"
     ))
     .expect("Failed to read jumps-ds-al-fine.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse jumps-ds-al-fine.mnx");

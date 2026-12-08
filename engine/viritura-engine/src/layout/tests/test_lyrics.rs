@@ -628,7 +628,7 @@ fn test_lyrics_basic_rendering() {
     // Load lyrics-basic.mnx: "Are you sleep-ing?" on C D E C quarter notes
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/lyrics-basic.mnx"
+        "/../../mnx/fixtures/notation/lyrics-basic.mnx"
     ))
     .expect("Failed to read lyrics-basic.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse lyrics-basic.mnx");
@@ -712,7 +712,7 @@ fn test_lyrics_multi_line_rendering() {
     // Verse 2: "Am  I  sleep-ing?"
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/lyrics-multi-line.mnx"
+        "/../../mnx/fixtures/notation/lyrics-multi-line.mnx"
     ))
     .expect("Failed to read lyrics-multi-line.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse lyrics-multi-line.mnx");
@@ -808,7 +808,7 @@ fn test_lyrics_multi_line_rendering() {
 fn test_lyrics_line_metadata_parsing() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/lyric-line-metadata.mnx"
+        "/../../mnx/fixtures/notation/lyric-line-metadata.mnx"
     ))
     .expect("Failed to read lyric-line-metadata.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse lyric-line-metadata.mnx");
@@ -837,7 +837,7 @@ fn test_lyrics_line_metadata_parsing() {
 fn test_lyrics_line_metadata_rendering() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/lyric-line-metadata.mnx"
+        "/../../mnx/fixtures/notation/lyric-line-metadata.mnx"
     ))
     .expect("Failed to read lyric-line-metadata.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse lyric-line-metadata.mnx");
@@ -1203,6 +1203,195 @@ fn test_lyric_extender_cache_dependency_tracks_remote_endpoint_duration() {
         before, after,
         "remote endpoint changes must invalidate retained systems"
     );
+}
+
+#[test]
+fn test_lyric_measure_inputs_ignore_pitch_and_track_lyric_timing() {
+    use crate::layout::lyric_extenders::measure_inputs_match;
+    use crate::model::SequenceContent;
+
+    let json = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
+        "parts": [{"measures": [{"sequences": [{"content": [{
+            "id": "e0",
+            "duration": {"base": "half"},
+            "notes": [{"pitch": {"step": "C", "octave": 4}}],
+            "lyrics": {"lines": {"1": {"text": "Ah"}}}
+        }]}]}]}]
+    });
+    let score = crate::parse::parse_mnx(&json.to_string()).unwrap();
+    let before = &score.parts[0].measures[0];
+    let edited = |edit: &dyn Fn(&mut crate::model::Event)| {
+        let mut after = before.clone();
+        let SequenceContent::Event(event) = &mut after.sequences[0].content[0] else {
+            panic!()
+        };
+        edit(event);
+        after
+    };
+    let pitch = edited(&|event| event.notes.as_mut().unwrap()[0].pitch.step = "D".to_string());
+    assert!(measure_inputs_match(before, &pitch));
+    let text = edited(&|event| {
+        event
+            .lyrics
+            .as_mut()
+            .unwrap()
+            .lines
+            .as_mut()
+            .unwrap()
+            .get_mut("1")
+            .unwrap()
+            .text = "Oh".to_string();
+    });
+    assert!(!measure_inputs_match(before, &text));
+    let duration = edited(&|event| {
+        event.duration.base = crate::model::duration::NoteValueBase::Quarter;
+    });
+    assert!(!measure_inputs_match(before, &duration));
+    let rest = edited(&|event| {
+        event.notes = None;
+        event.rest = Some(Default::default());
+    });
+    assert!(!measure_inputs_match(before, &rest));
+}
+
+/// Classified edits that leave lyric inputs alone must reuse the retained
+/// lyric dependency without rescanning the score, and every edit must match
+/// a cold layout, in Page and Horizon.
+#[test]
+fn test_lyric_dependency_is_retained_across_classified_edits() {
+    use crate::layout::cache::LayoutCache;
+    use crate::layout::lyric_extenders::{take_event_collection_passes, take_part_lyric_scans};
+    use crate::layout::tests::test_helpers::set_classified_measure_edit;
+    use crate::model::{duration::NoteValueBase, SequenceContent};
+
+    const COUNT: usize = 16;
+    let measures: Vec<_> = (0..COUNT)
+        .map(|_| serde_json::json!({"time": {"count": 4, "unit": 4}}))
+        .collect();
+    let part_measures: Vec<_> = (0..COUNT)
+        .map(|index| {
+            let mut event = serde_json::json!({
+                "id": format!("e{index}"),
+                "duration": {"base": "whole"},
+                "notes": [{"pitch": {"step": "C", "octave": 4}}]
+            });
+            if let Some(target) = match index {
+                0 => Some(5),
+                6 => Some(12),
+                _ => None,
+            } {
+                event["lyrics"] = serde_json::json!({"lines": {"1": {
+                    "text": "Ah",
+                    "extender": {"show": true, "target": format!("e{target}")}
+                }}});
+            }
+            let mut measure = serde_json::json!({"sequences": [{"content": [event]}]});
+            if index == 0 {
+                measure["clefs"] =
+                    serde_json::json!([{"clef": {"sign": "G", "staffPosition": -2}}]);
+            }
+            measure
+        })
+        .collect();
+    let json = serde_json::json!({
+        "mnx": {"version": 1, "support": {"useLyricExtenders": true}},
+        "global": {"measures": measures},
+        "parts": [{"id": "singer", "measures": part_measures}],
+        "layouts": [{"id": "L", "content": [{"type": "staff", "sources": [{"part": "singer"}]}]}],
+        "scores": [{"name": "Score", "layout": "L"}]
+    });
+    for config in [
+        LayoutConfig {
+            page_width: Some(816.0),
+            ..LayoutConfig::default()
+        },
+        LayoutConfig {
+            horizon_chunk_width: Some(816.0),
+            ..LayoutConfig::default()
+        },
+    ] {
+        let mut score = crate::parse::parse_mnx(&json.to_string()).unwrap();
+        let mut cache = LayoutCache::new();
+        cache.set_system_layout_reuse_enabled(true);
+        crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        fn event(score: &mut crate::model::Score, measure: usize) -> &mut crate::model::Event {
+            let SequenceContent::Event(event) =
+                &mut score.parts[0].measures[measure].sequences[0].content[0]
+            else {
+                panic!()
+            };
+            event
+        }
+        for (step, measure, retained) in [
+            ("pitch", 2, true),
+            ("lyric text", 6, false),
+            ("extender target duration", 12, false),
+            ("pitch after recompute", 9, true),
+        ] {
+            let previous = score.parts[0].measures[measure].clone();
+            match step {
+                "lyric text" => {
+                    let lines = event(&mut score, measure).lyrics.as_mut().unwrap();
+                    lines.lines.as_mut().unwrap().get_mut("1").unwrap().text = "Oh".to_string();
+                }
+                "extender target duration" => {
+                    event(&mut score, measure).duration.base = NoteValueBase::Half;
+                }
+                _ => {
+                    event(&mut score, measure).notes.as_mut().unwrap()[0]
+                        .pitch
+                        .step = "D".to_string();
+                }
+            }
+            set_classified_measure_edit(&mut cache, &score, 0, measure, &previous);
+            let reuses = cache.lyric_dependency_reuses();
+            take_event_collection_passes();
+            take_part_lyric_scans();
+            let warm =
+                crate::layout::layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let (passes, scans) = (take_event_collection_passes(), take_part_lyric_scans());
+            if retained {
+                assert_eq!(cache.lyric_dependency_reuses(), reuses + 1, "{step}");
+                assert_eq!((passes, scans), (0, 0), "{step}: no score-wide lyric scan");
+            } else {
+                assert_eq!(cache.lyric_dependency_reuses(), reuses, "{step}");
+                assert_eq!(passes, 1, "{step}: one score-wide lyric scan");
+            }
+            let cold = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+            let bits = |list: &DisplayList| {
+                list.to_binary()
+                    .iter()
+                    .map(|value| value.to_bits())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(bits(&warm), bits(&cold), "{step} ({config:?})");
+            if config.page_width.is_some() {
+                let system = |measure: usize| {
+                    warm.measure_bounds
+                        .iter()
+                        .find(|bound| bound.index == measure)
+                        .map(|bound| bound.system_index)
+                };
+                assert_ne!(system(0), system(5), "{step}: extender must span systems");
+                assert_ne!(system(6), system(12), "{step}: extender must span systems");
+                if retained {
+                    assert!(
+                        cache.system_extras_reuse_hits() > 0,
+                        "{step}: clean systems an extender spans into must reuse their extras"
+                    );
+                }
+            }
+            let extenders = warm.commands.iter().filter(|command| matches!(
+                command, RenderCommand::DrawLine { width, .. } if (*width - 0.12 * config.sp).abs() < 1e-6
+            )).count();
+            assert!(
+                extenders >= 2,
+                "{step}: both extenders must draw ({extenders})"
+            );
+        }
+    }
 }
 
 #[test]

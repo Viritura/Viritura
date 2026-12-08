@@ -3,6 +3,163 @@
 use crate::render::smufl::smufl;
 use crate::render::*;
 
+pub(super) fn setup_cache_with_scoped_reuse() -> crate::layout::cache::LayoutCache {
+    let mut cache = crate::layout::cache::LayoutCache::new();
+    cache.set_range_scope(crate::layout::cache::RangeScope {
+        scoped_resolve: true,
+        scoped_precompute: true,
+        ..Default::default()
+    });
+    cache.set_system_layout_reuse_enabled(true);
+    cache
+}
+
+pub(super) fn set_classified_measure_edit(
+    cache: &mut crate::layout::cache::LayoutCache,
+    score: &crate::model::Score,
+    part_index: usize,
+    measure_index: usize,
+    previous: &crate::model::PartMeasure,
+) -> crate::layout::cache::ScorePatchChanges {
+    set_classified_measure_range_edit(
+        cache,
+        score,
+        part_index,
+        measure_index..=measure_index,
+        previous,
+    )
+}
+
+/// Like [`set_classified_measure_edit`] for an edit of the first measure in
+/// `dirty`, where the editor widens the dirty region through the measures
+/// that depend on it (such as the old and new ends of an ottava or pedal).
+pub(super) fn set_classified_measure_range_edit(
+    cache: &mut crate::layout::cache::LayoutCache,
+    score: &crate::model::Score,
+    part_index: usize,
+    dirty: std::ops::RangeInclusive<usize>,
+    previous: &crate::model::PartMeasure,
+) -> crate::layout::cache::ScorePatchChanges {
+    let measure_index = *dirty.start();
+    let mut changes = crate::layout::cache::ScorePatchChanges::default();
+    changes.include_part_measure(
+        previous,
+        &score.parts[part_index].measures[measure_index],
+        measure_index,
+        &score.global.measures,
+    );
+    let mut parts = vec![false; score.parts.len()];
+    parts[part_index] = true;
+    cache.set_pending_classified_dirty_region(
+        crate::layout::cache::DirtyRegion::local_part_measures(measure_index, *dirty.end(), parts),
+        changes.clone(),
+    );
+    changes
+}
+
+#[track_caller]
+pub(super) fn assert_cached_mnx_matches_fresh(
+    score: &crate::model::Score,
+    config: &crate::layout::LayoutConfig,
+    cache: &mut crate::layout::cache::LayoutCache,
+) -> DisplayList {
+    let cached = crate::layout::layout_with_mnx_scores_cached(score, config, 0, Some(cache));
+    let fresh = crate::layout::layout_with_mnx_scores(score, config, 0);
+    let cached_json = serde_json::to_value(&cached).unwrap();
+    let fresh_json = serde_json::to_value(&fresh).unwrap();
+    if cached_json != fresh_json {
+        let key = cached_json
+            .as_object()
+            .unwrap()
+            .keys()
+            .find(|key| cached_json[*key] != fresh_json[*key])
+            .expect("different display lists have a different field");
+        if let (Some(left), Some(right)) = (cached_json[key].as_array(), fresh_json[key].as_array())
+        {
+            if let Some(index) = left.iter().zip(right).position(|(a, b)| a != b) {
+                panic!(
+                    "cached {key}[{index}] differs: {:?} != {:?}",
+                    left[index], right[index]
+                );
+            }
+        }
+        panic!("cached {key} differs from fresh layout");
+    }
+    cached
+}
+
+/// Like [`assert_cached_mnx_matches_fresh`], but numbers may differ by
+/// `tolerance`. Reused measures and chunks shifted past a changed upstream
+/// width are translated rather than recomputed, which can move the last bit.
+#[track_caller]
+pub(super) fn assert_cached_mnx_matches_fresh_within(
+    score: &crate::model::Score,
+    config: &crate::layout::LayoutConfig,
+    cache: &mut crate::layout::cache::LayoutCache,
+    tolerance: f64,
+) -> DisplayList {
+    let cached = crate::layout::layout_with_mnx_scores_cached(score, config, 0, Some(cache));
+    let fresh = crate::layout::layout_with_mnx_scores(score, config, 0);
+    let cached_json = serde_json::to_value(&cached).unwrap();
+    let fresh_json = serde_json::to_value(&fresh).unwrap();
+    if let Some(difference) = first_json_difference(&cached_json, &fresh_json, tolerance, "") {
+        panic!("cached layout differs from fresh at {difference}");
+    }
+    cached
+}
+
+/// Like [`assert_cached_mnx_matches_fresh_within`] for Horizon, where the
+/// chunk partition is kept stable across width-only edits. The oracle is a
+/// cold layout that starts from the same retained partition.
+#[track_caller]
+pub(super) fn assert_cached_horizon_matches_cold_partition(
+    score: &crate::model::Score,
+    config: &crate::layout::LayoutConfig,
+    cache: &mut crate::layout::cache::LayoutCache,
+    tolerance: f64,
+) -> DisplayList {
+    let cached = crate::layout::layout_with_mnx_scores_cached(score, config, 0, Some(cache));
+    let mut cold = cache.fresh_cache_with_horizon_partition(config);
+    let fresh = crate::layout::layout_with_mnx_scores_cached(score, config, 0, Some(&mut cold));
+    let cached_json = serde_json::to_value(&cached).unwrap();
+    let fresh_json = serde_json::to_value(&fresh).unwrap();
+    if let Some(difference) = first_json_difference(&cached_json, &fresh_json, tolerance, "") {
+        panic!("cached layout differs from cold at {difference}");
+    }
+    cached
+}
+
+fn first_json_difference(
+    left: &serde_json::Value,
+    right: &serde_json::Value,
+    tolerance: f64,
+    path: &str,
+) -> Option<String> {
+    use serde_json::Value;
+    match (left, right) {
+        (Value::Number(a), Value::Number(b)) => {
+            let (a, b) = (
+                a.as_f64().unwrap_or(f64::NAN),
+                b.as_f64().unwrap_or(f64::NAN),
+            );
+            ((a - b).abs() > tolerance || a.is_nan() != b.is_nan())
+                .then(|| format!("{path}: {a} != {b}"))
+        }
+        (Value::Array(a), Value::Array(b)) if a.len() == b.len() => {
+            a.iter().zip(b).enumerate().find_map(|(index, (a, b))| {
+                first_json_difference(a, b, tolerance, &format!("{path}[{index}]"))
+            })
+        }
+        (Value::Object(a), Value::Object(b)) if a.len() == b.len() => {
+            a.iter().find_map(|(key, a)| match b.get(key) {
+                Some(b) => first_json_difference(a, b, tolerance, &format!("{path}.{key}")),
+                None => Some(format!("{path}.{key}: missing from fresh")),
+            })
+        }
+        _ => (left != right).then(|| format!("{path}: {left} != {right}")),
+    }
+}
+
 pub(super) fn system_key_signature_ink_right(
     display: &DisplayList,
     measure: &MeasureBounds,

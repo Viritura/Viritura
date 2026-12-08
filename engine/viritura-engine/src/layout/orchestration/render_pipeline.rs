@@ -23,6 +23,7 @@ pub(in crate::layout) fn render_systems_pass2(
         render_measure::clef_change_measure_set_from_layouts(precomp_sys_layouts);
 
     for (sys_idx, sys_measure_layouts) in precomp_sys_layouts.iter().enumerate() {
+        let annotation_start = dl.commands.len();
         let staff_y = system_y_positions[sys_idx];
         let sys_x_end = sys_measure_layouts
             .last()
@@ -59,7 +60,22 @@ pub(in crate::layout) fn render_systems_pass2(
             &mut Vec::new(),
             None,
             None,
+            &[],
         );
+        render_annotations::render_harp_pedal_diagrams(
+            dl,
+            &[(sys_measure_layouts.as_slice(), staff_y)],
+            config,
+            annotation_start,
+        );
+        let staff_extents = tablature::system_staff_extents(
+            std::slice::from_ref(sys_measure_layouts),
+            &[staff_y],
+            4.0 * sp,
+            config,
+            score,
+        );
+        tablature::render_pair_brackets(dl, &[staff_y], &staff_extents, margin_left, config);
 
         render_glissandos(
             dl,

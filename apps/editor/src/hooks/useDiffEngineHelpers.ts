@@ -2,7 +2,7 @@
  * Helpers for useDiffEngine — canvas painting, geometry, and JSON utilities.
  */
 import { computeHorizonPaperGeometry, paintCommandsCulled, type DisplayList, GlyphAtlas } from "@viritura/renderer";
-import type { DiffNode } from "../diff/semanticDiff";
+import type { DiffNode, MnxDocument } from "../diff/semanticDiff";
 import { getMeasureStatusForSide, type MeasureDiffResult } from "../diff/measureDiff";
 import type { MeasureBounds } from "../diff/measureBounds";
 
@@ -189,38 +189,46 @@ export function findMeasureLine(json: string, partIndex: number, measureIndex: n
   return 1;
 }
 
-function collectEventIdsFromContentPath(node: DiffNode, mnxJson: string, ids: Set<string>): void {
-  const contentMatch = node.path.match(/parts\[(\d+)\]\.measures\[(\d+)\]\.sequences\[(\d+)\]\.content\[(\d+)\]/);
-  if (!contentMatch || !mnxJson || node.type === "unchanged") return;
-  ids.add(`p${contentMatch[1]}/m${contentMatch[2]}/v${contentMatch[3]}/e${contentMatch[4]}`);
-  try {
-    const doc = JSON.parse(mnxJson);
-    const event =
-      doc?.parts?.[Number(contentMatch[1])]?.measures?.[Number(contentMatch[2])]?.sequences?.[Number(contentMatch[3])]
-        ?.content?.[Number(contentMatch[4])];
-    if (event?.id) ids.add(event.id);
-    if (Array.isArray(event?.notes)) {
-      for (const note of event.notes) {
-        if (note?.id) ids.add(note.id);
-      }
-    }
-  } catch {
-    /* ignore */
+function nodePathForSide(node: DiffNode, side: "original" | "modified"): string | undefined {
+  if (side === "original") {
+    if (node.beforePath) return node.beforePath;
+    return node.type === "added" ? undefined : node.path;
   }
+  if (node.afterPath) return node.afterPath;
+  return node.type === "removed" ? undefined : node.path;
 }
 
-function collectEventIds(node: DiffNode, mnxJson: string): Set<string> {
+function eventIdForNode(node: DiffNode, document: MnxDocument, side: "original" | "modified"): string | undefined {
+  const path = nodePathForSide(node, side);
+  const contentMatch = path?.match(
+    /parts\[(\d+)\]\.measures\[(\d+)\]\.sequences\[(\d+)\]\.content\[(\d+)\](?:\.notes\[(\d+)\])?/,
+  );
+  if (!contentMatch) return undefined;
+  const [, part, measure, sequence, eventIndex, noteIndex] = contentMatch;
+  if (part == null || measure == null || sequence == null || eventIndex == null) return undefined;
+  const hasDescendants = (node.children?.length ?? 0) > 0;
+  const contributesDirectChange = (node.changeKinds?.length ?? 0) > 0;
+  if (hasDescendants && noteIndex === undefined && !contributesDirectChange) return undefined;
+
+  const event =
+    document.parts?.[Number(part)]?.measures[Number(measure)]?.sequences?.[Number(sequence)]?.content[
+      Number(eventIndex)
+    ];
+  const suffix = event?.id?.replaceAll("/", "_") ?? `e${eventIndex}`;
+  const eventId = `p${part}/m${measure}/s${sequence}/${suffix}`;
+  return noteIndex === undefined ? eventId : `${eventId}/n${noteIndex}`;
+}
+
+function collectEventIds(node: DiffNode, document: MnxDocument, side: "original" | "modified"): Set<string> {
   const ids = new Set<string>();
-  const isLeaf = !node.children || node.children.length === 0;
-  collectEventIdsFromContentPath(node, mnxJson, ids);
-  if (isLeaf && node.type !== "unchanged") {
-    const json = node.beforeJson ?? node.afterJson ?? "";
-    const idMatch = json.match(/"id"\s*:\s*"([^"]+)"/);
-    if (idMatch?.[1]) ids.add(idMatch[1]);
+  const nodeEventId = eventIdForNode(node, document, side);
+  if (nodeEventId) {
+    ids.add(nodeEventId);
+    if (/\/n\d+$/.test(nodeEventId)) ids.add(nodeEventId.replace(/\/n(\d+)$/, "/acc$1"));
   }
   if (node.children) {
     for (const child of node.children) {
-      for (const id of collectEventIds(child, mnxJson)) ids.add(id);
+      for (const id of collectEventIds(child, document, side)) ids.add(id);
     }
   }
   return ids;
@@ -281,9 +289,10 @@ interface BoundsAcc {
 }
 
 function expandBoundsFromEventIds(eventIds: Set<string>, dl: DisplayList, acc: BoundsAcc): void {
+  const ids = [...eventIds];
   for (const eb of dl.elementBboxes!) {
     if (!eb.elementId) continue;
-    if (!eventIds.has(eb.elementId) && ![...eventIds].some((id) => eb.elementId?.endsWith(`/${id}`))) continue;
+    if (!ids.some((id) => eb.elementId === id || eb.elementId.startsWith(`${id}/`))) continue;
     acc.found = true;
     acc.minX = Math.min(acc.minX, eb.bbox.x);
     acc.minY = Math.min(acc.minY, eb.bbox.y);
@@ -331,22 +340,24 @@ function computeMeasureRectForNode(
   node: DiffNode,
   dl: DisplayList,
   measureBounds: MeasureBounds[],
-  mnxJson: string,
+  document: MnxDocument,
   otherDl: DisplayList | null | undefined,
   side: "original" | "modified",
 ): { measureIdx: number; rect: FocusRect } | null {
-  const partsMatch = node.path.match(/parts\[\d+\]\.measures\[(\d+)\]/);
-  const globalMatch = node.path.match(/global\.measures\[(\d+)\]/);
+  const nodePath = nodePathForSide(node, side);
+  if (!nodePath) return null;
+  const partsMatch = nodePath.match(/parts\[\d+\]\.measures\[(\d+)\]/);
+  const globalMatch = nodePath.match(/global\.measures\[(\d+)\]/);
   const match = partsMatch ?? globalMatch;
   if (match?.[1] == null) return null;
   const measureIdx = Number(match[1]);
 
-  const eventIds = collectEventIds(node, mnxJson);
+  const eventIds = collectEventIds(node, document, side);
   const acc: BoundsAcc = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity, found: false };
 
   if (eventIds.size > 0) expandBoundsFromEventIds(eventIds, dl, acc);
 
-  if (!acc.found && side === "modified" && eventIds.size === 0) {
+  if (!acc.found && eventIds.size === 0) {
     const mb = measureBounds.find((b) => b.measureIndex === measureIdx);
     if (mb && otherDl) expandBoundsFromGlyphDiff(dl, otherDl, mb, acc);
   }
@@ -363,20 +374,20 @@ export function computeDiffFocusRect(
   node: DiffNode | null,
   dl: DisplayList | null,
   measureBounds: MeasureBounds[],
-  mnxJson: string,
+  document: MnxDocument,
   otherDl: DisplayList | null,
   side: "original" | "modified",
 ): FocusRect | null {
   if (!node || !dl) return null;
   if ((node.type === "added" && side === "original") || (node.type === "removed" && side === "modified")) return null;
-  return computeMeasureRectForNode(node, dl, measureBounds, mnxJson, otherDl, side)?.rect ?? null;
+  return computeMeasureRectForNode(node, dl, measureBounds, document, otherDl, side)?.rect ?? null;
 }
 
 export function computeAllMeasureRects(
   diffTree: DiffNode | null,
   dl: DisplayList,
   measureBounds: MeasureBounds[],
-  mnxJson: string,
+  document: MnxDocument,
   otherDl?: DisplayList | null,
   side: "original" | "modified" = "modified",
 ): Map<number, FocusRect> {
@@ -385,7 +396,7 @@ export function computeAllMeasureRects(
 
   function visitNode(node: DiffNode) {
     if (node.type === "unchanged") return;
-    const result = computeMeasureRectForNode(node, dl, measureBounds, mnxJson, otherDl, side);
+    const result = computeMeasureRectForNode(node, dl, measureBounds, document, otherDl, side);
     if (result) {
       if (!rects.has(result.measureIdx)) rects.set(result.measureIdx, result.rect);
       return;

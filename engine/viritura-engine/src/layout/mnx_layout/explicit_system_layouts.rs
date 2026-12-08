@@ -229,6 +229,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
         common_shortest_beats,
         config,
         Some(&shown_parts),
+        None,
     );
     let mut system_ends: Vec<_> = flat_staves
         .iter()
@@ -688,6 +689,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                     .and_then(|part| part.kit.clone()),
                 staff_has_lyrics: effective_staff.has_lyrics(score),
                 staff_has_tablature: effective_staff.has_tablature(score),
+                staff_tablature_only: effective_staff.tablature_only(score),
                 effective_staff_meter: meter_state.effective,
             });
             previous_display_key = display_key;

@@ -93,6 +93,7 @@ pub(super) fn render_staff_ink(
         &mut Vec::new(),
         None,
         None,
+        &[],
     );
     ink
 }

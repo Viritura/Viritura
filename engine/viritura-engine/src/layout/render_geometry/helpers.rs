@@ -98,7 +98,7 @@ pub(crate) fn stem_tip_pos(
     let notehead_w = config.notehead_rx * 2.0 * sp;
     let (top_pos, bottom_pos) = el.staff_position_span();
 
-    if el.event.duration.base.has_stem() {
+    if el.event.has_stem() {
         if el.stem_up {
             let stem_x = el.x + notehead_w;
             let stem_top = stem_tip_y(top_pos, true, staff_y, sp, config.stem_length);
@@ -327,7 +327,7 @@ pub(crate) fn compute_measure_bboxes(
         } else {
             0
         };
-        let clef_sign = ml.resolved.part.first_clef_sign_or_treble();
+        let clef = ml.resolved.part.first_clef_or_treble();
         let cancel_prev = if key_cancel_count > 0 {
             Some(&ml.resolved.prev_key)
         } else {
@@ -339,7 +339,7 @@ pub(crate) fn compute_measure_bboxes(
             staff_y,
             sp,
             &ml.resolved.active_key,
-            clef_sign,
+            &clef,
             cancel_prev,
         );
         if let Some(bbox) = key_signature_bbox(&placement, staff_y, sp) {

@@ -110,6 +110,8 @@ describe("RollView playback mixer integration", () => {
     const score = makeScore();
     const original = structuredClone(score);
     render(<RollView score={score} />);
+    expect(visibleParts()).toEqual([0, 1]);
+    act(() => result.current.toggleMute(2));
     expect(visibleParts()).toEqual([0, 1, 2]);
     expect(activeNotes().has(72)).toBe(true);
     expect(activeNotes().has(36)).toBe(true);
@@ -136,6 +138,7 @@ describe("RollView playback mixer integration", () => {
       return useMixerActions();
     });
     render(<RollView score={makeScore()} />);
+    act(() => result.current.toggleMute(2));
     act(() => result.current.syncGroups(["Winds"], ["Winds", "", "Winds"]));
     act(() => result.current.toggleGroupMute("Winds"));
     expect(visibleParts()).toEqual([1, 2]);

@@ -26,8 +26,8 @@ apps/editor/            # React app (Vite)
 packages/renderer/          # Canvas renderer (TS)
 packages/core/              # Data model types, enums, and constants (TS)
 packages/format/            # MNX parser/serializer (TS, split into 5 modules)
-   fixtures/mnx/              # 71 upstream examples + 15 local fixtures
   schemas/                   # viritura-extensions.json schema
+mnx/                        # Shared upstream examples, fixtures, and scores
 packages/musicxml/          # MusicXML import/export (TS, isomorphic)
 packages/crdt/              # Yjs bridge, live session, awareness
 packages/playback/          # Playback context + transport
@@ -52,7 +52,7 @@ docs/                       # Architecture documents
 - Architecture overview: `docs/overview/project-overview.md` → `docs/overview/architecture.md`
 - Music Notation Reference coverage: `docs/spec/music-notationref-coverage.md`
 - Viritura vendor extensions: `docs/spec/viritura-extensions.md` (schema: `packages/format/schemas/viritura-extensions.json`)
-- MNX spec examples: `packages/format/fixtures/mnx/*.mnx` (71 upstream official examples + 15 locally-authored fixtures; all pass MNX schema validation)
+- Shared MNX corpus: [`mnx/README.md`](mnx/README.md) (official examples, curated fixtures, integration/recovery cases, and larger scores)
 - SMuFL glyphs: `engine/viritura-engine/src/render/smufl.rs`
 - SMuFL specification: `../smufl/`
 - MNX specification: `../mnx-spec/`
@@ -136,6 +136,7 @@ prints the external per-worktree API environment-file path under
 
 ## Learnings
 
+- **PDF text-font subsets:** Keep each embedded CFF subset nonempty with `font.encodeText(" ")`, including text styles unused by a part. Fontkit's encoder rejects empty subsets; preserve the outlined-only PDF regression test when changing font embedding.
 - **Immer draft snapshots:** The editor disables auto-freeze. Avoid `current(score)` or `current(score.parts)` for cross-score scans, because they recursively copy untouched, unfrozen subtrees. Snapshot each draft part with `current(part)` instead, then draft only matching event paths to retain in-flight changes without whole-score copying. Pre-filtering parts on `original(part)` (the pre-edit base) to skip the snapshot is safe only when the edit can remove references but never add them, because the base cannot show references added earlier in the same recipe.
 
 ## Module Structure

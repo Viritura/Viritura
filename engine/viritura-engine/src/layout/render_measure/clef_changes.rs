@@ -43,23 +43,18 @@ pub(crate) fn measure_bounds_geometry(
 pub(crate) fn measure_clef_context(
     ml: &MeasureLayout,
     sp: f64,
-) -> (ClefSign, Vec<StaffClefChange>) {
-    let sign = ml
-        .resolved
-        .part
-        .clefs
-        .as_ref()
-        .and_then(|clefs| clefs.first())
-        .map_or(ClefSign::G, |clef| clef.clef.sign);
+) -> (ClefSign, i32, Vec<StaffClefChange>) {
+    let clef = ml.resolved.part.first_clef_or_treble();
     let changes = ml
         .mid_clef_changes
         .iter()
         .map(|change| StaffClefChange {
             x: change.x + super::super::measure::MID_CLEF_LEFT_PAD_SP * sp,
             sign: change.clef.sign,
+            staff_position: Some(change.clef.staff_position),
         })
         .collect();
-    (sign, changes)
+    (clef.sign, clef.staff_position, changes)
 }
 
 /// Measures carrying a start-of-measure clef change in any resolved shown staff.
@@ -68,22 +63,29 @@ pub(crate) fn measure_clef_context(
 pub(crate) fn clef_change_measure_set_resolved<R: AsRef<[ResolvedMeasure]>>(
     all_resolved: &[R],
 ) -> HashSet<usize> {
+    let _split = crate::timing::split_scope("clef_change_set");
     let mut set = HashSet::new();
     for staff in all_resolved {
-        for measure in staff.as_ref() {
-            if measure.index == 0 {
-                continue;
-            }
-            if measure.part.clefs.as_ref().is_some_and(|clefs| {
-                clefs
-                    .iter()
-                    .any(|clef| clef.position.is_none() && !clef.clef.is_hidden())
-            }) {
-                set.insert(measure.index);
-            }
-        }
+        set.extend(
+            staff
+                .as_ref()
+                .iter()
+                .filter(|measure| starts_with_clef_change(measure))
+                .map(|measure| measure.index),
+        );
     }
     set
+}
+
+/// Whether a shown, start-of-measure clef change after the first measure
+/// reserves a leading gap at this measure's barline.
+pub(crate) fn starts_with_clef_change(measure: &ResolvedMeasure) -> bool {
+    measure.index != 0
+        && measure.part.clefs.as_ref().is_some_and(|clefs| {
+            clefs
+                .iter()
+                .any(|clef| clef.position.is_none() && !clef.clef.is_hidden())
+        })
 }
 
 /// Measures carrying a start-of-measure clef change in laid-out shown staves.

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { applyPatchesToScore, patch, type NoteEvent, type Score, type ScorePatch } from "@viritura/core";
+import { applyPatchesToScore, patch, type NoteEvent, type Score } from "@viritura/core";
 import { applyNoteMarkingToSelection } from "../radialMenu/noteMarkingSelection";
 import { useNoteMarkingHandler } from "../components/inspector/useNoteMarkingHandler";
 import { useViewStateStore } from "../store/viewStateStore";
@@ -45,7 +45,7 @@ function chord(score: Score): NoteEvent {
 
 describe("note-scoped slide markings", () => {
   it.each([false, true])(
-    "inspector writes merged sources but respects expansion selections (expanded=%s)",
+    "enclosure inspector preserves slides and respects expansion selections (expanded=%s)",
     (expanded) => {
       const score = chordScore();
       const second = structuredClone(score.parts[0]!);
@@ -58,7 +58,7 @@ describe("note-scoped slide markings", () => {
       score.layouts = [{ id: "condensed", content: [{ type: "staff", sources: [{ part: "p0" }, { part: "p1" }] }] }];
       score.scores = [{ name: "Condensed", layout: "condensed" }];
       useViewStateStore.setState({ selectedScoreIndex: 0 });
-      const commitPatches = vi.fn<(patches: readonly ScorePatch[]) => void>();
+      const updateScore = vi.fn<(score: Score) => void>();
       const { result } = renderHook(() =>
         useNoteMarkingHandler({
           score,
@@ -68,17 +68,18 @@ describe("note-scoped slide markings", () => {
             elementType: "note",
             ...(expanded ? { measureAnchor: { partIndex: 0, staffIndex: 1, measureIndex: 0, isExpansion: true } } : {}),
           },
-          commitPatches,
+          updateScore,
         }),
       );
-      act(() => result.current.setSlideIn("scoop"));
-      const patches = commitPatches.mock.calls[0]![0];
-      expect(patches).toHaveLength(expanded ? 1 : 2);
-      const updated = applyPatchesToScore(score, patches);
-      expect(chord(updated).notes![1]!.markings).toEqual({ slideIn: { type: "scoop" }, slideOut: { type: "falloff" } });
+      act(() => result.current.setEnclosure("parentheses"));
+      const updated = updateScore.mock.calls[0]![0];
+      expect(chord(updated).notes![1]!.markings).toEqual({
+        enclosure: { symbol: "parentheses" },
+        slideOut: { type: "falloff" },
+      });
       const other = updated.parts[1]!.measures[0]!.sequences[0]!.content[0]!;
       if (other.type !== "event") throw new Error("Expected event");
-      expect(other.notes![1]!.markings?.slideIn).toEqual(expanded ? undefined : { type: "scoop" });
+      expect(other.notes![1]!.markings?.enclosure).toEqual(expanded ? undefined : { symbol: "parentheses" });
     },
   );
 

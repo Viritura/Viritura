@@ -23,6 +23,7 @@ pub fn layout_with_mnx_scores_cached(
     cache: Option<&mut LayoutCache>,
 ) -> DisplayList {
     crate::drawing_recorder::layout(score, || {
+        let _lyric_presence = super::super::lyric_extenders::LyricPresenceScope::enter(score);
         layout_with_mnx_scores_unrecorded(score, config, score_index, cache)
     })
 }

@@ -1,7 +1,7 @@
 /**
- * useLocalCursorBroadcast — publishes the local user's cursor position and
- * note-input mode to the live session's awareness channel so other peers
- * can render a remote-cursor overlay.
+ * useLocalCursorBroadcast — publishes the local user's cursor position,
+ * focus measure, and note-input mode to the live session's awareness channel
+ * so other peers can render remote cursors and presence locations.
  *
  * Awareness payload structure is owned by <c>@viritura/crdt</c>; this hook
  * is the bridge from the editor's local stores into that schema.
@@ -10,10 +10,12 @@
 import { useEffect } from "react";
 import type { CollaboratorIdentity, VirituraAwarenessState } from "@viritura/crdt";
 import { useNoteInput } from "../store/noteInputStore";
+import { chooseAwarenessFocus } from "./awarenessFocus";
 import { useLiveSessionStore } from "./liveSessionStore";
 
 export function useLocalCursorBroadcast(identity: CollaboratorIdentity | null): void {
   const session = useLiveSessionStore((s) => s.session);
+  const viewport = useLiveSessionStore((s) => s.localViewport);
   const { state: noteInput } = useNoteInput();
 
   useEffect(() => {
@@ -29,7 +31,14 @@ export function useLocalCursorBroadcast(identity: CollaboratorIdentity | null): 
             staffIndex: noteInput.cursorPosition.staffIndex,
           }
         : undefined,
+      focus: chooseAwarenessFocus({
+        noteInputActive: noteInput.active,
+        cursorMeasureIndex: noteInput.cursorPosition?.measureIndex,
+        cursorPartIndex: noteInput.cursorPosition?.partIndex,
+        cursorStaffIndex: noteInput.cursorPosition?.staffIndex,
+        viewport,
+      }),
     };
     session.setLocalAwareness(next);
-  }, [session, identity, noteInput.active, noteInput.cursorPosition]);
+  }, [session, identity, noteInput.active, noteInput.cursorPosition, viewport]);
 }

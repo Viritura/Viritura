@@ -75,6 +75,8 @@ export function ReviewView({ originalJson, modifiedJson }: ReviewViewProps) {
         void session.handleSetupProject();
       }}
       pushing={session.pushing}
+      pulling={session.pulling}
+      handlePullRemote={session.handlePullRemote}
       handlePushChanges={() => {
         void session.handlePushChanges();
       }}

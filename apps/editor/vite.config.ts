@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 import { syncMnxFixtures, syncMnxSchema, syncMusxImporter, syncSharedAssets, syncSounds } from "./buildAssets.ts";
 import { VitePWA } from "vite-plugin-pwa";
-import { pwaOptions, createPwaOptions } from "./pwa/index.ts";
+import { pwaOptions, createPwaOptions, validatePwaSoundfont } from "./pwa/index.ts";
 
 syncSharedAssets();
 syncSounds();
@@ -18,6 +18,7 @@ syncMnxSchema();
 syncMnxFixtures();
 
 const configDirectory = path.dirname(fileURLToPath(import.meta.url));
+const pwaSoundfontPath = resolve(configDirectory, "../../packages/audio/assets/sounds/Shan-SGM-Pro-15.sf2");
 
 function serveContainerPublicFiles(): Plugin {
   const publicRoot = resolve(configDirectory, "public");
@@ -126,12 +127,20 @@ export default defineConfig(({ command, mode }) => ({
       presets: [reactCompilerPreset()],
     }),
     externalizeLargeSoundfont(),
+    ...(command === "build" && process.env.VIRITURA_DESKTOP_BUILD !== "true"
+      ? [
+          {
+            name: "viritura-validate-pwa-soundfont",
+            apply: "build" as const,
+            buildStart() {
+              validatePwaSoundfont(pwaSoundfontPath);
+            },
+          },
+        ]
+      : []),
     VitePWA({
       ...(command === "build" && process.env.VIRITURA_DESKTOP_BUILD !== "true"
-        ? createPwaOptions(
-            resolve(configDirectory, "../../packages/audio/assets/sounds/Shan-SGM-Pro-15.sf2"),
-            loadEnv(mode, configDirectory, "VITE_").VITE_VIRITURA_ASSET_BASE_URL,
-          )
+        ? createPwaOptions(loadEnv(mode, configDirectory, "VITE_").VITE_VIRITURA_ASSET_BASE_URL)
         : pwaOptions),
       disable: process.env.VIRITURA_DESKTOP_BUILD === "true",
     }),

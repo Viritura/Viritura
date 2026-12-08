@@ -11,7 +11,7 @@
  */
 import React, { useRef, useState } from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, act } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, act, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { TooltipPrimitives, type WriteViewMode as ViewMode } from "@viritura/ui";
@@ -20,6 +20,7 @@ import { DEFAULT_PAGE_SETUP } from "@viritura/core";
 import { setCssPxPerMm, getLifeSizeZoom } from "../zoomScale";
 import { useDialogStore } from "../store/dialogStore";
 import { useProjectStore } from "../store/projectStore";
+import { DocumentProvider } from "../store/DocumentContext";
 import { initialMixerState, mixerReducer, restoreMixerState } from "../store/mixerStore";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 
@@ -27,7 +28,11 @@ import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 // Radix don't throw "must be used within `TooltipProvider`". Delay is 0 so
 // the provider is effectively transparent for non-tooltip assertions.
 function renderWithTooltips(node: React.ReactElement) {
-  return render(<TooltipPrimitives.Provider delayDuration={0}>{node}</TooltipPrimitives.Provider>);
+  return render(
+    <DocumentProvider>
+      <TooltipPrimitives.Provider delayDuration={0}>{node}</TooltipPrimitives.Provider>
+    </DocumentProvider>,
+  );
 }
 
 const scoreCanvasProps: Array<Record<string, unknown>> = [];
@@ -189,11 +194,42 @@ describe("Publish destinations", () => {
     await user.click(screen.getByRole("option", { name: "MP3" }));
     await user.click(screen.getByRole("button", { name: "Export MP3" }));
     expect(screen.getByText("Rendering MP3: 25%")).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Export MP3" }).disabled).toBe(true);
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Rendering MP3: 25%" });
+    expect(button.disabled).toBe(true);
+    expect(within(button).getByRole("status").textContent).toBe("Rendering MP3: 25%");
+    expect(button.querySelector("svg.spin")).not.toBeNull();
     await user.click(screen.getByRole("button", { name: "Cancel export" }));
     expect(screen.getByText("MP3 export cancelled.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Cancel export" })).toBeNull();
     expect(success).not.toHaveBeenCalled();
+  });
+
+  it("replaces the PDF export action with live progress and a spinner until completion", async () => {
+    const user = userEvent.setup();
+    let finishExport: (result: publishExport.RunExportResult) => void = () => {};
+    vi.spyOn(toast, "success").mockReturnValue("export-success");
+    vi.spyOn(publishExport, "runPublishExport").mockImplementation(({ onProgress }) => {
+      onProgress(1, 2, "Violin I");
+      return new Promise((resolve) => {
+        finishExport = resolve;
+      });
+    });
+    renderWithTooltips(<PublishHarness score={sampleScore} />);
+    await user.click(screen.getByRole("button", { name: "Export 2 layouts" }));
+
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Rendering 1 of 2 · Violin I" });
+    expect(button.disabled).toBe(true);
+    expect(button.querySelector("svg.spin")).not.toBeNull();
+    expect(screen.getAllByText("Rendering 1 of 2 · Violin I")).toHaveLength(1);
+    expect(within(button).getByRole("status").textContent).toBe("Rendering 1 of 2 · Violin I");
+    expect(screen.queryByRole("button", { name: "Export 2 layouts" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Cancel export" })).toBeTruthy();
+
+    await act(async () => finishExport({ kind: "ok", text: "Exported ZIP archive." }));
+    const restored = screen.getByRole<HTMLButtonElement>("button", { name: "Export 2 layouts" });
+    expect(restored.disabled).toBe(false);
+    expect(restored.querySelector("svg.spin")).toBeNull();
+    expect(within(restored).queryByRole("status")).toBeNull();
   });
 
   it("offers plain and compressed MusicXML alongside existing export formats", async () => {
@@ -313,6 +349,7 @@ describe("Publish destinations", () => {
       },
     };
     let mixer = mixerReducer(initialMixerState(), { type: "SYNC_PARTS", partCount: 2, hasChords: true });
+    mixer = mixerReducer(mixer, { type: "TOGGLE_MUTE", partIndex: 2 });
     restoreMixerState(mixer);
     renderWithTooltips(<PublishHarness score={score} />);
     await user.click(screen.getByRole("combobox", { name: "Export format" }));

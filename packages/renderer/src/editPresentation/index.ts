@@ -1,3 +1,7 @@
+import { trackDeferredWork } from "./deferredWork";
+
+export { trackDeferredWork } from "./deferredWork";
+
 const pendingEdits = new Set<symbol>();
 const waiting = new Set<() => void>();
 
@@ -28,10 +32,11 @@ export function whenEditsPresented(callback: () => void): () => void {
  * edit, so presentation is re-checked when the idle callback fires.
  */
 export function whenPresentedAndIdle(callback: () => void): () => void {
+  const work = trackDeferredWork("idle-warmup");
   let cancelled = false;
   let cancelWait = whenEditsPresented(() => {
     const run = () => {
-      if (!cancelled) cancelWait = whenEditsPresented(callback);
+      if (!cancelled) cancelWait = whenEditsPresented(() => work.run(callback));
     };
     if (typeof requestIdleCallback === "function") requestIdleCallback(run);
     else setTimeout(run, 0);
@@ -39,6 +44,7 @@ export function whenPresentedAndIdle(callback: () => void): () => void {
   return () => {
     cancelled = true;
     cancelWait();
+    work.cancel();
   };
 }
 
@@ -58,11 +64,15 @@ function postTask(callback: () => void): void {
 /**
  * A task posted from rAF runs after that frame's rendering opportunity.
  * Hidden documents get no frames, and occluded windows may stall rAF, so the
- * callback never depends on a frame alone: it runs at once when hidden, and
- * otherwise after the frame or a short timeout, whichever comes first.
+ * callback never depends on a frame alone: it runs at once when hidden or when
+ * the environment has no frames (Node, workers), and otherwise after the frame
+ * or a short timeout, whichever comes first.
  */
 export function afterNextPaint(callback: () => void): void {
-  if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+  if (
+    typeof requestAnimationFrame !== "function" ||
+    (typeof document !== "undefined" && document.visibilityState === "hidden")
+  ) {
     postTask(callback);
     return;
   }

@@ -20,6 +20,9 @@ serde_json = "1"
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.4", features = ["wasm_js"] }
 getrandom_03 = { package = "getrandom", version = "0.3", features = ["wasm_js"] }
+# The standard library's wasm32 allocator, used directly so `heap_growth.rs`
+# can grow linear memory geometrically instead of per request.
+dlmalloc = "0.2.14"
 
 [dev-dependencies]
 wasm-bindgen-test = "0.3"

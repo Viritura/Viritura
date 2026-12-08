@@ -35,7 +35,7 @@ import { addNoteWithAutoTie } from "../commands/noteCommands";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WASM_DIR = resolve(__dirname, "../../../../engine/viritura-wasm/pkg-browser");
-const SCORE_DIR = resolve(__dirname, "../../../../packages/format/fixtures/mnx");
+const SCORE_DIR = resolve(__dirname, "../../../../mnx/scores");
 const WASM_BYTES_PATH = resolve(WASM_DIR, "viritura_wasm_bg.wasm");
 const WASM_GLUE_PATH = resolve(WASM_DIR, "viritura_wasm.js");
 

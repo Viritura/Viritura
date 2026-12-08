@@ -1,7 +1,7 @@
 use super::barline::Barline;
 use super::beam::Beam;
 use super::chord_symbol::ChordSymbol;
-use super::clef::{Clef, ClefSign, PositionedClef, RhythmicPosition};
+use super::clef::{Clef, PositionedClef, RhythmicPosition};
 use super::direction::{
     Coda, DynamicGroup, Fine, Jump, MarkerTexts, MultiStaffPlacement, Ottava, Pedal, RehearsalMark,
     Segno, Tempo, TextExpression,
@@ -428,6 +428,8 @@ pub struct ResolvedMeasure {
     /// Whether the source part has native tablature anywhere in the document.
     /// Tuning alone does not request a companion staff.
     pub(crate) staff_has_tablature: bool,
+    /// Whether a TAB staff replaces this staff's notation (`tablature: "tab"`).
+    pub(crate) staff_tablature_only: bool,
     /// The staff-local synchronous meter in effect for this staff at this
     /// measure (`_x.viritura.staffMeters`, inherited until changed/reset),
     /// or `None` when this staff follows the global meter. Only populated by
@@ -440,7 +442,7 @@ pub struct ResolvedMeasure {
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct CourtesyKeySignature {
     pub(crate) key: KeySignature,
-    pub(crate) clef_sign: ClefSign,
+    pub(crate) clef: Clef,
 }
 
 /// Courtesy furniture at a system break: a clef before an ordinary barline or

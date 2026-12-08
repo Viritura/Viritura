@@ -17,6 +17,9 @@ use crate::model::measure::SpanningBeam;
 use crate::model::*;
 use std::collections::{HashMap, HashSet};
 
+mod crossing_index;
+pub(crate) use crossing_index::SpanningBeamIndex;
+
 struct Member<'a> {
     position: usize,
     voice_index: usize,
@@ -203,7 +206,8 @@ fn spanning_beam(
         .map(|id| index.get(id.as_str()))
         .collect::<Option<_>>()?;
     let distinct: HashSet<&str> = beam.events.iter().map(String::as_str).collect();
-    if distinct.len() != members.len() {
+    if distinct.len() != members.len() || members.iter().any(|member| member.event.is_free_slash())
+    {
         return None;
     }
     let mut positions: Vec<usize> = Vec::new();

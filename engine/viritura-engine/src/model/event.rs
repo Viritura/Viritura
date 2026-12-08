@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 mod full_measure_rest;
+mod slash_notation;
 pub use full_measure_rest::FullMeasure;
 
 /// A rest marker with optional staff position override.
@@ -809,7 +810,7 @@ pub struct SlurShape {
 pub use crate::raw::StemDirection;
 
 /// Glissando line style.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub enum GlissandoStyle {
     #[serde(rename = "straight")]
     Straight,
@@ -818,7 +819,7 @@ pub enum GlissandoStyle {
 }
 
 /// Glissando line connecting two notes at different pitches.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct Glissando {
     /// Target event ID
     pub target: String,

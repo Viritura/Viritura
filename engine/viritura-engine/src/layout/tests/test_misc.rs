@@ -204,7 +204,7 @@ fn test_layout_c_major_scale() {
 fn test_no_repeat_count_for_default_times() {
     // Load repeats.mnx which has repeatEnd without explicit times (default = 2).
     // No repeat count text should be rendered.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/repeats.mnx");
+    let json = include_str!("../../../../../mnx/upstream/examples/repeats.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);
@@ -338,7 +338,7 @@ fn test_chord_accidentals_stack_left() {
 fn test_post_barline_padding_non_first_measures() {
     // Non-first measures must have minimum left padding so the first event
     // doesn't collide with the barline.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/accidentals.mnx");
+    let json = include_str!("../../../../../mnx/upstream/examples/accidentals.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let sp = config.sp;
@@ -447,7 +447,7 @@ fn test_single_note_tremolos() {
     // first plain, then 1/2/3 tremolo marks respectively.
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/single-note-tremolos.mnx"
+        "/../../mnx/fixtures/notation/single-note-tremolos.mnx"
     ))
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -487,7 +487,7 @@ fn test_single_note_tremolo_uses_correct_glyphs() {
 
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/single-note-tremolos.mnx"
+        "/../../mnx/fixtures/notation/single-note-tremolos.mnx"
     ))
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -610,7 +610,7 @@ fn test_layout_score_no_page_width_backward_compatible() {
 
 #[test]
 fn test_layout_score_page_aware_y_positions() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multimeasure-rests.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multimeasure-rests.mnx");
     let score = parse_mnx(json).unwrap();
     let mut config = LayoutConfig::default();
     let sp = config.sp;
@@ -657,7 +657,7 @@ fn test_layout_score_page_aware_y_positions() {
 #[test]
 fn test_no_page_width_preserves_linear_layout() {
     // When page_width is None, Y positions should use the old linear formula
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/c-major-scale.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/c-major-scale.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default(); // page_width: None
 
@@ -756,7 +756,7 @@ fn test_layout_based_brace_font_size_uses_correct_formula() {
     // must use the same formula as layout_grand_staff_score:
     //   font_size = 4.0 * brace_height / BRACE_GLYPH_HEIGHT
     // Previously this path used brace_height / 4.0, making braces ~4x too small.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/organ-layout.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/organ-layout.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -1164,7 +1164,7 @@ fn test_two_staff_chord_merges_notes_into_chords() {
     // Score index 2 = TwoStaffChord, uses Choral2StaffChorded layout for m1
     // Soprano (C5) + Alto (G4) should merge into a 2-note chord on staff 1
     // Tenor (E4) + Bass (C4) should merge into a 2-note chord on staff 2
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -1199,7 +1199,7 @@ fn test_two_staff_chord_fewer_stems_than_split() {
     // In chord merge mode, each beat position should have ONE stem (merged chord)
     // In split mode, each beat position has TWO stems (one per voice)
     // So TwoStaffChord m1 should have fewer stems than TwoStaffSplit m1
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -1243,7 +1243,7 @@ fn test_two_staff_chord_fewer_stems_than_split() {
 #[test]
 fn test_two_staff_chord_noteheads_share_x_position() {
     // In merged chord mode, notes at the same beat should share the same X position
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),
@@ -1294,7 +1294,7 @@ fn test_two_staff_chord_noteheads_share_x_position() {
 fn test_chord_merge_does_not_affect_split_mode() {
     // Verify that TwoStaffSplit (score index 1) with stem directions still produces
     // separate voices with independent stems — no chord merging
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/multiple-layouts.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/multiple-layouts.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: Some(800.0),

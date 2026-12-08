@@ -118,6 +118,33 @@ describe("instrument note-range highlights", () => {
     expect(reads).toBe(initialReads);
   });
 
+  it("does not rescan structurally shared parts after another part changes", () => {
+    const single = makeScore("wind.flutes.flute");
+    const score: Score = { ...single, parts: [single.parts[0]!, { ...single.parts[0]!, id: "flute-2" }] };
+    highlightOutOfRangeNoteheads(displayList(), score);
+    let reads = 0;
+    const shared = score.parts[0]!;
+    const measures = shared.measures;
+    Object.defineProperty(shared, "measures", {
+      get: () => {
+        reads++;
+        return measures;
+      },
+    });
+    const edited = produce(score, (draft) => {
+      const event = draft.parts[1]!.measures[0]!.sequences[0]!.content[0]!;
+      if (event.type === "event") event.notes![0]!.pitch = { step: "C", octave: 4 };
+    });
+    expect(edited.parts[0]).toBe(shared);
+    const secondPart = displayList();
+    secondPart.elementIds = secondPart.elementIds!.map((id) => id.replace("p0/", "p1/"));
+    expect(highlightOutOfRangeNoteheads(secondPart, edited).commands[0]).toMatchObject({ color: "#000000" });
+    expect(highlightOutOfRangeNoteheads(displayList(), edited).commands[0]).toMatchObject({
+      color: OUT_OF_RANGE_NOTE_COLOR,
+    });
+    expect(reads).toBe(0);
+  });
+
   it("invalidates a shared measure when it moves or its incoming instrument changes", () => {
     const score = makeScore("wind.flutes.flute");
     highlightOutOfRangeNoteheads(displayList(), score);

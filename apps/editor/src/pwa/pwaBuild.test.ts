@@ -1,12 +1,12 @@
 // @vitest-environment node
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { createContext, runInContext, runInNewContext } from "node:vm";
 import { build } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { describe, expect, it, vi } from "vitest";
-import { createPwaOptions, pwaOptions, stagePwaIcons } from "../../pwa";
+import { createPwaOptions, pwaOptions, stagePwaIcons, validatePwaSoundfont } from "../../pwa";
 import { PLAYBACK_CACHE } from "./cacheNames";
 import { cacheLoadedPlayback } from "./playbackDownloads";
 
@@ -84,8 +84,10 @@ async function startWorker(
   dist: string,
   caches: ReturnType<typeof workerCaches>,
   fetchAsset: (request: Request) => Promise<Response>,
+  windowClients: Array<{ id: string }> = [],
 ) {
   const listeners = new Map<string, Array<(event: RuntimeWorkerEvent) => void>>();
+  const matchAll = vi.fn(async () => windowClients);
   const context = createContext({
     URL,
     URLSearchParams,
@@ -97,7 +99,7 @@ async function startWorker(
     FetchEvent: RuntimeWorkerEvent,
     location: new URL("https://app.viritura.test/sw.js"),
     registration: { scope: "https://app.viritura.test/" },
-    clients: { claim: async () => {} },
+    clients: { claim: async () => {}, matchAll },
     caches,
     fetch: fetchAsset,
     setTimeout,
@@ -116,10 +118,23 @@ async function startWorker(
   runInContext(readFileSync(resolve(dist, "sw.js"), "utf8"), context);
   await new Promise<void>((done) => setImmediate(done));
   return {
+    matchAll,
     async dispatch(type: string, request?: Request): Promise<Response | undefined> {
       const event = new RuntimeWorkerEvent(type, request);
       for (const listener of listeners.get(type) ?? []) listener(event);
       const response = await event.response;
+      await Promise.all(event.pending);
+      return response;
+    },
+    async countWindows(senderId: string): Promise<unknown> {
+      let response: unknown;
+      const event = new RuntimeWorkerEvent("message");
+      Object.assign(event, {
+        data: { type: "VIRITURA_COUNT_EDITOR_WINDOWS" },
+        source: { id: senderId },
+        ports: [{ postMessage: (value: unknown) => (response = value) }],
+      });
+      for (const listener of listeners.get("message") ?? []) listener(event);
       await Promise.all(event.pending);
       return response;
     },
@@ -136,17 +151,23 @@ describe("production PWA assets", () => {
         for (const directory of ["wasm", "fonts", "scores", "sounds/ir", "denigma"]) {
           mkdirSync(resolve(publicRoot, directory), { recursive: true });
         }
+        copyFileSync(resolve(__dirname, "../../public/pwa-update.js"), resolve(publicRoot, "pwa-update.js"));
         writeFileSync(resolve(root, "index.html"), "<html><head></head><body>Viritura</body></html>");
-        writeFileSync(resolve(publicRoot, "wasm", "engine.wasm"), new Uint8Array(3 * 1024 * 1024));
-        writeFileSync(resolve(publicRoot, "wasm", "engine.js"), "export default {}");
+        const wasmBytes = new Uint8Array(3 * 1024 * 1024);
+        const wasmGlue = "export default {}";
+        const wasmBinaryPath = "wasm/viritura_wasm_bg.0123456789abcdef.wasm";
+        const wasmGluePath = "wasm/viritura_wasm.0123456789abcdef.js";
+        writeFileSync(resolve(publicRoot, wasmBinaryPath), wasmBytes);
+        writeFileSync(resolve(publicRoot, wasmGluePath), wasmGlue);
+        writeFileSync(resolve(publicRoot, "wasm", "viritura_wasm_bg.wasm"), wasmBytes);
+        writeFileSync(resolve(publicRoot, "wasm", "viritura_wasm.js"), wasmGlue);
+        writeFileSync(resolve(publicRoot, "wasm", "asset-version.json"), '{"assetHash":"0123456789abcdef"}');
         writeFileSync(resolve(publicRoot, "fonts", "Bravura.otf"), "test font");
         writeFileSync(resolve(publicRoot, "scores", "example.mnx"), "{}");
         writeFileSync(resolve(publicRoot, "sounds", "library.sf2"), "not precached");
         const soundfont = Buffer.alloc(33 * 1024 * 1024);
         soundfont.write("RIFF", 0);
         soundfont.write("sfbk", 8);
-        const soundfontPath = resolve(root, "canonical.sf2");
-        writeFileSync(soundfontPath, soundfont);
         if (!assetBaseUrl) writeFileSync(resolve(publicRoot, "sounds", "Shan-SGM-Pro-15.sf2"), soundfont);
         writeFileSync(resolve(publicRoot, "sounds", "viritura-sf2-processor.js"), "test scheduling worklet");
         writeFileSync(resolve(publicRoot, "sounds", "spessasynth_processor.min.js"), "test vendor worklet");
@@ -164,7 +185,7 @@ describe("production PWA assets", () => {
           expect(png.readUInt32BE(16)).toBe(size);
           expect(png.readUInt32BE(20)).toBe(size);
         }
-        const options = createPwaOptions(soundfontPath, assetBaseUrl);
+        const options = createPwaOptions(assetBaseUrl);
         const sf2Url = `${assetBaseUrl ? "https://assets.viritura.com" : ""}/sounds/Shan-SGM-Pro-15.sf2`;
         expect(options.workbox?.additionalManifestEntries).toBeUndefined();
         expect(soundfont.length).toBeGreaterThan(options.workbox?.maximumFileSizeToCacheInBytes ?? 0);
@@ -186,8 +207,8 @@ describe("production PWA assets", () => {
         const worker = readFileSync(resolve(dist, "sw.js"), "utf8");
         for (const asset of [
           "index.html",
-          "wasm/engine.wasm",
-          "wasm/engine.js",
+          wasmBinaryPath,
+          wasmGluePath,
           "fonts/Bravura.otf",
           "scores/example.mnx",
           "sounds/viritura-sf2-processor.js",
@@ -200,19 +221,27 @@ describe("production PWA assets", () => {
         expect(worker).not.toContain("denigma.wasm");
         const skipWaiting = vi.fn();
         const addEventListener = vi.fn();
+        const importScripts = vi.fn();
+        const precacheAndRoute = vi.fn<(entries: Array<{ url: string }>) => void>();
         const define = (_dependencies: string[], factory: (workbox: object) => void): void => {
           factory({
             clientsClaim: vi.fn(),
-            precacheAndRoute: vi.fn(),
+            precacheAndRoute,
             cleanupOutdatedCaches: vi.fn(),
             registerRoute: vi.fn(),
             NavigationRoute: vi.fn(),
             createHandlerBoundToURL: vi.fn(),
           });
         };
-        runInNewContext(worker, { self: { define, skipWaiting, addEventListener }, define });
+        runInNewContext(worker, { self: { define, skipWaiting, addEventListener }, define, importScripts });
+        const precacheEntries = precacheAndRoute.mock.calls[0][0];
+        const wasmUrls = precacheEntries.map(({ url }) => url).filter((url) => url.startsWith("wasm/"));
+        expect(wasmUrls.filter((url) => url.endsWith(".wasm"))).toEqual([wasmBinaryPath]);
+        expect(wasmUrls).toEqual(expect.arrayContaining([wasmGluePath]));
+        expect(wasmUrls).not.toContain("wasm/viritura_wasm.js");
         expect(skipWaiting).not.toHaveBeenCalled();
         expect(addEventListener).toHaveBeenCalledWith("message", expect.any(Function));
+        expect(importScripts).toHaveBeenCalledWith("/pwa-update.js");
         expect(pwaOptions.workbox?.skipWaiting).toBe(false);
         expect(pwaOptions.workbox?.runtimeCaching).toEqual([]);
         expect(pwaOptions.devOptions?.enabled).toBe(false);
@@ -226,9 +255,15 @@ describe("production PWA assets", () => {
             headers: { "Cross-Origin-Resource-Policy": "cross-origin" },
           });
         });
-        const initial = await startWorker(dist, caches, fetchAsset);
+        const windowClients = [{ id: "current" }, { id: "older-window" }];
+        const initial = await startWorker(dist, caches, fetchAsset, windowClients);
         await initial.dispatch("install");
         await initial.dispatch("activate");
+        expect(await initial.countWindows("current")).toBe(2);
+        expect(initial.matchAll).toHaveBeenCalledWith({ type: "window", includeUncontrolled: true });
+        windowClients.pop();
+        expect(await initial.countWindows("current")).toBe(1);
+        expect(await initial.countWindows("missing")).toBeNull();
         expect(fetchAsset.mock.calls.map(([request]) => new URL(request.url).pathname)).not.toContain(
           "/sounds/Shan-SGM-Pro-15.sf2",
         );
@@ -240,6 +275,13 @@ describe("production PWA assets", () => {
         Object.defineProperty(navigation, "mode", { value: "navigate" });
         const shell = await relaunched.dispatch("fetch", navigation);
         expect(await shell?.text()).toContain("Viritura");
+        // Main-thread and layout-worker realms independently request the same cached assets.
+        for (let realm = 0; realm < 2; realm += 1) {
+          const binary = await relaunched.dispatch("fetch", new Request(`https://app.viritura.test/${wasmBinaryPath}`));
+          expect(Buffer.from(await binary!.arrayBuffer())).toEqual(Buffer.from(wasmBytes));
+          const glue = await relaunched.dispatch("fetch", new Request(`https://app.viritura.test/${wasmGluePath}`));
+          expect(await glue?.text()).toBe(wasmGlue);
+        }
         const soundfontRequest = new Request(new URL(sf2Url, "https://app.viritura.test"));
         vi.stubGlobal("caches", caches);
         vi.stubGlobal("window", new EventTarget());
@@ -275,7 +317,7 @@ describe("production PWA assets", () => {
     try {
       const path = resolve(root, "pointer.sf2");
       writeFileSync(path, "version https://git-lfs.github.com/spec/v1\n");
-      expect(() => createPwaOptions(path)).toThrow("Run git lfs pull");
+      expect(() => validatePwaSoundfont(path)).toThrow("Run git lfs pull");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

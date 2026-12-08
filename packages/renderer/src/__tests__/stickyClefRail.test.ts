@@ -144,6 +144,28 @@ describe("sticky key signatures", () => {
     expect(texts.filter((text) => text.text === String.fromCodePoint(BASS))).toHaveLength(1);
   });
 
+  it.each([
+    { source: 2, target: 0, initial: [115, 100], expected: [125, 110], hidden: false },
+    { source: 0, target: 2, initial: [125, 110], expected: [115, 100], hidden: true },
+  ])("re-engraves an inherited key after an alto/tenor change", ({ source, target, initial, expected, hidden }) => {
+    const measure = bound(0);
+    measure.clefSign = "C";
+    measure.clefStaffPosition = source;
+    measure.clefChanges = [{ x: 150, sign: "C", staffPosition: target }];
+    const commands = [glyph(20, 120 - source * 5, 0xe05c), glyph(60, initial[0]!, FLAT), glyph(71, initial[1]!, FLAT)];
+    const elementIds: (string | null)[] = ["p0/m0/clef", "p0/m0/key", "p0/m0/key"];
+    if (!hidden) {
+      commands.push(glyph(150, 120 - target * 5, 0xe05c));
+      elementIds.push("p0/m0/clef");
+    }
+    const dl: DisplayList = { commands, elementIds, measureBounds: [measure], width: 800, height: 300 };
+    vi.spyOn(wasm, "computeKeySignaturePositions").mockImplementation((_fifths, _sign, position) =>
+      position === 0 ? [2.5, 1] : [1.5, 0],
+    );
+    expect(accidentals(paint(dl, 149).texts).map((text) => text.y)).toEqual(initial);
+    expect(accidentals(paint(dl, 151).texts).map((text) => text.y)).toEqual(expected);
+  });
+
   it("uses the semantic clef when a custom glyph looks like the previous clef", () => {
     const { dl, add } = fixture();
     dl.measureBounds![0]!.clefSign = "G";

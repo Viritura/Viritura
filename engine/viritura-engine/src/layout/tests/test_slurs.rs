@@ -508,7 +508,7 @@ fn test_upward_beamed_slur_starts_on_stem_side() {
 #[test]
 fn test_slurs_mnx_file_produces_beziers() {
     // Load slurs.mnx: two measures, each with a slur (ev1→ev4 side=up, ev5→ev8 side=down)
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/slurs.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/slurs.mnx");
 
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
@@ -715,7 +715,7 @@ fn test_slur_side_down_curves_below() {
 #[test]
 fn test_slurs_chords_mnx_produces_bezier() {
     // Load slurs-chords.mnx: one measure with 4 chord events, slur ev1→ev4 side=up
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/slurs-chords.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/slurs-chords.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);
@@ -837,10 +837,9 @@ fn test_slur_targeting_specific_notes() {
     // Slur 1: C5→B4 (side=down, startNote=note1, endNote=note4)
     // Slur 2: E5→D5 (side=up, startNote=note2, endNote=note5)
     // Slur 3: G5→F5 (side=up, startNote=note3, endNote=note6)
-    let mnx = std::fs::read_to_string(
-        "../../packages/format/fixtures/mnx/slurs-targeting-specific-notes.mnx",
-    )
-    .unwrap();
+    let mnx =
+        std::fs::read_to_string("../../mnx/fixtures/notation/slurs-targeting-specific-notes.mnx")
+            .unwrap();
     let score = parse_mnx(&mnx).unwrap();
     let config = LayoutConfig::default();
     let sp = config.sp;
@@ -1482,7 +1481,7 @@ fn test_second_voice_slur_shape_ignores_outside_target_accent() {
 fn test_rhapsody_m29_second_voice_slur_stays_compact() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let json = std::fs::read_to_string(path).expect("Rhapsody fixture");
     let score = parse_mnx(&json).unwrap();
@@ -4207,7 +4206,7 @@ fn test_full_score_slurs_leave_noteheads_at_a_readable_angle() {
     // hook rather than the start of an arc.
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let json = std::fs::read_to_string(path).expect("Rhapsody fixture");
     let score = parse_mnx(&json).unwrap();
@@ -4280,7 +4279,7 @@ fn test_full_score_slur_tips_stay_on_the_inner_side() {
     // control points are displaced from the spine by +p, the inner ones by -p.
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let json = std::fs::read_to_string(path).expect("Rhapsody fixture");
     let score = parse_mnx(&json).unwrap();
@@ -4361,7 +4360,7 @@ fn test_full_score_emits_each_slur_once() {
     // middle, where they nearly coincide, looks like a single clean curve.
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let json = std::fs::read_to_string(path).expect("Rhapsody fixture");
     let score = parse_mnx(&json).unwrap();
@@ -4408,7 +4407,7 @@ fn test_full_score_slur_strokes_never_invert() {
     // the stroke never to turn inside out.
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let json = std::fs::read_to_string(path).expect("Rhapsody fixture");
     let score = parse_mnx(&json).unwrap();
@@ -4457,7 +4456,7 @@ fn test_full_score_horizon_slurs_never_double_back() {
     // which is where the pinch was reported; the Horn 1 part view is clean.
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let json = std::fs::read_to_string(path).expect("Rhapsody fixture");
     let score = parse_mnx(&json).unwrap();
@@ -4533,7 +4532,7 @@ fn test_rhapsody_horn1_slurs_stay_outside_their_ties() {
     // did not — so a single view is not enough coverage.
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     );
     let json = std::fs::read_to_string(path).expect("Rhapsody fixture");
     let score = parse_mnx(&json).unwrap();
@@ -4797,7 +4796,7 @@ fn test_staccato_for_below_staff_note_stays_close() {
 fn test_slur_bezier_endpoints_stay_within_canvas_on_dense_orchestral_score() {
     use crate::layout::mnx_layout::layout_with_mnx_scores;
 
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/beethoven-5-finale.mnx");
+    let json = include_str!("../../../../../mnx/scores/beethoven-5-finale.mnx");
     let score = parse_mnx(json).expect("parse beethoven-5-finale.mnx");
 
     let config = LayoutConfig {
@@ -6058,4 +6057,156 @@ fn test_auto_slur_follows_beam_group_direction_from_middle_line_start() {
         ocy1 + ocy2 > y1 + y2,
         "slur under stems-up beam group must curve below: y=({y1},{y2}) oc=({ocy1},{ocy2})"
     );
+}
+
+#[test]
+fn retained_spanner_topology_tracks_the_whole_score_fingerprint() {
+    use crate::layout::cache::{DirtyRegion, LayoutCache};
+    use serde_json::{json, Value};
+
+    fn topology(cache: &LayoutCache) -> (u64, u64, usize) {
+        let (retained, recombined, legacy, summaries_match, changed_cells) = cache
+            .spanner_topology_check()
+            .expect("auto-flow retains topology");
+        assert!(
+            summaries_match,
+            "retained staff summaries must match their snapshots"
+        );
+        assert_eq!(
+            retained, recombined,
+            "incremental topology must equal a fresh combination"
+        );
+        (retained, legacy, changed_cells)
+    }
+
+    let event = |part: usize, measure: usize| {
+        let mut event = json!({
+            "id": format!("p{part}e{measure}"),
+            "duration": {"base": "whole"},
+            "notes": [{"id": format!("p{part}n{measure}"), "pitch": {"step": "C", "octave": 4}}]
+        });
+        match (part, measure) {
+            (0, 0) => event["slurs"] = json!([{"target": "p0e3"}]),
+            (0, 4) => {
+                event["_x"] =
+                    json!({"viritura": {"glissandos": [{"target": "p0e5", "style": "straight"}]}});
+            }
+            (1, 1) => event["notes"][0]["ties"] = json!([{"target": "p1n2"}]),
+            _ => {}
+        }
+        json!({"sequences": [{"content": [event]}]})
+    };
+    let document = json!({
+        "mnx": {"version": 1},
+        "global": {"measures": (0..6).map(|measure| match measure {
+            0 => json!({"time": {"count": 4, "unit": 4}}),
+            3 => json!({"repeatEnd": {}}),
+            _ => json!({}),
+        }).collect::<Vec<_>>()},
+        "parts": (0..2).map(|part| json!({
+            "id": format!("P{part}"),
+            "measures": (0..6).map(|measure| event(part, measure)).collect::<Vec<_>>()
+        })).collect::<Vec<_>>(),
+        "layouts": [{"id": "score", "content": [
+            {"type": "staff", "sources": [{"part": "P0"}]},
+            {"type": "staff", "sources": [{"part": "P1"}]}
+        ]}],
+        "scores": [{"name": "Score", "layout": "score", "pages": []}]
+    });
+
+    // The repeat end routes edits through the repeat-scoped resolve; without
+    // it they take the forward scoped walk. Both must refresh only the cells
+    // they rewrote.
+    let variants = [None, Some(600.0)]
+        .into_iter()
+        .flat_map(|page_width| [(page_width, true), (page_width, false)]);
+    for (page_width, repeat) in variants {
+        let config = LayoutConfig {
+            page_width,
+            horizon_chunk_width: page_width.is_none().then_some(200.0),
+            ..LayoutConfig::default()
+        };
+        let mut value = document.clone();
+        if !repeat {
+            value["global"]["measures"][3] = json!({});
+        }
+        let mut score = parse_mnx(&value.to_string()).unwrap();
+        let mut cache = setup_cache_with_scoped_reuse();
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let mut previous = topology(&cache);
+        let mut saved = Value::Null;
+        // Pitch edits keep the topology; every source, target or id edit moves it.
+        let steps = [(1, 5, false), (0, 3, false), (1, 1, true), (1, 1, true)]
+            .into_iter()
+            .chain([(0, 3, true), (0, 0, true), (0, 4, true), (0, 4, true)]);
+        for (step, (part, measure, moves)) in steps.enumerate() {
+            let event =
+                &mut value["parts"][part]["measures"][measure]["sequences"][0]["content"][0];
+            match step {
+                0 | 1 => event["notes"][0]["pitch"]["octave"] = json!(5),
+                2 => {
+                    saved = event["notes"][0]
+                        .as_object_mut()
+                        .unwrap()
+                        .remove("ties")
+                        .unwrap()
+                }
+                3 => event["notes"][0]["ties"] = std::mem::take(&mut saved),
+                4 => event["id"] = json!("p0e3b"),
+                5 => event["slurs"][0]["target"] = json!("p0e3b"),
+                6 => saved = event.as_object_mut().unwrap().remove("_x").unwrap(),
+                _ => event["_x"] = std::mem::take(&mut saved),
+            }
+            let before = score.parts[part].measures[measure].clone();
+            score = parse_mnx(&value.to_string()).unwrap();
+            set_classified_measure_edit(&mut cache, &score, part, measure, &before);
+            assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+            let current = topology(&cache);
+            let resolved = cache.last_resolved_span();
+            assert!(
+                (1..=resolved).contains(&current.2),
+                "step {step} (repeat {repeat}) replaced {} cells for a {resolved}-cell resolve",
+                current.2
+            );
+            if step < 2 {
+                assert!(
+                    current.2 < 12,
+                    "pitch step {step} (repeat {repeat}) must not replace every cell"
+                );
+            }
+            assert_eq!(
+                current.1 != previous.1,
+                moves,
+                "legacy topology after step {step}"
+            );
+            assert_eq!(
+                current.0 != previous.0,
+                moves,
+                "retained topology after step {step}"
+            );
+            previous = current;
+        }
+
+        value["global"]["measures"]
+            .as_array_mut()
+            .unwrap()
+            .insert(1, json!({}));
+        for part in value["parts"].as_array_mut().unwrap() {
+            let rest =
+                json!({"sequences": [{"content": [{"duration": {"base": "whole"}, "rest": {}}]}]});
+            part["measures"].as_array_mut().unwrap().insert(1, rest);
+        }
+        score = parse_mnx(&value.to_string()).unwrap();
+        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(0, 0, vec![true; 2])));
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+        let current = topology(&cache);
+        assert_ne!(
+            current.1, previous.1,
+            "measure insertion moves spanner locations"
+        );
+        assert_ne!(
+            current.0, previous.0,
+            "measure insertion moves retained topology"
+        );
+    }
 }

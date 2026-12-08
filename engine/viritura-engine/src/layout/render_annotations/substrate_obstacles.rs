@@ -177,15 +177,7 @@ pub(crate) fn collect_fixed_above_ink_boxes(
                 return None;
             }
             let id = element_ids.get(index).and_then(|id| id.as_deref());
-            if id.is_some_and(|id| {
-                id.contains("/tempo")
-                    || id.contains("/systemText/")
-                    || id.contains("/expr")
-                    || id.contains("/rehearsal")
-                    || id.contains("/tuplet")
-                    || id.starts_with("tie/")
-                    || id.starts_with("slur/")
-            }) {
+            if id.is_some_and(|id| is_flowed_or_curve(id) || id.contains("/tuplet")) {
                 return None;
             }
             let bbox = match command {
@@ -200,6 +192,54 @@ pub(crate) fn collect_fixed_above_ink_boxes(
             ))
         })
         .collect()
+}
+
+/// Collect ink that another staff of the same part draws above `staff_y`:
+/// cross-staff noteheads, stems, beams, and their tuplets. This staff's flow
+/// has no tuplet stage for a sibling's brackets, so they count as fixed ink.
+pub(crate) fn collect_foreign_above_ink_boxes(
+    commands: &[RenderCommand],
+    element_ids: &[Option<String>],
+    staff_y: f64,
+) -> Vec<FixedAboveInkBox> {
+    commands
+        .iter()
+        .enumerate()
+        .filter_map(|(index, command)| {
+            let id = element_ids.get(index).and_then(|id| id.as_deref());
+            if id.is_some_and(is_flowed_or_curve) {
+                return None;
+            }
+            let bbox = match command {
+                RenderCommand::DrawGlyph {
+                    x,
+                    y,
+                    codepoint,
+                    size,
+                    ..
+                } => glyph_screen_bbox(*x, *y, *codepoint, *size).to_bbox(),
+                RenderCommand::DrawText { .. } => text_command_bbox(command)?,
+                _ => command.bbox()?,
+            };
+            (bbox.y < staff_y).then_some((
+                bbox.x,
+                bbox.x + bbox.width,
+                bbox.y,
+                element_measure_index(id),
+            ))
+        })
+        .collect()
+}
+
+/// Movable dependents and curves, which the outward flow or curve stages place.
+fn is_flowed_or_curve(id: &str) -> bool {
+    id.contains("/tempo")
+        || id.contains("/systemText/")
+        || id.contains("/expr")
+        || id.contains("/rehearsal")
+        || id.starts_with("tie/")
+        || id.starts_with("slur/")
+        || super::super::element_id::is_global_chord_symbol(id)
 }
 
 /// Topmost edge among glyph bands overlapping `[x_left, x_right]`.
@@ -230,6 +270,10 @@ pub(crate) fn highest_point_in_range(
     let notehead_w = 1.18 * sp;
     let ledger_ext = 0.4 * sp;
     let mut highest = staff_y;
+    // A TAB-only staff draws no notation noteheads or stems above it.
+    if ml.resolved.staff_tablature_only {
+        return highest;
+    }
     for vl in &ml.voice_layouts {
         for i in 0..vl.events.len() {
             if vl.events.event(i).is_rest() {
@@ -251,10 +295,7 @@ pub(crate) fn highest_point_in_range(
                     highest = note_y;
                 }
             }
-            if vl.events.stem_up(i)
-                && vl.events.event(i).duration.base.has_stem()
-                && !note_positions.is_empty()
-            {
+            if vl.events.stem_up(i) && vl.events.event(i).has_stem() && !note_positions.is_empty() {
                 let top_pos = note_positions.iter().copied().fold(f64::INFINITY, f64::min);
                 let tip = stem_tip_y(top_pos, true, staff_y, sp, stem_length);
                 if tip < highest {
@@ -292,6 +333,10 @@ pub(crate) fn lowest_point_in_measure(
 ) -> f64 {
     let staff_bottom = staff_y + 4.0 * sp;
     let mut lowest = staff_bottom;
+    // TAB-only ink below the staff is reserved by `tablature::system_bottom`.
+    if ml.resolved.staff_tablature_only {
+        return lowest;
+    }
     for vl in &ml.voice_layouts {
         for i in 0..vl.events.len() {
             if vl.events.event(i).is_rest() {

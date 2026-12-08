@@ -2,9 +2,10 @@
 #![allow(unsafe_code)]
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use viritura_engine::layout::cache::{DirtyRegion, LayoutCache, RangeScope};
+use viritura_engine::layout::cache::{DirtyRegion, LayoutCache, RangeScope, ScorePatchChanges};
 use viritura_engine::layout::{
     compute_key_signature_positions as compute_engine_key_signature_positions,
+    compute_key_signature_positions_for_clef as compute_engine_key_signature_positions_for_clef,
     compute_note_preview as compute_engine_note_preview,
     compute_slur_preview as compute_engine_slur_preview, layout_full_score,
     layout_full_score_cached, layout_score, layout_score_cached, layout_with_mnx_scores,
@@ -17,6 +18,10 @@ use viritura_engine::reconcile::{reconcile_score, reconcile_score_range};
 use viritura_engine::render::svg::{display_list_to_svg_pages, SvgExportConfig};
 use viritura_engine::render::DisplayList;
 use wasm_bindgen::prelude::*;
+
+#[cfg(any(target_arch = "wasm32", test))]
+mod heap_growth;
+mod patch_cache;
 
 #[cfg(test)]
 mod clef_paste_tests;
@@ -70,6 +75,8 @@ fn replace_part_measure(
     (pi, mi): (usize, usize),
     pm_json: &serde_json::Value,
     global_measure_indices: &[(String, usize)],
+    global_measures: &[viritura_engine::model::GlobalMeasure],
+    score_changes: &mut ScorePatchChanges,
     (changed_start, changed_end): (&mut Option<usize>, &mut Option<usize>),
 ) -> Result<(), JsValue> {
     let repeat_span = |measure: &PartMeasure| {
@@ -96,6 +103,7 @@ fn replace_part_measure(
     let repeat_end =
         (mi + repeat_span(&measures[mi]).max(repeat_span(&pm)) - 1).min(measures.len() - 1);
     let harp_pedals_changed = measures[mi].harp_pedals != pm.harp_pedals;
+    score_changes.include_part_measure(&measures[mi], &pm, mi, global_measures);
     measures[mi] = pm;
 
     include_measure(changed_start, changed_end, mi);
@@ -1046,6 +1054,26 @@ pub fn compute_note_preview(preview_json: &str) -> Result<String, JsValue> {
 /// Engrave the vertical positions of a key signature in staff spaces.
 #[wasm_bindgen]
 pub fn compute_key_signature_positions(fifths: i32, clef_sign: &str) -> Result<Vec<f64>, JsValue> {
+    let sign = parse_key_signature_clef(fifths, clef_sign)?;
+    Ok(compute_engine_key_signature_positions(fifths, sign))
+}
+
+/// Engrave the vertical positions of a key signature for a specific clef line.
+#[wasm_bindgen]
+pub fn compute_key_signature_positions_for_clef(
+    fifths: i32,
+    clef_sign: &str,
+    staff_position: i32,
+) -> Result<Vec<f64>, JsValue> {
+    let sign = parse_key_signature_clef(fifths, clef_sign)?;
+    Ok(compute_engine_key_signature_positions_for_clef(
+        fifths,
+        sign,
+        staff_position,
+    ))
+}
+
+fn parse_key_signature_clef(fifths: i32, clef_sign: &str) -> Result<ClefSign, JsValue> {
     if !(-7..=7).contains(&fifths) {
         return Err(JsValue::from_str(
             "Key signature fifths must be between -7 and 7",
@@ -1057,7 +1085,7 @@ pub fn compute_key_signature_positions(fifths: i32, clef_sign: &str) -> Result<V
         "C" => ClefSign::C,
         _ => return Err(JsValue::from_str("Invalid key signature clef sign")),
     };
-    Ok(compute_engine_key_signature_positions(fifths, sign))
+    Ok(sign)
 }
 
 #[cfg(test)]
@@ -1074,6 +1102,18 @@ mod key_signature_position_tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn binding_uses_the_clef_line() {
+        assert_eq!(
+            compute_key_signature_positions_for_clef(-2, "C", 2).unwrap(),
+            vec![1.5, 0.0]
+        );
+        assert_eq!(
+            compute_key_signature_positions_for_clef(-2, "C", 0).unwrap(),
+            vec![2.5, 1.0]
+        );
     }
 }
 
@@ -1252,10 +1292,8 @@ mod part_identity_tests {
 
     #[test]
     fn score_info_reports_stable_part_ids() {
-        let mut score: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../packages/format/fixtures/mnx/parts.mnx"
-        ))
-        .unwrap();
+        let mut score: serde_json::Value =
+            serde_json::from_str(include_str!("../../../mnx/fixtures/notation/parts.mnx")).unwrap();
         score["parts"][0]["id"] = "source-melody".into();
         let input = score.to_string();
         let first: serde_json::Value =
@@ -1473,6 +1511,8 @@ impl LayoutEngine {
         let patch: serde_json::Value = serde_json::from_str(patch_json)
             .map_err(|e| JsValue::from_str(&format!("Patch parse error: {}", e)))?;
 
+        let mut patch_guard = patch_cache::PatchCacheGuard::new(&mut self.cache);
+        let mut score_changes = ScorePatchChanges::default();
         let mut changed_start: Option<usize> = None;
         let mut changed_end: Option<usize> = None;
         let mut has_global_measure_patch = false;
@@ -1527,6 +1567,8 @@ impl LayoutEngine {
                                     (pi, mi),
                                     pm_json,
                                     &global_measure_indices,
+                                    &score.global.measures,
+                                    &mut score_changes,
                                     (&mut changed_start, &mut changed_end),
                                 )?;
                                 affected_parts[pi] = true;
@@ -1573,7 +1615,8 @@ impl LayoutEngine {
                     definition.pages.iter().all(|page| page.systems.is_empty())
                 });
             if uses_auto_flow {
-                self.cache
+                patch_guard
+                    .cache_mut()
                     .prepare_time_signature_settings_change(&meter_indices);
             }
             let start = meter_indices.first().copied().unwrap_or(0);
@@ -1592,7 +1635,7 @@ impl LayoutEngine {
                 _ => Some(DirtyRegion::unchanged(score.parts.len())),
             }
         };
-        self.cache.set_pending_dirty_region(dirty_region);
+        patch_guard.finish(dirty_region, score_changes);
 
         let config = build_config(spatium, page_width, page_setup_json.as_deref())?;
 
@@ -1658,6 +1701,8 @@ impl LayoutEngine {
         serde_json::json!({
             "resolvedCells": self.cache.last_resolved_span(),
             "resolvedFullCells": self.cache.last_resolved_full_span(),
+            "meterStateMeasures": self.cache.last_meter_state_measures(),
+            "beamAttachMeasures": self.cache.last_beam_attach_measures(),
             "widthCells": self.cache.last_width_span(),
             "widthFullCells": self.cache.last_width_full_span(),
             "freshSystems": self.cache.last_patch_fresh_systems(),
@@ -1667,6 +1712,8 @@ impl LayoutEngine {
             "staffAuxReuses": self.cache.staff_aux_reuses(),
             "systemMeasureReuses": self.cache.system_measure_reuse_hits(),
             "spannerBoundsFull": self.cache.last_spanner_bounds_full(),
+            "spannerBoundsRebuilt": self.cache.last_spanner_bounds_rebuilt(),
+            "spannerContextClears": self.cache.last_spanner_context_clears(),
             "spannerBounds": self.cache.last_spanner_bounds(),
             "mmrPlanReused": self.cache.last_mmr_plan_reused(),
             "frameBytes": self.last_frame_bytes,

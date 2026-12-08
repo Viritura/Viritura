@@ -14,7 +14,7 @@ vi.mock("@viritura/musx-import", () => ({
 
 import { convertImportedMusicFile, importMusicFile, isMusicImportFilename } from "../commands/fileCommands";
 
-const VALID_MNX = readFileSync(resolve(process.cwd(), "../../packages/format/fixtures/mnx/hello-world.mnx"), "utf8");
+const VALID_MNX = readFileSync(resolve(process.cwd(), "../../mnx/upstream/examples/hello-world.mnx"), "utf8");
 
 describe("Finale MUSX import", () => {
   beforeEach(() => {

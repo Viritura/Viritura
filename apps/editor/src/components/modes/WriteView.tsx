@@ -283,6 +283,7 @@ function AppInner({
     canUndo,
     canRedo,
     resetHistory,
+    syncCurrentMnxJson,
     historyStore,
     noteInputState,
     setCursor,
@@ -301,7 +302,7 @@ function AppInner({
   useSelectionPruner();
 
   // Report MNX changes to parent + push history via store subscription.
-  useMnxChangeReporter({ store, onMnxChange, onFirstLoad, pushState, resetHistory });
+  useMnxChangeReporter({ store, onMnxChange, onFirstLoad, pushState, resetHistory, syncCurrentMnxJson });
 
   // Floating overlays — radial menu, text-entry popovers, jump bar,
   // and lyric-input mode. Single store keeps all of these out of the

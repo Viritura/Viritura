@@ -26,6 +26,7 @@ use super::resolve_condensing::ResolvedStaffSnapshot;
 use super::staff_placement::compute_staff_y_offsets_for_system;
 use super::system_ink::{measure_outer_extents, outer_extents};
 use super::system_precompute::precompute_system_layouts;
+use crate::layout::measure::IncomingContinuations;
 use crate::model::Score;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -36,6 +37,7 @@ pub(super) struct InkProfileInputs<'a> {
     pub(super) flat_staves: &'a [FlatStaff],
     pub(super) group_ranges: &'a [GroupRange],
     pub(super) resolved: &'a [ResolvedStaffSnapshot],
+    pub(super) continuations: &'a [Arc<IncomingContinuations>],
     pub(super) ottavas: &'a [Arc<[ResolvedOttavaRange]>],
     pub(super) mmr: &'a MmrPlan,
     pub(super) mmr_labels: &'a HashMap<usize, String>,
@@ -61,6 +63,7 @@ fn calibrate_to_baseline(ink: &mut [MeasureInk], inputs: &InkProfileInputs<'_>) 
         inputs.flat_staves,
         inputs.group_ranges,
         inputs.resolved,
+        Some(inputs.continuations),
         inputs.ottavas,
         inputs.mmr,
         inputs.mmr_labels,

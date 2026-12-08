@@ -106,6 +106,40 @@ describe("useMnxChangeReporter", () => {
     expect(pushState).not.toHaveBeenCalled();
   });
 
+  it.each(["incremental", "full load"] as const)(
+    "does not add a remote %s update to history when local edits are unsaved",
+    async (kind) => {
+      const store = createDocumentStore();
+      store.getState().loadScore(makeScore("C"), "shared.mnx");
+      const pushState = vi.fn();
+      const syncCurrentMnxJson = vi.fn();
+      const onMnxChange = vi.fn();
+      renderHook(() => useMnxChangeReporter({ store, pushState, syncCurrentMnxJson, onMnxChange }));
+
+      await act(async () => {
+        store.getState().updateScore(makeScore("D"));
+        await Promise.resolve();
+      });
+      expect(pushState).toHaveBeenCalledTimes(1);
+      expect(store.getState().dirty).toBe(true);
+      pushState.mockClear();
+
+      await act(async () => {
+        if (kind === "incremental") {
+          store.getState().updateScore(makeScore("C"), undefined, undefined, { remote: true });
+        } else {
+          store.getState().loadScore(makeScore("C"), "shared.mnx", undefined, true, true);
+        }
+        await Promise.resolve();
+      });
+
+      expect(store.getState().dirty).toBe(true);
+      expect(pushState).not.toHaveBeenCalled();
+      expect(syncCurrentMnxJson).toHaveBeenLastCalledWith(store.getState().mnxJson);
+      expect(onMnxChange).toHaveBeenLastCalledWith(store.getState().mnxJson);
+    },
+  );
+
   it("patches only the changed measures when undo restores a snapshot", async () => {
     const base = makeScore("C");
     base.global.measures.push({});

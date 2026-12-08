@@ -1,9 +1,27 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { afterNextPaint, beginEditPresentation, whenEditsPresented } from "./index";
+import { afterNextPaint, beginEditPresentation, trackDeferredWork, whenEditsPresented } from "./index";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("edit presentation", () => {
+  it("accounts for queued work, cancellation and throwing jobs", () => {
+    const count = () => performance.getEntriesByName("viritura:deferred-work").at(-1) as PerformanceMark;
+    const first = trackDeferredWork("test-first");
+    const second = trackDeferredWork("test-second");
+    expect(count().detail).toEqual({ pending: 2 });
+    first.cancel();
+    first.cancel();
+    expect(count().detail).toEqual({ pending: 1 });
+    const work = vi.fn(() => {
+      throw new Error("job failed");
+    });
+    expect(() => second.run(work)).toThrow("job failed");
+    expect(count().detail).toEqual({ pending: 0 });
+    expect(performance.getEntriesByName("viritura:deferred-test-second", "measure")).toHaveLength(1);
+    second.run(work);
+    expect(work).toHaveBeenCalledOnce();
+  });
+
   it("holds background work through coalesced edits and supports cancellation", () => {
     const first = beginEditPresentation();
     const second = beginEditPresentation();
@@ -73,6 +91,14 @@ describe("edit presentation", () => {
       await vi.waitFor(() => expect(regenerate).toHaveBeenCalledOnce());
       expect(publish).toHaveBeenCalledOnce();
       expect(requestAnimationFrame).not.toHaveBeenCalled();
+    });
+
+    it("publishes and finishes presentation where frames do not exist", async () => {
+      vi.stubGlobal("requestAnimationFrame", undefined);
+      const { publish, regenerate } = editPublishedAfterPaint();
+
+      await vi.waitFor(() => expect(regenerate).toHaveBeenCalledOnce());
+      expect(publish).toHaveBeenCalledOnce();
     });
 
     it("publishes once after a timeout when a visible document stalls frames", () => {

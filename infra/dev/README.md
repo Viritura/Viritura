@@ -61,6 +61,15 @@ filesystem events for the editor, website, and App Storybook Vite watchers.
 Windows-mounted worktrees retain polling. The optional Rust/WASM watcher still
 polls in either case.
 
+On Linux and WSL hosts, containers start as root only long enough to return
+root-owned worktree output and writable cache volumes to the host user, then
+run their command as that user's UID and GID. Generated files such as `dist`,
+staged public assets, and WASM packages therefore stay writable by host `pnpm`
+commands without `sudo`. Windows and macOS hosts translate bind-mount ownership
+and keep running containers as root. `docker exec` still enters as root, so
+pass `-u "$(id -u):$(id -g)"` to commands that write to the worktree; any
+root-owned output left behind is repaired the next time the stack starts.
+
 ## Stack targets
 
 Targets select Compose profiles and can be combined:
@@ -229,11 +238,16 @@ worktree names. Node dependency volumes use the same dependency hash and are
 mounted read-only by every matching worktree. Vite, Storybook, and asset-staging
 caches remain private in container tmpfs storage.
 
-Cargo registry and Git downloads, wasm-pack tools, and NuGet packages use
-machine-wide external cache volumes. Rust `target`, .NET `bin`/`obj`, and other
-branch-dependent compiler output remain worktree-specific. Normal `stop` and
-`down` preserve this output; `prune` removes it. All lifecycle commands preserve
-the shared API volume.
+Cargo registry and Git downloads and wasm-pack tools use external cache volumes
+shared by worktrees on the same host platform and container UID/GID. Windows,
+macOS, and different Linux/WSL identities use separate volumes, so one user
+cannot change another user's cache ownership. Existing unscoped download caches
+are left untouched; the first build for each identity starts with cold caches.
+NuGet packages use a machine-wide volume. Rust `target` is scoped to the
+worktree and host identity; .NET `bin`/`obj` and other branch-dependent compiler
+output remain worktree-specific. Normal `stop` and `down` preserve this output;
+`prune` removes the current identity's Rust target. All lifecycle commands
+preserve the shared API volume.
 
 Only the primary checkout may start the backend profile, preventing competing
 worktree APIs from migrating the shared SQLite schema. The shared database also
@@ -408,8 +422,8 @@ Vite's normal fallback for missing files and application routes.
 
 If a large `.mnx`, image, or WASM asset is still slow, compare the direct
 container read with the browser route before changing Rust or application
-loading code. MNX fixtures are canonically owned by
-`packages/format/fixtures/mnx` and staged into the editor path below:
+loading code. MNX fixtures and scores are canonically owned by
+`mnx/` and staged into the editor path below:
 
 ```bash
 docker exec <editor-container> node -e "const fs=require('fs'); const t=Date.now(); fs.readFileSync('/workspace/apps/editor/public/scores/<file>.mnx'); console.log(Date.now()-t)"

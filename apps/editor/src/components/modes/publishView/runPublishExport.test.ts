@@ -93,6 +93,75 @@ beforeEach(() => {
 });
 
 describe("Publish export delivery", () => {
+  it("keeps all 36 PDFs readable in a flat ZIP when titles contain line breaks", async () => {
+    const outputs = Array.from({ length: 36 }, (_, scoreIndex) => ({
+      scoreIndex,
+      name: `Part ${scoreIndex + 1}`,
+      bytes: new Uint8Array([37, 80, 68, 70, scoreIndex]),
+    }));
+    vi.mocked(exportScoresToPdf).mockResolvedValue(outputs);
+    const args = exportArgs({ scoreIndices: outputs.map((pdf) => pdf.scoreIndex) });
+    args.score.metadata!.title = "Battle Medley\n";
+    await runPublishExport(args);
+    const zip = await JSZip.loadAsync(vi.mocked(triggerDownload).mock.calls[0]![0]);
+    expect(Object.keys(zip.files)).toHaveLength(36);
+    expect(vi.mocked(triggerDownload).mock.calls[0]![1]).toBe("Battle Medley - Parts.zip");
+    for (const output of outputs) {
+      const file = zip.file(`Battle Medley - ${output.name}.pdf`)!;
+      expect(file.dir).toBe(false);
+      expect(await file.async("uint8array")).toEqual(output.bytes);
+    }
+  });
+
+  it.each(["zip", "separate"] as const)("preserves colliding filenames in %s output", async (bundleMode) => {
+    const outputs = pdfs.slice(0, 3).map((pdf, i) => ({ ...pdf, name: i === 0 ? "Flute/Oboe" : "flute:oboe" }));
+    vi.mocked(exportScoresToPdf).mockResolvedValue(outputs);
+    const getFileHandle = vi.fn().mockResolvedValue({
+      createWritable: vi.fn().mockResolvedValue({ write: vi.fn(), close: vi.fn() }),
+    });
+    const result = await runPublishExport(
+      exportArgs({
+        scoreIndices: [0, 1, 2],
+        bundleMode,
+        filenamePattern: "%PART%",
+        exportFolder: bundleMode === "separate" ? { name: "Parts", getFileHandle } : null,
+      }),
+    );
+    expect(result.text).toContain("Matching filenames");
+    const expected = ["Flute-Oboe.pdf", "flute-oboe (2).pdf", "flute-oboe (3).pdf"];
+    if (bundleMode === "separate") {
+      expect(getFileHandle.mock.calls.map(([name]) => name)).toEqual(expected);
+    } else {
+      const zip = await JSZip.loadAsync(vi.mocked(triggerDownload).mock.calls[0]![0]);
+      expect(Object.keys(zip.files)).toEqual(expected);
+    }
+  });
+
+  it("rejects an empty selection before rendering", async () => {
+    await expect(runPublishExport(exportArgs({ scoreIndices: [] }))).rejects.toThrow("Select at least");
+    expect(exportScoresToPdf).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { outputs: [] },
+    { outputs: pdfs.slice(0, 1) },
+    { outputs: pdfs.map((pdf) => ({ ...pdf, bytes: new Uint8Array() })) },
+  ])("does not save an archive when rendering produces empty or incomplete output", async ({ outputs }) => {
+    vi.mocked(exportScoresToPdf).mockResolvedValue(outputs);
+    await expect(runPublishExport(exportArgs())).rejects.toThrow("did not produce every selected layout");
+    expect(triggerDownload).not.toHaveBeenCalled();
+  });
+
+  it("does not deliver PDFs after cancellation", async () => {
+    const controller = new AbortController();
+    vi.mocked(exportScoresToPdf).mockImplementation(async () => {
+      controller.abort();
+      return pdfs;
+    });
+    await expect(runPublishExport(exportArgs({ signal: controller.signal }))).rejects.toThrow();
+    expect(triggerDownload).not.toHaveBeenCalled();
+  });
+
   it("downloads one ZIP containing every selected PDF beyond browser batch limits", async () => {
     const args = exportArgs();
     await expect(runPublishExport(args)).resolves.toEqual({
@@ -103,6 +172,7 @@ describe("Publish export delivery", () => {
       scoreIndices: args.scoreIndices,
       embedMnx: true,
       onProgress: args.onProgress,
+      signal: undefined,
     });
     expect(triggerDownload).toHaveBeenCalledExactlyOnceWith(
       expect.any(Uint8Array),

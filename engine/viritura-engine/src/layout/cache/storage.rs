@@ -5,16 +5,24 @@ use super::super::measure::AlignedPrefix;
 use super::config::LayoutConfig;
 use super::spacing::{DurationHistogram, LogSpacing};
 use super::types::{MeasureLayout, MidClefChange, ResolvedOttavaRange, VoiceLayout};
-use super::{BoundaryState, DirtyRegion, PatchFrame, RangeScope, RetainedSegment, SystemPlacement};
+use super::{
+    BoundaryState, DirtyRegion, PatchFrame, RangeScope, RetainedSegment, ScorePatchChanges,
+    SystemPlacement,
+};
 use crate::model::measure::ResolvedMeasure;
 use crate::render::DisplayList;
 
 pub(crate) use mmr_plan::CachedMmrPlan;
+pub(crate) use system_extras::CachedSystemExtras;
 
+mod dependency_compaction;
 mod horizon_chunks;
 mod mmr_plan;
+mod resolve_walks;
+mod retained_segments;
 mod score_dependencies;
 mod staff_spanners;
+mod system_extras;
 
 /// Per-system staff placement relative to the system base, retained so a
 /// clean system can skip the content-aware placement scan. Bar-number rows are
@@ -110,6 +118,15 @@ pub(crate) struct CachedResolvedStaff {
     /// Invariant w.r.t. the dirty range, so carried verbatim.
     pub transposition: Option<(i32, i32)>,
     pub key_fifths_flip_at: Option<i32>,
+    /// Per-cell spanner topology of `resolved`. Scoped resolves replace only
+    /// the rewritten cells; reuse paths keep the same `Arc`.
+    pub(in crate::layout) spanners: Arc<crate::layout::mnx_layout::StaffSpanners>,
+    /// Slur and tie sources of `resolved` by measure, maintained alongside
+    /// `spanners` so system openings find incoming curves without a scan.
+    pub(in crate::layout) continuations: Arc<crate::layout::measure::IncomingContinuations>,
+    /// Barline-crossing beam index for scoped attaches. Built on the first
+    /// scoped resolve of the staff; full resolves start without one.
+    pub(in crate::layout) beam_crossings: Option<crate::layout::resolve::SpanningBeamIndex>,
 }
 
 #[derive(Clone, Copy)]
@@ -146,13 +163,23 @@ pub struct LayoutCache {
     /// auto-flow pass (taken out at the start, repopulated during the loop) so
     /// stale entries from reflowed systems cannot accumulate.
     retained_segments: HashMap<u64, RetainedSegment>,
+    /// Compacted global slur and tie lists of the last pass, for move-based
+    /// reuse. Valid only alongside the `retained_segments` stored with them.
+    slur_lists: Option<crate::layout::mnx_layout::RetainedSlurLists>,
     /// Number of staff-content prefixes copied from retained system segments
     /// during the most recent pass.
     staff_content_reuses: usize,
     staff_content_reuse_runs: usize,
     staff_aux_reuses: usize,
-    last_spanner_bounds_full: usize,
-    last_spanner_bounds: usize,
+    /// Paged patch systems kept of total, and obstacle shapes copied, by the
+    /// last slur context.
+    last_slur_context: (usize, usize, usize),
+    /// Cross-system dependent solve over `retained_segments`.
+    dependent_solve: crate::layout::mnx_layout::DependentSolveState,
+    last_dependent_solve_visits: crate::layout::mnx_layout::DependentSolveVisits,
+    /// Cross-system pedal continuations of the last scoped pass.
+    pedal_continuations: crate::layout::mnx_layout::PedalContinuationCache,
+    dependency_compaction: crate::layout::mnx_layout::DependencyCompaction,
     /// Assembled measures retained for move-based reuse, indexed by `cache_key`.
     /// Rebuilt every auto-flow pass (taken at precompute start, repopulated
     /// after the render loop) so measures dropped by an edit cannot leak.
@@ -213,6 +240,8 @@ pub struct LayoutCache {
     /// a `globalMeasures` patch that can reflow every following system).
     /// Consumed + cleared by `layout_auto_flow_mnx_score`.
     pending_dirty_region: Option<DirtyRegion>,
+    pending_score_changes: Option<ScorePatchChanges>,
+    pub(in crate::layout) score_setup: Option<Arc<super::super::mnx_layout::CachedScoreSetup>>,
     /// Per-pass toggles for each range-scoped front-half pass. Default `false`
     /// for every pass so the engine behaves identically to today; flipped on
     /// per pass by the oracle (and eventually by Phase F once each phase is
@@ -240,6 +269,8 @@ pub struct LayoutCache {
     /// (staves × measure_count). The non-vacuous guard requires
     /// `last_resolved_span < last_resolved_full_span` for at least one fixture.
     last_resolved_full_span: usize,
+    /// Extra per-staff walks taken by the most recent resolve pass.
+    resolve_walks: resolve_walks::ResolveWalks,
     /// Number of staff-measure cells whose natural-width content was validated
     /// or recomputed in the most recent pass. Unaffected staff cells served by
     /// the unchecked cache path are excluded.
@@ -273,7 +304,10 @@ pub struct LayoutCache {
     /// only to the patch-frame overlay, not this cache. Keyed by a complete
     /// hash of the global slur/tie snapshots, bounds, and seam mode.
     cached_overlay: Option<(u64, DisplayList)>,
-    pub(crate) stitched_curve_cache: crate::layout::slurs::StitchedCurveCache,
+    pub(crate) curve_caches: crate::layout::slurs::CurveCaches,
+    /// Per-staff stitched-galley ottava and volta output keyed on its inputs.
+    horizon_staff_spanners: Vec<Option<crate::layout::mnx_layout::CachedStaffSpanners>>,
+    last_horizon_staff_spanner_hits: usize,
     last_paged_ottava_salt: Option<u64>,
     /// Exact config snapshot from the last layout pass. `LayoutConfig` has
     /// dozens of nested layout/render inputs; comparing the full value avoids
@@ -305,6 +339,13 @@ pub struct LayoutCache {
     /// reused from cache (skipped the highest/lowest scans) on the most
     /// recent pass. Reset by [`Self::reset_stats`].
     system_extras_reuse_hits: usize,
+    /// Systems whose extras signature walked the full content-hash grid in
+    /// the most recent pass (index reuse avoids this walk).
+    system_extras_rehashes: usize,
+    /// Score-global extras knobs from the most recent pass, and whether they
+    /// differed from the pass before it.
+    last_system_extras_knobs: Option<u64>,
+    system_extras_knobs_changed: bool,
     /// Lever 1 (per-region skip): number of systems whose `system_render_hash`
     /// recompute was skipped on the most recent pass because the break plan was
     /// stable and the system (and its successor) were outside the dirty range.
@@ -361,20 +402,6 @@ pub(crate) struct CachedSystemSpacing {
     pub sys_prefix_widths: Vec<AlignedPrefix>,
 }
 
-/// Phase T cached output of `compute_system_extras` for one system. The
-/// signature folds the per-(measure, staff) content hashes for every staff in
-/// the system plus the layout knobs the extras depend on (sp, stem_length,
-/// default_intra_staff_clearance). When it matches, the three extras values
-/// are reused verbatim — skipping the per-measure highest/lowest scans that
-/// otherwise scale with total score size on every edit.
-#[derive(Clone, Copy)]
-pub(crate) struct CachedSystemExtras {
-    pub signature: u64,
-    pub below_staff_extra: f64,
-    pub above_staff_extra: f64,
-    pub system_height_px: f64,
-}
-
 /// Step 4 (B-full) cached assembled layouts for one whole system. The
 /// `signature` (a `layout_signature` over the system's measure membership +
 /// content hashes + the width-stretch inputs `scale` / `first_extra_prefix` +
@@ -408,11 +435,15 @@ impl LayoutCache {
             natural_widths: HashMap::new(),
             full_layouts: HashMap::new(),
             retained_segments: HashMap::new(),
+            slur_lists: None,
             staff_content_reuses: 0,
             staff_content_reuse_runs: 0,
             staff_aux_reuses: 0,
-            last_spanner_bounds_full: 0,
-            last_spanner_bounds: 0,
+            last_slur_context: (0, 0, 0),
+            dependent_solve: Default::default(),
+            last_dependent_solve_visits: Default::default(),
+            pedal_continuations: Default::default(),
+            dependency_compaction: Default::default(),
             retained_measures: HashMap::new(),
             cached_system_layouts: Vec::new(),
             cached_mmr_plan: None,
@@ -425,19 +456,24 @@ impl LayoutCache {
             system_layout_reuse_enabled: false,
             pending_patch: None,
             pending_dirty_region: None,
+            pending_score_changes: None,
+            score_setup: None,
             range_scope: RangeScope::default(),
             resolved_staves: None,
             resolved_staves_salt: 0,
             repeat_accidental_graph: None,
             last_resolved_span: 0,
             last_resolved_full_span: 0,
+            resolve_walks: Default::default(),
             last_width_span: 0,
             last_width_full_span: 0,
             cached_system_spacings: Vec::new(),
             cached_system_extras: Vec::new(),
             cached_max_widths: Vec::new(),
             cached_overlay: None,
-            stitched_curve_cache: Default::default(),
+            curve_caches: Default::default(),
+            horizon_staff_spanners: Vec::new(),
+            last_horizon_staff_spanner_hits: 0,
             last_paged_ottava_salt: None,
             config_snapshot: None,
             time_signature_settings_prepared: false,
@@ -448,6 +484,9 @@ impl LayoutCache {
             system_layout_reuse_hits: 0,
             system_measure_reuse_hits: 0,
             system_extras_reuse_hits: 0,
+            system_extras_rehashes: 0,
+            last_system_extras_knobs: None,
+            system_extras_knobs_changed: false,
             render_hash_skips: 0,
             last_patch_fresh_systems: 0,
             last_patch_reused_systems: 0,
@@ -470,6 +509,8 @@ impl LayoutCache {
         self.invalidate_layout_products();
         self.cached_mmr_plan = None;
         self.pending_dirty_region = None;
+        self.pending_score_changes = None;
+        self.score_setup = None;
         self.resolved_staves = None;
         self.resolved_staves_salt = 0;
         self.repeat_accidental_graph = None;
@@ -481,11 +522,15 @@ impl LayoutCache {
         self.natural_widths.clear();
         self.full_layouts.clear();
         self.retained_segments.clear();
+        self.slur_lists = None;
         self.staff_content_reuses = 0;
         self.staff_content_reuse_runs = 0;
         self.staff_aux_reuses = 0;
-        self.last_spanner_bounds_full = 0;
-        self.last_spanner_bounds = 0;
+        self.last_slur_context = (0, 0, 0);
+        self.dependent_solve = Default::default();
+        self.last_dependent_solve_visits = Default::default();
+        self.pedal_continuations = Default::default();
+        self.dependency_compaction.invalidate();
         self.retained_measures.clear();
         self.cached_system_layouts.clear();
         self.last_mmr_plan_reused = false;
@@ -496,9 +541,12 @@ impl LayoutCache {
         self.pending_patch = None;
         self.cached_system_spacings.clear();
         self.cached_system_extras.clear();
+        self.last_system_extras_knobs = None;
         self.cached_max_widths.clear();
         self.cached_overlay = None;
-        self.stitched_curve_cache = Default::default();
+        self.curve_caches = Default::default();
+        self.horizon_staff_spanners.clear();
+        self.last_horizon_staff_spanner_hits = 0;
         self.last_paged_ottava_salt = None;
         self.cached_staff_y_rel.clear();
         self.cached_system_gaps.clear();
@@ -523,6 +571,8 @@ impl LayoutCache {
         self.system_layout_reuse_hits = 0;
         self.system_measure_reuse_hits = 0;
         self.system_extras_reuse_hits = 0;
+        self.system_extras_rehashes = 0;
+        self.system_extras_knobs_changed = false;
         self.render_hash_skips = 0;
     }
 
@@ -613,59 +663,6 @@ impl LayoutCache {
     /// dead trailing entries.
     pub(crate) fn truncate_cached_system_spacings(&mut self, system_count: usize) {
         self.cached_system_spacings.truncate(system_count);
-    }
-
-    /// Phase T: bump the per-pass system-extras reuse counter.
-    pub(crate) fn bump_system_extras_reuse(&mut self) {
-        self.system_extras_reuse_hits += 1;
-    }
-
-    /// (test) Phase T system-extras reuse hits from the most recent pass.
-    #[cfg(test)]
-    #[allow(dead_code)] // instrumentation accessor; called only by ignored perf probes
-    pub(crate) fn system_extras_reuse_hits(&self) -> usize {
-        self.system_extras_reuse_hits
-    }
-
-    /// Phase T: lookup the cached extras entry for `sys_idx`. Returns
-    /// `Some(entry)` only when an entry exists at that index AND its signature
-    /// matches `signature`. Caller re-stores fresh on miss via
-    /// [`Self::set_cached_system_extras`].
-    pub(crate) fn get_cached_system_extras(
-        &self,
-        sys_idx: usize,
-        signature: u64,
-    ) -> Option<&CachedSystemExtras> {
-        self.cached_system_extras
-            .get(sys_idx)
-            .and_then(|slot| slot.as_ref())
-            .filter(|entry| entry.signature == signature)
-    }
-
-    pub(crate) fn get_cached_system_extras_unchecked(
-        &self,
-        sys_idx: usize,
-    ) -> Option<&CachedSystemExtras> {
-        self.cached_system_extras
-            .get(sys_idx)
-            .and_then(|slot| slot.as_ref())
-    }
-
-    /// Phase T: store a fresh extras entry at `sys_idx`, growing the vector as
-    /// needed. Called on cache miss after a fresh `compute_system_extras`
-    /// call.
-    pub(crate) fn set_cached_system_extras(&mut self, sys_idx: usize, entry: CachedSystemExtras) {
-        if sys_idx >= self.cached_system_extras.len() {
-            self.cached_system_extras.resize_with(sys_idx + 1, || None);
-        }
-        self.cached_system_extras[sys_idx] = Some(entry);
-    }
-
-    /// Phase T: trim the cached extras vector to `system_count`. Call at the
-    /// end of a pass so a layout that shrunk the system count drops the dead
-    /// trailing entries.
-    pub(crate) fn truncate_cached_system_extras(&mut self, system_count: usize) {
-        self.cached_system_extras.truncate(system_count);
     }
 
     /// Phase P: take the cached max_widths vector if its length matches
@@ -858,22 +855,6 @@ impl LayoutCache {
         );
     }
 
-    /// Take ownership of the retained-segment store, leaving it empty.
-    ///
-    /// The auto-flow render loop drains the old store at the start of a pass,
-    /// reuses entries that still match, and re-inserts the survivors into a
-    /// fresh map that is handed back via `set_retained_segments`. Draining (vs.
-    /// in-place mutation) guarantees segments belonging to reflowed systems are
-    /// evicted rather than leaking across the session.
-    pub(crate) fn take_retained_segments(&mut self) -> HashMap<u64, RetainedSegment> {
-        std::mem::take(&mut self.retained_segments)
-    }
-
-    /// Install the retained-segment store rebuilt during a layout pass.
-    pub(crate) fn set_retained_segments(&mut self, segments: HashMap<u64, RetainedSegment>) {
-        self.retained_segments = segments;
-    }
-
     pub(crate) fn set_staff_content_reuses(&mut self, count: usize) {
         self.staff_content_reuses = count;
     }
@@ -898,19 +879,6 @@ impl LayoutCache {
         self.staff_aux_reuses
     }
 
-    pub(crate) fn set_spanner_bound_counts(&mut self, full: usize, compact: usize) {
-        self.last_spanner_bounds_full = full;
-        self.last_spanner_bounds = compact;
-    }
-
-    pub fn last_spanner_bounds_full(&self) -> usize {
-        self.last_spanner_bounds_full
-    }
-
-    pub fn last_spanner_bounds(&self) -> usize {
-        self.last_spanner_bounds
-    }
-
     /// Enable/disable patch-frame delta recording for subsequent passes.
     pub fn set_patch_frame_enabled(&mut self, enabled: bool) {
         self.patch_frame_enabled = enabled;
@@ -929,13 +897,16 @@ impl LayoutCache {
     /// that can reflow every following system).
     pub fn set_pending_dirty_region(&mut self, region: Option<DirtyRegion>) {
         self.pending_dirty_region = region;
+        self.pending_score_changes = None;
     }
 
     /// Compatibility shim for range-only native callers. The resulting region
     /// deliberately affects all staves; production patch plumbing should call
     /// [`Self::set_pending_dirty_region`] with an explicit part mask.
     pub fn set_pending_dirty_range(&mut self, range: Option<(usize, usize)>) {
-        self.pending_dirty_region = range.map(|(start, end)| DirtyRegion::all_staves(start, end));
+        self.set_pending_dirty_region(
+            range.map(|(start, end)| DirtyRegion::all_staves(start, end)),
+        );
     }
 
     /// Consume the complete pending dependency island.
@@ -946,6 +917,7 @@ impl LayoutCache {
     /// Consume the pending dirty range, leaving `None` so a subsequent layout
     /// without a fresh `set_pending_dirty_range` correctly falls back to full.
     pub(crate) fn take_pending_dirty_range(&mut self) -> Option<(usize, usize)> {
+        self.pending_score_changes = None;
         self.take_pending_dirty_region()
             .map(|region| region.measure_range())
     }
@@ -1204,12 +1176,6 @@ impl LayoutCache {
         if let Some(patch) = self.pending_patch.as_mut() {
             patch.overlay.append(seg);
         }
-    }
-
-    /// Number of retained system segments currently held. For tests/diagnostics.
-    #[cfg(test)]
-    pub(crate) fn retained_segment_count(&self) -> usize {
-        self.retained_segments.len()
     }
 
     /// Take ownership of the retained-measure store, leaving it empty.

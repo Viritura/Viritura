@@ -223,7 +223,7 @@ fn collect_one_note_accidental_info(
             codepoint,
             enclosure,
         };
-    if note.kit_component.is_some() {
+    if note.kit_component.is_some() || note.notehead == Some(NoteheadShape::Slash) {
         return None;
     }
     let display_pitch = display_pitch_override.unwrap_or(&note.pitch);
@@ -813,12 +813,15 @@ pub(crate) fn render_event(
     // this event's accidental column must clear: `(top, bottom, x_left,
     // x_right, alteration)` in absolute pixels. Empty when none are near.
     sibling_accidentals: &[(f64, f64, f64, f64, Option<i32>)],
+    render_note_substrate: bool,
     measure_beats: f64,
 ) {
     let event = events.event(ei);
 
     if event.is_rest() {
-        render_event_rest(dl, events, ei, element_id, staff_y, sp, measure_beats);
+        if render_note_substrate {
+            render_event_rest(dl, events, ei, element_id, staff_y, sp, measure_beats);
+        }
         return;
     }
 
@@ -826,25 +829,27 @@ pub(crate) fn render_event(
         return;
     }
 
-    render_note_chord(
-        dl,
-        NoteChordInput::from_arena(events, ei),
-        staff_y,
-        sp,
-        config,
-        NoteChordStyle::default(),
-        beamed_ids,
-        active_key,
-        measure_acc,
-        use_accidental_display,
-        element_id,
-        ledger_left_ext,
-        ledger_right_ext,
-        kit,
-        tie_accidentals,
-        sibling_noteheads,
-        sibling_accidentals,
-    );
+    if render_note_substrate {
+        render_note_chord(
+            dl,
+            NoteChordInput::from_arena(events, ei),
+            staff_y,
+            sp,
+            config,
+            NoteChordStyle::default(),
+            beamed_ids,
+            active_key,
+            measure_acc,
+            use_accidental_display,
+            element_id,
+            ledger_left_ext,
+            ledger_right_ext,
+            kit,
+            tie_accidentals,
+            sibling_noteheads,
+            sibling_accidentals,
+        );
+    }
 
     // Articulation markings (staccato, accent, tenuto, marcato)
     render_articulations(

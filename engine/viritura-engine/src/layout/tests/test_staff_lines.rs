@@ -7,7 +7,7 @@ use crate::render::{DisplayList, RenderCommand};
 
 fn tablature_score() -> crate::model::Score {
     parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
     ))
     .unwrap()
 }
@@ -335,11 +335,443 @@ fn tablature_tuning_only_parts_have_no_companion_or_extra_spacing() {
     }
 }
 
+fn tab_clef_count(display: &DisplayList) -> usize {
+    display
+        .commands
+        .iter()
+        .filter(|command| {
+            matches!(command, RenderCommand::DrawGlyph { codepoint, .. }
+                if *codepoint == crate::render::smufl::smufl::TAB_CLEF_6STR)
+        })
+        .count()
+}
+
+fn layout_staff_tablature_display(doc: &serde_json::Value, tablature: Option<&str>) -> DisplayList {
+    layout_staff_tablature_display_with_config(doc, tablature, &LayoutConfig::default())
+}
+
+fn layout_staff_tablature_display_with_config(
+    doc: &serde_json::Value,
+    tablature: Option<&str>,
+    config: &LayoutConfig,
+) -> DisplayList {
+    let mut doc = doc.clone();
+    doc["parts"][0]["id"] = serde_json::json!("guitar");
+    let mut staff = serde_json::json!({"type": "staff", "sources": [{"part": "guitar"}]});
+    if let Some(tablature) = tablature {
+        staff["_x"] = serde_json::json!({"viritura": {"tablature": tablature}});
+    }
+    doc["layouts"] = serde_json::json!([{"id": "layout", "content": [staff]}]);
+    doc["scores"] = serde_json::json!([{"name": "score", "layout": "layout"}]);
+    layout_with_mnx_scores(&parse_mnx(&doc.to_string()).unwrap(), config, 0)
+}
+
 #[test]
-fn tablature_part_presence_keeps_companions_on_fret_free_systems() {
+fn tablature_only_keeps_measure_and_event_markings_without_notation_noteheads() {
+    let mut doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    doc["parts"][0]["measures"][0]["dynamics"] = serde_json::json!([{
+        "id": "retained",
+        "type": "immediate",
+        "position": {"fraction": [0, 1]},
+        "value": "f"
+    }]);
+    doc["parts"][0]["measures"][0]["sequences"][0]["content"][0]["markings"] =
+        serde_json::json!({"staccato": {}});
+
+    let tab = layout_staff_tablature_display(&doc, Some("tab"));
+    let has_notehead = tab.commands.iter().any(|command| {
+        matches!(
+            command,
+            RenderCommand::DrawGlyph { codepoint, .. } if (0xE0A0..=0xE0A4).contains(codepoint)
+        )
+    });
+    assert!(!has_notehead, "TAB-only must not draw notation noteheads");
+    assert!(
+        tab.element_ids
+            .iter()
+            .flatten()
+            .any(|id| id.contains("dynretained")),
+        "measure dynamics remain visible"
+    );
+    assert!(
+        tab.commands.iter().any(|command| matches!(
+            command,
+            RenderCommand::DrawGlyph { codepoint, .. }
+                if matches!(
+                    *codepoint,
+                    crate::render::smufl::smufl::ARTIC_STACCATO_ABOVE
+                        | crate::render::smufl::smufl::ARTIC_STACCATO_BELOW
+                )
+        )),
+        "event articulations remain visible"
+    );
+}
+
+#[test]
+fn tablature_only_multimeasure_rest_is_centered_on_the_strings() {
+    let mut doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    for measure in doc["parts"][0]["measures"].as_array_mut().unwrap() {
+        measure["sequences"] = serde_json::json!([{
+            "content": [],
+            "fullMeasure": {"visualDuration": {"base": "whole"}}
+        }]);
+    }
+    let config = LayoutConfig {
+        multimeasure_rests: true,
+        ..LayoutConfig::default()
+    };
+    let tab = layout_staff_tablature_display_with_config(&doc, Some("tab"), &config);
+    let string_rows: Vec<_> = tab
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawLine { x1, x2, y1, y2, .. } if x1 != x2 && y1 == y2 => Some(*y1),
+            _ => None,
+        })
+        .collect();
+    let string_middle = (string_rows.iter().copied().min_by(f64::total_cmp).unwrap()
+        + string_rows.iter().copied().max_by(f64::total_cmp).unwrap())
+        * 0.5;
+    assert!(
+        tab.commands.iter().any(|command| matches!(
+            command,
+            RenderCommand::DrawRect { y, h, w, .. }
+                if (*h - config.sp).abs() < 0.001
+                    && *w > 5.0 * config.sp
+                    && (*y + *h * 0.5 - string_middle).abs() < 0.001
+        )),
+        "the multimeasure-rest bar aligns with the center of the TAB staff"
+    );
+}
+
+#[test]
+fn tablature_layout_staff_display_overrides_note_presence() {
+    let doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    assert!(tab_clef_count(&layout_staff_tablature_display(&doc, None)) > 0);
+    let notation = layout_staff_tablature_display(&doc, Some("notation"));
+    assert_eq!(tab_clef_count(&notation), 0);
+    assert!(tab_frets(&notation).is_empty());
+
+    let mut empty = doc.clone();
+    for measure in empty["parts"][0]["measures"].as_array_mut().unwrap() {
+        measure["sequences"] = serde_json::json!([{"content": []}]);
+    }
+    assert_eq!(
+        tab_clef_count(&layout_staff_tablature_display(&empty, None)),
+        0,
+        "a tuning alone must not request TAB"
+    );
+    assert!(
+        tab_clef_count(&layout_staff_tablature_display(&empty, Some("both"))) > 0,
+        "both must pair TAB with an empty tuned part"
+    );
+
+    for measure in empty["parts"][0]["measures"].as_array_mut().unwrap() {
+        measure.as_object_mut().unwrap().remove("stringConfigs");
+    }
+    assert_eq!(
+        tab_clef_count(&layout_staff_tablature_display(&empty, Some("both"))),
+        0,
+        "TAB display needs a tuning"
+    );
+}
+
+fn bracket_glyphs(display: &DisplayList) -> Vec<(u32, f64, f64)> {
+    use crate::render::smufl::smufl::{BRACKET_BOTTOM, BRACKET_TOP};
+    display
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawGlyph {
+                codepoint, x, y, ..
+            } if [BRACKET_TOP, BRACKET_BOTTOM].contains(codepoint) => Some((*codepoint, *x, *y)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn tablature_paired_staves_are_bracketed_from_notation_top_to_lowest_string() {
+    let doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    let without_layouts = layout_with_mnx_scores(
+        &parse_mnx(&doc.to_string()).unwrap(),
+        &LayoutConfig::default(),
+        0,
+    );
+    for both in [
+        layout_staff_tablature_display(&doc, Some("both")),
+        without_layouts,
+    ] {
+        assert_pair_bracket(&both);
+    }
+
+    for display in ["notation", "tab"] {
+        assert!(
+            bracket_glyphs(&layout_staff_tablature_display(&doc, Some(display))).is_empty(),
+            "{display} alone is one staff and needs no bracket"
+        );
+    }
+}
+
+fn assert_pair_bracket(both: &DisplayList) {
+    use crate::render::smufl::smufl::{BRACKET_BOTTOM, BRACKET_TOP};
+    let brackets = bracket_glyphs(both);
+    let [(BRACKET_TOP, top_x, top_y), (BRACKET_BOTTOM, bottom_x, bottom_y)] = brackets[..] else {
+        panic!("Notation and TAB need one bracket, got {brackets:?}");
+    };
+    assert_eq!(top_x, bottom_x);
+    let line_rows: Vec<f64> = both
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawLine { y1, y2, x1, x2, .. } if y1 == y2 && x1 != x2 => Some(*y1),
+            _ => None,
+        })
+        .collect();
+    let notation_top = line_rows.iter().copied().fold(f64::INFINITY, f64::min);
+    let lowest_string = line_rows.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    assert!(
+        (top_y - notation_top).abs() < 0.01,
+        "bracket starts at the notation top"
+    );
+    assert!(
+        (bottom_y - lowest_string).abs() < 0.01,
+        "bracket ends at the lowest TAB string"
+    );
+    let system_line = both.commands.iter().any(|command| {
+        matches!(command, RenderCommand::DrawLine { x1, x2, y1, y2, .. }
+            if x1 == x2 && *x1 > top_x
+                && (y1 - notation_top).abs() < 0.01
+                && (y2 - lowest_string).abs() < 0.01)
+    });
+    assert!(system_line, "a system-start line joins notation and TAB");
+}
+
+#[test]
+fn tablature_pair_bracket_nests_inside_an_enclosing_group_bracket() {
+    use crate::render::smufl::smufl::BRACKET_TOP;
+    let mut doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    doc["parts"][0]["id"] = serde_json::json!("guitar");
+    let mut flute = doc["parts"][0].clone();
+    flute["id"] = serde_json::json!("flute");
+    for measure in flute["measures"].as_array_mut().unwrap() {
+        measure.as_object_mut().unwrap().remove("stringConfigs");
+    }
+    doc["parts"].as_array_mut().unwrap().push(flute);
+    doc["layouts"] = serde_json::json!([{"id": "layout", "content": [{
+        "type": "group", "symbol": "bracket", "content": [
+            {"type": "staff", "sources": [{"part": "flute"}]},
+            {"type": "staff", "sources": [{"part": "guitar"}],
+                "_x": {"viritura": {"tablature": "both"}}}
+        ]
+    }]}]);
+    doc["scores"] = serde_json::json!([{"name": "score", "layout": "layout"}]);
+    let display = layout_with_mnx_scores(
+        &parse_mnx(&doc.to_string()).unwrap(),
+        &LayoutConfig::default(),
+        0,
+    );
+    let mut tops: Vec<(f64, f64)> = bracket_glyphs(&display)
+        .into_iter()
+        .filter(|(codepoint, ..)| *codepoint == BRACKET_TOP)
+        .map(|(_, x, y)| (x, y))
+        .collect();
+    tops.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let [(outer_x, outer_y), (pair_x, pair_y)] = tops[..] else {
+        panic!("expected a group bracket and a pair bracket, got {tops:?}");
+    };
+    assert!(
+        outer_x < pair_x,
+        "the group bracket steps outside the pair bracket"
+    );
+    assert!(outer_y < pair_y, "the group bracket starts at the flute");
+    let outer_bottom = bracket_glyphs(&display)
+        .into_iter()
+        .filter(|(codepoint, x, _)| *codepoint != BRACKET_TOP && (*x - outer_x).abs() < 0.01)
+        .map(|(_, _, y)| y)
+        .next()
+        .unwrap();
+    let pair_bottom = bracket_glyphs(&display)
+        .into_iter()
+        .filter(|(codepoint, x, _)| *codepoint != BRACKET_TOP && (*x - pair_x).abs() < 0.01)
+        .map(|(_, _, y)| y)
+        .next()
+        .unwrap();
+    assert!(
+        (outer_bottom - pair_bottom).abs() < 0.01,
+        "the group bracket reaches the guitar's lowest TAB string"
+    );
+}
+
+fn glyph_count(display: &DisplayList, codepoints: &[u32]) -> usize {
+    display
+        .commands
+        .iter()
+        .filter(|command| {
+            matches!(command, RenderCommand::DrawGlyph { codepoint, .. }
+                if codepoints.contains(codepoint))
+        })
+        .count()
+}
+
+fn horizontal_line_rows(display: &DisplayList) -> usize {
+    let mut rows: Vec<i64> = display
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawLine { y1, y2, x1, x2, .. } if y1 == y2 && x1 != x2 => {
+                Some((*y1 * 100.0).round() as i64)
+            }
+            _ => None,
+        })
+        .collect();
+    rows.sort_unstable();
+    rows.dedup();
+    rows.len()
+}
+
+/// Vertical stems tagged with an event ID, as `(id, top, bottom)`.
+fn event_stems(display: &DisplayList) -> Vec<(String, f64, f64)> {
+    display
+        .commands
+        .iter()
+        .enumerate()
+        .filter_map(|(index, command)| {
+            let id = display.element_ids.get(index)?.as_ref()?;
+            match command {
+                RenderCommand::DrawLine { x1, x2, y1, y2, .. }
+                    if x1 == x2 && id.split('/').count() == 4 =>
+                {
+                    Some((id.clone(), y1.min(*y2), y1.max(*y2)))
+                }
+                _ => None,
+            }
+        })
+        .collect()
+}
+
+const NOTATION_NOTEHEADS: [u32; 3] = [
+    crate::render::smufl::smufl::NOTEHEAD_BLACK,
+    crate::render::smufl::smufl::NOTEHEAD_HALF,
+    crate::render::smufl::smufl::NOTEHEAD_WHOLE,
+];
+
+#[test]
+fn tablature_tab_display_replaces_notation_with_rhythm_below() {
+    let doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    let tab = layout_staff_tablature_display(&doc, Some("tab"));
+    let both = layout_staff_tablature_display(&doc, Some("both"));
+    let g_clef = [crate::render::smufl::smufl::G_CLEF_8VB];
+
+    assert!(tab_clef_count(&tab) > 0);
+    assert_eq!(
+        glyph_count(&tab, &g_clef),
+        0,
+        "TAB replaces the notation clef"
+    );
+    assert_eq!(glyph_count(&tab, &NOTATION_NOTEHEADS), 0);
+    assert_eq!(horizontal_line_rows(&tab), 6, "only the six strings remain");
+
+    let frets = tab_frets(&tab);
+    let fret_ids: Vec<_> = frets.iter().map(|(id, text, ..)| (id, text)).collect();
+    let both_frets = tab_frets(&both);
+    let both_ids: Vec<_> = both_frets.iter().map(|(id, text, ..)| (id, text)).collect();
+    assert_eq!(fret_ids, both_ids, "frets keep their notehead IDs");
+    assert!(frets.iter().all(|(id, ..)| id.contains("/n")));
+
+    let lowest_fret = frets.iter().map(|(.., y)| *y).fold(f64::MIN, f64::max);
+    let sp = LayoutConfig::default().sp;
+    let stems = event_stems(&tab);
+    assert_eq!(
+        stems.len(),
+        4,
+        "quarters take stems; the whole note does not"
+    );
+    assert!(stems
+        .iter()
+        .all(|(id, top, _)| id.starts_with("p0/m0/") && *top > lowest_fret + 0.5 * sp));
+
+    assert!(glyph_count(&both, &g_clef) > 0, "both keeps notation");
+    assert!(glyph_count(&both, &NOTATION_NOTEHEADS) > 0);
+    assert!(event_stems(&both)
+        .iter()
+        .all(|(_, _, bottom)| *bottom < lowest_fret));
+}
+
+#[test]
+fn tablature_tab_display_beams_flags_and_dots_rhythm() {
+    let mut doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    let content = doc["parts"][0]["measures"][0]["sequences"][0]["content"]
+        .as_array_mut()
+        .unwrap();
+    content.truncate(3);
+    for (index, base) in ["eighth", "eighth", "half"].into_iter().enumerate() {
+        content[index]["id"] = serde_json::json!(format!("e{index}"));
+        content[index]["duration"] = serde_json::json!({"base": base});
+    }
+    content[2]["duration"]["dots"] = serde_json::json!(1);
+    let mut flagged = doc.clone();
+    doc["parts"][0]["measures"][0]["beams"] = serde_json::json!([{"events": ["e0", "e1"]}]);
+    doc["mnx"]["support"] = serde_json::json!({"useBeams": true});
+    flagged["mnx"]["support"] = serde_json::json!({"useBeams": true});
+
+    let tab = layout_staff_tablature_display(&doc, Some("tab"));
+    let beam_rects = tab
+        .commands
+        .iter()
+        .enumerate()
+        .filter(|(index, command)| {
+            matches!(command, RenderCommand::DrawRect { .. })
+                && tab.element_ids[*index].as_deref() == Some("p0/m0/beam0")
+        })
+        .count();
+    assert_eq!(beam_rects, 1, "one eighth-level beam joins the pair");
+    let flags = [
+        crate::render::smufl::smufl::flag_glyph(1, false).unwrap(),
+        crate::render::smufl::smufl::flag_glyph(1, true).unwrap(),
+    ];
+    assert_eq!(glyph_count(&tab, &flags), 0);
+    let dots = tab
+        .commands
+        .iter()
+        .filter(|command| matches!(command, RenderCommand::DrawCircle { .. }))
+        .count();
+    assert_eq!(dots, 1, "the dotted half keeps its augmentation dot");
+
+    let unbeamed = layout_staff_tablature_display(&flagged, Some("tab"));
+    assert_eq!(
+        glyph_count(&unbeamed, &flags[..1]),
+        2,
+        "unbeamed eighths take flags"
+    );
+}
+
+#[test]
+fn tablature_part_presence_keeps_companions_on_systems_without_string_data() {
     for kind in ["event", "grace", "tuplet"] {
         let mut doc: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+            "../../../../../mnx/fixtures/notation/tablature.mnx"
         ))
         .unwrap();
         let mut blank = doc["parts"][0]["measures"][0].clone();
@@ -405,8 +837,12 @@ fn tablature_part_presence_keeps_companions_on_fret_free_systems() {
             .count();
         assert_eq!(clefs, 3, "{kind}: TAB must remain on all three systems");
         let frets = tab_frets(&display);
-        assert!(!frets.is_empty(), "{kind}: the tabbed event must render");
-        assert!(frets.iter().all(|(id, _, _, _)| id.contains("/m1/")));
+        for measure in ["/m0/", "/m1/", "/m2/"] {
+            assert!(
+                frets.iter().any(|(id, ..)| id.contains(measure)),
+                "{kind}: untabbed notes in {measure} take default strings"
+            );
+        }
         for index in [0, 2] {
             let measure = display
                 .measure_bounds
@@ -423,7 +859,7 @@ fn tablature_part_presence_keeps_companions_on_fret_free_systems() {
                 .count();
             assert_eq!(
                 lines, 6,
-                "{kind}: fret-free system still needs six TAB strings"
+                "{kind}: a system without string data still needs six TAB strings"
             );
         }
     }
@@ -433,7 +869,7 @@ fn tablature_part_presence_keeps_companions_on_fret_free_systems() {
 fn tablature_clears_all_lyric_verses() {
     for verses in [2, 4] {
         let mut doc: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+            "../../../../../mnx/fixtures/notation/tablature.mnx"
         ))
         .unwrap();
         doc["global"]["lyrics"] = serde_json::json!({"lineOrder":["1","2","3","4"]});
@@ -488,7 +924,7 @@ fn tablature_clears_all_lyric_verses() {
 #[test]
 fn tablature_system_reserves_the_common_origin_and_maximum_string_height() {
     let mut doc: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
     ))
     .unwrap();
     doc["parts"][0]["id"] = serde_json::json!("guitar");
@@ -544,7 +980,7 @@ fn tablature_system_reserves_the_common_origin_and_maximum_string_height() {
 #[test]
 fn tablature_grace_frets_use_grace_geometry_ids_and_positioned_tuning() {
     let mut doc: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
     ))
     .unwrap();
     let mut tuning = doc["parts"][0]["measures"][0]["stringConfigs"][0].clone();
@@ -973,16 +1409,16 @@ fn tablature_fixture_has_six_strings_aligned_frets_and_no_tab_noteheads() {
     assert_eq!(
         wire["parts"][0]["measures"][0]["stringConfigs"],
         serde_json::from_str::<serde_json::Value>(include_str!(
-            "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+            "../../../../../mnx/fixtures/notation/tablature.mnx"
         ))
         .unwrap()["parts"][0]["measures"][0]["stringConfigs"]
     );
 }
 
 #[test]
-fn tablature_calculates_missing_frets_from_sounded_pitch_and_leaves_untabbed_notes_blank() {
+fn tablature_calculates_missing_frets_and_places_untabbed_notes_on_free_strings() {
     let mut doc: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
     ))
     .unwrap();
     let notes = doc["parts"][0]["measures"][1]["sequences"][0]["content"][0]["notes"]
@@ -1002,7 +1438,8 @@ fn tablature_calculates_missing_frets_from_sounded_pitch_and_leaves_untabbed_not
             .iter()
             .map(|(_, text, _, _)| text.as_str())
             .collect::<Vec<_>>(),
-        ["3", "0", "2", "0", "3", "2", "13"]
+        ["3", "0", "2", "0", "3", "2", "0", "13"],
+        "the untabbed G3 takes the open G string left free by its chord"
     );
     assert!(
         serde_json::to_value(&score).unwrap()["parts"][0]["measures"][1]["sequences"][0]["content"]
@@ -1016,7 +1453,7 @@ fn tablature_calculates_missing_frets_from_sounded_pitch_and_leaves_untabbed_not
 #[test]
 fn tablature_positioned_tuning_changes_control_calculated_frets() {
     let mut doc: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../packages/format/fixtures/mnx/tablature.mnx"
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
     ))
     .unwrap();
     let mut tuning = doc["parts"][0]["measures"][0]["stringConfigs"][0].clone();
@@ -1119,6 +1556,17 @@ fn tablature_full_score_reserves_companion_space_between_parts_and_on_the_page()
         assert!(
             display.height > bottom + config.sp,
             "the page must contain its TAB staff"
+        );
+        let mut bracket_columns: Vec<i64> = bracket_glyphs(&display)
+            .iter()
+            .map(|(_, x, _)| (x * 100.0).round() as i64)
+            .collect();
+        bracket_columns.sort_unstable();
+        bracket_columns.dedup();
+        assert_eq!(
+            bracket_columns.len(),
+            2,
+            "the system bracket steps outside the notation/TAB bracket"
         );
     }
 }
@@ -1589,5 +2037,62 @@ fn explicit_system_backfills_staff_lines_before_its_first_measure() {
         staff_line_segments(&display, &config).len(),
         1,
         "an unseen explicit staff must inherit prior staffConfigs"
+    );
+}
+
+#[test]
+fn tablature_places_untabbed_chords_at_the_lowest_compact_position_on_free_strings() {
+    let mut doc: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/tablature.mnx"
+    ))
+    .unwrap();
+    let pitches = |notes: &[(&str, i64)]| -> serde_json::Value {
+        notes
+            .iter()
+            .map(|(step, octave)| serde_json::json!({"pitch": {"step": step, "octave": octave}}))
+            .collect()
+    };
+    let content = &mut doc["parts"][0]["measures"][0]["sequences"][0]["content"];
+    *content = serde_json::json!([
+        {"id": "chord", "duration": {"base": "half"},
+            "notes": pitches(&[("C", 3), ("E", 3), ("G", 3), ("C", 4)])},
+        {"id": "pinned", "duration": {"base": "quarter"}, "notes": [
+            {"pitch": {"step": "B", "octave": 3}, "tab": {"string": 3}},
+            {"pitch": {"step": "B", "octave": 3}}
+        ]},
+        {"id": "low", "duration": {"base": "quarter"}, "notes": pitches(&[("C", 2)])}
+    ]);
+    let tab = layout_staff_tablature_display(&doc, Some("tab"));
+    let frets = tab_frets(&tab);
+    // A fret and its sounding pitch identify the string uniquely.
+    let fret_of_note = |event: &str, note: usize| {
+        frets
+            .iter()
+            .find(|(id, ..)| id.ends_with(&format!("/{event}/n{note}")))
+            .map(|(_, text, ..)| text.clone())
+    };
+    assert_eq!(
+        [0, 1, 2, 3].map(|note| fret_of_note("chord", note)),
+        ["3", "2", "0", "1"].map(|text| Some(text.to_owned())),
+        "open C major shape: A3, D2, open G, B1"
+    );
+    assert_eq!(
+        fret_of_note("pinned", 0).as_deref(),
+        Some("4"),
+        "authored G string kept"
+    );
+    assert_eq!(
+        fret_of_note("pinned", 1).as_deref(),
+        Some("0"),
+        "the unison takes the open B string, not the reserved G string"
+    );
+    assert!(
+        frets.iter().all(|(id, ..)| !id.contains("low/")),
+        "pitches below the lowest string get no fret"
+    );
+    assert_eq!(
+        event_stems(&tab).len(),
+        3,
+        "TAB-only rhythm stems every pitched event, placed or not"
     );
 }

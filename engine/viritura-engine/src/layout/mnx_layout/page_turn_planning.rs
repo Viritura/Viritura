@@ -303,6 +303,7 @@ pub(super) fn position_auto_flow_pages(
     natural_plan: Option<&page_turn::NaturalPartPlan>,
     forced_page_starts: &[usize],
 ) -> AutoFlowPages {
+    let _split = crate::timing::split_scope("pass2.page_positions");
     let sp = config.sp;
     let page_starts = natural_plan
         .map(|plan| plan.page_starts.clone())
@@ -450,7 +451,10 @@ pub(super) fn position_auto_flow_pages(
         let partners = warnings
             .is_some()
             .then(|| super::super::page::spread_partners(pages.len(), first_page_recto));
-        super::super::page::compute_system_y_positions_with_ragged_pages(
+        let stretch_staff_gaps = !flat_staves
+            .windows(2)
+            .all(|pair| super::staff_sources::shares_part(&pair[0], &pair[1]));
+        super::super::page::compute_system_y_positions_with_spacing_policy(
             &staves_per_system,
             4.0 * sp,
             &pages,
@@ -460,6 +464,7 @@ pub(super) fn position_auto_flow_pages(
             Some(protrusion_extras),
             partners.as_deref(),
             Some(&ragged_turn_pages),
+            stretch_staff_gaps,
         )
     } else {
         let max_system_height = system_heights.iter().copied().fold(0.0_f64, f64::max);
@@ -591,6 +596,7 @@ mod tests {
             condensed_numbers: Vec::new(),
             chord_symbol_source: None,
             chord_symbol_transposition: None,
+            tablature: None,
         }];
         let mut config = LayoutConfig {
             sp: 1.0,

@@ -34,48 +34,100 @@ pub(crate) fn render_cross_system_curves(
     config: &LayoutConfig,
     stitched_horizon: bool,
 ) -> HashMap<String, f64> {
+    let slur_plan = super::slurs::CrossSystemSlurPlan::new(slur_events, None);
     render_cross_system_curves_cached(
         dl,
-        tie_notes,
+        CrossSystemTies::Render(tie_notes),
         slur_events,
+        &slur_plan,
         bounds,
         sp,
         config,
         stitched_horizon,
-        None,
+        super::slurs::CurveReuse::None,
         super::slurs::resolve_cross_system_slur_dependents,
     )
+}
+
+/// Cross-system ties for one curve pass: rendered in place, or already
+/// rendered into their own layer so slur keys could read them.
+pub(super) enum CrossSystemTies<'t> {
+    Render(&'t [GlobalTieNote]),
+    Rendered(Box<DisplayList>),
+}
+
+/// Render cross-system ties into a layer that appends exactly as if they had
+/// been rendered in place: they only push commands and shapes.
+pub(super) fn render_cross_system_tie_layer(
+    dl: &DisplayList,
+    tie_notes: &[GlobalTieNote],
+    bounds: &HashMap<(usize, usize, usize), SystemSlurBounds>,
+    sp: f64,
+    config: &LayoutConfig,
+    stitched_horizon: bool,
+) -> DisplayList {
+    let start = crate::timing::is_enabled().then(crate::timing::now_ms);
+    let mut layer = DisplayList::new(dl.width, dl.height);
+    super::ties::render_cross_system_ties(
+        &mut layer,
+        tie_notes,
+        bounds,
+        sp,
+        config,
+        stitched_horizon,
+    );
+    if let Some(start) = start {
+        crate::timing::record_split("curves.ties", start);
+    }
+    layer
 }
 
 #[allow(clippy::too_many_arguments)] // shared connector inputs plus their caller-specific dependent solve
 pub(super) fn render_cross_system_curves_cached(
     dl: &mut DisplayList,
-    tie_notes: &[GlobalTieNote],
+    ties: CrossSystemTies<'_>,
     slur_events: &[GlobalSlurEvent],
+    slur_plan: &super::slurs::CrossSystemSlurPlan<'_>,
     bounds: &HashMap<(usize, usize, usize), SystemSlurBounds>,
     sp: f64,
     config: &LayoutConfig,
     stitched_horizon: bool,
-    cache: Option<&mut super::slurs::StitchedCurveCache>,
+    curves: super::slurs::CurveReuse<'_>,
     resolve_dependents: impl FnOnce(&mut DisplayList, usize, usize, f64) -> HashMap<String, f64>,
 ) -> HashMap<String, f64> {
     let timing = crate::timing::is_enabled();
-    let start = timing.then(crate::timing::now_ms);
-    super::ties::render_cross_system_ties(dl, tie_notes, bounds, sp, config, stitched_horizon);
-    if let Some(start) = start {
-        crate::timing::record_split("curves.ties", start);
+    match ties {
+        CrossSystemTies::Render(tie_notes) => {
+            let start = timing.then(crate::timing::now_ms);
+            super::ties::render_cross_system_ties(
+                dl,
+                tie_notes,
+                bounds,
+                sp,
+                config,
+                stitched_horizon,
+            );
+            if let Some(start) = start {
+                crate::timing::record_split("curves.ties", start);
+            }
+        }
+        CrossSystemTies::Rendered(layer) => {
+            let split = crate::timing::split_start();
+            dl.append(*layer);
+            crate::timing::accumulate_since("curves.tie_append", split);
+        }
     }
     let start = timing.then(crate::timing::now_ms);
     let dependent_shape_end = dl.element_shapes.len();
     let slur_geometry_start = dl.slur_geometries.len();
     super::slurs::emit_cross_system_slurs_cached(
         dl,
-        slur_events,
+        slur_plan,
         bounds,
         sp,
         config,
         stitched_horizon,
-        cache,
+        curves,
     );
     let shifts = resolve_dependents(dl, dependent_shape_end, slur_geometry_start, sp);
     if let Some(start) = start {
@@ -158,53 +210,205 @@ impl StaffRouting<'_> {
     }
 }
 
-fn render_staff_spanner_continuations_with_routing(
-    dl: &mut DisplayList,
-    score: &Score,
+/// Lookups shared by every pedal continuation of one pass. Each table is built
+/// on first use because most staves carry no pedal that crosses a barline.
+/// Pedal rendering only appends commands, so measure bounds stay valid.
+#[derive(Default)]
+struct ContinuationIndex<'s> {
+    measures: Option<HashMap<&'s str, usize>>,
+    bounds: Option<BoundsIndex>,
+}
+
+/// Measure-bound indices in display-list order, by `(part, measure)` and by part.
+struct BoundsIndex {
+    by_measure: HashMap<(usize, usize), Vec<usize>>,
+    by_part: HashMap<usize, Vec<usize>>,
+}
+
+impl<'s> ContinuationIndex<'s> {
+    fn measure(&mut self, score: &'s Score, id: &str) -> Option<usize> {
+        self.measures
+            .get_or_insert_with(|| {
+                let mut ids = HashMap::new();
+                for (index, measure) in score.global.measures.iter().enumerate() {
+                    if let Some(id) = measure.id.as_deref() {
+                        ids.entry(id).or_insert(index);
+                    }
+                }
+                ids
+            })
+            .get(id)
+            .copied()
+    }
+
+    fn bounds(&mut self, dl: &DisplayList) -> &BoundsIndex {
+        self.bounds.get_or_insert_with(|| {
+            let mut index = BoundsIndex {
+                by_measure: HashMap::new(),
+                by_part: HashMap::new(),
+            };
+            for (position, bound) in dl.measure_bounds.iter().enumerate() {
+                index
+                    .by_measure
+                    .entry((bound.part_index, bound.index))
+                    .or_default()
+                    .push(position);
+                index
+                    .by_part
+                    .entry(bound.part_index)
+                    .or_default()
+                    .push(position);
+            }
+            index
+        })
+    }
+}
+
+/// One authored pedal on a staff whose end lies in a later measure.
+#[derive(Clone, Copy)]
+pub(crate) struct PedalContinuation<'s> {
+    pub(crate) part_index: usize,
+    pub(crate) staff_number: u32,
+    pub(crate) start_measure: usize,
+    pub(crate) end_measure: usize,
+    /// Index among the start measure's pedals, which the element id uses.
+    pub(crate) pedal_index: usize,
+    pub(crate) pedal: &'s crate::model::Pedal,
+}
+
+/// Visit the staff's pedals that end in a later measure, in render order.
+fn visit_staff_pedal_continuations<'s>(
+    score: &'s Score,
     part_index: usize,
     staff_number: u32,
-    routing: &StaffRouting<'_>,
-    sp: f64,
-    config: &LayoutConfig,
+    index: &mut ContinuationIndex<'s>,
+    mut visit: impl FnMut(PedalContinuation<'s>, &mut ContinuationIndex<'s>),
 ) {
     let Some(part) = score.parts.get(part_index) else {
         return;
     };
-    let measure_index = |id: &str| {
-        score
-            .global
-            .measures
-            .iter()
-            .position(|measure| measure.id.as_deref() == Some(id))
-    };
     for (start_measure, measure) in part.measures.iter().enumerate() {
-        for (index, pedal) in measure.pedals.iter().flatten().enumerate() {
+        for (pedal_index, pedal) in measure.pedals.iter().flatten().enumerate() {
             if pedal.staff.unwrap_or(1) != staff_number {
                 continue;
             }
-            let Some(end_measure) = measure_index(&pedal.end.measure) else {
+            let Some(end_measure) = index.measure(score, &pedal.end.measure) else {
                 continue;
             };
             if end_measure <= start_measure {
                 continue;
             }
-            render_pedal_fragments(
-                dl,
+            let continuation = PedalContinuation {
                 part_index,
                 staff_number,
-                routing,
                 start_measure,
                 end_measure,
-                pedal.position.beats(),
-                pedal.end.position.beats(),
-                &pedal.pedal_type,
-                pedal.style.as_ref(),
-                index,
-                sp,
-                config,
+                pedal_index,
+                pedal,
+            };
+            visit(continuation, index);
+        }
+    }
+}
+
+/// Visit every flat staff's pedal continuations in the order
+/// [`render_layout_staff_spanner_continuations`] renders them, with the flat
+/// staff index their measure bounds carry.
+pub(crate) fn visit_layout_pedal_continuations<'s>(
+    score: &'s Score,
+    flat_staves: &[super::full_score::FlatStaff],
+    mut visit: impl FnMut(usize, PedalContinuation<'s>),
+) {
+    let mut index = ContinuationIndex::default();
+    for (bounds_staff_index, staff) in flat_staves.iter().enumerate() {
+        for source in &staff.sources {
+            visit_staff_pedal_continuations(
+                score,
+                source.part_index,
+                source.staff_number.unwrap_or(1),
+                &mut index,
+                |continuation, _| visit(bounds_staff_index, continuation),
             );
         }
     }
+}
+
+/// Render one pedal continuation from the measure bounds already in `dl`.
+pub(crate) fn render_layout_pedal_continuation(
+    dl: &mut DisplayList,
+    bounds_staff_index: usize,
+    continuation: &PedalContinuation<'_>,
+    sp: f64,
+    config: &LayoutConfig,
+) {
+    let mut index = ContinuationIndex::default();
+    let bounds = index.bounds(dl);
+    render_pedal(
+        dl,
+        bounds,
+        &StaffRouting::Fixed(bounds_staff_index),
+        continuation,
+        sp,
+        config,
+    );
+}
+
+fn render_pedal(
+    dl: &mut DisplayList,
+    bounds: &BoundsIndex,
+    routing: &StaffRouting<'_>,
+    continuation: &PedalContinuation<'_>,
+    sp: f64,
+    config: &LayoutConfig,
+) {
+    let pedal = continuation.pedal;
+    render_pedal_fragments(
+        dl,
+        bounds,
+        &PedalRoute {
+            part_index: continuation.part_index,
+            staff_number: continuation.staff_number,
+            routing,
+        },
+        continuation.start_measure,
+        continuation.end_measure,
+        pedal.position.beats(),
+        pedal.end.position.beats(),
+        &pedal.pedal_type,
+        pedal.style.as_ref(),
+        continuation.pedal_index,
+        sp,
+        config,
+    );
+}
+
+#[allow(clippy::too_many_arguments)] // one staff's routing plus the pass-wide lookup tables
+fn render_staff_spanner_continuations_with_routing<'s>(
+    dl: &mut DisplayList,
+    score: &'s Score,
+    part_index: usize,
+    staff_number: u32,
+    routing: &StaffRouting<'_>,
+    sp: f64,
+    config: &LayoutConfig,
+    index: &mut ContinuationIndex<'s>,
+) {
+    visit_staff_pedal_continuations(
+        score,
+        part_index,
+        staff_number,
+        index,
+        |continuation, index| {
+            let bounds = index.bounds(dl);
+            render_pedal(dl, bounds, routing, &continuation, sp, config);
+        },
+    );
+}
+
+struct PedalRoute<'r, 'a> {
+    part_index: usize,
+    staff_number: u32,
+    routing: &'r StaffRouting<'a>,
 }
 
 pub(crate) fn render_staff_spanner_continuations(
@@ -224,6 +428,7 @@ pub(crate) fn render_staff_spanner_continuations(
         &StaffRouting::Fixed(bounds_staff_index),
         sp,
         config,
+        &mut ContinuationIndex::default(),
     );
 }
 
@@ -235,6 +440,7 @@ pub(crate) fn render_routed_staff_spanner_continuations(
     config: &LayoutConfig,
 ) {
     let mut sources = std::collections::HashSet::new();
+    let mut index = ContinuationIndex::default();
     for route in routes {
         if sources.insert((route.part_index, route.staff_number)) {
             render_staff_spanner_continuations_with_routing(
@@ -245,6 +451,7 @@ pub(crate) fn render_routed_staff_spanner_continuations(
                 &StaffRouting::PerSystem(routes),
                 sp,
                 config,
+                &mut index,
             );
         }
     }
@@ -257,42 +464,43 @@ pub(crate) fn render_layout_staff_spanner_continuations(
     sp: f64,
     config: &LayoutConfig,
 ) {
+    let mut index = ContinuationIndex::default();
     for (bounds_staff_index, staff) in flat_staves.iter().enumerate() {
         for source in &staff.sources {
-            render_staff_spanner_continuations(
+            render_staff_spanner_continuations_with_routing(
                 dl,
                 score,
                 source.part_index,
                 source.staff_number.unwrap_or(1),
-                bounds_staff_index,
+                &StaffRouting::Fixed(bounds_staff_index),
                 sp,
                 config,
+                &mut index,
             );
         }
     }
 }
 
-fn staff_bounds(
-    dl: &DisplayList,
-    part_index: usize,
-    staff_number: u32,
-    routing: &StaffRouting<'_>,
+/// First bound of `route`'s staff in `measure_index`, in display-list order.
+fn first_staff_bound<'d>(
+    dl: &'d DisplayList,
+    bounds: &BoundsIndex,
+    route: &PedalRoute<'_, '_>,
     measure_index: usize,
-) -> Vec<crate::render::MeasureBounds> {
-    dl.measure_bounds
+) -> Option<&'d crate::render::MeasureBounds> {
+    bounds
+        .by_measure
+        .get(&(route.part_index, measure_index))?
         .iter()
-        .filter(|bound| {
-            bound.part_index == part_index
-                && bound.index == measure_index
-                && routing.matches(
-                    bound.system_index,
-                    part_index,
-                    staff_number,
-                    bound.staff_index,
-                )
+        .map(|&position| &dl.measure_bounds[position])
+        .find(|bound| {
+            route.routing.matches(
+                bound.system_index,
+                route.part_index,
+                route.staff_number,
+                bound.staff_index,
+            )
         })
-        .cloned()
-        .collect()
 }
 
 fn beat_x(bound: &crate::render::MeasureBounds, beat: f64) -> f64 {
@@ -312,24 +520,30 @@ fn beat_x(bound: &crate::render::MeasureBounds, beat: f64) -> f64 {
 
 fn system_staff_bounds(
     dl: &DisplayList,
-    part_index: usize,
-    staff_number: u32,
-    routing: &StaffRouting<'_>,
+    bounds: &BoundsIndex,
+    route: &PedalRoute<'_, '_>,
     first_system: usize,
     last_system: usize,
 ) -> Vec<(usize, f64, f64, f64)> {
     let mut systems: Vec<(usize, f64, f64, f64)> = Vec::new();
-    for bound in dl.measure_bounds.iter().filter(|bound| {
-        bound.part_index == part_index
-            && bound.system_index >= first_system
-            && bound.system_index <= last_system
-            && routing.matches(
-                bound.system_index,
-                part_index,
-                staff_number,
-                bound.staff_index,
-            )
-    }) {
+    let part_bounds = bounds
+        .by_part
+        .get(&route.part_index)
+        .map_or(&[][..], Vec::as_slice);
+    for bound in part_bounds
+        .iter()
+        .map(|&position| &dl.measure_bounds[position])
+        .filter(|bound| {
+            bound.system_index >= first_system
+                && bound.system_index <= last_system
+                && route.routing.matches(
+                    bound.system_index,
+                    route.part_index,
+                    route.staff_number,
+                    bound.staff_index,
+                )
+        })
+    {
         if let Some((_, left, right, _)) = systems
             .iter_mut()
             .find(|(system, _, _, _)| *system == bound.system_index)
@@ -351,9 +565,8 @@ fn system_staff_bounds(
 #[allow(clippy::too_many_arguments)]
 fn render_pedal_fragments(
     dl: &mut DisplayList,
-    part_index: usize,
-    staff_number: u32,
-    routing: &StaffRouting<'_>,
+    bounds: &BoundsIndex,
+    route: &PedalRoute<'_, '_>,
     start_measure: usize,
     end_measure: usize,
     start_beat: f64,
@@ -364,14 +577,18 @@ fn render_pedal_fragments(
     sp: f64,
     config: &LayoutConfig,
 ) {
-    let starts = staff_bounds(dl, part_index, staff_number, routing, start_measure);
-    let ends = staff_bounds(dl, part_index, staff_number, routing, end_measure);
-    let (Some(start), Some(end)) = (starts.first(), ends.first()) else {
+    let (Some(start), Some(end)) = (
+        first_staff_bound(dl, bounds, route, start_measure),
+        first_staff_bound(dl, bounds, route, end_measure),
+    ) else {
         return;
     };
     if start.system_index == end.system_index {
         return;
     }
+    let (start, end) = (start.clone(), end.clone());
+    let (start, end) = (&start, &end);
+    let part_index = route.part_index;
     let id = element_id::pedal(part_index, start_measure, source_index);
     let cmd_start = dl.commands.len();
     let start_x = beat_x(start, start_beat);
@@ -421,33 +638,27 @@ fn render_pedal_fragments(
         }
         return;
     }
-    let fragments: Vec<_> = system_staff_bounds(
-        dl,
-        part_index,
-        staff_number,
-        routing,
-        start.system_index,
-        end.system_index,
-    )
-    .into_iter()
-    .map(|(system, system_left, system_right, staff_y)| {
-        let left = if system == start.system_index {
-            start_x
-        } else {
-            system_left
-        };
-        let right = if system == end.system_index {
-            end_x
-        } else {
-            system_right
-        };
-        (
-            left,
-            right,
-            staff_y + 4.0 * sp + config.pedal_min_distance * sp,
-        )
-    })
-    .collect();
+    let fragments: Vec<_> =
+        system_staff_bounds(dl, bounds, route, start.system_index, end.system_index)
+            .into_iter()
+            .map(|(system, system_left, system_right, staff_y)| {
+                let left = if system == start.system_index {
+                    start_x
+                } else {
+                    system_left
+                };
+                let right = if system == end.system_index {
+                    end_x
+                } else {
+                    system_right
+                };
+                (
+                    left,
+                    right,
+                    staff_y + 4.0 * sp + config.pedal_min_distance * sp,
+                )
+            })
+            .collect();
     for (left, right, y) in fragments {
         if right > left {
             dl.push(RenderCommand::DrawLine {

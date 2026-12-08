@@ -100,7 +100,7 @@ fn test_tuplets_mnx_correct_event_count() {
     // Load tuplets.mnx and verify event counts in each measure's voice layout.
     // Measure 1: 2 tuplets (2 events + 3 events) + 2 regular = 7 events
     // Measure 2: 1 tuplet of 6 events = 6 events
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/tuplets.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/tuplets.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let sp = config.sp;
@@ -412,7 +412,7 @@ fn test_bracketless_tuplet_number_centered_on_beam() {
 fn test_tuplet_number_glyph_exists() {
     // Measure 1 has two 3:2 tuplets → 2 × tuplet "3" glyph (0xE883)
     // Measure 2 has one 6:4 tuplet → 1 × tuplet "6" glyph (0xE886)
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/tuplets.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/tuplets.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);
@@ -455,8 +455,7 @@ fn test_tuplet_number_glyph_exists() {
 #[test]
 fn test_tuplet_layout_produces_events() {
     // tuplets.mnx: measure 1 has two tuplets (3-in-2 eighths) + 2 quarter notes
-    let json =
-        include_str!("../../../../viritura-wasm/../../packages/format/fixtures/mnx/tuplets.mnx");
+    let json = include_str!("../../../../viritura-wasm/../../mnx/fixtures/notation/tuplets.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);

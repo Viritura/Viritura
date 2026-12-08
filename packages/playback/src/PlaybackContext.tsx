@@ -23,7 +23,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { CHORDS_PART_ID, type ChordSymbol, type Score } from "@viritura/core";
-import { whenEditsPresented } from "@viritura/renderer";
+import { trackDeferredWork, whenEditsPresented } from "@viritura/renderer";
 import { toast } from "sonner";
 import { dispatchPlayback, getPlaybackSnapshot, setPlaybackActions } from "./usePlayback";
 import {
@@ -152,6 +152,8 @@ interface PlaybackProviderProps {
    * (default) the native host is unused and everything plays in the browser.
    */
   audioRenderMode?: "web" | "native";
+  /** Document filename used to seed repeatable slash accompaniment. */
+  accompanimentSeed?: string;
   /** Host-owned built-in SoundFont source. Omit for the configured browser asset URL. */
   soundfontLoader?: SoundfontLoader;
   /** Called after the built-in SoundFont is loaded and validated. */
@@ -175,6 +177,7 @@ export function PlaybackProvider({
   soundProfileRegistry,
   vstTransport,
   audioRenderMode = "web",
+  accompanimentSeed,
   soundfontLoader,
   onSoundfontLoaded,
   children,
@@ -808,6 +811,7 @@ export function PlaybackProvider({
           });
         }
         const plan: VstPreparePlan = {
+          accompanimentSeed,
           vstParts: collectVstAssignments(resolved),
           sf2Parts: collectSf2Assignments(resolved),
         };
@@ -843,7 +847,7 @@ export function PlaybackProvider({
         applyViewPartFilter();
       }
     },
-    [score, applyViewPartFilter, nativeMutedParts],
+    [score, accompanimentSeed, applyViewPartFilter, nativeMutedParts],
   );
 
   const pause = useCallback(() => {
@@ -1501,6 +1505,7 @@ export function PlaybackProvider({
 
     let idleHandle: number | null = null;
     let cancelPresentationWait = () => {};
+    const timelineWork = trackDeferredWork("playback-timeline");
     const regenerate = () => {
       cancelPresentationWait();
       flushTimelineRegenRef.current = null;
@@ -1522,6 +1527,7 @@ export function PlaybackProvider({
             }
           },
           timelineCacheRef.current,
+          accompanimentSeed,
         );
         // Edits outside the playback inputs (mixer, layout, text) reuse the
         // previous timeline object; its derived state is already installed.
@@ -1601,15 +1607,17 @@ export function PlaybackProvider({
         dispatchPlayback({ type: "STOP" });
       }
     };
-    flushTimelineRegenRef.current = regenerate;
+    const runRegeneration = () => timelineWork.run(regenerate);
+    flushTimelineRegenRef.current = runRegeneration;
 
     // The running transport is sounding the previous score, so replace it as
     // soon as the edit's ink is on screen rather than after debounce and idle.
     if (engineRef.current?.getState() === "playing") {
-      cancelPresentationWait = whenEditsPresented(regenerate);
+      cancelPresentationWait = whenEditsPresented(runRegeneration);
       return () => {
+        timelineWork.cancel();
         cancelPresentationWait();
-        if (flushTimelineRegenRef.current === regenerate) flushTimelineRegenRef.current = null;
+        if (flushTimelineRegenRef.current === runRegeneration) flushTimelineRegenRef.current = null;
       };
     }
 
@@ -1621,26 +1629,27 @@ export function PlaybackProvider({
             idleHandle = requestIdleCallback(
               () => {
                 idleHandle = null;
-                cancelPresentationWait = whenEditsPresented(regenerate);
+                cancelPresentationWait = whenEditsPresented(runRegeneration);
               },
               { timeout: TIMELINE_REGEN_IDLE_TIMEOUT_MS },
             );
           } else {
-            regenerate();
+            runRegeneration();
           }
         });
       }, SCORE_CHANGE_DEBOUNCE_MS);
     });
 
     return () => {
+      timelineWork.cancel();
       cancelPresentationWait();
       if (debounceRef.current !== null) {
         clearTimeout(debounceRef.current);
       }
       if (idleHandle !== null) cancelIdleCallback(idleHandle);
-      if (flushTimelineRegenRef.current === regenerate) flushTimelineRegenRef.current = null;
+      if (flushTimelineRegenRef.current === runRegeneration) flushTimelineRegenRef.current = null;
     };
-  }, [score, disposeAllSamplers, applyClickTrack]);
+  }, [score, accompanimentSeed, disposeAllSamplers, applyClickTrack]);
 
   // --- Sync view-based part filter to the engine ---
   useEffect(() => {

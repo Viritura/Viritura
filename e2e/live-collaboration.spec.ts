@@ -29,7 +29,7 @@ import { readFileSync } from "node:fs";
 
 const ROOM_ID_CHARSET = "abcdefghijkmnpqrstuvwxyz23456789";
 
-function expectV46Features(json: string): void {
+function expectIntegratedFeatures(json: string): void {
   const score: unknown = JSON.parse(json);
   expect(score).toMatchObject({
     mnx: { version: 1, support: { useLyricExtenders: true } },
@@ -136,7 +136,7 @@ async function openPeer(
 }
 
 test.describe("live collaboration: two peers awareness", () => {
-  test("@smoke v46 survives collaborative edits, download and file reopen", async ({ browser }) => {
+  test("@smoke integrated MNX features survive collaborative edits, download and file reopen", async ({ browser }) => {
     test.setTimeout(180_000);
     const roomId = freshRoomId();
     const context = await browser.newContext({ acceptDownloads: true });
@@ -146,36 +146,36 @@ test.describe("live collaboration: two peers awareness", () => {
     });
     try {
       const source = readFileSync(
-        new URL("../packages/format/fixtures/mnx-v46/feature-integration.mnx", import.meta.url),
+        new URL("../mnx/fixtures/integration/feature-integration.mnx", import.meta.url),
         "utf8",
       );
-      const host = await openPeer(context, roomId, "V46 Host");
+      const host = await openPeer(context, roomId, "Integration Host");
       await host.keyboard.press("Escape");
-      await openScoreFile(host, source, "v46-integration.mnx");
+      await openScoreFile(host, source, "feature-integration.mnx");
       await expect(host.locator('canvas[tabindex="0"]')).toBeVisible({ timeout: 45_000 });
-      const peer = await openPeer(context, roomId, "V46 Peer");
+      const peer = await openPeer(context, roomId, "Integration Peer");
       await peer.keyboard.press("Escape");
       await expect(peer.locator('canvas[tabindex="0"]')).toBeVisible({ timeout: 45_000 });
       await host.getByRole("button", { name: "Setup", exact: true }).click();
       await host.getByRole("tab", { name: "Project", exact: true }).click();
       const title = host.getByRole("textbox", { name: "Title", exact: true });
-      await title.fill("V46 Shared Score");
+      await title.fill("Integration Shared Score");
       await title.press("Enter");
       await peer.getByRole("button", { name: "Setup", exact: true }).click();
       await peer.getByRole("tab", { name: "Project", exact: true }).click();
-      await expect(peer.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("V46 Shared Score");
+      await expect(peer.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Integration Shared Score");
       const saved = await downloadScore(host);
-      expectV46Features(saved);
-      expect(saved).toContain("V46 Shared Score");
-      expectV46Features(await downloadScore(peer));
+      expectIntegratedFeatures(saved);
+      expect(saved).toContain("Integration Shared Score");
+      expectIntegratedFeatures(await downloadScore(peer));
       await host.goto("/");
       await expect(host.locator('canvas[tabindex="0"]')).toBeVisible({ timeout: 45_000 });
-      await openScoreFile(host, saved, "v46-roundtrip.mnx");
+      await openScoreFile(host, saved, "feature-integration-roundtrip.mnx");
       await expect(host.getByText("Laying out score")).toHaveCount(0, { timeout: 45_000 });
       await host.getByRole("button", { name: "Setup", exact: true }).click();
       await host.getByRole("tab", { name: "Project", exact: true }).click();
-      await expect(host.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("V46 Shared Score");
-      expectV46Features(await downloadScore(host));
+      await expect(host.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Integration Shared Score");
+      expectIntegratedFeatures(await downloadScore(host));
     } finally {
       await context.close();
     }
@@ -209,6 +209,61 @@ test.describe("live collaboration: two peers awareness", () => {
         .evaluate((el) => window.getComputedStyle(el).color);
       expect(aliceChipColor).not.toBe("");
       expect(aliceChipColor).not.toBe("rgba(0, 0, 0, 0)");
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("remote location follows the viewport once a peer scrolls", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const roomId = freshRoomId();
+    const context = await browser.newContext();
+    await context.addInitScript(() => {
+      Reflect.deleteProperty(window, "showOpenFilePicker");
+    });
+    const measureCount = 120;
+    const longScore = JSON.stringify({
+      mnx: { version: 1 },
+      global: {
+        measures: Array.from({ length: measureCount }, (_, i) => (i === 0 ? { time: { count: 4, unit: 4 } } : {})),
+      },
+      parts: [
+        {
+          measures: Array.from({ length: measureCount }, (_, i) => ({
+            ...(i === 0 ? { clefs: [{ clef: { sign: "G", staffPosition: -2 } }] } : {}),
+            sequences: [{ content: [{ duration: { base: "whole" }, notes: [{ pitch: { step: "C", octave: 4 } }] }] }],
+          })),
+        },
+      ],
+    });
+    try {
+      const pageA = await openPeer(context, roomId, "Alice");
+      await pageA.keyboard.press("Escape");
+      await openScoreFile(pageA, longScore, "long-score.mnx");
+      await expect(pageA.locator('canvas[tabindex="0"]')).toBeVisible({ timeout: 45_000 });
+      const pageB = await openPeer(context, roomId, "Bob");
+      await pageB.keyboard.press("Escape");
+      const canvas = pageB.locator('canvas[tabindex="0"]');
+      await expect(canvas).toBeVisible({ timeout: 45_000 });
+
+      const jumpToBob = pageA.getByRole("button", { name: "Jump to Bob" });
+      if (!(await jumpToBob.isVisible())) {
+        await pageA.getByRole("button", { name: "Live session: open panel" }).click();
+      }
+      await expect(jumpToBob).toBeVisible({ timeout: 20_000 });
+      await jumpToBob.hover();
+      const tooltip = pageA.getByRole("tooltip");
+      await expect(tooltip).toContainText(/Viewing m\d+/);
+      const before = Number(/Viewing m(\d+)/.exec((await tooltip.textContent()) ?? "")?.[1]);
+
+      await canvas.hover();
+      await expect(async () => {
+        await pageB.mouse.wheel(1500, 1500);
+        await pageA.mouse.move(0, 0);
+        await jumpToBob.hover();
+        const text = (await tooltip.textContent({ timeout: 1_000 })) ?? "";
+        expect(Number(/Viewing m(\d+)/.exec(text)?.[1])).toBeGreaterThan(before);
+      }).toPass({ timeout: 20_000 });
     } finally {
       await context.close();
     }

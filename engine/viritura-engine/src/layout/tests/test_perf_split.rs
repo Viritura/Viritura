@@ -126,6 +126,379 @@ fn perf_no_reflow_local_edit_scaling() {
     }
 }
 
+/// Multi-staff, multi-system companion to `perf_no_reflow_local_edit_scaling`:
+/// one local pitch edit on a quarter-note grid of `PROBE_STAVES` staves at
+/// `PROBE_COUNTS` lengths, printing every timing split so stages that grow
+/// with score length stand out. Run with:
+///   cargo test --release -p viritura-engine --lib perf_local_edit_split_scaling \
+///     -- --ignored --nocapture --test-threads=1
+#[test]
+#[ignore = "manual release-mode per-split score-length scaling probe"]
+fn perf_local_edit_split_scaling() {
+    use crate::layout::cache::{DirtyRegion, RangeScope};
+    use serde_json::json;
+
+    let staves: usize = std::env::var("PROBE_STAVES")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(8);
+    let counts: Vec<usize> = std::env::var("PROBE_COUNTS")
+        .ok()
+        .map(|value| value.split(',').map(|c| c.parse().unwrap()).collect())
+        .unwrap_or_else(|| vec![64, 256, 1024]);
+    let config = LayoutConfig {
+        sp: 15.0,
+        page_width: Some(2520.0),
+        page_height: 297.0 / 1.25,
+        page_margin_top: 12.0,
+        page_margin_bottom: 12.0,
+        page_margin_left: 12.0,
+        page_margin_right: 12.0,
+        ..LayoutConfig::default()
+    };
+    let mut table: Vec<(usize, Vec<(&'static str, f64)>)> = Vec::new();
+    for &count in &counts {
+        let mut measures = vec![json!({}); count];
+        measures[0] = json!({"time": {"count": 4, "unit": 4}});
+        let steps = ["C", "D", "E", "F", "G", "A", "B"];
+        let parts: Vec<_> = (0..staves)
+            .map(|staff| {
+                let mut part_measures: Vec<_> = (0..count)
+                    .map(|index| {
+                        let content: Vec<_> = (0..4)
+                            .map(|beat| {
+                                json!({
+                                    "id": format!("e{staff}_{index}_{beat}"),
+                                    "duration": {"base": "quarter"},
+                                    "notes": [{"pitch": {"step": steps[(index + beat) % 7], "octave": 4}}]
+                                })
+                            })
+                            .collect();
+                        json!({"sequences": [{"content": content}]})
+                    })
+                    .collect();
+                part_measures[0]["clefs"] = json!([{"clef": {"sign": "G", "staffPosition": -2}}]);
+                json!({"id": format!("p{staff}"), "measures": part_measures})
+            })
+            .collect();
+        let layout_content: Vec<_> = (0..staves)
+            .map(|staff| json!({"type": "staff", "sources": [{"part": format!("p{staff}")}]}))
+            .collect();
+        let mut source = json!({
+            "mnx": {"version": 1},
+            "global": {"measures": measures},
+            "parts": parts,
+            "layouts": [{"id": "L", "content": layout_content}],
+            "scores": [{"name": "Score", "layout": "L"}]
+        });
+        let mut cache = LayoutCache::new();
+        cache.set_range_scope(RangeScope {
+            scoped_resolve: true,
+            scoped_precompute: true,
+            ..RangeScope::default()
+        });
+        cache.set_system_layout_reuse_enabled(true);
+        cache.set_patch_frame_enabled(true);
+        let score = parse_mnx(&source.to_string()).unwrap();
+        let _ = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        cache.take_pending_patch();
+        let edit = count / 2;
+        let mut samples: Vec<Vec<(&'static str, f64)>> = Vec::new();
+        for round in 0..5 {
+            let step = if round % 2 == 0 { "A" } else { "B" };
+            source["parts"][0]["measures"][edit]["sequences"][0]["content"][1]["notes"][0]
+                ["pitch"]["step"] = json!(step);
+            let score = parse_mnx(&source.to_string()).unwrap();
+            cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(edit, edit, {
+                let mut parts = vec![false; staves];
+                parts[0] = true;
+                parts
+            })));
+            crate::timing::set_enabled(true);
+            let start = Instant::now();
+            let dl = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let total = start.elapsed().as_secs_f64() * 1000.0;
+            crate::timing::set_enabled(false);
+            std::hint::black_box(&dl);
+            cache.take_pending_patch();
+            let mut splits = crate::timing::take_collected_splits();
+            splits.push(("TOTAL", total));
+            samples.push(splits);
+        }
+        eprintln!(
+            "{count} measures x {staves} staves: systems {} fresh {}",
+            cache.last_system_order().len(),
+            cache.last_patch_fresh_systems()
+        );
+        let mut labels: Vec<&'static str> = samples
+            .iter()
+            .flat_map(|split| split.iter().map(|(label, _)| *label))
+            .collect();
+        labels.sort_unstable();
+        labels.dedup();
+        let medians = labels
+            .into_iter()
+            .map(|label| {
+                let mut values: Vec<f64> = samples
+                    .iter()
+                    .map(|split| {
+                        split
+                            .iter()
+                            .filter(|(name, _)| *name == label)
+                            .map(|(_, ms)| ms)
+                            .sum()
+                    })
+                    .collect();
+                values.sort_by(f64::total_cmp);
+                (label, values[values.len() / 2])
+            })
+            .collect();
+        table.push((count, medians));
+    }
+    let labels: Vec<&'static str> = table[0].1.iter().map(|(label, _)| *label).collect();
+    let mut rows: Vec<(f64, String)> = labels
+        .iter()
+        .map(|label| {
+            let values: Vec<f64> = table
+                .iter()
+                .map(|(_, medians)| {
+                    medians
+                        .iter()
+                        .find(|(name, _)| name == label)
+                        .map_or(0.0, |(_, ms)| *ms)
+                })
+                .collect();
+            let line = values
+                .iter()
+                .map(|ms| format!("{ms:8.2}"))
+                .collect::<String>();
+            (*values.last().unwrap(), format!("{line}  {}", label.trim()))
+        })
+        .collect();
+    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    eprintln!("median ms per split for lengths {counts:?}:");
+    for (_, row) in rows.iter().take(40) {
+        eprintln!("{row}");
+    }
+}
+
+#[test]
+fn insertion_spanner_bounds_stop_at_dependency_frontier() {
+    use crate::layout::cache::DirtyRegion;
+    use crate::promote::promote_part_measure_json;
+    use serde_json::json;
+
+    const PARTS: usize = 4;
+    const EDIT: usize = 4;
+    for page in [false, true] {
+        let mut first_counts = None;
+        for count in [24, 72, 240] {
+            let mut value = spanner_grid_document(count, PARTS);
+            // A slur spanning several systems keeps intervening staves in
+            // cross-system context, so plain edits there reach compaction.
+            value["parts"][2]["measures"][1]["sequences"][0]["content"][0]["slurs"] =
+                json!([{"target": "p2e13"}]);
+            let config = LayoutConfig {
+                page_width: page.then_some(360.0),
+                horizon_chunk_width: (!page).then_some(200.0),
+                page_margin_left: 1.0,
+                page_margin_right: 1.0,
+                ..Default::default()
+            };
+            let mut score = parse_mnx(&value.to_string()).unwrap();
+            let mut cache = super::test_helpers::setup_cache_with_scoped_reuse();
+            cache.set_patch_frame_enabled(true);
+            cache.capture_spanner_snapshot();
+            let mut counts = Vec::new();
+            let mut retained = RetainedSegments::default();
+            let initial = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            resolve_patch_frame(&mut retained, &initial, cache.take_pending_patch().as_ref());
+
+            // Overwrite a slur source, insert/retarget a tie, then overwrite its
+            // remote target. Unrelated spanners remain on every other staff/bar.
+            // Plain pitch and articulation edits follow, outside and inside
+            // the long slur's context staves.
+            for step in 0..7 {
+                let (part, measure) = match step {
+                    3 => (0, EDIT + 3),
+                    6 => (2, EDIT + 4),
+                    _ => (0, EDIT),
+                };
+                let event =
+                    &mut value["parts"][part]["measures"][measure]["sequences"][0]["content"][0];
+                match step {
+                    0 => {
+                        event.as_object_mut().unwrap().remove("slurs");
+                        event["id"] = json!("inserted");
+                    }
+                    1 => event["notes"][0]["ties"] = json!([{"target": "p0n5"}]),
+                    2 => event["notes"][0]["ties"] = json!([{"target": "p0n7"}]),
+                    3 => event["id"] = json!("replaced-target"),
+                    4 => event["notes"][0]["pitch"]["octave"] = json!(5),
+                    5 => event["markings"] = json!({"accent": {}}),
+                    _ => event["notes"][0]["pitch"]["octave"] = json!(3),
+                }
+                score.parts[part].measures[measure] =
+                    promote_part_measure_json(&value["parts"][part]["measures"][measure]).unwrap();
+                let mut edited = vec![false; PARTS];
+                edited[part] = true;
+                cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                    measure, measure, edited,
+                )));
+                let display = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+                let rebuilt = cache.last_spanner_bounds_rebuilt();
+                let (compacted, planned) = cache.last_dependency_work();
+                counts.push((
+                    rebuilt,
+                    cache.last_spanner_context_clears(),
+                    compacted,
+                    planned,
+                ));
+                assert!(
+                    (1..=PARTS * 6).contains(&rebuilt),
+                    "page={page} bars={count} step={step}: recomputed {rebuilt} staff bounds"
+                );
+                assert!(
+                    cache.last_resolved_span() <= 5,
+                    "spanner propagation must not re-resolve remote content"
+                );
+                let frame = resolve_patch_frame(
+                    &mut retained,
+                    &display,
+                    cache.take_pending_patch().as_ref(),
+                );
+                let mut fresh = if page {
+                    LayoutCache::new()
+                } else {
+                    cache.fresh_cache_with_horizon_partition(&config)
+                };
+                fresh.capture_spanner_snapshot();
+                let expected = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut fresh));
+                let ink = audit_commands(&expected.commands, &frame.commands);
+                assert_eq!(
+                    ink.unchanged, ink.total,
+                    "page={page} bars={count} step={step}"
+                );
+                assert_eq!(ink.removed, 0, "page={page} bars={count} step={step}");
+                assert_frame_metadata_matches(measure, &expected, &frame);
+                cache.assert_spanner_snapshot_matches(&fresh);
+            }
+            eprintln!(
+                "spanner frontier page={page} bars={count} \
+                 (rebuilt, cleared, compacted, planned)={counts:?}"
+            );
+            if let Some(first) = first_counts.as_ref() {
+                assert_eq!(
+                    &counts, first,
+                    "page={page} bars={count}: work grew with score size"
+                );
+            } else {
+                first_counts = Some(counts);
+            }
+        }
+    }
+}
+
+fn spanner_grid_document(count: usize, parts: usize) -> serde_json::Value {
+    use serde_json::json;
+    let mut globals = vec![json!({}); count];
+    globals[0] = json!({"time": {"count": 4, "unit": 4}});
+    json!({
+        "mnx": {"version": 1},
+        "global": {"measures": globals},
+        "parts": (0..parts).map(|part| {
+            let measures = (0..count).map(|measure| {
+                let mut event = json!({
+                    "id": format!("p{part}e{measure}"),
+                    "duration": {"base": "whole"},
+                    "notes": [{"id": format!("p{part}n{measure}"),
+                        "pitch": {"step": "C", "octave": 4}}]
+                });
+                if measure % 2 == 0 && measure + 1 < count {
+                    event["slurs"] = json!([{"target": format!("p{part}e{}", measure + 1)}]);
+                }
+                json!({"sequences": [{"content": [event]}]})
+            }).collect::<Vec<_>>();
+            json!({"id": format!("p{part}"), "measures": measures})
+        }).collect::<Vec<_>>(),
+        "layouts": [{"id": "L", "content": (0..parts).map(|part|
+            json!({"type": "staff", "sources": [{"part": format!("p{part}")}]})
+        ).collect::<Vec<_>>()}],
+        "scores": [{"name": "Score", "layout": "L"}]
+    })
+}
+
+#[test]
+fn spanner_endpoint_edits_match_full_across_page_breaks() {
+    use crate::layout::cache::DirtyRegion;
+    use crate::promote::promote_part_measure_json;
+    use serde_json::json;
+
+    for page in [false, true] {
+        let config = LayoutConfig {
+            page_width: page.then_some(240.0),
+            page_height: 40.0,
+            horizon_chunk_width: (!page).then_some(200.0),
+            page_margin_left: 1.0,
+            page_margin_right: 1.0,
+            page_margin_top: 1.0,
+            page_margin_bottom: 1.0,
+            ..Default::default()
+        };
+        let mut value = spanner_grid_document(12, 2);
+        let mut score = parse_mnx(&value.to_string()).unwrap();
+        let mut cache = super::test_helpers::setup_cache_with_scoped_reuse();
+        cache.set_patch_frame_enabled(true);
+        cache.capture_spanner_snapshot();
+        let mut retained = RetainedSegments::default();
+        let initial = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let initial =
+            resolve_patch_frame(&mut retained, &initial, cache.take_pending_patch().as_ref());
+        assert!(
+            !page || initial.pages.len() > 1,
+            "exercise real page breaks"
+        );
+        for (step, measure) in [0, 0, 0, 10, 10, 11, 10, 10].into_iter().enumerate() {
+            let event = &mut value["parts"][0]["measures"][measure]["sequences"][0]["content"][0];
+            match step {
+                0 => event["slurs"] = json!([{"target": "p0e8"}]),
+                1 => event["slurs"] = json!([{"target": "p0e6"}]),
+                2 | 3 => {
+                    event.as_object_mut().unwrap().remove("slurs");
+                }
+                4 => event["notes"][0]["ties"] = json!([{"target": "p0n11"}]),
+                5 => event["notes"][0]["id"] = json!("last-target"),
+                6 => event["notes"][0]["ties"] = json!([{"target": "last-target"}]),
+                _ => {
+                    event["notes"][0].as_object_mut().unwrap().remove("ties");
+                }
+            }
+            score.parts[0].measures[measure] =
+                promote_part_measure_json(&value["parts"][0]["measures"][measure]).unwrap();
+            cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                measure,
+                measure,
+                vec![true, false],
+            )));
+            let display = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let frame =
+                resolve_patch_frame(&mut retained, &display, cache.take_pending_patch().as_ref());
+            let mut fresh = if page {
+                LayoutCache::new()
+            } else {
+                cache.fresh_cache_with_horizon_partition(&config)
+            };
+            fresh.capture_spanner_snapshot();
+            let expected = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut fresh));
+            let ink = audit_commands(&expected.commands, &frame.commands);
+            assert_eq!(ink.unchanged, ink.total, "page={page} step={step}");
+            assert_eq!(ink.removed, 0, "page={page} step={step}");
+            assert_frame_metadata_matches(measure, &expected, &frame);
+            cache.assert_spanner_snapshot_matches(&fresh);
+        }
+    }
+}
+
 /// Output-side edit audit: how many of `next`'s commands are unchanged from
 /// `prev`, identical apart from a vertical move, identical apart from any move,
 /// or genuinely new. Multiset matching, coordinates rounded to 0.01 px.
@@ -665,6 +1038,181 @@ fn placement_work(
 
 /// Compare a warm reconstructed frame with a non-patch cold layout of the same
 /// score, printing any mismatching commands and their cold element IDs.
+#[test]
+fn horizon_insertion_ordinal_6_matches_fresh_partition() {
+    captured_insertion_probe(true, false);
+}
+
+#[test]
+#[ignore = "manual captured insertion stage probe; run in release mode with --nocapture"]
+fn perf_split_rhapsody_insertion() {
+    captured_insertion_probe(std::env::var_os("PROBE_HORIZON").is_some(), true);
+}
+
+fn captured_insertion_probe(horizon: bool, timing: bool) {
+    use crate::layout::cache::{DirtyRegion, RangeScope};
+    use crate::promote::promote_part_measure_json;
+    use crate::reconcile::reconcile_score_range;
+
+    let mut score = parse_mnx(include_str!(
+        "../../../../../mnx/scores/Rhapsody in Blue.mnx"
+    ))
+    .expect("Rhapsody parses");
+    reconcile_score(&mut score);
+    let mut fixture: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("fixtures/horizon_insertion_ordinal_6.json"))
+            .expect("captured insertions parse");
+    if timing {
+        let document: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../../mnx/scores/Rhapsody in Blue.mnx"
+        ))
+        .unwrap();
+        fixture = (0..24)
+            .map(|measure| {
+                fixture
+                    .iter()
+                    .find(|edit| edit["measure"] == measure)
+                    .cloned()
+                    .unwrap_or_else(|| {
+                        let mut contents = document["parts"][5]["measures"][measure].clone();
+                        let sequence = &mut contents["sequences"][0];
+                        sequence.as_object_mut().unwrap().remove("fullMeasure");
+                        sequence["content"] = serde_json::json!([{
+                            "id": format!("insertion{measure}"),
+                            "duration": {"base": "whole"},
+                            "notes": [{"id": format!("inserted-note{measure}"),
+                                "pitch": {"step": "A", "octave": 4}}]
+                        }]);
+                        serde_json::json!({
+                            "measure": measure, "dirty": [measure, measure], "contents": contents
+                        })
+                    })
+            })
+            .collect();
+    }
+    let config = if timing && !horizon && std::env::var_os("PROBE_BROWSER").is_none() {
+        LayoutConfig {
+            page_width: Some(816.0),
+            ..Default::default()
+        }
+    } else {
+        LayoutConfig {
+            sp: 15.0,
+            page_width: (!horizon).then_some(2520.0),
+            horizon_chunk_width: horizon.then_some(3000.0),
+            page_height: 237.6,
+            page_margin_top: 12.0,
+            page_margin_bottom: 12.0,
+            page_margin_left: 12.0,
+            page_margin_right: 12.0,
+            ..Default::default()
+        }
+    };
+    let mut cache = LayoutCache::new();
+    let capture_spanners = !timing || std::env::var_os("PROBE_ORACLE").is_some();
+    if capture_spanners {
+        cache.capture_spanner_snapshot();
+    }
+    cache.set_range_scope(RangeScope {
+        scoped_resolve: true,
+        scoped_precompute: true,
+        ..Default::default()
+    });
+    cache.set_system_layout_reuse_enabled(true);
+    cache.set_patch_frame_enabled(true);
+    let mut retained = RetainedSegments::default();
+    let seed = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let patch = cache.take_pending_patch();
+    let _ = resolve_patch_frame(&mut retained, &seed, patch.as_ref());
+    let limit = std::env::var("PROBE_ITERS")
+        .map(|value| {
+            value
+                .parse::<usize>()
+                .expect("PROBE_ITERS must be an integer")
+        })
+        .unwrap_or(fixture.len());
+    for (index, edit) in fixture.iter().take(limit).enumerate() {
+        let measure = edit["measure"].as_u64().expect("measure index") as usize;
+        let start = edit["dirty"][0].as_u64().expect("dirty start") as usize;
+        let end = edit["dirty"][1].as_u64().expect("dirty end") as usize;
+        let previous = std::mem::replace(
+            &mut score.parts[5].measures[measure],
+            promote_part_measure_json(&edit["contents"]).expect("captured part measure parses"),
+        );
+        reconcile_score_range(&mut score, start, end);
+        let mut changes = crate::layout::cache::ScorePatchChanges::default();
+        changes.include_part_measure(
+            &previous,
+            &score.parts[5].measures[measure],
+            measure,
+            &score.global.measures,
+        );
+        let mut affected = vec![false; score.parts.len()];
+        affected[5] = true;
+        cache.set_pending_classified_dirty_region(
+            DirtyRegion::local_part_measures(start, end, affected),
+            changes,
+        );
+        crate::timing::set_enabled(timing);
+        let started = Instant::now();
+        let display = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let elapsed = started.elapsed();
+        if timing {
+            let mut splits = crate::timing::take_collected_splits();
+            splits.sort_by(|a, b| b.1.total_cmp(&a.1));
+            splits.truncate(probe_split_count());
+            eprintln!(
+                "insertion {} m{measure} {:.2} ms resolved={} widths={} system-reuses={} fresh={} bounds={}/{} rebuilt={} clears={} {:?}",
+                if timing { index + 1 } else { index + 5 },
+                elapsed.as_secs_f64() * 1000.0,
+                cache.last_resolved_span(),
+                cache.last_width_span(),
+                cache.system_measure_reuse_hits(),
+                cache.last_patch_fresh_systems(),
+                cache.last_spanner_bounds(),
+                cache.last_spanner_bounds_full(),
+                cache.last_spanner_bounds_rebuilt(),
+                cache.last_spanner_context_clears(),
+                splits,
+            );
+        }
+        crate::timing::set_enabled(false);
+        let patch = cache
+            .take_pending_patch()
+            .expect("captured edit emits patch");
+        let frame = resolve_patch_frame(&mut retained, &display, Some(&patch));
+        if index + 1 != fixture.len() && std::env::var_os("PROBE_ORACLE").is_none() {
+            continue;
+        }
+        assert!(
+            !horizon
+                || index + 1 != fixture.len()
+                || patch.placements.iter().any(|placement| matches!(
+                    placement,
+                    crate::layout::cache::SystemPlacement::Reuse { dx, .. } if dx.abs() > 0.01
+                )),
+            "the width edit must exercise translated chunk reuse"
+        );
+        let mut fresh = if horizon {
+            cache.fresh_cache_with_horizon_partition(&config)
+        } else {
+            LayoutCache::new()
+        };
+        if capture_spanners {
+            fresh.capture_spanner_snapshot();
+        }
+        let expected = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut fresh));
+        assert!(!horizon || fresh.last_horizon_chunks_reused());
+        let ink = audit_commands(&expected.commands, &frame.commands);
+        assert_eq!(frame.commands.len(), expected.commands.len(), "m{measure}");
+        assert_eq!(ink.unchanged, ink.total, "m{measure} ink differs");
+        assert_frame_metadata_matches(measure, &expected, &frame);
+        if capture_spanners {
+            cache.assert_spanner_snapshot_matches(&fresh);
+        }
+    }
+}
+
 fn report_cold_oracle(
     score: &Score,
     config: &LayoutConfig,
@@ -679,6 +1227,7 @@ fn report_cold_oracle(
         if std::env::var_os("PROBE_ORACLE_ORDER").is_some() {
             assert_ordered_commands_match(mi, &cold_frame, &frame2);
         }
+
         let d = audit_commands(&cold_frame.commands, &frame2.commands);
         eprintln!(
             "DETERMINISM m{mi}: cold vs cold unchanged {}/{} | dy {:?}",
@@ -767,6 +1316,27 @@ fn pitched_measure_indices(score: &Score) -> Vec<usize> {
         .collect()
 }
 
+fn reuse_counter_summary(cache: &LayoutCache) -> String {
+    format!(
+        "number-ink hits {}, stitched curves reused/rebuilt {}/{}, systems {}: layout reused {}, \
+         measures reused {}, spacing reused {}, extras reused {}, extras rehashed {}, \
+         extras salt changed {}, render-hash skips {}, patch fresh/reused {}/{}",
+        cache.last_horizon_number_ink_hits(),
+        cache.curve_caches.stitched.reused,
+        cache.curve_caches.stitched.rebuilt,
+        cache.last_system_order().len(),
+        cache.system_layout_reuse_hits(),
+        cache.system_measure_reuse_hits(),
+        cache.system_spacing_reuse_hits(),
+        cache.system_extras_reuse_hits(),
+        cache.system_extras_rehashes(),
+        cache.system_extras_knobs_changed(),
+        cache.render_hash_skips(),
+        cache.last_patch_fresh_systems(),
+        cache.last_patch_reused_systems(),
+    )
+}
+
 /// Change one pitched note in exactly `measure_index`, returning the changed
 /// part index (or `None` only if the fixture no longer matches
 /// [`pitched_measure_indices`]'s assumptions).
@@ -789,6 +1359,31 @@ fn bump_first_note_in_measure(score: &mut Score, measure_index: usize) -> Option
     None
 }
 
+/// Bump one note in `measure_index` and queue the edit classified as the
+/// editor's patch path does. An unclassified region rebuilds the score setup
+/// and misses every setup-keyed cache, overstating per-edit cost.
+fn bump_classified_note(score: &mut Score, cache: &mut LayoutCache, measure_index: usize) -> usize {
+    let before: Vec<_> = score
+        .parts
+        .iter()
+        .map(|part| part.measures.get(measure_index).cloned())
+        .collect();
+    let part_index = bump_first_note_in_measure(score, measure_index)
+        .expect("candidate measure must contain a pitched event");
+    reconcile_score(score);
+    let previous = before[part_index]
+        .as_ref()
+        .expect("the bumped part has the measure");
+    super::test_helpers::set_classified_measure_edit(
+        cache,
+        score,
+        part_index,
+        measure_index,
+        previous,
+    );
+    part_index
+}
+
 #[test]
 #[ignore = "manual perf probe; run with --ignored --nocapture"]
 fn perf_split_rhapsody_layout_vs_encode() {
@@ -796,7 +1391,7 @@ fn perf_split_rhapsody_layout_vs_encode() {
         .parent()
         .and_then(|p| p.parent())
         .expect("workspace root resolvable")
-        .join("packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
+        .join("mnx/scores/Rhapsody in Blue.mnx");
     let json = std::fs::read_to_string(&path).expect("Rhapsody fixture readable");
 
     let mut score = parse_mnx(&json).expect("Rhapsody parses");
@@ -858,6 +1453,42 @@ fn perf_split_rhapsody_layout_vs_encode() {
     );
 }
 
+fn probe_split_count() -> usize {
+    std::env::var("PROBE_SPLITS")
+        .ok()
+        .and_then(|count| count.parse().ok())
+        .unwrap_or(12)
+}
+
+fn print_paged_curve_hit_rate(
+    paged_curves: &[(usize, usize)],
+    key_work: &[crate::layout::slurs::PagedKeyWork],
+) {
+    if paged_curves.is_empty() {
+        return;
+    }
+    let counts: Vec<_> = key_work
+        .iter()
+        .map(|work| {
+            (
+                work.slurs,
+                work.tie_shapes,
+                work.formatted_shapes,
+                work.member_ids,
+            )
+        })
+        .collect();
+    eprintln!("paged keys (slurs, tie shapes, formatted shapes, member ids) per iter: {counts:?}");
+    let (reused, emitted) = paged_curves
+        .iter()
+        .fold((0, 0), |(r, e), &(dr, de)| (r + dr, e + de));
+    eprintln!(
+        "paged curves (reused, emitted) per iter: {paged_curves:?}; hit rate {reused}/{} ({:.1}%)",
+        reused + emitted,
+        100.0 * reused as f64 / (reused + emitted).max(1) as f64
+    );
+}
+
 /// Phase A scoped perf probe. Engages `RangeScope::scoped_resolve = true` so
 /// the range-scoped resolve path can early-exit at carried-state convergence.
 /// Simulates a real edit pattern: parse + warm layout with the live cache
@@ -881,7 +1512,9 @@ fn perf_split_rhapsody_layout_vs_encode() {
 /// `PROBE_REUSE_STALE_OVERLAY` measures an upper bound on the savings from
 /// retaining the cross-system overlay. Its geometry is not authoritative.
 /// `PROBE_UNSCOPED`, `PROBE_NO_SYSTEM_REUSE`, `PROBE_NO_SCOPED_RESOLVE`, and
-/// `PROBE_NO_SCOPED_PRECOMPUTE` disable one reuse layer each.
+/// `PROBE_NO_SCOPED_PRECOMPUTE` disable one reuse layer each. Scoped edits are
+/// classified like the editor's patches, so setup-keyed caches stay warm.
+/// `PROBE_SPLITS` sets how many of the largest timing splits each edit prints.
 #[test]
 #[ignore = "manual perf probe; run with --ignored --nocapture"]
 fn perf_split_rhapsody_scoped() {
@@ -893,7 +1526,7 @@ fn perf_split_rhapsody_scoped() {
         .parent()
         .and_then(|p| p.parent())
         .expect("workspace root resolvable")
-        .join("packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
+        .join("mnx/scores/Rhapsody in Blue.mnx");
     let path = std::env::var("PROBE_FILE").map_or(path, std::path::PathBuf::from);
     let json = std::fs::read_to_string(&path).expect("probe score readable");
 
@@ -978,13 +1611,9 @@ fn perf_split_rhapsody_scoped() {
     }
 
     const ITERS: usize = 20;
-    let iters = std::env::var("PROBE_ITERS")
-        .map(|value| {
-            value
-                .parse::<usize>()
-                .expect("PROBE_ITERS must be an integer")
-        })
-        .unwrap_or(ITERS);
+    let iters = std::env::var("PROBE_ITERS").map_or(ITERS, |value| {
+        value.parse().expect("PROBE_ITERS must be an integer")
+    });
     assert!((1..=ITERS).contains(&iters), "PROBE_ITERS must be 1..=20");
     let candidates = pitched_measure_indices(&score);
     let audit = std::env::var("PROBE_AUDIT").is_ok();
@@ -999,20 +1628,23 @@ fn perf_split_rhapsody_scoped() {
     let mut sampled_parts = Vec::with_capacity(ITERS);
     let mut staff_content_reuses = Vec::with_capacity(ITERS);
     let mut mmr_plan_reuses = Vec::with_capacity(ITERS);
+    let mut paged_curves = Vec::with_capacity(ITERS);
+    let mut paged_key_work = Vec::with_capacity(ITERS);
     for i in 0..iters {
         // Evenly sample valid pitched measures from the beginning through the
-        // end of the score. The previous probe used 0,100,…,700; indices 600
+        // end of the score. The previous probe used 0,100,â€¦,700; indices 600
         // and 700 were out of range and manufactured a full-scope fallback.
         let slot = i * (candidates.len() - 1) / (ITERS - 1);
         let mi = candidates[slot];
-        let part_index = bump_first_note_in_measure(&mut score, mi)
-            .expect("candidate measure must contain a pitched event");
-        reconcile_score(&mut score);
-        let mut affected_parts = vec![false; score.parts.len()];
-        affected_parts[part_index] = true;
-        cache.set_pending_dirty_region(std::env::var("PROBE_UNSCOPED").is_err().then(|| {
-            crate::layout::cache::DirtyRegion::local_part_measures(mi, mi, affected_parts)
-        }));
+        let part_index = if std::env::var("PROBE_UNSCOPED").is_ok() {
+            let part_index = bump_first_note_in_measure(&mut score, mi)
+                .expect("candidate measure must contain a pitched event");
+            reconcile_score(&mut score);
+            cache.set_pending_dirty_region(None);
+            part_index
+        } else {
+            bump_classified_note(&mut score, &mut cache, mi)
+        };
         let timing = std::env::var("PROBE_TIMING").is_ok();
         crate::timing::set_enabled(timing);
         let t = Instant::now();
@@ -1021,16 +1653,14 @@ fn perf_split_rhapsody_scoped() {
         if timing {
             let mut splits = crate::timing::take_collected_splits();
             splits.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
-            splits.truncate(12);
+            splits.truncate(probe_split_count());
             eprintln!(
-                "m{mi} {:.0} ms (number-ink hits {}, stitched curves reused/rebuilt {}/{}): {:?}",
+                "m{mi} {:.0} ms ({}): {:?}",
                 layout_ms.last().unwrap(),
-                cache.last_horizon_number_ink_hits(),
-                cache.stitched_curve_cache.reused,
-                cache.stitched_curve_cache.rebuilt,
+                reuse_counter_summary(&cache),
                 splits
                     .iter()
-                    .map(|(l, ms)| format!("{}={ms:.0}", l.trim()))
+                    .map(|(l, ms)| format!("{}={ms:.2}", l.trim()))
                     .collect::<Vec<_>>()
             );
         }
@@ -1040,6 +1670,10 @@ fn perf_split_rhapsody_scoped() {
         sampled_parts.push(part_index);
         staff_content_reuses.push(cache.staff_content_reuses());
         mmr_plan_reuses.push(cache.last_mmr_plan_reused());
+        if config.page_width.is_some() {
+            paged_curves.push(cache.last_paged_curves());
+            paged_key_work.push(cache.last_paged_key_work());
+        }
         let patch = cache.take_pending_patch();
         if audit {
             let (reemitted, fresh, systems, shifted_reuse) = placement_work(&dl, patch.as_ref());
@@ -1084,11 +1718,9 @@ fn perf_split_rhapsody_scoped() {
     eprintln!("layout (warm cache + scoped) p50: {:.1} ms", layout_p50);
     eprintln!("sampled valid measures: {:?}", sampled_measures);
     eprintln!("sampled changed parts:  {:?}", sampled_parts);
-    eprintln!(
-        "staff-content layer reuses per iter: {:?}",
-        staff_content_reuses
-    );
+    eprintln!("staff-content layer reuses per iter: {staff_content_reuses:?}");
     eprintln!("MMR plan reuses per iter: {:?}", mmr_plan_reuses);
+    print_paged_curve_hit_rate(&paged_curves, &paged_key_work);
     eprintln!("resolved span (scoped vs full) per iter: {:?}", spans);
     eprintln!("width span (scoped vs full) per iter:    {:?}", width_spans);
     let avg_span: f64 = spans.iter().map(|(s, _)| *s as f64).sum::<f64>() / spans.len() as f64;
@@ -1109,7 +1741,7 @@ fn perf_split_rhapsody_scoped() {
 #[test]
 #[ignore = "manual perf probe; run with --ignored --nocapture"]
 fn perf_split_rhapsody_part_score() {
-    use crate::layout::cache::{DirtyRegion, RangeScope};
+    use crate::layout::cache::RangeScope;
     use crate::model::LayoutContent;
 
     fn sources(content: &[LayoutContent], out: &mut Vec<String>) {
@@ -1127,7 +1759,7 @@ fn perf_split_rhapsody_part_score() {
         .parent()
         .and_then(|p| p.parent())
         .expect("workspace root resolvable")
-        .join("packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
+        .join("mnx/scores/Rhapsody in Blue.mnx");
     let path = std::env::var("PROBE_FILE").map_or(path, std::path::PathBuf::from);
     let json = std::fs::read_to_string(&path).expect("probe score readable");
     let mut score = parse_mnx(&json).expect("probe score parses");
@@ -1198,6 +1830,7 @@ fn perf_split_rhapsody_part_score() {
     assert!(candidates.len() >= ITERS);
     for i in 0..ITERS {
         let mi = candidates[i * (candidates.len() - 1) / (ITERS - 1)];
+        let previous = score.parts[part_index].measures[mi].clone();
         let measure = &mut score.parts[part_index].measures[mi];
         let note = measure
             .sequences
@@ -1210,9 +1843,9 @@ fn perf_split_rhapsody_part_score() {
             .expect("pitched event");
         note.pitch.octave += if i % 2 == 0 { 1 } else { -1 };
         reconcile_score(&mut score);
-        let mut affected = vec![false; score.parts.len()];
-        affected[part_index] = true;
-        cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(mi, mi, affected)));
+        super::test_helpers::set_classified_measure_edit(
+            &mut cache, &score, part_index, mi, &previous,
+        );
         let t = Instant::now();
         let dl = layout_with_mnx_scores_cached(&score, &config, score_index, Some(&mut cache));
         let ms = t.elapsed().as_secs_f64() * 1000.0;
@@ -1229,5 +1862,172 @@ fn perf_split_rhapsody_part_score() {
             cache.last_misses(),
         );
         std::hint::black_box(&dl);
+    }
+}
+
+/// Seam census for the cross-system tail: counts slurs, ties, glissandos,
+/// ottavas, pedals and alternate endings whose ends land in different systems
+/// (Page) or stitched-horizon chunks (Horizon), and how many seams each
+/// crosses. Every Horizon chunk seam is artificial because all chunks share
+/// one galley row. Run with:
+///   cargo test --release -p viritura-engine --lib perf_seam_census_rhapsody \
+///     -- --ignored --nocapture
+#[test]
+#[ignore = "manual census probe; run with --ignored --nocapture"]
+fn perf_seam_census_rhapsody() {
+    use serde_json::Value;
+    use std::collections::{BTreeMap, HashMap};
+
+    fn walk<F: FnMut(&serde_json::Map<String, Value>)>(value: &Value, visit: &mut F) {
+        match value {
+            Value::Object(object) => {
+                visit(object);
+                for child in object.values() {
+                    walk(child, visit);
+                }
+            }
+            Value::Array(items) => {
+                for child in items {
+                    walk(child, visit);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    enum End {
+        Id(String),
+        Measure(Option<usize>),
+    }
+
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(|p| p.parent())
+        .expect("workspace root resolvable")
+        .join("mnx/scores/Rhapsody in Blue.mnx");
+    let path = std::env::var("PROBE_FILE").map_or(path, std::path::PathBuf::from);
+    let json = std::fs::read_to_string(&path).expect("probe score readable");
+    let mut score = parse_mnx(&json).expect("probe score parses");
+    reconcile_score(&mut score);
+
+    let mut global_ids = HashMap::new();
+    for (index, measure) in score.global.measures.iter().enumerate() {
+        if let Some(id) = measure.id.clone() {
+            global_ids.entry(id).or_insert(index);
+        }
+    }
+    let mut ids: HashMap<String, usize> = HashMap::new();
+    let mut spanners: Vec<(&'static str, usize, End)> = Vec::new();
+    for part in &score.parts {
+        for (measure_index, measure) in part.measures.iter().enumerate() {
+            let value = serde_json::to_value(measure).expect("part measure serializes");
+            walk(&value, &mut |object| {
+                if let Some(Value::String(id)) = object.get("id") {
+                    ids.entry(id.clone()).or_insert(measure_index);
+                }
+                for (key, kind) in [
+                    ("slurs", "slur"),
+                    ("ties", "tie"),
+                    ("glissandos", "glissando"),
+                ] {
+                    let Some(Value::Array(items)) = object.get(key) else {
+                        continue;
+                    };
+                    for item in items {
+                        if let Some(Value::String(target)) = item.get("target") {
+                            spanners.push((kind, measure_index, End::Id(target.clone())));
+                        }
+                    }
+                }
+            });
+            for ottava in measure.ottavas.iter().flatten() {
+                let end = global_ids.get(ottava.end.measure.as_str()).copied();
+                spanners.push(("ottava", measure_index, End::Measure(end)));
+            }
+            for pedal in measure.pedals.iter().flatten() {
+                let end = global_ids.get(pedal.end.measure.as_str()).copied();
+                spanners.push(("pedal", measure_index, End::Measure(end)));
+            }
+        }
+    }
+    for (index, measure) in score.global.measures.iter().enumerate() {
+        if let Some(ending) = &measure.ending {
+            let last = index + (ending.duration as usize).max(1) - 1;
+            spanners.push(("ending", index, End::Measure(Some(last))));
+        }
+    }
+
+    let horizon = LayoutConfig {
+        sp: 15.0,
+        page_width: None,
+        horizon_chunk_width: Some(3000.0),
+        emit_layout_debug: true,
+        ..LayoutConfig::default()
+    };
+    let page = LayoutConfig {
+        sp: 15.0,
+        page_width: Some(2520.0),
+        page_height: 297.0 / 1.25,
+        page_margin_top: 12.0,
+        page_margin_bottom: 12.0,
+        page_margin_left: 12.0,
+        page_margin_right: 12.0,
+        emit_layout_debug: true,
+        ..LayoutConfig::default()
+    };
+    for (mode, config) in [("horizon", horizon), ("page", page)] {
+        let display = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+        // Horizon bounds share one logical system, so seams come from the
+        // per-chunk debug systems.
+        let mut first_system = BTreeMap::new();
+        for (system, debug) in display
+            .layout_debug
+            .as_ref()
+            .expect("census requests layout debug")
+            .systems
+            .iter()
+            .enumerate()
+        {
+            for spacing in &debug.measure_spacings {
+                first_system.entry(spacing.measure_index).or_insert(system);
+            }
+        }
+        // Measures hidden inside a multimeasure rest share the rest's system.
+        let mut system_of = vec![None; score.global.measures.len()];
+        let mut carried = None;
+        for (index, system) in system_of.iter_mut().enumerate() {
+            carried = first_system.get(&index).copied().or(carried);
+            *system = carried;
+        }
+        let systems = first_system.values().max().map_or(0, |last| last + 1);
+        // kind -> (total, unresolved, crossing, seams 1, seams 2, seams 3+)
+        let mut tally: BTreeMap<&str, [usize; 6]> = BTreeMap::new();
+        for (kind, start, end) in &spanners {
+            let row = tally.entry(*kind).or_default();
+            row[0] += 1;
+            let end = match end {
+                End::Id(id) => ids.get(id).copied(),
+                End::Measure(measure) => *measure,
+            };
+            let (Some(Some(from)), Some(Some(to))) = (
+                system_of.get(*start).copied(),
+                end.and_then(|end| system_of.get(end).copied()),
+            ) else {
+                row[1] += 1;
+                continue;
+            };
+            let seams = from.abs_diff(to);
+            if seams > 0 {
+                row[2] += 1;
+                row[2 + seams.min(3)] += 1;
+            }
+        }
+        eprintln!("{mode}: {systems} systems");
+        for (kind, [total, unresolved, crossing, one, two, more]) in &tally {
+            eprintln!(
+                "  {kind:10} total={total:5} unresolved={unresolved:4} crossing={crossing:4} \
+                 seams(1/2/3+)={one}/{two}/{more}"
+            );
+        }
     }
 }

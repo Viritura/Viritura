@@ -97,7 +97,7 @@ function assets(): void {
   const examples = resolve(root, "packages/score-viewer/examples");
   if (existsSync(examples)) {
     for (const name of readdirSync(examples)) copyFile(join(examples, name), resolve(out, "examples", name));
-    copyFile(resolve(root, "packages/format/fixtures/mnx/grand-staff.mnx"), resolve(out, "examples/score.mnx"));
+    copyFile(resolve(root, "mnx/fixtures/notation/grand-staff.mnx"), resolve(out, "examples/score.mnx"));
   }
 }
 

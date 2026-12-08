@@ -70,6 +70,11 @@ let wasmModule: {
   compute_slur_preview: (preview_json: string) => string;
   compute_note_preview?: (preview_json: string) => string;
   compute_key_signature_positions?: (fifths: number, clef_sign: string) => Float64Array;
+  compute_key_signature_positions_for_clef?: (
+    fifths: number,
+    clef_sign: string,
+    staff_position: number,
+  ) => Float64Array;
   export_svg: (
     display_list_json: string,
     bravura_data: Uint8Array,
@@ -186,7 +191,17 @@ export function computeNotePreview(input: NotePreviewInput): RenderCommand[] {
 }
 
 /** Staff-space positions from the engine's key-signature engraver. */
-export function computeKeySignaturePositions(fifths: number, clefSign: "G" | "F" | "C"): number[] {
+export function computeKeySignaturePositions(
+  fifths: number,
+  clefSign: "G" | "F" | "C",
+  staffPosition?: number,
+): number[] {
+  if (staffPosition !== undefined) {
+    if (!wasmModule?.compute_key_signature_positions_for_clef) {
+      throw new Error("The WASM engine cannot engrave key signatures for this clef. Reload with the current engine.");
+    }
+    return Array.from(wasmModule.compute_key_signature_positions_for_clef(fifths, clefSign, staffPosition));
+  }
   if (!wasmModule?.compute_key_signature_positions) {
     throw new Error("The WASM engine cannot engrave key signatures. Reload with the current engine.");
   }
@@ -241,7 +256,14 @@ function normalizeDisplayList(raw: Record<string, unknown>): DisplayList {
       totalBeats: (b["totalBeats"] ?? b["total_beats"]) as number,
       beatAnchors: (b["beatAnchors"] ?? b["beat_anchors"]) as [number, number][],
       clefSign: (b["clefSign"] ?? b["clef_sign"]) as MeasureBounds["clefSign"],
-      clefChanges: (b["clefChanges"] ?? b["clef_changes"]) as MeasureBounds["clefChanges"],
+      clefStaffPosition: (b["clefStaffPosition"] ?? b["clef_staff_position"]) as number | undefined,
+      clefChanges: ((b["clefChanges"] ?? b["clef_changes"]) as Record<string, unknown>[] | undefined)?.map(
+        (change) => ({
+          x: change["x"] as number,
+          sign: change["sign"] as NonNullable<MeasureBounds["clefSign"]>,
+          staffPosition: (change["staffPosition"] ?? change["staff_position"]) as number | undefined,
+        }),
+      ),
       ghostStaff: (b["ghostStaff"] ?? b["ghost_staff"]) as boolean | undefined,
       isHidden: (b["isHidden"] ?? b["is_hidden"]) as boolean | undefined,
       hasMusicHidden: (b["hasMusicHidden"] ?? b["has_music_hidden"]) as boolean | undefined,
@@ -572,6 +594,8 @@ export function setWasmTiming(enabled: boolean): void {
 export interface LayoutMetrics {
   resolvedCells: number;
   resolvedFullCells: number;
+  meterStateMeasures: number;
+  beamAttachMeasures: number;
   widthCells: number;
   widthFullCells: number;
   freshSystems: number;
@@ -595,6 +619,8 @@ export interface LayoutMetrics {
 export const EMPTY_LAYOUT_METRICS: LayoutMetrics = {
   resolvedCells: 0,
   resolvedFullCells: 0,
+  meterStateMeasures: 0,
+  beamAttachMeasures: 0,
   widthCells: 0,
   widthFullCells: 0,
   freshSystems: 0,

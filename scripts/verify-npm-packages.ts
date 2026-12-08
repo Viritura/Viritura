@@ -6,7 +6,7 @@
  *  2. Check each tarball: complete manifest, `dist/` entry points present,
  *     nothing from `src/`.
  *  3. Install the tarballs into a fresh npm project (`consumer-fixture/`) and
- *     verify the installed WASM renders native v46 features.
+ *     verify the installed WASM renders the integrated native MNX features.
  *  4. Type-check the consumer with registry React and Vite, then build it.
  *  5. With `--render`, serve the build and load it in headless Chromium: the
  *     engine, its layout worker, the viewer and the React viewer must all
@@ -161,8 +161,11 @@ function stageEngineAssets(app: string): void {
   for (const name of ENGINE_RUNTIME_FILES) {
     cpSync(resolve(engineDist, name), resolve(publicDir, "score-engine", name), { recursive: true });
   }
-  cpSync(resolve(root, "packages/format/fixtures/mnx/grand-staff.mnx"), resolve(publicDir, "score.mnx"));
-  cpSync(resolve(root, "packages/format/fixtures/mnx-v46/feature-integration.mnx"), resolve(publicDir, "mnx46.mnx"));
+  cpSync(resolve(root, "mnx/fixtures/notation/grand-staff.mnx"), resolve(publicDir, "score.mnx"));
+  cpSync(
+    resolve(root, "mnx/fixtures/integration/feature-integration.mnx"),
+    resolve(publicDir, "feature-integration.mnx"),
+  );
 }
 
 interface NativeWasmModule {
@@ -200,12 +203,12 @@ function isNativeDisplayList(value: unknown): value is NativeDisplayList {
   );
 }
 
-async function verifyNativeMnx46Assets(app: string): Promise<void> {
+async function verifyNativeMnxAssets(app: string): Promise<void> {
   const wasmDir = resolve(app, "node_modules/@viritura/score-engine/dist/wasm");
   const module: unknown = await import(pathToFileURL(resolve(wasmDir, "viritura_wasm.js")).href);
   if (!isNativeWasmModule(module)) throw new Error("Packed engine does not expose the native layout API");
   module.initSync({ module: readFileSync(resolve(wasmDir, "viritura_wasm_bg.wasm")) });
-  const json = readFileSync(resolve(app, "public/mnx46.mnx"), "utf8");
+  const json = readFileSync(resolve(app, "public/feature-integration.mnx"), "utf8");
   const display: unknown = JSON.parse(module.compute_full_score_layout(json, 10, 1200));
   if (!isNativeDisplayList(display)) throw new Error("Packed engine returned an invalid native display list");
   const tagged = (type: string, tag: string) =>
@@ -236,14 +239,14 @@ async function verifyNativeMnx46Assets(app: string): Promise<void> {
     throw new Error("Packed engine loses global caesuras");
   }
   for (const codepoint of [0xe5d0, 0xe5e0, 0xe5d7, 0xe5d4, 0xe04a, 0xe049]) {
-    if (!glyph(codepoint)) throw new Error(`Packed engine loses v46 glyph U+${codepoint.toString(16)}`);
+    if (!glyph(codepoint)) throw new Error(`Packed engine loses native MNX glyph U+${codepoint.toString(16)}`);
   }
   for (const variant of ["immediate", "gradual", "relative", "accent"]) {
     if (!glyph(0xe520, `integration-${variant}`)) {
       throw new Error(`Packed engine loses explicit ${variant} dynamic appearance`);
     }
   }
-  console.log("✓ packed native WASM renders every v46 feature in the integration fixture");
+  console.log("✓ packed native WASM renders every feature in the integration fixture");
 }
 
 function viteBin(app: string): string {
@@ -285,10 +288,10 @@ async function renderCheck(app: string): Promise<void> {
       await page.goto(url);
       await page.waitForFunction(() => window.__scorePackages?.done === true, undefined, { timeout: 60_000 });
       const results = await page.evaluate(() => window.__scorePackages);
-      const failures = (["engine", "worker", "viewer", "react", "mnx46"] as const).filter(
+      const failures = (["engine", "worker", "viewer", "react", "integration"] as const).filter(
         (check) => !results[check]?.startsWith("ok"),
       );
-      for (const check of ["engine", "worker", "viewer", "react", "mnx46"] as const) {
+      for (const check of ["engine", "worker", "viewer", "react", "integration"] as const) {
         console.log(`${failures.includes(check) ? "✗" : "✓"} ${check}: ${results[check] ?? "no result"}`);
       }
       if (failures.length || pageErrors.length) {
@@ -340,7 +343,7 @@ async function main(): Promise<void> {
     run(process.execPath, [resolve(app, "node_modules/typescript/bin/tsc"), "-p", "."], app);
     console.log("✓ consumer type-checks against the published declarations");
     stageEngineAssets(app);
-    await verifyNativeMnx46Assets(app);
+    await verifyNativeMnxAssets(app);
     run(process.execPath, [viteBin(app), "build", "--logLevel", "warn"], app);
     console.log("✓ consumer builds with Vite");
     if (args.has("--render")) await renderCheck(app);

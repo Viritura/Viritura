@@ -1,6 +1,6 @@
-// Full pipeline verification: all 71 MNX files parse and render correctly.
+// Full pipeline verification: all notation fixtures and scores parse and render.
 //
-// Loads every .mnx file from packages/format/fixtures/mnx/ at runtime,
+// Loads every .mnx file from the curated fixtures and scores directories,
 // parses each with parse_mnx(), runs through layout_with_mnx_scores
 // (falls back to layout_full_score for simple scores), and asserts
 // the DisplayList is non-empty with positive dimensions.
@@ -10,38 +10,31 @@ use crate::layout::mnx_layout::layout_with_mnx_scores;
 use crate::parse::parse_mnx;
 use std::path::PathBuf;
 
-fn scores_dir() -> PathBuf {
+fn fixture_dirs() -> Vec<PathBuf> {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    manifest
-        .join("..")
-        .join("..")
-        .join("packages")
-        .join("format")
-        .join("fixtures")
-        .join("mnx")
+    let root = manifest.join("..").join("..");
+    vec![root.join("mnx/fixtures/notation"), root.join("mnx/scores")]
 }
 
 #[test]
-fn pipeline_all_71_mnx_files_parse_and_render() {
-    let dir = scores_dir();
-    let mut files: Vec<_> = std::fs::read_dir(&dir)
-        .unwrap_or_else(|e| panic!("Cannot read scores dir {}: {e}", dir.display()))
-        .filter_map(|entry| {
-            let entry = entry.ok()?;
-            let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) == Some("mnx") {
-                Some(path)
-            } else {
-                None
-            }
+fn pipeline_all_mnx_fixtures_parse_and_render() {
+    let mut files: Vec<_> = fixture_dirs()
+        .into_iter()
+        .flat_map(|dir| {
+            std::fs::read_dir(&dir)
+                .unwrap_or_else(|e| panic!("Cannot read scores dir {}: {e}", dir.display()))
+                .filter_map(|entry| {
+                    let path = entry.ok()?.path();
+                    (path.extension().and_then(|e| e.to_str()) == Some("mnx")).then_some(path)
+                })
+                .collect::<Vec<_>>()
         })
         .collect();
     files.sort();
 
     assert!(
-        files.len() >= 71,
-        "Expected at least 71 MNX files in {}, found {}",
-        dir.display(),
+        files.len() >= 80,
+        "Expected at least 80 MNX fixtures and scores, found {}",
         files.len()
     );
 
@@ -110,7 +103,7 @@ fn test_grand_staff_clefs_per_system() {
     use crate::layout::mnx_layout::layout_with_mnx_scores;
     use crate::render::smufl::smufl;
 
-    let dir = scores_dir();
+    let dir = fixture_dirs()[0].clone();
     let path = dir.join("grand-staff.mnx");
     let json = std::fs::read_to_string(&path).unwrap();
     let score = parse_mnx(&json).unwrap();

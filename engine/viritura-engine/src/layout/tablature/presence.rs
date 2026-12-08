@@ -1,4 +1,4 @@
-use crate::model::{Event, Part, SequenceContent};
+use crate::model::{Event, Part, SequenceContent, TablatureDisplay};
 
 fn event_has_tablature(event: &Event) -> bool {
     event.notes().iter().any(|note| note.tab.is_some())
@@ -23,4 +23,21 @@ pub(in crate::layout) fn part_has_tablature(part: &Part) -> bool {
             .iter()
             .any(|sequence| content_has_tablature(&sequence.content))
     })
+}
+
+/// Until MNX layouts select TAB staves, a layout staff's provisional choice
+/// decides; unset shows TAB only once notes carry string data. A tuning alone
+/// never requests TAB display.
+pub(in crate::layout) fn part_shows_tablature(
+    part: &Part,
+    display: Option<TablatureDisplay>,
+) -> bool {
+    match display {
+        Some(TablatureDisplay::Notation) => false,
+        Some(TablatureDisplay::Both | TablatureDisplay::Tab) => part
+            .measures
+            .iter()
+            .any(|measure| measure.string_configs.is_some()),
+        None => part_has_tablature(part),
+    }
 }

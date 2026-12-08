@@ -132,7 +132,7 @@ export interface TextOnlyTempo extends TempoPresentation {
 
 export type Tempo = MetronomicTempo | SwingOnlyTempo | TextOnlyTempo;
 
-/** Standard MNX v46 dynamic-group discriminator. */
+/** Standard MNX dynamic-group discriminator. */
 export type DynamicGroupType = "immediate" | "gradual" | "relative" | "accent";
 
 /** Standard absolute dynamic values. */
@@ -355,7 +355,7 @@ export interface Coda {
   text?: MarkerText;
 }
 
-/** MNX v46 global-measure jump type. */
+/** MNX global-measure jump type. */
 export type JumpType = "dc" | "dcAlCoda" | "dcAlFine" | "dsAlCoda" | "dsAlFine" | "segno" | "toCoda";
 
 /** A jump direction on a global measure (MNX jump). */

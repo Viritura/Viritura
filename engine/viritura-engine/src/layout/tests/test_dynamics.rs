@@ -13,7 +13,7 @@ fn test_dynamics_render_glyphs() {
     // Load dynamics.mnx: ff at position 0/1, ppp at position 3/4
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/dynamics.mnx"
+        "/../../mnx/fixtures/notation/dynamics.mnx"
     ))
     .expect("Failed to read dynamics.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse dynamics.mnx");
@@ -153,7 +153,7 @@ fn test_vocal_staff_defaults_dynamics_above_across_measures() {
 }
 
 #[test]
-fn test_unoriented_dynamic_on_bottom_part_defaults_below() {
+fn test_unoriented_dynamic_on_bottom_staff_matches_between() {
     let json = r#"{
         "mnx": {"version": 1},
         "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
@@ -162,6 +162,8 @@ fn test_unoriented_dynamic_on_bottom_part_defaults_below() {
                 "dynamics": [
                     {"id": "automatic", "type": "immediate", "position": {"fraction": [0, 1]},
                      "value": "mf", "staff": 2},
+                    {"id": "explicit-between", "type": "immediate", "position": {"fraction": [1, 4]},
+                     "value": "mf", "staff": 2, "placement": "between"},
                     {"id": "explicit-below", "type": "immediate", "position": {"fraction": [1, 2]},
                      "value": "mf", "staff": 2, "placement": "below"}
                 ],
@@ -198,13 +200,13 @@ fn test_unoriented_dynamic_on_bottom_part_defaults_below() {
             .expect("dynamic glyph")
     };
     let automatic_y = dynamic_y("p0/m0/dynautomatic");
+    let explicit_between_y = dynamic_y("p0/m0/dynexplicit-between");
     let explicit_below_y = dynamic_y("p0/m0/dynexplicit-below");
 
     assert!(
-        (automatic_y - explicit_below_y).abs() < 0.01,
-        "an unoriented dynamic on the bottom part should use the normal below-staff \
-         position, not the inter-staff gap: automatic={automatic_y:.1}, \
-         explicit below={explicit_below_y:.1}"
+        (automatic_y - explicit_between_y).abs() < 0.01 && explicit_below_y > automatic_y,
+        "an unoriented dynamic on the bottom staff should match between, not below: \
+         automatic={automatic_y:.1}, between={explicit_between_y:.1}, below={explicit_below_y:.1}"
     );
 }
 
@@ -437,7 +439,7 @@ fn test_between_dynamic_on_single_staff_degrades_below() {
 
 #[test]
 fn test_rhapsody_rehearsal_29_violin_dynamics_are_voice_linked() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
+    let json = include_str!("../../../../../mnx/scores/Rhapsody in Blue.mnx");
     let score = parse_mnx(json).expect("parse Rhapsody");
     let config = LayoutConfig {
         page_width: None,
@@ -780,7 +782,7 @@ fn test_dynamics_no_overlap_with_stems() {
     // Load dynamics.mnx and verify dynamics don't overlap with stem tips
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/dynamics.mnx"
+        "/../../mnx/fixtures/notation/dynamics.mnx"
     ))
     .expect("Failed to read dynamics.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse dynamics.mnx");
@@ -836,7 +838,7 @@ fn test_dynamics_no_overlap_with_stems() {
 fn test_dynamics_element_ids_tagged() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/dynamics.mnx"
+        "/../../mnx/fixtures/notation/dynamics.mnx"
     ))
     .expect("Failed to read dynamics.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse dynamics.mnx");

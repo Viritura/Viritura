@@ -12,7 +12,7 @@ use crate::render::*;
 #[test]
 fn cross_jump_chord_ties_use_short_fragments_without_crossing_skipped_measures() {
     let score = parse_mnx(include_str!(
-        "../../../../../packages/format/fixtures/mnx/cross-jump-ties.mnx"
+        "../../../../../mnx/fixtures/notation/cross-jump-ties.mnx"
     ))
     .unwrap();
     for width in [None, Some(300.0)] {
@@ -148,7 +148,7 @@ fn tie_on_staff_line_clears_staff_lines() {
 
 #[test]
 fn test_rhapsody_piano_cluster_ties_have_readable_span_and_level_endpoints() {
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx");
+    let json = include_str!("../../../../../mnx/scores/Rhapsody in Blue.mnx");
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig {
         page_width: None,
@@ -301,7 +301,7 @@ fn test_ties_mnx_file_produces_beziers() {
     // Measure 1: C5, E5 (tied→E5), E5, C5 (tied→across barline)
     // Measure 2: C5 (target, tied→C5), C5 (target)
     // Expects 3 DrawBezier commands for the 3 tie pairs
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/ties.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/ties.mnx");
 
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
@@ -791,7 +791,7 @@ fn test_tie_targets_mnx_file_produces_beziers() {
     // Load tie-targets.mnx: advanced tie targeting with crossVoice, nextNote,
     // arpeggio, crossJump, side overrides, and laissez vibrer (lv) ties.
     // The file contains 5 measures and multiple voices.
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/tie-targets.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/tie-targets.mnx");
 
     let score = parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
@@ -1123,7 +1123,7 @@ fn test_tie_height_lower_than_slur_height_rendered() {
 #[test]
 fn test_tie_targets_mnx_layout() {
     // Verify that tie-targets.mnx lays out correctly with the space element
-    let json = include_str!("../../../../../packages/format/fixtures/mnx/tie-targets.mnx");
+    let json = include_str!("../../../../../mnx/fixtures/notation/tie-targets.mnx");
     let score = parse_mnx(json).expect("should parse tie-targets.mnx");
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);
@@ -1573,6 +1573,227 @@ fn incoming_quarter_note_ties_reserve_space_after_system_signatures() {
     }
 }
 
+/// Deterministic scaling guard and cold oracle: the retained index scans each
+/// measure at most once per staff on a cold layout, and system openings do not
+/// build another forward index. Edits that change continuation state across a
+/// system break, and a break-plan
+/// change, must match a cold layout in 816 Page, editor Page and galley. In
+/// Horizon, the continuation edits match a cold layout; the widening edit
+/// matches a fresh layout over the same chunk partition, and a chunk-width
+/// change matches a cold layout.
+#[test]
+fn incoming_continuations_scan_each_measure_once_per_layout() {
+    use crate::layout::cache::{DirtyRegion, LayoutCache};
+    use crate::layout::measure::{
+        take_continuation_measure_scans, take_widest_continuation_extension,
+    };
+    use serde_json::json;
+
+    let page = LayoutConfig {
+        page_width: Some(816.0),
+        ..LayoutConfig::default()
+    };
+    let editor_page = LayoutConfig {
+        sp: 15.0,
+        page_width: Some(2520.0),
+        page_height: 297.0 / 1.25,
+        page_margin_top: 12.0,
+        page_margin_bottom: 12.0,
+        page_margin_left: 12.0,
+        page_margin_right: 12.0,
+        ..LayoutConfig::default()
+    };
+    let configs = [
+        page.clone(),
+        editor_page,
+        LayoutConfig {
+            horizon_chunk_width: Some(816.0),
+            ..LayoutConfig::default()
+        },
+        LayoutConfig::default(),
+    ];
+    let first_break = |list: &DisplayList, count: usize| {
+        let system = |measure: usize| {
+            list.measure_bounds
+                .iter()
+                .find(|bound| bound.index == measure)
+                .map(|bound| bound.system_index)
+        };
+        (1..count)
+            .find(|&measure| system(measure) != system(measure - 1))
+            .map(|measure| measure - 1)
+    };
+    for count in [24, 72, 240] {
+        let mut global = (0..count)
+            .map(|index| json!({"id": format!("m{index}")}))
+            .collect::<Vec<_>>();
+        global[0]["time"] = json!({"count": 4, "unit": 4});
+        let mut measures = (0..count)
+            .map(|index| {
+                let mut note =
+                    json!({"id": format!("n{index}"), "pitch": {"step": "G", "octave": 4}});
+                if index + 1 < count {
+                    note["ties"] = json!([{"target": format!("n{}", index + 1)}]);
+                }
+                json!({"sequences": [{"content": [{
+                    "id": format!("e{index}"),
+                    "duration": {"base": "whole"},
+                    "notes": [note]
+                }]}]})
+            })
+            .collect::<Vec<_>>();
+        measures[0]["clefs"] = json!([{"clef": {"sign": "G", "staffPosition": -2}}]);
+        let base = json!({
+            "mnx": {"version": 1},
+            "global": {"measures": global},
+            "parts": [{"id": "p1", "measures": measures}],
+            "layouts": [{"id": "L", "content": [{"type": "staff", "sources": [{"part": "p1"}]}]}],
+            "scores": [{"name": "Score", "layout": "L"}]
+        });
+
+        take_continuation_measure_scans();
+        take_widest_continuation_extension();
+        let cold =
+            crate::layout::layout_with_mnx_scores(&parse_mnx(&base.to_string()).unwrap(), &page, 0);
+        let scans = take_continuation_measure_scans();
+        let widest_scan = take_widest_continuation_extension();
+        let mut bars_per_system = std::collections::BTreeMap::<usize, usize>::new();
+        for bound in &cold.measure_bounds {
+            *bars_per_system.entry(bound.system_index).or_default() += 1;
+        }
+        let systems = bars_per_system.len();
+        assert!(systems > 3, "{count} bars must span several systems");
+        assert!(
+            scans > 0 && scans <= count,
+            "{count} bars: {scans} continuation scans, expected one per measure at most"
+        );
+        assert_eq!(
+            widest_scan, 0,
+            "{count} bars: system openings rebuilt a pass-local index"
+        );
+        // The last bar of the first 816 Page system; configurations without a
+        // break of their own reuse it.
+        let page_edge = first_break(&cold, count).expect("816 Page breaks");
+
+        for config in &configs {
+            let mut source = base.clone();
+            let mut cache = LayoutCache::new();
+            cache.set_system_layout_reuse_enabled(true);
+            let seed = crate::layout::layout_with_mnx_scores_cached(
+                &parse_mnx(&source.to_string()).unwrap(),
+                config,
+                0,
+                Some(&mut cache),
+            );
+            // Each continuation edit below starts at this configuration's
+            // first break and continues into the next system.
+            let edge = first_break(&seed, count).unwrap_or(page_edge);
+            for step in ["tie", "slur", "ottava", "break plan"] {
+                let measure = &mut source["parts"][0]["measures"];
+                let (start, end) = match step {
+                    "tie" => {
+                        measure[edge]["sequences"][0]["content"][0]["notes"][0]
+                            .as_object_mut()
+                            .unwrap()
+                            .remove("ties");
+                        (edge, edge)
+                    }
+                    "slur" => {
+                        measure[edge]["sequences"][0]["content"][0]["slurs"] =
+                            json!([{"target": format!("e{}", edge + 1)}]);
+                        (edge, edge)
+                    }
+                    "ottava" => {
+                        measure[edge]["ottavas"] = json!([{
+                            "value": 1,
+                            "position": {"fraction": [0, 1]},
+                            "end": {"measure": format!("m{}", edge + 2), "position": {"fraction": [1, 1]}}
+                        }]);
+                        (edge, edge + 2)
+                    }
+                    _ => {
+                        measure[1]["sequences"][0]["content"] = (0..16)
+                            .map(|index| {
+                                let mut note = json!({"pitch": {"step": "G", "octave": 4}});
+                                let mut event = json!({"duration": {"base": "16th"}});
+                                if index == 0 {
+                                    note["id"] = json!("n1");
+                                    event["id"] = json!("e1");
+                                }
+                                event["notes"] = json!([note]);
+                                event
+                            })
+                            .collect();
+                        (1, 1)
+                    }
+                };
+                let score = parse_mnx(&source.to_string()).unwrap();
+                cache.set_pending_dirty_region(Some(DirtyRegion::local_part_measures(
+                    start,
+                    end,
+                    vec![true],
+                )));
+                // Horizon keeps its chunk partition across width edits by
+                // design, so its break-plan change is a new chunk width, which
+                // replans every chunk the way a cold layout does.
+                if step == "break plan" {
+                    if let Some(width) = config.horizon_chunk_width {
+                        // Horizon keeps its chunk partition across width edits
+                        // by design (#712), so the widening edit's oracle is a
+                        // fresh layout over the same partition. A chunk-width
+                        // change then replans every chunk and must match cold.
+                        take_continuation_measure_scans();
+                        let warm = crate::layout::layout_with_mnx_scores_cached(
+                            &score,
+                            config,
+                            0,
+                            Some(&mut cache),
+                        );
+                        let mut fresh = cache.fresh_cache_with_horizon_partition(config);
+                        let expected = crate::layout::layout_with_mnx_scores_cached(
+                            &score,
+                            config,
+                            0,
+                            Some(&mut fresh),
+                        );
+                        assert_eq!(
+                            serde_json::to_value(&warm).unwrap(),
+                            serde_json::to_value(&expected).unwrap(),
+                            "{count} bars: Horizon same-partition oracle"
+                        );
+                        let scans = take_continuation_measure_scans();
+                        assert!(
+                            scans <= 2 * count,
+                            "{count} bars, {step}: {scans} continuation scans (Horizon)"
+                        );
+                        let rechunked = LayoutConfig {
+                            horizon_chunk_width: Some(width * 0.75),
+                            ..config.clone()
+                        };
+                        assert_cached_mnx_matches_fresh(&score, &rechunked, &mut cache);
+                        continue;
+                    }
+                }
+                take_continuation_measure_scans();
+                let warm = assert_cached_mnx_matches_fresh(&score, config, &mut cache);
+                let scans = take_continuation_measure_scans();
+                // The cached pass and the cold oracle layout each scan at most once.
+                assert!(
+                    scans <= 2 * count,
+                    "{count} bars, {step}: {scans} continuation scans ({config:?})"
+                );
+                if step == "break plan" && *config == page {
+                    assert_ne!(
+                        first_break(&warm, count),
+                        Some(edge),
+                        "{count} bars: breaks must move"
+                    );
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn test_tie_across_chunk_seam_stays_continuous_in_stitched_horizon() {
     // In stitched-horizon mode the galley is split into retention chunks, each
@@ -1680,4 +1901,125 @@ fn test_tie_across_chunk_seam_stays_continuous_in_stitched_horizon() {
             .any(|id| id.ends_with("/lh") || id.ends_with("/rh")),
         "a stitched chunk seam must NOT split the tie into halves; got: {stitched_ids:?}"
     );
+}
+/// Every bar ties its last note into the next bar's first note, so a tie
+/// crosses each system break.
+fn tie_chain_document(count: usize) -> serde_json::Value {
+    use serde_json::json;
+    let mut globals = vec![json!({}); count];
+    globals[0] = json!({"time": {"count": 4, "unit": 4}});
+    let measures = (0..count)
+        .map(|bar| {
+            let mut last = json!({"id": format!("m{bar}c"), "pitch": {"step": "G", "octave": 4}});
+            if bar + 1 < count {
+                last["ties"] = json!([{"target": format!("m{}a", bar + 1)}]);
+            }
+            json!({"sequences": [{"content": [
+                {"duration": {"base": "half"}, "notes": [
+                    {"id": format!("m{bar}a"), "pitch": {"step": "G", "octave": 4}}
+                ]},
+                {"duration": {"base": "quarter"}, "notes": [
+                    {"id": format!("m{bar}b"), "pitch": {"step": "E", "octave": 5}}
+                ]},
+                {"duration": {"base": "quarter"}, "notes": [last]}
+            ]}]})
+        })
+        .collect::<Vec<_>>();
+    json!({
+        "mnx": {"version": 1},
+        "global": {"measures": globals},
+        "parts": [{"id": "P", "measures": measures}],
+        "layouts": [{"id": "L", "content": [{"type": "staff", "sources": [{"part": "P"}]}]}],
+        "scores": [{"name": "Full score", "layout": "L"}]
+    })
+}
+
+/// Local edits summarise only the edited systems' tie notes for the
+/// cross-system tie pass, and every frame matches a layout from scratch
+/// (Horizon against a fresh cache with the same chunk partition).
+#[test]
+fn cross_system_tie_lookups_summarise_only_edited_systems() {
+    use super::test_patch_frame::{assert_binary_matches, reconstruct};
+    use crate::layout::layout_with_mnx_scores_cached;
+    use crate::layout::ties::cross_system_tie_notes_summarised;
+    use serde_json::json;
+    const EDIT: usize = 5;
+    // A few systems of tied notes; compaction keeps two notes per bar.
+    const MAX_SUMMARISED: usize = 48;
+    let configs = [
+        (
+            "page",
+            LayoutConfig {
+                page_width: Some(816.0),
+                ..LayoutConfig::default()
+            },
+        ),
+        (
+            "horizon",
+            LayoutConfig {
+                horizon_chunk_width: Some(300.0),
+                ..LayoutConfig::default()
+            },
+        ),
+    ];
+    for (label, config) in configs {
+        for count in [24, 72, 240] {
+            let mut document = tie_chain_document(count);
+            let parse = |document: &serde_json::Value| {
+                let mut score = parse_mnx(&document.to_string()).unwrap();
+                crate::reconcile::reconcile_score(&mut score);
+                score
+            };
+            let mut score = parse(&document);
+            let mut cache = setup_cache_with_scoped_reuse();
+            cache.set_patch_frame_enabled(true);
+            layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+            let seed = cache.take_pending_patch().expect("patch frames enabled");
+            let mut segments = reconstruct(&seed, &[]).1;
+            let mut summarised = Vec::new();
+            for step in 0..4 {
+                let previous = score.parts[0].measures[EDIT].clone();
+                let content =
+                    &mut document["parts"][0]["measures"][EDIT]["sequences"][0]["content"];
+                match step {
+                    0 => content[1]["notes"][0]["pitch"]["step"] = json!("D"),
+                    1 => content[1]["markings"] = json!({"accent": {}}),
+                    2 => {
+                        content[2]["notes"][0]
+                            .as_object_mut()
+                            .unwrap()
+                            .remove("ties");
+                    }
+                    _ => {
+                        content[2]["notes"][0]["ties"] =
+                            json!([{"target": format!("m{}a", EDIT + 1)}])
+                    }
+                }
+                score = parse(&document);
+                set_classified_measure_edit(&mut cache, &score, 0, EDIT, &previous);
+                let before = cross_system_tie_notes_summarised();
+                layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+                summarised.push(cross_system_tie_notes_summarised() - before);
+                let patch = cache.take_pending_patch().expect("edit emits a patch");
+                let actual;
+                (actual, segments) = reconstruct(&patch, &segments);
+                let expected = if config.horizon_chunk_width.is_some() {
+                    let mut fresh = cache.fresh_cache_with_horizon_partition(&config);
+                    layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut fresh))
+                } else {
+                    layout_with_mnx_scores(&score, &config, 0)
+                };
+                assert_binary_matches(
+                    &expected,
+                    &actual,
+                    &format!("{label} bars={count} step={step}"),
+                );
+            }
+            eprintln!("{label} bars={count} summarised={summarised:?}");
+            assert!(
+                summarised.iter().all(|&notes| notes <= MAX_SUMMARISED),
+                "{label} bars={count}: summarised {summarised:?}"
+            );
+        }
+    }
 }

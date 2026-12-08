@@ -72,6 +72,19 @@ const layoutOverrides = ydoc.getMap("layout"); // Y.Map — layout overrides
 
 ### Mapping Details
 
+#### Current Client Update Path
+
+The current Y.Doc mirrors the serialized MNX tree. When a remote transaction
+changes only existing voice content, the receiver reads and parses those
+changed sequences and applies `setSequenceContent` score patches. This keeps
+unchanged score objects stable, so measure-scoped layout and identity-keyed
+editor caches can be reused. Transactions that change score structure,
+measure attributes, or other fields still use the full-MNX load path.
+
+Remote publications are not marked dirty, added to the local history stack, or
+written back to the Y.Doc. The client currently uses a full-MNX fallback for
+unsupported remote transaction shapes to preserve correctness.
+
 #### Score Root (`Y.Map`)
 
 ```typescript
@@ -225,6 +238,12 @@ interface AwarenessState {
     elementId?: string;
   };
 
+  /** Measure collaborators see as this user's location */
+  focus?: {
+    measureIndex: number;
+    source: "cursor" | "viewport";
+  };
+
   /** Current selection range */
   selection?: {
     type: "element" | "range";
@@ -253,6 +272,17 @@ interface AwarenessState {
   lastActive: number;
 }
 ```
+
+### Focus Position
+
+`focus` is where collaborators see a user working. While note input is
+active and the cursor's part/staff measure bounds are visible, focus is the
+cursor. When the user scrolls away and leaves that staff off screen, or is not
+in note input, focus is the measure nearest the center of their viewport. The
+editor derives it with the inverse of jump-to-measure geometry and publishes
+it after scrolling settles. Presence locations and click-to-jump read `focus`
+and fall back to `cursor` for clients that do not publish it. Remote carets
+still render only at the real input cursor.
 
 ### Cursor Rendering
 
@@ -291,23 +321,20 @@ const COLLABORATOR_COLORS = [
 Yjs provides `Y.UndoManager` which tracks mutations by origin (= per client). Each user has their own undo stack:
 
 ```typescript
-const undoManager = new Y.UndoManager([measures, spanners, textItems, parts], {
-  // Track changes by this user
-  trackedOrigins: new Set([ydoc.clientID]),
-  // Capture stacks that can reasonably be undone together
-  captureTimeout: 500, // group changes within 500ms
+const undoManager = new Y.UndoManager(ydoc.getMap("score"), {
+  trackedOrigins: new Set([LOCAL_WRITE_ORIGIN]),
+  captureTimeout: 0,
 });
-
-// Undo only this user's changes, not other collaborators'
 undoManager.undo();
 undoManager.redo();
 ```
 
-**Key behavior:**
-
-- User A's undo only undoes User A's changes
-- User B's changes are unaffected by User A pressing Ctrl+Z
-- The undo stack preserves CRDT consistency
+The live session creates this manager for its structural score map. Seed writes
+and remote transactions use other origins, so only local writes enter the
+stack. In live sessions, Undo/Redo uses this CRDT-aware stack; jumping directly
+to a saved editor-history snapshot is disabled because that could overwrite
+collaborator changes. History snapshots are unavailable during collaboration,
+and leaving a session starts a fresh local history baseline.
 
 ---
 

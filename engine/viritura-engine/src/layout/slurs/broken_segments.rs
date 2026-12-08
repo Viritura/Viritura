@@ -9,7 +9,113 @@ use super::shape_defaults::{default_cp_indent_for_chord, default_shoulder_for_ch
 use super::tie_lanes::{tie_endpoint_lane, TieTips};
 use crate::layout::config::LayoutConfig;
 use crate::render::{DisplayList, ElementKind, RenderCommand, SlurGeometry};
+use std::cell::OnceCell;
 use std::collections::HashMap;
+use std::ops::Range;
+
+type StaffKey = (usize, usize, usize);
+
+/// Global slur events grouped by rendered (system, part, staff). Extremes
+/// locate each broken piece's edge events; members replace whole-score
+/// filters with the same events in global order. When the events tile into
+/// per-system ranges, each system is grouped only once a piece reads it.
+pub(super) struct StaffEvents<'a> {
+    pub(super) events: &'a [GlobalSlurEvent],
+    systems: Option<HashMap<usize, SystemEvents>>,
+    all: OnceCell<StaffGroups>,
+}
+
+struct SystemEvents {
+    range: Range<usize>,
+    groups: OnceCell<StaffGroups>,
+}
+
+#[derive(Default)]
+struct StaffGroups {
+    extremes: HashMap<StaffKey, (usize, usize)>,
+    members: HashMap<StaffKey, Vec<usize>>,
+}
+
+impl StaffGroups {
+    fn new(events: &[GlobalSlurEvent], range: Range<usize>) -> Self {
+        let mut groups = Self::default();
+        for i in range {
+            let e = &events[i];
+            let key = (e.system_idx, e.part_index, e.staff_idx);
+            groups
+                .extremes
+                .entry(key)
+                .and_modify(|(lo, hi)| {
+                    if e.x < events[*lo].x {
+                        *lo = i;
+                    }
+                    if e.x > events[*hi].x {
+                        *hi = i;
+                    }
+                })
+                .or_insert((i, i));
+            groups.members.entry(key).or_default().push(i);
+        }
+        groups
+    }
+}
+
+impl<'a> StaffEvents<'a> {
+    pub(super) fn new(events: &'a [GlobalSlurEvent]) -> Self {
+        Self {
+            events,
+            systems: None,
+            all: OnceCell::new(),
+        }
+    }
+
+    /// Group lazily by system. `systems` are `(system, event range)` pairs
+    /// whose ranges hold exactly that system's events.
+    pub(super) fn by_system(
+        events: &'a [GlobalSlurEvent],
+        systems: impl Iterator<Item = (usize, Range<usize>)>,
+    ) -> Self {
+        let systems = systems
+            .map(|(system, range)| {
+                let groups = OnceCell::new();
+                (system, SystemEvents { range, groups })
+            })
+            .collect();
+        Self {
+            events,
+            systems: Some(systems),
+            all: OnceCell::new(),
+        }
+    }
+
+    fn groups(&self, system: usize) -> Option<&StaffGroups> {
+        match &self.systems {
+            Some(systems) => {
+                let entry = systems.get(&system)?;
+                Some(
+                    entry
+                        .groups
+                        .get_or_init(|| StaffGroups::new(self.events, entry.range.clone())),
+                )
+            }
+            None => Some(
+                self.all
+                    .get_or_init(|| StaffGroups::new(self.events, 0..self.events.len())),
+            ),
+        }
+    }
+
+    /// The leftmost and rightmost event of a rendered staff.
+    pub(in crate::layout::slurs) fn extremes(&self, key: StaffKey) -> Option<(usize, usize)> {
+        self.groups(key.0)?.extremes.get(&key).copied()
+    }
+
+    pub(in crate::layout::slurs) fn members(&self, key: StaffKey) -> &[usize] {
+        self.groups(key.0)
+            .and_then(|groups| groups.members.get(&key))
+            .map_or(&[], Vec::as_slice)
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum BrokenSegmentKind {
@@ -56,7 +162,7 @@ pub(super) fn plan_broken_segments(
     part_index: usize,
     staff_index: usize,
     bounds: &HashMap<(usize, usize, usize), SystemSlurBounds>,
-    extremes: &HashMap<(usize, usize, usize), (usize, usize)>,
+    extremes: impl Fn(StaffKey) -> Option<(usize, usize)>,
 ) -> Vec<BrokenSegment> {
     if target_system <= source_system {
         return Vec::new();
@@ -65,7 +171,7 @@ pub(super) fn plan_broken_segments(
         .filter_map(|system_idx| {
             let key = (system_idx, part_index, staff_index);
             let bounds = *bounds.get(&key)?;
-            let &(first_event_idx, last_event_idx) = extremes.get(&key)?;
+            let (first_event_idx, last_event_idx) = extremes(key)?;
             let kind = if system_idx == source_system {
                 BrokenSegmentKind::Begin
             } else if system_idx == target_system {
@@ -89,7 +195,7 @@ pub(super) fn shape_note_bound_segment(
     dl: &DisplayList,
     shape_index: &ShapeObstacleIndex,
     piece: &BrokenSegment,
-    events: &[GlobalSlurEvent],
+    staff_events: &StaffEvents<'_>,
     source_event_id: &str,
     target_event_id: &str,
     x1: f64,
@@ -104,10 +210,11 @@ pub(super) fn shape_note_bound_segment(
     sp: f64,
     config: &LayoutConfig,
 ) -> ShapedBrokenSegment {
+    let events = staff_events.events;
     let first = &events[piece.first_event_idx];
     let last = &events[piece.last_event_idx];
     let (obstacles, start_tips, end_tips) =
-        middle_obstacles_and_tie_tips(dl, shape_index, events, piece, x1, x2, sp, config);
+        middle_obstacles_and_tie_tips(dl, shape_index, staff_events, piece, x1, x2, sp, config);
     // Standard engraving practice: a broken slur stays outside a tie that is
     // broken at the same system edge, so free continuation ends take the same
     // tie lane as note-bound ends.
@@ -233,7 +340,7 @@ pub(super) fn emit_middle_segments(
     dl: &mut DisplayList,
     shape_index: &ShapeObstacleIndex,
     pieces: &[BrokenSegment],
-    events: &[GlobalSlurEvent],
+    staff_events: &StaffEvents<'_>,
     element_id: &str,
     curve_dir: f64,
     line_style: u8,
@@ -242,6 +349,7 @@ pub(super) fn emit_middle_segments(
     sp: f64,
     config: &LayoutConfig,
 ) {
+    let events = staff_events.events;
     for piece in pieces
         .iter()
         .filter(|piece| piece.kind == BrokenSegmentKind::Middle)
@@ -270,7 +378,7 @@ pub(super) fn emit_middle_segments(
         let default_shoulder = default_shoulder_for_chord(chord_len, sp, config);
         let cp_indent = default_cp_indent_for_chord(chord_len, sp, config);
         let (obstacles, start_tips, end_tips) =
-            middle_obstacles_and_tie_tips(dl, shape_index, events, piece, x1, x2, sp, config);
+            middle_obstacles_and_tie_tips(dl, shape_index, staff_events, piece, x1, x2, sp, config);
         y1 = tie_endpoint_lane(y1, start_tips, curve_dir, 0, sp);
         y2 = tie_endpoint_lane(y2, end_tips, curve_dir, 0, sp);
         let collision = compute_shoulder_and_apex(
@@ -371,23 +479,25 @@ pub(super) fn emit_middle_segments(
 fn middle_obstacles_and_tie_tips(
     dl: &DisplayList,
     shape_index: &ShapeObstacleIndex,
-    events: &[GlobalSlurEvent],
+    staff_events: &StaffEvents<'_>,
     piece: &BrokenSegment,
     x1: f64,
     x2: f64,
     sp: f64,
     config: &LayoutConfig,
 ) -> (Vec<SlurObstacle>, TieTips, TieTips) {
+    let start = crate::timing::is_enabled().then(crate::timing::now_ms);
+    let events = staff_events.events;
     let half_height = config.notehead_ry * sp;
     let mut obstacles = Vec::new();
     let mut event_map = HashMap::new();
-    for event in events.iter().filter(|event| {
-        event.system_idx == piece.system_idx
-            && event.part_index == events[piece.first_event_idx].part_index
-            && event.staff_idx == events[piece.first_event_idx].staff_idx
-            && event.x >= x1
-            && event.x <= x2
-    }) {
+    let first = &events[piece.first_event_idx];
+    let members = staff_events.members((piece.system_idx, first.part_index, first.staff_idx));
+    for event in members
+        .iter()
+        .map(|&i| &events[i])
+        .filter(|event| event.x >= x1 && event.x <= x2)
+    {
         event_map.insert(
             event.event_id.to_string(),
             EventRenderInfo {
@@ -454,6 +564,9 @@ fn middle_obstacles_and_tie_tips(
         * 0.5;
     let (start_tips, end_tips) =
         collect_span_tie_obstacles(dl, shape_index, &mut obstacles, staff_y, x1, x2, sp);
+    if let Some(start) = start {
+        crate::timing::accumulate_split("curves.slurs.page_obstacles", start);
+    }
     (obstacles, start_tips, end_tips)
 }
 
@@ -475,7 +588,7 @@ mod tests {
             );
             extremes.insert((system_idx, 3, 1), (system_idx * 2, system_idx * 2 + 1));
         }
-        let pieces = plan_broken_segments(2, 5, 3, 1, &bounds, &extremes);
+        let pieces = plan_broken_segments(2, 5, 3, 1, &bounds, |key| extremes.get(&key).copied());
 
         assert_eq!(pieces.len(), 4);
         assert_eq!(pieces[0].kind, BrokenSegmentKind::Begin);

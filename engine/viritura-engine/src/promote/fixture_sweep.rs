@@ -9,51 +9,51 @@ use std::path::PathBuf;
 
 use crate::promote::root::promote_root;
 
-fn fixtures_dir() -> PathBuf {
+fn fixtures_dirs() -> [PathBuf; 2] {
     let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     p.pop(); // -> engine/
     p.pop(); // -> repo root
-    p.push("packages/format/fixtures/mnx");
-    p
+    [p.join("mnx/fixtures/notation"), p.join("mnx/scores")]
 }
 
 #[test]
 fn promote_succeeds_for_all_fixtures() {
-    let dir = fixtures_dir();
-    let entries = fs::read_dir(&dir).expect("read scores dir");
     let mut tried = 0usize;
     let mut failures: Vec<(String, String)> = Vec::new();
 
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("mnx") {
-            continue;
-        }
-        tried += 1;
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let bytes = match fs::read(&path) {
-            Ok(b) => b,
-            Err(e) => {
-                failures.push((name, format!("read: {e}")));
+    for dir in fixtures_dirs() {
+        let entries = fs::read_dir(&dir).expect("read MNX corpus directory");
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("mnx") {
                 continue;
             }
-        };
-        let value: serde_json::Value = match serde_json::from_slice(&bytes) {
-            Ok(v) => v,
-            Err(e) => {
-                failures.push((name, format!("json parse: {e}")));
-                continue;
+            tried += 1;
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let bytes = match fs::read(&path) {
+                Ok(b) => b,
+                Err(e) => {
+                    failures.push((name, format!("read: {e}")));
+                    continue;
+                }
+            };
+            let value: serde_json::Value = match serde_json::from_slice(&bytes) {
+                Ok(v) => v,
+                Err(e) => {
+                    failures.push((name, format!("json parse: {e}")));
+                    continue;
+                }
+            };
+            if let Err(e) = promote_root(value) {
+                failures.push((name, format!("promote: {e:?}")));
             }
-        };
-        if let Err(e) = promote_root(value) {
-            failures.push((name, format!("promote: {e:?}")));
         }
     }
 
-    assert!(tried > 0, "no fixtures discovered at {}", dir.display());
+    assert!(tried > 0, "no MNX fixtures were discovered");
     assert!(
         failures.is_empty(),
         "promote_root failed for {}/{} fixtures:\n{}",

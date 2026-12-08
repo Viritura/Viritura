@@ -16,6 +16,7 @@ interface FireRecord {
   full: boolean; // patchInfo undefined → full layout
   fallback?: string;
   timeSignatureSettings: boolean;
+  documentLoad: boolean;
 }
 
 /** A controllable dispatch: each call returns a promise we resolve manually. */
@@ -27,7 +28,7 @@ function makeHarness() {
   const buildPatch = (global: number[], part: Map<number, number[]>, timeSignatureSettings: boolean): string =>
     JSON.stringify({ global, part: [...part], timeSignatureSettings });
 
-  const dispatch = (json: string, patchInfo: unknown): Promise<void> => {
+  const dispatch = (json: string, patchInfo: unknown, documentLoad: boolean): Promise<void> => {
     const pi = patchInfo as
       | {
           changedGlobalMeasures: number[];
@@ -43,6 +44,7 @@ function makeHarness() {
       full: pi === undefined,
       fallback: pi?.fallbackJson?.(),
       timeSignatureSettings: pi?.timeSignatureSettingsChange ?? false,
+      documentLoad,
     });
     return new Promise<void>((resolve) => {
       resolveCurrent = resolve;
@@ -64,6 +66,29 @@ function makeHarness() {
   return { coalescer, fired, settle, isInFlight: () => resolveCurrent !== null };
 }
 describe("LayoutCoalescer", () => {
+  it("keeps a document load flagged when later edits fold into it", async () => {
+    const h = makeHarness();
+    const edit = (json: string, documentLoad?: boolean) =>
+      h.coalescer.submit({
+        json,
+        changedGlobalMeasures: [],
+        changedPartMeasures: new Map(),
+        structuralChange: true,
+        documentLoad,
+      });
+    void edit("old document edit");
+    void edit("new document", true);
+    void edit("first edit of new document");
+    await h.settle();
+    expect(h.fired.map((f) => [f.json, f.documentLoad])).toEqual([
+      ["old document edit", false],
+      ["first edit of new document", true],
+    ]);
+    await h.settle();
+    void edit("later edit");
+    expect(h.fired.at(-1)?.documentLoad).toBe(false);
+  });
+
   it("fires immediately when idle", () => {
     const h = makeHarness();
     h.coalescer.submit({

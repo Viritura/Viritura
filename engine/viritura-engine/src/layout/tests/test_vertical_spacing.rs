@@ -8,6 +8,166 @@ use crate::parse::parse_mnx;
 use crate::render::*;
 
 #[test]
+fn grand_staff_page_fill_preserves_internal_gaps() {
+    let config = LayoutConfig {
+        vertical_justify_threshold: Some(0.0),
+        ..LayoutConfig::default()
+    };
+    for count in [1, 4] {
+        let pages = vec![PageLayout {
+            page_number: 0,
+            y_offset: 0.0,
+            height: config.page_height * config.sp,
+            system_indices: (0..count).collect(),
+        }];
+        let staff_height = 4.0 * config.sp;
+        let system_height = 2.0 * staff_height + config.staff_gap();
+        let (positions, gaps, clearances) = compute_system_y_positions_with_spacing_policy(
+            &vec![2; count],
+            staff_height,
+            &pages,
+            &config,
+            0.0,
+            None,
+            None,
+            None,
+            None,
+            false,
+        );
+        assert!(gaps.iter().all(|gap| *gap == config.staff_gap()));
+        assert!(clearances
+            .iter()
+            .all(|gap| *gap == config.default_intra_staff_clearance * config.sp));
+        let bottom = positions[count - 1] + system_height;
+        let frame_bottom = pages[0].height - config.page_margin_bottom * config.sp;
+        if count > 1 {
+            assert!((bottom - frame_bottom).abs() < 1e-6);
+            assert!(
+                positions[1] - positions[0]
+                    > system_height + config.inter_system_spacing * config.sp
+            );
+        } else {
+            assert!(bottom < frame_bottom);
+        }
+    }
+    let cramped = LayoutConfig {
+        page_height: 30.0,
+        ..config
+    };
+    let page = PageLayout {
+        page_number: 0,
+        y_offset: 0.0,
+        height: cramped.page_height * cramped.sp,
+        system_indices: vec![0, 1],
+    };
+    let (_, gaps, _) = compute_system_y_positions_with_spacing_policy(
+        &[2, 2],
+        4.0 * cramped.sp,
+        &[page],
+        &cramped,
+        0.0,
+        None,
+        None,
+        None,
+        None,
+        false,
+    );
+    assert!(gaps.iter().all(|gap| *gap < cramped.staff_gap()));
+}
+
+#[test]
+fn grand_staff_layouts_put_page_surplus_between_systems() {
+    use serde_json::json;
+    for authored in [false, true] {
+        let count = if authored { 4 } else { 16 };
+        let mut source = json!({
+            "mnx": {"version": 1},
+            "global": {"measures": (0..count).map(|index| json!({
+                "id": format!("m{index}"), "time": {"count": 4, "unit": 4}
+            })).collect::<Vec<_>>()},
+            "parts": [{"id": "p", "staves": 2, "measures": (0..count).map(|_| json!({
+                "clefs": [
+                    {"staff": 1, "clef": {"sign": "G", "staffPosition": -2}},
+                    {"staff": 2, "clef": {"sign": "F", "staffPosition": 2}}
+                ],
+                "sequences": [
+                    {"staff": 1, "content": [{"duration": {"base": "whole"},
+                        "notes": [{"pitch": {"step": "B", "octave": 4}}]}]},
+                    {"staff": 2, "content": [{"duration": {"base": "whole"},
+                        "notes": [{"pitch": {"step": "D", "octave": 3}}]}]}
+                ]
+            })).collect::<Vec<_>>()}],
+            "layouts": [{"id": "L", "content": [{"type": "group", "symbol": "brace", "content": [
+                {"type": "staff", "sources": [{"part": "p", "staff": 1}]},
+                {"type": "staff", "sources": [{"part": "p", "staff": 2}]}
+            ]}]}],
+            "scores": [{"name": "Piano", "layout": "L"}]
+        });
+        if authored {
+            source["scores"][0]["pages"] = json!([{"systems": (0..count)
+                .map(|index| json!({"measure": format!("m{index}")})).collect::<Vec<_>>()}]);
+        }
+        let score = parse_mnx(&source.to_string()).unwrap();
+        let config = LayoutConfig {
+            page_width: Some(500.0),
+            page_height: 500.0,
+            emit_layout_debug: true,
+            vertical_justify_threshold: Some(1.0),
+            ..LayoutConfig::default()
+        };
+        for legacy in [false, true] {
+            if authored && legacy {
+                continue;
+            }
+            let render = |config: &LayoutConfig| {
+                if legacy {
+                    layout_score(&score, 0, config)
+                } else {
+                    crate::layout::layout_with_mnx_scores(&score, config, 0)
+                }
+            };
+            let natural = render(&config);
+            let spread_config = LayoutConfig {
+                vertical_justify_threshold: Some(0.0),
+                ..config.clone()
+            };
+            let spread = render(&spread_config);
+            validate_page_fit(&spread, &spread_config).unwrap();
+            assert_eq!(natural.pages.len(), 1);
+            assert_eq!(spread.pages.len(), 1);
+            let offsets = |display: &DisplayList| {
+                let top = display
+                    .measure_bounds
+                    .iter()
+                    .find(|bound| bound.system_index == 0)
+                    .unwrap();
+                let lower = display
+                    .measure_bounds
+                    .iter()
+                    .find(|bound| bound.system_index == 0 && bound.y > top.y + 1.0)
+                    .unwrap();
+                let next = display
+                    .measure_bounds
+                    .iter()
+                    .find(|bound| bound.system_index == 1)
+                    .unwrap();
+                (lower.y - top.y, next.y - top.y)
+            };
+            let (natural_staff, natural_system) = offsets(&natural);
+            let (spread_staff, spread_system) = offsets(&spread);
+            assert!(
+                (spread_staff - natural_staff).abs() < 1e-6,
+                "authored={authored}, legacy={legacy}: grand staff expanded"
+            );
+            assert!(
+                spread_system > natural_system + config.sp,
+                "authored={authored}, legacy={legacy}: surplus did not go between systems"
+            );
+        }
+    }
+}
+
+#[test]
 fn paged_system_frames_contain_endings_and_slur_displaced_dynamics() {
     use crate::layout::layout_with_mnx_scores;
     use serde_json::json;
@@ -222,6 +382,24 @@ fn explicit_score_spacing_fixture() -> crate::model::Score {
         .to_string(),
     )
     .unwrap()
+}
+
+#[test]
+fn mixed_ensemble_with_grand_staff_still_fills_single_system_page() {
+    let score = explicit_score_spacing_fixture();
+    let render = |threshold| {
+        let config = LayoutConfig {
+            page_width: Some(1000.0),
+            page_height: 300.0,
+            vertical_justify_threshold: Some(threshold),
+            ..LayoutConfig::default()
+        };
+        let display = crate::layout::layout_with_mnx_scores(&score, &config, 0);
+        let mut tops: Vec<_> = display.measure_bounds.iter().map(|bound| bound.y).collect();
+        tops.sort_by(f64::total_cmp);
+        tops[1] - tops[0]
+    };
+    assert!(render(0.0) > render(1.0) + 1.0);
 }
 
 #[test]

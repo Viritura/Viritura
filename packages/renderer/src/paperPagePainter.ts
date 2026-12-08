@@ -74,63 +74,118 @@ interface InkBounds {
   maxY: number;
 }
 
-function inkBounds(displayList: DisplayList): InkBounds | null {
-  let minX = Number.POSITIVE_INFINITY;
-  let minY = Number.POSITIVE_INFINITY;
-  let maxX = Number.NEGATIVE_INFINITY;
-  let maxY = Number.NEGATIVE_INFINITY;
+interface DeferredInk extends InkBounds {
+  elementId: string;
+}
 
+/**
+ * Ink of one command list. Glyph and text commands defer to their element's
+ * precise engine bbox, which may live in another retained segment, so those
+ * without a local bbox stay pending until every segment is known.
+ */
+interface InkSummary {
+  bounds: InkBounds | null;
+  bboxIds: ReadonlySet<string>;
+  deferred: DeferredInk[];
+}
+
+interface CachedInkSummary {
+  commandCount: number;
+  elementIds: DisplayList["elementIds"];
+  elementBboxes: DisplayList["elementBboxes"];
+  summary: InkSummary;
+}
+
+const inkSummaries = new WeakMap<DisplayList["commands"], CachedInkSummary>();
+
+function growInk(bounds: InkBounds | null, x: number, y: number, x2: number, y2: number): InkBounds {
+  if (!bounds) return { minX: x, minY: y, maxX: x2, maxY: y2 };
+  bounds.minX = Math.min(bounds.minX, x);
+  bounds.minY = Math.min(bounds.minY, y);
+  bounds.maxX = Math.max(bounds.maxX, x2);
+  bounds.maxY = Math.max(bounds.maxY, y2);
+  return bounds;
+}
+
+function contains(bounds: InkBounds | null, x: number, y: number, x2: number, y2: number): boolean {
+  return bounds !== null && x >= bounds.minX && y >= bounds.minY && x2 <= bounds.maxX && y2 <= bounds.maxY;
+}
+
+function inkSummary(displayList: DisplayList): InkSummary {
+  const cached = inkSummaries.get(displayList.commands);
+  if (
+    cached &&
+    cached.commandCount === displayList.commands.length &&
+    cached.elementIds === displayList.elementIds &&
+    cached.elementBboxes === displayList.elementBboxes
+  ) {
+    return cached.summary;
+  }
+  const summary = measureInkSummary(displayList);
+  inkSummaries.set(displayList.commands, {
+    commandCount: displayList.commands.length,
+    elementIds: displayList.elementIds,
+    elementBboxes: displayList.elementBboxes,
+    summary,
+  });
+  return summary;
+}
+
+function measureInkSummary(displayList: DisplayList): InkSummary {
+  let bounds: InkBounds | null = null;
+  const bboxIds = new Set<string>();
   for (const element of displayList.elementBboxes ?? []) {
-    minX = Math.min(minX, element.bbox.x);
-    minY = Math.min(minY, element.bbox.y);
-    maxX = Math.max(maxX, element.bbox.x + element.bbox.width);
-    maxY = Math.max(maxY, element.bbox.y + element.bbox.height);
+    const { x, y, width, height } = element.bbox;
+    bounds = growInk(bounds, x, y, x + width, y + height);
+    bboxIds.add(element.elementId);
   }
 
-  // Glyph and text commands defer to their element's precise engine bbox.
   // Ink already inside the running extent cannot move it, so only the few
-  // commands that would grow it need that membership check.
+  // commands that would grow it need the precise-bbox membership check.
   const table = commandBoundsTable(displayList.commands);
   const elementIds = displayList.elementIds;
-  const deferred: number[] = [];
+  const deferred: DeferredInk[] = [];
   for (let index = 0; index < displayList.commands.length; index++) {
     const o = index * 4;
     const x = table[o]!;
     if (Number.isNaN(x)) continue;
-    if (x >= minX && table[o + 1]! >= minY && table[o + 2]! <= maxX && table[o + 3]! <= maxY) continue;
+    const y = table[o + 1]!;
+    const x2 = table[o + 2]!;
+    const y2 = table[o + 3]!;
+    if (contains(bounds, x, y, x2, y2)) continue;
     const type = displayList.commands[index]!.type;
+    const elementId = elementIds?.[index];
     if (
-      elementIds?.[index] != null &&
+      elementId != null &&
       (type === "DrawGlyph" || type === "DrawStretchedGlyph" || type === "DrawText" || type === "DrawRotatedText")
     ) {
-      deferred.push(index);
+      if (!bboxIds.has(elementId)) deferred.push({ elementId, minX: x, minY: y, maxX: x2, maxY: y2 });
       continue;
     }
-    minX = Math.min(minX, x);
-    minY = Math.min(minY, table[o + 1]!);
-    maxX = Math.max(maxX, table[o + 2]!);
-    maxY = Math.max(maxY, table[o + 3]!);
+    bounds = growInk(bounds, x, y, x2, y2);
   }
+  return { bounds, bboxIds, deferred };
+}
 
-  if (deferred.length > 0) {
-    const candidates = new Set(deferred.map((index) => elementIds![index]!));
-    const precise = new Set<string>();
-    for (const element of displayList.elementBboxes ?? []) {
-      if (candidates.has(element.elementId)) precise.add(element.elementId);
-    }
-    for (const index of deferred) {
-      if (precise.has(elementIds![index]!)) continue;
-      const o = index * 4;
-      minX = Math.min(minX, table[o]!);
-      minY = Math.min(minY, table[o + 1]!);
-      maxX = Math.max(maxX, table[o + 2]!);
-      maxY = Math.max(maxY, table[o + 3]!);
+function inkBounds(displayList: DisplayList): InkBounds | null {
+  const summaries = displayList.retainedRenderLayers?.map((layer) => inkSummary(layer.displayList)) ?? [
+    inkSummary(displayList),
+  ];
+  let bounds: InkBounds | null = null;
+  for (const summary of summaries) {
+    if (summary.bounds) {
+      const { minX, minY, maxX, maxY } = summary.bounds;
+      bounds = growInk(bounds, minX, minY, maxX, maxY);
     }
   }
-
-  return Number.isFinite(minX) && Number.isFinite(minY) && Number.isFinite(maxX) && Number.isFinite(maxY)
-    ? { minX, minY, maxX, maxY }
-    : null;
+  for (const summary of summaries) {
+    for (const ink of summary.deferred) {
+      if (contains(bounds, ink.minX, ink.minY, ink.maxX, ink.maxY)) continue;
+      if (summaries.some((other) => other.bboxIds.has(ink.elementId))) continue;
+      bounds = growInk(bounds, ink.minX, ink.minY, ink.maxX, ink.maxY);
+    }
+  }
+  return bounds && Number.isFinite(bounds.minX + bounds.minY + bounds.maxX + bounds.maxY) ? bounds : null;
 }
 
 interface CachedPaperGeometry {

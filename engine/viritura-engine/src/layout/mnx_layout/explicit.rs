@@ -30,9 +30,9 @@ use crate::render::*;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 use super::super::text_frames::{append_text_frames_by_bounds, layout_full_score_with_frames};
-use super::authored_systems::{collect_authored_systems, resolve_explicit_systems_and_layouts};
 use super::auto_flow::layout_auto_flow_mnx_score;
 use super::explicit_pagination::{paginate_explicit_pages, ExplicitPagination};
 use super::explicit_staff_retention::{render_system_staves_and_contents, ExplicitStaffRetention};
@@ -65,20 +65,15 @@ fn render_explicit_chrome(
         return;
     }
     let title_y = config.page_margin_top * sp;
-    let title_cmds = render_title_block(score.metadata(), config, title_y, page_w);
-    dl.extend_page_furniture(title_cmds);
+    let metadata = score.metadata();
+    dl.extend_page_furniture(render_title_block(metadata, config, title_y, page_w));
 
     if let Some(label) = part_score_name {
         render_part_score_name(dl, label, config, page_w);
     }
 
     render_page_numbers(dl, pages, config, page_w);
-    dl.extend_page_furniture(render_first_page_copyright(
-        score.metadata(),
-        config,
-        page_w,
-        pages,
-    ));
+    dl.extend_page_furniture(render_first_page_copyright(metadata, config, page_w, pages));
 }
 
 /// Capture one system's layout-debug snapshot for the explicit-pages path.
@@ -161,7 +156,7 @@ fn render_explicit_system(
     slur_bounds: &mut HashMap<(usize, usize, usize), super::super::slurs::SystemSlurBounds>,
     global_slur_events: &mut Vec<super::super::slurs::GlobalSlurEvent>,
     global_tie_notes: &mut Vec<super::super::ties::GlobalTieNote>,
-    retention: Option<&mut ExplicitStaffRetention>,
+    retention: Option<&mut ExplicitStaffRetention<'_>>,
 ) {
     let sp = ctx.sp;
     let staff_height = ctx.staff_height;
@@ -186,6 +181,7 @@ fn render_explicit_system(
         .filter(|mi| !ctx.mmr_skip_measures.contains(mi))
         .collect();
 
+    let mut staff_extents = Vec::new();
     if sys_measure_indices.is_empty() {
         // No measures ΓÇö draw empty staff lines with default width
         let default_width = content_width.unwrap_or(30.0 * sp);
@@ -323,12 +319,20 @@ fn render_explicit_system(
                 globals: &ctx.score.global.measures,
             },
         );
+        staff_extents = crate::layout::tablature::system_staff_extents(
+            &all_staff_layouts,
+            &staff_y_offsets,
+            staff_height,
+            ctx.config,
+            ctx.score,
+        );
     }
 
     // System start barline connecting all staves (even for empty systems)
     render_system_start_barline(
         dl,
         &staff_y_offsets,
+        &staff_extents,
         staff_height,
         margin_left,
         ctx.barline_w,
@@ -346,6 +350,7 @@ fn render_explicit_system(
         &active_labels,
         &active_groups,
         &staff_y_offsets,
+        &staff_extents,
         margin_left,
         label_x,
         staff_height,
@@ -360,6 +365,7 @@ fn render_explicit_system(
         &active_labels,
         &active_groups,
         &staff_y_offsets,
+        &staff_extents,
         label_x,
         staff_height,
         sp,
@@ -383,9 +389,12 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
     // regardless of which sub-path runs (auto-flow, explicit pages, fallback).
     // The value is then threaded into `layout_auto_flow_mnx_score` below — the
     // explicit-pages branch ignores it (Phase A/B do not scope explicit pages).
-    let dirty_region = cache
+    let mut dirty_region = cache
         .as_deref_mut()
         .and_then(|c| c.take_pending_dirty_region());
+    let score_changes = cache
+        .as_deref_mut()
+        .and_then(|c| c.take_pending_score_changes());
 
     // Apply the document's `_x.viritura` overrides (text styles, placement,
     // time signature style) over the engine defaults. `layout_score_cached`
@@ -423,106 +432,84 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
     let inter_group_gap = 7.0 * sp;
     let barline_w = config.barline_width * sp;
 
-    let part_id_map = build_part_id_map(score);
-    let measure_id_map = build_measure_id_map(score);
+    let (setup, same_identity) = super::score_setup::prepare(
+        score,
+        score_index,
+        config.page_width.is_some(),
+        score_changes.as_ref(),
+        &mut dirty_region,
+        cache.as_deref_mut(),
+    );
+    let skip_measures = &setup.mmr_skip;
+    let mmr_start_map = &setup.mmr_start;
+    let mmr_label_map = &setup.mmr_labels;
+    let reuse_ottavas = same_identity
+        && score_changes
+            .as_ref()
+            .is_some_and(|changes| !changes.ottavas);
+    let reuse_lyrics = same_identity
+        && score_changes
+            .as_ref()
+            .is_some_and(|changes| !changes.lyrics);
 
-    // Build layout lookup map
-    let layout_map: HashMap<String, &LayoutDefinition> =
-        score.layouts.iter().map(|l| (l.id.clone(), l)).collect();
-
-    // Collect explicit systems and their authored page starts. Layout locks
-    // remain automatic-flow constraints, but when a system layout override
-    // requires this explicit path they are merged as additional anchors.
-    let (all_systems, mut forced_page_starts) =
-        collect_authored_systems(score_def, &measure_id_map);
-
-    // Build MMR skip/start maps from score definition's multimeasureRests
-    let mut skip_measures: HashSet<usize> = HashSet::new();
-    let mut mmr_start_map: HashMap<usize, u32> = HashMap::new();
-    let mut mmr_label_map: HashMap<usize, String> = HashMap::new();
-    for mmr in &score_def.multimeasure_rests {
-        if let Some(&start_idx) = measure_id_map.get(&mmr.start) {
-            mmr_start_map.insert(start_idx, mmr.duration);
-            if let Some(ref label) = mmr.label {
-                mmr_label_map.insert(start_idx, label.clone());
-            }
-            for j in (start_idx + 1)..(start_idx + mmr.duration as usize) {
-                skip_measures.insert(j);
-            }
-        }
-    }
-
-    let instrument_regions = all_systems
-        .is_empty()
-        .then(|| {
-            score_def
-                .layout
-                .as_ref()
-                .and_then(|id| layout_map.get(id))
-                .and_then(|layout| {
-                    super::instrument_regions::automatic_instrument_regions(
-                        &layout.content,
-                        score,
-                        score_def,
-                        &part_id_map,
-                        &measure_id_map,
-                        config.page_width.is_some() && !score_def.auto_hide_empty_parts.is_empty(),
-                    )
-                })
-        })
-        .flatten();
     // When no explicit pages/systems or staff-count changes, retain auto-flow.
-    if all_systems.is_empty() && instrument_regions.is_none() {
-        let Some(layout_id) = score_def.layout.as_deref() else {
+    if setup.auto_flow {
+        let Some(auto) = setup.auto.as_ref() else {
+            if let Some(cache) = cache.as_deref_mut() {
+                cache.score_setup = Some(Arc::clone(&setup));
+            }
             let mut dl = DisplayList::new(0.0, 0.0);
             dl.set_parts(score, 0..score.parts.len());
             return dl.with_raised_text_frames();
         };
-        let layout_def = match layout_map.get(layout_id) {
-            Some(l) => l,
-            None => {
-                let mut dl = DisplayList::new(0.0, 0.0);
-                dl.set_parts(score, 0..score.parts.len());
-                return dl.with_raised_text_frames();
-            }
+        let need_mmr = !score_def.multimeasure_rests.is_empty()
+            || (score.parts.len() > 1 && single_source_part_index(&auto.staves).is_some());
+        let auto_config = if need_mmr && !config.multimeasure_rests {
+            let mut adjusted = config.clone();
+            adjusted.multimeasure_rests = true;
+            Some(adjusted)
+        } else {
+            None
         };
-        let (auto_flat_staves, auto_group_ranges) =
-            flatten_layout(&layout_def.content, &part_id_map, score);
-
-        let mut auto_config = config.clone();
-        auto_config.multimeasure_rests |= !score_def.multimeasure_rests.is_empty()
-            || (score.parts.len() > 1 && single_source_part_index(&auto_flat_staves).is_some());
+        let auto_config = auto_config.as_ref().unwrap_or(config);
 
         let use_written = score_def.use_written.unwrap_or(false);
-        let shown: HashSet<usize> = auto_flat_staves
-            .iter()
-            .flat_map(|staff| staff.sources.iter().map(|source| source.part_index))
-            .collect();
-        let part_score_name = resolve_part_score_name(
-            score_def,
-            &score.parts,
-            &shown.into_iter().collect::<Vec<_>>(),
-        );
+        let part_score_name = auto.part_score_name.as_deref();
+        let reuse_timeline = same_identity
+            && score_changes
+                .as_ref()
+                .is_some_and(|changes| !changes.instrument_timeline);
+        let reuse_repeat = same_identity
+            && score_changes
+                .as_ref()
+                .is_some_and(|changes| !changes.repeat_glissandos);
+        if let Some(cache) = cache.as_deref_mut() {
+            cache.check_score_config(auto_config, reuse_timeline, reuse_repeat, reuse_ottavas);
+            cache.score_setup = Some(Arc::clone(&setup));
+            cache.lyric_dependency(score, &setup, reuse_lyrics);
+        }
         let mut dl = layout_auto_flow_mnx_score(
             score,
-            &auto_config,
-            &auto_flat_staves,
-            &auto_group_ranges,
-            &mmr_start_map,
-            &skip_measures,
-            &mmr_label_map,
+            auto_config,
+            &auto.staves,
+            &auto.groups,
+            mmr_start_map,
+            skip_measures,
+            mmr_label_map,
             use_written,
             &score_def.layout_breaks,
             score_def.instrument_name_display.as_ref(),
-            part_score_name.as_deref(),
+            part_score_name,
             &score_def.text_frames,
             dirty_region,
+            reuse_timeline,
+            reuse_repeat,
             cache.as_deref_mut(),
         );
 
         // Add instrument name header in top-left for part scores
         if config.page_width.is_some() {
-            if let Some(label) = part_score_name.as_deref() {
+            if let Some(label) = part_score_name {
                 let w = dl.width;
                 // Render into a temporary segment so the same commands can be
                 // folded into any pending patch-frame overlay (keeping the
@@ -545,23 +532,23 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         ..config.clone()
     };
     let config = &explicit_config;
-
+    let mut forced_page_starts = setup.forced_page_starts.clone();
     // Resolve system measure ranges + per-system flat staves + layout-change maps.
     let measure_count = score.global.measures.len();
     let (mut system_measure_ranges, mut system_flat_staves, mut system_layout_changes) =
-        if let Some(regions) = instrument_regions {
+        if let Some(regions) = setup.instrument_regions.clone() {
             forced_page_starts = regions.page_starts;
             let changes = vec![HashMap::new(); regions.ranges.len()];
             (regions.ranges, regions.staves, changes)
         } else {
-            resolve_explicit_systems_and_layouts(
-                score,
-                score_def,
-                &all_systems,
-                &measure_id_map,
-                &part_id_map,
-                &layout_map,
-                measure_count,
+            let authored = setup
+                .authored
+                .as_ref()
+                .expect("authored systems have setup");
+            (
+                authored.ranges.clone(),
+                authored.staves.clone(),
+                authored.layout_changes.clone(),
             )
         };
 
@@ -574,6 +561,7 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         sp,
         label_style,
         score,
+        &setup.label_change_indices(score),
     );
     // When laid out into pages, use the configured page margins; the
     // editor-only `config.margin_*` values are smaller and intended for
@@ -651,11 +639,15 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         &all_resolved,
         &all_resolved_ottavas,
         common_shortest_beats,
-        &mmr_start_map,
-        &skip_measures,
+        mmr_start_map,
+        skip_measures,
         &shown_parts,
         cache.as_deref_mut(),
     );
+    if let Some(cache) = cache.as_deref_mut() {
+        cache.score_setup = Some(Arc::clone(&setup));
+        cache.lyric_dependency(score, &setup, reuse_lyrics);
+    }
 
     let first_content_width = config
         .page_width
@@ -672,7 +664,7 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
             first_width,
             subsequent_width,
             &max_widths,
-            &skip_measures,
+            skip_measures,
             &mut system_measure_ranges,
             &mut system_flat_staves,
             &mut system_layout_changes,
@@ -736,9 +728,9 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         lyric_line_order,
         all_resolved: &all_resolved,
         max_widths: &max_widths,
-        mmr_start_map: &mmr_start_map,
-        mmr_skip_measures: &skip_measures,
-        mmr_label_map: &mmr_label_map,
+        mmr_start_map,
+        mmr_skip_measures: skip_measures,
+        mmr_label_map,
         pages: &[],
     };
     let mut persistent_state = PersistentStaffState::default();
@@ -816,9 +808,12 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
     let mut staff_retention = if config.emit_layout_debug {
         None
     } else {
-        cache
-            .as_deref_mut()
-            .map(|cache| ExplicitStaffRetention::new(cache, score))
+        cache.as_deref_mut().map(|cache| {
+            if !reuse_ottavas {
+                cache.forget_paged_ottava_dependency();
+            }
+            ExplicitStaffRetention::new(cache, score, &setup)
+        })
     };
 
     // Accumulators for the cross-system slur post-pass (explicit-pages path).

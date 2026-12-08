@@ -21,6 +21,8 @@
 # and engine files arrive through the bind mount.
 FROM node:24-bookworm-slim AS dev
 
+# entrypoint.sh runs commands as the host user, who cannot read root's home.
+ENV COREPACK_HOME=/opt/corepack
 RUN corepack enable
 WORKDIR /workspace
 

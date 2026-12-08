@@ -160,7 +160,7 @@ fn test_cross_staff_notes_render_on_target_staff() {
     // without panics and produces noteheads.
     let json = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/format/fixtures/mnx/cross-staff-notes.mnx"),
+            .join("../../mnx/fixtures/notation/cross-staff-notes.mnx"),
     )
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -1026,4 +1026,104 @@ fn test_cross_staff_top_to_bottom_flips_native_down() {
         "native bass note (y {nh_y:.1}, x {nh_x:.1}) must flip to stem-down to \
          make way for the voice cross-staffing from the top staff"
     );
+}
+
+/// Regression: a lower staff's cross-staff tuplet renders after the upper
+/// staff's above-staff flow, so the tempo once settled onto the bracket it
+/// could not see (Rhapsody in Blue, "Molto allargando").
+#[test]
+fn test_tempo_clears_cross_staff_tuplet_from_lower_staff() {
+    let json = r#"{
+        "mnx": { "version": 1 },
+        "global": { "measures": [{
+            "time": { "count": 4, "unit": 4 },
+            "tempos": [{
+                "bpm": 60, "value": { "base": "quarter" },
+                "_x": { "viritura": { "text": [{ "text": "Molto allargando" }] } }
+            }]
+        }] },
+        "parts": [{
+            "name": "Piano", "id": "P1", "staves": 2,
+            "measures": [{
+                "clefs": [
+                    { "clef": { "sign": "G", "staffPosition": -2 }, "staff": 1 },
+                    { "clef": { "sign": "F", "staffPosition": 2 }, "staff": 2 }
+                ],
+                "beams": [{ "events": ["u1", "u2", "u3"] }],
+                "sequences": [
+                    { "staff": 1, "content": [
+                        { "duration": { "base": "whole" }, "rest": {} }
+                    ] },
+                    { "staff": 2, "content": [
+                        { "type": "tuplet",
+                          "inner": { "multiple": 3, "duration": { "base": "eighth" } },
+                          "outer": { "multiple": 2, "duration": { "base": "eighth" } },
+                          "content": [
+                            { "duration": { "base": "eighth" }, "id": "u1", "staff": 1,
+                              "stemDirection": "up",
+                              "notes": [{ "pitch": { "step": "C", "octave": 7 } }] },
+                            { "duration": { "base": "eighth" }, "id": "u2", "staff": 1,
+                              "stemDirection": "up",
+                              "notes": [{ "pitch": { "step": "D", "octave": 7 } }] },
+                            { "duration": { "base": "eighth" }, "id": "u3", "staff": 1,
+                              "stemDirection": "up",
+                              "notes": [{ "pitch": { "step": "E", "octave": 7 } }] }
+                          ] },
+                        { "duration": { "base": "dotted-half" }, "rest": {} }
+                    ] }
+                ]
+            }]
+        }],
+        "layouts": [{ "id": "piano", "content": [{ "type": "group", "symbol": "brace", "content": [
+            { "type": "staff", "sources": [{ "part": "P1", "staff": 1 }] },
+            { "type": "staff", "sources": [{ "part": "P1", "staff": 2 }] }
+        ] }] }],
+        "scores": [{ "name": "Piano", "layout": "piano" }]
+    }"#;
+    let score = parse_mnx(json).unwrap();
+    for page_width in [None, Some(1200.0)] {
+        let config = LayoutConfig {
+            page_width,
+            ..LayoutConfig::default()
+        };
+        let dl = layout_with_mnx_scores(&score, &config, 0);
+        let bbox = |command: &crate::render::RenderCommand| match command {
+            crate::render::RenderCommand::DrawText { .. } => {
+                crate::layout::render_annotations::substrate_obstacles::text_command_bbox(command)
+            }
+            crate::render::RenderCommand::DrawGlyph {
+                x,
+                y,
+                codepoint,
+                size,
+                ..
+            } => Some(
+                crate::layout::render_annotations::glyph_screen_bbox(*x, *y, *codepoint, *size)
+                    .to_bbox(),
+            ),
+            _ => command.bbox(),
+        };
+        let boxes = |filter: &dyn Fn(&str) -> bool| {
+            dl.commands
+                .iter()
+                .zip(&dl.element_ids)
+                .filter(|(_, id)| id.as_deref().is_some_and(filter))
+                .filter_map(|(command, _)| bbox(command))
+                .collect::<Vec<_>>()
+        };
+        let tempo = boxes(&|id| id.contains("/tempo"));
+        let tuplet = boxes(&|id| id.contains("/tuplet"));
+        assert!(!tempo.is_empty(), "tempo should render ({page_width:?})");
+        assert!(!tuplet.is_empty(), "tuplet should render ({page_width:?})");
+        let tempo_bottom = tempo
+            .iter()
+            .map(|b| b.y + b.height)
+            .fold(f64::NEG_INFINITY, f64::max);
+        let tuplet_top = tuplet.iter().map(|b| b.y).fold(f64::INFINITY, f64::min);
+        assert!(
+            tempo_bottom <= tuplet_top,
+            "tempo bottom {tempo_bottom:.1} must clear the cross-staff tuplet top \
+             {tuplet_top:.1} ({page_width:?})"
+        );
+    }
 }

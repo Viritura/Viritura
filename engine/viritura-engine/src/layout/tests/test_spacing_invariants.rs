@@ -983,9 +983,7 @@ fn leading_barline_clearance_composes_cluster_accidentals_and_shared_clef_gap() 
 
 #[test]
 fn beethoven_5_1_m39_condensed_winds_clear_trailing_barline_on_shared_onset() {
-    let json = include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
-    );
+    let json = include_str!("../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx");
     let mut score = crate::parse::parse_mnx(json).unwrap();
     let opening_time = score.global.measures[0].time.clone();
     let opening_key = score.global.measures[0].key.clone();
@@ -1066,9 +1064,7 @@ fn beethoven_5_1_m39_condensed_winds_clear_trailing_barline_on_shared_onset() {
 
 #[test]
 fn beethoven_5_1_boundary_after_m93_clears_ink_without_misalignment() {
-    let json = include_str!(
-        "../../../../../packages/format/fixtures/mnx/beethoven-symphony-5-movement-1.mnx"
-    );
+    let json = include_str!("../../../../../mnx/scores/beethoven-symphony-5-movement-1.mnx");
     let score = crate::parse::parse_mnx(json).unwrap();
     let config = LayoutConfig::default();
     let display = layout_with_mnx_scores(&score, &config, 1);

@@ -26,9 +26,11 @@ Viritura extends the [MNX specification](https://mnx.formats.music/docs/) using 
 | [full-measure rest](#full-measure-rest-extensions) | `...sequences[].fullMeasure._x.viritura`        | caesura                                                                                                                                  |
 | [event-markings](#event-markings-extensions)       | `...content[].markings._x.viritura`             | staccatissimoWedge, trill, ornaments, fingerings, arpeggiate                                                                             |
 | [event](#event-extensions)                         | `...content[]._x.viritura`                      | glissandos                                                                                                                               |
+| [slash notehead](#slash-notehead-extensions)       | `...content[].notes[].notehead._x.viritura`     | slashNotation                                                                                                                            |
 | [tuplet](#cross-barline-tuplet-fragments)          | `...content[]._x.viritura`                      | span                                                                                                                                     |
 | [slur](#slur-extensions)                           | `...content[].slurs[]._x.viritura`              | shape                                                                                                                                    |
 | [kit-component](#kit-component-extensions)         | `parts[].kit[]._x.viritura`                     | drumKit                                                                                                                                  |
+| [layout staff](#layout-staff-extensions)           | `layouts[].content[]..._x.viritura`             | tablature                                                                                                                                |
 
 **Schema**: [`packages/format/schemas/viritura-extensions.json`](../packages/format/schemas/viritura-extensions.json)
 
@@ -1002,9 +1004,63 @@ name** → **Automatic**, **Show**, or **Hide** in Setup for pitched parts.
 
 ## Layout Staff Extensions
 
-The `layout-staff-extensions` schema currently has no properties. Neither
-`chordSymbolVisibility` nor `globalChordSymbolVisibility` is accepted on a
-layout staff. Chord events also have no `displayStaff` property.
+Neither `chordSymbolVisibility` nor `globalChordSymbolVisibility` is accepted
+on a layout staff. Chord events also have no `displayStaff` property.
+
+### `tablature` (provisional)
+
+Chooses how this layout staff presents fretted sources that have a native
+`stringConfigs` tuning. It stays provisional until MNX layouts can select
+tablature staves (w3c-cg/mnx#581).
+
+- `notation`: standard notation only. Any `note.tab` data is kept but not shown.
+- `tab`: a TAB staff replaces the notation staff. Rhythm stems and beams are
+  drawn below the TAB staff.
+- `both`: TAB is paired below the notation staff. A bracket and a
+  system-start barline join the pair at the start of each system, the way a
+  brace joins a grand staff. An enclosing group bracket steps outside it.
+- Omitted: `both` once any source note has native `tab` data, otherwise
+  `notation`. A tuning alone never requests TAB display.
+
+When a staff shows TAB, notes with native `tab` data keep their string. Notes
+without it are drawn at a default placement: one note per string, at the
+lowest and most compact fret position within 24 frets, using strings that
+authored notes leave free. Default placements are display-only and are not
+written to `note.tab`. Notes that no free string can reach still take a rhythm
+stem in TAB-only display but show no fret.
+
+Because the setting lives on the layout staff, each score definition can
+choose independently. For example, the full score can show notation only while
+one guitar part variant shows TAB only and another shows notation only.
+
+The decoded TypeScript field is `LayoutStaff.tablature`. Serialization stores
+it under the layout staff's `_x.viritura`.
+
+A fretted instrument newly added from the editor's catalog (guitar, electric
+guitar, electric bass, ukulele, or mandolin) starts with its standard tuning on
+the first bar and `both` on each of its new staves. Opened and imported scores
+are not changed. When the editor rebuilds score layouts, such as after adding
+an instrument, each existing staff keeps its previous choice.
+
+The editor sets it from the Project panel staff menu: **Tablature** →
+**Automatic**, **Notation only**, **TAB only**, or **Notation and TAB**. The
+menu appears only for staves whose sources have a tuning. Tunings are edited
+with **Edit String Tuning** in Setup or the Project panel. **Remove String
+Tuning** in the same menus removes all tuning configurations for the
+instrument throughout the piece, including later tuning changes, in every
+score layout. Notes and their string assignments are retained.
+
+```json
+{
+  "type": "staff",
+  "sources": [{ "part": "guitar" }],
+  "_x": {
+    "viritura": {
+      "tablature": "tab"
+    }
+  }
+}
+```
 
 ## Layout Group Extensions
 
@@ -1475,7 +1531,9 @@ Each channel may specify `volume` (linear gain, 0 to +6 dB), `pan` (-1 to 1),
 `masterVolume` and `masterMuted` control the output bus.
 
 Omitted controls retain editor defaults: channels start at -6 dB, centered,
-unmuted, not soloed, ensemble enabled, in stage mode; group and master gain
+unmuted, not soloed, ensemble enabled, in stage mode. The derived Chords channel
+starts muted to avoid doubling authored accompaniment; a saved explicit unmute
+overrides that default. Group and master gain
 start at unity. Opening a different document restores its own settings rather
 than carrying over the previous mix. Mixer edits mark the document unsaved and
 use the normal save and collaboration paths. Hidden Chords retain their saved
@@ -1852,7 +1910,7 @@ A rehearsal mark displayed above the staff.
 
 ### Native navigation
 
-MNX v46 stores `coda` and `jump` directly on the global measure. Coda is a
+MNX stores `coda` and `jump` directly on the global measure. Coda is a
 destination, distinct from the `toCoda` jump instruction. Jump types are `dc`,
 `dcAlCoda`, `dcAlFine`, `dsAlCoda`, `dsAlFine`, `segno` (plain D.S.), and
 `toCoda`. Navigation is not stored in vendor extensions.
@@ -1921,6 +1979,13 @@ Roots and slash bass notes are canonical **concert pitch**. Written entry
 converts both using the inverse of the source part's MNX sounding-to-written
 interval. Rendering projects both into written pitch when the view requires
 it, without changing stored harmony.
+
+Visible chord symbols use the shared above-staff collision flow: they rise
+above music ink and overlapping expression text, while tempo and rehearsal
+marks occupy the outer layers. Ottava lines crossing Horizon render chunks
+also participate. Inter-staff spacing reserves the final lifted chord ink.
+Each symbol clears its own obstacles; symbols are not aligned to a common
+baseline across a system.
 
 | Property       | Type                                   | Required | Description                                                    |
 | -------------- | -------------------------------------- | -------- | -------------------------------------------------------------- |
@@ -2109,7 +2174,7 @@ Any global chord symbols create a runtime-only **Chords** mixer lane, including
 when all symbols are unsupported or silent. Its identity is
 `viritura:derived:chords`, with runtime part index `score.parts.length`; it is
 never serialized as a `Part` or assigned a user instrument profile. It starts
-unmuted unless restored from `_x.viritura.mixer`, and uses the GM program 0
+muted unless restored from `_x.viritura.mixer`, and uses the GM program 0
 SoundFont piano on web and native playback.
 
 `voiceChordSymbol` uses a fixed-register voicing: one root/slash bass at MIDI
@@ -2219,6 +2284,9 @@ When `staff` is omitted, `"above"` uses the top staff and `"below"` the bottom
 staff; an explicit `staff` makes those placements relative to that staff.
 Optional `manualOffset` is a `[dx, dy]` adjustment in spatia (sp), with positive
 `dy` moving up; `avoidCollisions` defaults to `true`.
+In engrave mode, harp markings use the same drag and numeric offset controls
+as dynamics. Dragging sets `avoidCollisions` to `false`; resetting the position
+clears both fields and restores automatic placement.
 
 Diagram order is D C B, divider, E F G A.
 Bravura glyphs U+E680 (flat), U+E681 (natural), U+E682 (sharp), and U+E683
@@ -2226,6 +2294,13 @@ Bravura glyphs U+E680 (flat), U+E681 (natural), U+E682 (sharp), and U+E683
 positioned-annotation placement, collision, and selection geometry pipeline.
 Between staves, the horizontal pedal bar is centered in the gap before manual
 offsets and collision avoidance.
+An automatic diagram starts at its rhythmic anchor. An immediate dynamic
+without prefix or suffix text at the same position and in the same effective
+above, below, or inter-staff lane moves the diagram to the right of the dynamic.
+Hairpins and text-affixed dynamics do not trigger this horizontal adjustment.
+If the diagram would extend past its measure's barline, including after that
+adjustment, it returns to its rhythmic anchor above its associated staff.
+Pinned manual placement overrides these automatic rules.
 
 Optional `display` selects how the setting is printed:
 
@@ -2241,6 +2316,13 @@ compares against the latest earlier setting of the same part in written order;
 repeats and jumps are not followed. It prints all seven names when there is no
 earlier setting or no pedal differs, so the marking never disappears. `display`
 affects printing only; the stored `tuning` is always the full snapshot.
+
+Selecting a harp-pedal marking exposes Display (Pedal diagram, Note names,
+Changes only), Placement (Automatic, Above, Between staves, Below), and Staff
+controls in Notation Properties. Staff selection affects printing only, not
+the part-wide pedal tuning. Automatic staff selection restores the placement
+rules described above; single-staff parts omit the staff selector and the
+Between staves choice unless those values are already saved.
 
 Manual pedal editing, ranked whole-part calculation, harp-pedal glissando
 playback, and red notehead mismatch overlays are implemented. Calculation
@@ -2751,6 +2833,40 @@ A rolled-chord (arpeggio) indication on a chord event. Preserved from MusicXML i
 | `direction` | `"up"` \| `"down"` | No       | Roll direction. Omitted = renderer default (upward). |
 
 ---
+
+## Slash Notehead Extensions
+
+Slash noteheads always sit at the staff center, regardless of stored pitch,
+clef, transposition, or staff line count. They do not show pitch accidentals.
+The inspector's **Slash notation** control writes
+`notes[].notehead._x.viritura.slashNotation`:
+
+- `rhythm` (default): keep stems and written attacks; realize the active chord
+  with the part's instrument. A chord change releases the previous voicing
+  without adding an unwritten attack.
+- `free`: hide stems, flags, beams, and duration dots; generate accompaniment
+  only within that slash event's duration. Piano uses short quarter-note comping,
+  guitar strums the full tuned chord shape in an eighth-note strumming pattern
+  chosen per part from the filename seed (upstrokes sound only the top four
+  strings), and bass uses quarter-note walking tones
+  with chromatic approaches to the next chord.
+
+Harmony is the score-wide concert-pitch progression and carries across bars
+until changed or cancelled by NC. Generated notes are playback-only and never
+replace the authored slash pitches. Ordinary notes and rests remain unchanged.
+Percussion kit slashes retain their existing mapped playback.
+
+Guitar shapes use native part-measure `stringConfigs[].config.strings`, including
+inherited and positioned tuning changes, or standard six-string guitar tuning
+when no tuning is provided. Shapes use open/muted strings and a four-fret hand
+position, honor slash basses, and prioritize thirds and sevenths. Bass uses the
+provided tuning or standard four-string bass tuning.
+
+The document filename (without its directory) seeds repeatable walking-tone and approach choices in browser playback, native playback, MIDI export, and audio export.
+Unnamed scores use a stable fallback. Playback patterns are instrument defaults,
+not saved styles; regeneration controls and style customization are deferred.
+The independent global Chords lane remains sustained piano and can be unmuted
+in the mixer.
 
 ## Event Extensions
 

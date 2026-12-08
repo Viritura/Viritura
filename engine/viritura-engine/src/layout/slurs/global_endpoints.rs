@@ -9,6 +9,7 @@ use std::rc::Rc;
 /// Cross-system endpoint snapshot with authored slurs, note positions, and tie
 /// links retained independently of per-system measure layouts.
 #[derive(Clone)]
+#[cfg_attr(test, derive(Debug, PartialEq))]
 pub(crate) struct GlobalSlurEvent {
     pub event_id: Rc<str>,
     pub endpoint: EndpointSnapshot,
@@ -45,6 +46,7 @@ impl DerefMut for GlobalSlurEvent {
 /// The left edge clears system-start furniture while leaving its onset gap
 /// available for broken continuations before the first note.
 #[derive(Clone, Copy)]
+#[cfg_attr(test, derive(Debug, PartialEq))]
 pub(crate) struct SystemSlurBounds {
     pub left_x: f64,
     pub right_x: f64,
@@ -131,7 +133,7 @@ pub(crate) fn collect_global_slur_events(
                     top,
                     bottom,
                     voice.events.stem_up(event_index),
-                    event.duration.base.has_stem(),
+                    event.has_stem(),
                     notehead_w,
                     notes.len(),
                     effective_staff_y,
@@ -195,7 +197,7 @@ pub(crate) fn collect_global_slur_events(
                             grace_top,
                             grace_bottom,
                             grace.stem_up,
-                            grace.event.duration.base.has_stem(),
+                            grace.event.has_stem(),
                             notehead_w * 0.65,
                             grace_notes.len(),
                             effective_staff_y,

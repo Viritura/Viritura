@@ -370,6 +370,20 @@ extra_per_unit = leftover / (n_inter · INTER_WEIGHT + n_intra · INTRA_WEIGHT)
 A single-system page (no inter-system gaps) routes all leftover into intra-staff
 gaps, which fixes large orchestral scores from wasting half the page.
 
+Grand-staff layouts (where every staff gap lies within one part's grand staff,
+such as a piano or harp part) keep their natural, content-aware staff spacing:
+page justification puts all surplus space between systems, not between the
+staves read together. A lone grand-staff system stays ragged rather than
+stretching its internal gap. This also applies to authored pages and explicit
+justification-threshold overrides. Scores that also contain gaps between
+different instruments keep the weighted distribution above. Overflow
+compression is unchanged.
+
+Within a grand staff, dynamics, pedal diagrams, and other markings centered
+between the staves share one reserved lane, sized like the space below the upper
+staff for an ordinary dynamic. That lane is reserved once: its markings do not
+also count as ink protruding above the lower staff.
+
 ### 2.4 Overflow squish
 
 If natural content _exceeds_ usable height, intra-staff gaps are reduced first,

@@ -7,6 +7,7 @@ import { AddScoreButton } from "./parts/AddScoreButton";
 import { useDocumentStore } from "../store/DocumentContext";
 import { InstrumentCatalogPicker } from "./parts/InstrumentCatalogPicker";
 import { usePartListDrumKit } from "./parts/usePartListDrumKit";
+import { usePartListStringTuning } from "./parts/usePartListStringTuning";
 import { type NodePath } from "./parts/treeOps";
 import { usePartListLayout } from "./parts/usePartListLayout";
 import { usePartListSelection } from "./parts/usePartListSelection";
@@ -118,6 +119,7 @@ export function PartListPanel({
     partsSectionStart,
     removeGroup,
     updateGroupProp,
+    updateStaffTablature,
     ungroupStaff,
     createGroupFromSelection: createGroupFromSelectionRaw,
     dragState,
@@ -172,6 +174,7 @@ export function PartListPanel({
   });
 
   const drumKitCmd = usePartListDrumKit(score);
+  const stringTuningCmd = usePartListStringTuning(score);
   const { openGroupContextMenu, openStaffContextMenu } = usePartListContextMenus({
     selectedPaths,
     buildSelectionMenuItems,
@@ -192,6 +195,8 @@ export function PartListPanel({
     activeScoreIsConductor: activeStaffCount > 1,
     onRemoveInstrumentFromScore,
     ...drumKitCmd,
+    ...stringTuningCmd,
+    updateStaffTablature,
     layoutContent,
     partDisplayMap,
     setDoublingStaffPath,

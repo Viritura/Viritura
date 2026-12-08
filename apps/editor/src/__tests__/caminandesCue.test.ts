@@ -17,7 +17,7 @@ import { parseMnx } from "@viritura/format";
 import { generateTimeline } from "@viritura/midi";
 
 const FRAME_SECONDS = 1 / 24;
-const CUE_PATH = path.resolve(__dirname, "../../../../packages/format/fixtures/mnx/caminandes-llamigos-cue.mnx");
+const CUE_PATH = path.resolve(__dirname, "../../../../mnx/scores/caminandes-llamigos-cue.mnx");
 
 /** Section start bar (1-based) and the picture moment it is written against. */
 const HITS: readonly { bar: number; seconds: number; label: string }[] = [

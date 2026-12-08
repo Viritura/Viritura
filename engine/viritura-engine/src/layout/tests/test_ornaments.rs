@@ -13,7 +13,7 @@ fn test_trill_renders_from_mnx_file() {
     // Load the trill.mnx sample
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/trill.mnx"
+        "/../../mnx/fixtures/notation/trill.mnx"
     );
     let json = std::fs::read_to_string(path).unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -295,7 +295,7 @@ fn test_ornament_renders_from_mnx_file() {
     // Load the ornaments.mnx sample
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/ornaments.mnx"
+        "/../../mnx/fixtures/notation/ornaments.mnx"
     );
     let json = std::fs::read_to_string(path).unwrap();
     let score = parse_mnx(&json).unwrap();

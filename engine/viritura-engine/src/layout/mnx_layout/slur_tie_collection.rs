@@ -19,11 +19,10 @@ pub(super) fn collect_system_slur_data(
     global_slur_events: &mut Vec<GlobalSlurEvent>,
     global_tie_notes: &mut Vec<GlobalTieNote>,
 ) {
-    for (staff_index, measure_layouts) in all_staff_layouts.iter().enumerate() {
-        let part_index = flat_staves
-            .get(staff_index)
-            .and_then(|staff| staff.sources.first())
-            .map_or(staff_index, |source| source.part_index);
+    for (route, measure_layouts) in
+        system_staff_routes(flat_staves, all_staff_layouts.len(), system_index)
+            .zip(all_staff_layouts)
+    {
         let right_x = measure_layouts
             .last()
             .map_or(margin_left, |layout| layout.x + layout.width);
@@ -32,11 +31,26 @@ pub(super) fn collect_system_slur_data(
             staff_y_offsets,
             sp,
             config,
-            (system_index, part_index, staff_index),
+            route,
             SystemSlurBounds::from_measure_layouts(measure_layouts, margin_left, right_x, sp),
             slur_bounds,
             global_slur_events,
             global_tie_notes,
         );
     }
+}
+
+/// The `(system, part, staff)` key of each staff's slur bounds in a system.
+pub(super) fn system_staff_routes(
+    flat_staves: &[FlatStaff],
+    staff_count: usize,
+    system_index: usize,
+) -> impl Iterator<Item = (usize, usize, usize)> + '_ {
+    (0..staff_count).map(move |staff_index| {
+        let part_index = flat_staves
+            .get(staff_index)
+            .and_then(|staff| staff.sources.first())
+            .map_or(staff_index, |source| source.part_index);
+        (system_index, part_index, staff_index)
+    })
 }

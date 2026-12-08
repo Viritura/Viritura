@@ -53,6 +53,7 @@ mod staff_brace;
 mod staff_lines;
 mod support_flags;
 mod system;
+mod system_bracket;
 mod system_spacing;
 mod system_text;
 mod text_frames;
@@ -71,7 +72,9 @@ pub use config::LayoutConfig;
 pub use note_preview::{compute_note_preview, NotePreviewAccidental, NotePreviewInput};
 pub use orchestration::layout_score;
 pub use page::{compute_page_breaks, page_overflows, validate_page_fit};
-pub use render_signatures::compute_key_signature_positions;
+pub use render_signatures::{
+    compute_key_signature_positions, compute_key_signature_positions_for_clef,
+};
 pub use slur_preview::{
     compute_slur_preview, SlurPreview, SlurPreviewHandle, SlurPreviewInput, SlurPreviewMode,
 };
@@ -117,6 +120,7 @@ pub fn layout_score_cached(
 ) -> DisplayList {
     let merged_config = config_with_document_overrides(score, config, LayoutContext::Score);
     crate::drawing_recorder::layout(score, || {
+        let _lyric_presence = lyric_extenders::LyricPresenceScope::enter(score);
         layout_score_with_config_cached(
             score,
             part_index,
@@ -843,6 +847,7 @@ fn render_system_contents(
     // suppressed — a per-chunk map can't see the target note in the next chunk.
     tie_accidentals_override: Option<&HashMap<String, bool>>,
     number_context: Option<&render_annotations::BarNumberStaffContext>,
+    external_fixed_ink_boxes: &[render_annotations::FixedAboveInkBox],
 ) {
     let (staff_lyric_line_order, lyric_staff_number) = lyric_extenders::system_lyric_context(
         score,
@@ -878,6 +883,9 @@ fn render_system_contents(
         config,
     );
 
+    let tab_only = measure_layouts
+        .iter()
+        .any(|ml| ml.resolved.staff_tablature_only);
     for (i, ml) in measure_layouts.iter().enumerate() {
         render_measure(
             dl,
@@ -901,19 +909,21 @@ fn render_system_contents(
             clef_change_measures,
             acc_obstacles,
         );
-        // Compute and collect bounding boxes for this measure's elements
-        let bboxes = compute_measure_bboxes(
-            ml,
-            staff_y,
-            sp,
-            config,
-            part_idx,
-            &global_beamed_ids,
-            render_measure::measure_leading_clef_gap(ml, sp, clef_change_measures),
-            shared_lane.is_top,
-            shared_lane.center_y,
-        );
-        dl.extend_element_bboxes_with_shapes(bboxes);
+        if !tab_only {
+            // Compute and collect bounding boxes for this measure's elements
+            let bboxes = compute_measure_bboxes(
+                ml,
+                staff_y,
+                sp,
+                config,
+                part_idx,
+                &global_beamed_ids,
+                render_measure::measure_leading_clef_gap(ml, sp, clef_change_measures),
+                shared_lane.is_top,
+                shared_lane.center_y,
+            );
+            dl.extend_element_bboxes_with_shapes(bboxes);
+        }
 
         // Export measure layout bounds for cursor/ruler positioning
         dl.measure_bounds.push(measure_bounds::build_measure_bounds(
@@ -929,7 +939,11 @@ fn render_system_contents(
         ));
     }
 
-    render_cross_barline_beams(dl, measure_layouts, staff_y, sp, config);
+    if tab_only {
+        tablature::render_tab_only_rhythm(dl, measure_layouts, staff_y, config, score);
+    } else {
+        render_cross_barline_beams(dl, measure_layouts, staff_y, sp, config);
+    }
     render_ties(dl, measure_layouts, staff_y, sp, config, staff_y_offsets);
     let slur_geom_start = dl.slur_geometries.len();
     render_slurs(
@@ -942,7 +956,8 @@ fn render_system_contents(
         staff_shape_start,
     );
     render_annotations::push_marks_outside_curves(dl, staff_cmd_start, slur_geom_start, sp);
-    render_annotations::flow_above_staff_dependents(
+    volta::render_ottavas_for_view(dl, measure_layouts, staff_y, config, score, staff_sources);
+    render_annotations::flow_above_staff_dependents_with_obstacles(
         dl,
         staff_cmd_start,
         slur_geom_start,
@@ -950,6 +965,7 @@ fn render_system_contents(
         &config.placement,
         staff_y,
         sp,
+        external_fixed_ink_boxes,
     );
     render_annotations::push_below_dynamics_under_slurs(
         dl,
@@ -957,6 +973,8 @@ fn render_system_contents(
         staff_y,
         sp,
         slur_geom_start,
+        shared_lane_staff_y_offsets,
+        source_staff_y_offsets,
     );
     lyric_extenders::render_part_system_extenders(
         dl,
@@ -978,7 +996,6 @@ fn render_system_contents(
         score,
         staff_shape_start..staff_shape_end,
     );
-    volta::render_ottavas_for_view(dl, measure_layouts, staff_y, config, score, staff_sources);
     render_hairpins(
         dl,
         measure_layouts,
@@ -989,41 +1006,15 @@ fn render_system_contents(
         staff_cmd_start,
         slur_geom_start,
         shared_lane_staff_y_offsets,
+        source_staff_y_offsets,
     );
     render_pedals(dl, measure_layouts, staff_y, sp, config, part_idx);
 
-    // Final barline for this system
-    if let Some(last) = measure_layouts.last().filter(|_| !suppress_final_barline) {
-        let end_x = last.x + last.width;
-        let barline_kind = trailing_barline_kind(last, &score.global.measures, is_last_system);
-
-        courtesy_signatures::render_system_end_courtesy(
-            dl,
-            &last.resolved,
-            end_x,
-            staff_y,
-            sp,
-            config,
-        );
-
-        let barline_tag = element_id::barline(trailing_barline_index(last));
-        let cmd_idx = dl.commands.len();
-        render_barline(dl, end_x, staff_y, 4.0 * sp, sp, config, &barline_kind);
-        for ci in cmd_idx..dl.commands.len() {
-            dl.tag_command(ci, barline_tag.clone());
+    if !tab_only {
+        if let Some(last) = measure_layouts.last().filter(|_| !suppress_final_barline) {
+            let globals = &score.global.measures;
+            render_system_final_barline(dl, last, staff_y, sp, config, globals, is_last_system);
         }
-
-        // Add selectable bbox for the final barline
-        let barline_w = config.barline_width * sp;
-        dl.push_element_bbox_with_shape(ElementBBox {
-            element_id: barline_tag,
-            bbox: BoundingBox::new(
-                end_x - barline_w * 0.5,
-                staff_y,
-                barline_w.max(1.0 * sp),
-                4.0 * sp,
-            ),
-        });
     }
 
     render_repeat_counts(dl, measure_layouts, staff_y, sp);

@@ -1,6 +1,7 @@
 import type { DisplayList, SpatialIndex } from "@viritura/renderer";
 import { computeHorizonPaperGeometry, readerSpreadOffset } from "@viritura/renderer";
 import { computePagePlacements, PAGE_STACK_GAP } from "./viewportGeometry";
+import { measureProjection } from "./viewportMeasure";
 import { resolveScorePageSetup } from "@viritura/core";
 import type { PageSetup, Score } from "@viritura/core";
 import type { WriteViewMode as ViewMode } from "@viritura/ui";
@@ -123,22 +124,9 @@ export function measureVisualPosition(
   const top = Math.min(...matchingBounds.map((bound) => bound.y));
   const bottom = Math.max(...matchingBounds.map((bound) => bound.y + bound.height));
   const engineCenter = { x: (left + right) / 2, y: (top + bottom) / 2 };
-  const placements = computePagePlacements(displayList, viewMode);
   const systemIndex = matchingBounds.find((bound) => bound.systemIndex !== undefined)?.systemIndex;
-  const systemPageIndex =
-    systemIndex === undefined
-      ? -1
-      : (displayList.pages?.findIndex((page) => page.systemIndices.includes(systemIndex)) ?? -1);
-  const placement =
-    placements.find((page) => page.pageIndex === systemPageIndex) ??
-    placements.find(
-      (page) => engineCenter.y >= page.engineYOffset && engineCenter.y < page.engineYOffset + page.height,
-    );
-  if (!placement) return engineCenter;
-  return {
-    x: engineCenter.x + placement.x,
-    y: engineCenter.y + placement.y - placement.engineYOffset,
-  };
+  const { dx, dy } = measureProjection(displayList, viewMode)(engineCenter.y, systemIndex);
+  return { x: engineCenter.x + dx, y: engineCenter.y + dy };
 }
 
 export function centeredScrollPosition(

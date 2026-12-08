@@ -9,6 +9,7 @@ import { TempoRampInspector } from "../tempoRamps";
 import { DirectionTextSections } from "./inspector/DirectionTextSections";
 import { TieSection, SlurSection } from "./inspector/TieSlurSections";
 import { GlissandoSection } from "./inspector/GlissandoSection";
+import { HarpPedalSection } from "./inspector/HarpPedalSection";
 import { BarlineSection, TrillSection, AccidentalDisplaySection } from "./inspector/BarlineSections";
 import { ClefSection } from "./inspector/ClefSection";
 import { MeasureRepeatInspector } from "./inspector/MeasureRepeatInspector";
@@ -95,7 +96,9 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
   const selectedElementType = useSelectedElementType();
   const { score: paintedScore } = useDocument();
   const score = useDocumentStore((state) =>
-    selectedElementType === "chord-symbol" ? (state.workingScore ?? state.score) : paintedScore,
+    selectedElementType === "chord-symbol" || selectedElementType === "harp-pedal"
+      ? (state.workingScore ?? state.score)
+      : paintedScore,
   );
   const { updateScore, commitPatches } = useDocumentActions();
   const [focusedSection, setFocusedSection] = useState<InspectorSection | null>(null);
@@ -169,11 +172,15 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
     canEnableTrillExtension,
   } = useAccidentalAndTrillHandlers({ score, target, updateScore, commitPatches });
 
-  const { notehead: selectedNotehead, handleNoteheadChange } = useNoteheadHandler({ score, target, updateScore });
+  const {
+    notehead: selectedNotehead,
+    handleNoteheadChange,
+    slashNotation,
+    handleSlashNotationChange,
+  } = useNoteheadHandler({ score, target, updateScore });
   const noteMarkingHandlers = useNoteMarkingHandler({
     score,
     selection,
-    commitPatches,
     updateScore,
   });
   const {
@@ -250,6 +257,9 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
       <PanelHeader title="Notation Properties" subtitle={selectionSubtitle} />
       <div className="viritura-scroll" style={bodyStyle}>
         <BeamSection state={beam} />
+        {score && target?.elementType === "harp-pedal" && (
+          <HarpPedalSection score={score} target={target} updateScore={updateScore} />
+        )}
         {score && <TempoRampInspector score={score} selection={selection} updateScore={updateScore} />}
 
         {score && target && (target.elementType === "system-text" || /^tempo\d+$/.test(target.elementType)) && (
@@ -444,19 +454,22 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
           />
         )}
 
-        {!isLyricSelected && selectedElementType === "note" && selectedNoteheadData && (
-          <NoteMarkingsSection
-            markings={selectedNote?.markings}
-            enclosure={selectedNoteheadData.markings?.enclosure}
-            showSlideControls={selectedNote !== null}
-            onSlideInChange={noteMarkingHandlers.setSlideIn}
-            onSlideOutChange={noteMarkingHandlers.setSlideOut}
-            onEnclosureChange={noteMarkingHandlers.setEnclosure}
-          />
-        )}
+        {!isLyricSelected &&
+          (selectedElementType === "note" || selectedElementType === "event") &&
+          selectedNoteheadData && (
+            <NoteMarkingsSection
+              enclosure={selectedNoteheadData.markings?.enclosure}
+              onEnclosureChange={noteMarkingHandlers.setEnclosure}
+            />
+          )}
 
         {!isLyricSelected && isEvent && selectedNotehead !== null && (
-          <NoteheadSection notehead={selectedNotehead} onNoteheadChange={handleNoteheadChange} />
+          <NoteheadSection
+            notehead={selectedNotehead}
+            onNoteheadChange={handleNoteheadChange}
+            slashNotation={slashNotation}
+            onSlashNotationChange={handleSlashNotationChange}
+          />
         )}
 
         {colorTarget && (

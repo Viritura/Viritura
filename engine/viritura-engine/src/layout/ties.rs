@@ -5,6 +5,7 @@
 //! edges rather than centering on noteheads.
 
 mod cross_jump;
+mod cross_system_index;
 mod curve;
 mod curve_clearance;
 mod endpoints;
@@ -15,6 +16,9 @@ use super::element_id;
 use super::slurs::SystemSlurBounds;
 use super::types::*;
 use crate::render::*;
+#[cfg(test)]
+pub(crate) use cross_system_index::cross_system_tie_notes_summarised;
+pub(crate) use cross_system_index::{CrossSystemTieIndex, TieBlock, TieBlockSummary};
 use curve::{emit_tie_curve, tie_bezier_params};
 pub(crate) use endpoints::{GlobalTieNote, NoteRenderInfo};
 use std::collections::{HashMap, HashSet};
@@ -661,6 +665,13 @@ pub(crate) fn render_cross_system_ties(
         }
     }
 
+    let pass = CrossSystemTiePass {
+        notes,
+        bounds,
+        sp,
+        config,
+        stitched_horizon,
+    };
     for src in notes {
         for tie in &src.ties {
             // Laissez-vibrer ties are short trailing curves fully drawn
@@ -678,41 +689,72 @@ pub(crate) fn render_cross_system_ties(
             let Some(target_indices) = idx_map.get(target_id.as_str()) else {
                 continue;
             };
-
-            // If any matching target is on the SAME system, the per-staff
-            // `render_ties` pass already drew it (this also guards against
-            // same-system condensed/expansion duplicates).
-            if target_indices
-                .iter()
-                .any(|&i| notes[i].system_idx == src.system_idx)
-            {
-                continue;
-            }
-
-            // Resolve the target, preferring the same staff, then the same
-            // part, then any candidate (shared with the slur pass).
-            let Some(tgt_i) = super::cross_system::prefer_target(
-                target_indices,
-                src.part_index,
-                src.staff_idx,
-                |i| notes[i].part_index,
-                |i| notes[i].staff_idx,
-            ) else {
-                continue;
-            };
-
-            emit_cross_system_tie(
+            pass.emit_to_target(
                 dl,
                 src,
-                &notes[tgt_i],
+                tie,
+                target_indices,
                 referenced.contains(src.note_id.as_ref()),
-                tie.side.as_deref(),
-                bounds,
-                sp,
-                config,
-                stitched_horizon,
             );
         }
+    }
+}
+
+/// Score-wide inputs of one cross-system tie pass.
+pub(crate) struct CrossSystemTiePass<'a> {
+    pub(crate) notes: &'a [GlobalTieNote],
+    pub(crate) bounds: &'a HashMap<(usize, usize, usize), SystemSlurBounds>,
+    pub(crate) sp: f64,
+    pub(crate) config: &'a LayoutConfig,
+    pub(crate) stitched_horizon: bool,
+}
+
+impl CrossSystemTiePass<'_> {
+    /// Emit `tie` from `src` to its target among `target_indices` (indices
+    /// of notes carrying the target id, in list order) unless a target shares
+    /// the source's system.
+    fn emit_to_target(
+        &self,
+        dl: &mut DisplayList,
+        src: &GlobalTieNote,
+        tie: &crate::model::event::Tie,
+        target_indices: &[usize],
+        source_referenced: bool,
+    ) {
+        let notes = self.notes;
+        // If any matching target is on the SAME system, the per-staff
+        // `render_ties` pass already drew it (this also guards against
+        // same-system condensed/expansion duplicates).
+        if target_indices
+            .iter()
+            .any(|&i| notes[i].system_idx == src.system_idx)
+        {
+            return;
+        }
+
+        // Resolve the target, preferring the same staff, then the same
+        // part, then any candidate (shared with the slur pass).
+        let Some(tgt_i) = super::cross_system::prefer_target(
+            target_indices,
+            src.part_index,
+            src.staff_idx,
+            |i| notes[i].part_index,
+            |i| notes[i].staff_idx,
+        ) else {
+            return;
+        };
+
+        emit_cross_system_tie(
+            dl,
+            src,
+            &notes[tgt_i],
+            source_referenced,
+            tie.side.as_deref(),
+            self.bounds,
+            self.sp,
+            self.config,
+            self.stitched_horizon,
+        );
     }
 }
 

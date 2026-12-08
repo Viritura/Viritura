@@ -790,6 +790,53 @@ describe("measure bounds decoding", () => {
     expect(next.measureBounds?.[0]?.clefChanges).toEqual([{ x: 160, sign: "F" }]);
   });
 
+  it("decodes exact clef staff positions, including hidden changes", () => {
+    const bounds = [-1, 0, 0, 0, 0, 10, 200, 50, 40, 25, 4, 0, 0, 0, 0, 0];
+    const base = buildBinaryBuffer(100, 50, [], [], undefined, [], [bounds]);
+    const segment = new Float32Array([
+      ...base,
+      0,
+      0,
+      0,
+      1,
+      ...encodeId("#0"), // groups, sources, parts, identities
+      1,
+      3,
+      1,
+      150,
+      3, // C clef and C clef change
+      0, // page overflows
+      1,
+      32768,
+      0,
+      32767,
+      65535, // clef positions: i32 min and max
+    ]);
+    const decoded = decodeBinaryDisplayList(segment);
+    expect(decoded.measureBounds?.[0]).toMatchObject({
+      clefSign: "C",
+      clefStaffPosition: -2147483648,
+      clefChanges: [{ x: 150, sign: "C", staffPosition: 2147483647 }],
+    });
+
+    const reconstructor = new PatchReconstructor();
+    reconstructor.apply(decodeFrame(retainedPatchFrame([freshPlacement(segment)])));
+    const next = reconstructor.apply(decodeFrame(retainedPatchFrame([reusePlacement(0, 10, 20)])));
+    expect(next.measureBounds?.[0]).toMatchObject({
+      clefStaffPosition: -2147483648,
+      clefChanges: [{ x: 160, sign: "C", staffPosition: 2147483647 }],
+    });
+  });
+
+  it("rejects malformed or truncated clef staff positions", () => {
+    const bounds = [-1, 0, 0, 0, 0, 10, 200, 50, 40, 25, 4, 0, 0, 0, 0, 0];
+    const base = buildBinaryBuffer(100, 50, [], [], undefined, [], [bounds]);
+    const prefix = [...base, 0, 0, 0, 1, ...encodeId("#0"), 1, 3, 0, 0];
+    expect(() => decodeBinaryDisplayList(new Float32Array([...prefix, 0]))).toThrow(/position count/);
+    expect(() => decodeBinaryDisplayList(new Float32Array([...prefix, 1, 2]))).toThrow(/Truncated/);
+    expect(() => decodeBinaryDisplayList(new Float32Array([...prefix, 1, 65536, 0]))).toThrow(/staff position/);
+  });
+
   it("rejects malformed semantic clef context trailers", () => {
     const bounds = [-1, 0, 0, 0, 0, 10, 200, 50, 40, 25, 4, 0, 0, 0, 0, 0];
     const base = buildBinaryBuffer(100, 50, [], [], undefined, [], [bounds]);
@@ -1003,6 +1050,43 @@ describe("measure bounds decoding", () => {
     );
     expect(removed.commands.map((cmd) => cmd.type)).toEqual(["DrawRect", "DrawLine"]);
     expect(removed.commands.some((cmd) => cmd.type === "EraseRect")).toBe(false);
+  });
+
+  it("splices a replaced range whose stores changed size without touching published lists", () => {
+    const black = encodeColor("#000000");
+    const reconstructor = new PatchReconstructor();
+    const first = reconstructor.apply(
+      decodeFrame(
+        retainedPatchFrame([
+          freshPlacement(retainedSegment(10)),
+          freshPlacement(retainedSegment(40)),
+          freshPlacement(retainedSegment(70)),
+        ]),
+      ),
+    );
+    const published = {
+      commands: first.commands.slice(),
+      bboxes: first.elementBboxes!.slice(),
+      slurs: first.slurGeometries!.slice(),
+      measures: first.measureBounds!.slice(),
+    };
+    const replacement = buildBinaryBuffer(200, 100, [
+      [1, 100, 101, 110, 111, 1, black],
+      [1, 200, 201, 210, 211, 1, black],
+    ]);
+    const next = reconstructor.apply(
+      decodeFrame(retainedPatchFrame([reusePlacement(0, 0, 0), freshPlacement(replacement), reusePlacement(2, 0, 0)])),
+      true,
+    );
+    next.finalizeRetainedFrame!();
+    expect(next.commands.map((cmd) => (cmd.type === "DrawLine" ? cmd.x1 : null))).toEqual([10, 100, 200, 70]);
+    expect(next.elementBboxes?.map((entry) => entry.elementId)).toEqual(["bbox10", "bbox70"]);
+    expect(next.slurGeometries?.map((slur) => slur.p0x)).toEqual([17, 77]);
+    expect(next.measureBounds?.map((bounds) => bounds.x)).toEqual([14, 74]);
+    expect(first.commands).toEqual(published.commands);
+    expect(first.elementBboxes).toEqual(published.bboxes);
+    expect(first.slurGeometries).toEqual(published.slurs);
+    expect(first.measureBounds).toEqual(published.measures);
   });
 });
 

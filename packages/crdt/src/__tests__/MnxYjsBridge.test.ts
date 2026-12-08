@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { LOCAL_WRITE_ORIGIN, MnxYjsBridge } from "../MnxYjsBridge";
+import { LOCAL_WRITE_ORIGIN, REMOTE_WRITE_ORIGIN, MnxYjsBridge } from "../MnxYjsBridge";
 import { applyPatchesToScore, CHORDS_PART_ID, patch } from "@viritura/core";
 import { parseMnx, serializeMnx } from "@viritura/format";
 
@@ -60,6 +60,78 @@ describe("MnxYjsBridge", () => {
     bridge.doc.on("update", () => updateCount++);
     bridge.setMnxJson(mnx);
     expect(updateCount).toBe(0);
+  });
+
+  it("undoes only local Yjs changes while preserving remote fields", () => {
+    const bridge = new MnxYjsBridge();
+    const undo = new Y.UndoManager(bridge.doc.getMap("score"), {
+      captureTimeout: 0,
+      trackedOrigins: new Set([LOCAL_WRITE_ORIGIN]),
+    });
+    bridge.setMnxJson('{"title":"Initial","tempo":120}', { undoable: false });
+    bridge.setMnxJson('{"title":"Local edit","tempo":120}');
+    bridge.doc.transact(() => bridge.doc.getMap("score").set("tempo", 90), REMOTE_WRITE_ORIGIN);
+
+    expect(undo.undoStack).toHaveLength(1);
+    undo.undo();
+    expect(JSON.parse(bridge.getMnxJson())).toEqual({ title: "Initial", tempo: 90 });
+    undo.destroy();
+    bridge.doc.destroy();
+  });
+
+  it("reports remote voice-content updates as patches without serializing the document", () => {
+    const sender = new MnxYjsBridge();
+    const receiver = new MnxYjsBridge();
+    const score = parseMnx({
+      mnx: { version: 1 },
+      global: { measures: [{}] },
+      parts: [
+        {
+          id: "flute",
+          measures: [
+            {
+              sequences: [
+                {
+                  content: [
+                    {
+                      type: "event",
+                      id: "event-1",
+                      duration: { base: "quarter" },
+                      notes: [{ id: "note-1", pitch: { step: "C", octave: 4 } }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const initialJson = JSON.stringify(serializeMnx(score));
+    sender.setMnxJson(initialJson, { undoable: false });
+    Y.applyUpdate(receiver.doc, Y.encodeStateAsUpdate(sender.doc));
+    sender.doc.on("update", (update: Uint8Array) => Y.applyUpdate(receiver.doc, update, REMOTE_WRITE_ORIGIN));
+
+    const received: Array<{ mnxJson: string; patches?: readonly import("@viritura/core").ScorePatch[] }> = [];
+    receiver.onRemoteUpdate((mnxJson, patches) => received.push({ mnxJson, patches }));
+    const locator = {
+      sequencePath: { partId: "flute", measureIndex: 0, voice: 0 },
+      eventId: "event-1",
+    };
+    const patches = [patch.setNotePitch(locator, "note-1", { step: "D", octave: 4 })];
+    const edited = applyPatchesToScore(score, patches);
+    sender.applyPatches(patches, edited, JSON.stringify(serializeMnx(edited)));
+
+    expect(received).toHaveLength(1);
+    expect(received[0]?.mnxJson).toBe("");
+    expect(received[0]?.patches).toMatchObject([
+      {
+        kind: "setSequenceContent",
+        sequencePath: { partId: "flute", measureIndex: 0, voice: 0 },
+      },
+    ]);
+    sender.doc.destroy();
+    receiver.doc.destroy();
   });
 
   it("persists expression removal to peers and restores it with undo", () => {

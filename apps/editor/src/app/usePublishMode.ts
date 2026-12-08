@@ -44,6 +44,7 @@ import { useStoredWidth } from "../hooks/useStoredWidth";
 import { usePanelState } from "@viritura/ui";
 import { openDialog } from "../store/dialogStore";
 import { useProjectStore } from "../store/projectStore";
+import { useDocumentStoreApi } from "../store/DocumentContext";
 import { getMixerPartMixes, useMixer } from "../store/mixerStore";
 
 interface UsePublishModeArgs {
@@ -124,14 +125,7 @@ export interface PublishMode {
   handleActualSize: () => void;
 }
 
-export function usePublishMode({
-  score,
-  selectedScoreIndex,
-  setSelectedScoreIndex,
-  canvasRef,
-  active,
-}: UsePublishModeArgs): PublishMode {
-  const mixer = useMixer();
+function usePublishCanvas(active: boolean, canvasRef: RefObject<ScoreCanvasHandle | null>) {
   // Publish shows the workspace mesh-gradient through a transparent canvas
   // background. Toggle the global CSS var while Publish is active and restore
   // it on exit / unmount. Owned by the mode hook so AppWorkspace stays
@@ -146,6 +140,29 @@ export function usePublishMode({
       else root.style.removeProperty("--canvas-bg");
     };
   }, [active]);
+
+  const [, setCalibBump] = useState(0);
+  useEffect(() => onCalibrationChange(() => setCalibBump((n) => n + 1)), []);
+  return useCallback(() => {
+    // Physical zoom requires display calibration.
+    if (!isCalibrated()) {
+      openDialog("calibration");
+      return;
+    }
+    canvasRef.current?.setZoom(getLifeSizeZoom());
+  }, [canvasRef]);
+}
+
+export function usePublishMode({
+  score,
+  selectedScoreIndex,
+  setSelectedScoreIndex,
+  canvasRef,
+  active,
+}: UsePublishModeArgs): PublishMode {
+  const mixer = useMixer();
+  const documentStore = useDocumentStoreApi();
+  const handleActualSize = usePublishCanvas(active, canvasRef);
 
   // ─── Layout list ──────────────────────────────────────────────
   const layouts = useMemo(() => buildLayoutEntries(score), [score]);
@@ -177,20 +194,6 @@ export function usePublishMode({
     () => layouts.map((l) => l.index).filter((i) => selectedIndices.has(i)),
     [layouts, selectedIndices],
   );
-
-  // ─── Calibration / actual-size ────────────────────────────────
-  const [, setCalibBump] = useState(0);
-  useEffect(() => onCalibrationChange(() => setCalibBump((n) => n + 1)), []);
-  const handleActualSize = useCallback(() => {
-    // "Actual size" maps to physical (life) size, which is only meaningful once
-    // the display is calibrated. Until then, open the shared Calibration dialog
-    // (rendered by Write's overlays) instead of zooming to a meaningless value.
-    if (!isCalibrated()) {
-      openDialog("calibration");
-      return;
-    }
-    canvasRef.current?.setZoom(getLifeSizeZoom());
-  }, [canvasRef]);
 
   // ─── Format / bundle / filename ───────────────────────────────
   const [bundleMode, setBundleMode] = useState<BundleMode>("zip");
@@ -247,21 +250,25 @@ export function usePublishMode({
     const controller = new AbortController();
     exportAbortRef.current = controller;
     try {
+      const playbackExport = {
+        score,
+        accompanimentSeed: documentStore.getState().fileName,
+        filenamePattern,
+        exportFolder,
+        signal: controller.signal,
+      };
       const onProgress = (done: number, total: number, name: string) => setProgress({ done, total, name });
       const mix = isAudioFormat(format) ? getMixerPartMixes(mixer) : [];
       const result = isAudioFormat(format)
         ? await runAudioExport({
-            score,
+            ...playbackExport,
             encoding: audioEncoding(format, audioQuality),
             mix,
             settings: getPlaybackSnapshot().actions.getAudioExportSettings(mix.length),
-            filenamePattern,
-            exportFolder,
-            signal: controller.signal,
             onProgress: (fraction) => setProgress({ done: Math.round(fraction * 100), total: 100, name: "" }),
           })
         : format === "midi"
-          ? await runMidiExport({ score, filenamePattern, exportFolder, signal: controller.signal })
+          ? await runMidiExport(playbackExport)
           : isMusicXmlFormat(format)
             ? await runMusicXmlExport({
                 score,
@@ -280,6 +287,7 @@ export function usePublishMode({
                 filenamePattern,
                 embedMnx,
                 exportFolder,
+                signal: controller.signal,
                 onProgress,
               });
       notifyExport(result, format);
@@ -298,7 +306,18 @@ export function usePublishMode({
       setExporting(false);
       setProgress(null);
     }
-  }, [score, orderedSelected, format, audioQuality, bundleMode, filenamePattern, embedMnx, exportFolder, mixer]);
+  }, [
+    score,
+    documentStore,
+    orderedSelected,
+    format,
+    audioQuality,
+    bundleMode,
+    filenamePattern,
+    embedMnx,
+    exportFolder,
+    mixer,
+  ]);
 
   // ─── Layout widths persisted per-activity ─────────────────────
   const {
@@ -309,7 +328,6 @@ export function usePublishMode({
   } = usePanelState({ storageKey: "viritura.publish.leftW", defaultWidth: 290, min: 240, max: 480 });
   const [rightWidth, setRightWidth] = useStoredWidth("viritura.publish.rightW", 360, 300, 600);
 
-  const onExport = useCallback(() => void handleExport(), [handleExport]);
   const onPickFolder = useCallback(() => void handlePickFolder(), [handlePickFolder]);
 
   return {
@@ -348,7 +366,7 @@ export function usePublishMode({
     onEmbedMnxChange: setEmbedMnx,
     progress,
     statusMessage,
-    onExport,
+    onExport: handleExport,
     onCancelExport: () => exportAbortRef.current?.abort(),
     rightWidth,
     setRightWidth,

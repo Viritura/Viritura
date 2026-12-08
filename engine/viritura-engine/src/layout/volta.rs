@@ -162,34 +162,41 @@ pub(crate) fn render_volta_brackets(
     );
 }
 
+/// `chunk_of[i]` is the stitched-horizon chunk holding `measures[i]`.
 pub(crate) fn render_volta_brackets_across_chunks(
     dl: &mut DisplayList,
-    chunked_measures: &[(usize, &MeasureLayout)],
+    chunk_of: &[usize],
+    measures: &[&MeasureLayout],
     staff_y: f64,
     sp: f64,
     score: &Score,
     skyline: &VoltaSkyline,
 ) {
-    let measures: Vec<_> = chunked_measures
-        .iter()
-        .map(|(_, measure)| *measure)
-        .collect();
     render_volta_brackets_filtered(
         dl,
-        &measures,
+        measures,
         staff_y,
         sp,
         score,
         |start, end, _, ends_here| {
-            chunked_measures[start].0 != chunked_measures[end].0
+            chunk_of[start] != chunk_of[end]
                 || (ends_here
-                    && following_rehearsal_measure(chunked_measures[end].1, score).is_some()
-                    && chunked_measures
+                    && following_rehearsal_measure(measures[end], score).is_some()
+                    && chunk_of
                         .get(end + 1)
-                        .is_some_and(|next| next.0 != chunked_measures[end].0))
+                        .is_some_and(|&next| next != chunk_of[end]))
         },
         skyline,
     );
+}
+
+/// Hashes every ending field that affects the bracket's layout.
+pub(crate) fn hash_ending(measure_index: usize, ending: &Ending, hasher: &mut impl Hasher) {
+    measure_index.hash(hasher);
+    ending.duration.hash(hasher);
+    ending.numbers.hash(hasher);
+    ending.open.hash(hasher);
+    ending.color.hash(hasher);
 }
 
 pub(crate) fn ending_dependency_hash(score: &Score, context_hash: u64) -> u64 {
@@ -198,11 +205,7 @@ pub(crate) fn ending_dependency_hash(score: &Score, context_hash: u64) -> u64 {
     score.global.measures.len().hash(&mut hasher);
     for (index, measure) in score.global.measures.iter().enumerate() {
         if let Some(ending) = &measure.ending {
-            index.hash(&mut hasher);
-            ending.duration.hash(&mut hasher);
-            ending.numbers.hash(&mut hasher);
-            ending.open.hash(&mut hasher);
-            ending.color.hash(&mut hasher);
+            hash_ending(index, ending, &mut hasher);
         }
         if measure.repeat_end.is_some() {
             index.hash(&mut hasher);
@@ -496,9 +499,9 @@ fn render_volta_brackets_filtered<M: Borrow<MeasureLayout>>(
 /// in another (or the same) measure. Renders: SMuFL glyph label at the start,
 /// a dashed horizontal line, and a short vertical hook at the end.
 /// The Y position is adjusted to avoid colliding with notes under the ottava.
-pub(crate) fn render_ottavas(
+pub(crate) fn render_ottavas<M: Borrow<MeasureLayout>>(
     dl: &mut DisplayList,
-    measure_layouts: &[MeasureLayout],
+    measure_layouts: &[M],
     staff_y: f64,
     sp: f64,
     part_index: usize,
@@ -506,19 +509,18 @@ pub(crate) fn render_ottavas(
     render_ottavas_filtered(dl, measure_layouts, staff_y, sp, part_index, |_, _| true);
 }
 
+/// `chunk_of[i]` is the stitched-horizon chunk holding `measures[i]`; only
+/// ottavas whose ends lie in different chunks render here.
 pub(crate) fn render_ottavas_across_chunks(
     dl: &mut DisplayList,
-    chunked_measures: &[(usize, &MeasureLayout)],
+    chunk_of: &[usize],
+    measures: &[&MeasureLayout],
     staff_y: f64,
     sp: f64,
     part_index: usize,
 ) {
-    let measures: Vec<_> = chunked_measures
-        .iter()
-        .map(|(_, measure)| *measure)
-        .collect();
-    render_ottavas_filtered(dl, &measures, staff_y, sp, part_index, |start, end| {
-        chunked_measures[start].0 != chunked_measures[end].0
+    render_ottavas_filtered(dl, measures, staff_y, sp, part_index, |start, end| {
+        chunk_of[start] != chunk_of[end]
     });
 }
 
@@ -530,25 +532,9 @@ fn render_ottavas_filtered<M: Borrow<MeasureLayout>>(
     part_index: usize,
     should_render: impl Fn(usize, usize) -> bool,
 ) {
-    let measure_id_map: HashMap<_, _> = measure_layouts
-        .iter()
-        .enumerate()
-        .filter_map(|(index, measure)| {
-            measure
-                .borrow()
-                .resolved
-                .global
-                .id
-                .as_deref()
-                .map(|id| (id, index))
-        })
-        .collect();
-    for (start_mi, measure) in measure_layouts.iter().enumerate() {
-        let measure = measure.borrow();
-        for (index, ottava) in measure.resolved.part.ottavas.iter().flatten().enumerate() {
-            let Some(&end_mi) = measure_id_map.get(ottava.end.measure.as_str()) else {
-                continue;
-            };
+    for_each_ottava_span(
+        measure_layouts,
+        |start_mi, end_mi, index, measure, ottava| {
             if should_render(start_mi, end_mi) {
                 render_ottava_segment(
                     dl,
@@ -575,6 +561,49 @@ fn render_ottavas_filtered<M: Borrow<MeasureLayout>>(
                         show_hook: true,
                     },
                 );
+            }
+        },
+    );
+}
+
+/// `(start_mi, end_mi)` of every ottava `render_ottavas_across_chunks` draws.
+pub(crate) fn ottava_spans_across_chunks(
+    chunk_of: &[usize],
+    measures: &[&MeasureLayout],
+) -> Vec<(usize, usize)> {
+    let mut spans = Vec::new();
+    for_each_ottava_span(measures, |start_mi, end_mi, _, _, _| {
+        if chunk_of[start_mi] != chunk_of[end_mi] {
+            spans.push((start_mi, end_mi));
+        }
+    });
+    spans
+}
+
+/// Visit each ottava whose end measure resolves within `measure_layouts`, in
+/// render order: `(start_mi, end_mi, index in start measure, start, ottava)`.
+fn for_each_ottava_span<'a, M: Borrow<MeasureLayout>>(
+    measure_layouts: &'a [M],
+    mut visit: impl FnMut(usize, usize, usize, &'a MeasureLayout, &'a crate::model::Ottava),
+) {
+    let measure_id_map: HashMap<_, _> = measure_layouts
+        .iter()
+        .enumerate()
+        .filter_map(|(index, measure)| {
+            measure
+                .borrow()
+                .resolved
+                .global
+                .id
+                .as_deref()
+                .map(|id| (id, index))
+        })
+        .collect();
+    for (start_mi, measure) in measure_layouts.iter().enumerate() {
+        let measure: &'a MeasureLayout = measure.borrow();
+        for (index, ottava) in measure.resolved.part.ottavas.iter().flatten().enumerate() {
+            if let Some(&end_mi) = measure_id_map.get(ottava.end.measure.as_str()) {
+                visit(start_mi, end_mi, index, measure, ottava);
             }
         }
     }

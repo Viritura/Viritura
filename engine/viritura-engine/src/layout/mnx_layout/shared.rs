@@ -40,7 +40,7 @@ pub(super) use super::horizon_bounds::fit_unpaged_bounds;
 pub(super) use super::instrument_labels::{
     build_label_lines, label_gutter_extent, split_label_transposition, EXPANSION_COLOR,
 };
-pub(super) use super::slur_tie_collection::collect_system_slur_data;
+pub(super) use super::slur_tie_collection::{collect_system_slur_data, system_staff_routes};
 pub(super) use super::staff_grouping::staves_share_group;
 pub(super) use super::staff_placement::{compute_staff_y_offsets_for_system, StaffYPlacement};
 pub(super) use super::structure_flattening::{
@@ -375,10 +375,8 @@ pub(super) fn build_virtual_measure(
         if include_directions {
             // Filter directions to this source's staff. For a grand-staff part
             // (e.g. piano), a `<direction>` authored on staff 2 carries
-            // `staff: Some(2)`. MNX dynamic groups with no staff apply to every
-            // staff in the part. A `between` group is emitted once on its
-            // associated staff (or staff 1 when omitted). Native text also
-            // applies to the whole part, but uses one representative staff.
+            // `staff: Some(2)`. Unscoped groups apply to the whole part but
+            // have one visual owner, resolved in the same way as direct layout.
             let legacy_staff_matches = |dir_staff: Option<u32>| match source.staff_number {
                 None => true,
                 Some(n) => dir_staff.unwrap_or(1) == n,
@@ -388,13 +386,14 @@ pub(super) fn build_virtual_measure(
                     d.iter()
                         .filter(|group| match source.staff_number {
                             None => true,
-                            Some(n) => match group.staff {
-                                Some(staff) => staff == n,
-                                None if group.placement == Some(MultiStaffPlacement::Between) => {
-                                    n == 1
-                                }
-                                None => true,
-                            },
+                            Some(n) => {
+                                dynamic_presentation_staff(
+                                    pm,
+                                    group,
+                                    part.staves,
+                                    &source.visible_part_staves,
+                                ) == n
+                            }
                         })
                         .cloned()
                         .map(|mut group| {
@@ -621,6 +620,7 @@ pub(super) fn render_group_brackets_and_braces(
     flat_staves: &[FlatStaff],
     group_ranges: &[GroupRange],
     staff_y_offsets: &[f64],
+    staff_extents: &[crate::layout::tablature::StaffExtent],
     margin_left: f64,
     label_x: f64,
     staff_height: f64,
@@ -634,6 +634,7 @@ pub(super) fn render_group_brackets_and_braces(
         flat_staves,
         group_ranges,
         staff_y_offsets,
+        staff_extents,
         margin_left,
         label_x,
         staff_height,
@@ -692,6 +693,7 @@ pub(super) fn render_system_staff_content(
     acc_obstacles: &mut Vec<AccidentalObstacle>,
     number_staff_y: Option<&[super::super::render_annotations::BarNumberRowPositions]>,
     number_groups: &[GroupRange],
+    external_fixed_ink_boxes: &[super::super::render_annotations::FixedAboveInkBox],
 ) {
     let Some(measure_layouts) = all_staff_layouts.get(staff_idx) else {
         return;
@@ -705,6 +707,7 @@ pub(super) fn render_system_staff_content(
         flat_staves,
         staff_y_offsets,
         staff_part_idx,
+        staff_idx,
     );
     let sources = &flat_staves[staff_idx].sources;
     let source_staff_y_offsets = (sources.len() > 1).then(|| {
@@ -717,6 +720,7 @@ pub(super) fn render_system_staff_content(
                         flat_staves,
                         staff_y_offsets,
                         source.part_index,
+                        staff_idx,
                     ),
                 )
             })
@@ -759,6 +763,7 @@ pub(super) fn render_system_staff_content(
         acc_obstacles,
         tie_override,
         Some(&number_context),
+        external_fixed_ink_boxes,
     );
     super::staff_sources::assign_measure_sources(
         &mut dl.measure_bounds[bounds_start..],

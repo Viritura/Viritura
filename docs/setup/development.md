@@ -56,38 +56,38 @@ volumes described below.
 
 ## Daily commands
 
-| Task                                                | Command                               |
-| --------------------------------------------------- | ------------------------------------- |
-| Start the interactive service picker                | `pnpm tsx scripts/dev.ts`             |
-| Start editor, website, Storybooks, and WASM watcher | `pnpm dev:all`                        |
-| Run JavaScript and TypeScript tests                 | `pnpm test`                           |
-| Run the full Rust engine suite                      | `pnpm test:rust`                      |
-| Run one Rust test                                   | `pnpm test:rust <test-name>`          |
-| Run the Rust WASM binding tests                     | `pnpm test:rust:wasm`                 |
-| Run the desktop Rust tests                          | `pnpm test:desktop`                   |
-| Run the VST probe tests                             | `pnpm test:vst-probe`                 |
-| Run the .NET solution tests                         | `pnpm test:dotnet`                    |
-| Run the complete lint gate                          | `pnpm lint`                           |
-| Lint CSS (see [CSS lint](css-lint.md))              | `pnpm lint:css`                       |
-| Audit code unused by production entry points        | `pnpm lint:dead:production`           |
-| Run all non-browser release checks                  | `pnpm validate`                       |
-| Run functional browser tests                        | `pnpm e2e`                            |
-| Run the required browser smoke subset               | `pnpm e2e:smoke`                      |
-| Smoke-test a deployed Pages website                 | `pnpm e2e:deployed`                   |
-| Run headed browser performance scenarios            | `pnpm test:perf:browser`              |
-| Build the TypeScript workspace                      | `pnpm build` / `pnpm build:ts`        |
-| Build the Rust workspace                            | `pnpm build:rust`                     |
-| Build WASM when inputs changed                      | `pnpm build:wasm` / `pnpm wasm:build` |
-| Force a WASM rebuild                                | `pnpm wasm:build:force`               |
-| Build the .NET solution and server UI               | `pnpm build:dotnet`                   |
-| Build the desktop app                               | `pnpm build:desktop`                  |
-| Build the local API container image                 | `pnpm build:api-image`                |
-| Build a VSIX                                        | `pnpm build:vsix`                     |
-| Assemble the deployable static site                 | `pnpm build:site`                     |
-| Build all core language ecosystems                  | `pnpm build:all`                      |
+| Task                                                  | Command                               |
+| ----------------------------------------------------- | ------------------------------------- |
+| Start the interactive service picker                  | `pnpm tsx scripts/dev.ts`             |
+| Start editor, website, Storybooks, and WASM watcher   | `pnpm dev:all`                        |
+| Run JavaScript and TypeScript tests                   | `pnpm test`                           |
+| Run the full Rust engine suite                        | `pnpm test:rust`                      |
+| Run one Rust test                                     | `pnpm test:rust <test-name>`          |
+| Run the Rust WASM binding tests                       | `pnpm test:rust:wasm`                 |
+| Run the desktop Rust tests                            | `pnpm test:desktop`                   |
+| Run the VST probe tests                               | `pnpm test:vst-probe`                 |
+| Run the .NET solution tests                           | `pnpm test:dotnet`                    |
+| Run the complete lint gate                            | `pnpm lint`                           |
+| Lint CSS (see [CSS lint](css-lint.md))                | `pnpm lint:css`                       |
+| Manually audit code unused by production entry points | `pnpm lint:dead:production`           |
+| Run all non-browser release checks                    | `pnpm validate`                       |
+| Run functional browser tests                          | `pnpm e2e`                            |
+| Run the required browser smoke subset                 | `pnpm e2e:smoke`                      |
+| Smoke-test a deployed Pages website                   | `pnpm e2e:deployed`                   |
+| Run headed browser performance scenarios              | `pnpm test:perf:browser`              |
+| Build the TypeScript workspace                        | `pnpm build` / `pnpm build:ts`        |
+| Build the Rust workspace                              | `pnpm build:rust`                     |
+| Build WASM when inputs changed                        | `pnpm build:wasm` / `pnpm wasm:build` |
+| Force a WASM rebuild                                  | `pnpm wasm:build:force`               |
+| Build the .NET solution and server UI                 | `pnpm build:dotnet`                   |
+| Build the desktop app                                 | `pnpm build:desktop`                  |
+| Build the local API container image                   | `pnpm build:api-image`                |
+| Build a VSIX                                          | `pnpm build:vsix`                     |
+| Assemble the deployable static site                   | `pnpm build:site`                     |
+| Build all core language ecosystems                    | `pnpm build:all`                      |
 
-See [the production-only dead code audit](dead-code.md) for how to interpret
-knip findings without deleting test support, prototypes, or build tooling.
+See [the dead code checks](dead-code.md) for how to interpret Knip findings
+without deleting test support, prototypes, or build tooling.
 
 `pnpm test` covers the JavaScript and TypeScript workspace only. Run
 `pnpm validate` before opening a pull request to include strict Rust and .NET
@@ -213,9 +213,20 @@ Cached responses retain the cross-origin-isolation headers required
 by the engraving engine. A failed precache install must not report offline
 readiness.
 
-Updates wait for all editor clients to close instead of forcing a reload or
-discarding unsaved documents. Keep `skipWaiting: false` and prompt-mode
-registration. Workbox's service-worker generator still requires Babel 7; the
+The engraving precache includes only the hash-named WASM binary and JS glue
+selected by the production editor build. The main thread and layout worker
+initialize separately but request the same URLs, so both use the installed
+precache offline. Unhashed assets remain staged for development and other
+consumers, but are not downloaded again during service-worker installation.
+
+Updates wait without interrupting an active editing session. Keep
+`skipWaiting: false` and prompt-mode registration. Because an ordinary reload
+keeps the old page as a client until the replacement loads, a page that starts
+with an update already waiting activates it and reloads once, but only when the
+waiting worker confirms it is the sole window client, including uncontrolled
+clients. File launches, unsaved documents, user interaction during startup, and
+failed client checks never trigger an automatic reload. Workbox's service-worker
+generator still requires Babel 7; the
 scoped `workbox-build>@babel/core` override retains the patched Babel 7 line
 without changing the editor's Babel tooling.
 
@@ -357,10 +368,14 @@ it discards the most valuable local build cache.
 ### WASM
 
 `pnpm wasm:build` hashes the Rust engine/WASM sources, Cargo manifests and lock
-file, Rust configuration, `rustc -Vv`, and the `wasm-pack` version. It invokes
+file, Rust configuration, `rustc -Vv`, the `wasm-pack` version, and the
+version of any `wasm-opt` on `PATH` for release builds (wasm-pack prefers it
+over its own download, so a host Binaryen changes the optimized output). It invokes
 `wasm-pack` only when that digest changes or an expected output is missing. The
 marker lives beside the ignored generated package at
-`engine/viritura-wasm/pkg-browser/.build-cache.json`.
+`engine/viritura-wasm/pkg-browser/.build-cache.json`. If an installed
+`wasm-opt` cannot report its version, the release build fails rather than
+reusing a potentially mismatched cache.
 
 Use `pnpm wasm:build:force` after changing external tooling that is not part of
 the recorded inputs or when diagnosing a suspected stale artifact.
@@ -406,8 +421,9 @@ formatting exclusions. Builds and test suites run in pull-request CI.
 `git push --no-verify` remains an explicit emergency bypass; it should not be
 part of the normal workflow.
 
-Prettier, Stylelint, and ESLint also run as a separate PR job in parallel with
-the builds.
+The PR workflow's lint job runs the same complete `pnpm lint` in parallel with
+the builds, and its result gates merging, so a bypassed hook cannot land
+lint failures on `main`.
 
 ## Production deployments
 

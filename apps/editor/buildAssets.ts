@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { syncDenigmaAssets } from "@viritura/musx-import/asset-staging";
@@ -11,7 +11,8 @@ const sharedFonts = resolve(repoRoot, "assets/fonts");
 const sharedBranding = resolve(repoRoot, "assets/branding");
 const publicFonts = resolve(editorRoot, "public/fonts");
 const mnxSchema = resolve(repoRoot, "packages/format/schemas/mnx-schema.json");
-const mnxFixtures = resolve(repoRoot, "packages/format/fixtures/mnx");
+const mnxFixtures = resolve(repoRoot, "mnx/fixtures/notation");
+const mnxScores = resolve(repoRoot, "mnx/scores");
 const publicScores = resolve(editorRoot, "public/scores");
 const cacheRoot = process.env.VIRITURA_CACHE_ROOT ?? resolve(editorRoot, "node_modules/.cache");
 const sharedAssetStageLock = resolve(cacheRoot, "viritura-shared-assets.lock");
@@ -70,7 +71,12 @@ export function syncMnxSchema(): void {
 export function syncMnxFixtures(): void {
   withStageLock(fixtureStageLock, () => {
     rmSync(publicScores, { force: true, recursive: true });
-    cpSync(mnxFixtures, publicScores, { recursive: true });
+    mkdirSync(publicScores, { recursive: true });
+    for (const source of [mnxFixtures, mnxScores]) {
+      for (const entry of readdirSync(source)) {
+        cpSync(resolve(source, entry), resolve(publicScores, entry), { recursive: true });
+      }
+    }
   });
 }
 

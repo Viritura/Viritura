@@ -79,7 +79,13 @@ pub struct LayoutStaff {
         rename = "_condensedNumberRows"
     )]
     pub condensed_number_rows_override: Option<Vec<Vec<u32>>>,
+    /// Provisional TAB presentation (`_x.viritura.tablature`); unset is automatic.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tablature: Option<TablatureDisplay>,
 }
+
+/// Provisional layout-staff TAB presentation until MNX layouts select it.
+pub use crate::raw_viritura::LayoutStaffExtensionsTablature as TablatureDisplay;
 
 /// A source mapping a part (and optionally a staff/voice within it) to a layout staff.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

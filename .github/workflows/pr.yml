@@ -95,7 +95,7 @@ jobs:
               apps/server-ui/*|packages/ui/*)
                 dotnet=true
                 ;;
-              packages/format/fixtures/mnx/*|packages/format/schemas/*|packages/core/src/placementDefaults.json|packages/core/src/textStyleDefaults.json|assets/fonts/*)
+              mnx/**|packages/format/schemas/*|packages/core/src/placementDefaults.json|packages/core/src/textStyleDefaults.json|assets/fonts/*)
                 engine=true
                 engine_consumers=true
                 ;;
@@ -139,7 +139,7 @@ jobs:
         run: node --experimental-strip-types --test infra/dev/worktree/*.test.ts
 
   lint:
-    name: Format and lint (Prettier, Stylelint, ESLint)
+    name: Lint (pnpm lint)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -153,23 +153,12 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      - id: install
-        name: Install dependencies
+      - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Prettier
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm format:check
-
-      - name: Stylelint
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          pnpm lint:css
-          pnpm lint:css:test
-
-      - name: ESLint
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm lint:eslint
+      # Run the same command as the pre-push hook so CI cannot drift from it.
+      - name: pnpm lint
+        run: pnpm lint
 
   pnpm:
     name: pnpm build and test
@@ -195,24 +184,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - id: production_dead_code
-        name: Audit production-only dead code (advisory)
-        continue-on-error: true
-        run: pnpm lint:dead:production --no-config-hints
-
-      - name: Summarize production-only dead code audit
-        if: always() && steps.production_dead_code.outcome != 'skipped'
-        shell: bash
-        env:
-          AUDIT_OUTCOME: ${{ steps.production_dead_code.outcome }}
-        run: |
-          {
-            echo "### Production-only dead code (advisory)"
-            echo "Audit outcome: $AUDIT_OUTCOME. Findings and analysis errors appear in the audit step log."
-            echo "Review test-only code, prototypes, build assets, and public APIs before deleting anything."
-            echo "This audit does not block merging. See docs/setup/dead-code.md for the initial triage."
-          } >> "$GITHUB_STEP_SUMMARY"
 
       - id: plan
         name: Plan affected tasks

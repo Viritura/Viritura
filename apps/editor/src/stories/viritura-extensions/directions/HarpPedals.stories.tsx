@@ -169,3 +169,45 @@ export const MidMeasureChange: StoryObj = {
     />
   ),
 };
+
+export const DynamicCollisionsAndOffsets: StoryObj = {
+  name: "Inline dynamics, barline fallback, and manual offsets",
+  render: () => (
+    <ScorePreview
+      mnxJson={buildMnx({
+        partName: "Harp",
+        staves: 2,
+        measures: [0, 1, 2, 3].map((index) => ({
+          id: `collision-${index}`,
+          ...(index === 0 ? { time: { count: 4, unit: 4 } } : {}),
+          voices: [1, 2].map((staff) => ({
+            staff,
+            events: Array.from({ length: 4 }, () => ({
+              duration: "quarter",
+              notes: [{ step: "C", octave: staff === 1 ? 5 : 3 }],
+            })),
+          })),
+          dynamics: [
+            {
+              id: `dynamic-${index}`,
+              type: "immediate" as const,
+              value: "p",
+              position: { fraction: index === 1 ? [3, 4] : [0, 1] },
+              ...(index === 2 ? { prefix: "subito" } : {}),
+            },
+          ],
+          virituraPartMeasure: {
+            harpPedals: [
+              {
+                id: `pedal-${index}`,
+                position: { fraction: index === 1 ? [3, 4] : [0, 1] },
+                tuning: A_FLAT_MAJOR,
+                ...(index === 3 ? { manualOffset: [1, 0.5] as [number, number], avoidCollisions: false } : {}),
+              },
+            ] satisfies HarpPedalSetting[],
+          },
+        })),
+      })}
+    />
+  ),
+};

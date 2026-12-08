@@ -72,7 +72,7 @@ pub struct Coda {
     pub color: Option<String>,
 }
 
-/// MNX v46 global-measure jump type.
+/// MNX global-measure jump type.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum JumpType {
     /// D.C. (da capo) — return to the beginning.
@@ -186,7 +186,7 @@ pub struct TempoNoteValue {
     pub dots: Option<u32>,
 }
 
-/// Standard MNX v46 dynamic-group discriminator.
+/// Standard MNX dynamic-group discriminator.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum DynamicGroupType {
@@ -322,6 +322,17 @@ impl DynamicGroup {
             .map_or(self.value.is_some(), |glyphs| !glyphs.is_empty())
             || self.prefix.as_ref().is_some_and(|text| !text.is_empty())
             || self.suffix.as_ref().is_some_and(|text| !text.is_empty())
+    }
+
+    /// Whether this group requests the shared lane when its part has a staff gap.
+    pub(crate) fn requests_between_lane(&self) -> bool {
+        match self.placement {
+            Some(MultiStaffPlacement::Between) => true,
+            None | Some(MultiStaffPlacement::Auto) => {
+                self.voice.is_none() && self.staff_end.is_none() && self.placement_above.is_none()
+            }
+            Some(MultiStaffPlacement::Above | MultiStaffPlacement::Below) => false,
+        }
     }
 
     /// Resolve an authored placement to the side of its associated staff.

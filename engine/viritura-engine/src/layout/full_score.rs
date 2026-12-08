@@ -60,6 +60,7 @@ pub fn layout_full_score_cached(
         LayoutContext::Score,
     );
     crate::drawing_recorder::layout(score, || {
+        let _lyric_presence = super::lyric_extenders::LyricPresenceScope::enter(score);
         layout_full_score_with_config_cached(score, merged_config.as_ref().unwrap_or(config), cache)
     })
 }
@@ -248,6 +249,7 @@ pub(super) fn layout_full_score_with_config_cached(
             common_shortest_beats,
             config,
             None,
+            None,
         );
         let natural_total: f64 = sys_measures.iter().map(|&mi| max_widths[mi]).sum();
         let continuation_prefix_extra =
@@ -291,6 +293,7 @@ pub(super) fn layout_full_score_with_config_cached(
         fix_cross_staff_note_positions(&mut all_sys_layouts, &visual_staves, sp, config);
 
         let system_shape_start = dl.element_shapes.len();
+        let annotation_start = dl.commands.len();
         for (vi, measure_layouts) in all_sys_layouts.iter().enumerate() {
             render_one_staff_for_system(
                 &mut dl,
@@ -321,6 +324,12 @@ pub(super) fn layout_full_score_with_config_cached(
             .enumerate()
             .map(|(vi, layouts)| (layouts.as_slice(), staff_y_offsets[vi]))
             .collect();
+        super::render_annotations::render_harp_pedal_diagrams(
+            &mut dl,
+            &gliss_staves,
+            config,
+            annotation_start,
+        );
         render_glissandos(&mut dl, &gliss_staves, sp, config, Some(&staff_y_offsets));
         render_trill_lines_for_system(&mut dl, &all_sys_layouts, &staff_y_offsets, sp, config);
 
@@ -658,6 +667,9 @@ fn render_one_staff_for_system(
         staff_shape_start,
     );
     super::render_annotations::push_marks_outside_curves(dl, staff_cmd_start, slur_geom_start, sp);
+    let actual_part_index = visual_staves[vi].0;
+    let actual_staff_idx = visual_staves[vi].1 as usize;
+    render_ottavas(dl, measure_layouts, staff_y, sp, actual_part_index);
     super::render_annotations::flow_above_staff_dependents(
         dl,
         staff_cmd_start,
@@ -673,10 +685,9 @@ fn render_one_staff_for_system(
         staff_y,
         sp,
         slur_geom_start,
+        Some(&part_staff_y_offsets),
+        None,
     );
-    let actual_part_index = visual_staves[vi].0;
-    let actual_staff_idx = visual_staves[vi].1 as usize;
-    render_ottavas(dl, measure_layouts, staff_y, sp, actual_part_index);
     render_hairpins(
         dl,
         measure_layouts,
@@ -687,6 +698,7 @@ fn render_one_staff_for_system(
         staff_cmd_start,
         slur_geom_start,
         Some(&part_staff_y_offsets),
+        None,
     );
     render_pedals(dl, measure_layouts, staff_y, sp, config, actual_part_index);
     let number_context = super::render_annotations::BarNumberStaffContext::simple(
@@ -743,7 +755,7 @@ fn render_one_staff_for_system(
 // ═══════════════════════════════════════════
 
 /// A flattened staff derived from the layout content tree.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct FlatStaff {
     /// Originating MNX staff ID and the source slot when an authored staff is split.
     pub(crate) layout_staff_id: Option<String>,
@@ -768,6 +780,8 @@ pub(super) struct FlatStaff {
     /// Source part selected for the single global harmony lane on this staff.
     pub(crate) chord_symbol_source: Option<usize>,
     pub(crate) chord_symbol_transposition: Option<(i32, i32)>,
+    /// Authored layout-staff TAB presentation; unset is automatic.
+    pub(crate) tablature: Option<crate::model::TablatureDisplay>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -817,13 +831,18 @@ impl FlatStaff {
             score
                 .parts
                 .get(source.part_index)
-                .is_some_and(super::tablature::part_has_tablature)
+                .is_some_and(|part| super::tablature::part_shows_tablature(part, self.tablature))
         })
+    }
+
+    /// Whether a TAB staff replaces notation rather than pairing with it.
+    pub(crate) fn tablature_only(&self, score: &Score) -> bool {
+        self.tablature == Some(crate::model::TablatureDisplay::Tab) && self.has_tablature(score)
     }
 }
 
 /// A group range for rendering brackets/braces.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct GroupRange {
     /// First staff index in this group (0-indexed into flat staves).
     pub(crate) first_staff: usize,

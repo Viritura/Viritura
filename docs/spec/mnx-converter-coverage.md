@@ -30,7 +30,7 @@ editor-integration gaps.
   60, including checks for native noteheads, positioned text, and
   text-formatting ranges. No old-draft adapter is applied; unsupported output
   requires a producer update.
-- The corpus gate covers native fixtures, v46 fixtures and the embedded
+- The corpus gate covers native fixtures, integration fixtures and the embedded
   viewer sample in TypeScript schema/round-trip validation and Rust layout of
   every part and declared score view. Browser/native-host QA, reconnect and
   cross-host packaged-asset checks are separate release gates.
@@ -225,7 +225,7 @@ generated and returns 404 on the Cloudflare Pages website.
 - `keyFifthsFlipAt` for enharmonic respelling of transposed keys (no MusicXML inverse exists)
 - Two-note tremolo `MultiNoteTremolo { marks, outer, individualDuration }`
 - Lyric `syllabic` (`start | middle | end | whole`)
-- Beam hook `direction: "auto"` (engraver auto-detects hook side) — fixture: [`beam-hooks-auto.mnx`](../../packages/format/fixtures/mnx/beam-hooks-auto.mnx)
+- Beam hook `direction: "auto"` (engraver auto-detects hook side) — fixture: [`beam-hooks-auto.mnx`](../../mnx/fixtures/notation/beam-hooks-auto.mnx)
 
 ---
 

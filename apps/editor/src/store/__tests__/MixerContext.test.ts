@@ -72,12 +72,12 @@ describe("mixerReducer", () => {
   });
 
   describe("derived Chords", () => {
-    it("appends an ordinary unmuted channel with a stable cache identity", () => {
+    it("appends a muted Chords channel with a stable cache identity", () => {
       const next = mixerReducer(initialMixerState(), { type: "SYNC_PARTS", partCount: 2, hasChords: true });
       expect(next.channels).toHaveLength(3);
       expect(next.chordsPartIndex).toBe(2);
-      expect(ch(next, 2)).toEqual(ch(next, 0));
-      expect(ch(next, 2)).toMatchObject({ volume: MIXER_DEFAULT_GAIN, muted: false, solo: false });
+      expect(ch(next, 2)).toEqual({ ...ch(next, 0), muted: true });
+      expect(ch(next, 2)).toMatchObject({ volume: MIXER_DEFAULT_GAIN, muted: true, solo: false });
       expect(next.derivedChannels?.[CHORDS_PART_ID]).toBe(ch(next, 2));
     });
 
@@ -93,7 +93,7 @@ describe("mixerReducer", () => {
       expect(ch(state, 1)).toEqual({
         volume: 0.3,
         pan: -0.4,
-        muted: true,
+        muted: false,
         solo: true,
         ensembleEnabled: false,
         spatialMode: "stereo",
@@ -159,7 +159,7 @@ describe("mixerReducer", () => {
       state = mixerReducer(state, { type: "RESET" });
       expect(state).toEqual(initialMixerState());
       state = mixerReducer(state, { type: "SYNC_PARTS", partCount: 1, hasChords: true });
-      expect(ch(state, 1)).toMatchObject({ volume: MIXER_DEFAULT_GAIN, muted: false, solo: false });
+      expect(ch(state, 1)).toMatchObject({ volume: MIXER_DEFAULT_GAIN, muted: true, solo: false });
       expect(state.masterMuted).toBe(false);
       expect(state.masterVolume).toBe(1);
     });

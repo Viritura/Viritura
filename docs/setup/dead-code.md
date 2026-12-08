@@ -1,14 +1,14 @@
-# Production-only dead code audit
+# Dead code checks
 
-Run `pnpm lint:dead` for the existing comprehensive check, or
-`pnpm lint:dead:production` for code reachable from shipped entry points without
-test and Storybook consumers. Run these through pnpm scripts: loading the editor's
-Vite configuration stages assets and requires pnpm's script environment.
+`pnpm lint` runs the comprehensive Knip check and is the blocking CI gate.
+`pnpm lint:dead:production` is an optional manual audit for code reachable from
+shipped entry points without test and Storybook consumers. Run these through pnpm
+scripts: loading the editor's Vite configuration stages assets and requires pnpm's
+script environment.
 
-The production audit runs as a non-blocking step in the pnpm PR job. Its log
-contains findings or explicit analysis errors; the job summary records the outcome.
-The ordinary knip check remains in `pnpm lint`. Production mode is additional
-evidence, not a replacement or a zero-debt merge gate.
+The production audit is not part of PR CI. Use it as a review aid, not as a
+deletion list: it excludes test and Storybook consumers and can report intentional
+test support, build tooling, or public APIs as unused.
 
 In [the configuration](../../knip.ts), trailing `!` marks production entries and
 source patterns. Test files, test directories, mocks, and stories remain available

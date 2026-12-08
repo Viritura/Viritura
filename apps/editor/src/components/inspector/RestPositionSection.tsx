@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { isRest, type BracketEnclosureSymbol, type Score, type SequenceContent } from "@viritura/core";
-import { Button, ButtonGroup, Checkbox, FormInput, Select } from "@viritura/ui";
+import { Button, ButtonGroup, Checkbox, FormInput } from "@viritura/ui";
+import { EnclosureControl } from "./EnclosureControl";
 import type { NotationSelectionTarget } from "../../commands/notationInspectorCommands";
 import { useRestPositionHandlers, useRestVisibilityHandler } from "./useNotationInspectorActions";
 import { selectedFullMeasureRest, setRestEnclosureInScore } from "./restEnclosure";
@@ -10,12 +11,6 @@ const MODE_OPTIONS: { value: "auto" | "explicit"; label: string }[] = [
   { value: "auto", label: "Automatic" },
   { value: "explicit", label: "Explicit" },
 ];
-
-const ENCLOSURE_OPTIONS = [
-  { value: "", label: "None" },
-  { value: "parentheses", label: "Parentheses" },
-  { value: "brackets", label: "Brackets" },
-] as const;
 
 const actionsStyle: CSSProperties = {
   display: "flex",
@@ -40,15 +35,7 @@ function RestEnclosureField({
   return (
     <fieldset style={sectionStyle}>
       <legend style={legendStyle}>Rest enclosure</legend>
-      <label style={labelStyle}>
-        Enclosure
-        <Select
-          aria-label="Rest enclosure"
-          value={value ?? ""}
-          options={ENCLOSURE_OPTIONS}
-          onValueChange={(next) => onChange(next === "" ? undefined : (next as BracketEnclosureSymbol))}
-        />
-      </label>
+      <EnclosureControl kind="rest" value={value} onChange={onChange} />
     </fieldset>
   );
 }

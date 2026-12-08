@@ -14,7 +14,9 @@ pub(crate) use repeat_accidentals::{
 pub(crate) use repeat_signatures::{
     apply_repeat_signature_restatements, mark_next_key_restatement_boundaries,
 };
-pub(crate) use spanning_beams::{attach_spanning_beams, attach_system_spanning_beams};
+pub(crate) use spanning_beams::{
+    attach_spanning_beams, attach_system_spanning_beams, SpanningBeamIndex,
+};
 
 /// Whether `index` lies inside a measure-repeat span in this part. MNX encodes
 /// the sign only on the first covered bar, so later covered bars must derive
@@ -449,6 +451,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             kit: part.kit.clone(),
             staff_has_lyrics: part_has_lyrics,
             staff_has_tablature: part_has_tablature,
+            staff_tablature_only: false,
             effective_staff_meter: staff_meter_table.get(i).and_then(|s| s.get(&1)).cloned(),
         });
         if repeat_navigation {
@@ -883,7 +886,7 @@ pub(crate) fn resolve_all_ottavas(
 }
 
 mod staff_split;
-pub(crate) use staff_split::preferred_direction_staff;
+pub(crate) use staff_split::{dynamic_presentation_staff, preferred_direction_staff};
 // `default_clef_for_staff` and `split_part_measure_by_staff` are exercised
 // directly by `layout::tests::test_misc`/`test_grand_staff`/`test_layouts`
 // (per-staff incremental resolution is prepared but not yet a production

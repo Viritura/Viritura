@@ -25,6 +25,8 @@ import type { OpenLyricExtender } from "./lyricExtenders";
 import { nativeFormattedText } from "./textRuns";
 import { sourceOttavaSpans, sourcePitchTimeline } from "./pitchTimeline";
 import { HarpPedalImport } from "./harpPedals";
+import { isMuseScoreExport, restoreMuseScoreWrittenClefs } from "./museScoreConcertClefs";
+import { importTablature } from "./tablature";
 
 function collectLyricLineIds(content: readonly MnxSequenceContent[], ids: Set<string>): void {
   for (const item of content) {
@@ -60,6 +62,7 @@ function parsePartTransposition(
   partEl: Element,
   concertScore: boolean,
 ): {
+  forPart?: Element;
   partTranspose?: TransposeInterval;
   transposition?: MnxPart["transposition"];
 } {
@@ -89,10 +92,7 @@ function parsePartTransposition(
     },
   };
   if (isPureOctave) transposition.prefersWrittenPitches = true;
-  return {
-    partTranspose,
-    transposition,
-  };
+  return { ...(forPart ? { forPart } : {}), partTranspose, transposition };
 }
 
 // Highest `<staff>` number referenced by any note across the whole part.
@@ -195,6 +195,7 @@ export function buildParts(
   const mnxParts: MnxPart[] = [];
   const defaults = findChild(root, "defaults");
   const concertScore = defaults !== null && findChild(defaults, "concert-score") !== null;
+  const museScoreExport = isMuseScoreExport(root);
   const harmonySources: ImportedHarmonySource[] = [];
   const lyricLineIds = new Set<string>();
   const lyricMetadataCandidates = new Map<string, LyricMetadataCandidates>();
@@ -228,7 +229,8 @@ export function buildParts(
       mnxPart._x = { viritura: { instrumentId: info.instrumentSound } };
     }
 
-    const { partTranspose, transposition } = parsePartTransposition(partEl, concertScore);
+    const { forPart, partTranspose, transposition } = parsePartTransposition(partEl, concertScore);
+    const tablature = importTablature(partEl, partIdx, partTranspose, flags.diagnostics);
     const noteTranspositions = sourcePitchTimeline(partEl);
     if (transposition) mnxPart.transposition = transposition;
 
@@ -324,7 +326,7 @@ export function buildParts(
         partMeasureEls.length,
         vendorExt,
         partTranspose,
-        { ...flags, harmonyTranspositions, noteTranspositions },
+        { ...flags, harmonyTranspositions, noteTranspositions, noteTabs: tablature.tabs },
         activeClefs,
         activeTuplets,
         activeBeams,
@@ -334,6 +336,9 @@ export function buildParts(
       if (result.clefs.length > 0) {
         mnxMeasure.clefs = result.clefs;
       }
+
+      const tuning = tablature.tunings.get(measureEl);
+      if (tuning) mnxMeasure.stringConfigs = [{ config: tuning }];
 
       if (result.dynamics.length > 0) {
         mnxMeasure.dynamics = result.dynamics;
@@ -618,6 +623,7 @@ export function buildParts(
       }
     }
     harpPedals.write(mnxPart.measures, mnxPart.staves);
+    if (museScoreExport && forPart) restoreMuseScoreWrittenClefs(mnxPart, forPart, info.instrumentSound);
 
     mnxParts.push(mnxPart);
   }

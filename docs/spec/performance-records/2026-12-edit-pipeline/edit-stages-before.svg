@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="378" viewBox="0 0 900 378" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12">
+<title>Before (6c5bd41): keydown to presented frame, median ms, axis 0 to 4000</title>
+<style>
+.t{fill:#1f2328}.m{fill:#59636e}.g{stroke:#d1d9e0}.in{fill:#000}
+@media (prefers-color-scheme:dark){.t{fill:#e6edf3}.m{fill:#9198a1}.g{stroke:#3d444d}}
+</style>
+<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#e4e4e4"/><line x1="0" y1="0" x2="0" y2="8" stroke="#b4b4b4" stroke-width="3"/></pattern></defs>
+<text class="t" x="0" y="16" font-size="14" font-weight="600">Before (6c5bd41): keydown to presented frame, median ms, axis 0 to 4000</text>
+<rect x="0" y="28" width="12" height="12" rx="2" fill="#3794ff"/><text class="t" x="16" y="38">Input and patch build</text>
+<rect x="160.4" y="28" width="12" height="12" rx="2" fill="#b180d7"/><text class="t" x="176.4" y="38">Layout engine (WASM)</text>
+<rect x="314.4" y="28" width="12" height="12" rx="2" fill="#9a9a9a"/><text class="t" x="330.4" y="38">Encode and return</text>
+<rect x="449.2" y="28" width="12" height="12" rx="2" fill="#e0952a"/><text class="t" x="465.2" y="38">Main-thread finalize</text>
+<rect x="603.2" y="28" width="12" height="12" rx="2" fill="#89d185"/><text class="t" x="619.2" y="38">First paint</text>
+<rect x="699.6" y="28" width="12" height="12" rx="2" fill="#4e9a4a"/><text class="t" x="715.6" y="38">Extra repaints</text>
+<rect x="815.2" y="28" width="12" height="12" rx="2" fill="url(#hatch)"/><text class="t" x="831.2" y="38">Unmarked</text>
+<line class="g" x1="118" y1="72" x2="118" y2="370"/><text class="m" x="118" y="68" text-anchor="middle">0</text>
+<line class="g" x1="207" y1="72" x2="207" y2="370"/><text class="m" x="207" y="68" text-anchor="middle">500</text>
+<line class="g" x1="296" y1="72" x2="296" y2="370"/><text class="m" x="296" y="68" text-anchor="middle">1000</text>
+<line class="g" x1="385" y1="72" x2="385" y2="370"/><text class="m" x="385" y="68" text-anchor="middle">1500</text>
+<line class="g" x1="474" y1="72" x2="474" y2="370"/><text class="m" x="474" y="68" text-anchor="middle">2000</text>
+<line class="g" x1="563" y1="72" x2="563" y2="370"/><text class="m" x="563" y="68" text-anchor="middle">2500</text>
+<line class="g" x1="652" y1="72" x2="652" y2="370"/><text class="m" x="652" y="68" text-anchor="middle">3000</text>
+<line class="g" x1="741" y1="72" x2="741" y2="370"/><text class="m" x="741" y="68" text-anchor="middle">3500</text>
+<line class="g" x1="830" y1="72" x2="830" y2="370"/><text class="m" x="830" y="68" text-anchor="middle">4000 ms</text>
+<text class="t" x="0" y="95">H articulation</text>
+<rect x="118.00" y="78" width="0.14" height="26" fill="#3794ff"><title>Input and patch build: 0.8 ms</title></rect>
+<rect x="118.14" y="78" width="82.50" height="26" fill="#b180d7"><title>Layout engine (WASM): 464 ms</title></rect><text class="in" x="159.39" y="95" text-anchor="middle">464</text>
+<rect x="200.65" y="78" width="18.83" height="26" fill="#9a9a9a"><title>Encode and return: 106 ms</title></rect>
+<rect x="219.48" y="78" width="15.97" height="26" fill="#e0952a"><title>Main-thread finalize: 90 ms</title></rect>
+<rect x="235.44" y="78" width="55.66" height="26" fill="#89d185"><title>First paint: 313 ms</title></rect><text class="in" x="263.27" y="95" text-anchor="middle">313</text>
+<rect x="291.11" y="78" width="83.84" height="26" fill="#4e9a4a"><title>Extra repaints: 471 ms</title></rect><text class="in" x="333.02" y="95" text-anchor="middle">471</text>
+<rect x="374.94" y="78" width="58.03" height="26" fill="url(#hatch)"><title>Unmarked: 326 ms</title></rect><text class="in" x="403.96" y="95" text-anchor="middle">326</text>
+<text class="t" x="900" y="95" text-anchor="end" font-weight="600">1770 ms</text>
+<text class="t" x="0" y="131">H pitch</text>
+<rect x="118.00" y="114" width="0.78" height="26" fill="#3794ff"><title>Input and patch build: 4.4 ms</title></rect>
+<rect x="118.78" y="114" width="143.91" height="26" fill="#b180d7"><title>Layout engine (WASM): 809 ms</title></rect><text class="in" x="190.74" y="131" text-anchor="middle">809</text>
+<rect x="262.70" y="114" width="11.23" height="26" fill="#9a9a9a"><title>Encode and return: 63 ms</title></rect>
+<rect x="273.93" y="114" width="28.18" height="26" fill="#e0952a"><title>Main-thread finalize: 158 ms</title></rect>
+<rect x="302.11" y="114" width="93.45" height="26" fill="#89d185"><title>First paint: 525 ms</title></rect><text class="in" x="348.83" y="131" text-anchor="middle">525</text>
+<rect x="395.56" y="114" width="136.38" height="26" fill="#4e9a4a"><title>Extra repaints: 766 ms</title></rect><text class="in" x="463.75" y="131" text-anchor="middle">766</text>
+<rect x="531.94" y="114" width="91.58" height="26" fill="url(#hatch)"><title>Unmarked: 515 ms</title></rect><text class="in" x="577.73" y="131" text-anchor="middle">515</text>
+<text class="t" x="900" y="131" text-anchor="end" font-weight="600">2840 ms</text>
+<text class="t" x="0" y="167">H insertion</text>
+<rect x="118.00" y="150" width="0.30" height="26" fill="#3794ff"><title>Input and patch build: 1.7 ms</title></rect>
+<rect x="118.30" y="150" width="82.86" height="26" fill="#b180d7"><title>Layout engine (WASM): 466 ms</title></rect><text class="in" x="159.73" y="167" text-anchor="middle">466</text>
+<rect x="201.16" y="150" width="18.05" height="26" fill="#9a9a9a"><title>Encode and return: 101 ms</title></rect>
+<rect x="219.21" y="150" width="16.96" height="26" fill="#e0952a"><title>Main-thread finalize: 95 ms</title></rect>
+<rect x="236.17" y="150" width="55.13" height="26" fill="#89d185"><title>First paint: 310 ms</title></rect><text class="in" x="263.74" y="167" text-anchor="middle">310</text>
+<rect x="291.30" y="150" width="87.06" height="26" fill="#4e9a4a"><title>Extra repaints: 489 ms</title></rect><text class="in" x="334.83" y="167" text-anchor="middle">489</text>
+<rect x="378.36" y="150" width="46.53" height="26" fill="url(#hatch)"><title>Unmarked: 261 ms</title></rect><text class="in" x="401.63" y="167" text-anchor="middle">261</text>
+<text class="t" x="900" y="167" text-anchor="end" font-weight="600">1724 ms</text>
+<text class="t" x="0" y="203">H deletion</text>
+<rect x="118.00" y="186" width="77.32" height="26" fill="#3794ff"><title>Input and patch build: 434 ms</title></rect><text class="in" x="156.66" y="203" text-anchor="middle">434</text>
+<rect x="195.32" y="186" width="138.84" height="26" fill="#b180d7"><title>Layout engine (WASM): 780 ms</title></rect><text class="in" x="264.74" y="203" text-anchor="middle">780</text>
+<rect x="334.16" y="186" width="98.33" height="26" fill="#9a9a9a"><title>Encode and return: 552 ms</title></rect><text class="in" x="383.33" y="203" text-anchor="middle">552</text>
+<rect x="432.49" y="186" width="39.93" height="26" fill="#e0952a"><title>Main-thread finalize: 224 ms</title></rect><text class="in" x="452.45" y="203" text-anchor="middle">224</text>
+<rect x="472.42" y="186" width="17.59" height="26" fill="#89d185"><title>First paint: 99 ms</title></rect>
+<rect x="490.00" y="186" width="91.99" height="26" fill="#4e9a4a"><title>Extra repaints: 517 ms</title></rect><text class="in" x="536.00" y="203" text-anchor="middle">517</text>
+<rect x="581.99" y="186" width="109.24" height="26" fill="url(#hatch)"><title>Unmarked: 614 ms</title></rect><text class="in" x="636.61" y="203" text-anchor="middle">614</text>
+<text class="t" x="900" y="203" text-anchor="end" font-weight="600">3220 ms</text>
+<text class="t" x="0" y="239">P articulation</text>
+<rect x="118.00" y="222" width="0.23" height="26" fill="#3794ff"><title>Input and patch build: 1.3 ms</title></rect>
+<rect x="118.23" y="222" width="143.74" height="26" fill="#b180d7"><title>Layout engine (WASM): 808 ms</title></rect><text class="in" x="190.10" y="239" text-anchor="middle">808</text>
+<rect x="261.97" y="222" width="10.43" height="26" fill="#9a9a9a"><title>Encode and return: 59 ms</title></rect>
+<rect x="272.40" y="222" width="33.62" height="26" fill="#e0952a"><title>Main-thread finalize: 189 ms</title></rect><text class="in" x="289.21" y="239" text-anchor="middle">189</text>
+<rect x="306.02" y="222" width="110.40" height="26" fill="#89d185"><title>First paint: 620 ms</title></rect><text class="in" x="361.22" y="239" text-anchor="middle">620</text>
+<rect x="416.42" y="222" width="138.89" height="26" fill="#4e9a4a"><title>Extra repaints: 780 ms</title></rect><text class="in" x="485.86" y="239" text-anchor="middle">780</text>
+<rect x="555.31" y="222" width="107.01" height="26" fill="url(#hatch)"><title>Unmarked: 601 ms</title></rect><text class="in" x="608.82" y="239" text-anchor="middle">601</text>
+<text class="t" x="900" y="239" text-anchor="end" font-weight="600">3058 ms</text>
+<text class="t" x="0" y="275">P pitch</text>
+<rect x="118.00" y="258" width="0.71" height="26" fill="#3794ff"><title>Input and patch build: 4.0 ms</title></rect>
+<rect x="118.71" y="258" width="141.69" height="26" fill="#b180d7"><title>Layout engine (WASM): 796 ms</title></rect><text class="in" x="189.56" y="275" text-anchor="middle">796</text>
+<rect x="260.40" y="258" width="8.01" height="26" fill="#9a9a9a"><title>Encode and return: 45 ms</title></rect>
+<rect x="268.41" y="258" width="29.55" height="26" fill="#e0952a"><title>Main-thread finalize: 166 ms</title></rect><text class="in" x="283.18" y="275" text-anchor="middle">166</text>
+<rect x="297.96" y="258" width="100.94" height="26" fill="#89d185"><title>First paint: 567 ms</title></rect><text class="in" x="348.43" y="275" text-anchor="middle">567</text>
+<rect x="398.90" y="258" width="130.85" height="26" fill="#4e9a4a"><title>Extra repaints: 735 ms</title></rect><text class="in" x="464.33" y="275" text-anchor="middle">735</text>
+<rect x="529.75" y="258" width="115.59" height="26" fill="url(#hatch)"><title>Unmarked: 649 ms</title></rect><text class="in" x="587.55" y="275" text-anchor="middle">649</text>
+<text class="t" x="900" y="275" text-anchor="end" font-weight="600">2963 ms</text>
+<text class="t" x="0" y="311">P insertion</text>
+<rect x="118.00" y="294" width="0.53" height="26" fill="#3794ff"><title>Input and patch build: 3.0 ms</title></rect>
+<rect x="118.53" y="294" width="146.58" height="26" fill="#b180d7"><title>Layout engine (WASM): 824 ms</title></rect><text class="in" x="191.83" y="311" text-anchor="middle">824</text>
+<rect x="265.12" y="294" width="9.45" height="26" fill="#9a9a9a"><title>Encode and return: 53 ms</title></rect>
+<rect x="274.57" y="294" width="30.62" height="26" fill="#e0952a"><title>Main-thread finalize: 172 ms</title></rect><text class="in" x="289.88" y="311" text-anchor="middle">172</text>
+<rect x="305.18" y="294" width="101.05" height="26" fill="#89d185"><title>First paint: 568 ms</title></rect><text class="in" x="355.71" y="311" text-anchor="middle">568</text>
+<rect x="406.24" y="294" width="122.55" height="26" fill="#4e9a4a"><title>Extra repaints: 689 ms</title></rect><text class="in" x="467.51" y="311" text-anchor="middle">689</text>
+<rect x="528.79" y="294" width="114.22" height="26" fill="url(#hatch)"><title>Unmarked: 642 ms</title></rect><text class="in" x="585.90" y="311" text-anchor="middle">642</text>
+<text class="t" x="900" y="311" text-anchor="end" font-weight="600">2950 ms</text>
+<text class="t" x="0" y="347">P deletion</text>
+<rect x="118.00" y="330" width="76.58" height="26" fill="#3794ff"><title>Input and patch build: 430 ms</title></rect><text class="in" x="156.29" y="347" text-anchor="middle">430</text>
+<rect x="194.58" y="330" width="146.94" height="26" fill="#b180d7"><title>Layout engine (WASM): 826 ms</title></rect><text class="in" x="268.05" y="347" text-anchor="middle">826</text>
+<rect x="341.51" y="330" width="80.65" height="26" fill="#9a9a9a"><title>Encode and return: 453 ms</title></rect><text class="in" x="381.84" y="347" text-anchor="middle">453</text>
+<rect x="422.17" y="330" width="32.45" height="26" fill="#e0952a"><title>Main-thread finalize: 182 ms</title></rect><text class="in" x="438.39" y="347" text-anchor="middle">182</text>
+<rect x="454.62" y="330" width="36.31" height="26" fill="#89d185"><title>First paint: 204 ms</title></rect><text class="in" x="472.77" y="347" text-anchor="middle">204</text>
+<rect x="490.93" y="330" width="134.57" height="26" fill="#4e9a4a"><title>Extra repaints: 756 ms</title></rect><text class="in" x="558.21" y="347" text-anchor="middle">756</text>
+<rect x="625.50" y="330" width="110.40" height="26" fill="url(#hatch)"><title>Unmarked: 620 ms</title></rect><text class="in" x="680.69" y="347" text-anchor="middle">620</text>
+<text class="t" x="900" y="347" text-anchor="end" font-weight="600">3471 ms</text>
+</svg>

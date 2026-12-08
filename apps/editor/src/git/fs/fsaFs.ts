@@ -18,6 +18,17 @@ import {
   decode,
 } from "./types";
 
+function filesystemAccessError(error: unknown, filepath: string): unknown {
+  if (error instanceof DOMException && error.name === "SecurityError") {
+    return new Error(
+      `Your browser blocked filesystem access to "${filepath}". ` +
+        "This folder or Git path is protected by the browser's security policy. Use native Git for protected Git operations.",
+      { cause: error },
+    );
+  }
+  return error;
+}
+
 export class FsaFs implements IsoGitFs {
   constructor(private readonly root: FileSystemDirectoryHandle) {}
 
@@ -25,17 +36,32 @@ export class FsaFs implements IsoGitFs {
     return normalizePath(filepath).split("/").filter(Boolean);
   }
 
+  private async openDir(
+    parent: FileSystemDirectoryHandle,
+    name: string,
+    filepath: string,
+    create = false,
+  ): Promise<FileSystemDirectoryHandle> {
+    try {
+      return await parent.getDirectoryHandle(name);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "NotFoundError")) {
+        throw filesystemAccessError(error, filepath);
+      }
+      if (!create) throw ENOENT(filepath);
+    }
+    try {
+      return await parent.getDirectoryHandle(name, { create: true });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "NotFoundError") throw ENOENT(filepath);
+      throw filesystemAccessError(error, filepath);
+    }
+  }
+
   private async resolveDir(segs: string[], opts: { create?: boolean } = {}): Promise<FileSystemDirectoryHandle> {
     let dir = this.root;
-    for (const seg of segs) {
-      try {
-        dir = await dir.getDirectoryHandle(seg, { create: opts.create });
-      } catch (err) {
-        if (err instanceof DOMException && err.name === "NotFoundError") {
-          throw ENOENT("/" + segs.join("/"));
-        }
-        throw err;
-      }
+    for (const [index, seg] of segs.entries()) {
+      dir = await this.openDir(dir, seg, "/" + segs.slice(0, index + 1).join("/"), opts.create);
     }
     return dir;
   }
@@ -62,14 +88,15 @@ export class FsaFs implements IsoGitFs {
     const segs = this.parts(filepath);
     if (segs.length === 0) throw EISDIR(filepath);
     const last = segs[segs.length - 1]!;
-    let dir = this.root;
-    for (const seg of segs.slice(0, -1)) {
-      dir = await dir.getDirectoryHandle(seg, { create: true });
+    const dir = await this.resolveDir(segs.slice(0, -1), { create: true });
+    try {
+      const handle = await dir.getFileHandle(last, { create: true });
+      const writable = await handle.createWritable();
+      await writable.write(toBytes(data));
+      await writable.close();
+    } catch (error) {
+      throw filesystemAccessError(error, normalizePath(filepath));
     }
-    const handle = await dir.getFileHandle(last, { create: true });
-    const writable = await handle.createWritable();
-    await writable.write(toBytes(data));
-    await writable.close();
   }
 
   async unlink(filepath: string): Promise<void> {
@@ -102,7 +129,7 @@ export class FsaFs implements IsoGitFs {
       return;
     }
     const parent = await this.resolveDir(segs.slice(0, -1));
-    await parent.getDirectoryHandle(segs[segs.length - 1]!, { create: true });
+    await this.openDir(parent, segs[segs.length - 1]!, normalizePath(filepath), true);
   }
 
   async rmdir(filepath: string): Promise<void> {
@@ -116,18 +143,16 @@ export class FsaFs implements IsoGitFs {
     const segs = this.parts(filepath);
     if (segs.length === 0) return makeStat({ type: "dir" });
     const last = segs[segs.length - 1]!;
-    let parent: FileSystemDirectoryHandle;
-    try {
-      parent = await this.resolveDir(segs.slice(0, -1));
-    } catch {
-      throw ENOENT(filepath);
-    }
+    const parent = await this.resolveDir(segs.slice(0, -1));
     try {
       const fh = await parent.getFileHandle(last);
       const f = await fh.getFile();
       return makeStat({ type: "file", size: f.size, mtimeMs: f.lastModified });
-    } catch {
-      /* try dir */
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "NotFoundError") throw ENOENT(filepath);
+      if (!(error instanceof DOMException && error.name === "TypeMismatchError")) {
+        throw filesystemAccessError(error, normalizePath(filepath));
+      }
     }
     try {
       await parent.getDirectoryHandle(last);
@@ -135,7 +160,7 @@ export class FsaFs implements IsoGitFs {
     } catch (err) {
       if (err instanceof DOMException && err.name === "NotFoundError") throw ENOENT(filepath);
       if (err instanceof DOMException && err.name === "TypeMismatchError") throw ENOTDIR(filepath);
-      throw err;
+      throw filesystemAccessError(err, normalizePath(filepath));
     }
   }
 

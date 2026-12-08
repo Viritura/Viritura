@@ -136,6 +136,7 @@ export class GitProjectAdapter implements ProjectAdapter {
   private fs: IsoGitFs;
   private scorePath: string;
   private readonly scoreHistoryCache = new Map<string, Promise<string>>();
+  private workingTreeOperation: string | null = null;
 
   constructor(opts: GitAdapterOptions) {
     this.fs = opts.fs;
@@ -155,7 +156,7 @@ export class GitProjectAdapter implements ProjectAdapter {
   }
 
   async writeScore(json: string): Promise<void> {
-    await this.fs.writeFile("/" + this.scorePath, json, { encoding: "utf8" });
+    await this.withWorkingTreeLock("Save", () => this.fs.writeFile("/" + this.scorePath, json, { encoding: "utf8" }));
   }
 
   // ── Status ──
@@ -210,6 +211,10 @@ export class GitProjectAdapter implements ProjectAdapter {
   // ── Versioning ──
 
   async commit(message: string): Promise<string | null> {
+    return this.withWorkingTreeLock("Commit", () => this.commitScore(message));
+  }
+
+  private async commitScore(message: string): Promise<string | null> {
     // Skip empty commits — if working tree matches HEAD there is nothing to record.
     let isDirty = true;
     try {
@@ -391,13 +396,7 @@ export class GitProjectAdapter implements ProjectAdapter {
       value: head,
       force: true,
     });
-    await git.setConfig({ fs: this.fs, dir: "/", path: `branch.${branch}.remote`, value: remote });
-    await git.setConfig({
-      fs: this.fs,
-      dir: "/",
-      path: `branch.${branch}.merge`,
-      value: `refs/heads/${remoteBranch}`,
-    });
+    await this.updateBranchTracking(branch, remote, remoteBranch);
   }
 
   async fetch(options: { remote?: string; corsProxy: string }): Promise<void> {
@@ -415,13 +414,100 @@ export class GitProjectAdapter implements ProjectAdapter {
       tags: false,
       corsProxy: options.corsProxy,
     });
-    await git.setConfig({ fs: this.fs, dir: "/", path: `branch.${branch}.remote`, value: remote });
-    await git.setConfig({
+    await this.updateBranchTracking(branch, remote, remoteBranch);
+  }
+
+  async pull(options: Parameters<ProjectAdapter["pull"]>[0]): Promise<string | null> {
+    return this.withWorkingTreeLock("Pull", () => this.pullScore(options));
+  }
+
+  private async pullScore(options: Parameters<ProjectAdapter["pull"]>[0]): Promise<string | null> {
+    const remote = options.remote ?? "origin";
+    const branch = await git.currentBranch({ fs: this.fs, dir: "/", fullname: false });
+    if (!branch) throw new Error("Pull requires a checked-out branch. Open the project on a branch with native Git.");
+    const localOid = await git.resolveRef({ fs: this.fs, dir: "/", ref: "HEAD" });
+    await this.requireCleanWorkingTree();
+    const remoteBranch = await this.getTrackedRemoteBranch(branch, remote);
+    await this.fetch(options);
+    const remoteOid = await git.resolveRef({
       fs: this.fs,
       dir: "/",
-      path: `branch.${branch}.merge`,
-      value: `refs/heads/${remoteBranch}`,
+      ref: `refs/remotes/${remote}/${remoteBranch}`,
     });
+    if (
+      localOid === remoteOid ||
+      (await git.isDescendent({ fs: this.fs, dir: "/", oid: localOid, ancestor: remoteOid }))
+    ) {
+      return null;
+    }
+    if (!(await git.isDescendent({ fs: this.fs, dir: "/", oid: remoteOid, ancestor: localOid }))) {
+      throw new Error(
+        "Local and GitHub versions have diverged. Resolve them with native Git before pulling; your score has not been changed.",
+      );
+    }
+    const { blob } = await git.readBlob({ fs: this.fs, dir: "/", oid: remoteOid, filepath: this.scorePath });
+    const json = new TextDecoder().decode(blob);
+    await this.requireCleanWorkingTree();
+    const currentHead = await git.resolveRef({ fs: this.fs, dir: "/", ref: "HEAD" });
+    const currentBranch = await git.currentBranch({ fs: this.fs, dir: "/", fullname: false });
+    if (currentHead !== localOid || currentBranch !== branch) {
+      throw new Error("The local version changed while fetching. Retry Pull after the other Git operation finishes.");
+    }
+    const checkout = {
+      fs: this.fs,
+      dir: "/",
+      ref: remoteOid,
+      noUpdateHead: true,
+      track: false,
+      force: false,
+    };
+    await git.checkout({ ...checkout, dryRun: true });
+    options.beforeApply(json);
+    try {
+      await git.checkout(checkout);
+      await git.writeRef({ fs: this.fs, dir: "/", ref: `refs/heads/${branch}`, value: remoteOid, force: true });
+    } catch (error) {
+      throw new Error(
+        `Pull could not finish updating the project. Some files may have changed on disk; your editor score has been kept. Check the project with native Git before retrying. ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      );
+    }
+    return json;
+  }
+
+  private async requireCleanWorkingTree(): Promise<void> {
+    const matrix = await git.statusMatrix({ fs: this.fs, dir: "/" });
+    if (matrix.some(([, head, workdir, stage]) => head !== workdir || head !== stage)) {
+      throw new Error("Commit or remove local file changes before pulling. Your local files have not been changed.");
+    }
+  }
+
+  private async withWorkingTreeLock<T>(operation: string, action: () => Promise<T>): Promise<T> {
+    if (this.workingTreeOperation) {
+      throw new Error(`${this.workingTreeOperation} is updating the project. Wait before trying ${operation}.`);
+    }
+    this.workingTreeOperation = operation;
+    try {
+      return await action();
+    } finally {
+      this.workingTreeOperation = null;
+    }
+  }
+
+  private async updateBranchTracking(branch: string, remote: string, remoteBranch: string): Promise<void> {
+    const remotePath = `branch.${branch}.remote`;
+    const mergePath = `branch.${branch}.merge`;
+    const mergeRef = `refs/heads/${remoteBranch}`;
+    const [configuredRemote, configuredMerge] = await Promise.all([
+      git.getConfig({ fs: this.fs, dir: "/", path: remotePath }),
+      git.getConfig({ fs: this.fs, dir: "/", path: mergePath }),
+    ]);
+    if (configuredRemote !== remote) {
+      await git.setConfig({ fs: this.fs, dir: "/", path: remotePath, value: remote });
+    }
+    if (configuredMerge !== mergeRef) {
+      await git.setConfig({ fs: this.fs, dir: "/", path: mergePath, value: mergeRef });
+    }
   }
 
   private async getTrackedRemoteBranch(branch: string, remote: string): Promise<string> {

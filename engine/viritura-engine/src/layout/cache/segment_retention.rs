@@ -50,13 +50,46 @@ pub(crate) struct RetainedStaffContentLayer {
     pub end: DisplayListStoreMarker,
     /// Accidental obstacles appended while this staff rendered.
     pub accidental_obstacles: Vec<AccidentalObstacle>,
+    /// No earlier staff's accidental overlapped this staff's accidental band
+    /// when this ink was rendered or last admitted for reuse.
+    pub accidental_isolated: bool,
 }
 
 /// Per-system slur/tie collection output captured at the rendered origin.
 pub(crate) struct RetainedSlurData {
+    pub system_idx: usize,
     pub bounds: Vec<((usize, usize, usize), super::slurs::SystemSlurBounds)>,
     pub events: Vec<super::slurs::GlobalSlurEvent>,
     pub notes: Vec<super::ties::GlobalTieNote>,
+    /// Dependency summary of `events` / `notes` after cross-system compaction;
+    /// `None` while the data is still the raw collection output.
+    pub compaction: Option<SlurDataSummary>,
+    /// What the cross-system tie pass last read from `notes`.
+    pub tie_summary: std::cell::RefCell<Option<std::rc::Rc<super::ties::TieBlockSummary>>>,
+}
+
+/// What cross-system compaction learned about one system's dependency data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct SlurDataSummary {
+    /// Identity of the compaction predicate last applied to the data.
+    pub predicate: u64,
+    /// Order-independent hash of the slur, glissando and tie sources, which
+    /// compaction always keeps.
+    pub sources: u64,
+    /// Order-independent hash of events located at a predicate target.
+    pub targets: u64,
+    /// Ordered hash of everything slur planning reads from the events.
+    pub plan: u64,
+}
+
+/// One system's contiguous contribution to the global slur and tie lists.
+pub(crate) struct SlurDataBlock {
+    pub system_idx: usize,
+    pub fresh_bounds: usize,
+    /// Render identity of the retained segment carrying this block's data.
+    pub retained_key: Option<u64>,
+    pub events: std::ops::Range<usize>,
+    pub notes: std::ops::Range<usize>,
 }
 
 /// One system's placement in a [`PatchFrame`].

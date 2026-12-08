@@ -1,18 +1,54 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isDesktopHost } from "../instrumentProfiles";
+import { useDocumentStoreApi } from "../store/DocumentContext";
+import { hasUnsavedChanges } from "../store/documentStore";
+import { getEditorWindowPresence } from "./editorWindows";
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+const UPDATE_RELOAD_KEY = "viritura-pwa-update-reload";
+const UPDATE_RELOAD_COOLDOWN_MS = 60_000;
+
+/**
+ * Allows one automatic update reload per cooldown, so a worker that never activates cannot cause a
+ * reload loop.
+ */
+function claimUpdateReload(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(UPDATE_RELOAD_KEY));
+    if (Number.isFinite(last) && Date.now() - last < UPDATE_RELOAD_COOLDOWN_MS) return false;
+    sessionStorage.setItem(UPDATE_RELOAD_KEY, String(Date.now()));
+    return true;
+  } catch (error) {
+    console.warn("Could not track the Viritura update reload:", error);
+    return false;
+  }
+}
+
 export function PwaNotifications(): null {
+  const store = useDocumentStoreApi();
+  const [fileLaunch] = useState(() => new URLSearchParams(window.location.search).has("open-file"));
+
   useEffect(() => {
     if (!import.meta.env.PROD || isDesktopHost() || !("serviceWorker" in navigator)) return;
     let disposed = false;
+    let userInteracted = false;
     let updateTimer: ReturnType<typeof setInterval> | undefined;
     const installed = window.matchMedia("(display-mode: standalone)").matches;
+    const markInteraction = (): void => {
+      userInteracted = true;
+    };
+    const showReloadToast = (): void => {
+      toast.info("A Viritura update is ready. Save your work, then reload to apply it.", {
+        id: "pwa-update",
+        duration: Infinity,
+        action: { label: "Reload", onClick: () => window.location.reload() },
+      });
+    };
     const onInstallPrompt = (event: Event): void => {
       if (installed) return;
       event.preventDefault();
@@ -38,12 +74,14 @@ export function PwaNotifications(): null {
       toast.dismiss("pwa-install");
       toast.success("Viritura installed");
     };
+    window.addEventListener("keydown", markInteraction, true);
+    window.addEventListener("pointerdown", markInteraction, true);
     window.addEventListener("beforeinstallprompt", onInstallPrompt);
     window.addEventListener("appinstalled", onInstalled);
     void import("workbox-window")
       .then(async ({ Workbox }) => {
         if (disposed) return;
-        const worker = new Workbox("/sw.js", { scope: "/" });
+        const worker = new Workbox("/sw.js", { scope: "/", updateViaCache: "none" });
         const completedInstallations = new WeakSet<ServiceWorker>();
         worker.addEventListener("installed", (event) => {
           if (event.sw) completedInstallations.add(event.sw);
@@ -51,13 +89,43 @@ export function PwaNotifications(): null {
             toast.success("Viritura is ready for offline editing. Sounds are saved separately for offline playback.");
           }
         });
-        worker.addEventListener("waiting", () => {
-          if (!disposed) {
-            toast.info("A Viritura update is ready. Save your work and close all Viritura windows to apply it.", {
-              id: "pwa-update",
-              duration: Infinity,
-            });
-          }
+        worker.addEventListener("waiting", (event) => {
+          void (async () => {
+            const presence = await getEditorWindowPresence(event.sw);
+            if (disposed) return;
+            let closeAllWindows = fileLaunch || presence === "unknown";
+            if (
+              presence === "only" &&
+              !fileLaunch &&
+              event.wasWaitingBeforeRegister &&
+              !userInteracted &&
+              !hasUnsavedChanges(store.getState())
+            ) {
+              if (claimUpdateReload()) {
+                worker.addEventListener("controlling", () => {
+                  if (disposed) return;
+                  if (userInteracted || hasUnsavedChanges(store.getState())) showReloadToast();
+                  else window.location.reload();
+                });
+                worker.messageSkipWaiting();
+                return;
+              }
+              closeAllWindows = true;
+            }
+            if (presence === "only" && !closeAllWindows) {
+              showReloadToast();
+              return;
+            }
+            toast.info(
+              closeAllWindows
+                ? "A Viritura update is ready. Save your work and close all Viritura windows to apply it."
+                : "A Viritura update is ready. Save your work and close all other Viritura windows, then reload to apply it.",
+              {
+                id: "pwa-update",
+                duration: Infinity,
+              },
+            );
+          })();
         });
         worker.addEventListener("redundant", (event) => {
           if (!disposed && (!event.sw || !completedInstallations.has(event.sw))) {
@@ -87,9 +155,11 @@ export function PwaNotifications(): null {
     return () => {
       disposed = true;
       if (updateTimer) clearInterval(updateTimer);
+      window.removeEventListener("keydown", markInteraction, true);
+      window.removeEventListener("pointerdown", markInteraction, true);
       window.removeEventListener("beforeinstallprompt", onInstallPrompt);
       window.removeEventListener("appinstalled", onInstalled);
     };
-  }, []);
+  }, [fileLaunch, store]);
   return null;
 }

@@ -585,30 +585,20 @@
   gap: var(--space-2);
 }
 
-/* ── Progress / status messages ──────────────────────────────── */
+/* ── Export errors ──────────────────────────────────────────── */
 
-.progressBox,
 .statusErr {
   align-items: center;
+  background: linear-gradient(135deg, rgba(220, 80, 80, 0.18), rgba(220, 100, 60, 0.14));
+  border: 1px solid rgba(196, 43, 43, 0.28);
   border-radius: var(--radius-xl);
+  color: var(--error);
   display: inline-flex;
   font-size: var(--type-small-size);
   font-weight: var(--type-control-weight);
   gap: var(--space-2);
   margin-bottom: var(--space-2);
   padding: var(--space-2) var(--space-3);
-}
-
-.progressBox {
-  background: linear-gradient(135deg, rgba(80, 140, 220, 0.18), rgba(120, 100, 200, 0.18));
-  border: 1px solid rgba(42, 123, 200, 0.25);
-  color: var(--text);
-}
-
-.statusErr {
-  background: linear-gradient(135deg, rgba(220, 80, 80, 0.18), rgba(220, 100, 60, 0.14));
-  border: 1px solid rgba(196, 43, 43, 0.28);
-  color: var(--error);
 }
 
 /* ── Floating status bar at the bottom ───────────────────────── */

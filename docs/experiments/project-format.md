@@ -261,7 +261,7 @@ This phase is **independent** of phases 1–4 and can ship later — it's purely
 
 ## Migration & compatibility
 
-- **No corpus migration needed.** The existing 71 MNX examples in `packages/format/fixtures/mnx/` stay single-file `.mnx`. They're sample/test data, not projects.
+- **No corpus migration needed.** The shared single-file MNX examples and fixtures under [`mnx/`](../../mnx/README.md) stay sample/test data, not projects.
 - **No format break.** A user with a folder project today keeps using it. The new container is a parallel storage option, never a forced migration.
 - **No MNX schema change.** The container wraps `score.mnx` verbatim; the schema in [`packages/format/schemas/viritura-extensions.json`](../../packages/format/schemas/viritura-extensions.json) is unaffected.
 

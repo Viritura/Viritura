@@ -1,5 +1,6 @@
 #![allow(unused_imports)]
 
+use super::super::measure::{compute_system_spacing_with_opening, IncomingContinuations};
 use super::super::*;
 use super::break_planning::SystemBreakPlan;
 use super::measure_widths::MeasureWidthBudget;
@@ -93,6 +94,7 @@ pub(super) fn precompute_system_layouts(
     flat_staves: &[FlatStaff],
     group_ranges: &[GroupRange],
     all_staff_resolved: &[ResolvedStaffSnapshot],
+    all_staff_continuations: Option<&[Arc<IncomingContinuations>]>,
     all_staff_ottavas: &[Arc<[ResolvedOttavaRange]>],
     mmr: &MmrPlan,
     mmr_label_map: &HashMap<usize, String>,
@@ -171,6 +173,13 @@ pub(super) fn precompute_system_layouts(
     // re-store each assembled system into the wholesale-reuse store after the
     // render loop (parallel to `restore_meta` for the per-measure store).
     let mut sys_signatures: Vec<u64> = Vec::with_capacity(system_count);
+    // One forward index per staff, extended as systems advance, so incoming
+    // slur and tie continuations scan each measure once per pass rather than
+    // every preceding measure once per system.
+    let mut continuations: Vec<super::super::measure::IncomingContinuations> =
+        std::iter::repeat_with(Default::default)
+            .take(all_staff_resolved.len())
+            .collect();
 
     // Stitched-horizon (`chunked`) lays every chunk on ONE galley row at
     // continuous x: chunk N starts where chunk N-1 ended, not at the left
@@ -212,8 +221,10 @@ pub(super) fn precompute_system_layouts(
                 let delta = margin_left - entry.margin_left;
                 if delta != 0.0 {
                     for staff_layouts in &mut entry.all_staff_layouts {
+                        let mut x = margin_left;
                         for measure_layout in staff_layouts {
-                            measure_layout.translate_x(delta);
+                            measure_layout.place_at_x(x);
+                            x += measure_layout.width;
                         }
                     }
                 }
@@ -318,16 +329,29 @@ pub(super) fn precompute_system_layouts(
             .to_bits()
             .hash(&mut sys_sig_hasher);
         chunked.hash(&mut sys_sig_hasher);
+        let mut opening_continuation_padding = 0.0_f64;
         if let Some(&first_measure) = sys_measure_indices.first() {
-            for resolved in all_staff_resolved {
-                super::super::measure::system_start_continuation_padding(
-                    resolved,
-                    first_measure,
-                    sp,
-                    config,
-                )
-                .to_bits()
-                .hash(&mut sys_sig_hasher);
+            for (staff_idx, resolved) in all_staff_resolved.iter().enumerate() {
+                let padding = match all_staff_continuations.and_then(|index| index.get(staff_idx)) {
+                    Some(index) => {
+                        super::super::measure::indexed_system_start_continuation_padding(
+                            resolved,
+                            index,
+                            first_measure,
+                            sp,
+                            config,
+                        )
+                    }
+                    None => super::super::measure::system_start_continuation_padding_indexed(
+                        resolved,
+                        &mut continuations[staff_idx],
+                        first_measure,
+                        sp,
+                        config,
+                    ),
+                };
+                padding.to_bits().hash(&mut sys_sig_hasher);
+                opening_continuation_padding = opening_continuation_padding.max(padding);
             }
         }
         if sys_measure_indices.iter().any(|&mi| {
@@ -345,13 +369,17 @@ pub(super) fn precompute_system_layouts(
             // every (measure, staff) pair; any missing entry (cold cache, MMR
             // interior we don't render) forces the safe fall-through path.
             // `natural_widths` is keyed by `cache_key = mi * 1000 + staff_idx`.
-            for staff_idx in 0..flat_staves.len() {
+            for (staff_idx, staff_ottavas) in
+                all_staff_ottavas.iter().enumerate().take(flat_staves.len())
+            {
                 let key = mi * 1000 + staff_idx;
                 match cache
                     .as_deref()
                     .and_then(|c| c.natural_width_content_hash(key))
                 {
-                    Some(h) => h.hash(&mut sys_sig_hasher),
+                    // Natural-width hashes omit carried ottava ranges, which
+                    // move noteheads in bars whose own content is unchanged.
+                    Some(h) => ottava_aware_hash(h, staff_ottavas, mi).hash(&mut sys_sig_hasher),
                     None => {
                         sig_complete = false;
                         break 'sig;
@@ -386,7 +414,7 @@ pub(super) fn precompute_system_layouts(
             }
             out
         } else {
-            let out = compute_system_spacing(
+            let out = compute_system_spacing_with_opening(
                 all_staff_resolved,
                 &sys_measure_indices,
                 sp,
@@ -395,6 +423,7 @@ pub(super) fn precompute_system_layouts(
                 // Auto-flow already resolves only the layout's staves, so every
                 // entry of `all_staff_resolved` is shown — no filter needed.
                 None,
+                opening_continuation_padding,
             );
             if sig_complete {
                 if let Some(c) = cache.as_deref_mut() {
@@ -551,21 +580,25 @@ pub(super) fn precompute_system_layouts(
         // recompute, and the cross-staff fix entirely. Byte-identical because a
         // matching signature guarantees every measure would have reused
         // unchanged on the per-measure path (and the fresh==reuse invariant
-        // holds), with only a rigid x-shift between passes.
+        // holds), with only a rigid x-shift between passes. Missing natural-width
+        // hashes at MMR starts leave the signature incomplete, so it cannot
+        // authorize whole-system reuse.
         let mut prior_dirty_system = if sys_retain {
             old_sys_layouts.get_mut(sys_idx).and_then(Option::take)
         } else {
             None
         };
         if let Some(entry) = prior_dirty_system.as_ref() {
-            if entry.signature == layout_signature {
+            if sig_complete && entry.signature == layout_signature {
                 let mut entry = prior_dirty_system.take().expect("matching retained system");
                 let _t_reuse = now_ms!();
                 let delta = margin_left - entry.margin_left;
                 if delta != 0.0 {
                     for staff_layouts in entry.all_staff_layouts.iter_mut() {
+                        let mut x = margin_left;
                         for ml in staff_layouts.iter_mut() {
-                            ml.translate_x(delta);
+                            ml.place_at_x(x);
+                            x += ml.width;
                         }
                     }
                 }
@@ -712,7 +745,7 @@ pub(super) fn precompute_system_layouts(
                 let mut ml = if let Some(mut layout) = partial_reused {
                     let delta = sys_x - layout.x;
                     if delta != 0.0 {
-                        layout.translate_x(delta);
+                        layout.place_at_x(sys_x);
                     }
                     if let Some(layout_cache) = cache.as_deref_mut() {
                         layout_cache.bump_system_measure_reuse();
@@ -752,7 +785,7 @@ pub(super) fn precompute_system_layouts(
                     };
                     let delta = sys_x - ml.x;
                     if delta != 0.0 {
-                        ml.translate_x(delta);
+                        ml.place_at_x(sys_x);
                     }
                     ml
                 } else {
@@ -770,7 +803,7 @@ pub(super) fn precompute_system_layouts(
                         pmcb,
                         si == 0,
                     );
-                    ml.translate_x(sys_x);
+                    ml.place_at_x(sys_x);
                     ml
                 };
                 if timing_on {

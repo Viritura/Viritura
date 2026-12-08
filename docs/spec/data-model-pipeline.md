@@ -668,7 +668,7 @@ Three places where the type system stops protecting us:
 
 **Protected by**: the `promote_*` walker. After chunks 11–12, every field of `model::*` must be reachable from `promote_root`. Adding a wire field that nobody promotes is silent; adding a decoded field that nobody promotes is a compile error (since `Deserialize` was removed).
 
-**Test**: `promote_succeeds_for_all_fixtures` (all 71 MNX fixtures).
+**Test**: `promote_succeeds_for_all_fixtures` (the curated MNX fixture set).
 
 ### 2. Decoded model ↔ wire shape (TS)
 

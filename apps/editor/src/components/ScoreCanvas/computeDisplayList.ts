@@ -7,8 +7,8 @@ import { runLayoutEnginePath } from "./layoutEnginePath";
 import { PX_PER_MM } from "./constants";
 import type { WriteViewMode as ViewMode } from "@viritura/ui";
 import type { LayoutPageSetup } from "../../readerView";
-import { projectHiddenItemsForWrite, scoreHasHiddenItems, tintHiddenItems } from "../../score/hiddenItems";
-import { highlightOutOfRangeNoteheads } from "./instrumentNoteRangeHighlights";
+import { projectHiddenItemsForWrite, scoreHasHiddenItems } from "../../score/hiddenItems";
+import { decorateScoreColors } from "./scoreColorDecorations";
 import { recordRenderedStaffSources } from "./renderedStaffSources";
 import { sourcePartMnx } from "./sourcePartProjection";
 import { scorePitchMnx } from "./scorePitchProjection";
@@ -140,7 +140,7 @@ export function tryRelayoutScoreView(args: {
     .then((displayList) =>
       displayList
         ? recordRenderedStaffSources(
-            highlightOutOfRangeNoteheads(withReaderCoverPage(displayList, pageSetupOverride), score),
+            decorateScoreColors(withReaderCoverPage(displayList, pageSetupOverride), score, false),
             score,
           )
         : null,
@@ -279,13 +279,12 @@ export function computeDisplayListImpl(args: ComputeDisplayListArgs): Promise<Di
         }
       : patchInfo;
   const finish = (promise: Promise<DisplayList>) =>
-    promise.then((result) => {
-      const displayList = withReaderCoverPage(result, pageSetupOverride);
-      return recordRenderedStaffSources(
-        highlightOutOfRangeNoteheads(showHiddenItems ? tintHiddenItems(displayList, score) : displayList, score),
+    promise.then((displayList) =>
+      recordRenderedStaffSources(
+        decorateScoreColors(withReaderCoverPage(displayList, pageSetupOverride), score, showHiddenItems),
         score,
-      );
-    });
+      ),
+    );
 
   if (sourcePartIndex !== undefined) {
     const json = sourcePartMnx(layoutJson, sourcePartIndex, useWrittenOverride);
@@ -294,10 +293,7 @@ export function computeDisplayListImpl(args: ComputeDisplayListArgs): Promise<Di
       const renderedScore = score && part ? { ...score, parts: [part] } : null;
       withReaderCoverPage(displayList, pageSetupOverride);
       return recordRenderedStaffSources(
-        highlightOutOfRangeNoteheads(
-          showHiddenItems ? tintHiddenItems(displayList, renderedScore) : displayList,
-          renderedScore,
-        ),
+        decorateScoreColors(displayList, renderedScore, showHiddenItems),
         renderedScore,
       );
     });

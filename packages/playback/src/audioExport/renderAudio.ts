@@ -56,12 +56,18 @@ function concatenate(
   return bytes;
 }
 
-function createRenderTimeline(score: Score, parts: readonly ResolvedPlaybackPart[], warnings: Set<string>) {
+function createRenderTimeline(
+  score: Score,
+  parts: readonly ResolvedPlaybackPart[],
+  warnings: Set<string>,
+  accompanimentSeed?: string,
+) {
   const { partPrograms, instrumentPrograms } = resolvePlaybackPrograms(parts);
   return generateTimeline(score, {
     partPrograms,
     instrumentPrograms,
     includeGlobalChords: true,
+    accompanimentSeed,
     onDiagnostic: (diagnostic) => {
       if (diagnostic.code === "glissando-playback-unsupported" || diagnostic.code === "swing-staff-meter-unsupported") {
         warnings.add(diagnostic.message);
@@ -87,6 +93,7 @@ function planFrames(timeline: ReturnType<typeof generateTimeline>) {
 export interface RenderMixOptions {
   stage?: AudioStage;
   effects?: AudioEffects;
+  accompanimentSeed?: string;
 }
 
 async function createSectionSynths(
@@ -111,12 +118,12 @@ export async function renderScoreAudio(
   encoding: AudioEncoding,
   onProgress: (fraction: number) => void,
   mix?: readonly AudioPartMix[],
-  { stage, effects }: RenderMixOptions = {},
+  { stage, effects, accompanimentSeed }: RenderMixOptions = {},
 ): Promise<RenderedAudio> {
   const parts = resolveScorePlaybackParts(score);
   const plan = planStage(parts, mix, stage);
   const warnings = new Set<string>();
-  const timeline = createRenderTimeline(score, parts, warnings);
+  const timeline = createRenderTimeline(score, parts, warnings, accompanimentSeed);
   const { eventSamples, minimumFrames, maximumFrames } = planFrames(timeline);
 
   // The synths share one parsed bank, so they are destroyed together after rendering.

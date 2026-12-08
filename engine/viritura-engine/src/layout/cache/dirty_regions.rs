@@ -11,8 +11,6 @@ pub struct RangeScope {
     pub scoped_breaks: bool,
     /// Phase C: skip `precompute_system_layouts` reuse-hashing outside span.
     pub scoped_precompute: bool,
-    /// Phase D: scoped cross-system spanner sweep.
-    pub scoped_slurs: bool,
 }
 
 /// Default `|dirty| > K` threshold for the range-scoped passes: if the patch's

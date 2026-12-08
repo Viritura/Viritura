@@ -83,6 +83,62 @@ export function renderCommandBounds(cmd: RenderCommand): RenderBounds | null {
 }
 
 const boundsTables = new WeakMap<readonly RenderCommand[], Float64Array>();
+const boundsSources = new WeakMap<readonly RenderCommand[], readonly (readonly RenderCommand[])[]>();
+
+/**
+ * Declare that `commands` is the in-order concatenation of `sources` with
+ * identical geometry (recoloring is allowed). Its bounds table is then copied
+ * from the sources' cached tables instead of measuring every command again.
+ */
+export function composeCommandBounds(
+  commands: readonly RenderCommand[],
+  sources: readonly (readonly RenderCommand[])[],
+): void {
+  let length = 0;
+  for (const source of sources) length += source.length;
+  if (length !== commands.length) return;
+  boundsSources.set(commands, sources);
+}
+
+function composedBoundsTable(commands: readonly RenderCommand[]): Float64Array | null {
+  const sources = boundsSources.get(commands);
+  if (!sources) return null;
+  let length = 0;
+  for (const source of sources) length += source.length;
+  if (length !== commands.length) return null;
+  const table = new Float64Array(commands.length * 4);
+  let offset = 0;
+  for (const source of sources) {
+    table.set(commandBoundsTable(source), offset);
+    offset += source.length * 4;
+  }
+  return table;
+}
+
+/**
+ * Keep a cached table valid across in-place translation, and seed copies with
+ * the source table, so shifted systems never remeasure their commands.
+ */
+export function translateCommandBounds(
+  commands: readonly RenderCommand[],
+  dx: number,
+  dy: number,
+  source: readonly RenderCommand[] = commands,
+): void {
+  const table = boundsTables.get(source);
+  if (!table || table.length !== commands.length * 4 || source.length !== commands.length) {
+    boundsTables.delete(commands);
+    return;
+  }
+  const shifted = source === commands ? table : new Float64Array(table);
+  for (let o = 0; o < shifted.length; o += 4) {
+    shifted[o] = shifted[o]! + dx;
+    shifted[o + 1] = shifted[o + 1]! + dy;
+    shifted[o + 2] = shifted[o + 2]! + dx;
+    shifted[o + 3] = shifted[o + 3]! + dy;
+  }
+  boundsTables.set(commands, shifted);
+}
 
 /**
  * Per-command bounds as `[x, y, x2, y2]` quads (NaN for position-less commands).
@@ -92,6 +148,11 @@ const boundsTables = new WeakMap<readonly RenderCommand[], Float64Array>();
 export function commandBoundsTable(commands: readonly RenderCommand[]): Float64Array {
   const cached = boundsTables.get(commands);
   if (cached && cached.length === commands.length * 4) return cached;
+  const composed = composedBoundsTable(commands);
+  if (composed) {
+    boundsTables.set(commands, composed);
+    return composed;
+  }
   const table = new Float64Array(commands.length * 4);
   for (let i = 0; i < commands.length; i++) {
     const bounds = renderCommandBounds(commands[i]!);

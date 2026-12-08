@@ -1,6 +1,13 @@
 import type { VitePWAOptions } from "vite-plugin-pwa";
 import { readFileSync } from "node:fs";
 
+export function validatePwaSoundfont(soundfontPath: string): void {
+  const soundfont = readFileSync(soundfontPath);
+  if (soundfont.toString("ascii", 0, 4) !== "RIFF" || soundfont.toString("ascii", 8, 12) !== "sfbk") {
+    throw new Error("PWA playback caching requires the real bundled SF2. Run git lfs pull and rebuild.");
+  }
+}
+
 export const pwaOptions: Partial<VitePWAOptions> = {
   registerType: "prompt",
   injectRegister: false,
@@ -33,13 +40,16 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     cleanupOutdatedCaches: true,
     clientsClaim: true,
     skipWaiting: false,
+    importScripts: ["/pwa-update.js"],
     navigateFallback: "index.html",
     // Never serve the editor HTML in place of an asset or an API response.
     navigateFallbackDenylist: [/^\/(?:api|assets|wasm|fonts|sounds|denigma|scores|pwa-icons)(?:\/|$)/],
     globPatterns: [
       "index.html",
       "assets/**/*.{js,css,wasm,woff,woff2,ttf,otf}",
-      "wasm/*.{js,wasm,json}",
+      // Production main-thread and layout-worker initialization share these hash-named assets.
+      "wasm/viritura_wasm.*.js",
+      "wasm/viritura_wasm_bg.*.wasm",
       "fonts/*.{otf,ttf,json}",
       "sounds/**/*.{js,wav}",
       "scores/*.mnx",
@@ -55,11 +65,7 @@ export const pwaOptions: Partial<VitePWAOptions> = {
   devOptions: { enabled: false },
 };
 
-export function createPwaOptions(soundfontPath: string, assetBaseUrl?: string): Partial<VitePWAOptions> {
-  const soundfont = readFileSync(soundfontPath);
-  if (soundfont.toString("ascii", 0, 4) !== "RIFF" || soundfont.toString("ascii", 8, 12) !== "sfbk") {
-    throw new Error("PWA playback caching requires the real bundled SF2. Run git lfs pull and rebuild.");
-  }
+export function createPwaOptions(assetBaseUrl?: string): Partial<VitePWAOptions> {
   const base = assetBaseUrl?.trim().replace(/\/+$/, "");
   return {
     ...pwaOptions,

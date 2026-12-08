@@ -203,9 +203,9 @@ One dispatch over `DynamicGroup.type` routes glyph/text rendering for
   ending on a barline connects to a marking on the next downbeat. Each chain
   takes its outermost member's position, so members only move away from the
   staff. Chains are resolved per staff within one system and never cross a
-  system break. Manually offset, pinned, `between`, and `staffEnd` groups do
-  not participate. Text expressions sitting on a moved dynamic's baseline move
-  with it.
+  system break. Manually offset, pinned, inter-staff (explicit `between` or
+  shared automatic), and `staffEnd` groups do not participate. Text expressions
+  sitting on a moved dynamic's baseline move with it.
 - A wedge ending at a barline reaches the connected next-downbeat dynamic's
   ink edge, across intervening clefs, key signatures, and other prefix spacing.
   This extends only the engraving, not the stored musical duration. Without a
@@ -224,13 +224,18 @@ applies an unscoped group to every applicable lane in the part.
   based on staff association. Layout uses the gap below its owner, or the gap
   above when the owner is the bottom staff. With automatic ownership, it uses
   the topmost gap. On a single-staff part it degrades to `below`.
-- `placement: "auto"` or omitted: automatic placement. A voice-linked group
-  follows that voice's staff unless an explicit `staff` overrides it; otherwise
-  a two-staff keyboard part uses the shared inter-staff lane.
+- `placement: "auto"` or omitted: a shared group uses the same inter-staff
+  lane as `between`, whether its owner is staff 1, staff 2, or chosen
+  automatically. A voice-linked group follows that voice's staff unless an
+  explicit `staff` overrides it, and keeps independent voice-side placement.
+  Explicit `staffEnd` wedges and condensing side hints also retain their
+  independent placement. If no adjacent staff of the same part is visible,
+  automatic placement uses the usual single-staff rules.
 - Inter-staff dynamics and wedges clear ink on both adjoining staves. Layout
   expands their shared gap when needed; they do not automatically move to an
-  outer staff side. A cross-system wedge retains the same owner and gap on each
-  segment while clearance is recalculated for that system.
+  outer staff side. Wedges spanning a system break do not yet render
+  continuation segments; this applies to both automatic and `between`
+  placement.
 
 ### 7.2 Condensing
 

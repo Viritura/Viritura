@@ -28,3 +28,21 @@ export const Accidentals: Story = {
     );
   },
 };
+
+export const NoteEnclosures: Story = {
+  render: function Render() {
+    const [value, setValue] = useState("none");
+    return (
+      <GlyphButtonGroup
+        ariaLabel="Note enclosure"
+        value={value}
+        onChange={setValue}
+        options={[
+          { value: "none", glyph: "\uE0A2", label: "None" },
+          { value: "parentheses", glyph: "\uE0F5\uE0A2\uE0F6", label: "Parentheses" },
+          { value: "brackets", glyph: "\uE26C\uE0A2\uE26D", label: "Brackets" },
+        ]}
+      />
+    );
+  },
+};

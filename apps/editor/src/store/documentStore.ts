@@ -6,7 +6,13 @@
  * preventing the 2000+ component re-render cascade that Context causes.
  */
 
-import { afterNextPaint, beginEditPresentation, markPerformance, measurePerformance } from "@viritura/renderer";
+import {
+  afterNextPaint,
+  beginEditPresentation,
+  markPerformance,
+  measurePerformance,
+  trackDeferredWork,
+} from "@viritura/renderer";
 import { createStore } from "zustand";
 import { toast } from "sonner";
 import type { Score, ScorePatch } from "@viritura/core";
@@ -47,6 +53,8 @@ export interface DocumentStoreState {
    * (`applyPatches`) and the schema-blind path (`setMnxJson`).
    */
   lastCommittedPatches: readonly ScorePatch[];
+  /** Source of the latest score publication, used to keep remote edits from echoing to the CRDT. */
+  lastChangeOrigin: "local" | "remote";
   /** Why the open document cannot be edited, or null when it is editable. Opening another document clears it. */
   readOnlyReason: string | null;
 
@@ -55,7 +63,13 @@ export interface DocumentStoreState {
   setReadOnly: (reason: string | null) => void;
   markSaved: (mnxJson: string, documentGeneration: number) => void;
   loadScoreFromUrl: (url: string) => Promise<void>;
-  loadScore: (score: Score, fileName?: string, mnxJson?: string, preserveDocumentGeneration?: boolean) => void;
+  loadScore: (
+    score: Score,
+    fileName?: string,
+    mnxJson?: string,
+    preserveDocumentGeneration?: boolean,
+    remote?: boolean,
+  ) => void;
   updateScore: (
     score: Score,
     affectedMeasures?: { start: number; end: number },
@@ -67,7 +81,10 @@ export interface DocumentStoreState {
      * resets to `[]` in that case.
      */
     patches?: readonly ScorePatch[],
+    options?: { remote?: boolean },
   ) => void;
+  /** Apply a remote patch batch without recording local history or marking it dirty. */
+  applyRemotePatches: (patches: readonly ScorePatch[]) => boolean;
   /**
    * Patch-IR dispatch path. Apply `patches` to the current score via the
    * Immer interpreter, broadcast them on the patch bus (so the live-mode
@@ -135,7 +152,7 @@ export function createDocumentStore() {
   // byte-identical to firing every edit (see layoutCoalescer.ts).
   const coalescer = new LayoutCoalescer(
     (global, part, timeSignatureSettings) => deltaSerializer.buildPatch(global, part, timeSignatureSettings),
-    (json, patchInfo) => getGlobalPerfTracker().fastLayoutCallback?.(json, patchInfo),
+    (json, patchInfo, documentLoad) => getGlobalPerfTracker().fastLayoutCallback?.(json, patchInfo, documentLoad),
   );
 
   // eslint-disable-next-line max-lines-per-function -- The Zustand initializer keeps document state and its mutation actions together.
@@ -159,6 +176,7 @@ export function createDocumentStore() {
       beatCountIssues: [],
       lastEditCursorBefore: null,
       lastCommittedPatches: [],
+      lastChangeOrigin: "local",
       readOnlyReason: null,
 
       // ── Actions ──
@@ -200,13 +218,20 @@ export function createDocumentStore() {
           scoreRevision: nextRevision(),
           beatCountIssues: [],
           lastCommittedPatches: [],
+          lastChangeOrigin: "local",
           readOnlyReason: null,
         });
         // A new document supersedes any in-flight/pending coalesced layout.
         coalescer.reset();
       },
 
-      loadScore: (source: Score, name?: string, preSerializedJson?: string, preserveDocumentGeneration = false) => {
+      loadScore: (
+        source: Score,
+        name?: string,
+        preSerializedJson?: string,
+        preserveDocumentGeneration = false,
+        remote = false,
+      ) => {
         publishSequence += 1;
         const scoreRevision = nextRevision();
         const newScore = reconcileScoreMixer(source);
@@ -280,6 +305,10 @@ export function createDocumentStore() {
               changedPartMeasures: new Map(),
               structuralChange: true,
               timeSignatureSettingsChange: false,
+              // A different document must rebuild the canvas's per-document
+              // state (score info, views, content size); a history restore
+              // keeps it and only needs its layout routed from the new model.
+              documentLoad: !preserveDocumentGeneration,
             });
           }
         }
@@ -289,12 +318,13 @@ export function createDocumentStore() {
           workingScore: newScore,
           mnxJson: json,
           ...(!preserveDocumentGeneration ? { savedMnxJson: json } : {}),
-          dirty: false,
+          ...(remote ? {} : { dirty: false }),
           fileName: name ?? "",
           documentGeneration: get().documentGeneration + (preserveDocumentGeneration ? 0 : 1),
           scoreRevision,
           beatCountIssues: [],
           lastCommittedPatches: [],
+          lastChangeOrigin: remote ? "remote" : "local",
           ...(!preserveDocumentGeneration ? { readOnlyReason: null } : {}),
         });
       },
@@ -303,17 +333,30 @@ export function createDocumentStore() {
         newScore: Score,
         affectedMeasures?: { start: number; end: number },
         patches?: readonly ScorePatch[],
+        options: { remote?: boolean } = {},
       ) => {
-        if (rejectReadOnly()) return;
+        if (!options.remote && rejectReadOnly()) return;
         newScore = reconcileScoreMixer(newScore);
         const perf = getGlobalPerfTracker();
         const sequence = ++publishSequence;
         const previousScore = get().workingScore ?? get().score;
         const cursorBeforeEdit = useNoteInputStore.getState().cursorPosition;
+        const publicationMetadata = options.remote
+          ? { lastChangeOrigin: "remote" as const, lastCommittedPatches: [] }
+          : {
+              lastChangeOrigin: "local" as const,
+              lastCommittedPatches: patches ?? [],
+              dirty: true,
+              lastEditCursorBefore: cursorBeforeEdit,
+            };
         // Commands submitted while the worker is busy must compose against this
         // latest model, but changing only `workingScore` does not invalidate the
         // React-visible `score` selector tree.
-        set({ workingScore: newScore, scoreRevision: nextRevision() });
+        set({
+          workingScore: newScore,
+          scoreRevision: nextRevision(),
+          lastChangeOrigin: options.remote ? "remote" : "local",
+        });
         perf.markEditStart();
         markPerformance("viritura:edit-start");
         try {
@@ -329,8 +372,8 @@ export function createDocumentStore() {
         // back to the range derived from the patch list so we don't silently
         // run an O(score) repair scan after every edit on a long score.
         const repairRange = affectedMeasures ?? (patches ? (patchAffectedMeasures(patches) ?? undefined) : undefined);
-        const repaired = repairBeatCounts(newScore, repairRange);
-        if (repaired > 0) invalidateLyricPresence(newScore, repairRange);
+        const repaired = options.remote ? 0 : repairBeatCounts(newScore, repairRange);
+        if (options.remote || repaired > 0) invalidateLyricPresence(newScore, repairRange);
         const repairMs = performance.now() - repairT0;
         if (repairMs > 0.5) {
           console.debug(`[Viritura] Beat count repair: ${repairMs.toFixed(1)}ms`);
@@ -354,9 +397,7 @@ export function createDocumentStore() {
         if (result.structuralChange || changedGlobalHarmony(previousScore, newScore, result.changedGlobalMeasures)) {
           set({
             mnxJson: publishedJson(),
-            dirty: true,
-            lastEditCursorBefore: cursorBeforeEdit,
-            lastCommittedPatches: patches ?? [],
+            ...publicationMetadata,
           });
         }
 
@@ -391,9 +432,7 @@ export function createDocumentStore() {
             score: newScore,
             workingScore: newScore,
             mnxJson: jsonForPublication,
-            dirty: true,
-            lastEditCursorBefore: cursorBeforeEdit,
-            lastCommittedPatches: patches ?? [],
+            ...publicationMetadata,
           });
           markPerformance("viritura:setState-done");
           try {
@@ -403,16 +442,18 @@ export function createDocumentStore() {
           }
         };
         if (layoutDone) {
+          const publication = trackDeferredWork("score-publication");
           void layoutDone.then(
             () =>
               afterNextPaint(() => {
                 try {
-                  publish();
+                  publication.run(publish);
                 } finally {
                   finishPresentation?.();
                 }
               }),
             (error: unknown) => {
+              publication.cancel();
               finishPresentation?.();
               console.error("[Document] Edit layout failed:", error);
               toast.error("Score update failed", {
@@ -431,6 +472,15 @@ export function createDocumentStore() {
 
         const newScore = applyPatchesToScore(score, patches);
         get().updateScore(newScore, affectedMeasures, patches);
+      },
+
+      applyRemotePatches: (patches) => {
+        if (patches.length === 0) return false;
+        const score = get().workingScore ?? get().score;
+        if (!score) return false;
+        const nextScore = applyPatchesToScore(score, patches);
+        get().updateScore(nextScore, patchAffectedMeasures(patches) ?? undefined, patches, { remote: true });
+        return true;
       },
 
       commitDocument: (mnxJson: string) => {
@@ -458,6 +508,7 @@ export function createDocumentStore() {
             dirty: true,
             scoreRevision: nextRevision(),
             lastCommittedPatches: [],
+            lastChangeOrigin: "local",
           });
         }
         set({ beatCountIssues: [] });
@@ -481,6 +532,7 @@ export function createDocumentStore() {
           scoreRevision: nextRevision(),
           beatCountIssues: [],
           lastCommittedPatches: [],
+          lastChangeOrigin: "local",
           readOnlyReason: null,
         });
       },

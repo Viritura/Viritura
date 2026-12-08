@@ -20,7 +20,7 @@ fn test_text_expressions_render_italic_text() {
     // Load text-expressions.mnx: "dolce" at beat 0 in measure 1
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/text-expressions.mnx"
+        "/../../mnx/fixtures/notation/text-expressions.mnx"
     ))
     .expect("Failed to read text-expressions.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse text-expressions.mnx");
@@ -81,7 +81,7 @@ fn test_text_expressions_render_italic_text() {
 fn test_text_expressions_below_staff_position() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/text-expressions.mnx"
+        "/../../mnx/fixtures/notation/text-expressions.mnx"
     ))
     .expect("Failed to read text-expressions.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse text-expressions.mnx");
@@ -650,7 +650,7 @@ fn system_instruction_clears_neighbouring_notes_and_rehearsal_frames() {
 fn test_chord_symbols_render_text() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/chord-symbols.mnx"
+        "/../../mnx/fixtures/notation/chord-symbols.mnx"
     ))
     .expect("Failed to read chord-symbols.mnx");
     let mut score = crate::parse::parse_mnx(&json).expect("Failed to parse chord-symbols.mnx");
@@ -762,6 +762,77 @@ fn test_global_harmony_renders_with_global_element_id() {
             .iter()
             .any(|id| id.as_deref() == Some("m0/chord0")),
         "global harmony should render with a global element id"
+    );
+}
+
+fn ink_extent(dl: &DisplayList, keep: impl Fn(&RenderCommand, &str) -> bool) -> (f64, f64) {
+    dl.commands
+        .iter()
+        .zip(dl.element_ids.iter())
+        .filter(|(command, id)| keep(command, id.as_deref().unwrap_or("")))
+        .filter_map(|(command, _)| match command {
+            RenderCommand::DrawText { .. } => {
+                crate::layout::render_annotations::substrate_obstacles::text_command_bbox(command)
+            }
+            _ => command.bbox(),
+        })
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(top, bottom), bbox| {
+            (top.min(bbox.y), bottom.max(bbox.y + bbox.height))
+        })
+}
+
+#[test]
+fn test_chord_symbols_clear_ornaments_and_ottava_lines() {
+    let mut score = crate::parse::parse_mnx(
+        r#"{
+            "mnx": {"version": 1},
+            "global": {"measures": [
+                {"time": {"count": 4, "unit": 4},
+                 "_x": {"viritura": {"chordSymbols": [{
+                    "position": {"fraction": [1, 4]},
+                    "root": {"step": "D"}, "quality": "minor"
+                 }]}}},
+                {"_x": {"viritura": {"chordSymbols": [{
+                    "position": {"fraction": [0, 1]},
+                    "root": {"step": "G"}, "quality": "minor"
+                 }]}}}
+            ]},
+            "parts": [{"measures": [
+                {"sequences": [{"content": [
+                    {"duration": {"base": "quarter"}, "rest": {}},
+                    {"duration": {"base": "quarter"}, "notes": [{"pitch": {"step": "A", "octave": 4}}],
+                     "markings": {"_x": {"viritura": {"ornaments": ["mordent"]}}}},
+                    {"duration": {"base": "half"}, "rest": {}}
+                ]}]},
+                {"ottavas": [{"value": 1, "position": {"fraction": [0, 1]},
+                              "end": {"measure": "m1", "position": {"fraction": [1, 1]}}}],
+                 "sequences": [{"content": [
+                    {"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "B", "octave": 5}}]}
+                ]}]}
+            ]}]
+        }"#,
+    )
+    .expect("parse chord/ornament/ottava score");
+    score.global.measures[1].id = Some("m1".into());
+    score.parts[0].chord_symbol_visibility = Some(crate::model::ChordSymbolVisibility::Show);
+    let dl = layout_score(&score, 0, &LayoutConfig::default());
+
+    let (_, dm_bottom) = ink_extent(&dl, |_, id| id == "m0/chord0");
+    let (mordent_top, _) = ink_extent(&dl, |command, _| {
+        matches!(command, RenderCommand::DrawGlyph { codepoint, .. }
+            if *codepoint == crate::render::smufl::smufl::ORNAMENT_MORDENT)
+    });
+    assert!(
+        dm_bottom < mordent_top,
+        "Dm (bottom {dm_bottom}) must clear the mordent (top {mordent_top})"
+    );
+
+    let (_, gm_bottom) = ink_extent(&dl, |_, id| id == "m1/chord0");
+    let (ottava_top, _) = ink_extent(&dl, |_, id| id.contains("/ottava"));
+    assert!(ottava_top.is_finite(), "ottava should render");
+    assert!(
+        gm_bottom < ottava_top,
+        "Gm (bottom {gm_bottom}) must clear the ottava (top {ottava_top})"
     );
 }
 
@@ -975,7 +1046,7 @@ fn test_half_diminished_fallback_honors_minor_house_style() {
 fn test_text_expressions_above_placement() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/text-expressions.mnx"
+        "/../../mnx/fixtures/notation/text-expressions.mnx"
     ))
     .expect("Failed to read text-expressions.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse text-expressions.mnx");
@@ -1136,7 +1207,7 @@ fn test_text_expressions_below_dynamics() {
     // Expression should be placed below dynamics
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/text-expressions.mnx"
+        "/../../mnx/fixtures/notation/text-expressions.mnx"
     ))
     .expect("Failed to read text-expressions.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse text-expressions.mnx");
@@ -1185,7 +1256,7 @@ fn test_text_expressions_below_dynamics() {
 fn test_text_expression_element_ids_tagged() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/text-expressions.mnx"
+        "/../../mnx/fixtures/notation/text-expressions.mnx"
     ))
     .expect("Failed to read text-expressions.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse text-expressions.mnx");
@@ -1223,7 +1294,7 @@ fn test_text_expression_element_ids_tagged() {
 fn test_chord_symbol_element_ids_tagged() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/chord-symbols.mnx"
+        "/../../mnx/fixtures/notation/chord-symbols.mnx"
     ))
     .expect("Failed to read chord-symbols.mnx");
     let mut score = crate::parse::parse_mnx(&json).expect("Failed to parse chord-symbols.mnx");
@@ -1262,7 +1333,7 @@ fn test_text_expressions_left_aligned() {
     // Verify expression text uses Left alignment instead of Center
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/text-expressions.mnx"
+        "/../../mnx/fixtures/notation/text-expressions.mnx"
     ))
     .expect("Failed to read text-expressions.mnx");
     let score = crate::parse::parse_mnx(&json).expect("Failed to parse text-expressions.mnx");
@@ -2515,7 +2586,7 @@ fn test_metronome_dodges_left_of_rehearsal_frame_instead_of_lifting() {
 
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/Rhapsody in Blue.mnx"
+        "/../../mnx/scores/Rhapsody in Blue.mnx"
     ))
     .expect("read Rhapsody");
     let mut score = crate::parse::parse_mnx(&json).expect("parse Rhapsody");

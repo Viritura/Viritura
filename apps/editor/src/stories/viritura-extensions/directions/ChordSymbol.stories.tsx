@@ -276,6 +276,63 @@ export const AddedAndOmittedDegrees: StoryObj = {
   },
 };
 
+export const ClearsOrnamentsAndOttavas: StoryObj = {
+  name: "Chord symbols clear ornaments and ottava lines",
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "Chord symbols join the shared above-staff collision flow. Dm and A7 rise above the mordents, " +
+          "and Gm and C rise above the 8va line instead of overlapping them.",
+      },
+    },
+  },
+  render: () => {
+    const mordent = { virituraMarkings: { ornaments: ["mordent"] } };
+    const mnx = buildMnx({
+      virituraPart: { chordSymbolVisibility: "show" },
+      measures: [
+        {
+          id: "m1",
+          time: { count: 4, unit: 4 },
+          voices: [
+            [
+              { duration: "half", ...mordent, notes: [{ step: "A", octave: 5 }] },
+              { duration: "half", ...mordent, notes: [{ step: "G", octave: 5 }] },
+            ],
+          ],
+          virituraGlobal: {
+            chordSymbols: [
+              parseChordSymbolText("Dm", { fraction: [0, 1] }),
+              parseChordSymbolText("A7", { fraction: [1, 2] }),
+            ],
+          },
+        },
+        {
+          id: "m2",
+          ottavas: [
+            { value: 1, position: { fraction: [0, 1] }, end: { measure: "m2", position: { fraction: [3, 4] } } },
+          ],
+          voices: [
+            [
+              { duration: "half", notes: [{ step: "B", octave: 6 }] },
+              { duration: "half", notes: [{ step: "D", octave: 7 }] },
+            ],
+          ],
+          virituraGlobal: {
+            chordSymbols: [
+              parseChordSymbolText("Gm", { fraction: [0, 1] }),
+              parseChordSymbolText("C", { fraction: [1, 2] }),
+            ],
+          },
+        },
+      ],
+    });
+    assertRawScore(JSON.parse(mnx));
+    return <ScorePreview mnxJson={mnx} />;
+  },
+};
+
 const GLOBAL_PROGRESSION: ChordSymbol[] = [
   { position: { fraction: [0, 1] }, root: { step: "C" }, quality: "major", bass: { step: "E" } },
   { position: { fraction: [0, 1] }, root: { step: "D" }, quality: "minor", extension: 7, bass: { step: "F" } },

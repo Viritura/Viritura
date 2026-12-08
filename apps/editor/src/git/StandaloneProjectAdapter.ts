@@ -97,6 +97,10 @@ export class StandaloneProjectAdapter implements ProjectAdapter {
     throw new StandaloneNotSupportedError("fetch");
   }
 
+  async pull(): Promise<never> {
+    throw new StandaloneNotSupportedError("pull");
+  }
+
   /** Update the file handle (e.g. after a Save As). */
   setFileHandle(handle: FileSystemFileHandle | null): void {
     this.fileHandle = handle;

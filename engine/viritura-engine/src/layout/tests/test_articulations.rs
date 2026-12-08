@@ -14,7 +14,7 @@ fn test_articulations_render_glyphs() {
     // staccato, tenuto, accent, marcato respectively.
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/articulations.mnx"
+        "/../../mnx/fixtures/notation/articulations.mnx"
     ))
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -323,7 +323,7 @@ fn test_articulations_horizontally_centered_on_noteheads() {
     // artic_x = notehead_center - glyph_width/2
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/articulations.mnx"
+        "/../../mnx/fixtures/notation/articulations.mnx"
     ))
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -707,7 +707,7 @@ fn test_stress_marking_renders_glyph() {
     // stress and unstress markings.
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/stress-unstress.mnx"
+        "/../../mnx/fixtures/notation/stress-unstress.mnx"
     ))
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -759,7 +759,7 @@ fn test_stress_unstress_horizontally_centered() {
     // Stress/unstress glyphs should be centered on the notehead
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/stress-unstress.mnx"
+        "/../../mnx/fixtures/notation/stress-unstress.mnx"
     ))
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -878,7 +878,7 @@ fn test_stress_unstress_model_parsing() {
 fn test_soft_accent_renders_glyph() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/soft-accent.mnx"
+        "/../../mnx/fixtures/notation/soft-accent.mnx"
     ))
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -1047,7 +1047,7 @@ fn test_breath_marks_render_from_mnx() {
     // M1: default breath, M2: tick + salzedo, M3: comma
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/breath-marks.mnx"
+        "/../../mnx/fixtures/notation/breath-marks.mnx"
     );
     let json = std::fs::read_to_string(path).unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -1290,7 +1290,7 @@ fn test_breath_mark_default_is_comma() {
 fn test_spiccato_renders_glyph() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/spiccato.mnx"
+        "/../../mnx/fixtures/notation/spiccato.mnx"
     ))
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -1468,7 +1468,7 @@ fn test_spiccato_horizontally_centered() {
 fn test_staccatissimo_renders_glyph() {
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/staccatissimo.mnx"
+        "/../../mnx/fixtures/notation/staccatissimo.mnx"
     ))
     .unwrap();
     let score = parse_mnx(&json).unwrap();
@@ -1737,7 +1737,7 @@ fn test_articulations_tagged_with_element_ids() {
     // "p0/m0/s0/{event_id}/art-staccato" for hit-testing / selection.
     let json = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/format/fixtures/mnx/articulations.mnx"
+        "/../../mnx/fixtures/notation/articulations.mnx"
     ))
     .unwrap();
     let score = parse_mnx(&json).unwrap();

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { mountScore, type ScoreViewMode } from "@viritura/score-viewer";
-import score from "../../../../../packages/format/fixtures/mnx/c-major-scale.mnx?raw";
+import score from "../../../../../mnx/fixtures/notation/c-major-scale.mnx?raw";
 
 interface ViewerDemoProps {
   viewMode: ScoreViewMode;

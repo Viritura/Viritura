@@ -12,6 +12,7 @@ type PushState = (
   cursorAfter?: CursorPosition | null,
 ) => void;
 type ResetHistory = (mnxJson: string) => void;
+type SyncCurrentMnxJson = (mnxJson: string) => void;
 
 interface UseMnxChangeReporterParams {
   store: DocumentStoreApi;
@@ -19,6 +20,7 @@ interface UseMnxChangeReporterParams {
   onFirstLoad?: ((mnx: string) => void) | undefined;
   pushState: PushState;
   resetHistory?: ResetHistory;
+  syncCurrentMnxJson?: SyncCurrentMnxJson;
 }
 
 /**
@@ -31,7 +33,7 @@ interface UseMnxChangeReporterParams {
  * tear down and rebuild the subscription on every render.
  */
 export function useMnxChangeReporter(params: UseMnxChangeReporterParams): void {
-  const { store, onMnxChange, onFirstLoad, pushState, resetHistory } = params;
+  const { store, onMnxChange, onFirstLoad, pushState, resetHistory, syncCurrentMnxJson } = params;
   const onMnxChangeRef = useRef(onMnxChange);
   onMnxChangeRef.current = onMnxChange;
   const onFirstLoadRef = useRef(onFirstLoad);
@@ -40,6 +42,8 @@ export function useMnxChangeReporter(params: UseMnxChangeReporterParams): void {
   pushStateRef.current = pushState;
   const resetHistoryRef = useRef(resetHistory);
   resetHistoryRef.current = resetHistory;
+  const syncCurrentMnxJsonRef = useRef(syncCurrentMnxJson);
+  syncCurrentMnxJsonRef.current = syncCurrentMnxJson;
 
   useEffect(() => {
     let firstLoadDone = false;
@@ -55,6 +59,9 @@ export function useMnxChangeReporter(params: UseMnxChangeReporterParams): void {
 
     return store.subscribe((state) => {
       const { mnxJson: currentMnx, dirty: currentDirty, documentGeneration } = state;
+      if (state.lastChangeOrigin === "remote" && currentMnx) {
+        syncCurrentMnxJsonRef.current?.(currentMnx);
+      }
       const openedNewDocument = documentGeneration !== prevDocumentGeneration;
       prevDocumentGeneration = documentGeneration;
       if (openedNewDocument && currentMnx) {
@@ -65,7 +72,7 @@ export function useMnxChangeReporter(params: UseMnxChangeReporterParams): void {
       const measures = (state.workingScore ?? state.score)?.global.measures;
       const previousMeasures = prevMeasures;
       prevMeasures = measures;
-      if (!openedNewDocument && currentDirty) {
+      if (!openedNewDocument && currentDirty && state.lastChangeOrigin !== "remote") {
         const cursorBefore = state.lastEditCursorBefore;
         const patches = state.lastCommittedPatches;
         queueMicrotask(() => {

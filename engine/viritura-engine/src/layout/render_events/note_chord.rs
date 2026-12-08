@@ -96,7 +96,13 @@ pub(crate) fn render_note_chord(
     let mut acc_infos = Vec::new();
     let mut note_ink = vec![None; notes.len()];
 
-    let per_note_cp = |i: usize| notehead_for_note(notes.get(i), &event.duration.base, kit);
+    let per_note_cp = |i: usize| {
+        if event.is_free_slash() {
+            smufl::NOTEHEAD_SLASH_BLACK
+        } else {
+            notehead_for_note(notes.get(i), &event.duration.base, kit)
+        }
+    };
     let separated = enclosures::separated_chord_columns(event, note_x_offsets);
     let mut branch_obstacles = Vec::new();
     let mut displaced_heads = Vec::new();
@@ -155,7 +161,11 @@ pub(crate) fn render_note_chord(
             }
         }
 
-        for d in 0..event.duration.dots.unwrap_or(0) {
+        for d in 0..if event.is_free_slash() {
+            0
+        } else {
+            event.duration.dots.unwrap_or(0)
+        } {
             let dot_idx = dl.commands.len();
             dl.push(RenderCommand::DrawGlyph {
                 x: if separated {
@@ -254,7 +264,7 @@ pub(crate) fn render_note_chord(
     }
 
     let is_beamed = chord.id.is_some_and(|id| beamed_ids.contains(id));
-    if separated && event.duration.base.has_stem() {
+    if separated && event.has_stem() {
         let anchors = extreme_stem_anchor(note_positions, stem_up, per_note_cp);
         let stem_w = config.stem_width * staff_sp;
         let stem_x = if stem_up {
@@ -281,7 +291,7 @@ pub(crate) fn render_note_chord(
             render_stem_branch(dl, stem_x, head_x, y, stem_w, obstacles);
         }
     }
-    if event.duration.base.has_stem() && !note_positions.is_empty() && !is_beamed {
+    if event.has_stem() && !note_positions.is_empty() && !is_beamed {
         let (top_pos, bottom_pos) = staff_position_span(note_positions);
         let a = extreme_stem_anchor(note_positions, stem_up, per_note_cp);
         render_chord_stem(
