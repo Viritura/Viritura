@@ -93,6 +93,14 @@ describe("edit presentation", () => {
       expect(requestAnimationFrame).not.toHaveBeenCalled();
     });
 
+    it("publishes and finishes presentation where frames do not exist", async () => {
+      vi.stubGlobal("requestAnimationFrame", undefined);
+      const { publish, regenerate } = editPublishedAfterPaint();
+
+      await vi.waitFor(() => expect(regenerate).toHaveBeenCalledOnce());
+      expect(publish).toHaveBeenCalledOnce();
+    });
+
     it("publishes once after a timeout when a visible document stalls frames", () => {
       vi.useFakeTimers();
       try {

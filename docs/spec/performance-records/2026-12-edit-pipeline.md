@@ -21,6 +21,7 @@ For the shipped architecture and the remaining roadmap, see
 - [One edit, step by step](#one-edit-step-by-step)
 - [Score size, view switches and opening](#score-size-view-switches-and-opening)
 - [What the intermediate profile found](#what-the-intermediate-profile-found)
+- [Follow-up: #744 to #758](#follow-up-744-to-758)
 - [Still open](#still-open)
 - [Methodology](#methodology)
 
@@ -224,33 +225,90 @@ Notes for reading future traces:
   100 ms, so the worker reply queued behind it. Watch for this whenever an engine
   call crosses the debounce.
 
+## Follow-up: #744 to #758
+
+Measured 2026-12-07 on production builds of the same Rhapsody workload, 20
+edits per scenario, on a quiet host (no Cargo or rustc running, idle dev-stack
+containers).
+
+- **Before:** main with #744, #747 and #748, before #753.
+- **After:** that main plus #753 to #758 (an unpushed integration merge).
+
+Keydown to presented frame, p50 / p95 ms:
+
+| Edit         | H before  | H after  | P before | P after |
+| ------------ | --------- | -------- | -------- | ------- |
+| Pitch        | 29 / 39   | 23 / 27  | 53 / 65  | 44 / 48 |
+| Articulation | 29 / 37   | 22 / 24  | 49 / 63  | 43 / 57 |
+| Insertion    | 50 / 100  | 39 / 77  | 56 / 92  | 49 / 78 |
+| Deletion     | 105 / 132 | 77 / 118 | 58 / 70  | 53 / 67 |
+
+The layout engine (WASM) median fell from 17-31 to 11-30 ms in Horizon and from
+33-40 to 25-33 ms in Page. Horizon deletion finalize fell from 39 to 20 ms and
+its first paint from 26 to 20 ms; Horizon insertion first paint fell from 15 to
+9.4 ms. All other stages moved by less than 2 ms.
+
+The same builds also recorded keydown to idle. It is 148 to 299 ms p50 after the
+change, far longer than keydown to frame. Post-frame execution medians per edit
+are 14 ms for playback timeline regeneration, 16 to 24 ms for index preparation
+(47 ms for Horizon deletion) and 2 to 5 ms for score publication. The rest of
+the gap is scheduling delay, not execution.
+
+The repository's browser and Vitest performance gates on the after build:
+
+- **Rhapsody pitch** (30 trusted edits): staff-content reuse checks pass, but
+  input to authoritative paint is 26 / 34 ms p50 / p95 against 16.6 / 33. The
+  worker takes 13 ms of it, canvas paint 4 ms.
+- **Rhapsody accidental:** 72 ms p50 against a 50 ms budget (105 ms before).
+  The worker takes 36 ms, reconstruct 15 ms and canvas paint 11 ms. An
+  accidental edit builds 3 fresh systems where a pitch edit builds 1, and
+  returns a 1.2 MB frame instead of 0.48 MB.
+- **`noteInput.perf` Beethoven:** p95 140 ms against 80 ms, unchanged from the
+  before build (149 ms).
+- **`noteInputClick.perf`:** fails in Node before it measures anything,
+  because `afterNextPaint` in `packages/renderer/src/editPresentation` calls
+  `requestAnimationFrame`, which Node does not define.
+
+Uncommitted engine work left from #651 (31 files from 2026-12-01) was audited
+against #663 and current main: 22 files match #663 exactly, and the other 9
+hold older forms of code that #663 replaced. Nothing in it is unmerged.
+
 ## Still open
 
-- **Page engine time.** The engine is 77 to 87 ms of a 105 to 126 ms Page edit,
-  the largest remaining stage.
-- **Insertion p95.** 252 ms in Horizon and 688 ms in Page. The per-sample
-  records identify spanner-bounds expansion, not overflow cascading through
-  re-resolve: insertion ordinals 6-9, 11, 18 and 19 resolve only 2 of 17,340
-  cells and measure widths for 2-3 cells, but `spannerBoundsFull` expands from
-  about 920 to 3,230 in Horizon and about 1,150 to 4,556 in Page. Replacing
-  Clarinet slur/tie sources or targets changes the score-wide topology bit,
-  clearing every retained system's compacted slur data. Page also disables
-  whole-system precompute reuse and repeats system-start continuation scans
-  (377-381 ms in ordinals 6, 7 and 11); system-break planning is only 0-1 ms.
-- **Horizon deletion finalize and paint.** 71 ms and 47 ms because the system
+Updated after #744 to #758. Numbers come from
+[the follow-up](#follow-up-744-to-758) unless stated otherwise.
+
+- **Page engine time.** Down from 77 to 87 ms to 25 to 33 ms of a 43 to 53 ms
+  Page edit, still the largest stage. Page still re-renders every cross-system
+  tie on each edit (about 1.5 ms), and paged slur keying still visits every
+  broken slur and tie shape.
+- **Horizon engine leftovers.** A reused staff spanner segment is cloned in
+  full, and fresh staff content takes most of the remaining render loop.
+- **Browser gates.** Rhapsody pitch latency (26 / 34 ms against 16.6 / 33),
+  Rhapsody accidental latency (72 ms against 50) and `noteInput.perf` Beethoven
+  p95 (140 ms against 80) still fail. `noteInputClick.perf` cannot run in Node.
+- **Insertion p95.** 77 ms in Horizon and 78 ms in Page, down from 252 and
+  688 ms on 2026-12-05. The spanner-bounds analysis below comes from that
+  earlier build and has not been repeated. There, insertion ordinals 6-9, 11, 18
+  and 19 resolved only 2 of 17,340 cells and measured widths for 2-3 cells, but
+  `spannerBoundsFull` expanded from about 920 to 3,230 in Horizon and about 1,150
+  to 4,556 in Page. Replacing Clarinet slur/tie sources or targets changed the
+  score-wide topology bit, clearing every retained system's compacted slur data.
+  Page also disabled whole-system precompute reuse and repeated system-start
+  continuation scans (377-381 ms in ordinals 6, 7 and 11).
+- **Horizon deletion.** Still the slowest edit at 77 / 118 ms. Finalize and first
+  paint are now 20 ms each, down from 71 and 47 ms, because the system still
   reflows.
-- **Dense scores.** On the 510 × 33 grid a pitch edit still takes about 2 s in
-  Horizon and 2.6 s in Page.
-- **Work after the frame.** React publish (finishing about 5 ms after the frame
-  in Horizon) and playback timeline regeneration now run after the frame, so the
-  headline metric does not see them. A regression there would block the next
-  keystroke without changing these numbers. The harness now records keydown to
-  idle alongside keydown to frame; this historical run has no idle samples.
-- **Cold open.** 5 to 11 s for the largest scores, with a bimodal cold layout.
-- **PWA precache.** The glob `wasm/*.{js,wasm,json}` matches both the unhashed and
-  the hash-named WASM copies staged by `scripts/build-wasm.ts`, so installing the
-  service worker downloads about 20 MB of WASM instead of 10. This predates the
-  measured changes.
+- **Dense scores.** Not re-measured. On the 510 × 33 grid a pitch edit took about
+  2 s in Horizon and 2.6 s in Page.
+- **Work after the frame.** Keydown to idle is 148 to 299 ms p50, against 22 to
+  77 ms to the frame. Index preparation and playback timeline regeneration are
+  the largest post-frame costs. A regression there would block the next
+  keystroke without changing the headline numbers.
+- **Cold open.** Not re-measured. 5 to 11 s for the largest scores, with a
+  bimodal cold layout.
+- **PWA precache.** Resolved by #728: the service worker now precaches only the
+  hash-named WASM copies.
 
 ## Methodology
 

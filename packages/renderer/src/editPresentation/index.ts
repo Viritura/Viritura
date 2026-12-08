@@ -64,11 +64,15 @@ function postTask(callback: () => void): void {
 /**
  * A task posted from rAF runs after that frame's rendering opportunity.
  * Hidden documents get no frames, and occluded windows may stall rAF, so the
- * callback never depends on a frame alone: it runs at once when hidden, and
- * otherwise after the frame or a short timeout, whichever comes first.
+ * callback never depends on a frame alone: it runs at once when hidden or when
+ * the environment has no frames (Node, workers), and otherwise after the frame
+ * or a short timeout, whichever comes first.
  */
 export function afterNextPaint(callback: () => void): void {
-  if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+  if (
+    typeof requestAnimationFrame !== "function" ||
+    (typeof document !== "undefined" && document.visibilityState === "hidden")
+  ) {
     postTask(callback);
     return;
   }
