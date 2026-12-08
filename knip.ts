@@ -27,6 +27,8 @@ const config: KnipConfig = {
   // out-of-band); it isn't an npm devDependency by design.
   ignoreBinaries: [
     "wasm-pack",
+    // Binaryen's optimizer; build-wasm.ts records the PATH copy wasm-pack prefers.
+    "wasm-opt",
     // .NET is installed by the platform/SDK rather than npm.
     "dotnet",
   ],
