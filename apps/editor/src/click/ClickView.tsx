@@ -1,7 +1,10 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { Slider } from "@viritura/ui";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { createPortal } from "react-dom";
+import { PanelBottom } from "lucide-react";
+import { readerSpreadOffset } from "@viritura/renderer";
+import { Button, Slider, WORKSPACE_STATUS_ZONE_HEIGHT } from "@viritura/ui";
 import { ToolbarPortal } from "../components/AppShell";
-import { WorkspaceToolbar } from "../components/WorkspaceToolbar";
+import { WorkspaceToolbar, WorkspaceToolbarGroup } from "../components/WorkspaceToolbar";
 import { ScoreSwitcherPicker } from "../scoreSwitcher";
 import { ProjectFileSwitcher } from "../projectFiles";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
@@ -13,9 +16,14 @@ import { useClickSpaceShortcut } from "./useClickSpaceShortcut";
 import { useExclusiveClickAudio } from "./useExclusiveClickAudio";
 import { publishClickCanvasConfig, publishClickCanvasPlayback } from "../store/clickCanvasStore";
 import { useDocumentStore } from "../store/DocumentContext";
-import { ClickScoreInteractions } from "./ClickScoreInteractions";
+import { ClickScoreInteractions, type ReaderScreen } from "./ClickScoreInteractions";
 import { getLifeSizeZoom } from "../zoomScale";
+import { readerViewMode, readerScreenTurns, useReaderViewStore } from "../readerView";
 import styles from "./ClickView.module.css";
+
+function scoreInteractionsEnabled(active: boolean, busy: boolean, dialSettling: boolean, responsive: boolean): boolean {
+  return (!active || responsive) && !busy && !dialSettling;
+}
 
 function statusLabel(
   phase: ReturnType<typeof useClickPlayer>["phase"],
@@ -64,10 +72,21 @@ interface ClickSettingsBarProps {
   readonly statusId: string;
   readonly settings: ClickScoreSettings;
   readonly onSettingsChange: (settings: ClickScoreSettings) => void;
+  readonly controlsVisible: boolean;
+  readonly onToggleControls: () => void;
 }
 
 /** Session tempo and score view controls; hidden during a take so only the transport remains. */
-function ClickSettingsBar({ player, views, hidden, statusId, settings, onSettingsChange }: ClickSettingsBarProps) {
+function ClickSettingsBar({
+  player,
+  views,
+  hidden,
+  statusId,
+  settings,
+  onSettingsChange,
+  controlsVisible,
+  onToggleControls,
+}: ClickSettingsBarProps) {
   const tempoId = useId();
   const entries = useMemo(
     () => views.map((view, index) => ({ index, name: view.label, isScore: view.isScore })),
@@ -95,21 +114,34 @@ function ClickSettingsBar({ player, views, hidden, statusId, settings, onSetting
             </>
           }
           right={
-            <fieldset className={styles.tempo} disabled={hidden || player.busy}>
-              <label htmlFor={tempoId}>Session tempo %</label>
-              <Slider
-                id={tempoId}
-                min={0}
-                max={100}
-                step={1}
-                value={player.tempoPercent}
-                onChange={player.setTempoPercent}
-                ariaDescribedBy={statusId}
-              />
-              <output htmlFor={tempoId} aria-label="Session tempo percentage">
-                {player.tempoPercent}%
-              </output>
-            </fieldset>
+            <WorkspaceToolbarGroup label="Click transport">
+              <Button
+                size="sm"
+                active={controlsVisible}
+                ariaLabel="Click controls"
+                tooltip="Click controls"
+                className={styles.controlsToggle}
+                onClick={onToggleControls}
+              >
+                <PanelBottom size={18} aria-hidden="true" />
+                <span>Click controls</span>
+              </Button>
+              <fieldset className={styles.tempo} disabled={hidden || player.busy}>
+                <label htmlFor={tempoId}>Session tempo %</label>
+                <Slider
+                  id={tempoId}
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={player.tempoPercent}
+                  onChange={player.setTempoPercent}
+                  ariaDescribedBy={statusId}
+                />
+                <output htmlFor={tempoId} aria-label="Session tempo percentage">
+                  {player.tempoPercent}%
+                </output>
+              </fieldset>
+            </WorkspaceToolbarGroup>
           }
         />
       </div>
@@ -125,9 +157,9 @@ const DEFAULT_SCORE_SETTINGS: ClickScoreSettings = {
   fitRequest: 0,
 };
 
-// The status zone enables pointer events and transforms on its direct children;
-// the full-screen controller host must remain pass-through and viewport-anchored.
-const CONTROLLER_STYLE: CSSProperties = { pointerEvents: "none", transform: "none" };
+const CONTROLLER_STYLE: CSSProperties & { "--workspace-status-zone-height": string } = {
+  "--workspace-status-zone-height": `${WORKSPACE_STATUS_ZONE_HEIGHT}px`,
+};
 
 function applyScoreSettings(
   next: ClickScoreSettings,
@@ -154,6 +186,25 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
   const documentGeneration = useDocumentStore((state) => state.documentGeneration);
   const player = useClickPlayer(mnx, { releaseOtherAudio, documentGeneration });
   const [dialSettling, setDialSettling] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(false);
+  const readerSettings = useReaderViewStore((state) => state.settings);
+  /** Centered scroll for the screen `direction` screens away from `page`, or null past either end. */
+  const readerScreen = useCallback(
+    (page: number, direction: -1 | 0 | 1): ReaderScreen | null => {
+      const canvas = activeCanvasRef.current;
+      if (!canvas) return null;
+      const columns = readerSettings.columns ?? 1;
+      const displayList = canvas.getDisplayList();
+      const offset = columns === 2 && displayList ? readerSpreadOffset(displayList) : 0;
+      const slot = Math.floor((page + offset) / columns) * columns + columns * direction;
+      if (slot < 0) return null;
+      const target = Math.max(0, slot - offset);
+      if (target >= canvas.getPageCount()) return null;
+      const scroll = canvas.getPageScroll(target);
+      return scroll && { page: target, ...scroll };
+    },
+    [activeCanvasRef, readerSettings.columns],
+  );
   const [storedScoreSettings, setScoreSettings] = useState(DEFAULT_SCORE_SETTINGS);
   const scoreSettings = {
     ...storedScoreSettings,
@@ -194,8 +245,9 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
       selectedScoreIndex: selectedView?.scoreIndex ?? 0,
       selectedPartIds: selectedView?.partId ? [selectedView.partId] : undefined,
       sourcePartIndex: selectedView?.partIndex,
-      viewMode:
-        scoreSettings.viewMode === "spread-horizontal" || scoreSettings.viewMode === "horizontal"
+      viewMode: readerSettings.responsive
+        ? readerViewMode(readerSettings)
+        : scoreSettings.viewMode === "spread-horizontal" || scoreSettings.viewMode === "horizontal"
           ? "spread-h"
           : scoreSettings.viewMode,
       pageSetup: selectedView?.pageSetup,
@@ -212,6 +264,7 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
     scoreSettings.fitRequest,
     scoreSettings.useWritten,
     player.selectScoreMeasure,
+    readerSettings,
   ]);
 
   useEffect(() => {
@@ -234,32 +287,44 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
           statusId={statusId}
           settings={scoreSettings}
           onSettingsChange={changeScoreSettings}
+          controlsVisible={controlsVisible}
+          onToggleControls={() => setControlsVisible((visible) => !visible)}
         />
       )}
-      {player.document && !active && <ClickScoreControls settings={scoreSettings} onChange={changeScoreSettings} />}
-      <div className={`${styles.controller} ${active ? styles.performing : ""}`} style={CONTROLLER_STYLE}>
-        {!player.document && !player.error && (
-          <p className={styles.empty}>Open or create a score to set up a click track.</p>
-        )}
-        {player.document && (
-          <ClickScoreInteractions canvasRef={activeCanvasRef} enabled={!active && !player.busy && !dialSettling} />
-        )}
-        {(player.document || player.error || player.busy) && (
-          <ClickControllerHost
-            player={player}
-            active={active}
-            barIndex={barIndex}
-            dialSettling={dialSettling}
-            onSettlingChange={setDialSettling}
-            toggle={toggle}
-            status={
-              <div id={statusId} className={styles.srOnly} role="status" aria-label="Playback status">
-                {status}
-              </div>
-            }
-          />
-        )}
-      </div>
+      {player.document && (
+        <ClickScoreControls settings={scoreSettings} onChange={changeScoreSettings} playing={active} />
+      )}
+      {createPortal(
+        <div className={`${styles.controller} ${active ? styles.performing : ""}`} style={CONTROLLER_STYLE}>
+          {!player.document && !player.error && (
+            <p className={styles.empty}>Open or create a score to set up a click track.</p>
+          )}
+          {player.document && (
+            <ClickScoreInteractions
+              canvasRef={activeCanvasRef}
+              enabled={scoreInteractionsEnabled(active, player.busy, dialSettling, readerSettings.responsive)}
+              readerScreen={readerScreenTurns(readerSettings) ? readerScreen : undefined}
+            />
+          )}
+          {(player.document || player.error || player.busy) && (
+            <ClickControllerHost
+              player={player}
+              active={active}
+              visible={controlsVisible || active || player.busy}
+              barIndex={barIndex}
+              dialSettling={dialSettling}
+              onSettlingChange={setDialSettling}
+              toggle={toggle}
+              status={
+                <div id={statusId} className={styles.srOnly} role="status" aria-label="Playback status">
+                  {status}
+                </div>
+              }
+            />
+          )}
+        </div>,
+        document.body,
+      )}
     </>
   );
 }

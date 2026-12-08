@@ -9,6 +9,7 @@ interface Position {
 interface FloatingTransportProps {
   readonly busy: boolean;
   readonly compact?: boolean;
+  readonly hidden?: boolean;
   readonly background?: ReactNode;
   readonly children: ReactNode;
 }
@@ -32,7 +33,7 @@ function bounded(position: Position, element: HTMLElement): Position {
   };
 }
 
-export function FloatingTransport({ busy, compact, background, children }: FloatingTransportProps) {
+export function FloatingTransport({ busy, compact, hidden = false, background, children }: FloatingTransportProps) {
   const ref = useRef<HTMLElement>(null);
   const drag = useRef<{ pointerId: number; offset: Position } | null>(null);
   const [position, setPosition] = useState<Position | null>(null);
@@ -44,20 +45,20 @@ export function FloatingTransport({ busy, compact, background, children }: Float
   useLayoutEffect(() => {
     const element = ref.current;
     const edges = screenEdges.current;
-    if (previousCompact.current === compact || !element?.parentElement || !edges) return;
+    if (hidden || previousCompact.current === compact || !element?.parentElement || !edges) return;
     previousCompact.current = compact;
     const parent = element.parentElement.getBoundingClientRect();
     setPosition(bounded({ right: parent.right - edges.right, bottom: parent.bottom - edges.bottom }, element));
-  }, [compact]);
+  }, [compact, hidden]);
 
   useLayoutEffect(() => {
-    const rect = ref.current?.getBoundingClientRect();
+    const rect = hidden ? null : ref.current?.getBoundingClientRect();
     if (rect) screenEdges.current = { right: rect.right, bottom: rect.bottom };
   });
 
   useEffect(() => {
     const element = ref.current;
-    if (!element?.parentElement) return;
+    if (hidden || !element?.parentElement) return;
     const observer = new ResizeObserver(() => {
       setPosition((previous) => {
         if (!previous) return previous;
@@ -68,12 +69,13 @@ export function FloatingTransport({ busy, compact, background, children }: Float
     observer.observe(element);
     observer.observe(element.parentElement);
     return () => observer.disconnect();
-  }, []);
+  }, [hidden]);
 
   return (
     <section
       ref={ref}
       className={styles.floatingTransport}
+      hidden={hidden}
       data-compact={compact || undefined}
       aria-label="Click player"
       aria-busy={busy}

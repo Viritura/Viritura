@@ -29,7 +29,7 @@ export interface RepaintCanvasArgs extends CanvasSelectionOverlay {
     dragX: number;
     snapPoints?: Array<{ x: number; beat: number; measureIndex: number; active?: boolean }>;
   } | null;
-  viewMode?: "page" | "spread" | "spread-h" | "horizon";
+  viewMode?: import("@viritura/ui").WriteViewMode;
   /** Element whose engine-rendered ink is replaced by a live drag preview. */
   suppressedElementId?: string;
   bare?: boolean;
@@ -137,7 +137,11 @@ export function repaintCanvas(args: RepaintCanvasArgs): void {
   }
 
   // ─── Spread view: side-by-side pages like a book ───────
-  if ((viewMode === "spread" || viewMode === "spread-h") && displayList.pages && displayList.pages.length > 0) {
+  if (
+    (viewMode === "spread" || viewMode === "spread-h" || viewMode === "reader-page" || viewMode === "reader-spread") &&
+    displayList.pages &&
+    displayList.pages.length > 0
+  ) {
     paintSpreadView(ctx, viewMode, frame);
     return; // spread rendering complete
   }
@@ -147,19 +151,19 @@ export function repaintCanvas(args: RepaintCanvasArgs): void {
   // PAGE_STACK_GAP > 0 each page is shifted down by pageIdx * gap so the
   // pages have visible separation, matching the inter-spread gap in
   // spread view.
-  if (viewMode === "page" && displayList.pages && displayList.pages.length > 0) {
+  if ((viewMode === "page" || viewMode === "reader-scroll") && displayList.pages && displayList.pages.length > 0) {
     const PAGE_W = displayList.width;
     const pages = displayList.pages;
     const multiPage = pages.length > 1 && PAGE_STACK_GAP > 0;
 
     // Paint paper rects first. Page positions come from the shared
     // single-source placement geometry (see computePagePlacements).
-    const placements = computePagePlacements(displayList, "page");
+    const placements = computePagePlacements(displayList, viewMode);
     for (let i = 0; i < pages.length; i++) {
       const page = pages[i];
       if (!page) continue;
       const pos = placements[i]!;
-      if (!bare) paintPaperPage(ctx, 0, pos.y, PAGE_W, page.height, paperFill);
+      if (!bare) paintPaperPage(ctx, 0, pos.y, PAGE_W, pos.height, paperFill);
     }
 
     if (multiPage) {
@@ -204,7 +208,7 @@ export function repaintCanvas(args: RepaintCanvasArgs): void {
 
     const page = pages[0]!;
     ctx.save();
-    clipPage(ctx, 0, page.yOffset, PAGE_W, page.height);
+    clipPage(ctx, 0, page.yOffset, PAGE_W, placements[0]!.height);
     paintCommandsCulled(ctx, displayList.commands, glyphAtlas ?? null, visX1, visX2, visY1, visY2);
     ctx.restore();
   } else if (viewMode === "horizon" && paintRetainedHorizonLayers(ctx, frame)) {
@@ -300,7 +304,11 @@ function paintInteractionOverlays(ctx: CanvasRenderingContext2D, frame: FramePai
 }
 
 // eslint-disable-next-line max-statements -- spread-view (open-book) painter: paper-card loop with binding-gutter gradients → per-page clip+translate command paint → selection/measure overlays → debug overlay. Already a single coherent sub-concept extracted from repaintCanvas; the remaining length is the gutter-gradient detail, not separable logic.
-function paintSpreadView(ctx: CanvasRenderingContext2D, viewMode: "spread" | "spread-h", c: FramePaintCtx): void {
+function paintSpreadView(
+  ctx: CanvasRenderingContext2D,
+  viewMode: "spread" | "spread-h" | "reader-page" | "reader-spread",
+  c: FramePaintCtx,
+): void {
   const { displayList, glyphAtlas, zoom, paperFill } = c;
   const { visX1, visY1, visX2, visY2 } = c;
   const PAGE_W = displayList.width;
@@ -318,14 +326,13 @@ function paintSpreadView(ctx: CanvasRenderingContext2D, viewMode: "spread" | "sp
   const drawnIdx = new Set<number>();
   for (let i = 0; !c.bare && i < pages.length; i++) {
     if (drawnIdx.has(i)) continue;
-    const page = pages[i]!;
     const pos = placements[i]!;
-    const isPairLeft = i > 0 && i % 2 === 1 && i + 1 < pages.length;
+    const nextPos = placements[i + 1];
+    const isPairLeft = nextPos?.y === pos.y && nextPos.x === pos.x + PAGE_W;
     if (isPairLeft) {
-      const rightPage = pages[i + 1]!;
       const rightPos = placements[i + 1]!;
       const spreadW = rightPos.x + PAGE_W - pos.x;
-      const spreadH = Math.max(page.height, rightPage.height);
+      const spreadH = Math.max(pos.height, rightPos.height);
       drawnIdx.add(i);
       drawnIdx.add(i + 1);
       // Skip the (relatively costly) gutter gradients for off-screen spreads.
@@ -375,24 +382,23 @@ function paintSpreadView(ctx: CanvasRenderingContext2D, viewMode: "spread" | "sp
       ctx.restore();
     } else {
       drawnIdx.add(i);
-      if (pos.x + PAGE_W < visX1 || pos.x > visX2 || pos.y + page.height < visY1 || pos.y > visY2) continue;
-      paintPaperPage(ctx, pos.x, pos.y, PAGE_W, page.height, paperFill);
+      if (pos.x + PAGE_W < visX1 || pos.x > visX2 || pos.y + pos.height < visY1 || pos.y > visY2) continue;
+      paintPaperPage(ctx, pos.x, pos.y, PAGE_W, pos.height, paperFill);
     }
   }
 
   // Paint commands per page with clip+translate
   for (let i = 0; i < pages.length; i++) {
-    const page = pages[i]!;
     const pos = placements[i]!;
     // Skip pages entirely outside the viewport. Without this, every page
     // re-scans the full command list (clipping only hides output, the
     // paintCommand calls still run), making spread view O(pages × commands)
     // per frame and hanging on large scores.
-    if (pos.x + PAGE_W < visX1 || pos.x > visX2 || pos.y + page.height < visY1 || pos.y > visY2) continue;
+    if (pos.x + PAGE_W < visX1 || pos.x > visX2 || pos.y + pos.height < visY1 || pos.y > visY2) continue;
     const { dx, dy } = placementCommandOffset(pos);
 
     ctx.save();
-    clipPage(ctx, pos.x, pos.y, PAGE_W, page.height);
+    clipPage(ctx, pos.x, pos.y, PAGE_W, pos.height);
     ctx.translate(dx, dy);
 
     // Cull to this page's visible band (in command/engine coordinates).

@@ -61,6 +61,8 @@ pub struct LayoutConfig {
     pub multimeasure_rests: bool,
     /// Total page height in spatium (A4 ≈ 297 sp at 1sp=1mm).
     pub page_height: f64,
+    /// Wrap to the configured width without vertical pagination.
+    pub continuous_vertical: bool,
     /// Top margin of each page in spatium (≈ 15mm on A4).
     pub page_margin_top: f64,
     /// Bottom margin of each page in spatium (≈ 15mm on A4).
@@ -333,6 +335,7 @@ impl Default for LayoutConfig {
             multimeasure_rests: false,
             // A4 paper (portrait): 297mm tall = 297 sp (1sp=1mm)
             page_height: 297.0,
+            continuous_vertical: false,
             // 15mm margins top/bottom, 15mm left, 10mm right
             page_margin_top: 15.0,
             page_margin_bottom: 15.0,

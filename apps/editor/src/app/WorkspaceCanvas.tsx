@@ -46,6 +46,12 @@ export function WorkspaceCanvas({
           right: insets.right > 0 ? insets.right + 10 : 12,
           bottom: insets.bottom > 0 ? insets.bottom + 10 : 12,
         }}
+        layoutSafeArea={{
+          left: insets.left > 0 ? insets.left + 10 : 12,
+          top: 12,
+          right: insets.right > 0 ? insets.right + 10 : 12,
+          bottom: 12,
+        }}
         selectedScoreIndex={selectedScoreIndex}
         expandedCondensingStaves={expandedCondensingStaves}
         onViewportChange={onViewportChange}

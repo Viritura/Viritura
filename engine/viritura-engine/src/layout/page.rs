@@ -269,6 +269,30 @@ pub fn compute_system_y_positions_with_ragged_pages(
     )
 }
 
+fn justify_page_gaps(
+    leftover: f64,
+    inter_gap_count: usize,
+    intra_gap_count: usize,
+    stretch_staff_gaps: bool,
+) -> (f64, f64, bool) {
+    // Inter-system gaps grow faster so systems remain distinct. On a single
+    // system page, all leftover goes to intra-staff gaps when allowed.
+    const INTER_WEIGHT: f64 = 1.5;
+    let intra_weight = if stretch_staff_gaps { 1.0 } else { 0.0 };
+    let total_weight =
+        inter_gap_count as f64 * INTER_WEIGHT + intra_gap_count as f64 * intra_weight;
+    if total_weight == 0.0 {
+        // Nothing to stretch. Leave the page ragged so top padding can balance it.
+        return (0.0, 0.0, false);
+    }
+    let extra_per_unit = leftover / total_weight;
+    (
+        extra_per_unit * intra_weight,
+        extra_per_unit * INTER_WEIGHT,
+        true,
+    )
+}
+
 /// Grand-staff layouts disable staff-gap stretching so page fill cannot
 /// separate staves that must be read together. Compression remains available.
 #[allow(clippy::too_many_arguments)] // established page geometry inputs plus the staff-spacing policy
@@ -302,14 +326,6 @@ pub(crate) fn compute_system_y_positions_with_spacing_policy(
     let mut positions = vec![0.0; n_systems];
     let mut gaps = vec![default_inter_staff; n_systems];
     let mut clearances = vec![default_clearance; n_systems];
-
-    // Weights for distributing leftover page space between inter-system gaps
-    // and intra-staff gaps. Inter-system gaps grow faster so systems remain
-    // visually distinct from one another. When a page contains a single
-    // system (n_gaps == 0) all leftover space flows into intra-staff gaps,
-    // which fixes large orchestral scores wasting half the page.
-    const INTER_WEIGHT: f64 = 1.5;
-    const INTRA_WEIGHT: f64 = 1.0;
 
     // The last (or only) page is left ragged when its natural content fills
     // less than this fraction of the usable height — stretching a nearly-empty
@@ -475,7 +491,10 @@ pub(crate) fn compute_system_y_positions_with_spacing_policy(
         // packer used to decide how many systems fit, so it is guaranteed to
         // fit. The leftover is then redistributed by the SPREAD branch below.
         let natural_floor = natural_at(w_floor);
-        let (w_basis, natural_height) = if natural_floor > usable && total_intra_gap_count == 0 {
+        let (w_basis, natural_height) = if !config.continuous_vertical
+            && natural_floor > usable
+            && total_intra_gap_count == 0
+        {
             (
                 system_spacing.system_gap,
                 natural_at(system_spacing.system_gap),
@@ -487,56 +506,39 @@ pub(crate) fn compute_system_y_positions_with_spacing_policy(
         // Determine per-page intra-staff gap delta (positive = spread, negative = squish)
         // and inter-system gap delta (added on top of w_basis), plus whether the
         // page is vertically justified (fills the page) or left ragged.
-        let (intra_extra, inter_extra, justified) =
-            if natural_height > usable && total_intra_gap_count > 0 {
-                // SQUISH: the page would overflow even at default gaps. The
-                // configured page height is a HARD boundary, so we reduce the
-                // intra-staff gaps as far as needed to pull the bottom staff
-                // back to the bottom margin — past the `min_squish_gap`
-                // legibility floor when we must. Each gap is floored at 0
-                // (staves may touch but never cross); if even zero-gap spacing
-                // still overflows (the staff bodies alone exceed the page) the
-                // residual overflow is accepted, since we never rescale staves.
-                let needed = natural_height - usable;
-                let intra_squish_per =
-                    (-needed / total_intra_gap_count as f64).max(-default_inter_staff);
-                (intra_squish_per, 0.0, true)
-            } else if config.vertical_justify_threshold.map_or_else(
-                || {
-                    (!is_last_page && !intentionally_ragged)
-                        || (is_last_page && natural_height >= LAST_PAGE_JUSTIFY_THRESHOLD * usable)
-                },
-                |threshold| threshold < 1.0 && natural_height >= threshold * usable,
-            ) {
-                // JUSTIFY (spread): distribute all leftover between inter- and
-                // intra-staff gaps so the page bottom is flush with the bottom
-                // margin. An explicit threshold overrides the default page
-                // and page-turn policies. A justified page fills completely.
-                let leftover = (usable - natural_height).max(0.0);
-                let intra_weight = if stretch_staff_gaps {
-                    INTRA_WEIGHT
-                } else {
-                    0.0
-                };
-                let total_weight =
-                    n_inter as f64 * INTER_WEIGHT + total_intra_gap_count as f64 * intra_weight;
-                if total_weight > 0.0 {
-                    let extra_per_unit = leftover / total_weight;
-                    (
-                        extra_per_unit * intra_weight,
-                        extra_per_unit * INTER_WEIGHT,
-                        true,
-                    )
-                } else {
-                    // Single system, nothing to spread into — leave ragged so
-                    // `pad_top` can balance protrusion asymmetry below.
-                    (0.0, 0.0, false)
-                }
-            } else {
-                // Under-full last/only page: ragged bottom (top-aligned, default
-                // gaps). Leftover pools below the final system.
-                (0.0, 0.0, false)
-            };
+        let (intra_extra, inter_extra, justified) = if config.continuous_vertical {
+            (0.0, 0.0, false)
+        } else if natural_height > usable && total_intra_gap_count > 0 {
+            // SQUISH: the page would overflow even at default gaps. The
+            // configured page height is a HARD boundary, so we reduce the
+            // intra-staff gaps as far as needed to pull the bottom staff
+            // back to the bottom margin — past the `min_squish_gap`
+            // legibility floor when we must. Each gap is floored at 0
+            // (staves may touch but never cross); if even zero-gap spacing
+            // still overflows (the staff bodies alone exceed the page) the
+            // residual overflow is accepted, since we never rescale staves.
+            let needed = natural_height - usable;
+            let intra_squish_per =
+                (-needed / total_intra_gap_count as f64).max(-default_inter_staff);
+            (intra_squish_per, 0.0, true)
+        } else if config.vertical_justify_threshold.map_or_else(
+            || {
+                (!is_last_page && !intentionally_ragged)
+                    || (is_last_page && natural_height >= LAST_PAGE_JUSTIFY_THRESHOLD * usable)
+            },
+            |threshold| threshold < 1.0 && natural_height >= threshold * usable,
+        ) {
+            // JUSTIFY (spread): distribute all leftover between inter- and
+            // intra-staff gaps so the page bottom is flush with the bottom
+            // margin. An explicit threshold overrides the default page
+            // and page-turn policies. A justified page fills completely.
+            let leftover = (usable - natural_height).max(0.0);
+            justify_page_gaps(leftover, n_inter, total_intra_gap_count, stretch_staff_gaps)
+        } else {
+            // Under-full last/only page: ragged bottom (top-aligned, default
+            // gaps). Leftover pools below the final system.
+            (0.0, 0.0, false)
+        };
 
         // The per-staff gap follows the squish exactly so downstream
         // content-aware (Phase-2) placement doesn't re-expand past the bottom
@@ -608,9 +610,9 @@ pub(crate) fn compute_system_y_positions_with_spacing_policy(
         // already removed from `usable`, so the last staff line lands at
         // `frame_bottom`. Otherwise (pure auto-standalone) fall back to the
         // legacy ragged self-balance so single-page output is unchanged.
-        let pad_top = if frame_active {
+        let pad_top = if frame_active && !config.continuous_vertical {
             frame_pad_top
-        } else if justified {
+        } else if justified || config.continuous_vertical {
             0.0
         } else {
             (protrusion_diff * 0.5).max(0.0)
@@ -742,6 +744,9 @@ pub(crate) fn render_page_numbers_excluding(
     page_width: f64,
     excluded_page_numbers: &[usize],
 ) {
+    if config.continuous_vertical {
+        return;
+    }
     let sp = config.sp;
     let style = config.text_styles.resolve(TextRole::PageNumber);
     let font_size = style.size_px(sp);

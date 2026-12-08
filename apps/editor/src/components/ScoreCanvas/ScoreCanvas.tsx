@@ -29,6 +29,7 @@ import { DEFAULT_PAGE_SETUP } from "@viritura/core";
 import type { PageSetup } from "@viritura/core";
 // loadMnxFromString removed — we use the Score from DocumentContext directly
 import { useViewport } from "../../hooks/useViewport";
+import { getLifeSizeZoom, useCalibrationRerender } from "../../zoomScale";
 import { useFollowPlayhead } from "../../hooks/useFollowPlayhead";
 import { useNoteInput } from "../../store/noteInputStore";
 import { useSelection, useSelectionActions } from "../../store/selectionStore";
@@ -108,6 +109,7 @@ import { useInputCursorViewportFollow } from "./useInputCursorViewportFollow";
 import { useFitToViewZoom, useFitToWidthZoom, useParentNotifications } from "./parentEffects";
 import { useRenderedStaffSources } from "./renderedStaffSources";
 import { useDocumentScoreRefs } from "./documentScoreRefs";
+import { useReaderPageSetup } from "./readerPageSetup";
 import {
   handleCanvasClickImpl,
   handleCanvasMouseDownImpl,
@@ -121,6 +123,7 @@ import {
 import { selectionAnnouncement } from "./selectionAnnouncement";
 import { UnsupportedChordOverlay } from "./UnsupportedChordOverlay";
 import { ClickCanvasOverlays } from "./clickOverlays";
+import { clampReaderScreenScrollY, computeReaderScreenFrames } from "./viewportGeometry";
 import { ChordTrack, CHORD_TRACK_INSET, chordTrackScale } from "../ChordTrack";
 import { useViewStateStore } from "../../store/viewStateStore";
 import { registerJumpToMeasure, useRemoteCollaboratorCursors } from "../../live";
@@ -154,10 +157,12 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       showChordTrack = false,
       scrollAnchor,
       safeArea,
+      layoutSafeArea,
       fitToWidth = false,
       interactionMode = "write",
       onClickMeasure,
-      pageSetupOverride,
+      pageSetupOverride: callerPageSetupOverride,
+      readerView,
       useWrittenOverride,
       fitToView,
       fitRequest,
@@ -367,7 +372,30 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       displayListRef.current.pages.length > 0
         ? displayListRef.current.width
         : 0;
+    const readingArea = readerView?.responsive ? (layoutSafeArea ?? safeArea) : safeArea;
+    const readerFrames = useMemo(() => {
+      const displayList = displayListRef.current;
+      return displayList && (viewMode === "reader-page" || viewMode === "reader-spread")
+        ? computeReaderScreenFrames(displayList, viewMode)
+        : [];
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- retained display lists can mutate in place.
+    }, [displayListVersion, viewMode]);
+    const readerLeft = Math.max(0, readingArea?.left ?? 0);
+    const readerRight = Math.max(0, readingArea?.right ?? 0);
+    const readerTop = Math.max(0, readingArea?.top ?? 0);
+    const readerBottom = Math.max(0, readingArea?.bottom ?? 0);
+    const constrainReaderScrollY = useCallback(
+      (y: number, x: number, width: number, height: number, zoom: number) =>
+        clampReaderScreenScrollY(
+          readerFrames,
+          { x, y, zoom },
+          { width, height },
+          { left: readerLeft, right: readerRight, top: readerTop, bottom: readerBottom },
+        ),
+      [readerFrames, readerLeft, readerRight, readerTop, readerBottom],
+    );
 
+    useCalibrationRerender();
     const { viewport, containerRef, isDragging, resetViewport, setZoom, setScroll, dragLockRef } = useViewport({
       mouseDragEnabled: interactionMode !== "click",
       contentWidth: contentSize.width,
@@ -378,6 +406,9 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           : 0),
       contentStartX,
       initialZoom,
+      lockedZoom: readerView?.responsive ? getLifeSizeZoom() : undefined,
+      lockedScrollX: viewMode === "reader-scroll" ? (readingArea ?? {}) : undefined,
+      constrainScrollY: readerFrames.length ? constrainReaderScrollY : undefined,
       // Anchor strategy: if the caller supplied an explicit scrollAnchor,
       // use it (Storybook snippets want centered framing). Otherwise pick a
       // sensible default per view mode for the editor:
@@ -391,6 +422,18 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         (printPreview ? "center" : viewMode === "horizon" ? { x: "start", y: "center" } : { x: "start", y: "start" }),
       safeArea,
       onUserInteract: handleUserInteract,
+    });
+    const pageSetupOverride = useReaderPageSetup({
+      readerView,
+      pageSetupOverride: callerPageSetupOverride,
+      score: docScore,
+      scoreIndex: selectedScoreIndex,
+      viewMode,
+      containerRef,
+      zoom: viewport.zoom,
+      safeArea: readingArea,
+      displayList: displayListRef.current,
+      documentGeneration,
     });
 
     const layoutKey = scoreViewRelayoutKey(
@@ -503,6 +546,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
           containerRef,
           docScoreRef,
           viewMode,
+          readerResponsive: readerView?.responsive,
         }),
       [
         setZoom,
@@ -515,6 +559,7 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
         containerRef,
         docScoreRef,
         viewMode,
+        readerView?.responsive,
       ],
     );
 
@@ -535,8 +580,9 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       viewMode,
     });
     useFitToViewZoom({
-      enabled: fitToView,
+      enabled: readerView?.responsive ? viewMode !== "reader-scroll" : fitToView,
       request: fitRequest,
+      preserveZoom: readerView?.responsive === true && viewMode !== "horizon",
       displayListRef,
       displayListVersion,
       containerRef,
@@ -544,10 +590,10 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
       viewMode,
       setZoom,
       setScroll,
-      safeArea,
+      safeArea: readingArea,
     });
     useFitToWidthZoom({
-      fitToWidth,
+      fitToWidth: readerView?.responsive ? false : fitToWidth,
       containerWidth,
       contentWidth: contentSize.width,
       initialZoom,

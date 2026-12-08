@@ -7,6 +7,30 @@ import { useFollowPlayhead } from "../hooks/useFollowPlayhead";
 const PLAYHEAD: PlayheadRect = { x: 350, yTop: 200, yBottom: 400 };
 
 describe("useFollowPlayhead", () => {
+  it("follows vertically without requesting horizontal movement in reader scroll mode", () => {
+    const viewportRef = { current: { scrollX: -100, scrollY: 0, zoom: 1 } };
+    const containerRef = { current: { clientWidth: 1000, clientHeight: 600 } as HTMLDivElement };
+    const setScroll = vi.fn();
+    const { result } = renderHook(() =>
+      useFollowPlayhead({
+        enabled: true,
+        status: "playing",
+        viewMode: "reader-scroll",
+        viewportRef,
+        containerRef,
+        setScroll,
+      }),
+    );
+    const playhead = { x: 860, yTop: 800, yBottom: 1000 };
+    act(() => result.current.onPlayheadRect(playhead));
+    expect(setScroll).toHaveBeenCalledOnce();
+    expect(setScroll).toHaveBeenCalledWith(-100, 600);
+    viewportRef.current = { ...viewportRef.current, scrollY: 600 };
+    setScroll.mockClear();
+    act(() => result.current.onPlayheadRect(playhead));
+    expect(setScroll).not.toHaveBeenCalled();
+  });
+
   it("waits for a playing user-scroll commit before recapturing the horizontal anchor", () => {
     const viewportRef: { current: ViewportState } = {
       current: { scrollX: 0, scrollY: 0, zoom: 1 },

@@ -16,7 +16,7 @@ interface UseInputCursorViewportFollowArgs {
   displayList: DisplayList | null;
   displayListVersion: number;
   voice: number;
-  viewMode: "page" | "spread" | "spread-h" | "horizon";
+  viewMode: import("@viritura/ui").WriteViewMode;
   viewport: ViewportState;
   containerRef: React.RefObject<HTMLDivElement | null>;
   safeArea: ViewportSafeArea | undefined;

@@ -8,11 +8,18 @@ import {
 } from "@viritura/renderer";
 import { buildEnrichedSpatialIndex } from "../../store/enrichSpatialIndex";
 import type { PageSetup, Score } from "@viritura/core";
-import { computePageViewContentSize, computeSpreadContentSize, computeSpreadHContentSize } from "./viewportGeometry";
+import {
+  computePageViewContentSize,
+  computeSpreadContentSize,
+  computeSpreadHContentSize,
+  computeReaderContentSize,
+} from "./viewportGeometry";
 import type { WriteViewMode as ViewMode } from "@viritura/ui";
 
 /** Return the content-size needed by the viewport for the current view mode. */
 export function contentSizeForMode(displayList: DisplayList, viewMode: ViewMode): { width: number; height: number } {
+  if (viewMode === "reader-page" || viewMode === "reader-spread" || viewMode === "reader-scroll")
+    return computeReaderContentSize(displayList, viewMode);
   if (viewMode === "spread") return computeSpreadContentSize(displayList);
   if (viewMode === "spread-h") return computeSpreadHContentSize(displayList);
   if (viewMode === "page") return computePageViewContentSize(displayList);

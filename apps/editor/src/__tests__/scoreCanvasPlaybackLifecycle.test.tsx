@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   computeDisplayList: vi.fn<() => Promise<DisplayList>>(),
   initialize: vi.fn<typeof initWasmAndFont>(),
   backend: null as LayoutBackend | null,
+  viewportOptions: vi.fn<(options: Parameters<typeof import("../hooks/useViewport").useViewport>[0]) => void>(),
   setZoom: vi.fn(),
   setScroll: vi.fn(),
   resetViewport: vi.fn(),
@@ -55,15 +56,18 @@ vi.mock("@viritura/playback", () => ({
 vi.mock("../hooks/useViewport", async () => {
   const { useRef } = await import("react");
   return {
-    useViewport: () => ({
-      viewport: mocks.viewport,
-      containerRef: useRef<HTMLDivElement>(null),
-      dragLockRef: useRef(false),
-      isDragging: false,
-      setZoom: mocks.setZoom,
-      setScroll: mocks.setScroll,
-      resetViewport: mocks.resetViewport,
-    }),
+    useViewport: (options: Parameters<typeof import("../hooks/useViewport").useViewport>[0]) => {
+      mocks.viewportOptions(options);
+      return {
+        viewport: mocks.viewport,
+        containerRef: useRef<HTMLDivElement>(null),
+        dragLockRef: useRef(false),
+        isDragging: false,
+        setZoom: mocks.setZoom,
+        setScroll: mocks.setScroll,
+        resetViewport: mocks.resetViewport,
+      };
+    },
   };
 });
 vi.mock("../hooks/useFollowPlayhead", () => ({ useFollowPlayhead: () => mocks.follow }));
@@ -194,6 +198,26 @@ afterEach(() => {
 });
 
 describe("ScoreCanvas playback lifecycle", () => {
+  it("locks only vertical reader mode to the reflowed reading area's horizontal center", () => {
+    mocks.computeDisplayList.mockResolvedValue(displayList(1));
+    const readerView = { responsive: true };
+    const safeArea = { left: 200, right: 100 };
+    const layoutSafeArea = { left: 12, right: 12 };
+    const mounted = render(
+      <ScoreCanvas
+        viewMode="reader-scroll"
+        readerView={readerView}
+        safeArea={safeArea}
+        layoutSafeArea={layoutSafeArea}
+      />,
+    );
+    expect(mocks.viewportOptions).toHaveBeenLastCalledWith(expect.objectContaining({ lockedScrollX: layoutSafeArea }));
+    mounted.rerender(
+      <ScoreCanvas viewMode="page" readerView={readerView} safeArea={safeArea} layoutSafeArea={layoutSafeArea} />,
+    );
+    expect(mocks.viewportOptions).toHaveBeenLastCalledWith(expect.objectContaining({ lockedScrollX: undefined }));
+  });
+
   it("discards a superseded initial layout without clearing the newer load", async () => {
     const stale = deferred<DisplayList>();
     const current = deferred<DisplayList>();

@@ -10,7 +10,7 @@ interface PaintRhythmSourceCursorArgs {
   spatialIndex: SpatialIndex;
   score: Score;
   displayList: DisplayList | null;
-  viewMode: "page" | "spread" | "spread-h" | "horizon";
+  viewMode: import("@viritura/ui").WriteViewMode;
 }
 
 const SOURCE_COLOR = "rgba(98, 82, 170, 0.82)";

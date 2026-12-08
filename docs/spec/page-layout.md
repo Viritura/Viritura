@@ -36,6 +36,40 @@ Units: lengths are in **staff spaces** (`sp`) at config time and multiplied by
 `config.sp` (pixels-per-staff-space) to reach device pixels. Where this document
 says "7.0 sp" it means seven staff spaces.
 
+### Responsive reader pairing
+
+The device-only Reader controls keep Navigation visible but disabled in
+two-column mode, which always uses screen turns. Returning to one column restores
+the saved navigation preference. Cover page offers Auto (default), On, and Off.
+Auto shows the first page alone only when the current reflowed layout has a
+separate non-music page before the music; it does not copy the publisher's paper
+layout. On always shows the first page alone; Off pairs pages from the start.
+These controls change screen pairing, not the score or its title-page policy.
+Staff size, spacing, and viewport changes reflow the music, so Auto follows the
+new result. Painting, hit testing, screen turns, and the playhead share this parity.
+One-column vertical scrolling keeps the score horizontally centered in the
+reading area, including during dragging and playback following.
+
+Write and Click score controls reveal when the pointer approaches the bottom
+edge, or when a touch user taps nearby. The first reveal tap does not activate
+the score underneath; tapping elsewhere hides the controls. Open settings and
+keyboard-focused controls remain accessible. Click's transport stays independent
+of this reveal behavior, including during playback.
+
+Both status bars offer an explicit browser fullscreen toggle. Fullscreen hides
+the app header, activity bar, toolbars, and side panels without discarding panel
+state. The revealed toggle or the browser's Escape action exits fullscreen.
+Unsupported hosts disable the toggle, and rejected requests report an error.
+Click playback still hides app chrome automatically without requiring fullscreen.
+During a take, only fullscreen remains in the revealed status bar; score-view
+settings return on Stop.
+
+In Responsive screen-turn modes, the reader automatically reduces the
+score-derived staff size when measured page overflow would clip notation. An
+explicit reader staff-size override disables that fitting. Screen turns remain
+vertically fixed when the current screen fits; if either column overflows, the
+reader can pan vertically only within that screen's expanded frame.
+
 ---
 
 Horizon is one continuous logical system, even when the renderer partitions it
@@ -315,6 +349,14 @@ only when natural fill reaches the threshold. This does not disable overfull
 page compression or change page breaks. The page-turn optimizer retains its
 own threshold for choosing turns; an explicit reader override takes precedence
 over its ragged-page placement decisions.
+
+Width-constrained continuous vertical flow is independent of that threshold.
+`LayoutConfig.continuous_vertical` (WASM page setup: `continuous_vertical`)
+keeps horizontal system wrapping but packs all systems into one content-height
+page, ignoring forced page starts. Its height includes collision-safe uniform
+system gaps, title, margins, and copyright. It never squishes or justifies to a
+viewport height and omits page numbers and automatic page-turn planning. Printed
+pagination is unchanged when the flag is absent or false.
 
 When a page justifies, the leftover `usable − natural_height` is distributed
 between inter-system and intra-staff gaps by weight:

@@ -203,7 +203,7 @@ export function useFollowPlayhead({
       if (!vp || !el) return;
       const continuous = viewModeRef.current === "horizon";
       const bandChanged = bandYChanged(lastBandRef.current, rect);
-      const { x, y } = computeFollowScroll(
+      const { x: targetX, y } = computeFollowScroll(
         rect,
         vp,
         el.clientWidth,
@@ -213,6 +213,7 @@ export function useFollowPlayhead({
         vAnchorFracRef.current,
         bandChanged,
       );
+      const x = viewModeRef.current === "reader-scroll" ? vp.scrollX : targetX;
       lastBandRef.current = rect;
       if (Math.abs(x - vp.scrollX) > MIN_SCROLL_DELTA || Math.abs(y - vp.scrollY) > MIN_SCROLL_DELTA) {
         setScroll(x, y);

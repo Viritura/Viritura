@@ -397,6 +397,7 @@ fn layout_score_with_config_cached(
         score.metadata(),
         config,
         total_width,
+        &pages,
     ));
 
     let lyric_line_order = score

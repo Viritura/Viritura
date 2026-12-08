@@ -7,7 +7,7 @@
  * It holds only the active controls that the user reaches for:
  *
  *   - center: transient beat-count warning + repair/dismiss actions
- *   - right:  concert/written toggle, view-mode select, zoom/reset/fit controls
+ *   - right:  concert/written toggle, view-mode select, reader settings, zoom/reset/fit controls
  *
  * Purely presentational: the caller pre-formats the zoom label and supplies
  * primitive props. Display-calibration and editor-specific Score wiring stay
@@ -22,7 +22,7 @@ import { StatusSelect } from "./StatusSelect";
 import { StatusZoomControls } from "./StatusZoomControls";
 import styles from "./WriteStatusBar.module.css";
 
-export type ViewMode = "page" | "spread" | "spread-h" | "horizon";
+export type ViewMode = "page" | "spread" | "spread-h" | "horizon" | "reader-page" | "reader-spread" | "reader-scroll";
 
 export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | "ariaLabel"> {
   /** Current zoom level (1.0 = 100%) */
@@ -53,7 +53,15 @@ export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | 
   /** Current view mode */
   viewMode?: ViewMode | undefined;
   /** Called when user toggles view mode */
-  onViewModeChange?: ((mode: ViewMode) => void) | undefined;
+  onViewModeChange?: ((mode: Exclude<ViewMode, "reader-page" | "reader-spread" | "reader-scroll">) => void) | undefined;
+  /** Whether Responsive mode (pages sized to the window, reader overrides applied) is on. */
+  responsive?: boolean;
+  /** Called when the user enters or leaves Responsive mode. Omit to exclude it from the view-mode select. */
+  onResponsiveChange?: (responsive: boolean) => void;
+  /** Responsive view settings control (e.g. a `StatusPopover`), shown only while `responsive` is on. */
+  viewSettings?: ReactNode;
+  /** Browser or host fullscreen control. */
+  fullscreenControl?: ReactNode;
   /** Whether written pitch is active (false = concert pitch) */
   useWritten?: boolean;
   /** Called when user toggles concert/written pitch */
@@ -106,6 +114,10 @@ export function WriteStatusBar({
   onDismissBeatCountWarnings,
   viewMode = "page",
   onViewModeChange,
+  responsive = false,
+  onResponsiveChange,
+  viewSettings,
+  fullscreenControl,
   useWritten,
   onConcertPitchToggle,
   className,
@@ -125,29 +137,49 @@ export function WriteStatusBar({
       )}
       {onViewModeChange && (
         <StatusSelect
-          value={viewMode}
-          onChange={(v) => onViewModeChange(v as ViewMode)}
+          value={responsive ? "responsive" : viewMode}
+          onChange={(v) => {
+            switch (v) {
+              case "responsive":
+                if (!responsive) onResponsiveChange?.(true);
+                break;
+              case "page":
+              case "spread":
+              case "spread-h":
+              case "horizon":
+                onViewModeChange(v);
+                if (responsive) onResponsiveChange?.(false);
+                break;
+              default:
+                throw new Error(`Unknown view mode: ${v}`);
+            }
+          }}
           options={[
             { value: "page", label: "Page" },
             { value: "spread", label: "Spread" },
             { value: "spread-h", label: "Spread (H)" },
             { value: "horizon", label: "Horizon" },
+            ...(onResponsiveChange ? [{ value: "responsive", label: "Responsive" }] : []),
           ]}
           ariaLabel="View mode"
           tooltip="View mode"
         />
       )}
-      <StatusZoomControls
-        zoom={zoom}
-        zoomLabel={zoomLabel}
-        minZoom={minZoom}
-        maxZoom={maxZoom}
-        onZoomChange={onZoomChange}
-        onResetZoom={onResetZoom}
-        onZoomToFit={onZoomToFit}
-        fitActive={fitActive}
-        {...(onCalibrate ? { onCalibrate } : {})}
-      />
+      {responsive && viewSettings}
+      {!responsive && (
+        <StatusZoomControls
+          zoom={zoom}
+          zoomLabel={zoomLabel}
+          minZoom={minZoom}
+          maxZoom={maxZoom}
+          onZoomChange={onZoomChange}
+          onResetZoom={onResetZoom}
+          onZoomToFit={onZoomToFit}
+          fitActive={fitActive}
+          {...(onCalibrate ? { onCalibrate } : {})}
+        />
+      )}
+      {fullscreenControl}
     </>
   );
 

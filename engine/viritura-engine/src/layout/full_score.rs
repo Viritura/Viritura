@@ -212,6 +212,7 @@ pub(super) fn layout_full_score_with_config_cached(
             score.metadata(),
             config,
             page_w,
+            &pages,
         ));
     }
 

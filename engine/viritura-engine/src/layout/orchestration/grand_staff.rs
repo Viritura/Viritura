@@ -618,6 +618,7 @@ pub(in crate::layout) fn layout_grand_staff_score_cached(
         score.metadata(),
         config,
         page_w,
+        &pages,
     ));
     let barline_w = config.barline_width * sp;
     let lyric_line_order = score

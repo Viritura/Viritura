@@ -1,8 +1,7 @@
 import type { DisplayList, MeasureBounds } from "@viritura/renderer";
-import { computePagePlacements } from "./viewportGeometry";
+import type { WriteViewMode } from "@viritura/ui";
+import { computePagePlacements, placementCommandOffset } from "./viewportGeometry";
 import type { PagePlacement } from "./viewportGeometry";
-
-type ViewMode = "page" | "spread" | "spread-h" | "horizon";
 
 /** Score-space rectangle, such as the area visible in the canvas viewport. */
 interface ViewportRect {
@@ -29,19 +28,33 @@ interface ViewportMeasures {
 }
 
 /** Translation from engine coordinates to visual coordinates for content at `engineY`. */
-export function engineToVisualOffset(
-  placements: readonly PagePlacement[],
-  engineY: number,
-): { dx: number; dy: number } {
+function engineToVisualOffset(placements: readonly PagePlacement[], engineY: number): { dx: number; dy: number } {
   const placement = placements.find(
     (page) => engineY >= page.engineYOffset && engineY < page.engineYOffset + page.height,
   );
   if (!placement) return { dx: 0, dy: 0 };
-  return { dx: placement.x, dy: placement.y - placement.engineYOffset };
+  return placementCommandOffset(placement);
 }
 
-function visualRect(bound: MeasureBounds, placements: readonly PagePlacement[]): Rect {
-  const { dx, dy } = engineToVisualOffset(placements, bound.y + bound.height / 2);
+export function measureProjection(displayList: DisplayList, viewMode: WriteViewMode) {
+  const placements = computePagePlacements(displayList, viewMode);
+  const placementBySystem = new Map<number, PagePlacement>();
+  if (viewMode === "reader-page" || viewMode === "reader-spread") {
+    // Expanded reader frames can overlap in engine Y; the owning system disambiguates them.
+    for (const placement of placements) {
+      for (const systemIndex of displayList.pages?.[placement.pageIndex]?.systemIndices ?? []) {
+        placementBySystem.set(systemIndex, placement);
+      }
+    }
+  }
+  return (engineY: number, systemIndex?: number) => {
+    const placement = systemIndex === undefined ? undefined : placementBySystem.get(systemIndex);
+    return placement ? placementCommandOffset(placement) : engineToVisualOffset(placements, engineY);
+  };
+}
+
+function visualRect(bound: MeasureBounds, project: ReturnType<typeof measureProjection>): Rect {
+  const { dx, dy } = project(bound.y + bound.height / 2, bound.systemIndex);
   return { x: bound.x + dx, y: bound.y + dy, width: bound.width, height: bound.height };
 }
 
@@ -63,18 +76,18 @@ function intersects(a: Rect, b: Rect): boolean {
 export function measuresInViewport(
   displayList: DisplayList,
   viewport: ViewportRect,
-  viewMode: ViewMode,
+  viewMode: WriteViewMode,
 ): ViewportMeasures | null {
   const bounds = displayList.measureBounds;
   if (!bounds?.length) return null;
-  const placements = computePagePlacements(displayList, viewMode);
+  const project = measureProjection(displayList, viewMode);
   const centerX = viewport.x + viewport.width / 2;
   const centerY = viewport.y + viewport.height / 2;
   let nearest: { index: number; distance: number } | null = null;
   const visible = new Set<number>();
   const visibleBounds = new Set<MeasureBounds>();
   for (const bound of bounds) {
-    const rect = visualRect(bound, placements);
+    const rect = visualRect(bound, project);
     if (intersects(rect, viewport)) {
       visible.add(bound.index);
       visibleBounds.add(bound);

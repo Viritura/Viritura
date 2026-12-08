@@ -40,7 +40,7 @@ export function resolveInputCursorViewportTarget(
   score: Score,
   displayList: DisplayList,
   voice: number,
-  viewMode: "page" | "spread" | "spread-h" | "horizon",
+  viewMode: import("@viritura/ui").WriteViewMode,
 ): InputCursorViewportTarget | null {
   const beatMap = buildBeatMap(
     cursor.measureIndex,

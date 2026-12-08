@@ -29,7 +29,7 @@ export const OPTIMISTIC_NOTE_INPUT_EVENT = "viritura:optimistic-note-input";
 export function mapEnginePointToViewport(
   point: { x: number; y: number },
   displayList: DisplayList | null,
-  viewMode: "page" | "spread" | "spread-h" | "horizon",
+  viewMode: import("@viritura/ui").WriteViewMode,
 ): { x: number; y: number } {
   if (!displayList) return point;
   const placement = computePagePlacements(displayList, viewMode).find(
@@ -558,7 +558,7 @@ export interface PaintOverlayOptions {
   zoom: number;
   scrollX: number;
   scrollY: number;
-  viewMode?: "page" | "spread" | "spread-h" | "horizon";
+  viewMode?: import("@viritura/ui").WriteViewMode;
   onHoverBeat?: (info: { measureIndex: number; beat: number; scoreX: number } | null) => void;
 }
 

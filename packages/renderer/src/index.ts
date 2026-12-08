@@ -29,6 +29,7 @@ export type { DecodedFrame, PatchFrame, Placement } from "./patchFrame";
 export { GlyphAtlas, COMMON_GLYPHS } from "./glyphAtlas";
 export type { GlyphAtlasConfig } from "./glyphAtlas";
 export { splitCommandsByPage } from "./pageCommandSplit";
+export { readerSpreadOffset, readerSpreadPageX } from "./readerSpread";
 export {
   SpatialIndex,
   paintSelectionOverlay,

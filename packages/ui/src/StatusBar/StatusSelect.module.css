@@ -40,6 +40,11 @@
   outline: none;
 }
 
+.trigger[data-active="true"] {
+  border-color: rgba(var(--accent-rgb, 95, 201, 173), 0.6);
+  color: #fff;
+}
+
 .label {
   display: inline-block;
 }

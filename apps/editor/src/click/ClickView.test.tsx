@@ -3,7 +3,7 @@ import type { PropsWithChildren } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import type { ClickEngineEvent, ClickSound } from "@viritura/audio/click";
-import { Button } from "@viritura/ui";
+import { Button, WorkspaceShell } from "@viritura/ui";
 import score from "../../../../mnx/fixtures/notation/c-major-scale.mnx?raw";
 import rehearsals from "../../../../mnx/fixtures/notation/rehearsal-marks.mnx?raw";
 import multipleLayouts from "../../../../mnx/fixtures/notation/multiple-layouts.mnx?raw";
@@ -13,6 +13,7 @@ import { percentToZoom } from "../zoomScale";
 import { keyboardRegistry } from "../keyboard/KeyboardRegistry";
 import { AppShell } from "../components/AppShell";
 import { useClickSettingsStore } from "../store/clickSettingsStore";
+import { useReaderViewStore } from "../readerView";
 import { DocumentProvider, useDocumentStoreApi } from "../store/DocumentContext";
 import {
   publishClickCanvasConfig,
@@ -129,10 +130,12 @@ afterEach(() => {
   cleanup();
   publishClickCanvasConfig({ selectedScoreIndex: 0, viewMode: "horizon" });
   publishClickCanvasPlayback({ active: false, position: null });
+  useReaderViewStore.setState({ settings: { responsive: false } });
 });
 
 async function renderClick(text = score) {
   const view = render(<ClickView mnx={text} />, { wrapper: ClickTestShell });
+  fireEvent.click(await screen.findByRole("button", { name: "Click controls" }));
   await waitFor(() =>
     expect(screen.getByRole("region", { name: "Click player" }).getAttribute("aria-busy")).toBe("false"),
   );
@@ -153,6 +156,56 @@ async function holdStill(): Promise<void> {
 }
 
 describe("click activity", () => {
+  it("keeps the transport outside the reveal zone and fullscreen available during playback", async () => {
+    render(<WorkspaceShell statusVisible={false} statusBar={<ClickView mnx={score} />} />, { wrapper: ClickTestShell });
+    fireEvent.click(await screen.findByRole("button", { name: "Click controls" }));
+    const transport = await screen.findByRole("region", { name: "Click player" });
+    await waitFor(() => expect(transport.getAttribute("aria-busy")).toBe("false"));
+    expect(transport.closest("[data-workspace-status-zone]")).toBeNull();
+    expect(scoreControls().getByRole("button", { name: "Enter fullscreen" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start", exact: true }));
+    await screen.findByRole("button", { name: "Stop", exact: true });
+    expect(scoreControls().getByRole("button", { name: "Enter fullscreen" })).toBeTruthy();
+  });
+
+  it("starts with the floating controls hidden and toggles them from the toolbar without losing the selection", async () => {
+    const user = userEvent.setup();
+    render(<ClickView mnx={rehearsals} />, { wrapper: ClickTestShell });
+    const toggle = await screen.findByRole("button", { name: "Click controls" });
+    expect(toggle.closest(".app-chrome--top")).not.toBeNull();
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("region", { name: "Click player" })).toBeNull();
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("option", { name: "Bar 3, rehearsal B" }));
+    await user.click(toggle);
+    expect(screen.queryByRole("region", { name: "Click player" })).toBeNull();
+    expect(audio.create).not.toHaveBeenCalled();
+    await user.click(toggle);
+    expect(screen.getByRole("option", { name: "Bar 3, rehearsal B" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("shows Stop when Space starts playback with the controls hidden", async () => {
+    const uninstall = keyboardRegistry.install();
+    try {
+      render(<ClickView mnx={score} />, { wrapper: ClickTestShell });
+      await screen.findByRole("button", { name: "Click controls" });
+      fireEvent.keyDown(document.body, { key: " ", code: "Space" });
+      await waitFor(() => expect(screen.getByRole("button", { name: "Stop", exact: true })).toBeTruthy());
+      fireEvent.click(screen.getByRole("button", { name: "Stop", exact: true }));
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Click player" })).toBeNull());
+    } finally {
+      uninstall();
+    }
+  });
+
+  it("reports score errors even while the floating controls are hidden", async () => {
+    const { rerender } = render(<ClickView mnx={score} />, { wrapper: ClickTestShell });
+    await screen.findByRole("button", { name: "Click controls" });
+    rerender(<ClickView mnx="{}" />);
+    expect(screen.getByRole("alert").textContent).toBeTruthy();
+  });
+
   it("uses the saved sound and updates future clicks without restarting playback", async () => {
     playback.sound = "woodblock";
     const { result } = renderHook(() => useClickPlayer(score));
@@ -226,6 +279,7 @@ describe("click activity", () => {
         <DocumentGenerationControl />
       </ClickTestShell>,
     );
+    fireEvent.click(await screen.findByRole("button", { name: "Click controls" }));
     await waitFor(() =>
       expect(screen.getByRole("region", { name: "Click player" }).getAttribute("aria-busy")).toBe("false"),
     );
@@ -312,6 +366,81 @@ describe("click activity", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "View mode" })).toBeTruthy());
     expect(canvas.dataset.mode).toBe("spread-h");
     expect(audio.start).toHaveBeenCalledOnce();
+  });
+
+  it("switches between Responsive and paper modes without losing reader preferences", async () => {
+    const user = userEvent.setup();
+    await renderClick();
+    const selector = screen.getByRole("button", { name: "View mode" });
+    const canvas = screen.getByTestId("shared-click-canvas");
+    expect(selector.textContent).toContain("Horizon");
+    expect(screen.queryByRole("button", { name: "Responsive mode" })).toBeNull();
+
+    await user.click(selector);
+    const options = within(screen.getByRole("listbox", { name: "View mode" }));
+    expect(options.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Page",
+      "Spread",
+      "Spread (H)",
+      "Horizon",
+      "Responsive",
+    ]);
+    await user.click(options.getByRole("option", { name: "Responsive", exact: true }));
+    act(() => useReaderViewStore.getState().updateSettings({ columns: 2, staffSizeMm: 6, noteSpacing: 4 }));
+    expect(selector.textContent).toContain("Responsive");
+    expect(canvas.dataset.mode).toBe("reader-spread");
+    expect(screen.getByRole("button", { name: "Reader view settings" })).toBeTruthy();
+    expect(screen.queryByRole("slider", { name: "Zoom slider" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Zoom to fit" })).toBeNull();
+
+    await user.click(selector);
+    expect(screen.getByRole("option", { name: "Responsive", exact: true }).getAttribute("aria-selected")).toBe("true");
+    await user.click(screen.getByRole("option", { name: "Horizon", exact: true }));
+    expect(selector.textContent).toContain("Horizon");
+    expect(canvas.dataset.mode).toBe("horizon");
+    expect(useReaderViewStore.getState().settings).toEqual({
+      responsive: false,
+      columns: 2,
+      staffSizeMm: 6,
+      noteSpacing: 4,
+    });
+    expect(screen.queryByRole("button", { name: "Reader view settings" })).toBeNull();
+    expect(screen.getByRole("slider", { name: "Zoom slider" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Zoom to fit" })).toBeTruthy();
+
+    await user.click(selector);
+    await user.click(screen.getByRole("option", { name: "Responsive", exact: true }));
+    expect(canvas.dataset.mode).toBe("reader-spread");
+    expect(useReaderViewStore.getState().settings).toEqual({
+      responsive: true,
+      columns: 2,
+      staffSizeMm: 6,
+      noteSpacing: 4,
+    });
+
+    await user.click(selector);
+    await user.click(screen.getByRole("option", { name: "Spread (H)", exact: true }));
+    expect(selector.textContent).toContain("Spread (H)");
+    expect(canvas.dataset.mode).toBe("spread-h");
+    expect(useReaderViewStore.getState().settings.responsive).toBe(false);
+    expect(audio.create).not.toHaveBeenCalled();
+  });
+
+  it("keeps reader settings through chrome-free playback and restores their controls on stop", async () => {
+    const user = userEvent.setup();
+    await renderClick();
+    await user.click(screen.getByRole("button", { name: "View mode" }));
+    await user.click(screen.getByRole("option", { name: "Responsive", exact: true }));
+    act(() => useReaderViewStore.getState().updateSettings({ staffSizeMm: 6, noteSpacing: 4 }));
+    expect(screen.getByRole("button", { name: "Reader view settings" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start", exact: true }));
+    await waitFor(() => expect(audio.start).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("button", { name: "Reader view settings" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Click settings" })).toBeNull();
+    expect(useReaderViewStore.getState().settings).toEqual({ responsive: true, staffSizeMm: 6, noteSpacing: 4 });
+    fireEvent.click(screen.getByRole("button", { name: "Stop", exact: true }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Reader view settings" })).toBeTruthy());
+    expect(screen.getByRole("button", { name: "View mode" }).textContent).toContain("Responsive");
   });
 
   it("uses status-bar zoom and fit controls and keeps the view across document edits", async () => {
@@ -977,6 +1106,7 @@ describe("detached click controller", () => {
     act(() => {
       audio.context.currentTime = 3.75;
     });
+
     await waitFor(() => expect(detached.getByRole("status", { name: "Playback position" }).textContent).toBe("1:2"));
     expect(inPage.getByRole("status", { name: "Playback position" }).textContent).toBe("1:2");
 
@@ -992,6 +1122,19 @@ describe("detached click controller", () => {
     expect(pip.doc.body.childElementCount).toBe(0);
     expect(audio.stop).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
+  });
+
+  it("keeps the detached controls open when the in-page panel is toggled off", async () => {
+    const pip = installPictureWindow();
+    await renderClick();
+    fireEvent.click(screen.getByRole("button", { name: "Keep above other apps" }));
+    const detached = within(pip.doc.body);
+    await waitFor(() => expect(detached.getByRole("button", { name: "Start" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Click controls" }));
+    expect(pip.pipWindow.close).not.toHaveBeenCalled();
+    expect(detached.getByRole("button", { name: "Start" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Click controls" }));
+    expect(screen.getByText("Controls are in a separate window.")).toBeTruthy();
   });
 
   it("shares beat flashes and preference changes with the picture window", async () => {

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { DisplayList } from "@viritura/renderer";
+import type { WriteViewMode } from "@viritura/ui";
 import { reportLocalViewport, useLiveSessionStore } from "../../live";
 import { measuresInViewport } from "./viewportMeasure";
 
@@ -13,7 +14,7 @@ interface ViewportMeasureReportArgs {
   readonly contentSize: { readonly width: number; readonly height: number };
   readonly containerRef: { readonly current: HTMLElement | null };
   readonly viewport: { readonly zoom: number; readonly scrollX: number; readonly scrollY: number };
-  readonly viewMode: "page" | "spread" | "spread-h" | "horizon";
+  readonly viewMode: WriteViewMode;
 }
 
 /** While a live session is open, publish which measures the local viewport shows. */

@@ -50,7 +50,7 @@ interface InputCursorProps {
   /** Current zoom level. */
   zoom: number;
   /** Active score view, used to align the persistent cursor with page placements. */
-  viewMode?: "page" | "spread" | "spread-h" | "horizon";
+  viewMode?: import("@viritura/ui").WriteViewMode;
   /** Called when the user clicks in note input mode. */
   onClick?: (info: NoteInputClickInfo) => void;
   /** Spatial index for resolving cursor X from beat position. */
@@ -69,6 +69,10 @@ interface InputCursorProps {
  * draws a blue cursor line + semi-transparent engraved rhythm snapped to
  * the nearest staff line/space.
  */
+function staffMode(mode: import("@viritura/ui").WriteViewMode): "horizon" | "page" {
+  return mode === "horizon" ? "horizon" : "page";
+}
+
 export function InputCursor({
   displayList,
   displayListRef,
@@ -84,7 +88,7 @@ export function InputCursor({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { state: inputState, toggleNoteInput } = useNoteInput();
   const stavesRef = useRef<StaffInfo[]>([]);
-  useDetectedStaves(stavesRef, displayList, viewMode, inputState.active);
+  useDetectedStaves(stavesRef, displayList, staffMode(viewMode), inputState.active);
   const mouseRef = useRef<{ x: number; y: number } | null>(null);
   const altKeyRef = useRef(false);
   const rafRef = useRef(0);
@@ -170,7 +174,7 @@ export function InputCursor({
       if (!canvas || (!inputState.active && !detail.optimisticOnly)) return;
       if (!spatialIndex || !score || !displayList) return;
       if (stavesRef.current.length === 0) {
-        stavesRef.current = detectStavesForViewMode(displayList, viewportRef.current.viewMode);
+        stavesRef.current = detectStavesForViewMode(displayList, staffMode(viewportRef.current.viewMode));
       }
       if (stavesRef.current.length === 0) return;
       const ctx = canvas.getContext("2d");
@@ -272,7 +276,7 @@ export function InputCursor({
     const handleClick = (e: MouseEvent) => {
       if (displayListRef) {
         stavesRef.current = displayListRef.current
-          ? detectStavesForViewMode(displayListRef.current, viewportRef.current.viewMode)
+          ? detectStavesForViewMode(displayListRef.current, staffMode(viewportRef.current.viewMode))
           : [];
       }
       const { scrollX: sx, scrollY: sy, zoom: z } = viewportRef.current;

@@ -6,6 +6,8 @@ import {
   findSystemYExtent,
   findPageForY,
   paintPlayhead,
+  readerSpreadOffset,
+  readerSpreadPageX,
   type DisplayList,
   type PlayheadPosition,
   type StaffInfo,
@@ -133,7 +135,14 @@ export function PlayheadOverlay({
     }
 
     const scale = dpr * zoom;
-    if ((viewMode === "spread" || viewMode === "spread-h") && displayList.pages && displayList.pages.length > 0) {
+    if (
+      (viewMode === "spread" ||
+        viewMode === "spread-h" ||
+        viewMode === "reader-page" ||
+        viewMode === "reader-spread") &&
+      displayList.pages &&
+      displayList.pages.length > 0
+    ) {
       ctx.setTransform(scale, 0, 0, scale, -scrollX * scale, -scrollY * scale);
       const rect = paintPlayheadInSpread(ctx, displayList, playheadPosition, stavesRef.current, viewMode, color);
       onPlayheadRect?.(rect);
@@ -246,11 +255,13 @@ function paintPlayheadInSpread(
   const extent = findSystemYExtent(staves, engineX, { yOffset: page.yOffset, yEnd: pageYEnd }, systemYRange);
   if (!extent) return null;
 
-  const spreadPositions = computeSpreadPositions(viewMode, dl.pages, dl.width);
+  const spreadPositions = computeSpreadPositions(viewMode, dl.pages, dl.width, readerSpreadOffset(dl));
   const spreadPos = spreadPositions[pageIndex]!;
   const pageLayout = dl.pages[pageIndex]!;
   const dx = spreadPos.x;
-  const dy = spreadPos.y - pageLayout.yOffset;
+  const overflow = dl.readerVerticalPan ? dl.pageOverflows?.find((entry) => entry.pageNumber === pageIndex) : undefined;
+  const topPadding = Math.max(0, overflow?.topOverflowSp ?? 0) * (dl.readerOverflowSpPx ?? 0);
+  const dy = spreadPos.y - pageLayout.yOffset + topPadding;
 
   const x = engineX + dx;
   const yTop = extent.yTop + dy;
@@ -268,7 +279,17 @@ function computeSpreadPositions(
   viewMode: ViewMode,
   pages: DisplayList["pages"] & object,
   pageW: number,
+  readerOffset: 0 | 1,
 ): Array<{ x: number; y: number }> {
+  if (viewMode === "reader-page") {
+    return pages.map((_, i) => ({ x: i * (pageW + SPREAD_TURN_GAP), y: 0 }));
+  }
+  if (viewMode === "reader-spread") {
+    return pages.map((_, i) => ({
+      x: readerSpreadPageX(i, pageW, readerOffset),
+      y: 0,
+    }));
+  }
   if (viewMode === "spread-h") {
     return computeSpreadHPositions(pages, pageW);
   }

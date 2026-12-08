@@ -37,6 +37,71 @@ const displayList: DisplayList = {
 };
 
 describe("current viewport page", () => {
+  it("centers single-column reader turns and preserves zoom for imperative fitting", () => {
+    const container = document.createElement("div");
+    Object.defineProperties(container, { clientWidth: { value: 400 }, clientHeight: { value: 200 } });
+    const setZoom = vi.fn();
+    const setScroll = vi.fn();
+    const handle = buildScoreCanvasHandle({
+      setZoom,
+      setScroll,
+      restoreViewport: () => {},
+      resetViewport: () => {},
+      scoreDefinitions: [],
+      selectedScoreIndex: 0,
+      viewport: { zoom: 0.5, scrollX: 0, scrollY: 0 },
+      displayListRef: { current: displayList },
+      spatialIndexRef: { current: null },
+      canvasRef: { current: null },
+      containerRef: { current: container },
+      docScoreRef: { current: null },
+      viewMode: "page",
+      readerResponsive: true,
+    });
+    handle.fitPage();
+    expect(setZoom).not.toHaveBeenCalled();
+    handle.scrollToPage(1);
+    expect(setScroll).toHaveBeenLastCalledWith(-100, 1280);
+  });
+
+  it("follows the current galley system vertically without moving horizontally", () => {
+    const next = clickFollowScroll({
+      displayList,
+      position: { measureIndex: 124, beat: 0 },
+      page: 0,
+      viewMode: "reader-scroll",
+      viewport: { zoom: 1, scrollX: 42, scrollY: 0 },
+      width: 600,
+      height: 400,
+    });
+    expect(next).toEqual({ x: 42, y: 924 });
+  });
+
+  it.each([
+    { measureIndex: 0, scrollY: 1500, expectedY: -20 },
+    { measureIndex: 1, scrollY: 0, expectedY: 1420 },
+  ])("keeps galley following inside the score at measure $measureIndex", ({ measureIndex, scrollY, expectedY }) => {
+    const galley: DisplayList = {
+      ...displayList,
+      width: 760,
+      height: 2000,
+      pages: [{ pageNumber: 1, systemIndices: [0, 1], yOffset: 0, height: 2000 }],
+      measureBounds: [measure(0, 30, 40), measure(1, 30, 1930)],
+    };
+    expect(
+      clickFollowScroll({
+        displayList: galley,
+        position: { measureIndex, beat: 0 },
+        page: 0,
+        viewMode: "reader-scroll",
+        viewport: { zoom: 1, scrollX: -20, scrollY },
+        width: 800,
+        height: 600,
+        safeArea: { left: 20, right: 20, top: 20, bottom: 20 },
+      }),
+    ).toEqual({ x: -20, y: expectedY });
+  });
+
   it.each([
     { viewMode: "page" as const, scrollX: 0, scrollY: 1100, expected: 1 },
     { viewMode: "spread" as const, scrollX: 0, scrollY: 900, expected: 1 },
@@ -90,6 +155,25 @@ describe("view fitting", () => {
 
   it("fits a single page rather than the full page stack", () => {
     expect(fit(displayList, "page").setZoom).toHaveBeenCalledWith(0.6);
+  });
+
+  it("centers responsive pages without changing the zoom they were sized from", () => {
+    const container = document.createElement("div");
+    Object.defineProperties(container, { clientWidth: { value: 800 }, clientHeight: { value: 600 } });
+    const setZoom = vi.fn();
+    const setScroll = vi.fn();
+    fitScoreView({
+      displayList,
+      container,
+      viewport: { zoom: 1, scrollX: 0, scrollY: 0 },
+      viewMode: "page",
+      setZoom,
+      setScroll,
+      safeArea: { top: 12, bottom: 60 },
+      preserveZoom: true,
+    });
+    expect(setZoom).not.toHaveBeenCalled();
+    expect(setScroll).toHaveBeenCalledWith(-100, 124);
   });
 
   it.each(["spread", "spread-h"] as const)("fits the current paired frame in %s", (mode) => {
@@ -165,6 +249,23 @@ describe("measureVisualPosition", () => {
 
   it("accounts for page placement in vertical Spread view", () => {
     expect(measureVisualPosition(displayList, 124, "spread")).toEqual({ x: 250, y: 1004 });
+  });
+
+  it("uses the measure's system to disambiguate vertically expanded reader pages", () => {
+    const expanded: DisplayList = {
+      ...displayList,
+      readerVerticalPan: true,
+      readerOverflowSpPx: 1,
+      pageOverflows: [
+        { pageNumber: 0, topOverflowSp: 0, bottomOverflowSp: 300 },
+        { pageNumber: 1, topOverflowSp: 300, bottomOverflowSp: 0 },
+      ],
+      measureBounds: [{ ...measure(124, 150, 1100), systemIndex: 1 }],
+    };
+    expect(measureVisualPosition(expanded, 124, "reader-page")).toEqual({ x: 970, y: 424 });
+    expect(
+      measuresInViewport(expanded, { x: 900, y: 350, width: 200, height: 150 }, "reader-page")?.visibleMeasureIndices,
+    ).toEqual([124]);
   });
 
   it("returns null when the measure is not in the current display list", () => {

@@ -42,6 +42,22 @@ export interface DisplayList {
   height: number;
   parts?: PartSummary[];
   pages?: PageLayout[];
+  /** Device-only reader pairing policy, applied after layout and never sent to the engine. */
+  readerCoverPage?: "auto" | "on" | "off";
+  /** Device-only fit state used to keep reader auto-sizing stable across relayouts. */
+  readerAutoFit?: {
+    baseStaffSizeMm: number;
+    staffSizeMm: number;
+    areaWidthMm: number;
+    areaHeightMm: number;
+    documentGeneration: number;
+    scoreIndex: number;
+    viewMode: "reader-page" | "reader-spread";
+  };
+  /** Reader screen turns expose measured page-frame overflow for panning. */
+  readerVerticalPan?: boolean;
+  /** Pixels per staff space for converting page overflow to reader-frame padding. */
+  readerOverflowSpPx?: number;
   /** Element IDs parallel to commands. Maps render commands to model paths for hit-testing. */
   elementIds?: (string | null)[];
   elementBboxes?: ElementBBox[];

@@ -6,6 +6,7 @@ import { injectExpandedStaves, injectSyntheticLayout } from "./layoutHelpers";
 import { runLayoutEnginePath } from "./layoutEnginePath";
 import { PX_PER_MM } from "./constants";
 import type { WriteViewMode as ViewMode } from "@viritura/ui";
+import type { LayoutPageSetup } from "../../readerView";
 import { projectHiddenItemsForWrite, scoreHasHiddenItems } from "../../score/hiddenItems";
 import { decorateScoreColors } from "./scoreColorDecorations";
 import { recordRenderedStaffSources } from "./renderedStaffSources";
@@ -13,6 +14,14 @@ import { sourcePartMnx } from "./sourcePartProjection";
 import { scorePitchMnx } from "./scorePitchProjection";
 
 const retainedSourceScores = new WeakMap<LayoutBackend, Score | null>();
+
+function withReaderCoverPage(displayList: DisplayList, pageSetup?: LayoutPageSetup): DisplayList {
+  displayList.readerCoverPage = pageSetup?.readerCoverPage;
+  displayList.readerAutoFit = pageSetup?.readerAutoFit;
+  displayList.readerVerticalPan = pageSetup?.readerVerticalPan;
+  displayList.readerOverflowSpPx = pageSetup ? pageSetup.spatiumMm * PX_PER_MM : undefined;
+  return displayList;
+}
 
 interface ComputeDisplayListArgs {
   mnxJson: string;
@@ -30,7 +39,7 @@ interface ComputeDisplayListArgs {
   perfTracker: PerfTracker;
   setLayoutPerfDebug: (info: Record<string, unknown>) => void;
   pageSetupRef: { current: PageSetup };
-  pageSetupOverride?: PageSetup;
+  pageSetupOverride?: LayoutPageSetup;
   showHiddenItems: boolean;
 }
 
@@ -58,9 +67,9 @@ function resolvePageSetup(
   scoreIdx: number,
   viewMode: ViewMode,
   pageSetupRef: { current: PageSetup },
-  pageSetupOverride?: PageSetup,
+  pageSetupOverride?: LayoutPageSetup,
 ): { sp: number; pageWidthPx: number; pageSetupJson: string } {
-  const ps = pageSetupOverride ?? resolveScorePageSetup(score, scoreIdx);
+  const ps: LayoutPageSetup = pageSetupOverride ?? resolveScorePageSetup(score, scoreIdx);
   pageSetupRef.current = ps;
 
   const sp = ps.spatiumMm * PX_PER_MM;
@@ -71,6 +80,9 @@ function resolvePageSetup(
     page_margin_bottom: ps.margins.bottom / ps.spatiumMm,
     page_margin_left: ps.margins.left / ps.spatiumMm,
     page_margin_right: ps.margins.right / ps.spatiumMm,
+    ...(ps.continuousVertical ? { continuous_vertical: true } : {}),
+    ...(ps.spacing?.quarterNote !== undefined && { quarter_note_space: ps.spacing.quarterNote }),
+    ...(ps.spacing?.systems !== undefined && { system_spacing: ps.spacing.systems }),
     ...buildPageTurnsPayload(ps, viewMode),
   });
   return { sp, pageWidthPx, pageSetupJson };
@@ -93,7 +105,7 @@ export function tryRelayoutScoreView(args: {
   score: Score | null;
   engine: LayoutBackend | null;
   pageSetupRef: { current: PageSetup };
-  pageSetupOverride?: PageSetup;
+  pageSetupOverride?: LayoutPageSetup;
   sourcePartIndex?: number;
   useWrittenOverride?: boolean;
 }): Promise<DisplayList | null> {
@@ -126,7 +138,12 @@ export function tryRelayoutScoreView(args: {
   return engine
     .relayoutRetainedScore(sp, pageWidthPx, pageSetupJson, scoreIdx)
     .then((displayList) =>
-      displayList ? recordRenderedStaffSources(decorateScoreColors(displayList, score, false), score) : null,
+      displayList
+        ? recordRenderedStaffSources(
+            decorateScoreColors(withReaderCoverPage(displayList, pageSetupOverride), score, false),
+            score,
+          )
+        : null,
     );
 }
 
@@ -263,7 +280,10 @@ export function computeDisplayListImpl(args: ComputeDisplayListArgs): Promise<Di
       : patchInfo;
   const finish = (promise: Promise<DisplayList>) =>
     promise.then((displayList) =>
-      recordRenderedStaffSources(decorateScoreColors(displayList, score, showHiddenItems), score),
+      recordRenderedStaffSources(
+        decorateScoreColors(withReaderCoverPage(displayList, pageSetupOverride), score, showHiddenItems),
+        score,
+      ),
     );
 
   if (sourcePartIndex !== undefined) {
@@ -271,6 +291,7 @@ export function computeDisplayListImpl(args: ComputeDisplayListArgs): Promise<Di
     const part = score?.parts[sourcePartIndex];
     return engine.computeMnxScoreLayout(json, sp, pageWidthPx, 0, pageSetupJson).then((displayList) => {
       const renderedScore = score && part ? { ...score, parts: [part] } : null;
+      withReaderCoverPage(displayList, pageSetupOverride);
       return recordRenderedStaffSources(
         decorateScoreColors(displayList, renderedScore, showHiddenItems),
         renderedScore,

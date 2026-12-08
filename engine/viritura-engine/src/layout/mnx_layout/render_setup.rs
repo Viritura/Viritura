@@ -43,6 +43,7 @@ pub(super) fn render_head(
             score.metadata(),
             config,
             page_width,
+            pages,
         ));
     }
     super::super::page::render_page_numbers_excluding(

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import {
   clampScroll as clampScrollRaw,
   restScroll,
@@ -17,6 +17,12 @@ interface UseViewportOptions {
   contentStartX?: number;
   /** Initial zoom level (default: LIFE_SIZE_ZOOM, so the score renders at ~physical size). */
   initialZoom?: number;
+  /** Fixed viewport scale for responsive reading; scrolling remains enabled. */
+  lockedZoom?: number;
+  /** Lock horizontal scrolling and center content within these viewport insets. */
+  lockedScrollX?: { left?: number; right?: number };
+  /** Constrain vertical scroll using the proposed horizontal position and viewport dimensions. */
+  constrainScrollY?: (y: number, x: number, width: number, height: number, zoom: number) => number;
   /** Where to anchor content within the viewport when it fits along an axis.
    *  Pass a single value to apply to both axes, or a per-axis object.
    *  Defaults to "center" on both axes. */
@@ -67,6 +73,9 @@ export function useViewport({
   contentHeight,
   contentStartX = 0,
   initialZoom = getLifeSizeZoom(),
+  lockedZoom,
+  lockedScrollX,
+  constrainScrollY,
   scrollAnchor = "center",
   safeArea,
   onUserInteract,
@@ -76,14 +85,29 @@ export function useViewport({
   const safeTop = safeArea?.top ?? 0;
   const safeRight = safeArea?.right ?? 0;
   const safeBottom = safeArea?.bottom ?? 0;
-  const [viewport, setViewport] = useState<ViewportState>({
+  const horizontalLocked = lockedScrollX !== undefined;
+  const lockLeft = Math.max(0, lockedScrollX?.left ?? 0);
+  const lockRight = Math.max(0, lockedScrollX?.right ?? 0);
+  const [viewport, setRawViewport] = useState<ViewportState>({
     scrollX: safeLeft > 0 ? -safeLeft / initialZoom : 0,
     scrollY: safeTop > 0 ? -safeTop / initialZoom : 0,
-    zoom: initialZoom,
+    zoom: lockedZoom ?? initialZoom,
   });
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const hasUserPositionedViewportRef = useRef(false);
+  const setViewport = useCallback<Dispatch<SetStateAction<ViewportState>>>(
+    (update) => {
+      setRawViewport((previous) => {
+        const next = typeof update === "function" ? update(previous) : update;
+        const el = containerRef.current;
+        if (!el || !constrainScrollY) return next;
+        const scrollY = constrainScrollY(next.scrollY, next.scrollX, el.clientWidth, el.clientHeight, next.zoom);
+        return scrollY === next.scrollY ? next : { ...next, scrollY };
+      });
+    },
+    [constrainScrollY],
+  );
 
   // Bind clampScroll to the surrounding UI chrome so the scroll cap keeps
   // content inside the *unobstructed* region rather than behind panels.
@@ -92,14 +116,20 @@ export function useViewport({
   const startPadX = safeLeft > 0 ? safeLeft : undefined;
   const startPadY = safeTop > 0 ? safeTop : undefined;
   const clampScrollX = useCallback(
-    (scroll: number, contentSize: number, viewportSize: number, zoom: number) =>
-      clampScrollRaw(scroll, contentSize - contentStartX, viewportSize, zoom, {
+    (scroll: number, contentSize: number, viewportSize: number, zoom: number) => {
+      if (horizontalLocked) {
+        const usableWidth = viewportSize - lockLeft - lockRight;
+        const centerX = usableWidth > 0 ? lockLeft + usableWidth / 2 : viewportSize / 2;
+        return (contentStartX + contentSize) / 2 - centerX / zoom;
+      }
+      return clampScrollRaw(scroll, contentSize - contentStartX, viewportSize, zoom, {
         leading: safeLeft,
         trailing: safeRight,
         contentStart: contentStartX,
         edgeVisibleRatio: contentStartX > 0 ? 0.1 : undefined,
-      }),
-    [contentStartX, safeLeft, safeRight],
+      });
+    },
+    [contentStartX, safeLeft, safeRight, horizontalLocked, lockLeft, lockRight],
   );
   const clampScrollY = useCallback(
     (scroll: number, contentSize: number, viewportSize: number, zoom: number) =>
@@ -130,6 +160,7 @@ export function useViewport({
     setViewport,
     hasUserPositionedViewportRef,
     onUserInteract,
+    zoomEnabled: lockedZoom === undefined,
   };
 
   useViewportReclamp({ ...effectDeps, restScrollX, restScrollY });
@@ -139,7 +170,7 @@ export function useViewport({
 
   const resetViewport = useCallback(() => {
     // Re-read calibration so reset picks up any newly-saved value.
-    const zoom = initialZoom ?? getLifeSizeZoom();
+    const zoom = lockedZoom ?? initialZoom;
     hasUserPositionedViewportRef.current = false;
     const el = containerRef.current;
     if (!el) {
@@ -157,6 +188,7 @@ export function useViewport({
     });
   }, [
     initialZoom,
+    lockedZoom,
     safeLeft,
     safeTop,
     clampScrollX,
@@ -165,6 +197,7 @@ export function useViewport({
     restScrollY,
     contentWidth,
     contentHeight,
+    setViewport,
   ]);
 
   const setZoomCentered = useCallback(
@@ -174,7 +207,9 @@ export function useViewport({
       const vw = el.clientWidth;
       const vh = el.clientHeight;
       setViewport((prev) => {
-        return zoomViewportAt(prev, vw / 2, vh / 2, newZoom, {
+        const targetZoom = lockedZoom ?? newZoom;
+        if (targetZoom === prev.zoom) return prev;
+        return zoomViewportAt(prev, vw / 2, vh / 2, targetZoom, {
           contentWidth,
           contentHeight,
           clientWidth: vw,
@@ -184,8 +219,12 @@ export function useViewport({
         });
       });
     },
-    [contentWidth, contentHeight, clampScrollX, clampScrollY],
+    [contentWidth, contentHeight, clampScrollX, clampScrollY, lockedZoom, setViewport],
   );
+
+  useLayoutEffect(() => {
+    if (lockedZoom !== undefined) setZoomCentered(lockedZoom);
+  }, [lockedZoom, setZoomCentered]);
 
   const setScroll = useCallback(
     (x: number, y: number) => {
@@ -201,7 +240,7 @@ export function useViewport({
         zoom: prev.zoom,
       }));
     },
-    [contentWidth, contentHeight, clampScrollX, clampScrollY],
+    [contentWidth, contentHeight, clampScrollX, clampScrollY, setViewport],
   );
 
   return {

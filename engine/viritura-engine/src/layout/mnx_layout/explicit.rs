@@ -65,19 +65,15 @@ fn render_explicit_chrome(
         return;
     }
     let title_y = config.page_margin_top * sp;
-    let title_cmds = render_title_block(score.metadata(), config, title_y, page_w);
-    dl.extend_page_furniture(title_cmds);
+    let metadata = score.metadata();
+    dl.extend_page_furniture(render_title_block(metadata, config, title_y, page_w));
 
     if let Some(label) = part_score_name {
         render_part_score_name(dl, label, config, page_w);
     }
 
     render_page_numbers(dl, pages, config, page_w);
-    dl.extend_page_furniture(render_first_page_copyright(
-        score.metadata(),
-        config,
-        page_w,
-    ));
+    dl.extend_page_furniture(render_first_page_copyright(metadata, config, page_w, pages));
 }
 
 /// Capture one system's layout-debug snapshot for the explicit-pages path.
