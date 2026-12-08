@@ -36,8 +36,8 @@ test(
     };
     tool("rustc", 'echo "rustc fixture"');
     tool("wasm-pack", 'if [ "$1" = "--version" ]; then echo "wasm-pack fixture"; fi');
-    const build = (path = bin) =>
-      spawnSync(process.execPath, ["--experimental-strip-types", join(scripts, "build-wasm.ts")], {
+    const build = (path = bin, ...args: string[]) =>
+      spawnSync(process.execPath, ["--experimental-strip-types", join(scripts, "build-wasm.ts"), ...args], {
         cwd: root,
         env: { ...process.env, PATH: path },
         encoding: "utf8",
@@ -80,5 +80,9 @@ test(
     assert.match(build(`${bin}${delimiter}optimizer`).stdout, /WASM cache miss/);
     assert.notEqual(readFileSync(join(output, ".build-cache.json"), "utf8"), managedHash);
     assert.match(build(`${bin}${delimiter}optimizer`).stdout, /WASM cache hit/);
+
+    tool("wasm-opt", 'echo "optimizer broken" >&2; exit 1');
+    assert.match(build(bin, "--dev").stdout, /WASM cache miss/);
+    assert.match(build(bin, "--dev").stdout, /WASM cache hit/);
   },
 );

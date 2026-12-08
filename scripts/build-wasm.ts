@@ -117,7 +117,8 @@ hash.update(development ? "wasm-build:dev" : "wasm-build:release");
 if (development) hash.update(`opt-level:${developmentOptLevel}`);
 hash.update(toolVersion("rustc", ["-Vv"]));
 hash.update(toolVersion("wasm-pack", ["--version"]));
-hash.update(`wasm-opt:${wasmOptVersion()}`);
+// wasm-pack's development profile does not run wasm-opt.
+if (!development) hash.update(`wasm-opt:${wasmOptVersion()}`);
 for (const file of files) {
   hash.update(relative(root, file).replaceAll("\\", "/"));
   hash.update(readFileSync(file));
