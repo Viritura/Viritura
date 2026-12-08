@@ -21,7 +21,7 @@
     "@viritura/monaco-react": "workspace:*",
     "@viritura/musicxml": "workspace:*",
     "@viritura/playback": "workspace:*",
-    "@viritura/score-engine": "0.2.0",
+    "@viritura/score-engine": "0.2.3",
     "@viritura/score-viewer-react": "0.1.1",
     "@viritura/ui": "workspace:*",
     "marked": "^18.3.0",
