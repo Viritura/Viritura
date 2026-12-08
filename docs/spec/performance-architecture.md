@@ -1217,7 +1217,9 @@ measured 101.7/127.4 ms p50/p95 input to authoritative pitch paint and
 base canvas paint medians were 13.3 and 14.8 ms. Both scenarios still failed
 their overall benchmark gates (pitch staff-content reuse, articulation
 latency). The prior articulation run measured 107.4/133.8 ms; the prior
-pitch run timed out, so it provides no paired pitch timing.
+pitch run timed out, so it provides no paired pitch timing. Production
+timings after #744 to #758 are in the
+[December edit-pipeline record](performance-records/2026-12-edit-pipeline.md#follow-up-744-to-758).
 
 For browser acceptance, also hold the visible area and staff count fixed and
 measure input to authoritative canvas paint and the first subsequent hit test.
