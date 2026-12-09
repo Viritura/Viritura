@@ -70,7 +70,7 @@ async function confirmExternalChange(
   if (choice !== "reload") return choice !== null;
   try {
     const parsed = parseMnx(JSON.parse(diskJson));
-    store.getState().loadScore(parsed, name, diskJson);
+    store.getState().loadScore(parsed, name);
     resetHistory(store.getState().mnxJson || diskJson);
     recordBaseline(diskJson);
     if (projectAdapter?.isVersioned()) useProjectStore.getState().setProjectDiskBaseline(projectAdapter, diskJson);
