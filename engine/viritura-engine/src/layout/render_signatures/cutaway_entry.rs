@@ -1,6 +1,8 @@
 use super::*;
 use crate::layout::measure::KEY_TO_TIME_GAP_SP;
-use crate::layout::render_barlines::{barline_left_extent, measure_start_barline_kind};
+use crate::layout::render_barlines::{
+    barline_left_extent, measure_start_barline_kind, SIGNATURE_BARLINE_CLEARANCE_SP,
+};
 use crate::layout::time_signatures;
 
 pub(crate) struct CutawayEntryPrefix {
@@ -44,7 +46,9 @@ pub(crate) fn cutaway_entry_prefix(
     } else {
         0.0
     };
-    let right = ml.x - barline_left_extent(&measure_start_barline_kind(rm), config, sp);
+    let right = ml.x
+        - barline_left_extent(&measure_start_barline_kind(rm), config, sp)
+        - SIGNATURE_BARLINE_CLEARANCE_SP * sp;
     let left = right - clef_width - key_width - key_time_gap - time_width;
     Some(CutawayEntryPrefix {
         left,

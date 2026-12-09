@@ -1981,6 +1981,7 @@ fn assert_ossia_entry_signatures(time_change: bool, same_part: bool) {
         "ossia and main staff notes must remain aligned"
     );
     let mut signature_count = 0;
+    let barline_left = ossia_bound.x - 0.5 * config.barline_width * config.sp;
     for (index, command) in display.commands.iter().enumerate() {
         let tag = display.element_ids.get(index).and_then(|id| id.as_deref());
         if !matches!(tag, Some("p0/m1/clef" | "p0/m1/key" | "m1/time")) {
@@ -1999,8 +2000,8 @@ fn assert_ossia_entry_signatures(time_change: bool, same_part: bool) {
             }
             let (left, _, width, _) = crate::render::smufl::smufl::glyph_bbox(*codepoint);
             assert!(
-                x + (left + width) * size / 4.0 < ossia_bound.x,
-                "all entry signature ink must precede the barline: {command:?}"
+                x + (left + width) * size / 4.0 <= barline_left - 0.5 * config.sp + 0.001,
+                "entry signatures need half a staff space of barline ink clearance: {command:?}"
             );
             signature_count += 1;
         }
@@ -2015,11 +2016,7 @@ fn assert_ossia_entry_signatures(time_change: bool, same_part: bool) {
                 && *y <= ossia_bound.y + 4.0 * config.sp + 0.001
         })
         .collect();
-    assert_eq!(
-        extension.len(),
-        5,
-        "extend all five lines beneath the signatures"
-    );
+    assert_eq!(extension.len(), 5);
     assert!(
         (extension[0].0 + 0.5 * config.sp - x).abs() < 0.001,
         "extension should begin just before the clef"

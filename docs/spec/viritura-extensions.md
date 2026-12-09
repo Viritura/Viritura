@@ -762,6 +762,7 @@ full-size clef and key signature before its opening barline, extending the
 staff lines left only as far as the signatures need. A time signature due at
 the entry is included there too; an unchanged meter is not restated.
 Entry signatures do not displace the notes or shared barlines.
+They retain the shared half-space ink clearance from the barline.
 Its last visible measure ends with its own barline.
 An ossia can be another staff of the same instrument. Keep both staves in the
 same layout group to connect every barline while the ossia is visible,
