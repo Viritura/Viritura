@@ -1167,3 +1167,42 @@ fn a_chord_during_a_held_note_gets_a_column_clear_of_its_neighbors() {
     let (_, anchors) = crate::layout::beat_anchors::build_beat_anchors(&ml);
     assert!(anchors.contains(&(2.0, chord_symbol_x(&ml, 1))));
 }
+
+#[test]
+fn diminished_circles_are_raised_and_reduced_with_either_extension_position() {
+    let sp = 10.0;
+    let font_size = CHORD_FONT_SIZE_SP * sp;
+    for extensions in [
+        ChordExtensionPosition::Superscript,
+        ChordExtensionPosition::Baseline,
+    ] {
+        let style = ChordSymbolStyle {
+            extensions,
+            ..Default::default()
+        };
+        for (quality, expected, raised) in [
+            ("diminished", smufl::CHORD_DIMINISHED, true),
+            ("half-diminished", smufl::CHORD_HALF_DIMINISHED, true),
+            ("major", smufl::CHORD_MAJOR_SEVENTH, false),
+        ] {
+            let symbol = chord(json!({
+                "root": {"step": "C"}, "quality": quality, "extension": 7
+            }));
+            let (runs, _, _) = chord_symbol_runs(&symbol, style, sp);
+            let (size, baseline_offset) = runs
+                .iter()
+                .find_map(|run| match run {
+                    ChordRun::Glyph {
+                        codepoint,
+                        size,
+                        baseline_offset,
+                        ..
+                    } if *codepoint == expected => Some((*size, *baseline_offset)),
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("{quality}: no quality glyph"));
+            assert_eq!(size < font_size, raised, "{quality} {extensions:?}");
+            assert_eq!(baseline_offset < 0.0, raised, "{quality} {extensions:?}");
+        }
+    }
+}

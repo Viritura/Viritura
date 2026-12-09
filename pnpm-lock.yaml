@@ -375,8 +375,8 @@ importers:
         specifier: ^1.145.0
         version: 1.146.0
       '@viritura/score-engine':
-        specifier: 0.2.0
-        version: 0.2.0
+        specifier: 0.2.3
+        version: 0.2.3
       '@viritura/score-viewer-react':
         specifier: 0.1.1
         version: 0.1.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -423,8 +423,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/playback
       '@viritura/score-engine':
-        specifier: 0.2.0
-        version: 0.2.0
+        specifier: 0.2.3
+        version: 0.2.3
       '@viritura/score-viewer-react':
         specifier: 0.1.1
         version: 0.1.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -487,8 +487,8 @@ importers:
   examples/score-viewer-react-minimal:
     dependencies:
       '@viritura/score-engine':
-        specifier: 0.2.0
-        version: 0.2.0
+        specifier: 0.2.3
+        version: 0.2.3
       '@viritura/score-viewer-react':
         specifier: 0.1.1
         version: 0.1.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -4553,8 +4553,8 @@ packages:
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
 
-  '@viritura/score-engine@0.2.0':
-    resolution: {integrity: sha512-asP3BQcVytDAZ3JF+KZyhqwZU9DGYl1A4aMtyFvkrz9M/u6qwJoHMXK93VG51iZYr5CjnOrGHtq6EbBgZjNVBg==}
+  '@viritura/score-engine@0.2.3':
+    resolution: {integrity: sha512-fNYRAEmekT3WM1oVxEHDKhmMnB4mVzZW+sr3FEFhUjaQX7BUwpFMbmvQswvHTP8wdtWTv0Gj4nm4ZUyWzttzaA==}
 
   '@viritura/score-viewer-react@0.1.1':
     resolution: {integrity: sha512-blffhCCYhPpwhG8Y/rE1WMjw+U3pJ9Ch3AU8x7t2abfivgBY4ezWjkVsrBYQFLxRGcsP9D8LFf+4CvU/CJbimg==}
@@ -11803,11 +11803,11 @@ snapshots:
 
   '@ungap/structured-clone@1.4.0': {}
 
-  '@viritura/score-engine@0.2.0': {}
+  '@viritura/score-engine@0.2.3': {}
 
   '@viritura/score-viewer-react@0.1.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@viritura/score-engine': 0.2.0
+      '@viritura/score-engine': 0.2.3
       '@viritura/score-viewer': 0.1.1
       lucide-react: 1.87.0(@types/react@19.3.0)(react@19.3.1)
       react: 19.3.1
@@ -11817,7 +11817,7 @@ snapshots:
 
   '@viritura/score-viewer@0.1.1':
     dependencies:
-      '@viritura/score-engine': 0.2.0
+      '@viritura/score-engine': 0.2.3
 
   '@vitejs/plugin-react-swc@4.3.3(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:

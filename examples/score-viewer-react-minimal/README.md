@@ -11,7 +11,7 @@ A 30-line React app that renders an MNX score with `<ScoreView>` from
 
 ## Run it locally
 
-This example uses published `@viritura/score-engine@0.2.0` and
+This example uses published `@viritura/score-engine@0.2.3` and
 `@viritura/score-viewer-react@0.1.1`, not workspace links. Vite stages the
 installed engine's complete distribution, including WASM, fonts, workers and
 license notices, into `public/score-engine/` before development or production
