@@ -4,7 +4,7 @@ use crate::layout::config::LayoutConfig;
 use crate::layout::full_score::{FlatStaff, GroupRange};
 use crate::layout::staff_lines::{ordered_line_changes, resolve_measure_staff_lines};
 use crate::layout::types::{CutawayInk, MeasureLayout};
-use crate::model::{KeySignature, PartMeasure, ResolvedMeasure, Score};
+use crate::model::{PartMeasure, ResolvedMeasure, Score};
 use crate::render::{CutawayWarning, DisplayList};
 use std::ops::Range;
 
@@ -145,6 +145,55 @@ fn collapse_empty_rows(
     removed
 }
 
+/// Standard engraving practice: a staff that re-enters after a cutaway restates
+/// its clef and key signature. Mark part-level measures before spacing so
+/// their entry signatures do not displace the shared rhythmic columns.
+pub(super) fn mark_authored_reentries(resolved: &mut [ResolvedMeasure], single_staff: bool) {
+    if !single_staff {
+        return;
+    }
+    let mut clef = None;
+    for index in 0..resolved.len() {
+        let (before, rest) = resolved.split_at_mut(index);
+        let measure = &mut rest[0];
+        let reentry = before.last().is_some_and(|previous| {
+            !previous.staff_has_tablature
+                && zero_throughout(previous.active_staff_lines, &previous.part)
+        }) && !zero_throughout(measure.active_staff_lines, &measure.part);
+        if reentry {
+            let carried = clef
+                .clone()
+                .unwrap_or_else(|| crate::layout::resolve::default_clef_for_staff(1));
+            mark_entry(measure, carried);
+        }
+        if let Some(last) = measure.part.clefs.as_ref().and_then(|clefs| clefs.last()) {
+            clef = Some(last.clone());
+        }
+    }
+}
+
+/// Standard engraving practice: a staff re-entering after a cutaway restates
+/// its clef and key at full size on a short extension before the barline.
+/// Normalize the start clef so it does not reserve a shared change-clef gap.
+fn mark_entry(measure: &mut ResolvedMeasure, carried: crate::model::PositionedClef) {
+    let clefs = measure.part.clefs.get_or_insert_with(Vec::new);
+    let is_start = |clef: &crate::model::PositionedClef| {
+        clef.position
+            .as_ref()
+            .is_none_or(|position| position.fraction.0 == 0)
+    };
+    let mut entry = clefs
+        .iter()
+        .rev()
+        .find(|clef| is_start(clef))
+        .cloned()
+        .unwrap_or(carried);
+    entry.position = Some(crate::model::RhythmicPosition { fraction: (0, 1) });
+    clefs.retain(|clef| !is_start(clef));
+    clefs.insert(0, entry);
+    measure.cutaway_entry = true;
+}
+
 pub(super) fn lower(
     measures: &mut [ResolvedMeasure],
     staff: &FlatStaff,
@@ -154,47 +203,29 @@ pub(super) fn lower(
         .first()
         .and_then(|measure| measure.index.checked_sub(1))
         .is_some_and(|previous| hides(config, staff, previous));
-    let mut missed_meter = was_hidden;
     measures
         .iter_mut()
         .map(|measure| {
-            let hidden = !measure.staff_has_tablature && hides(config, staff, measure.index);
+            // Authored zero-line measures are cutaways: they punch the staff
+            // out until a later staffConfig restores its lines.
+            let hidden = !measure.staff_has_tablature
+                && (hides(config, staff, measure.index)
+                    || zero_throughout(measure.active_staff_lines, &measure.part));
             let closes_visible_span = hidden && !was_hidden;
             if hidden {
-                missed_meter |= measure.displayed_time_signature().is_some();
                 measure.active_staff_lines = 0;
                 measure.part.staff_configs = None;
                 measure.system_end = Default::default();
             } else if was_hidden {
-                measure.repeat_clef_restatement = true;
-                match measure.part.start_clef() {
-                    None => {
-                        let staff_number =
-                            staff.sources.first().and_then(|source| source.staff_number);
-                        measure.part.clefs.get_or_insert_with(Vec::new).insert(
-                            0,
-                            crate::layout::resolve::default_clef_for_staff(
-                                staff_number.unwrap_or(1),
-                            ),
-                        );
-                    }
-                    Some(clef) if clef.position.is_some() => {
-                        super::explicit_system_layouts::repeat_signatures::restate_clef(
-                            &mut measure.part,
-                        );
-                    }
-                    Some(_) => {}
-                }
-                measure.repeat_key_restatement_from = Some(KeySignature::default());
-                if missed_meter && measure.displayed_time_signature().is_none() {
-                    measure.repeat_time_restatement =
-                        Some(measure.effective_staff_meter.as_ref().map_or_else(
-                            || measure.active_time.clone(),
-                            |meter| meter.time_signature.clone(),
-                        ));
-                }
-
-                missed_meter = false;
+                let staff_number = staff
+                    .sources
+                    .first()
+                    .and_then(|source| source.staff_number)
+                    .unwrap_or(1);
+                mark_entry(
+                    measure,
+                    crate::layout::resolve::default_clef_for_staff(staff_number),
+                );
             }
             was_hidden = hidden;
             CutawayInk {

@@ -754,6 +754,20 @@ systems. Ranges use half-open, zero-based written measure indices. The engine
 suppresses staff lines and rests in those ranges without rewriting MNX. Notes
 still render, with a `cutaway_warnings` entry in the Rust/JSON display list.
 
+Authored MNX `staffConfigs` changes produce the same result: a measure whose
+staff has zero lines throughout is cut away, and a later change back to a
+nonzero line count brings the staff in again. This covers ossia and divisi
+staves without a vendor extension. A staff that re-enters mid-system draws an
+full-size clef and key signature before its opening barline, extending the
+staff lines left only as far as the signatures need. A time signature due at
+the entry is included there too; an unchanged meter is not restated.
+Entry signatures do not displace the notes or shared barlines.
+Its last visible measure ends with its own barline.
+An ossia can be another staff of the same instrument. Keep both staves in the
+same layout group to connect every barline while the ossia is visible,
+including its entry and exit. A group with `symbol: "noSymbol"` connects the
+barlines without adding a brace. Separate layout groups keep barlines apart.
+
 When an eligible staff has zero lines for the whole system and no notes or
 independent notation, the engine can remove its vertical slot, even on system
 one. This also applies to authored zero-line staves in explicit MNX systems.

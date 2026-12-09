@@ -336,6 +336,7 @@ pub(crate) fn resolve_measures_for_staff(
                 repeat_time_restatement: rm.repeat_time_restatement,
                 repeat_clef_restatement: rm.repeat_clef_restatement,
                 repeat_ending_brackets: rm.repeat_ending_brackets,
+                cutaway_entry: rm.cutaway_entry,
                 prev_key: rm.prev_key,
                 system_end: Default::default(),
                 active_staff_lines: measure_staff_lines,

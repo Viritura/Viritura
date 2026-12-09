@@ -608,12 +608,7 @@ pub(crate) fn compute_above_staff_extra(
             let highest = highest.min(render_annotations::global_caesura_top(ml, sp));
             // An above-staff meter is engraved over the top line, so it is
             // part of the protrusion the system above has to clear.
-            let highest = match time_signatures::above_staff_extent(
-                ml,
-                0.0,
-                sp,
-                config.time_signature_settings,
-            ) {
+            let highest = match time_signatures::above_staff_extent(ml, 0.0, sp, config) {
                 Some((_left, _right, top)) => highest.min(top),
                 None => highest,
             };

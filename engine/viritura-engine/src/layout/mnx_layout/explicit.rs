@@ -575,7 +575,11 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
 
     // Compute natural measure widths per part
     let all_resolved: Vec<Vec<ResolvedMeasure>> = (0..score.parts.len())
-        .map(|i| resolve_measures(score, i))
+        .map(|i| {
+            let mut resolved = resolve_measures(score, i);
+            super::cutaways::mark_authored_reentries(&mut resolved, score.parts[i].staves <= 1);
+            resolved
+        })
         .collect();
     let all_resolved_ottavas: Vec<Vec<ResolvedOttavaRange>> = all_resolved
         .iter()

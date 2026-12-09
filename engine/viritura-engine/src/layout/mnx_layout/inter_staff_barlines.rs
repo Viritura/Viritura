@@ -58,6 +58,7 @@ pub(super) fn render_inter_staff_barlines(
                     group_ranges,
                     all_staff_layouts,
                     column,
+                    at_end: false,
                 },
                 sp,
                 config,
@@ -90,6 +91,7 @@ pub(super) fn render_inter_staff_barlines(
                 group_ranges,
                 all_staff_layouts,
                 column,
+                at_end: false,
             },
             sp,
             config,
@@ -115,6 +117,7 @@ pub(super) fn render_inter_staff_barlines(
             group_ranges,
             all_staff_layouts,
             column: first_layouts.len() - 1,
+            at_end: true,
         },
         sp,
         config,
@@ -131,6 +134,7 @@ struct GapRun<'a> {
     group_ranges: &'a [GroupRange],
     all_staff_layouts: &'a [Vec<MeasureLayout>],
     column: usize,
+    at_end: bool,
 }
 
 /// Draw the connector across each gap whose staves are barred together.
@@ -147,7 +151,10 @@ fn connect_gaps(
             || [gap_idx, gap_idx + 1].iter().any(|&staff| {
                 run.all_staff_layouts[staff]
                     .get(run.column)
-                    .is_some_and(|measure| measure.cutaway.hidden)
+                    .is_some_and(|measure| {
+                        measure.cutaway.hidden
+                            && (run.at_end || !measure.cutaway.closes_visible_span)
+                    })
             })
         {
             continue;

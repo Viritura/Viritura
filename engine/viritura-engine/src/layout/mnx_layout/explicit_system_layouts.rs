@@ -635,6 +635,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 repeat_clef_restatement,
                 repeat_ending_brackets: repeat_signature
                     .is_some_and(|measure| measure.repeat_ending_brackets),
+                cutaway_entry: false,
                 prev_key: previous_display_key.clone(),
                 tie_continuation_ids: Vec::new(),
                 spanning_beams: Vec::new(),

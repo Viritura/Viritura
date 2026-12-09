@@ -129,6 +129,7 @@ fn render_measure_prefix(
 ) -> f64 {
     let rm = &ml.resolved;
     let is_first = rm.index == 0;
+    let outboard_entry = rm.cutaway_entry && !is_first && !ml.is_first_on_system;
     let staff_height = 4.0 * sp;
     let mut x_cursor = ml.x;
     let measure_leading_gap = measure_leading_clef_gap(ml, sp, clef_change_measures);
@@ -192,6 +193,9 @@ fn render_measure_prefix(
             }
         }
         return ml.x + ml.prefix_width;
+    }
+    if outboard_entry {
+        render_entry_signatures(dl, ml, staff_y, sp, config);
     }
 
     // Barline at start (except first measure, unless it has repeat_start).
@@ -284,9 +288,9 @@ fn render_measure_prefix(
         }
     }
 
-    // Full-size clef only at the start of a system (first measure on line).
-    // A mid-system clef change is `is_first_on_system == false`, so it never
-    // reaches this branch — it is drawn before the barline above instead.
+    // Full-size clef at the start of a system. A mid-system clef change is
+    // `is_first_on_system == false`, so it never reaches this branch: it is
+    // drawn before the barline above instead.
     if ml.is_first_on_system || is_first {
         if let Some(pc) = start_clef {
             let cmd_idx = dl.commands.len();
@@ -310,7 +314,7 @@ fn render_measure_prefix(
         0
     };
     let needs_key_render = super::render_signatures::key_signature_is_rendered(ml);
-    if needs_key_render {
+    if needs_key_render && !outboard_entry {
         let cancel_prev = if cancel_count > 0 {
             Some(cancel_from)
         } else {
@@ -323,7 +327,7 @@ fn render_measure_prefix(
     // (possibly forced) prefix boundary. This ensures that when different staves
     // have different key sig widths (e.g., transposing instruments), the time sig
     // still lines up vertically. standard engraving practice aligns time sigs across staves.
-    if let Some(ts) = rm.displayed_time_signature() {
+    if let Some(ts) = rm.displayed_time_signature().filter(|_| !outboard_entry) {
         let settings = config.time_signature_settings;
         let staff_override = time_signatures::staff_grouping_override(&rm.part);
         let time_sig_reserve = time_signatures::prefix_reserve(settings, ts, sp, staff_override);
