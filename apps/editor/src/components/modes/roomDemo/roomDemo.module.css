@@ -1,8 +1,15 @@
 .room {
-  border: 1px solid var(--border);
   display: block;
   margin: 1rem auto;
+  max-height: 16rem;
   width: min(100%, 17rem);
+}
+
+.walls {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
 }
 
 .source {

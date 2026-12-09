@@ -4,9 +4,11 @@
 > [Orchestral Audio](../spec/orchestral-audio.md). The audio package now
 > exposes guarded live dry-channel connections and offline dry stems, and has
 > a tested first-order image-source path planner and mono renderer. In the
-> editor, open **Play → Room demo** to move a source and listener in a 10 × 8 m
-> room and audition a plucked phrase with or without geometric reflections.
-> The demo has no late tail and does not affect score playback or export.
+> editor, open **Play → Room demo** to adjust room width, depth, and height,
+> and position the source and listener. Compare **Direct only**, **Walls and
+> ceiling**, and **Full hall** using the same plucked phrase. The last mode
+> reuses a selectable hall recording for its late tail. The demo does not
+> affect score playback or export.
 > Native/VST hosting is outside this revision.
 
 ## Goal
@@ -81,9 +83,8 @@ Start with a rectangular room on the existing XY meter plane:
 - Positions outside the room require an explicit UI policy; do not silently
   project a player through a wall.
 
-Keep floor/ceiling out of the first implementation rather than pretending the
-existing plane supplies height. A later 2.5D model may add source/listener
-heights and floor/ceiling reflection paths without changing XY editing.
+The demo adds source, listener, and ceiling heights without replacing XY
+editing. The ceiling has a single mirror path; the floor is not modeled.
 
 ### 3. Direct sound
 
@@ -176,9 +177,14 @@ calibrated geometry, wall materials, or trustworthy decay parameters.
    hard-left while a reflective wall contributes a delayed opposite-channel
    return at 44.1/48 kHz. Still pending: qualify the shipped SF2's stereo
    source-width strategy, then integrate the prototype into live playback and
-   offline score export. No late tail has been added.
-4. **Late-field integration.** Compare measured and algorithmic tails, avoid
-   double counting, and calibrate direct/reflected balance.
+   offline score export.
+4. **Late-field integration.** The demo fades out the recorded early arrivals
+   while keeping the tail at its original timing relative to the direct sound.
+   Its mono send comes before distance attenuation and pan. The send estimate
+   uses room volume and the recording's measured decay; this does not change
+   the recorded decay to match the new room. Direct sound has no distance EQ.
+   Still pending: listen and calibrate the direct/reflected balance for score
+   playback, and compare measured and algorithmic tails.
 5. **Editor and migration.** Add Room mode and musician-facing controls only
    after semantics and performance are established.
 

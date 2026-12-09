@@ -14,11 +14,11 @@ const room: RectangularRoom = {
 describe("first-order room reflection paths", () => {
   it("calculates image-source distances, relative delays and arrivals", () => {
     const paths = firstOrderReflectionPaths(room, { x: 2, y: 3 }, { x: 4, y: 2 });
-    expect(paths.map(({ wall }) => wall)).toEqual(["xMin", "xMax", "yMin", "yMax"]);
+    expect(paths.map(({ surface }) => surface)).toEqual(["xMin", "xMax", "yMin", "yMax"]);
     for (const [index, distance] of [Math.sqrt(37), Math.sqrt(197), Math.sqrt(29), Math.sqrt(125)].entries()) {
       expect(paths[index]!.distanceMeters).toBeCloseTo(distance);
     }
-    expect(paths[0]!.imageSource).toEqual({ x: -2, y: 3 });
+    expect(paths[0]!.imageSource).toEqual({ x: -2, y: 3, z: 1.2 });
     expect(paths[0]!.delaySeconds).toBeCloseTo((Math.sqrt(37) - Math.sqrt(5)) / SPEED_OF_SOUND_METERS_PER_SECOND);
     expect(paths[0]!.azimuthRadians).toBeCloseTo(Math.atan2(-6, 1));
   });
@@ -50,6 +50,36 @@ describe("first-order room reflection paths", () => {
     expect(paths.every((path) => path.distanceMeters > 0 && Number.isFinite(path.delaySeconds))).toBe(true);
     expect(paths.every((path) => Object.values(path.amplitudeGain).every(Number.isFinite))).toBe(true);
     expect(firstOrderReflectionPaths(room, { x: 0, y: 0 }, { x: 0, y: 0 })).toHaveLength(4);
+  });
+
+  it("adds a ceiling path at the same azimuth as the direct sound", () => {
+    const ceilingRoom: RectangularRoom = {
+      ...room,
+      ceiling: { heightMeters: 6, absorption: { low: 0, mid: 0, high: 0 } },
+    };
+    const source = { x: 2, y: 6, z: 1 };
+    const listener = { x: 4, y: 2, z: 2 };
+    const paths = firstOrderReflectionPaths(ceilingRoom, source, listener);
+    const ceiling = paths.find((path) => path.surface === "ceiling")!;
+    expect(paths).toHaveLength(5);
+    expect(ceiling.imageSource).toEqual({ x: 2, y: 6, z: 11 });
+    expect(ceiling.distanceMeters).toBeCloseTo(Math.sqrt(4 + 16 + 81));
+    expect(ceiling.delaySeconds).toBeCloseTo((Math.sqrt(101) - Math.sqrt(21)) / SPEED_OF_SOUND_METERS_PER_SECOND);
+    expect(ceiling.azimuthRadians).toBeCloseTo(Math.atan2(-2, 4));
+    expect(paths[0]!.distanceMeters).toBeCloseTo(Math.sqrt(36 + 16 + 1));
+  });
+
+  it("rejects heights outside the floor and ceiling", () => {
+    const ceilingRoom: RectangularRoom = {
+      ...room,
+      ceiling: { heightMeters: 6, absorption: { low: 0, mid: 0, high: 0 } },
+    };
+    expect(() => firstOrderReflectionPaths(ceilingRoom, { x: 2, y: 3, z: 6.5 }, { x: 4, y: 2 })).toThrow(
+      "Source height must be between the floor and the ceiling",
+    );
+    expect(() => firstOrderReflectionPaths(room, { x: 2, y: 3 }, { x: 4, y: 2, z: -1 })).toThrow(
+      "Listener height must be between the floor and the ceiling",
+    );
   });
 
   it("rejects out-of-room positions and invalid wall absorption", () => {

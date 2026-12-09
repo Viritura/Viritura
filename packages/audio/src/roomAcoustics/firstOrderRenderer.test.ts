@@ -44,6 +44,27 @@ describe("mono first-order room renderer", () => {
     expect(energy(rendered.right.subarray(firstPossibleReturn))).toBeGreaterThan(0);
   });
 
+  it("uses height for direct and ceiling path lengths without changing their azimuth", () => {
+    const room: RectangularRoom = {
+      ...baseRoom,
+      ceiling: { heightMeters: 6, absorption: { low: 0, mid: 0, high: 0 } },
+    };
+    const sampleRate = 48_000;
+    const rendered = renderMonoFirstOrderRoom(
+      new Float32Array([1]),
+      sampleRate,
+      room,
+      { x: 1, y: 4, z: 1 },
+      { x: 5, y: 4, z: 2 },
+    );
+    const directDistance = Math.hypot(4, 1);
+    const ceilingDistance = Math.hypot(4, 9);
+    const delay = ((ceilingDistance - directDistance) / 343) * sampleRate;
+    expect(rendered.left[0]).toBeCloseTo(1 / directDistance);
+    expect(rendered.left.findIndex((sample, index) => index > 0 && sample !== 0)).toBe(Math.floor(delay));
+    expect(energy(rendered.right)).toBe(0);
+  });
+
   it.each([44_100, 48_000])("keeps the reflection onset within one sample at %s Hz", (sampleRate) => {
     const room: RectangularRoom = {
       ...baseRoom,

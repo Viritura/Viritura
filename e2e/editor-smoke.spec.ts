@@ -50,7 +50,7 @@ test("@smoke boots the editor and opens contextual help", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Help Viritura", exact: true })).toBeVisible();
 });
 
-test("auditions the same room demo source with and without wall reflections", async ({ page }) => {
+test("auditions direct, early-reflection, and full-hall room demo audio", async ({ page }) => {
   await page.addInitScript(() => {
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof start>) {
@@ -60,6 +60,8 @@ test("auditions the same room demo source with and without wall reflections", as
       const energy = (channel: number) =>
         this.buffer!.getChannelData(channel).reduce((sum, sample) => sum + sample * sample, 0);
       dialog.setAttribute("data-audition-energy", JSON.stringify([energy(0), energy(1)]));
+      const tail = this.buffer.getChannelData(1).subarray(Math.ceil(2 * this.buffer.sampleRate));
+      dialog.setAttribute("data-audition-tail", String(tail.reduce((sum, sample) => sum + sample * sample, 0)));
     };
   });
   await openEditor(page);
@@ -71,10 +73,22 @@ test("auditions the same room demo source with and without wall reflections", as
   await dialog.getByRole("button", { name: "Direct only" }).click();
   await expect.poll(async () => (await energy())[0]).toBeGreaterThan(0);
   expect((await energy())[1]).toBe(0);
-  await dialog.getByRole("button", { name: "With wall reflections" }).click();
+  await dialog.getByRole("button", { name: "Walls and ceiling" }).click();
   await expect.poll(async () => (await energy())[1]).toBeGreaterThan(0);
 
-  await dialog.getByRole("slider", { name: /Source left\/right/ }).fill("8");
+  await dialog.getByRole("slider", { name: "Room width", exact: true }).fill("24");
+  await dialog.getByRole("slider", { name: "Room depth", exact: true }).fill("32");
+  await dialog.getByRole("slider", { name: "Room height", exact: true }).fill("8");
+  await expect(dialog.getByRole("img", { name: /24 by 32 by 8 meter room/ })).toBeVisible();
+  const previousEnergy = await energy();
+  await dialog.getByRole("button", { name: "Walls and ceiling" }).click();
+  await expect.poll(energy).not.toEqual(previousEnergy);
+  await expect(dialog).toHaveAttribute("data-audition-tail", "0");
+
+  await dialog.getByRole("button", { name: "Full hall" }).click();
+  await expect.poll(async () => Number(await dialog.getAttribute("data-audition-tail"))).toBeGreaterThan(1e-10);
+
+  await dialog.getByRole("slider", { name: /Source left\/right/ }).fill("14");
   await dialog.getByRole("button", { name: "Direct only" }).click();
   await expect.poll(async () => (await energy())[0]).toBeLessThan(1e-10);
   expect((await energy())[1]).toBeGreaterThan(0);

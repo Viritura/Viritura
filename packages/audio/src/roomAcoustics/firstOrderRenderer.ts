@@ -1,5 +1,4 @@
-import type { SpatialPosition } from "../SpatialNode";
-import { firstOrderReflectionPaths, type RectangularRoom } from "./imageSourcePaths";
+import { directPath, firstOrderReflectionPaths, type RectangularRoom, type RoomPosition } from "./imageSourcePaths";
 
 const LOW_BAND_CUTOFF_HZ = 250;
 const HIGH_BAND_CUTOFF_HZ = 4_000;
@@ -38,8 +37,8 @@ function delayedSample(input: Float32Array, outputIndex: number, delaySamples: n
 }
 
 /**
- * Render a mono point-source stem through direct sound and four first-order
- * image-source reflections. The input must already be a qualified mono stem;
+ * Render a mono point-source stem through direct sound and the room's
+ * first-order image-source reflections (four walls, plus any ceiling). The input must already be a qualified mono stem;
  * this function deliberately does not choose how a stereo sample should be
  * collapsed.
  */
@@ -47,16 +46,15 @@ export function renderMonoFirstOrderRoom(
   input: Float32Array,
   sampleRate: number,
   room: RectangularRoom,
-  source: SpatialPosition,
-  listener: SpatialPosition,
+  source: RoomPosition,
+  listener: RoomPosition,
 ): FirstOrderRoomRender {
   if (!Number.isFinite(sampleRate) || sampleRate < 2 * HIGH_BAND_CUTOFF_HZ) {
     throw new RangeError(`Sample rate must be finite and at least ${2 * HIGH_BAND_CUTOFF_HZ} Hz.`);
   }
   const paths = firstOrderReflectionPaths(room, source, listener);
-  const directDistance = Math.hypot(source.x - listener.x, source.y - listener.y);
-  const directAzimuth = Math.atan2(source.x - listener.x, source.y - listener.y);
-  const directGain = 1 / Math.max(directDistance, MIN_DISTANCE_METERS);
+  const direct = directPath(room, source, listener);
+  const directGain = 1 / Math.max(direct.distanceMeters, MIN_DISTANCE_METERS);
   const lowpassHz = Math.min(LOW_BAND_CUTOFF_HZ, sampleRate * 0.2);
   const highpassHz = Math.min(HIGH_BAND_CUTOFF_HZ, sampleRate * 0.45);
   const filteredLength = input.length + Math.ceil(sampleRate * FILTER_TAIL_SECONDS);
@@ -75,7 +73,7 @@ export function renderMonoFirstOrderRoom(
   const outputLength = filteredLength + Math.ceil(maxDelaySamples) + 1;
   const left = new Float32Array(outputLength);
   const right = new Float32Array(outputLength);
-  const directPan = panGains(directAzimuth);
+  const directPan = panGains(direct.azimuthRadians);
   for (let index = 0; index < input.length; index++) {
     left[index] = input[index]! * directGain * directPan.left;
     right[index] = input[index]! * directGain * directPan.right;
