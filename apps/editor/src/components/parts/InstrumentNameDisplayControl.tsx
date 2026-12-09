@@ -20,14 +20,6 @@ const ROOT_STYLE: CSSProperties = {
   flexDirection: "column",
   gap: "var(--space-2)",
 };
-const LABEL_STYLE: CSSProperties = {
-  display: "block",
-  color: "var(--text-muted)",
-  fontSize: "var(--type-eyebrow-size)",
-  fontWeight: 700,
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
-};
 const HELP_STYLE: CSSProperties = {
   margin: 0,
   color: "var(--text-muted)",
@@ -67,7 +59,6 @@ export function InstrumentNameDisplayControl({ document, scoreIndex, onChange }:
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
     >
-      <div style={LABEL_STYLE}>Instrument Labels</div>
       <FormField label="First system" horizontal>
         <Select
           aria-label="First system instrument labels"

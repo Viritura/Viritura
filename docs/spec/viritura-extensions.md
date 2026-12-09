@@ -715,8 +715,8 @@ automatic casting and pagination.
 
 Overrides the house-style instrument labels for one score view, independently
 on the first and subsequent systems. Both `firstSystem` and `subsequentSystems`
-accept `full`, `short`, or `hidden`. Set an override in **Engrave > Layout >
-Instrument Labels**; **Use house style** removes it so the view inherits
+accept `full`, `short`, or `hidden`. To set an override, open the **Instrument
+Labels** category in **Engrave > Layout**. **Use house style** removes it so the view inherits
 [`instrumentNameDisplayDefaults`](#instrumentnamedisplaydefaults) again.
 
 Standard MNX has no hidden label: a layout hides a label by omitting `label`

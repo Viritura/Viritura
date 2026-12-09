@@ -206,7 +206,7 @@ describe("EngraveLeftPanel", () => {
     renderPanel();
     const panelElement = await screen.findByTestId("layout-style-panel");
     const panel = within(panelElement);
-    const categories = ["Bar numbers", "Page layout", "Page turns", "Systems and breaks"];
+    const categories = ["Bar numbers", "Instrument Labels", "Page layout", "Page turns", "Systems and breaks"];
     expect(
       panel
         .getAllByRole("button", { expanded: false })
@@ -534,12 +534,18 @@ describe("EngraveLeftPanel", () => {
     expect(onResetAll).toHaveBeenCalledOnce();
   });
 
-  it("edits instrument label display for the active layout", async () => {
+  it("edits instrument labels in a category separate from systems and breaks", async () => {
     const user = userEvent.setup();
     const { onInstrumentNameDisplayChange } = renderPanel();
 
     await user.click(await screen.findByRole("tab", { name: "Layout" }));
-    await user.click(screen.getByRole("button", { name: "Systems and breaks" }));
+    const systems = screen.getByRole("button", { name: "Systems and breaks" });
+    await user.click(systems);
+    expect(screen.queryByRole("combobox", { name: "First system" })).toBeNull();
+    await user.click(systems);
+
+    await user.click(screen.getByRole("button", { name: "Instrument Labels", exact: true }));
+    expect(systems.getAttribute("aria-expanded")).toBe("false");
     await user.click(screen.getByRole("combobox", { name: "First system" }));
     await user.click(await screen.findByRole("option", { name: "Hidden" }));
 

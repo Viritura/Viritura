@@ -64,7 +64,7 @@ export function InstrumentLabelsPanel({ role }: InstrumentLabelsPanelProps) {
         />
       </FormField>
       <p style={DESCRIPTION_STYLE}>
-        Applies to all {noun} in this project. Each layout can override it in the Layout tab.
+        Applies to all {noun} in this project. To override it for one layout, open Instrument Labels in the Layout tab.
       </p>
     </div>
   );

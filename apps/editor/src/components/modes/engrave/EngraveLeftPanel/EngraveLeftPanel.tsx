@@ -98,13 +98,6 @@ export function EngraveLeftPanel({
         onRemoveSelectedBreak={onRemoveSelectedBreak}
         onResetAll={onResetAll}
       />
-      {selectedLayout && (
-        <InstrumentNameDisplayControl
-          document={score}
-          scoreIndex={activeScoreIndex}
-          onChange={onInstrumentNameDisplayChange}
-        />
-      )}
       <AutoHideEmptyStavesControl score={score} scoreIndex={activeScoreIndex} onChange={onAutoHideEmptyPartsChange} />
     </div>
   );
@@ -133,7 +126,20 @@ export function EngraveLeftPanel({
         {activeTab === "layout" && (
           <PanelScrollArea>
             {score && selectedScore ? (
-              <LayoutStylePanel score={score} scoreIndex={activeScoreIndex} systems={systems} />
+              <LayoutStylePanel
+                score={score}
+                scoreIndex={activeScoreIndex}
+                systems={systems}
+                instrumentLabels={
+                  selectedLayout && (
+                    <InstrumentNameDisplayControl
+                      document={score}
+                      scoreIndex={activeScoreIndex}
+                      onChange={onInstrumentNameDisplayChange}
+                    />
+                  )
+                }
+              />
             ) : (
               <p className={styles.empty}>Open a score to adjust its layout.</p>
             )}
