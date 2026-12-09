@@ -21,7 +21,7 @@ import {
 import { scoreLayoutIds } from "../../score/scoreLayoutIds";
 
 export { effectiveInstrumentNameDisplay } from "@viritura/core";
-export type { InstrumentNameDisplayValue, InstrumentNameDisplaySource } from "@viritura/core";
+export type { InstrumentNameDisplaySource } from "@viritura/core";
 
 function applyLabelRef(content: LayoutContent[], labelRef: StaffLabelRef | undefined, resetGroupLabels: boolean): void {
   for (const node of content) {
