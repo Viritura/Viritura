@@ -86,9 +86,20 @@ slots.
 | `spread`            | Facing pages, stacked vertically                          |
 | `spread-horizontal` | Facing pages in one row                                   |
 | `horizon`           | One continuous, unpaged system, painted from cached tiles |
+| `reader-page`       | One responsive page, reflowed to the host viewport        |
+| `reader-spread`     | Two responsive columns, reflowed to the host viewport     |
+| `reader-scroll`     | Continuous vertical reading with no horizontal scrolling  |
 
-`spreadFirstPage` controls whether the first page of a spread stands alone
-(`single`, like a right-hand title page) or is paired (`paired`).
+Reader modes reflow the music to the host viewport. `reader-spread` pairs pages
+and accepts a `coverPage` policy: `"auto"` (default), `"on"` or `"off"`. Auto
+puts the first page alone when the reflowed layout has no systems on that page
+but has systems on later pages. The policy is evaluated again after reflow.
+`reader-scroll` uses continuous vertical packing and the tile renderer, and
+locks scrolling to the vertical axis.
+
+`spreadFirstPage` controls whether the first page of the fixed `spread` and
+`spread-horizontal` modes stands alone (`single`, like a right-hand title page)
+or is paired (`paired`).
 `pagesPerRow` sets a fixed number of pages per row in `page` mode.
 
 Only visible pages get a canvas, and `horizon` paints only the visible tiles, so
@@ -96,25 +107,30 @@ very long scores stay responsive.
 
 ## Options
 
-| Option           | Default    | Notes                                                                              |
-| ---------------- | ---------- | ---------------------------------------------------------------------------------- |
-| `viewMode`       | `page`     | See [View modes](#view-modes)                                                      |
-| `zoom`           | `1`        | A number, `fit-width` or `fit-page`. At `1`, one layout unit is one CSS pixel      |
-| `pageWidth`      | `800`      | Page width in layout units; ignored in `horizon`                                   |
-| `pageHeight`     | A4 ratio   | Page height in layout units                                                        |
-| `pageMargins`    | 15 mm      | `{ top, right, bottom, left }` in layout units; also applied in `horizon` when set |
-| `spatium`        | `7`        | Staff-space height; this sets the staff size                                       |
-| `scoreIndex`     | `0`        | Which entry of the MNX `scores` array to render                                    |
-| `pageGap`        | `16`       | CSS pixels between pages                                                           |
-| `pageBackground` | `#fff`     | Paper colour                                                                       |
-| `contentAlign`   | `"start"`  | `"center"` centres a score smaller than the viewport; larger axes still scroll     |
-| `ink`            | none       | Replaces default black ink, for dark themes; explicit colours are kept             |
-| `background`     | none       | Viewport colour behind the pages                                                   |
-| `playhead`       | none       | See [Playhead](#playhead)                                                          |
-| `useWorker`      | `false`    | Run layout in a worker so large documents don't block the page                     |
-| `engine`         | none       | Share an already loaded engine                                                     |
-| `assetBaseUrl`   | module dir | Base URL containing `wasm/`, `fonts/` and `score-engine.worker.js`                 |
-| `textFont`       | `true`     | `false` to skip Libertinus Serif and use the page's `serif` font                   |
+| Option           | Default    | Notes                                                                               |
+| ---------------- | ---------- | ----------------------------------------------------------------------------------- |
+| `viewMode`       | `page`     | See [View modes](#view-modes)                                                       |
+| `zoom`           | `1`        | A number, `fit-width` or `fit-page`. At `1`, one layout unit is one CSS pixel       |
+| `pageWidth`      | `800`      | Page width in layout units; ignored in `horizon`                                    |
+| `pageHeight`     | A4 ratio   | Page height in layout units                                                         |
+| `pageMargins`    | 15 mm      | `{ top, right, bottom, left }` in layout units; also applied in `horizon` when set  |
+| `spatium`        | `7`        | Staff-space height; this sets the staff size                                        |
+| `scoreIndex`     | `0`        | Which entry of the MNX `scores` array to render                                     |
+| `pageGap`        | `16`       | CSS pixels between pages                                                            |
+| `pageBackground` | `#fff`     | Paper colour                                                                        |
+| `contentAlign`   | `"start"`  | `"center"` centres a score smaller than the viewport; larger axes still scroll      |
+| `ink`            | none       | Replaces default black ink, for dark themes; explicit colours are kept              |
+| `background`     | none       | Viewport colour behind the pages                                                    |
+| `playhead`       | none       | See [Playhead](#playhead)                                                           |
+| `useWorker`      | `false`    | Run layout in a worker so large documents don't block the page                      |
+| `engine`         | none       | Share an already loaded engine                                                      |
+| `assetBaseUrl`   | module dir | Base URL containing `wasm/`, `fonts/` and `score-engine.worker.js`                  |
+| `textFont`       | `true`     | `false` to skip Libertinus Serif and use the page's `serif` font                    |
+| `coverPage`      | `"auto"`   | `"on"` or `"off"` to override the reader-spread cover-page choice                   |
+| `spacing`        | none       | Reader density overrides such as `{ quarterNote: 4, systems: 10 }`, in staff spaces |
+
+Responsive reader modes need a host element with a measurable width and height.
+`spacing` changes the rendered layout only; it does not change the MNX source.
 
 `contentAlign: "page"` centers and spaces page/spread frames. Call
 `viewer.scrollToPage(pageIndex)` to center the frame containing a zero-based page.
