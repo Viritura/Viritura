@@ -1,4 +1,5 @@
 import type { Score, TextStyles } from "@viritura/core";
+import { setHouseInstrumentNameDisplay } from "../../../parts/instrumentNameDisplay";
 import {
   customPageFields,
   PAGE_FIELDS,
@@ -11,7 +12,14 @@ import {
 import { isOverridden, ROLE_ORDER } from "./TextStylesPanel/textStyleModel";
 
 export type HouseStyleCategory =
-  "page" | "time-signatures" | "chord-symbols" | "text-styles" | "page-turns" | "instrument-changes" | "bar-numbers";
+  | "page"
+  | "time-signatures"
+  | "chord-symbols"
+  | "text-styles"
+  | "page-turns"
+  | "instrument-changes"
+  | "instrument-labels"
+  | "bar-numbers";
 
 interface CategoryReset {
   /** The category stores at least one value that differs from Viritura's defaults. */
@@ -48,6 +56,12 @@ const RESETS: Record<HouseStyleCategory, CategoryReset> = {
     isCustom: (score) => Object.values(score.instrumentChangeStyle ?? {}).some((value) => value === false),
     reset: (score) => ({ ...score, instrumentChangeStyle: undefined }),
     target: PROJECT,
+  },
+  "instrument-labels": {
+    isCustom: (score, profile) => score.instrumentNameDisplayDefaults?.[profile.role] !== undefined,
+    reset: (score, profile) => setHouseInstrumentNameDisplay(score, profile.role, undefined),
+    target: (_score, profile) =>
+      `all ${profile.role === "part" ? "parts" : "scores"}. Layouts keep their own custom settings`,
   },
   "chord-symbols": {
     isCustom: (score) => score.chordSymbolStyle !== undefined,

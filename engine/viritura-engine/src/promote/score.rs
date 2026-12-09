@@ -2,7 +2,8 @@
 
 use crate::model::layout::{
     AutoHideEmptyStaves, InstrumentNameDisplayPolicy, InstrumentNameDisplaySettings, LayoutBreak,
-    LayoutBreakKind, MultimeasureRestRange as ModelMultimeasureRestRange,
+    LayoutBreakKind, LayoutContent, LayoutDefinition,
+    MultimeasureRestRange as ModelMultimeasureRestRange, PageSetupRole,
     ScoreDefinition as ModelScoreDefinition,
 };
 use crate::promote::layout::promote_page;
@@ -118,6 +119,77 @@ pub(crate) fn promote_score_definition(
         layout_breaks,
         text_frames,
     })
+}
+
+/// Give each score view without its own `instrumentNameDisplay` the root
+/// house-style default for its role. Roles without a default keep following
+/// their layouts' MNX labels.
+pub(crate) fn apply_instrument_name_display_defaults(
+    scores: &mut [ModelScoreDefinition],
+    layouts: &[LayoutDefinition],
+    part_count: usize,
+    root_x: Option<&raw::VendorExtensions>,
+) {
+    let Some(defaults) = read_viritura_ext(root_x)
+        .and_then(|ext| ext.get("instrumentNameDisplayDefaults"))
+        .and_then(serde_json::Value::as_object)
+    else {
+        return;
+    };
+    let default_for = |key: &str| {
+        defaults.get(key).and_then(|value| {
+            serde_json::from_value::<InstrumentNameDisplaySettings>(value.clone()).ok()
+        })
+    };
+    let (score_default, part_default) = (default_for("score"), default_for("part"));
+    for score in scores
+        .iter_mut()
+        .filter(|score| score.instrument_name_display.is_none())
+    {
+        score.instrument_name_display = match view_role(score, layouts, part_count) {
+            PageSetupRole::Score => score_default,
+            PageSetupRole::Part => part_default,
+        };
+    }
+}
+
+/// A stored role wins; otherwise a layout showing fewer than all parts is a part.
+fn view_role(
+    score: &ModelScoreDefinition,
+    layouts: &[LayoutDefinition],
+    part_count: usize,
+) -> PageSetupRole {
+    if let Some(role) = score.page_setup_role {
+        return role;
+    }
+    let Some(layout) = score
+        .layout
+        .as_deref()
+        .and_then(|id| layouts.iter().find(|layout| layout.id == id))
+    else {
+        return PageSetupRole::Score;
+    };
+    let mut parts = std::collections::HashSet::new();
+    collect_layout_part_ids(&layout.content, &mut parts);
+    if parts.len() < part_count {
+        PageSetupRole::Part
+    } else {
+        PageSetupRole::Score
+    }
+}
+
+fn collect_layout_part_ids<'a>(
+    content: &'a [LayoutContent],
+    out: &mut std::collections::HashSet<&'a str>,
+) {
+    for node in content {
+        match node {
+            LayoutContent::Group(group) => collect_layout_part_ids(&group.content, out),
+            LayoutContent::Staff(staff) => {
+                out.extend(staff.sources.iter().map(|source| source.part.as_str()));
+            }
+        }
+    }
 }
 
 fn parse_instrument_name_policy(value: &serde_json::Value) -> Option<InstrumentNameDisplayPolicy> {

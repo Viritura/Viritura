@@ -28,7 +28,8 @@ interface EngraveSlurEditor {
 interface EngraveLeftPanelProps {
   score: Score | null;
   activeScoreIndex: number;
-  onInstrumentNameDisplayChange: (settings: InstrumentNameDisplaySettings) => void;
+  /** `null` removes the layout's override so it follows the house style. */
+  onInstrumentNameDisplayChange: (settings: InstrumentNameDisplaySettings | null) => void;
   onAutoHideEmptyPartsChange: (change: AutoHideEmptyStavesChange) => void;
   selectedBreakKind: "system" | "page" | null;
   selectedAfterMeasureNumber?: number;
@@ -99,8 +100,8 @@ export function EngraveLeftPanel({
       />
       {selectedLayout && (
         <InstrumentNameDisplayControl
-          content={selectedLayout.content}
-          score={selectedScore}
+          document={score}
+          scoreIndex={activeScoreIndex}
           onChange={onInstrumentNameDisplayChange}
         />
       )}

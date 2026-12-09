@@ -23,6 +23,7 @@ import type {
   LyricWorkflow,
   LyricWorkflowSource,
   LyricWorkflowToken,
+  InstrumentNameDisplayDefaults,
   PageSetupDefaults,
   LayoutProfile,
 } from "@viritura/core";
@@ -573,6 +574,10 @@ function hasVirituraExtensions(root: unknown): boolean {
 function applyRootExtensions(score: Score, rootX: Obj | undefined): void {
   const pageSetupDefaults = (rootX?.["viritura"] as Obj | undefined)?.["pageSetupDefaults"];
   if (pageSetupDefaults) score.pageSetupDefaults = structuredClone(pageSetupDefaults as PageSetupDefaults);
+  const labelDefaults = (rootX?.["viritura"] as Obj | undefined)?.["instrumentNameDisplayDefaults"];
+  if (labelDefaults) {
+    score.instrumentNameDisplayDefaults = structuredClone(labelDefaults as InstrumentNameDisplayDefaults);
+  }
   const layoutProfiles = (rootX?.["viritura"] as Obj | undefined)?.["layoutProfiles"];
   if (Array.isArray(layoutProfiles) && layoutProfiles.length > 0) {
     score.layoutProfiles = structuredClone(layoutProfiles as LayoutProfile[]);

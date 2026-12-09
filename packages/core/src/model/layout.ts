@@ -483,13 +483,26 @@ export type StaffLabelRef = RawLabelRef;
 export type InstrumentNameDisplayPolicy = "full" | "short" | "hidden";
 
 /**
- * Viritura score-level override for instrument names. The conventional MNX
- * `labelRef: { ref: "auto" }` behavior (full first, short later) needs no override.
+ * Instrument-name display for the first and later systems. Stored per role as
+ * house style (root `instrumentNameDisplayDefaults`) and per score view as an
+ * override (`scores[]._x.viritura.instrumentNameDisplay`).
  */
 export interface InstrumentNameDisplaySettings {
   firstSystem: InstrumentNameDisplayPolicy;
   subsequentSystems: InstrumentNameDisplayPolicy;
 }
+
+/** House-style instrument-name display per role (root `_x.viritura.instrumentNameDisplayDefaults`). */
+export interface InstrumentNameDisplayDefaults {
+  score?: InstrumentNameDisplaySettings;
+  part?: InstrumentNameDisplaySettings;
+}
+
+/** Built-in house style: scores show full then short names; parts rely on their header. */
+export const BUILT_IN_INSTRUMENT_NAME_DISPLAY: Readonly<Record<PageSetupRole, InstrumentNameDisplaySettings>> = {
+  score: { firstSystem: "full", subsequentSystems: "short" },
+  part: { firstSystem: "hidden", subsequentSystems: "hidden" },
+};
 
 /** A user-authored constraint on otherwise automatic score flow. */
 export interface LayoutBreak {

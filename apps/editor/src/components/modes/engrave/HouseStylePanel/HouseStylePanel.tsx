@@ -9,6 +9,7 @@ import { TimeSignatureAppearance } from "./TimeSignatureAppearance";
 import { PageTurnsPanel } from "./PageTurnsPanel";
 import { ChordSymbolsPanel } from "./ChordSymbolsPanel";
 import { InstrumentChangesPanel } from "./InstrumentChangesPanel";
+import { InstrumentLabelsPanel } from "./InstrumentLabelsPanel";
 import { BarNumbersPanel } from "./BarNumbersPanel";
 import type { ProfileScope } from "../../../../engraveStyle";
 import styles from "./HouseStylePanel.module.css";
@@ -46,6 +47,12 @@ const CATEGORIES: readonly CategoryDefinition[] = [
     render: () => <InstrumentChangesPanel />,
   },
   {
+    id: "instrument-labels",
+    title: "Instrument Labels",
+    keywords: "instrument names labels abbreviations short full hidden first system later systems staff part score",
+    render: ({ pageScope }) => <InstrumentLabelsPanel role={pageScope.role} />,
+  },
+  {
     id: "page",
     title: "Page Layout",
     keywords: "page size paper orientation portrait landscape staff size rastral margins profile score part",
@@ -80,6 +87,7 @@ const DEFAULT_OPEN: Record<HouseStyleCategory, boolean> = {
   "page-turns": false,
   "text-styles": false,
   "instrument-changes": false,
+  "instrument-labels": false,
   "bar-numbers": false,
 };
 

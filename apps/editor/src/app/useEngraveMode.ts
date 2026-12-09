@@ -44,7 +44,7 @@ import {
   useAutoHideEmptyParts,
 } from "../components/modes/engrave/hooks";
 import {
-  setScoreInstrumentNameDisplay,
+  changeScoreInstrumentNameDisplay,
   type InstrumentNameDisplaySettings,
 } from "../components/parts/instrumentNameDisplay";
 
@@ -104,7 +104,7 @@ export interface EngraveMode {
   handleRemoveSelectedBreak: () => void;
 
   // ── Layout settings ─────────────────────────────────────────
-  handleInstrumentNameDisplayChange: (settings: InstrumentNameDisplaySettings) => void;
+  handleInstrumentNameDisplayChange: (settings: InstrumentNameDisplaySettings | null) => void;
   handleAutoHideEmptyPartsChange: (change: AutoHideEmptyStavesChange) => void;
 }
 
@@ -289,16 +289,10 @@ export function useEngraveMode({
   );
 
   const handleInstrumentNameDisplayChange = useCallback(
-    (settings: InstrumentNameDisplaySettings) => {
+    (settings: InstrumentNameDisplaySettings | null) => {
       const current = scoreRef.current;
       if (!current?.scores?.[activeScoreIndexRef.current]) return;
-      const updated = setScoreInstrumentNameDisplay(
-        current.layouts ?? [],
-        current.scores,
-        activeScoreIndexRef.current,
-        settings,
-      );
-      updateScoreRef.current({ ...current, layouts: updated.layouts, scores: updated.scores });
+      updateScoreRef.current(changeScoreInstrumentNameDisplay(current, activeScoreIndexRef.current, settings));
     },
     [scoreRef, activeScoreIndexRef, updateScoreRef],
   );

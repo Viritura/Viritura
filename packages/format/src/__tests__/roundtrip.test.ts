@@ -1145,12 +1145,16 @@ describe("MNX round-trip preserves layout profiles", () => {
       _x: {
         viritura: {
           pageSetupDefaults: { part: { spatiumMm: 1.75 } },
+          instrumentNameDisplayDefaults: { part: { firstSystem: "hidden", subsequentSystems: "short" } },
           layoutProfiles: [{ id: "large", name: "Large print", role: "part", pageSetup: { spatiumMm: 2 } }],
         },
       },
     };
     const score1 = parseMnx(doc);
     expect(score1.pageSetupDefaults).toEqual({ part: { spatiumMm: 1.75 } });
+    expect(score1.instrumentNameDisplayDefaults).toEqual({
+      part: { firstSystem: "hidden", subsequentSystems: "short" },
+    });
     expect(score1.layoutProfiles?.[0]?.name).toBe("Large print");
     expect(score1.scores?.[0]?.layoutProfile).toBe("large");
     expect(score1.scores?.[0]?.pageSetup).toEqual({ margins: { left: 22 } });

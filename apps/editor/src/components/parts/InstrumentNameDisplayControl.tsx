@@ -1,11 +1,12 @@
 import type { CSSProperties } from "react";
-import { FormField, Select, type SelectOption } from "@viritura/ui";
+import { Button, FormField, Select, type SelectOption } from "@viritura/ui";
 import {
-  instrumentNameDisplayFor,
+  effectiveInstrumentNameDisplay,
   type InstrumentNameDisplayPolicy,
   type InstrumentNameDisplaySettings,
+  type InstrumentNameDisplaySource,
 } from "./instrumentNameDisplay";
-import type { LayoutContent, ScoreDefinition } from "@viritura/core";
+import type { Score } from "@viritura/core";
 
 const OPTIONS: readonly SelectOption[] = [
   { value: "full", label: "Full" },
@@ -33,14 +34,21 @@ const HELP_STYLE: CSSProperties = {
   fontSize: "var(--type-eyebrow-size)",
 };
 
+const SOURCE_HINTS: Record<InstrumentNameDisplaySource, string> = {
+  override: "Overrides the house style for this layout.",
+  house: "Follows the house style.",
+  layout: "Follows the labels saved in this layout. Choose a house style to apply a project default.",
+};
+
 export interface InstrumentNameDisplayControlProps {
-  content: readonly LayoutContent[];
-  score: ScoreDefinition;
-  onChange: (settings: InstrumentNameDisplaySettings) => void;
+  document: Score;
+  scoreIndex: number;
+  /** New override settings, or `null` to follow the house style again. */
+  onChange: (settings: InstrumentNameDisplaySettings | null) => void;
 }
 
 function nextSettings(
-  values: ReturnType<typeof instrumentNameDisplayFor>,
+  values: ReturnType<typeof effectiveInstrumentNameDisplay>,
   key: keyof InstrumentNameDisplaySettings,
   policy: InstrumentNameDisplayPolicy,
 ): InstrumentNameDisplaySettings {
@@ -51,8 +59,8 @@ function nextSettings(
   };
 }
 
-export function InstrumentNameDisplayControl({ content, score, onChange }: InstrumentNameDisplayControlProps) {
-  const values = instrumentNameDisplayFor(content, score);
+export function InstrumentNameDisplayControl({ document, scoreIndex, onChange }: InstrumentNameDisplayControlProps) {
+  const values = effectiveInstrumentNameDisplay(document, scoreIndex);
   return (
     <div
       style={ROOT_STYLE}
@@ -82,6 +90,12 @@ export function InstrumentNameDisplayControl({ content, score, onChange }: Instr
           }}
         />
       </FormField>
+      <p style={HELP_STYLE}>{SOURCE_HINTS[values.source]}</p>
+      {values.source === "override" && (
+        <Button variant="ghost" size="sm" onClick={() => onChange(null)}>
+          Use house style
+        </Button>
+      )}
       <p style={HELP_STYLE}>Edit full and short label text in Setup → Instruments.</p>
     </div>
   );

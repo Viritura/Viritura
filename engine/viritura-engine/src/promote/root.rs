@@ -17,7 +17,7 @@ use crate::promote::kit::promote_sound;
 use crate::promote::layout::promote_system_layout;
 use crate::promote::measure::promote_global_measure_with_json;
 use crate::promote::part::promote_part;
-use crate::promote::score::promote_score_definition;
+use crate::promote::score::{apply_instrument_name_display_defaults, promote_score_definition};
 use crate::promote::vendor_ext::read_viritura_ext;
 use crate::promote::PromoteError;
 use crate::raw;
@@ -210,7 +210,7 @@ fn promote_root_unrecorded(root_json: serde_json::Value) -> Result<ModelScore, P
         .and_then(|v| v.as_array())
         .cloned()
         .unwrap_or_default();
-    let layouts = raw_root
+    let layouts: Vec<_> = raw_root
         .layouts
         .into_iter()
         .enumerate()
@@ -223,11 +223,12 @@ fn promote_root_unrecorded(root_json: serde_json::Value) -> Result<ModelScore, P
         })
         .collect();
 
-    let scores = raw_root
+    let mut scores: Vec<_> = raw_root
         .scores
         .into_iter()
         .map(promote_score_definition)
         .collect::<Result<_, _>>()?;
+    apply_instrument_name_display_defaults(&mut scores, &layouts, parts.len(), raw_root.x.as_ref());
 
     let vendor_ext = promote_root_vendor(raw_root.x.as_ref())?;
 
@@ -342,6 +343,76 @@ mod tests {
         let md = s.metadata().expect("metadata");
         assert_eq!(md.title.as_deref(), Some("Symphony 1"));
         assert_eq!(md.composer.as_deref(), Some("X"));
+    }
+
+    #[test]
+    fn score_views_inherit_house_style_instrument_labels_by_role() {
+        use crate::model::{InstrumentNameDisplayPolicy as P, InstrumentNameDisplaySettings as S};
+        let staff = |part: &str| serde_json::json!({"type": "staff", "sources": [{"part": part}]});
+        let json = serde_json::json!({
+            "mnx": {"version": 1},
+            "global": {"measures": [{"number": 1}]},
+            "parts": [
+                {"id": "vn", "name": "Violin", "measures": [{"sequences": []}]},
+                {"id": "vc", "name": "Cello", "measures": [{"sequences": []}]}
+            ],
+            "layouts": [
+                {"id": "full", "content": [staff("vn"), staff("vc")]},
+                {"id": "cello", "content": [staff("vc")]}
+            ],
+            "scores": [
+                {"name": "Full", "layout": "full"},
+                {"name": "Cello", "layout": "cello"},
+                {"name": "Cello override", "layout": "cello",
+                 "_x": {"viritura": {"instrumentNameDisplay": {"firstSystem": "full", "subsequentSystems": "full"}}}},
+                {"name": "Solo score", "layout": "cello", "_x": {"viritura": {"pageSetupRole": "score"}}}
+            ],
+            "_x": {"viritura": {"instrumentNameDisplayDefaults": {
+                "score": {"firstSystem": "hidden", "subsequentSystems": "short"},
+                "part": {"firstSystem": "hidden", "subsequentSystems": "hidden"}
+            }}}
+        });
+        let s = promote_root(json).unwrap();
+        let settings: Vec<_> = s
+            .scores
+            .iter()
+            .map(|score| score.instrument_name_display)
+            .collect();
+        let score_default = S {
+            first_system: P::Hidden,
+            subsequent_systems: P::Short,
+        };
+        assert_eq!(
+            settings,
+            vec![
+                Some(score_default),
+                Some(S {
+                    first_system: P::Hidden,
+                    subsequent_systems: P::Hidden
+                }),
+                Some(S {
+                    first_system: P::Full,
+                    subsequent_systems: P::Full
+                }),
+                Some(score_default),
+            ]
+        );
+    }
+
+    #[test]
+    fn score_views_without_house_style_follow_layout_labels() {
+        let json = serde_json::json!({
+            "mnx": {"version": 1},
+            "global": {"measures": [{"number": 1}]},
+            "parts": [{"id": "vc", "name": "Cello", "measures": [{"sequences": []}]}],
+            "layouts": [{"id": "l", "content": [{"type": "staff", "labelRef": {}, "sources": [{"part": "vc"}]}]}],
+            "scores": [{"name": "Cello", "layout": "l"}],
+            "_x": {"viritura": {"instrumentNameDisplayDefaults": {
+                "part": {"firstSystem": "hidden", "subsequentSystems": "hidden"}
+            }}}
+        });
+        let s = promote_root(json).unwrap();
+        assert_eq!(s.scores[0].instrument_name_display, None);
     }
 
     /// The Viritura extensions schema (copied next to the generated raw types
