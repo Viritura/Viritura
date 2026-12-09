@@ -70,6 +70,11 @@ function resolvePartName(scorePart: Element): string {
   return "";
 }
 
+function printObject(element: Element | null | undefined, fallback = true): boolean {
+  if (!element) return fallback;
+  return element.getAttribute("print-object") !== "no";
+}
+
 export function getPartsInfo(root: Element): { parts: PartInfo[]; groups: GroupInfo[] } {
   const partList = findChild(root, "part-list");
   if (!partList) return { parts: [], groups: [] };
@@ -105,9 +110,20 @@ export function getPartsInfo(root: Element): { parts: PartInfo[]; groups: GroupI
       const id = el.getAttribute("id") ?? "";
       const name = normalizeInstrumentName(resolvePartName(el));
       const abbrev = normalizeInstrumentName(childText(el, "part-abbreviation") ?? "");
+      const nameElement = findChild(el, "part-name");
+      const abbreviationElement = findChild(el, "part-abbreviation");
+      const nameDisplay = findChild(el, "part-name-display");
+      const abbreviationDisplay = findChild(el, "part-abbreviation-display");
       const scoreInstrument = findChild(el, "score-instrument");
       const instrumentSound = scoreInstrument ? (childText(scoreInstrument, "instrument-sound")?.trim() ?? "") : "";
-      const info: PartInfo = { id, name, abbreviation: abbrev, staves: 1 };
+      const info: PartInfo = {
+        id,
+        name,
+        abbreviation: abbrev,
+        staves: 1,
+        nameVisible: printObject(nameDisplay, printObject(nameElement)),
+        abbreviationVisible: printObject(abbreviationDisplay, printObject(abbreviationElement)),
+      };
       if (instrumentSound) info.instrumentSound = instrumentSound;
       parts.push(info);
     } else if (el.tagName === "part-group") {

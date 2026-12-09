@@ -425,6 +425,10 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         Some(sd) => sd,
         None => return layout_full_score(score, config),
     };
+    let mut effective_score_def = score_def.clone();
+    effective_score_def.instrument_name_display =
+        score.instrument_name_display_for_score(score_index);
+    let score_def = &effective_score_def;
 
     let sp = config.sp;
     let staff_height = 4.0 * sp;

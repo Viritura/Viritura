@@ -35,6 +35,8 @@ export interface ExportPart {
   sourceIndex: number;
   xmlId: string;
   sources: LayoutSource[];
+  nameVisible: boolean;
+  abbreviationVisible: boolean;
   /** Original staff number to MusicXML staff number. */
   staves: Map<number, number>;
 }

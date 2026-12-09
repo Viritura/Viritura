@@ -6580,13 +6580,13 @@ impl<'de> ::serde::Deserialize<'de> for InstrumentDefinitionInstrumentId {
             })
     }
 }
-///Independent instrument-name display policies for the first and subsequent systems of one score.
+///Independent instrument-name display policies for the first and subsequent systems. On a score view, overrides the house-style default for its role.
 ///
 /// <details><summary>JSON schema</summary>
 ///
 /// ```json
 ///{
-///  "description": "Independent instrument-name display policies for the first and subsequent systems of one score.",
+///  "description": "Independent instrument-name display policies for the first and subsequent systems. On a score view, overrides the house-style default for its role.",
 ///  "type": "object",
 ///  "required": [
 ///    "firstSystem",
@@ -11376,6 +11376,19 @@ impl ::std::convert::From<&RhythmicPosition> for RhythmicPosition {
 ///      },
 ///      "additionalProperties": false
 ///    },
+///    "instrumentNameDisplayDefaults": {
+///      "description": "House-style instrument-name display for score and part views. A score view's own instrumentNameDisplay overrides its role's default. When a role has no default, its views follow their layouts' MNX labels.",
+///      "type": "object",
+///      "properties": {
+///        "part": {
+///          "$ref": "#/$defs/instrument-name-display"
+///        },
+///        "score": {
+///          "$ref": "#/$defs/instrument-name-display"
+///        }
+///      },
+///      "additionalProperties": false
+///    },
 ///    "layoutProfiles": {
 ///      "description": "Additional named layout profiles. Score views select one with layoutProfile.",
 ///      "type": "array",
@@ -11457,6 +11470,14 @@ pub struct RootExtensions {
     pub instrument_change_style: ::std::option::Option<
         RootExtensionsInstrumentChangeStyle,
     >,
+    #[serde(
+        rename = "instrumentNameDisplayDefaults",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub instrument_name_display_defaults: ::std::option::Option<
+        RootExtensionsInstrumentNameDisplayDefaults,
+    >,
     ///Additional named layout profiles. Score views select one with layoutProfile.
     #[serde(
         rename = "layoutProfiles",
@@ -11526,6 +11547,7 @@ impl ::std::default::Default for RootExtensions {
             bar_numbers: Default::default(),
             chord_symbol_style: Default::default(),
             instrument_change_style: Default::default(),
+            instrument_name_display_defaults: Default::default(),
             layout_profiles: Default::default(),
             lyric_workflow: Default::default(),
             metadata: Default::default(),
@@ -11580,6 +11602,48 @@ impl ::std::default::Default for RootExtensionsInstrumentChangeStyle {
         Self {
             show_advance_reminder: defaults::default_bool::<true>(),
             show_change_label: defaults::default_bool::<true>(),
+        }
+    }
+}
+///House-style instrument-name display for score and part views. A score view's own instrumentNameDisplay overrides its role's default. When a role has no default, its views follow their layouts' MNX labels.
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "House-style instrument-name display for score and part views. A score view's own instrumentNameDisplay overrides its role's default. When a role has no default, its views follow their layouts' MNX labels.",
+///  "type": "object",
+///  "properties": {
+///    "part": {
+///      "$ref": "#/$defs/instrument-name-display"
+///    },
+///    "score": {
+///      "$ref": "#/$defs/instrument-name-display"
+///    }
+///  },
+///  "additionalProperties": false
+///}
+/// ```
+/// </details>
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RootExtensionsInstrumentNameDisplayDefaults {
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub part: ::std::option::Option<InstrumentNameDisplay>,
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub score: ::std::option::Option<InstrumentNameDisplay>,
+}
+impl ::std::convert::From<&RootExtensionsInstrumentNameDisplayDefaults>
+for RootExtensionsInstrumentNameDisplayDefaults {
+    fn from(value: &RootExtensionsInstrumentNameDisplayDefaults) -> Self {
+        value.clone()
+    }
+}
+impl ::std::default::Default for RootExtensionsInstrumentNameDisplayDefaults {
+    fn default() -> Self {
+        Self {
+            part: Default::default(),
+            score: Default::default(),
         }
     }
 }

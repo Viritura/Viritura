@@ -27,6 +27,7 @@ function WithScore({ children }: { readonly children: ReactNode }) {
   const chordSymbols = useDocumentStore((state) => state.score?.chordSymbolStyle);
   const instrumentChanges = useDocumentStore((state) => state.score?.instrumentChangeStyle);
   const textStyles = useDocumentStore((state) => state.score?.textStyles);
+  const instrumentLabels = useDocumentStore((state) => state.score?.instrumentNameDisplayDefaults);
   useEffect(() => loadScore(SCORE, "house-style-test.mnx"), [loadScore]);
   return loaded ? (
     <>
@@ -36,6 +37,9 @@ function WithScore({ children }: { readonly children: ReactNode }) {
       </output>
       <output hidden data-testid="stored-instrument-changes">
         {JSON.stringify(instrumentChanges)}
+      </output>
+      <output hidden data-testid="stored-instrument-labels">
+        {JSON.stringify(instrumentLabels)}
       </output>
       <output hidden data-testid="stored-page-turns">
         {JSON.stringify(pageTurns)}
@@ -88,6 +92,18 @@ describe("HouseStylePanel", () => {
     );
   });
 
+  it("persists the instrument labels default for the edited role", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: "Instrument Labels", exact: true }));
+    expect(screen.getByRole("combobox", { name: "Later systems" }).textContent).toContain("Hidden");
+    await user.click(screen.getByRole("combobox", { name: "First system" }));
+    await user.click(await screen.findByRole("option", { name: "Full" }));
+    expect(screen.getByTestId("stored-instrument-labels").textContent).toBe(
+      '{"part":{"firstSystem":"full","subsequentSystems":"hidden"}}',
+    );
+  });
+
   it("is the only navigation home for score text styles", () => {
     expect(availableCategories().some((category) => category.id === "text-styles")).toBe(false);
   });
@@ -102,6 +118,7 @@ describe("HouseStylePanel", () => {
       "Bar Numbers",
       "Chord Symbols",
       "Instrument Changes",
+      "Instrument Labels",
       "Page Layout",
       "Page Turns",
       "Text Styles",

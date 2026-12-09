@@ -1,4 +1,5 @@
-import type { Score } from "@viritura/core";
+import { effectiveInstrumentNameDisplay, type Score } from "@viritura/core";
+import { resetScoreInstrumentNameDisplay } from "../components/parts/instrumentNameDisplay";
 import { produce } from "../score/scoreClone";
 import { customPageFields } from "./pageFields";
 
@@ -7,6 +8,7 @@ export interface LayoutOverrideSummary {
   page: string[];
   /** Bar number settings set on the layout itself. */
   barNumbers: number;
+  instrumentLabels: number;
   total: number;
 }
 
@@ -18,12 +20,14 @@ export function layoutOverrides(score: Score, index: number): LayoutOverrideSumm
     ? Object.entries(stored).filter(([key, value]) => key !== "style" && value !== undefined).length +
       Object.values(stored.style ?? {}).filter((value) => value !== undefined).length
     : 0;
-  return { page, barNumbers, total: page.length + barNumbers };
+  const instrumentLabels = effectiveInstrumentNameDisplay(score, index).source === "house" ? 0 : 1;
+  return { page, barNumbers, instrumentLabels, total: page.length + barNumbers + instrumentLabels };
 }
 
 /** Return a layout to its profile and house style values. Manual breaks are not affected. */
 export function clearLayoutOverrides(score: Score, index: number): Score {
-  return produce(score, (draft) => {
+  const next = layoutOverrides(score, index).instrumentLabels ? resetScoreInstrumentNameDisplay(score, index) : score;
+  return produce(next, (draft) => {
     const view = draft.scores?.[index];
     if (!view) return;
     delete view.pageSetup;

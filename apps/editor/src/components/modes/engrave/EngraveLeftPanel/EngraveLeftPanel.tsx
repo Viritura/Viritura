@@ -28,7 +28,8 @@ interface EngraveSlurEditor {
 interface EngraveLeftPanelProps {
   score: Score | null;
   activeScoreIndex: number;
-  onInstrumentNameDisplayChange: (settings: InstrumentNameDisplaySettings) => void;
+  /** `null` removes the layout's override so it follows the house style. */
+  onInstrumentNameDisplayChange: (settings: InstrumentNameDisplaySettings | null) => void;
   onAutoHideEmptyPartsChange: (change: AutoHideEmptyStavesChange) => void;
   selectedBreakKind: "system" | "page" | null;
   selectedAfterMeasureNumber?: number;
@@ -97,13 +98,6 @@ export function EngraveLeftPanel({
         onRemoveSelectedBreak={onRemoveSelectedBreak}
         onResetAll={onResetAll}
       />
-      {selectedLayout && (
-        <InstrumentNameDisplayControl
-          content={selectedLayout.content}
-          score={selectedScore}
-          onChange={onInstrumentNameDisplayChange}
-        />
-      )}
       <AutoHideEmptyStavesControl score={score} scoreIndex={activeScoreIndex} onChange={onAutoHideEmptyPartsChange} />
     </div>
   );
@@ -132,7 +126,20 @@ export function EngraveLeftPanel({
         {activeTab === "layout" && (
           <PanelScrollArea>
             {score && selectedScore ? (
-              <LayoutStylePanel score={score} scoreIndex={activeScoreIndex} systems={systems} />
+              <LayoutStylePanel
+                score={score}
+                scoreIndex={activeScoreIndex}
+                systems={systems}
+                instrumentLabels={
+                  selectedLayout && (
+                    <InstrumentNameDisplayControl
+                      document={score}
+                      scoreIndex={activeScoreIndex}
+                      onChange={onInstrumentNameDisplayChange}
+                    />
+                  )
+                }
+              />
             ) : (
               <p className={styles.empty}>Open a score to adjust its layout.</p>
             )}

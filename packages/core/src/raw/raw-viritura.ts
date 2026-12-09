@@ -954,7 +954,7 @@ export interface components {
         };
         /** @enum {string} */
         "instrument-name-display-policy": "full" | "short" | "hidden";
-        /** @description Independent instrument-name display policies for the first and subsequent systems of one score. */
+        /** @description Independent instrument-name display policies for the first and subsequent systems. On a score view, overrides the house-style default for its role. */
         "instrument-name-display": {
             firstSystem: components["schemas"]["instrument-name-display-policy"];
             subsequentSystems: components["schemas"]["instrument-name-display-policy"];
@@ -1243,6 +1243,11 @@ export interface components {
             pageSetupDefaults?: {
                 score?: components["schemas"]["page-setup"];
                 part?: components["schemas"]["page-setup"];
+            };
+            /** @description House-style instrument-name display for score and part views. A score view's own instrumentNameDisplay overrides its role's default. When a role has no default, its views follow their layouts' MNX labels. */
+            instrumentNameDisplayDefaults?: {
+                score?: components["schemas"]["instrument-name-display"];
+                part?: components["schemas"]["instrument-name-display"];
             };
             /** @description Additional named layout profiles. Score views select one with layoutProfile. */
             layoutProfiles?: components["schemas"]["layout-profile"][];

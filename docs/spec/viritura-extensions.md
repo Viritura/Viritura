@@ -11,26 +11,26 @@ Viritura extends the [MNX specification](https://mnx.formats.music/docs/) using 
 
 ## Quick Reference
 
-| MNX Object                                         | JSON Path                                       | Extensions                                                                                                                               |
-| -------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [score (root)](#score-root-extensions)             | `_x.viritura`                                   | metadata, textStyles, barNumbers, chordSymbolStyle, timeSignatures, instrumentChangeStyle, soundProfile, mixer, videoSync, lyricWorkflow |
-| score definition                                   | `scores[]._x.viritura`                          | pageSetup, barNumbers, instrumentNameDisplay, layoutBreaks, textFrames                                                                   |
-| [source part](#source-part-extensions)             | `parts[]._x.viritura`                           | instrumentId, midiProgram, solo, family, spatial, chordSymbolVisibility, transpositionInName, instruments, initialInstrument             |
-| [measure-global](#global-measure-extensions)       | `global.measures[]._x.viritura`                 | rehearsalMark, markerText, chordSymbols                                                                                                  |
-| [time signature](#time-signature-extensions)       | `global.measures[].time._x.viritura`            | beatStructure, groupingDisplay, display                                                                                                  |
-| [part-measure](#part-measure-extensions)           | `parts[].measures[]._x.viritura`                | pedals, harpPedals, condensingOverride, groupingDisplayOverrides, staffMeters, instrumentChanges                                         |
-| positioned text                                    | `parts[].measures[].text[]._x.viritura`         | frame, pagePosition, manualOffset, avoidCollisions                                                                                       |
-| formatted-text chunk                               | `parts[].measures[].text[].text[]._x.viritura`  | style, smuflStyle                                                                                                                        |
-| positioned staff configuration                     | `parts[].measures[].staffConfigs[]._x.viritura` | staffLineRangeRestore                                                                                                                    |
-| [dynamic-group](#dynamic-group-extensions)         | `parts[].measures[].dynamics[]._x.viritura`     | manualOffset, avoidCollisions                                                                                                            |
-| [full-measure rest](#full-measure-rest-extensions) | `...sequences[].fullMeasure._x.viritura`        | caesura                                                                                                                                  |
-| [event-markings](#event-markings-extensions)       | `...content[].markings._x.viritura`             | staccatissimoWedge, trill, ornaments, fingerings, arpeggiate                                                                             |
-| [event](#event-extensions)                         | `...content[]._x.viritura`                      | glissandos                                                                                                                               |
-| [slash notehead](#slash-notehead-extensions)       | `...content[].notes[].notehead._x.viritura`     | slashNotation                                                                                                                            |
-| [tuplet](#cross-barline-tuplet-fragments)          | `...content[]._x.viritura`                      | span                                                                                                                                     |
-| [slur](#slur-extensions)                           | `...content[].slurs[]._x.viritura`              | shape                                                                                                                                    |
-| [kit-component](#kit-component-extensions)         | `parts[].kit[]._x.viritura`                     | drumKit                                                                                                                                  |
-| [layout staff](#layout-staff-extensions)           | `layouts[].content[]..._x.viritura`             | tablature                                                                                                                                |
+| MNX Object                                         | JSON Path                                       | Extensions                                                                                                                                                              |
+| -------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [score (root)](#score-root-extensions)             | `_x.viritura`                                   | metadata, textStyles, barNumbers, chordSymbolStyle, timeSignatures, instrumentChangeStyle, instrumentNameDisplayDefaults, soundProfile, mixer, videoSync, lyricWorkflow |
+| score definition                                   | `scores[]._x.viritura`                          | pageSetup, barNumbers, instrumentNameDisplay, layoutBreaks, textFrames                                                                                                  |
+| [source part](#source-part-extensions)             | `parts[]._x.viritura`                           | instrumentId, midiProgram, solo, family, spatial, chordSymbolVisibility, transpositionInName, instruments, initialInstrument                                            |
+| [measure-global](#global-measure-extensions)       | `global.measures[]._x.viritura`                 | rehearsalMark, markerText, chordSymbols                                                                                                                                 |
+| [time signature](#time-signature-extensions)       | `global.measures[].time._x.viritura`            | beatStructure, groupingDisplay, display                                                                                                                                 |
+| [part-measure](#part-measure-extensions)           | `parts[].measures[]._x.viritura`                | pedals, harpPedals, condensingOverride, groupingDisplayOverrides, staffMeters, instrumentChanges                                                                        |
+| positioned text                                    | `parts[].measures[].text[]._x.viritura`         | frame, pagePosition, manualOffset, avoidCollisions                                                                                                                      |
+| formatted-text chunk                               | `parts[].measures[].text[].text[]._x.viritura`  | style, smuflStyle                                                                                                                                                       |
+| positioned staff configuration                     | `parts[].measures[].staffConfigs[]._x.viritura` | staffLineRangeRestore                                                                                                                                                   |
+| [dynamic-group](#dynamic-group-extensions)         | `parts[].measures[].dynamics[]._x.viritura`     | manualOffset, avoidCollisions                                                                                                                                           |
+| [full-measure rest](#full-measure-rest-extensions) | `...sequences[].fullMeasure._x.viritura`        | caesura                                                                                                                                                                 |
+| [event-markings](#event-markings-extensions)       | `...content[].markings._x.viritura`             | staccatissimoWedge, trill, ornaments, fingerings, arpeggiate                                                                                                            |
+| [event](#event-extensions)                         | `...content[]._x.viritura`                      | glissandos                                                                                                                                                              |
+| [slash notehead](#slash-notehead-extensions)       | `...content[].notes[].notehead._x.viritura`     | slashNotation                                                                                                                                                           |
+| [tuplet](#cross-barline-tuplet-fragments)          | `...content[]._x.viritura`                      | span                                                                                                                                                                    |
+| [slur](#slur-extensions)                           | `...content[].slurs[]._x.viritura`              | shape                                                                                                                                                                   |
+| [kit-component](#kit-component-extensions)         | `parts[].kit[]._x.viritura`                     | drumKit                                                                                                                                                                 |
+| [layout staff](#layout-staff-extensions)           | `layouts[].content[]..._x.viritura`             | tablature                                                                                                                                                               |
 
 **Schema**: [`packages/format/schemas/viritura-extensions.json`](../packages/format/schemas/viritura-extensions.json)
 
@@ -713,20 +713,21 @@ automatic casting and pagination.
 
 ### `instrumentNameDisplay`
 
-Controls instrument names independently on the first and subsequent systems.
-Both `firstSystem` and `subsequentSystems` accept `full`, `short`, or `hidden`.
-Configure these for each score or part in **Engrave > Layouts > Instrument
-Labels**. Newly created individual parts hide system labels, including on grand
-staves; their instrument names appear in the first-page part header instead.
-Full scores retain instrument names and abbreviations. Existing authored MNX
-labels remain in the file when a display policy is changed. For a named
+Overrides the house-style instrument labels for one score view, independently
+on the first and subsequent systems. Both `firstSystem` and `subsequentSystems`
+accept `full`, `short`, or `hidden`. To set an override, open the **Instrument
+Labels** category in **Engrave > Layout**. **Use house style** removes it so the view inherits
+[`instrumentNameDisplayDefaults`](#instrumentnamedisplaydefaults) again.
+
+Standard MNX has no hidden label: a layout hides a label by omitting `label`
+and `labelRef`, and `labelRef: auto` lets the renderer choose between the
+name and short name. Viritura therefore keeps a view's standard labels in step
+with its effective display, so other MNX software sees matching labels:
+hidden on every system omits the reference, full-only writes `name`,
+short-only writes `shortName`, and any other combination writes `auto`. Layouts
+shared with other views are cloned before their labels change. For a named
 single-instrument group, full and short policies use the instrument's name and
 abbreviation without repeating the preserved group label.
-
-The extension is omitted when standard MNX layout references can represent the
-same policy directly: full-then-short, full-only, short-only, or hidden. An
-override remains necessary when an instrument group has a label that cannot be
-controlled by staff references alone.
 
 ```json
 {
@@ -1205,6 +1206,42 @@ between that group and the preceding group. Frequency and first-bar visibility s
 ```
 
 `_x.viritura` on the top-level score object. Schema def: `root-extensions`.
+
+### `instrumentNameDisplayDefaults`
+
+House-style instrument labels, keyed by `score` and `part`, each an
+[`instrumentNameDisplay`](#instrumentnamedisplay) value. Set them in **Engrave >
+House Style > Instrument Labels** for the score or part profile. A score view
+uses, in order: its own `instrumentNameDisplay` override, the default for its
+role, and otherwise its layout's standard MNX labels. The last step keeps files
+from other MNX software rendering as authored. When nothing is stored the editor
+presents the built-in defaults: scores show full names on the first system and
+abbreviations afterwards, and individual parts hide system labels because their
+names appear in the first-page part header.
+
+On opening an existing file without a stored default, uniform MNX label policies
+that differ from the built-in house style become explicit
+`instrumentNameDisplay` overrides. The original layout labels are preserved.
+Mixed references and literal instrument labels remain custom MNX layout overrides.
+Both forms appear in the layout's custom-setting count and **Review** dialog,
+and offer **Use house style**. That action, or **Reset**, removes the layout's
+label override and rewrites its labels to match the house style. Labels already
+matching the built-in default are treated as inherited.
+
+Changing a default rewrites the standard MNX labels of every view of that role
+without an override. New score views adopt the stored default for their role.
+
+```json
+{
+  "_x": {
+    "viritura": {
+      "instrumentNameDisplayDefaults": {
+        "part": { "firstSystem": "hidden", "subsequentSystems": "hidden" }
+      }
+    }
+  }
+}
+```
 
 ### `pageSetupDefaults` and `layoutProfiles`
 

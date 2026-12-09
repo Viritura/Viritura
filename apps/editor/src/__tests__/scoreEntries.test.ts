@@ -3,8 +3,8 @@ import type { LayoutContent, Score } from "@viritura/core";
 
 import { buildScoreEntries } from "../scoreSwitcher/scoreEntries";
 
-function staff(part: string): LayoutContent {
-  return { type: "staff", sources: [{ part }] } as LayoutContent;
+function staff(part: string, labelled = false): LayoutContent {
+  return { type: "staff", sources: [{ part, ...(labelled ? { labelRef: { ref: "auto" } } : {}) }] } as LayoutContent;
 }
 
 function scoreFixture(): Score {
@@ -17,7 +17,7 @@ function scoreFixture(): Score {
     ],
     layouts: [
       { id: "keyboard.piano", content: [staff("pno"), staff("pno")] },
-      { id: "choir", content: [staff("sop"), staff("alto")] },
+      { id: "choir", content: [staff("sop", true), staff("alto", true)] },
     ],
     scores: [
       { name: "Piano", layout: "keyboard.piano" },

@@ -72,6 +72,7 @@ export class DeltaSerializer {
   private layoutsRef: unknown = undefined;
   private scoresRef: unknown = undefined;
   private pageSetupDefaultsRef: unknown = undefined;
+  private instrumentNameDisplayDefaultsRef: unknown = undefined;
   private layoutProfilesRef: unknown = undefined;
   private metadataRef: unknown = undefined;
   private textStylesRef: unknown = undefined;
@@ -89,6 +90,7 @@ export class DeltaSerializer {
   private layoutsCache = "";
   private scoresCache = "";
   private pageSetupDefaultsCache = "";
+  private instrumentNameDisplayDefaultsCache = "";
   private layoutProfilesCache = "";
   private metadataCache = "";
   private textStylesCache = "";
@@ -306,6 +308,11 @@ export class DeltaSerializer {
         cacheKey: "pageSetupDefaultsCache" as const,
       },
       {
+        value: score.instrumentNameDisplayDefaults,
+        refKey: "instrumentNameDisplayDefaultsRef" as const,
+        cacheKey: "instrumentNameDisplayDefaultsCache" as const,
+      },
+      {
         value: score.layoutProfiles,
         refKey: "layoutProfilesRef" as const,
         cacheKey: "layoutProfilesCache" as const,
@@ -493,6 +500,8 @@ export class DeltaSerializer {
     this.scoresRef = undefined;
     this.pageSetupDefaultsCache = "";
     this.pageSetupDefaultsRef = undefined;
+    this.instrumentNameDisplayDefaultsCache = "";
+    this.instrumentNameDisplayDefaultsRef = undefined;
     this.layoutProfilesCache = "";
     this.layoutProfilesRef = undefined;
     this.metadataCache = "";

@@ -31,6 +31,7 @@ export * from "./barline";
 export * from "./layout";
 export * from "./staffChanges";
 export * from "./pageSetup";
+export * from "./instrumentNameDisplay";
 export * from "./layoutPartIds";
 export * from "./pagination";
 export * from "./derivedLayouts";
