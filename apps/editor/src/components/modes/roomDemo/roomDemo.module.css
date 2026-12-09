@@ -1,0 +1,26 @@
+.room {
+  border: 1px solid var(--border);
+  display: block;
+  margin: 1rem auto;
+  width: min(100%, 17rem);
+}
+
+.source {
+  fill: var(--accent);
+}
+
+.listener {
+  fill: currentcolor;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+}
+
+.axis {
+  display: flex;
+  flex-direction: column;
+}

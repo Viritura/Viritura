@@ -28,25 +28,11 @@ function panGains(azimuthRadians: number): { left: number; right: number } {
   return { left: Math.cos(angle), right: Math.sin(angle) };
 }
 
-function addPanned(
-  left: Float32Array,
-  right: Float32Array,
-  sampleIndex: number,
-  sample: number,
-  azimuthRadians: number,
-  gain: number,
-): void {
-  const pan = panGains(azimuthRadians);
-  left[sampleIndex] = left[sampleIndex]! + sample * gain * pan.left;
-  right[sampleIndex] = right[sampleIndex]! + sample * gain * pan.right;
-}
-
 function delayedSample(input: Float32Array, outputIndex: number, delaySamples: number): number {
   const inputPosition = outputIndex - delaySamples;
   const lowerIndex = Math.floor(inputPosition);
-  if (lowerIndex < 0 || lowerIndex >= input.length) return 0;
   const fraction = inputPosition - lowerIndex;
-  const lowerSample = input[lowerIndex]!;
+  const lowerSample = input[lowerIndex] ?? 0;
   const upperSample = input[lowerIndex + 1] ?? 0;
   return lowerSample + (upperSample - lowerSample) * fraction;
 }
@@ -100,12 +86,15 @@ export function renderMonoFirstOrderRoom(
     const lowGain = path.amplitudeGain.low;
     const midGain = path.amplitudeGain.mid;
     const highGain = path.amplitudeGain.high;
+    if (lowGain === 0 && midGain === 0 && highGain === 0) continue;
+    const pan = panGains(path.azimuthRadians);
     for (let index = Math.floor(delaySamples); index < outputLength; index++) {
       const sample =
         delayedSample(lowBand, index, delaySamples) * lowGain +
         delayedSample(midBand, index, delaySamples) * midGain +
         delayedSample(highBand, index, delaySamples) * highGain;
-      addPanned(left, right, index, sample, path.azimuthRadians, 1);
+      left[index]! += sample * pan.left;
+      right[index]! += sample * pan.right;
     }
   }
   return { left, right };

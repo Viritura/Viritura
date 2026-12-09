@@ -50,8 +50,11 @@ describe("mono first-order room renderer", () => {
       absorption: { ...baseRoom.absorption, xMax: { low: 0, mid: 0, high: 0 } },
     };
     const rendered = renderMonoFirstOrderRoom(new Float32Array([1]), sampleRate, room, { x: 1, y: 4 }, { x: 5, y: 4 });
-    const expected = Math.round(((14 - 4) / 343) * sampleRate);
-    const peak = rendered.right.findIndex((sample) => sample !== 0);
-    expect(Math.abs(peak - expected)).toBeLessThanOrEqual(1);
+    const expected = ((14 - 4) / 343) * sampleRate;
+    const onset = rendered.right.findIndex((sample) => sample !== 0);
+    const fraction = expected - Math.floor(expected);
+    expect(onset).toBe(Math.floor(expected));
+    expect(rendered.right[onset]).toBeCloseTo((1 - fraction) / 14, 6);
+    expect(rendered.right[onset + 1]).toBeCloseTo(fraction / 14, 6);
   });
 });

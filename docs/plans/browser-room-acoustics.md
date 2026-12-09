@@ -3,9 +3,10 @@
 > **Status: In progress.** The current browser bug fixes are documented in
 > [Orchestral Audio](../spec/orchestral-audio.md). The audio package now
 > exposes guarded live dry-channel connections and offline dry stems, and has
-> a tested first-order image-source path planner and mono impulse renderer.
-> These are prototype groundwork only: the live mix still uses its existing
-> section buses, so geometric reflections are not audible yet.
+> a tested first-order image-source path planner and mono renderer. In the
+> editor, open **Play → Room demo** to move a source and listener in a 10 × 8 m
+> room and audition a plucked phrase with or without geometric reflections.
+> The demo has no late tail and does not affect score playback or export.
 > Native/VST hosting is outside this revision.
 
 ## Goal

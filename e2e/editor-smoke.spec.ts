@@ -50,6 +50,38 @@ test("@smoke boots the editor and opens contextual help", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Help Viritura", exact: true })).toBeVisible();
 });
 
+test("auditions the same room demo source with and without wall reflections", async ({ page }) => {
+  await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof start>) {
+      start.apply(this, args);
+      const dialog = document.querySelector('[role="dialog"]');
+      if (!dialog?.textContent?.includes("Room acoustics demo") || this.buffer?.numberOfChannels !== 2) return;
+      const energy = (channel: number) =>
+        this.buffer!.getChannelData(channel).reduce((sum, sample) => sum + sample * sample, 0);
+      dialog.setAttribute("data-audition-energy", JSON.stringify([energy(0), energy(1)]));
+    };
+  });
+  await openEditor(page);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Room demo", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Room acoustics demo" });
+  const energy = async (): Promise<number[]> => JSON.parse((await dialog.getAttribute("data-audition-energy")) ?? "[]");
+
+  await dialog.getByRole("button", { name: "Direct only" }).click();
+  await expect.poll(async () => (await energy())[0]).toBeGreaterThan(0);
+  expect((await energy())[1]).toBe(0);
+  await dialog.getByRole("button", { name: "With wall reflections" }).click();
+  await expect.poll(async () => (await energy())[1]).toBeGreaterThan(0);
+
+  await dialog.getByRole("slider", { name: /Source left\/right/ }).fill("8");
+  await dialog.getByRole("button", { name: "Direct only" }).click();
+  await expect.poll(async () => (await energy())[0]).toBeLessThan(1e-10);
+  expect((await energy())[1]).toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
 test("@smoke edits and undoes the current document", async ({ page }) => {
   await openEditor(page);
 

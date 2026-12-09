@@ -16,6 +16,7 @@ import { getOrchestraPositions, gmProgramForInstrument, isStringSoloProgram } fr
 import { resolvePartDisplayNames } from "@viritura/core";
 import type { Score } from "@viritura/core";
 import { partFamilyColor } from "../../score/familyColors";
+import { RoomDemo } from "./roomDemo";
 
 interface PlayViewProps {
   /** The current score, if available. */
@@ -61,6 +62,7 @@ function PlayViewInner({ parts, score }: { parts: MixerPartInfo[]; score?: Score
     <>
       <ToolbarPortal>
         <TransportBar />
+        <RoomDemo />
       </ToolbarPortal>
       <ViewLayout
         layoutId="play-layout"
