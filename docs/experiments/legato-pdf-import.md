@@ -319,6 +319,8 @@ reference is not guaranteed independent of the model.
 | Audiveris + GPT-6.2-Sol visual review |    **0.9988** |        **47/48** |              852 | 69 s + about 137 s          |
 | Audiveris + Legato likelihood review  |        0.8807 |            23/48 |              858 | 69 s + 296.8 s              |
 | Legato + Legato likelihood review     |        0.8913 |            24/48 |              869 | 111.6 s + 292.9 s           |
+| Legato + GPT-6.2-Sol visual review    |    **1.0000** |        **48/48** |              852 | 111.6 s + 161 s             |
+| Legato + GPT-6.2-Sol verify-only      |    **1.0000** |        **48/48** |              852 | 111.6 s + 169 s             |
 
 Exact note F1 matches spelled pitch including octave, onset, and duration after
 dynamic-programming measure alignment. The Sol arm has one remaining note
@@ -328,9 +330,38 @@ slightly reduced F1 compared with raw Legato, and from Legato it made no
 changes. Its image-conditioned token likelihood is therefore not a substitute
 for source-grounded, instruction-following review on this example.
 
+Two further Sol arms started from Legato's output, split losslessly into four
+parts with Legato's own system breaks. Both had the same page, crops, context,
+and isolation rules as the Audiveris arm. The first used the identical review
+prompt, with only the draft source swapped. The second was told the draft was
+usually right and asked to verify it, change only demonstrable errors, and zoom
+only into flagged spots. Both produced the amended reference exactly. They
+also independently read the m29 viola note as C5, supporting the reference
+over the Audiveris-started review.
+
+The better draft did not make review cheaper. Each Sol run used a similar
+number of tool calls (30 to 32). Each also consumed a similar number of tokens
+(sub-agent totals including cached input): 712,384 from Audiveris,
+689,119 from Legato with the full prompt, and 918,639 for verify-only. The
+reviewer cannot tell which of Legato's 869 noteheads are wrong without
+inspecting every system, so the visual read dominates cost whichever draft it
+checks. The verify-only arm still changed note content in 59 part-measures and
+spent extra effort restoring directions and checking beams. The better draft
+reduced corrections (55 versus 153 entries for the same full prompt). It
+removed the last remaining error. On this page, a stronger first pass improved
+accuracy, not cost. Savings would require the reviewer to skip material, for
+example by trusting regions where two independent engines agree and sending
+only disagreements and duration failures for visual review. A retrospective
+check on this page: of the 192 measure/instrument cells, Audiveris and Legato
+disagreed in 146 (counting all four instruments where Legato measures had no
+Audiveris match). Those 146 cells contained all 45 Legato error cells, so the
+routing missed nothing. It still left 76% of the page for review, because
+Audiveris is too weak a second opinion to clear much material. The routing
+policy and its actual review cost remain untested.
+
 These are encouraging feasibility results for system-by-system visual review,
-not evidence that one reviewer generalizes. The Sol review time and model/API
-cost were not measured under a controlled budget; the model's training overlap
+not evidence that one reviewer generalizes. Review cost was observed, not
+controlled under a fixed budget; the model's training overlap
 with the reference is unknown; and the benchmark is a single page from the
 Legato example itself. Do not compare these numbers directly to the paper's
 OMR-NED scores.
