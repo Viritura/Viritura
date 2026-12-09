@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Button } from "@viritura/ui";
+import * as RadixTooltip from "@radix-ui/react-tooltip";
+import { Button, StatusBar, StatusSelect, WorkspaceShell } from "@viritura/ui";
 import { useStatusBarReveal } from "./useStatusBarReveal";
 
 afterEach(cleanup);
@@ -31,7 +32,67 @@ function touch(target: HTMLElement, startY: number, endY = startY) {
   fireEvent.click(target, { detail: 1, clientX: 100, clientY: endY });
 }
 
+function DropdownProbe({ onChange }: { onChange: (value: string) => void }) {
+  const visible = useStatusBarReveal();
+  return (
+    <RadixTooltip.Provider>
+      <output data-testid="visible">{String(visible)}</output>
+      <WorkspaceShell
+        statusVisible={visible}
+        statusBar={
+          <StatusBar
+            right={
+              <StatusSelect
+                value="spread"
+                onChange={onChange}
+                ariaLabel="View mode"
+                options={[
+                  { value: "page", label: "Page" },
+                  { value: "spread", label: "Spread" },
+                ]}
+              />
+            }
+          />
+        }
+      />
+    </RadixTooltip.Provider>
+  );
+}
+
 describe("status bar reveal", () => {
+  it("keeps the status zone open while moving up the dropdown beyond the reveal area", () => {
+    const onChange = vi.fn();
+    render(<DropdownProbe onChange={onChange} />);
+    fireEvent.mouseMove(window, { clientY: window.innerHeight - 20 });
+    const trigger = screen.getByRole("button", { name: "View mode" });
+    const zone = trigger.closest("[data-workspace-status-zone]");
+    fireEvent.click(trigger);
+    const page = screen.getByRole("option", { name: "Page" });
+    fireEvent.mouseMove(page, { clientY: window.innerHeight - 180 });
+    expect(screen.getByTestId("visible").textContent).toBe("false");
+    expect(zone?.querySelector('[data-state="open"]')).not.toBeNull();
+
+    fireEvent.click(page);
+    expect(onChange).toHaveBeenCalledWith("page");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(zone?.querySelector('[data-state="open"]')).toBeNull();
+  });
+
+  it("releases the status zone when the dropdown is dismissed", () => {
+    render(<DropdownProbe onChange={vi.fn()} />);
+    const trigger = screen.getByRole("button", { name: "View mode" });
+    const zone = trigger.closest("[data-workspace-status-zone]");
+    fireEvent.click(trigger);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(zone?.querySelector('[data-state="open"]')).toBeNull();
+
+    fireEvent.click(trigger);
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(zone?.querySelector('[data-state="open"]')).toBeNull();
+  });
+
   it("starts hidden and follows mouse proximity and document exit", () => {
     render(<Probe />);
     expect(screen.getByTestId("visible").textContent).toBe("false");
