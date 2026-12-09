@@ -36,6 +36,56 @@ fn grand_staff_bounds_keep_source_part_id_on_both_staves() {
 }
 
 #[test]
+fn configured_grand_staff_spacing_reserves_height_between_systems() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/grand-staff.mnx"
+    ))
+    .unwrap();
+    let config = LayoutConfig {
+        page_width: Some(180.0),
+        page_height: 300.0,
+        page_margin_left: 1.0,
+        page_margin_right: 1.0,
+        vertical_justify_threshold: Some(1.0),
+        system_spacing: Some(7.0),
+        ..LayoutConfig::default()
+    };
+    for (staff_spacing, expected_staff_gap) in
+        [(7.0, 9.0), (10.0, 10.0), (12.0, 12.0), (16.0, 16.0)]
+    {
+        let display = layout_score(
+            &score,
+            0,
+            &LayoutConfig {
+                staff_spacing,
+                ..config.clone()
+            },
+        );
+        assert_eq!(display.pages[0].system_indices, [0, 1]);
+        let staff = |system, index| {
+            display
+                .measure_bounds
+                .iter()
+                .find(|bounds| bounds.system_index == system && bounds.staff_index == index)
+                .expect("staff bounds")
+        };
+        let top = staff(0, 0);
+        let lower = staff(0, 1);
+        let next = staff(1, 0);
+        let staff_gap = (lower.y - top.y - top.height) / config.sp;
+        let system_gap = (next.y - lower.y - lower.height) / config.sp;
+        assert!(
+            (staff_gap - expected_staff_gap).abs() < 1e-6,
+            "staff spacing {staff_spacing}: expected staff gap {expected_staff_gap}, got {staff_gap}"
+        );
+        assert!(
+            (system_gap - 7.0).abs() < 1e-6,
+            "staff spacing {staff_spacing}: expected system gap 7, got {system_gap}"
+        );
+    }
+}
+
+#[test]
 fn selected_grand_staff_only_summarizes_its_source_part() {
     let mut score = parse_mnx(include_str!(
         "../../../../../mnx/fixtures/notation/parts.mnx"

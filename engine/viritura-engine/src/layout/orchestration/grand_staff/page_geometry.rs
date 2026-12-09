@@ -72,6 +72,11 @@ pub(super) fn position_grand_staff_pages(
 ) -> GrandStaffPages {
     let system_count = systems.len();
     let staff_count = systems.first().map_or(0, Vec::len);
+    let staff_gap = if config.page_width.is_some() {
+        staff_gap.max(config.staff_gap())
+    } else {
+        staff_gap
+    };
     let system_height =
         staff_count as f64 * staff_height + staff_count.saturating_sub(1) as f64 * staff_gap;
     let extras: Vec<_> = systems
@@ -114,11 +119,16 @@ pub(super) fn position_grand_staff_pages(
         &[],
     );
     let (positions, gaps, total_height) = if config.page_width.is_some() {
-        let (mut positions, mut gaps, _) = compute_system_y_positions_with_spacing_policy(
+        // The positioner must use the same gap baseline as the measured system heights.
+        let positioning_config = LayoutConfig {
+            staff_spacing: staff_gap / config.sp,
+            ..config.clone()
+        };
+        let (mut positions, gaps, _) = compute_system_y_positions_with_spacing_policy(
             &vec![staff_count; system_count],
             staff_height,
             &pages,
-            config,
+            &positioning_config,
             0.0,
             Some(&heights),
             Some(&extras),
@@ -126,9 +136,8 @@ pub(super) fn position_grand_staff_pages(
             None,
             false,
         );
-        for (index, position) in positions.iter_mut().enumerate() {
-            *position += extras[index].0;
-            gaps[index] = (staff_gap + gaps[index] - 7.0 * config.sp).max(0.0);
+        for (position, (above, _)) in positions.iter_mut().zip(&extras) {
+            *position += above;
         }
         let height = pages.last().map_or(0.0, |page| page.y_offset + page.height);
         (positions, gaps, height)
