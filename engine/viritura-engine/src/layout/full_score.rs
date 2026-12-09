@@ -581,12 +581,7 @@ fn render_one_staff_for_system(
         .iter()
         .filter_map(|ml| multimeasure_rest_number_extent(ml, staff_y, sp, config))
         .chain(measure_layouts.iter().filter_map(|ml| {
-            crate::layout::time_signatures::above_staff_extent(
-                ml,
-                staff_y,
-                sp,
-                config.time_signature_settings,
-            )
+            crate::layout::time_signatures::above_staff_extent(ml, staff_y, sp, config)
         }))
         .collect();
 

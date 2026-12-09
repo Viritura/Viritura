@@ -389,6 +389,10 @@ pub struct ResolvedMeasure {
     pub(crate) repeat_clef_restatement: bool,
     /// Signature reminders inherited from a first ending are enclosed in brackets.
     pub(crate) repeat_ending_brackets: bool,
+    /// The staff re-enters after a cutaway. Standard engraving practice
+    /// engraves its full-size signatures on a staff extension before the
+    /// entry barline, without displacing the rhythmic columns.
+    pub(crate) cutaway_entry: bool,
     /// The display key in effect in the measure immediately before this one.
     /// Used to draw cancellation naturals when a key change reduces or removes
     /// accidentals (e.g. a change to an open/atonal key must show the previous

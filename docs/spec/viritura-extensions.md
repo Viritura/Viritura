@@ -748,6 +748,34 @@ abbreviation without repeating the preserved group label.
 
 Lists the part IDs eligible for automatic empty-staff hiding in this score
 view. Configure the list in **Engrave > Layouts > Auto-hide empty staves**.
+
+The Rust cutaway proof of concept is separate from this extension. It accepts
+in-memory `LayoutConfig.staff_cutaways` ranges on named staves in explicit MNX
+systems. Ranges use half-open, zero-based written measure indices. The engine
+suppresses staff lines and rests in those ranges without rewriting MNX. Notes
+still render, with a `cutaway_warnings` entry in the Rust/JSON display list.
+
+Authored MNX `staffConfigs` changes produce the same result: a measure whose
+staff has zero lines throughout is cut away, and a later change back to a
+nonzero line count brings the staff in again. This covers ossia and divisi
+staves without a vendor extension. A staff that re-enters mid-system draws an
+full-size clef and key signature before its opening barline, extending the
+staff lines left only as far as the signatures need. A time signature due at
+the entry is included there too; an unchanged meter is not restated.
+Entry signatures do not displace the notes or shared barlines.
+They retain the shared half-space ink clearance from the barline.
+Its last visible measure ends with its own barline.
+An ossia can be another staff of the same instrument. Keep both staves in the
+same layout group to connect every barline while the ossia is visible,
+including its entry and exit. A group with `symbol: "noSymbol"` connects the
+barlines without adding a brace. Separate layout groups keep barlines apart.
+
+When an eligible staff has zero lines for the whole system and no notes or
+independent notation, the engine can remove its vertical slot, even on system
+one. This also applies to authored zero-line staves in explicit MNX systems.
+The prototype retains the system's staves if every row would otherwise vanish.
+It does not compact routed, condensed or tablature staves or systems using
+explicit multimeasure rests. No cutaway intent is saved in the document.
 Checkboxes update immediately while layout runs in the background; rapid
 changes are coalesced into the latest selection.
 The setting is saved on the score definition, so a full score, condensed

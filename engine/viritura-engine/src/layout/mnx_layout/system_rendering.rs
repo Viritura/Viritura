@@ -780,10 +780,10 @@ pub(super) fn render_auto_flow_systems(
             score,
         );
         if flat_staves.len() > 1 {
-            if let Some(first_layouts) = all_staff_layouts.first() {
+            if !all_staff_layouts.is_empty() {
                 render_inter_staff_barlines(
                     &mut seg,
-                    first_layouts,
+                    all_staff_layouts,
                     &staff_y_offsets,
                     group_ranges,
                     staff_height,

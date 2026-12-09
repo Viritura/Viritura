@@ -39,6 +39,7 @@ mod authored_systems;
 mod cache_hashing;
 mod chord_merging;
 mod chord_symbols;
+mod cutaways;
 mod empty_staves;
 mod entry;
 mod explicit;

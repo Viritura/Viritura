@@ -231,12 +231,7 @@ pub(super) fn compute_staff_y_offsets_memoized(
             );
             if receives_meter {
                 if let Some((_left, _right, meter_top)) =
-                    crate::layout::time_signatures::above_staff_extent(
-                        layout,
-                        0.0,
-                        sp,
-                        config.time_signature_settings,
-                    )
+                    crate::layout::time_signatures::above_staff_extent(layout, 0.0, sp, config)
                 {
                     highest = highest.min(meter_top);
                 }

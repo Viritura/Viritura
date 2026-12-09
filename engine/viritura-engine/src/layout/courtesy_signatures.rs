@@ -10,7 +10,7 @@
 use super::config::LayoutConfig;
 use super::render_barlines::{
     barline_left_extent, barline_right_extent, leading_barline_kind, system_end_barline_kind,
-    BarlineKind,
+    BarlineKind, SIGNATURE_BARLINE_CLEARANCE_SP,
 };
 use super::render_signatures::{
     change_clef_width, change_clef_width_sp, key_signature_layout, render_change_clef,
@@ -24,8 +24,6 @@ use crate::model::time::TimeSignatureDistribution;
 use crate::model::*;
 use crate::render::DisplayList;
 
-/// Ink clearance after the barline, matching a measure prefix's signatures.
-const BARLINE_CLEARANCE_SP: f64 = 0.5;
 /// Key-to-meter ink gap, matching a measure prefix's key and time signatures.
 const KEY_TO_TIME_SP: f64 = 0.8;
 /// Staff-line run beyond the last courtesy glyph.
@@ -98,7 +96,7 @@ fn time_width_sp(rm: &ResolvedMeasure, time: &TimeSignature, config: &LayoutConf
 }
 
 fn barline_clearance_sp(rm: &ResolvedMeasure) -> f64 {
-    rm.system_end.barline_right_extent_sp + BARLINE_CLEARANCE_SP
+    rm.system_end.barline_right_extent_sp + SIGNATURE_BARLINE_CLEARANCE_SP
 }
 
 /// Share one clef slot, one key slot, and one staff-line extension across
@@ -142,7 +140,7 @@ pub(crate) fn share_system_end<'a>(
     let barline_right_extent_sp = barline_right_extent(&barline_kind, config, 1.0);
     let barline_left_extent_sp = barline_left_extent(&barline_kind, config, 1.0);
     let suffix = if suffix_clef_slot > 0.0 || key_slot > 0.0 || time_slot > 0.0 {
-        let clearance = barline_right_extent_sp + BARLINE_CLEARANCE_SP;
+        let clearance = barline_right_extent_sp + SIGNATURE_BARLINE_CLEARANCE_SP;
         let key_to_time = if key_slot > 0.0 && time_slot > 0.0 {
             KEY_TO_TIME_SP
         } else {

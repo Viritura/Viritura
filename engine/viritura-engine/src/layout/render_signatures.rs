@@ -11,6 +11,9 @@ use crate::model::*;
 use crate::render::smufl::smufl;
 use crate::render::*;
 
+mod cutaway_entry;
+pub(crate) use cutaway_entry::{cutaway_entry_prefix, render_entry_signatures};
+
 pub(crate) fn render_clef(dl: &mut DisplayList, x: f64, staff_y: f64, sp: f64, clef: &Clef) {
     if clef.is_hidden() {
         return;
@@ -376,7 +379,7 @@ pub(crate) fn key_signature_is_rendered(ml: &MeasureLayout) -> bool {
     } else {
         0
     };
-    (is_key_change || rm.index == 0 || ml.is_first_on_system)
+    (is_key_change || rm.cutaway_entry || rm.index == 0 || ml.is_first_on_system)
         && (rm.active_key.accidental_count() != 0 || cancel_count > 0)
 }
 
@@ -398,6 +401,9 @@ pub(crate) fn key_signature_prefix_x(
     leading_clef_gap: f64,
     config: &LayoutConfig,
 ) -> f64 {
+    if let Some(entry) = cutaway_entry_prefix(ml, sp, config) {
+        return entry.key_x;
+    }
     let rm = &ml.resolved;
     let at_start = rm.index == 0 || ml.is_first_on_system;
     let is_mmr = ml.multimeasure_rest_count.is_some();

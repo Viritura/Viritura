@@ -137,8 +137,13 @@ pub(super) fn paginate_explicit_pages(
         (positions, gaps, clearances)
     } else {
         (
-            (0..system_count)
-                .map(|index| margin_top + index as f64 * (system_heights[0] + inter_system_gap))
+            system_heights
+                .iter()
+                .scan(margin_top, |next_y, height| {
+                    let y = *next_y;
+                    *next_y += height + inter_system_gap;
+                    Some(y)
+                })
                 .collect(),
             vec![inter_group_gap; system_count],
             vec![config.default_intra_staff_clearance * sp; system_count],

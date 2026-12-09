@@ -68,7 +68,7 @@ mod volta;
 #[cfg(test)]
 mod tests;
 
-pub use config::LayoutConfig;
+pub use config::{LayoutConfig, StaffCutaway};
 pub use note_preview::{compute_note_preview, NotePreviewAccidental, NotePreviewInput};
 pub use orchestration::layout_score;
 pub use page::{compute_page_breaks, page_overflows, validate_page_fit};
@@ -608,12 +608,7 @@ pub(crate) fn compute_above_staff_extra(
             let highest = highest.min(render_annotations::global_caesura_top(ml, sp));
             // An above-staff meter is engraved over the top line, so it is
             // part of the protrusion the system above has to clear.
-            let highest = match time_signatures::above_staff_extent(
-                ml,
-                0.0,
-                sp,
-                config.time_signature_settings,
-            ) {
+            let highest = match time_signatures::above_staff_extent(ml, 0.0, sp, config) {
                 Some((_left, _right, top)) => highest.min(top),
                 None => highest,
             };
@@ -1011,7 +1006,10 @@ fn render_system_contents(
     render_pedals(dl, measure_layouts, staff_y, sp, config, part_idx);
 
     if !tab_only {
-        if let Some(last) = measure_layouts.last().filter(|_| !suppress_final_barline) {
+        if let Some(last) = measure_layouts
+            .last()
+            .filter(|last| !suppress_final_barline && !last.cutaway.hidden)
+        {
             let globals = &score.global.measures;
             render_system_final_barline(dl, last, staff_y, sp, config, globals, is_last_system);
         }

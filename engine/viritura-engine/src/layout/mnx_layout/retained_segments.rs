@@ -332,12 +332,7 @@ pub(super) fn compute_chunked_global_offsets(
                 ));
                 if receives_meter {
                     if let Some((_left, _right, meter_top)) =
-                        crate::layout::time_signatures::above_staff_extent(
-                            measure,
-                            0.0,
-                            sp,
-                            config.time_signature_settings,
-                        )
+                        crate::layout::time_signatures::above_staff_extent(measure, 0.0, sp, config)
                     {
                         above = above.max(-meter_top);
                     }

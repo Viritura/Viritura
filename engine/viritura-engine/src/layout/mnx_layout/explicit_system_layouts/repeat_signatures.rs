@@ -1,6 +1,6 @@
 use crate::model::PartMeasure;
 
-pub(super) fn restate_clef(part: &mut PartMeasure) {
+pub(in crate::layout::mnx_layout) fn restate_clef(part: &mut PartMeasure) {
     if let Some(mut clef) = part
         .clefs
         .as_ref()

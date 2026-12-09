@@ -765,6 +765,7 @@ pub(super) fn precompute_system_layouts(
                             sp,
                         );
                     let mut ml = MeasureLayout {
+                        cutaway: Default::default(),
                         x: entry.x,
                         width: entry.width,
                         resolved: entry.resolved,
