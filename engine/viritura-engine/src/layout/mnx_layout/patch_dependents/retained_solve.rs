@@ -94,7 +94,7 @@ fn stable_geometry_bits(value: f64) -> u64 {
     }
 }
 
-fn same_position(a: f64, b: f64) -> bool {
+pub(super) fn same_position(a: f64, b: f64) -> bool {
     a == b || (a.is_finite() && b.is_finite() && (a - b).abs() <= DEPENDENT_GEOMETRY_EPSILON)
 }
 

@@ -348,6 +348,15 @@ fn owner_shifts(system: &RetainedSegment, shifts: &HashMap<String, f64>) -> Hash
         .collect()
 }
 
+fn same_shifts(current: &HashMap<String, f64>, published: &HashMap<String, f64>) -> bool {
+    current.len() == published.len()
+        && current.iter().all(|(id, &dy)| {
+            published
+                .get(id)
+                .is_some_and(|&previous| retained_solve::same_position(dy, previous))
+        })
+}
+
 /// Publish `shifts` to the patch prefix and to the systems at `positions`
 /// (every system when `None`). Unlisted systems must already carry their
 /// published shifts.
@@ -383,8 +392,10 @@ pub(super) fn publish_dependent_shifts(
                     apply_cross_system_dependent_shifts(Arc::make_mut(segment), &current_shifts);
                 }
             }
+            // A rigid move can change a solved Y shift by floating-point noise.
+            // Compare against what the client still holds, not the last solve.
             SystemPlacement::Reuse { .. }
-                if current_shifts != system.published_dependent_shifts =>
+                if !same_shifts(&current_shifts, &system.published_dependent_shifts) =>
             {
                 let mut segment = system.segment.as_ref().clone();
                 segment.translate(

@@ -1211,6 +1211,15 @@ slur keying visits every broken slur and tie shape, a reused Horizon staff
 spanner segment is cloned in full, and Horizon fresh staff content dominates
 the remaining Horizon render loop.
 
+Publishing cross-system marking shifts compares against the offsets carried by
+the client's last fresh segment. A rigid move can introduce floating-point
+noise in the shift solve, so changes within the existing `1e-9` geometry
+tolerance do not republish a whole segment. Added or removed shifts and
+material placement changes still republish it. The Rhapsody accidental
+regression checks that the edited chunk and its courtesy-accidental neighbor
+do not force distant chunks to be republished, using a cold layout with the
+same chunk partition as the oracle.
+
 On the rebuilt production Chrome preview, 30 trusted edits per scenario
 measured 101.7/127.4 ms p50/p95 input to authoritative pitch paint and
 92.9/114.6 ms for articulation. Worker RPC medians were 52.7 and 53.4 ms;

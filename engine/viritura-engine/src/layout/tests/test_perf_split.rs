@@ -1049,6 +1049,69 @@ fn perf_split_rhapsody_insertion() {
     captured_insertion_probe(std::env::var_os("PROBE_HORIZON").is_some(), true);
 }
 
+#[test]
+fn horizon_rhapsody_accidental_reuses_shifted_distant_chunks() {
+    use super::test_helpers::{set_classified_measure_edit, setup_cache_with_scoped_reuse};
+    use crate::layout::cache::SystemPlacement;
+
+    let mut score = parse_mnx(include_str!(
+        "../../../../../mnx/scores/Rhapsody in Blue.mnx"
+    ))
+    .expect("Rhapsody parses");
+    reconcile_score(&mut score);
+    let config = LayoutConfig {
+        sp: 15.0,
+        horizon_chunk_width: Some(3000.0),
+        ..Default::default()
+    };
+    let mut cache = setup_cache_with_scoped_reuse();
+    cache.set_patch_frame_enabled(true);
+    let mut retained = RetainedSegments::default();
+    let display = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+    let _ = resolve_patch_frame(&mut retained, &display, cache.take_pending_patch().as_ref());
+    // This Clarinet note ends a chunk. Its accidental also changes the
+    // courtesy accidental in the first measure of the next chunk.
+    let (part, measure) = (5, 4);
+    for alter in [Some(1), None] {
+        let part_measure = &mut score.parts[part].measures[measure];
+        let before = part_measure.clone();
+        let SequenceContent::Event(event) = &mut part_measure.sequences[0].content[0] else {
+            panic!("Clarinet measure begins with a pitched event");
+        };
+        event.notes.as_mut().expect("pitched event")[0].pitch.alter = alter;
+        crate::reconcile::reconcile_score_range(&mut score, measure, measure);
+        set_classified_measure_edit(&mut cache, &score, part, measure, &before);
+        let display = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
+        let patch = cache
+            .take_pending_patch()
+            .expect("accidental emits a patch");
+        assert!(
+            patch
+                .placements
+                .iter()
+                .skip(2)
+                .all(|placement| matches!(placement, SystemPlacement::Reuse { .. })),
+            "a distant chunk was republished for alter={alter:?}"
+        );
+        if alter.is_some() {
+            assert!(
+                patch.placements.iter().skip(2).any(
+                    |placement| matches!(placement, SystemPlacement::Reuse { dx, .. } if dx.abs() > 0.01)
+                ),
+                "the accidental must change the origin of a reused chunk"
+            );
+        }
+        let frame = resolve_patch_frame(&mut retained, &display, Some(&patch));
+        let mut cold = cache.fresh_cache_with_horizon_partition(&config);
+        let expected = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cold));
+        assert!(cold.last_horizon_chunks_reused());
+        let ink = audit_commands(&expected.commands, &frame.commands);
+        assert_eq!(frame.commands.len(), expected.commands.len());
+        assert_eq!(ink.unchanged, ink.total);
+        assert_frame_metadata_matches(measure, &expected, &frame);
+    }
+}
+
 fn captured_insertion_probe(horizon: bool, timing: bool) {
     use crate::layout::cache::{DirtyRegion, RangeScope};
     use crate::promote::promote_part_measure_json;
