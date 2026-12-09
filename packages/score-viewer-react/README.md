@@ -48,7 +48,16 @@ rather than on the main thread. Canvas painting still runs on the main thread.
 ```tsx
 <ScoreViewer
   mnx={mnxJsonString}
-  availableViewModes={["page", "horizontal", "spread", "spread-horizontal", "horizon"]}
+  availableViewModes={[
+    "page",
+    "horizontal",
+    "spread",
+    "spread-horizontal",
+    "horizon",
+    "reader-page",
+    "reader-spread",
+    "reader-scroll",
+  ]}
   defaultViewMode="spread"
   defaultFitMode="width"
   controls={{ score: true, viewMode: true, zoom: true, fit: true }}
@@ -61,9 +70,20 @@ Hosts can set `fitMode="height"` to fit the score vertically while preserving
 horizontal scrolling. In Horizon this uses the engraved content/paper height,
 not the width of the entire piece.
 
+The reader modes size their page layout to the available viewport and reflow
+after it settles at a new size. `reader-spread` fits two pages across; set
+`coverPage="on"` or `"off"` to override the default `"auto"` first-page
+pairing. `reader-scroll` uses continuous vertical packing and the tile
+renderer, keeping long scores from requiring one tall canvas. Use the existing
+`spatium`/staff-size controls for staff size and pass `spacing={{
+quarterNote: 4, systems: 10 }}` to tune rhythmic and system density in staff
+spaces. These options affect only the rendered layout, not the MNX source. The
+reader modes need a host element with a measurable width and height.
+
 Hosts can expose page and staff-size selectors with `pageSizeOptions`,
-`staffSizeOptions`, and the corresponding `controls` flags. These selectors are
-hidden automatically in Horizon because it has no physical pages.
+`staffSizeOptions`, and the corresponding `controls` flags. The page-size
+selector is hidden in Horizon and reader modes because their page geometry is
+controlled by the viewport.
 
 If an MNX document contains multiple `scores[]` entries, hosts can provide
 `scoreOptions` and handle `onScoreIndexChange` to show a score selector in the
@@ -144,7 +164,9 @@ function CustomViewer({ mnx }: { mnx: string }) {
 | `scoreIndex`      | `number`                                                      | `0`      | Which `scores[]` entry to render                                 |
 | `scoreOptions`    | `{ index: number; label: string }[]`                          | `[]`     | Options for the score selector                                   |
 | `zoom`            | `number \| "fit-width" \| "fit-page"`                         | `1`      | 1.0 = 1 display-list pixel = 1 CSS px                            |
-| `viewMode`        | `ScoreViewMode`                                               | `"page"` | `page`, `horizontal`, `spread`, `spread-horizontal` or `horizon` |
+| `viewMode`        | `ScoreViewMode`                                               | `"page"` | Also accepts `reader-page`, `reader-spread`, and `reader-scroll` |
+| `coverPage`       | `"auto" \| "on" \| "off"`                                     | `"auto"` | First-page pairing for `reader-spread`                           |
+| `spacing`         | `{ quarterNote?, systems? }`                                  | —        | Reader density in staff spaces                                   |
 | `gap`             | `number`                                                      | `16`     | CSS px between pages                                             |
 | `assetBaseUrl`    | `string`                                                      | —        | Base URL of the engine's `wasm/`, `fonts/` and worker            |
 | `useWorker`       | `boolean`                                                     | `false`  | Run layout in a dedicated Web Worker                             |

@@ -14,6 +14,7 @@ export interface ArrangePagesOptions {
   readonly viewMode: ScoreViewMode;
   readonly pagesPerRow?: number;
   readonly spreadFirstPage?: ScoreSpreadFirstPage;
+  readonly coverPageOffset?: boolean;
 }
 
 export function arrangePages(options: ArrangePagesOptions): ScoreArrangement {
@@ -37,7 +38,7 @@ export function arrangePages(options: ArrangePagesOptions): ScoreArrangement {
       width,
       height,
     }));
-  } else if (viewMode === "spread" || viewMode === "spread-horizontal") {
+  } else if (isSpread(viewMode)) {
     positions = arrangeSpreads(
       heights,
       width,
@@ -45,6 +46,7 @@ export function arrangePages(options: ArrangePagesOptions): ScoreArrangement {
       options.spreadFirstPage ?? "single",
       viewMode === "spread-horizontal",
       options.frameGap ?? gap,
+      options.coverPageOffset ?? false,
     );
   } else {
     const columns = Math.max(1, Math.floor(options.pagesPerRow ?? 1));
@@ -74,6 +76,10 @@ export function arrangePages(options: ArrangePagesOptions): ScoreArrangement {
   };
 }
 
+function isSpread(viewMode: ScoreViewMode): boolean {
+  return viewMode === "spread" || viewMode === "spread-horizontal" || viewMode === "reader-spread";
+}
+
 function arrangeSpreads(
   heights: readonly number[],
   width: number,
@@ -81,6 +87,7 @@ function arrangeSpreads(
   first: ScoreSpreadFirstPage,
   horizontal: boolean,
   frameGap: number,
+  coverPageOffset: boolean,
 ): ScorePagePosition[] {
   const positions: ScorePagePosition[] = [];
   const spreadWidth = width * 2 + gap;
@@ -99,6 +106,12 @@ function arrangeSpreads(
     place([0]);
     index = 1;
   }
+  if (coverPageOffset && heights.length) {
+    positions[0] = { page: 0, x: width + gap, y: 0, width, height: heights[0] ?? 0 };
+    if (horizontal) x = spreadWidth + frameGap;
+    else y = (heights[0] ?? 0) + frameGap;
+    index = 1;
+  }
   while (index < heights.length) {
     place(index + 1 < heights.length ? [index, index + 1] : [index]);
     index += 2;
@@ -111,11 +124,20 @@ export function pageFrame(
   page: number,
   viewMode: ScoreViewMode,
   first: ScoreSpreadFirstPage = "single",
+  coverPageOffset = false,
 ): { x: number; y: number; width: number; height: number } | undefined {
   if (!positions[page]) return undefined;
-  if (viewMode !== "spread" && viewMode !== "spread-horizontal") return positions[page];
-  const start = first === "single" ? (page === 0 ? 0 : 1 + Math.floor((page - 1) / 2) * 2) : Math.floor(page / 2) * 2;
-  const pair = positions.slice(start, start + (first === "single" && page === 0 ? 1 : 2));
+  if (!isSpread(viewMode)) return positions[page];
+  if (coverPageOffset && page === 0) return positions[0];
+  const start = coverPageOffset
+    ? 1 + Math.floor((page - 1) / 2) * 2
+    : first === "single"
+      ? page === 0
+        ? 0
+        : 1 + Math.floor((page - 1) / 2) * 2
+      : Math.floor(page / 2) * 2;
+  const coverAlone = first === "single" && page === 0 && !coverPageOffset;
+  const pair = positions.slice(start, start + (coverAlone ? 1 : 2));
   if (pair.length === 0) return undefined;
   const x = Math.min(...pair.map((position) => position.x));
   const y = Math.min(...pair.map((position) => position.y));
