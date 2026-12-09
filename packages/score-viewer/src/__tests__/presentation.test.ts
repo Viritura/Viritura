@@ -149,6 +149,10 @@ describe("zoom and follow", () => {
       expect(needsLayout({ pageMargins: margins }, { pageMargins: { ...margins, left: 20 } })).toBe(true);
       expect(needsLayout({ viewMode: "page" }, { viewMode: "horizon" })).toBe(true);
       expect(needsLayout({ spacing: { quarterNote: 4 } }, { spacing: { quarterNote: 5 } })).toBe(true);
+      expect(needsLayout({ viewMode: "reader-spread", pageGap: 16 }, { viewMode: "reader-spread", pageGap: 24 })).toBe(
+        true,
+      );
+      expect(needsLayout({ viewMode: "spread", pageGap: 16 }, { viewMode: "spread", pageGap: 24 })).toBe(false);
     });
     it("rearranges for zoom and repaints for ink updates", () => {
       expect(needsArrangement({ zoom: 1 }, { zoom: 2 })).toBe(true);
