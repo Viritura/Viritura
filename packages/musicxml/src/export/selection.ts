@@ -6,10 +6,46 @@ import type {
   Sequence,
   SystemDefinition,
 } from "@viritura/core";
+import { scorePageSetupRole } from "@viritura/core";
 import type { ExportPart, ExportSelection, MusicXmlExportOptions } from "./types";
 
 function collectSources(content: readonly LayoutContent[]): LayoutSource[] {
   return content.flatMap((item) => (item.type === "group" ? collectSources(item.content) : item.sources));
+}
+
+function collectPartLabelRefs(content: readonly LayoutContent[], partId: string): Array<"auto" | "name" | "shortName"> {
+  return content.flatMap((item) => {
+    if (item.type === "group") return collectPartLabelRefs(item.content, partId);
+    return item.sources.flatMap((source) => {
+      if (source.part !== partId) return [];
+      const labelRef = source.labelRef ?? item.labelRef;
+      if (labelRef?.target && labelRef.target !== source.part) return [];
+      return labelRef ? [labelRef.ref ?? "auto"] : [];
+    });
+  });
+}
+
+function visibleLabels(
+  score: Score,
+  index: number | undefined,
+  partId: string,
+  layoutContents: readonly (readonly LayoutContent[])[],
+): { nameVisible: boolean; abbreviationVisible: boolean } {
+  if (index === undefined) return { nameVisible: true, abbreviationVisible: true };
+  const definition = score.scores?.[index];
+  const settings =
+    definition?.instrumentNameDisplay ?? score.instrumentNameDisplayDefaults?.[scorePageSetupRole(score, index)];
+  if (settings) {
+    return {
+      nameVisible: settings.firstSystem !== "hidden",
+      abbreviationVisible: settings.subsequentSystems !== "hidden",
+    };
+  }
+  const refs = layoutContents.flatMap((content) => collectPartLabelRefs(content, partId));
+  return {
+    nameVisible: refs.some((ref) => ref === "auto" || ref === "name"),
+    abbreviationVisible: refs.some((ref) => ref === "auto" || ref === "shortName"),
+  };
 }
 
 export function includesSequence(part: ExportPart, sequence: Sequence): boolean {
@@ -71,9 +107,11 @@ export function selectExport(
     ...systems.map((system) => system.layout),
   ].filter((id): id is string => id !== undefined && id !== "");
   const sources: LayoutSource[] = [];
+  const layoutContents: LayoutContent[][] = [];
   for (const id of new Set(layoutIds)) {
     const layout = layouts.get(id);
     if (!layout) throw new Error(`The selected score references missing layout "${id}".`);
+    layoutContents.push(layout.content);
     sources.push(...collectSources(layout.content));
   }
   sources.push(...systems.flatMap((system) => (system.staffChanges ?? []).flatMap((change) => change.sources)));
@@ -123,6 +161,7 @@ export function selectExport(
       sourceIndex,
       xmlId: `P${outputIndex + 1}`,
       sources: partSources,
+      ...visibleLabels(score, index, part.id ?? `source-${sourceIndex}`, layoutContents),
       staves: new Map([...staffNumbers].sort((a, b) => a - b).map((staff, i) => [staff, i + 1])),
     };
   });

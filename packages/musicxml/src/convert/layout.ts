@@ -16,13 +16,19 @@ import { computeMultimeasureRests } from "./multimeasureRests";
 function makeStaff(info: PartInfo, staffNum?: number): MnxLayoutStaff {
   const source: { part: string; staff?: number } = { part: info.id };
   if (staffNum !== undefined) source.staff = staffNum;
-  // Reference the part's display name rather than hardcoding it, so the engine
-  // auto-numbers like instruments (two "Flute" parts → "Flute 1"/"Flute 2")
-  // and derives the abbreviated label for subsequent systems.
+  const nameVisible = info.nameVisible !== false;
+  const abbreviationVisible = info.abbreviationVisible !== false;
+  const labelRef = nameVisible
+    ? abbreviationVisible
+      ? { ref: "auto" as const }
+      : { ref: "name" as const }
+    : abbreviationVisible
+      ? { ref: "shortName" as const }
+      : undefined;
   return {
     type: "staff",
     sources: [source],
-    labelRef: { ref: "auto" },
+    ...(labelRef ? { labelRef } : {}),
   };
 }
 
@@ -244,7 +250,21 @@ function condenseContent(
       if (pair.length === 1) {
         out.push(pair[0]!);
       } else {
-        out.push({ type: "staff", sources: pair.flatMap((s) => s.sources), labelRef: { ref: "auto" } });
+        const refs = pair.map((staff) => staff.labelRef);
+        const uniformRef = refs.every((ref) => ref?.ref === refs[0]?.ref && ref?.target === refs[0]?.target);
+        if (uniformRef && refs[0]) {
+          out.push({ type: "staff", sources: pair.flatMap((staff) => staff.sources), labelRef: refs[0] });
+        } else {
+          out.push({
+            type: "staff",
+            sources: pair.flatMap((staff) =>
+              staff.sources.map((source) => ({
+                ...source,
+                ...(source.labelRef ? {} : staff.labelRef ? { labelRef: staff.labelRef } : {}),
+              })),
+            ),
+          });
+        }
       }
     }
     i = j;
