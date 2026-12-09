@@ -308,7 +308,7 @@ missing from OpenScore, and the second violin's repeated m9 note is D5 rather
 than the encoded E5. The benchmark reference was extended by that rest measure
 and corrected for the three repeated m9 noteheads. It contains 852 noteheads.
 The remaining m29 difference is one viola pitch (reference C5, Sol B4).
-This is still a one-page, non-adjudicated reference comparison, not OMR-NED.
+This is still a one-page reference comparison with limited adjudication, not OMR-NED.
 Legato may also have seen OpenScore quartet data during training, so the
 reference is not guaranteed independent of the model.
 
@@ -359,6 +359,47 @@ Audiveris match). Those 146 cells contained all 45 Legato error cells, so the
 routing missed nothing. It still left 76% of the page for review, because
 Audiveris is too weak a second opinion to clear much material. The routing
 policy and its actual review cost remain untested.
+
+#### Observed recognition strengths and failure modes
+
+The paired observations are from one Schubert quartet page. Only
+Audiveris was run on the [three archived piano scores](#archived-local-evidence);
+those reviews reveal recurring problems but do not give comparative error
+rates or independently verified accuracy.
+
+- **Audiveris strengths:** Four of the five Schubert systems had a one-to-one
+  bar map (37 of the 48 printed bars). Its MusicXML included horizontal
+  positions on 958 of 962 note/rest entries. Sol could use those positions to
+  slice the incorrectly merged system during reconstruction. The archived
+  piano exports likewise provided a scaffold for system-by-system review.
+- **Audiveris failures:** In Schubert's fourth system, it collapsed 11 printed
+  bars into two MusicXML measures covering the same span and assigned some
+  staves to the wrong parts. The archived piano reviews repeatedly found
+  phantom rests or voices, missing chord notes or sustained voices, incorrect
+  rhythms, and incomplete ties within chords. Missed clef or octave changes
+  could affect several subsequent bars. Two false fermatas from the raw
+  exports survived the first Sol review and were caught by the user. Both
+  added unwanted playback holds despite correct written bar lengths.
+- **Legato 2 strengths:** It detected all five Schubert systems and retained
+  all 48 bars in order. All four staves were present, and after a lossless
+  split into four parts, Sol could audit each bar without reconstructing the
+  measure map. The raw draft matched the reference notes in 24 of 48 complete
+  bars, compared with two for Audiveris.
+- **Legato 2 failures:** Most corrections were inside otherwise plausible
+  bars: wrong ledger-line pitches or accidentals, extra or missing notes in
+  chords, and occasional missing notes or wrong durations. Of the 45
+  part-measures with an exact-note mismatch, **41 still added up to 6/8**.
+  Summing event durations against the supplied meter, counting each chord once,
+  flagged only four.
+  The draft also encoded some whole-measure rests as dotted half rests.
+  Separately, the raw export grouped the four staves as one Piano part and
+  lacked the inherited meter; these are structure/context issues, not note
+  recognition errors. This page does not test Legato on the ties, octave
+  spans, or repeat navigation found in the archives.
+
+Audit bar and staff alignment first, then compare pitches, chord membership,
+and notation against the source even when durations balance. Use duration
+checks to flag some errors, not to clear a bar from review.
 
 #### Image-only Sol with a freely chosen output format
 
