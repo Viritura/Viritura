@@ -93,6 +93,7 @@ export type { SpatialPosition, SpatialConfig, OrchestraSection } from "./Spatial
 
 // Rectangular-room image-source geometry and late field
 export {
+  directPath,
   DEFAULT_ROOM_HEIGHT_METERS,
   earlyReflectionWindowSeconds,
   firstOrderReflectionPaths,

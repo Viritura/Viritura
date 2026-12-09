@@ -86,6 +86,7 @@ describe("stage geometry", () => {
       mixerPanRef: { current: new Map() },
       mixerVolumeRef: { current: new Map() },
       stageDepthEnabledRef: { current: new Map() },
+      roomReflectionsRef: { current: new Map() },
     };
     for (const [sourceY, listenerY, distance] of [
       [2, 0, 3],

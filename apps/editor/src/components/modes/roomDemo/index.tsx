@@ -56,9 +56,18 @@ function RoomDemoDialog({ onClose }: { onClose: () => void }) {
   );
 
   function resize(next: RoomSize) {
+    const reposition = (position: Position) =>
+      clampToRoom(
+        {
+          ...position,
+          x: position.x + (next.width - size.width) / 2,
+          y: position.y + (next.depth - size.depth) / 2,
+        },
+        next,
+      );
     setSize(next);
-    setSource((position) => clampToRoom(position, next));
-    setListener((position) => clampToRoom(position, next));
+    setSource(reposition);
+    setListener(reposition);
   }
 
   async function listen(mode: RoomDemoMode) {
@@ -90,7 +99,8 @@ function RoomDemoDialog({ onClose }: { onClose: () => void }) {
           headphones. <strong>Walls and ceiling</strong> adds one bounce from each wall and the ceiling.{" "}
           <strong>Full hall</strong> also adds the selected hall recording&apos;s late reverb, at the same level for
           every position, so distant sources sound farther away without disappearing. The floor is not modeled. The
-          score and its playback settings are unchanged.
+          score and its playback settings are unchanged. Resizing moves opposite walls equally around the source and
+          listener; heights stay relative to the floor. Shrinking keeps positions at least half a meter from surfaces.
         </p>
         <svg
           className={styles.room}

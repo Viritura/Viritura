@@ -1,6 +1,6 @@
 import { useCallback, useState, type CSSProperties, type ReactNode } from "react";
-import { AudioWaveform, ShieldCheck, Waves } from "lucide-react";
-import { REVERB_PRESETS } from "@viritura/audio";
+import { ShieldCheck, Waves } from "lucide-react";
+import { REVERB_PRESETS, reverbPresetWetLevel } from "@viritura/audio";
 import type { ReverbPreset } from "@viritura/audio";
 import { usePlaybackActions } from "@viritura/playback";
 import { Button, Collapsible, Select, Slider } from "@viritura/ui";
@@ -15,19 +15,29 @@ import {
 import styles from "../MixerPanel.module.css";
 
 export function MasterFX() {
-  const { setReverbPreset, setReverbWet, setAirEQGain, setLimiterThreshold, setLimiterRatio } = usePlaybackActions();
+  const {
+    setReverbPreset,
+    setReverbWet,
+    setLimiterThreshold,
+    setLimiterRatio,
+    setRoomReflectionLevel,
+    getMasterFxSettings,
+  } = usePlaybackActions();
   const nativeMode = useAudioRenderModeStore((state) => state.mode) === "native" && isDesktopHost();
 
-  const [presetId, setPresetId] = useState("musikvereinsaal");
-  const [wetLevel, setWetLevel] = useState(0.25);
-  const [eqGain, setEqGain] = useState(2.5);
-  const [threshold, setThreshold] = useState(-6);
-  const [ratio, setRatio] = useState(4);
+  // The engine owns these settings; the panel remounts with each activity switch.
+  const [initial] = useState(getMasterFxSettings);
+  const [presetId, setPresetId] = useState(initial.reverbPresetId);
+  const [wetLevel, setWetLevel] = useState(initial.reverbWet);
+  const [reflectionLevel, setReflectionLevel] = useState(initial.roomReflectionLevel);
+  const [threshold, setThreshold] = useState(initial.limiterThresholdDb);
+  const [ratio, setRatio] = useState(initial.limiterRatio);
   const presets: ReverbPreset[] = REVERB_PRESETS;
 
   const handlePresetChange = useCallback(
     (id: string) => {
       setPresetId(id);
+      setWetLevel(reverbPresetWetLevel(id));
       void setReverbPreset(id);
     },
     [setReverbPreset],
@@ -52,7 +62,7 @@ export function MasterFX() {
               />
             </div>
             <div className={styles.fxRow}>
-              <span className={styles.fxLabel}>Wet</span>
+              <span className={styles.fxLabel}>Return</span>
               <Slider
                 value={wetLevel}
                 min={0}
@@ -63,35 +73,28 @@ export function MasterFX() {
                   setReverbWet(value);
                 }}
                 ariaLabel="Reverb wet"
-                tooltip={`Wet: ${Math.round(wetLevel * 100)}%`}
+                tooltip={`Reverb return: ${Math.round(wetLevel * 100)}%`}
               />
               <span className={styles.readout}>{Math.round(wetLevel * 100)}</span>
             </div>
+            <div className={styles.fxRow}>
+              <span className={styles.fxLabel}>Reflections</span>
+              <Slider
+                value={reflectionLevel}
+                min={0}
+                max={1.5}
+                step={0.01}
+                onChange={(value) => {
+                  setReflectionLevel(value);
+                  setRoomReflectionLevel(value);
+                }}
+                ariaLabel="Close reflections level"
+                tooltip={`Close reflections: ${Math.round(reflectionLevel * 100)}% (100% = room-calculated level)`}
+              />
+              <span className={styles.readout}>{Math.round(reflectionLevel * 100)}</span>
+            </div>
           </FxGroup>
         )}
-        <FxGroup icon={<AudioWaveform size={12} />} title="Air EQ">
-          <div className={styles.fxRow}>
-            <span className={styles.fxLabel}>8 kHz</span>
-            <Slider
-              value={eqGain}
-              min={-6}
-              max={8}
-              step={0.5}
-              center={0}
-              onChange={(value) => {
-                setEqGain(value);
-                setAirEQGain(value);
-              }}
-              ariaLabel="Air EQ gain"
-              tooltip={`${eqGain > 0 ? "+" : ""}${eqGain} dB`}
-            />
-            <span className={styles.readout}>
-              {eqGain > 0 ? "+" : ""}
-              {eqGain}
-            </span>
-          </div>
-        </FxGroup>
-
         <FxGroup icon={<ShieldCheck size={12} />} title="Limiter">
           <div className={styles.fxRow}>
             <span className={styles.fxLabel}>Thresh</span>

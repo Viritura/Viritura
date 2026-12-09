@@ -87,7 +87,7 @@ flowchart LR
   SR & WR & BR --> RIN --> CONV --> WET --> HPF --> Master
 
   Mix --> Master["masterOut<br/>(GainNode)"]
-  Master --> AIR["airEQ<br/>(highshelf<br/>8 kHz +2.5 dB)"]
+  Master --> AIR["airEQ<br/>(highshelf<br/>8 kHz, flat)"]
   AIR --> LIM["limiter<br/>(threshold −8 dB,<br/>ratio 12, attack 2 ms)"]
   LIM --> DEST["ctx.destination"]
 ```
@@ -302,12 +302,12 @@ The gain numbers are deliberately small (1–2 dB). The audible coloration is a 
 
 Every signal — direct and reverb return — converges on `masterOut`, then:
 
-| Stage         | Node                             | Settings                                                       | Why                                                                               |
-| ------------- | -------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `masterOut`   | `GainNode`                       | gain 1.0                                                       | Sum point + headroom hook.                                                        |
-| `airEQ`       | `BiquadFilterNode` (`highshelf`) | freq 8 kHz, gain +2.5 dB                                       | Compensates for the inherent darkness of GM SF2 synthesis + distance attenuation. |
-| `limiter`     | `DynamicsCompressorNode`         | threshold −8 dB, ratio 12, knee 6, attack 2 ms, release 180 ms | Prevents clipping when reverb + air EQ push the sum above 0 dBFS; gentle glue.    |
-| `destination` | `ctx.destination`                | —                                                              | The output device.                                                                |
+| Stage         | Node                             | Settings                                                       | Why                                                                                            |
+| ------------- | -------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `masterOut`   | `GainNode`                       | gain 1.0                                                       | Sum point + headroom hook.                                                                     |
+| `airEQ`       | `BiquadFilterNode` (`highshelf`) | freq 8 kHz, gain 0 dB                                          | Flat by default; API retained for playback/export compatibility. No standalone Air EQ control. |
+| `limiter`     | `DynamicsCompressorNode`         | threshold −8 dB, ratio 12, knee 6, attack 2 ms, release 180 ms | Controls peaks from the combined direct and room signals; gentle glue.                         |
+| `destination` | `ctx.destination`                | —                                                              | The output device.                                                                             |
 
 ### Offline audio export
 

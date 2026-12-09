@@ -10,6 +10,7 @@ function audioParam(value = 0) {
       this.value = next;
     },
     setTargetAtTime: () => {},
+    linearRampToValueAtTime: () => {},
     exponentialRampToValueAtTime: () => {},
   };
 }
@@ -51,6 +52,8 @@ export class ChordTestDevice {
   createBiquadFilter = (): ReturnType<typeof audioNode> => audioNode(this);
   createDynamicsCompressor = (): ReturnType<typeof audioNode> => audioNode(this);
   createDelay = (): ReturnType<typeof audioNode> => audioNode(this);
+  createChannelSplitter = (): ReturnType<typeof audioNode> => audioNode(this);
+  createChannelMerger = (): ReturnType<typeof audioNode> => audioNode(this);
   createPanner = (): ReturnType<typeof audioNode> => audioNode(this);
   createConvolver = (): ReturnType<typeof audioNode> => audioNode(this);
   createOscillator = (): ReturnType<typeof audioNode> => audioNode(this);

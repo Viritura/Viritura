@@ -1,14 +1,15 @@
 # Browser Room Acoustics
 
 > **Status: In progress.** The current browser bug fixes are documented in
-> [Orchestral Audio](../spec/orchestral-audio.md). The audio package now
-> exposes guarded live dry-channel connections and offline dry stems, and has
-> a tested first-order image-source path planner and mono renderer. In the
-> editor, open **Play → Room demo** to adjust room width, depth, and height,
-> and position the source and listener. Compare **Direct only**, **Walls and
-> ceiling**, and **Full hall** using the same plucked phrase. The last mode
-> reuses a selectable hall recording for its late tail. The demo does not
-> affect score playback or export.
+> [Orchestral Audio](../spec/orchestral-audio.md). Browser score playback now
+> adds bounded first-order cross-ear returns from isolated dry channel taps.
+> The existing summed synth output remains the direct signal, and the late
+> reverb route is unchanged. Playback currently uses a fixed 20×30×15 m room.
+> In the editor, **Play → Room demo** allows adjustable room dimensions and
+> compares **Direct only**, **Walls and ceiling**, and **Full hall**. The demo
+> does not affect score playback or export. Master FX exposes a persisted
+> close-reflection trim for live browser playback; score-playback geometry
+> remains fixed.
 > Native/VST hosting is outside this revision.
 
 ## Goal
@@ -85,6 +86,10 @@ Start with a rectangular room on the existing XY meter plane:
 
 The demo adds source, listener, and ceiling heights without replacing XY
 editing. The ceiling has a single mirror path; the floor is not modeled.
+Resizing width or depth moves the opposing walls equally: source and listener
+coordinates shift by half the size change, preserving their separation unless
+shrinking requires clamping to the half-meter surface margin. Height changes
+move only the ceiling; source and listener heights remain floor-relative.
 
 ### 3. Direct sound
 
@@ -148,6 +153,13 @@ Choose measured-tail versus algorithmic late field after a prototype and
 listening comparison. The present recording labels alone do not provide
 calibrated geometry, wall materials, or trustworthy decay parameters.
 
+The current score-playback late reverb already has a distance-shaped send and
+pre-delay per orchestra section. Its master control scales the wet return
+additively; it does not attenuate the direct signal. Keep this separate from a
+dry/wet crossfade, which would counteract the distance-shaped send and change
+the direct balance. The Master FX UI calls this control **Return** to make its
+semantics clear.
+
 ### 6. Controls and compatibility
 
 - Room geometry/materials control reflection paths and decay.
@@ -165,19 +177,27 @@ calibrated geometry, wall materials, or trustworthy decay parameters.
 
 1. **Stem qualification.** Offline tests verify channel isolation and master
    separation with effects disabled. The live API is guarded to channels 0–15
-   and tracks disconnects. Still pending: browser qualification of tails,
-   mute, program changes, insertion-effect bypass, and overflow allocation.
+   and tracks disconnects. Playback uses these taps only for reflections,
+   while the summed synth output remains the direct signal. Still pending:
+   browser qualification of tails, mute, program changes, and overflow
+   allocation.
 2. **Pure acoustic plan.** First-order image positions, path lengths, relative
    delays, arrival azimuths, and frequency-band wall gains are implemented in
    `packages/audio/src/roomAcoustics/`. Tests cover symmetry, coincidence,
    absorption, and out-of-room positions.
-3. **Early-reflection prototype.** A mono impulse can be rendered through one
-   rectangular room with band-dependent wall losses, fractional delays, and
-   independently panned arrivals. Tests verify a hard-left dry signal stays
-   hard-left while a reflective wall contributes a delayed opposite-channel
-   return at 44.1/48 kHz. Still pending: qualify the shipped SF2's stereo
-   source-width strategy, then integrate the prototype into live playback and
-   offline score export.
+3. **Early-reflection prototype.** The audio package has an offline mono
+   renderer with band-dependent wall losses, fractional delays, and
+   independently panned arrivals. Live browser playback currently uses the
+   path planner to create bounded, frequency-flat cross-ear returns. It keeps
+   the source's stereo channels separate, does not alter direct sound, and
+   bypasses the late-reverb send. Live browser playback confirms separate
+   direct and dry-channel worklet outputs, with measurable left and right
+   reflection-return energy on real score audio. This is intentionally a small
+   audibility correction, not full image-source panning. Listening calibration
+   and offline score export remain pending. The live Master FX panel has a
+   0–150% close-reflection trim that survives activity switches. The base
+   plan reserves headroom so the entire range is usable and even maximum
+   trim stays within the reflection tap RMS bound.
 4. **Late-field integration.** The demo fades out the recorded early arrivals
    while keeping the tail at its original timing relative to the direct sound.
    Its mono send comes before distance attenuation and pan. The send estimate
@@ -206,5 +226,6 @@ Required measurements before release:
   measurements, not desktop-only listening.
 
 These are proposed acceptance gates, not claims about the current renderer.
-The next decision is the stem contract and prototype room geometry, not which
-additional reverb slider to add.
+Live channel taps and nonzero reflection output have been verified with score
+playback. The next steps are listening calibration, then offline score export,
+before exposing room controls.

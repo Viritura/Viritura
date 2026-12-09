@@ -73,6 +73,7 @@ test("auditions direct, early-reflection, and full-hall room demo audio", async 
   await dialog.getByRole("button", { name: "Direct only" }).click();
   await expect.poll(async () => (await energy())[0]).toBeGreaterThan(0);
   expect((await energy())[1]).toBe(0);
+  const directEnergy = await energy();
   await dialog.getByRole("button", { name: "Walls and ceiling" }).click();
   await expect.poll(async () => (await energy())[1]).toBeGreaterThan(0);
 
@@ -80,6 +81,14 @@ test("auditions direct, early-reflection, and full-hall room demo audio", async 
   await dialog.getByRole("slider", { name: "Room depth", exact: true }).fill("32");
   await dialog.getByRole("slider", { name: "Room height", exact: true }).fill("8");
   await expect(dialog.getByRole("img", { name: /24 by 32 by 8 meter room/ })).toBeVisible();
+  await expect(dialog.getByRole("slider", { name: "Source left/right", exact: true })).toHaveValue("8");
+  await expect(dialog.getByRole("slider", { name: "Listener left/right", exact: true })).toHaveValue("12");
+  for (const label of ["Source", "Listener"]) {
+    await expect(dialog.getByRole("slider", { name: `${label} depth`, exact: true })).toHaveValue("11");
+    await expect(dialog.getByRole("slider", { name: `${label} height`, exact: true })).toHaveValue("1.2");
+  }
+  await dialog.getByRole("button", { name: "Direct only" }).click();
+  await expect.poll(energy).toEqual(directEnergy);
   const previousEnergy = await energy();
   await dialog.getByRole("button", { name: "Walls and ceiling" }).click();
   await expect.poll(energy).not.toEqual(previousEnergy);
@@ -92,6 +101,16 @@ test("auditions direct, early-reflection, and full-hall room demo audio", async 
   await dialog.getByRole("button", { name: "Direct only" }).click();
   await expect.poll(async () => (await energy())[0]).toBeLessThan(1e-10);
   expect((await energy())[1]).toBeGreaterThan(0);
+
+  await dialog.getByRole("slider", { name: "Room width", exact: true }).fill("4");
+  await dialog.getByRole("slider", { name: "Room depth", exact: true }).fill("4");
+  await dialog.getByRole("slider", { name: "Room height", exact: true }).fill("3");
+  await expect(dialog.getByRole("slider", { name: "Source left/right", exact: true })).toHaveValue("3.5");
+  await expect(dialog.getByRole("slider", { name: "Listener left/right", exact: true })).toHaveValue("2");
+  for (const label of ["Source", "Listener"]) {
+    await expect(dialog.getByRole("slider", { name: `${label} depth`, exact: true })).toHaveValue("0.5");
+    await expect(dialog.getByRole("slider", { name: `${label} height`, exact: true })).toHaveValue("1.2");
+  }
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });

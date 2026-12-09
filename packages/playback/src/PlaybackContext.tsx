@@ -40,6 +40,7 @@ import {
   applySamplerSettings,
   audioExportSettings,
   createMixerSettings,
+  masterFxSettings,
   setEnsembleLayersEnabled,
 } from "./mixerSettings";
 import {
@@ -113,6 +114,7 @@ import { applyMasterVolume } from "./masterVolume";
 import { createScorePlaybackTimeline } from "./playbackTimeline";
 import { laneIdsByPart, samplerGraphKey, samplerGraphServes, type SamplerGraphKey } from "./samplerSignature";
 import { AIR_EQ_FREQUENCY, LIMITER_ATTACK_SECONDS, LIMITER_KNEE_DB, LIMITER_RELEASE_SECONDS } from "./mixChain";
+import { clampRoomReflectionLevel, RoomReflectionBus } from "./roomReflections";
 
 // ═══════════════════════════════════════════
 // Provider
@@ -281,6 +283,7 @@ export function PlaybackProvider({
   const samplerGraphEpochRef = useRef(0);
   /** Section-level SF2 synths (one synth per orchestra section for performance). */
   const sectionSynthsRef = useRef<Map<OrchestraSection, SectionEntry>>(new Map());
+  const roomReflectionsRef = useRef<Map<number, RoomReflectionBus>>(new Map());
   /** Per-part orchestral base pan (-1 to +1) derived from spatial X position relative to listener. */
   const basePanRef = useRef<Map<number, number>>(new Map());
   /** Per-part mixer pan offset (-1 to +1) from the mixer knob. */
@@ -362,6 +365,7 @@ export function PlaybackProvider({
       mixerPanRef,
       mixerVolumeRef,
       stageDepthEnabledRef,
+      roomReflectionsRef,
     }),
     [],
   );
@@ -378,7 +382,7 @@ export function PlaybackProvider({
       const masterOut = ctx.createGain();
       masterOut.gain.value = masterVolumeRef.current;
 
-      // Air EQ: gentle high-shelf boost to add presence/shimmer to GM instruments
+      // Retained for the playback/export API; flat by default until a full EQ is exposed.
       const airEQ = ctx.createBiquadFilter();
       airEQ.type = "highshelf";
       airEQ.frequency.value = AIR_EQ_FREQUENCY;
@@ -465,6 +469,8 @@ export function PlaybackProvider({
     }
     samplersRef.current.clear();
     routingSamplersRef.current.clear();
+    for (const bus of roomReflectionsRef.current.values()) bus.dispose();
+    roomReflectionsRef.current.clear();
     basePanRef.current.clear();
     // NOTE: mixerPanRef / mixerVolumeRef are intentionally NOT cleared here.
     // They hold the user's mixer intent (volume/pan/mute), which is independent
@@ -475,6 +481,13 @@ export function PlaybackProvider({
     // Destroy section-level SF2 synth instances
     for (const [, entry] of sectionSynthsRef.current) {
       for (const synth of entry.synths) synth.destroy();
+      for (const roomGain of entry.roomGainNodes) {
+        try {
+          roomGain.disconnect();
+        } catch {
+          /* ok */
+        }
+      }
       try {
         entry.gainNode.disconnect();
       } catch {
@@ -644,6 +657,7 @@ export function PlaybackProvider({
         partRefDist: partRefDistRef.current,
         basePan: basePanRef.current,
         mixerVolume: mixerVolumeRef.current,
+        roomReflections: roomReflectionsRef.current,
       };
       for (let i = 0; i < resolvedParts.length; i++) {
         await createPartSampler({
@@ -655,6 +669,9 @@ export function PlaybackProvider({
           drumKitProgram,
           usableChannels: USABLE_CHANNELS,
           reverb: reverbEngineRef.current,
+          listenerPos: listenerPosRef.current,
+          enableRoomReflections: audioRenderModeRef.current !== "native",
+          roomReflectionLevel: mixerSettingsRef.current.roomReflectionLevel,
           refs: partRefs,
           laneIds: lanes.get(i)!,
           routingSamplers,
@@ -1022,6 +1039,12 @@ export function PlaybackProvider({
     if (lim) lim.ratio.setValueAtTime(ratio, lim.context.currentTime);
   }, []);
 
+  const setRoomReflectionLevel = useCallback((level: number) => {
+    const clamped = clampRoomReflectionLevel(level);
+    mixerSettingsRef.current.roomReflectionLevel = clamped;
+    for (const bus of roomReflectionsRef.current.values()) bus.setLevel(clamped);
+  }, []);
+
   const applyLayerPan = useCallback((partIndex: number, layerIndex: number, pan: number) => {
     const pans = mixerSettingsRef.current.layerPans.get(partIndex) ?? new Map<number, number>();
     pans.set(layerIndex, pan);
@@ -1036,6 +1059,8 @@ export function PlaybackProvider({
     (partCount: number) => audioExportSettings(mixerSettingsRef.current, listenerPosRef.current, partCount),
     [],
   );
+
+  const getMasterFxSettings = useCallback(() => masterFxSettings(mixerSettingsRef.current), []);
 
   const applySpatialPosition = useCallback(
     (partIndex: number, x: number, y: number) => {
@@ -1643,8 +1668,10 @@ export function PlaybackProvider({
       setAirEQGain,
       setLimiterThreshold,
       setLimiterRatio,
+      setRoomReflectionLevel,
       applyLayerPan,
       getAudioExportSettings,
+      getMasterFxSettings,
     }),
     [
       play,
@@ -1680,8 +1707,10 @@ export function PlaybackProvider({
       setAirEQGain,
       setLimiterThreshold,
       setLimiterRatio,
+      setRoomReflectionLevel,
       applyLayerPan,
       getAudioExportSettings,
+      getMasterFxSettings,
     ],
   );
 

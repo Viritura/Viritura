@@ -1,5 +1,6 @@
 export { renderMonoFirstOrderRoom, type FirstOrderRoomRender } from "./firstOrderRenderer";
 export {
+  directPath,
   DEFAULT_ROOM_HEIGHT_METERS,
   firstOrderReflectionPaths,
   SPEED_OF_SOUND_METERS_PER_SECOND,

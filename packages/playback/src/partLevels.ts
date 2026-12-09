@@ -8,6 +8,7 @@
  */
 
 import type { ISampler, OrchestraSection, SpatialNode, SpatialPosition } from "@viritura/audio";
+import type { RoomReflectionBus } from "./roomReflections";
 import { PAN_RANGE, panCompensation, proximityVolume } from "./playbackReducer";
 import { sectionListenerDistance, sectionPredelaySeconds, sectionReverbSend, stagePositionPan } from "./mixChain";
 
@@ -165,6 +166,7 @@ export interface PartLevelRefs {
         gainNode: GainNode;
         reverbSend: GainNode | null;
         predelay: DelayNode | null;
+        roomGainNodes?: GainNode[];
         position: SpatialPosition;
         refDistance: number;
         parts: { index: number }[];
@@ -178,6 +180,7 @@ export interface PartLevelRefs {
   mixerPanRef: { current: Map<number, number> };
   mixerVolumeRef: { current: Map<number, number> };
   stageDepthEnabledRef: { current: Map<number, boolean> };
+  roomReflectionsRef: { current: Map<number, RoomReflectionBus> };
 }
 
 /**
@@ -210,8 +213,13 @@ export function recomputeSectionGain(section: OrchestraSection, refs: PartLevelR
   if (ctx) {
     entry.gainNode.gain.cancelScheduledValues(ctx.currentTime);
     entry.gainNode.gain.setValueAtTime(target, ctx.currentTime);
+    for (const roomGain of entry.roomGainNodes ?? []) {
+      roomGain.gain.cancelScheduledValues(ctx.currentTime);
+      roomGain.gain.setValueAtTime(target, ctx.currentTime);
+    }
   } else {
     entry.gainNode.gain.value = target;
+    for (const roomGain of entry.roomGainNodes ?? []) roomGain.gain.value = target;
   }
 }
 
@@ -239,6 +247,9 @@ export function applyPartLevel(partIndex: number, refs: PartLevelRefs): void {
 
   if ("setVolume" in sampler) (sampler as { setVolume(v: number): void }).setVolume(normalizedVolume);
   if ("setPan" in sampler) (sampler as { setPan(p: number): void }).setPan(resolved.pan);
+  refs.roomReflectionsRef.current
+    .get(partIndex)
+    ?.update(refs.spatialNodesRef.current.get(partIndex)?.getPosition() ?? { x: 0, y: 0 }, refs.listenerPosRef.current);
 }
 
 function stagePartInput(partIndex: number, node: SpatialNode, refs: PartLevelRefs): StagePartInput {
