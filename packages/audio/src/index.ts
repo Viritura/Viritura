@@ -91,6 +91,19 @@ export {
 } from "./SpatialNode";
 export type { SpatialPosition, SpatialConfig, OrchestraSection } from "./SpatialNode";
 
+// Rectangular-room image-source geometry
+export {
+  firstOrderReflectionPaths,
+  renderMonoFirstOrderRoom,
+  SPEED_OF_SOUND_METERS_PER_SECOND,
+  type FirstOrderReflectionPath,
+  type FirstOrderRoomRender,
+  type RectangularRoom,
+  type RoomBounds,
+  type RoomWall,
+  type WallAbsorption,
+} from "./roomAcoustics";
+
 // Reverb engine
 export {
   ReverbEngine,

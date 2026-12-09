@@ -8,6 +8,8 @@ vi.mock("spessasynth_lib", () => ({
     isReady = Promise.resolve();
     presetList = [];
     connect = vi.fn();
+    connectChannel = vi.fn();
+    disconnectChannel = vi.fn();
     destroy = vi.fn();
     setSystemParameter = setSynthParameter;
     soundBankManager = {
@@ -42,6 +44,8 @@ function createMockSf2Synth(currentTime = 10) {
     sendMessage: vi.fn(),
     midiChannels: Array.from({ length: 16 }, () => ({ setDrums: vi.fn(), setSystemParameter: vi.fn() })),
     connect: vi.fn(),
+    connectChannel: vi.fn(),
+    disconnectChannel: vi.fn(),
     isReady: Promise.resolve(),
     soundBankManager: { addSoundBank: vi.fn() },
     presetList: [],
@@ -87,6 +91,30 @@ describe("Sf2Synth memory accounting", () => {
     second.destroy();
     expect(getSf2MemoryStats()).toEqual(before);
     for (const { value } of createGain.mock.results) expect(value.disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("routes dry channel stems explicitly and releases them on disconnect or destroy", async () => {
+    vi.stubGlobal(
+      "AudioWorkletNode",
+      class {
+        port = new MessageChannel().port1;
+      },
+    );
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const context = { createGain: vi.fn(() => ({ disconnect: vi.fn() })) } as unknown as AudioContext;
+    const synth = await Sf2Synth.create(context, new ArrayBuffer(16));
+    const destination = {} as AudioNode;
+
+    synth.connectDryChannel(3, destination);
+    expect(synth.synth.connectChannel).toHaveBeenCalledExactlyOnceWith(destination, 3);
+    synth.disconnectDryChannel(3, destination);
+    expect(synth.synth.disconnectChannel).toHaveBeenCalledExactlyOnceWith(destination, 3);
+    expect(() => synth.disconnectDryChannel(3, destination)).toThrow("No dry channel 3 connection");
+    expect(() => synth.connectDryChannel(16, destination)).toThrow("MIDI channels 0–15");
+
+    synth.connectDryChannel(3, destination);
+    synth.destroy();
+    expect(synth.synth.disconnectChannel).toHaveBeenCalledTimes(2);
   });
 });
 

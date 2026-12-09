@@ -1,7 +1,11 @@
 # Browser Room Acoustics
 
-> **Status: Proposal, not implemented.** The current browser bug fixes are
-> documented in [Orchestral Audio](../spec/orchestral-audio.md).
+> **Status: In progress.** The current browser bug fixes are documented in
+> [Orchestral Audio](../spec/orchestral-audio.md). The audio package now
+> exposes guarded live dry-channel connections and offline dry stems, and has
+> a tested first-order image-source path planner and mono impulse renderer.
+> These are prototype groundwork only: the live mix still uses its existing
+> section buses, so geometric reflections are not audible yet.
 > Native/VST hosting is outside this revision.
 
 ## Goal
@@ -157,13 +161,21 @@ calibrated geometry, wall materials, or trustworthy decay parameters.
 
 ## Implementation sequence and acceptance gates
 
-1. **Stem qualification.** One shared bank, independent source outputs, no
-   doubled summing, no channel collisions, sustained tails survive.
-2. **Pure acoustic plan.** Shared geometry/path calculations used by live and
-   offline rendering. Unit-test exact path lengths, directions, wall losses,
-   coincident positions, rear sources, and boundary handling.
-3. **Early-reflection prototype.** One source in a rectangular room, then a
-   full orchestral score. No late tail until reflection behavior is verified.
+1. **Stem qualification.** Offline tests verify channel isolation and master
+   separation with effects disabled. The live API is guarded to channels 0–15
+   and tracks disconnects. Still pending: browser qualification of tails,
+   mute, program changes, insertion-effect bypass, and overflow allocation.
+2. **Pure acoustic plan.** First-order image positions, path lengths, relative
+   delays, arrival azimuths, and frequency-band wall gains are implemented in
+   `packages/audio/src/roomAcoustics/`. Tests cover symmetry, coincidence,
+   absorption, and out-of-room positions.
+3. **Early-reflection prototype.** A mono impulse can be rendered through one
+   rectangular room with band-dependent wall losses, fractional delays, and
+   independently panned arrivals. Tests verify a hard-left dry signal stays
+   hard-left while a reflective wall contributes a delayed opposite-channel
+   return at 44.1/48 kHz. Still pending: qualify the shipped SF2's stereo
+   source-width strategy, then integrate the prototype into live playback and
+   offline score export. No late tail has been added.
 4. **Late-field integration.** Compare measured and algorithmic tails, avoid
    double counting, and calibrate direct/reflected balance.
 5. **Editor and migration.** Add Room mode and musician-facing controls only
