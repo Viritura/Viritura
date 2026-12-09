@@ -59,6 +59,22 @@ export const AutomaticBoundaryCourtesy: StoryObj = {
   name: "Automatic courtesy after a changed spelling",
 };
 
+export const AfterAugmentationDot: StoryObj = {
+  name: "Natural after a dotted eighth in a beam",
+  render: () => {
+    const mnx = buildSingleMeasure(
+      [
+        { duration: "eighth", notes: [{ step: "D", octave: 6, alter: 1 }] },
+        { duration: "eighth", notes: [{ step: "C", octave: 6 }] },
+        { duration: "eighth", dots: 1, notes: [{ step: "D", octave: 6, alter: 1 }] },
+        { duration: "16th", notes: [{ step: "D", octave: 6 }] },
+      ],
+      { time: { count: 2, unit: 4 } },
+    );
+    return <ScorePreview mnxJson={mnx} maxZoom={2} />;
+  },
+};
+
 type InteractiveArgs = {
   show: boolean;
   force: boolean;

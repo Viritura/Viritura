@@ -11,6 +11,7 @@ use crate::model::*;
 use crate::render::smufl::smufl;
 use std::collections::{HashMap, HashSet};
 
+mod dots;
 mod enclosures;
 mod rest;
 
@@ -671,10 +672,9 @@ pub(super) fn ink_snapshot(
             .unwrap_or(&default_key);
         for event in &events {
             let (rhythmic, flag) = rhythmic_ink(event, config, true);
-            obstacles
-                .entry(event.beat_key)
-                .or_default()
-                .extend(rhythmic.into_iter().map(|rect| rect.shift_x(event.shift)));
+            let ink = obstacles.entry(event.beat_key).or_default();
+            ink.extend(rhythmic.into_iter().map(|rect| rect.shift_x(event.shift)));
+            let dots = dots::add_event_ink(ink, event, kit, config);
             if let Some(flag) = flag {
                 flags
                     .entry(event.beat_key)
@@ -696,7 +696,8 @@ pub(super) fn ink_snapshot(
                 placed.push(rect);
                 event_accidentals.push(rect);
             }
-            let sides = enclosures::note_enclosure_ink(event, &event_accidentals, kit, config);
+            let sides =
+                enclosures::note_enclosure_ink(event, &event_accidentals, &dots, kit, config);
             if !sides.is_empty() {
                 enclosure_onsets.insert(event.beat_key);
                 enclosure_ink
