@@ -5,7 +5,8 @@
  * Engrave/Publish PreviewStatusBar so the trigger matches the pill
  * aesthetic and the chevron stays put (native selects render a
  * platform chevron that drifts on Windows/Linux). Popover opens
- * upward to float above the status bar.
+ * upward to float above the status bar. The wrapper's open state keeps
+ * WorkspaceShell's status zone visible while the dropdown is in use.
  *
  * This is a dark-pill primitive; for general light-surface dropdowns
  * use `Select` / `Menu` instead.
@@ -51,7 +52,7 @@ export function StatusSelect({ value, onChange, options, ariaLabel, tooltip }: S
   }, [open]);
 
   return (
-    <div className={styles.wrap} ref={wrapRef}>
+    <div className={styles.wrap} ref={wrapRef} data-state={open ? "open" : "closed"}>
       {withTooltip(
         <button
           type="button"
