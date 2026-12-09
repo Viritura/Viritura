@@ -159,6 +159,13 @@ function updateUncontrolled<T>(controlledValue: T | undefined, nextValue: T, set
   if (controlledValue == null) setter(nextValue);
 }
 
+function getInitialViewMode(
+  controlledViewMode: ScoreViewMode | undefined,
+  defaultViewMode: ScoreViewMode,
+): ScoreViewMode {
+  return controlledViewMode ?? defaultViewMode;
+}
+
 // eslint-disable-next-line max-lines-per-function -- public component shell: declares props, score-index controlled/uncontrolled state, WASM init effect, scroll-into-view effect, score-selector dropdown, and JSX render. Sub-pieces are external (ScoreViewerInner, useEmbeddedAssets); the remaining shell is single-concept (controlled-vs-uncontrolled + render).
 export function ScoreViewer({
   mnx,
@@ -223,7 +230,9 @@ export function ScoreViewer({
   const [uncontrolledScoreIndex, setUncontrolledScoreIndex] = useState(defaultScoreIndex);
   const [uncontrolledViewMode, setUncontrolledViewMode] = useState(defaultViewMode);
   const [uncontrolledZoom, setUncontrolledZoom] = useState(defaultZoom);
-  const [uncontrolledFitMode, setUncontrolledFitMode] = useState(initialReaderFitMode(defaultViewMode, defaultFitMode));
+  const [uncontrolledFitMode, setUncontrolledFitMode] = useState(
+    initialReaderFitMode(getInitialViewMode(controlledViewMode, defaultViewMode), defaultFitMode),
+  );
   const [uncontrolledCoverPage, setUncontrolledCoverPage] = useState(defaultCoverPage ?? "auto");
   const [viewportSize, setViewportSize] = useState<ViewportSize>({ width: 0, height: 0 });
   const [measurements, setMeasurements] = useState<ScoreMeasurements | null>(null);

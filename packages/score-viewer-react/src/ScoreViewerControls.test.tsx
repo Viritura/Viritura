@@ -1,7 +1,16 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { ScoreViewer } from "./ScoreViewer";
 import { ScoreViewerControls } from "./ScoreViewerControls";
+
+describe("ScoreViewer fit defaults", () => {
+  it("uses the controlled reader mode when choosing the initial fit mode", () => {
+    const markup = renderToStaticMarkup(createElement(ScoreViewer, { mnx: "{}", viewMode: "reader-scroll" }));
+
+    expect(markup).toContain('title="Fit width" aria-label="Fit width" aria-pressed="true"');
+  });
+});
 
 describe("ScoreViewerControls reader settings", () => {
   it("keeps navigation visible but disabled in reader spreads and exposes cover policy", () => {
