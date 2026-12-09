@@ -68,6 +68,30 @@ const EXTERNAL_JSON = JSON.stringify({
   parts: [],
   layouts: [],
 });
+const EXTERNAL_SCORE_WITHOUT_IDS_JSON = JSON.stringify({
+  mnx: { version: 1 },
+  global: { measures: [{ time: { count: 4, unit: 4 } }] },
+  parts: [
+    {
+      name: "Flute",
+      measures: [
+        {
+          sequences: [
+            {
+              content: [
+                {
+                  type: "event",
+                  duration: { base: "quarter" },
+                  notes: [{ pitch: { step: "C", octave: 4 } }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+});
 
 function createHarness(diskJson = DISK_JSON, hasFileHandle = true, hasOpenedFile = true) {
   const write = vi.fn().mockResolvedValue(undefined);
@@ -291,15 +315,74 @@ describe("useFileSaveActions external changes", () => {
     expect(write).toHaveBeenCalledWith(EDITOR_JSON);
   });
 
-  it("reloads the external version and discards in-app changes", async () => {
+  it("reloads external scores with generated IDs in the layout payload", async () => {
     openExternalChangeConfirm.mockResolvedValue("reload");
-    const { result, write, loadScore, resetHistory } = createHarness(EXTERNAL_JSON);
+    const store = createDocumentStore();
+    store.getState().loadScore(parseMnx(JSON.parse(DISK_JSON)), "score.mnx", DISK_JSON);
+    const write = vi.fn().mockResolvedValue(undefined);
+    const close = vi.fn().mockResolvedValue(undefined);
+    const getFile = vi.fn().mockResolvedValue(new File([EXTERNAL_SCORE_WITHOUT_IDS_JSON], "score.mnx"));
+    const fileHandle = {
+      getFile,
+      createWritable: vi.fn().mockResolvedValue({ write, close }),
+    } as unknown as FileSystemFileHandle;
+    const resetHistory = vi.fn();
+    const { result } = renderHook(() =>
+      useFileSaveActions({
+        store,
+        fileHandle,
+        setFileHandle: vi.fn(),
+        openedFile: { filename: "score.mnx", mnxJson: DISK_JSON, fileHandle },
+        resetHistory,
+      }),
+    );
+    const perf = getGlobalPerfTracker();
+    const previousCallback = perf.fastLayoutCallback;
+    let layoutJson: string | undefined;
+    perf.fastLayoutCallback = (json) => {
+      layoutJson = json;
+      return Promise.resolve();
+    };
+    try {
+      await act(async () => {
+        await result.current.handleSave();
+      });
 
-    await act(() => result.current.handleSave());
-
-    expect(write).not.toHaveBeenCalled();
-    expect(loadScore).toHaveBeenCalledWith(expect.any(Object), "score.mnx", EXTERNAL_JSON);
-    expect(resetHistory).toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+      expect(layoutJson).toBeDefined();
+      if (layoutJson === undefined) throw new Error("Layout callback was not invoked");
+      expect(layoutJson).not.toBe(EXTERNAL_SCORE_WITHOUT_IDS_JSON);
+      expect(JSON.parse(layoutJson)).toMatchObject({
+        parts: [
+          {
+            id: expect.any(String),
+            measures: [
+              {
+                sequences: [
+                  {
+                    content: expect.arrayContaining([expect.objectContaining({ id: expect.any(String) })]),
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+      const layoutScore = parseMnx(JSON.parse(layoutJson));
+      const loadedScore = store.getState().workingScore!;
+      expect(layoutScore.parts[0]!.id).toBe(loadedScore.parts[0]!.id);
+      const layoutEvent = layoutScore.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+      const loadedEvent = loadedScore.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
+      expect(layoutEvent.type).toBe("event");
+      expect(loadedEvent.type).toBe("event");
+      if (layoutEvent.type !== "event" || loadedEvent.type !== "event") {
+        throw new Error("Expected the first sequence item to be an event");
+      }
+      expect(layoutEvent.id).toBe(loadedEvent.id);
+      expect(resetHistory).toHaveBeenCalledWith(store.getState().mnxJson);
+    } finally {
+      perf.fastLayoutCallback = previousCallback;
+    }
   });
 
   it("checks a Git project working tree before writing and committing", async () => {
