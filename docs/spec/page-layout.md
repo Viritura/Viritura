@@ -379,6 +379,11 @@ justification-threshold overrides. Scores that also contain gaps between
 different instruments keep the weighted distribution above. Overflow
 compression is unchanged.
 
+For paged legacy single-part grand-staff layout, the natural gap is the larger
+of the content-based gap and the reader's preferred staff spacing. Page packing
+and staff placement use that same gap, so widening it does not consume the
+space reserved between systems.
+
 Within a grand staff, dynamics, pedal diagrams, and other markings centered
 between the staves share one reserved lane, sized like the space below the upper
 staff for an ordinary dynamic. That lane is reserved once: its markings do not
