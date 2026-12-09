@@ -10,6 +10,7 @@ import { arrangePages, contentOffset, pageFrame, pageFrameGap } from "./pageArra
 import { followOffset } from "./playheadFollow";
 import { needsArrangement, needsLayout } from "./presentationChanges";
 import { readerCoverPageOffset } from "./readerSpread";
+import { readerHorizontalOffset, readerHorizontalOverflow } from "./readerScroll";
 import type { ScoreArrangement, ScoreViewerHandle, ScoreViewerOptions } from "./types";
 import { fitZoom } from "./zoom";
 
@@ -59,6 +60,7 @@ export function mountScore(
   const horizonCanvas = document.createElement("canvas");
   const pageElements = new Map<number, HTMLCanvasElement>();
   viewport.style.cssText = "position:relative;width:100%;height:100%;box-sizing:border-box;overflow:auto;";
+  viewport.style.overflowX = readerHorizontalOverflow(options.viewMode);
   viewport.style.padding = pixel(VIEWPORT_PADDING);
   viewport.style.background = options.background ?? "";
   surface.style.cssText = "position:relative;";
@@ -267,7 +269,10 @@ export function mountScore(
     cursor.style.top = pixel(y);
     cursor.style.height = pixel(geometry.height * zoom);
     if (options.playhead.follow) {
-      viewport.scrollLeft = followOffset(x, 2, viewport.scrollLeft, viewport.clientWidth, 1 / 3);
+      viewport.scrollLeft = readerHorizontalOffset(
+        options.viewMode,
+        followOffset(x, 2, viewport.scrollLeft, viewport.clientWidth, 1 / 3),
+      );
       viewport.scrollTop = followOffset(y, geometry.height * zoom, viewport.scrollTop, viewport.clientHeight, 1 / 2);
     }
   }
@@ -431,7 +436,10 @@ export function mountScore(
   lastResponsiveSize = isResponsiveMode() ? responsiveSize() : undefined;
   resizeObserver?.observe(element);
   resizeObserver?.observe(viewport);
-  const onScroll = () => schedule();
+  const onScroll = () => {
+    if (options.viewMode === "reader-scroll" && viewport.scrollLeft !== 0) viewport.scrollLeft = 0;
+    schedule();
+  };
   viewport.addEventListener("scroll", onScroll, { passive: true });
   const onWindowResize = () => {
     schedule();
@@ -478,6 +486,8 @@ export function mountScore(
         worker = null;
         engine = next.engine;
       }
+      viewport.style.overflowX = readerHorizontalOverflow(options.viewMode);
+      if (options.viewMode === "reader-scroll") viewport.scrollLeft = 0;
       if (needsLayout(previous, options)) {
         void layout();
         return;
@@ -497,7 +507,10 @@ export function mountScore(
       const point = engine.positionToCanvas(displayList, position);
       const page = point && arrangement.positions[point.page];
       if (!point || !page) return;
-      viewport.scrollLeft = Math.max(0, page.x + point.x * zoom - viewport.clientWidth / 3);
+      viewport.scrollLeft = readerHorizontalOffset(
+        options.viewMode,
+        page.x + point.x * zoom - viewport.clientWidth / 3,
+      );
       viewport.scrollTop = Math.max(0, page.y + point.y * zoom - viewport.clientHeight / 2);
     },
     scrollToPage(page) {
@@ -510,7 +523,10 @@ export function mountScore(
       );
       if (!frame) throw new RangeError(`Missing score page ${page}`);
       viewport.scrollTo({
-        left: Math.max(0, viewportPadding() + surfaceOffsetX + frame.x + frame.width / 2 - viewport.clientWidth / 2),
+        left: readerHorizontalOffset(
+          options.viewMode,
+          viewportPadding() + surfaceOffsetX + frame.x + frame.width / 2 - viewport.clientWidth / 2,
+        ),
         top: Math.max(0, viewportPadding() + surfaceOffsetY + frame.y + frame.height / 2 - viewport.clientHeight / 2),
         behavior: "instant",
       });

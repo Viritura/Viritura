@@ -66,16 +66,25 @@ so you control device-pixel scaling, zoom and scrolling with `ctx.scale` and
 
 Changing any of these reflows the music, so they need a new `layout` call.
 
-| Option       | Default                 | Notes                                                  |
-| ------------ | ----------------------- | ------------------------------------------------------ |
-| `pageWidth`  | required                | Page width in layout units. `0` selects unpaged layout |
-| `spatium`    | `7`                     | Staff-space height, which sets the staff size          |
-| `scoreIndex` | `0`                     | Which entry of the MNX `scores` array to render        |
-| `pageSetup`  | engine page proportions | `{ height, margins: { top, right, bottom, left } }`    |
+| Option               | Default                 | Notes                                                                                  |
+| -------------------- | ----------------------- | -------------------------------------------------------------------------------------- |
+| `pageWidth`          | required                | Page width in layout units. `0` selects unpaged Horizon layout                         |
+| `spatium`            | `7`                     | Staff-space height, which sets the staff size                                          |
+| `scoreIndex`         | `0`                     | Which entry of the MNX `scores` array to render                                        |
+| `pageSetup`          | engine page proportions | `{ height, margins: { top, right, bottom, left } }`                                    |
+| `continuousVertical` | `false`                 | Pack systems into one naturally tall page without printed page breaks                  |
+| `spacing`            | engine defaults         | Override preferred music spacing, such as `{ quarterNote: 4, systems: 10 }`, in spaces |
 
 With `pageWidth: 0` the whole document is one continuous system on a single
-page. `engine.horizonPaper(displayList)` returns the paper rectangle around the
-music, plus the height a viewport needs to centre it.
+unpaged layout. `continuousVertical: true` instead packs the systems vertically
+into one naturally tall page, using the supplied page width and spacing. It
+does not justify systems to a fixed page height. Use
+`engine.horizonPaper(displayList)` for the paper rectangle around an unpaged
+layout and the height a viewport needs to centre it.
+
+`spacing` values are measured in staff spaces. They affect engraving only, not
+the MNX source. `LayoutSpacing` also supports `staves`, `systemInkClearance`
+and `intraStaffClearance`; see the exported type for their defaults.
 
 ### Paint options
 

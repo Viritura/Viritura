@@ -28,6 +28,8 @@ import {
 } from "./ScoreViewerControls";
 import { useNativeWheelZoom } from "./useNativeWheelZoom";
 import { useViewerLayoutControls } from "./viewerLayoutControls";
+import { initialReaderFitMode } from "./readerFit";
+import { updateViewMode } from "./viewModeChanges";
 
 export interface ScoreViewerProps {
   readonly mnx: string | object;
@@ -52,6 +54,9 @@ export interface ScoreViewerProps {
   readonly gap?: number;
   readonly spreadFirstPage?: ScoreSpreadFirstPage;
   readonly coverPage?: ScoreCoverPagePolicy;
+  /** Uncontrolled reader cover-page preference. Defaults to `"auto"`. */
+  readonly defaultCoverPage?: ScoreCoverPagePolicy;
+  readonly onCoverPageChange?: (policy: ScoreCoverPagePolicy) => void;
   readonly spacing?: Pick<LayoutSpacing, "quarterNote" | "systems">;
   readonly viewMode?: ScoreViewMode;
   readonly defaultViewMode?: ScoreViewMode;
@@ -64,6 +69,7 @@ export interface ScoreViewerProps {
   readonly maxZoom?: number;
   readonly zoomStep?: number;
   readonly fitMode?: ScoreFitMode;
+  /** Defaults to page fit for reader pages/spreads and width fit for vertical scroll. */
   readonly defaultFitMode?: ScoreFitMode;
   readonly onFitModeChange?: (fitMode: ScoreFitMode) => void;
   readonly controls?: boolean | ScoreViewerControlOptions;
@@ -153,20 +159,11 @@ function updateUncontrolled<T>(controlledValue: T | undefined, nextValue: T, set
   if (controlledValue == null) setter(nextValue);
 }
 
-function clearFitForHorizon(args: {
-  readonly nextViewMode: ScoreViewMode;
-  readonly fitMode: ScoreFitMode;
-  readonly controlledFitMode?: ScoreFitMode;
-  readonly setUncontrolledFitMode: (fitMode: ScoreFitMode) => void;
-  readonly onFitModeChange?: (fitMode: ScoreFitMode) => void;
-}): void {
-  const { nextViewMode, fitMode, controlledFitMode, setUncontrolledFitMode, onFitModeChange } = args;
-  const unpaged = nextViewMode === "horizon";
-  const continuousReader = nextViewMode === "reader-scroll";
-  if ((!unpaged && !continuousReader) || fitMode === "none" || (unpaged && fitMode === "height")) return;
-  if (continuousReader && fitMode === "width") return;
-  if (controlledFitMode == null) setUncontrolledFitMode("none");
-  onFitModeChange?.("none");
+function getInitialViewMode(
+  controlledViewMode: ScoreViewMode | undefined,
+  defaultViewMode: ScoreViewMode,
+): ScoreViewMode {
+  return controlledViewMode ?? defaultViewMode;
 }
 
 // eslint-disable-next-line max-lines-per-function -- public component shell: declares props, score-index controlled/uncontrolled state, WASM init effect, scroll-into-view effect, score-selector dropdown, and JSX render. Sub-pieces are external (ScoreViewerInner, useEmbeddedAssets); the remaining shell is single-concept (controlled-vs-uncontrolled + render).
@@ -192,7 +189,9 @@ export function ScoreViewer({
   scoreOptions = [],
   gap = 16,
   spreadFirstPage = "single",
-  coverPage,
+  coverPage: controlledCoverPage,
+  defaultCoverPage,
+  onCoverPageChange,
   spacing,
   viewMode: controlledViewMode,
   defaultViewMode = "page",
@@ -205,7 +204,7 @@ export function ScoreViewer({
   maxZoom = 2,
   zoomStep = 0.05,
   fitMode: controlledFitMode,
-  defaultFitMode = "none",
+  defaultFitMode,
   onFitModeChange,
   controls = true,
   controlSurface = "floating-status",
@@ -231,7 +230,10 @@ export function ScoreViewer({
   const [uncontrolledScoreIndex, setUncontrolledScoreIndex] = useState(defaultScoreIndex);
   const [uncontrolledViewMode, setUncontrolledViewMode] = useState(defaultViewMode);
   const [uncontrolledZoom, setUncontrolledZoom] = useState(defaultZoom);
-  const [uncontrolledFitMode, setUncontrolledFitMode] = useState(defaultFitMode);
+  const [uncontrolledFitMode, setUncontrolledFitMode] = useState(
+    initialReaderFitMode(getInitialViewMode(controlledViewMode, defaultViewMode), defaultFitMode),
+  );
+  const [uncontrolledCoverPage, setUncontrolledCoverPage] = useState(defaultCoverPage ?? "auto");
   const [viewportSize, setViewportSize] = useState<ViewportSize>({ width: 0, height: 0 });
   const [measurements, setMeasurements] = useState<ScoreMeasurements | null>(null);
   const [horizonHeight, setHorizonHeight] = useState<number | null>(null);
@@ -239,6 +241,7 @@ export function ScoreViewer({
   const scoreIndex = controlledScoreIndex ?? uncontrolledScoreIndex;
   const viewMode = controlledViewMode ?? uncontrolledViewMode;
   const zoom = controlledZoom ?? uncontrolledZoom;
+  const coverPage = controlledCoverPage ?? uncontrolledCoverPage;
   const fitMode = controlledFitMode ?? uncontrolledFitMode;
   const {
     pageSizeId,
@@ -272,17 +275,27 @@ export function ScoreViewer({
 
   const setViewMode = useCallback(
     (nextViewMode: ScoreViewMode) => {
-      updateUncontrolled(controlledViewMode, nextViewMode, setUncontrolledViewMode);
-      clearFitForHorizon({
+      updateViewMode({
         nextViewMode,
+        currentViewMode: viewMode,
         fitMode,
+        controlledViewMode,
         controlledFitMode,
+        setUncontrolledViewMode,
         setUncontrolledFitMode,
+        onViewModeChange,
         onFitModeChange,
       });
-      onViewModeChange?.(nextViewMode);
     },
-    [controlledFitMode, controlledViewMode, fitMode, onFitModeChange, onViewModeChange],
+    [controlledFitMode, controlledViewMode, fitMode, onFitModeChange, onViewModeChange, viewMode],
+  );
+
+  const setCoverPage = useCallback(
+    (nextCoverPage: ScoreCoverPagePolicy) => {
+      if (controlledCoverPage == null) setUncontrolledCoverPage(nextCoverPage);
+      onCoverPageChange?.(nextCoverPage);
+    },
+    [controlledCoverPage, onCoverPageChange],
   );
 
   const setFitMode = useCallback(
@@ -434,6 +447,8 @@ export function ScoreViewer({
         onStaffSizeChange={setSpatium}
         staffSizeOptions={staffSizeOptions}
         showLayoutSettings={viewMode !== "horizon"}
+        coverPage={coverPage}
+        onCoverPageChange={setCoverPage}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         availableViewModes={providedViewModes}
