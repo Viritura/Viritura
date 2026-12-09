@@ -805,6 +805,9 @@ pitch path.
 > detection now collapses measure bounds to physical rows rather than processing
 > duplicate chunk rows; a subsequent run measured about 20.9 ms authoritative
 > p50.
+> The sticky scan shares a command-order key across translated copies. This
+> avoids rescanning an unpainted intermediate frame and lets superseded command
+> arrays be collected instead of retaining a chain of old positions.
 > The final hot path paints retained Horizon layers before rebuilding flattened
 > compatibility arrays, defers successful-patch full MNX assembly until after
 > authoritative paint, avoids a
