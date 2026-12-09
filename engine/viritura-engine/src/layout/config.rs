@@ -23,6 +23,8 @@ pub const DEFAULT_STAFF_SPACING: f64 = 7.0;
 /// Layout configuration.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayoutConfig {
+    /// Experimental, in-memory cutaways for explicit MNX systems.
+    pub staff_cutaways: Vec<StaffCutaway>,
     pub bar_numbers: crate::model::score::BarNumberSettings,
     /// Pixels per spatium (staff space).
     pub sp: f64,
@@ -276,6 +278,13 @@ pub struct LayoutConfig {
     pub chord_symbol_style: ChordSymbolStyle,
 }
 
+/// Hide staff lines across a half-open range of zero-based written measures.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StaffCutaway {
+    pub layout_staff_id: String,
+    pub measures: std::ops::Range<usize>,
+}
+
 impl LayoutConfig {
     /// White space in pixels between adjacent staves before justification or
     /// protrusions widen it.
@@ -322,6 +331,7 @@ impl Default for LayoutConfig {
             margin_left: 5.0,
             margin_top: 5.0,
             margin_right: 5.0,
+            staff_cutaways: Vec::new(),
             staff_line_width: 0.13,
             stem_width: 0.12,
             stem_length: 3.5,

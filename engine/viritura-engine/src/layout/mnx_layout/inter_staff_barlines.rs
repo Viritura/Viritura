@@ -25,7 +25,7 @@ use crate::render::DisplayList;
 #[allow(clippy::too_many_arguments)] // rendering boundary: system geometry, grouping and seam state are independent inputs
 pub(super) fn render_inter_staff_barlines(
     dl: &mut DisplayList,
-    first_layouts: &[MeasureLayout],
+    all_staff_layouts: &[Vec<MeasureLayout>],
     staff_y_offsets: &[f64],
     group_ranges: &[GroupRange],
     staff_height: f64,
@@ -42,7 +42,10 @@ pub(super) fn render_inter_staff_barlines(
     // barline. Mirrors the per-staff `suppress_final_barline`.
     suppress_end_connector: bool,
 ) {
-    for ml in first_layouts {
+    let Some(first_layouts) = all_staff_layouts.first() else {
+        return;
+    };
+    for (column, ml) in first_layouts.iter().enumerate() {
         if defers_repeat_start(&ml.resolved, ml.is_first_on_system)
             && ml.multimeasure_rest_count.is_none()
         {
@@ -53,6 +56,8 @@ pub(super) fn render_inter_staff_barlines(
                     staff_y_offsets,
                     staff_height,
                     group_ranges,
+                    all_staff_layouts,
+                    column,
                 },
                 sp,
                 config,
@@ -83,6 +88,8 @@ pub(super) fn render_inter_staff_barlines(
                 staff_y_offsets,
                 staff_height,
                 group_ranges,
+                all_staff_layouts,
+                column,
             },
             sp,
             config,
@@ -106,6 +113,8 @@ pub(super) fn render_inter_staff_barlines(
             staff_y_offsets,
             staff_height,
             group_ranges,
+            all_staff_layouts,
+            column: first_layouts.len() - 1,
         },
         sp,
         config,
@@ -120,6 +129,8 @@ struct GapRun<'a> {
     staff_y_offsets: &'a [f64],
     staff_height: f64,
     group_ranges: &'a [GroupRange],
+    all_staff_layouts: &'a [Vec<MeasureLayout>],
+    column: usize,
 }
 
 /// Draw the connector across each gap whose staves are barred together.
@@ -132,7 +143,13 @@ fn connect_gaps(
     element_id: &str,
 ) {
     for gap_idx in 0..run.staff_y_offsets.len().saturating_sub(1) {
-        if !staves_share_group(gap_idx, run.group_ranges) {
+        if !staves_share_group(gap_idx, run.group_ranges)
+            || [gap_idx, gap_idx + 1].iter().any(|&staff| {
+                run.all_staff_layouts[staff]
+                    .get(run.column)
+                    .is_some_and(|measure| measure.cutaway.hidden)
+            })
+        {
             continue;
         }
         render_tagged_barline_connector(

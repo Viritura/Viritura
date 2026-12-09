@@ -169,6 +169,30 @@ fn render_measure_prefix(
         && (clef_change_measures.contains(&rm.index) || rm.repeat_clef_restatement);
     // Footprint of the 2/3-size change clef drawn in the leading gap.
     let leading_clef_gap = prefix.leading_clef_gap;
+    if ml.cutaway.hidden {
+        if ml.cutaway.closes_visible_span && !ml.is_first_on_system {
+            let kind = BarlineKind::at_boundary(
+                rm.prev_has_repeat_end,
+                false,
+                rm.prev_barline_type.as_ref(),
+                crate::model::BarlineType::Regular,
+            );
+            let start = dl.commands.len();
+            render_barline(
+                dl,
+                ml.x + leading_clef_gap,
+                staff_y,
+                staff_height,
+                sp,
+                config,
+                &kind,
+            );
+            for index in start..dl.commands.len() {
+                dl.tag_command(index, element_id::barline(rm.index));
+            }
+        }
+        return ml.x + ml.prefix_width;
+    }
 
     // Barline at start (except first measure, unless it has repeat_start).
     // The barline type comes from the PREVIOUS measure's barline property (MNX: end-of-measure).
@@ -456,7 +480,7 @@ pub(crate) fn render_measure(
     let render_mmr_range_here = render_ordinary_measure_number;
 
     // Handle multimeasure rest rendering
-    if let Some(count) = ml.multimeasure_rest_count {
+    if let Some(count) = ml.multimeasure_rest_count.filter(|_| !ml.cutaway.hidden) {
         let tab_middle_y = super::tablature::config_at_beat(&ml.resolved.part, 0.0).map_or(
             staff_y + 2.0 * sp,
             |tuning| {
@@ -639,6 +663,9 @@ pub(crate) fn render_measure(
                 );
             }
 
+            if ml.cutaway.hidden && events.event(ei).is_rest() {
+                continue;
+            }
             // Compute clipped ledger-line extensions to maintain minimum gap
             // between adjacent events' ledger lines.
             // Ref: standard engraving practice-based gap algorithm.

@@ -1704,6 +1704,129 @@ fn single_and_zero_line_staves_render_centered() {
     );
 }
 
+fn cutaway_fixture(second_system: bool, authored: bool) -> crate::model::Score {
+    let note = serde_json::json!({
+        "duration": {"base": "whole"}, "notes": [{"pitch": {"step": "B", "octave": 4}}]
+    });
+    let rest = serde_json::json!({"duration": {"base": "whole"}, "rest": {}});
+    let systems = if second_system {
+        serde_json::json!([{"measure": "m0"}, {"measure": "m2"}])
+    } else {
+        serde_json::json!([{"measure": "m0"}])
+    };
+    let mut source = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"id": "m0", "time": {"count": 4, "unit": 4}},
+            {"id": "m1", "key": {"fifths": 2}}, {"id": "m2"}, {"id": "m3"}
+        ]},
+        "parts": (["top", "middle", "bottom"].map(|id| serde_json::json!({
+            "id": id, "name": id, "measures": (0..4).map(|index| serde_json::json!({
+                "sequences": [{"content": [if id == "middle" && index < 2 {
+                    rest.clone()
+                } else {
+                    note.clone()
+                }]}]
+            })).collect::<Vec<_>>()
+        }))),
+        "layouts": [{"id": "L", "content": [{"type": "group", "symbol": "bracket",
+            "content": (["top", "middle", "bottom"].map(|id| serde_json::json!({
+                "type": "staff", "id": id, "sources": [{"part": id}]
+            })))
+        }]}],
+        "scores": [{"name": "Score", "layout": "L", "pages": [{"systems": systems}],
+            "_x": {"viritura": {
+                "autoHideEmptyParts": ["middle"], "autoHideEmptyStaves": {"firstSystem": "show"}
+            }}
+        }]
+    });
+    if authored {
+        source["parts"][1]["measures"][0]["staffConfigs"] =
+            serde_json::json!([{"config": {"lines": 0}}]);
+    }
+    source["parts"][1]["measures"][1]["clefs"] =
+        serde_json::json!([{"clef": {"sign": "F", "staffPosition": 2}}]);
+    if !authored {
+        source["parts"][1]["measures"][1]["staffConfigs"] =
+            serde_json::json!([{"config": {"lines": 3}}]);
+    }
+    parse_mnx(&source.to_string()).unwrap()
+}
+
+#[test]
+fn cutaway_ignores_rests_but_draws_and_reports_notes_without_lines() {
+    use crate::render::smufl::smufl::{NOTEHEAD_WHOLE, REST_WHOLE};
+
+    let config = LayoutConfig {
+        page_width: Some(1000.0),
+        staff_cutaways: vec![crate::layout::StaffCutaway {
+            layout_staff_id: "middle".into(),
+            measures: 0..3,
+        }],
+        ..LayoutConfig::default()
+    };
+    let score = cutaway_fixture(false, false);
+    let display = layout_with_mnx_scores(&score, &config, 0);
+    let bounds: Vec<_> = display
+        .measure_bounds
+        .iter()
+        .filter(|b| b.part_index == 1)
+        .collect();
+    assert_eq!(bounds.len(), 4);
+    assert_eq!(display.cutaway_warnings.len(), 1);
+    assert_eq!(display.cutaway_warnings[0].measure_index, 2);
+    let glyph_count = |glyph| {
+        display.commands.iter().filter(|command| {
+            matches!(command, RenderCommand::DrawGlyph { codepoint, .. } if *codepoint == glyph)
+        }).count()
+    };
+    assert_eq!(glyph_count(NOTEHEAD_WHOLE), 10);
+    assert_eq!(glyph_count(REST_WHOLE), 0);
+    let lines = staff_line_segments(&display, &config);
+    let middle_lines: Vec<_> = lines
+        .iter()
+        .filter(|(_, _, y)| (bounds[0].y..=bounds[0].y + 4.0 * config.sp).contains(y))
+        .collect();
+    assert_eq!(middle_lines.len(), 3);
+    let hidden_end = bounds[2].x + bounds[2].width;
+    assert!(middle_lines
+        .iter()
+        .all(|(x, _, _)| (*x - hidden_end).abs() < 0.001));
+    for expected in ["p1/m3/clef", "p1/m3/key"] {
+        assert!(display
+            .element_ids
+            .iter()
+            .flatten()
+            .any(|id| id == expected));
+    }
+}
+
+#[test]
+fn zero_line_staff_collapses_on_first_system_but_stays_for_notes() {
+    for authored in [false, true] {
+        let config = LayoutConfig {
+            staff_cutaways: if authored {
+                Vec::new()
+            } else {
+                vec![crate::layout::StaffCutaway {
+                    layout_staff_id: "middle".into(),
+                    measures: 0..4,
+                }]
+            },
+            ..LayoutConfig::default()
+        };
+        let display = layout_with_mnx_scores(&cutaway_fixture(true, authored), &config, 0);
+        let middle_indices: Vec<_> = display
+            .measure_bounds
+            .iter()
+            .filter(|bound| bound.part_index == 1)
+            .map(|bound| bound.index)
+            .collect();
+        assert_eq!(middle_indices, [2, 3]);
+        assert_eq!(display.cutaway_warnings.len(), 2);
+    }
+}
+
 #[test]
 fn excessive_line_counts_are_bounded_during_rendering() {
     let config = LayoutConfig::default();

@@ -155,7 +155,7 @@ pub(super) fn render_staff_line_run(
     }
 }
 
-fn ordered_line_changes(configs: &[PositionedStaffConfig]) -> Vec<(f64, u32)> {
+pub(super) fn ordered_line_changes(configs: &[PositionedStaffConfig]) -> Vec<(f64, u32)> {
     let mut changes: Vec<_> = configs
         .iter()
         .map(|positioned| {

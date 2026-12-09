@@ -68,7 +68,7 @@ mod volta;
 #[cfg(test)]
 mod tests;
 
-pub use config::LayoutConfig;
+pub use config::{LayoutConfig, StaffCutaway};
 pub use note_preview::{compute_note_preview, NotePreviewAccidental, NotePreviewInput};
 pub use orchestration::layout_score;
 pub use page::{compute_page_breaks, page_overflows, validate_page_fit};
@@ -1011,7 +1011,10 @@ fn render_system_contents(
     render_pedals(dl, measure_layouts, staff_y, sp, config, part_idx);
 
     if !tab_only {
-        if let Some(last) = measure_layouts.last().filter(|_| !suppress_final_barline) {
+        if let Some(last) = measure_layouts
+            .last()
+            .filter(|last| !suppress_final_barline && !last.cutaway.hidden)
+        {
             let globals = &score.global.measures;
             render_system_final_barline(dl, last, staff_y, sp, config, globals, is_last_system);
         }

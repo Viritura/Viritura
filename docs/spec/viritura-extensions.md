@@ -747,6 +747,19 @@ controlled by staff references alone.
 
 Lists the part IDs eligible for automatic empty-staff hiding in this score
 view. Configure the list in **Engrave > Layouts > Auto-hide empty staves**.
+
+The Rust cutaway proof of concept is separate from this extension. It accepts
+in-memory `LayoutConfig.staff_cutaways` ranges on named staves in explicit MNX
+systems. Ranges use half-open, zero-based written measure indices. The engine
+suppresses staff lines and rests in those ranges without rewriting MNX. Notes
+still render, with a `cutaway_warnings` entry in the Rust/JSON display list.
+
+When an eligible staff has zero lines for the whole system and no notes or
+independent notation, the engine can remove its vertical slot, even on system
+one. This also applies to authored zero-line staves in explicit MNX systems.
+The prototype retains the system's staves if every row would otherwise vanish.
+It does not compact routed, condensed or tablature staves or systems using
+explicit multimeasure rests. No cutaway intent is saved in the document.
 Checkboxes update immediately while layout runs in the background; rapid
 changes are coalesced into the latest selection.
 The setting is saved on the score definition, so a full score, condensed
