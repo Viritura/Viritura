@@ -3,6 +3,7 @@
 //! Takes raw JSON because subordinate types (sequences, layouts) need
 //! to peek past typify's broken flatten-union dispatch.
 
+use crate::model::layout::InstrumentNameDisplayDefaults as ModelInstrumentNameDisplayDefaults;
 use crate::model::part::Part as ModelPart;
 use crate::model::score::{
     Global as ModelGlobal, GlobalLyrics as ModelGlobalLyrics,
@@ -17,7 +18,7 @@ use crate::promote::kit::promote_sound;
 use crate::promote::layout::promote_system_layout;
 use crate::promote::measure::promote_global_measure_with_json;
 use crate::promote::part::promote_part;
-use crate::promote::score::{apply_instrument_name_display_defaults, promote_score_definition};
+use crate::promote::score::promote_score_definition;
 use crate::promote::vendor_ext::read_viritura_ext;
 use crate::promote::PromoteError;
 use crate::raw;
@@ -104,6 +105,12 @@ fn promote_root_vendor(
         .get("barNumbers")
         .map(crate::model::score::BarNumberSettings::parse)
         .transpose()?;
+    let instrument_name_display_defaults = json
+        .get("instrumentNameDisplayDefaults")
+        .cloned()
+        .map(serde_json::from_value::<ModelInstrumentNameDisplayDefaults>)
+        .transpose()
+        .map_err(|error| PromoteError::InvalidInstrumentNameDisplayDefaults(error.to_string()))?;
     let placement = json.get("placement").cloned();
     let time_signatures = json
         .get("timeSignatures")
@@ -133,11 +140,13 @@ fn promote_root_vendor(
         && chord_symbol_style.is_none()
         && instrument_change_style.is_none()
         && bar_numbers.is_none()
+        && instrument_name_display_defaults.is_none()
     {
         return Ok(None);
     }
     Ok(Some(ModelRootVendorExtension {
         viritura: Some(ModelRootVirituraExtension {
+            instrument_name_display_defaults,
             bar_numbers,
             metadata,
             text_styles,
@@ -223,12 +232,11 @@ fn promote_root_unrecorded(root_json: serde_json::Value) -> Result<ModelScore, P
         })
         .collect();
 
-    let mut scores: Vec<_> = raw_root
+    let scores: Vec<_> = raw_root
         .scores
         .into_iter()
         .map(promote_score_definition)
         .collect::<Result<_, _>>()?;
-    apply_instrument_name_display_defaults(&mut scores, &layouts, parts.len(), raw_root.x.as_ref());
 
     let vendor_ext = promote_root_vendor(raw_root.x.as_ref())?;
 
@@ -385,17 +393,48 @@ mod tests {
         assert_eq!(
             settings,
             vec![
-                Some(score_default),
-                Some(S {
-                    first_system: P::Hidden,
-                    subsequent_systems: P::Hidden
-                }),
+                None,
+                None,
                 Some(S {
                     first_system: P::Full,
                     subsequent_systems: P::Full
                 }),
-                Some(score_default),
+                None
             ]
+        );
+        assert_eq!(s.instrument_name_display_for_score(0), Some(score_default));
+        assert_eq!(
+            s.instrument_name_display_for_score(1),
+            Some(S {
+                first_system: P::Hidden,
+                subsequent_systems: P::Hidden
+            })
+        );
+        assert_eq!(
+            s.instrument_name_display_for_score(2),
+            Some(S {
+                first_system: P::Full,
+                subsequent_systems: P::Full
+            })
+        );
+        assert_eq!(s.instrument_name_display_for_score(3), Some(score_default));
+
+        let serialized = serde_json::to_value(&s).unwrap();
+        assert_eq!(
+            serialized["_x"]["viritura"]["instrumentNameDisplayDefaults"],
+            serde_json::json!({
+                "score": {"firstSystem": "hidden", "subsequentSystems": "short"},
+                "part": {"firstSystem": "hidden", "subsequentSystems": "hidden"}
+            })
+        );
+        assert!(serialized["scores"][0]
+            .get("instrumentNameDisplay")
+            .is_none());
+        let restored = promote_root(serialized).unwrap();
+        assert_eq!(restored.scores[0].instrument_name_display, None);
+        assert_eq!(
+            restored.instrument_name_display_for_score(0),
+            Some(score_default)
         );
     }
 
@@ -475,6 +514,9 @@ mod tests {
         let schema_keys = schema_property_keys(&schema, "root-extensions");
 
         let model = ModelRootVirituraExtension {
+            instrument_name_display_defaults: Some(
+                crate::model::InstrumentNameDisplayDefaults::default(),
+            ),
             bar_numbers: Some(crate::model::BarNumberSettings::default()),
             metadata: Some(ModelScoreMetadata::default()),
             text_styles: Some(serde_json::json!({})),
