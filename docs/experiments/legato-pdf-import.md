@@ -321,6 +321,7 @@ reference is not guaranteed independent of the model.
 | Legato + Legato likelihood review     |        0.8913 |            24/48 |              869 | 111.6 s + 292.9 s           |
 | Legato + GPT-6.2-Sol visual review    |    **1.0000** |        **48/48** |              852 | 111.6 s + 161 s             |
 | Legato + GPT-6.2-Sol verify-only      |    **1.0000** |        **48/48** |              852 | 111.6 s + 169 s             |
+| GPT-6.2-Sol image only                |    **1.0000** |        **48/48** |              852 | 148 s                       |
 
 Exact note F1 matches spelled pitch including octave, onset, and duration after
 dynamic-programming measure alignment. The Sol arm has one remaining note
@@ -358,6 +359,50 @@ Audiveris match). Those 146 cells contained all 45 Legato error cells, so the
 routing missed nothing. It still left 76% of the page for review, because
 Audiveris is too weak a second opinion to clear much material. The routing
 policy and its actual review cost remain untested.
+
+#### Image-only Sol with a freely chosen output format
+
+A fresh GPT-6.2-Sol agent received only the original 1024 by 1412 page image
+and the same inherited key, meter, instrument, and five-system context. It
+received no OMR draft, audits, pre-made system crops, reference notes, or prior
+results. It could crop and enlarge the page itself and choose its own output
+format, with the same maximum of two passes per system and one boundary check.
+
+It chose compact plain text: one row per measure, four instrument columns,
+explicit absolute spelled pitches, bracketed chords, and durations in eighth
+notes. Accidentals are absolute, not inferred from key or bar-local state.
+The output omits dynamics and articulations beyond the opening tempo.
+A separate scoring adapter used the agent's parser to map the frozen output
+directly to the existing evaluator's pitch/onset/duration tuples, without
+correcting notes or requiring a MusicXML export.
+
+All 852 noteheads matched the amended reference, with exact note F1 1.0000
+and 48/48 perfect measures. Structural validation also passed for four parts,
+five systems of 9, 8, 10, 11, and 10 measures, and 192/192 part-measures
+filling 6/8. This metric does not establish accuracy of omitted notation.
+
+| Sol workflow                 | Exact note F1 | Aggregate agent tokens | Tool calls | Agent elapsed time |
+| ---------------------------- | ------------: | ---------------------: | ---------: | -----------------: |
+| Audiveris draft, full review |        0.9988 |                712,384 |         31 |            142.7 s |
+| Legato draft, full review    |        1.0000 |                689,119 |         30 |            161.4 s |
+| Legato draft, verify-only    |        1.0000 |                918,639 |         32 |            169.4 s |
+| Image only, chosen format    |        1.0000 |                554,933 |         24 |            148.3 s |
+
+Image-only used about 19.5% fewer aggregate tokens than Legato plus full
+review and 22.1% fewer than Audiveris plus review, with no recognition-stage
+latency. These totals include cached input and are not dollar costs: a
+per-agent billed input/output/cache breakdown was not obtained. Recognition
+time is additional to the review-arm elapsed times above.
+
+On this page, neither OMR scaffold was necessary to reach the best measured
+note accuracy. Direct image transcription is therefore a serious baseline,
+not just a fallback. However, the change combines removal of the draft,
+self-selected crops, and a compact output format; it does not isolate which
+factor reduced tokens. It is also one stochastic run per workflow on one
+page with possible training overlap. Repeat on unseen, independently
+adjudicated pages, use the same required notation coverage, and separately
+measure compact-format export cost before concluding it is generally cheaper
+or production-ready for Viritura import.
 
 These are encouraging feasibility results for system-by-system visual review,
 not evidence that one reviewer generalizes. Review cost was observed, not
