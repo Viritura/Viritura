@@ -134,6 +134,8 @@ export class Sf2Synth {
 
     // Wait for the synth worklet to be fully initialized
     await synth.isReady;
+    // The visible room graph owns reverb; presets must not add hidden effects.
+    synth.setSystemParameter("effectsEnabled", false);
 
     // CRITICAL: Must .slice() the buffer for WorkletSynthesizer
     // Worklet buffers cannot be transferred twice
@@ -491,10 +493,12 @@ export class Sf2Sampler implements ISampler {
     if (cc === 101) this.rpnMsb = v;
     if (cc === 100) this.rpnLsb = v;
     if (cc === 6 && this.rpnMsb === 0 && this.rpnLsb === 0) this.bendRange = Math.max(1, v);
-    if (time !== undefined) {
-      this.synth.controllerChange(this.channel, cc, v, { time });
-    } else {
-      this.synth.controllerChange(this.channel, cc, v);
+    for (const channel of new Set([this.channel, ...this.altKitChannels.values()])) {
+      if (time !== undefined) {
+        this.synth.controllerChange(channel, cc, v, { time });
+      } else {
+        this.synth.controllerChange(channel, cc, v);
+      }
     }
   }
 

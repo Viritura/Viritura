@@ -34,9 +34,9 @@ export class OfflineSf2Synth implements Sf2SamplerBackend {
   }
 
   /**
-   * `effects` enables the synthesizer's built-in reverb and chorus, matching
-   * the live AudioWorklet synth. Pass a parsed bank to share samples between
-   * several synthesizers.
+   * `effects` enables the synthesizer's built-in reverb and chorus. Playback
+   * leaves these off and uses its own room graph. Pass a parsed bank to share
+   * samples between several synthesizers.
    */
   static async create(
     soundfont: ArrayBuffer | BasicSoundBank,

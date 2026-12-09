@@ -4,7 +4,7 @@ export interface BiquadSpec {
   frequency: number;
   /** Shelf or peak gain in dB. */
   gain?: number;
-  /** Web Audio Q factor, in linear units for highpass and peaking; ignored by shelves. */
+  /** Linear Q for highpass and peaking; convert to dB for a Web Audio highpass node. Ignored by shelves. */
   Q?: number;
 }
 

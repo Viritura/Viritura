@@ -9,6 +9,7 @@
 
 import type { ISampler, OrchestraSection, SpatialNode, SpatialPosition } from "@viritura/audio";
 import { PAN_RANGE, panCompensation, proximityVolume } from "./playbackReducer";
+import { sectionListenerDistance, sectionPredelaySeconds, sectionReverbSend, stagePositionPan } from "./mixChain";
 
 // ═══════════════════════════════════════════
 // Spatial gain bounds + combined audibility floor
@@ -136,7 +137,9 @@ export function resolveStagePartLevel(
     const secGain = sectionMembers ? sectionGainTarget(sectionMax) : 1;
     spatialGain = partSpatialGain(true, secGain, partDepthGain(true, prox, sectionMax, secGain));
   }
-  const basePan = Math.max(-1, Math.min(1, (part.position.x - listener.x) / PAN_RANGE));
+  const basePan = part.stageDepthEnabled
+    ? stagePositionPan(part.position, listener)
+    : Math.max(-1, Math.min(1, (part.position.x - listener.x) / PAN_RANGE));
   const pan = Math.max(-1, Math.min(1, basePan + part.mixerPan));
   const outputGain = webPartOutputGain(part.mixerVolume, spatialGain, panCompensation(pan));
   return { outputGain, pan, basePan };
@@ -185,6 +188,20 @@ export interface PartLevelRefs {
 export function recomputeSectionGain(section: OrchestraSection, refs: PartLevelRefs): void {
   const entry = refs.sectionSynthsRef.current.get(section);
   if (!entry) return;
+  const positions = entry.parts.flatMap((part) => {
+    const node = refs.spatialNodesRef.current.get(part.index);
+    return node ? [node.getPosition()] : [];
+  });
+  if (positions.length > 0) {
+    entry.position = {
+      x: positions.reduce((sum, pos) => sum + pos.x, 0) / positions.length,
+      y: positions.reduce((sum, pos) => sum + pos.y, 0) / positions.length,
+    };
+    const distance = sectionListenerDistance(entry.position, refs.listenerPosRef.current);
+    const now = refs.audioCtxRef.current?.currentTime ?? 0;
+    entry.reverbSend?.gain.setTargetAtTime(sectionReverbSend(distance), now, 0.05);
+    entry.predelay?.delayTime.setTargetAtTime(sectionPredelaySeconds(distance), now, 0.05);
+  }
   const target = sectionBusGain(entry.parts.map((part) => resolvePartLevel(part.index, refs).outputGain));
   // CC7 ratios are updated synchronously immediately after this. Keep the
   // shared normalization gain on the same timeline so channels cannot spike

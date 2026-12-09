@@ -1,15 +1,14 @@
 /**
  * ReverbEngine — convolution reverb using impulse response recordings.
  *
- * Uses a ConvolverNode with real room/hall impulse responses for
- * realistic acoustic space simulation.
+ * Uses a mono room send and stereo room/hall impulse responses.
+ * This is a shared room effect, not a position-dependent reflection model.
  *
  * Architecture:
- *   per-instrument output → reverbSendGain → ConvolverNode → wetGain → destination
- *                         → (dry signal goes directly to destination via PannerNode)
+ *   section output -> pre-delay -> reverbSendGain -> mono input -> convolver
+ *                  -> (dry signal goes to the section EQ bus)
  *
- * Each instrument has a "send level" controlling how much signal goes to reverb.
- * The wet/dry balance is controlled by the wetGain node.
+ * Each section has a send level. The wet return also passes through a high-pass.
  *
  * IR recordings from Voxengo Free Impulse Responses:
  * https://www.voxengo.com/free/impulseresponses/
@@ -79,9 +78,9 @@ export const REVERB_SEND_INPUT_GAIN = 4;
 /**
  * Reverb return high-pass that removes sub-200 Hz content from the wet signal
  * to prevent low-frequency mud buildup (standard orchestral mixing practice).
- * Q 0.707 is Butterworth (no resonant peak).
+ * Q is linear here; Web Audio highpass nodes require the equivalent in dB.
  */
-export const REVERB_RETURN_HIGHPASS = { type: "highpass", frequency: 200, Q: 0.707 } as const;
+export const REVERB_RETURN_HIGHPASS = { type: "highpass", frequency: 200, Q: Math.SQRT1_2 } as const;
 
 /** Default wet levels per IR preset (slider 0–1, input gain 4×). */
 const PRESET_WET_LEVELS: Record<string, number> = {
@@ -106,6 +105,7 @@ export class ReverbEngine {
   private currentPresetId = "__unloaded__";
   private cachedIRBuffers = new Map<string, AudioBuffer>();
   private _wetLevel = 0.25;
+  private loadRevision = 0;
 
   constructor(ctx: AudioContext, destination?: AudioNode) {
     this.ctx = ctx;
@@ -114,11 +114,15 @@ export class ReverbEngine {
     // Input mixer — all reverb sends connect here.
     this.inputNode = ctx.createGain();
     this.inputNode.gain.value = REVERB_SEND_INPUT_GAIN;
+    // Both sides must excite both room-response channels, even for a hard-pan.
+    this.inputNode.channelCount = 1;
+    this.inputNode.channelCountMode = "explicit";
+    this.inputNode.channelInterpretation = "speakers";
 
     this.reverbHPF = ctx.createBiquadFilter();
     this.reverbHPF.type = REVERB_RETURN_HIGHPASS.type;
     this.reverbHPF.frequency.value = REVERB_RETURN_HIGHPASS.frequency;
-    this.reverbHPF.Q.value = REVERB_RETURN_HIGHPASS.Q;
+    this.reverbHPF.Q.value = 20 * Math.log10(REVERB_RETURN_HIGHPASS.Q);
     this.reverbHPF.connect(dest);
 
     // Wet output — controls reverb return volume (additive on top of dry).
@@ -152,9 +156,10 @@ export class ReverbEngine {
 
   /** Load a reverb preset by fetching its impulse response. */
   async loadPreset(preset: ReverbPreset): Promise<void> {
-    this.currentPresetId = preset.id;
+    const revision = ++this.loadRevision;
 
     if (preset.id === "none") {
+      this.currentPresetId = preset.id;
       // Disconnect any active convolver
       if (this.convolver) {
         try {
@@ -174,8 +179,7 @@ export class ReverbEngine {
     }
 
     if (!preset.url) {
-      console.warn(`[Reverb] No IR URL for preset "${preset.name}"`);
-      return;
+      throw new Error(`[Reverb] No IR URL for preset "${preset.name}"`);
     }
 
     // Set wet/dry ratio from preset defaults
@@ -194,6 +198,7 @@ export class ReverbEngine {
       audioBuffer = await this.ctx.decodeAudioData(arrayBuf);
       this.cachedIRBuffers.set(preset.id, audioBuffer);
     }
+    if (revision !== this.loadRevision) return;
 
     // Disconnect old convolver
     if (this.convolver) {
@@ -216,6 +221,7 @@ export class ReverbEngine {
     this.inputNode.connect(conv);
     conv.connect(this.wetGain);
     this.convolver = conv;
+    this.currentPresetId = preset.id;
 
     console.log(
       `[Reverb] IR loaded: ${preset.name} (${audioBuffer.duration.toFixed(1)}s, ${audioBuffer.sampleRate}Hz)`,
@@ -232,6 +238,7 @@ export class ReverbEngine {
 
   /** Disconnect and clean up. */
   dispose(): void {
+    this.loadRevision++;
     try {
       this.inputNode.disconnect();
       this.wetGain.disconnect();

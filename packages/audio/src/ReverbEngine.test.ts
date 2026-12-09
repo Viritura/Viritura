@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { ReverbEngine, REVERB_PRESETS } from "./ReverbEngine";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { ReverbEngine, REVERB_PRESETS, REVERB_RETURN_HIGHPASS } from "./ReverbEngine";
 
 // ─── Mock Web Audio API ──────────────────────────────────────────────
 
@@ -47,6 +47,7 @@ describe("ReverbEngine", () => {
   beforeEach(() => {
     ctx = createMockAudioContext();
   });
+  afterEach(() => vi.unstubAllGlobals());
 
   describe("constructor", () => {
     it("creates input, HPF, and wet gain nodes", () => {
@@ -55,6 +56,16 @@ describe("ReverbEngine", () => {
       // createGain for inputNode + wetGain = 2 calls
       expect(ctx.createGain).toHaveBeenCalledTimes(2);
       expect(ctx.createBiquadFilter).toHaveBeenCalledTimes(1);
+    });
+
+    it("downmixes the room send and converts linear Butterworth Q to Web Audio dB", () => {
+      const engine = new ReverbEngine(ctx);
+      expect(engine.input.channelCount).toBe(1);
+      expect(engine.input.channelCountMode).toBe("explicit");
+      expect(engine.input.channelInterpretation).toBe("speakers");
+      const highpass = vi.mocked(ctx.createBiquadFilter).mock.results[0]!.value;
+      expect(highpass.Q.value).toBeCloseTo(20 * Math.log10(REVERB_RETURN_HIGHPASS.Q), 8);
+      expect(highpass.Q.value).toBeCloseTo(-3.0103, 4);
     });
   });
 
@@ -96,6 +107,48 @@ describe("ReverbEngine", () => {
   });
 
   describe("loadPreset", () => {
+    it("keeps the newest room when an earlier fetch finishes last", async () => {
+      let finish!: (response: Response) => void;
+      const pending = new Promise<Response>((resolve) => {
+        finish = resolve;
+      });
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn()
+          .mockReturnValueOnce(pending)
+          .mockResolvedValue(new Response(new ArrayBuffer(8))),
+      );
+      const engine = new ReverbEngine(ctx);
+      const earlier = engine.loadPreset(REVERB_PRESETS[0]!);
+      await engine.loadPreset(REVERB_PRESETS[1]!);
+      finish(new Response(new ArrayBuffer(8)));
+      await earlier;
+      expect(engine.presetId).toBe(REVERB_PRESETS[1]!.id);
+      expect(ctx.createConvolver).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(["none", "dispose"])("cannot reconnect a pending room after %s", async (action) => {
+      let finish!: (response: Response) => void;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          () =>
+            new Promise<Response>((resolve) => {
+              finish = resolve;
+            }),
+        ),
+      );
+      const engine = new ReverbEngine(ctx);
+      const pending = engine.loadPreset(REVERB_PRESETS[0]!);
+      if (action === "none") await engine.loadPreset(REVERB_PRESETS.find((preset) => preset.id === "none")!);
+      else engine.dispose();
+      finish(new Response(new ArrayBuffer(8)));
+      await pending;
+      expect(ctx.createConvolver).not.toHaveBeenCalled();
+      if (action === "none") expect(engine.wetLevel).toBe(0);
+    });
+
     it("sets presetId to 'none' and wet level to 0 for none preset", async () => {
       const engine = new ReverbEngine(ctx);
       const none = REVERB_PRESETS.find((p) => p.id === "none")!;
@@ -140,6 +193,7 @@ describe("ReverbEngine", () => {
       );
 
       await expect(engine.loadPreset(preset)).rejects.toThrow("HTTP 404");
+      expect(engine.presetId).toBe("__unloaded__");
 
       vi.unstubAllGlobals();
     });

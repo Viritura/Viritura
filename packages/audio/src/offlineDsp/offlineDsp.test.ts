@@ -28,7 +28,7 @@ function noise(frames: number, seed: number): Float32Array {
 }
 
 describe("offline DSP", () => {
-  it("uses the linear Web Audio Q factor for the high-pass cutoff", () => {
+  it("uses linear Butterworth Q for the offline high-pass cutoff", () => {
     const frequency = 1_000;
     const input = sine(frequency, RATE);
     const right = input.slice();
