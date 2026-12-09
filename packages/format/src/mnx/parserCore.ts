@@ -27,7 +27,7 @@ import type {
   PageSetupDefaults,
   LayoutProfile,
 } from "@viritura/core";
-import { generateId } from "@viritura/core";
+import { effectiveInstrumentNameDisplay, generateId } from "@viritura/core";
 import { mergeImportedFermatas, resolveLyricExtenders } from "@viritura/core";
 
 import type { SequenceContent } from "@viritura/core";
@@ -516,6 +516,7 @@ function parseMnxInternal(json: unknown, diagnostics: DiagnosticCollector): Scor
   // Root-level vendor extensions: everything under `_x.viritura` on the
   // document root.
   applyRootExtensions(score, obj["_x"] as Obj | undefined);
+  preserveAuthoredInstrumentLabels(score);
 
   // Auto-assign IDs to any elements that lack them
   assignMissingIds(score);
@@ -544,6 +545,18 @@ function parseMnxInternal(json: unknown, diagnostics: DiagnosticCollector): Scor
   scanUnknownFields(obj, diagnostics);
 
   return score;
+}
+
+function preserveAuthoredInstrumentLabels(score: Score): void {
+  score.scores?.forEach((view, index) => {
+    const policy = effectiveInstrumentNameDisplay(score, index);
+    if (policy.source === "layout" && policy.firstSystem !== "custom" && policy.subsequentSystems !== "custom") {
+      view.instrumentNameDisplay = {
+        firstSystem: policy.firstSystem,
+        subsequentSystems: policy.subsequentSystems,
+      };
+    }
+  });
 }
 
 function hasVirituraExtensions(root: unknown): boolean {

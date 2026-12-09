@@ -29,7 +29,7 @@ const HELP_STYLE: CSSProperties = {
 const SOURCE_HINTS: Record<InstrumentNameDisplaySource, string> = {
   override: "Overrides the house style for this layout.",
   house: "Follows the house style.",
-  layout: "Follows the labels saved in this layout. Choose a house style to apply a project default.",
+  layout: "Saved MNX labels override the house style for this layout.",
 };
 
 export interface InstrumentNameDisplayControlProps {
@@ -82,7 +82,7 @@ export function InstrumentNameDisplayControl({ document, scoreIndex, onChange }:
         />
       </FormField>
       <p style={HELP_STYLE}>{SOURCE_HINTS[values.source]}</p>
-      {values.source === "override" && (
+      {values.source !== "house" && (
         <Button variant="ghost" size="sm" onClick={() => onChange(null)}>
           Use house style
         </Button>

@@ -106,7 +106,7 @@ export function LayoutStylePanel({ score, scoreIndex, instrumentLabels, systems 
               size="sm"
               variant="ghost"
               disabled={!overrides.total}
-              tooltip="Remove this layout's custom page and bar number settings. Breaks stay."
+              tooltip="Remove this layout's custom page, bar number, and instrument label settings. Breaks stay."
               onClick={() =>
                 nav.transform(
                   (current) => clearLayoutOverrides(current, scoreIndex),

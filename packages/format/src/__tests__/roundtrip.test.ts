@@ -15,6 +15,40 @@ import * as fs from "node:fs";
 import { mnxFixtures } from "./mnxCorpus";
 
 describe("MNX round-trip (parse → serialize → parse)", () => {
+  it("preserves authored part labels as explicit overrides without inventing house-style defaults", () => {
+    const source = {
+      mnx: { version: 1 },
+      global: { measures: [{ id: "m1" }] },
+      parts: ["cello", "flute"].map((id) => ({ id, name: id, measures: [{ sequences: [] }] })),
+      layouts: [
+        { id: "cello", content: [{ type: "staff", labelRef: { ref: "auto" }, sources: [{ part: "cello" }] }] },
+        { id: "flute", content: [{ type: "staff", sources: [{ part: "flute" }] }] },
+      ],
+      scores: [
+        { name: "Violoncellos", layout: "cello" },
+        { name: "Flute", layout: "flute" },
+      ],
+    };
+    const parsed = parseMnx(source);
+    expect(parsed.scores![0]!.instrumentNameDisplay).toEqual({ firstSystem: "full", subsequentSystems: "short" });
+    expect(parsed.scores![1]!.instrumentNameDisplay).toBeUndefined();
+    expect(parsed.instrumentNameDisplayDefaults).toBeUndefined();
+    const saved = serializeMnx(parsed);
+    expect(saved.layouts).toEqual(source.layouts);
+    expect(saved.scores![0]!._x?.["viritura"]).toMatchObject({
+      instrumentNameDisplay: { firstSystem: "full", subsequentSystems: "short" },
+    });
+    expect(parseMnx(saved)).toEqual(parsed);
+
+    const withHouseStyle = parseMnx({
+      ...source,
+      _x: {
+        viritura: { instrumentNameDisplayDefaults: { part: { firstSystem: "hidden", subsequentSystems: "hidden" } } },
+      },
+    });
+    expect(withHouseStyle.scores![0]!.instrumentNameDisplay).toBeUndefined();
+  });
+
   it("round-trips independent, adjacent staff changes and restores default sources at the next system", () => {
     const loc = (measure: string, fraction: [number, number], graceIndex?: number) => ({
       measure,
@@ -177,7 +211,10 @@ describe("MNX round-trip (parse → serialize → parse)", () => {
     const score = parseMnx(source);
     const saved = serializeMnx(score);
     expect(saved._x?.["viritura"]).toMatchObject(source._x.viritura);
-    expect(saved.scores?.[1]?._x?.["viritura"]).toEqual(source.scores[1]!._x!.viritura);
+    expect(saved.scores?.[1]?._x?.["viritura"]).toEqual({
+      ...source.scores[1]!._x!.viritura,
+      instrumentNameDisplay: { firstSystem: "hidden", subsequentSystems: "hidden" },
+    });
     expect(parseMnx(saved)).toEqual(score);
     expect(score.scores?.[0]?.barNumbers).toBeUndefined();
   });

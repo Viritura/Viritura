@@ -120,6 +120,41 @@ describe("engrave style cascade", () => {
     expect(layoutOverrides(score, 1).total).toBe(0);
   });
 
+  it("reports saved part labels as overrides and resets them to the built-in house style", () => {
+    const score: Score = {
+      mnx: { version: 1 },
+      global: { measures: [] },
+      parts: [{ id: "cello", name: "Violoncellos", measures: [] }],
+      layouts: [{ id: "part", content: [{ type: "staff", labelRef: { ref: "auto" }, sources: [{ part: "cello" }] }] }],
+      scores: [
+        {
+          name: "Violoncellos",
+          layout: "part",
+          pageSetupRole: "part",
+          layoutBreaks: [{ measure: "m1", kind: "page" }],
+        },
+      ],
+    };
+    expect(layoutOverrides(score, 0)).toMatchObject({ instrumentLabels: 1, total: 1 });
+
+    const reset = clearLayoutOverrides(score, 0);
+
+    expect(layoutOverrides(reset, 0)).toMatchObject({ instrumentLabels: 0, total: 0 });
+    expect(reset.layouts![0]!.content).toEqual([{ type: "staff", sources: [{ part: "cello" }] }]);
+    expect(reset.scores![0]!.layoutBreaks).toEqual(score.scores![0]!.layoutBreaks);
+    expect(score.layouts![0]!.content[0]).toHaveProperty("labelRef", { ref: "auto" });
+  });
+
+  it("counts explicit instrument-label overrides even when they match the house style", () => {
+    const score = project();
+    score.scores![1]!.instrumentNameDisplay = { firstSystem: "hidden", subsequentSystems: "hidden" };
+    expect(layoutOverrides(score, 1)).toMatchObject({ instrumentLabels: 1, total: 1 });
+
+    const reset = clearLayoutOverrides(score, 1);
+    expect(reset.scores![1]!.instrumentNameDisplay).toBeUndefined();
+    expect(layoutOverrides(reset, 1).total).toBe(0);
+  });
+
   it("copies effective page turns across profiles, including off and automatic binding", () => {
     let score = setPageValues(
       project(),

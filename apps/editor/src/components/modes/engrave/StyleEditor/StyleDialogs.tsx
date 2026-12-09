@@ -275,7 +275,11 @@ export function OverridesReviewDialog({ score, nav, onClose }: DialogBaseProps) 
         {!custom.length && <p className={styles.hint}>Every layout follows its profile and the house style.</p>}
         {custom.map(({ index, summary }) => {
           const layout: PageScope = { kind: "layout", index };
-          const details = [...summary.page, ...(summary.barNumbers ? [`Bar numbers (${summary.barNumbers})`] : [])];
+          const details = [
+            ...summary.page,
+            ...(summary.barNumbers ? [`Bar numbers (${summary.barNumbers})`] : []),
+            ...(summary.instrumentLabels ? ["Instrument labels"] : []),
+          ];
           return (
             <section className={styles.overrideGroup} key={index}>
               <div className={styles.overrideRow}>

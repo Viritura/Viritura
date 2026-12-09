@@ -1219,6 +1219,15 @@ presents the built-in defaults: scores show full names on the first system and
 abbreviations afterwards, and individual parts hide system labels because their
 names appear in the first-page part header.
 
+On opening an existing file without a stored default, uniform MNX label policies
+that differ from the built-in house style become explicit
+`instrumentNameDisplay` overrides. The original layout labels are preserved.
+Mixed references and literal instrument labels remain custom MNX layout overrides.
+Both forms appear in the layout's custom-setting count and **Review** dialog,
+and offer **Use house style**. That action, or **Reset**, removes the layout's
+label override and rewrites its labels to match the house style. Labels already
+matching the built-in default are treated as inherited.
+
 Changing a default rewrites the standard MNX labels of every view of that role
 without an override. New score views adopt the stored default for their role.
 

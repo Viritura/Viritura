@@ -254,6 +254,39 @@ describe("instrument name display policy", () => {
     expect(effectiveInstrumentNameDisplay(reset, 0).source).toBe("house");
   });
 
+  it("resets a saved single-instrument group label without changing a shared sibling layout", () => {
+    const document = documentWith(
+      [
+        {
+          id: "shared",
+          content: [
+            {
+              type: "group",
+              symbol: "brace",
+              label: "Piano",
+              content: [{ type: "staff", sources: [{ part: "pno" }], labelRef: { ref: "auto" } }],
+            },
+          ],
+        },
+      ],
+      [
+        { layout: "shared", pageSetupRole: "part" },
+        { layout: "shared", pageSetupRole: "part" },
+      ],
+    );
+    const reset = resetScoreInstrumentNameDisplay(document, 0);
+
+    expect(effectiveInstrumentNameDisplay(reset, 0)).toEqual({
+      firstSystem: "hidden",
+      subsequentSystems: "hidden",
+      source: "house",
+    });
+    expect(effectiveInstrumentNameDisplay(reset, 1).source).toBe("layout");
+    expect(reset.layouts![0]).toBe(document.layouts![0]);
+    expect(reset.layouts![1]!.content[0]).toMatchObject({ type: "group", symbol: "brace" });
+    expect(reset.layouts![1]!.content[0]).not.toHaveProperty("label");
+  });
+
   it("finds every layout used by authored pages and systems", () => {
     expect(
       instrumentNameDisplayLayoutIds({

@@ -3,7 +3,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveScorePageSetup, type Score } from "@viritura/core";
-import { parseMnx } from "@viritura/format";
+import { parseMnx, serializeMnx } from "@viritura/format";
 import { TooltipPrimitives } from "@viritura/ui";
 import { EngraveLeftPanel } from "../components/modes/engrave/EngraveLeftPanel";
 import { PageSetupDialog } from "../components/PageSetupDialog";
@@ -15,6 +15,7 @@ import type { DocumentStore } from "../store/documentStore";
 import { AutoHideEmptyStavesControl } from "../components/modes/engrave/EngraveLeftPanel/AutoHideEmptyStavesControl";
 import { useAutoHideEmptyParts, useEngraveContextRefs } from "../components/modes/engrave/hooks";
 import { useStyleEditorStore } from "../components/modes/engrave/StyleEditor";
+import { layoutOverrides } from "../engraveStyle";
 
 afterEach(() => {
   getGlobalPerfTracker().fastLayoutCallback = null;
@@ -290,7 +291,8 @@ describe("EngraveLeftPanel", () => {
     const review = screen.getByRole("dialog", { name: "Custom layout settings" });
     expect(within(review).getByText("Full Score")).toBeTruthy();
     expect(within(review).getByText(/Staff size/)).toBeTruthy();
-    await user.click(within(review).getByRole("button", { name: "Open" }));
+    const fullScoreSettings = within(review).getByText("Full Score").closest("section")!;
+    await user.click(within(fullScoreSettings).getByRole("button", { name: "Open" }));
     expect(useStyleEditorStore.getState().tab).toBe("layout");
     expect(await screen.findByTestId("layout-style-panel")).toBeTruthy();
   });
@@ -553,6 +555,29 @@ describe("EngraveLeftPanel", () => {
       firstSystem: "hidden",
       subsequentSystems: "short",
     });
+  });
+
+  it("reports preserved part labels in Review and resets them to the part house style", async () => {
+    const user = userEvent.setup();
+    const source = structuredClone(SCORE);
+    source.scores = [{ name: "Violoncellos", layout: "wind.flutes.flute", pageSetupRole: "part" }];
+    const handle = renderLivePanel(source);
+    expect(await screen.findByText("1 custom setting on Violoncellos")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Review", exact: true }));
+    const review = screen.getByRole("dialog", { name: "Custom layout settings" });
+    expect(within(review).getByText("Instrument labels")).toBeTruthy();
+    await user.click(within(review).getByRole("button", { name: "Reset", exact: true }));
+    await user.click(within(review).getByRole("button", { name: "Done" }));
+
+    expect(screen.getByText("Violoncellos follows its profile and the house style")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Instrument Labels", exact: true }));
+    expect(screen.getByRole("combobox", { name: "First system" }).textContent).toContain("Hidden");
+    expect(screen.getByRole("combobox", { name: "Later systems" }).textContent).toContain("Hidden");
+    expect(screen.getByText("Follows the house style.")).toBeTruthy();
+    const updated = handle.store!.getState().workingScore!;
+    const reopened = parseMnx(serializeMnx(updated));
+    expect(layoutOverrides(reopened, 0).total).toBe(0);
   });
 
   it("preserves an embedded draft across equivalent parent rerenders", async () => {
