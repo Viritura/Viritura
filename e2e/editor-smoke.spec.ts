@@ -63,7 +63,7 @@ test("auditions the same room demo source with and without wall reflections", as
     };
   });
   await openEditor(page);
-  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.locator(".app-chrome--side").getByRole("button", { name: "Play", exact: true }).click();
   await page.getByRole("button", { name: "Room demo", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Room acoustics demo" });
   const energy = async (): Promise<number[]> => JSON.parse((await dialog.getAttribute("data-audition-energy")) ?? "[]");
