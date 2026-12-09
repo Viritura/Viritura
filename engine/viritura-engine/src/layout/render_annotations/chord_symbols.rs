@@ -256,12 +256,24 @@ fn push_quality_glyph(
     sp: f64,
     ascent: &mut f64,
 ) {
+    // The diminished and half-diminished circles are raised and reduced like
+    // a degree sign, whatever the extension position: at full size on the
+    // baseline they read as the letter o.
+    let position = if matches!(
+        codepoint,
+        smufl::CHORD_DIMINISHED | smufl::CHORD_HALF_DIMINISHED
+    ) {
+        ChordExtensionPosition::Superscript
+    } else {
+        ChordExtensionPosition::Baseline
+    };
+    let (size, baseline_offset) = extension_metrics(position, font_size);
     *ascent = ascent.max(push_glyph_run(
         runs,
         dx,
         codepoint,
-        font_size,
-        0.0,
+        size,
+        baseline_offset,
         smufl::chord_symbol_glyph_width(codepoint),
         ACCIDENTAL_GAP_SP,
         false,
