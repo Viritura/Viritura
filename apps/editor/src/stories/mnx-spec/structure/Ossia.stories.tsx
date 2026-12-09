@@ -87,13 +87,16 @@ const cutaway = {
  * clef and key restated at the entry.
  */
 function ossiaScore(shown: Set<number>): string {
-  const ossiaMeasures = easierLine.map((pitches, index) => ({
-    staffConfigs:
-      index === 0 || shown.has(index) !== shown.has(index - 1)
-        ? [{ config: { lines: shown.has(index) ? 5 : 0 } }]
-        : undefined,
-    sequences: shown.has(index) ? quarters(pitches).sequences : cutaway.sequences,
-  }));
+  const ossiaMeasure = (index: number) => {
+    const pitches = easierLine[index];
+    return {
+      staffConfigs:
+        index === 0 || shown.has(index) !== shown.has(index - 1)
+          ? [{ config: { lines: shown.has(index) ? 5 : 0 } }]
+          : undefined,
+      sequences: shown.has(index) && pitches ? quarters(pitches).sequences : cutaway.sequences,
+    };
+  };
   return JSON.stringify({
     mnx: { version: 1 },
     global: {
@@ -105,7 +108,7 @@ function ossiaScore(shown: Set<number>): string {
         name: "Violin",
         staves: 2,
         measures: mainLine.map((pitches, index) => {
-          const ossia = ossiaMeasures[index];
+          const ossia = ossiaMeasure(index);
           return {
             sequences: [
               ...quarters(pitches).sequences,
