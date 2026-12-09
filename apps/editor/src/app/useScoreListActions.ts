@@ -459,7 +459,7 @@ function buildPartScoreEntry(
   if (numStaves > 1) {
     const staffNodes: LayoutStaff[] = [];
     for (let s = 1; s <= numStaves; s++) {
-      staffNodes.push({ type: "staff", sources: [{ part: partId, staff: s, labelRef: { ref: "auto" } }] });
+      staffNodes.push({ type: "staff", sources: [{ part: partId, staff: s }] });
     }
     content = [{ type: "group", symbol: "brace", content: staffNodes }];
   } else {

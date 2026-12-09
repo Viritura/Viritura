@@ -175,17 +175,17 @@ describe("buildCondensedLayout — winds/brass condensing", () => {
 });
 
 describe("buildPartContent / numberedPartNames", () => {
-  it("emits a single staff for a one-staff part", () => {
+  it("emits an unlabeled staff for a one-staff part", () => {
     const content = buildPartContent(part("P1", "Flute 1"));
-    expect(content).toHaveLength(1);
-    expect(content[0]!.type).toBe("staff");
+    expect(content).toEqual([{ type: "staff", sources: [{ part: "P1" }] }]);
   });
 
-  it("emits a braced group for a multi-staff part", () => {
+  it("emits an unlabeled braced group for a multi-staff part", () => {
     const content = buildPartContent(part("P1", "Piano", 2));
     expect(content[0]!.type).toBe("group");
     expect((content[0]! as { symbol: string }).symbol).toBe("brace");
-    expect(staves(content)).toHaveLength(2);
+    expect(content[0]).not.toHaveProperty("label");
+    expect(staves(content).map((staff) => staff.labelRef)).toEqual([undefined, undefined]);
   });
 
   it("numbers duplicate part names and leaves unique ones alone", () => {

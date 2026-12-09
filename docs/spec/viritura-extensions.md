@@ -716,8 +716,9 @@ automatic casting and pagination.
 Controls instrument names independently on the first and subsequent systems.
 Both `firstSystem` and `subsequentSystems` accept `full`, `short`, or `hidden`.
 Configure these for each score or part in **Engrave > Layouts > Instrument
-Labels**. Newly created individual parts hide system labels, including on grand
-staves; their instrument names appear in the first-page part header instead.
+Labels**. Newly created, imported, and split individual parts hide system
+labels, including on grand staves; their instrument names appear in the
+first-page part header instead.
 Full scores retain instrument names and abbreviations. Existing authored MNX
 labels remain in the file when a display policy is changed. For a named
 single-instrument group, full and short policies use the instrument's name and

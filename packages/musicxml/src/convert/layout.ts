@@ -274,14 +274,19 @@ export function buildCondensedLayout(
 // ─── Individual parts ────────────────────────────────────────────────
 
 /** Layout content for a single part: a plain staff, or a braced staff group
- *  for multi-staff instruments (e.g. piano). */
+ *  for multi-staff instruments (e.g. piano). Individual parts carry no system
+ *  labels; the instrument name appears in the part header instead. */
 export function buildPartContent(info: PartInfo): MnxLayoutContent[] {
+  const unlabeledStaff = (staff?: number): MnxLayoutStaff => ({
+    type: "staff",
+    sources: [staff === undefined ? { part: info.id } : { part: info.id, staff }],
+  });
   if (info.staves > 1) {
     const staves: MnxLayoutContent[] = [];
-    for (let s = 1; s <= info.staves; s++) staves.push(makeStaff(info, s));
-    return [{ type: "group", content: staves, symbol: "brace", barlineStyle: "unified", label: info.name }];
+    for (let s = 1; s <= info.staves; s++) staves.push(unlabeledStaff(s));
+    return [{ type: "group", content: staves, symbol: "brace", barlineStyle: "unified" }];
   }
-  return [makeStaff(info)];
+  return [unlabeledStaff()];
 }
 
 /**
