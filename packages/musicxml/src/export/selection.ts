@@ -37,8 +37,8 @@ function visibleLabels(
     definition?.instrumentNameDisplay ?? score.instrumentNameDisplayDefaults?.[scorePageSetupRole(score, index)];
   if (settings) {
     return {
-      nameVisible: settings.firstSystem !== "hidden",
-      abbreviationVisible: settings.subsequentSystems !== "hidden",
+      nameVisible: settings.firstSystem === "full" || settings.subsequentSystems === "full",
+      abbreviationVisible: settings.firstSystem === "short" || settings.subsequentSystems === "short",
     };
   }
   const refs = layoutContents.flatMap((content) => collectPartLabelRefs(content, partId));

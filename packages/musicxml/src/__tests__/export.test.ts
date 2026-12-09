@@ -70,6 +70,26 @@ describe("MusicXML export", () => {
     expect(housed.getElementsByTagName("part-abbreviation")[0]?.getAttribute("print-object")).toBe("no");
   });
 
+  it.each([
+    ["full", "full", true, false],
+    ["short", "short", false, true],
+    ["full", "short", true, true],
+    ["hidden", "hidden", false, false],
+  ] as const)(
+    "exports %s/%s label policy using MusicXML visibility flags",
+    (firstSystem, subsequentSystems, nameVisible, abbreviationVisible) => {
+      const source = score();
+      source.parts[0]!.shortName = "Cl.";
+      source.scores![0]!.instrumentNameDisplay = { firstSystem, subsequentSystems };
+      const xml = document(convertScoreToMusicXml(source, { scoreIndex: 0 }).xml);
+      const part = xml.getElementsByTagName("score-part")[0]!;
+      expect(part.getElementsByTagName("part-name")[0]?.getAttribute("print-object")).toBe(nameVisible ? null : "no");
+      expect(part.getElementsByTagName("part-abbreviation")[0]?.getAttribute("print-object")).toBe(
+        abbreviationVisible ? null : "no",
+      );
+    },
+  );
+
   it("exports visibility from standard layout label references when no display policy is set", () => {
     const source = score();
     source.parts[0]!.shortName = "Cl.";
