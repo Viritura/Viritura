@@ -91,7 +91,6 @@ pub(crate) fn render_note_chord(
     let display_pitches = chord.display_pitches;
     let sp = staff_sp * style.scale;
     let notehead_w = config.notehead_rx * 2.0 * sp;
-    let notehead_codepoint = smufl::notehead_glyph(&event.duration.base);
     let glyph_size = 4.0 * sp;
     let mut acc_infos = Vec::new();
     let mut note_ink = vec![None; notes.len()];
@@ -107,18 +106,13 @@ pub(crate) fn render_note_chord(
     let mut branch_obstacles = Vec::new();
     let mut displaced_heads = Vec::new();
 
-    // Standard engraving practice: chord dots share a right-aligned column,
-    // but their vertical slots and ledger lines remain on the full staff grid.
-    let dot_align_x = {
-        let mut max_right = f64::NEG_INFINITY;
-        for (i, _) in note_positions.iter().enumerate() {
-            let offset = note_x_offsets.get(i).copied().unwrap_or(0.0) * notehead_w;
-            let right = x + offset + smufl::notehead_right_extent(per_note_cp(i)) * sp;
-            max_right = max_right.max(right);
-        }
-        max_right.max(x + smufl::notehead_right_extent(notehead_codepoint) * sp)
-    };
-    let dot_y_offsets = compute_dot_y_offsets(note_positions, staff_sp);
+    let dots = ChordDots::new(
+        event,
+        note_positions,
+        note_x_offsets,
+        config.notehead_rx * 2.0,
+        kit,
+    );
 
     for (i, &pos) in note_positions.iter().enumerate() {
         if shared_noteheads.get(i).copied().unwrap_or(false) {
@@ -161,19 +155,11 @@ pub(crate) fn render_note_chord(
             }
         }
 
-        for d in 0..if event.is_free_slash() {
-            0
-        } else {
-            event.duration.dots.unwrap_or(0)
-        } {
+        for (d, (dot_x, dot_y)) in dots.offsets_for_note(i).enumerate() {
             let dot_idx = dl.commands.len();
             dl.push(RenderCommand::DrawGlyph {
-                x: if separated {
-                    note_x + (smufl::notehead_right_extent(cp) + 0.4 + d as f64 * 0.5) * sp
-                } else {
-                    dot_align_x + (0.4 + d as f64 * 0.5) * sp
-                },
-                y: note_y + dot_y_offsets[i],
+                x: x + dot_x * sp,
+                y: note_y + dot_y * staff_sp,
                 codepoint: smufl::AUGMENTATION_DOT,
                 font: "Bravura".into(),
                 size: glyph_size,

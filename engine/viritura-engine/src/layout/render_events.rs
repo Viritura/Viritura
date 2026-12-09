@@ -84,6 +84,57 @@ pub(crate) fn event_stem_anchors(
     })
 }
 
+#[derive(Default)]
+pub(crate) struct ChordDots {
+    count: u32,
+    offsets: Vec<(f64, f64)>,
+}
+
+impl ChordDots {
+    pub(crate) fn new(
+        event: &Event,
+        positions: &[f64],
+        note_x_offsets: &[f64],
+        notehead_width_sp: f64,
+        kit: Option<&HashMap<String, KitComponent>>,
+    ) -> Self {
+        let count = event.duration.dots.unwrap_or(0);
+        if count == 0 || event.is_free_slash() {
+            return Self::default();
+        }
+
+        let base = &event.duration.base;
+        let note_right = |i| {
+            let cp = notehead_for_note(event.notes().get(i), base, kit);
+            note_x_offsets.get(i).copied().unwrap_or(0.0) * notehead_width_sp
+                + smufl::notehead_right_extent(cp)
+        };
+        // Chord dots share a column past the rightmost head unless an
+        // enclosure separates the chord into independent note columns.
+        let shared_column = (!super::enclosures::separated_chord_columns(event, note_x_offsets))
+            .then(|| {
+                (0..positions.len()).map(note_right).fold(
+                    smufl::notehead_right_extent(smufl::notehead_glyph(base)),
+                    f64::max,
+                )
+            });
+        let offsets = compute_dot_y_offsets(positions, 1.0)
+            .into_iter()
+            .enumerate()
+            .map(|(i, y)| (shared_column.unwrap_or_else(|| note_right(i)), y))
+            .collect();
+        Self { count, offsets }
+    }
+
+    /// Glyph origins relative to the event x and this note's y, in staff spaces.
+    pub(crate) fn offsets_for_note(&self, index: usize) -> impl Iterator<Item = (f64, f64)> + '_ {
+        (0..self.count).map(move |dot| {
+            let (x, y) = self.offsets[index];
+            (x + 0.4 + f64::from(dot) * 0.5, y)
+        })
+    }
+}
+
 /// Compute per-note dot Y offsets for augmentation dots.
 ///
 /// When a note is on a staff line and has a second above or below, shift its
