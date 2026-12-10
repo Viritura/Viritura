@@ -56,9 +56,10 @@ export function ClickControls({
             tempoPercent: player.tempoPercent,
             countoffBars: player.countoffBars,
             startTimelineMeasure: player.startBar,
+            resolutions: player.resolutions,
           })
         : undefined,
-    [player.document, player.tempoPercent, player.countoffBars, player.startBar],
+    [player.document, player.tempoPercent, player.countoffBars, player.startBar, player.resolutions],
   );
   if (!player.document) return null;
   const meter = player.document.timing.measureTimeSignatures[player.startBar]!;

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSPrope
 import { createPortal } from "react-dom";
 import { PanelBottom } from "lucide-react";
 import { readerSpreadOffset } from "@viritura/renderer";
-import { Button, Slider, WORKSPACE_STATUS_ZONE_HEIGHT } from "@viritura/ui";
+import { Button, Select, Slider, WORKSPACE_STATUS_ZONE_HEIGHT } from "@viritura/ui";
 import { ToolbarPortal } from "../components/AppShell";
 import { WorkspaceToolbar, WorkspaceToolbarGroup } from "../components/WorkspaceToolbar";
 import { ScoreSwitcherPicker } from "../scoreSwitcher";
@@ -76,7 +76,7 @@ interface ClickSettingsBarProps {
   readonly onToggleControls: () => void;
 }
 
-/** Session tempo and score view controls; hidden during a take so only the transport remains. */
+/** Session click and score view controls; hidden during a take so only the transport remains. */
 function ClickSettingsBar({
   player,
   views,
@@ -88,6 +88,7 @@ function ClickSettingsBar({
   onToggleControls,
 }: ClickSettingsBarProps) {
   const tempoId = useId();
+  const clicksId = useId();
   const entries = useMemo(
     () => views.map((view, index) => ({ index, name: view.label, isScore: view.isScore })),
     [views],
@@ -140,6 +141,21 @@ function ClickSettingsBar({
                 <output htmlFor={tempoId} aria-label="Session tempo percentage">
                   {player.tempoPercent}%
                 </output>
+              </fieldset>
+              <fieldset className={styles.tempo} disabled={hidden || player.busy}>
+                <label htmlFor={clicksId}>Clicks per beat</label>
+                <Select
+                  id={clicksId}
+                  value={String(player.clicksPerBeat ?? "score")}
+                  options={[
+                    { value: "score", label: "Follow score", triggerLabel: "Score" },
+                    { value: "0", label: "No clicks (free time)", triggerLabel: "0" },
+                    ...[1, 2, 3, 4, 5].map((value) => ({ value: String(value), label: String(value) })),
+                  ]}
+                  onValueChange={(value) => player.setClicksPerBeat(value === "score" ? undefined : Number(value))}
+                  disabled={hidden || player.busy}
+                  fullWidth={false}
+                />
               </fieldset>
             </WorkspaceToolbarGroup>
           }
