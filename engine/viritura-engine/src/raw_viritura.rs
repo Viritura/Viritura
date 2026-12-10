@@ -4432,6 +4432,10 @@ impl ::std::convert::TryFrom<::std::string::String> for GlissandoStyle {
 ///      "type": "string",
 ///      "minLength": 1
 ///    },
+///    "leadInBeats": {
+///      "description": "Main-beat clicks at the resume tempo, fitted into the existing sustained span. Zero disables.",
+///      "type": "integer"
+///    },
 ///    "multiplier": {
 ///      "default": 2,
 ///      "type": "number"
@@ -4453,6 +4457,13 @@ pub struct GlobalFermata {
     )]
     pub click_behavior: GlobalFermataClickBehavior,
     pub id: GlobalFermataId,
+    ///Main-beat clicks at the resume tempo, fitted into the existing sustained span. Zero disables.
+    #[serde(
+        rename = "leadInBeats",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub lead_in_beats: ::std::option::Option<i64>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub multiplier: ::std::option::Option<f64>,
     pub position: RhythmicPosition,

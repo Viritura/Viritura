@@ -946,7 +946,13 @@
         "id": { "type": "string", "minLength": 1 },
         "position": { "$ref": "#/$defs/rhythmic-position" },
         "multiplier": { "type": "number", "minimum": 1, "default": 2 },
-        "clickBehavior": { "type": "string", "enum": ["silent", "keepClicking"], "default": "silent" }
+        "clickBehavior": { "type": "string", "enum": ["silent", "keepClicking"], "default": "silent" },
+        "leadInBeats": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Main-beat clicks at the resume tempo, fitted into the existing sustained span. Zero disables."
+        }
       },
       "additionalProperties": false
     },

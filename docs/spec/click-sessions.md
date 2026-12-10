@@ -139,6 +139,14 @@ and selected on the audio thread without moving scheduled frames.
 
 ## Click program
 
+The shared fermata inspector offers **Lead-in beats (resume tempo)**. A positive
+count silences clicks from the fermata anchor, then fits that many main-beat
+clicks into the end of the existing sustained span at the resume tempo and meter.
+For example, 3 gives one free 3/4 bar into a waltz, with the instruments sustaining
+through it. It does not insert a score bar, extend the fermata, or move any later
+arrival. An insufficient span is an error, not an automatic timing change.
+Set the count to 0 to restore the usual fermata click behavior.
+
 [`buildClickSessionProgram`](../../packages/playback/src/clickSession/clickSessionProgram.ts)
 compiles the start bar, countoff, beat grouping, subdivisions, holds, and tempo
 percentage. Timing comes from

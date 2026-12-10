@@ -518,6 +518,8 @@ export interface GlobalFermata {
   multiplier?: number;
   /** Click behavior during the inserted hold; omission means silent. */
   clickBehavior?: "silent" | "keepClicking";
+  /** Main-beat clicks at the resume tempo, fitted into the end of the sustained span. 0 disables. */
+  leadInBeats?: number;
 }
 
 export interface GlobalCaesura extends Caesura {
