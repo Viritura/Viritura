@@ -1,11 +1,11 @@
 {
   "upstreamRepository": "https://github.com/w3c-cg/mnx",
-  "upstreamCommit": "1a5e403dbdf139f0b14fe28ddf3a1dbe6cf73468",
+  "upstreamCommit": "f2f764985aabf663f5f384b47a34b791c41ad972",
   "catalogPath": "doctools/mnx-examples.json",
   "schema": {
     "upstreamPath": "docs/mnx-schema.json",
-    "schemaId": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/64",
-    "sha256": "c5379b1ba9acee64a0e35c7652fcba84f5b0c0617f55f86f37e2217a5c44fdf5"
+    "schemaId": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/65",
+    "sha256": "22ca8cd79da8a70242cb96b37f8b1c0591e96ef257b0457a096b2ae3559556b9"
   },
   "examples": [
     {
@@ -367,6 +367,12 @@
       "filename": "tablature.mnx",
       "upstreamPath": "doctools/media/examples/json/tablature.json",
       "sha256": "0fc8d6193302b5454bc16834e7e93ccd5f93062154f0ed2481da9a6cb509dcc4"
+    },
+    {
+      "id": "drumkit",
+      "filename": "drumkit.mnx",
+      "upstreamPath": "doctools/media/examples/json/drumkit.json",
+      "sha256": "a8bb938d44d2536c67e64e64c1b5ce6b7565094b056a4c00c3cf4b023e18a4a9"
     }
   ]
 }

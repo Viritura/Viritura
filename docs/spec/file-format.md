@@ -61,15 +61,15 @@ worker and viewer rendering, navigation tempo restoration, intra-measure
 tempo automation and SVG export.
 The published engine deliberately keeps lightweight native parsing rather
 than bundling full schema validators. Native-format import validation uses
-the v64 schema; the playground's upstream diagnostics schema is separate.
+the v65 schema; the playground's upstream diagnostics schema is separate.
 This preserves the existing bundle-size and input-policy contract.
 
-The public playground mirrors all 60 official MNX documentation examples,
+The public playground mirrors all 61 official MNX documentation examples,
 including D.C. al Fine, D.S. al Coda, square brackets, notehead shapes,
-key-signature flips, note enclosures and tablature. Its
+key-signature flips, note enclosures, tablature and drum kits. Its
 [upstream snapshot](../../mnx/upstream/upstream.json) pins the source
 commit and byte checksums for the unmodified documents and their matching
-revision 64 schema. Website assets come from this snapshot, not the independently
+revision 65 schema. Website assets come from this snapshot, not the independently
 maintained parser fixtures. The featured "The Lick" starter remains local.
 The matching schema powers playground editor diagnostics; preview support
 still depends on the installed published score-engine release.

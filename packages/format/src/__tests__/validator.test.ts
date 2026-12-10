@@ -297,6 +297,15 @@ describe("MNX percussion semantic validation", () => {
     if (!result.ok) expect(result.errors).toContainEqual(expect.objectContaining({ keyword: "reference" }));
   });
 
+  it("accepts a kit-note component key that is not an MNX id", () => {
+    const score = percussionScore();
+    const part = score.parts[0]!;
+    const kit: Record<string, typeof part.kit.snare> = { "snare drum": part.kit.snare };
+    part.measures[0]!.sequences[0]!.content[0]!.kitNotes[0]!.kitComponent = "snare drum";
+
+    expect(validateRawScore({ ...score, parts: [{ ...part, kit }] }).ok).toBe(true);
+  });
+
   it("rejects a kit note whose component does not exist", () => {
     const score = percussionScore();
     score.parts[0]!.measures[0]!.sequences[0]!.content[0]!.kitNotes[0]!.kitComponent = "missing";
