@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildClickWorklet } from "./clickEngine";
 import { buildSchedulingWorklet } from "./sf2Scheduling";
+import { buildReflectionWorklet } from "./roomAcoustics";
 
 const audioRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const packageRoot = dirname(fileURLToPath(import.meta.resolve("spessasynth_lib/package.json")));
@@ -37,6 +38,7 @@ export function syncSoundAssets(destination: string): void {
     const vendorSource = readFileSync(resolve(packageRoot, "dist", "spessasynth_processor.min.js"), "utf8");
     writeIfChanged(resolve(destinationRoot, "viritura-sf2-processor.js"), buildSchedulingWorklet(vendorSource));
     writeIfChanged(resolve(destinationRoot, "viritura-click-processor.js"), buildClickWorklet());
+    writeIfChanged(resolve(destinationRoot, "viritura-room-reflections.js"), buildReflectionWorklet());
   });
 }
 

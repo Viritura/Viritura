@@ -4,6 +4,7 @@ import { act, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Metronome, PlaybackEngine, Sf2Synth } from "@viritura/audio";
+import * as audio from "@viritura/audio";
 import { voiceChordSymbol, type ChordSymbol, type Score } from "@viritura/core";
 import { PlaybackProvider } from "./PlaybackContext";
 import { SCORE_CHANGE_DEBOUNCE_MS } from "./playbackReducer";
@@ -152,6 +153,11 @@ function deferred<T>() {
 }
 
 beforeEach(() => {
+  vi.spyOn(audio, "createSparseReflectionRenderer").mockImplementation(async (context) => ({
+    node: context.createGain(),
+    update: vi.fn(),
+    dispose: vi.fn(),
+  }));
   vi.useFakeTimers();
   synths.length = 0;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
