@@ -11,6 +11,7 @@ export interface MeasureHold {
   spanEndBeat?: number;
   clickBehavior?: "silent" | "keepClicking";
   fermataId?: string;
+  leadInBeats?: number;
 }
 
 export type HoldSchedule = MeasureHold[][];
@@ -56,7 +57,7 @@ export function buildHoldSchedule(
       const driver = sounding.sort((a, b) => b.onset - a.onset || a.duration - b.duration)[0];
       if (!driver) continue;
       const extraBeats = ((fermata.multiplier ?? 2) - 1) * driver.duration;
-      if (extraBeats > 0) {
+      if (extraBeats > 0 || fermata.leadInBeats) {
         holds.push({
           atBeat: driver.end,
           extraBeats,
@@ -65,6 +66,7 @@ export function buildHoldSchedule(
           spanEndBeat: Math.max(...sounding.map((span) => span.end)),
           clickBehavior: fermata.clickBehavior ?? "silent",
           fermataId: fermata.id,
+          ...(fermata.leadInBeats ? { leadInBeats: fermata.leadInBeats } : {}),
         });
       }
     }

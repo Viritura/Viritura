@@ -438,6 +438,9 @@ function fermataHoldsFor(
         beat: measureStartBeats[index]! + hold.atBeat,
         extraBeats: hold.extraBeats,
         clickBehavior: hold.clickBehavior ?? "silent",
+        ...(hold.leadInBeats
+          ? { startBeat: measureStartBeats[index]! + hold.startBeat!, leadInBeats: hold.leadInBeats }
+          : {}),
       })),
   );
 }

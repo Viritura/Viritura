@@ -1813,7 +1813,8 @@ creates staff-only notation and never inserts playback time.
           "id": "shared-fermata",
           "position": { "fraction": [3, 4] },
           "multiplier": 2,
-          "clickBehavior": "silent"
+          "clickBehavior": "silent",
+          "leadInBeats": 3
         }
       ]
     }
@@ -1844,6 +1845,15 @@ phase and beat/subdivision accents when the insertion falls between pulses,
 rather than restarting the pulse at the insertion. Session tempo scaling
 applies to both music and hold clicks. Explicit hold lengths and tap-to-resume
 are not implemented.
+
+Optional `leadInBeats` fits that many main-meter beat clicks backwards from the
+hold's resume time at the resume tempo and meter (the new tempo/meter at a bar
+boundary). Subdivisions are not added to these cue beats. The entire span from
+the fermata anchor to resume is otherwise unclicked, overriding `clickBehavior`;
+instruments continue sustaining. The cue uses the existing notated duration plus
+inserted hold, never adds time, and scales with session tempo. Compilation reports
+an error if the requested cue cannot fit. Zero or omission disables the cue.
+The value must be a nonnegative 32-bit integer.
 
 Equal measure/position entries are one fermata, including equivalent fractions.
 The lexicographically lowest id wins with its settings, independently of CRDT
