@@ -81,6 +81,15 @@ function useClickClock(engineRef: RefObject<ClickEngine | undefined>, anchor: Re
   return { elapsed, setElapsed, getPlaybackTime };
 }
 
+function useClickResolution() {
+  const [clicksPerBeat, setClicksPerBeat] = useState<number>();
+  const resolutions = useMemo(
+    () => (clicksPerBeat === undefined ? undefined : [{ fromMeasure: 0, subdivision: clicksPerBeat }]),
+    [clicksPerBeat],
+  );
+  return { clicksPerBeat, setClicksPerBeat, resolutions };
+}
+
 /**
  * Click-only transport for the open document. A document change interrupts a
  * take rather than letting its score diverge from the loaded click program.
@@ -90,6 +99,7 @@ export function useClickPlayer(
   { releaseOtherAudio = noRelease, documentGeneration }: ClickPlayerOptions = {},
 ) {
   const [tempoPercent, setTempoPercent] = useState(100);
+  const clickResolution = useClickResolution();
   const [countoffBars, setCountoffBars] = useState<1 | 2>(1);
   const [transportPhase, setPhase] = useState<Exclude<Phase, "empty">>("ready");
   const [busy, setBusy] = useState(false);
@@ -217,6 +227,7 @@ export function useClickPlayer(
         tempoPercent,
         countoffBars,
         startTimelineMeasure: startBar,
+        resolutions: clickResolution.resolutions,
       });
       setProgram(next);
       // Instrument playback and previews must be silent before a recording take.
@@ -276,6 +287,7 @@ export function useClickPlayer(
     document,
     tempoPercent,
     setTempoPercent,
+    ...clickResolution,
     countoffBars,
     setCountoffBars,
     startBar,

@@ -17,7 +17,7 @@ clicks through a dedicated engine and leaves capture to the DAW.
   manifest, or compiled timestamps are stored.
 - Setlists are plain folders or Gists of `.mnx` files, ordered by filename.
   Rename files (for example with a numeric prefix) to reorder them.
-- Session settings (tempo percentage, countoff length, selected start) are
+- Session settings (tempo percentage, clicks-per-beat override, countoff length, selected start) are
   in-memory UI state. They are never written to a score or shared source.
 
 ## Activity surface
@@ -32,8 +32,8 @@ scheduler. Opening the activity creates no audio.
 **Stopped:**
 
 - The toolbar holds the searchable score/part picker, **Click controls** toggle,
-  and **Session tempo %** (0 to 100% in 1% steps; 0% disables Start).
-  The toggle and tempo are grouped on the right.
+  **Session tempo %** (0 to 100% in 1% steps; 0% disables Start), and
+  **Clicks per beat**. These session controls are grouped on the right.
 - The status bar is shared with Write: Concert/Written, view mode (**Page**,
   **Spread**, **Spread (H)**, **Horizon**, **Responsive**), zoom, the percentage
   (click to restore calibrated 100%), and **Fit**. Click defaults to fit-height
@@ -149,6 +149,13 @@ count-in use the same compiler.
 
 ### Resolution
 
+- The session **Clicks per beat** selector defaults to **Follow score**.
+  Choosing 0 to 5 overrides all written click subdivisions and custom click
+  groupings with that many evenly spaced clicks per resolved meter beat,
+  including countoffs and keep-clicking fermata holds. Zero silences clicks
+  and skips the countoff without changing score timing. The override is editable
+  only while stopped, survives track switches, and never rewrites MNX.
+  Choose **Follow score** to restore the authored patterns.
 - One click per beat from `resolveMeter`, including authored irregular grouping
   (10/8 as `3+2+2+3` gives four beat clicks). Resolution is never inferred
   from BPM.
