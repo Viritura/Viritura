@@ -493,7 +493,7 @@ export interface PartSamplerRefs {
   roomReflections: Map<number, RoomReflectionBus>;
 }
 
-function getPartRoomReflections(
+async function getPartRoomReflections(
   {
     partIndex,
     ctx,
@@ -504,12 +504,12 @@ function getPartRoomReflections(
   }: Parameters<typeof createPartSampler>[0],
   section: SectionEntry,
   position: SpatialPosition,
-): RoomReflectionBus | undefined {
+): Promise<RoomReflectionBus | undefined> {
   if (!enableRoomReflections) return undefined;
   const existing = refs.roomReflections.get(partIndex);
   if (existing) return existing;
 
-  const bus = new RoomReflectionBus(ctx, position, listenerPos);
+  const bus = await RoomReflectionBus.create(ctx, position, listenerPos);
   bus.setLevel(roomReflectionLevel);
   const gain = ctx.createGain();
   gain.gain.value = section.gainNode.gain.value;
@@ -592,7 +592,7 @@ export async function createPartSampler(args: {
     refs.sectionSynths.set(section, sectionEntry);
   }
 
-  const roomReflections = getPartRoomReflections(args, sectionEntry, defaultPos);
+  const roomReflections = await getPartRoomReflections(args, sectionEntry, defaultPos);
 
   // Percussion vs melodic channel selection
   const isKit = !!part.kit && Object.keys(part.kit).length > 0;
