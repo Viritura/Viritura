@@ -472,6 +472,7 @@ export interface LayoutGroup {
   symbol?: string;
   label?: string;
   labelRef?: StaffLabelRef;
+  /** Omitted uses a shared name when descendant names are absent; false explicitly hides section names. */
   showGroupName?: boolean;
   barlineStyle?: string;
 }

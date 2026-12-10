@@ -7084,7 +7084,7 @@ impl<'de> ::serde::Deserialize<'de> for LayoutBreakMeasure {
 ///  "type": "object",
 ///  "properties": {
 ///    "showGroupName": {
-///      "description": "Show a section-group name vertically, reading bottom to top. Omitted or false hides it. Single-instrument group labels retain ordinary instrument-name behavior.",
+///      "description": "Control a multi-instrument group name. Omitted shows a horizontal shared name when descendant labels are absent, otherwise hides the section name. False explicitly hides it; true shows it, vertically beside visible descendant labels or horizontally in their absence. Single-instrument group labels retain ordinary instrument-name behavior.",
 ///      "type": "boolean"
 ///    }
 ///  },
@@ -7095,7 +7095,7 @@ impl<'de> ::serde::Deserialize<'de> for LayoutBreakMeasure {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct LayoutGroupExtensions {
-    ///Show a section-group name vertically, reading bottom to top. Omitted or false hides it. Single-instrument group labels retain ordinary instrument-name behavior.
+    ///Control a multi-instrument group name. Omitted shows a horizontal shared name when descendant labels are absent, otherwise hides the section name. False explicitly hides it; true shows it, vertically beside visible descendant labels or horizontally in their absence. Single-instrument group labels retain ordinary instrument-name behavior.
     #[serde(
         rename = "showGroupName",
         default,

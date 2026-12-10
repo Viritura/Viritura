@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ScorePreview } from "../../storyFixtures/ScorePreview";
+import sharedGroupLabelsMnx from "../../../../../../mnx/fixtures/notation/shared-group-labels.mnx?raw";
 
 const meta: Meta = {
   title: "MNX Spec/Layout & Scores/System Layout",
@@ -122,6 +123,11 @@ export const BracketsAndBraces: StoryObj = {
 export const VerticalSectionName: StoryObj = {
   render: () => <ScorePreview mnxJson={bracketsBracesMnx(true)} />,
   name: "Vertical section name (bottom to top)",
+};
+
+export const SharedGroupLabels: StoryObj = {
+  render: () => <ScorePreview mnxJson={sharedGroupLabelsMnx} viewMode="page" />,
+  name: "Shared names across two staves and a collapsed group",
 };
 
 // ---------------------------------------------------------------------------
