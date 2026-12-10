@@ -125,6 +125,39 @@ describe("global fermata interchange", () => {
     });
   });
 
+  it("aligns whole-bar rest and note fermatas with the bar's final hold", () => {
+    const quarter = (fermata?: object) => ({
+      duration: { base: "quarter" },
+      notes: [{ pitch: { step: "C", octave: 4 } }],
+      ...(fermata ? { fermata } : {}),
+    });
+    const raw = {
+      mnx: { version: 1 },
+      global: { measures: [{ time: { count: 4, unit: 4 } }] },
+      parts: [
+        { measures: [{ sequences: [{ content: [quarter(), quarter(), quarter(), quarter({})] }] }] },
+        {
+          measures: [{ sequences: [{ content: [], fullMeasure: { visualDuration: { base: "whole" }, fermata: {} } }] }],
+        },
+        {
+          measures: [
+            {
+              sequences: [
+                {
+                  content: [{ duration: { base: "whole" }, notes: [{ pitch: { step: "G", octave: 3 } }], fermata: {} }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const parsed = parseMnxWithDiagnostics(raw);
+    expect(parsed.score.global.measures[0]!.fermatas).toMatchObject([{ position: { fraction: [3, 4] } }]);
+    expect(parsed.diagnostics.filter((d) => d.code === "unmerged-local-fermata")).toHaveLength(0);
+    expect(parsed.score.parts[1]!.measures[0]!.sequences[0]!.fullMeasure).not.toHaveProperty("fermata");
+  });
+
   it("keeps promoted legacy fermata identities stable across parses", () => {
     const raw = {
       mnx: { version: 1 },
