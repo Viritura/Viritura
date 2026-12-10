@@ -24,7 +24,98 @@ function timelineFor(measures: MeasureSpec[]) {
 const times = (events: readonly ClickProgramEvent[]) => events.map((event) => Number(event.time.toFixed(6)));
 const levels = (events: readonly ClickProgramEvent[]) => events.map((event) => event.level);
 
+function shortDriverFermataScore(subdivision: 1 | 2 | 3 = 1): Score {
+  return {
+    mnx: { version: 1 },
+    global: {
+      measures: [
+        {
+          time: { count: 4, unit: 4 },
+          tempos: [{ bpm: 80, value: { base: "quarter" }, clickSubdivision: subdivision }],
+          fermatas: [{ id: "hold", position: { fraction: [0, 1] }, multiplier: 9, clickBehavior: "keepClicking" }],
+        },
+        { tempos: [{ bpm: 144, value: { base: "quarter" } }] },
+      ],
+    },
+    parts: [
+      {
+        name: "Sustained",
+        measures: [
+          {
+            sequences: [
+              {
+                content: [{ type: "event", duration: { base: "whole" }, notes: [{ pitch: { step: "C", octave: 4 } }] }],
+              },
+            ],
+          },
+          { sequences: [{ content: [], fullMeasure: { visualDuration: { base: "whole" } } }] },
+        ],
+      },
+      {
+        name: "Short driver",
+        measures: [
+          {
+            sequences: [
+              {
+                content: [
+                  { type: "event", duration: { base: "eighth" }, notes: [{ pitch: { step: "C", octave: 5 } }] },
+                  { type: "event", duration: { base: "half" }, rest: {} },
+                  { type: "event", duration: { base: "quarter" }, rest: {} },
+                  { type: "event", duration: { base: "eighth" }, rest: {} },
+                ],
+              },
+            ],
+          },
+          { sequences: [{ content: [], fullMeasure: { visualDuration: { base: "whole" } } }] },
+        ],
+      },
+    ],
+  };
+}
+
 describe("buildClickSessionProgram", () => {
+  it.each([1, 2, 3] as const)("keeps an eighth-note driver's hold on the %i-click pulse grid", (subdivision) => {
+    const score = shortDriverFermataScore(subdivision);
+    for (const timing of [compilePlaybackTiming(score), generateTimeline(score)]) {
+      const source = { ...timing, globalMeasures: score.global.measures };
+      expect(source.fermataHolds).toEqual([{ beat: 0.5, extraBeats: 4, clickBehavior: "keepClicking" }]);
+      const program = buildClickSessionProgram(source, { countoff: false });
+      const nextBar = source.model.timeAtBeat(source.measureStartBeats[1]!);
+      expect(nextBar).toBeCloseTo(6);
+      const during = program.events.filter((event) => event.time < nextBar - 1e-9);
+      expect(times(during)).toEqual(
+        Array.from({ length: 8 * subdivision }, (_, index) => Number(((index * 0.75) / subdivision).toFixed(6))),
+      );
+      expect(levels(during)).toEqual(
+        Array.from({ length: 8 * subdivision }, (_, index) =>
+          index === 0 ? "accent" : index % subdivision === 0 ? "beat" : "subdivision",
+        ),
+      );
+      expect(program.events[during.length]!.time).toBeCloseTo(nextBar);
+      expect(program.events[during.length + 1]!.time - nextBar).toBeCloseTo(60 / 144);
+    }
+  });
+
+  it("continues the positioned subdivision's phase when a hold begins between its pulses", () => {
+    const score = shortDriverFermataScore();
+    score.global.measures[0]!.systemText = [
+      {
+        id: "triplets",
+        text: [{ text: "Triplets" }],
+        position: { fraction: [1, 16] },
+        tempo: { clickSubdivision: 3 },
+      },
+    ];
+    const source = { ...compilePlaybackTiming(score), globalMeasures: score.global.measures };
+    const begin = source.model.timeAtBeat(0.5, "release");
+    const end = source.model.timeAtBeat(0.5);
+    const during = buildClickSessionProgram(source, { countoff: false }).events.filter(
+      (event) => event.time >= begin - 1e-9 && event.time < end - 1e-9,
+    );
+    expect(times(during)).toEqual(Array.from({ length: 12 }, (_, index) => 0.4375 + index * 0.25));
+    expect(levels(during).slice(0, 3)).toEqual(["subdivision", "subdivision", "beat"]);
+  });
+
   it.each(["timing", "timeline"] as const)(
     "overrides one grouped bar with six eighths and restores grouping on the next bar using %s",
     (pipeline) => {
