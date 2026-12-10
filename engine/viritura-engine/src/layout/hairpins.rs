@@ -133,6 +133,7 @@ fn render_hairpins_pass(
                 for dyn_mark in dynamics {
                     if dyn_mark.has_printed_marking()
                         && dynamic_chains::voices_compatible(
+                            ml,
                             dyn_mark.voice.as_deref(),
                             hp.voice.as_deref(),
                         )
@@ -197,6 +198,7 @@ fn render_hairpins_pass(
                 for dyn_mark in dynamics {
                     if dyn_mark.has_printed_marking()
                         && dynamic_chains::voices_compatible(
+                            end_ml,
                             dyn_mark.voice.as_deref(),
                             hp.voice.as_deref(),
                         )

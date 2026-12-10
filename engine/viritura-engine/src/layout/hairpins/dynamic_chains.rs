@@ -77,7 +77,7 @@ pub(super) fn align_dynamic_chains(
     let mut parent: Vec<usize> = (0..members.len()).collect();
     for (a, first) in members.iter().enumerate() {
         for (b, second) in members.iter().enumerate().skip(a + 1) {
-            if connected(first, second) {
+            if connected(layouts, first, second) {
                 union(&mut parent, a, b);
             }
         }
@@ -121,21 +121,29 @@ pub(super) fn align_dynamic_chains(
     }
 }
 
-fn connected(a: &Member, b: &Member) -> bool {
-    if a.above != b.above || !voices_compatible(a.voice.as_deref(), b.voice.as_deref()) {
+fn connected(layouts: &[MeasureLayout], a: &Member, b: &Member) -> bool {
+    if a.above != b.above {
         return false;
     }
+    let matches = |first: TimePoint, second: TimePoint| {
+        first.same(second)
+            && voices_compatible(
+                &layouts[first.measure],
+                a.voice.as_deref(),
+                b.voice.as_deref(),
+            )
+    };
     let touches = |hairpin: &Member, other: &Member| {
         let Some(end) = hairpin.end else {
             return false;
         };
         match other.kind {
-            MemberKind::Dynamic => hairpin.start.same(other.start) || end.same(other.start),
+            MemberKind::Dynamic => matches(hairpin.start, other.start) || matches(end, other.start),
             MemberKind::Hairpin => {
-                end.same(other.start)
+                matches(end, other.start)
                     || other
                         .end
-                        .is_some_and(|other_end| other_end.same(hairpin.start))
+                        .is_some_and(|other_end| matches(other_end, hairpin.start))
             }
         }
     };
@@ -146,8 +154,16 @@ fn connected(a: &Member, b: &Member) -> bool {
     }
 }
 
-pub(super) fn voices_compatible(a: Option<&str>, b: Option<&str>) -> bool {
-    a.is_none() || b.is_none() || a == b
+pub(super) fn voices_compatible(layout: &MeasureLayout, a: Option<&str>, b: Option<&str>) -> bool {
+    if a == b {
+        return true;
+    }
+    match (a, b, layout.resolved.part.sequences.as_slice()) {
+        (Some(voice), None, [sequence]) | (None, Some(voice), [sequence]) => {
+            sequence.voice.as_deref() == Some(voice)
+        }
+        _ => false,
+    }
 }
 
 fn collect_members(
@@ -285,7 +301,11 @@ pub(super) fn connected_end_position(
             .is_some_and(|dynamics| {
                 dynamics.iter().any(|dynamic| {
                     dynamic.has_printed_marking()
-                        && voices_compatible(dynamic.voice.as_deref(), hairpin.voice.as_deref())
+                        && voices_compatible(
+                            layout,
+                            dynamic.voice.as_deref(),
+                            hairpin.voice.as_deref(),
+                        )
                         && dynamic_places_above_on_staff(
                             layout,
                             dynamic,
