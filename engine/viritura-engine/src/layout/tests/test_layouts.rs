@@ -349,6 +349,194 @@ fn section_names_are_hidden_by_default_and_opt_in_to_vertical_labels() {
 }
 
 #[test]
+fn shared_group_labels_align_with_staff_names_across_system_layouts() {
+    let fixture = include_str!("../../../../../mnx/fixtures/notation/shared-group-labels.mnx");
+    for page_width in [None, Some(800.0)] {
+        for symbol in ["noSymbol", "bracket", "brace"] {
+            let mut value: serde_json::Value = serde_json::from_str(fixture).unwrap();
+            value["layouts"][0]["content"][0]["symbol"] = symbol.into();
+            value["layouts"][1]["content"][0]["symbol"] = symbol.into();
+            let config = LayoutConfig {
+                page_width,
+                ..LayoutConfig::default()
+            };
+            let display =
+                layout_with_mnx_scores(&parse_mnx(&value.to_string()).unwrap(), &config, 0);
+            let position = |wanted: &str| {
+                let labels: Vec<_> = display
+                    .commands
+                    .iter()
+                    .filter_map(|command| match command {
+                        RenderCommand::DrawText { text, x, y, .. } if text == wanted => {
+                            Some((*x, *y))
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(labels.len(), 1, "{wanted}, {symbol}, {page_width:?}");
+                labels[0]
+            };
+            let (full_x, full_y) = position("Flutes");
+            let (short_x, short_y) = position("Fl.");
+            assert!((full_x - position("Oboe").0).abs() < 0.001);
+            assert!((short_x - position("Ob.").0).abs() < 0.001);
+            let mut staff_lines: Vec<_> = display
+                .commands
+                .iter()
+                .filter_map(|command| match command {
+                    RenderCommand::DrawLine { x1, x2, y1, y2, .. }
+                        if (y1 - y2).abs() < 0.001 && x2 - x1 > 10.0 * config.sp =>
+                    {
+                        Some(*y1)
+                    }
+                    _ => None,
+                })
+                .collect();
+            staff_lines.sort_by(f64::total_cmp);
+            staff_lines.dedup_by(|a, b| (*a - *b).abs() < 0.001);
+            assert_eq!(staff_lines.len(), 25);
+            let style = config
+                .text_styles
+                .resolve(crate::layout::text_styles::TextRole::StaffLabel);
+            let cap_offset = crate::layout::text_styles::cap_center_offset_from_baseline(
+                style.family,
+                style.size_px(config.sp),
+            );
+            assert!((full_y - (staff_lines[0] + staff_lines[9]) * 0.5 - cap_offset).abs() < 0.001);
+            assert!(
+                (short_y - (staff_lines[15] + staff_lines[19]) * 0.5 - cap_offset).abs() < 0.001
+            );
+            assert!(!display.commands.iter().any(|command| matches!(command,
+                RenderCommand::DrawRotatedText { text, .. } if text == "Flutes" || text == "Fl."
+            )));
+        }
+    }
+}
+
+#[test]
+fn shared_group_labels_respect_descendant_names_and_explicit_visibility() {
+    use serde_json::json;
+    for explicit in [false, true] {
+        for descendant in ["none", "staff", "source", "group"] {
+            for visibility in [None, Some(false), Some(true)] {
+                let mut value = v57_label_document();
+                let mut first = json!({"type":"staff","sources":[{"part":"p1"}]});
+                match descendant {
+                    "staff" => first["label"] = json!("Player"),
+                    "source" => first["sources"][0]["label"] = json!("Player"),
+                    "group" => {
+                        first = json!({
+                            "type":"group","label":"Player","content":[first]
+                        })
+                    }
+                    _ => {}
+                }
+                let mut group = json!({
+                    "type":"group","label":"Winds","symbol":"bracket",
+                    "content":[first,{"type":"staff","sources":[{"part":"p2"}]}]
+                });
+                if let Some(shown) = visibility {
+                    group["_x"] = json!({"viritura":{"showGroupName":shown}});
+                }
+                value["layouts"][0]["content"] = json!([
+                    group, {"type":"staff","label":"Neighbor","sources":[{"part":"p2"}]}
+                ]);
+                if explicit {
+                    value["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1"}]}]);
+                }
+                let config = LayoutConfig {
+                    page_width: Some(800.0),
+                    ..LayoutConfig::default()
+                };
+                let render = |document: &serde_json::Value| {
+                    layout_with_mnx_scores(&parse_mnx(&document.to_string()).unwrap(), &config, 0)
+                };
+                let display = render(&value);
+                let context = format!(
+                    "explicit={explicit}, descendant={descendant}, visibility={visibility:?}"
+                );
+                let horizontal_x = |wanted: &str| {
+                    display.commands.iter().find_map(|command| match command {
+                        RenderCommand::DrawText { text, x, .. } if text == wanted => Some(*x),
+                        _ => None,
+                    })
+                };
+                let vertical = display.commands.iter().find_map(|command| match command {
+                    RenderCommand::DrawRotatedText { text, x, .. } if text == "Winds" => Some(*x),
+                    _ => None,
+                });
+                let shared = descendant == "none";
+                let shown = visibility != Some(false) && (shared || visibility == Some(true));
+                assert_eq!(
+                    horizontal_x("Winds").is_some(),
+                    shown && shared,
+                    "{context}"
+                );
+                assert_eq!(vertical.is_some(), shown && !shared, "{context}");
+                if shown && shared {
+                    assert!(
+                        (horizontal_x("Winds").unwrap() - horizontal_x("Neighbor").unwrap()).abs()
+                            < 0.001,
+                        "{context}"
+                    );
+                } else if let Some(x) = vertical {
+                    assert!(x > 0.0 && x < horizontal_x("Player").unwrap(), "{context}");
+                }
+                if !shown {
+                    value["layouts"][0]["content"][0]
+                        .as_object_mut()
+                        .unwrap()
+                        .remove("label");
+                    assert_eq!(
+                        serde_json::to_value(&display.commands).unwrap(),
+                        serde_json::to_value(&render(&value).commands).unwrap(),
+                        "hidden group must reserve no space: {context}",
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn shared_group_labels_follow_instrument_name_policy_and_cache_visibility_changes() {
+    use super::test_helpers::{assert_cached_mnx_matches_fresh, setup_cache_with_scoped_reuse};
+    use serde_json::json;
+    let mut value: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../mnx/fixtures/notation/shared-group-labels.mnx"
+    ))
+    .unwrap();
+    let config = LayoutConfig::default();
+    let mut cache = setup_cache_with_scoped_reuse();
+    for visibility in [None, Some(false), Some(true), None] {
+        if let Some(shown) = visibility {
+            value["layouts"][0]["content"][0]["_x"] = json!({"viritura":{"showGroupName":shown}});
+        } else {
+            value["layouts"][0]["content"][0]
+                .as_object_mut()
+                .unwrap()
+                .remove("_x");
+        }
+        let score = parse_mnx(&value.to_string()).unwrap();
+        assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
+    }
+    value["scores"][0]["_x"] = json!({"viritura":{"instrumentNameDisplay":{
+        "firstSystem":"hidden","subsequentSystems":"hidden"
+    }}});
+    let display = layout_with_mnx_scores(&parse_mnx(&value.to_string()).unwrap(), &config, 0);
+    assert!(!display.commands.iter().any(|command| match command {
+        RenderCommand::DrawText { text, .. } | RenderCommand::DrawRotatedText { text, .. } =>
+            ["Flutes", "Fl.", "Oboe", "Ob."].contains(&text.as_str()),
+        _ => false,
+    }));
+    value["layouts"][0]["content"][0]["_x"] = json!({"viritura":{"showGroupName":true}});
+    let display = layout_with_mnx_scores(&parse_mnx(&value.to_string()).unwrap(), &config, 0);
+    assert!(display.commands.iter().any(|command| matches!(command,
+        RenderCommand::DrawText { text, .. } if text == "Flutes"
+    )));
+}
+
+#[test]
 fn v57_group_staff_and_source_labels_are_all_rendered() {
     use serde_json::json;
 

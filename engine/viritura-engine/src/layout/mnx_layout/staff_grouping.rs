@@ -47,7 +47,7 @@ pub(super) fn render_group_brackets_and_braces(
         config,
     );
     let style = config.text_styles.resolve(TextRole::StaffLabel);
-    let (_, label_offsets) = super::instrument_labels::label_column_layout(
+    let (_, labels) = super::instrument_labels::label_column_layout(
         staves,
         groups,
         is_first_system,
@@ -122,17 +122,15 @@ pub(super) fn render_group_brackets_and_braces(
             }
         }
 
-        if let Some(label) =
-            super::instrument_labels::group_label_text(group, staves, is_first_system, policy)
-        {
+        if let Some(label) = &labels[index] {
             render_group_label(
                 dl,
-                label,
+                label.text,
                 (top_y, bottom_y),
-                label_x - label_offsets[index],
+                label_x - label.offset,
                 sp,
                 style,
-                group.source_parts.len() > 1,
+                label.vertical,
             );
         }
     }
@@ -229,7 +227,7 @@ mod tests {
             label_components: Vec::new(),
             depth,
             source_parts: Vec::new(),
-            show_group_name: false,
+            show_group_name: None,
         }
     }
 

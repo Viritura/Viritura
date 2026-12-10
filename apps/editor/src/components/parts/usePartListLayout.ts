@@ -92,8 +92,10 @@ function setGroupProperty(
   const node = getNodeAt(tree, path);
   if (!node || node.type !== "group") return content;
   if (prop === "symbol") node.symbol = value;
-  else if (prop === "showGroupName") node.showGroupName = value;
-  else node.label = value;
+  else if (prop === "showGroupName") {
+    if (value === undefined) delete node.showGroupName;
+    else node.showGroupName = value;
+  } else node.label = value;
   return tree;
 }
 
