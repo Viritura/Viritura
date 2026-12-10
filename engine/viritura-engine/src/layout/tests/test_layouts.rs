@@ -10,6 +10,46 @@ use crate::parse::parse_mnx;
 use crate::render::smufl::smufl;
 use crate::render::*;
 
+#[test]
+fn horizon_width_includes_authored_system_prefixes() {
+    let score = parse_mnx(
+        r#"{
+            "mnx": {"version": 1},
+            "global": {"measures": [
+                {"id": "m1", "time": {"count": 4, "unit": 4}, "key": {"fifths": 7}},
+                {"id": "m2"}
+            ]},
+            "parts": [{"id": "oboe", "measures": [
+                {"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+                 "sequences": [{"content": [
+                    {"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 4}}]}
+                 ]}]},
+                {"sequences": [{"content": [
+                    {"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 4}}]}
+                ]}]}
+            ]}],
+            "layouts": [{"id": "L", "content": [
+                {"type": "staff", "sources": [{"part": "oboe"}]}
+            ]}],
+            "scores": [{"name": "Oboe", "layout": "L", "pages": [
+                {"systems": [{"measure": "m1"}, {"measure": "m2"}]}
+            ]}]
+        }"#,
+    )
+    .unwrap();
+    let display = layout_with_mnx_scores(&score, &LayoutConfig::default(), 0);
+    let rightmost_measure = display
+        .measure_bounds
+        .iter()
+        .map(|bound| bound.x + bound.width)
+        .fold(f64::NEG_INFINITY, f64::max);
+    assert!(
+        display.width >= rightmost_measure,
+        "horizon width {} must contain the rightmost authored-system measure at {rightmost_measure}",
+        display.width
+    );
+}
+
 fn v57_label_document() -> serde_json::Value {
     let measure = serde_json::json!({"sequences":[{"content":[
         {"duration":{"base":"whole"},"notes":[{"pitch":{"step":"C","octave":4}}]}

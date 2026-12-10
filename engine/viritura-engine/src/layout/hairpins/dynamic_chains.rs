@@ -122,7 +122,7 @@ pub(super) fn align_dynamic_chains(
 }
 
 fn connected(a: &Member, b: &Member) -> bool {
-    if a.above != b.above || a.voice != b.voice {
+    if a.above != b.above || !voices_compatible(a.voice.as_deref(), b.voice.as_deref()) {
         return false;
     }
     let touches = |hairpin: &Member, other: &Member| {
@@ -144,6 +144,10 @@ fn connected(a: &Member, b: &Member) -> bool {
         (MemberKind::Hairpin, _) => touches(a, b),
         (MemberKind::Dynamic, MemberKind::Hairpin) => touches(b, a),
     }
+}
+
+pub(super) fn voices_compatible(a: Option<&str>, b: Option<&str>) -> bool {
+    a.is_none() || b.is_none() || a == b
 }
 
 fn collect_members(
@@ -281,7 +285,7 @@ pub(super) fn connected_end_position(
             .is_some_and(|dynamics| {
                 dynamics.iter().any(|dynamic| {
                     dynamic.has_printed_marking()
-                        && dynamic.voice == hairpin.voice
+                        && voices_compatible(dynamic.voice.as_deref(), hairpin.voice.as_deref())
                         && dynamic_places_above_on_staff(
                             layout,
                             dynamic,

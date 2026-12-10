@@ -132,7 +132,10 @@ fn render_hairpins_pass(
             if let Some(ref dynamics) = ml.resolved.part.dynamics {
                 for dyn_mark in dynamics {
                     if dyn_mark.has_printed_marking()
-                        && dyn_mark.voice == hp.voice
+                        && dynamic_chains::voices_compatible(
+                            dyn_mark.voice.as_deref(),
+                            hp.voice.as_deref(),
+                        )
                         && super::render_annotations::dynamic_places_above_on_staff(
                             ml,
                             dyn_mark,
@@ -193,7 +196,10 @@ fn render_hairpins_pass(
             if let Some(ref dynamics) = end_ml.resolved.part.dynamics {
                 for dyn_mark in dynamics {
                     if dyn_mark.has_printed_marking()
-                        && dyn_mark.voice == hp.voice
+                        && dynamic_chains::voices_compatible(
+                            dyn_mark.voice.as_deref(),
+                            hp.voice.as_deref(),
+                        )
                         && super::render_annotations::dynamic_places_above_on_staff(
                             end_ml,
                             dyn_mark,

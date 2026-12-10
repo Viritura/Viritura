@@ -556,14 +556,23 @@ fn middle_obstacles_and_tie_tips(
         &mut event_map,
         &mut obstacles,
         events[piece.first_event_idx].eff_staff_y,
+        piece.system_idx,
         sp,
     );
     obstacles.sort_by(|left, right| left.x.total_cmp(&right.x));
     let staff_y = (events[piece.first_event_idx].eff_staff_y
         + events[piece.last_event_idx].eff_staff_y)
         * 0.5;
-    let (start_tips, end_tips) =
-        collect_span_tie_obstacles(dl, shape_index, &mut obstacles, staff_y, x1, x2, sp);
+    let (start_tips, end_tips) = collect_span_tie_obstacles(
+        dl,
+        shape_index,
+        &mut obstacles,
+        staff_y,
+        x1,
+        x2,
+        piece.system_idx,
+        sp,
+    );
     if let Some(start) = start {
         crate::timing::accumulate_split("curves.slurs.page_obstacles", start);
     }

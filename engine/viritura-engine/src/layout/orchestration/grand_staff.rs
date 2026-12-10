@@ -255,7 +255,15 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
         }
 
         render_cross_barline_beams(dl, layouts, staff_y, sp, config);
-        render_ties(dl, layouts, staff_y, sp, config, Some(staff_y_offsets));
+        render_ties(
+            dl,
+            layouts,
+            staff_y,
+            sp,
+            config,
+            Some(staff_y_offsets),
+            sys_idx,
+        );
         let slur_geom_start = dl.slur_geometries.len();
         render_slurs(
             dl,

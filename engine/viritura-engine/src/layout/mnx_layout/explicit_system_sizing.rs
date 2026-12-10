@@ -10,6 +10,7 @@ use crate::render::PageLayout;
 pub(super) struct ExplicitSystemSize {
     pub(super) above: f64,
     pub(super) below: f64,
+    pub(super) content_right: f64,
     content_gaps: Vec<f64>,
     staff_height: f64,
     default_clearance: f64,
@@ -75,9 +76,15 @@ impl ExplicitSystemSize {
             )
             .max(ink_below)
         });
+        let content_right = layouts
+            .iter()
+            .filter_map(|staff| staff.last().map(|layout| layout.x + layout.width))
+            .reduce(f64::max)
+            .unwrap_or(0.0);
         Self {
             above,
             below,
+            content_right,
             content_gaps,
             staff_height,
             default_clearance,

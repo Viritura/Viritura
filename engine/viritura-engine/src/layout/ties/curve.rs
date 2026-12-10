@@ -27,8 +27,13 @@ pub(super) fn tie_bezier_params(
     }
 }
 
-pub(super) fn emit_tie_curve(dl: &mut DisplayList, params: &FilledBezierParams, id: String) {
+pub(super) fn emit_tie_curve(
+    dl: &mut DisplayList,
+    params: &FilledBezierParams,
+    id: String,
+    system_idx: usize,
+) {
     let band = filled_bezier_band(params);
     dl.push_tagged(compute_filled_bezier(params), id.clone());
-    dl.push_shape_band(band, id, ElementKind::Tie, None, None);
+    dl.push_shape_band(band, id, ElementKind::Tie, Some(system_idx as u32), None);
 }
