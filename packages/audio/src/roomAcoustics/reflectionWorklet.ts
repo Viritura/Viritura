@@ -1,6 +1,6 @@
 export const REFLECTION_PROCESSOR_NAME = "viritura-room-reflections";
 export const MAX_REFLECTION_DELAY_SECONDS = 0.2;
-export const REFLECTION_CROSSFADE_SECONDS = 0.02;
+const REFLECTION_CROSSFADE_SECONDS = 0.02;
 export const MAX_REFLECTION_TAPS = 5;
 
 /** Staged as same-origin JavaScript, like the SF2 and click processors. */
