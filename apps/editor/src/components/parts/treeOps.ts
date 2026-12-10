@@ -3,7 +3,8 @@ import type { LayoutContent, LayoutGroup, LayoutStaff, ScoreDefinition } from "@
 /** A path through the layout tree. Each element indexes into a `content[]`. */
 export type NodePath = number[];
 
-export type GroupPropertyChange = [prop: "symbol" | "label", value: string] | [prop: "showGroupName", value: boolean];
+export type GroupPropertyChange =
+  [prop: "symbol" | "label", value: string] | [prop: "showGroupName", value: boolean | undefined];
 
 export interface GroupPropertyUpdate {
   (path: NodePath, ...change: GroupPropertyChange): void;

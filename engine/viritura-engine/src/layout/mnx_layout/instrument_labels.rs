@@ -4,6 +4,7 @@ use crate::model::{InstrumentNameDisplayPolicy, InstrumentNameDisplaySettings};
 use crate::render::{DisplayList, RenderCommand, TextAlign, TextBaseline};
 mod active_names;
 mod auto_margins;
+mod group_labels;
 mod label_epochs;
 #[cfg(test)]
 pub(in crate::layout) use active_names::resolution_count as label_resolution_count;
@@ -12,6 +13,7 @@ pub(super) use active_names::{
     groups_at as active_groups_at, resolve_components, staves_at as active_staves_at,
 };
 pub(super) use auto_margins::auto_label_margins;
+pub(super) use group_labels::label_column_layout;
 pub(in crate::layout) use label_epochs::LabelEpochs;
 
 /// Color used for expansion source staves — blue-tinted gray derived from primary accent #2a7bc8.
@@ -101,59 +103,6 @@ pub(super) fn label_snapshots(
         .collect()
 }
 
-/// Place nested group labels to the left of the staff and inner-group labels.
-pub(super) fn label_column_layout(
-    staves: &[FlatStaff],
-    groups: &[GroupRange],
-    is_first_system: bool,
-    policy: Option<InstrumentNameDisplayPolicy>,
-    sp: f64,
-    style: &TextStyle,
-) -> (f64, Vec<f64>) {
-    let staff_width = staves
-        .iter()
-        .enumerate()
-        .filter_map(|(index, staff)| {
-            if staff_uses_group_label(index, staves, groups, is_first_system, policy) {
-                return None;
-            }
-            label_text(staff, is_first_system, policy)
-                .map(|label| label_gutter_extent(label, &staff.condensed_numbers, sp, style))
-        })
-        .fold(0.0_f64, f64::max);
-    let gap = 0.5 * sp;
-    let mut offsets = vec![0.0; groups.len()];
-    let mut ends: Vec<Option<f64>> = vec![None; groups.len()];
-    let mut extent = staff_width;
-    for (index, group) in groups.iter().enumerate() {
-        let Some(label) = group_label_text(group, staves, is_first_system, policy) else {
-            continue;
-        };
-        let mut offset = if staff_width > 0.0 {
-            staff_width + gap
-        } else {
-            0.0
-        };
-        for (inner_index, inner) in groups[..index].iter().enumerate() {
-            if inner.first_staff >= group.first_staff && inner.last_staff <= group.last_staff {
-                if let Some(end) = ends[inner_index] {
-                    offset = offset.max(end + gap);
-                }
-            }
-        }
-        let width = if group.source_parts.len() > 1 {
-            build_label_lines(label).len() as f64 * style.size_px(sp) * 1.15
-        } else {
-            label_gutter_extent(label, &[], sp, style)
-        };
-        let end = offset + width;
-        offsets[index] = offset;
-        ends[index] = Some(end);
-        extent = extent.max(end);
-    }
-    (extent, offsets)
-}
-
 /// Instrument-label gutters for first and subsequent authored systems.
 pub(super) fn explicit_label_margins(
     system_flat_staves: &[(Vec<FlatStaff>, Vec<GroupRange>)],
@@ -218,6 +167,14 @@ pub(super) fn render_staff_labels(
     let label_font_size = style.size_px(sp);
     let cap_offset =
         crate::layout::text_styles::cap_center_offset_from_baseline(style.family, label_font_size);
+    let (_, group_labels) = label_column_layout(
+        flat_staves,
+        group_ranges,
+        is_first_system,
+        policy,
+        sp,
+        style,
+    );
 
     for (index, flat_staff) in flat_staves.iter().enumerate() {
         if index >= staff_y_offsets.len() {
@@ -226,15 +183,17 @@ pub(super) fn render_staff_labels(
         if staff_uses_group_label(index, flat_staves, group_ranges, is_first_system, policy) {
             continue;
         }
-        let containing_brace = group_ranges.iter().find(|group| {
+        let containing_brace = group_ranges.iter().enumerate().find(|(_, group)| {
             index >= group.first_staff && index <= group.last_staff && group.symbol == "brace"
         });
-        let shared_part_brace = containing_brace.filter(|group| {
-            group_label_text(group, flat_staves, is_first_system, policy).is_none()
-                && group.first_staff < group.last_staff
-                && staves_share_single_part(flat_staves, group)
-                && staves_share_label(flat_staves, group, is_first_system, policy)
-        });
+        let shared_part_brace = containing_brace
+            .filter(|(group_index, group)| {
+                group_labels[*group_index].is_none()
+                    && group.first_staff < group.last_staff
+                    && staves_share_single_part(flat_staves, group)
+                    && staves_share_label(flat_staves, group, is_first_system, policy)
+            })
+            .map(|(_, group)| group);
         if shared_part_brace.is_some_and(|group| index != group.first_staff) {
             continue;
         }
@@ -398,21 +357,17 @@ fn staff_uses_group_label(
     })
 }
 
-pub(super) fn group_label_text<'a>(
+fn group_label_text<'a>(
     group: &'a GroupRange,
     staves: &'a [FlatStaff],
     is_first_system: bool,
     policy: Option<InstrumentNameDisplayPolicy>,
 ) -> Option<&'a str> {
     if group.source_parts.len() > 1 {
-        return if group.show_group_name {
-            if is_first_system {
-                group.label.as_deref()
-            } else {
-                group.short_label.as_deref().or(group.label.as_deref())
-            }
+        return if is_first_system {
+            group.label.as_deref()
         } else {
-            None
+            group.short_label.as_deref().or(group.label.as_deref())
         };
     }
     if let Some(label) = policy_group_staff_label(group, staves, is_first_system, policy) {

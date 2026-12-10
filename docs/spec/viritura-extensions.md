@@ -1095,14 +1095,26 @@ score layout. Notes and their string assignments are retained.
 
 ### `showGroupName`
 
-Stored on a layout group's `_x.viritura` dictionary. Section groups containing
-multiple source instruments keep their native `label` or `labelRef` for naming,
-but their names are hidden on the score by default, including existing files.
-Set `showGroupName: true` to display the name vertically, reading bottom to top,
-centered beside the group's staves. Hidden names reserve no horizontal space.
+Stored on a layout group's `_x.viritura` dictionary. Groups keep their native
+MNX `label` or `labelRef`; placement is automatic on each system:
+
+- With no visible descendant staff or group labels, the name is horizontal,
+  centered across the group's staves, in the same column as ordinary staff
+  names. This includes a group collapsed to one staff, with or without a symbol.
+- With visible descendant names, the group name occupies an enclosing column
+  to their left. Multi-instrument section names read vertically, bottom to top.
+  Single-instrument group names remain horizontal.
+
+For groups containing multiple source instruments, an omitted `showGroupName`
+uses the name only as a shared name, not as an additional section name.
+`showGroupName: true` also shows section names, and `showGroupName: false`
+explicitly hides the name even when its descendant names are absent. Hidden
+names reserve no horizontal space. A hidden instrument-name display policy
+also hides shared names, but does not hide an explicitly shown section name
+beside other visible group names.
 
 In the Layouts panel, right-click a group and choose **Rename** to name it, then
-**Group name > Hidden** or **Group name > Show vertically** to control engraving.
+**Group name > Automatic**, **Hidden**, or **Show** to control engraving.
 Hiding a name does not remove its bracket, change its Layouts-panel name, or
 alter mixer grouping. This setting belongs to the layout group, so score and
 part layouts can choose independently.
@@ -1111,6 +1123,10 @@ Groups containing only one source instrument, such as a piano grand staff, keep
 their horizontal instrument label and follow the instrument-name display policy.
 Their section-name visibility menu is disabled. Instrument-name controls do not
 delete group names or change section-name visibility.
+
+This automatic placement also applies to existing files. An omitted setting
+previously hid all multi-instrument group names; it now renders a shared name
+when no descendant names are visible. Explicit Hidden remains hidden.
 
 ```json
 {

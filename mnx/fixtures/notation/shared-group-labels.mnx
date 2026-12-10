@@ -1,0 +1,122 @@
+{
+  "mnx": { "version": 1 },
+  "global": {
+    "measures": [
+      { "id": "m1", "time": { "count": 4, "unit": 4 } },
+      { "id": "m2" }
+    ]
+  },
+  "parts": [
+    {
+      "id": "fl1",
+      "name": "Flute 1",
+      "shortName": "Fl. 1",
+      "measures": [
+        {
+          "clefs": [{ "clef": { "sign": "G", "staffPosition": -2 } }],
+          "sequences": [
+            {
+              "content": [
+                { "duration": { "base": "whole" }, "notes": [{ "pitch": { "step": "C", "octave": 5 } }] }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                { "duration": { "base": "whole" }, "notes": [{ "pitch": { "step": "D", "octave": 5 } }] }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fl2",
+      "name": "Flute 2",
+      "shortName": "Fl. 2",
+      "measures": [
+        {
+          "clefs": [{ "clef": { "sign": "G", "staffPosition": -2 } }],
+          "sequences": [
+            {
+              "content": [
+                { "duration": { "base": "whole" }, "notes": [{ "pitch": { "step": "A", "octave": 4 } }] }
+              ]
+            }
+          ]
+        },
+        { "sequences": [{ "content": [{ "duration": { "base": "whole" }, "rest": {} }] }] }
+      ]
+    },
+    {
+      "id": "ob",
+      "name": "Oboe",
+      "shortName": "Ob.",
+      "measures": [
+        {
+          "clefs": [{ "clef": { "sign": "G", "staffPosition": -2 } }],
+          "sequences": [
+            {
+              "content": [
+                { "duration": { "base": "whole" }, "notes": [{ "pitch": { "step": "E", "octave": 4 } }] }
+              ]
+            }
+          ]
+        },
+        {
+          "sequences": [
+            {
+              "content": [
+                { "duration": { "base": "whole" }, "notes": [{ "pitch": { "step": "F", "octave": 4 } }] }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "layouts": [
+    {
+      "id": "both",
+      "content": [
+        {
+          "type": "group",
+          "label": "Flutes",
+          "symbol": "bracket",
+          "content": [
+            { "type": "staff", "sources": [{ "part": "fl1" }] },
+            { "type": "staff", "sources": [{ "part": "fl2" }] }
+          ]
+        },
+        { "type": "staff", "label": "Oboe", "sources": [{ "part": "ob" }] }
+      ]
+    },
+    {
+      "id": "one",
+      "content": [
+        {
+          "type": "group",
+          "label": "Fl.",
+          "content": [{ "type": "staff", "sources": [{ "part": "fl1" }] }]
+        },
+        { "type": "staff", "label": "Ob.", "sources": [{ "part": "ob" }] }
+      ]
+    }
+  ],
+  "scores": [
+    {
+      "name": "Score",
+      "pages": [
+        {
+          "systems": [
+            { "layout": "both", "measure": "m1" },
+            { "layout": "one", "measure": "m2" }
+          ]
+        }
+      ]
+    }
+  ]
+}

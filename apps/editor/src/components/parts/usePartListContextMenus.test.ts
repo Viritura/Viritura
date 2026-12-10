@@ -26,13 +26,19 @@ it("offers section-name visibility without renaming the group", () => {
   const menu = buildGroupContextMenuItems(group, [0], deps).find((item) => item.label === "Group name")!;
   expect(menu.disabled).toBe(false);
   expect(menu.children?.[0]?.disabled).toBe(true);
-  menu.children?.[1]?.action?.();
+  menu.children?.find((item) => item.label === "Show")?.action?.();
   expect(updateGroupProp).toHaveBeenCalledWith([0], "showGroupName", true);
   const shown = buildGroupContextMenuItems({ ...group, showGroupName: true }, [0], deps).find(
     (item) => item.label === "Group name",
   )!;
-  shown.children?.[0]?.action?.();
+  shown.children?.find((item) => item.label === "Hidden")?.action?.();
   expect(updateGroupProp).toHaveBeenLastCalledWith([0], "showGroupName", false);
+  const hidden = buildGroupContextMenuItems({ ...group, showGroupName: false }, [0], deps).find(
+    (item) => item.label === "Group name",
+  )!;
+  expect(hidden.children?.find((item) => item.label === "Hidden")?.disabled).toBe(true);
+  hidden.children?.find((item) => item.label === "Automatic")?.action?.();
+  expect(updateGroupProp).toHaveBeenLastCalledWith([0], "showGroupName", undefined);
   const instrument = buildGroupContextMenuItems({ ...group, content: [group.content[0]!] }, [0], deps).find(
     (item) => item.label === "Group name",
   )!;
