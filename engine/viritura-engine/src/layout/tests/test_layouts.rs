@@ -529,6 +529,11 @@ fn shared_group_labels_follow_instrument_name_policy_and_cache_visibility_change
             ["Flutes", "Fl.", "Oboe", "Ob."].contains(&text.as_str()),
         _ => false,
     }));
+    value["layouts"][0]["content"][0]["_x"] = json!({"viritura":{"showGroupName":true}});
+    let display = layout_with_mnx_scores(&parse_mnx(&value.to_string()).unwrap(), &config, 0);
+    assert!(display.commands.iter().any(|command| matches!(command,
+        RenderCommand::DrawText { text, .. } if text == "Flutes"
+    )));
 }
 
 #[test]

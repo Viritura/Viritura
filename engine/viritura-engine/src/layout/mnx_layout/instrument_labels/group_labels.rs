@@ -55,8 +55,9 @@ pub(in crate::layout::mnx_layout) fn label_column_layout<'a>(
         let section = group.source_parts.len() > 1;
         let hidden = section
             && (group.show_group_name == Some(false)
-                || (group.show_group_name.is_none() && has_descendant_labels)
-                || (!has_descendant_labels && policy == Some(InstrumentNameDisplayPolicy::Hidden)));
+                || (group.show_group_name.is_none()
+                    && (has_descendant_labels
+                        || policy == Some(InstrumentNameDisplayPolicy::Hidden))));
         let label = group_label_text(group, staves, is_first_system, policy)
             .filter(|text| !hidden && !text.trim().is_empty())
             .map(|text| {

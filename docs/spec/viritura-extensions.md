@@ -1110,8 +1110,8 @@ uses the name only as a shared name, not as an additional section name.
 `showGroupName: true` also shows section names, and `showGroupName: false`
 explicitly hides the name even when its descendant names are absent. Hidden
 names reserve no horizontal space. A hidden instrument-name display policy
-also hides shared names, but does not hide an explicitly shown section name
-beside other visible group names.
+also hides automatically shown shared names; an explicit `showGroupName: true`
+continues to show a multi-instrument group name.
 
 In the Layouts panel, right-click a group and choose **Rename** to name it, then
 **Group name > Automatic**, **Hidden**, or **Show** to control engraving.
