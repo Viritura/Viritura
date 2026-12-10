@@ -5,7 +5,7 @@
  */
 
 import type { ChordSymbol, Score } from "@viritura/core";
-import type { AudioExportSettings } from "./audioExport";
+import type { AudioExportSettings, MasterFxSettings } from "./audioExport";
 import type { PlaybackPreviewPosition } from "./soundProfileRuntime";
 
 // ═══════════════════════════════════════════
@@ -161,10 +161,14 @@ export interface PlaybackActions {
   setLimiterThreshold(thresholdDb: number): void;
   /** Set limiter ratio (e.g. 4 = 4:1). */
   setLimiterRatio(ratio: number): void;
+  /** Set close-reflection level relative to the geometry-derived room response (0–1.5). */
+  setRoomReflectionLevel(level: number): void;
   /** Set absolute pan on a layer's sampler (listener-relative, computed from child node position). */
   applyLayerPan(partIndex: number, layerIndex: number, pan: number): void;
   /** Snapshot the stage, room, and master settings that offline audio export reproduces. */
   getAudioExportSettings(partCount: number): AudioExportSettings;
+  /** The master bus settings currently applied, so controls can remount without resetting. */
+  getMasterFxSettings(): MasterFxSettings;
 }
 
 // ═══════════════════════════════════════════

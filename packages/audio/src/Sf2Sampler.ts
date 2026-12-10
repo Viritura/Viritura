@@ -40,6 +40,8 @@ interface SamplerSynthLike {
 interface SpessaSynthLike extends SamplerSynthLike {
   stopAll(force?: boolean): void;
   connect(node: AudioNode): AudioNode;
+  connectChannel(targetNode: AudioNode, channelNumber: number): AudioNode;
+  disconnectChannel(targetNode: AudioNode, channelNumber: number): void;
   isReady: Promise<unknown>;
   soundBankManager: {
     addSoundBank(buffer: ArrayBuffer, id: string, bankOffset?: number): Promise<void>;
@@ -86,6 +88,7 @@ export class Sf2Synth {
    */
   public readonly outputNode: GainNode;
   private destroyed = false;
+  private readonly dryChannelConnections = new Map<number, Set<AudioNode>>();
 
   private constructor(
     public readonly synth: SpessaSynthLike,
@@ -134,6 +137,8 @@ export class Sf2Synth {
 
     // Wait for the synth worklet to be fully initialized
     await synth.isReady;
+    // The visible room graph owns reverb; presets must not add hidden effects.
+    synth.setSystemParameter("effectsEnabled", false);
 
     // CRITICAL: Must .slice() the buffer for WorkletSynthesizer
     // Worklet buffers cannot be transferred twice
@@ -149,6 +154,35 @@ export class Sf2Synth {
   /** Cancel queued notes, or all queued MIDI when retiring a transport run. */
   cancelScheduledNotes(channels: readonly number[], fromAudioTime: number, allMidi = false): void {
     cancelScheduledNotes(this.schedulingPort, channels, fromAudioTime, allMidi);
+  }
+
+  /**
+   * Connect one dry, stereo channel stem. Do not also route `outputNode` into
+   * the same mix: that node contains the complete synth mix and would double
+   * every connected channel. Channel stems are valid only with synth effects
+   * disabled and channels 0–15; SpessaSynth documents these outputs as
+   * visualization buffers.
+   */
+  connectDryChannel(channel: number, targetNode: AudioNode): AudioNode {
+    if (!Number.isInteger(channel) || channel < 0 || channel > 15) {
+      throw new RangeError(`Dry channel outputs support MIDI channels 0–15, received ${channel}`);
+    }
+    this.synth.connectChannel(targetNode, channel);
+    const destinations = this.dryChannelConnections.get(channel) ?? new Set<AudioNode>();
+    destinations.add(targetNode);
+    this.dryChannelConnections.set(channel, destinations);
+    return targetNode;
+  }
+
+  /** Disconnect a dry channel from one destination. */
+  disconnectDryChannel(channel: number, targetNode: AudioNode): void {
+    const destinations = this.dryChannelConnections.get(channel);
+    if (!destinations?.has(targetNode)) {
+      throw new Error(`No dry channel ${channel} connection exists for the requested destination`);
+    }
+    this.synth.disconnectChannel(targetNode, channel);
+    destinations.delete(targetNode);
+    if (destinations.size === 0) this.dryChannelConnections.delete(channel);
   }
 
   /**
@@ -194,6 +228,10 @@ export class Sf2Synth {
     this.destroyed = true;
     liveSynthStats.liveSynths--;
     liveSynthStats.soundBankBytes -= this.soundBankBytes;
+    for (const [channel, destinations] of this.dryChannelConnections) {
+      for (const targetNode of destinations) this.synth.disconnectChannel(targetNode, channel);
+    }
+    this.dryChannelConnections.clear();
     if (this.synth.destroy) {
       this.synth.destroy();
     }
@@ -491,10 +529,12 @@ export class Sf2Sampler implements ISampler {
     if (cc === 101) this.rpnMsb = v;
     if (cc === 100) this.rpnLsb = v;
     if (cc === 6 && this.rpnMsb === 0 && this.rpnLsb === 0) this.bendRange = Math.max(1, v);
-    if (time !== undefined) {
-      this.synth.controllerChange(this.channel, cc, v, { time });
-    } else {
-      this.synth.controllerChange(this.channel, cc, v);
+    for (const channel of new Set([this.channel, ...this.altKitChannels.values()])) {
+      if (time !== undefined) {
+        this.synth.controllerChange(channel, cc, v, { time });
+      } else {
+        this.synth.controllerChange(channel, cc, v);
+      }
     }
   }
 

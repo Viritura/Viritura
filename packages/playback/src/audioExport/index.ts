@@ -19,6 +19,16 @@ export {
   type WavBitDepth,
 } from "./messages";
 
+/** The live master bus: room preset, resolved wet level, air EQ, and limiter. */
+export interface MasterFxSettings {
+  reverbPresetId: string;
+  reverbWet: number;
+  airEqGainDb: number;
+  limiterThresholdDb: number;
+  limiterRatio: number;
+  roomReflectionLevel: number;
+}
+
 /** A snapshot of the playback stage, room, and master bus. */
 export interface AudioExportSettings {
   stage: AudioStage;

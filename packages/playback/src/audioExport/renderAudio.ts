@@ -96,15 +96,11 @@ export interface RenderMixOptions {
   accompanimentSeed?: string;
 }
 
-async function createSectionSynths(
-  soundfont: ArrayBuffer,
-  count: number,
-  effects: boolean,
-): Promise<OfflineSf2Synth[]> {
+async function createSectionSynths(soundfont: ArrayBuffer, count: number): Promise<OfflineSf2Synth[]> {
   const bank = OfflineSf2Synth.parseSoundBank(soundfont);
   const synths: OfflineSf2Synth[] = [];
   try {
-    for (let i = 0; i < count; i++) synths.push(await OfflineSf2Synth.create(bank, SAMPLE_RATE, { effects }));
+    for (let i = 0; i < count; i++) synths.push(await OfflineSf2Synth.create(bank, SAMPLE_RATE));
   } catch (error) {
     for (const synth of synths) synth.destroy();
     throw error;
@@ -127,7 +123,7 @@ export async function renderScoreAudio(
   const { eventSamples, minimumFrames, maximumFrames } = planFrames(timeline);
 
   // The synths share one parsed bank, so they are destroyed together after rendering.
-  const synths = await createSectionSynths(soundfont, plan.sections.length, !!effects);
+  const synths = await createSectionSynths(soundfont, plan.sections.length);
   try {
     const samplers = createOfflineSamplers(score, parts, timeline.events, synths, plan.parts, mix);
     const graph = new OfflineMixGraph(plan.sections, effects, SAMPLE_RATE, BUFFER_SIZE);

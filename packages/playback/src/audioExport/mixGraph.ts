@@ -19,7 +19,7 @@ import {
 import type { AudioEffects } from "./messages";
 import type { StageSection } from "./stagePlan";
 
-/** Extra render time after the last voice for the synth's own effects to ring out. */
+/** Extra render time after the last voice for pre-delay and mix filters to settle. */
 const EFFECTS_TAIL_SECONDS = 3;
 
 interface StereoBuffer {
@@ -160,6 +160,12 @@ export class OfflineMixGraph {
     }
     if (reverb) {
       scale(reverb.input, REVERB_SEND_INPUT_GAIN, size);
+      // Match the live room input's explicit stereo-to-mono speaker downmix.
+      for (let i = 0; i < size; i++) {
+        const mono = (reverb.input.left[i]! + reverb.input.right[i]!) * 0.5;
+        reverb.input.left[i] = mono;
+        reverb.input.right[i] = mono;
+      }
       reverb.convolver.process(reverb.input.left, reverb.input.right, reverb.output.left, reverb.output.right);
       reverb.highpass.process(reverb.output.left, reverb.output.right);
       addScaled(out, reverb.output, reverb.wet, size);
