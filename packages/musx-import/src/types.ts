@@ -40,7 +40,7 @@ export interface DenigmaGapFont {
 }
 
 export interface DenigmaGapReport {
-  schemaVersion: 4;
+  schemaVersion: 4 | 5 | 6 | 7 | 8;
   producer: {
     name: string;
     version: string;
@@ -48,9 +48,42 @@ export interface DenigmaGapReport {
   };
   gaps: DenigmaGap[];
   fonts?: Record<string, DenigmaGapFont>;
+  shapes?: Record<string, DenigmaGapShape>;
   fretboards?: Record<string, DenigmaFretboardPayload>;
   leadingBlankPageSlots?: number;
   arrowheads?: Record<string, unknown>;
+}
+
+export interface DenigmaGapShape {
+  unit: string;
+  origin: string;
+  svg: string;
+}
+
+export function isDenigmaGapSchemaVersion(value: unknown): value is DenigmaGapReport["schemaVersion"] {
+  return Number.isInteger(value) && typeof value === "number" && value >= 4 && value <= 8;
+}
+
+function isDenigmaGapShape(value: unknown): value is DenigmaGapShape {
+  return (
+    isRecord(value) &&
+    typeof value.unit === "string" &&
+    typeof value.origin === "string" &&
+    typeof value.svg === "string"
+  );
+}
+
+export function isDenigmaGapShapeTable(value: unknown): value is Record<string, DenigmaGapShape> {
+  return isRecord(value) && Object.values(value).every(isDenigmaGapShape);
+}
+
+export function hasKnownGapShapeReferences(gaps: unknown, shapes: Record<string, DenigmaGapShape>): boolean {
+  if (!Array.isArray(gaps)) return false;
+  return gaps.every((gap) => {
+    if (!isRecord(gap) || gap.type !== "articulation" || !isRecord(gap.articulation)) return true;
+    const shape = gap.articulation.shape;
+    return shape === undefined || (typeof shape === "string" && isRecord(shapes[shape]));
+  });
 }
 
 export type DenigmaFretboardPayload =

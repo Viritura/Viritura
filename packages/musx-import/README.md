@@ -95,8 +95,8 @@ Chord events are written only to
 `_x.viritura.chordSymbolVisibility: "show"` (including previously hidden parts);
 no part-measure chord arrays or per-chord display-staff fields are created.
 Structured Denigma chord fretboards are mapped to the source instrument's
-`fretboards` entry when supported. Denigma schema v4 stores diagrams in a
-deduplicated table and references them from chord gaps; the adapter converts
+`fretboards` entry when supported. Denigma gap reports store diagrams in a
+deduplicated table and reference them from chord gaps; the adapter converts
 their cells and barres to the MusicXML-shaped extension. A barre endpoint on a
 string played at a higher fret becomes a second, non-sounding frame position.
 Font-based diagrams, custom markers, mixed muted and blank strings, and
@@ -109,7 +109,7 @@ different harmony is reported through import diagnostics.
 
 The pinned Denigma revision classifies both chord roots and slash basses as
 **written** pitches (`KeyContext::Written` in
-[`mnx_chords.cpp`](https://github.com/openmusx/denigma/blob/21346acd79b7638c865d9425ffef13ac7943f804/src/formats/mnx/mnx_chords.cpp)).
+[`mnx_chords.cpp`](https://github.com/openmusx/denigma/blob/bce9255f18fadfa29f4ba7870870ab0f04ec4234/src/formats/mnx/mnx_chords.cpp)).
 The adapter negates the **source** MNX part's sounding-to-written
 `transposition.interval` to store concert harmony, preserving diatonic spelling.
 Absent transposition means unison; `prefersWrittenPitches` does not change this
