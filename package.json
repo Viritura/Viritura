@@ -93,7 +93,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@inquirer/checkbox": "^5.2.8",
+    "@inquirer/checkbox": "^6.0.0",
     "@playwright/test": "^1.65.1",
     "@types/node": "26.6.11",
     "autoprefixer": "^10.7.0",
