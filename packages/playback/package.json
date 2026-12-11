@@ -14,7 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@audio/encode-mp3": "^2.0.1",
+    "@audio/encode-mp3": "^2.0.2",
     "@viritura/audio": "workspace:*",
     "@viritura/core": "workspace:*",
     "@viritura/midi": "workspace:*",
@@ -25,7 +25,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.7",
-    "spessasynth_lib": "^4.4.7",
+    "spessasynth_lib": "^4.4.13",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
