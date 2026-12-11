@@ -114,6 +114,41 @@ describe("click bar navigation", () => {
     expect(document.bars[2]?.rehearsalContext).toBe("B");
   });
 
+  it("inherits written tempo units at each bar's downbeat and restores them on repeat visits", () => {
+    const score: Score = {
+      mnx: { version: 1 },
+      global: {
+        measures: [
+          { time: { count: 4, unit: 4 } },
+          { repeatStart: {}, tempos: [{ bpm: 80, value: { base: "quarter", dots: 1 } }] },
+          {
+            tempos: [{ bpm: 120, value: { base: "eighth" }, location: { fraction: [1, 2] } }],
+            systemText: [
+              {
+                id: "half-note-tempo",
+                text: [{ text: "Broadly" }],
+                position: { fraction: [0, 1] },
+                tempo: { bpm: 60, value: { base: "half", dots: 2 } },
+              },
+            ],
+          },
+          { repeatEnd: {}, tempos: [{ text: [{ text: "Keep going" }] }] },
+        ],
+      },
+      parts: [],
+    };
+    const bars = collectClickBars(score, compilePlaybackTiming(score));
+    expect(bars.map((bar) => bar.tempoValue)).toEqual([
+      { base: "quarter" },
+      { base: "quarter", dots: 1 },
+      { base: "half", dots: 2 },
+      { base: "eighth" },
+      { base: "quarter", dots: 1 },
+      { base: "half", dots: 2 },
+      { base: "eighth" },
+    ]);
+  });
+
   it("names visible tempo text changes but not bare metronome marks or gradual changes", () => {
     const tempo = (text: string | undefined, extra: object = {}) => ({
       bpm: 120,

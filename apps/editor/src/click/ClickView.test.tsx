@@ -258,6 +258,39 @@ describe("click activity", () => {
     expect(result.current.startBar).toBe(2);
   });
 
+  it.each([
+    { base: "quarter", dots: 1, label: "Dotted quarter", glyph: "\uECA5" },
+    { base: "half", dots: 2, label: "Double-dotted half", glyph: "\uECA3" },
+    { base: "eighth", dots: 0, label: "Eighth", glyph: "\uECA7" },
+    { base: "whole", dots: 0, label: "Whole", glyph: "\uECA2" },
+    { base: "16th", dots: 1, label: "Dotted 16th", glyph: "\uECA9" },
+    { base: "32nd", dots: 0, label: "32nd", glyph: "\uECAB" },
+    { base: "64th", dots: 0, label: "64th", glyph: "\uECAD" },
+    { base: "breve", dots: 0, label: "Breve", glyph: "\uECA0" },
+  ])(
+    "shows the written $label tempo unit and scales its BPM without starting audio",
+    async ({ base, dots, label, glyph }) => {
+      await renderClick(
+        JSON.stringify({
+          mnx: { version: 1 },
+          global: {
+            measures: [{ time: { count: 4, unit: 4 }, tempos: [{ bpm: 80, value: { base, dots } }] }],
+          },
+          parts: [{ measures: [{ sequences: [{ content: [] }] }] }],
+        }),
+      );
+      const readout = screen.getByRole("status", { name: `${label} note equals 80 beats per minute` });
+      expect(readout.querySelector("svg text")?.textContent).toBe(glyph);
+      expect(readout.querySelectorAll("svg text")[1]?.textContent ?? "").toBe("\uECB7".repeat(dots));
+      expect(readout.textContent).toContain("= 80");
+      fireEvent.change(screen.getByRole("slider", { name: "Session tempo %" }), { target: { value: "50" } });
+      expect(screen.getByRole("status", { name: `${label} note equals 40 beats per minute` }).textContent).toContain(
+        "= 40",
+      );
+      expect(audio.create).not.toHaveBeenCalled();
+    },
+  );
+
   it("returns to the last take's start without playing after stopping and navigating", async () => {
     const { rerender } = await renderClick(rehearsals);
     expect(screen.getByRole("button", { name: "Previous", exact: true }).hasAttribute("disabled")).toBe(true);

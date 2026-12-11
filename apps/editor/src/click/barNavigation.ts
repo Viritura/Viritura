@@ -1,4 +1,11 @@
-import { plainTextContent, resolveMeter, type GlobalMeasure, type Score } from "@viritura/core";
+import {
+  measureTempoInstructions,
+  plainTextContent,
+  resolveMeter,
+  type GlobalMeasure,
+  type Score,
+  type TempoNoteValue,
+} from "@viritura/core";
 import type { PlaybackTiming } from "@viritura/midi/timing";
 import type { ClickSessionProgram } from "@viritura/playback/click";
 
@@ -12,6 +19,7 @@ export interface ClickBar {
   readonly tempoName?: string;
   /** Whether the first named tempo begins after the bar's downbeat. */
   readonly tempoNameWithinBar?: boolean;
+  readonly tempoValue?: TempoNoteValue;
   readonly visit: number;
   readonly visitCount: number;
   readonly startable: boolean;
@@ -52,7 +60,19 @@ function namedTempo(measure: GlobalMeasure): { name: string; withinBar: boolean 
 
 export function collectClickBars(score: Score, timing: PlaybackTiming): ClickBar[] {
   let latestMark: { text: string; index: number } | undefined;
+  let tempoValue: TempoNoteValue = { base: "quarter" };
   const authored = score.global.measures.map((measure, index) => {
+    let startTempoValue = tempoValue;
+    const instructions = measureTempoInstructions(measure).sort((a, b) => {
+      const [an, ad] = a.location?.fraction ?? [0, 1];
+      const [bn, bd] = b.location?.fraction ?? [0, 1];
+      return an / ad - bn / bd;
+    });
+    for (const instruction of instructions) {
+      if (instruction.bpm === undefined) continue;
+      tempoValue = instruction.value;
+      if ((instruction.location?.fraction[0] ?? 0) === 0) startTempoValue = tempoValue;
+    }
     const rehearsal = measure.rehearsalMark ? plainTextContent(measure.rehearsalMark.text).trim() : "";
     if (rehearsal) latestMark = { text: rehearsal, index };
     const distance = latestMark ? index - latestMark.index : 0;
@@ -66,6 +86,7 @@ export function collectClickBars(score: Score, timing: PlaybackTiming): ClickBar
       rehearsalContext,
       tempoName: tempo?.name,
       tempoNameWithinBar: tempo?.withinBar || undefined,
+      tempoValue: startTempoValue,
     };
   });
   const counts = new Map<number, number>();

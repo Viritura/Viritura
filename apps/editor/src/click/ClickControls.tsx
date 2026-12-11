@@ -1,9 +1,10 @@
 import { useMemo, useRef, type ReactNode } from "react";
+import { dottedDurationBeats } from "@viritura/core";
 import { Button, ButtonGroup } from "@viritura/ui";
 import { buildClickSessionProgram } from "@viritura/playback/click";
 import { BarDial } from "./BarDial";
 import { RehearsalDial } from "./RehearsalDial";
-import { SMUFL, TimeSigGlyph } from "../components/palette";
+import { TempoNoteGlyph, TimeSigGlyph } from "../components/palette";
 import type { useClickPlayer } from "./useClickPlayer";
 import styles from "./ClickView.module.css";
 
@@ -63,7 +64,12 @@ export function ClickControls({
   );
   if (!player.document) return null;
   const meter = player.document.timing.measureTimeSignatures[player.startBar]!;
-  const bpm = preview ? Number(preview.startBpm.toFixed(2)) : 0;
+  const tempoValue = player.document.bars[player.startBar]?.tempoValue ?? { base: "quarter" };
+  const bpm = preview ? Number((preview.startBpm / dottedDurationBeats(tempoValue)).toFixed(2)) : 0;
+  const dots = tempoValue.dots ?? 0;
+  const dotLabel = dots === 1 ? "Dotted " : dots === 2 ? "Double-dotted " : dots > 2 ? `${dots}-dot ` : "";
+  const noteLabel = `${dotLabel}${tempoValue.base} note`;
+  const tempoLabel = `${noteLabel[0]!.toUpperCase()}${noteLabel.slice(1)} equals ${bpm} beats per minute`;
 
   function reportSettling(track: "bars" | "rehearsals", value: boolean): void {
     settling.current[track] = value;
@@ -87,12 +93,8 @@ export function ClickControls({
                 onSettlingChange={(value) => reportSettling("rehearsals", value)}
               />
             </div>
-            <output className={styles.startTempo} aria-label={`Quarter note equals ${bpm} beats per minute`}>
-              <svg width="10" height="22" viewBox="0 0 10 22" aria-hidden="true">
-                <text x="1" y="18" fontFamily="Bravura" fontSize="24" fill="currentColor">
-                  {SMUFL.metNoteQuarter}
-                </text>
-              </svg>
+            <output className={styles.startTempo} aria-label={tempoLabel}>
+              <TempoNoteGlyph value={tempoValue} />
               <span aria-hidden="true">= {bpm}</span>
             </output>
             <div className={styles.barTrack}>

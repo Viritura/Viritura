@@ -98,8 +98,9 @@ clipped top-half preview of the next page. Horizon scrolls continuously.
 - Selecting an upper entry centers its bar below; selecting a bar highlights
   its preceding entry. Scores without entries show only the bar dial.
 - The selected start's time signature sits left of the upper dial and its
-  effective quarter-note tempo (including the session percentage) left of the
-  lower dial, both drawn with SMuFL glyphs.
+  effective tempo (including the session percentage) left of the lower dial,
+  both drawn with SMuFL glyphs. The tempo keeps the active marking's written
+  beat unit and augmentation dots rather than converting it to quarter notes.
 - Swipe, scroll, tap, arrow keys, and Home/End work. Start is disabled until a
   gesture settles, so Start never consumes a moving candidate.
 - Partial visits (starting inside a bar) are shown but are not selectable.
