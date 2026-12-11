@@ -42,7 +42,7 @@ export function layoutArgs(mnx: string | object, opts: LayoutOptions): LayoutArg
     pageWidth: opts.pageWidth,
     scoreIndex: opts.scoreIndex ?? 0,
     pageSetupJson:
-      setup || spacing || opts.verticalJustifyThreshold !== undefined
+      setup || spacing || opts.verticalJustifyThreshold !== undefined || opts.continuousVertical
         ? JSON.stringify({
             // The engine takes page geometry in staff spaces.
             ...(setup && {
@@ -53,6 +53,7 @@ export function layoutArgs(mnx: string | object, opts: LayoutOptions): LayoutArg
               page_margin_left: setup.margins.left / spatium,
             }),
             vertical_justify_threshold: opts.verticalJustifyThreshold,
+            continuous_vertical: opts.continuousVertical || undefined,
             quarter_note_space: spacing?.quarterNote,
             staff_spacing: spacing?.staves,
             system_spacing: spacing?.systems,

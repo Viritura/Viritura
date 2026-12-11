@@ -10,6 +10,7 @@ function audioParam(value = 0) {
       this.value = next;
     },
     setTargetAtTime: () => {},
+    linearRampToValueAtTime: () => {},
     exponentialRampToValueAtTime: () => {},
   };
 }
@@ -51,6 +52,8 @@ export class ChordTestDevice {
   createBiquadFilter = (): ReturnType<typeof audioNode> => audioNode(this);
   createDynamicsCompressor = (): ReturnType<typeof audioNode> => audioNode(this);
   createDelay = (): ReturnType<typeof audioNode> => audioNode(this);
+  createChannelSplitter = (): ReturnType<typeof audioNode> => audioNode(this);
+  createChannelMerger = (): ReturnType<typeof audioNode> => audioNode(this);
   createPanner = (): ReturnType<typeof audioNode> => audioNode(this);
   createConvolver = (): ReturnType<typeof audioNode> => audioNode(this);
   createOscillator = (): ReturnType<typeof audioNode> => audioNode(this);
@@ -71,7 +74,10 @@ type MockMethods<T> = {
   [K in keyof T]: T[K] extends (...args: never[]) => unknown ? Mock<T[K]> : T[K];
 };
 
-interface RecordingSynth extends Pick<Sf2Synth, "context" | "outputNode"> {
+interface RecordingSynth extends Pick<
+  Sf2Synth,
+  "context" | "outputNode" | "connectDryChannel" | "disconnectDryChannel"
+> {
   warmUp: Mock<Sf2Synth["warmUp"]>;
   cancelScheduledNotes: Mock<Sf2Synth["cancelScheduledNotes"]>;
   destroy: Mock<Sf2Synth["destroy"]>;
@@ -85,6 +91,8 @@ export function recordingSynth(context: AudioContext): RecordingSynth {
     warmUp: vi.fn<Sf2Synth["warmUp"]>().mockResolvedValue(undefined),
     cancelScheduledNotes: vi.fn<Sf2Synth["cancelScheduledNotes"]>(),
     destroy: vi.fn(),
+    connectDryChannel: vi.fn<Sf2Synth["connectDryChannel"]>(),
+    disconnectDryChannel: vi.fn<Sf2Synth["disconnectDryChannel"]>(),
     synth: {
       controllerChange: vi.fn<Sf2Synth["synth"]["controllerChange"]>(),
       programChange: vi.fn<Sf2Synth["synth"]["programChange"]>(),
@@ -97,6 +105,8 @@ export function recordingSynth(context: AudioContext): RecordingSynth {
         setSystemParameter: vi.fn<Sf2Synth["synth"]["midiChannels"][number]["setSystemParameter"]>(),
       })),
       connect: vi.fn<(node: AudioNode) => AudioNode>((node) => node),
+      connectChannel: vi.fn<Sf2Synth["synth"]["connectChannel"]>(),
+      disconnectChannel: vi.fn<Sf2Synth["synth"]["disconnectChannel"]>(),
       isReady: Promise.resolve(),
       soundBankManager: { addSoundBank: vi.fn().mockResolvedValue(undefined) },
       presetList: [],

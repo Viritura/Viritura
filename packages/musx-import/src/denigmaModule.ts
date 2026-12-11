@@ -1,7 +1,10 @@
 import {
   hasKnownFretboardReferences,
+  hasKnownGapShapeReferences,
   hasKnownReferences,
+  isDenigmaGapSchemaVersion,
   isDenigmaFretboardPayload,
+  isDenigmaGapShapeTable,
   type DenigmaDiagnostic,
   type DenigmaDiagnosticSeverity,
   type DenigmaGap,
@@ -36,6 +39,7 @@ interface DenigmaModule {
     selectedOutputCount: number,
     writeGapReport: number,
     validate: number,
+    dropUnknownArticulations: number,
   ): number;
   _denigma_result_destroy(result: number): void;
   _denigma_result_success(result: number): number;
@@ -221,11 +225,15 @@ function isValidGapReportMetadata(value: Record<string, unknown>): boolean {
   if (slots !== undefined && (typeof slots !== "number" || !Number.isSafeInteger(slots) || slots < 0)) {
     return false;
   }
-  return value.arrowheads === undefined || isRecord(value.arrowheads);
+  if (value.arrowheads !== undefined && !isRecord(value.arrowheads)) return false;
+  const shapes = value.shapes === undefined ? {} : value.shapes;
+  return isDenigmaGapShapeTable(shapes) && hasKnownGapShapeReferences(value.gaps, shapes);
 }
 
 function isGapReport(value: unknown): value is DenigmaGapReport {
-  if (!isRecord(value) || value.schemaVersion !== 4 || !isGapProducer(value.producer)) return false;
+  if (!isRecord(value) || !isDenigmaGapSchemaVersion(value.schemaVersion) || !isGapProducer(value.producer)) {
+    return false;
+  }
   if (!Array.isArray(value.gaps) || !value.gaps.every(isGap)) return false;
   const fonts = value.fonts === undefined ? {} : value.fonts;
   if (!isRecord(fonts) || !Object.values(fonts).every(isRecord) || !hasKnownReferences(value.gaps, fonts, "font")) {
@@ -295,6 +303,7 @@ function readEnigmaXml(
     0,
     0,
     0,
+    0,
   );
   try {
     const size =
@@ -343,6 +352,7 @@ export async function convertWithDenigma(
       0,
       1,
       0, // validate: Viritura validates the MNX it imports itself
+      0, // Keep unrecognized articulations in the gap report.
     );
     if (!resultPointer) throw new Error("Denigma did not return a conversion result.");
 

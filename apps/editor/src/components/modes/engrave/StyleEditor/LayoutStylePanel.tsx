@@ -20,12 +20,13 @@ import { CopyPageSettingsDialog, OverridesReviewDialog } from "./StyleDialogs";
 import { useStyleNavigation } from "./styleNavigation";
 import styles from "./StyleEditor.module.css";
 
-type Section = "page" | "bar-numbers" | "page-turns" | "systems";
+type Section = "page" | "bar-numbers" | "instrument-labels" | "page-turns" | "systems";
 
 interface LayoutStylePanelProps {
   score: Score;
   scoreIndex: number;
-  /** Break, instrument-name, and staff-hiding controls for this layout. */
+  instrumentLabels?: ReactNode;
+  /** Break and staff-hiding controls for this layout. */
   systems: ReactNode;
 }
 
@@ -34,11 +35,12 @@ function profileValue(scope: ProfileScope): string {
 }
 
 /** Everything that shapes one score or part layout, with values inherited from its profile and the house style. */
-export function LayoutStylePanel({ score, scoreIndex, systems }: LayoutStylePanelProps) {
+export function LayoutStylePanel({ score, scoreIndex, instrumentLabels, systems }: LayoutStylePanelProps) {
   const nav = useStyleNavigation();
   const [open, setOpen] = useState<Record<Section, boolean>>({
     page: false,
     "bar-numbers": false,
+    "instrument-labels": false,
     "page-turns": false,
     systems: false,
   });
@@ -104,7 +106,7 @@ export function LayoutStylePanel({ score, scoreIndex, systems }: LayoutStylePane
               size="sm"
               variant="ghost"
               disabled={!overrides.total}
-              tooltip="Remove this layout's custom page and bar number settings. Breaks stay."
+              tooltip="Remove this layout's custom page, bar number, and instrument label settings. Breaks stay."
               onClick={() =>
                 nav.transform(
                   (current) => clearLayoutOverrides(current, scoreIndex),
@@ -119,6 +121,7 @@ export function LayoutStylePanel({ score, scoreIndex, systems }: LayoutStylePane
       </div>
 
       {section("bar-numbers", "Bar numbers", <BarNumbersPanel scope="layout" />)}
+      {instrumentLabels && section("instrument-labels", "Instrument Labels", instrumentLabels)}
       {section(
         "page",
         "Page layout",

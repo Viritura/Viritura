@@ -1,5 +1,6 @@
 import { reverbPresetWetLevel, type ISampler, type SpatialNode, type SpatialPosition } from "@viritura/audio";
-import type { AudioExportSettings } from "./audioExport";
+import type { AudioExportSettings, MasterFxSettings } from "./audioExport";
+import { clampRoomReflectionLevel } from "./roomReflections";
 import type { VstTransport } from "./vstTransport";
 
 /** User intent outlives the disposable audio graph. */
@@ -14,6 +15,7 @@ export interface MixerSettings {
   limiterRatio: number;
   reverbPreset: string;
   reverbWet: number | undefined;
+  roomReflectionLevel: number;
 }
 
 export function createMixerSettings(): MixerSettings {
@@ -23,11 +25,12 @@ export function createMixerSettings(): MixerSettings {
     ensembleEnabled: new Map(),
     layerPans: new Map(),
     metronomeVolume: 1,
-    airEQGain: 2.5,
+    airEQGain: 0,
     limiterThreshold: -8,
     limiterRatio: 12,
     reverbPreset: "musikvereinsaal",
     reverbWet: undefined,
+    roomReflectionLevel: 1,
   };
 }
 
@@ -38,6 +41,7 @@ export function audioExportSettings(
   partCount: number,
 ): AudioExportSettings {
   const parts = Array.from({ length: partCount }, (_, index) => index);
+  const fx = masterFxSettings(settings);
   return {
     stage: {
       listener: { ...listener },
@@ -53,11 +57,23 @@ export function audioExportSettings(
         return layers;
       }),
     },
+    reverbPresetId: fx.reverbPresetId,
+    reverbWet: fx.reverbWet,
+    airEqGainDb: fx.airEqGainDb,
+    limiterThresholdDb: fx.limiterThresholdDb,
+    limiterRatio: fx.limiterRatio,
+  };
+}
+
+/** The master bus as the engine currently applies it, with the preset's default wet level resolved. */
+export function masterFxSettings(settings: MixerSettings): MasterFxSettings {
+  return {
     reverbPresetId: settings.reverbPreset,
     reverbWet: settings.reverbWet ?? reverbPresetWetLevel(settings.reverbPreset),
     airEqGainDb: settings.airEQGain,
     limiterThresholdDb: settings.limiterThreshold,
     limiterRatio: settings.limiterRatio,
+    roomReflectionLevel: clampRoomReflectionLevel(settings.roomReflectionLevel),
   };
 }
 

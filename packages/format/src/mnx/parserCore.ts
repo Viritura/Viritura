@@ -23,10 +23,11 @@ import type {
   LyricWorkflow,
   LyricWorkflowSource,
   LyricWorkflowToken,
+  InstrumentNameDisplayDefaults,
   PageSetupDefaults,
   LayoutProfile,
 } from "@viritura/core";
-import { generateId } from "@viritura/core";
+import { effectiveInstrumentNameDisplay, generateId } from "@viritura/core";
 import { mergeImportedFermatas, resolveLyricExtenders } from "@viritura/core";
 
 import type { SequenceContent } from "@viritura/core";
@@ -515,6 +516,7 @@ function parseMnxInternal(json: unknown, diagnostics: DiagnosticCollector): Scor
   // Root-level vendor extensions: everything under `_x.viritura` on the
   // document root.
   applyRootExtensions(score, obj["_x"] as Obj | undefined);
+  preserveAuthoredInstrumentLabels(score);
 
   // Auto-assign IDs to any elements that lack them
   assignMissingIds(score);
@@ -545,6 +547,18 @@ function parseMnxInternal(json: unknown, diagnostics: DiagnosticCollector): Scor
   return score;
 }
 
+function preserveAuthoredInstrumentLabels(score: Score): void {
+  score.scores?.forEach((view, index) => {
+    const policy = effectiveInstrumentNameDisplay(score, index);
+    if (policy.source === "layout" && policy.firstSystem !== "custom" && policy.subsequentSystems !== "custom") {
+      view.instrumentNameDisplay = {
+        firstSystem: policy.firstSystem,
+        subsequentSystems: policy.subsequentSystems,
+      };
+    }
+  });
+}
+
 function hasVirituraExtensions(root: unknown): boolean {
   const pending = [root];
   while (pending.length > 0) {
@@ -573,6 +587,10 @@ function hasVirituraExtensions(root: unknown): boolean {
 function applyRootExtensions(score: Score, rootX: Obj | undefined): void {
   const pageSetupDefaults = (rootX?.["viritura"] as Obj | undefined)?.["pageSetupDefaults"];
   if (pageSetupDefaults) score.pageSetupDefaults = structuredClone(pageSetupDefaults as PageSetupDefaults);
+  const labelDefaults = (rootX?.["viritura"] as Obj | undefined)?.["instrumentNameDisplayDefaults"];
+  if (labelDefaults) {
+    score.instrumentNameDisplayDefaults = structuredClone(labelDefaults as InstrumentNameDisplayDefaults);
+  }
   const layoutProfiles = (rootX?.["viritura"] as Obj | undefined)?.["layoutProfiles"];
   if (Array.isArray(layoutProfiles) && layoutProfiles.length > 0) {
     score.layoutProfiles = structuredClone(layoutProfiles as LayoutProfile[]);

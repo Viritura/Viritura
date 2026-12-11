@@ -126,5 +126,6 @@ impl DisplayList {
 
         self.slur_geometries.extend(other.slur_geometries);
         self.measure_bounds.extend(other.measure_bounds);
+        self.cutaway_warnings.extend(other.cutaway_warnings);
     }
 }

@@ -2,6 +2,7 @@ export { ScoreView } from "./ScoreView";
 export { useScoreView } from "./scoreViewContext";
 export type {
   ScoreContentAlign,
+  ScoreCoverPagePolicy,
   ScorePageMargins,
   ScorePagePosition,
   ScoreSpreadFirstPage,
@@ -37,6 +38,7 @@ export type {
   ScoreInfo,
   LayoutPageSetup,
   LayoutOptions,
+  LayoutSpacing,
   PaintOptions,
   LoadEngineOptions,
   ScoreMeasurements,

@@ -713,6 +713,7 @@ pub(super) fn resolve_one_measure_phase1(
         repeat_time_restatement: None,
         repeat_clef_restatement: false,
         repeat_ending_brackets: false,
+        cutaway_entry: false,
         prev_key: state.prev_display_key.clone(),
         tie_continuation_ids: Vec::new(),
         spanning_beams: Vec::new(),

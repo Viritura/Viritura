@@ -11,7 +11,7 @@
 
 import { DEFAULT_LISTENER_POSITION } from "@viritura/audio";
 import { create } from "zustand";
-import { audioExportSettings, createMixerSettings } from "./mixerSettings";
+import { audioExportSettings, createMixerSettings, masterFxSettings } from "./mixerSettings";
 import {
   initialPlaybackState,
   playbackReducer,
@@ -61,9 +61,11 @@ const FALLBACK_ACTIONS: PlaybackActions = {
   setAirEQGain: noop,
   setLimiterThreshold: noop,
   setLimiterRatio: noop,
+  setRoomReflectionLevel: noop,
   applyLayerPan: noop,
   getAudioExportSettings: (partCount) =>
     audioExportSettings(createMixerSettings(), DEFAULT_LISTENER_POSITION, partCount),
+  getMasterFxSettings: () => masterFxSettings(createMixerSettings()),
 };
 
 // ═══════════════════════════════════════════

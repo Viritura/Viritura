@@ -36,6 +36,7 @@ import type {
   Pitch,
   Step,
   Octave,
+  MultiNoteTremolo,
 } from "@viritura/core";
 import { pitchToMidi, isRest, SHARP_ORDER, FLAT_ORDER, listInstrumentChanges } from "@viritura/core";
 import { expandMeasureOrder, scorePlaybackItinerary } from "./repeatExpansion";
@@ -207,6 +208,7 @@ export interface PartCtx {
    *  per sequence in processPart. */
   voiceKey: string;
   readonly out: MidiEvent[];
+  readonly tremoloNotes: Set<MidiEvent>;
   gmProgram: number;
   /** Optional timbre resolver on the global-measure beat axis. */
   instrumentAtBeatOffset?: (beatOffset: number) => { key: string; program: number };
@@ -436,6 +438,9 @@ function fermataHoldsFor(
         beat: measureStartBeats[index]! + hold.atBeat,
         extraBeats: hold.extraBeats,
         clickBehavior: hold.clickBehavior ?? "silent",
+        ...(hold.leadInBeats
+          ? { startBeat: measureStartBeats[index]! + hold.startBeat!, leadInBeats: hold.leadInBeats }
+          : {}),
       })),
   );
 }
@@ -523,6 +528,7 @@ function collectPartOutputs(
       const rhythm = compilePartRhythm(rhythmContext, part, partIdx);
       const partEvents: MidiEvent[] = [];
       const continuations = new Map<number, MidiEvent[]>();
+      const tremoloNotes = new Set<MidiEvent>();
       processPart(
         score,
         partIdx,
@@ -533,7 +539,7 @@ function collectPartOutputs(
         score.global.measures,
         run.holdSchedule,
         impliedSectionDynamics.get(partIdx) ?? [],
-        partEvents,
+        { events: partEvents, tremoloNotes },
       );
       partEvents.sort(compareEvents);
       const playback = realizePartPlayback(
@@ -544,6 +550,7 @@ function collectPartOutputs(
         continuations,
         options?.instrumentPrograms?.get(partIdx),
         options?.partPrograms?.[partIdx],
+        tremoloNotes,
       );
       return { ...playback, rhythmDiagnostics: rhythm.diagnostics };
     }),
@@ -669,7 +676,7 @@ function processPart(
   globalMeasures: readonly GlobalMeasure[],
   holdSchedule: HoldSchedule,
   impliedDynamics: readonly ImpliedSectionDynamicAnchor[],
-  allEvents: MidiEvent[],
+  { events: allEvents, tremoloNotes }: { events: MidiEvent[]; tremoloNotes: Set<MidiEvent> },
 ): void {
   const { tempoMap, measureStartTimes, model, measureStartBeats } = timing;
   const part = score.parts[partIdx]!;
@@ -777,6 +784,7 @@ function processPart(
       pendingLegato,
       voiceKey: "",
       out: allEvents,
+      tremoloNotes,
       gmProgram: activeProgram,
       instrumentAtBeatOffset:
         instruments.size > 1
@@ -1327,8 +1335,6 @@ const TREMOLO_SUBDIV_BEATS: Record<number, number> = {
 /** GM solo string programs (40–43). */
 const STRING_SOLO_RANGE_LO = 40;
 const STRING_SOLO_RANGE_HI = 43;
-/** GM program 44 — Tremolo Strings. */
-const GM_TREMOLO_STRINGS = 44;
 
 /**
  * Sustained "roll" sample for a base drum MIDI note. A tremolo (roll) on a
@@ -1446,21 +1452,10 @@ function processSingleNoteTremolo(
     const jitteredTremStart = Math.max(0, startTime + tremTimingOffset);
     const durationSec = eventSeconds(ctx, beatOffset, totalBeats);
 
-    // Program change → Tremolo Strings
-    out.push({
-      type: "programChange",
-      time: jitteredTremStart - 0.001, // slightly before the note
-      midiNote: 0,
-      velocity: 0,
-      partIndex,
-      channel,
-      program: GM_TREMOLO_STRINGS,
-    });
-
     for (const note of notes) {
       const midiNote = noteToMidi(note);
       if (midiNote < 0 || midiNote > 127) continue;
-      out.push({
+      const noteOn: MidiEvent = {
         type: "noteOn",
         time: jitteredTremStart,
         nominalTime: startTime,
@@ -1471,7 +1466,9 @@ function processSingleNoteTremolo(
         scoreBeat: ctx.measureStartBeat + beatOffset * ctx.staffMeterRatio,
         scoreDurationBeats: totalBeats * ctx.staffMeterRatio,
         scoreEventId: event.id,
-      });
+      };
+      out.push(noteOn);
+      ctx.tremoloNotes.add(noteOn);
       out.push({
         type: "noteOff",
         time: jitteredTremStart + durationSec,
@@ -1483,17 +1480,6 @@ function processSingleNoteTremolo(
         ...(ctx.instrumentAtBeatOffset ? { scoreBeat: ctx.measureStartBeat + beatOffset * ctx.staffMeterRatio } : {}),
       });
     }
-
-    // Program change → restore original sound
-    out.push({
-      type: "programChange",
-      time: startTime + durationSec + 0.001,
-      midiNote: 0,
-      velocity: 0,
-      partIndex,
-      channel,
-      program: gmProgram,
-    });
 
     return totalBeats;
   }
@@ -1759,11 +1745,7 @@ function processTuplet(
  */
 function processTremolo(
   ctx: PartCtx,
-  tremolo: {
-    content: NoteEvent[];
-    marks: number;
-    outer: { duration: Duration; multiple: number };
-  },
+  tremolo: MultiNoteTremolo,
   measureStartTime: number,
   beatOffset: number,
   tupletRatio: number,
@@ -1772,13 +1754,14 @@ function processTremolo(
 
   if (tremolo.content.length < 2) return outerBeats;
 
-  const subdivisions = Math.pow(2, tremolo.marks);
-  const subdivBeats = outerBeats / subdivisions;
+  const subdivBeats =
+    (tremolo.individualDuration ? durationBeats(tremolo.individualDuration) : 1 / 2 ** tremolo.marks) * tupletRatio;
+  const subdivisions = Math.max(1, Math.ceil(outerBeats / subdivBeats));
 
   for (let s = 0; s < subdivisions; s++) {
-    const noteEvent = tremolo.content[s % 2]!;
+    const noteEvent = tremolo.content[s % tremolo.content.length]!;
     const subBeatOffset = beatOffset + s * subdivBeats;
-    const subRatio = subdivBeats / durationBeats(noteEvent.duration);
+    const subRatio = Math.min(subdivBeats, outerBeats - s * subdivBeats) / durationBeats(noteEvent.duration);
 
     processScopedNoteEvent(ctx, noteEvent, measureStartTime, subBeatOffset, subRatio);
   }

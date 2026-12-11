@@ -181,6 +181,10 @@ pub(crate) fn prefix_layout(
     config: &LayoutConfig,
 ) -> PrefixLayout {
     let is_first = rm.index == 0;
+    let outboard_entry = rm.cutaway_entry && !is_first && !is_system_start;
+    let displayed_time = (!outboard_entry)
+        .then(|| rm.displayed_time_signature())
+        .flatten();
     let mut prefix_width = 0.0;
     let barline_advance = leading_barline_advance(rm, is_system_start, config, sp);
     let defer_repeat_start = defers_repeat_start(rm, is_system_start);
@@ -244,11 +248,12 @@ pub(crate) fn prefix_layout(
         PrefixContext::Alignment => is_first || is_system_start,
         PrefixContext::MeasureLayout => is_first,
     };
-    let key_width = if crate::layout::render_signatures::staff_has_key_signature(rm) {
-        key_signature_prefix_width(rm, sp, restates_key)
-    } else {
-        0.0
-    };
+    let key_width =
+        if !outboard_entry && crate::layout::render_signatures::staff_has_key_signature(rm) {
+            key_signature_prefix_width(rm, sp, restates_key)
+        } else {
+            0.0
+        };
     if key_width > 0.0 {
         prefix_width += key_width;
         if rm.global.time.is_some() || rm.repeat_time_restatement.is_some() {
@@ -256,7 +261,7 @@ pub(crate) fn prefix_layout(
         }
     }
 
-    if let Some(time) = rm.displayed_time_signature() {
+    if let Some(time) = displayed_time {
         let staff_override = crate::layout::time_signatures::staff_grouping_override(&rm.part);
         prefix_width += crate::layout::time_signatures::prefix_reserve(
             config.time_signature_settings,
@@ -299,7 +304,7 @@ pub(crate) fn prefix_layout(
         0.0
     };
     prefix_width = prefix_width.max(min_clearance);
-    let time_reserve = rm.displayed_time_signature().map(|time| {
+    let time_reserve = displayed_time.map(|time| {
         let staff_override = crate::layout::time_signatures::staff_grouping_override(&rm.part);
         crate::layout::time_signatures::prefix_reserve(
             config.time_signature_settings,

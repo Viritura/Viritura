@@ -1,5 +1,8 @@
 use super::kit::Sound;
-use super::layout::{LayoutDefinition, ScoreDefinition};
+use super::layout::{
+    InstrumentNameDisplayDefaults, InstrumentNameDisplaySettings, LayoutContent, LayoutDefinition,
+    PageSetupRole, ScoreDefinition,
+};
 use super::measure::GlobalMeasure;
 use super::part::Part;
 use super::time::TimeSignatureStyles;
@@ -287,6 +290,11 @@ impl BarNumberSettings {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 /// Wrapper for `_x.viritura` vendor extension at root level.
 pub struct RootVirituraExtension {
+    #[serde(
+        rename = "instrumentNameDisplayDefaults",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub instrument_name_display_defaults: Option<InstrumentNameDisplayDefaults>,
     #[serde(rename = "barNumbers", skip_serializing_if = "Option::is_none")]
     pub bar_numbers: Option<BarNumberSettings>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -347,6 +355,48 @@ pub struct Score {
 }
 
 impl Score {
+    pub fn instrument_name_display_for_score(
+        &self,
+        score_index: usize,
+    ) -> Option<InstrumentNameDisplaySettings> {
+        let score = self.scores.get(score_index)?;
+        score.instrument_name_display.or_else(|| {
+            let defaults = self
+                .vendor_ext
+                .as_ref()?
+                .viritura
+                .as_ref()?
+                .instrument_name_display_defaults?;
+            match self.score_page_setup_role(score_index) {
+                PageSetupRole::Score => defaults.score,
+                PageSetupRole::Part => defaults.part,
+            }
+        })
+    }
+
+    fn score_page_setup_role(&self, score_index: usize) -> PageSetupRole {
+        let Some(score) = self.scores.get(score_index) else {
+            return PageSetupRole::Score;
+        };
+        if let Some(role) = score.page_setup_role {
+            return role;
+        }
+        let Some(layout) = score
+            .layout
+            .as_deref()
+            .and_then(|id| self.layouts.iter().find(|layout| layout.id == id))
+        else {
+            return PageSetupRole::Score;
+        };
+        let mut parts = std::collections::HashSet::new();
+        Self::collect_layout_part_ids(&layout.content, &mut parts);
+        if parts.len() < self.parts.len() {
+            PageSetupRole::Part
+        } else {
+            PageSetupRole::Score
+        }
+    }
+
     pub(crate) fn measure_indices_by_id(&self) -> HashMap<&str, usize> {
         self.global
             .measures
@@ -354,6 +404,20 @@ impl Score {
             .enumerate()
             .filter_map(|(index, measure)| measure.id.as_deref().map(|id| (id, index)))
             .collect()
+    }
+
+    fn collect_layout_part_ids<'a>(
+        content: &'a [LayoutContent],
+        out: &mut std::collections::HashSet<&'a str>,
+    ) {
+        for node in content {
+            match node {
+                LayoutContent::Group(group) => Self::collect_layout_part_ids(&group.content, out),
+                LayoutContent::Staff(staff) => {
+                    out.extend(staff.sources.iter().map(|source| source.part.as_str()));
+                }
+            }
+        }
     }
 
     /// Stable identity of the source part at its position in `parts`.

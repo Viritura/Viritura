@@ -7,11 +7,14 @@
 
 ## TL;DR
 
-### MNX v64 contracts
+### MNX v65 contracts
 
 The schema revision is independent of `mnx.version`. Generated wire types,
-validators and decoded models share the vendored v64 schema; no runtime
+validators and decoded models share the vendored v65 schema; no runtime
 old-draft adapter sits between import and the editor.
+
+A kit note's `kitComponent` is a key in its part's `kit` dictionary, not an
+MNX `id`; semantic validation rejects keys that the part does not define.
 
 Score views express mid-system staff source changes with system
 `staffChanges`. Documents that still use the obsolete `layoutChanges` form are

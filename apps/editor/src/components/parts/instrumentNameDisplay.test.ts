@@ -1,10 +1,30 @@
 import { describe, expect, it } from "vitest";
-import type { LayoutContent } from "@viritura/core";
+import type { LayoutContent, LayoutDefinition, Score, ScoreDefinition } from "@viritura/core";
 import {
-  instrumentNameDisplayFor,
+  effectiveInstrumentNameDisplay,
   instrumentNameDisplayLayoutIds,
+  resetScoreInstrumentNameDisplay,
+  setHouseInstrumentNameDisplay,
   setScoreInstrumentNameDisplay,
 } from "./instrumentNameDisplay";
+
+function documentWith(layouts: LayoutDefinition[], scores: ScoreDefinition[]): Score {
+  return {
+    mnx: { version: 1 },
+    global: { measures: [] },
+    parts: ["fl", "ob", "vn", "pno"].map((id) => ({ id, name: id, measures: [] })),
+    layouts,
+    scores,
+  };
+}
+
+function policyOf(content: LayoutContent[], view: ScoreDefinition = {}) {
+  const { source: _source, ...policy } = effectiveInstrumentNameDisplay(
+    documentWith([{ id: "base", content }], [{ ...view, layout: "base" }]),
+    0,
+  );
+  return policy;
+}
 
 const content: LayoutContent[] = [
   {
@@ -18,7 +38,7 @@ const content: LayoutContent[] = [
 
 describe("instrument name display policy", () => {
   it("recognizes the conventional default across staff- and source-level MNX references", () => {
-    expect(instrumentNameDisplayFor(content, {})).toEqual({
+    expect(policyOf(content, {})).toEqual({
       firstSystem: "full",
       subsequentSystems: "short",
     });
@@ -34,9 +54,9 @@ describe("instrument name display policy", () => {
         ],
       },
     ];
-    expect(instrumentNameDisplayFor(mixed, {})).toEqual({ firstSystem: "custom", subsequentSystems: "custom" });
+    expect(policyOf(mixed, {})).toEqual({ firstSystem: "custom", subsequentSystems: "custom" });
     const literal: LayoutContent[] = [{ type: "staff", sources: [{ part: "fl", label: "Solo" }] }];
-    expect(instrumentNameDisplayFor(literal, {})).toEqual({ firstSystem: "custom", subsequentSystems: "custom" });
+    expect(policyOf(literal, {})).toEqual({ firstSystem: "custom", subsequentSystems: "custom" });
     const multiple: LayoutContent[] = [
       {
         type: "staff",
@@ -46,7 +66,7 @@ describe("instrument name display policy", () => {
         ],
       },
     ];
-    expect(instrumentNameDisplayFor(multiple, {})).toEqual({ firstSystem: "custom", subsequentSystems: "custom" });
+    expect(policyOf(multiple, {})).toEqual({ firstSystem: "custom", subsequentSystems: "custom" });
     const targeted: LayoutContent[] = [
       {
         type: "staff",
@@ -54,7 +74,7 @@ describe("instrument name display policy", () => {
         sources: [{ part: "fl" }],
       },
     ];
-    expect(instrumentNameDisplayFor(targeted, {})).toEqual({ firstSystem: "custom", subsequentSystems: "custom" });
+    expect(policyOf(targeted, {})).toEqual({ firstSystem: "custom", subsequentSystems: "custom" });
   });
 
   it("writes canonical standard-MNX references without mutating the source layout", () => {
@@ -63,7 +83,7 @@ describe("instrument name display policy", () => {
       firstSystem: "short",
       subsequentSystems: "short",
     });
-    expect(instrumentNameDisplayFor(updated.layouts[0]!.content, updated.scores[0]!)).toEqual({
+    expect(policyOf(updated.layouts[0]!.content, updated.scores[0]!)).toEqual({
       firstSystem: "short",
       subsequentSystems: "short",
     });
@@ -88,7 +108,7 @@ describe("instrument name display policy", () => {
       firstSystem: "hidden",
       subsequentSystems: "hidden",
     });
-    expect(updated.scores[0]!.instrumentNameDisplay).toBeUndefined();
+    expect(updated.scores[0]!.instrumentNameDisplay).toEqual({ firstSystem: "hidden", subsequentSystems: "hidden" });
     expect(updated.layouts[0]!.content).toEqual([{ type: "staff", sources: [{ part: "vn" }] }]);
   });
 
@@ -102,7 +122,7 @@ describe("instrument name display policy", () => {
         content: [{ type: "staff", sources: [{ part: "pno", labelRef: { ref: "auto" } }] }],
       },
     ];
-    expect(instrumentNameDisplayFor(labelledGroup, {})).toEqual({
+    expect(policyOf(labelledGroup, {})).toEqual({
       firstSystem: "custom",
       subsequentSystems: "custom",
     });
@@ -116,7 +136,7 @@ describe("instrument name display policy", () => {
       firstSystem: "hidden",
       subsequentSystems: "hidden",
     });
-    expect(instrumentNameDisplayFor(updated.layouts[0]!.content, updated.scores[0]!)).toEqual({
+    expect(policyOf(updated.layouts[0]!.content, updated.scores[0]!)).toEqual({
       firstSystem: "hidden",
       subsequentSystems: "hidden",
     });
@@ -141,16 +161,130 @@ describe("instrument name display policy", () => {
         ],
       },
     ];
-    expect(instrumentNameDisplayFor(content, {})).toEqual({ firstSystem: "full", subsequentSystems: "short" });
+    expect(policyOf(content, {})).toEqual({ firstSystem: "full", subsequentSystems: "short" });
     const updated = setScoreInstrumentNameDisplay([{ id: "base", content }], [{ layout: "base" }], 0, {
       firstSystem: "hidden",
       subsequentSystems: "hidden",
     });
     expect(updated.layouts[0]!.content[0]).toMatchObject({ label: "Woodwinds", showGroupName: true });
-    expect(instrumentNameDisplayFor(updated.layouts[0]!.content, updated.scores[0]!)).toEqual({
+    expect(policyOf(updated.layouts[0]!.content, updated.scores[0]!)).toEqual({
       firstSystem: "hidden",
       subsequentSystems: "hidden",
     });
+  });
+
+  it("resolves an override first, then the house style for the view's role, then the layout labels", () => {
+    const score = { type: "staff" as const, labelRef: { ref: "auto" as const }, sources: [{ part: "fl" }] };
+    const document = documentWith(
+      [
+        { id: "full", content: [score, { type: "staff", sources: [{ part: "ob" }] }] },
+        { id: "part", content: [{ type: "staff", labelRef: { ref: "auto" }, sources: [{ part: "vn" }] }] },
+      ],
+      [{ layout: "full", pageSetupRole: "score" }, { layout: "part" }],
+    );
+    expect(effectiveInstrumentNameDisplay(document, 1)).toEqual({
+      firstSystem: "full",
+      subsequentSystems: "short",
+      source: "layout",
+    });
+
+    const housed = {
+      ...document,
+      instrumentNameDisplayDefaults: { part: { firstSystem: "hidden", subsequentSystems: "hidden" } },
+    } as Score;
+    expect(effectiveInstrumentNameDisplay(housed, 1)).toMatchObject({ firstSystem: "hidden", source: "house" });
+    expect(effectiveInstrumentNameDisplay(housed, 0).source).toBe("layout");
+
+    const overridden = setScoreInstrumentNameDisplay(housed.layouts!, housed.scores!, 1, {
+      firstSystem: "full",
+      subsequentSystems: "full",
+    });
+    expect(effectiveInstrumentNameDisplay({ ...housed, ...overridden }, 1)).toEqual({
+      firstSystem: "full",
+      subsequentSystems: "full",
+      source: "override",
+    });
+  });
+
+  it("applies a house style to inheriting views of its role and stores the project default", () => {
+    const document = documentWith(
+      [
+        { id: "full", content: [{ type: "staff", labelRef: { ref: "auto" }, sources: [{ part: "fl" }] }] },
+        { id: "vn", content: [{ type: "staff", labelRef: { ref: "auto" }, sources: [{ part: "vn" }] }] },
+        { id: "ob", content: [{ type: "staff", labelRef: { ref: "auto" }, sources: [{ part: "ob" }] }] },
+      ],
+      [
+        { layout: "full", pageSetupRole: "score" },
+        { layout: "vn" },
+        { layout: "ob", instrumentNameDisplay: { firstSystem: "full", subsequentSystems: "short" } },
+      ],
+    );
+
+    const hidden = setHouseInstrumentNameDisplay(document, "part", {
+      firstSystem: "hidden",
+      subsequentSystems: "hidden",
+    });
+
+    expect(hidden.instrumentNameDisplayDefaults).toEqual({
+      part: { firstSystem: "hidden", subsequentSystems: "hidden" },
+    });
+    expect(hidden.layouts![0]).toBe(document.layouts![0]);
+    expect(hidden.layouts![1]!.content).toEqual([{ type: "staff", sources: [{ part: "vn" }] }]);
+    expect(hidden.layouts![2]).toBe(document.layouts![2]);
+
+    const reset = setHouseInstrumentNameDisplay(hidden, "part", undefined);
+    expect(reset.instrumentNameDisplayDefaults).toBeUndefined();
+  });
+
+  it("returns a view to the house style and rewrites its MNX labels", () => {
+    const document = {
+      ...documentWith(
+        [{ id: "vn", content: [{ type: "staff", labelRef: { ref: "name" }, sources: [{ part: "vn" }] }] }],
+        [{ layout: "vn", instrumentNameDisplay: { firstSystem: "full", subsequentSystems: "full" } }],
+      ),
+      instrumentNameDisplayDefaults: { part: { firstSystem: "short", subsequentSystems: "short" } },
+    } as Score;
+
+    const reset = resetScoreInstrumentNameDisplay(document, 0);
+
+    expect(reset.scores![0]!.instrumentNameDisplay).toBeUndefined();
+    expect(reset.layouts![0]!.content).toEqual([
+      { type: "staff", labelRef: { ref: "shortName" }, sources: [{ part: "vn" }] },
+    ]);
+    expect(effectiveInstrumentNameDisplay(reset, 0).source).toBe("house");
+  });
+
+  it("resets a saved single-instrument group label without changing a shared sibling layout", () => {
+    const document = documentWith(
+      [
+        {
+          id: "shared",
+          content: [
+            {
+              type: "group",
+              symbol: "brace",
+              label: "Piano",
+              content: [{ type: "staff", sources: [{ part: "pno" }], labelRef: { ref: "auto" } }],
+            },
+          ],
+        },
+      ],
+      [
+        { layout: "shared", pageSetupRole: "part" },
+        { layout: "shared", pageSetupRole: "part" },
+      ],
+    );
+    const reset = resetScoreInstrumentNameDisplay(document, 0);
+
+    expect(effectiveInstrumentNameDisplay(reset, 0)).toEqual({
+      firstSystem: "hidden",
+      subsequentSystems: "hidden",
+      source: "house",
+    });
+    expect(effectiveInstrumentNameDisplay(reset, 1).source).toBe("layout");
+    expect(reset.layouts![0]).toBe(document.layouts![0]);
+    expect(reset.layouts![1]!.content[0]).toMatchObject({ type: "group", symbol: "brace" });
+    expect(reset.layouts![1]!.content[0]).not.toHaveProperty("label");
   });
 
   it("finds every layout used by authored pages and systems", () => {

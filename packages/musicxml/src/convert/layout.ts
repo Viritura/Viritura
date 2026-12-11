@@ -16,13 +16,19 @@ import { computeMultimeasureRests } from "./multimeasureRests";
 function makeStaff(info: PartInfo, staffNum?: number): MnxLayoutStaff {
   const source: { part: string; staff?: number } = { part: info.id };
   if (staffNum !== undefined) source.staff = staffNum;
-  // Reference the part's display name rather than hardcoding it, so the engine
-  // auto-numbers like instruments (two "Flute" parts → "Flute 1"/"Flute 2")
-  // and derives the abbreviated label for subsequent systems.
+  const nameVisible = info.nameVisible !== false;
+  const abbreviationVisible = info.abbreviationVisible !== false;
+  const labelRef = nameVisible
+    ? abbreviationVisible
+      ? { ref: "auto" as const }
+      : { ref: "name" as const }
+    : abbreviationVisible
+      ? { ref: "shortName" as const }
+      : undefined;
   return {
     type: "staff",
     sources: [source],
-    labelRef: { ref: "auto" },
+    ...(labelRef ? { labelRef } : {}),
   };
 }
 
@@ -244,7 +250,21 @@ function condenseContent(
       if (pair.length === 1) {
         out.push(pair[0]!);
       } else {
-        out.push({ type: "staff", sources: pair.flatMap((s) => s.sources), labelRef: { ref: "auto" } });
+        const refs = pair.map((staff) => staff.labelRef);
+        const uniformRef = refs.every((ref) => ref?.ref === refs[0]?.ref && ref?.target === refs[0]?.target);
+        if (uniformRef && refs[0]) {
+          out.push({ type: "staff", sources: pair.flatMap((staff) => staff.sources), labelRef: refs[0] });
+        } else {
+          out.push({
+            type: "staff",
+            sources: pair.flatMap((staff) =>
+              staff.sources.map((source) => ({
+                ...source,
+                ...(source.labelRef ? {} : staff.labelRef ? { labelRef: staff.labelRef } : {}),
+              })),
+            ),
+          });
+        }
       }
     }
     i = j;
@@ -274,14 +294,19 @@ export function buildCondensedLayout(
 // ─── Individual parts ────────────────────────────────────────────────
 
 /** Layout content for a single part: a plain staff, or a braced staff group
- *  for multi-staff instruments (e.g. piano). */
+ *  for multi-staff instruments (e.g. piano). Individual parts carry no system
+ *  labels; the instrument name appears in the part header instead. */
 export function buildPartContent(info: PartInfo): MnxLayoutContent[] {
+  const unlabeledStaff = (staff?: number): MnxLayoutStaff => ({
+    type: "staff",
+    sources: [staff === undefined ? { part: info.id } : { part: info.id, staff }],
+  });
   if (info.staves > 1) {
     const staves: MnxLayoutContent[] = [];
-    for (let s = 1; s <= info.staves; s++) staves.push(makeStaff(info, s));
-    return [{ type: "group", content: staves, symbol: "brace", barlineStyle: "unified", label: info.name }];
+    for (let s = 1; s <= info.staves; s++) staves.push(unlabeledStaff(s));
+    return [{ type: "group", content: staves, symbol: "brace", barlineStyle: "unified" }];
   }
-  return [makeStaff(info)];
+  return [unlabeledStaff()];
 }
 
 /**

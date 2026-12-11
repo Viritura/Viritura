@@ -47,7 +47,7 @@ export function FermataSection() {
   const { selectedFermata: fermata } = useNotationInspectorSelection(selection, score, target);
   const global = score && selection.kind === "single" ? resolveGlobalFermata(selection.elementId, score) : null;
   if (selectedElementType === "fermata" && global && score) {
-    const updateGlobal = (patch: Partial<Pick<GlobalFermata, "multiplier" | "clickBehavior">>) => {
+    const updateGlobal = (patch: Partial<Pick<GlobalFermata, "multiplier" | "clickBehavior" | "leadInBeats">>) => {
       const next = structuredClone(score);
       const item = next.global.measures[global.measureIndex]!.fermatas!.find(
         (value) => value.id === global.fermata.id,
@@ -85,6 +85,25 @@ export function FermataSection() {
             onValueChange={(value) => updateGlobal({ clickBehavior: value as GlobalFermata["clickBehavior"] })}
           />
         </label>
+        <label style={labelStyle}>
+          Lead-in beats (resume tempo)
+          <FormInput
+            data-testid="notation-fermata-lead-in"
+            type="number"
+            min={0}
+            max={4294967295}
+            step={1}
+            value={global.fermata.leadInBeats ?? 0}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              if (Number.isSafeInteger(value) && value >= 0 && value <= 4294967295)
+                updateGlobal({ leadInBeats: value });
+            }}
+          />
+        </label>
+        <p>
+          0 disables. Otherwise, silence the held span before the lead-in. Instruments sustain; timing is unchanged.
+        </p>
       </fieldset>
     );
   }

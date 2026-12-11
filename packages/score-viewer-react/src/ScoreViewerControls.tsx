@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { BookOpen, Columns3, FileText, Maximize2, Minus, MoveRight, Plus, Rows3, Scan } from "lucide-react";
-import type { ScoreViewMode } from "@viritura/score-viewer";
+import type { ScoreCoverPagePolicy, ScoreViewMode } from "@viritura/score-viewer";
 
 function inlineIconButtonStyle(active: boolean, disabled: boolean): CSSProperties {
   return {
@@ -72,6 +72,8 @@ export interface ScoreViewerControlOptions {
   readonly fit?: boolean;
   readonly pageSize?: boolean;
   readonly staffSize?: boolean;
+  /** Show reader navigation and cover-page controls when a reader mode is active. */
+  readonly readerSettings?: boolean;
 }
 
 export interface ScoreViewerControlsProps {
@@ -85,6 +87,8 @@ export interface ScoreViewerControlsProps {
   readonly onStaffSizeChange?: (spatium: number) => void;
   readonly staffSizeOptions?: readonly ScoreViewerStaffSizeOption[];
   readonly showLayoutSettings?: boolean;
+  readonly coverPage?: ScoreCoverPagePolicy;
+  readonly onCoverPageChange?: (policy: ScoreCoverPagePolicy) => void;
   readonly viewMode: ScoreViewMode;
   readonly onViewModeChange: (viewMode: ScoreViewMode) => void;
   readonly availableViewModes?: readonly ScoreViewMode[];
@@ -102,6 +106,8 @@ export interface ScoreViewerControlsProps {
 }
 
 const defaultViewModes: readonly ScoreViewMode[] = ["page", "horizontal", "spread", "spread-horizontal", "horizon"];
+const readerViewModes: readonly ScoreViewMode[] = ["reader-page", "reader-spread", "reader-scroll"];
+const defaultReaderViewModes: readonly ScoreViewMode[] = [...defaultViewModes, "reader-page", "reader-spread"];
 
 const controlLabels: Record<ScoreViewMode, string> = {
   page: "Single page",
@@ -109,13 +115,24 @@ const controlLabels: Record<ScoreViewMode, string> = {
   spread: "Page spread",
   "spread-horizontal": "Horizontal spreads",
   horizon: "Horizon",
+  "reader-page": "Reader page",
+  "reader-spread": "Reader spread",
+  "reader-scroll": "Vertical scroll",
 };
 
 function normalizeControls(
   controls: boolean | ScoreViewerControlOptions | undefined,
 ): Required<ScoreViewerControlOptions> {
   if (controls === false) {
-    return { score: false, viewMode: false, zoom: false, fit: false, pageSize: false, staffSize: false };
+    return {
+      score: false,
+      viewMode: false,
+      zoom: false,
+      fit: false,
+      pageSize: false,
+      staffSize: false,
+      readerSettings: false,
+    };
   }
   return {
     score: controls === true || controls == null ? true : (controls.score ?? true),
@@ -124,6 +141,7 @@ function normalizeControls(
     fit: controls === true || controls == null ? true : (controls.fit ?? true),
     pageSize: controls === true || controls == null ? false : (controls.pageSize ?? false),
     staffSize: controls === true || controls == null ? false : (controls.staffSize ?? false),
+    readerSettings: controls === true || controls == null ? true : (controls.readerSettings ?? true),
   };
 }
 
@@ -132,6 +150,7 @@ function resolveControlVisibility(args: {
   readonly scoreOptions: readonly ScoreViewerScoreOption[];
   readonly onScoreIndexChange?: (scoreIndex: number) => void;
   readonly showLayoutSettings: boolean;
+  readonly viewMode: ScoreViewMode;
   readonly pageSizeId?: string;
   readonly onPageSizeChange?: (pageSizeId: string) => void;
   readonly pageSizeOptions: readonly ScoreViewerPageSizeOption[];
@@ -144,6 +163,7 @@ function resolveControlVisibility(args: {
     scoreOptions,
     onScoreIndexChange,
     showLayoutSettings,
+    viewMode,
     pageSizeId,
     onPageSizeChange,
     pageSizeOptions,
@@ -153,7 +173,12 @@ function resolveControlVisibility(args: {
   } = args;
   const showScoreSelector = Boolean(visibleControls.score && scoreOptions.length > 1 && onScoreIndexChange);
   const showPageSize = Boolean(
-    showLayoutSettings && visibleControls.pageSize && pageSizeId && onPageSizeChange && pageSizeOptions.length > 0,
+    showLayoutSettings &&
+    !readerViewModes.includes(viewMode) &&
+    visibleControls.pageSize &&
+    pageSizeId &&
+    onPageSizeChange &&
+    pageSizeOptions.length > 0,
   );
   const showStaffSize = Boolean(
     showLayoutSettings &&
@@ -162,7 +187,46 @@ function resolveControlVisibility(args: {
     onStaffSizeChange &&
     staffSizeOptions.length > 0,
   );
-  return { showScoreSelector, showPageSize, showStaffSize, showLayoutSelectors: showPageSize || showStaffSize };
+  const showReaderSettings = visibleControls.readerSettings && readerViewModes.includes(viewMode);
+  return {
+    showScoreSelector,
+    showPageSize,
+    showStaffSize,
+    showLayoutSelectors: showPageSize || showStaffSize,
+    showReaderSettings,
+  };
+}
+
+function getAvailableViewModes(
+  viewMode: ScoreViewMode,
+  providedViewModes: readonly ScoreViewMode[] | undefined,
+): readonly ScoreViewMode[] {
+  if (providedViewModes) return providedViewModes;
+  return readerViewModes.includes(viewMode) ? defaultReaderViewModes : defaultViewModes;
+}
+
+function showScoreSelectorDivider(
+  showScoreSelector: boolean,
+  showLayoutSelectors: boolean,
+  showReaderSettings: boolean,
+  controls: Required<ScoreViewerControlOptions>,
+): boolean {
+  return (
+    showScoreSelector &&
+    (showLayoutSelectors || showReaderSettings || controls.viewMode || controls.zoom || controls.fit)
+  );
+}
+
+function showLayoutDivider(
+  showLayoutSelectors: boolean,
+  showReaderSettings: boolean,
+  controls: Required<ScoreViewerControlOptions>,
+): boolean {
+  return showLayoutSelectors && (controls.viewMode || showReaderSettings || controls.zoom || controls.fit);
+}
+
+function showZoomDivider(showReaderSettings: boolean, controls: Required<ScoreViewerControlOptions>): boolean {
+  return (controls.viewMode || showReaderSettings) && (controls.zoom || controls.fit);
 }
 
 function hasVisibleControls(
@@ -170,7 +234,12 @@ function hasVisibleControls(
   controls: Required<ScoreViewerControlOptions>,
 ): boolean {
   return (
-    visibility.showScoreSelector || visibility.showLayoutSelectors || controls.viewMode || controls.zoom || controls.fit
+    visibility.showScoreSelector ||
+    visibility.showLayoutSelectors ||
+    visibility.showReaderSettings ||
+    controls.viewMode ||
+    controls.zoom ||
+    controls.fit
   );
 }
 
@@ -178,8 +247,10 @@ function ViewModeIcon({ viewMode }: { readonly viewMode: ScoreViewMode }) {
   const size = 15;
   if (viewMode === "horizontal") return <Rows3 size={size} />;
   if (viewMode === "spread") return <BookOpen size={size} />;
+  if (viewMode === "reader-spread") return <BookOpen size={size} />;
   if (viewMode === "spread-horizontal") return <Columns3 size={size} />;
   if (viewMode === "horizon") return <MoveRight size={size} />;
+  if (viewMode === "reader-scroll") return <Rows3 size={size} />;
   return <FileText size={size} />;
 }
 
@@ -207,6 +278,70 @@ function InlineIconButton({ title, active = false, disabled = false, onClick, ch
   );
 }
 
+interface ReaderSettingsControlProps {
+  readonly show: boolean;
+  readonly viewMode: ScoreViewMode;
+  readonly coverPage: ScoreCoverPagePolicy;
+  readonly onViewModeChange: (viewMode: ScoreViewMode) => void;
+  readonly onCoverPageChange?: (policy: ScoreCoverPagePolicy) => void;
+}
+
+function ReaderSettingsControl({
+  show,
+  viewMode,
+  coverPage,
+  onViewModeChange,
+  onCoverPageChange,
+}: ReaderSettingsControlProps) {
+  if (!show) return null;
+  const twoColumns = viewMode === "reader-spread";
+  const verticalScroll = viewMode === "reader-scroll";
+  return (
+    <div style={INLINE_ROW_CENTERED_STYLE}>
+      <div role="group" aria-label="Reader navigation" aria-disabled={twoColumns} style={INLINE_ROW_STYLE}>
+        <InlineIconButton
+          title="Screen turns"
+          active={!verticalScroll}
+          disabled={twoColumns}
+          onClick={() => onViewModeChange("reader-page")}
+        >
+          <BookOpen size={14} />
+        </InlineIconButton>
+        <InlineIconButton
+          title="Vertical scroll"
+          active={verticalScroll}
+          disabled={twoColumns}
+          onClick={() => onViewModeChange("reader-scroll")}
+        >
+          <Rows3 size={14} />
+        </InlineIconButton>
+      </div>
+      {twoColumns && onCoverPageChange && (
+        <select
+          aria-label="Reader cover page"
+          title="Cover page"
+          value={coverPage}
+          onChange={(event) => {
+            const policy = event.currentTarget.value;
+            if (policy === "auto" || policy === "on" || policy === "off") onCoverPageChange(policy);
+          }}
+          style={SCORE_SELECT_STYLE}
+        >
+          <option value="auto" style={SCORE_OPTION_STYLE}>
+            Auto cover
+          </option>
+          <option value="on" style={SCORE_OPTION_STYLE}>
+            Cover on
+          </option>
+          <option value="off" style={SCORE_OPTION_STYLE}>
+            Cover off
+          </option>
+        </select>
+      )}
+    </div>
+  );
+}
+
 export function ScoreViewerControls({
   scoreIndex = 0,
   onScoreIndexChange,
@@ -218,9 +353,11 @@ export function ScoreViewerControls({
   onStaffSizeChange,
   staffSizeOptions = [],
   showLayoutSettings = true,
+  coverPage = "auto",
+  onCoverPageChange,
   viewMode,
   onViewModeChange,
-  availableViewModes = defaultViewModes,
+  availableViewModes: providedViewModes,
   zoom,
   onZoomChange,
   fitMode,
@@ -235,12 +372,20 @@ export function ScoreViewerControls({
 }: ScoreViewerControlsProps) {
   if (surface === "none") return null;
 
+  const availableViewModes = getAvailableViewModes(viewMode, providedViewModes);
   const visibleControls = normalizeControls(controls);
-  const { showScoreSelector, showPageSize, showStaffSize, showLayoutSelectors } = resolveControlVisibility({
+  const {
+    showScoreSelector,
+    showPageSize: showPageSizeControl,
+    showStaffSize,
+    showLayoutSelectors,
+    showReaderSettings,
+  } = resolveControlVisibility({
     visibleControls,
     scoreOptions,
     onScoreIndexChange,
     showLayoutSettings,
+    viewMode,
     pageSizeId,
     onPageSizeChange,
     pageSizeOptions,
@@ -248,7 +393,18 @@ export function ScoreViewerControls({
     onStaffSizeChange,
     staffSizeOptions,
   });
-  if (!hasVisibleControls({ showScoreSelector, showPageSize, showStaffSize, showLayoutSelectors }, visibleControls))
+  if (
+    !hasVisibleControls(
+      {
+        showScoreSelector,
+        showPageSize: showPageSizeControl,
+        showStaffSize,
+        showLayoutSelectors,
+        showReaderSettings,
+      },
+      visibleControls,
+    )
+  )
     return null;
 
   const isFloating = surface === "floating-status";
@@ -263,13 +419,10 @@ export function ScoreViewerControls({
         onScoreIndexChange={onScoreIndexChange}
       />
       <SectionDivider
-        show={
-          showScoreSelector &&
-          (showLayoutSelectors || visibleControls.viewMode || visibleControls.zoom || visibleControls.fit)
-        }
+        show={showScoreSelectorDivider(showScoreSelector, showLayoutSelectors, showReaderSettings, visibleControls)}
       />
       <LayoutSelectors
-        showPageSize={showPageSize}
+        showPageSize={showPageSizeControl}
         pageSizeId={pageSizeId}
         onPageSizeChange={onPageSizeChange}
         pageSizeOptions={pageSizeOptions}
@@ -278,16 +431,22 @@ export function ScoreViewerControls({
         onStaffSizeChange={onStaffSizeChange}
         staffSizeOptions={staffSizeOptions}
       />
-      <SectionDivider
-        show={showLayoutSelectors && (visibleControls.viewMode || visibleControls.zoom || visibleControls.fit)}
-      />
+      <SectionDivider show={showLayoutDivider(showLayoutSelectors, showReaderSettings, visibleControls)} />
       <ViewModeSwitcher
         show={visibleControls.viewMode}
         viewMode={viewMode}
         onViewModeChange={onViewModeChange}
         availableViewModes={availableViewModes}
       />
-      <SectionDivider show={visibleControls.viewMode && (visibleControls.zoom || visibleControls.fit)} />
+      <SectionDivider show={visibleControls.viewMode && showReaderSettings} />
+      <ReaderSettingsControl
+        show={showReaderSettings}
+        viewMode={viewMode}
+        coverPage={coverPage}
+        onViewModeChange={onViewModeChange}
+        onCoverPageChange={onCoverPageChange}
+      />
+      <SectionDivider show={showZoomDivider(showReaderSettings, visibleControls)} />
       <ZoomControl
         show={visibleControls.zoom}
         zoom={zoom}
@@ -433,6 +592,7 @@ function ViewModeSwitcher({ show, viewMode, onViewModeChange, availableViewModes
           key={availableMode}
           title={controlLabels[availableMode]}
           active={availableMode === viewMode}
+          disabled={viewMode === "reader-spread" && availableMode === "reader-scroll"}
           onClick={() => onViewModeChange(availableMode)}
         >
           <ViewModeIcon viewMode={availableMode} />

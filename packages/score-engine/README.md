@@ -31,6 +31,9 @@ engine.paint(ctx, dl, { page: 0 });
 
 `pageWidth: 0` selects unpaged (horizon) layout. `pageSetup` gives explicit
 page height and margins in display-list units (CSS pixels at zoom 1).
+Set `continuousVertical: true` with a finite `pageWidth` to lay systems out in
+one naturally tall vertical page, ignoring printed page starts without
+justifying systems to a finite page height.
 
 Reader-specific `spacing` overrides express preferred staff and system gaps,
 ink clearances and quarter-note duration spacing in staff spaces. They are

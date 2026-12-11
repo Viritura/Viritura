@@ -438,6 +438,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             repeat_time_restatement: None,
             repeat_clef_restatement: false,
             repeat_ending_brackets: false,
+            cutaway_entry: false,
             prev_key: prev_display_key.clone(),
             system_end: Default::default(),
             tie_continuation_ids: incoming_ties,

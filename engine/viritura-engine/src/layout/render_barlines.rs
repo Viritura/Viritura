@@ -151,6 +151,9 @@ pub(crate) fn trailing_barline_kind(
     end_barline_kind(global, is_last_system)
 }
 
+/// Ink-to-ink clearance between a full-size signature and a barline.
+pub(crate) const SIGNATURE_BARLINE_CLEARANCE_SP: f64 = 0.5;
+
 /// Standard engraving practice: signatures clear the barline's visible ink.
 pub(crate) fn leading_barline_advance(
     rm: &ResolvedMeasure,
@@ -162,7 +165,7 @@ pub(crate) fn leading_barline_advance(
         return 0.0;
     }
     let kind = measure_start_barline_kind(rm);
-    barline_right_extent(&kind, config, sp) + 0.5 * sp
+    barline_right_extent(&kind, config, sp) + SIGNATURE_BARLINE_CLEARANCE_SP * sp
 }
 
 /// Barline drawn at this measure's trailing boundary: the following measure's

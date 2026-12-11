@@ -42,12 +42,12 @@ for (const outcome of result.gapOutcomes) {
 
 The result includes standard MNX, Denigma diagnostics, and the versioned
 structured conversion-gap report produced by Denigma. Viritura applies its
-schema-v4 adapters in the worker and returns one outcome for every
-source gap. The consuming editor validates the adapted document against the
-MNX and Viritura extension schemas before loading it. Gap payloads use stable
-target MNX IDs as anchors. Unknown fields and gap types remain visible as
-unhandled outcomes and import diagnostics rather than being silently
-discarded.
+gap adapters in the worker for report schema versions 4 through 8 and returns
+one outcome for every source gap. The consuming editor validates the adapted
+document against the MNX and Viritura extension schemas before loading it. Gap
+payloads use stable target MNX IDs as anchors. Unknown fields and gap types
+remain visible as unhandled outcomes and import diagnostics rather than being
+silently discarded.
 
 The current adapters preserve:
 
@@ -75,8 +75,11 @@ semantics, multiple rehearsal marks in one measure, separate displayed/playback
 metronome values, note-specific chord endpoints, custom/dashed/invisible lines,
 and tab slides remain explicit partial or unhandled outcomes.
 
-The pinned producer emits MNX document version 57 and gap-report schema 4.
-Viritura validates the result against its current MNX schema independently.
+The pinned producer emits MNX document version 65 and gap-report schema 8.
+Viritura accepts gap-report schema versions 4 through 8 and validates the MNX
+result against its current schema independently. New articulation, tablature,
+clef, and staff-state gap types remain unhandled unless an adapter is listed
+above or explicitly added.
 Native positioned text retains its voice and grace-note position; partial technique
 gaps do not create duplicate expressions. Text-formatting ranges restore
 bold, italic, underline, and strikethrough through `_x.viritura.style`, using
@@ -95,8 +98,8 @@ Chord events are written only to
 `_x.viritura.chordSymbolVisibility: "show"` (including previously hidden parts);
 no part-measure chord arrays or per-chord display-staff fields are created.
 Structured Denigma chord fretboards are mapped to the source instrument's
-`fretboards` entry when supported. Denigma schema v4 stores diagrams in a
-deduplicated table and references them from chord gaps; the adapter converts
+`fretboards` entry when supported. Denigma gap reports store diagrams in a
+deduplicated table and reference them from chord gaps; the adapter converts
 their cells and barres to the MusicXML-shaped extension. A barre endpoint on a
 string played at a higher fret becomes a second, non-sounding frame position.
 Font-based diagrams, custom markers, mixed muted and blank strings, and
@@ -109,7 +112,7 @@ different harmony is reported through import diagnostics.
 
 The pinned Denigma revision classifies both chord roots and slash basses as
 **written** pitches (`KeyContext::Written` in
-[`mnx_chords.cpp`](https://github.com/openmusx/denigma/blob/21346acd79b7638c865d9425ffef13ac7943f804/src/formats/mnx/mnx_chords.cpp)).
+[`mnx_chords.cpp`](https://github.com/openmusx/denigma/blob/bce9255f18fadfa29f4ba7870870ab0f04ec4234/src/formats/mnx/mnx_chords.cpp)).
 The adapter negates the **source** MNX part's sounding-to-written
 `transposition.interval` to store concert harmony, preserving diatonic spelling.
 Absent transposition means unison; `prefersWrittenPitches` does not change this

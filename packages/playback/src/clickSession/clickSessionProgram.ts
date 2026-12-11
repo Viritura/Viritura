@@ -161,6 +161,10 @@ function pushFermataClicks(events: ClickProgramEvent[], context: FermataClickCon
     const offset = holdOffsets.get(hold.beat) ?? 0;
     const seconds = hold.extraBeats * model.spbAtBeat(hold.beat);
     holdOffsets.set(hold.beat, offset + seconds);
+    if (hold.leadInBeats) {
+      pushFermataLeadIn(events, context, hold, offset + seconds);
+      continue;
+    }
     if (hold.clickBehavior !== "keepClicking") continue;
     const index = measureStartBeats.findLastIndex((beat) => beat < hold.beat - 1e-9);
     const meter = measureTimeSignatures[index];
@@ -171,14 +175,16 @@ function pushFermataClicks(events: ClickProgramEvent[], context: FermataClickCon
     const setting = clickSettingAt(resolution, tempoBeat);
     if (setting.subdivision === 0) continue;
     const localBeat = hold.beat - measureStartBeats[index]! + (playedSpans?.[index]?.startBeat ?? 0);
-    const pulses = holdPulses(
+    const change = resolution.changes.findLast((change) => change.atBeat <= tempoBeat);
+    const { pulses, delayQuarters } = holdPulses(
       setting,
       setting.grouping ? measureTimeSignatures[tempoIndex]! : meter,
       setting.grouping ? tempoBeat : localBeat,
+      change ? change.atBeat + localBeat - tempoBeat : 0,
     );
     const gapStart = model.timeAtBeat(hold.beat, "release") + offset;
     const gapEnd = gapStart + seconds;
-    let time = gapStart;
+    let time = gapStart + delayQuarters * model.spbAtBeat(hold.beat);
     for (let step = 0; time < gapEnd - 1e-9; step++) {
       const pulse = pulses[step % pulses.length]!;
       events.push({
@@ -190,11 +196,65 @@ function pushFermataClicks(events: ClickProgramEvent[], context: FermataClickCon
   }
 }
 
+function pushFermataLeadIn(
+  events: ClickProgramEvent[],
+  context: FermataClickContext,
+  hold: NonNullable<ClickSessionSource["fermataHolds"]>[number],
+  holdEndOffset: number,
+): void {
+  const { source, startTime, scale, countoffSeconds } = context;
+  const { model, measureStartBeats, measureTimeSignatures, playedSpans } = source;
+  const requested = hold.leadInBeats!;
+  if (!Number.isSafeInteger(requested) || requested < 0 || hold.startBeat === undefined) {
+    throw new RangeError("Fermata lead-in requires a nonnegative integer beat count and a start beat.");
+  }
+  const index = measureStartBeats.findLastIndex((beat) => beat <= hold.beat + 1e-9);
+  const meter = measureTimeSignatures[index];
+  if (!meter) throw new Error("Fermata lead-in has no resume meter.");
+  const boundaries = resolveMeter(meter).beatBoundaries;
+  const localBeat = hold.beat - measureStartBeats[index]! + (playedSpans?.[index]?.startBeat ?? 0);
+  const resolution = measureResolution(
+    context.tempoResolutions,
+    context.resolutions,
+    source.expandedMeasureToOriginal[index]!,
+  );
+  const count = clickSettingAt(resolution, localBeat).subdivision === 0 ? 0 : requested;
+  let pulse = boundaries.findLastIndex((beat) => beat < localBeat - 1e-9);
+  if (pulse < 0) pulse = boundaries.length - 2;
+  const end = model.timeAtBeat(hold.beat, "release") + holdEndOffset;
+  const begin = model.timeAtBeat(hold.startBeat);
+  const quarterSeconds = model.spbAtBeat(hold.beat);
+  const leadIn: ClickProgramEvent[] = [];
+  let time = end;
+  for (let step = 0; step < count; step++) {
+    time -= (boundaries[pulse + 1]! - boundaries[pulse]!) * quarterSeconds;
+    if (time < begin - 1e-9) {
+      throw new RangeError("Fermata is too short for the requested lead-in beats at the resume tempo.");
+    }
+    if (time >= startTime - 1e-9) {
+      leadIn.push({
+        time: countoffSeconds + (time - startTime) * scale,
+        level: pulse === 0 ? "accent" : "beat",
+      });
+    }
+    pulse = (pulse + boundaries.length - 2) % (boundaries.length - 1);
+  }
+  const muteStart = countoffSeconds + Math.max(0, begin - startTime) * scale;
+  const muteEnd = countoffSeconds + (end - startTime) * scale;
+  let write = 0;
+  for (const event of events) {
+    if (event.time < muteStart - 1e-9 || event.time >= muteEnd - 1e-9) events[write++] = event;
+  }
+  events.length = write;
+  for (const event of leadIn.reverse()) events.push(event);
+}
+
 function holdPulses(
   setting: ClickSetting,
   meter: TimeSignature,
   atBeat: number,
-): { quarters: number; level: ClickProgramEvent["level"] }[] {
+  fromBeat: number,
+): { delayQuarters: number; pulses: { quarters: number; level: ClickProgramEvent["level"] }[] } {
   const meterBoundaries = resolveMeter(meter).beatBoundaries;
   const boundaries = setting.grouping
     ? resolveClickGrouping(meter, setting.subdivision, setting.grouping)
@@ -208,18 +268,26 @@ function holdPulses(
   );
   if (!setting.grouping) {
     const quarters = (boundaries[index + 1]! - boundaries[index]!) / setting.subdivision;
-    return Array.from({ length: setting.subdivision }, (_, step) => ({
-      quarters,
-      level: step === 0 ? "beat" : "subdivision",
-    }));
-  }
-  return setting.grouping.map((_, step) => {
-    const pulse = (index + step) % setting.grouping!.length;
+    const origin = Math.abs(atBeat - boundaries[index + 1]!) < 1e-9 ? atBeat : Math.max(boundaries[index]!, fromBeat);
+    const firstStep = Math.ceil((atBeat - origin) / quarters - 1e-9);
     return {
-      quarters: boundaries[pulse + 1]! - boundaries[pulse]!,
-      level: meterBoundaries.some((beat) => Math.abs(beat - boundaries[pulse]!) < 1e-9) ? "beat" : "subdivision",
+      delayQuarters: Math.max(0, origin + firstStep * quarters - atBeat),
+      pulses: Array.from({ length: setting.subdivision }, (_, step) => ({
+        quarters,
+        level: (firstStep + step) % setting.subdivision === 0 ? "beat" : "subdivision",
+      })),
     };
-  });
+  }
+  return {
+    delayQuarters: 0,
+    pulses: setting.grouping.map((_, step) => {
+      const pulse = (index + step) % setting.grouping!.length;
+      return {
+        quarters: boundaries[pulse + 1]! - boundaries[pulse]!,
+        level: meterBoundaries.some((beat) => Math.abs(beat - boundaries[pulse]!) < 1e-9) ? "beat" : "subdivision",
+      };
+    }),
+  };
 }
 
 function resolveStartIndex(measureOrder: readonly number[], options: ClickSessionOptions): number {

@@ -2,12 +2,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getSf2MemoryStats, Sf2Sampler, Sf2Synth } from "./Sf2Sampler";
 import { createSamplerWorkletHarness } from "./sf2Scheduling/workletHarness.spec";
 
+const setSynthParameter = vi.hoisted(() => vi.fn());
 vi.mock("spessasynth_lib", () => ({
   WorkletSynthesizer: class {
     isReady = Promise.resolve();
     presetList = [];
     connect = vi.fn();
+    connectChannel = vi.fn();
+    disconnectChannel = vi.fn();
     destroy = vi.fn();
+    setSystemParameter = setSynthParameter;
     soundBankManager = {
       // The real worklet transfer detaches the copy it is given.
       addSoundBank: async (buffer: ArrayBuffer) => void structuredClone(buffer, { transfer: [buffer] }),
@@ -40,6 +44,8 @@ function createMockSf2Synth(currentTime = 10) {
     sendMessage: vi.fn(),
     midiChannels: Array.from({ length: 16 }, () => ({ setDrums: vi.fn(), setSystemParameter: vi.fn() })),
     connect: vi.fn(),
+    connectChannel: vi.fn(),
+    disconnectChannel: vi.fn(),
     isReady: Promise.resolve(),
     soundBankManager: { addSoundBank: vi.fn() },
     presetList: [],
@@ -71,6 +77,7 @@ describe("Sf2Synth memory accounting", () => {
     const before = getSf2MemoryStats();
     const first = await Sf2Synth.create(context, new ArrayBuffer(1024));
     const second = await Sf2Synth.create(context, new ArrayBuffer(1024));
+    expect(setSynthParameter).toHaveBeenCalledWith("effectsEnabled", false);
     expect(getSf2MemoryStats()).toEqual({
       liveSynths: before.liveSynths + 2,
       soundBankBytes: before.soundBankBytes + 2048,
@@ -85,9 +92,60 @@ describe("Sf2Synth memory accounting", () => {
     expect(getSf2MemoryStats()).toEqual(before);
     for (const { value } of createGain.mock.results) expect(value.disconnect).toHaveBeenCalledOnce();
   });
+
+  it("routes dry channel stems explicitly and releases them on disconnect or destroy", async () => {
+    vi.stubGlobal(
+      "AudioWorkletNode",
+      class {
+        port = new MessageChannel().port1;
+      },
+    );
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const context = { createGain: vi.fn(() => ({ disconnect: vi.fn() })) } as unknown as AudioContext;
+    const synth = await Sf2Synth.create(context, new ArrayBuffer(16));
+    const destination = {} as AudioNode;
+
+    synth.connectDryChannel(3, destination);
+    expect(synth.synth.connectChannel).toHaveBeenCalledExactlyOnceWith(destination, 3);
+    synth.disconnectDryChannel(3, destination);
+    expect(synth.synth.disconnectChannel).toHaveBeenCalledExactlyOnceWith(destination, 3);
+    expect(() => synth.disconnectDryChannel(3, destination)).toThrow("No dry channel 3 connection");
+    expect(() => synth.connectDryChannel(16, destination)).toThrow("MIDI channels 0–15");
+
+    synth.connectDryChannel(3, destination);
+    synth.destroy();
+    expect(synth.synth.disconnectChannel).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("Sf2Sampler", () => {
+  it.each([undefined, 10.2])("sends expression and sustain to borrowed kits at time %s", (time) => {
+    const { synth, sf2Synth } = createMockSf2Synth();
+    const sampler = new Sf2Sampler(sf2Synth, 3, 0, {
+      isDrum: true,
+      altKitChannels: new Map([
+        [48, 4],
+        [49, 5],
+      ]),
+    });
+    sampler.sendControl(11, 42, time);
+    sampler.sendControl(64, 127, time);
+    for (const channel of [3, 4, 5]) {
+      for (const [cc, value] of [
+        [11, 42],
+        [64, 127],
+      ]) {
+        expect(synth.controllerChange).toHaveBeenCalledWith(
+          channel,
+          cc,
+          value,
+          ...(time === undefined ? [] : [{ time }]),
+        );
+      }
+    }
+    expect(synth.controllerChange).toHaveBeenCalledTimes(6);
+  });
+
   it("uses the correct MIDI port for programs and pitch bends above channel 15", () => {
     const { synth, sf2Synth } = createMockSf2Synth();
     const sampler = new Sf2Sampler(sf2Synth, 19, 0);

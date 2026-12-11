@@ -1,4 +1,5 @@
 import type { DynamicGroup, GlobalMeasure, Part, Sequence, TextExpression } from "@viritura/core";
+import { walkSequenceEvents } from "@viritura/core";
 import { buildDynamicsEnvelope } from "../dynamicsEnvelope";
 import type { TempoModel } from "../tempoModel";
 import { realizeDynamicsEnvelope, selectDynamicResponseProfile } from "./dynamicRealization";
@@ -147,8 +148,19 @@ export function compileDynamicProgram(
   staffMeterTable?: StaffMeterTable,
   playedSpans?: readonly PlayedMeasureSpan[],
 ): DynamicProgram {
-  const scoped = part.measures.some((measure) =>
-    measure.dynamics?.some((group) => group.staff !== undefined || group.voice !== undefined),
+  // Temporary tremolo patches need independent voice channels even when all
+  // voices share dynamics; otherwise simultaneous ordinary notes change patch.
+  const scoped = part.measures.some(
+    (measure) =>
+      measure.dynamics?.some((group) => group.staff !== undefined || group.voice !== undefined) ||
+      measure.sequences.some(
+        (sequence) =>
+          !walkSequenceEvents(
+            sequence.content,
+            [],
+            (event) => event.markings?.tremolo?.marks === 3 && !!event.notes?.length,
+          ).next().done,
+      ),
   );
   const scopes = collectLaneScopes(part);
   const selectedScopes = scoped ? scopes : [scopes[0]!];

@@ -146,7 +146,7 @@ Engraving runs in a **Dedicated Worker** by default via Comlink, hosting a retai
 
 **Layout pipeline stages:**
 
-1. **Measure layout**: Duration-based spring spacing (including a full-bar spring for `fullMeasure` rests so bar rests remain centered after visible clef/key/time signatures), stem directions, accidentals, prefixes, and voice collision resolution.
+1. **Measure layout**: Duration-based spring spacing with minimum clearances for overlapping ink, including augmentation dots before accidentals. A full-bar spring keeps `fullMeasure` rests centered after visible clef/key/time signatures. This stage also resolves stem directions, accidentals, prefixes, and voice collisions.
 2. **System layout**: Line-breaking and horizontal justification (or continuous Horizon chunking).
 3. **Page layout**: Page-turn-aware pagination DP and vertical staff/system spacing (see [page-layout.md](../spec/page-layout.md)).
 4. **Element layout**: Quanted beams, slurs, ties, dynamics, lyrics, tuplets, grace notes, voltas, articulations, and condensing/doubling (see [condensing-and-doubling.md](../spec/condensing-and-doubling.md), [slur-engraving.md](../spec/slur-engraving.md)).

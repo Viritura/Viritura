@@ -101,6 +101,7 @@ export const publishedExamples: readonly PublishedExample[] = [
   { id: "grand-staff", title: "Grand staff piano music", filename: "grand-staff.mnx", group: "Structure and layouts" },
   { id: "bracket-square", title: "Bracket (square)", filename: "bracket-square.mnx", group: "Structure and layouts" },
   { id: "tablature", title: "Tablature", filename: "tablature.mnx", group: "Structure and layouts" },
+  { id: "drumkit", title: "Drum kit", filename: "drumkit.mnx", group: "Structure and layouts" },
   {
     id: "multiple-layouts",
     title: "Multiple layouts",

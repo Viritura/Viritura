@@ -103,12 +103,33 @@ function importedGlobalFermataId(measureIndex: number, position: GlobalFermata["
   return `legacy-fermata:${measureIndex}:${fermataPositionKey(position)}`;
 }
 
+/**
+ * Group legacy fermatas by instant. Standard engraving practice writes a
+ * fermata over a whole-bar rest or note to share the bar's final hold, so
+ * carriers sustained to the barline join the latest fermata that is also held
+ * to the barline instead of forming a separate downbeat hold.
+ */
+function groupLegacyFermatas(spans: FermataEventSpan[], legacy: FermataEventSpan[]): Map<number, FermataEventSpan[]> {
+  const measureEnd = Math.max(0, ...spans.map((s) => s.end));
+  const reachesBarline = (span: FermataEventSpan) => Math.abs(span.end - measureEnd) < 1e-9;
+  const finalHold = Math.max(-1, ...legacy.filter(reachesBarline).map((s) => s.onset));
+  const groups = new Map<string, [number, FermataEventSpan[]]>();
+  for (const span of legacy) {
+    const beat = reachesBarline(span) ? finalHold : span.onset;
+    const key = fermataPositionKey(positionAt(beat));
+    const group = groups.get(key) ?? [beat, []];
+    group[1].push(span);
+    groups.set(key, group);
+  }
+  return new Map(groups.values());
+}
+
 /** Promote strictly aligned legacy fermatas; retain intentional/non-aligned locals. */
 export function mergeImportedFermatas(score: Score, diagnostics = new DiagnosticCollector()): void {
   const rows = collectScoreEventSpans(score);
   score.global.measures.forEach((measure, measureIndex) => {
     const spans = rows[measureIndex]!;
-    const candidates = new Map<string, FermataEventSpan[]>();
+    const legacy: FermataEventSpan[] = [];
     for (const span of spans) {
       const target = carrier(span);
       const marker = vendor(target.fermata);
@@ -119,14 +140,10 @@ export function mergeImportedFermatas(score: Score, diagnostics = new Diagnostic
         if (!marker["localOnly"]) delete target.fermata;
         else if (target.fermata?._x) delete marker["globalFermataId"];
       } else if (target.fermata && !marker?.["localOnly"]) {
-        const key = fermataPositionKey(positionAt(span.onset));
-        const group = candidates.get(key) ?? [];
-        group.push(span);
-        candidates.set(key, group);
+        legacy.push(span);
       }
     }
-    for (const group of candidates.values()) {
-      const beat = group[0]!.onset;
+    for (const [beat, group] of groupLegacyFermatas(spans, legacy)) {
       const sounding = spans.filter((s) => s.onset <= beat + 1e-9 && s.end > beat + 1e-9);
       const candidateStaves = new Set(group.map((s) => `${s.partIndex}:${s.staff}`));
       const otherStavesResting = sounding.every(

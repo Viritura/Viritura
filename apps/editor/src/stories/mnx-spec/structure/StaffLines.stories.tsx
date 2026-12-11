@@ -57,3 +57,44 @@ const staffLinesMnx = JSON.stringify({
 export const PositionedChanges: Story = {
   args: { mnxJson: staffLinesMnx },
 };
+
+const soundingMeasure = {
+  sequences: [{ content: [{ duration: { base: "whole" }, notes: [{ pitch: { step: "B", octave: 4 } }] }] }],
+};
+
+/** The silent zero-line staff collapses on system one. Its note still prints on system two. */
+export const ZeroLineSystemVisibility: Story = {
+  args: {
+    mnxJson: JSON.stringify({
+      mnx: { version: 1 },
+      global: { measures: [{ id: "opening", time: { count: 4, unit: 4 } }, { id: "entry" }] },
+      parts: [
+        { id: "flute", name: "Flute", measures: [soundingMeasure, soundingMeasure] },
+        {
+          id: "violin",
+          name: "Violin",
+          measures: [
+            {
+              staffConfigs: [{ config: { lines: 0 } }],
+              sequences: [{ content: [], fullMeasure: { visualDuration: { base: "whole" } } }],
+            },
+            soundingMeasure,
+          ],
+        },
+      ],
+      layouts: [
+        {
+          id: "score-layout",
+          content: ["flute", "violin"].map((part) => ({ type: "staff", sources: [{ part }] })),
+        },
+      ],
+      scores: [
+        {
+          name: "Score",
+          layout: "score-layout",
+          pages: [{ systems: [{ measure: "opening" }, { measure: "entry" }] }],
+        },
+      ],
+    }),
+  },
+};

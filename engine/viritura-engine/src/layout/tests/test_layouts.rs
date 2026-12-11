@@ -228,6 +228,56 @@ fn v57_label_ref_modes_and_targets_render_on_single_staff_in_both_layout_paths()
 }
 
 #[test]
+fn root_instrument_label_defaults_apply_without_becoming_view_overrides() {
+    use serde_json::json;
+
+    for explicit in [false, true] {
+        let mut value = v57_label_document();
+        value["_x"] = json!({"viritura":{"instrumentNameDisplayDefaults":{
+            "part":{"firstSystem":"hidden","subsequentSystems":"hidden"}
+        }}});
+        if explicit {
+            value["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1"},{"measure":"m2"}]}]);
+        } else {
+            value["scores"][0]["_x"] = json!({"viritura":{"layoutBreaks":[
+                {"measure":"m2","kind":"system"}
+            ]}});
+        }
+
+        let score = parse_mnx(&value.to_string()).unwrap();
+        assert_eq!(score.scores[0].instrument_name_display, None);
+        assert_eq!(
+            score.instrument_name_display_for_score(0),
+            Some(crate::model::InstrumentNameDisplaySettings {
+                first_system: crate::model::InstrumentNameDisplayPolicy::Hidden,
+                subsequent_systems: crate::model::InstrumentNameDisplayPolicy::Hidden,
+            })
+        );
+        let display = layout_with_mnx_scores(
+            &score,
+            &LayoutConfig {
+                page_width: Some(800.0),
+                ..LayoutConfig::default()
+            },
+            0,
+        );
+        let labels: Vec<_> = display
+            .commands
+            .iter()
+            .filter_map(|command| match command {
+                RenderCommand::DrawText { text, .. }
+                    if ["Oboe", "Ob.", "Clarinet", "Cl."].contains(&text.as_str()) =>
+                {
+                    Some(text.as_str())
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(labels.is_empty(), "explicit={explicit}, labels={labels:?}");
+    }
+}
+
+#[test]
 fn section_names_are_hidden_by_default_and_opt_in_to_vertical_labels() {
     use serde_json::json;
 

@@ -51,12 +51,7 @@ pub(crate) fn above_measure_obstacles(
         .iter()
         .filter_map(|ml| multimeasure_rest_number_extent(ml, staff_y, sp, config))
         .chain(measure_layouts.iter().filter_map(|ml| {
-            super::super::time_signatures::above_staff_extent(
-                ml,
-                staff_y,
-                sp,
-                config.time_signature_settings,
-            )
+            super::super::time_signatures::above_staff_extent(ml, staff_y, sp, config)
         }))
         .collect()
 }

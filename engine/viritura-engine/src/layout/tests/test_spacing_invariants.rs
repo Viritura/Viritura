@@ -403,6 +403,76 @@ fn dense_sixteenths_balance_plain_and_accidental_gaps() {
 }
 
 #[test]
+fn beamed_augmentation_dots_clear_following_natural() {
+    for (dots, short_duration) in [(1, "16th"), (2, "32nd")] {
+        for explicit_beams in [false, true] {
+            let mut input = serde_json::json!({
+                "mnx": {"version": 1},
+                "global": {"measures": [{"time": {"count": 1, "unit": 4}}]},
+                "parts": [{"measures": [{
+                    "clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+                    "sequences": [{"content": [
+                        {"id": "dotted", "duration": {"base": "eighth", "dots": dots},
+                         "notes": [{"pitch": {"step": "D", "octave": 6, "alter": 1}}]},
+                        {"id": "natural", "duration": {"base": short_duration},
+                         "notes": [{"pitch": {"step": "D", "octave": 6}}]}
+                    ]}]
+                }]}]
+            });
+            if explicit_beams {
+                input["mnx"]["support"] = serde_json::json!({"useBeams": true});
+                input["parts"][0]["measures"][0]["beams"] =
+                    serde_json::json!([{"events": ["dotted", "natural"]}]);
+            }
+            let score = parse_mnx(&input.to_string()).unwrap();
+            let config = LayoutConfig::default();
+            let display = layout_score(&score, 0, &config);
+            assert!(display
+                .commands
+                .iter()
+                .any(super::test_helpers::is_beam_polygon));
+
+            let glyphs = |codepoint| {
+                display
+                    .commands
+                    .iter()
+                    .filter_map(move |command| match command {
+                        RenderCommand::DrawGlyph { codepoint: cp, .. } if *cp == codepoint => {
+                            command.bbox()
+                        }
+                        _ => None,
+                    })
+            };
+            let rightmost_dot = glyphs(smufl::AUGMENTATION_DOT)
+                .max_by(|left, right| left.x.total_cmp(&right.x))
+                .unwrap();
+            let natural = glyphs(smufl::ACCIDENTAL_NATURAL).next().unwrap();
+            assert!(rightmost_dot.y < natural.y + natural.height);
+            assert!(natural.y < rightmost_dot.y + rightmost_dot.height);
+            let gap = natural.x - rightmost_dot.x - rightmost_dot.width;
+            let minimum_gap = 0.5 * config.sp;
+            assert!(
+                gap >= minimum_gap - 0.01,
+                "{dots} dots, explicit beams={explicit_beams}: natural needs {minimum_gap}px after the dot, got {gap}px"
+            );
+
+            let heads: Vec<_> = glyphs(smufl::NOTEHEAD_BLACK).collect();
+            assert_eq!(heads.len(), 2);
+            let required_advance = heads[1].x - heads[0].x - gap + minimum_gap;
+            let resolved = resolve_measures(&score, 0);
+            let spacing =
+                build_log_spacing_for_resolved_measure(&resolved[0], 1.0, 0.125, &config, true);
+            let compressed_advance =
+                spacing.lookup_x(spacing.mapping[1].0, 0.0, 0.0) - spacing.lookup_x(0.0, 0.0, 0.0);
+            assert!(
+                compressed_advance >= required_advance - 0.01,
+                "dot-to-natural clearance must survive compression: {compressed_advance}px < {required_advance}px"
+            );
+        }
+    }
+}
+
+#[test]
 fn note_slide_markings_clear_adjacent_glyph_ink() {
     let input = serde_json::json!({
         "mnx": {"version": 1},

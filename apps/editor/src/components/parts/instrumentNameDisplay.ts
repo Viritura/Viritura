@@ -1,102 +1,36 @@
 import type {
+  InstrumentNameDisplayDefaults,
   InstrumentNameDisplayPolicy,
   InstrumentNameDisplaySettings,
   LayoutContent,
   LayoutDefinition,
-  LayoutStaff,
+  PageSetupRole,
+  Score,
   ScoreDefinition,
   StaffLabelRef,
 } from "@viritura/core";
-import { cloneContentWithFreshIds, correspondingLayoutStaffIds, generateId } from "@viritura/core";
-import { collectPartIdsInLayout } from "../../score/ScoreMutations";
+import {
+  BUILT_IN_INSTRUMENT_NAME_DISPLAY,
+  cloneContentWithFreshIds,
+  collectLayoutParts,
+  correspondingLayoutStaffIds,
+  generateId,
+  houseInstrumentNameDisplay,
+  scorePageSetupRole,
+} from "@viritura/core";
 import { scoreLayoutIds } from "../../score/scoreLayoutIds";
 
-export type InstrumentNameDisplayValue = InstrumentNameDisplayPolicy | "custom";
+export { effectiveInstrumentNameDisplay } from "@viritura/core";
+export type { InstrumentNameDisplaySource } from "@viritura/core";
 
-function staffLabelRef(staff: LayoutStaff): StaffLabelRef | undefined {
-  return staff.labelRef ?? staff.sources.find((source) => source.labelRef)?.labelRef;
-}
-
-function collectStaffs(content: readonly LayoutContent[], result: LayoutStaff[]): void {
-  for (const node of content) {
-    if (node.type === "staff") result.push(node);
-    else collectStaffs(node.content, result);
-  }
-}
-
-function hasLiteralLabel(content: readonly LayoutContent[]): boolean {
-  return content.some((node) => {
-    if (node.type === "group") {
-      const instrumentLabel = collectPartIdsInLayout(node.content).size <= 1;
-      return (
-        (instrumentLabel && (node.label !== undefined || node.labelRef !== undefined)) || hasLiteralLabel(node.content)
-      );
-    }
-    return node.label !== undefined || node.sources.some((source) => source.label !== undefined);
-  });
-}
-
-function hasInstrumentGroupLabel(content: readonly LayoutContent[]): boolean {
-  return content.some(
-    (node) =>
-      node.type === "group" &&
-      ((collectPartIdsInLayout(node.content).size <= 1 && (node.label !== undefined || node.labelRef !== undefined)) ||
-        hasInstrumentGroupLabel(node.content)),
-  );
-}
-
-function uniformLayoutPolicy(content: readonly LayoutContent[]): {
-  firstSystem: InstrumentNameDisplayValue;
-  subsequentSystems: InstrumentNameDisplayValue;
-} {
-  const staffs: LayoutStaff[] = [];
-  collectStaffs(content, staffs);
-  if (staffs.length === 0 || hasLiteralLabel(content)) return { firstSystem: "custom", subsequentSystems: "custom" };
-
-  if (
-    staffs.some((staff) => {
-      const refs = [staff.labelRef, ...staff.sources.map((source) => source.labelRef)].filter(
-        (ref) => ref !== undefined,
-      );
-      return (
-        refs.length > 1 ||
-        (staff.labelRef?.target !== undefined && staff.labelRef.target !== staff.sources[0]?.part) ||
-        staff.sources.some((source) => source.labelRef?.target !== undefined && source.labelRef.target !== source.part)
-      );
-    })
-  ) {
-    return { firstSystem: "custom", subsequentSystems: "custom" };
-  }
-  const refs = staffs.flatMap((staff) =>
-    [staff.labelRef, ...staff.sources.map((source) => source.labelRef)].filter((ref) => ref !== undefined),
-  );
-  if (refs.length === 0) return { firstSystem: "hidden", subsequentSystems: "hidden" };
-  if (staffs.some((staff) => staffLabelRef(staff) === undefined)) {
-    return { firstSystem: "custom", subsequentSystems: "custom" };
-  }
-  if (refs.every((ref) => (ref.ref ?? "auto") === "auto")) {
-    return { firstSystem: "full", subsequentSystems: "short" };
-  }
-  if (refs.every((ref) => ref?.ref === "name")) return { firstSystem: "full", subsequentSystems: "full" };
-  if (refs.every((ref) => ref?.ref === "shortName")) return { firstSystem: "short", subsequentSystems: "short" };
-  return { firstSystem: "custom", subsequentSystems: "custom" };
-}
-
-export function instrumentNameDisplayFor(
-  content: readonly LayoutContent[],
-  score: ScoreDefinition,
-): {
-  firstSystem: InstrumentNameDisplayValue;
-  subsequentSystems: InstrumentNameDisplayValue;
-} {
-  if (score.instrumentNameDisplay) return score.instrumentNameDisplay;
-  return uniformLayoutPolicy(content);
-}
-
-function applyLabelRef(content: LayoutContent[], labelRef: StaffLabelRef | undefined): void {
+function applyLabelRef(content: LayoutContent[], labelRef: StaffLabelRef | undefined, resetGroupLabels: boolean): void {
   for (const node of content) {
     if (node.type === "group") {
-      applyLabelRef(node.content, labelRef);
+      if (resetGroupLabels && collectLayoutParts(node.content).size <= 1) {
+        delete node.label;
+        delete node.labelRef;
+      }
+      applyLabelRef(node.content, labelRef, resetGroupLabels);
       continue;
     }
     delete node.label;
@@ -112,9 +46,10 @@ function applyLabelRef(content: LayoutContent[], labelRef: StaffLabelRef | undef
 function setInstrumentNameDisplay(
   content: readonly LayoutContent[],
   labelRef: StaffLabelRef | undefined,
+  resetGroupLabels: boolean,
 ): LayoutContent[] {
   const next = structuredClone(content) as LayoutContent[];
-  applyLabelRef(next, labelRef);
+  applyLabelRef(next, labelRef, resetGroupLabels);
   return next;
 }
 
@@ -122,28 +57,33 @@ export function instrumentNameDisplayLayoutIds(score: ScoreDefinition): Set<stri
   return new Set(scoreLayoutIds(score));
 }
 
-export function setScoreInstrumentNameDisplay(
+function standardLabelRef(settings: InstrumentNameDisplaySettings): StaffLabelRef | undefined {
+  const { firstSystem, subsequentSystems } = settings;
+  if (firstSystem === "hidden" && subsequentSystems === "hidden") return undefined;
+  if (firstSystem === "full" && subsequentSystems === "full") return { ref: "name" };
+  if (firstSystem === "short" && subsequentSystems === "short") return { ref: "shortName" };
+  // MNX has no hidden-first or short-first reference; `auto` is the closest standard label.
+  return { ref: "auto" };
+}
+
+/**
+ * Rewrite the standard MNX labels of the given score views' layouts so other
+ * MNX software sees the chosen display. Layouts shared with views outside the
+ * batch are cloned first so those views keep their labels.
+ */
+function rewriteScoreLabels(
   layouts: readonly LayoutDefinition[],
   scores: readonly ScoreDefinition[],
-  scoreIndex: number,
+  scoreIndices: readonly number[],
   settings: InstrumentNameDisplaySettings,
+  resetGroupLabels = false,
 ): { layouts: LayoutDefinition[]; scores: ScoreDefinition[] } {
-  const score = scores[scoreIndex];
-  if (!score) return { layouts: [...layouts], scores: [...scores] };
-  const layoutIds = instrumentNameDisplayLayoutIds(score);
-  const standardLabelRef: StaffLabelRef | undefined =
-    settings.firstSystem === "full" && settings.subsequentSystems === "short"
-      ? { ref: "auto" }
-      : settings.firstSystem === "full" && settings.subsequentSystems === "full"
-        ? { ref: "name" }
-        : settings.firstSystem === "short" && settings.subsequentSystems === "short"
-          ? { ref: "shortName" }
-          : settings.firstSystem === "hidden" && settings.subsequentSystems === "hidden"
-            ? undefined
-            : { ref: "auto" };
+  const batch = new Set(scoreIndices.filter((index) => scores[index]));
+  const layoutIds = new Set([...batch].flatMap((index) => [...instrumentNameDisplayLayoutIds(scores[index]!)]));
+  const labelRef = standardLabelRef(settings);
   const layoutsUsedByOtherScores = new Set<string>();
   scores.forEach((candidate, index) => {
-    if (index !== scoreIndex) {
+    if (!batch.has(index)) {
       for (const id of instrumentNameDisplayLayoutIds(candidate)) layoutsUsedByOtherScores.add(id);
     }
   });
@@ -151,7 +91,7 @@ export function setScoreInstrumentNameDisplay(
   const staffIds = new Map<string, Map<string, string>>();
   const nextLayouts = layouts.flatMap((layout) => {
     if (!layoutIds.has(layout.id)) return [layout];
-    const updated = { ...layout, content: setInstrumentNameDisplay(layout.content, standardLabelRef) };
+    const updated = { ...layout, content: setInstrumentNameDisplay(layout.content, labelRef, resetGroupLabels) };
     if (!layoutsUsedByOtherScores.has(layout.id)) return [updated];
     const id = generateId();
     replacements.set(layout.id, id);
@@ -159,36 +99,94 @@ export function setScoreInstrumentNameDisplay(
     staffIds.set(layout.id, correspondingLayoutStaffIds(updated.content, content)!);
     return [layout, { ...updated, id, content }];
   });
-  const usesStandardMnx =
-    !layouts.some((layout) => layoutIds.has(layout.id) && hasInstrumentGroupLabel(layout.content)) &&
-    ((settings.firstSystem === "full" && settings.subsequentSystems === "short") ||
-      (settings.firstSystem === "full" && settings.subsequentSystems === "full") ||
-      (settings.firstSystem === "short" && settings.subsequentSystems === "short") ||
-      (settings.firstSystem === "hidden" && settings.subsequentSystems === "hidden"));
-  const nextScore = { ...score };
-  if (usesStandardMnx) delete nextScore.instrumentNameDisplay;
-  else nextScore.instrumentNameDisplay = settings;
-  if (nextScore.layout) nextScore.layout = replacements.get(nextScore.layout) ?? nextScore.layout;
-  nextScore.pages = nextScore.pages?.map((page) => ({
-    ...page,
-    ...(page.layout ? { layout: replacements.get(page.layout) ?? page.layout } : {}),
-    systems: page.systems.map((system) => {
-      const originalLayout = system.layout ?? page.layout ?? score.layout;
-      const ids = originalLayout ? staffIds.get(originalLayout) : undefined;
-      return {
-        ...system,
-        ...(system.layout ? { layout: replacements.get(system.layout) ?? system.layout } : {}),
-        staffChanges: system.staffChanges?.map((change) => ({
-          ...change,
-          staff: ids?.get(change.staff) ?? change.staff,
-          sources: change.sources.map(({ label: _label, labelRef: _labelRef, ...source }) => source),
-        })),
-      };
-    }),
-  }));
-  const nextScores = [...scores];
-  nextScores[scoreIndex] = nextScore;
+  const nextScores = scores.map((score, index) => {
+    if (!batch.has(index)) return score;
+    const nextScore = { ...score };
+    if (nextScore.layout) nextScore.layout = replacements.get(nextScore.layout) ?? nextScore.layout;
+    nextScore.pages = nextScore.pages?.map((page) => ({
+      ...page,
+      ...(page.layout ? { layout: replacements.get(page.layout) ?? page.layout } : {}),
+      systems: page.systems.map((system) => {
+        const originalLayout = system.layout ?? page.layout ?? score.layout;
+        const ids = originalLayout ? staffIds.get(originalLayout) : undefined;
+        return {
+          ...system,
+          ...(system.layout ? { layout: replacements.get(system.layout) ?? system.layout } : {}),
+          staffChanges: system.staffChanges?.map((change) => ({
+            ...change,
+            staff: ids?.get(change.staff) ?? change.staff,
+            sources: change.sources.map(({ label: _label, labelRef: _labelRef, ...source }) => source),
+          })),
+        };
+      }),
+    }));
+    if (!nextScore.pages) delete nextScore.pages;
+    return nextScore;
+  });
   return { layouts: nextLayouts, scores: nextScores };
+}
+
+/** Override the house style for one score view and mirror it into its MNX labels. */
+export function setScoreInstrumentNameDisplay(
+  layouts: readonly LayoutDefinition[],
+  scores: readonly ScoreDefinition[],
+  scoreIndex: number,
+  settings: InstrumentNameDisplaySettings,
+): { layouts: LayoutDefinition[]; scores: ScoreDefinition[] } {
+  if (!scores[scoreIndex]) return { layouts: [...layouts], scores: [...scores] };
+  const next = rewriteScoreLabels(layouts, scores, [scoreIndex], settings);
+  next.scores[scoreIndex] = { ...next.scores[scoreIndex]!, instrumentNameDisplay: { ...settings } };
+  return next;
+}
+
+/** Remove a score view's override so it follows the house style for its role again. */
+export function resetScoreInstrumentNameDisplay(document: Score, scoreIndex: number): Score {
+  const view = document.scores?.[scoreIndex];
+  if (!view) return document;
+  const settings = houseInstrumentNameDisplay(document, scorePageSetupRole(document, scoreIndex));
+  const next = rewriteScoreLabels(document.layouts ?? [], document.scores ?? [], [scoreIndex], settings, true);
+  const { instrumentNameDisplay: _removed, ...rest } = next.scores[scoreIndex]!;
+  next.scores[scoreIndex] = rest;
+  return { ...document, layouts: next.layouts, scores: next.scores };
+}
+
+/** Override one score view's labels, or with `null` return it to the house style. */
+export function changeScoreInstrumentNameDisplay(
+  document: Score,
+  scoreIndex: number,
+  settings: InstrumentNameDisplaySettings | null,
+): Score {
+  if (settings === null) return resetScoreInstrumentNameDisplay(document, scoreIndex);
+  const next = setScoreInstrumentNameDisplay(document.layouts ?? [], document.scores ?? [], scoreIndex, settings);
+  return { ...document, layouts: next.layouts, scores: next.scores };
+}
+
+/**
+ * Set (or with `undefined`, reset to built-in) the house-style instrument labels
+ * for a role, and update the MNX labels of every view of that role that does
+ * not override them.
+ */
+export function setHouseInstrumentNameDisplay(
+  document: Score,
+  role: PageSetupRole,
+  settings: InstrumentNameDisplaySettings | undefined,
+): Score {
+  const defaults: InstrumentNameDisplayDefaults = { ...document.instrumentNameDisplayDefaults };
+  if (settings) defaults[role] = { ...settings };
+  else delete defaults[role];
+  const inheriting = (document.scores ?? []).flatMap((view, index) =>
+    !view.instrumentNameDisplay && scorePageSetupRole(document, index) === role ? [index] : [],
+  );
+  const next = rewriteScoreLabels(
+    document.layouts ?? [],
+    document.scores ?? [],
+    inheriting,
+    settings ?? BUILT_IN_INSTRUMENT_NAME_DISPLAY[role],
+  );
+  const nextDocument: Score = { ...document, layouts: next.layouts, scores: next.scores };
+  if (defaults.score || defaults.part) nextDocument.instrumentNameDisplayDefaults = defaults;
+  else delete nextDocument.instrumentNameDisplayDefaults;
+  return nextDocument;
 }
 
 export type { InstrumentNameDisplayPolicy, InstrumentNameDisplaySettings };

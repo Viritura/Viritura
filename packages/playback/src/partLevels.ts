@@ -8,7 +8,9 @@
  */
 
 import type { ISampler, OrchestraSection, SpatialNode, SpatialPosition } from "@viritura/audio";
+import type { RoomReflectionBus } from "./roomReflections";
 import { PAN_RANGE, panCompensation, proximityVolume } from "./playbackReducer";
+import { sectionListenerDistance, sectionPredelaySeconds, sectionReverbSend, stagePositionPan } from "./mixChain";
 
 // ═══════════════════════════════════════════
 // Spatial gain bounds + combined audibility floor
@@ -136,7 +138,9 @@ export function resolveStagePartLevel(
     const secGain = sectionMembers ? sectionGainTarget(sectionMax) : 1;
     spatialGain = partSpatialGain(true, secGain, partDepthGain(true, prox, sectionMax, secGain));
   }
-  const basePan = Math.max(-1, Math.min(1, (part.position.x - listener.x) / PAN_RANGE));
+  const basePan = part.stageDepthEnabled
+    ? stagePositionPan(part.position, listener)
+    : Math.max(-1, Math.min(1, (part.position.x - listener.x) / PAN_RANGE));
   const pan = Math.max(-1, Math.min(1, basePan + part.mixerPan));
   const outputGain = webPartOutputGain(part.mixerVolume, spatialGain, panCompensation(pan));
   return { outputGain, pan, basePan };
@@ -162,6 +166,7 @@ export interface PartLevelRefs {
         gainNode: GainNode;
         reverbSend: GainNode | null;
         predelay: DelayNode | null;
+        roomGainNodes?: GainNode[];
         position: SpatialPosition;
         refDistance: number;
         parts: { index: number }[];
@@ -175,6 +180,7 @@ export interface PartLevelRefs {
   mixerPanRef: { current: Map<number, number> };
   mixerVolumeRef: { current: Map<number, number> };
   stageDepthEnabledRef: { current: Map<number, boolean> };
+  roomReflectionsRef: { current: Map<number, RoomReflectionBus> };
 }
 
 /**
@@ -185,6 +191,20 @@ export interface PartLevelRefs {
 export function recomputeSectionGain(section: OrchestraSection, refs: PartLevelRefs): void {
   const entry = refs.sectionSynthsRef.current.get(section);
   if (!entry) return;
+  const positions = entry.parts.flatMap((part) => {
+    const node = refs.spatialNodesRef.current.get(part.index);
+    return node ? [node.getPosition()] : [];
+  });
+  if (positions.length > 0) {
+    entry.position = {
+      x: positions.reduce((sum, pos) => sum + pos.x, 0) / positions.length,
+      y: positions.reduce((sum, pos) => sum + pos.y, 0) / positions.length,
+    };
+    const distance = sectionListenerDistance(entry.position, refs.listenerPosRef.current);
+    const now = refs.audioCtxRef.current?.currentTime ?? 0;
+    entry.reverbSend?.gain.setTargetAtTime(sectionReverbSend(distance), now, 0.05);
+    entry.predelay?.delayTime.setTargetAtTime(sectionPredelaySeconds(distance), now, 0.05);
+  }
   const target = sectionBusGain(entry.parts.map((part) => resolvePartLevel(part.index, refs).outputGain));
   // CC7 ratios are updated synchronously immediately after this. Keep the
   // shared normalization gain on the same timeline so channels cannot spike
@@ -193,8 +213,13 @@ export function recomputeSectionGain(section: OrchestraSection, refs: PartLevelR
   if (ctx) {
     entry.gainNode.gain.cancelScheduledValues(ctx.currentTime);
     entry.gainNode.gain.setValueAtTime(target, ctx.currentTime);
+    for (const roomGain of entry.roomGainNodes ?? []) {
+      roomGain.gain.cancelScheduledValues(ctx.currentTime);
+      roomGain.gain.setValueAtTime(target, ctx.currentTime);
+    }
   } else {
     entry.gainNode.gain.value = target;
+    for (const roomGain of entry.roomGainNodes ?? []) roomGain.gain.value = target;
   }
 }
 
@@ -222,6 +247,9 @@ export function applyPartLevel(partIndex: number, refs: PartLevelRefs): void {
 
   if ("setVolume" in sampler) (sampler as { setVolume(v: number): void }).setVolume(normalizedVolume);
   if ("setPan" in sampler) (sampler as { setPan(p: number): void }).setPan(resolved.pan);
+  refs.roomReflectionsRef.current
+    .get(partIndex)
+    ?.update(refs.spatialNodesRef.current.get(partIndex)?.getPosition() ?? { x: 0, y: 0 }, refs.listenerPosRef.current);
 }
 
 function stagePartInput(partIndex: number, node: SpatialNode, refs: PartLevelRefs): StagePartInput {

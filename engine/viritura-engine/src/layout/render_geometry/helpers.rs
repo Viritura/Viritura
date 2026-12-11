@@ -264,8 +264,9 @@ pub(crate) fn compute_measure_bboxes(
     let notehead_w = config.notehead_rx * 2.0 * sp;
     let staff_height = 4.0 * sp;
 
-    // Clef bbox (first measure only)
-    if ml.resolved.index == 0 {
+    let entry = super::super::render_signatures::cutaway_entry_prefix(ml, sp, config);
+    // Clef bbox at the opening or on a cutaway entry extension.
+    if ml.resolved.index == 0 || entry.is_some() {
         if let Some(clefs) = &ml.resolved.part.clefs {
             if let Some(pc) = clefs.first() {
                 let (codepoint, y_offset) = match pc.clef.sign {
@@ -274,7 +275,7 @@ pub(crate) fn compute_measure_bboxes(
                     ClefSign::C => (smufl::C_CLEF, 2.0),
                     ClefSign::P => (smufl::UNPITCHED_PERCUSSION_CLEF_1, 2.0),
                 };
-                let clef_x = ml.x + 0.5 * sp;
+                let clef_x = entry.as_ref().map_or(ml.x, |prefix| prefix.left) + 0.5 * sp;
                 let clef_y = staff_y + y_offset * sp;
                 let bbox = glyph_pixel_bbox(clef_x, clef_y, codepoint, glyph_size);
                 bboxes.push(ElementBBox {
@@ -291,7 +292,7 @@ pub(crate) fn compute_measure_bboxes(
     if let Some(ref ts) = ml.resolved.global.time {
         let settings = config.time_signature_settings;
         if settings.distribution == crate::model::time::TimeSignatureDistribution::PerStaff {
-            let ts_x = crate::layout::time_signatures::meter_origin_x(ml, ts, settings, sp);
+            let ts_x = crate::layout::time_signatures::meter_origin_x(ml, ts, config, sp);
             let staff_override =
                 crate::layout::time_signatures::staff_grouping_override(&ml.resolved.part);
             let layout = crate::layout::time_signatures::time_signature_layout(
@@ -320,7 +321,7 @@ pub(crate) fn compute_measure_bboxes(
     // start, not only on a key change, so the hitbox has to follow it there too
     // (otherwise a click on a continuation signature falls through to the bar).
     if key_signature_is_rendered(ml) {
-        let key_cancel_count = if ml.resolved.key_signature_changed() {
+        let key_cancel_count = if entry.is_none() && ml.resolved.key_signature_changed() {
             ml.resolved
                 .prev_key
                 .cancellation_count(&ml.resolved.active_key)

@@ -12,6 +12,69 @@
 import type { TextExpression } from "@viritura/core";
 import { plainTextContent } from "@viritura/core";
 import { type PartCtx, fractionToBeats } from "./timeline";
+import type { MidiEvent } from "./types";
+import { compareEvents } from "./eventOrder";
+
+const GM_TREMOLO_STRINGS = 44;
+
+/** Select temporary tremolo patches at attacks, never with an end-of-note timer. */
+export function applyTremoloPrograms(
+  events: MidiEvent[],
+  tremoloNotes: ReadonlySet<MidiEvent>,
+  initialProgram: number,
+): void {
+  if (tremoloNotes.size === 0) return;
+  const routes = new Map<string, MidiEvent[]>();
+  for (const event of events) {
+    if (event.type !== "noteOn") continue;
+    const key = JSON.stringify([event.playbackLaneId, event.playbackInstrumentKey]);
+    const notes = routes.get(key) ?? [];
+    notes.push(event);
+    routes.set(key, notes);
+  }
+  const changes = events.filter((event) => event.type === "programChange").sort(compareEvents);
+  for (const notes of routes.values()) {
+    const route = notes[0]!;
+    const controls = changes.filter(
+      (event) =>
+        (event.playbackLaneId === undefined || event.playbackLaneId === route.playbackLaneId) &&
+        (event.playbackInstrumentKey === undefined || event.playbackInstrumentKey === route.playbackInstrumentKey),
+    );
+    // Resolve the authored technique at nominal onset, not at a jittered attack.
+    const targets = new Map<MidiEvent, number>();
+    let program = initialProgram;
+    let cursor = 0;
+    notes.sort((a, b) => (a.nominalTime ?? a.time) - (b.nominalTime ?? b.time));
+    for (const note of notes) {
+      while (cursor < controls.length && controls[cursor]!.time <= (note.nominalTime ?? note.time) + 1e-9) {
+        program = controls[cursor++]!.program ?? program;
+      }
+      targets.set(note, tremoloNotes.has(note) ? GM_TREMOLO_STRINGS : program);
+    }
+    let soundingProgram = initialProgram;
+    for (const event of [...controls, ...notes].sort(compareEvents)) {
+      if (event.type === "programChange") {
+        soundingProgram = event.program ?? soundingProgram;
+        continue;
+      }
+      const target = targets.get(event)!;
+      if (target < 0 || target === soundingProgram) continue;
+      soundingProgram = target;
+      events.push({
+        type: "programChange",
+        time: event.time,
+        scoreBeat: event.scoreBeat,
+        midiNote: 0,
+        velocity: 0,
+        channel: event.channel,
+        partIndex: event.partIndex,
+        playbackLaneId: event.playbackLaneId,
+        playbackInstrumentKey: event.playbackInstrumentKey,
+        program: target,
+      });
+    }
+  }
+}
 
 /** GM program 45 — Pizzicato Strings. */
 const GM_PIZZICATO_STRINGS = 45;

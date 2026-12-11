@@ -3,13 +3,20 @@ import type {
   DisplayList,
   Engine,
   EngineLoadError,
+  LayoutSpacing,
   LayoutError,
   ParseError,
   ScoreMeasurements,
 } from "@viritura/score-engine";
 import { ScoreView } from "./ScoreView";
 import { useScoreView } from "./scoreViewContext";
-import type { ScoreContentAlign, ScorePageMargins, ScoreSpreadFirstPage, ScoreViewMode } from "@viritura/score-viewer";
+import type {
+  ScoreContentAlign,
+  ScoreCoverPagePolicy,
+  ScorePageMargins,
+  ScoreSpreadFirstPage,
+  ScoreViewMode,
+} from "@viritura/score-viewer";
 import {
   ScoreViewerControls,
   type ScoreFitMode,
@@ -21,6 +28,8 @@ import {
 } from "./ScoreViewerControls";
 import { useNativeWheelZoom } from "./useNativeWheelZoom";
 import { useViewerLayoutControls } from "./viewerLayoutControls";
+import { initialReaderFitMode } from "./readerFit";
+import { updateViewMode } from "./viewModeChanges";
 
 export interface ScoreViewerProps {
   readonly mnx: string | object;
@@ -44,6 +53,11 @@ export interface ScoreViewerProps {
   readonly scoreOptions?: readonly ScoreViewerScoreOption[];
   readonly gap?: number;
   readonly spreadFirstPage?: ScoreSpreadFirstPage;
+  readonly coverPage?: ScoreCoverPagePolicy;
+  /** Uncontrolled reader cover-page preference. Defaults to `"auto"`. */
+  readonly defaultCoverPage?: ScoreCoverPagePolicy;
+  readonly onCoverPageChange?: (policy: ScoreCoverPagePolicy) => void;
+  readonly spacing?: Pick<LayoutSpacing, "quarterNote" | "systems">;
   readonly viewMode?: ScoreViewMode;
   readonly defaultViewMode?: ScoreViewMode;
   readonly onViewModeChange?: (viewMode: ScoreViewMode) => void;
@@ -55,6 +69,7 @@ export interface ScoreViewerProps {
   readonly maxZoom?: number;
   readonly zoomStep?: number;
   readonly fitMode?: ScoreFitMode;
+  /** Defaults to page fit for reader pages/spreads and width fit for vertical scroll. */
   readonly defaultFitMode?: ScoreFitMode;
   readonly onFitModeChange?: (fitMode: ScoreFitMode) => void;
   readonly controls?: boolean | ScoreViewerControlOptions;
@@ -97,14 +112,6 @@ function ViewportObserver({ onResize }: { readonly onResize: (size: ViewportSize
   return null;
 }
 
-const defaultAvailableViewModes: readonly ScoreViewMode[] = [
-  "page",
-  "horizontal",
-  "spread",
-  "spread-horizontal",
-  "horizon",
-];
-
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
@@ -136,7 +143,7 @@ function computeFitZoom(args: {
   const usableWidth = Math.max(1, viewportSize.width - padding);
   const usableHeight = Math.max(1, viewportSize.height - padding);
   const layoutWidth = measurements?.pages[0]?.width ?? Math.max(1, pageWidth);
-  const spread = viewMode === "spread" || viewMode === "spread-horizontal";
+  const spread = viewMode === "spread" || viewMode === "spread-horizontal" || viewMode === "reader-spread";
   const contentWidth = layoutWidth * (spread ? 2 : 1);
   const primaryPageHeight = getPrimaryPageHeight(measurements, pageHeight);
   if (fitMode === "height") {
@@ -152,17 +159,11 @@ function updateUncontrolled<T>(controlledValue: T | undefined, nextValue: T, set
   if (controlledValue == null) setter(nextValue);
 }
 
-function clearFitForHorizon(args: {
-  readonly nextViewMode: ScoreViewMode;
-  readonly fitMode: ScoreFitMode;
-  readonly controlledFitMode?: ScoreFitMode;
-  readonly setUncontrolledFitMode: (fitMode: ScoreFitMode) => void;
-  readonly onFitModeChange?: (fitMode: ScoreFitMode) => void;
-}): void {
-  const { nextViewMode, fitMode, controlledFitMode, setUncontrolledFitMode, onFitModeChange } = args;
-  if (nextViewMode !== "horizon" || fitMode === "none" || fitMode === "height") return;
-  if (controlledFitMode == null) setUncontrolledFitMode("none");
-  onFitModeChange?.("none");
+function getInitialViewMode(
+  controlledViewMode: ScoreViewMode | undefined,
+  defaultViewMode: ScoreViewMode,
+): ScoreViewMode {
+  return controlledViewMode ?? defaultViewMode;
 }
 
 // eslint-disable-next-line max-lines-per-function -- public component shell: declares props, score-index controlled/uncontrolled state, WASM init effect, scroll-into-view effect, score-selector dropdown, and JSX render. Sub-pieces are external (ScoreViewerInner, useEmbeddedAssets); the remaining shell is single-concept (controlled-vs-uncontrolled + render).
@@ -188,10 +189,14 @@ export function ScoreViewer({
   scoreOptions = [],
   gap = 16,
   spreadFirstPage = "single",
+  coverPage: controlledCoverPage,
+  defaultCoverPage,
+  onCoverPageChange,
+  spacing,
   viewMode: controlledViewMode,
   defaultViewMode = "page",
   onViewModeChange,
-  availableViewModes = defaultAvailableViewModes,
+  availableViewModes: providedViewModes,
   zoom: controlledZoom,
   defaultZoom = 1,
   onZoomChange,
@@ -199,7 +204,7 @@ export function ScoreViewer({
   maxZoom = 2,
   zoomStep = 0.05,
   fitMode: controlledFitMode,
-  defaultFitMode = "none",
+  defaultFitMode,
   onFitModeChange,
   controls = true,
   controlSurface = "floating-status",
@@ -225,7 +230,10 @@ export function ScoreViewer({
   const [uncontrolledScoreIndex, setUncontrolledScoreIndex] = useState(defaultScoreIndex);
   const [uncontrolledViewMode, setUncontrolledViewMode] = useState(defaultViewMode);
   const [uncontrolledZoom, setUncontrolledZoom] = useState(defaultZoom);
-  const [uncontrolledFitMode, setUncontrolledFitMode] = useState(defaultFitMode);
+  const [uncontrolledFitMode, setUncontrolledFitMode] = useState(
+    initialReaderFitMode(getInitialViewMode(controlledViewMode, defaultViewMode), defaultFitMode),
+  );
+  const [uncontrolledCoverPage, setUncontrolledCoverPage] = useState(defaultCoverPage ?? "auto");
   const [viewportSize, setViewportSize] = useState<ViewportSize>({ width: 0, height: 0 });
   const [measurements, setMeasurements] = useState<ScoreMeasurements | null>(null);
   const [horizonHeight, setHorizonHeight] = useState<number | null>(null);
@@ -233,6 +241,7 @@ export function ScoreViewer({
   const scoreIndex = controlledScoreIndex ?? uncontrolledScoreIndex;
   const viewMode = controlledViewMode ?? uncontrolledViewMode;
   const zoom = controlledZoom ?? uncontrolledZoom;
+  const coverPage = controlledCoverPage ?? uncontrolledCoverPage;
   const fitMode = controlledFitMode ?? uncontrolledFitMode;
   const {
     pageSizeId,
@@ -266,17 +275,27 @@ export function ScoreViewer({
 
   const setViewMode = useCallback(
     (nextViewMode: ScoreViewMode) => {
-      updateUncontrolled(controlledViewMode, nextViewMode, setUncontrolledViewMode);
-      clearFitForHorizon({
+      updateViewMode({
         nextViewMode,
+        currentViewMode: viewMode,
         fitMode,
+        controlledViewMode,
         controlledFitMode,
+        setUncontrolledViewMode,
         setUncontrolledFitMode,
+        onViewModeChange,
         onFitModeChange,
       });
-      onViewModeChange?.(nextViewMode);
     },
-    [controlledFitMode, controlledViewMode, fitMode, onFitModeChange, onViewModeChange],
+    [controlledFitMode, controlledViewMode, fitMode, onFitModeChange, onViewModeChange, viewMode],
+  );
+
+  const setCoverPage = useCallback(
+    (nextCoverPage: ScoreCoverPagePolicy) => {
+      if (controlledCoverPage == null) setUncontrolledCoverPage(nextCoverPage);
+      onCoverPageChange?.(nextCoverPage);
+    },
+    [controlledCoverPage, onCoverPageChange],
   );
 
   const setFitMode = useCallback(
@@ -398,6 +417,8 @@ export function ScoreViewer({
           zoom={zoom}
           gap={gap}
           spreadFirstPage={spreadFirstPage}
+          coverPage={coverPage}
+          spacing={spacing}
           pageClassName={pageClassName}
           pageStyle={pageStyle}
           pageBackground={pageBackground}
@@ -426,9 +447,11 @@ export function ScoreViewer({
         onStaffSizeChange={setSpatium}
         staffSizeOptions={staffSizeOptions}
         showLayoutSettings={viewMode !== "horizon"}
+        coverPage={coverPage}
+        onCoverPageChange={setCoverPage}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
-        availableViewModes={availableViewModes}
+        availableViewModes={providedViewModes}
         zoom={zoom}
         onZoomChange={setZoom}
         fitMode={fitMode}

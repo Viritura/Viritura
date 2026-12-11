@@ -1,6 +1,6 @@
 # Orchestral Audio
 
-How Viritura turns a score into a realistic concert-hall mix in the browser. This document describes the **shipped** audio architecture across `packages/audio` and `packages/playback`.
+How Viritura turns a score into a stereo orchestral mix in the browser. This document describes the **shipped** audio architecture across `packages/audio` and `packages/playback`. It is not a geometric room simulator. The proposed replacement is described in [Browser Room Acoustics](../plans/browser-room-acoustics.md).
 
 For the user-facing transport / mixer UI see [`apps/editor`'s playback components](../../apps/editor/src/components/playback). For impulse-response files and licenses see [`packages/audio/assets/sounds/ir/`](../../packages/audio/assets/sounds/ir).
 
@@ -10,7 +10,7 @@ For the user-facing transport / mixer UI see [`apps/editor`'s playback component
 
 The engine is built like a recording engineer's mix, not a 3D-audio simulator:
 
-- **Stereo speakers, not headphones.** Orchestral music is mixed for a stereo field in front of the listener — panned with MIDI CC10, blended with a single hall reverb. We deliberately do **not** use HRTF / binaural panning, which makes instruments sound "inside the listener's head" and is wrong for this use case.
+- **Stereo output.** Instruments are panned with MIDI CC10 and blended with a single shared hall reverb. Per-part delayed cross-ear returns follow wall and ceiling geometry; the renderer does not provide headphone-specific HRTF cues.
 - **The hall is half the sound.** Convolution reverb using real concert-hall impulse responses provides the spatial signature; everything else (per-section gain, pre-delay, EQ decorrelation) just feeds that hall sensibly.
 - **Per-section pooling, not per-part synths.** Every part in the same orchestra section (e.g. all violins) shares one `Sf2Synth` instance on different MIDI channels. Each synth receives its own transferred copy of the ~119 MiB SoundFont; pooling avoids a copy per part.
 - **One shipped SoundFont, swappable tomorrow.** Playback ships [`Shan-SGM-Pro-15.sf2`](../../packages/audio/assets/sounds/Shan-SGM-Pro-15.sf2) (Shan SGM-Pro v15, a GM/GS SoundFont, ~119 MB) staged at application build time under `/sounds/` and fetched at app boot by [`PlaybackContext`](../../packages/playback/src/PlaybackContext.tsx). The sampler interface (`ISampler`) lets us swap the SoundFont layer for higher-quality sample libraries (SFZ banks, Muse Sounds-style streamers) without touching the routing.
@@ -44,7 +44,7 @@ flowchart LR
 
   subgraph Strings["Strings section synth"]
     SS["Sf2Synth.outputNode"]
-    SG["sectionGain<br/>= refDist / max(refDist, d)"]
+    SG["sectionGain<br/>= loudest current member"]
     SP["preDelay<br/>(min 40ms, d×3ms)"]
     SR["reverbSend<br/>(0.05..0.9 by d)"]
   end
@@ -78,7 +78,7 @@ flowchart LR
   EQ0 & EQ1 & EQ2 --> Mix["mixBus<br/>(GainNode)"]
 
   subgraph Reverb["ReverbEngine"]
-    RIN["inputNode<br/>(gain 4)"]
+    RIN["mono room input<br/>(gain 4)"]
     CONV["ConvolverNode<br/>(IR, normalize=on)"]
     WET["wetGain"]
     HPF["reverbHPF<br/>(highpass 200 Hz)"]
@@ -87,7 +87,7 @@ flowchart LR
   SR & WR & BR --> RIN --> CONV --> WET --> HPF --> Master
 
   Mix --> Master["masterOut<br/>(GainNode)"]
-  Master --> AIR["airEQ<br/>(highshelf<br/>8 kHz +2.5 dB)"]
+  Master --> AIR["airEQ<br/>(highshelf<br/>8 kHz, flat)"]
   AIR --> LIM["limiter<br/>(threshold −8 dB,<br/>ratio 12, attack 2 ms)"]
   LIM --> DEST["ctx.destination"]
 ```
@@ -120,16 +120,16 @@ flowchart TB
   Stage -.-> LIS
 ```
 
-| Concept                                                                                                              | Mechanism                                                                                                                                                                                                                                                                                          |
-| -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Per-instrument projection** ([`SpatialNode.ts:FAMILY_PROJECTION`](../../packages/audio/src/SpatialNode.ts))        | `refDistance` table — brass/perc/organ project further (6–8 m) than strings (1–2 m), reflecting their natural acoustic output. Drives both gain attenuation and reverb send.                                                                                                                       |
-| **Section centroid**                                                                                                 | `buildOneSectionSynth` averages the X/Y of all parts in a section and uses the max `refDistance` of those parts. The section's `gainNode` and `predelay` are tuned to that centroid.                                                                                                               |
-| **Distance attenuation**                                                                                             | `sectionGain = d ≤ refDist ? 1 : refDist / d` (inverse-distance, hand-rolled — we don't use `PannerNode` for audio, only for visualization).                                                                                                                                                       |
-| **Pre-delay**                                                                                                        | `predelay.delayTime = min(0.04, distance × 0.003)` — far sections get up to 40 ms of pre-delay before hitting the reverb send, simulating the speed-of-sound gap between direct sound and the first reflections.                                                                                   |
-| **Reverb send level**                                                                                                | `sendLevel = clamp(0.05 + d × 0.075, 0.05, 0.9)` — close instruments stay dry, far instruments get more room sound. Computed per section.                                                                                                                                                          |
-| **Stereo pan**                                                                                                       | MIDI CC10 sent into each `Sf2Sampler` channel, value derived from `(partX − listenerX) / PAN_RANGE`. Updated live when the user drags either the part or the listener on the spatial canvas.                                                                                                       |
-| **String ensemble layering** ([`buildStringEnsembleLayered`](../../packages/playback/src/playbackSamplerHelpers.ts)) | Solo string parts (violin, viola, cello) are wrapped in a `LayeredSampler` with two GM String Ensemble voices (programs 48 / 49) on extra MIDI channels of the same section synth. Each layer gets its own pan offset (triangle or vertical stack for edge instruments) to widen the stereo field. |
-| **Visualization PannerNode**                                                                                         | `SpatialNode` wraps a `PannerNode` purely so the spatial canvas can read 2D positions. The panner is not in the audio path.                                                                                                                                                                        |
+| Concept                                                                                                              | Mechanism                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Per-instrument projection** ([`SpatialNode.ts:FAMILY_PROJECTION`](../../packages/audio/src/SpatialNode.ts))        | `refDistance` table — brass/perc/organ project further (6–8 m) than strings (1–2 m), reflecting their natural acoustic output. Drives both gain attenuation and reverb send.                                                                                                                                        |
+| **Section centroid**                                                                                                 | The current average X/Y of all seated parts drives the section's reverb send and pre-delay. It is recomputed after source or listener moves, including saved positions restored when rebuilding the graph. Dry gain is normalized separately.                                                                       |
+| **Distance attenuation**                                                                                             | Per-part inverse-distance proximity, bounded by the musical audibility floor in `partLevels.ts`, is combined with mixer gain and pan compensation. The shared section bus uses its loudest member's output gain, with per-channel CC7 encoding relative levels.                                                     |
+| **Pre-delay**                                                                                                        | `predelay.delayTime = min(0.04, distance × 0.003)` is an artistic depth heuristic, not a calculated wall-reflection path.                                                                                                                                                                                           |
+| **Reverb send level**                                                                                                | `sendLevel = clamp(0.05 + d × 0.075, 0.05, 0.9)` — close instruments stay dry, far instruments get more room sound. Computed per section.                                                                                                                                                                           |
+| **Stereo pan**                                                                                                       | In Stage mode, the primary channel's MIDI CC10 follows azimuth: `2 / pi * atan2(dx, abs(dy))`. Equal directions have equal pan regardless of range. Rear positions fold into the front stereo field; there is no front/back cue. Stereo mode retains `dx / PAN_RANGE`. Manual mixer pan remains an additive offset. |
+| **String ensemble layering** ([`buildStringEnsembleLayered`](../../packages/playback/src/playbackSamplerHelpers.ts)) | Solo string parts (violin, viola, cello) are wrapped in a `LayeredSampler` with two GM String Ensemble voices (programs 48 / 49) on extra MIDI channels of the same section synth. Each layer gets its own pan offset (triangle or vertical stack for edge instruments) to widen the stereo field.                  |
+| **Visualization PannerNode**                                                                                         | `SpatialNode` wraps a `PannerNode` purely so the spatial canvas can read 2D positions. The panner is not in the audio path.                                                                                                                                                                                         |
 
 ---
 
@@ -142,9 +142,9 @@ flowchart LR
   S1["sectionReverbSend 1"] --> IN
   S2["sectionReverbSend 2"] --> IN
   S3["sectionReverbSend N"] --> IN
-  IN["inputNode<br/>(gain 4)"] --> CV["ConvolverNode<br/>buffer = IR<br/>normalize = true"]
+  IN["mono inputNode<br/>(gain 4)"] --> CV["ConvolverNode<br/>buffer = stereo IR<br/>normalize = true"]
   CV --> W["wetGain<br/>(per-preset)"]
-  W --> HPF["reverbHPF<br/>highpass 200 Hz, Q 0.707"]
+  W --> HPF["reverbHPF<br/>highpass 200 Hz<br/>linear Q 0.7071 / Web Audio Q -3.0103 dB"]
   HPF --> M["masterOut"]
 ```
 
@@ -161,7 +161,78 @@ Real-room IRs from [Voxengo Free Impulse Responses](https://www.voxengo.com/free
 | `st-nicolaes`     | St. Nicolaes Church       | Long-tail, dark — choral and organ.             |
 | `none`            | No Reverb                 | Dry signal only (e.g. for diagnostic playback). |
 
-Decoded IRs are cached in `cachedIRBuffers` so preset switches after the first load are instant.
+Decoded IRs are cached in `cachedIRBuffers`. Only the latest outstanding preset request may connect a room; selecting No Reverb or disposing the graph invalidates pending loads. Failed loads reject without reporting the requested room as loaded.
+
+The room input explicitly downmixes stereo to mono, `(L + R) / 2`, before the
+stereo IR. A hard-left source therefore excites both IR channels instead of
+leaving the right room channel silent. The dry path keeps its original stereo
+image. This also applies to offline exports. It is a shared-room approximation:
+the IR's recorded reflections do not move with individual instruments, and
+the post-pan send can still change level with pan or phase cancellation in
+stereo samples.
+
+Browser playback also taps each part's dry synth channels into five geometric
+cross-ear reflections (four walls and the ceiling). One sparse AudioWorklet per
+part reads all five fractional-delay taps from a shared stereo history buffer,
+instead of running four per-ear/bank convolvers over mostly empty impulses.
+Channels belonging to the same part (voices, layers, and instrument changes)
+share this processor. Geometry is computed only when source or listener
+positions change, with updates coalesced every 25 ms. Tap sets crossfade over
+20 ms on the audio thread without allocating in the render callback; updates
+arriving during a crossfade retain only the latest target. The shared hall
+convolver remains unchanged. Cost and history storage scale linearly with
+parts, not pairs of instruments; individual source positions remain exact.
+
+The standalone browser regression renders 30 parts at 44.1, 48, and 96 kHz
+and compares both PCM channels against the former convolution graph (maximum
+absolute residual below `1e-5`). Its opt-in benchmark measures 30, 60, and 120
+parts. On the Windows Chrome validation host, median rendering times for
+3 seconds at 48 kHz were:
+
+| Parts | Former convolvers | Sparse worklets |
+| ----- | ----------------- | --------------- |
+| 30    | 1,410 ms          | 226 ms          |
+| 60    | 3,171 ms          | 487 ms          |
+| 120   | 6,907 ms          | 1,083 ms        |
+
+These are isolated reflection-DSP measurements, not full-synth playback or a
+real-time underrun guarantee. Run the server-independent fixture from the
+repository root in PowerShell:
+
+```powershell
+$env:PLAYWRIGHT_BASE_URL = "http://127.0.0.1" # disables the app preview server
+$env:VIRITURA_AUDIO_BENCHMARK = "1"
+pnpm exec playwright test --config playwright.performance.config.ts roomReflections.spec.ts
+```
+
+SpessaSynth's built-in reverb and chorus are disabled in browser playback and
+exports. The visible room graph is the only added reverb, so Wet = 0 and No
+Reverb add no synthesized room tail. Reverb already baked into a sample cannot
+be removed this way.
+
+The shared high-pass specification uses linear Q; only the browser node
+assignment converts it with `20 * log10(Q)`. Peaking EQ nodes continue to use
+linear Q. Offline DSP and browser playback therefore agree at the cutoff.
+
+### Tremolo and controller semantics
+
+Temporary Tremolo Strings patches are selected at note attacks. The next
+ordinary note selects its active authored technique, including pizzicato,
+without an end-of-tremolo restore timer. Timing humanization cannot let a
+late restore overwrite the next note's patch. Selection is scoped to the
+playback lane and preloaded instrument.
+Parts with three-slash tremolos use independent staff/voice lanes even when
+their dynamic markings are shared, so simultaneous ordinary notes do not
+inherit the tremolo voice's patch.
+
+Multi-note tremolos alternate at the slash-derived note value, or the explicit
+MNX `individualDuration`, rather than distributing a fixed number of attacks
+over every outer duration. Tuplet ratios scale both the occupied duration and
+the repetitions. The final repetition is clipped to the remaining duration.
+
+Timeline controllers, including expression and sustain, are forwarded to all
+borrowed drum-kit channels owned by a sampler, with the original audio-clock
+timestamp.
 
 ---
 
@@ -265,12 +336,12 @@ The gain numbers are deliberately small (1–2 dB). The audible coloration is a 
 
 Every signal — direct and reverb return — converges on `masterOut`, then:
 
-| Stage         | Node                             | Settings                                                       | Why                                                                               |
-| ------------- | -------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `masterOut`   | `GainNode`                       | gain 1.0                                                       | Sum point + headroom hook.                                                        |
-| `airEQ`       | `BiquadFilterNode` (`highshelf`) | freq 8 kHz, gain +2.5 dB                                       | Compensates for the inherent darkness of GM SF2 synthesis + distance attenuation. |
-| `limiter`     | `DynamicsCompressorNode`         | threshold −8 dB, ratio 12, knee 6, attack 2 ms, release 180 ms | Prevents clipping when reverb + air EQ push the sum above 0 dBFS; gentle glue.    |
-| `destination` | `ctx.destination`                | —                                                              | The output device.                                                                |
+| Stage         | Node                             | Settings                                                       | Why                                                                                            |
+| ------------- | -------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `masterOut`   | `GainNode`                       | gain 1.0                                                       | Sum point + headroom hook.                                                                     |
+| `airEQ`       | `BiquadFilterNode` (`highshelf`) | freq 8 kHz, gain 0 dB                                          | Flat by default; API retained for playback/export compatibility. No standalone Air EQ control. |
+| `limiter`     | `DynamicsCompressorNode`         | threshold −8 dB, ratio 12, knee 6, attack 2 ms, release 180 ms | Controls peaks from the combined direct and room signals; gentle glue.                         |
+| `destination` | `ctx.destination`                | —                                                              | The output device.                                                                             |
 
 ### Offline audio export
 
@@ -304,7 +375,7 @@ fixed at its default, and VST3 instruments are not rendered.
 - **No HRTF / binaural panning.** Wrong fit for 2D stereo orchestral playback.
 - **No per-part SF2 synths.** Too expensive; section pooling + CC10 pan is the right trade-off.
 - **No algorithmic Schroeder / FDN reverb.** The implementation is convolution-only against real-room IRs — they already encode early reflections, natural air absorption, and room geometry. (The original plan considered algorithmic reverb as a fallback; in practice the IR set ships with every install so the fallback isn't needed.)
-- **No early-reflection tap network.** Folded into the IRs.
+- **No full directional early-reflection renderer.** The per-part tap network provides delayed cross-ear returns only; the shared IR supplies the remaining room character.
 - **No stereo decorrelation per part.** String solo widening is handled explicitly by `LayeredSampler` adding ensemble voices; further per-part decorrelation has diminishing returns for the complexity.
 
 ---

@@ -15,7 +15,9 @@ function score(): Score {
       measures: [
         {
           time: { count: 4, unit: 4 },
-          fermatas: [{ id: "shared", position: { fraction: [3, 4] }, multiplier: 2.75, clickBehavior: "keepClicking" }],
+          fermatas: [
+            { id: "shared", position: { fraction: [3, 4] }, multiplier: 2.75, clickBehavior: "silent", leadInBeats: 3 },
+          ],
         },
       ],
     },
@@ -125,6 +127,39 @@ describe("global fermata interchange", () => {
     });
   });
 
+  it("aligns whole-bar rest and note fermatas with the bar's final hold", () => {
+    const quarter = (fermata?: object) => ({
+      duration: { base: "quarter" },
+      notes: [{ pitch: { step: "C", octave: 4 } }],
+      ...(fermata ? { fermata } : {}),
+    });
+    const raw = {
+      mnx: { version: 1 },
+      global: { measures: [{ time: { count: 4, unit: 4 } }] },
+      parts: [
+        { measures: [{ sequences: [{ content: [quarter(), quarter(), quarter(), quarter({})] }] }] },
+        {
+          measures: [{ sequences: [{ content: [], fullMeasure: { visualDuration: { base: "whole" }, fermata: {} } }] }],
+        },
+        {
+          measures: [
+            {
+              sequences: [
+                {
+                  content: [{ duration: { base: "whole" }, notes: [{ pitch: { step: "G", octave: 3 } }], fermata: {} }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const parsed = parseMnxWithDiagnostics(raw);
+    expect(parsed.score.global.measures[0]!.fermatas).toMatchObject([{ position: { fraction: [3, 4] } }]);
+    expect(parsed.diagnostics.filter((d) => d.code === "unmerged-local-fermata")).toHaveLength(0);
+    expect(parsed.score.parts[1]!.measures[0]!.sequences[0]!.fullMeasure).not.toHaveProperty("fermata");
+  });
+
   it("keeps promoted legacy fermata identities stable across parses", () => {
     const raw = {
       mnx: { version: 1 },
@@ -168,6 +203,12 @@ describe("global fermata interchange", () => {
   it.each([0, -1, Infinity, NaN])("rejects invalid global multipliers %s", (multiplier) => {
     const input = score();
     input.global.measures[0]!.fermatas![0]!.multiplier = multiplier;
+    expect(() => serializeMnx(input)).toThrow();
+  });
+
+  it.each([-1, 1.5, Infinity, NaN, 4294967296])("rejects invalid lead-in counts %s", (leadInBeats) => {
+    const input = score();
+    input.global.measures[0]!.fermatas![0]!.leadInBeats = leadInBeats;
     expect(() => serializeMnx(input)).toThrow();
   });
 });

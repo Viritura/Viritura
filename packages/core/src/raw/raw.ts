@@ -273,7 +273,7 @@ export interface components {
             staffPosition: components["schemas"]["staff-position"];
         } & components["schemas"]["global-attrs"];
         "kit-note": {
-            kitComponent: components["schemas"]["id"];
+            kitComponent: components["schemas"]["string"];
             markings?: components["schemas"]["kit-note-markings"];
             notehead?: components["schemas"]["notehead"];
             perform?: components["schemas"]["perform-options"];

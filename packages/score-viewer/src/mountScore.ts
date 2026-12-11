@@ -5,16 +5,19 @@ import {
   type LayoutWorker,
   type ScoreMeasurements,
 } from "@viritura/score-engine";
-import { layoutOptionsFor } from "./layoutRequest";
+import { layoutOptionsFor, type ResponsiveViewportSize } from "./layoutRequest";
 import { arrangePages, contentOffset, pageFrame, pageFrameGap } from "./pageArrangement";
 import { followOffset } from "./playheadFollow";
 import { needsArrangement, needsLayout } from "./presentationChanges";
+import { readerCoverPageOffset } from "./readerSpread";
+import { readerHorizontalOffset, readerHorizontalOverflow } from "./readerScroll";
 import type { ScoreArrangement, ScoreViewerHandle, ScoreViewerOptions } from "./types";
 import { fitZoom } from "./zoom";
 
 const emptyArrangement: ScoreArrangement = { positions: [], width: 0, height: 0 };
 /** Viewport padding around the score surface, in CSS pixels. */
 const VIEWPORT_PADDING = 24;
+const RESPONSIVE_LAYOUT_SETTLE_MS = 150;
 
 function pixel(value: number): string {
   return `${value}px`;
@@ -44,6 +47,9 @@ export function mountScore(
   let pixelRatio = 0;
   let surfaceOffsetX = 0;
   let surfaceOffsetY = 0;
+  let coverPageOffset = false;
+  let lastResponsiveSize: ResponsiveViewportSize | undefined;
+  let resizeTimer: ReturnType<typeof setTimeout> | undefined;
   let paintedPages = new Set<number>();
   const viewport = document.createElement("div");
   const surface = document.createElement("div");
@@ -54,6 +60,7 @@ export function mountScore(
   const horizonCanvas = document.createElement("canvas");
   const pageElements = new Map<number, HTMLCanvasElement>();
   viewport.style.cssText = "position:relative;width:100%;height:100%;box-sizing:border-box;overflow:auto;";
+  viewport.style.overflowX = readerHorizontalOverflow(options.viewMode);
   viewport.style.padding = pixel(VIEWPORT_PADDING);
   viewport.style.background = options.background ?? "";
   surface.style.cssText = "position:relative;";
@@ -77,13 +84,61 @@ export function mountScore(
     options.onError?.(exception);
   }
 
-  function layoutOptions() {
-    return layoutOptionsFor(options);
-  }
-
   // Consumers may override the inline padding (for example a bare embed).
   function viewportPadding(): number {
     return Number.parseFloat(viewport.style.paddingLeft) || 0;
+  }
+
+  function responsiveSize(): ResponsiveViewportSize {
+    return {
+      width: Math.max(1, element.clientWidth - 2 * viewportPadding()),
+      height: Math.max(1, element.clientHeight - 2 * viewportPadding()),
+    };
+  }
+
+  function isResponsiveMode(): boolean {
+    return (
+      options.viewMode === "reader-page" || options.viewMode === "reader-spread" || options.viewMode === "reader-scroll"
+    );
+  }
+
+  function arrangedSpreadFirstPage(): "single" | "paired" | undefined {
+    return options.viewMode === "reader-spread" ? "paired" : options.spreadFirstPage;
+  }
+
+  function resolveZoom(
+    measured: ScoreMeasurements,
+    list: DisplayList,
+    viewMode: NonNullable<ScoreViewerOptions["viewMode"]>,
+    gap: number,
+  ): number {
+    const requested = options.zoom ?? 1;
+    if (typeof requested === "number") return requested;
+    return fitZoom(
+      requested,
+      { width: viewport.clientWidth, height: viewport.clientHeight },
+      measured.pages[0] ?? { width: list.width, height: list.height },
+      viewMode,
+      gap,
+    );
+  }
+
+  function resolveCoverPageOffset(loadedEngine: Engine, list: DisplayList): boolean {
+    if (options.viewMode !== "reader-spread") return false;
+    return readerCoverPageOffset(options.coverPage, loadedEngine.systems(list));
+  }
+
+  function resolveFrameGap(
+    measured: ScoreMeasurements,
+    currentZoom: number,
+    viewMode: NonNullable<ScoreViewerOptions["viewMode"]>,
+    gap: number,
+  ): number | undefined {
+    if (options.contentAlign !== "page" || viewMode === "horizon") return undefined;
+    return pageFrameGap(measured.pages, currentZoom, gap, viewMode, {
+      width: viewport.clientWidth - 2 * viewportPadding(),
+      height: viewport.clientHeight - 2 * viewportPadding(),
+    });
   }
 
   function schedule(): void {
@@ -100,7 +155,8 @@ export function mountScore(
     };
     let contentWidth = arrangement.width;
     let contentHeight = horizonHeight ?? arrangement.height;
-    const spread = options.viewMode === "spread" || options.viewMode === "spread-horizontal";
+    const spread =
+      options.viewMode === "spread" || options.viewMode === "spread-horizontal" || options.viewMode === "reader-spread";
     const frameWidth =
       Math.max(0, ...arrangement.positions.map((page) => page.width)) * (spread ? 2 : 1) +
       (spread ? (options.pageGap ?? 16) : 0);
@@ -110,7 +166,8 @@ export function mountScore(
         arrangement.positions,
         arrangement.positions.length - 1,
         options.viewMode ?? "page",
-        options.spreadFirstPage,
+        arrangedSpreadFirstPage(),
+        coverPageOffset,
       );
       if (last) {
         contentWidth = Math.max(contentWidth, last.x + last.width / 2 + frameWidth / 2);
@@ -128,6 +185,12 @@ export function mountScore(
     surface.style.height = pixel(
       horizonHeight != null && !centered ? Math.max(contentHeight, inner.height) : contentHeight,
     );
+    surface.style.background =
+      options.viewMode === "reader-scroll"
+        ? options.pageBackground === "transparent"
+          ? "transparent"
+          : (options.pageBackground ?? "#fff")
+        : "";
     const flush =
       horizonHeight != null || options.viewMode === "horizontal" || options.viewMode === "spread-horizontal";
     surface.style.margin = framed
@@ -141,35 +204,23 @@ export function mountScore(
 
   function arrange(): void {
     if (!engine || !displayList || !measurements) return;
-    const requestedZoom = options.zoom ?? 1;
-    zoom =
-      typeof requestedZoom === "number"
-        ? requestedZoom
-        : fitZoom(
-            requestedZoom,
-            { width: viewport.clientWidth, height: viewport.clientHeight },
-            measurements.pages[0] ?? { width: displayList.width, height: displayList.height },
-            options.viewMode ?? "page",
-            options.pageGap ?? 16,
-          );
+    const viewMode = options.viewMode ?? "page";
+    const pageGap = options.pageGap ?? 16;
+    zoom = resolveZoom(measurements, displayList, viewMode, pageGap);
     zoom = Math.max(0.01, zoom);
-    const frameGap =
-      options.contentAlign === "page" && options.viewMode !== "horizon"
-        ? pageFrameGap(measurements.pages, zoom, options.pageGap ?? 16, options.viewMode ?? "page", {
-            width: viewport.clientWidth - 2 * viewportPadding(),
-            height: viewport.clientHeight - 2 * viewportPadding(),
-          })
-        : undefined;
+    coverPageOffset = resolveCoverPageOffset(engine, displayList);
     arrangement = arrangePages({
       pages: measurements.pages,
       zoom,
-      gap: options.pageGap ?? 16,
-      viewMode: options.viewMode ?? "page",
+      gap: pageGap,
+      viewMode,
       pagesPerRow: options.pagesPerRow,
-      spreadFirstPage: options.spreadFirstPage,
-      frameGap,
+      spreadFirstPage: arrangedSpreadFirstPage(),
+      frameGap: resolveFrameGap(measurements, zoom, viewMode, pageGap),
+      coverPageOffset,
     });
     const horizon = options.viewMode === "horizon";
+    const continuous = options.viewMode === "reader-scroll";
     const paper = horizon ? engine.horizonPaper(displayList) : null;
     placeSurface(horizon ? (paper?.contentHeight ?? 0) * zoom : null);
     paperSheet.hidden = !paper;
@@ -181,9 +232,9 @@ export function mountScore(
       paperSheet.style.background = options.pageBackground ?? "#fff";
       paperSheet.style.boxShadow = options.pageBackground === "transparent" ? "none" : "0 2px 14px rgba(0,0,0,.24)";
     }
-    horizonCanvas.hidden = !horizon;
+    horizonCanvas.hidden = !(horizon || continuous);
     cursor.hidden = !options.playhead;
-    if (horizon) {
+    if (horizon || continuous) {
       pages.replaceChildren();
       pageElements.clear();
       tileRenderer ??= engine.createTileRenderer();
@@ -218,7 +269,10 @@ export function mountScore(
     cursor.style.top = pixel(y);
     cursor.style.height = pixel(geometry.height * zoom);
     if (options.playhead.follow) {
-      viewport.scrollLeft = followOffset(x, 2, viewport.scrollLeft, viewport.clientWidth, 1 / 3);
+      viewport.scrollLeft = readerHorizontalOffset(
+        options.viewMode,
+        followOffset(x, 2, viewport.scrollLeft, viewport.clientWidth, 1 / 3),
+      );
       viewport.scrollTop = followOffset(y, geometry.height * zoom, viewport.scrollTop, viewport.clientHeight, 1 / 2);
     }
   }
@@ -233,7 +287,7 @@ export function mountScore(
       paintedPages.clear();
       tileRenderer?.invalidate();
     }
-    if (options.viewMode === "horizon") {
+    if (options.viewMode === "horizon" || options.viewMode === "reader-scroll") {
       const width = viewport.clientWidth;
       const height = viewport.clientHeight;
       const canvasWidth = Math.ceil(width * dpr);
@@ -321,11 +375,16 @@ export function mountScore(
       viewport.hidden = true;
       return;
     }
-    status.textContent = "Loading score";
-    status.style.color = "#666";
-    status.hidden = false;
-    viewport.hidden = true;
-    options.onLoading?.();
+    const keepResponsiveFrame = Boolean(displayList && isResponsiveMode());
+    if (!keepResponsiveFrame) {
+      status.textContent = "Loading score";
+      status.style.color = "#666";
+      status.hidden = false;
+      viewport.hidden = true;
+      options.onLoading?.();
+    }
+    const size = isResponsiveMode() ? responsiveSize() : undefined;
+    lastResponsiveSize = size;
     try {
       const loaded = engine ?? (await loadEngine({ assetBaseUrl: options.assetBaseUrl, textFont: options.textFont }));
       if (destroyed || current !== generation) return;
@@ -335,7 +394,8 @@ export function mountScore(
         worker.dispose();
         worker = null;
       }
-      const list = worker ? await worker.layout(mnx, layoutOptions()) : loaded.layout(mnx, layoutOptions());
+      const requestOptions = layoutOptionsFor(options, size);
+      const list = worker ? await worker.layout(mnx, requestOptions) : loaded.layout(mnx, requestOptions);
       if (destroyed || current !== generation) return;
       displayList = list;
       measurements = loaded.measure(list);
@@ -348,16 +408,43 @@ export function mountScore(
     }
   }
 
-  const resizeObserver =
-    typeof ResizeObserver !== "undefined"
-      ? new ResizeObserver(() => {
-          if (displayList) arrange();
-        })
-      : null;
+  function onViewportResize(): void {
+    if (!displayList) return;
+    if (!isResponsiveMode()) {
+      arrange();
+      return;
+    }
+    const next = responsiveSize();
+    if (lastResponsiveSize && next.width === lastResponsiveSize.width && next.height === lastResponsiveSize.height) {
+      return;
+    }
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const settled = responsiveSize();
+      if (
+        lastResponsiveSize &&
+        settled.width === lastResponsiveSize.width &&
+        settled.height === lastResponsiveSize.height
+      ) {
+        return;
+      }
+      void layout();
+    }, RESPONSIVE_LAYOUT_SETTLE_MS);
+  }
+
+  const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onViewportResize) : null;
+  lastResponsiveSize = isResponsiveMode() ? responsiveSize() : undefined;
+  resizeObserver?.observe(element);
   resizeObserver?.observe(viewport);
-  const onScroll = () => schedule();
+  const onScroll = () => {
+    if (options.viewMode === "reader-scroll" && viewport.scrollLeft !== 0) viewport.scrollLeft = 0;
+    schedule();
+  };
   viewport.addEventListener("scroll", onScroll, { passive: true });
-  const onWindowResize = () => schedule();
+  const onWindowResize = () => {
+    schedule();
+    onViewportResize();
+  };
   window.addEventListener("resize", onWindowResize);
   let ratioQuery: MediaQueryList | null = null;
   const onRatioChange = () => {
@@ -399,6 +486,8 @@ export function mountScore(
         worker = null;
         engine = next.engine;
       }
+      viewport.style.overflowX = readerHorizontalOverflow(options.viewMode);
+      if (options.viewMode === "reader-scroll") viewport.scrollLeft = 0;
       if (needsLayout(previous, options)) {
         void layout();
         return;
@@ -418,14 +507,26 @@ export function mountScore(
       const point = engine.positionToCanvas(displayList, position);
       const page = point && arrangement.positions[point.page];
       if (!point || !page) return;
-      viewport.scrollLeft = Math.max(0, page.x + point.x * zoom - viewport.clientWidth / 3);
+      viewport.scrollLeft = readerHorizontalOffset(
+        options.viewMode,
+        page.x + point.x * zoom - viewport.clientWidth / 3,
+      );
       viewport.scrollTop = Math.max(0, page.y + point.y * zoom - viewport.clientHeight / 2);
     },
     scrollToPage(page) {
-      const frame = pageFrame(arrangement.positions, page, options.viewMode ?? "page", options.spreadFirstPage);
+      const frame = pageFrame(
+        arrangement.positions,
+        page,
+        options.viewMode ?? "page",
+        arrangedSpreadFirstPage(),
+        coverPageOffset,
+      );
       if (!frame) throw new RangeError(`Missing score page ${page}`);
       viewport.scrollTo({
-        left: Math.max(0, viewportPadding() + surfaceOffsetX + frame.x + frame.width / 2 - viewport.clientWidth / 2),
+        left: readerHorizontalOffset(
+          options.viewMode,
+          viewportPadding() + surfaceOffsetX + frame.x + frame.width / 2 - viewport.clientWidth / 2,
+        ),
         top: Math.max(0, viewportPadding() + surfaceOffsetY + frame.y + frame.height / 2 - viewport.clientHeight / 2),
         behavior: "instant",
       });
@@ -438,6 +539,7 @@ export function mountScore(
       destroyed = true;
       generation++;
       cancelAnimationFrame(frame);
+      clearTimeout(resizeTimer);
       worker?.dispose();
       resizeObserver?.disconnect();
       viewport.removeEventListener("scroll", onScroll);

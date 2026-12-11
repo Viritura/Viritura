@@ -31,7 +31,9 @@ and later instances share it.
 ```tsx
 <ScoreViewer
   mnx={mnx}
-  availableViewModes={["page", "spread", "horizon"]}
+  availableViewModes={["page", "spread", "horizon", "reader-page", "reader-spread", "reader-scroll"]}
+  defaultViewMode="reader-spread"
+  defaultCoverPage="auto"
   controls={{ score: true, viewMode: true, zoom: true, fit: true, pageSize: true, staffSize: true }}
   controlSurface="toolbar"
   scoreOptions={[
@@ -44,6 +46,9 @@ and later instances share it.
 - `controls` is `true`, `false` or an object that turns individual controls on.
   Page size and staff size are hidden in `horizon`, which has no pages.
 - `controlSurface` is `floating-status` (default), `toolbar` or `none`.
+- `controls.readerSettings` shows reader navigation and cover-page controls
+  when a reader mode is active. Navigation remains visible but disabled in
+  two-column reader spread mode; the cover-page selector remains available.
 - `scoreOptions` lists MNX score definitions for the score selector. Get the
   names from `engine.info(mnx).scores`.
 - `pageSizeOptions` and `staffSizeOptions` fill the page-size and staff-size
@@ -53,6 +58,16 @@ Every control is available controlled or uncontrolled, in the usual React
 pattern: `viewMode` or `defaultViewMode` with `onViewModeChange`, and likewise
 for `zoom`, `fitMode` (`none`, `width`, `page`), `scoreIndex` and `staffSize`.
 `minZoom`, `maxZoom` and `zoomStep` bound the zoom buttons and Ctrl-scroll.
+Reader pages and spreads default to page fit; vertical scroll defaults to width
+fit. Set `defaultFitMode` or controlled `fitMode` to choose another fit mode.
+`coverPage` controls the reader-spread first-page policy (`"auto"`, `"on"` or
+`"off"`); use `defaultCoverPage` and `onCoverPageChange` for uncontrolled
+selection and change notification. Auto decides from the reflowed layout and
+is re-evaluated when that layout changes. Reader modes reflow to the measured
+host viewport, which must have both width and height.
+
+Pass `spacing={{ quarterNote: 4, systems: 10 }}` to tune rhythmic and system
+density in staff spaces. This affects rendered engraving, not the MNX source.
 
 ## Score without chrome
 
@@ -66,8 +81,10 @@ import { ScoreView } from "@viritura/score-viewer-react";
 
 It accepts the viewer's layout and presentation options as props: `pageWidth`,
 `pageHeight`, `pageMargins`, `spatium`, `scoreIndex`, `viewMode`, `zoom`, `gap`,
-`spreadFirstPage`, `pagesPerRow`, `pageBackground`, `contentAlign`, `ink` and
-`assetBaseUrl`. `<ScoreViewer>` accepts `contentAlign` too. Use
+`spreadFirstPage`, `coverPage`, `spacing`, `pagesPerRow`, `pageBackground`,
+`contentAlign`, `ink` and `assetBaseUrl`. `<ScoreViewer>` accepts
+`contentAlign` too. `ScoreView` has no built-in controls; set its reader mode
+and provide your own controls if needed. Use
 `contentAlign="page"` with `<ScoreView.Playhead follow="page" />` to center
 and advance whole page/spread frames. Combine with `fitMode="page"` on
 `ScoreViewer` to fit the whole frame, and `spreadFirstPage="paired"` to pair
