@@ -113,7 +113,7 @@
     "stylelint": "^18.1.0",
     "stylelint-order": "^9.0.0",
     "tsx": "^4.23.15",
-    "turbo": "^2.11.13",
+    "turbo": "^2.11.14",
     "typescript": "^5.7.0",
     "typescript-eslint": "^8.73.0",
     "typescript-json-schema": "0.68.0",
