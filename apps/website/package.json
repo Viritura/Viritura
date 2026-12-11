@@ -32,7 +32,7 @@
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@astrojs/react": "7.1.1",
-    "@astrojs/sitemap": "3.7.4",
+    "@astrojs/sitemap": "3.7.7",
     "@rolldown/plugin-babel": "^0.2.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
