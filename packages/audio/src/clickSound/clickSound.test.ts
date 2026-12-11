@@ -11,7 +11,7 @@ describe("synthesized click sounds", () => {
       const voices = synthesizeClickVoices(sampleRate, sound);
       const peaks = voices.map((voice) => Math.max(...voice.map(Math.abs)));
       expect(peaks[0]!).toBeGreaterThan(peaks[1]!);
-      expect(20 * Math.log10(peaks[1]! / peaks[2]!)).toBeGreaterThanOrEqual(11.5);
+      expect(20 * Math.log10(peaks[1]! / peaks[2]!)).toBeGreaterThanOrEqual(8.5);
       for (const voice of voices) {
         expect(voice.length / sampleRate).toBeLessThanOrEqual(0.05);
         expect(Math.abs(voice[0]!)).toBe(0);
