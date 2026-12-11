@@ -255,15 +255,27 @@ function translatedMeasure(bound: MeasureBounds, dx: number, dy: number): Measur
   return copy;
 }
 
-const translationSources = new WeakMap<readonly RenderCommand[], readonly RenderCommand[]>();
+interface CachedTranslation {
+  dx: number;
+  dy: number;
+  segment: DisplayList;
+}
+
+const translatedSegments = new WeakMap<DisplayList, CachedTranslation[]>();
+
+const commandOrderKeys = new WeakMap<readonly RenderCommand[], object>();
 
 /**
- * The commands a translated copy was made from. Command order, types and
- * element IDs are identical, so index-keyed derivations (for example the
- * sticky clef scan) can be reused across a shift.
+ * Shared by translated copies so index-keyed derivations survive a shift
+ * without keeping the previous generations of command arrays alive.
  */
-export function translationSourceOf(commands: readonly RenderCommand[]): readonly RenderCommand[] | undefined {
-  return translationSources.get(commands);
+export function commandOrderKey(commands: readonly RenderCommand[]): object {
+  let key = commandOrderKeys.get(commands);
+  if (!key) {
+    key = {};
+    commandOrderKeys.set(commands, key);
+  }
+  return key;
 }
 
 /**
@@ -271,6 +283,14 @@ export function translationSourceOf(commands: readonly RenderCommand[]): readonl
  * geometry-free stores stay shared; they are never mutated after decode.
  */
 export function translatedSegment(segment: DisplayList, dx: number, dy: number): DisplayList {
+  const cached = translatedSegments.get(segment);
+  const cachedIndex = cached?.findIndex((entry) => entry.dx === dx && entry.dy === dy) ?? -1;
+  if (cachedIndex >= 0) {
+    const [entry] = cached!.splice(cachedIndex, 1);
+    cached!.unshift(entry!);
+    return entry!.segment;
+  }
+
   const source = segment.commands;
   const commands = new Array<RenderCommand>(source.length);
   for (let index = 0; index < source.length; index++) commands[index] = translatedCommand(source[index]!, dx, dy);
@@ -282,6 +302,10 @@ export function translatedSegment(segment: DisplayList, dx: number, dy: number):
     measureBounds: segment.measureBounds?.map((bound) => translatedMeasure(bound, dx, dy)),
   };
   translateCommandBounds(commands, dx, dy, source);
-  translationSources.set(commands, source);
+  commandOrderKeys.set(commands, commandOrderKey(source));
+  const translations = cached ?? [];
+  translations.unshift({ dx, dy, segment: copy });
+  if (translations.length > 2) translations.pop();
+  translatedSegments.set(segment, translations);
   return copy;
 }
