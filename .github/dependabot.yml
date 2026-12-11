@@ -15,6 +15,13 @@ updates:
       viritura-score-packages:
         patterns:
           - "@viritura/score-*"
+      npm-minor-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
     ignore:
       # Vite's React plugin currently accepts only the Babel plugin 0.1/0.2 lines.
       - dependency-name: "@rolldown/plugin-babel"

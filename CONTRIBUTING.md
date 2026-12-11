@@ -48,6 +48,8 @@ change. Regenerate the pnpm and affected NuGet lockfiles after changing manifest
 do not suppress package downgrade or dependency constraint warnings.
 
 Dependabot groups these related updates in [its configuration](.github/dependabot.yml).
+Other npm minor and patch version updates share one group. Other npm major
+updates still get individual pull requests.
 The ASP.NET Core 10 OpenAPI integration requires `Microsoft.OpenApi` 2.x, so
 Dependabot excludes 3.x and later until the framework integration supports them.
 Likewise, `@rolldown/plugin-babel` stays on 0.2.x until Vite's React plugin declares
