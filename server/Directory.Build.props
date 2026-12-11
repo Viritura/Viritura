@@ -27,6 +27,6 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Pin the transitive IdentityModel dependency to its security fix. -->
-    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>
 </Project>
