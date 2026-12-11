@@ -42,12 +42,12 @@ export async function prepareGistFiles({
     throw new Error("The open score was not found in the project folder. Reopen it before sharing.");
   }
 
-  const files: Record<string, string> = {};
+  const files: Array<{ name: string; storedName: string; content: string; suffix: string }> = [];
   let totalBytes = 0;
   let storedBytes = 0;
   const sources = projectFolder ? projectFiles : [{ relativePath: fileName, name: fileName, handle: null }];
 
-  for (const [index, source] of sources.entries()) {
+  for (const source of sources) {
     let mnx: string;
     if (!projectFolder || source.relativePath === activeScorePath) {
       mnx = currentMnx;
@@ -64,12 +64,11 @@ export async function prepareGistFiles({
     }
     validateMnx(mnx, source.name);
 
-    const gistName = projectFiles.length > 0 ? numberedMnxName(source.name, index) : singleMnxName(source.name);
-    let storedName = gistName;
+    let suffix = "";
     let stored = mnx;
     let storedFileBytes = bytes;
     if (bytes > MAX_GIST_STORED_FILE_BYTES) {
-      storedName = `${gistName}${COMPRESSED_MNX_SUFFIX}`;
+      suffix = COMPRESSED_MNX_SUFFIX;
       stored = await compressMnx(mnx);
       storedFileBytes = stored.length;
       if (storedFileBytes > MAX_GIST_STORED_FILE_BYTES) {
@@ -80,10 +79,19 @@ export async function prepareGistFiles({
     if (storedBytes > MAX_GIST_STORED_TOTAL_BYTES) {
       throw new Error(`The setlist exceeds the ${formatMiB(MAX_GIST_STORED_TOTAL_BYTES)} stored share limit.`);
     }
-    files[storedName] = stored;
+    files.push({ name: source.name, storedName: `${safeMnxName(source.name, 255)}${suffix}`, content: stored, suffix });
   }
 
-  return files;
+  const alreadyOrdered = files.every((file, index) => {
+    const previous = files[index - 1];
+    return !previous || previous.storedName.localeCompare(file.storedName) < 0;
+  });
+  return Object.fromEntries(
+    files.map((file, index) => [
+      alreadyOrdered ? file.storedName : `${numberedMnxName(file.name, index)}${file.suffix}`,
+      file.content,
+    ]),
+  );
 }
 
 function validateMnx(value: string, fileName: string): void {
@@ -98,10 +106,6 @@ function validateMnx(value: string, fileName: string): void {
 function numberedMnxName(value: string, index: number): string {
   const prefix = `${String(index + 1).padStart(2, "0")} - `;
   return `${prefix}${safeMnxName(value, 255 - prefix.length)}`;
-}
-
-function singleMnxName(value: string): string {
-  return safeMnxName(value, 255);
 }
 
 function safeMnxName(value: string, maxLength: number): string {

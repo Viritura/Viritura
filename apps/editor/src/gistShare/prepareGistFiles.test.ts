@@ -53,22 +53,38 @@ describe("prepareGistFiles", () => {
   it("compresses files over 8 MiB and keeps smaller files readable", async () => {
     const largeMnx = VALID_MNX + " ".repeat(9 * 1024 * 1024);
     const root = folder([
-      ["large.mnx", file("large.mnx", largeMnx)],
-      ["small.mnx", file("small.mnx")],
+      ["00 - large.mnx", file("00 - large.mnx", largeMnx)],
+      ["01 - small.mnx", file("01 - small.mnx")],
     ]);
 
     const files = await prepareGistFiles({
       projectFolder: root,
-      activeScorePath: "small.mnx",
+      activeScorePath: "01 - small.mnx",
       fileName: "project",
       currentMnx: VALID_MNX,
     });
 
-    expect(Object.keys(files)).toEqual(["01 - large.mnx.gz.b64", "02 - small.mnx"]);
-    expect(files["02 - small.mnx"]).toBe(VALID_MNX);
-    const compressed = files["01 - large.mnx.gz.b64"]!;
+    expect(Object.keys(files)).toEqual(["00 - large.mnx.gz.b64", "01 - small.mnx"]);
+    expect(files["01 - small.mnx"]).toBe(VALID_MNX);
+    const compressed = files["00 - large.mnx.gz.b64"]!;
     expect(compressed.length).toBeLessThan(1024 * 1024);
     await expect(decompressMnx(compressed, largeMnx.length, "large", "too large")).resolves.toBe(largeMnx);
+  });
+
+  it("adds sort prefixes when different folders contain the same filename", async () => {
+    const root = folder([
+      ["first", folder([["score.mnx", file("score.mnx")]])],
+      ["second", folder([["score.mnx", file("score.mnx")]])],
+    ]);
+
+    const files = await prepareGistFiles({
+      projectFolder: root,
+      activeScorePath: "second/score.mnx",
+      fileName: "project",
+      currentMnx: `${VALID_MNX}\n`,
+    });
+
+    expect(files).toEqual({ "01 - score.mnx": VALID_MNX, "02 - score.mnx": `${VALID_MNX}\n` });
   });
 
   it("rejects more than 50 files rather than sharing a truncated setlist", async () => {
