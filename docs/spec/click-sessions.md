@@ -132,10 +132,12 @@ both the Click activity and the editor metronome. Voices are generated up front
 and selected on the audio thread without moving scheduled frames.
 
 - Oscillator: 880 Hz, 50 ms accent at gain 0.8; 440 Hz, 30 ms beat at gain
-  0.4; 440 Hz subdivision at gain 0.2; each decays exponentially to 0.001.
-- Tick and woodblock: the accent sits a fifth above the beat and the
-  subdivision a fourth below; lower levels ring shorter and darker, so levels
-  differ by pitch and timbre, not only loudness.
+  0.4; 440 Hz subdivision at gain 0.14; each decays exponentially to 0.001.
+- Tick and woodblock: peaks are 0.9, 0.6, and 0.21. The accent sits a fifth
+  above the beat and the subdivision a fourth below; lower levels ring shorter
+  and darker, so levels differ by pitch and timbre, not only loudness.
+- Every sound keeps subdivisions about 9 dB below beats so they read as
+  filler rather than as an extra pulse.
 
 ## Click program
 
