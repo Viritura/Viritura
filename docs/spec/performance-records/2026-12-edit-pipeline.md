@@ -307,8 +307,14 @@ Raw samples are in the session benchmark output, not the repository.
 
 ## Still open
 
-Updated after #744 to #758. Numbers come from
+Updated after #744 to #758 and #808. Numbers come from
 [the follow-up](#follow-up-744-to-758) unless stated otherwise.
+
+Per-edit work on Rhapsody is paused as of 2026-12-11 because returns are
+diminishing. Common Horizon edits are at 22 to 39 ms p50 and Page edits at 43
+to 49 ms. The remaining gaps to budget are 5 to 20 ms, spread across several
+small stage costs. The larger open costs are dense scores, cold open and work
+after the frame, listed below.
 
 - **Page engine time.** Down from 77 to 87 ms to 25 to 33 ms of a 43 to 53 ms
   Page edit, still the largest stage. Page still re-renders every cross-system
@@ -318,7 +324,13 @@ Updated after #744 to #758. Numbers come from
   full, and fresh staff content takes most of the remaining render loop.
 - **Browser gates.** Rhapsody pitch latency (26 / 34 ms against 16.6 / 33),
   Rhapsody accidental latency (72 ms against 50) and `noteInput.perf` Beethoven
-  p95 (140 ms against 80) still fail. `noteInputClick.perf` cannot run in Node.
+  p95 (140 ms against 80) still fail. `noteInputClick.perf` runs in Node again
+  since #760 posts edit presentation as a task where frames do not exist.
+  An unmerged experiment ignored subpixel drift in dependent shifts when
+  deciding whether to republish a chunk. On an earlier build it cut fresh
+  Horizon systems per accidental edit from 3 to 2 and the patch frame from
+  1.2 to 0.96 MB, without a measurable latency change. It is kept on branch
+  `agents/perf-accidental-latency` rather than merged.
 - **Insertion p95.** 77 ms in Horizon and 78 ms in Page, down from 252 and
   688 ms on 2026-12-05. The spanner-bounds analysis below comes from that
   earlier build and has not been repeated. There, insertion ordinals 6-9, 11, 18
