@@ -109,7 +109,7 @@
     "jscpd": "5.4.3",
     "knip": "^6.49.0",
     "postcss": "^8.5.34",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "stylelint": "^18.1.0",
     "stylelint-order": "^9.0.0",
     "tsx": "^4.23.15",
