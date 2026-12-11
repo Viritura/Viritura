@@ -104,6 +104,14 @@ geometry aggregates per-segment ink summaries. Selection IDs keep their identity
 across display-list versions while their contents are unchanged, so a publish
 does not schedule a redundant second paint.
 
+When a shifted segment returns to either of its two most recent offsets, the
+patch reconstructor reuses its translated display list instead of copying the
+commands again. This preserves identity-keyed hit-index entries too. On the
+Rhapsody production deletion workload, the change reduced keydown-to-frame p50
+from 111-123 ms to 78-80 ms and main-thread finalize from 32-36 ms to about
+4.8-4.9 ms; see the
+[production checkpoint](performance-records/2026-12-edit-pipeline.md#follow-up-repeated-horizon-deletion-offsets).
+
 The raster tile cache compares retained segment identities and invalidates only
 tiles intersecting the changed segments' old and new ink, clipped per sheet with
 page-stack offsets in Page view. Page command partitions are cached per segment

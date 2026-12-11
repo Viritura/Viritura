@@ -255,6 +255,14 @@ function translatedMeasure(bound: MeasureBounds, dx: number, dy: number): Measur
   return copy;
 }
 
+interface CachedTranslation {
+  dx: number;
+  dy: number;
+  segment: DisplayList;
+}
+
+const translatedSegments = new WeakMap<DisplayList, CachedTranslation[]>();
+
 const commandOrderKeys = new WeakMap<readonly RenderCommand[], object>();
 
 /**
@@ -275,6 +283,14 @@ export function commandOrderKey(commands: readonly RenderCommand[]): object {
  * geometry-free stores stay shared; they are never mutated after decode.
  */
 export function translatedSegment(segment: DisplayList, dx: number, dy: number): DisplayList {
+  const cached = translatedSegments.get(segment);
+  const cachedIndex = cached?.findIndex((entry) => entry.dx === dx && entry.dy === dy) ?? -1;
+  if (cachedIndex >= 0) {
+    const [entry] = cached!.splice(cachedIndex, 1);
+    cached!.unshift(entry!);
+    return entry!.segment;
+  }
+
   const source = segment.commands;
   const commands = new Array<RenderCommand>(source.length);
   for (let index = 0; index < source.length; index++) commands[index] = translatedCommand(source[index]!, dx, dy);
@@ -287,5 +303,9 @@ export function translatedSegment(segment: DisplayList, dx: number, dy: number):
   };
   translateCommandBounds(commands, dx, dy, source);
   commandOrderKeys.set(commands, commandOrderKey(source));
+  const translations = cached ?? [];
+  translations.unshift({ dx, dy, segment: copy });
+  if (translations.length > 2) translations.pop();
+  translatedSegments.set(segment, translations);
   return copy;
 }
