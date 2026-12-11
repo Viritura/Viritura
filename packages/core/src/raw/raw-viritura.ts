@@ -464,6 +464,8 @@ export interface components {
              * @enum {string}
              */
             clickBehavior: "silent" | "keepClicking";
+            /** @description Main-beat clicks at the resume tempo, fitted into the existing sustained span. Zero disables. */
+            leadInBeats?: number;
         };
         /** @description Viritura vendor extensions on a global measure object. */
         "measure-global-extensions": {

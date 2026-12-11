@@ -42,12 +42,12 @@ for (const outcome of result.gapOutcomes) {
 
 The result includes standard MNX, Denigma diagnostics, and the versioned
 structured conversion-gap report produced by Denigma. Viritura applies its
-schema-v4 adapters in the worker and returns one outcome for every
-source gap. The consuming editor validates the adapted document against the
-MNX and Viritura extension schemas before loading it. Gap payloads use stable
-target MNX IDs as anchors. Unknown fields and gap types remain visible as
-unhandled outcomes and import diagnostics rather than being silently
-discarded.
+gap adapters in the worker for report schema versions 4 through 8 and returns
+one outcome for every source gap. The consuming editor validates the adapted
+document against the MNX and Viritura extension schemas before loading it. Gap
+payloads use stable target MNX IDs as anchors. Unknown fields and gap types
+remain visible as unhandled outcomes and import diagnostics rather than being
+silently discarded.
 
 The current adapters preserve:
 
@@ -75,8 +75,11 @@ semantics, multiple rehearsal marks in one measure, separate displayed/playback
 metronome values, note-specific chord endpoints, custom/dashed/invisible lines,
 and tab slides remain explicit partial or unhandled outcomes.
 
-The pinned producer emits MNX document version 57 and gap-report schema 4.
-Viritura validates the result against its current MNX schema independently.
+The pinned producer emits MNX document version 65 and gap-report schema 8.
+Viritura accepts gap-report schema versions 4 through 8 and validates the MNX
+result against its current schema independently. New articulation, tablature,
+clef, and staff-state gap types remain unhandled unless an adapter is listed
+above or explicitly added.
 Native positioned text retains its voice and grace-note position; partial technique
 gaps do not create duplicate expressions. Text-formatting ranges restore
 bold, italic, underline, and strikethrough through `_x.viritura.style`, using

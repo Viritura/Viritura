@@ -94,6 +94,8 @@ export type { SpatialPosition, SpatialConfig, OrchestraSection } from "./Spatial
 // Rectangular-room image-source geometry and late field
 export {
   directPath,
+  buildReflectionWorklet,
+  createSparseReflectionRenderer,
   DEFAULT_ROOM_HEIGHT_METERS,
   earlyReflectionWindowSeconds,
   firstOrderReflectionPaths,
@@ -102,6 +104,8 @@ export {
   renderMonoFirstOrderRoom,
   SPEED_OF_SOUND_METERS_PER_SECOND,
   type FirstOrderReflectionPath,
+  type ReflectionTap,
+  type SparseReflectionRenderer,
   type FirstOrderRoomRender,
   type LateFieldImpulse,
   type RectangularRoom,
