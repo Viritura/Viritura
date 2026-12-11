@@ -258,6 +258,92 @@ describe("click activity", () => {
     expect(result.current.startBar).toBe(2);
   });
 
+  it("returns to the last take's start without playing after stopping and navigating", async () => {
+    const { rerender } = await renderClick(rehearsals);
+    expect(screen.getByRole("button", { name: "Previous", exact: true }).hasAttribute("disabled")).toBe(true);
+    fireEvent.click(screen.getByRole("option", { name: "Bar 3, rehearsal B" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start", exact: true }));
+    await screen.findByRole("button", { name: "Stop", exact: true });
+    expect(screen.queryByRole("button", { name: "Previous", exact: true })).toBeNull();
+    audio.stop.mockResolvedValueOnce(4.25);
+    fireEvent.click(screen.getByRole("button", { name: "Stop", exact: true }));
+    await screen.findByRole("button", { name: "Start", exact: true });
+    expect(screen.getByRole("option", { name: "Bar 4, rehearsal C" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByRole("option", { name: "Bar 1, rehearsal A" }));
+    fireEvent.click(screen.getByRole("button", { name: "Click controls" }));
+    fireEvent.click(screen.getByRole("button", { name: "Click controls" }));
+    fireEvent.click(screen.getByRole("button", { name: "Previous", exact: true }));
+    expect(screen.getByRole("option", { name: "Bar 3, rehearsal B" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("shared-click-canvas").dataset.measure).toBe("2");
+    expect(audio.start).toHaveBeenCalledOnce();
+    expect(audio.load).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Previous", exact: true }).hasAttribute("disabled")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Start", exact: true }));
+    await waitFor(() => expect(audio.start).toHaveBeenCalledTimes(2));
+    expect(audio.load.mock.calls[1]).toEqual(audio.load.mock.calls[0]);
+    act(() => audio.listener?.({ type: "ended" }));
+    fireEvent.click(screen.getByRole("option", { name: "Bar 1, rehearsal A" }));
+    fireEvent.click(screen.getByRole("button", { name: "Previous", exact: true }));
+    expect(screen.getByRole("option", { name: "Bar 3, rehearsal B" }).getAttribute("aria-selected")).toBe("true");
+    rerender(<ClickView mnx={score} />);
+    expect(screen.getByRole("button", { name: "Previous", exact: true }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("remembers only successful starts and ignores Previous during preparation or playback", async () => {
+    const { result } = renderHook(() => useClickPlayer(rehearsals));
+    act(() => result.current.setStartBar(2));
+    await act(async () => result.current.play());
+    await act(async () => result.current.stop());
+    act(() => result.current.setStartBar(0));
+    let finishLoad!: (count: number) => void;
+    audio.load.mockReturnValueOnce(new Promise<number>((resolve) => (finishLoad = resolve)));
+    let playing!: Promise<void>;
+    act(() => {
+      playing = result.current.play();
+    });
+    await waitFor(() => expect(audio.load).toHaveBeenCalledTimes(2));
+    act(() => result.current.returnToPreviousStart());
+    expect(result.current.startBar).toBe(0);
+    expect(result.current.previousStartBar).toBe(2);
+    audio.start.mockRejectedValueOnce(new Error("Start failed"));
+    await act(async () => {
+      finishLoad(0);
+      await playing;
+    });
+    expect(result.current.error).toContain("Start failed");
+    expect(result.current.previousStartBar).toBe(2);
+    act(() => result.current.returnToPreviousStart());
+    expect(result.current.startBar).toBe(2);
+    expect(result.current.error).toBe("");
+    act(() => result.current.setStartBar(1));
+    await act(async () => result.current.play());
+    expect(result.current.previousStartBar).toBe(1);
+    act(() => result.current.returnToPreviousStart());
+    expect(result.current.phase).toBe("playing");
+    expect(audio.start).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps a valid remembered start through edits but clears it on a new document or removed bar", async () => {
+    const { result, rerender } = renderHook(
+      ({ mnx, documentGeneration }) => useClickPlayer(mnx, { documentGeneration }),
+      { initialProps: { mnx: rehearsals, documentGeneration: 1 } },
+    );
+    act(() => result.current.setStartBar(2));
+    await act(async () => result.current.play());
+    await act(async () => result.current.stop());
+    rerender({ mnx: `${rehearsals} `, documentGeneration: 1 });
+    expect(result.current.previousStartBar).toBe(2);
+    rerender({ mnx: score, documentGeneration: 1 });
+    expect(result.current.previousStartBar).toBeUndefined();
+    await act(async () => result.current.play());
+    await act(async () => result.current.stop());
+    expect(result.current.previousStartBar).toBe(0);
+    rerender({ mnx: score, documentGeneration: 2 });
+    expect(result.current.previousStartBar).toBeUndefined();
+    rerender({ mnx: rehearsals, documentGeneration: 2 });
+    expect(result.current.previousStartBar).toBeUndefined();
+  });
+
   it("stops and resets when an identical document opens during a take", async () => {
     const { result, rerender } = renderHook(
       ({ documentGeneration }) => useClickPlayer(rehearsals, { documentGeneration }),
@@ -269,6 +355,7 @@ describe("click activity", () => {
     await waitFor(() => expect(audio.stop).toHaveBeenCalledOnce());
     await waitFor(() => expect(result.current.phase).toBe("ready"));
     expect(result.current.startBar).toBe(0);
+    expect(result.current.previousStartBar).toBeUndefined();
     expect(result.current.error).toContain("score changed");
   });
 
@@ -997,6 +1084,9 @@ describe("click activity", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stop", exact: true }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Start", exact: true })).toBeTruthy());
     expect(screen.getByRole("option", { name: "Bar 2, visit 2 of 2" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Previous", exact: true }));
+    expect(screen.getByRole("option", { name: "Bar 1, visit 2 of 2" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByRole("option", { name: "Bar 2, visit 2 of 2" }));
     fireEvent.click(screen.getByRole("button", { name: "Start", exact: true }));
     await waitFor(() => expect(audio.load).toHaveBeenLastCalledWith(expect.any(Array), 8));
     await waitFor(() => expect(screen.getByRole("button", { name: "Stop", exact: true })).toBeTruthy());

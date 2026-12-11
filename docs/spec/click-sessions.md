@@ -74,6 +74,11 @@ scheduler. Opening the activity creates no audio.
   only, or off; reduced motion disables it.
 - Stopping selects the current performed bar visit from the audio thread's
   acknowledged position. The next Start plays a fresh countoff from there.
+- While stopped, **Previous** returns to the last successfully started take's
+  starting bar, including its repeat visit, without playing. Press **Start** for
+  a fresh countoff. This single remembered start survives manual navigation and
+  hiding or detaching the controls, but clears when another document opens or
+  its bar is no longer startable. It is never saved to the score.
 - Document edits (MCP, collaborators) interrupt an active or preparing take with
   a visible message. The new document is adopted after Stop, and the selected
   start is kept when still valid.

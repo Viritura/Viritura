@@ -134,6 +134,21 @@ export function ClickControls({
         <div className={styles.transport}>
           {active && !compact && position}
           {hostAction}
+          {!active && (
+            <Button
+              variant="default"
+              size="lg"
+              disabled={
+                player.busy ||
+                dialSettling ||
+                player.previousStartBar === undefined ||
+                player.previousStartBar === player.startBar
+              }
+              onClick={player.returnToPreviousStart}
+            >
+              Previous
+            </Button>
+          )}
           <ClickStartStop player={player} active={active} dialSettling={dialSettling} />
         </div>
       </div>
