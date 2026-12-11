@@ -243,6 +243,15 @@ pub struct InstrumentNameDisplaySettings {
     pub subsequent_systems: InstrumentNameDisplayPolicy,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct InstrumentNameDisplayDefaults {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub score: Option<InstrumentNameDisplaySettings>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub part: Option<InstrumentNameDisplaySettings>,
+}
+
 /// A page within a score definition.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct PageDefinition {

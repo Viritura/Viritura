@@ -946,7 +946,13 @@
         "id": { "type": "string", "minLength": 1 },
         "position": { "$ref": "#/$defs/rhythmic-position" },
         "multiplier": { "type": "number", "minimum": 1, "default": 2 },
-        "clickBehavior": { "type": "string", "enum": ["silent", "keepClicking"], "default": "silent" }
+        "clickBehavior": { "type": "string", "enum": ["silent", "keepClicking"], "default": "silent" },
+        "leadInBeats": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Main-beat clicks at the resume tempo, fitted into the existing sustained span. Zero disables."
+        }
       },
       "additionalProperties": false
     },
@@ -1856,7 +1862,7 @@
 
     "instrument-name-display": {
       "type": "object",
-      "description": "Independent instrument-name display policies for the first and subsequent systems of one score.",
+      "description": "Independent instrument-name display policies for the first and subsequent systems. On a score view, overrides the house-style default for its role.",
       "required": ["firstSystem", "subsequentSystems"],
       "properties": {
         "firstSystem": { "$ref": "#/$defs/instrument-name-display-policy" },
@@ -2384,6 +2390,15 @@
           "properties": {
             "score": { "$ref": "#/$defs/page-setup" },
             "part": { "$ref": "#/$defs/page-setup" }
+          },
+          "additionalProperties": false
+        },
+        "instrumentNameDisplayDefaults": {
+          "type": "object",
+          "description": "House-style instrument-name display for score and part views. A score view's own instrumentNameDisplay overrides its role's default. When a role has no default, its views follow their layouts' MNX labels.",
+          "properties": {
+            "score": { "$ref": "#/$defs/instrument-name-display" },
+            "part": { "$ref": "#/$defs/instrument-name-display" }
           },
           "additionalProperties": false
         },

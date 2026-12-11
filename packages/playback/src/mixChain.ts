@@ -33,6 +33,13 @@ export const LIMITER_KNEE_DB = 6;
 export const LIMITER_ATTACK_SECONDS = 0.002;
 export const LIMITER_RELEASE_SECONDS = 0.18;
 
+/** Stereo projection of azimuth, folding the rear half-plane without a front/back cue. */
+export function stagePositionPan(position: SpatialPosition, listener: SpatialPosition): number {
+  const dx = position.x - listener.x;
+  const dy = position.y - listener.y;
+  return (2 / Math.PI) * Math.atan2(dx, Math.abs(dy));
+}
+
 /**
  * Initial pan for a profile ensemble layer seated at its stage offset. Saved
  * mixer layer pans replace it; the part's mixer pan does not shift it.

@@ -52,6 +52,66 @@ const texts = (xml: string, tag: string) =>
   Array.from(document(xml).getElementsByTagName(tag)).map((element) => element.textContent);
 
 describe("MusicXML export", () => {
+  it("exports selected-view and house-style instrument-label visibility", () => {
+    const source = score();
+    source.parts[0]!.shortName = "Cl.";
+    source.scores![0]!.instrumentNameDisplay = { firstSystem: "hidden", subsequentSystems: "short" };
+    const selected = document(convertScoreToMusicXml(source, { scoreIndex: 0 }).xml);
+    const first = selected.getElementsByTagName("score-part")[0]!;
+    expect(first.getElementsByTagName("part-name")[0]?.getAttribute("print-object")).toBe("no");
+    expect(first.getElementsByTagName("part-abbreviation")[0]?.hasAttribute("print-object")).toBe(false);
+
+    delete source.scores![0]!.instrumentNameDisplay;
+    source.instrumentNameDisplayDefaults = {
+      score: { firstSystem: "full", subsequentSystems: "hidden" },
+    };
+    const housed = document(convertScoreToMusicXml(source, { scoreIndex: 0 }).xml);
+    expect(housed.getElementsByTagName("part-name")[0]?.hasAttribute("print-object")).toBe(false);
+    expect(housed.getElementsByTagName("part-abbreviation")[0]?.getAttribute("print-object")).toBe("no");
+  });
+
+  it.each([
+    ["full", "full", true, false],
+    ["short", "short", false, true],
+    ["full", "short", true, true],
+    ["hidden", "hidden", false, false],
+  ] as const)(
+    "exports %s/%s label policy using MusicXML visibility flags",
+    (firstSystem, subsequentSystems, nameVisible, abbreviationVisible) => {
+      const source = score();
+      source.parts[0]!.shortName = "Cl.";
+      source.scores![0]!.instrumentNameDisplay = { firstSystem, subsequentSystems };
+      const xml = document(convertScoreToMusicXml(source, { scoreIndex: 0 }).xml);
+      const part = xml.getElementsByTagName("score-part")[0]!;
+      expect(part.getElementsByTagName("part-name")[0]?.getAttribute("print-object")).toBe(nameVisible ? null : "no");
+      expect(part.getElementsByTagName("part-abbreviation")[0]?.getAttribute("print-object")).toBe(
+        abbreviationVisible ? null : "no",
+      );
+    },
+  );
+
+  it("exports visibility from standard layout label references when no display policy is set", () => {
+    const source = score();
+    source.parts[0]!.shortName = "Cl.";
+    source.parts[1]!.shortName = "Vc.";
+    source.layouts![0]!.content[0] = {
+      type: "staff",
+      sources: [{ part: "clarinet" }],
+      labelRef: { ref: "name" },
+    };
+    source.layouts![0]!.content[1] = {
+      type: "staff",
+      sources: [{ part: "cello" }],
+      labelRef: { ref: "shortName" },
+    };
+    const xml = document(convertScoreToMusicXml(source, { scoreIndex: 0 }).xml);
+    const parts = xml.getElementsByTagName("score-part");
+    expect(parts[0]?.getElementsByTagName("part-name")[0]?.hasAttribute("print-object")).toBe(false);
+    expect(parts[0]?.getElementsByTagName("part-abbreviation")[0]?.getAttribute("print-object")).toBe("no");
+    expect(parts[1]?.getElementsByTagName("part-name")[0]?.getAttribute("print-object")).toBe("no");
+    expect(parts[1]?.getElementsByTagName("part-abbreviation")[0]?.hasAttribute("print-object")).toBe(false);
+  });
+
   it("reports enclosures that MusicXML cannot represent, including full-measure rests", () => {
     const source = score();
     source.parts[0]!.measures[0]!.sequences = [

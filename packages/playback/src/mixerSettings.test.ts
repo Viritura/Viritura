@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ISampler } from "@viritura/audio";
-import { applySamplerSettings, createMixerSettings, setEnsembleLayersEnabled } from "./mixerSettings";
+import { applySamplerSettings, createMixerSettings, masterFxSettings, setEnsembleLayersEnabled } from "./mixerSettings";
 
 function makeSampler(): ISampler & { setLayerEnabled: ReturnType<typeof vi.fn> } {
   return {
@@ -21,6 +21,15 @@ describe("ensemble layer settings", () => {
       [0, false],
       [1, false],
     ]);
+  });
+
+  describe("master FX settings", () => {
+    it("preserves the close-reflection trim for a remounted mixer panel", () => {
+      const settings = createMixerSettings();
+      settings.roomReflectionLevel = 1.35;
+
+      expect(masterFxSettings(settings).roomReflectionLevel).toBe(1.35);
+    });
   });
 
   it("reapplies the saved ensemble state when sampler settings are restored", () => {

@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { SpatialNode } from "@viritura/audio";
 import {
   sectionGainTarget,
   flooredRelProx,
@@ -6,10 +7,101 @@ import {
   partDepthGain,
   partSpatialGain,
   webPartOutputGain,
+  resolveStagePartLevel,
+  applySectionLevels,
+  type PartLevelRefs,
 } from "./partLevels";
+import { ChordTestDevice } from "./chordTestDevice";
+import { sectionPredelaySeconds, sectionReverbSend } from "./mixChain";
 
 // SPATIAL_GEOM_FLOOR = MIN_AUDIBLE_GAIN / SOFT_DYNAMIC_REF = 0.02 / 0.07 ≈ 0.2857.
 const FLOOR = 0.02 / 0.07;
+
+describe("stage geometry", () => {
+  const level = (x: number, y: number, stageDepthEnabled = true, mixerPan = 0) =>
+    resolveStagePartLevel(
+      {
+        position: { x, y },
+        refDistance: 1,
+        stageDepthEnabled,
+        mixerVolume: 1,
+        mixerPan,
+      },
+      null,
+      { x: 0, y: 0 },
+    );
+
+  it("uses direction rather than lateral distance in Stage mode", () => {
+    expect(level(4, 4).basePan).toBeCloseTo(0.5);
+    expect(level(8, 8).basePan).toBeCloseTo(0.5);
+    expect(level(4, 20).basePan).toBeLessThan(level(4, 4).basePan);
+    expect(level(-4, 4).basePan).toBeCloseTo(-0.5);
+    expect(level(0, 0).basePan).toBe(0);
+    expect(level(4, 0).basePan).toBe(1);
+    expect(level(4, -4).basePan).toBeCloseTo(0.5);
+  });
+
+  it("preserves Stereo mode and the user's manual pan override", () => {
+    expect(level(2.5, 20, false).pan).toBe(1);
+    expect(level(-2.5, 20, false).pan).toBe(-1);
+    expect(level(4, 4, true, 0.25).pan).toBeCloseTo(0.75);
+    expect(level(4, 4, true, 1).pan).toBe(1);
+  });
+
+  it("updates the real section room send and pre-delay after source and listener moves", () => {
+    const ctx = new ChordTestDevice() as unknown as AudioContext;
+    const first = new SpatialNode(ctx);
+    const second = new SpatialNode(ctx);
+    first.setPosition(0, 2);
+    second.setPosition(0, 4);
+    const entry = {
+      gainNode: ctx.createGain(),
+      reverbSend: ctx.createGain(),
+      predelay: ctx.createDelay(),
+      position: { x: 0, y: 99 },
+      refDistance: 1,
+      parts: [{ index: 0 }, { index: 1 }],
+    };
+    const send = vi.spyOn(entry.reverbSend.gain, "setTargetAtTime");
+    const delay = vi.spyOn(entry.predelay.delayTime, "setTargetAtTime");
+    const refs: PartLevelRefs = {
+      audioCtxRef: { current: ctx },
+      samplersRef: { current: new Map() },
+      spatialNodesRef: {
+        current: new Map([
+          [0, first],
+          [1, second],
+        ]),
+      },
+      sectionSynthsRef: { current: new Map([["strings", entry]]) },
+      listenerPosRef: { current: { x: 0, y: 0 } },
+      partRefDistRef: { current: new Map() },
+      partSectionRef: {
+        current: new Map([
+          [0, "strings"],
+          [1, "strings"],
+        ]),
+      },
+      basePanRef: { current: new Map() },
+      mixerPanRef: { current: new Map() },
+      mixerVolumeRef: { current: new Map() },
+      stageDepthEnabledRef: { current: new Map() },
+      roomReflectionsRef: { current: new Map() },
+    };
+    for (const [sourceY, listenerY, distance] of [
+      [2, 0, 3],
+      [10, 0, 7],
+      [10, 2, 5],
+    ] as const) {
+      first.setPosition(0, sourceY);
+      refs.listenerPosRef.current = { x: 0, y: listenerY };
+      applySectionLevels("strings", refs);
+      expect(entry.position.y).toBe((sourceY + 4) / 2);
+      expect(send).toHaveBeenLastCalledWith(sectionReverbSend(distance), ctx.currentTime, 0.05);
+      expect(delay).toHaveBeenLastCalledWith(sectionPredelaySeconds(distance), ctx.currentTime, 0.05);
+    }
+  });
+});
 
 describe("sectionGainTarget", () => {
   it("clamps proximity into the protected GainNode range [0.4, 1.5]", () => {

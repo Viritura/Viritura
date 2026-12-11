@@ -482,7 +482,7 @@ describe("splitOrchestralParts", () => {
       "P7-3",
     ]) {
       expect(result.layouts?.find((layout) => layout.id === `part-${partId}`)?.content).toEqual([
-        { type: "staff", sources: [{ part: partId }], labelRef: { ref: "auto" } },
+        { type: "staff", sources: [{ part: partId }] },
       ]);
       expect(result.scores?.some((definition) => definition.layout === `part-${partId}`)).toBe(true);
     }
@@ -656,7 +656,7 @@ describe("splitOrchestralParts", () => {
     );
     expect(result.scores?.[1]?.layout).toBe("condensed-score-2");
     expect(result.layouts?.find((layout) => layout.id === "part-P2-1-2")?.content).toEqual([
-      { type: "staff", sources: [{ part: "P2-1" }], labelRef: { ref: "auto" } },
+      { type: "staff", sources: [{ part: "P2-1" }] },
     ]);
   });
 

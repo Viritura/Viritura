@@ -5,6 +5,7 @@ import { renderScoreAudio } from "./renderAudio";
 import { planStage } from "./stagePlan";
 import { resolveScorePlaybackParts } from "../soundProfileRuntime";
 import type { AudioEncoding } from "./messages";
+import { OfflineMixGraph } from "./mixGraph";
 
 const MP3: AudioEncoding = { format: "mp3", bitrate: 192 };
 
@@ -99,6 +100,70 @@ function wavFrames(bytes: Uint8Array): Float32Array[] {
 const FLOAT_WAV: AudioEncoding = { format: "wav", bitDepth: 32 };
 
 describe("audio rendering", () => {
+  it("adds no hidden synth room when only the master effects are enabled", async () => {
+    const bank = SoundBankLoader.fromArrayBuffer(BasicSoundBank.getSampleSoundBankFile());
+    bank.instruments[0]!.globalZone.setGenerator(GeneratorTypes.reverbEffectsSend, 1000);
+    bank.instruments[0]!.globalZone.setGenerator(GeneratorTypes.chorusEffectsSend, 1000);
+    const soundfont = bank.writeSF2();
+    const ratios: number[] = [];
+    for (const effects of [undefined, { reverb: null, airEqGainDb: 0, limiterThresholdDb: 0, limiterRatio: 1 }]) {
+      const output = wavFrames(
+        (
+          await renderScoreAudio(
+            scoreWithNote(),
+            soundfont,
+            FLOAT_WAV,
+            () => {},
+            [{ volume: 1, pan: -1, muted: false, ensembleEnabled: false }],
+            {
+              stage: { listener: { x: 0, y: 0 }, positions: [{ x: 0, y: 0 }], layerPans: [null] },
+              effects,
+            },
+          )
+        ).bytes,
+      );
+      const energies = output.map((channel) => channel.reduce((sum, sample) => sum + sample * sample, 0));
+      expect(energies[0]).toBeGreaterThan(1e-5);
+      ratios.push(energies[1]! / energies[0]!);
+    }
+    // Account for the bank's own pan offset; master processing must not add a room.
+    expect(ratios[1]).toBeCloseTo(ratios[0]!, 8);
+  });
+
+  it("feeds a hard-panned section into both room channels without crossing the dry signal", () => {
+    const sections = [
+      {
+        section: "keys" as const,
+        eqBus: 0,
+        gain: 1,
+        reverbSend: 1,
+        predelaySeconds: 0,
+      },
+    ];
+    const oppositePeak = (wet: number) => {
+      const graph = new OfflineMixGraph(
+        sections,
+        {
+          reverb: { impulse: impulseWav(0.01), wet },
+          airEqGainDb: 0,
+          limiterThresholdDb: 0,
+          limiterRatio: 1,
+        },
+        44_100,
+        64,
+      );
+      graph.sections[0]!.left[0] = 0.01;
+      let peak = 0;
+      for (let block = 0; block < 16; block++) {
+        graph.render();
+        peak = graph.output.right.reduce((value, sample) => Math.max(value, Math.abs(sample)), peak);
+      }
+      return peak;
+    };
+    expect(oppositePeak(0)).toBe(0);
+    expect(oppositePeak(0.5)).toBeGreaterThan(1e-6);
+  });
+
   it("adds the playback room and master chain when effects are requested", async () => {
     const soundfont = BasicSoundBank.getSampleSoundBankFile();
     const dry = wavFrames((await renderScoreAudio(scoreWithNote(), soundfont, FLOAT_WAV, () => {})).bytes);

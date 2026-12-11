@@ -890,6 +890,7 @@ pub(super) fn layout_measure_inner(
         .collect();
 
     let mut measure = MeasureLayout {
+        cutaway: Default::default(),
         x: start_x,
         width: measure_width,
         resolved: rm.clone(),

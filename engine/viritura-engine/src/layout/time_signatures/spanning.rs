@@ -34,7 +34,7 @@ pub(crate) fn render_span_meters(
         let Some(ts) = ml.resolved.global.time.as_ref() else {
             continue;
         };
-        let x = super::meter_origin_x(ml, ts, settings, sp);
+        let x = super::meter_origin_x(ml, ts, config, sp);
         // Per-group meters are not staff-specific, so no per-staff grouping
         // override applies here — only the house style and the time
         // signature's own occurrence override are consulted.

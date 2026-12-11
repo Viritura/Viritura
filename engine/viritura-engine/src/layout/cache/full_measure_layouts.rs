@@ -57,6 +57,7 @@ impl CachedMeasureLayout {
         sp: f64,
     ) -> MeasureLayout {
         MeasureLayout {
+            cutaway: Default::default(),
             x: 0.0,
             width: self.width,
             resolved: resolved.clone(),

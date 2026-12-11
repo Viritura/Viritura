@@ -699,10 +699,14 @@ pub(crate) const PREFIX_TRAILING_PAD_SP: f64 = 1.2;
 pub(crate) fn meter_origin_x(
     ml: &MeasureLayout,
     ts: &TimeSignature,
-    settings: TimeSignatureSettings,
+    config: &super::config::LayoutConfig,
     sp: f64,
 ) -> f64 {
+    let settings = config.time_signature_settings;
     let staff_override = staff_grouping_override(&ml.resolved.part);
+    if let Some(entry) = super::render_signatures::cutaway_entry_prefix(ml, sp, config) {
+        return entry.time_x + left_bearing(settings, sp);
+    }
     ml.x + ml.prefix_width
         - PREFIX_TRAILING_PAD_SP * sp
         - prefix_reserve(settings, ts, sp, staff_override)
@@ -720,10 +724,11 @@ pub(crate) fn above_staff_extent(
     ml: &MeasureLayout,
     staff_y: f64,
     sp: f64,
-    settings: TimeSignatureSettings,
+    config: &super::config::LayoutConfig,
 ) -> Option<AboveGlyphBox> {
+    let settings = config.time_signature_settings;
     let ts = ml.resolved.global.time.as_ref()?;
-    let x = meter_origin_x(ml, ts, settings, sp);
+    let x = meter_origin_x(ml, ts, config, sp);
     let staff_override = staff_grouping_override(&ml.resolved.part);
     let layout = time_signature_layout(
         settings,

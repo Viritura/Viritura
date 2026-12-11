@@ -832,6 +832,78 @@ describe("click activity", () => {
     ]);
   });
 
+  it("overrides written click patterns for the countoff and take, then restores Follow score", async () => {
+    const user = userEvent.setup();
+    const patterned = JSON.parse(score) as {
+      global: {
+        measures: {
+          tempos?: {
+            bpm: number;
+            value: { base: string };
+            _x: { viritura: { clickSubdivision: number; clickGrouping?: number[] } };
+          }[];
+        }[];
+      };
+    };
+    patterned.global.measures[0]!.tempos = [
+      { bpm: 120, value: { base: "quarter" }, _x: { viritura: { clickSubdivision: 2, clickGrouping: [3, 3, 2] } } },
+    ];
+    patterned.global.measures[1]!.tempos = [
+      { bpm: 120, value: { base: "quarter" }, _x: { viritura: { clickSubdivision: 0 } } },
+    ];
+    await renderClick(JSON.stringify(patterned));
+    const selector = within(settings()).getByRole("combobox", { name: "Clicks per beat" });
+    expect(selector.textContent).toContain("Score");
+    expect(screen.getByText("3 clicks free")).toBeTruthy();
+
+    await user.click(selector);
+    await user.click(screen.getByRole("option", { name: "2", exact: true }));
+    fireEvent.change(screen.getByRole("slider", { name: "Session tempo %" }), { target: { value: "50" } });
+    expect(screen.getByText("8 clicks free")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start", exact: true }));
+    await screen.findByRole("button", { name: "Stop", exact: true });
+    expect(selector.hasAttribute("disabled")).toBe(true);
+    expect(audio.load).toHaveBeenLastCalledWith(
+      Array.from({ length: 24 }, (_, index) => ({
+        time: index * 0.5,
+        level: index % 8 === 0 ? "accent" : index % 2 === 0 ? "beat" : "subdivision",
+      })),
+      12,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Stop", exact: true }));
+    await screen.findByRole("button", { name: "Start", exact: true });
+    await user.click(selector);
+    await user.click(screen.getByRole("option", { name: "Follow score" }));
+    expect(screen.getByText("3 clicks free")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start", exact: true }));
+    await screen.findByRole("button", { name: "Stop", exact: true });
+    expect(audio.load).toHaveBeenLastCalledWith(
+      [
+        { time: 0, level: "accent" },
+        { time: 1.5, level: "subdivision" },
+        { time: 3, level: "beat" },
+        { time: 4, level: "accent" },
+        { time: 5.5, level: "subdivision" },
+        { time: 7, level: "beat" },
+      ],
+      12,
+    );
+  });
+
+  it("keeps a silent click override across track switches without changing the track duration", async () => {
+    const user = userEvent.setup();
+    const { rerender } = await renderClick();
+    await user.click(screen.getByRole("combobox", { name: "Clicks per beat" }));
+    await user.click(screen.getByRole("option", { name: "No clicks (free time)" }));
+    expect(screen.getByText("0 clicks free")).toBeTruthy();
+    rerender(<ClickView mnx={rehearsals} />);
+    expect(screen.getByRole("combobox", { name: "Clicks per beat" }).textContent).toContain("0");
+    fireEvent.click(screen.getByRole("button", { name: "Start", exact: true }));
+    await screen.findByRole("button", { name: "Stop", exact: true });
+    expect(audio.load).toHaveBeenLastCalledWith([], 10);
+  });
+
   it("uses a 0–100% tempo scale and requires a positive tempo to start", async () => {
     await renderClick();
 

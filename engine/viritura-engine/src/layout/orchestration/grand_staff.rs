@@ -194,12 +194,7 @@ pub(in crate::layout) fn render_grand_staff_system_staves(
                 render_measure::multimeasure_rest_number_extent(ml, staff_y, sp, config)
             })
             .chain(layouts.iter().filter_map(|ml| {
-                crate::layout::time_signatures::above_staff_extent(
-                    ml,
-                    staff_y,
-                    sp,
-                    config.time_signature_settings,
-                )
+                crate::layout::time_signatures::above_staff_extent(ml, staff_y, sp, config)
             }))
             .collect();
         for (i, ml) in layouts.iter().enumerate() {

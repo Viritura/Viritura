@@ -8,6 +8,7 @@ use crate::model::*;
 
 #[derive(Clone)]
 pub(crate) struct MeasureLayout {
+    pub(crate) cutaway: CutawayInk,
     pub(crate) x: f64,
     pub(crate) width: f64,
     pub(crate) resolved: ResolvedMeasure,
@@ -40,6 +41,12 @@ pub(crate) struct MeasureLayout {
     pub(crate) is_first_staff: bool,
     /// True when this is the bottommost visible staff in the rendered view.
     pub(crate) is_last_staff: bool,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct CutawayInk {
+    pub(crate) hidden: bool,
+    pub(crate) closes_visible_span: bool,
 }
 
 impl MeasureLayout {

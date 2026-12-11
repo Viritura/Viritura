@@ -5,17 +5,96 @@
 //! staves' settled vertical positions, which is why neither can be drawn by
 //! the per-staff content pass.
 
+use super::explicit_system_layouts::PersistentStaffState;
 use super::inter_staff_barlines::render_inter_staff_barlines;
 use crate::layout::config::LayoutConfig;
-use crate::layout::full_score::GroupRange;
+use crate::layout::full_score::{FlatStaff, GroupRange};
 use crate::layout::time_signatures::spanning;
 use crate::layout::types::MeasureLayout;
-use crate::model::GlobalMeasure;
+use crate::model::{Clef, GlobalMeasure, Score};
 use crate::render::{DisplayList, RenderCommand};
 use std::collections::HashSet;
 
+#[allow(clippy::too_many_arguments)] // Explicit empty-system geometry and persistent state.
+pub(super) fn render_empty_system_staff_lines(
+    state: &PersistentStaffState,
+    dl: &mut DisplayList,
+    flat_staves: &[FlatStaff],
+    staff_y_offsets: &[f64],
+    x: std::ops::Range<f64>,
+    config: &LayoutConfig,
+    score: &Score,
+    before_measure: usize,
+) {
+    for (staff, &staff_y) in flat_staves.iter().zip(staff_y_offsets) {
+        let recolor_start = dl.commands.len();
+        super::super::staff_lines::render_staff_line_run(
+            dl,
+            x.start,
+            x.end,
+            staff_y,
+            state.staff_lines_for(staff, score, before_measure),
+            config.sp,
+            config.staff_line_width * config.sp,
+        );
+        if staff.expansion {
+            dl.recolor_range(recolor_start, super::instrument_labels::EXPANSION_COLOR);
+        }
+    }
+}
+
+pub(super) fn next_system_clefs<'a>(
+    staves: &[FlatStaff],
+    score: &'a Score,
+    next: usize,
+) -> Vec<Option<&'a Clef>> {
+    if next >= score.global.measures.len() {
+        return vec![None; staves.len()];
+    }
+    staves
+        .iter()
+        .map(|staff| {
+            let source = staff.sources.first()?;
+            score
+                .parts
+                .get(source.part_index)?
+                .measures
+                .get(next)?
+                .clefs
+                .as_ref()?
+                .iter()
+                .find(|clef| {
+                    clef.position.is_none()
+                        && clef.staff.unwrap_or(1) == source.staff_number.unwrap_or(1)
+                })
+                .map(|positioned| &positioned.clef)
+        })
+        .collect()
+}
+
 /// Draw the vertical line that joins a system's staves at its left edge.
 pub(super) fn render_system_start_barline(
+    dl: &mut DisplayList,
+    runs: Vec<std::ops::Range<usize>>,
+    staff_y_offsets: &[f64],
+    staff_extents: &[crate::layout::tablature::StaffExtent],
+    staff_height: f64,
+    margin_left: f64,
+    barline_w: f64,
+) {
+    for run in runs {
+        render_start_barline_run(
+            dl,
+            &staff_y_offsets[run.clone()],
+            staff_extents.get(run).unwrap_or_default(),
+            staff_height,
+            margin_left,
+            barline_w,
+        );
+    }
+}
+
+fn render_start_barline_run(
     dl: &mut DisplayList,
     staff_y_offsets: &[f64],
     staff_extents: &[crate::layout::tablature::StaffExtent],
@@ -60,10 +139,10 @@ pub(super) fn render_system_connectors(
     clef_change_measures: &HashSet<usize>,
     placement: SystemConnectorPlacement<'_>,
 ) {
-    if let Some(first_layouts) = all_staff_layouts.first() {
+    if !all_staff_layouts.is_empty() {
         render_inter_staff_barlines(
             dl,
-            first_layouts,
+            all_staff_layouts,
             staff_y_offsets,
             group_ranges,
             placement.staff_height,

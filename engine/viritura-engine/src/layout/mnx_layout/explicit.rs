@@ -181,19 +181,20 @@ fn render_explicit_system(
         .filter(|mi| !ctx.mmr_skip_measures.contains(mi))
         .collect();
 
+    super::cutaways::record_warnings(dl, flat_staves, &prepared.layouts);
+    let start_barline_runs = super::cutaways::start_barline_runs(&prepared.layouts);
     let mut staff_extents = Vec::new();
     if sys_measure_indices.is_empty() {
         // No measures ΓÇö draw empty staff lines with default width
         let default_width = content_width.unwrap_or(30.0 * sp);
         let sys_x_end = margin_left + default_width;
-        persistent_state.render_empty_system_staff_lines(
+        super::system_connectors::render_empty_system_staff_lines(
+            persistent_state,
             dl,
             flat_staves,
             &staff_y_offsets,
-            margin_left,
-            sys_x_end,
-            sp,
-            ctx.config.staff_line_width * sp,
+            margin_left..sys_x_end,
+            ctx.config,
             ctx.score,
             m_start,
         );
@@ -256,29 +257,8 @@ fn render_explicit_system(
         // ΓöÇΓöÇ Phase 3: render staff lines + per-staff contents + slur capture ΓöÇΓöÇ
         // Next-system courtesy clef per staff. In this layout path the next
         // system starts at measure index `m_end`, so look there directly.
-        let next_sys_clef_per_staff: Vec<Option<&Clef>> = if m_end < ctx.score.global.measures.len()
-        {
-            flat_staves
-                .iter()
-                .map(|fs| {
-                    let source = fs.sources.first()?;
-                    ctx.score
-                        .parts
-                        .get(source.part_index)
-                        .and_then(|part| part.measures.get(m_end))
-                        .and_then(|pm| pm.clefs.as_ref())
-                        .and_then(|clefs| {
-                            clefs.iter().find(|c| {
-                                c.position.is_none()
-                                    && c.staff.unwrap_or(1) == source.staff_number.unwrap_or(1)
-                            })
-                        })
-                        .map(|pc| &pc.clef)
-                })
-                .collect()
-        } else {
-            vec![None; flat_staves.len()]
-        };
+        let next_sys_clef_per_staff =
+            super::system_connectors::next_system_clefs(flat_staves, ctx.score, m_end);
         render_system_staves_and_contents(
             dl,
             &all_staff_layouts,
@@ -328,9 +308,9 @@ fn render_explicit_system(
         );
     }
 
-    // System start barline connecting all staves (even for empty systems)
     render_system_start_barline(
         dl,
+        start_barline_runs,
         &staff_y_offsets,
         &staff_extents,
         staff_height,
@@ -425,6 +405,10 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         Some(sd) => sd,
         None => return layout_full_score(score, config),
     };
+    let mut effective_score_def = score_def.clone();
+    effective_score_def.instrument_name_display =
+        score.instrument_name_display_for_score(score_index);
+    let score_def = &effective_score_def;
 
     let sp = config.sp;
     let staff_height = 4.0 * sp;
@@ -595,7 +579,11 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
 
     // Compute natural measure widths per part
     let all_resolved: Vec<Vec<ResolvedMeasure>> = (0..score.parts.len())
-        .map(|i| resolve_measures(score, i))
+        .map(|i| {
+            let mut resolved = resolve_measures(score, i);
+            super::cutaways::mark_authored_reentries(&mut resolved, score.parts[i].staves <= 1);
+            resolved
+        })
         .collect();
     let all_resolved_ottavas: Vec<Vec<ResolvedOttavaRange>> = all_resolved
         .iter()
@@ -736,11 +724,26 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
     let mut persistent_state = PersistentStaffState::default();
     let mut prepared_systems = Vec::with_capacity(system_count);
     let mut system_sizes = Vec::with_capacity(system_count);
+    // Prune before measuring system heights, independently of hide-empty's
+    // first-system and keep-visible options.
+    let collapsed = super::cutaways::collapse_empty_system_rows(
+        &mut system_flat_staves,
+        &system_measure_ranges,
+        system_layout_changes
+            .iter()
+            .map(|changes| !changes.is_empty()),
+        !mmr_start_map.is_empty(),
+        config,
+        score,
+    );
     for (index, ((staves, groups), &(start, end))) in system_flat_staves
         .iter()
         .zip(&system_measure_ranges)
         .enumerate()
     {
+        for &key in &collapsed[index] {
+            persistent_state.forget(key);
+        }
         let prepared = prepare_explicit_system(
             &sys_ctx,
             index,
@@ -805,7 +808,7 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
     // assembled into `LayoutDebugInfo` after the loop.
     let mut dbg_systems: Vec<crate::render::SystemDebug> = Vec::new();
 
-    let mut staff_retention = if config.emit_layout_debug {
+    let mut staff_retention = if config.emit_layout_debug || !config.staff_cutaways.is_empty() {
         None
     } else {
         cache.as_deref_mut().map(|cache| {

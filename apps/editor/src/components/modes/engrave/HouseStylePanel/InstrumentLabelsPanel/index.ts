@@ -1,0 +1,1 @@
+export { InstrumentLabelsPanel } from "./InstrumentLabelsPanel";

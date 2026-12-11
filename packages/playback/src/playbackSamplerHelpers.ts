@@ -21,6 +21,7 @@ import {
   SamplerGroup,
   SpatialNode,
 } from "@viritura/audio";
+import { RoomReflectionBus } from "./roomReflections";
 import { PAN_RANGE, type PartPatchInfo } from "./playbackReducer";
 import {
   EQ_COLOR_BUS_FILTERS,
@@ -259,6 +260,8 @@ export interface SectionEntry {
   gainNode: GainNode;
   reverbSend: GainNode | null;
   predelay: DelayNode | null;
+  roomOutput: AudioNode;
+  roomGainNodes: GainNode[];
   position: SpatialPosition;
   refDistance: number;
   channelsUsed: number;
@@ -336,6 +339,8 @@ async function buildOneSectionSynth(args: {
     gainNode,
     reverbSend,
     predelay,
+    roomOutput: eqBusInput,
+    roomGainNodes: [],
     position: { x: cx, y: cy },
     refDistance: refDist,
     channelsUsed: 0,
@@ -410,6 +415,8 @@ async function buildLazySectionSynth(args: {
     gainNode,
     reverbSend,
     predelay,
+    roomOutput: masterOut,
+    roomGainNodes: [],
     position: { x: defaultPos.x, y: defaultPos.y },
     refDistance,
     channelsUsed: 0,
@@ -483,6 +490,34 @@ export interface PartSamplerRefs {
   partRefDist: Map<number, number>;
   basePan: Map<number, number>;
   mixerVolume: Map<number, number>;
+  roomReflections: Map<number, RoomReflectionBus>;
+}
+
+async function getPartRoomReflections(
+  {
+    partIndex,
+    ctx,
+    refs,
+    listenerPos,
+    enableRoomReflections,
+    roomReflectionLevel,
+  }: Parameters<typeof createPartSampler>[0],
+  section: SectionEntry,
+  position: SpatialPosition,
+): Promise<RoomReflectionBus | undefined> {
+  if (!enableRoomReflections) return undefined;
+  const existing = refs.roomReflections.get(partIndex);
+  if (existing) return existing;
+
+  const bus = await RoomReflectionBus.create(ctx, position, listenerPos);
+  bus.setLevel(roomReflectionLevel);
+  const gain = ctx.createGain();
+  gain.gain.value = section.gainNode.gain.value;
+  gain.connect(section.roomOutput);
+  section.roomGainNodes.push(gain);
+  bus.output.connect(gain);
+  refs.roomReflections.set(partIndex, bus);
+  return bus;
 }
 
 /**
@@ -500,6 +535,9 @@ export async function createPartSampler(args: {
   drumKitProgram: number;
   usableChannels: readonly number[];
   reverb: ReverbEngine | null;
+  listenerPos: SpatialPosition;
+  enableRoomReflections: boolean;
+  roomReflectionLevel: number;
   refs: PartSamplerRefs;
   laneIds: readonly string[];
   routingSamplers: Map<number | string, ISampler>;
@@ -554,6 +592,8 @@ export async function createPartSampler(args: {
     refs.sectionSynths.set(section, sectionEntry);
   }
 
+  const roomReflections = await getPartRoomReflections(args, sectionEntry, defaultPos);
+
   // Percussion vs melodic channel selection
   const isKit = !!part.kit && Object.keys(part.kit).length > 0;
   // A configured kit supplies its own MIDI key per kit component through the
@@ -573,6 +613,9 @@ export async function createPartSampler(args: {
       usableChannels,
       1 + altPrograms.length + supportedSf2.layers.length,
     );
+    if (roomReflections) {
+      for (const channel of bundle.channels) roomReflections.connectChannel(bundle.synth, channel);
+    }
     const primaryChannel = bundle.channels[0]!;
 
     // Kit-component sound overrides borrow a sound from another GS kit. Each
@@ -618,26 +661,14 @@ export async function createPartSampler(args: {
   refs.basePan.set(i, basePan);
   if ("setPan" in partSampler) (partSampler as { setPan(pan: number): void }).setPan(basePan);
 
-  // Profile-defined layers are intentionally created exactly once.
-  if (isLayered) {
-    refs.samplers.set(i, partSampler);
-    patches.push({
-      partName: part.name,
-      source: "sf2",
-      gmProgram,
-      gmProgramName: gmProgramName(gmProgram),
-      ensembleLayered: true,
-      layerCount: supportedSf2.layers.length,
-    });
-  } else {
-    refs.samplers.set(i, partSampler);
-    patches.push({
-      partName: part.name,
-      source: "sf2",
-      gmProgram,
-      gmProgramName: gmProgramName(gmProgram),
-    });
-  }
+  refs.samplers.set(i, partSampler);
+  patches.push({
+    partName: part.name,
+    source: "sf2",
+    gmProgram,
+    gmProgramName: gmProgramName(gmProgram),
+    ...(isLayered ? { ensembleLayered: true, layerCount: supportedSf2.layers.length } : {}),
+  });
 
   /** Preload each timbre/layer on independent channels; routing is per attack,
    * not a JavaScript timer, so look-ahead, seeks and loops cannot race a switch. */

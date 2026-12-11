@@ -215,7 +215,6 @@ fn tablature_staff_change_to_untuned_source_clears_and_restores_tuning() {
         frets.iter().all(|(id, ..)| !id.contains("/b")),
         "untuned source must not inherit the outgoing source's tuning"
     );
-
     let string_y = frets[0].3;
     let middle_measure = display
         .measure_bounds
@@ -1702,6 +1701,351 @@ fn single_and_zero_line_staves_render_centered() {
         staff_line_segments(&zero_display, &config).is_empty(),
         "zero-line staff must not emit staff lines"
     );
+}
+
+fn cutaway_fixture(second_system: bool, authored: bool) -> crate::model::Score {
+    let note = serde_json::json!({
+        "duration": {"base": "whole"}, "notes": [{"pitch": {"step": "B", "octave": 4}}]
+    });
+    let rest = serde_json::json!({"duration": {"base": "whole"}, "rest": {}});
+    let systems = if second_system {
+        serde_json::json!([{"measure": "m0"}, {"measure": "m2"}])
+    } else {
+        serde_json::json!([{"measure": "m0"}])
+    };
+    let mut source = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"id": "m0", "time": {"count": 4, "unit": 4}},
+            {"id": "m1", "key": {"fifths": 2}}, {"id": "m2"}, {"id": "m3"}
+        ]},
+        "parts": (["top", "middle", "bottom"].map(|id| serde_json::json!({
+            "id": id, "name": id, "measures": (0..4).map(|index| serde_json::json!({
+                "sequences": [{"content": [if id == "middle" && index < 2 {
+                    rest.clone()
+                } else {
+                    note.clone()
+                }]}]
+            })).collect::<Vec<_>>()
+        }))),
+        "layouts": [{"id": "L", "content": [{"type": "group", "symbol": "bracket",
+            "content": (["top", "middle", "bottom"].map(|id| serde_json::json!({
+                "type": "staff", "id": id, "sources": [{"part": id}]
+            })))
+        }]}],
+        "scores": [{"name": "Score", "layout": "L", "pages": [{"systems": systems}],
+            "_x": {"viritura": {
+                "autoHideEmptyParts": ["middle"], "autoHideEmptyStaves": {"firstSystem": "show"}
+            }}
+        }]
+    });
+    if authored {
+        source["parts"][1]["measures"][0]["staffConfigs"] =
+            serde_json::json!([{"config": {"lines": 0}}]);
+    }
+    source["parts"][1]["measures"][1]["clefs"] =
+        serde_json::json!([{"clef": {"sign": "F", "staffPosition": 2}}]);
+    if !authored {
+        source["parts"][1]["measures"][1]["staffConfigs"] =
+            serde_json::json!([{"config": {"lines": 3}}]);
+    }
+    parse_mnx(&source.to_string()).unwrap()
+}
+
+#[test]
+fn cutaway_ignores_rests_but_draws_and_reports_notes_without_lines() {
+    use crate::render::smufl::smufl::{NOTEHEAD_WHOLE, REST_WHOLE};
+
+    let config = LayoutConfig {
+        page_width: Some(1000.0),
+        staff_cutaways: vec![crate::layout::StaffCutaway {
+            layout_staff_id: "middle".into(),
+            measures: 0..3,
+        }],
+        ..LayoutConfig::default()
+    };
+    let score = cutaway_fixture(false, false);
+    let display = layout_with_mnx_scores(&score, &config, 0);
+    let bounds: Vec<_> = display
+        .measure_bounds
+        .iter()
+        .filter(|b| b.part_index == 1)
+        .collect();
+    assert_eq!(bounds.len(), 4);
+    assert_eq!(display.cutaway_warnings.len(), 1);
+    assert_eq!(display.cutaway_warnings[0].measure_index, 2);
+    let glyph_count = |glyph| {
+        display.commands.iter().filter(|command| {
+            matches!(command, RenderCommand::DrawGlyph { codepoint, .. } if *codepoint == glyph)
+        }).count()
+    };
+    assert_eq!(glyph_count(NOTEHEAD_WHOLE), 10);
+    assert_eq!(glyph_count(REST_WHOLE), 0);
+    let lines = staff_line_segments(&display, &config);
+    let middle_lines: Vec<_> = lines
+        .iter()
+        .filter(|(_, _, y)| (bounds[0].y..=bounds[0].y + 4.0 * config.sp).contains(y))
+        .collect();
+    assert_eq!(middle_lines.len(), 6);
+    let hidden_end = bounds[2].x + bounds[2].width;
+    assert_eq!(
+        middle_lines
+            .iter()
+            .filter(|(x, _, _)| (*x - hidden_end).abs() < 0.001)
+            .count(),
+        3
+    );
+    assert_eq!(
+        middle_lines
+            .iter()
+            .filter(|(x, right, _)| { *x < hidden_end && (*right - hidden_end).abs() < 0.001 })
+            .count(),
+        3,
+        "the returning three-line staff extends under its entry signatures"
+    );
+    for expected in ["p1/m3/clef", "p1/m3/key"] {
+        assert!(display
+            .element_ids
+            .iter()
+            .flatten()
+            .any(|id| id == expected));
+    }
+}
+
+#[test]
+fn zero_line_staff_collapses_on_first_system_but_stays_for_notes() {
+    for authored in [false, true] {
+        let config = LayoutConfig {
+            staff_cutaways: if authored {
+                Vec::new()
+            } else {
+                vec![crate::layout::StaffCutaway {
+                    layout_staff_id: "middle".into(),
+                    measures: 0..4,
+                }]
+            },
+            ..LayoutConfig::default()
+        };
+        let display = layout_with_mnx_scores(&cutaway_fixture(true, authored), &config, 0);
+        let middle_indices: Vec<_> = display
+            .measure_bounds
+            .iter()
+            .filter(|bound| bound.part_index == 1)
+            .map(|bound| bound.index)
+            .collect();
+        assert_eq!(middle_indices, [2, 3]);
+        assert_eq!(display.cutaway_warnings.len(), 2);
+    }
+}
+
+#[test]
+fn authored_ossia_entry_signatures_precede_barline_without_displacing_music() {
+    for time_change in [false, true] {
+        for same_part in [false, true] {
+            assert_ossia_entry_signatures(time_change, same_part);
+        }
+    }
+}
+
+fn assert_ossia_entry_signatures(time_change: bool, same_part: bool) {
+    use crate::render::smufl::smufl::G_CLEF;
+
+    let quarters = serde_json::json!({"sequences": [{"content": (0..4).map(|_| serde_json::json!({
+        "duration": {"base": "quarter"}, "notes": [{"pitch": {"step": "B", "octave": 4}}]
+    })).collect::<Vec<_>>()}]});
+    let rest = serde_json::json!({"sequences": [{"content": [{"duration": {"base": "whole"}, "rest": {}}]}]});
+    let clef = serde_json::json!([{"clef": {"sign": "G", "staffPosition": -2}}]);
+    let mut ossia = vec![rest.clone(), quarters.clone(), quarters.clone(), rest];
+    ossia[0]["clefs"] = clef.clone();
+    ossia[0]["staffConfigs"] = serde_json::json!([{"config": {"lines": 0}}]);
+    ossia[1]["staffConfigs"] = serde_json::json!([{"config": {"lines": 5}}]);
+    ossia[3]["staffConfigs"] = serde_json::json!([{"config": {"lines": 0}}]);
+    let mut violin = vec![quarters; 4];
+    violin[0]["clefs"] = clef;
+    let mut source = serde_json::json!({
+        "mnx": {"version": 1},
+        "global": {"measures": [
+            {"id": "m0", "time": {"count": 4, "unit": 4}, "key": {"fifths": 2}}, {}, {}, {}
+        ]},
+        "parts": [{"id": "ossia", "measures": ossia}, {"id": "violin", "measures": violin}],
+        "layouts": [{"id": "L", "content": [
+            {"type": "staff", "sources": [{"part": "ossia"}]},
+            {"type": "group", "symbol": "noSymbol",
+                "content": [{"type": "staff", "sources": [{"part": "violin"}]}]}
+        ]}],
+        "scores": [{"name": "Score", "layout": "L", "pages": [{"systems": [{"measure": "m0"}]}]}]
+    });
+    if time_change {
+        source["global"]["measures"][1]["time"] = serde_json::json!({"count": 4, "unit": 4});
+    }
+    if same_part {
+        let mut instrument = source["parts"][1].clone();
+        instrument["staves"] = serde_json::json!(2);
+        for (index, auxiliary) in source["parts"][0]["measures"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .enumerate()
+        {
+            let measure = &mut instrument["measures"][index];
+            let mut sequence = auxiliary["sequences"][0].clone();
+            sequence["staff"] = serde_json::json!(2);
+            measure["sequences"].as_array_mut().unwrap().push(sequence);
+            if let Some(configs) = auxiliary.get("staffConfigs") {
+                let mut configs = configs.clone();
+                configs[0]["staff"] = serde_json::json!(2);
+                measure["staffConfigs"] = configs;
+            }
+            if index == 0 {
+                let mut auxiliary_clef = auxiliary["clefs"][0].clone();
+                auxiliary_clef["staff"] = serde_json::json!(2);
+                measure["clefs"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(auxiliary_clef);
+            }
+        }
+        source["parts"] = serde_json::json!([instrument]);
+        source["layouts"][0]["content"] = serde_json::json!([{
+            "type": "group", "symbol": "noSymbol", "content": [
+                {"type": "staff", "sources": [{"part": "violin", "staff": 2}]},
+                {"type": "staff", "sources": [{"part": "violin", "staff": 1}]}
+            ]
+        }]);
+    }
+    let config = LayoutConfig {
+        page_width: Some(2000.0),
+        ..LayoutConfig::default()
+    };
+    let display = layout_with_mnx_scores(&parse_mnx(&source.to_string()).unwrap(), &config, 0);
+    let mut continuous = source.clone();
+    continuous["parts"][0]["measures"][0]["staffConfigs"][0]["config"]["lines"] =
+        serde_json::json!(5);
+    let baseline = layout_with_mnx_scores(&parse_mnx(&continuous.to_string()).unwrap(), &config, 0);
+    let violin_bounds: Vec<_> = display
+        .measure_bounds
+        .iter()
+        .filter(|bound| bound.staff_index == 1)
+        .collect();
+    let clefs: Vec<_> = display
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawGlyph {
+                x,
+                y,
+                codepoint,
+                size,
+                ..
+            } if *codepoint == G_CLEF => Some((*x, *y, *size)),
+            _ => None,
+        })
+        .collect();
+    let (main, ossia): (Vec<_>, Vec<_>) =
+        clefs.iter().partition(|(_, y, _)| *y >= violin_bounds[0].y);
+    assert_eq!(
+        (main.len(), ossia.len()),
+        (1, 1),
+        "each staff needs exactly one full-size clef: {clefs:?}"
+    );
+    let (x, _, size) = ossia[0];
+    assert!(
+        x < violin_bounds[1].x,
+        "entry clef must precede the undisplaced barline"
+    );
+    assert_eq!(size, main[0].2, "entry clef must be full size");
+    for bound in &violin_bounds {
+        let expected = baseline
+            .measure_bounds
+            .iter()
+            .find(|other| other.staff_index == 1 && other.index == bound.index)
+            .unwrap();
+        assert!(
+            (bound.x - expected.x).abs() < 0.001
+                && (bound.width - expected.width).abs() < 0.001
+                && (bound.prefix_width - expected.prefix_width).abs() < 0.001,
+            "entry furniture must not change shared measure geometry: {bound:?} vs {expected:?}"
+        );
+        assert_eq!(
+            bound.beat_anchors, expected.beat_anchors,
+            "entry furniture must not move any rhythmic columns"
+        );
+    }
+    let ossia_bound = display
+        .measure_bounds
+        .iter()
+        .find(|bound| bound.staff_index == 0 && bound.index == 1)
+        .unwrap();
+    assert_eq!(
+        ossia_bound.beat_anchors, violin_bounds[1].beat_anchors,
+        "ossia and main staff notes must remain aligned"
+    );
+    let mut signature_count = 0;
+    let barline_left = ossia_bound.x - 0.5 * config.barline_width * config.sp;
+    for (index, command) in display.commands.iter().enumerate() {
+        let tag = display.element_ids.get(index).and_then(|id| id.as_deref());
+        if !matches!(tag, Some("p0/m1/clef" | "p0/m1/key" | "m1/time")) {
+            continue;
+        }
+        if let RenderCommand::DrawGlyph {
+            x,
+            y,
+            codepoint,
+            size,
+            ..
+        } = command
+        {
+            if *y >= violin_bounds[0].y {
+                continue;
+            }
+            let (left, _, width, _) = crate::render::smufl::smufl::glyph_bbox(*codepoint);
+            assert!(
+                x + (left + width) * size / 4.0 <= barline_left - 0.5 * config.sp + 0.001,
+                "entry signatures need half a staff space of barline ink clearance: {command:?}"
+            );
+            signature_count += 1;
+        }
+    }
+    assert_eq!(signature_count, if time_change { 5 } else { 3 });
+    let extension: Vec<_> = staff_line_segments(&display, &config)
+        .into_iter()
+        .filter(|(left, right, y)| {
+            *left < ossia_bound.x
+                && (*right - ossia_bound.x).abs() < 0.001
+                && *y >= ossia_bound.y - 0.001
+                && *y <= ossia_bound.y + 4.0 * config.sp + 0.001
+        })
+        .collect();
+    assert_eq!(extension.len(), 5);
+    assert!(
+        (extension[0].0 + 0.5 * config.sp - x).abs() < 0.001,
+        "extension should begin just before the clef"
+    );
+    if same_part {
+        for bound in &violin_bounds[1..] {
+            assert!(
+                display.commands.iter().any(|command| {
+                    matches!(command, RenderCommand::DrawLine { x1, x2, y1, y2, .. }
+                    if (*x1 - bound.x).abs() < 0.001
+                        && (*x2 - bound.x).abs() < 0.001
+                        && (*y1 - (ossia_bound.y + 4.0 * config.sp)).abs() < 0.001
+                        && (*y2 - bound.y).abs() < 0.001)
+                }),
+                "same-instrument barlines must connect at entry, interior, and exit"
+            );
+        }
+        let final_x = violin_bounds[3].x + violin_bounds[3].width;
+        assert!(
+            !display.commands.iter().any(|command| {
+                matches!(command, RenderCommand::DrawLine { x1, x2, y1, y2, .. }
+                if (*x1 - final_x).abs() < config.sp
+                    && (*x2 - *x1).abs() < 0.001
+                    && *y1 <= ossia_bound.y + 4.0 * config.sp
+                    && *y2 >= violin_bounds[3].y)
+            }),
+            "no connector should continue through the later hidden span"
+        );
+    }
 }
 
 #[test]

@@ -48,8 +48,14 @@ export function partListEntry(context: XmlContext, score: Score, selected: Expor
     context,
     "score-part",
     [
-      node(context, "part-name", selected.part.name),
-      selected.part.shortName ? node(context, "part-abbreviation", selected.part.shortName) : undefined,
+      node(context, "part-name", selected.part.name, {
+        "print-object": selected.nameVisible ? undefined : "no",
+      }),
+      selected.part.shortName
+        ? node(context, "part-abbreviation", selected.part.shortName, {
+            "print-object": selected.abbreviationVisible ? undefined : "no",
+          })
+        : undefined,
       ...list.map((instrument) =>
         node(
           context,

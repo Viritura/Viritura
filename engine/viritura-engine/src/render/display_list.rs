@@ -57,6 +57,16 @@ pub struct DisplayList {
     /// layout is still returned so the editor can show and correct it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub page_overflows: Vec<PageOverflow>,
+    /// Notes that were rendered without staff lines.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cutaway_warnings: Vec<CutawayWarning>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CutawayWarning {
+    pub part_index: usize,
+    pub measure_index: usize,
+    pub layout_staff_id: Option<String>,
 }
 
 /// Worst vertical overflow on one page, in staff spaces.
@@ -104,6 +114,7 @@ impl DisplayList {
             layout_debug: None,
             page_turn_warnings: None,
             page_overflows: Vec::new(),
+            cutaway_warnings: Vec::new(),
         }
     }
 

@@ -26,6 +26,11 @@ vi.mock("@viritura/audio", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@viritura/audio")>();
   return {
     ...actual,
+    createSparseReflectionRenderer: vi.fn(async (context: BaseAudioContext) => ({
+      node: context.createGain(),
+      update: vi.fn(),
+      dispose: vi.fn(),
+    })),
     ReverbEngine: vi.fn(
       class {
         constructor(private context: AudioContext) {}
@@ -52,6 +57,7 @@ function audioParam(value = 0) {
       this.value = next;
     }),
     setTargetAtTime: vi.fn(),
+    linearRampToValueAtTime: vi.fn(),
     exponentialRampToValueAtTime: vi.fn(),
   };
 }
@@ -92,6 +98,9 @@ class AudioDevice {
   createBiquadFilter = vi.fn(() => audioNode(this));
   createDynamicsCompressor = vi.fn(() => audioNode(this));
   createDelay = () => audioNode(this);
+  createChannelSplitter = () => audioNode(this);
+  createChannelMerger = () => audioNode(this);
+  createConvolver = () => audioNode(this);
   createPanner = () => audioNode(this);
   resume = vi.fn().mockResolvedValue(undefined);
   close = vi.fn(async () => {
@@ -108,6 +117,8 @@ function recordingSynth(context: AudioContext) {
     warmUp: vi.fn<Sf2Synth["warmUp"]>().mockResolvedValue(undefined),
     cancelScheduledNotes: vi.fn<Sf2Synth["cancelScheduledNotes"]>(),
     destroy: vi.fn(),
+    connectDryChannel: vi.fn<Sf2Synth["connectDryChannel"]>(),
+    disconnectDryChannel: vi.fn<Sf2Synth["disconnectDryChannel"]>(),
     synth: {
       controllerChange: vi.fn<Sf2Synth["synth"]["controllerChange"]>(),
       programChange: vi.fn<Sf2Synth["synth"]["programChange"]>(),

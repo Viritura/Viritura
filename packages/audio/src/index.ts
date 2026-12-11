@@ -91,6 +91,32 @@ export {
 } from "./SpatialNode";
 export type { SpatialPosition, SpatialConfig, OrchestraSection } from "./SpatialNode";
 
+// Rectangular-room image-source geometry and late field
+export {
+  directPath,
+  buildReflectionWorklet,
+  createSparseReflectionRenderer,
+  DEFAULT_ROOM_HEIGHT_METERS,
+  earlyReflectionWindowSeconds,
+  firstOrderReflectionPaths,
+  lateFieldGain,
+  prepareLateFieldImpulse,
+  renderMonoFirstOrderRoom,
+  SPEED_OF_SOUND_METERS_PER_SECOND,
+  type FirstOrderReflectionPath,
+  type ReflectionTap,
+  type SparseReflectionRenderer,
+  type FirstOrderRoomRender,
+  type LateFieldImpulse,
+  type RectangularRoom,
+  type RoomBounds,
+  type RoomCeiling,
+  type RoomPosition,
+  type RoomSurface,
+  type RoomWall,
+  type WallAbsorption,
+} from "./roomAcoustics";
+
 // Reverb engine
 export {
   ReverbEngine,

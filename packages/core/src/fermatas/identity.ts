@@ -18,6 +18,13 @@ export function canonicalGlobalFermatas(fermatas: readonly GlobalFermata[] = [])
     if (!fermata.id || !Number.isFinite(fermata.multiplier ?? 2) || (fermata.multiplier ?? 2) < 1) {
       throw new RangeError("Global fermatas require an identity and a finite multiplier of at least 1.");
     }
+    if (
+      !Number.isSafeInteger(fermata.leadInBeats ?? 0) ||
+      (fermata.leadInBeats ?? 0) < 0 ||
+      (fermata.leadInBeats ?? 0) > 4294967295
+    ) {
+      throw new RangeError("Fermata lead-in beats must be a nonnegative 32-bit integer.");
+    }
     const key = fermataPositionKey(fermata.position);
     const previous = byPosition.get(key);
     if (!previous || fermata.id < previous.id) byPosition.set(key, fermata);

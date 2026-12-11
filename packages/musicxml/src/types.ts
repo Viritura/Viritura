@@ -384,7 +384,7 @@ export interface MnxLayoutGroup {
 
 export interface MnxLayoutStaff {
   type: "staff";
-  sources: { part: string; staff?: number }[];
+  sources: { part: string; staff?: number; labelRef?: { ref?: "auto" | "name" | "shortName"; target?: string } }[];
   label?: string;
   labelRef?: { ref?: "auto" | "name" | "shortName"; target?: string };
 }
@@ -409,6 +409,8 @@ export interface PartInfo {
   name: string;
   abbreviation: string;
   staves: number;
+  nameVisible?: boolean;
+  abbreviationVisible?: boolean;
   /** MusicXML `<instrument-sound>` standard-sound id, preserved as the vendor
    *  instrument identity and used to route unpitched percussion to GM drums. */
   instrumentSound?: string;

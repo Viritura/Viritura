@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlaybackEngine, Sf2Synth } from "@viritura/audio";
+import * as audio from "@viritura/audio";
 import { textContentFromPlain, type Score } from "@viritura/core";
 import { PlaybackProvider } from "./PlaybackContext";
 import { SCORE_CHANGE_DEBOUNCE_MS } from "./playbackReducer";
@@ -95,6 +96,11 @@ function clearNotes() {
 }
 
 beforeEach(() => {
+  vi.spyOn(audio, "createSparseReflectionRenderer").mockImplementation(async (context) => ({
+    node: context.createGain(),
+    update: vi.fn(),
+    dispose: vi.fn(),
+  }));
   vi.useFakeTimers();
   synths.length = 0;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -134,6 +140,21 @@ afterEach(async () => {
 });
 
 describe("published instrument changes", () => {
+  it("routes browser SF2 channels to reflections without reusing the summed output", async () => {
+    await publish(score());
+    await act(async () => {
+      await actions().play();
+    });
+
+    const connections = synths.flatMap(({ connectDryChannel }) => vi.mocked(connectDryChannel).mock.calls);
+    expect(connections.length).toBeGreaterThan(0);
+    expect(connections.every(([channel]) => Number.isInteger(channel) && channel >= 0 && channel <= 15)).toBe(true);
+    expect(new Set(connections.map(([, destination]) => destination)).size).toBe(1);
+    expect(synths.some(({ outputNode }) => connections.some(([, destination]) => destination === outputNode))).toBe(
+      false,
+    );
+  });
+
   it("arms the regeneration debounce only after an edit is presented", async () => {
     await publish(score());
     const updated = score();
@@ -667,6 +688,7 @@ describe("published instrument changes", () => {
     expect(host.prepare).toHaveBeenCalled();
     expect(host.prepare.mock.calls.at(-1)![1]).toEqual({ vstParts: [], sf2Parts: [] });
     expect(soundingPrograms()).toContainEqual({ program: 72, note: 72 });
+    expect(synths.flatMap(({ connectDryChannel }) => vi.mocked(connectDryChannel).mock.calls)).toEqual([]);
   });
 
   it("stops and refuses a stale timeline after an invalid instrument reference is published", async () => {

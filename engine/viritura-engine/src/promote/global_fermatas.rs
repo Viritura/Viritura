@@ -18,6 +18,15 @@ pub(super) fn extract_fermatas(
         .map(|fermata| {
             let id = String::from(fermata.id);
             let multiplier = fermata.multiplier.unwrap_or(2.0);
+            let lead_in_beats = fermata
+                .lead_in_beats
+                .map(u32::try_from)
+                .transpose()
+                .map_err(|_| {
+                    PromoteError::InvalidGlobalFermata(
+                        "lead-in beats must be a nonnegative 32-bit integer".into(),
+                    )
+                })?;
             if !multiplier.is_finite() || multiplier < 1.0 {
                 return Err(PromoteError::InvalidGlobalFermata(
                     "multiplier must be finite and at least 1".into(),
@@ -42,6 +51,7 @@ pub(super) fn extract_fermatas(
                 position: RhythmicPosition { fraction },
                 multiplier,
                 click_behavior: fermata.click_behavior,
+                lead_in_beats,
             })
         })
         .collect::<Result<Vec<_>, _>>()?;

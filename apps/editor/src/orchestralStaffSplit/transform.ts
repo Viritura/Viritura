@@ -296,7 +296,7 @@ function rebuildLayoutsAndScores(
       const layoutId = uniqueId(`part-${player.id!}`, usedLayoutIds);
       retainedLayouts.push({
         id: layoutId,
-        content: [{ type: "staff", sources: [{ part: player.id! }], labelRef: { ref: "auto" } }],
+        content: [{ type: "staff", sources: [{ part: player.id! }] }],
       });
       sourcePartScores.set(player.id!, {
         name: player.name,

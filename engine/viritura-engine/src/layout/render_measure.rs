@@ -129,6 +129,7 @@ fn render_measure_prefix(
 ) -> f64 {
     let rm = &ml.resolved;
     let is_first = rm.index == 0;
+    let outboard_entry = rm.cutaway_entry && !is_first && !ml.is_first_on_system;
     let staff_height = 4.0 * sp;
     let mut x_cursor = ml.x;
     let measure_leading_gap = measure_leading_clef_gap(ml, sp, clef_change_measures);
@@ -169,6 +170,33 @@ fn render_measure_prefix(
         && (clef_change_measures.contains(&rm.index) || rm.repeat_clef_restatement);
     // Footprint of the 2/3-size change clef drawn in the leading gap.
     let leading_clef_gap = prefix.leading_clef_gap;
+    if ml.cutaway.hidden {
+        if ml.cutaway.closes_visible_span && !ml.is_first_on_system {
+            let kind = BarlineKind::at_boundary(
+                rm.prev_has_repeat_end,
+                false,
+                rm.prev_barline_type.as_ref(),
+                crate::model::BarlineType::Regular,
+            );
+            let start = dl.commands.len();
+            render_barline(
+                dl,
+                ml.x + leading_clef_gap,
+                staff_y,
+                staff_height,
+                sp,
+                config,
+                &kind,
+            );
+            for index in start..dl.commands.len() {
+                dl.tag_command(index, element_id::barline(rm.index));
+            }
+        }
+        return ml.x + ml.prefix_width;
+    }
+    if outboard_entry {
+        render_entry_signatures(dl, ml, staff_y, sp, config);
+    }
 
     // Barline at start (except first measure, unless it has repeat_start).
     // The barline type comes from the PREVIOUS measure's barline property (MNX: end-of-measure).
@@ -260,9 +288,9 @@ fn render_measure_prefix(
         }
     }
 
-    // Full-size clef only at the start of a system (first measure on line).
-    // A mid-system clef change is `is_first_on_system == false`, so it never
-    // reaches this branch — it is drawn before the barline above instead.
+    // Full-size clef at the start of a system. A mid-system clef change is
+    // `is_first_on_system == false`, so it never reaches this branch: it is
+    // drawn before the barline above instead.
     if ml.is_first_on_system || is_first {
         if let Some(pc) = start_clef {
             let cmd_idx = dl.commands.len();
@@ -286,7 +314,7 @@ fn render_measure_prefix(
         0
     };
     let needs_key_render = super::render_signatures::key_signature_is_rendered(ml);
-    if needs_key_render {
+    if needs_key_render && !outboard_entry {
         let cancel_prev = if cancel_count > 0 {
             Some(cancel_from)
         } else {
@@ -299,7 +327,7 @@ fn render_measure_prefix(
     // (possibly forced) prefix boundary. This ensures that when different staves
     // have different key sig widths (e.g., transposing instruments), the time sig
     // still lines up vertically. standard engraving practice aligns time sigs across staves.
-    if let Some(ts) = rm.displayed_time_signature() {
+    if let Some(ts) = rm.displayed_time_signature().filter(|_| !outboard_entry) {
         let settings = config.time_signature_settings;
         let staff_override = time_signatures::staff_grouping_override(&rm.part);
         let time_sig_reserve = time_signatures::prefix_reserve(settings, ts, sp, staff_override);
@@ -456,7 +484,7 @@ pub(crate) fn render_measure(
     let render_mmr_range_here = render_ordinary_measure_number;
 
     // Handle multimeasure rest rendering
-    if let Some(count) = ml.multimeasure_rest_count {
+    if let Some(count) = ml.multimeasure_rest_count.filter(|_| !ml.cutaway.hidden) {
         let tab_middle_y = super::tablature::config_at_beat(&ml.resolved.part, 0.0).map_or(
             staff_y + 2.0 * sp,
             |tuning| {
@@ -639,6 +667,9 @@ pub(crate) fn render_measure(
                 );
             }
 
+            if ml.cutaway.hidden && events.event(ei).is_rest() {
+                continue;
+            }
             // Compute clipped ledger-line extensions to maintain minimum gap
             // between adjacent events' ledger lines.
             // Ref: standard engraving practice-based gap algorithm.

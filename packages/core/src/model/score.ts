@@ -1,6 +1,12 @@
 import type { GlobalMeasure } from "./measure";
 import type { Part } from "./part";
-import type { LayoutDefinition, LayoutProfile, PageSetupDefaults, ScoreDefinition } from "./layout";
+import type {
+  InstrumentNameDisplayDefaults,
+  LayoutDefinition,
+  LayoutProfile,
+  PageSetupDefaults,
+  ScoreDefinition,
+} from "./layout";
 import type { Sound } from "./kit";
 import type { GroupingDisplay } from "./time";
 import type { InstrumentChangeStyle } from "./instrumentChange";
@@ -372,6 +378,8 @@ export interface Score {
   scores?: ScoreDefinition[];
   /** Independent score/part page defaults (root `_x.viritura.pageSetupDefaults`). */
   pageSetupDefaults?: PageSetupDefaults;
+  /** House-style instrument labels per role (root `_x.viritura.instrumentNameDisplayDefaults`). */
+  instrumentNameDisplayDefaults?: InstrumentNameDisplayDefaults;
   /** Additional named layout profiles (root `_x.viritura.layoutProfiles`). */
   layoutProfiles?: LayoutProfile[];
   /** Score-level metadata (title, composer, etc.) */

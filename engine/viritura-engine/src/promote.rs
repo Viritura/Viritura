@@ -102,6 +102,7 @@ pub enum PromoteError {
     InvalidAutoHideEmptyParts(String),
     InvalidBarNumbers(String),
     InvalidPageSetupRole(String),
+    InvalidInstrumentNameDisplayDefaults(String),
 }
 
 impl std::fmt::Display for PromoteError {
@@ -139,6 +140,9 @@ impl std::fmt::Display for PromoteError {
             }
             Self::InvalidBarNumbers(reason) => write!(f, "Viritura barNumbers: {reason}"),
             Self::InvalidPageSetupRole(reason) => write!(f, "Viritura pageSetupRole: {reason}"),
+            Self::InvalidInstrumentNameDisplayDefaults(reason) => {
+                write!(f, "Viritura instrumentNameDisplayDefaults: {reason}")
+            }
             Self::InvalidTempoInstruction(reason) => {
                 write!(f, "Viritura tempo instruction: {reason}")
             }

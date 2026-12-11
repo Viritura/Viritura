@@ -138,6 +138,21 @@ describe("buildCondensedLayout — winds/brass condensing", () => {
     expect(merged).not.toHaveProperty("label");
   });
 
+  it("keeps per-part label visibility when condensing mixed MusicXML labels", () => {
+    const parts = [
+      { ...part("P1", "Clarinet"), nameVisible: false, abbreviationVisible: false },
+      part("P2", "Clarinet"),
+    ];
+    const [merged] = staves(
+      buildCondensedLayout(buildLayout(parts, []), parts, mnxParts(parts, { P1: 2, P2: 2 })).content,
+    );
+
+    expect(merged).toMatchObject({
+      sources: [{ part: "P1" }, { part: "P2", labelRef: { ref: "auto" } }],
+    });
+    expect(merged).not.toHaveProperty("labelRef");
+  });
+
   it("keeps like-named instruments in different keys on separate staves", () => {
     const parts = [part("P1", "Clarinet"), part("P2", "Clarinet"), part("P3", "Clarinet")];
     const full = buildLayout(parts, []);
@@ -175,17 +190,17 @@ describe("buildCondensedLayout — winds/brass condensing", () => {
 });
 
 describe("buildPartContent / numberedPartNames", () => {
-  it("emits a single staff for a one-staff part", () => {
+  it("emits an unlabeled staff for a one-staff part", () => {
     const content = buildPartContent(part("P1", "Flute 1"));
-    expect(content).toHaveLength(1);
-    expect(content[0]!.type).toBe("staff");
+    expect(content).toEqual([{ type: "staff", sources: [{ part: "P1" }] }]);
   });
 
-  it("emits a braced group for a multi-staff part", () => {
+  it("emits an unlabeled braced group for a multi-staff part", () => {
     const content = buildPartContent(part("P1", "Piano", 2));
     expect(content[0]!.type).toBe("group");
     expect((content[0]! as { symbol: string }).symbol).toBe("brace");
-    expect(staves(content)).toHaveLength(2);
+    expect(content[0]).not.toHaveProperty("label");
+    expect(staves(content).map((staff) => staff.labelRef)).toEqual([undefined, undefined]);
   });
 
   it("numbers duplicate part names and leaves unique ones alone", () => {
@@ -263,5 +278,36 @@ describe("getPartsInfo — embedded transposition/number normalization", () => {
     </part-list></score-partwise>`;
     const { parts } = getPartsInfo(parse(xml));
     expect(parts[0]!.name).toBe("Percussion (divisi)");
+  });
+
+  it("preserves part-name and part-abbreviation print-object flags in the full-score layout", () => {
+    const xml = `<score-partwise><part-list>
+      <score-part id="P1">
+        <part-name print-object="no">Flute</part-name>
+        <part-abbreviation>Fl.</part-abbreviation>
+      </score-part>
+      <score-part id="P2">
+        <part-name>Oboe</part-name>
+        <part-name-display print-object="no"><display-text>Oboe</display-text></part-name-display>
+        <part-abbreviation print-object="no">Ob.</part-abbreviation>
+        <part-abbreviation-display print-object="yes"><display-text>Ob.</display-text></part-abbreviation-display>
+      </score-part>
+      <score-part id="P3">
+        <part-name print-object="no">Bassoon</part-name>
+        <part-abbreviation print-object="no">Bsn.</part-abbreviation>
+      </score-part>
+    </part-list></score-partwise>`;
+    const { parts } = getPartsInfo(parse(xml));
+
+    expect(parts.map(({ nameVisible, abbreviationVisible }) => [nameVisible, abbreviationVisible])).toEqual([
+      [false, true],
+      [false, true],
+      [false, false],
+    ]);
+    expect(staves(buildLayout(parts, [])).map((staff) => staff.labelRef)).toEqual([
+      { ref: "shortName" },
+      { ref: "shortName" },
+      undefined,
+    ]);
   });
 });

@@ -5,6 +5,7 @@ import { realizeNavigatedEvents, type PlayedMeasureSpan } from "./navigation";
 import { applyGlissandoPlayback, partHasGlissando } from "./glissandoPlayback";
 import { compareEvents } from "./eventOrder";
 import { explicitLaneIds, sortedLanes } from "./physicalChannels";
+import { applyTremoloPrograms } from "./technique";
 
 /** One part's performed events before physical channel assignment. */
 export interface PartPlayback {
@@ -42,6 +43,7 @@ export function realizePartPlayback(
   crossJumpContinuations: ReadonlyMap<number, readonly MidiEvent[]>,
   programs?: ReadonlyMap<string, number>,
   initialProgram?: number,
+  tremoloNotes: ReadonlySet<MidiEvent> = new Set(),
 ): PartPlayback {
   let events = rawEvents;
   const instrumentDiagnostics = applyInstrumentPlayback(
@@ -52,6 +54,7 @@ export function realizePartPlayback(
     programs,
     initialProgram,
   );
+  applyTremoloPrograms(events, tremoloNotes, initialProgram ?? -1);
   events.sort(compareEvents);
   events = realizeNavigation(context, events, crossJumpContinuations);
   let glissandoDiagnostics: TimelineDiagnostic[] = [];

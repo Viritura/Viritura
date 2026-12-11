@@ -1,7 +1,9 @@
 import type { Score } from "./score";
 import {
   applyPageSetupOverride,
+  BUILT_IN_INSTRUMENT_NAME_DISPLAY,
   builtInPageSetup,
+  type InstrumentNameDisplaySettings,
   pageSetupRoleForScore,
   type LayoutProfile,
   type PageSetup,
@@ -43,4 +45,9 @@ export function profilePageSetupForScore(score: Score | null, scoreIndex: number
 /** Effective page setup: built-in default, then the layout profile, then the score view's overrides. */
 export function resolveScorePageSetup(score: Score | null, scoreIndex: number): PageSetup {
   return applyPageSetupOverride(profilePageSetupForScore(score, scoreIndex), score?.scores?.[scoreIndex]?.pageSetup);
+}
+
+/** House-style instrument labels for a role: the stored project default, else the built-in one. */
+export function houseInstrumentNameDisplay(score: Score | null, role: PageSetupRole): InstrumentNameDisplaySettings {
+  return score?.instrumentNameDisplayDefaults?.[role] ?? BUILT_IN_INSTRUMENT_NAME_DISPLAY[role];
 }

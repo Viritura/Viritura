@@ -20,6 +20,7 @@ import { addSourceToStaffAt, removeSourceFromStaffAt, getStaffNodeAt, collectPar
 import { buildCondensedLayoutContent, addOrReuseLayout } from "./condensedLayout";
 import type { DocumentStore } from "../store/documentStore";
 import { synchronizeInitialInstrument } from "../instrumentChanges";
+import { resetScoreInstrumentNameDisplay } from "../components/parts/instrumentNameDisplay";
 
 export interface ScoreListActionsDeps {
   store: DocumentStore;
@@ -429,7 +430,12 @@ function computeAddScore(
   } else {
     return null;
   }
-  return { score: { ...score, layouts, scores }, selectedIndex };
+  const next = { ...score, layouts, scores };
+  // A new view inherits the project's house-style labels; mirror them into its MNX layout.
+  return {
+    score: score.instrumentNameDisplayDefaults ? resetScoreInstrumentNameDisplay(next, selectedIndex) : next,
+    selectedIndex,
+  };
 }
 
 function insertBeforePartScores(
@@ -459,7 +465,7 @@ function buildPartScoreEntry(
   if (numStaves > 1) {
     const staffNodes: LayoutStaff[] = [];
     for (let s = 1; s <= numStaves; s++) {
-      staffNodes.push({ type: "staff", sources: [{ part: partId, staff: s, labelRef: { ref: "auto" } }] });
+      staffNodes.push({ type: "staff", sources: [{ part: partId, staff: s }] });
     }
     content = [{ type: "group", symbol: "brace", content: staffNodes }];
   } else {

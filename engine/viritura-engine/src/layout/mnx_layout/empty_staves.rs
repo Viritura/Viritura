@@ -10,7 +10,7 @@ pub(super) struct EmptyStaves {
     keep_visible: Vec<(usize, HashSet<usize>)>,
 }
 
-fn collect_events<'a>(content: &'a [SequenceContent], events: &mut Vec<&'a Event>) {
+pub(super) fn collect_events<'a>(content: &'a [SequenceContent], events: &mut Vec<&'a Event>) {
     for item in content {
         match item {
             SequenceContent::Event(event) => events.push(event),
@@ -256,7 +256,7 @@ impl EmptyStaves {
     }
 }
 
-fn apply_staff_visibility(
+pub(super) fn apply_staff_visibility(
     staves: &mut Vec<FlatStaff>,
     groups: &mut Vec<GroupRange>,
     keep: &[bool],

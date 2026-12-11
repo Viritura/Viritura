@@ -29,6 +29,7 @@ export default tseslint.config(
       "**/public/denigma/**",
       "**/public/sounds/viritura-sf2-processor.js",
       "**/public/sounds/viritura-click-processor.js",
+      "**/public/sounds/viritura-room-reflections.js",
       "engine/viritura-wasm/pkg-browser/**",
       "packages/musx-import/assets/**",
       "engine/target/**",

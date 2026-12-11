@@ -1,6 +1,6 @@
 //! Per-system measure-layout construction for authored MNX systems.
 
-mod repeat_signatures;
+pub(super) mod repeat_signatures;
 
 use super::super::cache::LayoutCache;
 use super::super::condensing::{
@@ -22,7 +22,7 @@ use super::cache_hashing::explicit_measure_layout_hash;
 use super::resolve_condensing::flat_staff_meter_states;
 use super::shared::append_partial_unison_label;
 use crate::model::*;
-use crate::render::{DisplayList, PageLayout};
+use crate::render::PageLayout;
 use std::collections::{HashMap, HashSet};
 
 type StaffKey = (usize, u32);
@@ -129,6 +129,14 @@ pub(super) fn prepare_explicit_system<'a>(
 }
 
 impl PersistentStaffState {
+    pub(super) fn forget(&mut self, key: StaffKey) {
+        self.active_staff_lines.remove(&key);
+        self.last_clef.remove(&key);
+        self.active_time.remove(&key);
+        self.active_key.remove(&key);
+        self.prev_condensing.remove(&key);
+    }
+
     pub(super) fn staff_lines_for(
         &self,
         staff: &FlatStaff,
@@ -156,36 +164,6 @@ impl PersistentStaffState {
             );
         }
         lines
-    }
-
-    #[allow(clippy::too_many_arguments)] // Explicit empty-system geometry and persistent state.
-    pub(super) fn render_empty_system_staff_lines(
-        &self,
-        dl: &mut DisplayList,
-        flat_staves: &[FlatStaff],
-        staff_y_offsets: &[f64],
-        x1: f64,
-        x2: f64,
-        sp: f64,
-        line_width: f64,
-        score: &Score,
-        before_measure: usize,
-    ) {
-        for (staff, &staff_y) in flat_staves.iter().zip(staff_y_offsets) {
-            let recolor_start = dl.commands.len();
-            super::super::staff_lines::render_staff_line_run(
-                dl,
-                x1,
-                x2,
-                staff_y,
-                self.staff_lines_for(staff, score, before_measure),
-                sp,
-                line_width,
-            );
-            if staff.expansion {
-                dl.recolor_range(recolor_start, super::instrument_labels::EXPANSION_COLOR);
-            }
-        }
     }
 }
 
@@ -657,6 +635,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 repeat_clef_restatement,
                 repeat_ending_brackets: repeat_signature
                     .is_some_and(|measure| measure.repeat_ending_brackets),
+                cutaway_entry: false,
                 prev_key: previous_display_key.clone(),
                 tie_continuation_ids: Vec::new(),
                 spanning_beams: Vec::new(),
@@ -701,6 +680,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 last.system_end = end.system_end.clone();
             }
         }
+        let cutaways = super::cutaways::lower(&mut virtual_resolved, flat_staff, config);
         attach_system_spanning_beams(&mut virtual_resolved, all_resolved, &flat_staff.sources);
         let staff_ottavas = resolve_all_ottavas(&virtual_resolved);
         let mut system_x = margin_left;
@@ -780,6 +760,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 .sources
                 .first()
                 .map_or(0, |source| source.part_index);
+            layout.cutaway = cutaways[local_index];
             layout.is_first_on_system = local_index == 0;
             layout.show_system_objects = system_object_staves.contains(&staff_index);
             layout.is_first_staff = staff_index == 0;
