@@ -26,6 +26,7 @@ interface DenigmaModule {
     selectedOutputCount: number,
     writeGapReport: number,
     validate: number,
+    dropUnknownArticulations: number,
   ): number;
   _denigma_result_success(result: number): number;
   _denigma_result_output_count(result: number): number;
@@ -39,7 +40,8 @@ interface DenigmaModule {
 }
 interface GapExpectation {
   type: string;
-  subtype: string;
+  subtype?: string;
+  disposition?: "handled" | "unhandled";
 }
 
 interface AcceptanceCase {
@@ -68,9 +70,23 @@ const CASES: AcceptanceCase[] = [
   { file: "chords.musx", gaps: [{ type: "chord-symbol", subtype: "chord-symbol" }] },
   { file: "measure_text.musx", gaps: [{ type: "text-block", subtype: "text-block" }] },
   { file: "note_shapes.musx", gaps: [] },
+  {
+    file: "tablature.musx",
+    gaps: [
+      { type: "tablature", disposition: "unhandled" },
+      { type: "clef", disposition: "unhandled" },
+      { type: "staff-state", disposition: "unhandled" },
+    ],
+  },
   { file: "page_text.musx", gaps: [{ type: "page-text", subtype: "page-text" }] },
   { file: "slurs_2staves.musx", gaps: [] },
-  { file: "techniques.musx", gaps: [{ type: "expression", subtype: "technique-text" }] },
+  {
+    file: "techniques.musx",
+    gaps: [
+      { type: "expression", subtype: "technique-text" },
+      { type: "articulation", disposition: "unhandled" },
+    ],
+  },
   { file: "rehearsal_marks.musx", gaps: [{ type: "expression", subtype: "rehearsal-mark" }] },
   { file: "tempo_varied_staves.musx", gaps: [{ type: "expression", subtype: "tempo-alteration" }] },
   { file: "glissando.musx", gaps: [{ type: "smart-shape", subtype: "glissando" }] },
@@ -86,6 +102,15 @@ const CASES: AcceptanceCase[] = [
 function gapSubtype(gap: DenigmaGap): string | undefined {
   if (gap.type === "chord-symbol") return "chord-symbol";
   if (gap.type === "text-block" || gap.type === "page-text") return gap.type;
+  if (gap.type === "articulation") {
+    const articulation = gap["articulation"];
+    return typeof articulation === "object" &&
+      articulation !== null &&
+      !Array.isArray(articulation) &&
+      typeof articulation["type"] === "string"
+      ? articulation["type"]
+      : undefined;
+  }
   if (gap.type === "notehead") {
     const notehead = gap["notehead"];
     return typeof notehead === "object" &&
@@ -189,11 +214,18 @@ function assertExpectedGaps(
   outcomes: ReturnType<typeof applyDenigmaGapReport>["outcomes"],
 ): void {
   for (const expected of testCase.gaps) {
-    const matching = outcomes.filter((entry) => entry.type === expected.type && entry.subtype === expected.subtype);
+    const matching = outcomes.filter(
+      (entry) => entry.type === expected.type && (expected.subtype === undefined || entry.subtype === expected.subtype),
+    );
     if (matching.length === 0) {
       throw new Error(`${testCase.file} did not report the expected ${expected.type}/${expected.subtype} gap.`);
     }
-    if (matching.every((entry) => entry.disposition === "unhandled")) {
+    if (expected.disposition && !matching.some((entry) => entry.disposition === expected.disposition)) {
+      throw new Error(
+        `${testCase.file} did not classify its ${expected.type}/${expected.subtype} gap as ${expected.disposition}.`,
+      );
+    }
+    if (!expected.disposition && matching.every((entry) => entry.disposition === "unhandled")) {
       throw new Error(`${testCase.file} left every ${expected.type}/${expected.subtype} gap unhandled.`);
     }
   }
@@ -250,6 +282,7 @@ async function convertFixture(testCase: AcceptanceCase): Promise<void> {
       0,
       1,
       0,
+      0,
     );
     if (!result) throw new Error(`Denigma returned no result for ${testCase.file}.`);
     try {
@@ -291,7 +324,7 @@ async function convertFixture(testCase: AcceptanceCase): Promise<void> {
       }
       const gapReport = JSON.parse(readUtf8(gapPointer, gapSize)) as DenigmaGapReport;
       if (
-        gapReport.schemaVersion !== 4 ||
+        gapReport.schemaVersion !== 8 ||
         !Array.isArray(gapReport.gaps) ||
         (gapReport.fonts !== undefined &&
           (!gapReport.fonts || typeof gapReport.fonts !== "object" || Array.isArray(gapReport.fonts)))
@@ -299,7 +332,10 @@ async function convertFixture(testCase: AcceptanceCase): Promise<void> {
         throw new Error(`Denigma returned an invalid MNX conversion gap report for ${testCase.file}.`);
       }
       for (const expected of testCase.gaps) {
-        const found = gapReport.gaps.some((gap) => gap.type === expected.type && gapSubtype(gap) === expected.subtype);
+        const found = gapReport.gaps.some(
+          (gap) =>
+            gap.type === expected.type && (expected.subtype === undefined || gapSubtype(gap) === expected.subtype),
+        );
         if (!found) {
           throw new Error(`${testCase.file} did not report the expected ${expected.type}/${expected.subtype} gap.`);
         }

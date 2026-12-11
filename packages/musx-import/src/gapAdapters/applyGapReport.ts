@@ -1,7 +1,10 @@
 import type { TextContent } from "@viritura/core";
 import {
   isDenigmaFretboardPayload,
+  isDenigmaGapSchemaVersion,
+  isDenigmaGapShapeTable,
   hasKnownFretboardReferences,
+  hasKnownGapShapeReferences,
   type DenigmaDiagnostic,
   type DenigmaGapOutcome,
   type DenigmaGapReport,
@@ -39,6 +42,9 @@ import {
 function subtypeOf(gap: NormalizedGap): string | undefined {
   if (gap.type === "page-text") return "page-text";
   if (gap.type === "text-block") return "text-block";
+  if (gap.type === "articulation" && isRecord(gap.articulation)) {
+    return typeof gap.articulation.type === "string" ? gap.articulation.type : undefined;
+  }
   if (!isAdaptedDenigmaGap(gap)) return undefined;
   if (isChordGap(gap)) return "chord-symbol";
   if (isNoteheadGap(gap)) return gap.notehead.shape;
@@ -634,13 +640,16 @@ export function applyDenigmaGapReport(
   indentSpaces?: number,
 ): GapAdaptationResult {
   const fretboards = report.fretboards === undefined ? {} : report.fretboards;
+  const shapes = report.shapes === undefined ? {} : report.shapes;
   if (
-    report.schemaVersion !== 4 ||
+    !isDenigmaGapSchemaVersion(report.schemaVersion) ||
     (report.fonts !== undefined && !isRecord(report.fonts)) ||
     !isRecord(fretboards) ||
+    !isDenigmaGapShapeTable(shapes) ||
     !Array.isArray(report.gaps) ||
     !Object.values(fretboards).every(isDenigmaFretboardPayload) ||
-    !hasKnownFretboardReferences(report.gaps, fretboards)
+    !hasKnownFretboardReferences(report.gaps, fretboards) ||
+    !hasKnownGapShapeReferences(report.gaps, shapes)
   ) {
     throw new Error(`Unsupported or malformed Denigma gap-report schema version ${String(report.schemaVersion)}.`);
   }

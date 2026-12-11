@@ -4,7 +4,7 @@ For the source-validated, row-by-row comparison against the W3C Music Notation
 Reference, see [music-notationref-coverage.md](./music-notationref-coverage.md).
 
 Status snapshot of how Viritura's MNX parser/serializer and MusicXML → MNX
-converter cover MNX schema version 64, including remaining import and
+converter cover MNX schema version 65, including remaining import and
 editor-integration gaps.
 
 ## Integration status
@@ -25,11 +25,12 @@ editor-integration gaps.
   Mixed ordinary/explicit lyric intent does not switch off inference globally.
   Structural-edit reference lifecycle and staff-local timing remain under
   integration review; schema acceptance alone does not establish those paths.
-- The pinned Denigma producer (`21346acd`) emits document version `57` and
-  gap-report schema v4. Its ten acceptance scores validate against MNX schema
-  60, including checks for native noteheads, positioned text, and
-  text-formatting ranges. No old-draft adapter is applied; unsupported output
-  requires a producer update.
+- The pinned Denigma producer (`bce9255f`) emits document version `65` and
+  gap-report schema v8. Its eleven acceptance scores validate against MNX
+  schema 65, including native noteheads, positioned text, text formatting,
+  tablature, clefs, staff state, and articulation gaps. Unsupported gap types
+  remain explicit unhandled import diagnostics; unsupported MNX output fails
+  acceptance rather than being adapted from an old draft.
 - The corpus gate covers native fixtures, integration fixtures and the embedded
   viewer sample in TypeScript schema/round-trip validation and Rust layout of
   every part and declared score view. Browser/native-host QA, reconnect and
