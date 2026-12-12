@@ -51,7 +51,7 @@
         "_x": { "viritura": { "showGroupName": true } },
         "content": [
           {
-            "type": "group", "label": "Flutes", "symbol": "bracket",
+            "type": "group", "label": "Flutes", "symbol": "square",
             "content": [
               { "type": "staff", "sources": [{ "part": "fl1" }] },
               { "type": "staff", "sources": [{ "part": "fl2" }] }
@@ -80,7 +80,7 @@
         "_x": { "viritura": { "showGroupName": true } },
         "content": [
           {
-            "type": "group", "label": "Flutes", "symbol": "bracket",
+            "type": "group", "label": "Flutes", "symbol": "square",
             "_x": { "viritura": { "showGroupName": true } },
             "content": [
               { "type": "staff", "labelRef": {}, "sources": [{ "part": "fl1" }] },
