@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ScorePreview } from "../../storyFixtures/ScorePreview";
 import sharedGroupLabelsMnx from "../../../../../../mnx/fixtures/notation/shared-group-labels.mnx?raw";
+import nestedGroupLabelsMnx from "../../../../../../mnx/fixtures/notation/nested-group-labels.mnx?raw";
 
 const meta: Meta = {
   title: "MNX Spec/Layout & Scores/System Layout",
@@ -128,6 +129,40 @@ export const VerticalSectionName: StoryObj = {
 export const SharedGroupLabels: StoryObj = {
   render: () => <ScorePreview mnxJson={sharedGroupLabelsMnx} viewMode="page" />,
   name: "Shared names across two staves and a collapsed group",
+};
+
+const nestedGroupLabels = JSON.parse(nestedGroupLabelsMnx) as {
+  scores: { name: string; layout: string }[];
+};
+
+export const NestedGroupLabels: StoryObj<{ example: string }> = {
+  args: { example: "family-shared" },
+  argTypes: {
+    example: {
+      control: "select",
+      options: nestedGroupLabels.scores.map((score) => score.layout),
+    },
+  },
+  render: ({ example }) => (
+    <ScorePreview
+      mnxJson={JSON.stringify({
+        ...JSON.parse(nestedGroupLabelsMnx),
+        scores: nestedGroupLabels.scores.filter((score) => score.layout === example),
+      })}
+      viewMode="page"
+    />
+  ),
+  name: "Instrument and family names across nested groups",
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "Choose shared, family-shared, family-individual, family-nested-individual, or family-collapsed. " +
+          "Shared names align with ordinary staff names. Enclosing family names use showGroupName: true " +
+          "to stay visible alongside descendant names; omitted visibility currently hides those enclosing names.",
+      },
+    },
+  },
 };
 
 // ---------------------------------------------------------------------------

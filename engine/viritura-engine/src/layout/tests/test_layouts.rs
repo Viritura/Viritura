@@ -349,6 +349,71 @@ fn section_names_are_hidden_by_default_and_opt_in_to_vertical_labels() {
 }
 
 #[test]
+fn nested_group_labels_keep_instrument_and_family_columns_distinct() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/nested-group-labels.mnx"
+    ))
+    .unwrap();
+    let config = LayoutConfig {
+        page_width: Some(800.0),
+        ..LayoutConfig::default()
+    };
+    for index in 0..score.scores.len() {
+        let display = layout_with_mnx_scores(&score, &config, index);
+        let position = |wanted: &str, vertical: bool| {
+            display.commands.iter().find_map(|command| match command {
+                RenderCommand::DrawText { text, x, .. } if text == wanted && !vertical => Some(*x),
+                RenderCommand::DrawRotatedText { text, x, .. } if text == wanted && vertical => {
+                    Some(*x)
+                }
+                _ => None,
+            })
+        };
+        let layout = score.scores[index].layout.as_deref().unwrap();
+        match layout {
+            "shared" | "family-shared" => {
+                assert!(
+                    (position("Flutes", false).unwrap() - position("Oboe", false).unwrap()).abs()
+                        < 0.001
+                );
+                assert!(position("Flutes", true).is_none());
+            }
+            "family-individual" | "family-nested-individual" => {
+                let flute = position("Flute 1", false).unwrap();
+                assert!((flute - position("Flute 2", false).unwrap()).abs() < 0.001);
+                assert!((flute - position("Oboe", false).unwrap()).abs() < 0.001);
+                if layout == "family-nested-individual" {
+                    let group = position("Flutes", true).unwrap();
+                    assert!(position("Winds", true).unwrap() < group && group < flute);
+                }
+            }
+            "family-collapsed" => {
+                assert!(
+                    (position("Fl.", false).unwrap() - position("Ob.", false).unwrap()).abs()
+                        < 0.001
+                );
+            }
+            _ => panic!("unexpected example layout: {layout}"),
+        }
+        if layout == "shared" {
+            assert!(position("Winds", true).is_none());
+        } else {
+            let staff = position(
+                if layout == "family-collapsed" {
+                    "Ob."
+                } else {
+                    "Oboe"
+                },
+                false,
+            )
+            .unwrap();
+            let family = position("Winds", true).unwrap();
+            assert!(family > 0.0 && family < staff, "{layout}");
+        }
+    }
+}
+
+#[test]
 fn shared_group_labels_align_with_staff_names_across_system_layouts() {
     let fixture = include_str!("../../../../../mnx/fixtures/notation/shared-group-labels.mnx");
     for page_width in [None, Some(800.0)] {

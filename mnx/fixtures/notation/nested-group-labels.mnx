@@ -1,0 +1,117 @@
+{
+  "mnx": { "version": 1 },
+  "global": { "measures": [{ "id": "m1", "time": { "count": 4, "unit": 4 } }] },
+  "parts": [
+    {
+      "id": "fl1", "name": "Flute 1", "shortName": "Fl. 1",
+      "measures": [{
+        "clefs": [{ "clef": { "sign": "G", "staffPosition": -2 } }],
+        "sequences": [{ "content": [
+          { "duration": { "base": "whole" }, "notes": [{ "pitch": { "step": "C", "octave": 5 } }] }
+        ] }]
+      }]
+    },
+    {
+      "id": "fl2", "name": "Flute 2", "shortName": "Fl. 2",
+      "measures": [{
+        "clefs": [{ "clef": { "sign": "G", "staffPosition": -2 } }],
+        "sequences": [{ "content": [
+          { "duration": { "base": "whole" }, "notes": [{ "pitch": { "step": "A", "octave": 4 } }] }
+        ] }]
+      }]
+    },
+    {
+      "id": "ob", "name": "Oboe", "shortName": "Ob.",
+      "measures": [{
+        "clefs": [{ "clef": { "sign": "G", "staffPosition": -2 } }],
+        "sequences": [{ "content": [
+          { "duration": { "base": "whole" }, "notes": [{ "pitch": { "step": "E", "octave": 4 } }] }
+        ] }]
+      }]
+    }
+  ],
+  "layouts": [
+    {
+      "id": "shared",
+      "content": [
+        {
+          "type": "group", "label": "Flutes", "symbol": "bracket",
+          "content": [
+            { "type": "staff", "sources": [{ "part": "fl1" }] },
+            { "type": "staff", "sources": [{ "part": "fl2" }] }
+          ]
+        },
+        { "type": "staff", "label": "Oboe", "sources": [{ "part": "ob" }] }
+      ]
+    },
+    {
+      "id": "family-shared",
+      "content": [{
+        "type": "group", "label": "Winds", "symbol": "bracket",
+        "_x": { "viritura": { "showGroupName": true } },
+        "content": [
+          {
+            "type": "group", "label": "Flutes", "symbol": "bracket",
+            "content": [
+              { "type": "staff", "sources": [{ "part": "fl1" }] },
+              { "type": "staff", "sources": [{ "part": "fl2" }] }
+            ]
+          },
+          { "type": "staff", "label": "Oboe", "sources": [{ "part": "ob" }] }
+        ]
+      }]
+    },
+    {
+      "id": "family-individual",
+      "content": [{
+        "type": "group", "label": "Winds", "symbol": "bracket",
+        "_x": { "viritura": { "showGroupName": true } },
+        "content": [
+          { "type": "staff", "labelRef": {}, "sources": [{ "part": "fl1" }] },
+          { "type": "staff", "labelRef": {}, "sources": [{ "part": "fl2" }] },
+          { "type": "staff", "labelRef": {}, "sources": [{ "part": "ob" }] }
+        ]
+      }]
+    },
+    {
+      "id": "family-nested-individual",
+      "content": [{
+        "type": "group", "label": "Winds", "symbol": "bracket",
+        "_x": { "viritura": { "showGroupName": true } },
+        "content": [
+          {
+            "type": "group", "label": "Flutes", "symbol": "bracket",
+            "_x": { "viritura": { "showGroupName": true } },
+            "content": [
+              { "type": "staff", "labelRef": {}, "sources": [{ "part": "fl1" }] },
+              { "type": "staff", "labelRef": {}, "sources": [{ "part": "fl2" }] }
+            ]
+          },
+          { "type": "staff", "labelRef": {}, "sources": [{ "part": "ob" }] }
+        ]
+      }]
+    },
+    {
+      "id": "family-collapsed",
+      "content": [{
+        "type": "group", "label": "Winds", "symbol": "bracket",
+        "_x": { "viritura": { "showGroupName": true } },
+        "content": [
+          {
+            "type": "group", "label": "Fl.", "content": [
+              { "type": "staff", "sources": [{ "part": "fl1" }] }
+            ]
+          },
+          { "type": "staff", "label": "Ob.", "sources": [{ "part": "ob" }] }
+        ]
+      }]
+    }
+  ],
+  "scores": [
+    { "name": "Shared instrument name", "layout": "shared" },
+    { "name": "Winds with shared Flutes and single Oboe", "layout": "family-shared" },
+    { "name": "Winds with individual instruments", "layout": "family-individual" },
+    { "name": "Winds with Flutes and individual players", "layout": "family-nested-individual" },
+    { "name": "Winds with collapsed Flutes", "layout": "family-collapsed" }
+  ]
+}
