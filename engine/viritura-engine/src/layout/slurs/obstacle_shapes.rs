@@ -73,13 +73,14 @@ pub(super) fn is_slur_obstacle_kind(kind: ElementKind) -> bool {
 /// The index must be rebuilt if obstacle-kind shapes are published after it
 /// is built; slur segments themselves are not obstacle kinds.
 pub(super) struct ShapeObstacleIndex {
-    banded: Vec<(f64, u32, BoundingBox)>,
+    banded: Vec<(f64, u32, BoundingBox, Option<u32>)>,
     markings_by_event: HashMap<String, Vec<(u32, BoundingBox)>>,
     ties: Vec<TieBand>,
 }
 
 struct TieBand {
     index: u32,
+    system_idx: Option<u32>,
     left: f64,
     right: f64,
     center_y: f64,
@@ -104,8 +105,10 @@ impl ShapeObstacleIndex {
                         for &(x, top, bottom) in samples {
                             [x.to_bits(), top.to_bits(), bottom.to_bits()].hash(&mut hash);
                         }
+                        shape.system_idx.hash(&mut hash);
                         ties.push(TieBand {
                             index: shape_index,
+                            system_idx: shape.system_idx,
                             left: first.0,
                             right: last.0,
                             center_y: (first.1 + first.2 + last.1 + last.2) * 0.25,
@@ -131,7 +134,7 @@ impl ShapeObstacleIndex {
                 _ => {
                     let center_y = bbox.y + bbox.height * 0.5;
                     if center_y.is_finite() {
-                        banded.push((center_y, shape_index, bbox));
+                        banded.push((center_y, shape_index, bbox, shape.system_idx));
                     }
                 }
             }
@@ -151,13 +154,33 @@ impl ShapeObstacleIndex {
     }
 
     pub(super) fn span_ties(&self, staff_y: f64, src_x: f64, tgt_x: f64, sp: f64) -> SpanTies {
+        self.span_ties_in_system(staff_y, src_x, tgt_x, None, sp)
+    }
+
+    fn span_ties_in_system(
+        &self,
+        staff_y: f64,
+        src_x: f64,
+        tgt_x: f64,
+        system_idx: Option<usize>,
+        sp: f64,
+    ) -> SpanTies {
         let (lo, hi) = (src_x.min(tgt_x), src_x.max(tgt_x));
         let (band_lo, band_hi) = staff_obstacle_band(staff_y, sp);
         let start = self.ties.partition_point(|tie| tie.prefix_right < lo);
         let mut ties: Vec<_> = self.ties[start..]
             .iter()
             .take_while(|tie| tie.left <= hi)
-            .filter(|tie| tie.right >= lo && tie.center_y >= band_lo && tie.center_y <= band_hi)
+            .filter(|tie| {
+                let belongs_to_system = system_idx.is_none_or(|system| {
+                    tie.system_idx
+                        .is_none_or(|tie_system| tie_system == system as u32)
+                });
+                tie.right >= lo
+                    && tie.center_y >= band_lo
+                    && tie.center_y <= band_hi
+                    && belongs_to_system
+            })
             .map(|tie| (tie.index, tie.fingerprint))
             .collect();
         ties.sort_unstable_by_key(|tie| tie.0);
@@ -183,6 +206,7 @@ pub(super) fn collect_indexed_shape_obstacles(
     event_map: &mut HashMap<String, EventRenderInfo>,
     obstacles: &mut Vec<SlurObstacle>,
     staff_y: f64,
+    system_idx: usize,
     sp: f64,
 ) -> Vec<TupletObstacle> {
     let band = staff_obstacle_band(staff_y, sp);
@@ -190,7 +214,12 @@ pub(super) fn collect_indexed_shape_obstacles(
     let mut candidates: Vec<(u32, &BoundingBox)> = index.banded[start..]
         .iter()
         .take_while(|entry| entry.0 <= band.1)
-        .map(|(_, shape_index, bbox)| (*shape_index, bbox))
+        .filter(|entry| {
+            entry
+                .3
+                .is_none_or(|shape_system| shape_system == system_idx as u32)
+        })
+        .map(|(_, shape_index, bbox, _)| (*shape_index, bbox))
         .collect();
     for event_id in event_map.keys() {
         if let Some(markings) = index.markings_by_event.get(event_id) {
@@ -333,9 +362,10 @@ pub(super) fn collect_span_tie_obstacles(
     staff_y: f64,
     src_x: f64,
     tgt_x: f64,
+    system_idx: usize,
     sp: f64,
 ) -> (TieTips, TieTips) {
-    let ties = index.span_ties(staff_y, src_x, tgt_x, sp);
+    let ties = index.span_ties_in_system(staff_y, src_x, tgt_x, Some(system_idx), sp);
     append_span_tie_obstacles(dl, &ties, obstacles, src_x, tgt_x, sp)
 }
 

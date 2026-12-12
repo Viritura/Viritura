@@ -785,7 +785,6 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         &system_measure_ranges,
         &system_flat_staves,
         &system_sizes,
-        &max_widths,
         &forced_page_starts,
         part_score_name.as_deref(),
     );

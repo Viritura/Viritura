@@ -939,7 +939,15 @@ fn render_system_contents(
     } else {
         render_cross_barline_beams(dl, measure_layouts, staff_y, sp, config);
     }
-    render_ties(dl, measure_layouts, staff_y, sp, config, staff_y_offsets);
+    render_ties(
+        dl,
+        measure_layouts,
+        staff_y,
+        sp,
+        config,
+        staff_y_offsets,
+        system_index,
+    );
     let slur_geom_start = dl.slur_geometries.len();
     render_slurs(
         dl,
