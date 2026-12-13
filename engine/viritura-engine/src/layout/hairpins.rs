@@ -104,6 +104,7 @@ fn render_hairpins_pass(
                 .unwrap_or(start_mi);
             let (end_mi, end_beat) = dynamic_chains::connected_end_position(
                 measure_layouts,
+                start_mi,
                 end_mi,
                 end.position.beats(),
                 hp,
@@ -129,14 +130,10 @@ fn render_hairpins_pass(
             let mut linked_dynamics_movable = true;
 
             // Check for dynamic at hairpin start position
-            if let Some(ref dynamics) = ml.resolved.part.dynamics {
-                for dyn_mark in dynamics {
-                    if dyn_mark.has_printed_marking()
-                        && dynamic_chains::voices_compatible(
-                            ml,
-                            dyn_mark.voice.as_deref(),
-                            hp.voice.as_deref(),
-                        )
+            let start_candidates: Vec<&DynamicGroup> = dynamics
+                .iter()
+                .filter(|dyn_mark| {
+                    dyn_mark.has_printed_marking()
                         && super::render_annotations::dynamic_places_above_on_staff(
                             ml,
                             dyn_mark,
@@ -145,63 +142,68 @@ fn render_hairpins_pass(
                             staff_y_offsets,
                             source_staff_y_offsets,
                         ) == is_above
-                        && dyn_mark.position.fraction == hp.position.fraction
-                    {
-                        let value = dyn_mark.display_value();
-                        let glyph_w = smufl::dynamics_glyph_width(&value) * sp;
-                        let optical_center = smufl::dynamics_optical_center(&value) * sp;
-                        let note_cx = start_x + notehead_w * 0.5;
-                        let nominal_left = note_cx - optical_center;
-                        let (dyn_left, dyn_right) = dynamic_ink_x_bounds(dl, ml, dyn_mark)
-                            .unwrap_or((nominal_left, nominal_left + glyph_w));
-                        hp_start_x = dyn_right + hairpin_dyn_gap;
-                        let slur_edge = super::render_annotations::lowest_slur_edge_below(
-                            &below_slurs,
-                            dyn_left,
-                            dyn_right,
-                        );
-                        let dynamic_id = element_id::dynamic(
-                            dyn_mark.source_part_index.unwrap_or(ml.part_index),
-                            ml.resolved.index,
-                            &dyn_mark.id,
-                        );
-                        let midline = super::render_annotations::placed_dynamic_midline(
-                            dl,
-                            curve_cmd_start,
-                            &dynamic_id,
-                            sp,
-                        )
-                        .unwrap_or_else(|| {
-                            super::render_annotations::dynamic_optical_midline_y(
-                                ml,
-                                dyn_mark,
-                                staff_y,
-                                sp,
-                                config,
-                                &[],
-                                slur_edge,
-                            )
-                        });
-                        start_dyn_mid = Some(midline);
-                        linked_dynamic_midlines.insert(dynamic_id, midline);
-                        linked_dynamics_movable &= dyn_mark.avoid_collisions != Some(false)
-                            && dyn_mark
-                                .manual_offset
-                                .is_none_or(|offset| offset == [0.0, 0.0]);
-                        break;
-                    }
-                }
+                        && (dyn_mark.position.beats() - hp.position.beats()).abs() < 1e-9
+                })
+                .collect();
+            if let Some(dyn_mark) = dynamic_chains::voice_partner(
+                measure_layouts,
+                start_mi,
+                start_mi,
+                hp,
+                &start_candidates,
+            ) {
+                let value = dyn_mark.display_value();
+                let glyph_w = smufl::dynamics_glyph_width(&value) * sp;
+                let optical_center = smufl::dynamics_optical_center(&value) * sp;
+                let note_cx = start_x + notehead_w * 0.5;
+                let nominal_left = note_cx - optical_center;
+                let (dyn_left, dyn_right) = dynamic_ink_x_bounds(dl, ml, dyn_mark)
+                    .unwrap_or((nominal_left, nominal_left + glyph_w));
+                hp_start_x = dyn_right + hairpin_dyn_gap;
+                let slur_edge = super::render_annotations::lowest_slur_edge_below(
+                    &below_slurs,
+                    dyn_left,
+                    dyn_right,
+                );
+                let dynamic_id = element_id::dynamic(
+                    dyn_mark.source_part_index.unwrap_or(ml.part_index),
+                    ml.resolved.index,
+                    &dyn_mark.id,
+                );
+                let midline = super::render_annotations::placed_dynamic_midline(
+                    dl,
+                    curve_cmd_start,
+                    &dynamic_id,
+                    sp,
+                )
+                .unwrap_or_else(|| {
+                    super::render_annotations::dynamic_optical_midline_y(
+                        ml,
+                        dyn_mark,
+                        staff_y,
+                        sp,
+                        config,
+                        &[],
+                        slur_edge,
+                    )
+                });
+                start_dyn_mid = Some(midline);
+                linked_dynamic_midlines.insert(dynamic_id, midline);
+                linked_dynamics_movable &= dyn_mark.avoid_collisions != Some(false)
+                    && dyn_mark
+                        .manual_offset
+                        .is_none_or(|offset| offset == [0.0, 0.0]);
             }
 
             // Check for dynamic at hairpin end position
-            if let Some(ref dynamics) = end_ml.resolved.part.dynamics {
-                for dyn_mark in dynamics {
-                    if dyn_mark.has_printed_marking()
-                        && dynamic_chains::voices_compatible(
-                            end_ml,
-                            dyn_mark.voice.as_deref(),
-                            hp.voice.as_deref(),
-                        )
+            let end_candidates: Vec<&DynamicGroup> = end_ml
+                .resolved
+                .part
+                .dynamics
+                .iter()
+                .flatten()
+                .filter(|dyn_mark| {
+                    dyn_mark.has_printed_marking()
                         && super::render_annotations::dynamic_places_above_on_staff(
                             end_ml,
                             dyn_mark,
@@ -211,51 +213,56 @@ fn render_hairpins_pass(
                             source_staff_y_offsets,
                         ) == is_above
                         && (dyn_mark.position.beats() - end_beat).abs() < 1e-9
-                    {
-                        let value = dyn_mark.display_value();
-                        let optical_center = smufl::dynamics_optical_center(&value) * sp;
-                        let glyph_w = smufl::dynamics_glyph_width(&value) * sp;
-                        let note_cx = end_x + notehead_w * 0.5;
-                        let nominal_left = note_cx - optical_center;
-                        let (dyn_left, dyn_right) = dynamic_ink_x_bounds(dl, end_ml, dyn_mark)
-                            .unwrap_or((nominal_left, nominal_left + glyph_w));
-                        hp_end_x = dyn_left - hairpin_dyn_gap;
-                        let slur_edge = super::render_annotations::lowest_slur_edge_below(
-                            &below_slurs,
-                            dyn_left,
-                            dyn_right,
-                        );
-                        let dynamic_id = element_id::dynamic(
-                            dyn_mark.source_part_index.unwrap_or(end_ml.part_index),
-                            end_ml.resolved.index,
-                            &dyn_mark.id,
-                        );
-                        let midline = super::render_annotations::placed_dynamic_midline(
-                            dl,
-                            curve_cmd_start,
-                            &dynamic_id,
-                            sp,
-                        )
-                        .unwrap_or_else(|| {
-                            super::render_annotations::dynamic_optical_midline_y(
-                                end_ml,
-                                dyn_mark,
-                                staff_y,
-                                sp,
-                                config,
-                                &[],
-                                slur_edge,
-                            )
-                        });
-                        end_dyn_mid = Some(midline);
-                        linked_dynamic_midlines.insert(dynamic_id, midline);
-                        linked_dynamics_movable &= dyn_mark.avoid_collisions != Some(false)
-                            && dyn_mark
-                                .manual_offset
-                                .is_none_or(|offset| offset == [0.0, 0.0]);
-                        break;
-                    }
-                }
+                })
+                .collect();
+            if let Some(dyn_mark) = dynamic_chains::voice_partner(
+                measure_layouts,
+                start_mi,
+                end_mi,
+                hp,
+                &end_candidates,
+            ) {
+                let value = dyn_mark.display_value();
+                let optical_center = smufl::dynamics_optical_center(&value) * sp;
+                let glyph_w = smufl::dynamics_glyph_width(&value) * sp;
+                let note_cx = end_x + notehead_w * 0.5;
+                let nominal_left = note_cx - optical_center;
+                let (dyn_left, dyn_right) = dynamic_ink_x_bounds(dl, end_ml, dyn_mark)
+                    .unwrap_or((nominal_left, nominal_left + glyph_w));
+                hp_end_x = dyn_left - hairpin_dyn_gap;
+                let slur_edge = super::render_annotations::lowest_slur_edge_below(
+                    &below_slurs,
+                    dyn_left,
+                    dyn_right,
+                );
+                let dynamic_id = element_id::dynamic(
+                    dyn_mark.source_part_index.unwrap_or(end_ml.part_index),
+                    end_ml.resolved.index,
+                    &dyn_mark.id,
+                );
+                let midline = super::render_annotations::placed_dynamic_midline(
+                    dl,
+                    curve_cmd_start,
+                    &dynamic_id,
+                    sp,
+                )
+                .unwrap_or_else(|| {
+                    super::render_annotations::dynamic_optical_midline_y(
+                        end_ml,
+                        dyn_mark,
+                        staff_y,
+                        sp,
+                        config,
+                        &[],
+                        slur_edge,
+                    )
+                });
+                end_dyn_mid = Some(midline);
+                linked_dynamic_midlines.insert(dynamic_id, midline);
+                linked_dynamics_movable &= dyn_mark.avoid_collisions != Some(false)
+                    && dyn_mark
+                        .manual_offset
+                        .is_none_or(|offset| offset == [0.0, 0.0]);
             }
 
             // Compute Y position. When a dynamic abuts either end, the wedge

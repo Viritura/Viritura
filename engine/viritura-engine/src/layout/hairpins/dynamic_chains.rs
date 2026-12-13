@@ -8,11 +8,13 @@
 //! Chains never cross a system break because each staff pass only sees the
 //! measures of one system.
 
+use super::super::beat_anchors::named_voice_index;
 use super::super::element_id;
 use super::super::render_annotations::{
     dynamic_places_above_on_staff, grand_staff_between_y, placed_dynamic_midline,
 };
 use super::super::types::MeasureLayout;
+use crate::model::direction::positional_voice_index;
 use crate::model::DynamicGroup;
 use crate::render::{DisplayList, RenderCommand, ShapeGeom};
 use std::collections::HashMap;
@@ -75,9 +77,9 @@ pub(super) fn align_dynamic_chains(
         return;
     }
     let mut parent: Vec<usize> = (0..members.len()).collect();
-    for (a, first) in members.iter().enumerate() {
-        for (b, second) in members.iter().enumerate().skip(a + 1) {
-            if connected(layouts, first, second) {
+    for a in 0..members.len() {
+        for b in a + 1..members.len() {
+            if connected(layouts, &members, a, b) {
                 union(&mut parent, a, b);
             }
         }
@@ -121,49 +123,102 @@ pub(super) fn align_dynamic_chains(
     }
 }
 
-fn connected(layouts: &[MeasureLayout], a: &Member, b: &Member) -> bool {
-    if a.above != b.above {
+fn connected(layouts: &[MeasureLayout], members: &[Member], a: usize, b: usize) -> bool {
+    let (first, second) = (&members[a], &members[b]);
+    if first.above != second.above {
         return false;
     }
-    let matches = |first: TimePoint, second: TimePoint| {
-        first.same(second)
+    // `at_end` says which hairpin endpoint `point` is, so partners are the
+    // markings that start there, or hairpins that end where this one starts.
+    let partner_at = |hairpin: &Member, other: &Member, point: TimePoint, at_end: bool| {
+        other.above == hairpin.above
+            && match other.kind {
+                MemberKind::Dynamic => other.start.same(point),
+                MemberKind::Hairpin if at_end => other.start.same(point),
+                MemberKind::Hairpin => other.end.is_some_and(|end| end.same(point)),
+            }
+    };
+    let matches = |hairpin: &Member, partner: &Member, point: TimePoint, at_end: bool| {
+        partner_at(hairpin, partner, point, at_end)
             && voices_compatible(
-                &layouts[first.measure],
-                a.voice.as_deref(),
-                b.voice.as_deref(),
+                layouts,
+                hairpin.start.measure,
+                point.measure,
+                hairpin.voice.as_deref(),
+                partner.voice.as_deref(),
+                members
+                    .iter()
+                    .filter(|other| !std::ptr::eq(*other, hairpin))
+                    .filter(|other| partner_at(hairpin, other, point, at_end))
+                    .map(|other| other.voice.as_deref()),
             )
     };
     let touches = |hairpin: &Member, other: &Member| {
-        let Some(end) = hairpin.end else {
-            return false;
-        };
-        match other.kind {
-            MemberKind::Dynamic => matches(hairpin.start, other.start) || matches(end, other.start),
-            MemberKind::Hairpin => {
-                matches(end, other.start)
-                    || other
-                        .end
-                        .is_some_and(|other_end| matches(other_end, hairpin.start))
-            }
-        }
+        hairpin.end.is_some_and(|end| {
+            matches(hairpin, other, hairpin.start, false) || matches(hairpin, other, end, true)
+        })
     };
-    match (&a.kind, &b.kind) {
+    match (&first.kind, &second.kind) {
         (MemberKind::Dynamic, MemberKind::Dynamic) => false,
-        (MemberKind::Hairpin, _) => touches(a, b),
-        (MemberKind::Dynamic, MemberKind::Hairpin) => touches(b, a),
+        (MemberKind::Hairpin, _) => touches(first, second),
+        (MemberKind::Dynamic, MemberKind::Hairpin) => touches(second, first),
     }
 }
 
-pub(super) fn voices_compatible(layout: &MeasureLayout, a: Option<&str>, b: Option<&str>) -> bool {
-    if a == b {
+/// Whether a hairpin and a marking meeting it on the same side belong to the
+/// same voice.
+///
+/// Sources often voice letter dynamics but leave hairpins unvoiced (a Finale
+/// hairpin belongs to its staff, not a layer). The missing voice is inferred
+/// only when unambiguous: the named voice plays in both the hairpin's start
+/// measure and the meeting measure, and every marking meeting the hairpin
+/// there names that same voice.
+pub(super) fn voices_compatible<'a>(
+    layouts: &[MeasureLayout],
+    hairpin_slot: usize,
+    meet_slot: usize,
+    hairpin_voice: Option<&str>,
+    partner_voice: Option<&str>,
+    meeting_voices: impl IntoIterator<Item = Option<&'a str>>,
+) -> bool {
+    if hairpin_voice == partner_voice {
         return true;
     }
-    match (a, b, layout.resolved.part.sequences.as_slice()) {
-        (Some(voice), None, [sequence]) | (None, Some(voice), [sequence]) => {
-            sequence.voice.as_deref() == Some(voice)
-        }
-        _ => false,
-    }
+    let Some(voice) = hairpin_voice.xor(partner_voice) else {
+        return false;
+    };
+    [hairpin_slot, meet_slot]
+        .iter()
+        .all(|&slot| voice_present(&layouts[slot], voice))
+        && meeting_voices
+            .into_iter()
+            .all(|other| other == partner_voice)
+}
+
+/// The marking meeting a hairpin at one endpoint that belongs to its voice.
+/// `candidates` are the printed markings on the hairpin's side at that point.
+pub(super) fn voice_partner<'a>(
+    layouts: &[MeasureLayout],
+    hairpin_slot: usize,
+    meet_slot: usize,
+    hairpin: &DynamicGroup,
+    candidates: &[&'a DynamicGroup],
+) -> Option<&'a DynamicGroup> {
+    candidates.iter().copied().find(|candidate| {
+        voices_compatible(
+            layouts,
+            hairpin_slot,
+            meet_slot,
+            hairpin.voice.as_deref(),
+            candidate.voice.as_deref(),
+            candidates.iter().map(|other| other.voice.as_deref()),
+        )
+    })
+}
+
+fn voice_present(layout: &MeasureLayout, voice: &str) -> bool {
+    named_voice_index(layout, Some(voice)).is_some()
+        || positional_voice_index(voice).is_some_and(|index| index < layout.voice_layouts.len())
 }
 
 fn collect_members(
@@ -281,6 +336,7 @@ fn normalize(layouts: &[MeasureLayout], slot: usize, beats: f64) -> TimePoint {
 /// Without a matching marking, keep the authored barline endpoint.
 pub(super) fn connected_end_position(
     layouts: &[MeasureLayout],
+    hairpin_slot: usize,
     slot: usize,
     beats: f64,
     hairpin: &DynamicGroup,
@@ -291,33 +347,30 @@ pub(super) fn connected_end_position(
     source_offsets: Option<&HashMap<usize, Vec<f64>>>,
 ) -> (usize, f64) {
     let point = normalize(layouts, slot, beats);
+    if point.measure == slot {
+        return (slot, beats);
+    }
     let layout = &layouts[point.measure];
-    let connects = point.measure != slot
-        && layout
-            .resolved
-            .part
-            .dynamics
-            .as_ref()
-            .is_some_and(|dynamics| {
-                dynamics.iter().any(|dynamic| {
-                    dynamic.has_printed_marking()
-                        && voices_compatible(
-                            layout,
-                            dynamic.voice.as_deref(),
-                            hairpin.voice.as_deref(),
-                        )
-                        && dynamic_places_above_on_staff(
-                            layout,
-                            dynamic,
-                            staff_y,
-                            sp,
-                            offsets,
-                            source_offsets,
-                        ) == above
-                        && (dynamic.position.beats() - point.beats).abs() < TIME_EPSILON
-                })
-            });
-    if connects {
+    let candidates: Vec<&DynamicGroup> = layout
+        .resolved
+        .part
+        .dynamics
+        .iter()
+        .flatten()
+        .filter(|dynamic| {
+            dynamic.has_printed_marking()
+                && dynamic_places_above_on_staff(
+                    layout,
+                    dynamic,
+                    staff_y,
+                    sp,
+                    offsets,
+                    source_offsets,
+                ) == above
+                && (dynamic.position.beats() - point.beats).abs() < TIME_EPSILON
+        })
+        .collect();
+    if voice_partner(layouts, hairpin_slot, point.measure, hairpin, &candidates).is_some() {
         (point.measure, point.beats)
     } else {
         (slot, beats)
