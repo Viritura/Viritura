@@ -46,12 +46,17 @@ export function buildGroupContextMenuItems(
       disabled: collectPartIdsInLayout(node.content).size <= 1,
       children: [
         {
+          label: "Automatic",
+          disabled: node.showGroupName === undefined,
+          action: () => updateGroupProp(path, "showGroupName", undefined),
+        },
+        {
           label: "Hidden",
-          disabled: node.showGroupName !== true,
+          disabled: node.showGroupName === false,
           action: () => updateGroupProp(path, "showGroupName", false),
         },
         {
-          label: "Show vertically",
+          label: "Show",
           disabled: node.showGroupName === true,
           action: () => updateGroupProp(path, "showGroupName", true),
         },
