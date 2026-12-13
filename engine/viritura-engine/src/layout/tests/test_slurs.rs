@@ -9,79 +9,40 @@ use crate::render::*;
 
 #[test]
 fn broken_slurs_ignore_ties_from_adjacent_systems_on_the_same_page() {
-    let score = parse_mnx(
-        r#"{
-            "mnx": {"version": 1},
-            "global": {"measures": [
-                {"id": "m1", "time": {"count": 4, "unit": 4}},
-                {"id": "m2"}
-            ]},
-            "parts": [
-                {"id": "flute", "measures": [
-                    {"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
-                     "sequences": [{"content": [
-                        {"id": "source", "duration": {"base": "whole"},
-                         "notes": [{"pitch": {"step": "B", "octave": 4}}],
-                         "slurs": [{"target": "target", "side": "down"}]}
-                     ]}]},
-                    {"sequences": [{"content": [
-                        {"id": "target", "duration": {"base": "whole"},
-                         "notes": [{"pitch": {"step": "B", "octave": 4}}]}
-                    ]}]}
-                ]},
-                {"id": "cello", "measures": [
-                    {"clefs": [{"clef": {"sign": "F", "staffPosition": 2}}],
-                     "sequences": [{"content": [
-                        {"id": "tie-start", "duration": {"base": "half"},
-                         "notes": [{"pitch": {"step": "C", "octave": 3},
-                                    "ties": [{"target": "tie-end"}]}]},
-                        {"id": "tie-end", "duration": {"base": "half"},
-                         "notes": [{"pitch": {"step": "C", "octave": 3}}]}
-                     ]}]},
-                    {"sequences": [{"content": [
-                        {"duration": {"base": "whole"},
-                         "notes": [{"pitch": {"step": "C", "octave": 3}}]}
-                    ]}]}
-                ]}
-            ],
-            "layouts": [{"id": "L", "content": [
-                {"type": "staff", "sources": [{"part": "flute"}]},
-                {"type": "staff", "sources": [{"part": "cello"}]}
-            ]}],
-            "scores": [{"name": "Score", "layout": "L", "pages": [
-                {"systems": [{"measure": "m1"}, {"measure": "m2"}]}
-            ]}]
-        }"#,
-    )
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx"
+    ))
     .unwrap();
-
     let config = LayoutConfig {
         page_width: Some(2000.0),
         ..LayoutConfig::default()
     };
     let display = layout_with_mnx_scores(&score, &config, 0);
-    assert_eq!(display.pages.len(), 1);
-    for (id, measure_index) in [("slur/source/target/lh", 0), ("slur/source/target/rh", 1)] {
-        let geometry = display
-            .slur_geometries
-            .iter()
-            .find(|curve| curve.element_id == id)
-            .expect("broken slur segment");
-        let measure = display
+    let flute_measure = |id| {
+        display
             .measure_bounds
             .iter()
-            .find(|bound| bound.index == measure_index && bound.part_index == 0)
-            .expect("flute measure bounds");
-        let free_y = if id.ends_with("/lh") {
-            geometry.p3_y
-        } else {
-            geometry.p0_y
-        };
-        assert!(
-            free_y >= measure.y - 6.0 * config.sp && free_y <= measure.y + 10.0 * config.sp,
-            "{id} continuation must stay near its own system, y={free_y}, measure={measure:?}"
-        );
-    }
+            .find(|bound| bound.measure_id.as_deref() == Some(id) && bound.part_id == "P1")
+            .expect("flute measure bounds")
+    };
+    let source = flute_measure("m13");
+    let receiving = flute_measure("m14");
+    assert_ne!(source.system_index, receiving.system_index);
+    assert!(display.pages.iter().any(|page| {
+        page.system_indices.contains(&source.system_index)
+            && page.system_indices.contains(&receiving.system_index)
+    }));
+
+    let incoming = display
+        .slur_geometries
+        .iter()
+        .find(|curve| curve.element_id == "slur/ev2326/ev2330/rh")
+        .expect("incoming flute slur at measure 14");
+    let lift_sp = (receiving.y - incoming.p0_y) / incoming.sp;
+    assert!(
+        (0.0..=6.0).contains(&lift_sp),
+        "the incoming slur must start near the flute staff, not the preceding system: {lift_sp:.2}sp above the staff"
+    );
 }
 
 // ---- Slur rendering tests ----

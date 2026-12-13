@@ -13,6 +13,7 @@ mnx/
 ├── fixtures/
 │   ├── notation/       Curated notation and regression fixtures
 │   ├── integration/    Cross-feature documents for persistence and collaboration
+│   ├── issue-773/      Test-only Denigma export of Robert G. Patterson's Mahler arrangement
 │   └── invalid/
 │       └── recovery/   Malformed input used to test recovery
 └── scores/             Larger score and MusicXML fixtures
@@ -24,6 +25,12 @@ the upstream file instead of keeping a second copy. Curated fixtures that do
 differ remain separate because consumers rely on their Viritura extensions,
 stable test IDs, or deliberately adjusted notation. Preserve their behavior
 when editing or relocating them.
+
+The [issue #773 fixture](./fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx)
+is an unchanged export of the first two pages of Robert G. Patterson's
+arrangement of Mahler's _Der Abschied_. Patterson contributed it under the
+repository's MIT license for testing. See the [fixture's license and provenance
+notice](./fixtures/issue-773/LICENSE.txt).
 
 The native schema and generated parser types remain owned by
 `packages/format/schemas/`. The matching upstream schema under `upstream/` is
