@@ -538,7 +538,93 @@ fn test_cross_measure_hairpin_keeps_full_horizontal_span() {
 }
 
 #[test]
-fn test_dynamic_pinned_hairpin_clears_slur_over_full_span() {
+fn mahler_inline_expression_clears_the_cello_tie_with_its_dynamic() {
+    use crate::layout::cache::LayoutCache;
+    use crate::layout::layout_with_mnx_scores_cached;
+    let score = crate::parse::parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx"
+    ))
+    .unwrap();
+    let config = LayoutConfig {
+        page_width: Some(2000.0),
+        ..LayoutConfig::default()
+    };
+    let mut cache = LayoutCache::new();
+    for pass in 0..3 {
+        let display =
+            layout_with_mnx_scores_cached(&score, &config, 0, (pass != 0).then_some(&mut cache));
+        let (eid, baseline) = display
+            .commands
+            .iter()
+            .zip(&display.element_ids)
+            .find_map(|(command, id)| match command {
+                RenderCommand::DrawText { text, y, .. } if text == "emerge from piano" => {
+                    Some((id.as_deref().unwrap(), *y))
+                }
+                _ => None,
+            })
+            .expect("cello expression");
+        let (left, right, top, _) =
+            crate::layout::render_annotations::marking_extent(&display, 0, eid).unwrap();
+        let tie_edge = display
+            .commands
+            .iter()
+            .zip(&display.element_ids)
+            .filter_map(|(command, id)| {
+                if !id
+                    .as_deref()
+                    .is_some_and(|id| id.starts_with("tie/") && id.contains("/ev2268n1"))
+                {
+                    return None;
+                }
+                if let RenderCommand::DrawFilledBezier {
+                    x1,
+                    y1,
+                    ocx1,
+                    ocy1,
+                    ocx2,
+                    ocy2,
+                    x2,
+                    y2,
+                    ..
+                } = command
+                {
+                    crate::layout::render_annotations::tie_lower_edge_over_span(
+                        (*x1, *y1),
+                        (*ocx1, *ocy1),
+                        (*ocx2, *ocy2),
+                        (*x2, *y2),
+                        left,
+                        right,
+                    )
+                } else {
+                    None
+                }
+            })
+            .max_by(f64::total_cmp)
+            .expect("tie above expression");
+        assert!(
+            top >= tie_edge + 0.5 * config.sp - 1e-6,
+            "expression ink must clear tie: top={top}, tie={tie_edge}"
+        );
+        let dynamic_baseline = display
+            .commands
+            .iter()
+            .zip(&display.element_ids)
+            .find_map(|(command, id)| match command {
+                RenderCommand::DrawGlyph { y, .. }
+                    if id.as_deref().is_some_and(|id| id.starts_with("p4/m4/dyn")) =>
+                {
+                    Some(*y)
+                }
+                _ => None,
+            })
+            .expect("cello pp");
+        assert!((baseline - dynamic_baseline).abs() < 1e-6);
+    }
+}
+
+fn slur_dynamic_expression_score() -> crate::model::Score {
     let json = r#"{
         "mnx": {"version": 1},
         "global": {"measures": [{"id": "m1", "time": {"count": 4, "unit": 4}}]},
@@ -564,8 +650,60 @@ fn test_dynamic_pinned_hairpin_clears_slur_over_full_span() {
             ]}]
         }]}]
     }"#;
+    crate::parse::parse_mnx(json).unwrap()
+}
+
+#[test]
+fn manually_placed_inline_expressions_do_not_ride_moved_dynamics() {
+    for manual_offset in [false, true] {
+        let mut score = slur_dynamic_expression_score();
+        let expression = &mut score.parts[0].measures[0].expressions.as_mut().unwrap()[0];
+        if manual_offset {
+            expression.manual_offset = Some([0.0, 1.0]);
+        } else {
+            expression.avoid_collisions = Some(false);
+        }
+        let config = LayoutConfig::default();
+        let with_slur = layout_score(&score, 0, &config);
+        for content in &mut score.parts[0].measures[0].sequences[0].content {
+            if let crate::model::SequenceContent::Event(event) = content {
+                event.slurs = None;
+            }
+        }
+        let without_slur = layout_score(&score, 0, &config);
+        let baseline = |display: &DisplayList, eid: &str| {
+            display
+                .commands
+                .iter()
+                .zip(&display.element_ids)
+                .find_map(|(command, id)| {
+                    if id.as_deref() != Some(eid) {
+                        return None;
+                    }
+                    match command {
+                        RenderCommand::DrawText { y, .. } | RenderCommand::DrawGlyph { y, .. } => {
+                            Some(*y)
+                        }
+                        _ => None,
+                    }
+                })
+                .unwrap()
+        };
+        assert!(
+            (baseline(&with_slur, "p0/m0/expr0") - baseline(&without_slur, "p0/m0/expr0")).abs()
+                < 1e-6
+        );
+        assert!(
+            baseline(&with_slur, "p0/m0/dynstart-p")
+                > baseline(&without_slur, "p0/m0/dynstart-p") + 0.5 * config.sp
+        );
+    }
+}
+
+#[test]
+fn test_dynamic_pinned_hairpin_clears_slur_over_full_span() {
     let config = LayoutConfig::default();
-    let dl = layout_score(&crate::parse::parse_mnx(json).unwrap(), 0, &config);
+    let dl = layout_score(&slur_dynamic_expression_score(), 0, &config);
     let slur = dl
         .slur_geometries
         .iter()

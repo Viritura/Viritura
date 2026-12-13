@@ -4,7 +4,8 @@ use super::super::cross_system::{
     render_cross_system_curves_cached, render_cross_system_tie_layer, CrossSystemTies,
 };
 use super::super::slurs::{
-    append_cross_system_dependencies, apply_cross_system_dependent_shifts, plan_paged_curve_keys,
+    append_cross_system_dependencies, append_dynamic_group_dependencies,
+    apply_cross_system_dependent_shifts, plan_paged_curve_keys,
     resolve_cross_system_slur_dependents, translate_dependents, CrossSystemSlurPlan, CurveReuse,
     GlobalSlurEvent, PagedCurveInputs, PagedSystemIdentity, PostpassShapes, SlurContextScope,
     SystemSlurBounds,
@@ -34,9 +35,6 @@ fn append_postpass_context(
     retained: &HashMap<u64, RetainedSegment>,
     stitched: bool,
 ) -> (usize, usize, usize) {
-    if !has_slurs {
-        return (0, 0, 0);
-    }
     let shapes = if stitched {
         PostpassShapes::Stitched
     } else {
@@ -46,10 +44,20 @@ fn append_postpass_context(
     assert_eq!(placements.len(), order.len(), "patch system order mismatch");
     let mut kept = 0;
     let mut paged_shapes = 0;
+    let dynamic_groups = !display_list.dynamic_ink_groups.is_empty()
+        || order
+            .iter()
+            .any(|hash| !retained[hash].segment.dynamic_ink_groups.is_empty());
     for (placement, hash) in placements.iter().zip(order) {
         let system = retained.get(hash).expect("patch system is retained");
         let (segment, dx, dy) = postpass_segment(placement, system);
         let index = system.postpass_shapes();
+        if dynamic_groups {
+            append_dynamic_group_dependencies(display_list, segment, index, dx, dy);
+        }
+        if !has_slurs {
+            continue;
+        }
         if !stitched && slur_scope.is_some_and(|scope| !index.may_feed_slur_context(dy, scope)) {
             continue;
         }
@@ -62,7 +70,11 @@ fn append_postpass_context(
     if let Some(start) = start {
         crate::timing::record_split("curves.context_assembly", start);
     }
-    (kept, placements.len(), paged_shapes)
+    (
+        kept,
+        if has_slurs { placements.len() } else { 0 },
+        paged_shapes,
+    )
 }
 
 pub(super) fn postpass_segment<'a>(
@@ -315,7 +327,7 @@ impl PatchDependentSources<'_> {
             self.order.len(),
             "patch system order mismatch"
         );
-        let shifts = self.solve.borrow_mut().solve(&retained_solve::SolveInputs {
+        let mut shifts = self.solve.borrow_mut().solve(&retained_solve::SolveInputs {
             display_list,
             prefix_shape_end: self.prefix_shape_end,
             geometries: &display_list.slur_geometries[slur_geometry_start..],
@@ -325,6 +337,11 @@ impl PatchDependentSources<'_> {
             order: self.order,
             retained: self.retained,
         });
+        crate::layout::render_annotations::resolve_dynamic_group_shifts(
+            display_list,
+            &mut shifts,
+            sp,
+        );
         if let Some(start) = start {
             crate::timing::record_split("curves.dependents.solve", start);
         }

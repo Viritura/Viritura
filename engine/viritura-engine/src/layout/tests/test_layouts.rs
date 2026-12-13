@@ -11,6 +11,56 @@ use crate::render::smufl::smufl;
 use crate::render::*;
 
 #[test]
+fn mahler_print_layouts_repeat_instrument_labels_and_name_the_horn() {
+    use crate::layout::cache::LayoutCache;
+    use crate::layout::layout_with_mnx_scores_cached;
+
+    let mut score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx"
+    ))
+    .unwrap();
+    let config = LayoutConfig {
+        page_width: Some(2400.0),
+        ..LayoutConfig::default()
+    };
+    let mut cache = LayoutCache::new();
+    for pass in 0..3 {
+        let display =
+            layout_with_mnx_scores_cached(&score, &config, 0, (pass != 0).then_some(&mut cache));
+        for (name, count_expected) in [
+            ("Flute", 1),
+            ("Fl.", 3),
+            ("Oboe", 1),
+            ("Ob.", 3),
+            ("Cello", 1),
+            ("Vc.", 3),
+            ("Piano", 1),
+            ("Pno.", 3),
+        ] {
+            let count = display.commands.iter().filter(|command| {
+                matches!(command, RenderCommand::DrawText { text, align: TextAlign::Right, .. } if text == name)
+            }).count();
+            assert_eq!(count, count_expected, "{name}, pass {pass}");
+        }
+        assert!(display.commands.iter().any(|command| {
+            matches!(command, RenderCommand::DrawText { text, align: TextAlign::Right, .. } if text == "Horn")
+        }));
+        assert_eq!(display.commands.iter().filter(|command| {
+            matches!(command, RenderCommand::DrawText { text, align: TextAlign::Right, .. } if text == "Hn. 1")
+        }).count(), 3);
+    }
+    score.scores[0].instrument_name_display = Some(InstrumentNameDisplaySettings {
+        first_system: InstrumentNameDisplayPolicy::Hidden,
+        subsequent_systems: InstrumentNameDisplayPolicy::Hidden,
+    });
+    let hidden = layout_with_mnx_scores(&score, &config, 0);
+    assert!(!hidden.commands.iter().any(|command| {
+        matches!(command, RenderCommand::DrawText { text, align: TextAlign::Right, .. }
+            if ["Flute", "Fl.", "Oboe", "Ob.", "Cello", "Vc.", "Piano", "Pno.", "Horn", "Hn. 1"].contains(&text.as_str()))
+    }));
+}
+
+#[test]
 fn horizon_uses_the_score_layout_without_authored_breaks() {
     let score = parse_mnx(
         r#"{

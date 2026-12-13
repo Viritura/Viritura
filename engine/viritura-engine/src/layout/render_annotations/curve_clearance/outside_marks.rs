@@ -88,6 +88,75 @@ fn outward_shift(
     shift
 }
 
+pub(in crate::layout) fn marking_curve_shift(
+    dl: &DisplayList,
+    command_start: usize,
+    boxes: &[BoundingBox],
+    clearance: f64,
+    is_below: bool,
+) -> f64 {
+    MarkingCurveField::new(dl, command_start).shift(boxes, clearance, is_below)
+}
+
+pub(in crate::layout) struct MarkingCurveField<'a> {
+    commands: &'a [RenderCommand],
+    curves: Vec<(BoundingBox, &'a ElementShape)>,
+}
+
+impl<'a> MarkingCurveField<'a> {
+    pub(in crate::layout) fn new(dl: &'a DisplayList, _command_start: usize) -> Self {
+        Self {
+            commands: &dl.commands,
+            curves: dl
+                .element_shapes
+                .iter()
+                .filter(|shape| matches!(shape.kind, ElementKind::Tie | ElementKind::Slur))
+                .filter_map(|shape| shape.bbox(&dl.commands).map(|bbox| (bbox, shape)))
+                .collect(),
+        }
+    }
+
+    pub(in crate::layout) fn shift(
+        &self,
+        boxes: &[BoundingBox],
+        clearance: f64,
+        below: bool,
+    ) -> f64 {
+        let mut total = 0.0;
+        for _ in 0..8 {
+            let shifted: Vec<_> = boxes
+                .iter()
+                .map(|bbox| BoundingBox::new(bbox.x, bbox.y + total, bbox.width, bbox.height))
+                .collect();
+            let bands: Vec<_> = shifted
+                .iter()
+                .map(|bbox| {
+                    let top = bbox.y - clearance;
+                    let bottom = bbox.y + bbox.height + clearance;
+                    self.curves
+                        .iter()
+                        .filter(|(bounds, _)| {
+                            bounds.y <= bottom
+                                && bounds.y + bounds.height >= top
+                                && bounds.x <= bbox.x + bbox.width
+                                && bounds.x + bounds.width >= bbox.x
+                        })
+                        .filter_map(|(_, shape)| {
+                            shape.span_extent(self.commands, bbox.x, bbox.x + bbox.width)
+                        })
+                        .collect()
+                })
+                .collect();
+            let amount = outward_shift(&shifted, &bands, clearance, below);
+            if amount <= f64::EPSILON {
+                break;
+            }
+            total += if below { amount } else { -amount };
+        }
+        total
+    }
+}
+
 type CubicCurve = [(f64, f64); 4];
 
 /// Outer and inner contours of every tie in the staff range.
@@ -131,12 +200,24 @@ fn curve_bands(
     right: f64,
 ) -> Vec<(f64, f64)> {
     let slur_bands = slurs.iter().filter_map(|slur| {
+        let xs = [slur.p0_x, slur.p1_x, slur.p2_x, slur.p3_x];
+        if xs.into_iter().fold(f64::INFINITY, f64::min) > right
+            || xs.into_iter().fold(f64::NEG_INFINITY, f64::max) < left
+        {
+            return None;
+        }
         Some((
             slur_upper_edge_over_span(slur, left, right)?,
             slur_lower_edge_over_span(slur, left, right)?,
         ))
     });
     let tie_bands = ties.iter().filter_map(|(outer, inner)| {
+        let xs = outer.iter().chain(inner).map(|point| point.0);
+        if xs.clone().fold(f64::INFINITY, f64::min) > right
+            || xs.fold(f64::NEG_INFINITY, f64::max) < left
+        {
+            return None;
+        }
         let upper = [outer, inner]
             .into_iter()
             .filter_map(|c| tie_upper_edge_over_span(c[0], c[1], c[2], c[3], left, right))

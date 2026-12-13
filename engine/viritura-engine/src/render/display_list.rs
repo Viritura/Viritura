@@ -35,6 +35,9 @@ pub struct DisplayList {
     /// Rendered group IDs mapped to the exact logical events they select.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub selection_groups: Vec<SelectionGroup>,
+    /// Engine-only linkage retained until the final connector clearance pass.
+    #[serde(skip)]
+    pub(crate) dynamic_ink_groups: Vec<DynamicInkGroup>,
     /// Bezier spine geometry for each emitted slur, keyed by element_id.
     /// Consumed by engrave mode to render drag handles without parsing
     /// `DrawFilledBezier` commands. See `SlurGeometry`.
@@ -97,6 +100,12 @@ pub struct PageTurnWarning {
     pub turn_seconds: f64,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct DynamicInkGroup {
+    pub ids: Vec<String>,
+    pub below: bool,
+}
+
 impl DisplayList {
     pub fn new(width: f64, height: f64) -> Self {
         Self {
@@ -109,6 +118,7 @@ impl DisplayList {
             element_bboxes: Vec::new(),
             element_shapes: Vec::new(),
             selection_groups: Vec::new(),
+            dynamic_ink_groups: Vec::new(),
             slur_geometries: Vec::new(),
             measure_bounds: Vec::new(),
             layout_debug: None,

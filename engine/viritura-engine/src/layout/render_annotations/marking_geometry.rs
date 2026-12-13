@@ -25,7 +25,7 @@ pub(super) fn marking_is_pinned(measures: &[MeasureLayout], eid: &str) -> bool {
         })
 }
 
-pub(super) fn marking_extent(
+pub(in crate::layout) fn marking_extent(
     dl: &DisplayList,
     staff_cmd_start: usize,
     eid: &str,
@@ -92,7 +92,11 @@ pub(in crate::layout) fn publish_marking_geometry(
     }
 }
 
-pub(super) fn sync_marking_geometry(dl: &mut DisplayList, staff_cmd_start: usize, eid: &str) {
+pub(in crate::layout) fn sync_marking_geometry(
+    dl: &mut DisplayList,
+    staff_cmd_start: usize,
+    eid: &str,
+) {
     let Some((left, right, top, bottom)) = marking_extent(dl, staff_cmd_start, eid) else {
         return;
     };

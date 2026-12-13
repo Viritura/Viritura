@@ -11,6 +11,9 @@ mod chord_symbols;
 #[path = "render_annotations/curve_clearance.rs"]
 mod curve_clearance;
 mod dynamic_lane;
+pub(in crate::layout) use dynamic_lane::{
+    inline_dynamic_expressions, resolve_dynamic_group_shifts,
+};
 #[path = "render_annotations/dynamics.rs"]
 mod dynamics;
 pub(super) use dynamic_lane::{clear_tuplet_lane, placed_dynamic_midline, DynamicLane};
@@ -27,10 +30,10 @@ mod marking_geometry;
 #[path = "render_annotations/measure_numbers.rs"]
 mod measure_numbers;
 mod ottava_obstacles;
+pub(in crate::layout) use marking_geometry::marking_extent;
 pub(super) use marking_geometry::publish_marking_geometry;
-use marking_geometry::{
-    marking_extent, marking_is_pinned, sync_marking_geometry, translate_authored_bounds,
-};
+pub(in crate::layout) use marking_geometry::sync_marking_geometry;
+use marking_geometry::{marking_is_pinned, translate_authored_bounds};
 #[path = "render_annotations/rehearsal_marks.rs"]
 mod rehearsal_marks;
 #[path = "render_annotations/substrate_obstacles.rs"]
@@ -53,6 +56,7 @@ pub(crate) use curve_clearance::{
     push_marks_outside_curves,
 };
 pub(crate) use curve_clearance::{highest_tie_edge_over_span, lowest_tie_edge_over_span};
+pub(in crate::layout) use curve_clearance::{marking_curve_shift, MarkingCurveField};
 pub(crate) use dynamics::{
     dynamic_optical_midline_y, dynamic_places_above_on_staff, dynamic_staff_offsets,
     dynamic_voice_index, grand_staff_between_y, render_dynamics,

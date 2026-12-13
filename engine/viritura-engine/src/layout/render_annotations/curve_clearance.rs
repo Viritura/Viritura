@@ -3,13 +3,13 @@ use super::super::types::*;
 use super::dynamics::{
     dynamic_note_center_x, dynamic_places_above_on_staff, grand_staff_between_y,
 };
-use crate::model::MultiStaffPlacement;
 use crate::render::smufl::smufl;
 use crate::render::*;
 use std::collections::HashMap;
 
 #[path = "curve_clearance/outside_marks.rs"]
 mod outside_marks;
+pub(in crate::layout) use outside_marks::{marking_curve_shift, MarkingCurveField};
 
 pub(crate) use outside_marks::push_marks_outside_curves;
 
@@ -321,6 +321,13 @@ pub(crate) fn push_below_dynamics_under_slurs(
         let mi = ml.resolved.index;
 
         for dyn_mark in dynamics {
+            if dyn_mark.avoid_collisions == Some(false)
+                || dyn_mark
+                    .manual_offset
+                    .is_some_and(|offset| offset != [0.0, 0.0])
+            {
+                continue;
+            }
             if grand_staff_between_y(
                 staff_y,
                 sp,
@@ -372,61 +379,9 @@ pub(crate) fn push_below_dynamics_under_slurs(
                 continue;
             }
             let dy = required - current_y;
-            for idx in 0..dl.commands.len() {
-                if dl.element_ids.get(idx).and_then(|o| o.as_ref()) == Some(&eid) {
-                    match &mut dl.commands[idx] {
-                        RenderCommand::DrawGlyph { y, .. } | RenderCommand::DrawText { y, .. } => {
-                            *y += dy
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            for eb in dl.element_bboxes.iter_mut() {
-                if eb.element_id == eid {
-                    eb.bbox.y += dy;
-                }
-            }
-            for shape in dl.element_shapes.iter_mut() {
-                if shape.element_id == eid {
-                    if let crate::render::ShapeGeom::Rect { bbox } = &mut shape.geom {
-                        bbox.y += dy;
-                    }
-                }
-            }
-            if let Some(expressions) = ml.resolved.part.expressions.as_ref() {
-                for (index, expression) in expressions.iter().enumerate() {
-                    if matches!(expression.placement, Some(MultiStaffPlacement::Above))
-                        || (expression.position.beats() - beat).abs() >= 0.01
-                    {
-                        continue;
-                    }
-                    let expression_id = element_id::text_expression(expression, pi, mi, index);
-                    shift_marking_down(dl, &expression_id, dy);
-                }
-            }
-        }
-    }
-}
-
-fn shift_marking_down(dl: &mut DisplayList, eid: &str, dy: f64) {
-    for (index, command) in dl.commands.iter_mut().enumerate() {
-        if dl.element_ids.get(index).and_then(|id| id.as_deref()) != Some(eid) {
-            continue;
-        }
-        if let RenderCommand::DrawText { y, .. } | RenderCommand::DrawGlyph { y, .. } = command {
-            *y += dy;
-        }
-    }
-    for bbox in &mut dl.element_bboxes {
-        if bbox.element_id == eid {
-            bbox.bbox.y += dy;
-        }
-    }
-    for shape in &mut dl.element_shapes {
-        if shape.element_id == eid {
-            if let crate::render::ShapeGeom::Rect { bbox } = &mut shape.geom {
-                bbox.y += dy;
+            let riders = super::inline_dynamic_expressions(dl, measure_layouts, 0, &eid, current_y);
+            for id in std::iter::once(&eid).chain(riders.iter()) {
+                super::shift_marking(dl, 0, id, -dy);
             }
         }
     }

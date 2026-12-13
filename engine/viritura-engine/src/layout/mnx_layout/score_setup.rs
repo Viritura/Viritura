@@ -146,6 +146,36 @@ pub(in crate::layout) struct CachedScoreSetup {
 }
 
 impl CachedScoreSetup {
+    pub(super) fn needs_label_fallback(&self) -> bool {
+        let layouts = self
+            .auto
+            .iter()
+            .map(|auto| (&auto.staves, &auto.groups))
+            .chain(self.authored.iter().flat_map(|authored| {
+                authored
+                    .staves
+                    .iter()
+                    .map(|(staves, groups)| (staves, groups))
+            }));
+        let mut parts = HashSet::new();
+        let mut labelled = false;
+        for (staves, groups) in layouts {
+            labelled |= staves
+                .iter()
+                .any(|staff| staff.label.as_ref().is_some_and(|label| !label.is_empty()))
+                || groups.iter().any(|group| {
+                    group.source_parts.len() == 1
+                        && group.label.as_ref().is_some_and(|label| !label.is_empty())
+                });
+            parts.extend(
+                staves
+                    .iter()
+                    .flat_map(|staff| staff.sources.iter().map(|source| source.part_index)),
+            );
+        }
+        labelled && parts.len() > 1
+    }
+
     pub(super) fn ending_dependency(&self, score: &Score) -> u64 {
         *self
             .endings

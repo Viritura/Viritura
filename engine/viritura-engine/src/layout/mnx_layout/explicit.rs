@@ -538,6 +538,16 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
             )
         };
 
+    if score_def.instrument_name_display.is_none() && setup.needs_label_fallback() {
+        for (staves, groups) in system_flat_staves.iter_mut().chain(
+            system_layout_changes
+                .iter_mut()
+                .flat_map(|changes| changes.values_mut()),
+        ) {
+            super::instrument_labels::complete_default_labels(staves, groups, score);
+        }
+    }
+
     let label_style = config
         .text_styles
         .resolve(crate::layout::text_styles::TextRole::StaffLabel);
@@ -569,15 +579,7 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
     // extracted part book, not a full score), indent it ~one staff height to
     // signal the start of the music. Full scores get this cue from their
     // instrument-name gutter, so they are not indented. Paged mode only.
-    let first_system_indent = if config.page_width.is_some()
-        && system_flat_staves
-            .first()
-            .is_some_and(|(staves, _)| single_source_part_index(staves).is_some())
-    {
-        4.0 * sp
-    } else {
-        0.0
-    };
+    let first_system_indent = super::instrument_labels::first_indent(config, &system_flat_staves);
 
     // Compute natural measure widths per part
     let all_resolved: Vec<Vec<ResolvedMeasure>> = (0..score.parts.len())

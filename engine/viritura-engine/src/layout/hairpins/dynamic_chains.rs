@@ -11,12 +11,13 @@
 use super::super::beat_anchors::named_voice_index;
 use super::super::element_id;
 use super::super::render_annotations::{
-    dynamic_places_above_on_staff, grand_staff_between_y, placed_dynamic_midline,
+    dynamic_places_above_on_staff, grand_staff_between_y, inline_dynamic_expressions,
+    marking_curve_shift, marking_extent, placed_dynamic_midline,
 };
 use super::super::types::MeasureLayout;
 use crate::model::direction::positional_voice_index;
 use crate::model::DynamicGroup;
-use crate::render::{DisplayList, RenderCommand, ShapeGeom};
+use crate::render::{BoundingBox, DisplayList, RenderCommand, ShapeGeom};
 use std::collections::HashMap;
 
 const TIME_EPSILON: f64 = 1e-9;
@@ -73,7 +74,7 @@ pub(super) fn align_dynamic_chains(
         offsets,
         source_offsets,
     );
-    if members.len() < 2 {
+    if members.is_empty() {
         return;
     }
     let mut parent: Vec<usize> = (0..members.len()).collect();
@@ -89,13 +90,57 @@ pub(super) fn align_dynamic_chains(
         let root = find(&mut parent, index);
         chains.entry(root).or_default().push(index);
     }
-    for chain in chains.values().filter(|chain| chain.len() > 1) {
+    for chain in chains.values() {
         let above = members[chain[0]].above;
-        let target = chain
+        let mut target = chain
             .iter()
             .map(|&index| members[index].y)
             .reduce(if above { f64::min } else { f64::max })
             .expect("non-empty chain");
+        let riders: HashMap<usize, Vec<String>> = chain
+            .iter()
+            .map(|&index| {
+                let member = &members[index];
+                let riders = match member.kind {
+                    MemberKind::Dynamic => inline_dynamic_expressions(
+                        dl,
+                        layouts,
+                        command_start,
+                        &member.eid,
+                        member.y + 0.5 * sp,
+                    ),
+                    MemberKind::Hairpin => Vec::new(),
+                };
+                (index, riders)
+            })
+            .collect();
+        let mut boxes = Vec::new();
+        for &index in chain {
+            let member = &members[index];
+            for eid in std::iter::once(&member.eid).chain(riders[&index].iter()) {
+                if let Some((left, right, top, bottom)) = marking_extent(dl, command_start, eid) {
+                    boxes.push(BoundingBox::new(
+                        left,
+                        top + target - member.y,
+                        right - left,
+                        bottom - top,
+                    ));
+                }
+            }
+        }
+        if riders.values().any(|ids| !ids.is_empty()) {
+            target += marking_curve_shift(dl, command_start, &boxes, 0.5 * sp, !above);
+            dl.dynamic_ink_groups.push(crate::render::DynamicInkGroup {
+                ids: chain
+                    .iter()
+                    .flat_map(|&index| {
+                        std::iter::once(members[index].eid.clone())
+                            .chain(riders[&index].iter().cloned())
+                    })
+                    .collect(),
+                below: !above,
+            });
+        }
         for &index in chain {
             let member = &members[index];
             let dy = target - member.y;
@@ -104,20 +149,21 @@ pub(super) fn align_dynamic_chains(
             }
             match member.kind {
                 MemberKind::Dynamic => {
-                    let baseline = member.y + 0.5 * sp;
-                    let mut riders =
-                        colocated_expressions(dl, command_start, &member.eid, baseline);
-                    riders.push(member.eid.clone());
-                    for eid in riders {
+                    for eid in std::iter::once(&member.eid).chain(riders[&index].iter()) {
                         super::super::render_annotations::shift_marking(
                             dl,
                             command_start,
-                            &eid,
+                            eid,
                             -dy,
                         );
                     }
                 }
                 MemberKind::Hairpin => shift_hairpin(dl, command_start, &member.eid, dy),
+            }
+        }
+        for ids in riders.values() {
+            for id in ids {
+                super::super::render_annotations::sync_marking_geometry(dl, command_start, id);
             }
         }
     }
@@ -375,37 +421,6 @@ pub(super) fn connected_end_position(
     } else {
         (slot, beats)
     }
-}
-
-/// Text expressions in the dynamic's measure that sit on its glyph baseline
-/// (a `cresc.` or `subito` beside the letters) ride along with it.
-fn colocated_expressions(
-    dl: &DisplayList,
-    command_start: usize,
-    dynamic_eid: &str,
-    baseline: f64,
-) -> Vec<String> {
-    let Some(measure_prefix) = dynamic_eid.rfind("/dyn").map(|end| &dynamic_eid[..=end]) else {
-        return Vec::new();
-    };
-    let mut riders: Vec<String> = Vec::new();
-    for index in command_start..dl.commands.len() {
-        let Some(eid) = dl.element_ids.get(index).and_then(Option::as_deref) else {
-            continue;
-        };
-        let Some(rest) = eid.strip_prefix(measure_prefix) else {
-            continue;
-        };
-        if !rest.starts_with("expr") {
-            continue;
-        }
-        if let RenderCommand::DrawText { y, .. } = dl.commands[index] {
-            if (y - baseline).abs() < 1e-6 && !riders.iter().any(|rider| rider == eid) {
-                riders.push(eid.to_owned());
-            }
-        }
-    }
-    riders
 }
 
 /// Mean of the wedge lines' start points: the closed tip of a crescendo, or

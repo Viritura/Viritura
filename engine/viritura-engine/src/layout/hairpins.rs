@@ -437,6 +437,7 @@ fn render_hairpins_pass(
                     dl,
                     curve_cmd_start,
                     super::render_annotations::DynamicLane {
+                        layouts: measure_layouts,
                         left: hp_start_x,
                         right: hp_end_x,
                         y: hairpin_y,
