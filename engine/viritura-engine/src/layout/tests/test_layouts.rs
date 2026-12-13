@@ -19,7 +19,8 @@ fn horizon_uses_the_score_layout_without_authored_breaks() {
                 {"id": "m1", "time": {"count": 4, "unit": 4}, "key": {"fifths": 7}},
                 {"id": "m2"}
             ]},
-            "parts": [{"id": "oboe", "measures": [
+            "parts": [{"id": "oboe", "name": "Oboe", "shortName": "Ob.",
+                "measures": [
                 {"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
                  "sequences": [{"content": [
                     {"id": "from", "duration": {"base": "whole"},
@@ -30,17 +31,22 @@ fn horizon_uses_the_score_layout_without_authored_breaks() {
                     {"id": "to", "duration": {"base": "whole"},
                      "notes": [{"pitch": {"step": "D", "octave": 4}}]}
                 ]}]}
-            ]}, {"id": "flute", "measures": [
-                {"sequences": [{"fullMeasure": {"visualDuration": {"base": "whole"}}}]},
+            ]}, {"id": "flute", "name": "Flute", "shortName": "Fl.",
+                "measures": [
+                {"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+                 "sequences": [{"fullMeasure": {"visualDuration": {"base": "whole"}}}]},
                 {"sequences": [{"fullMeasure": {"visualDuration": {"base": "whole"}}}]}
             ]}],
             "layouts": [
                 {"id": "scroll", "content": [
-                    {"type": "staff", "sources": [{"part": "oboe"}]},
-                    {"type": "staff", "sources": [{"part": "flute"}]}
+                    {"type": "staff", "labelRef": {"ref": "auto"},
+                     "sources": [{"part": "oboe"}]},
+                    {"type": "staff", "labelRef": {"ref": "auto"},
+                     "sources": [{"part": "flute"}]}
                 ]},
                 {"id": "print", "content": [
-                    {"type": "staff", "sources": [{"part": "oboe"}]}
+                    {"type": "staff", "labelRef": {"ref": "auto"},
+                     "sources": [{"part": "oboe"}]}
                 ]}
             ],
             "scores": [{"name": "Score", "layout": "scroll", "pages": [
@@ -76,6 +82,29 @@ fn horizon_uses_the_score_layout_without_authored_breaks() {
             .count(),
         2,
         "the print layout must not hide the flute in Horizon"
+    );
+    let labels: Vec<_> = horizon
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawText { text, .. } if ["Oboe", "Flute"].contains(&text.as_str()) => {
+                Some(text.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(labels, ["Oboe", "Flute"]);
+    assert_eq!(
+        horizon
+            .commands
+            .iter()
+            .filter(|command| matches!(
+                command,
+                RenderCommand::DrawGlyph { codepoint, .. } if *codepoint == smufl::G_CLEF
+            ))
+            .count(),
+        2,
+        "each visible staff should render its own treble clef"
     );
     assert_eq!(first.system_index, second.system_index);
     assert_eq!(first.y, second.y);
