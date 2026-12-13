@@ -249,7 +249,8 @@ impl CachedScoreSetup {
             .iter()
             .map(|layout| (layout.id.clone(), layout))
             .collect();
-        let (systems, forced_page_starts) = collect_authored_systems(definition, &measure_ids);
+        let (systems, forced_page_starts) =
+            collect_authored_systems(definition, &measure_ids, paged);
         let mut mmr_skip = HashSet::new();
         let mut mmr_start = HashMap::new();
         let mut mmr_labels = HashMap::new();
@@ -269,22 +270,27 @@ impl CachedScoreSetup {
             .as_deref()
             .and_then(|id| layouts.get(id))
             .copied();
-        let instrument_regions =
-            systems
-                .is_empty()
-                .then_some(layout)
-                .flatten()
-                .and_then(|layout| {
-                    automatic_instrument_regions(
-                        &layout.content,
-                        score,
-                        definition,
-                        &part_ids,
-                        &measure_ids,
-                        paged && !definition.auto_hide_empty_parts.is_empty(),
-                    )
-                });
-        let auto_flow = systems.is_empty() && instrument_regions.is_none();
+        // The score-level layout is the continuous view. Keep authored ranges
+        // when they carry an excerpt or staff changes not described by that layout.
+        let use_auto_layout = systems.is_empty()
+            || (!paged
+                && layout.is_some()
+                && measure_ids.get(&systems[0].measure) == Some(&0)
+                && systems.iter().all(|system| system.staff_changes.is_empty()));
+        let instrument_regions = use_auto_layout
+            .then_some(layout)
+            .flatten()
+            .and_then(|layout| {
+                automatic_instrument_regions(
+                    &layout.content,
+                    score,
+                    definition,
+                    &part_ids,
+                    &measure_ids,
+                    paged,
+                )
+            });
+        let auto_flow = use_auto_layout && instrument_regions.is_none();
         let auto = auto_flow.then_some(layout).flatten().map(|layout| {
             let (staves, groups) = flatten_layout(&layout.content, &part_ids, score);
             let shown: HashSet<_> = staves
@@ -335,7 +341,7 @@ impl CachedScoreSetup {
                 &setup.measure_ids,
                 &setup.part_ids,
                 &layouts,
-                score.global.measures.len(),
+                paged,
             );
             setup.authored = Some(AuthoredScoreSetup {
                 ranges,

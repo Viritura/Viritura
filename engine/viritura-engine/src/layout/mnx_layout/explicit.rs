@@ -481,7 +481,9 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
             skip_measures,
             mmr_label_map,
             use_written,
-            &score_def.layout_breaks,
+            config
+                .page_width
+                .map_or(&[], |_| score_def.layout_breaks.as_slice()),
             score_def.instrument_name_display.as_ref(),
             part_score_name,
             &score_def.text_frames,
@@ -510,7 +512,7 @@ pub(super) fn layout_with_mnx_scores_unrecorded(
         return dl.with_raised_text_frames();
     }
 
-    // Authored systems are real breaks, not retained Horizon chunk seams.
+    // Explicit staff layouts cannot use retained Horizon chunk seams.
     let explicit_config = LayoutConfig {
         horizon_chunk_width: None,
         ..config.clone()

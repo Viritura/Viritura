@@ -12,11 +12,12 @@ type StaffGroupLayout = (Vec<FlatStaff>, Vec<GroupRange>);
 pub(super) fn collect_authored_systems(
     score_def: &ScoreDefinition,
     measure_id_map: &HashMap<String, usize>,
+    paged: bool,
 ) -> (Vec<SystemDefinition>, Vec<usize>) {
     let mut all_systems: Vec<SystemDefinition> = Vec::new();
     let mut forced_page_measures = HashSet::new();
     for page in &score_def.pages {
-        if !all_systems.is_empty() {
+        if paged && !all_systems.is_empty() {
             if let Some(system) = page.systems.first() {
                 forced_page_measures.insert(system.measure.clone());
             }
@@ -29,7 +30,7 @@ pub(super) fn collect_authored_systems(
         }));
     }
     if !all_systems.is_empty() {
-        for layout_break in &score_def.layout_breaks {
+        for layout_break in score_def.layout_breaks.iter().filter(|_| paged) {
             if !measure_id_map.contains_key(&layout_break.measure) {
                 continue;
             }
@@ -89,28 +90,24 @@ pub(super) fn resolve_explicit_systems_and_layouts(
     measure_id_map: &HashMap<String, usize>,
     part_id_map: &HashMap<String, usize>,
     layout_map: &HashMap<String, &LayoutDefinition>,
-    measure_count: usize,
+    paged: bool,
 ) -> (
     Vec<(usize, usize)>,
     Vec<StaffGroupLayout>,
     SystemLayoutChanges,
 ) {
-    let mut system_measure_ranges = Vec::new();
+    let mut system_measure_ranges: Vec<(usize, usize)> = Vec::new();
+    let mut system_flat_staves = Vec::new();
+    let mut system_layout_changes = SystemLayoutChanges::new();
     for (index, system) in all_systems.iter().enumerate() {
         let start = measure_id_map.get(&system.measure).copied().unwrap_or(0);
         let end = all_systems
             .get(index + 1)
             .and_then(|next| measure_id_map.get(&next.measure))
             .copied()
-            .unwrap_or(measure_count);
-        system_measure_ranges.push((start, end.max(start)));
-    }
-
-    let mut system_flat_staves = Vec::new();
-    let mut system_layout_changes = Vec::new();
-    for (index, system) in all_systems.iter().enumerate() {
+            .unwrap_or(score.global.measures.len())
+            .max(start);
         let layout_id = system.layout.as_deref().or(score_def.layout.as_deref());
-        let (start, end) = system_measure_ranges[index];
         let base = resolve_layout(layout_id, score, part_id_map, layout_map, start..end);
         let changes = super::staff_changes::resolve_changes(
             score,
@@ -120,6 +117,18 @@ pub(super) fn resolve_explicit_systems_and_layouts(
             measure_id_map,
             start..end,
         );
+        // Resolve staff changes in their authored ranges before joining compatible rows.
+        if let Some(previous) = system_measure_ranges.last_mut().filter(|previous| {
+            !paged && previous.1 == start && system_flat_staves.last() == Some(&base)
+        }) {
+            previous.1 = end;
+            system_layout_changes
+                .last_mut()
+                .expect("preceding system has a layout change map")
+                .extend(changes);
+            continue;
+        }
+        system_measure_ranges.push((start, end));
         system_flat_staves.push(base);
         system_layout_changes.push(changes);
     }

@@ -697,6 +697,7 @@ Stores forced starts within otherwise automatic layout flow. Each entry names
 the measure that must begin a new `system` or `page`; a page start also implies
 a system start. Measures before, between, and after entries continue to use
 automatic casting and pagination.
+Horizon ignores these starts without removing them from the score.
 
 ```json
 {

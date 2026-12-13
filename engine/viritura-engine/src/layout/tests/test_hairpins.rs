@@ -1200,7 +1200,10 @@ fn chained_dynamics_align_across_a_barline_within_one_system() {
 
 #[test]
 fn dynamic_chains_do_not_align_across_a_system_break() {
-    let config = LayoutConfig::default();
+    let config = LayoutConfig {
+        page_width: Some(800.0),
+        ..LayoutConfig::default()
+    };
     let sp = config.sp;
     let score = barline_chain_score(serde_json::json!([{"measure": "m0"}, {"measure": "m1"}]));
     let dl = crate::layout::layout_with_mnx_scores(&score, &config, 0);

@@ -55,38 +55,32 @@ fn broken_slurs_ignore_ties_from_adjacent_systems_on_the_same_page() {
     )
     .unwrap();
 
-    for config in [
-        LayoutConfig {
-            page_width: None,
-            ..LayoutConfig::default()
-        },
-        LayoutConfig {
-            page_width: Some(2000.0),
-            ..LayoutConfig::default()
-        },
-    ] {
-        let display = layout_with_mnx_scores(&score, &config, 0);
-        for (id, measure_index) in [("slur/source/target/lh", 0), ("slur/source/target/rh", 1)] {
-            let geometry = display
-                .slur_geometries
-                .iter()
-                .find(|curve| curve.element_id == id)
-                .expect("broken slur segment");
-            let measure = display
-                .measure_bounds
-                .iter()
-                .find(|bound| bound.index == measure_index && bound.part_index == 0)
-                .expect("flute measure bounds");
-            let free_y = if id.ends_with("/lh") {
-                geometry.p3_y
-            } else {
-                geometry.p0_y
-            };
-            assert!(
-                free_y >= measure.y - 6.0 * config.sp && free_y <= measure.y + 10.0 * config.sp,
-                "{id} continuation must stay near its own system, y={free_y}, measure={measure:?}"
-            );
-        }
+    let config = LayoutConfig {
+        page_width: Some(2000.0),
+        ..LayoutConfig::default()
+    };
+    let display = layout_with_mnx_scores(&score, &config, 0);
+    assert_eq!(display.pages.len(), 1);
+    for (id, measure_index) in [("slur/source/target/lh", 0), ("slur/source/target/rh", 1)] {
+        let geometry = display
+            .slur_geometries
+            .iter()
+            .find(|curve| curve.element_id == id)
+            .expect("broken slur segment");
+        let measure = display
+            .measure_bounds
+            .iter()
+            .find(|bound| bound.index == measure_index && bound.part_index == 0)
+            .expect("flute measure bounds");
+        let free_y = if id.ends_with("/lh") {
+            geometry.p3_y
+        } else {
+            geometry.p0_y
+        };
+        assert!(
+            free_y >= measure.y - 6.0 * config.sp && free_y <= measure.y + 10.0 * config.sp,
+            "{id} continuation must stay near its own system, y={free_y}, measure={measure:?}"
+        );
     }
 }
 

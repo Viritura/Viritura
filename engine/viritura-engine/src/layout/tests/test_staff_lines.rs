@@ -823,7 +823,10 @@ fn tablature_part_presence_keeps_companions_on_systems_without_string_data() {
             {"systems":[{"measure":"m0"},{"measure":"m1"},{"measure":"m2"}]}
         ]}]);
         let score = parse_mnx(&doc.to_string()).unwrap();
-        let config = LayoutConfig::default();
+        let config = LayoutConfig {
+            page_width: Some(1000.0),
+            ..LayoutConfig::default()
+        };
         let display = layout_with_mnx_scores(&score, &config, 0);
         let clefs = display
             .commands
@@ -1816,6 +1819,7 @@ fn cutaway_ignores_rests_but_draws_and_reports_notes_without_lines() {
 fn zero_line_staff_collapses_on_first_system_but_stays_for_notes() {
     for authored in [false, true] {
         let config = LayoutConfig {
+            page_width: Some(1000.0),
             staff_cutaways: if authored {
                 Vec::new()
             } else {
@@ -2128,7 +2132,10 @@ fn line_count_persists_across_explicit_systems() {
         }"#,
     )
     .unwrap();
-    let config = LayoutConfig::default();
+    let config = LayoutConfig {
+        page_width: Some(800.0),
+        ..LayoutConfig::default()
+    };
     let display = layout_with_mnx_scores(&score, &config, 0);
     let lines = staff_line_segments(&display, &config);
 

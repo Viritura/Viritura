@@ -11,7 +11,7 @@ use crate::render::smufl::smufl;
 use crate::render::*;
 
 #[test]
-fn horizon_width_includes_authored_system_prefixes() {
+fn horizon_uses_the_score_layout_without_authored_breaks() {
     let score = parse_mnx(
         r#"{
             "mnx": {"version": 1},
@@ -22,31 +22,71 @@ fn horizon_width_includes_authored_system_prefixes() {
             "parts": [{"id": "oboe", "measures": [
                 {"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
                  "sequences": [{"content": [
-                    {"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 4}}]}
+                    {"id": "from", "duration": {"base": "whole"},
+                     "notes": [{"pitch": {"step": "C", "octave": 4}}],
+                     "slurs": [{"target": "to"}]}
                  ]}]},
                 {"sequences": [{"content": [
-                    {"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 4}}]}
+                    {"id": "to", "duration": {"base": "whole"},
+                     "notes": [{"pitch": {"step": "D", "octave": 4}}]}
                 ]}]}
+            ]}, {"id": "flute", "measures": [
+                {"sequences": [{"fullMeasure": {"visualDuration": {"base": "whole"}}}]},
+                {"sequences": [{"fullMeasure": {"visualDuration": {"base": "whole"}}}]}
             ]}],
-            "layouts": [{"id": "L", "content": [
-                {"type": "staff", "sources": [{"part": "oboe"}]}
-            ]}],
-            "scores": [{"name": "Oboe", "layout": "L", "pages": [
-                {"systems": [{"measure": "m1"}, {"measure": "m2"}]}
+            "layouts": [
+                {"id": "scroll", "content": [
+                    {"type": "staff", "sources": [{"part": "oboe"}]},
+                    {"type": "staff", "sources": [{"part": "flute"}]}
+                ]},
+                {"id": "print", "content": [
+                    {"type": "staff", "sources": [{"part": "oboe"}]}
+                ]}
+            ],
+            "scores": [{"name": "Score", "layout": "scroll", "pages": [
+                {"layout": "print", "systems": [{"measure": "m1"}, {"measure": "m2"}]}
             ]}]
         }"#,
     )
     .unwrap();
-    let display = layout_with_mnx_scores(&score, &LayoutConfig::default(), 0);
-    let rightmost_measure = display
+    let horizon = layout_with_mnx_scores(&score, &LayoutConfig::default(), 0);
+    let page = layout_with_mnx_scores(
+        &score,
+        &LayoutConfig {
+            page_width: Some(1000.0),
+            ..LayoutConfig::default()
+        },
+        0,
+    );
+    let first = horizon
         .measure_bounds
         .iter()
-        .map(|bound| bound.x + bound.width)
-        .fold(f64::NEG_INFINITY, f64::max);
-    assert!(
-        display.width >= rightmost_measure,
-        "horizon width {} must contain the rightmost authored-system measure at {rightmost_measure}",
-        display.width
+        .find(|b| b.part_id == "oboe" && b.index == 0)
+        .unwrap();
+    let second = horizon
+        .measure_bounds
+        .iter()
+        .find(|b| b.part_id == "oboe" && b.index == 1)
+        .unwrap();
+    assert_eq!(
+        horizon
+            .measure_bounds
+            .iter()
+            .filter(|b| b.part_id == "flute")
+            .count(),
+        2,
+        "the print layout must not hide the flute in Horizon"
+    );
+    assert_eq!(first.system_index, second.system_index);
+    assert_eq!(first.y, second.y);
+    assert!(second.x >= first.x + first.width - 1e-6);
+    assert!(horizon.width >= second.x + second.width);
+    assert_eq!(horizon.slur_geometries.len(), 1);
+    assert_eq!(horizon.slur_geometries[0].element_id, "slur/from/to");
+    assert_eq!(page.measure_bounds.len(), 2);
+    assert_ne!(
+        page.measure_bounds[0].system_index,
+        page.measure_bounds[1].system_index
     );
 }
 
@@ -189,7 +229,9 @@ fn cached_authored_setup_matches_fresh_after_note_edit() {
             ..LayoutConfig::default()
         };
         let mut value = v57_label_document();
-        value["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1"},{"measure":"m2"}]}]);
+        value["scores"][0]["layout"].take();
+        value["scores"][0]["pages"] =
+            json!([{"layout":"L","systems":[{"measure":"m1"},{"measure":"m2"}]}]);
         let mut score = parse_mnx(&value.to_string()).unwrap();
         let mut cache = setup_cache_with_scoped_reuse();
         assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
@@ -2090,8 +2132,12 @@ fn test_score_override_controls_first_and_subsequent_system_labels_independently
             }}"#
         )
     };
+    let config = LayoutConfig {
+        page_width: Some(1000.0),
+        ..LayoutConfig::default()
+    };
     let labels = |json: String| {
-        layout_with_mnx_scores(&parse_mnx(&json).unwrap(), &LayoutConfig::default(), 0)
+        layout_with_mnx_scores(&parse_mnx(&json).unwrap(), &config, 0)
             .commands
             .into_iter()
             .filter_map(|command| match command {
@@ -2110,14 +2156,11 @@ fn test_score_override_controls_first_and_subsequent_system_labels_independently
 
     let hidden_first = layout_with_mnx_scores(
         &parse_mnx(&document("hidden", "short")).unwrap(),
-        &LayoutConfig::default(),
+        &config,
         0,
     );
-    let full_first = layout_with_mnx_scores(
-        &parse_mnx(&document("full", "short")).unwrap(),
-        &LayoutConfig::default(),
-        0,
-    );
+    let full_first =
+        layout_with_mnx_scores(&parse_mnx(&document("full", "short")).unwrap(), &config, 0);
     let first_x = |dl: &crate::render::DisplayList| {
         dl.measure_bounds
             .iter()

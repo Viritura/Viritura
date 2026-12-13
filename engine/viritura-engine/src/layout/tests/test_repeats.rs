@@ -606,7 +606,7 @@ fn test_volta_horizon_chunks_keep_one_continuous_bracket() {
 }
 
 #[test]
-fn test_volta_authored_galley_systems_keep_ending_continuations() {
+fn test_volta_stays_continuous_across_authored_breaks_in_horizon() {
     let mut score = volta_test_score();
     score.scores[0].pages = vec![crate::model::layout::PageDefinition {
         layout: None,
@@ -626,17 +626,6 @@ fn test_volta_authored_galley_systems_keep_ending_continuations() {
         };
         let display = layout_with_mnx_scores(&score, &config, 0);
         assert_volta_start_columns(&display, 1, 12, config.sp);
-        let systems: HashSet<_> = display
-            .measure_bounds
-            .iter()
-            .filter(|bound| bound.staff_index == 0 && (1..=12).contains(&bound.index))
-            .map(|bound| bound.system_index)
-            .collect();
-        assert_eq!(
-            systems.len(),
-            4,
-            "the fixture must honor the authored systems"
-        );
         let id = crate::layout::element_id::volta(1);
         assert_eq!(
             display
@@ -644,8 +633,8 @@ fn test_volta_authored_galley_systems_keep_ending_continuations() {
                 .iter()
                 .filter(|bbox| bbox.element_id == id)
                 .count(),
-            systems.len(),
-            "authored galley systems must retain every ending fragment"
+            1,
+            "Horizon must show one ending bracket instead of print-system fragments"
         );
         assert_eq!(
             volta_commands(&display)

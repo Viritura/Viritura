@@ -2109,7 +2109,10 @@ fn test_beam_across_explicit_system_break_draws_both_fragments() {
         ]}]}]
     }"#;
     let score = parse_mnx(json).unwrap();
-    let config = LayoutConfig::default();
+    let config = LayoutConfig {
+        page_width: Some(800.0),
+        ..LayoutConfig::default()
+    };
     let dl = crate::layout::layout_with_mnx_scores(&score, &config, 0);
     let systems = beam_fragments_by_system(&dl, "p0/m0/beam0", config.sp);
     let counts: Vec<(usize, usize)> = systems.iter().map(|(p, s)| (p.len(), s.len())).collect();

@@ -276,9 +276,17 @@ fn test_lyric_extenders_draw_in_line_order_on_every_layout() {
     });
     let mut custom = base.clone();
     custom["global"]["lyrics"] = serde_json::json!({"lineOrder": ["3", "1", "2"]});
-    let config = LayoutConfig::default();
 
-    for json in [base, custom] {
+    for (json, page_width) in [
+        (&base, None),
+        (&base, Some(1000.0)),
+        (&custom, None),
+        (&custom, Some(1000.0)),
+    ] {
+        let config = LayoutConfig {
+            page_width,
+            ..LayoutConfig::default()
+        };
         let source = json.to_string();
         let render = || {
             let score = crate::parse::parse_mnx(&source).unwrap();
@@ -297,7 +305,8 @@ fn test_lyric_extenders_draw_in_line_order_on_every_layout() {
                 _ => None,
             })
             .collect();
-        assert_eq!(extender_rows.len(), 9, "three lines across three systems");
+        let expected_rows = if page_width.is_some() { 9 } else { 3 };
+        assert_eq!(extender_rows.len(), expected_rows);
         for system_rows in extender_rows.chunks(3) {
             assert!(
                 system_rows.windows(2).all(|pair| pair[0] < pair[1]),

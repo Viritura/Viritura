@@ -574,7 +574,9 @@ fn cached_authored_timelines_follow_reminders_and_instrument_changes() {
             ..LayoutConfig::default()
         };
         let mut value = document();
-        value["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1"},{"measure":"m3"}]}]);
+        value["scores"][0]["layout"].take();
+        value["scores"][0]["pages"] =
+            json!([{"layout":"score","systems":[{"measure":"m1"},{"measure":"m3"}]}]);
         sounding_then_rest(&mut value, 2);
         set_reminder(&mut value, 3, json!({}), json!({}));
         let mut score = parse(&value);
