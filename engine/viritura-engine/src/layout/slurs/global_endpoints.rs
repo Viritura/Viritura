@@ -18,7 +18,6 @@ pub(crate) struct GlobalSlurEvent {
     pub staff_idx: usize,
     pub slurs: Vec<crate::model::event::Slur>,
     pub note_positions: Vec<(Rc<str>, f64, f64)>,
-    pub tie_links: Vec<(Rc<str>, Rc<str>)>,
     /// Ordinary glissandos leaving this event; repeat-return routes are
     /// excluded because the per-system pass draws them as barline approaches.
     pub glissandos: Vec<crate::model::Glissando>,
@@ -165,7 +164,6 @@ pub(crate) fn collect_global_slur_events(
                     staff_idx,
                     slurs: event.slurs.clone().unwrap_or_default(),
                     note_positions: note_positions(notes, positions, effective_staff_y),
-                    tie_links: tie_links(notes),
                     glissandos: ordinary_glissandos(measure, event_id, event),
                     part_top_staff_y,
                 });
@@ -218,7 +216,6 @@ pub(crate) fn collect_global_slur_events(
                             &grace.note_positions,
                             effective_staff_y,
                         ),
-                        tie_links: tie_links(grace_notes),
                         glissandos: Vec::new(),
                         part_top_staff_y,
                     });
@@ -269,19 +266,6 @@ fn note_positions(
                 *positions.get(index)?,
                 effective_staff_y,
             ))
-        })
-        .collect()
-}
-
-fn tie_links(notes: &[crate::model::Note]) -> Vec<(Rc<str>, Rc<str>)> {
-    notes
-        .iter()
-        .flat_map(|note| {
-            let source = note.id.as_deref();
-            note.ties
-                .iter()
-                .flatten()
-                .filter_map(move |tie| Some((Rc::from(source?), Rc::from(tie.target.as_deref()?))))
         })
         .collect()
 }

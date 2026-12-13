@@ -7,12 +7,46 @@ use crate::layout::{layout_score, layout_with_mnx_scores};
 use crate::parse::parse_mnx;
 use crate::render::*;
 
+const MAHLER_EXCERPT: &str =
+    include_str!("../../../../../mnx/fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx");
+
+#[test]
+fn slur_stays_in_its_authored_measure_when_target_ties_across_systems() {
+    use crate::layout::cache::LayoutCache;
+    use crate::layout::layout_with_mnx_scores_cached;
+
+    let score = parse_mnx(MAHLER_EXCERPT).unwrap();
+    let config = LayoutConfig {
+        page_width: Some(2000.0),
+        ..LayoutConfig::default()
+    };
+    let mut cache = LayoutCache::new();
+    for pass in 0..3 {
+        let display =
+            layout_with_mnx_scores_cached(&score, &config, 0, (pass != 0).then_some(&mut cache));
+        let ids: Vec<_> = display
+            .slur_geometries
+            .iter()
+            .map(|curve| curve.element_id.as_str())
+            .filter(|id| id.starts_with("slur/ev2326/"))
+            .collect();
+        assert_eq!(ids, ["slur/ev2326/ev2330"], "pass {pass}");
+        assert!(display
+            .element_shapes
+            .iter()
+            .any(|shape| shape.element_id == "tie/ev2331n1/ev2340n1/rh"));
+    }
+}
+
 #[test]
 fn broken_slurs_ignore_ties_from_adjacent_systems_on_the_same_page() {
-    let score = parse_mnx(include_str!(
-        "../../../../../mnx/fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx"
-    ))
-    .unwrap();
+    let mut score = parse_mnx(MAHLER_EXCERPT).unwrap();
+    let crate::model::SequenceContent::Event(source) =
+        &mut score.parts[0].measures[12].sequences[0].content[0]
+    else {
+        panic!("flute slur source");
+    };
+    source.slurs.as_mut().expect("flute slurs")[0].target = "ev2341".to_string();
     let config = LayoutConfig {
         page_width: Some(2000.0),
         ..LayoutConfig::default()
@@ -36,7 +70,7 @@ fn broken_slurs_ignore_ties_from_adjacent_systems_on_the_same_page() {
     let incoming = display
         .slur_geometries
         .iter()
-        .find(|curve| curve.element_id == "slur/ev2326/ev2330/rh")
+        .find(|curve| curve.element_id == "slur/ev2326/ev2341/rh")
         .expect("incoming flute slur at measure 14");
     let lift_sp = (receiving.y - incoming.p0_y) / incoming.sp;
     assert!(
@@ -3737,7 +3771,7 @@ fn test_ascending_short_slur_encloses_tie_at_its_target() {
                 {"duration":{"base":"eighth"},"notes":[{"pitch":{"step":"A","octave":5}}]},
                 {"duration":{"base":"16th"},"notes":[{"pitch":{"step":"G","octave":5}}]},
                 {"duration":{"base":"eighth"},"notes":[{"pitch":{"step":"A","octave":5}}]},
-                {"id":"src","duration":{"base":"16th"},"notes":[{"pitch":{"step":"G","octave":5}}],"slurs":[{"target":"tied"}]},
+                {"id":"src","duration":{"base":"16th"},"notes":[{"pitch":{"step":"G","octave":5}}],"slurs":[{"target":"continuation"}]},
                 {"id":"tied","duration":{"base":"16th"},"notes":[{"id":"n1","pitch":{"step":"D","octave":6},"ties":[{"target":"n2"}]}]},
                 {"id":"continuation","duration":{"base":"16th"},"notes":[{"id":"n2","pitch":{"step":"D","octave":6}}]},
                 {"duration":{"base":"16th"},"notes":[{"pitch":{"step":"G","octave":5}}]},
@@ -3753,8 +3787,8 @@ fn test_ascending_short_slur_encloses_tie_at_its_target() {
         .replace("\"octave\":5", "\"octave\":3")
         .replace("\"octave\":6", "\"octave\":4")
         .replace(
-            "\"target\":\"tied\"",
-            "\"target\":\"tied\",\"side\":\"down\"",
+            "\"target\":\"continuation\"",
+            "\"target\":\"continuation\",\"side\":\"down\"",
         )
         .replace("\"target\":\"n2\"", "\"target\":\"n2\",\"side\":\"down\"");
     for (json, curve_dir) in [(json, -1.0), (below.as_str(), 1.0)] {
@@ -3771,7 +3805,7 @@ fn test_ascending_short_slur_encloses_tie_at_its_target() {
                 })
                 .unwrap_or_else(|| panic!("missing {id}"))
         };
-        let slur = curve("slur/src/tied");
+        let slur = curve("slur/src/continuation");
         let tie = curve("tie/n1/n2");
         let source_head = dl
             .element_bboxes
@@ -3799,7 +3833,7 @@ fn test_ascending_short_slur_encloses_tie_at_its_target() {
         let geometry = dl
             .slur_geometries
             .iter()
-            .find(|g| g.element_id == "slur/src/tied")
+            .find(|g| g.element_id == "slur/src/continuation")
             .unwrap();
         assert!(
             (geometry.p2_y - geometry.p3_y) * curve_dir > 0.0,
@@ -4043,7 +4077,6 @@ fn test_stitched_slur_clears_interior_tie() {
         staff_idx: 0,
         slurs: Vec::new(),
         note_positions: Vec::new(),
-        tie_links: Vec::new(),
         glissandos: Vec::new(),
         part_top_staff_y: 100.0,
     };
@@ -4697,13 +4730,7 @@ fn test_stacked_slurs_and_tie_take_separate_endpoint_lanes() {
 // ---- H. Tie integration: slur starts after tied note
 
 #[test]
-fn test_slur_with_tied_source_renders_without_crash() {
-    // When the slur source is the SECOND note of a tied pair, the
-    // engine must still emit a slur bezier (regression: no panic,
-    // no missing-target error, no NaN endpoints). We deliberately
-    // do NOT pin the exact X here — current x-anchor heuristics for
-    // tied sources are still tuned; pinning would create false
-    // regressions during further standard engraving-G10 work.
+fn test_slur_starts_on_authored_note_inside_tie_chain() {
     let json = r#"{
         "mnx": {"version": 1},
         "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
@@ -4722,6 +4749,20 @@ fn test_slur_with_tied_source_renders_without_crash() {
         }]}]
     }"#;
     let dl = layout_score(&parse_mnx(json).unwrap(), 0, &LayoutConfig::default());
+    let incoming_tie = dl
+        .element_shapes
+        .iter()
+        .find(|shape| shape.element_id == "tie/na/nb")
+        .expect("tie between the first two notes");
+    let slur = dl
+        .slur_geometries
+        .iter()
+        .find(|curve| curve.element_id == "slur/ta2/ta3")
+        .expect("slur from the second tied note");
+    let ShapeGeom::Band { samples } = &incoming_tie.geom else {
+        panic!("tie band");
+    };
+    assert!(slur.p0_x > samples[samples.len() / 2].0);
     let beziers: Vec<&RenderCommand> = dl
         .commands
         .iter()
@@ -5246,7 +5287,6 @@ fn test_broken_slur_projects_the_next_note_and_clears_a_steep_run() {
                     staff_idx: 0,
                     slurs: Vec::new(),
                     note_positions: Vec::new(),
-                    tie_links: Vec::new(),
                     glissandos: Vec::new(),
                     part_top_staff_y: 0.0,
                 };
@@ -5361,7 +5401,6 @@ fn test_slur_across_chunk_seam_stays_continuous_in_stitched_horizon() {
         staff_idx: 0,
         slurs,
         note_positions: Vec::new(),
-        tie_links: Vec::new(),
         glissandos: Vec::new(),
         part_top_staff_y: 0.0,
     };
@@ -5817,7 +5856,6 @@ fn test_broken_slur_stays_over_outgoing_tie_at_system_end() {
             staff_idx: 0,
             slurs: Vec::new(),
             note_positions: Vec::new(),
-            tie_links: Vec::new(),
             glissandos: Vec::new(),
             part_top_staff_y: 0.0,
         };
@@ -5833,7 +5871,6 @@ fn test_broken_slur_stays_over_outgoing_tie_at_system_end() {
     });
     let mut tied = make_event("tied", 175.0, 0.0, 100.0, 0, true);
     tied.note_positions = vec![(Rc::from("tied-note"), 0.0, 100.0)];
-    tied.tie_links = vec![(Rc::from("tied-note"), Rc::from("tie-target"))];
     let mut continuation = make_event("tie-continuation", 330.0, 0.0, 220.0, 1, false);
     continuation.note_positions = vec![(Rc::from("tie-target"), 0.0, 220.0)];
     let target = make_event("slur-target", 390.0, 0.0, 220.0, 1, false);
@@ -5974,7 +6011,6 @@ fn test_cross_system_slur_uses_hanger_and_clears_tie_continuation() {
             staff_idx: 0,
             slurs: Vec::new(),
             note_positions: Vec::new(),
-            tie_links: Vec::new(),
             glissandos: Vec::new(),
             part_top_staff_y: 0.0,
         };
@@ -5989,7 +6025,6 @@ fn test_cross_system_slur_uses_hanger_and_clears_tie_continuation() {
         shape: None,
     });
     source.note_positions = vec![(Rc::from("source-note"), 4.0, 100.0)];
-    source.tie_links = vec![(Rc::from("source-note"), Rc::from("tie-target"))];
     let mut continuation = make_event("tie-continuation", 330.0, 220.0, 1, false);
     continuation.note_positions = vec![(Rc::from("tie-target"), 4.0, 220.0)];
     let target = make_event("slur-target", 390.0, 220.0, 1, false);

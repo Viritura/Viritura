@@ -18,7 +18,7 @@
 //! - **S5** Staff-line shoulder snap  ✅
 //! - **S6** Cross-staff default direction  ✅
 //! - **S7** Nested slur stacking  ✅
-//! - **S8** Tie-chain endpoint extension  ✅ shared note-ID graph, local + global
+//! - **S8** Tie clearance at authored endpoints
 //! - **S9** Multi-shape scorer  ✅ bounded deterministic candidate family
 //! - **S10** SMuFL midpoint thickness (0.22sp)  ✅
 //! - **S11** Cross-system + cross-staff direction  ✅ geometry bands + stitched obstacles
@@ -298,6 +298,7 @@ mod curve_sampling;
 mod direction;
 mod endpoint_spring;
 mod global_endpoints;
+mod incoming_ties;
 mod notehead_clearance;
 mod obstacle_shapes;
 mod paged_curve_cache;
@@ -309,7 +310,6 @@ mod shape_defaults;
 mod slant_reduction;
 mod stitched_curve_cache;
 mod stitched_span;
-mod tie_chains;
 mod tie_clearance;
 mod tie_lanes;
 mod tuplet_clearance;

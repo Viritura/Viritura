@@ -33,7 +33,7 @@ The implementation lives in [`engine/viritura-engine/src/layout/slurs/`](../../e
 
 - Main and grace events can be endpoints.
 - Exact event-owned element shapes are preferred over analytic estimates, with explicit fallbacks where no shape has been published.
-- Endpoint identity is note-specific within chords and follows the intended note's tie chain.
+- Endpoint identity comes from the authored events and any `startNote` or `endNote` specified within a chord.
 - Explicit side and manual shape handles are hard author constraints.
 - Geometry is finite, deterministic, and scoped by system, staff, and event identity.
 
@@ -80,14 +80,10 @@ A retained Horizon chunk boundary is not a musical break. A slur crossing such a
 
 ## Tie-chain endpoints
 
-Slur geometry resolves authored note endpoints through note-specific predecessor and successor tie relationships:
-
-- a source inside an incoming tie chain extends to the effective chain start;
-- a target with an outgoing tie extends to the effective chain end;
-- chord endpoints follow only the selected note's chain;
-- malformed cycles terminate deterministically.
-
-Authored source and target IDs remain available for selection identity even when geometry uses an effective tied endpoint.
+Ties affect slur clearance, not the span. A slur may start or end on any
+event in a tie chain. To span the full chain, encode its first or last event
+as the corresponding slur endpoint. A tie crossing a system break alone does
+not split a slur.
 
 ## Filled outline and taper
 
@@ -106,7 +102,7 @@ Ties retain their separate taper policy.
 
 ## Validation
 
-The Rust layout suite covers main and grace endpoints, note-specific tie chains, exact obstacle clearance, real and retained boundaries, continuation-band publication, deterministic candidate scoring, manual handles, and taper. Binary, SVG, WASM, and Canvas tests cover the filled-outline protocol.
+The Rust layout suite covers main, grace, and note-specific chord endpoints, ties, exact obstacle clearance, real and retained boundaries, continuation-band publication, deterministic candidate scoring, manual handles, and taper. Binary, SVG, WASM, and Canvas tests cover the filled-outline protocol.
 
 Related references:
 
