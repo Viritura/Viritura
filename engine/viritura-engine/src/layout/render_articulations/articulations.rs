@@ -604,18 +604,31 @@ pub(crate) fn render_articulations(
         })
     });
 
-    // Look up slur participation up front so we can choose the right
-    // category/flags for "tall" articulations (marcato in particular).
-    // Per/ industry-standard engravers: when a slur is present,
-    // marcato follows the *accent* rule — boundary marcatos sit outside
-    // the slur, interior marcatos sit inside the slur, beside each
-    // notehead. Outside a slur, marcato keeps its uniform staff-anchored
-    // row above the staff.
     let slur_role: Option<SlurRole> = events
         .id(ei)
         .and_then(|id| slur_map.and_then(|m| m.get(id).copied()));
-    let in_slur = slur_role.is_some();
-    let marcato_category = if in_slur {
+    // Standard engraving practice: articulations sit on the notehead side
+    // (single voice) or the voice's outer side (multiple voices). A slur on
+    // the stem side does not move them across the note.
+    let is_multi_voice = events.num_voices(ei) > 1;
+    let automatic_place_below = if let Some(forced) = events.artic_force_below(ei) {
+        forced
+    } else if is_multi_voice {
+        voice_index % 2 == 1
+    } else {
+        stem_up
+    };
+    // Explicit MNX orientation moves the articulation stack to that side. Combo
+    // glyphs share one stack, so the first explicit constituent is authoritative.
+    let place_below = explicit_articulation_place_below(markings).unwrap_or(automatic_place_below);
+    // A slur on the articulations' side sets their relation to its curve:
+    // staccato/tenuto inside, accents outside at the ends. Mixed-stem slurs
+    // keep each articulation beside its own notehead.
+    let use_slur_side = slur_role
+        .is_some_and(|r| !r.mixed_stems && matches!(r.side, SlurSide::Below) == place_below);
+    // Standard engraving practice: marcato beside a slur follows the accent
+    // rule; otherwise it keeps its staff-anchored row.
+    let marcato_category = if slur_role.is_some_and(|r| r.mixed_stems) || use_slur_side {
         ArticCategory::CloseToNote
     } else {
         ArticCategory::StaffAnchored
@@ -639,45 +652,6 @@ pub(crate) fn render_articulations(
 
     let (top_pos, bottom_pos) = staff_position_span(note_positions);
 
-    // Determine articulation placement side.
-    // Multi-voice: articulations are forced to the voice's OUTER side by voice
-    // parity (voice 1/3/5 above, voice 2/4/6 below) — the same rule slurs use
-    // (see `decide_curve_direction`). This co-locates each voice's
-    // articulations with its slurs on the stem-free outer side, instead of
-    // squishing them into the middle between the voices. Using parity (not stem
-    // direction) keeps them outside even when a voice's stem is forced opposite
-    // its parity.
-    // Single voice: opposite stem (current convention).
-    // **Slur override (standard engraving)**: when this event participates in a slur, the
-    // articulation side follows the slur, not the parity/stem default.
-    // (slur_role was looked up earlier to choose the marcato category.)
-    let is_multi_voice = events.num_voices(ei) > 1;
-    //: when a slur spans notes with mixed stem directions,
-    // articulations go *beside each notehead* (per-stem), not on the slur
-    // side. The `mixed_stems` flag on the role marks this case so we fall
-    // back to the default rule below.
-    let use_slur_side = slur_role.is_some_and(|r| !r.mixed_stems);
-    // Cross-staff override: a staff that receives a cross-staff voice gives its
-    // native voice a forced outer side (set by the cross-staff fix) so the
-    // articulation co-locates with that voice rather than landing between the
-    // native and arriving voices. See `cross_staff_flip_native_stems`.
-    let cross_staff_force = events.artic_force_below(ei);
-    let automatic_place_below = match slur_role {
-        Some(role) if use_slur_side => matches!(role.side, SlurSide::Below),
-        _ => {
-            if let Some(forced) = cross_staff_force {
-                forced
-            } else if is_multi_voice {
-                // 0-based parity: voice 0 (1st) → above, voice 1 (2nd) → below.
-                voice_index % 2 == 1
-            } else {
-                stem_up
-            }
-        }
-    };
-    // Explicit MNX orientation moves the articulation stack to that side. Combo
-    // glyphs share one stack, so the first explicit constituent is authoritative.
-    let place_below = explicit_articulation_place_below(markings).unwrap_or(automatic_place_below);
     // Standard engraving practice: a continuing tie and a close articulation
     // on the same stem-opposite side need separate vertical lanes. Move the
     // articulation outward by half a staff space; the tie remains close to the

@@ -585,6 +585,39 @@ fn test_articulations_multivoice_parity_overrides_forced_stem() {
 }
 
 #[test]
+fn test_stem_side_slur_keeps_staccato_on_notehead_side() {
+    // Standard engraving practice: a slur placed on the stem side does not
+    // pull articulations across the note; they stay at the notehead.
+    let json = r#"{
+        "mnx": {"version": 1},
+        "global": {"measures": [{"time": {"count": 2, "unit": 4}}]},
+        "parts": [{"measures": [{
+            "clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+            "sequences": [{"content": [
+                {"id": "a", "duration": {"base": "quarter"}, "markings": {"staccato": {}},
+                 "notes": [{"pitch": {"step": "F", "octave": 4}}],
+                 "slurs": [{"side": "up", "target": "b"}]},
+                {"id": "b", "duration": {"base": "quarter"}, "markings": {"staccato": {}},
+                 "notes": [{"pitch": {"step": "G", "octave": 4}}]}
+            ]}]
+        }]}]
+    }"#;
+    let score = parse_mnx(json).unwrap();
+    let dl = layout_score(&score, 0, &LayoutConfig::default());
+
+    let count = |target| {
+        dl.commands
+            .iter()
+            .filter(|cmd| {
+                matches!(cmd, RenderCommand::DrawGlyph { codepoint, .. } if *codepoint == target)
+            })
+            .count()
+    };
+    assert_eq!(count(smufl::ARTIC_STACCATO_BELOW), 2);
+    assert_eq!(count(smufl::ARTIC_STACCATO_ABOVE), 0);
+}
+
+#[test]
 fn test_articulations_marcato_stacks_outside() {
     // A note with staccato + marcato: should produce a single marcato-staccato
     // combo glyph (ligature) instead of two separate stacked glyphs.
