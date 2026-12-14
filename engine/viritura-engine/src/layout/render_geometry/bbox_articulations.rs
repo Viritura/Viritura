@@ -205,9 +205,8 @@ pub(super) fn stack_articulations(
             || cp == smufl::ARTIC_TENUTO_ACCENT_BELOW
             || is_staccatissimo_codepoint(cp)
     });
-    let use_slur_side = slur_role.is_some_and(|r| {
-        !r.mixed_stems && matches!(r.side, super::super::slurs::SlurSide::Below) == place_below
-    });
+    let use_slur_side = slur_role
+        .is_some_and(|r| matches!(r.side, super::super::slurs::SlurSide::Below) == place_below);
     let boundary_extra =
         articulation_boundary_clearance(top_pos, slur_role, has_outside_glyph, use_slur_side);
     let mut cur_pos = articulation_stack_start(

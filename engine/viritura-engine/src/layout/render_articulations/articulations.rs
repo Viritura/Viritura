@@ -622,10 +622,9 @@ pub(crate) fn render_articulations(
     // glyphs share one stack, so the first explicit constituent is authoritative.
     let place_below = explicit_articulation_place_below(markings).unwrap_or(automatic_place_below);
     // A slur on the articulations' side sets their relation to its curve:
-    // staccato/tenuto inside, accents outside at the ends. Mixed-stem slurs
-    // keep each articulation beside its own notehead.
-    let use_slur_side = slur_role
-        .is_some_and(|r| !r.mixed_stems && matches!(r.side, SlurSide::Below) == place_below);
+    // staccato/tenuto inside, accents outside at the ends. This includes
+    // mixed-stem slurs at notes whose notehead side faces the slur.
+    let use_slur_side = slur_role.is_some_and(|r| matches!(r.side, SlurSide::Below) == place_below);
     // Standard engraving practice: marcato beside a slur follows the accent
     // rule; otherwise it keeps its staff-anchored row.
     let marcato_category = if slur_role.is_some_and(|r| r.mixed_stems) || use_slur_side {
