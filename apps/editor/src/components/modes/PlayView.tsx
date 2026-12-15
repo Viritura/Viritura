@@ -67,6 +67,7 @@ function PlayViewInner({ parts, score }: { parts: MixerPartInfo[]; score?: Score
       <ViewLayout
         layoutId="play-layout"
         leftPanel={{
+          label: "Play panel",
           content: (
             <MixerPanel
               parts={parts}

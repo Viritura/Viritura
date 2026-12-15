@@ -7,3 +7,7 @@
   display: inline-flex;
   gap: var(--space-1);
 }
+
+:global([data-workspace-status-zone]:not([data-side="bottom"])) .group {
+  flex-direction: column;
+}

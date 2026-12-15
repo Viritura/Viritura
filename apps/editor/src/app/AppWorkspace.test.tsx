@@ -55,7 +55,6 @@ it("reclaims panel space in fullscreen without remounting the canvas or losing p
       handleViewportChange={vi.fn()}
       handleLayoutsChange={vi.fn()}
       handlePrintOverflowChange={vi.fn()}
-      statusVisible={false}
       keyboardActive={false}
       mode={mode}
     />,

@@ -76,6 +76,7 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
     panels.push(
       <Panel
         key="write-left"
+        dockLabel="Write panel"
         side="left"
         width={leftFloat.width}
         onResize={leftFloat.setWidth}
@@ -98,6 +99,7 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
     panels.push(
       <Panel
         key="write-source"
+        dockLabel="MNX Source panel"
         side="right"
         width={sourceFloat.width}
         onResize={sourceFloat.setWidth}
@@ -112,6 +114,7 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
     panels.push(
       <Panel
         key="chord-settings"
+        dockLabel="Chord Settings panel"
         side="right"
         title="Chord settings"
         width={args.chordSettingsWidth}

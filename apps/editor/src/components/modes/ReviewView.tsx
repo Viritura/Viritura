@@ -160,7 +160,7 @@ export function ReviewView({ originalJson, modifiedJson }: ReviewViewProps) {
 
       <ViewLayout
         layoutId="review-layout"
-        leftPanel={{ content: leftPanelContent, defaultSize: 280, minSize: 200, maxSize: 400 }}
+        leftPanel={{ label: "History panel", content: leftPanelContent, defaultSize: 280, minSize: 200, maxSize: 400 }}
         statusBar={reviewStatusBar}
         dockedLeft
       >

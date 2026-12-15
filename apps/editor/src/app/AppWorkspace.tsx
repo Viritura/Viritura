@@ -14,6 +14,7 @@ import { useCalibrationRerender } from "../zoomScale";
 import { usePanelToggleRequest } from "../keyboard/panelToggle";
 import type { WorkspaceMode } from "./workspaceMode";
 import { useFullscreen } from "../fullscreen";
+import { useWorkspaceDock } from "../store/workspaceDockStore";
 
 interface AppWorkspaceProps {
   canvasRef: RefObject<ScoreCanvasHandle | null>;
@@ -24,7 +25,6 @@ interface AppWorkspaceProps {
   handleViewportChange: ComponentProps<typeof ScoreCanvas>["onViewportChange"];
   handleLayoutsChange: (layouts: string[]) => void;
   handlePrintOverflowChange: ComponentProps<typeof ScoreCanvas>["onPrintOverflowChange"];
-  statusVisible: boolean;
   keyboardActive: boolean;
   /** The active workspace mode — supplies canvas props, panels, status bar, siblings. */
   mode: WorkspaceMode;
@@ -39,7 +39,6 @@ export function AppWorkspace(props: AppWorkspaceProps): React.ReactElement {
     handleViewportChange,
     handleLayoutsChange,
     handlePrintOverflowChange,
-    statusVisible,
     keyboardActive,
     mode,
   } = props;
@@ -48,6 +47,7 @@ export function AppWorkspace(props: AppWorkspaceProps): React.ReactElement {
   // zoom percentage in the status bar refreshes.
   useCalibrationRerender();
   const fullscreen = useFullscreen();
+  const { docking, statusVisible, workspaceRef } = useWorkspaceDock(mode.statusBar !== undefined);
   usePanelToggleRequest(keyboardActive && !fullscreen, mode.onTogglePanels);
 
   // Sibling-aware insets are computed inside WorkspaceShell — the canvas render
@@ -56,7 +56,9 @@ export function AppWorkspace(props: AppWorkspaceProps): React.ReactElement {
   return (
     <>
       <WorkspaceShell
+        ref={workspaceRef}
         statusVisible={statusVisible}
+        docking={docking}
         panelsHidden={fullscreen}
         canvas={(insets) => (
           <WorkspaceCanvas

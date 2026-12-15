@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -11,6 +12,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
+import { PortalContainer } from "../PortalContainer";
 import styles from "./Combobox.module.css";
 
 export interface ComboboxOption {
@@ -49,6 +51,7 @@ export function Combobox({
   loadingMessage = "Loading options",
   emptyMessage = "No options match this search.",
 }: ComboboxProps) {
+  const portal = useContext(PortalContainer);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [rect, setRect] = useState<PopupRect | null>(null);
@@ -77,20 +80,22 @@ export function Combobox({
 
   useEffect(() => {
     if (!open) return;
+    const doc = portal?.ownerDocument ?? document;
+    const view = doc.defaultView;
     const handlePointerDown = (event: MouseEvent) => {
       const target = event.target as Node;
       if (!rootRef.current?.contains(target) && !popupRef.current?.contains(target)) close();
     };
     const handleLayout = () => measure();
-    document.addEventListener("mousedown", handlePointerDown);
-    window.addEventListener("resize", handleLayout);
-    window.addEventListener("scroll", handleLayout, true);
+    doc.addEventListener("mousedown", handlePointerDown);
+    view?.addEventListener("resize", handleLayout);
+    view?.addEventListener("scroll", handleLayout, true);
     return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      window.removeEventListener("resize", handleLayout);
-      window.removeEventListener("scroll", handleLayout, true);
+      doc.removeEventListener("mousedown", handlePointerDown);
+      view?.removeEventListener("resize", handleLayout);
+      view?.removeEventListener("scroll", handleLayout, true);
     };
-  }, [close, measure, open]);
+  }, [close, measure, open, portal]);
 
   const select = useCallback(
     (option: ComboboxOption) => {
@@ -182,7 +187,7 @@ export function Combobox({
               )}
             </div>
           </div>,
-          document.body,
+          portal ?? document.body,
         )}
     </div>
   );

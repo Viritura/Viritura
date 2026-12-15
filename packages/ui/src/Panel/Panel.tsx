@@ -27,6 +27,7 @@
  */
 import {
   useCallback,
+  useContext,
   useRef,
   useState,
   type CSSProperties,
@@ -37,14 +38,17 @@ import {
 } from "react";
 import styles from "./Panel.module.css";
 import { PanelHeader } from "../PanelHeader/PanelHeader";
+import { PanelDockControls } from "./dockControls";
 
 const COLLAPSE_DRAG_THRESHOLD = 32;
 
-export type PanelSide = "left" | "right";
+export type PanelSide = "left" | "right" | "bottom";
 
 export interface PanelProps {
   /** Which edge of the workspace this panel docks to. Read by WorkspaceShell. */
   side: PanelSide;
+  /** Accessible name of the workspace dock control. */
+  dockLabel?: string;
   /** Panel width in pixels. */
   width: number;
   /** Resize callback. When provided, an edge drag handle is rendered. */
@@ -142,6 +146,7 @@ export function Panel({
   shellStyle,
   children,
 }: PanelProps) {
+  const dockControls = useContext(PanelDockControls);
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const hasHeader = title !== undefined || onClose !== undefined;
   const bodyClass = scrollBody
@@ -149,10 +154,11 @@ export function Panel({
     : styles.body;
   const rootStyle: CSSProperties = { width: dragWidth ?? width, zIndex, ...shellStyle, ...style };
   // Resize handle sits on the inboard edge — opposite of the docked side.
-  const handleSide: PanelSide = side === "left" ? "right" : "left";
+  const handleSide = side === "left" ? "right" : "left";
   return (
     <div className={joinClasses(styles.panel, className)} style={rootStyle}>
       <div className={styles.chrome}>
+        {dockControls}
         {hasHeader && (
           <PanelHeader
             className={joinClasses(styles.header, styles.gutter)}
@@ -164,10 +170,12 @@ export function Panel({
             closeIcon={closeIcon}
           />
         )}
-        {hasHeader || footer !== undefined || scrollBody ? <div className={bodyClass}>{children}</div> : children}
+        <PanelDockControls.Provider value={null}>
+          {hasHeader || footer !== undefined || scrollBody ? <div className={bodyClass}>{children}</div> : children}
+        </PanelDockControls.Provider>
         {footer !== undefined && <PanelFooter>{footer}</PanelFooter>}
       </div>
-      {onResize !== undefined && (
+      {side !== "bottom" && onResize !== undefined && (
         <ResizeHandle
           side={handleSide}
           startWidth={width}
@@ -183,7 +191,7 @@ export function Panel({
 }
 
 interface ResizeHandleProps {
-  side: PanelSide;
+  side: "left" | "right";
   startWidth: number;
   onDrag: (w: number) => void;
   onDragPreview: (w: number | null) => void;

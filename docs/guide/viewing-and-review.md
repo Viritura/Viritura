@@ -4,9 +4,10 @@ This guide covers score display, canvas navigation, and revision comparison.
 
 ## View modes
 
-Switch how the score flows with the **View mode** menu in the status bar. The
-status bar is hidden until you move the pointer to the bottom edge of the
-window.
+Switch how the score flows with the **View mode** menu in the status bar.
+The status bar is visible at the bottom by default. See
+[Status bar and view options](./getting-started.md#status-bar-and-view-options)
+to move it or reveal it only when needed.
 
 - **Page** — paginated pages exactly as they'll print. Best for final
   proofreading and publishing.

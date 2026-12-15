@@ -39,6 +39,7 @@ export {
   WorkspaceShell,
   WORKSPACE_STATUS_ZONE_HEIGHT,
   type WorkspaceShellProps,
+  type WorkspaceDocking,
   type WorkspaceInsets,
 } from "./WorkspaceShell";
 

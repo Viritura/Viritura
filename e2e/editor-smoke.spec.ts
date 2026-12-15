@@ -50,6 +50,73 @@ test("@smoke boots the editor and opens contextual help", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Help Viritura", exact: true })).toBeVisible();
 });
 
+test("docks the status bar vertically and redocks a panel after closing its pop-out", async ({ page }) => {
+  await openEditor(page);
+  const workspace = page
+    .locator("[data-workspace-shell]")
+    .filter({ has: page.getByRole("button", { name: "Move status bar" }) });
+  const statusZone = workspace.locator("[data-workspace-status-zone]");
+  const grip = await statusZone.getByRole("button", { name: "Move status bar" }).boundingBox();
+  const bounds = await workspace.boundingBox();
+  if (!grip || !bounds) throw new Error("Missing status bar or workspace");
+
+  await expect(statusZone).toHaveAttribute("data-side", "bottom");
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width - 4, bounds.y + bounds.height / 2, { steps: 12 });
+  await page.mouse.up();
+
+  await expect(statusZone).toHaveAttribute("data-side", "right");
+  const statusBar = statusZone.getByRole("status");
+  const vertical = await statusBar.boundingBox();
+  expect(vertical?.width).toBeLessThanOrEqual(116);
+  expect(vertical?.height).toBeGreaterThan(vertical?.width ?? Infinity);
+  await statusZone.getByRole("button", { name: "View mode" }).click();
+  await expect(page.getByRole("option", { name: "Horizon" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const writeGrip = workspace.getByRole("button", { name: "Move Write panel" });
+  await writeGrip.click();
+  await page.getByRole("button", { name: "Dock bottom" }).click();
+  const panel = workspace.locator("[data-workspace-panel='write-left']");
+  await expect(panel).toHaveAttribute("data-side", "bottom");
+  await writeGrip.click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Open in separate window" }).click();
+  const popup = await popupPromise;
+  await expect(popup.getByRole("button", { name: "Return to editor" })).toBeVisible();
+  await expect(writeGrip).toHaveCount(0);
+  await popup.close();
+  await expect(writeGrip).toBeVisible();
+  await expect(panel).toHaveAttribute("data-side", "bottom");
+
+  await page.reload();
+  await expect(statusZone).toHaveAttribute("data-side", "right");
+  await expect(panel).toHaveAttribute("data-side", "bottom");
+});
+
+test("keeps the right-hand Export panel and its menus live in a pop-out", async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  const panel = page.locator("[data-workspace-panel='publish-right']");
+  await expect(panel).toHaveAttribute("data-side", "right");
+
+  await panel.getByRole("button", { name: "Move Export panel" }).click();
+  const popupPromise = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Open in separate window" }).click();
+  const popup = await popupPromise;
+  const format = popup.getByRole("combobox", { name: "Export format" });
+  await format.click();
+  await popup.getByRole("option", { name: "MIDI", exact: true }).click();
+  await expect(format).toHaveText("MIDI");
+  await popup.getByRole("button", { name: "Return to editor" }).click();
+
+  await expect(panel.getByRole("combobox", { name: "Export format" })).toHaveText("MIDI");
+  await panel.getByRole("button", { name: "Move Export panel" }).click();
+  await page.getByRole("button", { name: "Dock left" }).click();
+  await expect(panel).toHaveAttribute("data-side", "left");
+});
+
 test("auditions direct, early-reflection, and full-hall room demo audio", async ({ page }) => {
   await page.addInitScript(() => {
     const start = AudioBufferSourceNode.prototype.start;

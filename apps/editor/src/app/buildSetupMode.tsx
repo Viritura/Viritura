@@ -76,6 +76,7 @@ export function buildSetupMode(args: BuildSetupModeArgs): WorkspaceMode {
     panels.push(
       <Panel
         key="setup-left"
+        dockLabel="Setup panel"
         side="left"
         width={leftFloat.width}
         onResize={leftFloat.setWidth}

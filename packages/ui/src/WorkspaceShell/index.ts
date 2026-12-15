@@ -1,6 +1,2 @@
-export {
-  WorkspaceShell,
-  WORKSPACE_STATUS_ZONE_HEIGHT,
-  type WorkspaceShellProps,
-  type WorkspaceInsets,
-} from "./WorkspaceShell";
+export { WorkspaceShell, type WorkspaceShellProps, type WorkspaceDocking } from "./WorkspaceShell";
+export { WORKSPACE_STATUS_ZONE_HEIGHT, type WorkspaceInsets } from "./dockLayout";

@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -8,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { MenuItem } from "./MenuItem";
+import { PortalContainer } from "../PortalContainer";
 import type { MenuItemDef } from "./index";
 import styles from "./Menu.module.css";
 
@@ -27,39 +29,42 @@ export interface ContextMenuProps {
 }
 
 export function ContextMenu({ state, onClose }: ContextMenuProps) {
+  const portal = useContext(PortalContainer);
+  const doc = portal?.ownerDocument ?? globalThis.document;
+  const view = doc?.defaultView;
   const menuRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
 
   // Position at mouse coords, then clamp to viewport after mount
   useEffect(() => {
-    if (!state) return;
-    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!state || !view) return;
+    previousFocusRef.current = doc.activeElement instanceof view.HTMLElement ? doc.activeElement : null;
     // Start at the click position
     let left = state.x;
     let top = state.y;
     // After the menu renders, clamp to viewport
-    requestAnimationFrame(() => {
+    view.requestAnimationFrame(() => {
       const el = menuRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      if (left + rect.width > window.innerWidth) {
-        left = window.innerWidth - rect.width - 4;
+      if (left + rect.width > view.innerWidth) {
+        left = view.innerWidth - rect.width - 4;
       }
-      if (top + rect.height > window.innerHeight) {
-        top = window.innerHeight - rect.height - 4;
+      if (top + rect.height > view.innerHeight) {
+        top = view.innerHeight - rect.height - 4;
       }
       setPos({ top: Math.max(4, top), left: Math.max(4, left) });
       el.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
     });
     setPos({ top, left });
-  }, [state]);
+  }, [state, doc, view]);
 
   const closeAndRestoreFocus = useCallback(() => {
     const previousFocus = previousFocusRef.current;
     onClose();
-    requestAnimationFrame(() => previousFocus?.focus());
-  }, [onClose]);
+    view?.requestAnimationFrame(() => previousFocus?.focus());
+  }, [onClose, view]);
 
   // Close on outside click
   useEffect(() => {
@@ -69,9 +74,9 @@ export function ContextMenu({ state, onClose }: ContextMenuProps) {
         onClose();
       }
     };
-    document.addEventListener("mousedown", handleMouseDown);
-    return () => document.removeEventListener("mousedown", handleMouseDown);
-  }, [state, onClose]);
+    doc.addEventListener("mousedown", handleMouseDown);
+    return () => doc.removeEventListener("mousedown", handleMouseDown);
+  }, [state, onClose, doc]);
 
   // Close on Escape
   useEffect(() => {
@@ -79,9 +84,9 @@ export function ContextMenu({ state, onClose }: ContextMenuProps) {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeAndRestoreFocus();
     };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [state, closeAndRestoreFocus]);
+    doc.addEventListener("keydown", handleKeyDown);
+    return () => doc.removeEventListener("keydown", handleKeyDown);
+  }, [state, closeAndRestoreFocus, doc]);
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
@@ -90,7 +95,7 @@ export function ContextMenu({ state, onClose }: ContextMenuProps) {
     );
     if (items.length === 0) return;
     event.preventDefault();
-    const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+    const currentIndex = items.findIndex((item) => item === doc.activeElement);
     const nextIndex =
       event.key === "Home"
         ? 0
@@ -102,7 +107,7 @@ export function ContextMenu({ state, onClose }: ContextMenuProps) {
     items[nextIndex]?.focus();
   };
 
-  if (!state) return null;
+  if (!state || !doc) return null;
 
   return createPortal(
     <div
@@ -121,6 +126,6 @@ export function ContextMenu({ state, onClose }: ContextMenuProps) {
         <MenuItem key={i} item={item} onClose={closeAndRestoreFocus} />
       ))}
     </div>,
-    document.body,
+    portal ?? doc.body,
   );
 }

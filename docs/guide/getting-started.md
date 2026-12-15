@@ -104,9 +104,20 @@ to leave it.
 
 ### Status bar and view options
 
-The status bar stays hidden so the score can use the whole window. Move the
-pointer to the **bottom edge of the window** and it slides up; move away and it
-hides again.
+The status bar is visible at the bottom by default. To reveal it only when you
+point near or tap its edge, turn off **Keep status bar visible** in
+**Settings > Appearance**.
+
+Drag the grip on the status bar or a workspace panel to the left, right, or
+bottom edge. You can also select the grip and choose a dock from its menu.
+The status bar stacks its controls vertically when docked on the left or right.
+
+> [!NOTE]
+> **Availability: Web app with pop-ups allowed**
+>
+> To undock a panel, select its grip and choose **Open in separate window**.
+> Close that window or choose **Return to editor** to put it back in its last
+> dock. In the desktop app, move panels between the three docks instead.
 
 | Control                    | What it does                                                           | Shown in                                      |
 | -------------------------- | ---------------------------------------------------------------------- | --------------------------------------------- |

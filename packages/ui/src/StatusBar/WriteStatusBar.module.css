@@ -10,3 +10,8 @@
   font-weight: var(--type-heading-weight);
   gap: var(--space-1);
 }
+
+:global([data-workspace-status-zone]:not([data-side="bottom"])) .warning {
+  flex-wrap: wrap;
+  justify-content: center;
+}

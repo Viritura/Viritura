@@ -1,11 +1,13 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ChevronDown, ChevronRight, Ellipsis } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useContext, useState } from "react";
+import { PortalContainer } from "../PortalContainer";
 import { Button } from "../Button/Button";
 import type { CascadingMenuItem, CascadingMenuProps } from "./types";
 import styles from "./CascadingMenu.module.css";
 
 function RenderItem({ item, container }: { readonly item: CascadingMenuItem; readonly container: HTMLElement | null }) {
+  const portal = useContext(PortalContainer);
   if (item.separator) {
     return <DropdownMenu.Separator className={styles.separator} />;
   }
@@ -17,7 +19,7 @@ function RenderItem({ item, container }: { readonly item: CascadingMenuItem; rea
           <span>{item.label}</span>
           <ChevronRight className={styles.submenuArrow} size={14} aria-hidden="true" />
         </DropdownMenu.SubTrigger>
-        <DropdownMenu.Portal container={container ?? undefined}>
+        <DropdownMenu.Portal container={container ?? portal}>
           <DropdownMenu.SubContent
             className={styles.subContent}
             sideOffset={4}
@@ -52,6 +54,7 @@ export function CascadingMenu({
   triggerSize,
   triggerVariant = "dropdown",
 }: CascadingMenuProps) {
+  const portal = useContext(PortalContainer);
   // When rendered inside a modal Radix Dialog, `react-remove-scroll` blocks
   // wheel events over content portaled to `document.body`. Portaling the menu
   // into the enclosing dialog (and treating it as the collision boundary) keeps
@@ -94,7 +97,7 @@ export function CascadingMenu({
           )}
         </Button>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Portal container={container ?? undefined}>
+      <DropdownMenu.Portal container={container ?? portal}>
         <DropdownMenu.Content
           className={styles.content}
           side="bottom"

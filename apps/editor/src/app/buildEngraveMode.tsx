@@ -53,6 +53,7 @@ export function buildEngraveMode(args: BuildEngraveModeArgs): WorkspaceMode {
     panels.push(
       <Panel
         key="engrave-house-style"
+        dockLabel="House Style panel"
         side="left"
         width={args.leftFloat.width}
         onResize={args.leftFloat.setWidth}

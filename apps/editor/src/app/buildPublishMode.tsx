@@ -33,6 +33,7 @@ export function buildPublishMode(args: BuildPublishModeArgs): WorkspaceMode {
     panels.push(
       <LeftLayoutsPanel
         key="publish-left"
+        dockLabel="Layouts panel"
         side="left"
         layouts={publish.layouts}
         selectedIndices={publish.selectedIndices}
@@ -53,6 +54,7 @@ export function buildPublishMode(args: BuildPublishModeArgs): WorkspaceMode {
   panels.push(
     <RightExportPanel
       key="publish-right"
+      dockLabel="Export panel"
       side="right"
       width={publish.rightWidth}
       onResize={publish.setRightWidth}

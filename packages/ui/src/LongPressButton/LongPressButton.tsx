@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { PortalContainer } from "../PortalContainer";
 import * as Popover from "@radix-ui/react-popover";
 import styles from "./LongPressButton.module.css";
 import { Tooltip } from "../Tooltip/Tooltip";
@@ -70,6 +71,7 @@ export function LongPressButton({
   useBravura,
   testId,
 }: LongPressButtonProps) {
+  const portal = useContext(PortalContainer);
   const [open, setOpen] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const didLongPress = useRef(false);
@@ -138,7 +140,7 @@ export function LongPressButton({
         </Popover.Anchor>
       </Tooltip>
 
-      <Popover.Portal>
+      <Popover.Portal container={portal}>
         <Popover.Content
           side="bottom"
           align="center"

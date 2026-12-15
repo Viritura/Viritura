@@ -292,8 +292,7 @@ function AppInner({
   // Floating-panel widths + imperative refs (Write mode)
   const { leftPanelRef, rightPanelRef, leftFloat, sourceFloat } = useAppFloatingPanels();
 
-  // Mouse tracking: status pill visibility + radial-menu anchor.
-  const { statusVisible, mousePositionRef } = useMouseTracking();
+  const { mousePositionRef } = useMouseTracking();
 
   // Note preview: plays selected note's pitch on click
   useNotePreview();
@@ -787,7 +786,6 @@ function AppInner({
     handleViewportChange,
     handleLayoutsChange,
     handlePrintOverflowChange,
-    statusVisible,
     mode,
   };
   const overlays = {

@@ -64,3 +64,26 @@
   justify-content: flex-end;
   white-space: nowrap;
 }
+
+:global([data-workspace-status-zone]:not([data-side="bottom"])) .bar {
+  flex-direction: column;
+  max-width: 100%;
+  overflow: auto;
+  padding-inline: var(--space-1);
+  width: 100%;
+}
+
+:global([data-workspace-status-zone]:not([data-side="bottom"])) :is(.left, .center, .right) {
+  flex-direction: column;
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: visible;
+  text-align: center;
+  white-space: normal;
+}
+
+:global([data-workspace-status-zone]:not([data-side="bottom"])) .right :global([role="radiogroup"]) {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
+}

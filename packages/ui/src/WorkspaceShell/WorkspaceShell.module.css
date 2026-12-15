@@ -124,25 +124,49 @@
 
 .statusZone {
   align-items: flex-end;
-  bottom: 0;
   display: flex;
-  height: var(--workspace-status-zone-height);
   justify-content: center;
-  left: 0;
-  padding-bottom: var(--space-2);
   pointer-events: none;
   position: absolute;
-  right: 0;
   z-index: 10;
+}
+
+.statusZone[data-side="bottom"] {
+  bottom: 0;
+  height: var(--workspace-status-zone-height);
+  inset-inline: 0;
+  padding-bottom: var(--space-2);
+}
+
+.statusZone:not([data-side="bottom"]) {
+  align-items: center;
+  bottom: 0;
+  padding: var(--space-2);
+  top: 0;
+  width: var(--workspace-status-rail-width);
+}
+
+.statusZone[data-side="left"] {
+  left: 0;
+}
+.statusZone[data-side="right"] {
+  right: 0;
 }
 
 .statusZone > * {
   opacity: 0;
   pointer-events: none;
-  transform: translateY(18px);
+  transform: var(--status-hidden-offset, translateY(18px));
   transition:
     opacity var(--motion-base) var(--ease-enter),
     transform var(--motion-base) var(--ease-enter);
+}
+
+.statusZone[data-side="left"] {
+  --status-hidden-offset: translateX(-18px);
+}
+.statusZone[data-side="right"] {
+  --status-hidden-offset: translateX(18px);
 }
 
 .statusZoneVisible > *,
@@ -151,4 +175,83 @@
   opacity: 1;
   pointer-events: auto;
   transform: translateY(0);
+}
+
+.statusContent {
+  align-items: center;
+  display: flex;
+  gap: var(--space-1);
+  max-height: 100%;
+  max-width: 100%;
+}
+
+.statusZone:not([data-side="bottom"]) .statusContent {
+  flex-direction: column;
+  overflow-wrap: anywhere;
+  width: 100%;
+}
+
+.panelDockControls {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  font-size: var(--type-small-size);
+  gap: var(--space-2);
+  padding: 2px var(--space-2);
+}
+
+.dockGrip {
+  align-items: center;
+  border-radius: 6px;
+  cursor: grab;
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: center;
+  min-height: 24px;
+  min-width: 26px;
+  touch-action: none;
+}
+
+.dockGrip:active {
+  cursor: grabbing;
+}
+
+.dockMenu {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-floating-bar);
+  color: var(--text);
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  z-index: 100;
+}
+
+.dropPreview {
+  background: rgba(var(--accent-rgb), 0.18);
+  border: 2px solid rgb(var(--accent-rgb));
+  border-radius: 12px;
+  pointer-events: none;
+  position: absolute;
+  z-index: 11;
+}
+
+.dropPreview[data-side="left"],
+.dropPreview[data-side="right"] {
+  inset-block: 8px;
+  width: 64px;
+}
+
+.dropPreview[data-side="left"] {
+  left: 8px;
+}
+.dropPreview[data-side="right"] {
+  right: 8px;
+}
+
+.dropPreview[data-side="bottom"] {
+  bottom: 8px;
+  height: 64px;
+  inset-inline: 8px;
 }

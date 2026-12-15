@@ -1,5 +1,5 @@
 import { Download, Loader2, AlertCircle } from "lucide-react";
-import { Button, Checkbox, FormInput, Panel, Radio, RadioGroup } from "@viritura/ui";
+import { Button, Checkbox, FormInput, Panel, Radio, RadioGroup, type PanelSide } from "@viritura/ui";
 import styles from "../PublishView.module.css";
 import type { CSSProperties } from "react";
 
@@ -15,7 +15,8 @@ const WAV_MEGABYTES_PER_MINUTE: Record<AudioQuality["wavBitDepth"], number> = { 
 interface RightExportPanelProps {
   /** Panel positioning props — surfaced here so WorkspaceShell can detect
    * this wrapper as Panel-like and inject `shellStyle`. */
-  side?: "right";
+  side?: PanelSide;
+  dockLabel?: string;
   width: number;
   onResize: (w: number) => void;
   exporting: boolean;
@@ -57,6 +58,7 @@ function supportsCancellation(format: ExportFormat): boolean {
 
 export function RightExportPanel(props: RightExportPanelProps) {
   const {
+    side = "right",
     width,
     onResize,
     exporting,
@@ -87,7 +89,7 @@ export function RightExportPanel(props: RightExportPanelProps) {
 
   return (
     <Panel
-      side="right"
+      side={side}
       width={width}
       onResize={onResize}
       min={300}

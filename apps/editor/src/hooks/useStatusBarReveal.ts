@@ -1,15 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import type { PanelSide } from "@viritura/ui";
 
 /** Distance from the bottom of the viewport within which the status pill reveals. */
 const STATUS_REVEAL_DISTANCE_PX = 120;
 
 /**
- * Reveals the floating status pill while the cursor is near the bottom of the viewport and
- * hides it when the cursor leaves the document. Touch taps near the bottom reveal it
+ * Reveals the floating status pill while the cursor is near its viewport edge and
+ * hides it when the cursor leaves the document. Touch taps near the edge reveal it
  * until a tap elsewhere. The initial reveal tap does not activate the score underneath.
  */
-export function useStatusBarReveal(enabled = true): boolean {
-  const [visible, setVisible] = useState(false);
+export function useStatusBarReveal(
+  enabled = true,
+  side: PanelSide = "bottom",
+  workspace?: RefObject<HTMLDivElement | null>,
+): boolean {
+  const [visibleSide, setVisibleSide] = useState<PanelSide | null>(null);
   const shown = useRef(false);
   useEffect(() => {
     if (!enabled) return;
@@ -17,10 +22,16 @@ export function useStatusBarReveal(enabled = true): boolean {
     let touchTap: { hidden: boolean } | undefined;
     const reveal = (next: boolean) => {
       shown.current = next;
-      setVisible(next);
+      setVisibleSide(next ? side : null);
+    };
+    const isNear = ({ clientX, clientY }: MouseEvent) => {
+      const bounds = workspace?.current?.getBoundingClientRect();
+      if (side === "left") return clientX - (bounds?.left ?? 0) < STATUS_REVEAL_DISTANCE_PX;
+      if (side === "right") return (bounds?.right ?? window.innerWidth) - clientX < STATUS_REVEAL_DISTANCE_PX;
+      return (bounds?.bottom ?? window.innerHeight) - clientY < STATUS_REVEAL_DISTANCE_PX;
     };
     const onMove = (e: MouseEvent) => {
-      reveal(window.innerHeight - e.clientY < STATUS_REVEAL_DISTANCE_PX);
+      reveal(isNear(e));
     };
     const onDown = (e: PointerEvent) => {
       touchTap = undefined;
@@ -37,7 +48,7 @@ export function useStatusBarReveal(enabled = true): boolean {
       const tap = touchTap;
       touchTap = undefined;
       if (!tap || e.detail === 0) return;
-      const near = window.innerHeight - e.clientY < STATUS_REVEAL_DISTANCE_PX;
+      const near = isNear(e);
       reveal(near);
       const fromScore = e.target instanceof Element && e.target.closest('canvas[role="application"]');
       if (near && tap.hidden && fromScore) {
@@ -60,6 +71,7 @@ export function useStatusBarReveal(enabled = true): boolean {
     window.addEventListener("click", onClick, true);
     document.addEventListener("mouseleave", onLeave);
     return () => {
+      reveal(false);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("pointerdown", onDown, true);
       window.removeEventListener("pointerup", onUp, true);
@@ -67,6 +79,6 @@ export function useStatusBarReveal(enabled = true): boolean {
       window.removeEventListener("click", onClick, true);
       document.removeEventListener("mouseleave", onLeave);
     };
-  }, [enabled]);
-  return enabled && visible;
+  }, [enabled, side, workspace]);
+  return enabled && visibleSide === side;
 }

@@ -1,19 +1,20 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as RadixTooltip from "@radix-ui/react-tooltip";
-import { Button, StatusBar, StatusSelect, WorkspaceShell } from "@viritura/ui";
+import { Button, StatusBar, StatusSelect, WorkspaceShell, type PanelSide } from "@viritura/ui";
 import { useStatusBarReveal } from "./useStatusBarReveal";
 
 afterEach(cleanup);
 
 interface ProbeProps {
   enabled?: boolean;
+  side?: PanelSide;
   onScoreTap?: () => void;
   onControlTap?: () => void;
 }
 
-function Probe({ enabled = true, onScoreTap = vi.fn(), onControlTap = vi.fn() }: ProbeProps) {
-  const visible = useStatusBarReveal(enabled);
+function Probe({ enabled = true, side, onScoreTap = vi.fn(), onControlTap = vi.fn() }: ProbeProps) {
+  const visible = useStatusBarReveal(enabled, side);
   return (
     <>
       <output data-testid="visible">{String(visible)}</output>
@@ -103,6 +104,19 @@ describe("status bar reveal", () => {
     fireEvent.mouseMove(window, { clientY: window.innerHeight - 1 });
     fireEvent.mouseLeave(document);
     expect(screen.getByTestId("visible").textContent).toBe("false");
+  });
+
+  it("reveals at the selected side instead of the bottom edge", () => {
+    const view = render(<Probe side="right" />);
+    fireEvent.mouseMove(window, { clientX: 120, clientY: window.innerHeight - 1 });
+    expect(screen.getByTestId("visible").textContent).toBe("false");
+    fireEvent.mouseMove(window, { clientX: window.innerWidth - 1, clientY: 200 });
+    expect(screen.getByTestId("visible").textContent).toBe("true");
+
+    view.rerender(<Probe side="left" />);
+    expect(screen.getByTestId("visible").textContent).toBe("false");
+    fireEvent.mouseMove(window, { clientX: 1, clientY: 200 });
+    expect(screen.getByTestId("visible").textContent).toBe("true");
   });
 
   it("consumes the initial touch reveal tap, allows controls, and hides on a tap away", () => {
