@@ -1,6 +1,7 @@
 use super::substrate_obstacles;
 use crate::layout::{element_id, types::MeasureLayout};
 use crate::render::*;
+use std::collections::HashSet;
 
 pub(super) fn marking_is_pinned(measures: &[MeasureLayout], eid: &str) -> bool {
     super::system_instruction::source_text(measures, eid)
@@ -23,6 +24,26 @@ pub(super) fn marking_is_pinned(measures: &[MeasureLayout], eid: &str) -> bool {
                     })
                 })
         })
+}
+
+/// Rendered IDs of text expressions that carry an explicit MNX `id`. These
+/// lack the positional `/expr` infix that otherwise identifies expressions.
+pub(super) fn authored_expression_ids(measures: &[MeasureLayout]) -> HashSet<String> {
+    measures
+        .iter()
+        .flat_map(|ml| {
+            ml.resolved
+                .part
+                .expressions
+                .iter()
+                .flatten()
+                .enumerate()
+                .filter(|(_, expression)| expression.id.is_some())
+                .map(|(index, expression)| {
+                    element_id::text_expression(expression, ml.part_index, ml.resolved.index, index)
+                })
+        })
+        .collect()
 }
 
 pub(in crate::layout) fn marking_extent(

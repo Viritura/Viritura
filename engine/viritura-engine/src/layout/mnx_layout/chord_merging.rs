@@ -179,7 +179,14 @@ pub(super) fn merge_sequences_as_chords(
         content: merged_content,
         full_measure: any_full_measure,
         staff: None,
-        voice: None,
+        voice: if sequences
+            .iter()
+            .all(|sequence| sequence.voice == template.voice)
+        {
+            template.voice.clone()
+        } else {
+            None
+        },
         direction_hint: None,
         forced_stem_up: None,
         source_part_index: None,

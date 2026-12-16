@@ -55,6 +55,7 @@ fn render_hairpins_pass(
         .filter(|geometry| geometry.curve_dir > 0.0)
         .cloned()
         .collect();
+    let articulations = std::cell::OnceCell::new();
 
     // Build measure ID → index map
     let mut measure_id_map: HashMap<String, usize> = HashMap::new();
@@ -130,7 +131,7 @@ fn render_hairpins_pass(
             let mut linked_dynamics_movable = true;
 
             // Check for dynamic at hairpin start position
-            let start_candidates: Vec<&DynamicGroup> = dynamics
+            let same_side: Vec<&DynamicGroup> = dynamics
                 .iter()
                 .filter(|dyn_mark| {
                     dyn_mark.has_printed_marking()
@@ -142,16 +143,48 @@ fn render_hairpins_pass(
                             staff_y_offsets,
                             source_staff_y_offsets,
                         ) == is_above
-                        && (dyn_mark.position.beats() - hp.position.beats()).abs() < 1e-9
                 })
                 .collect();
-            if let Some(dyn_mark) = dynamic_chains::voice_partner(
+            let start_candidates: Vec<&DynamicGroup> = same_side
+                .iter()
+                .copied()
+                .filter(|dyn_mark| (dyn_mark.position.beats() - hp.position.beats()).abs() < 1e-9)
+                .collect();
+            // Standard engraving practice: a wedge beginning shortly after a
+            // dynamic continues on the letters' line. When the dynamic's ink
+            // reaches into the wedge's start, the two form one unit and the
+            // wedge starts just after the letters instead of dropping below.
+            let crowding_candidates: Vec<&DynamicGroup> = if start_candidates.is_empty() {
+                let crowding = same_side
+                    .iter()
+                    .copied()
+                    .filter(|dyn_mark| dyn_mark.position.beats() < start_beat - 1e-9)
+                    .filter_map(|dyn_mark| {
+                        let (_, right) = dynamic_ink_x_bounds(dl, ml, dyn_mark)?;
+                        (right + hairpin_dyn_gap > start_x).then_some(dyn_mark)
+                    })
+                    .max_by(|a, b| a.position.beats().total_cmp(&b.position.beats()));
+                crowding.into_iter().collect()
+            } else {
+                Vec::new()
+            };
+            let start_partner = dynamic_chains::voice_partner(
                 measure_layouts,
                 start_mi,
                 start_mi,
                 hp,
                 &start_candidates,
-            ) {
+            )
+            .or_else(|| {
+                dynamic_chains::voice_partner(
+                    measure_layouts,
+                    start_mi,
+                    start_mi,
+                    hp,
+                    &crowding_candidates,
+                )
+            });
+            if let Some(dyn_mark) = start_partner {
                 let value = dyn_mark.display_value();
                 let glyph_w = smufl::dynamics_glyph_width(&value) * sp;
                 let optical_center = smufl::dynamics_optical_center(&value) * sp;
@@ -320,6 +353,29 @@ fn render_hairpins_pass(
             let span_lo = hp_start_x.min(hp_end_x);
             let span_hi = hp_start_x.max(hp_end_x);
             let curve_clearance = 1.0 * sp;
+            // Matching an endpoint dynamic replaces the usual skyline baseline,
+            // but the wedge still has to clear articulations along its span.
+            let articulation_limit = (!linked_dynamic_midlines.is_empty())
+                .then(|| {
+                    let clearance = opening + line_width * 0.5 + 0.375 * sp;
+                    articulations
+                        .get_or_init(|| {
+                            super::render_annotations::substrate_obstacles::collect_articulation_boxes(
+                                &dl.commands[curve_cmd_start..],
+                            )
+                        })
+                        .iter()
+                        .filter(|&&(left, right, _, _)| left <= span_hi && right >= span_lo)
+                        .filter_map(|&(_, _, top, bottom)| {
+                            if is_above {
+                                (top < staff_y).then_some(top - clearance)
+                            } else {
+                                (bottom > staff_bottom).then_some(bottom + clearance)
+                            }
+                        })
+                        .reduce(if is_above { f64::min } else { f64::max })
+                })
+                .flatten();
             let curve_limit = if is_above {
                 let slur_edge = super::render_annotations::highest_slur_edge_above(
                     &staff_slurs,
@@ -355,13 +411,17 @@ fn render_hairpins_pass(
                     .reduce(f64::max)
                     .map(|edge| edge + opening + curve_clearance)
             };
-            let automatic_y = curve_limit.map_or(automatic_y, |limit| {
-                if is_above {
-                    automatic_y.min(limit)
-                } else {
-                    automatic_y.max(limit)
-                }
-            });
+            let automatic_y =
+                curve_limit
+                    .into_iter()
+                    .chain(articulation_limit)
+                    .fold(automatic_y, |y, limit| {
+                        if is_above {
+                            y.min(limit)
+                        } else {
+                            y.max(limit)
+                        }
+                    });
             let [off_x_sp, off_y_sp] = hp.manual_offset.unwrap_or([0.0, 0.0]);
             hp_start_x += off_x_sp * sp;
             hp_end_x += off_x_sp * sp;

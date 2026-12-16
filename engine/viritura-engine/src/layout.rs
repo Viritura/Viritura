@@ -446,10 +446,11 @@ fn layout_score_with_config_cached(
     dl.with_raised_text_frames()
 }
 
-/// Grand-staff helper — compute the per-staff per-measure "natural"
-/// (un-justified) widths, populating the cache when supplied. Returns
-/// `(natural_widths_per_staff, content_hash_grid)`.
-#[allow(clippy::too_many_arguments)]
+/// Reserve space for dynamic ink below the note and articulation protrusion.
+fn below_dynamic_ink_reserve(protrusion: f64, sp: f64) -> f64 {
+    (protrusion + 0.5 * sp + 1.78 * sp).max(4.5 * sp)
+}
+
 pub(crate) fn compute_below_staff_extra_from_layouts(
     layouts: &[MeasureLayout],
     sp: f64,
@@ -489,9 +490,7 @@ pub(crate) fn compute_below_staff_extra_from_layouts(
             // `clearance` and then rises `glyph_ascent` from its baseline.
             // Floor at the standard below-staff dynamic distance for measures
             // whose notes stay on the staff.
-            let clearance = 0.5 * sp;
-            let glyph_ascent = 1.78 * sp;
-            let dyn_reserve = (protrusion + clearance + glyph_ascent).max(4.5 * sp);
+            let dyn_reserve = below_dynamic_ink_reserve(protrusion, sp);
             dynamics_extra = dynamics_extra.max(dyn_reserve);
         }
     }

@@ -11,6 +11,42 @@ const MAHLER_EXCERPT: &str =
     include_str!("../../../../../mnx/fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx");
 
 #[test]
+fn mahler_flute_slur_keeps_its_height_at_the_system_break() {
+    let score = parse_mnx(MAHLER_EXCERPT).unwrap();
+    let config = LayoutConfig {
+        page_width: Some(2000.0),
+        ..LayoutConfig::default()
+    };
+    let display = layout_with_mnx_scores(&score, &config, 0);
+    let edge_height = |suffix, bar, free_y: fn(&SlurGeometry) -> f64| {
+        let measure = display
+            .measure_bounds
+            .iter()
+            .find(|m| m.index == bar && m.part_id == "P1" && !m.is_hidden)
+            .expect("flute measure");
+        let slur = display
+            .slur_geometries
+            .iter()
+            .find(|g| g.element_id.strip_prefix("slur/ev2231/ev2238/") == Some(suffix))
+            .expect("flute slur half");
+        (measure.y - free_y(slur)) / config.sp
+    };
+    let outgoing = edge_height("lh", 9, |g| g.p3_y);
+    let incoming = edge_height("rh", 10, |g| g.p0_y);
+    assert!(
+        (outgoing - incoming).abs() < 0.1 && incoming <= 3.5,
+        "continuation should align without hovering: outgoing {outgoing:.2}sp, incoming {incoming:.2}sp"
+    );
+    assert_slur_clears_tie(
+        &display,
+        "slur/ev2231/ev2238/rh",
+        "tie/ev2234n1/ev2235n1",
+        -1.0,
+        config.sp,
+    );
+}
+
+#[test]
 fn slur_stays_in_its_authored_measure_when_target_ties_across_systems() {
     use crate::layout::cache::LayoutCache;
     use crate::layout::layout_with_mnx_scores_cached;

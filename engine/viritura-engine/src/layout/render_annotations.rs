@@ -609,10 +609,12 @@ pub(crate) fn flow_above_staff_dependents_with_obstacles(
     // and silently disables the whole rehearsal-box keep-out stage.
     let mut rehearsal_boxes = collect_gated_boxes(dl, staff_cmd_start, "/rehearsal");
     let tuplet_boxes = collect_gated_boxes(dl, staff_cmd_start, "/tuplet");
+    let authored_expressions = marking_geometry::authored_expression_ids(measure_layouts);
     let mut fixed_ink_boxes = collect_fixed_above_ink_boxes(
         &dl.commands[staff_cmd_start..],
         dl.element_ids.get(staff_cmd_start..).unwrap_or(&[]),
         staff_y,
+        &authored_expressions,
     );
     fixed_ink_boxes.extend_from_slice(external_fixed_ink_boxes);
     let rehearsal_clearance = placement
@@ -676,7 +678,7 @@ pub(crate) fn flow_above_staff_dependents_with_obstacles(
         };
         let kind = if element_id::is_global_chord_symbol(&id) {
             ElementKind::ChordSymbol
-        } else if id.contains("/expr") {
+        } else if id.contains("/expr") || authored_expressions.contains(&id) {
             // Only above-staff expressions. Both above- and below-staff
             // expressions now render on the alphabetic baseline (matching
             // tempo); the `y < staff_y` test (ink centre above the top line) is

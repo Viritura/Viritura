@@ -1,7 +1,9 @@
 This notice applies to Mahler-DerAbschied-Patterson-p1-2.mnx, the first two
 pages of Robert G. Patterson's arrangement of Gustav Mahler's "Der Abschied"
-from Das Lied von der Erde. The fixture is the unchanged Denigma MNX export
-contributed by Robert G. Patterson (@rpatters1) for repository testing.
+from Das Lied von der Erde. Robert G. Patterson (@rpatters1) contributed
+the original Denigma MNX export for repository testing. The fixture was
+adapted to split the horn notes into player parts, with separate horn
+staves in the full score and a shared staff in the condensed full score.
 
 Permission grant: https://github.com/Viritura/Viritura/issues/773
 Original MNX: https://github.com/user-attachments/files/36166172/Mahler-DerAbschied-Patterson-p1-2.mnx.json

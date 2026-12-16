@@ -13,7 +13,7 @@ mnx/
 ├── fixtures/
 │   ├── notation/       Curated notation and regression fixtures
 │   ├── integration/    Cross-feature documents for persistence and collaboration
-│   ├── issue-773/      Test-only Denigma export of Robert G. Patterson's Mahler arrangement
+│   ├── issue-773/      Test fixture based on Robert G. Patterson's Mahler export
 │   └── invalid/
 │       └── recovery/   Malformed input used to test recovery
 └── scores/             Larger score and MusicXML fixtures
@@ -27,10 +27,15 @@ stable test IDs, or deliberately adjusted notation. Preserve their behavior
 when editing or relocating them.
 
 The [issue #773 fixture](./fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx)
-is an unchanged export of the first two pages of Robert G. Patterson's
+is based on Robert G. Patterson's Denigma export of the first two pages of his
 arrangement of Mahler's _Der Abschied_. Patterson contributed it under the
-repository's MIT license for testing. See the [fixture's license and provenance
-notice](./fixtures/issue-773/LICENSE.txt).
+repository's MIT license for testing. The horn chords are split into upper
+and lower player parts. The full score shows them on separate staves, and
+the condensed full score combines them on one staff. The piano, alto,
+and unlabeled source staff also have individual extracts. The latter two
+are silent in this excerpt.
+See the [fixture's license and provenance notice](./fixtures/issue-773/LICENSE.txt)
+for the original export.
 
 The native schema and generated parser types remain owned by
 `packages/format/schemas/`. The matching upstream schema under `upstream/` is

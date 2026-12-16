@@ -60,6 +60,9 @@ Automatic note-bound halves use a horizontal tangent at the free continuation
 end, at least 0.5 staff spaces outside the staff. They do not curl back toward
 the staff like independent complete arches. The outgoing half ends inside the
 system's right edge even when its final note leaves only a short approach.
+Across a single break, both free ends use the same staff-relative height.
+The projected phrase contour sets the preferred height, and either half can
+move the pair outward to clear intervening notes, accidentals, or ties.
 Authored handle offsets are preserved and bypass automatic free-end reshaping.
 
 When a tie or slur arrives on the first onset of a new system, the aligned

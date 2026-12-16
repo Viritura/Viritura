@@ -674,6 +674,7 @@ fn emit_cross_system_slur(
     }
 
     // ── Source half: source notehead → near right edge of source system ─
+    let paired_break = shape.is_none() && tgt.system_idx == src.system_idx + 1;
     let source_handles = shape.as_ref().map(|shape| {
         (
             None,
@@ -682,7 +683,7 @@ fn emit_cross_system_slur(
             None,
         )
     });
-    let source_segment = shape_note_bound_segment(
+    let mut source_segment = shape_note_bound_segment(
         dl,
         shape_index,
         src_piece,
@@ -698,37 +699,10 @@ fn emit_cross_system_slur(
         thickness,
         endpoint_thickness,
         source_handles,
+        paired_break,
         sp,
         config,
     );
-    publish_cross_system_segment(
-        dl,
-        source_segment.command,
-        format!("{}/lh", eid),
-        source_segment.p0,
-        source_segment.spine,
-        source_segment.p3,
-        thickness,
-        curve_dir,
-        sp,
-        src.system_idx,
-        src.staff_idx,
-    );
-
-    emit_middle_segments(
-        dl,
-        shape_index,
-        &pieces,
-        staff_events,
-        &eid,
-        curve_dir,
-        line_style,
-        thickness,
-        endpoint_thickness,
-        sp,
-        config,
-    );
-
     // ── Target half: near left edge of target system → target notehead ──
     let target_handles = shape.as_ref().map(|shape| {
         (
@@ -738,7 +712,7 @@ fn emit_cross_system_slur(
             None,
         )
     });
-    let target_segment = shape_note_bound_segment(
+    let mut target_segment = shape_note_bound_segment(
         dl,
         shape_index,
         tgt_piece,
@@ -754,6 +728,54 @@ fn emit_cross_system_slur(
         thickness,
         endpoint_thickness,
         target_handles,
+        paired_break,
+        sp,
+        config,
+    );
+    if paired_break {
+        // Share the farther-out lane, without treating page Y as musical height.
+        let src_staff_y = all_events[src_piece.last_event_idx].eff_staff_y;
+        let tgt_staff_y = all_events[tgt_piece.first_event_idx].eff_staff_y;
+        let height = curve_dir
+            * (curve_dir * (source_segment.p3.1 - src_staff_y))
+                .max(curve_dir * (target_segment.p0.1 - tgt_staff_y));
+        for (segment, incoming, y) in [
+            (&mut source_segment, false, src_staff_y + height),
+            (&mut target_segment, true, tgt_staff_y + height),
+        ] {
+            segment.set_continuation(
+                incoming,
+                y,
+                curve_dir,
+                thickness,
+                endpoint_thickness,
+                line_style,
+            );
+        }
+    }
+    publish_cross_system_segment(
+        dl,
+        source_segment.command,
+        format!("{}/lh", eid),
+        source_segment.p0,
+        source_segment.spine,
+        source_segment.p3,
+        thickness,
+        curve_dir,
+        sp,
+        src.system_idx,
+        src.staff_idx,
+    );
+    emit_middle_segments(
+        dl,
+        shape_index,
+        &pieces,
+        staff_events,
+        &eid,
+        curve_dir,
+        line_style,
+        thickness,
+        endpoint_thickness,
         sp,
         config,
     );

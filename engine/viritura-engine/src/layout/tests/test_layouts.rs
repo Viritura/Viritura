@@ -11,7 +11,139 @@ use crate::render::smufl::smufl;
 use crate::render::*;
 
 #[test]
-fn mahler_print_layouts_repeat_instrument_labels_and_name_the_horn() {
+fn mahler_horns_render_as_parts_and_in_both_full_scores() {
+    let score = crate::parse::parse_mnx_strict(include_str!(
+        "../../../../../mnx/fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx"
+    ))
+    .unwrap();
+    let page_config = LayoutConfig {
+        page_width: Some(2400.0),
+        ..LayoutConfig::default()
+    };
+
+    for (index, part_id, slur_id) in [
+        (4, "P3", "slur/ev2286/ev2287"),
+        (5, "P4", "slur/ev2286-hn2/ev2287-hn2"),
+    ] {
+        let part = layout_with_mnx_scores(&score, &page_config, index);
+        assert!(part
+            .measure_bounds
+            .iter()
+            .all(|bounds| bounds.part_id == part_id));
+        assert_eq!(
+            part.element_shapes
+                .iter()
+                .filter(|shape| shape.kind == ElementKind::Notehead)
+                .count(),
+            20,
+            "{part_id} should have one note at each horn onset"
+        );
+        assert!(part
+            .slur_geometries
+            .iter()
+            .any(|slur| slur.element_id == slur_id));
+    }
+
+    for config in [page_config, LayoutConfig::default()] {
+        let full_score = layout_with_mnx_scores(&score, &config, 0);
+        let condensed = layout_with_mnx_scores(&score, &config, 1);
+        for (part_id, source_index) in [("P3", 2), ("P4", 3)] {
+            let horns: Vec<_> = full_score
+                .measure_bounds
+                .iter()
+                .filter(|bounds| bounds.part_id == part_id)
+                .collect();
+            assert_eq!(horns.len(), 16, "one staff per player in the full score");
+            assert!(horns.iter().all(|bounds| {
+                bounds.part_index == source_index
+                    && (bounds.source_part_indices.is_empty()
+                        || bounds.source_part_indices == [source_index])
+            }));
+        }
+        let non_horn_staves = |display: &DisplayList| {
+            display
+                .measure_bounds
+                .iter()
+                .filter(|bounds| !matches!(bounds.part_id.as_str(), "P3" | "P4"))
+                .map(|bounds| bounds.part_id.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(non_horn_staves(&condensed), non_horn_staves(&full_score));
+        let horns: Vec<_> = condensed
+            .measure_bounds
+            .iter()
+            .filter(|bounds| matches!(bounds.part_id.as_str(), "P3" | "P4"))
+            .collect();
+        assert_eq!(horns.len(), 16, "one horn staff per bar");
+        assert!(horns
+            .iter()
+            .all(|bounds| bounds.source_part_indices == [2, 3]));
+        for prefix in ["p2/", "p3/"] {
+            assert_eq!(
+                condensed
+                    .element_shapes
+                    .iter()
+                    .filter(|shape| {
+                        shape.kind == ElementKind::Notehead && shape.element_id.starts_with(prefix)
+                    })
+                    .count(),
+                20,
+                "both players should retain their noteheads on the shared staff"
+            );
+        }
+        assert_eq!(
+            condensed
+                .slur_geometries
+                .iter()
+                .filter(|slur| slur.element_id.starts_with("slur/ev2286"))
+                .count(),
+            1,
+            "two matching phrases should draw one slur on the condensed staff"
+        );
+    }
+}
+
+#[test]
+fn mahler_extra_parts_render_only_their_own_staves() {
+    let score = crate::parse::parse_mnx_strict(include_str!(
+        "../../../../../mnx/fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx"
+    ))
+    .unwrap();
+    for (name, part_id, staff_count, has_notes) in [
+        ("UNLABELED STAFF", "P6", 1, false),
+        ("ALTO", "P7", 1, false),
+        ("PIANO", "P8", 2, true),
+    ] {
+        let index = score
+            .scores
+            .iter()
+            .position(|definition| definition.name.as_deref() == Some(name))
+            .unwrap_or_else(|| panic!("missing {name} extract"));
+        let part = layout_with_mnx_scores(&score, &LayoutConfig::default(), index);
+        assert!(part
+            .measure_bounds
+            .iter()
+            .all(|bounds| bounds.part_id == part_id));
+        assert_eq!(
+            part.measure_bounds
+                .iter()
+                .filter(|bounds| bounds.index == 0)
+                .count(),
+            staff_count,
+            "{name}"
+        );
+        assert_eq!(
+            part.element_shapes
+                .iter()
+                .any(|shape| shape.kind == ElementKind::Notehead),
+            has_notes,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn mahler_print_layouts_repeat_instrument_labels_and_name_the_horns() {
     use crate::layout::cache::LayoutCache;
     use crate::layout::layout_with_mnx_scores_cached;
 
@@ -26,7 +158,7 @@ fn mahler_print_layouts_repeat_instrument_labels_and_name_the_horn() {
     let mut cache = LayoutCache::new();
     for pass in 0..3 {
         let display =
-            layout_with_mnx_scores_cached(&score, &config, 0, (pass != 0).then_some(&mut cache));
+            layout_with_mnx_scores_cached(&score, &config, 1, (pass != 0).then_some(&mut cache));
         for (name, count_expected) in [
             ("Flute", 1),
             ("Fl.", 3),
@@ -42,21 +174,18 @@ fn mahler_print_layouts_repeat_instrument_labels_and_name_the_horn() {
             }).count();
             assert_eq!(count, count_expected, "{name}, pass {pass}");
         }
-        assert!(display.commands.iter().any(|command| {
-            matches!(command, RenderCommand::DrawText { text, align: TextAlign::Right, .. } if text == "Horn")
-        }));
         assert_eq!(display.commands.iter().filter(|command| {
-            matches!(command, RenderCommand::DrawText { text, align: TextAlign::Right, .. } if text == "Hn. 1")
-        }).count(), 3);
+            matches!(command, RenderCommand::DrawText { text, align: TextAlign::Right, .. } if text == "Horns")
+        }).count(), 4);
     }
-    score.scores[0].instrument_name_display = Some(InstrumentNameDisplaySettings {
+    score.scores[1].instrument_name_display = Some(InstrumentNameDisplaySettings {
         first_system: InstrumentNameDisplayPolicy::Hidden,
         subsequent_systems: InstrumentNameDisplayPolicy::Hidden,
     });
-    let hidden = layout_with_mnx_scores(&score, &config, 0);
+    let hidden = layout_with_mnx_scores(&score, &config, 1);
     assert!(!hidden.commands.iter().any(|command| {
         matches!(command, RenderCommand::DrawText { text, align: TextAlign::Right, .. }
-            if ["Flute", "Fl.", "Oboe", "Ob.", "Cello", "Vc.", "Piano", "Pno.", "Horn", "Hn. 1"].contains(&text.as_str()))
+            if ["Flute", "Fl.", "Oboe", "Ob.", "Cello", "Vc.", "Piano", "Pno.", "Horns"].contains(&text.as_str()))
     }));
 }
 

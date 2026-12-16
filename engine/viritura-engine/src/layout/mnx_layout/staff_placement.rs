@@ -18,6 +18,52 @@ pub(super) fn measure_has_lyrics(layout: &MeasureLayout) -> bool {
 /// the reserved floor of a dynamics or inter-staff marking lane.
 pub(super) const BETWEEN_LANE_FLOOR_SP: f64 = 4.5;
 
+/// Like system-to-system spacing, reserve the dynamic below the low ink it
+/// accompanies, rather than taking the maximum of two independent reserves.
+pub(super) fn dynamic_floor(
+    layout: &MeasureLayout,
+    [upper, lower]: [&FlatStaff; 2],
+    staff_y: f64,
+    lowest_note: f64,
+    config: &LayoutConfig,
+) -> f64 {
+    let sp = config.sp;
+    let staff_bottom = staff_y + 4.0 * sp;
+    let below_staff = layout
+        .resolved
+        .part
+        .dynamics
+        .iter()
+        .flatten()
+        .any(|dynamic| {
+            let shared_lane = dynamic.requests_between_lane()
+                && if let Some(part_index) = dynamic.source_part_index {
+                    lower
+                        .sources
+                        .iter()
+                        .any(|source| source.part_index == part_index)
+                } else {
+                    super::staff_sources::shares_part(upper, lower)
+                };
+            (dynamic.has_printed_marking() || dynamic.is_gradual())
+                && dynamic.staff_end.is_none()
+                && !shared_lane
+                && !super::super::render_annotations::dynamic_places_above_on_staff(
+                    layout, dynamic, staff_y, sp, None, None,
+                )
+        });
+    if !below_staff {
+        return staff_bottom;
+    }
+    let (_, articulation_bottom) =
+        super::super::render_geometry::measure_articulation_extent(layout, staff_y, sp, config);
+    staff_bottom
+        + super::super::below_dynamic_ink_reserve(
+            lowest_note.max(articulation_bottom) - staff_bottom,
+            sp,
+        )
+}
+
 pub(super) fn has_between_annotation(
     layouts: &[&MeasureLayout],
     upper: &FlatStaff,
@@ -147,6 +193,13 @@ pub(super) fn compute_staff_y_offsets_memoized(
                 config.stem_length,
             );
             lowest_above = lowest_above.max(lowest);
+            lowest_above = lowest_above.max(dynamic_floor(
+                layout,
+                [&flat_staves[staff_index - 1], &flat_staves[staff_index]],
+                y,
+                lowest,
+                config,
+            ));
         }
         if let Some(bottom) = super::super::tablature::system_bottom(
             all_staff_layouts[staff_index - 1].iter().copied(),

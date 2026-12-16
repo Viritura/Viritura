@@ -325,12 +325,13 @@ pub(super) fn compute_chunked_global_offsets(
                 below = below.max(bottom);
             }
             for measure in measures {
-                below = below.max(super::super::render_annotations::lowest_point_in_measure(
+                let lowest = super::super::render_annotations::lowest_point_in_measure(
                     measure,
                     0.0,
                     sp,
                     config.stem_length,
-                ));
+                );
+                below = below.max(lowest);
                 above = above.max(-super::super::render_annotations::highest_point_in_measure(
                     measure,
                     0.0,
@@ -347,12 +348,22 @@ pub(super) fn compute_chunked_global_offsets(
                         above = above.max(-meter_top);
                     }
                 }
-                has_dynamics |= measure
+                let measure_has_dynamics = measure
                     .resolved
                     .part
                     .dynamics
                     .as_ref()
                     .is_some_and(|dynamics| !dynamics.is_empty());
+                if measure_has_dynamics && staff_idx + 1 < flat_staves.len() {
+                    below = below.max(super::staff_placement::dynamic_floor(
+                        measure,
+                        [&flat_staves[staff_idx], &flat_staves[staff_idx + 1]],
+                        0.0,
+                        lowest,
+                        config,
+                    ));
+                }
+                has_dynamics |= measure_has_dynamics;
                 has_lyrics |= super::staff_placement::measure_has_lyrics(measure);
             }
         }

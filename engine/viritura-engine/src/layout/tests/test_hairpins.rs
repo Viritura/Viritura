@@ -1097,6 +1097,116 @@ fn test_hairpin_spine_aligns_to_dynamic_midline() {
 }
 
 #[test]
+fn mahler_bass_clef_hairpin_clears_the_accent_and_aligns_with_piano() {
+    let score = crate::parse::parse_mnx_strict(include_str!(
+        "../../../../../mnx/fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx"
+    ))
+    .unwrap();
+    let page = LayoutConfig {
+        page_width: Some(2400.0),
+        ..LayoutConfig::default()
+    };
+    let horizon = LayoutConfig::default();
+    let views = [(0, "p2/"), (1, "p2/"), (4, "p2/"), (5, "p3/")];
+    for (config, (view, prefix)) in [&horizon, &page]
+        .into_iter()
+        .flat_map(|config| views.map(|view| (config, view)))
+    {
+        let display = layout_with_mnx_scores_cached(&score, config, view, None);
+        let marking = |kind: &str| {
+            &display
+                .element_bboxes
+                .iter()
+                .find(|bbox| {
+                    bbox.element_id.starts_with(prefix)
+                        && bbox.element_id[prefix.len()..].starts_with("m14/")
+                        && bbox.element_id.contains(kind)
+                })
+                .unwrap_or_else(|| panic!("missing {kind} in view {view}"))
+                .bbox
+        };
+        let wedge = marking("/hairpin");
+        let piano = marking("/dyn");
+        let accent = display
+            .element_shapes
+            .iter()
+            .filter(|shape| {
+                shape.kind == ElementKind::Articulation
+                    && shape.element_id.starts_with(prefix)
+                    && shape.element_id.contains("ev2425")
+            })
+            .filter_map(|shape| {
+                shape.span_extent(&display.commands, wedge.x, wedge.x + wedge.width)
+            })
+            .map(|(_, bottom)| bottom)
+            .reduce(f64::max)
+            .unwrap_or_else(|| panic!("missing accent at the hairpin start in view {view}"));
+        let spine = wedge.y + wedge.height * 0.5;
+        let dynamic_center = piano.y + piano.height * 0.5;
+        assert!(
+            wedge.y - accent >= 0.3 * config.sp,
+            "view {view}: wedge top {} must clear the accent at {accent}",
+            wedge.y
+        );
+        assert!(
+            (spine - dynamic_center).abs() < 0.3 * config.sp,
+            "view {view}: wedge spine {spine} must align with the p at {dynamic_center}"
+        );
+    }
+}
+
+#[test]
+fn hairpin_after_crowding_dynamic_stays_on_its_line_in_part_and_score() {
+    // Mahler oboe bar 16: sfp on beat 1, crescendo from beat 2 of the same
+    // whole note. In the narrow part extract the wedge starts inside the sfp's
+    // footprint; it must continue after the letters on their line, as it does
+    // in the wider full score.
+    let score = crate::parse::parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx"
+    ))
+    .unwrap();
+    let oboe_part = score
+        .scores
+        .iter()
+        .position(|definition| definition.name.as_deref() == Some("OBOE/ENGLISH HORN in F"))
+        .unwrap();
+    let page = LayoutConfig {
+        page_width: Some(2400.0),
+        ..LayoutConfig::default()
+    };
+    for config in [page, LayoutConfig::default()] {
+        for index in [0, oboe_part] {
+            let display = layout_with_mnx_scores_cached(&score, &config, index, None);
+            let bbox = |kind: &str| {
+                display
+                    .element_bboxes
+                    .iter()
+                    .find(|bbox| {
+                        bbox.element_id.starts_with("p1/m15/") && bbox.element_id.contains(kind)
+                    })
+                    .map(|bbox| bbox.bbox.clone())
+                    .unwrap_or_else(|| panic!("missing oboe bar 16 {kind} in view {index}"))
+            };
+            let sfp = bbox("/dyn");
+            let wedge = bbox("/hairpin");
+            let sp = config.sp;
+            assert!(
+                wedge.x >= sfp.x + sfp.width + 0.2 * sp,
+                "view {index}: wedge ({:.1}) must start after the sfp ink ({:.1})",
+                wedge.x,
+                sfp.x + sfp.width
+            );
+            let spine = wedge.y + wedge.height * 0.5;
+            let letters = sfp.y + sfp.height * 0.5;
+            assert!(
+                (spine - letters).abs() < 0.5 * sp,
+                "view {index}: wedge spine ({spine:.1}) must align with the sfp ({letters:.1})"
+            );
+        }
+    }
+}
+
+#[test]
 fn test_hairpin_clears_colocated_dynamics() {
     // When a dynamic and hairpin share the same rhythmic position,
     // the hairpin must be offset so it doesn't overlap the dynamic glyph.

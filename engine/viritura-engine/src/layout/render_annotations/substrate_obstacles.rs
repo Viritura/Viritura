@@ -4,6 +4,7 @@ use super::super::text_styles::{self, FontFamily};
 use super::super::types::*;
 use crate::render::smufl::smufl;
 use crate::render::*;
+use std::collections::HashSet;
 
 pub(super) use super::super::render_events::stem_tip_y;
 
@@ -160,11 +161,13 @@ pub(crate) fn text_command_bbox(command: &RenderCommand) -> Option<BoundingBox> 
 
 /// Collect fixed ink after a whole staff has rendered. Movable annotation
 /// dependents are excluded because the outward flow pass moves them; curves,
-/// rehearsal frames, and tuplets have dedicated geometry stages.
+/// rehearsal frames, and tuplets have dedicated geometry stages. `flowed_ids`
+/// names further movable dependents whose IDs carry no structural infix.
 pub(crate) fn collect_fixed_above_ink_boxes(
     commands: &[RenderCommand],
     element_ids: &[Option<String>],
     staff_y: f64,
+    flowed_ids: &HashSet<String>,
 ) -> Vec<FixedAboveInkBox> {
     commands
         .iter()
@@ -177,7 +180,9 @@ pub(crate) fn collect_fixed_above_ink_boxes(
                 return None;
             }
             let id = element_ids.get(index).and_then(|id| id.as_deref());
-            if id.is_some_and(|id| is_flowed_or_curve(id) || id.contains("/tuplet")) {
+            if id.is_some_and(|id| {
+                is_flowed_or_curve(id) || id.contains("/tuplet") || flowed_ids.contains(id)
+            }) {
                 return None;
             }
             let bbox = match command {

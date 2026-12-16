@@ -109,30 +109,24 @@
           "type": "staff"
         },
         {
-          "barlineStyle": "unified",
-          "content": [
+          "labelRef": {},
+          "sources": [
             {
-              "sources": [
-                {
-                  "part": "P3",
-                  "staff": 1
-                }
-              ],
-              "type": "staff"
-            },
-            {
-              "sources": [
-                {
-                  "part": "P4",
-                  "staff": 1
-                }
-              ],
-              "type": "staff"
+              "part": "P3",
+              "staff": 1
             }
           ],
-          "label": "2 Horns in F",
-          "symbol": "bracket",
-          "type": "group"
+          "type": "staff"
+        },
+        {
+          "labelRef": {},
+          "sources": [
+            {
+              "part": "P4",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
         },
         {
           "labelRef": {},
@@ -220,9 +214,24 @@
           "type": "staff"
         },
         {
+          "labelRef": {
+            "ref": "name"
+          },
           "sources": [
             {
               "part": "P3",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "labelRef": {
+            "ref": "name"
+          },
+          "sources": [
+            {
+              "part": "P4",
               "staff": 1
             }
           ],
@@ -304,9 +313,20 @@
           "type": "staff"
         },
         {
+          "labelRef": {},
           "sources": [
             {
               "part": "P3",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "labelRef": {},
+          "sources": [
+            {
+              "part": "P4",
               "staff": 1
             }
           ],
@@ -378,9 +398,20 @@
           "type": "staff"
         },
         {
+          "labelRef": {},
           "sources": [
             {
               "part": "P3",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "labelRef": {},
+          "sources": [
+            {
+              "part": "P4",
               "staff": 1
             }
           ],
@@ -452,9 +483,20 @@
           "type": "staff"
         },
         {
+          "labelRef": {},
           "sources": [
             {
               "part": "P3",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "labelRef": {},
+          "sources": [
+            {
+              "part": "P4",
               "staff": 1
             }
           ],
@@ -762,15 +804,6 @@
         {
           "sources": [
             {
-              "part": "P3",
-              "staff": 1
-            }
-          ],
-          "type": "staff"
-        },
-        {
-          "sources": [
-            {
               "part": "P4",
               "staff": 1
             }
@@ -782,15 +815,6 @@
     },
     {
       "content": [
-        {
-          "sources": [
-            {
-              "part": "P3",
-              "staff": 1
-            }
-          ],
-          "type": "staff"
-        },
         {
           "sources": [
             {
@@ -886,6 +910,490 @@
         }
       ],
       "id": "S5-Sys5"
+    },
+    {
+      "content": [
+        {
+          "labelRef": {},
+          "sources": [
+            {
+              "part": "P1",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "labelRef": {},
+          "sources": [
+            {
+              "part": "P2",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "label": "Horns in F",
+          "sources": [
+            {
+              "part": "P3",
+              "staff": 1
+            },
+            {
+              "part": "P4",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "labelRef": {},
+          "sources": [
+            {
+              "part": "P5",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "sources": [
+            {
+              "part": "P6",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "labelRef": {},
+          "sources": [
+            {
+              "part": "P7",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "content": [
+            {
+              "sources": [
+                {
+                  "part": "P8",
+                  "staff": 1
+                }
+              ],
+              "type": "staff"
+            },
+            {
+              "sources": [
+                {
+                  "part": "P8",
+                  "staff": 2
+                }
+              ],
+              "type": "staff"
+            }
+          ],
+          "labelRef": {
+            "target": "P8"
+          },
+          "symbol": "brace",
+          "type": "group"
+        }
+      ],
+      "id": "S6-ScrVw"
+    },
+    {
+      "content": [
+        {
+          "labelRef": {
+            "ref": "name"
+          },
+          "sources": [
+            {
+              "part": "P1",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "labelRef": {
+            "ref": "name"
+          },
+          "sources": [
+            {
+              "part": "P2",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "label": "Horns in F",
+          "sources": [
+            {
+              "part": "P3",
+              "staff": 1
+            },
+            {
+              "part": "P4",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "labelRef": {
+            "ref": "name"
+          },
+          "sources": [
+            {
+              "part": "P5",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "labelRef": {
+            "ref": "name"
+          },
+          "sources": [
+            {
+              "part": "P7",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "content": [
+            {
+              "sources": [
+                {
+                  "part": "P8",
+                  "staff": 1
+                }
+              ],
+              "type": "staff"
+            },
+            {
+              "sources": [
+                {
+                  "part": "P8",
+                  "staff": 2
+                }
+              ],
+              "type": "staff"
+            }
+          ],
+          "labelRef": {
+            "ref": "name",
+            "target": "P8"
+          },
+          "symbol": "brace",
+          "type": "group"
+        }
+      ],
+      "id": "S6-Sys1"
+    },
+    {
+      "content": [
+        {
+          "sources": [
+            {
+              "part": "P1",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "sources": [
+            {
+              "part": "P2",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "label": "Horns in F",
+          "sources": [
+            {
+              "part": "P3",
+              "staff": 1
+            },
+            {
+              "part": "P4",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "sources": [
+            {
+              "part": "P5",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "sources": [
+            {
+              "part": "P7",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "content": [
+            {
+              "sources": [
+                {
+                  "part": "P8",
+                  "staff": 1
+                }
+              ],
+              "type": "staff"
+            },
+            {
+              "sources": [
+                {
+                  "part": "P8",
+                  "staff": 2
+                }
+              ],
+              "type": "staff"
+            }
+          ],
+          "symbol": "brace",
+          "type": "group"
+        }
+      ],
+      "id": "S6-Sys2"
+    },
+    {
+      "content": [
+        {
+          "sources": [
+            {
+              "part": "P1",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "sources": [
+            {
+              "part": "P2",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "label": "Horns in F",
+          "sources": [
+            {
+              "part": "P3",
+              "staff": 1
+            },
+            {
+              "part": "P4",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "sources": [
+            {
+              "part": "P5",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "sources": [
+            {
+              "part": "P7",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "content": [
+            {
+              "sources": [
+                {
+                  "part": "P8",
+                  "staff": 1
+                }
+              ],
+              "type": "staff"
+            },
+            {
+              "sources": [
+                {
+                  "part": "P8",
+                  "staff": 2
+                }
+              ],
+              "type": "staff"
+            }
+          ],
+          "symbol": "brace",
+          "type": "group"
+        }
+      ],
+      "id": "S6-Sys3"
+    },
+    {
+      "content": [
+        {
+          "sources": [
+            {
+              "part": "P1",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "sources": [
+            {
+              "part": "P2",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "label": "Horns in F",
+          "sources": [
+            {
+              "part": "P3",
+              "staff": 1
+            },
+            {
+              "part": "P4",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "sources": [
+            {
+              "part": "P5",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "sources": [
+            {
+              "part": "P7",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        },
+        {
+          "content": [
+            {
+              "sources": [
+                {
+                  "part": "P8",
+                  "staff": 1
+                }
+              ],
+              "type": "staff"
+            },
+            {
+              "sources": [
+                {
+                  "part": "P8",
+                  "staff": 2
+                }
+              ],
+              "type": "staff"
+            }
+          ],
+          "symbol": "brace",
+          "type": "group"
+        }
+      ],
+      "id": "S6-Sys4"
+    },
+    {
+      "content": [
+        {
+          "sources": [
+            {
+              "part": "P6",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        }
+      ],
+      "id": "S7-ScrVw"
+    },
+    {
+      "content": [
+        {
+          "sources": [
+            {
+              "part": "P7",
+              "staff": 1
+            }
+          ],
+          "type": "staff"
+        }
+      ],
+      "id": "S8-ScrVw"
+    },
+    {
+      "content": [
+        {
+          "content": [
+            {
+              "sources": [
+                {
+                  "part": "P8",
+                  "staff": 1
+                }
+              ],
+              "type": "staff"
+            },
+            {
+              "sources": [
+                {
+                  "part": "P8",
+                  "staff": 2
+                }
+              ],
+              "type": "staff"
+            }
+          ],
+          "symbol": "brace",
+          "type": "group"
+        }
+      ],
+      "id": "S9-ScrVw"
     }
   ],
   "mnx": {
@@ -4572,14 +5080,6 @@
                   "id": "ev144",
                   "notes": [
                     {
-                      "id": "ev144n1",
-                      "pitch": {
-                        "alter": -1,
-                        "octave": 4,
-                        "step": "E"
-                      }
-                    },
-                    {
                       "id": "ev144n2",
                       "pitch": {
                         "octave": 4,
@@ -4640,14 +5140,6 @@
                   },
                   "id": "ev147",
                   "notes": [
-                    {
-                      "id": "ev147n1",
-                      "pitch": {
-                        "alter": -1,
-                        "octave": 4,
-                        "step": "E"
-                      }
-                    },
                     {
                       "id": "ev147n2",
                       "pitch": {
@@ -4720,19 +5212,6 @@
                   "id": "ev2172",
                   "notes": [
                     {
-                      "id": "ev2172n1",
-                      "pitch": {
-                        "octave": 4,
-                        "step": "F"
-                      },
-                      "ties": [
-                        {
-                          "target": "ev2173n1",
-                          "targetType": "nextNote"
-                        }
-                      ]
-                    },
-                    {
                       "id": "ev2172n2",
                       "pitch": {
                         "alter": -1,
@@ -4775,19 +5254,6 @@
                   "id": "ev2173",
                   "notes": [
                     {
-                      "id": "ev2173n1",
-                      "pitch": {
-                        "octave": 4,
-                        "step": "F"
-                      },
-                      "ties": [
-                        {
-                          "target": "ev2174n1",
-                          "targetType": "nextNote"
-                        }
-                      ]
-                    },
-                    {
                       "id": "ev2173n2",
                       "pitch": {
                         "alter": -1,
@@ -4809,13 +5275,6 @@
                   },
                   "id": "ev2174",
                   "notes": [
-                    {
-                      "id": "ev2174n1",
-                      "pitch": {
-                        "octave": 4,
-                        "step": "F"
-                      }
-                    },
                     {
                       "id": "ev2174n2",
                       "pitch": {
@@ -4839,14 +5298,6 @@
                   },
                   "id": "ev2175",
                   "notes": [
-                    {
-                      "id": "ev2175n1",
-                      "pitch": {
-                        "alter": -1,
-                        "octave": 4,
-                        "step": "E"
-                      }
-                    },
                     {
                       "id": "ev2175n2",
                       "pitch": {
@@ -4922,13 +5373,6 @@
                   },
                   "id": "ev2180",
                   "notes": [
-                    {
-                      "id": "ev2180n1",
-                      "pitch": {
-                        "octave": 4,
-                        "step": "F"
-                      }
-                    },
                     {
                       "id": "ev2180n2",
                       "pitch": {
@@ -5006,17 +5450,6 @@
                   },
                   "notes": [
                     {
-                      "accidentalDisplay": {
-                        "force": true,
-                        "show": true
-                      },
-                      "id": "ev2212n1",
-                      "pitch": {
-                        "octave": 4,
-                        "step": "E"
-                      }
-                    },
-                    {
                       "id": "ev2212n2",
                       "pitch": {
                         "octave": 4,
@@ -5038,13 +5471,6 @@
                   },
                   "id": "ev2213",
                   "notes": [
-                    {
-                      "id": "ev2213n1",
-                      "pitch": {
-                        "octave": 4,
-                        "step": "D"
-                      }
-                    },
                     {
                       "id": "ev2213n2",
                       "pitch": {
@@ -5128,14 +5554,6 @@
                   },
                   "notes": [
                     {
-                      "id": "ev2219n1",
-                      "pitch": {
-                        "alter": -1,
-                        "octave": 4,
-                        "step": "A"
-                      }
-                    },
-                    {
                       "id": "ev2219n2",
                       "pitch": {
                         "octave": 5,
@@ -5157,13 +5575,6 @@
                   },
                   "id": "ev2220",
                   "notes": [
-                    {
-                      "id": "ev2220n1",
-                      "pitch": {
-                        "octave": 4,
-                        "step": "G"
-                      }
-                    },
                     {
                       "id": "ev2220n2",
                       "pitch": {
@@ -5190,14 +5601,6 @@
                   },
                   "notes": [
                     {
-                      "id": "ev2222n1",
-                      "pitch": {
-                        "alter": -1,
-                        "octave": 4,
-                        "step": "G"
-                      }
-                    },
-                    {
                       "id": "ev2222n2",
                       "pitch": {
                         "alter": -1,
@@ -5220,13 +5623,6 @@
                   },
                   "id": "ev2223",
                   "notes": [
-                    {
-                      "id": "ev2223n1",
-                      "pitch": {
-                        "octave": 4,
-                        "step": "F"
-                      }
-                    },
                     {
                       "id": "ev2223n2",
                       "pitch": {
@@ -5301,13 +5697,6 @@
                   },
                   "notes": [
                     {
-                      "id": "ev2285n1",
-                      "pitch": {
-                        "octave": 4,
-                        "step": "E"
-                      }
-                    },
-                    {
                       "id": "ev2285n2",
                       "pitch": {
                         "octave": 4,
@@ -5322,13 +5711,6 @@
                   },
                   "id": "ev2286",
                   "notes": [
-                    {
-                      "id": "ev2286n1",
-                      "pitch": {
-                        "octave": 4,
-                        "step": "E"
-                      }
-                    },
                     {
                       "id": "ev2286n2",
                       "pitch": {
@@ -5354,14 +5736,6 @@
                     "staccato": {}
                   },
                   "notes": [
-                    {
-                      "id": "ev2287n1",
-                      "pitch": {
-                        "alter": 1,
-                        "octave": 4,
-                        "step": "D"
-                      }
-                    },
                     {
                       "id": "ev2287n2",
                       "pitch": {
@@ -5396,13 +5770,6 @@
                   },
                   "notes": [
                     {
-                      "id": "ev2289n1",
-                      "pitch": {
-                        "octave": 4,
-                        "step": "E"
-                      }
-                    },
-                    {
                       "id": "ev2289n2",
                       "pitch": {
                         "octave": 4,
@@ -5417,13 +5784,6 @@
                   },
                   "id": "ev2290",
                   "notes": [
-                    {
-                      "id": "ev2290n1",
-                      "pitch": {
-                        "octave": 4,
-                        "step": "E"
-                      }
-                    },
                     {
                       "id": "ev2290n2",
                       "pitch": {
@@ -5449,14 +5809,6 @@
                     "staccato": {}
                   },
                   "notes": [
-                    {
-                      "id": "ev2291n1",
-                      "pitch": {
-                        "alter": 1,
-                        "octave": 4,
-                        "step": "D"
-                      }
-                    },
                     {
                       "id": "ev2291n2",
                       "pitch": {
@@ -5563,13 +5915,6 @@
                   },
                   "notes": [
                     {
-                      "id": "ev2425n1",
-                      "pitch": {
-                        "octave": 2,
-                        "step": "C"
-                      }
-                    },
-                    {
                       "id": "ev2425n2",
                       "pitch": {
                         "octave": 2,
@@ -5634,20 +5979,126 @@
           ]
         },
         {
+          "dynamics": [
+            {
+              "accentPrefix": "s",
+              "accentSuffix": "",
+              "glyphs": [
+                "dynamicSforzandoPianissimo"
+              ],
+              "placement": "below",
+              "position": {
+                "fraction": [
+                  1,
+                  4
+                ]
+              },
+              "residualValue": "pp",
+              "staff": 1,
+              "type": "accent",
+              "value": "f",
+              "voice": "s1layer1"
+            }
+          ],
           "id": "P4.m3",
           "sequences": [
             {
-              "content": [],
-              "fullMeasure": {}
+              "content": [
+                {
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "id": "ev143-hn2",
+                  "rest": {}
+                },
+                {
+                  "duration": {
+                    "base": "half"
+                  },
+                  "id": "ev144-hn2",
+                  "notes": [
+                    {
+                      "id": "ev144n1",
+                      "pitch": {
+                        "alter": -1,
+                        "octave": 4,
+                        "step": "E"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "id": "ev145-hn2",
+                  "rest": {}
+                }
+              ],
+              "staff": 1,
+              "voice": "s1layer1"
             }
           ]
         },
         {
+          "dynamics": [
+            {
+              "accentPrefix": "s",
+              "accentSuffix": "",
+              "glyphs": [
+                "dynamicSforzandoPianissimo"
+              ],
+              "placement": "below",
+              "position": {
+                "fraction": [
+                  1,
+                  4
+                ]
+              },
+              "residualValue": "pp",
+              "staff": 1,
+              "type": "accent",
+              "value": "f",
+              "voice": "s1layer1"
+            }
+          ],
           "id": "P4.m4",
           "sequences": [
             {
-              "content": [],
-              "fullMeasure": {}
+              "content": [
+                {
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "id": "ev146-hn2",
+                  "rest": {}
+                },
+                {
+                  "duration": {
+                    "base": "half"
+                  },
+                  "id": "ev147-hn2",
+                  "notes": [
+                    {
+                      "id": "ev147n1",
+                      "pitch": {
+                        "alter": -1,
+                        "octave": 4,
+                        "step": "E"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "id": "ev148-hn2",
+                  "rest": {}
+                }
+              ],
+              "staff": 1,
+              "voice": "s1layer1"
             }
           ]
         },
@@ -5661,47 +6112,471 @@
           ]
         },
         {
+          "dynamics": [
+            {
+              "accentPrefix": "s",
+              "accentSuffix": "",
+              "glyphs": [
+                "dynamicSforzandoPianissimo"
+              ],
+              "placement": "below",
+              "position": {
+                "fraction": [
+                  1,
+                  4
+                ]
+              },
+              "residualValue": "pp",
+              "staff": 1,
+              "type": "accent",
+              "value": "f",
+              "voice": "s1layer1"
+            }
+          ],
           "id": "P4.m6",
           "sequences": [
             {
-              "content": [],
-              "fullMeasure": {}
+              "content": [
+                {
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "id": "ev2171-hn2",
+                  "rest": {}
+                },
+                {
+                  "duration": {
+                    "base": "half",
+                    "dots": 1
+                  },
+                  "id": "ev2172-hn2",
+                  "notes": [
+                    {
+                      "id": "ev2172n1",
+                      "pitch": {
+                        "octave": 4,
+                        "step": "F"
+                      },
+                      "ties": [
+                        {
+                          "target": "ev2173n1",
+                          "targetType": "nextNote"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "staff": 1,
+              "voice": "s1layer1"
             }
           ]
         },
         {
+          "beams": [
+            {
+              "events": [
+                "ev2174-hn2",
+                "ev2175-hn2"
+              ]
+            }
+          ],
           "id": "P4.m7",
           "sequences": [
             {
-              "content": [],
-              "fullMeasure": {}
+              "content": [
+                {
+                  "duration": {
+                    "base": "half",
+                    "dots": 1
+                  },
+                  "id": "ev2173-hn2",
+                  "notes": [
+                    {
+                      "id": "ev2173n1",
+                      "pitch": {
+                        "octave": 4,
+                        "step": "F"
+                      },
+                      "ties": [
+                        {
+                          "target": "ev2174n1",
+                          "targetType": "nextNote"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "id": "ev2174-hn2",
+                  "notes": [
+                    {
+                      "id": "ev2174n1",
+                      "pitch": {
+                        "octave": 4,
+                        "step": "F"
+                      }
+                    }
+                  ],
+                  "slurs": [
+                    {
+                      "lineType": "solid",
+                      "side": "up",
+                      "target": "ev2175-hn2"
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "id": "ev2175-hn2",
+                  "notes": [
+                    {
+                      "id": "ev2175n1",
+                      "pitch": {
+                        "alter": -1,
+                        "octave": 4,
+                        "step": "E"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "staff": 1,
+              "voice": "s1layer1"
             }
           ]
         },
         {
+          "dynamics": [
+            {
+              "accentPrefix": "s",
+              "accentSuffix": "",
+              "glyphs": [
+                "dynamicSforzando1"
+              ],
+              "placement": "below",
+              "position": {
+                "fraction": [
+                  1,
+                  4
+                ]
+              },
+              "staff": 1,
+              "type": "accent",
+              "value": "f",
+              "voice": "s1layer1"
+            },
+            {
+              "end": {
+                "measure": "m8",
+                "position": {
+                  "fraction": [
+                    3,
+                    4
+                  ],
+                  "graceIndex": 0
+                }
+              },
+              "placement": "below",
+              "position": {
+                "fraction": [
+                  1,
+                  4
+                ],
+                "graceIndex": 0
+              },
+              "type": "gradual",
+              "wedgeType": "decreasing"
+            }
+          ],
           "id": "P4.m8",
           "sequences": [
             {
-              "content": [],
-              "fullMeasure": {}
+              "content": [
+                {
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "id": "ev2179-hn2",
+                  "rest": {}
+                },
+                {
+                  "duration": {
+                    "base": "half"
+                  },
+                  "id": "ev2180-hn2",
+                  "notes": [
+                    {
+                      "id": "ev2180n1",
+                      "pitch": {
+                        "octave": 4,
+                        "step": "F"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "id": "ev2181-hn2",
+                  "rest": {}
+                }
+              ],
+              "staff": 1,
+              "voice": "s1layer1"
             }
           ]
         },
         {
+          "beams": [
+            {
+              "events": [
+                "ev2212-hn2",
+                "ev2213-hn2"
+              ]
+            }
+          ],
+          "dynamics": [
+            {
+              "end": {
+                "measure": "m9",
+                "position": {
+                  "fraction": [
+                    3,
+                    8
+                  ],
+                  "graceIndex": 0
+                }
+              },
+              "placement": "below",
+              "position": {
+                "fraction": [
+                  1,
+                  4
+                ],
+                "graceIndex": 0
+              },
+              "type": "gradual",
+              "wedgeType": "decreasing"
+            }
+          ],
           "id": "P4.m9",
           "sequences": [
             {
-              "content": [],
-              "fullMeasure": {}
+              "content": [
+                {
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "id": "ev2211-hn2",
+                  "rest": {}
+                },
+                {
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "id": "ev2212-hn2",
+                  "markings": {
+                    "accent": {}
+                  },
+                  "notes": [
+                    {
+                      "accidentalDisplay": {
+                        "force": true,
+                        "show": true
+                      },
+                      "id": "ev2212n1",
+                      "pitch": {
+                        "octave": 4,
+                        "step": "E"
+                      }
+                    }
+                  ],
+                  "slurs": [
+                    {
+                      "lineType": "solid",
+                      "side": "up",
+                      "target": "ev2213-hn2"
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "id": "ev2213-hn2",
+                  "notes": [
+                    {
+                      "id": "ev2213n1",
+                      "pitch": {
+                        "octave": 4,
+                        "step": "D"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "half"
+                  },
+                  "id": "ev2214-hn2",
+                  "rest": {}
+                },
+                {
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "id": "ev2215-hn2",
+                  "rest": {}
+                }
+              ],
+              "staff": 1,
+              "voice": "s1layer1"
             }
           ]
         },
         {
+          "beams": [
+            {
+              "events": [
+                "ev2219-hn2",
+                "ev2220-hn2"
+              ]
+            },
+            {
+              "events": [
+                "ev2222-hn2",
+                "ev2223-hn2"
+              ]
+            }
+          ],
+          "dynamics": [
+            {
+              "glyphs": [
+                "dynamicPiano"
+              ],
+              "placement": "below",
+              "position": {
+                "fraction": [
+                  1,
+                  4
+                ]
+              },
+              "staff": 1,
+              "type": "immediate",
+              "value": "p",
+              "voice": "s1layer1"
+            }
+          ],
           "id": "P4.m10",
           "sequences": [
             {
-              "content": [],
-              "fullMeasure": {}
+              "content": [
+                {
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "id": "ev2218-hn2",
+                  "rest": {}
+                },
+                {
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "id": "ev2219-hn2",
+                  "markings": {
+                    "accent": {}
+                  },
+                  "notes": [
+                    {
+                      "id": "ev2219n1",
+                      "pitch": {
+                        "alter": -1,
+                        "octave": 4,
+                        "step": "A"
+                      }
+                    }
+                  ],
+                  "slurs": [
+                    {
+                      "lineType": "solid",
+                      "side": "up",
+                      "target": "ev2220-hn2"
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "id": "ev2220-hn2",
+                  "notes": [
+                    {
+                      "id": "ev2220n1",
+                      "pitch": {
+                        "octave": 4,
+                        "step": "G"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "quarter"
+                  },
+                  "id": "ev2221-hn2",
+                  "rest": {}
+                },
+                {
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "id": "ev2222-hn2",
+                  "markings": {
+                    "accent": {}
+                  },
+                  "notes": [
+                    {
+                      "id": "ev2222n1",
+                      "pitch": {
+                        "alter": -1,
+                        "octave": 4,
+                        "step": "G"
+                      }
+                    }
+                  ],
+                  "slurs": [
+                    {
+                      "lineType": "solid",
+                      "side": "up",
+                      "target": "ev2223-hn2"
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "id": "ev2223-hn2",
+                  "notes": [
+                    {
+                      "id": "ev2223n1",
+                      "pitch": {
+                        "octave": 4,
+                        "step": "F"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "staff": 1,
+              "voice": "s1layer1"
             }
           ]
         },
@@ -5715,11 +6590,187 @@
           ]
         },
         {
+          "beams": [
+            {
+              "beams": [
+                {
+                  "events": [
+                    "ev2287-hn2"
+                  ]
+                }
+              ],
+              "events": [
+                "ev2286-hn2",
+                "ev2287-hn2"
+              ]
+            },
+            {
+              "beams": [
+                {
+                  "events": [
+                    "ev2291-hn2"
+                  ]
+                }
+              ],
+              "events": [
+                "ev2290-hn2",
+                "ev2291-hn2"
+              ]
+            }
+          ],
           "id": "P4.m12",
           "sequences": [
             {
-              "content": [],
-              "fullMeasure": {}
+              "content": [
+                {
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "id": "ev2284-hn2",
+                  "rest": {}
+                },
+                {
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "id": "ev2285-hn2",
+                  "markings": {
+                    "staccato": {}
+                  },
+                  "notes": [
+                    {
+                      "id": "ev2285n1",
+                      "pitch": {
+                        "octave": 4,
+                        "step": "E"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "id": "ev2286-hn2",
+                  "notes": [
+                    {
+                      "id": "ev2286n1",
+                      "pitch": {
+                        "octave": 4,
+                        "step": "E"
+                      }
+                    }
+                  ],
+                  "slurs": [
+                    {
+                      "lineType": "solid",
+                      "side": "up",
+                      "target": "ev2287-hn2"
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "id": "ev2287-hn2",
+                  "markings": {
+                    "staccato": {}
+                  },
+                  "notes": [
+                    {
+                      "id": "ev2287n1",
+                      "pitch": {
+                        "alter": 1,
+                        "octave": 4,
+                        "step": "D"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "id": "ev2354-hn2",
+                  "rest": {}
+                },
+                {
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "id": "ev2288-hn2",
+                  "rest": {}
+                },
+                {
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "id": "ev2289-hn2",
+                  "markings": {
+                    "staccato": {}
+                  },
+                  "notes": [
+                    {
+                      "id": "ev2289n1",
+                      "pitch": {
+                        "octave": 4,
+                        "step": "E"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "eighth"
+                  },
+                  "id": "ev2290-hn2",
+                  "notes": [
+                    {
+                      "id": "ev2290n1",
+                      "pitch": {
+                        "octave": 4,
+                        "step": "E"
+                      }
+                    }
+                  ],
+                  "slurs": [
+                    {
+                      "lineType": "solid",
+                      "side": "up",
+                      "target": "ev2291-hn2"
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "id": "ev2291-hn2",
+                  "markings": {
+                    "staccato": {}
+                  },
+                  "notes": [
+                    {
+                      "id": "ev2291n1",
+                      "pitch": {
+                        "alter": 1,
+                        "octave": 4,
+                        "step": "D"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "duration": {
+                    "base": "16th"
+                  },
+                  "id": "ev2355-hn2",
+                  "rest": {}
+                }
+              ],
+              "staff": 1,
+              "voice": "s1layer1"
             }
           ]
         },
@@ -5742,11 +6793,81 @@
           ]
         },
         {
+          "clefs": [
+            {
+              "clef": {
+                "octave": 1,
+                "showOctave": false,
+                "sign": "F",
+                "staffPosition": 2
+              }
+            }
+          ],
+          "dynamics": [
+            {
+              "glyphs": [
+                "dynamicPiano"
+              ],
+              "placement": "below",
+              "position": {
+                "fraction": [
+                  3,
+                  4
+                ]
+              },
+              "staff": 1,
+              "type": "immediate",
+              "value": "p",
+              "voice": "s1layer1"
+            },
+            {
+              "end": {
+                "measure": "m15",
+                "position": {
+                  "fraction": [
+                    3,
+                    4
+                  ],
+                  "graceIndex": 0
+                }
+              },
+              "placement": "below",
+              "position": {
+                "fraction": [
+                  0,
+                  1
+                ],
+                "graceIndex": 0
+              },
+              "type": "gradual",
+              "wedgeType": "decreasing"
+            }
+          ],
           "id": "P4.m15",
           "sequences": [
             {
-              "content": [],
-              "fullMeasure": {}
+              "content": [
+                {
+                  "duration": {
+                    "base": "whole"
+                  },
+                  "id": "ev2425-hn2",
+                  "markings": {
+                    "accent": {}
+                  },
+                  "notes": [
+                    {
+                      "id": "ev2425n1",
+                      "pitch": {
+                        "octave": 2,
+                        "step": "C"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "staff": 1,
+              "voice": "s1layer1"
             }
           ]
         },
@@ -9280,6 +10401,39 @@
       ]
     },
     {
+      "id": "score6",
+      "layout": "S6-ScrVw",
+      "name": "SCORE (CONDENSED)",
+      "pages": [
+        {
+          "id": "score6.page1",
+          "systems": [
+            {
+              "layout": "S6-Sys1",
+              "measure": "m1"
+            },
+            {
+              "layout": "S6-Sys2",
+              "measure": "m6"
+            }
+          ]
+        },
+        {
+          "id": "score6.page2",
+          "systems": [
+            {
+              "layout": "S6-Sys3",
+              "measure": "m11"
+            },
+            {
+              "layout": "S6-Sys4",
+              "measure": "m14"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "score1",
       "layout": "S1-ScrVw",
       "name": "FLUTE/PICCOLO",
@@ -9378,12 +10532,6 @@
     {
       "id": "score4",
       "layout": "S4-ScrVw",
-      "multimeasureRests": [
-        {
-          "duration": 16,
-          "start": "m1"
-        }
-      ],
       "name": "HORN 2 in F",
       "pages": [
         {
@@ -9392,6 +10540,22 @@
             {
               "layout": "S4-Sys1",
               "measure": "m1"
+            },
+            {
+              "layout": "S4-Sys1",
+              "measure": "m4"
+            },
+            {
+              "layout": "S4-Sys1",
+              "measure": "m8"
+            },
+            {
+              "layout": "S4-Sys1",
+              "measure": "m12"
+            },
+            {
+              "layout": "S4-Sys1",
+              "measure": "m16"
             }
           ]
         }
@@ -9428,6 +10592,21 @@
           ]
         }
       ]
+    },
+    {
+      "id": "score7",
+      "layout": "S7-ScrVw",
+      "name": "UNLABELED STAFF"
+    },
+    {
+      "id": "score8",
+      "layout": "S8-ScrVw",
+      "name": "ALTO"
+    },
+    {
+      "id": "score9",
+      "layout": "S9-ScrVw",
+      "name": "PIANO"
     }
   ]
 }
