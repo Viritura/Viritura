@@ -3,7 +3,7 @@ import { Button } from "@viritura/ui";
 import { Maximize, Minimize } from "lucide-react";
 import { toast } from "sonner";
 import { useWorkspaceDockStore } from "../store/workspaceDockStore";
-import { useFullscreen } from "./useFullscreen";
+import { useFullscreen, useFullscreenFocus } from "./useFullscreen";
 
 export function FullscreenButton() {
   const fullscreen = useFullscreen();
@@ -47,4 +47,9 @@ export function FullscreenButton() {
       {fullscreen ? <Minimize size={16} aria-hidden /> : <Maximize size={16} aria-hidden />}
     </Button>
   );
+}
+
+/** Exit control for focused fullscreen, where the header carrying {@link FullscreenButton} is hidden. */
+export function FocusedFullscreenExit() {
+  return useFullscreenFocus() ? <FullscreenButton /> : null;
 }

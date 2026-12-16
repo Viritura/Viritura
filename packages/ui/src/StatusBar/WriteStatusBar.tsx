@@ -59,6 +59,8 @@ export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | 
   onResponsiveChange?: (responsive: boolean) => void;
   /** Responsive view settings control (e.g. a `StatusPopover`), shown only while `responsive` is on. */
   viewSettings?: ReactNode;
+  /** Trailing fullscreen control, for hosts whose header is hidden while fullscreen. */
+  fullscreenControl?: ReactNode;
   /** Whether written pitch is active (false = concert pitch) */
   useWritten?: boolean;
   /** Called when user toggles concert/written pitch */
@@ -113,6 +115,7 @@ export function WriteStatusBar({
   responsive = false,
   onResponsiveChange,
   viewSettings,
+  fullscreenControl,
   useWritten,
   onConcertPitchToggle,
   className,
@@ -158,6 +161,7 @@ export function WriteStatusBar({
           fitActive={fitActive}
         />
       )}
+      {fullscreenControl}
     </>
   );
 

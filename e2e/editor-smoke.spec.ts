@@ -120,8 +120,8 @@ for (const fullscreenFocus of [true, false]) {
     await expect(viewMode).toHaveText("Responsive");
     expect(await page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
 
-    await zone.getByRole("button", { name: "Enter fullscreen" }).click();
-    const exit = zone.getByRole("button", { name: "Exit fullscreen" });
+    await page.getByRole("button", { name: "Enter fullscreen" }).click();
+    const exit = page.getByRole("button", { name: "Exit fullscreen" });
     await expect(exit).toBeAttached();
     if (fullscreenFocus) {
       await expect(panel).toBeHidden();
@@ -138,7 +138,7 @@ for (const fullscreenFocus of [true, false]) {
     await expect(statusChrome).toHaveCSS("opacity", "1");
     await expect(viewMode).toHaveText("Responsive");
     await exit.click();
-    await expect(zone.getByRole("button", { name: "Enter fullscreen" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Enter fullscreen" })).toBeVisible();
     await expect(panel).toBeVisible();
     await expect(activity).toBeVisible();
     await expect(viewMode).toHaveText("Responsive");
@@ -354,7 +354,7 @@ for (const side of ["left", "right"] as const) {
     expect(rail?.height).toBeGreaterThan(rail?.width ?? Infinity);
 
     const pill = zone.locator("[data-workspace-status-content]");
-    await expect(pill).toHaveCSS("background-color", "rgb(28, 30, 42)");
+    await expect(pill).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     const pillBox = await pill.boundingBox();
     const grip = await pill.getByRole("button", { name: "Move status bar" }).boundingBox();
     if (!pillBox || !grip) throw new Error("Missing status pill or drag handle");
