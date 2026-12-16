@@ -22,9 +22,8 @@ import { LeftPanel, type WriteLeftTab } from "../components/LeftPanel";
 import { NotationInspector } from "../components/NotationInspector";
 import { MnxSourcePanel } from "../components/MnxSourcePanel";
 import type { ScoreCanvasHandle, SelectionMenuContext } from "../components/ScoreCanvas";
-import { formatZoomPercent } from "../zoomScale";
-import { MIN_ZOOM, MAX_ZOOM } from "../viewport";
 import { closeDialog } from "../store/dialogStore";
+import { statusBarZoomProps } from "./statusBarZoomProps";
 import type { WorkspaceMode } from "./workspaceMode";
 import type { useFloatingPanel } from "./useFloatingPanel";
 import type { useSelection } from "../store/selectionStore";
@@ -142,12 +141,7 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
     transportBar: <TransportBar />,
     statusBar: (
       <WriteStatusBar
-        zoom={args.currentZoom}
-        zoomLabel={formatZoomPercent(args.currentZoom)}
-        minZoom={MIN_ZOOM}
-        maxZoom={MAX_ZOOM}
-        onZoomChange={(z) => args.canvasRef.current?.setZoom(z)}
-        onResetZoom={() => args.canvasRef.current?.resetViewport()}
+        {...statusBarZoomProps(args.currentZoom, args.canvasRef)}
         onZoomToFit={() => args.canvasRef.current?.fitPage()}
         beatCountIssueCount={args.beatCountIssueCount}
         onRepairMeasures={args.onRepairMeasures}
