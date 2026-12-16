@@ -8,30 +8,31 @@ progression; there are no separate instrument-specific progressions.
 ## Chord track
 
 In **Write → Horizon**, the **Chord track** is an editor-only lane aligned with
-the music's rhythmic spacing. Its default natural position is below the paper;
-vertical stickiness keeps it visible even in a tall orchestral score.
-The lane's text, ruler, and interaction targets scale with the music's canvas
-zoom and staff size. Click the settings cog beside **CHORDS** to open a
-resizable right-side **Chord settings** panel for track position, vertical stickiness, entry-grid, and audition
-options. These options no longer occupy the top toolbar.
-You can also find the same preferences under **Settings → Chord track**, even
-when the lane is hidden. Both settings surfaces apply the same session-wide
-values immediately; they do not save preferences into the document or across
-editor launches. Use the checked **View → Chord track** item to show or hide
+the music's rhythmic spacing. By default, the opening view leaves room for it
+above the music so it clears the first staff. It sticks to the top of the score
+area as you scroll down through a tall score.
+The lane scales with the music but stops shrinking at low zoom to keep bar
+numbers readable. If numbers would overlap, the track shows fewer labels
+without hiding the bar lines. Chord names and beat ticks share one row, with
+ticks visible where there is room between names. Track position, vertical
+stickiness, entry-grid, and audition options are under **Settings → Chord
+track**, available even when the lane is hidden. These session-wide values apply
+immediately; they do not save preferences into the document or across editor
+launches. Use the checked **View → Chord track** item to show or hide
 the lane.
 
 - Click an empty ruler tick to enter a change without selecting a note or rest.
 - Single-click an existing chord to select it in **Properties** and audition it.
   Double-click it or press `Enter` while it has focus to edit its text.
   Press `Space` on a focused chord to select and audition without opening entry.
-- Drag a chord label or occupied tick to move it to the nearest grid tick or
+- Drag a chord label to move it to the nearest grid tick or
   existing chord onset. The preview identifies any chord that will be replaced.
   Release inside the lane to commit; press `Escape` or release outside to cancel.
   Each drop is one undo step, restoring both chords if a destination was replaced.
 - Hold `Alt` during a drag for a temporary sixteenth-note grid. Pressing or
   releasing `Alt` updates the snapped preview immediately, even without pointer
   movement. Releasing it restores the selected grid without changing the preference.
-- The **CHORDS** label and settings cog stay pinned while scrolling horizontally.
+- The lane starts at the first bar line and stays at the left edge while scrolling horizontally.
 - In Horizon, **Position** chooses the lane's natural location **Above music**
   or **Below music**. **Sticky chord track** keeps the entire lane at its natural
   position when visible, and pins it inside the nearest top or bottom edge when
@@ -41,7 +42,7 @@ the lane.
 - The lane gains a floating shadow when pinned, hovered, or focused. At the
   bottom edge it shares the status bar's vertical position; the visible status
   bar overlays the chord lane instead of pushing it upward.
-- In **Chord settings**, choose **Quarter**, **Eighths**, or **Sixteenths** for
+- In **Settings → Chord track**, choose **Quarter**, **Eighths**, or **Sixteenths** for
   note-value entry spacing, regardless of meter. Semicolon navigation still
   follows musical beats, including compound beats.
 - Press `Space` or `Shift+Space` during entry to commit and move to the first beat

@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
-import { PanelScrollArea, PanelSearchHeader } from "@viritura/ui";
+import { PanelColumns, PanelScrollArea, PanelSearchHeader, useBottomPanelLayout } from "@viritura/ui";
 import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { SortableContext, arrayMove, rectSortingStrategy, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { panelStyle, SortablePaletteSection } from "../palette";
 import type { PaletteSectionDefinition } from "./types";
 import type { usePalettePanelState } from "./usePalettePanelState";
@@ -33,6 +33,7 @@ export function PalettePanelContent({
   dndSensors,
   openSectionRequest,
 }: PalettePanelContentProps) {
+  const bottomLayout = useBottomPanelLayout();
   const allCategoryIds = categories.map((category) => category.id);
   const orderedIds = [
     ...paletteOrder.filter((id) => allCategoryIds.includes(id)),
@@ -69,33 +70,38 @@ export function PalettePanelContent({
       />
       <PanelScrollArea>
         <DndContext sensors={dndSensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <SortableContext items={visibleIds} strategy={verticalListSortingStrategy}>
-            {visibleIds.map((id) => {
-              const category = byId.get(id)!;
-              const requestedOpen =
-                openSectionRequest?.id === category.id &&
-                openSectionRequest.requestId > (dismissedOpenRequests[category.id] ?? 0);
-              return (
-                <SortablePaletteSection
-                  key={category.id}
-                  id={category.id}
-                  title={category.title}
-                  shortcut={category.shortcut}
-                  open={requestedOpen || openMap[category.id] !== false}
-                  onOpenChange={(open) => {
-                    if (!open && requestedOpen && openSectionRequest) {
-                      setDismissedOpenRequests({
-                        ...dismissedOpenRequests,
-                        [category.id]: openSectionRequest.requestId,
-                      });
-                    }
-                    setOpenMap({ ...openMap, [category.id]: open });
-                  }}
-                >
-                  {category.render()}
-                </SortablePaletteSection>
-              );
-            })}
+          <SortableContext
+            items={visibleIds}
+            strategy={bottomLayout ? rectSortingStrategy : verticalListSortingStrategy}
+          >
+            <PanelColumns>
+              {visibleIds.map((id) => {
+                const category = byId.get(id)!;
+                const requestedOpen =
+                  openSectionRequest?.id === category.id &&
+                  openSectionRequest.requestId > (dismissedOpenRequests[category.id] ?? 0);
+                return (
+                  <SortablePaletteSection
+                    key={category.id}
+                    id={category.id}
+                    title={category.title}
+                    shortcut={category.shortcut}
+                    open={requestedOpen || openMap[category.id] !== false}
+                    onOpenChange={(open) => {
+                      if (!open && requestedOpen && openSectionRequest) {
+                        setDismissedOpenRequests({
+                          ...dismissedOpenRequests,
+                          [category.id]: openSectionRequest.requestId,
+                        });
+                      }
+                      setOpenMap({ ...openMap, [category.id]: open });
+                    }}
+                  >
+                    {category.render()}
+                  </SortablePaletteSection>
+                );
+              })}
+            </PanelColumns>
           </SortableContext>
         </DndContext>
       </PanelScrollArea>

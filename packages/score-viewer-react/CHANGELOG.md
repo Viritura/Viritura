@@ -17,6 +17,9 @@ here. Adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The zoom slider is a native range input, so the package no longer depends
   on Viritura's internal UI package or its stylesheets. Ships a `"use client"`
   bundle for React Server Components hosts.
+- Icon-only viewer buttons show a styled hint on mouse hover and keyboard
+  focus instead of the browser's native tooltip. Select controls drop their
+  redundant native tooltips; their accessible names are unchanged.
 
 ## [0.0.1] — Phase 5 internal release
 

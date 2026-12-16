@@ -31,7 +31,7 @@ import {
 } from "@viritura/piano-roll";
 import type { Score } from "@viritura/core";
 import { WorkspaceShell } from "@viritura/ui";
-import { ToolbarPortal } from "../AppShell";
+import { useWorkspaceDock } from "../../store/workspaceDockStore";
 import { partFamilyColor } from "../../score/familyColors";
 import { getMixerMutedParts, useMixer } from "../../store/mixerStore";
 import styles from "./RollView.module.css";
@@ -122,27 +122,33 @@ function RollViewInner({ score }: { score: Score | null }) {
   );
 
   const viewport = usePianoRollViewport();
+  const { docking, workspaceRef } = useWorkspaceDock(false);
 
   return (
-    <WorkspaceShell>
-      <ToolbarPortal>
-        <TransportBar />
-      </ToolbarPortal>
-      <div className={styles.card}>
-        <div className={styles.header}>
-          <span className={styles.headerLabel}>Piano Roll</span>
-          <span className={styles.lookAhead}>{`${viewport.secondsAhead.toFixed(1)}s look-ahead`}</span>
-        </div>
-        <div className={styles.body}>
-          <PianoRollCanvas notes={notes} playheadSeconds={playheadSeconds} partColors={partColors} />
-          <RollKeyboard activeNotes={activeNotes} highlightColor={highlightColor} />
-          {allNotes.length === 0 && (
-            <div style={EMPTY_OVERLAY_STYLE}>No notes to visualize — open or load a score.</div>
-          )}
-          {import.meta.env.DEV && <FpsCounter />}
-        </div>
-      </div>
-    </WorkspaceShell>
+    <WorkspaceShell
+      ref={workspaceRef}
+      docking={docking}
+      transportBar={<TransportBar />}
+      canvas={({ left, right, bottom }) => {
+        const cardStyle = { left: left + 14, right: right + 14, bottom: bottom + 14 };
+        return (
+          <div className={styles.card} style={cardStyle}>
+            <div className={styles.header}>
+              <span className={styles.headerLabel}>Piano Roll</span>
+              <span className={styles.lookAhead}>{`${viewport.secondsAhead.toFixed(1)}s look-ahead`}</span>
+            </div>
+            <div className={styles.body}>
+              <PianoRollCanvas notes={notes} playheadSeconds={playheadSeconds} partColors={partColors} />
+              <RollKeyboard activeNotes={activeNotes} highlightColor={highlightColor} />
+              {allNotes.length === 0 && (
+                <div style={EMPTY_OVERLAY_STYLE}>No notes to visualize — open or load a score.</div>
+              )}
+              {import.meta.env.DEV && <FpsCounter />}
+            </div>
+          </div>
+        );
+      }}
+    />
   );
 }
 

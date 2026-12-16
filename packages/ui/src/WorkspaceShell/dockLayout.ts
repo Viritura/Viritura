@@ -1,6 +1,12 @@
 import type { CSSProperties } from "react";
 import type { PanelSide } from "../Panel/Panel";
-import { orderDockItems, WORKSPACE_STATUS_ID, type DockOrders } from "./dockOrder";
+import {
+  isWorkspaceBar,
+  orderDockItems,
+  WORKSPACE_STATUS_ID,
+  WORKSPACE_TRANSPORT_ID,
+  type DockOrders,
+} from "./dockOrder";
 
 const INSET = 14;
 const GAP = 12;
@@ -34,43 +40,64 @@ export function bottomPanelSize(height: number | undefined, workspaceHeight: num
   return { size: Math.min(height ?? BOTTOM_PANEL_HEIGHT, max), min: Math.min(MIN_BOTTOM_PANEL_HEIGHT, max), max };
 }
 
-export function layoutPanels(panels: readonly DockedSize[], statusSide: PanelSide | undefined, saved?: DockOrders) {
-  const dockIds = (side: PanelSide) =>
-    orderDockItems(
+export function layoutPanels(
+  panels: readonly DockedSize[],
+  statusSide: PanelSide | undefined,
+  saved?: DockOrders,
+  transportSide?: PanelSide,
+) {
+  const dockIds = (side: PanelSide) => {
+    const ids = orderDockItems(
       [
         ...(statusSide === side ? [WORKSPACE_STATUS_ID] : []),
+        ...(transportSide === side ? [WORKSPACE_TRANSPORT_ID] : []),
         ...panels.filter((panel) => panel.side === side).map(({ id }) => id),
       ],
       saved?.[side],
     );
-  const bottomIds = dockIds("bottom");
-  const statusInsideBottom = statusSide === "bottom" && (saved?.bottom?.indexOf(WORKSPACE_STATUS_ID) ?? -1) > 0;
-  if (statusInsideBottom) bottomIds.push(...bottomIds.splice(bottomIds.indexOf(WORKSPACE_STATUS_ID), 1));
-  const orders = { left: dockIds("left"), right: dockIds("right"), bottom: bottomIds };
-  const rails = {
-    left: statusSide === "left" ? STATUS_RAIL_WIDTH : 0,
-    right: statusSide === "right" ? STATUS_RAIL_WIDTH : 0,
-    bottom: statusSide === "bottom" ? WORKSPACE_STATUS_ZONE_HEIGHT : 0,
+    const bars = ids.filter(isWorkspaceBar);
+    if (!bars.length) return ids;
+    const columns = ids.filter((id) => !isWorkspaceBar(id));
+    const index =
+      side === "bottom"
+        ? (saved?.bottom?.findIndex((id) => bars.some((bar) => bar === id)) ?? -1) > 0
+          ? columns.length
+          : 0
+        : ids.findIndex(isWorkspaceBar);
+    columns.splice(index, 0, ...bars);
+    return columns;
   };
-  const columns = orders.bottom.filter((id) => id !== WORKSPACE_STATUS_ID);
+  const orders = { left: dockIds("left"), right: dockIds("right"), bottom: dockIds("bottom") };
+  const hasRail = (side: PanelSide) => side === statusSide || side === transportSide;
+  const statusInsideBottom = hasRail("bottom") && !isWorkspaceBar(orders.bottom[0] ?? "");
+  const rails = {
+    left: hasRail("left") ? STATUS_RAIL_WIDTH : 0,
+    right: hasRail("right") ? STATUS_RAIL_WIDTH : 0,
+    bottom: hasRail("bottom") ? WORKSPACE_STATUS_ZONE_HEIGHT : 0,
+  };
+  const columns = orders.bottom.filter((id) => !isWorkspaceBar(id));
   const bottomCount = columns.length;
   const statusAbovePanels = statusInsideBottom && bottomCount > 0;
   const sizes = new Map(panels.map((panel) => [panel.id, panel]));
   const rowHeight = Math.max(0, ...columns.map((id) => sizes.get(id)?.height ?? BOTTOM_PANEL_HEIGHT));
   const bottom = bottomCount ? rails.bottom + INSET + rowHeight : rails.bottom;
-  const bottomSpan = rails.left + rails.right + 2 * INSET + (bottomCount - 1) * GAP;
+  const bottomSpan = 2 * INSET + (bottomCount - 1) * GAP;
   const bottomWidth = `calc((100% - ${bottomSpan}px) / ${bottomCount})`;
   const frames = new Map<string, CSSProperties>();
   const sideBottom = bottomCount ? bottom + GAP : INSET;
-  let statusStyle: CSSProperties = statusAbovePanels ? { bottom: INSET + rowHeight } : {};
+  const barStyles: Partial<Record<PanelSide, CSSProperties>> = {
+    bottom: statusAbovePanels ? { bottom: INSET + rowHeight } : {},
+  };
 
   function layoutSide(side: "left" | "right") {
     let offset = 0;
     let hasPanel = false;
     for (const id of orders[side]) {
-      if (id === WORKSPACE_STATUS_ID) {
-        statusStyle = { [side]: offset, ...(bottomCount ? { bottom: sideBottom } : {}) };
-        offset += STATUS_RAIL_WIDTH;
+      if (isWorkspaceBar(id)) {
+        if (!barStyles[side]) {
+          barStyles[side] = { [side]: offset, ...(bottomCount ? { bottom: sideBottom } : {}) };
+          offset += STATUS_RAIL_WIDTH;
+        }
         continue;
       }
       const width = sizes.get(id)?.width ?? 0;
@@ -87,7 +114,7 @@ export function layoutPanels(panels: readonly DockedSize[], statusSide: PanelSid
   columns.forEach((id, index) => {
     frames.set(id, {
       position: "absolute",
-      left: `calc(${rails.left + INSET + index * GAP}px + ${index} * ${bottomWidth})`,
+      left: index === 0 ? `${INSET}px` : `calc(${INSET + index * GAP}px + ${index} * ${bottomWidth})`,
       bottom: (statusAbovePanels ? 0 : rails.bottom) + INSET,
       width: bottomWidth,
       height: sizes.get(id)?.height ?? BOTTOM_PANEL_HEIGHT,
@@ -98,7 +125,7 @@ export function layoutPanels(panels: readonly DockedSize[], statusSide: PanelSid
     rails,
     orders,
     statusInsideBottom,
-    statusStyle,
+    barStyles,
     insets: { left, right, top: 0, bottom },
   };
 }
@@ -106,14 +133,14 @@ export function layoutPanels(panels: readonly DockedSize[], statusSide: PanelSid
 export function getCanvasInsets(
   layout: ReturnType<typeof layoutPanels>,
   panelsHidden: boolean,
-  statusVisible: boolean,
+  visibleRails: ReadonlySet<PanelSide>,
   recovery: ReadonlySet<PanelSide>,
 ): WorkspaceInsets {
   const { rails, insets } = layout;
   const occupied = (side: PanelSide) => {
     if (!panelsHidden && recovery.has(side)) return insets[side] + PANEL_HANDLE_INSET;
     if (!panelsHidden && insets[side] > rails[side]) return insets[side];
-    return statusVisible ? rails[side] : 0;
+    return visibleRails.has(side) ? rails[side] : 0;
   };
   return {
     left: occupied("left"),

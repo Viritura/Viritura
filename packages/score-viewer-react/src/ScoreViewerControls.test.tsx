@@ -8,7 +8,7 @@ describe("ScoreViewer fit defaults", () => {
   it("uses the controlled reader mode when choosing the initial fit mode", () => {
     const markup = renderToStaticMarkup(createElement(ScoreViewer, { mnx: "{}", viewMode: "reader-scroll" }));
 
-    expect(markup).toContain('title="Fit width" aria-label="Fit width" aria-pressed="true"');
+    expect(markup).toContain('aria-label="Fit width" aria-pressed="true"');
   });
 });
 
@@ -47,6 +47,6 @@ describe("ScoreViewerControls reader settings", () => {
       }),
     );
 
-    expect(markup).toContain('title="Vertical scroll" aria-label="Vertical scroll" aria-pressed="false" disabled=""');
+    expect(markup).toContain('aria-label="Vertical scroll" aria-pressed="false" disabled=""');
   });
 });

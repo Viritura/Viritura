@@ -21,7 +21,6 @@ import { ProjectFileSwitcher } from "../projectFiles";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 import { formatZoomPercent } from "../zoomScale";
 import { MIN_ZOOM, MAX_ZOOM } from "../viewport";
-import { openDialog } from "../store/dialogStore";
 import type { WorkspaceMode } from "./workspaceMode";
 import type { useFloatingPanel } from "./useFloatingPanel";
 import type { ScoreDefinition, LayoutDefinition } from "@viritura/core";
@@ -147,7 +146,6 @@ export function buildSetupMode(args: BuildSetupModeArgs): WorkspaceMode {
         maxZoom={MAX_ZOOM}
         onZoomChange={(z) => args.canvasRef.current?.setZoom(z)}
         onResetZoom={() => args.canvasRef.current?.resetViewport()}
-        onCalibrate={() => openDialog("calibration")}
         beatCountIssueCount={0}
         viewMode={args.viewMode}
         onViewModeChange={(m) => args.setViewMode(m)}

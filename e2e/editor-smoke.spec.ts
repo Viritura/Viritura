@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const TEST_API_PATTERNS = [
@@ -48,6 +49,54 @@ test("@smoke boots the editor and opens contextual help", async ({ page }) => {
 
   await page.keyboard.press("F1");
   await expect(page.getByRole("dialog", { name: "Help Viritura", exact: true })).toBeVisible();
+});
+
+test("keeps the chord track at the top when scrolling a tall score with a bottom panel", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, "showOpenFilePicker");
+    localStorage.setItem("viritura.workspace.docking", JSON.stringify({ panelSides: { "write-left": "bottom" } }));
+  });
+  await openEditor(page);
+
+  const chooser = page.waitForEvent("filechooser");
+  await page.keyboard.press("ControlOrMeta+Shift+O");
+  await (await chooser).setFiles(resolve(import.meta.dirname, "..", "mnx", "scores", "orchestral-template.mnx"));
+  await expect(page).toHaveTitle(/orchestral/i);
+  const canvas = page.getByRole("application", { name: "Interactive music score" });
+  await expect(canvas).toBeVisible({ timeout: 45_000 });
+  const panel = page.locator("[data-workspace-panel='write-left']");
+  await expect(panel).toBeVisible();
+  await expect(panel).toHaveAttribute("data-side", "bottom");
+  const track = page.getByRole("group", { name: "Concert-pitch chord track" });
+  const trackLane = track.locator("[data-chord-lane]");
+  await expect(trackLane).toBeVisible();
+  const trackInset = () =>
+    trackLane.evaluate((lane) => {
+      const score = lane.closest("[aria-label='Concert-pitch chord track']");
+      if (!score) throw new Error("Missing chord track");
+      return lane.getBoundingClientRect().top - score.getBoundingClientRect().top;
+    });
+
+  // The natural lane is above the paper. If already pinned here, it can cover the first staff.
+  await expect(trackLane).toHaveAttribute("data-pinned", "false");
+  await expect.poll(trackInset).toBeLessThan(32);
+  const captureScore = () => canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL());
+  const beforeScroll = await captureScore();
+  await canvas.hover({ position: { x: 400, y: 180 } });
+  await page.mouse.wheel(0, 900);
+  await expect.poll(captureScore).not.toBe(beforeScroll);
+  await expect(trackLane).toBeVisible();
+  await expect(trackLane).toHaveAttribute("data-pinned", "true");
+  await expect.poll(trackInset).toBeLessThan(32);
+
+  await page.keyboard.down("Control");
+  try {
+    await page.mouse.wheel(0, 2000);
+    await expect.poll(() => trackLane.evaluate((lane) => lane.getBoundingClientRect().height)).toBeCloseTo(37.5);
+  } finally {
+    await page.keyboard.up("Control");
+  }
 });
 
 for (const fullscreenFocus of [true, false]) {
@@ -115,11 +164,11 @@ test("docks the status bar vertically and redocks a panel after closing its pop-
   await expect(statusZone).toHaveAttribute("data-side", "right");
 
   const writeGrip = workspace.getByRole("button", { name: "Move Write panel" });
-  await writeGrip.click();
+  await writeGrip.click({ button: "right" });
   await page.getByRole("button", { name: "Dock bottom" }).click();
   const panel = workspace.locator("[data-workspace-panel='write-left']");
   await expect(panel).toHaveAttribute("data-side", "bottom");
-  await writeGrip.click();
+  await writeGrip.click({ button: "right" });
   const popupPromise = page.waitForEvent("popup");
   await page.getByRole("button", { name: "Open in separate window" }).click();
   const popup = await popupPromise;
@@ -131,6 +180,163 @@ test("docks the status bar vertically and redocks a panel after closing its pop-
 
   await page.reload();
   await expect(statusZone).toHaveAttribute("data-side", "right");
+  await expect(panel).toHaveAttribute("data-side", "bottom");
+});
+
+test("drops a panel near the top of the highlighted bottom dock", async ({ page }) => {
+  await openEditor(page);
+  const workspace = page.locator("[data-workspace-shell]");
+  const panel = workspace.locator("[data-workspace-panel='write-left']");
+  const grip = await panel.getByRole("button", { name: "Move Write panel" }).boundingBox();
+  const bounds = await workspace.boundingBox();
+  if (!grip || !bounds) throw new Error("Missing panel drag handle or workspace");
+
+  const x = grip.x + grip.width / 2;
+  const guides = workspace.locator("[data-workspace-drop-preview]:not([data-insertion])");
+  await expect(guides).toHaveCount(0);
+  await page.mouse.move(x, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await expect(guides).toHaveCount(0);
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { steps: 12 });
+  const highlight = guides.and(page.locator("[data-side='bottom']"));
+  const rightGuide = guides.and(page.locator("[data-side='right']"));
+  await expect(guides).toHaveCount(2);
+  await expect(highlight).toHaveCSS("opacity", "0.35");
+  await expect(rightGuide).toHaveCSS("opacity", "0.35");
+
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height - 40, { steps: 12 });
+  await expect(highlight).toHaveCSS("opacity", "1");
+  await expect(rightGuide).toHaveCSS("opacity", "0.35");
+  const preview = await highlight.boundingBox();
+  if (!preview) throw new Error("Missing bottom drop highlight");
+
+  // Release inside the highlight, over the dragged panel's original side dock.
+  await page.mouse.move(x, preview.y + 4, { steps: 12 });
+  await expect(highlight).toHaveCSS("opacity", "1");
+  await page.mouse.up();
+  await expect(panel).toHaveAttribute("data-side", "bottom");
+  await expect(guides).toHaveCount(0);
+});
+
+test("adapts the Write panel tabs, grip, and palettes to a bottom dock", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await openEditor(page);
+  const panel = page.locator("[data-workspace-panel='write-left']");
+  const tabs = panel.getByRole("tablist");
+  const grip = panel.getByRole("button", { name: "Move Write panel" });
+  await expect(tabs).not.toHaveAttribute("aria-orientation", "vertical");
+  await grip.click({ button: "right" });
+  await page.getByRole("button", { name: "Dock bottom" }).click();
+  await expect(tabs).toHaveAttribute("aria-orientation", "vertical");
+
+  const palettes = tabs.getByRole("tab", { name: "Palettes" });
+  const history = tabs.getByRole("tab", { name: "History" });
+  await palettes.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(history).toBeFocused();
+  await expect(history).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowUp");
+  await expect(palettes).toHaveAttribute("aria-selected", "true");
+
+  const section = panel.locator(".viritura-palette-row").first();
+  await expect(section).toBeVisible();
+  const tracks = () =>
+    section.evaluate((row) => getComputedStyle(row.parentElement!).gridTemplateColumns.split(" ").length);
+  await expect.poll(tracks).toBe(2);
+  const [panelBox, tabsBox, tabContentBox, gripBox, mark] = await Promise.all([
+    panel.boundingBox(),
+    tabs.boundingBox(),
+    panel.getByRole("tabpanel").boundingBox(),
+    grip.boundingBox(),
+    grip.locator("span").boundingBox(),
+  ]);
+  if (!panelBox || !tabsBox || !tabContentBox || !gripBox || !mark) throw new Error("Missing bottom panel chrome");
+  expect(tabContentBox.x).toBeGreaterThan(tabsBox.x);
+  expect(tabContentBox.y).toBe(tabsBox.y);
+  expect(gripBox.width).toBeGreaterThan(panelBox.width - 4);
+  expect(mark.width).toBeGreaterThan(mark.height);
+
+  await page.setViewportSize({ width: 600, height: 700 });
+  await expect.poll(tracks).toBe(1);
+  await expect(tabs).toHaveAttribute("aria-orientation", "vertical");
+});
+
+test("keeps the bottom panel content visible after growing it", async ({ page }) => {
+  await page.setViewportSize({ width: 1360, height: 768 });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "viritura.workspace.docking",
+      JSON.stringify({ panelSides: { "write-left": "bottom" }, statusSide: "left" }),
+    );
+  });
+  await openEditor(page);
+  const panel = page.locator("[data-workspace-panel='write-left']");
+  const resize = panel.locator("[data-panel-resize][data-side='top']");
+  const surface = resize.locator("..");
+  await expect(resize).toBeVisible();
+  const edge = await resize.boundingBox();
+  const before = await panel.boundingBox();
+  if (!edge || !before) throw new Error("Missing bottom panel resize edge");
+  const x = edge.x + edge.width / 2;
+  const y = edge.y + edge.height / 2;
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 80, { steps: 8 });
+  await page.mouse.up();
+
+  await expect(panel).toBeVisible();
+  const after = await panel.boundingBox();
+  expect(after?.height).toBe(before.height + 80);
+  expect((await surface.boundingBox())?.height).toBe(after?.height);
+  expect((await surface.boundingBox())?.y).toBe(after?.y);
+});
+
+test("keeps a bottom panel open unless a resize is released past the collapse threshold", async ({ page }) => {
+  await page.setViewportSize({ width: 733, height: 500 });
+  await page.addInitScript(() => {
+    localStorage.setItem("viritura.workspace.docking", JSON.stringify({ panelSides: { "write-left": "bottom" } }));
+  });
+  await openEditor(page);
+  const workspace = page.locator("[data-workspace-shell]");
+  const panel = workspace.locator("[data-workspace-panel='write-left']");
+  await expect(panel).toHaveAttribute("data-side", "bottom");
+  const edge = await panel.locator("[data-panel-resize][data-side='top']").boundingBox();
+  const start = await panel.boundingBox();
+  if (!edge || !start) throw new Error("Missing bottom panel resize edge");
+  const x = edge.x + edge.width / 2;
+  const y = edge.y + edge.height / 2;
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 80, { steps: 8 });
+  await expect(panel.locator("[data-collapse-pending]")).toHaveCount(1);
+  await page.mouse.move(x, y + 20, { steps: 8 });
+  await expect(panel.locator("[data-collapse-pending]")).toHaveCount(0);
+  await page.mouse.up();
+  await expect(panel).toBeVisible();
+  expect((await panel.boundingBox())?.height).toBeGreaterThan(100);
+
+  const glass = await panel
+    .locator(".vi-glass-panel")
+    .first()
+    .evaluate((element) => {
+      const { backdropFilter, backgroundImage } = getComputedStyle(element);
+      return { backdropFilter, backgroundImage };
+    });
+  expect(glass.backdropFilter).toMatch(/blur\(/);
+  const resized = await panel.locator("[data-panel-resize][data-side='top']").boundingBox();
+  if (!resized) throw new Error("Missing bottom panel resize edge");
+  await page.mouse.move(x, resized.y + resized.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, resized.y + 120, { steps: 8 });
+  await page.mouse.up();
+  await expect(panel).toHaveCount(0);
+  const recovery = workspace.getByRole("button", { name: "Show panels" });
+  await expect(recovery).toHaveCSS("backdrop-filter", glass.backdropFilter);
+  await recovery.hover();
+  await expect(recovery).toHaveCSS("background-image", glass.backgroundImage);
+  await recovery.click();
   await expect(panel).toHaveAttribute("data-side", "bottom");
 });
 
@@ -147,6 +353,16 @@ for (const side of ["left", "right"] as const) {
     expect(rail?.width).toBeLessThanOrEqual(72);
     expect(rail?.height).toBeGreaterThan(rail?.width ?? Infinity);
 
+    const pill = zone.locator("[data-workspace-status-content]");
+    await expect(pill).toHaveCSS("background-color", "rgb(28, 30, 42)");
+    const pillBox = await pill.boundingBox();
+    const grip = await pill.getByRole("button", { name: "Move status bar" }).boundingBox();
+    if (!pillBox || !grip) throw new Error("Missing status pill or drag handle");
+    expect(grip.y).toBeGreaterThan(pillBox.y);
+    expect(grip.x).toBeGreaterThanOrEqual(pillBox.x);
+    expect(grip.x + grip.width).toBeLessThanOrEqual(pillBox.x + pillBox.width);
+    expect(grip.y + grip.height).toBeLessThan(pillBox.y + pillBox.height);
+
     const slider = zone.getByRole("slider", { name: "Zoom slider" });
     await expect(slider).toHaveAttribute("aria-orientation", "vertical");
     const track = await slider.boundingBox();
@@ -156,6 +372,29 @@ for (const side of ["left", "right"] as const) {
     const lowZoom = Number(await slider.inputValue());
     await slider.click({ position: { x: track.width / 2, y: 5 } });
     await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(lowZoom);
+
+    const zoomOptions = zone.getByRole("button", { name: "Zoom options" });
+    await slider.press("End");
+    const zoomLabel = zoomOptions.locator("span");
+    await expect(zoomLabel).toHaveCSS("white-space", "nowrap");
+    const zoomBox = await zoomOptions.boundingBox();
+    const labelBox = await zoomLabel.boundingBox();
+    const chevronBox = await zoomOptions.locator("svg").boundingBox();
+    if (!zoomBox || !labelBox || !chevronBox) throw new Error("Missing zoom percentage or chevron");
+    expect(labelBox.x).toBeGreaterThan(zoomBox.x);
+    expect(labelBox.x + labelBox.width).toBeLessThan(zoomBox.x + zoomBox.width);
+    expect(zoomBox.x + zoomBox.width).toBeLessThan(pillBox.x + pillBox.width);
+    expect(chevronBox.y).toBeGreaterThanOrEqual(labelBox.y + labelBox.height);
+    await zoomOptions.click();
+    const zoomMenu = page.getByRole("menu", { name: "Zoom options" });
+    await expect(zoomMenu).toHaveAttribute("data-side", side === "right" ? "left" : "right");
+    await expect(zoomMenu.getByRole("menuitem", { name: "Reset to 100%" })).toBeVisible();
+    const fitAction = zoomMenu.getByRole("menuitem", { name: "Fit view" });
+    await expect(fitAction).toBeVisible();
+    await fitAction.click();
+    await zoomOptions.click();
+    await zoomMenu.getByRole("menuitem", { name: "Reset to 100%" }).click();
+    await expect(zoomOptions).toContainText("100%");
 
     const pitch = zone.getByRole("radiogroup", { name: "Pitch display" });
     await expect(pitch).toHaveAttribute("aria-orientation", "vertical");
@@ -171,6 +410,8 @@ for (const side of ["left", "right"] as const) {
 
     const viewMode = zone.getByRole("button", { name: "View mode" });
     await expect(viewMode).toHaveText("");
+    await expect(viewMode.locator("svg")).toHaveCount(1);
+    await expect(viewMode).toHaveCSS("width", "28px");
     await expect(viewMode.locator("svg.lucide")).toBeVisible();
     await viewMode.click();
     const menu = page.getByRole("listbox", { name: "View mode" });
@@ -200,7 +441,7 @@ test("keeps the right-hand Export panel and its menus live in a pop-out", async 
   const panel = page.locator("[data-workspace-panel='publish-right']");
   await expect(panel).toHaveAttribute("data-side", "right");
 
-  await panel.getByRole("button", { name: "Move Export panel" }).click();
+  await panel.getByRole("button", { name: "Move Export panel" }).click({ button: "right" });
   const popupPromise = page.waitForEvent("popup");
   await page.getByRole("button", { name: "Open in separate window" }).click();
   const popup = await popupPromise;
@@ -211,7 +452,7 @@ test("keeps the right-hand Export panel and its menus live in a pop-out", async 
   await popup.getByRole("button", { name: "Return to editor" }).click();
 
   await expect(panel.getByRole("combobox", { name: "Export format" })).toHaveText("MIDI");
-  await panel.getByRole("button", { name: "Move Export panel" }).click();
+  await panel.getByRole("button", { name: "Move Export panel" }).click({ button: "right" });
   await page.getByRole("button", { name: "Dock left" }).click();
   await expect(panel).toHaveAttribute("data-side", "left");
 });
@@ -232,7 +473,7 @@ test("reorders panels and the status bar within shared docks", async ({ page }) 
       Array.from(document.querySelectorAll("[data-dock-item]")).every((item) => item.getAnimations().length === 0),
     );
   const dock = async (grip: typeof statusGrip, side: "right" | "bottom") => {
-    await grip.click();
+    await grip.click({ button: "right" });
     await page.getByRole("button", { name: `Dock ${side}` }).click();
     await settle();
   };
@@ -241,14 +482,19 @@ test("reorders panels and the status bar within shared docks", async ({ page }) 
     if (!bounds) throw new Error(`Missing dock item: ${item}`);
     return bounds;
   };
-  const drag = async (grip: typeof statusGrip, x: number, y: number) => {
+  const drag = async (grip: typeof statusGrip, x: number, y: number, startX?: number) => {
     const start = await box(grip);
-    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.move(startX ?? start.x + start.width / 2, start.y + start.height / 2);
     await page.mouse.down();
     await page.mouse.move(x, y, { steps: 12 });
     await expect(page.locator("[data-insertion]")).toBeVisible();
     const lifted = page.locator("[data-dock-dragging]");
     await expect(lifted).toHaveCount(1);
+    await expect(lifted).toHaveCSS("filter", "none");
+    await expect(lifted).toHaveCSS("opacity", "1");
+    if (await lifted.getAttribute("data-workspace-panel")) {
+      await expect(lifted.locator(".vi-glass-panel").first()).toHaveCSS("backdrop-filter", /blur\(/);
+    }
     const held = await box(lifted);
     expect(x).toBeGreaterThanOrEqual(held.x);
     expect(x).toBeLessThanOrEqual(held.x + held.width);
@@ -268,7 +514,13 @@ test("reorders panels and the status bar within shared docks", async ({ page }) 
   await dock(exportGrip, "bottom");
   await dock(statusGrip, "bottom");
   const layoutBottom = await box(layouts);
-  await drag(exportGrip, layoutBottom.x + layoutBottom.width / 4, layoutBottom.y + layoutBottom.height / 2);
+  const exportBottom = await box(exportPanel);
+  await drag(
+    exportGrip,
+    layoutBottom.x + layoutBottom.width / 4,
+    layoutBottom.y + layoutBottom.height / 2,
+    exportBottom.x + 12,
+  );
   expect((await box(exportPanel)).x).toBeLessThan((await box(layouts)).x);
   const row = await box(exportPanel);
   await drag(statusGrip, row.x + row.width / 2, row.y + row.height / 4);
@@ -281,11 +533,399 @@ test("reorders panels and the status bar within shared docks", async ({ page }) 
   expect((await box(exportPanel)).x).toBeLessThan((await box(layouts)).x);
   expect((await box(status)).y).toBeLessThan((await box(exportPanel)).y);
 
-  await statusGrip.click();
+  await statusGrip.click({ button: "right" });
   await page.getByRole("button", { name: "Move below panels" }).click();
   await settle();
   expect((await box(status)).y).toBeGreaterThan((await box(exportPanel)).y);
 });
+
+test("moves the activity bar between left, right, and bottom chrome", async ({ page }) => {
+  await openEditor(page);
+  const bar = page.locator(".app-chrome--side[data-side], .app-chrome--bottom[data-side]");
+  const dragSurface = bar.getByRole("button", { name: "Move activity bar" });
+  const checkGroups = async (horizontal: boolean) => {
+    const [bounds, first, last, gap, settings] = await Promise.all([
+      bar.boundingBox(),
+      bar.getByRole("button", { name: "Setup", exact: true }).boundingBox(),
+      bar.getByRole("button", { name: "Publish", exact: true }).boundingBox(),
+      dragSurface.boundingBox(),
+      bar.getByRole("button", { name: "Settings", exact: true }).boundingBox(),
+    ]);
+    if (!bounds || !first || !last || !gap || !settings) throw new Error("Missing activity bar controls");
+    const axis = horizontal ? "x" : "y";
+    const size = horizontal ? "width" : "height";
+    expect(first[axis] - bounds[axis]).toBeLessThan(12);
+    expect(bounds[axis] + bounds[size] - settings[axis] - settings[size]).toBeLessThan(16);
+    expect(gap[axis]).toBeGreaterThanOrEqual(last[axis] + last[size]);
+    expect(gap[axis] + gap[size]).toBeLessThanOrEqual(settings[axis]);
+    expect(gap[size]).toBeGreaterThan(24);
+  };
+  await checkGroups(false);
+  await dragSurface.hover();
+  await expect(dragSurface).not.toHaveAttribute("title");
+  const tooltip = page.getByRole("tooltip").filter({ hasText: "Drag to move activity bar" });
+  await expect(tooltip).toBeVisible();
+  const menu = page.getByRole("dialog", { name: "Move activity bar" });
+  const leftGrip = await dragSurface.boundingBox();
+  if (!leftGrip) throw new Error("Missing activity bar drag surface");
+  const clickY = 8;
+  await dragSurface.click({ button: "right", position: { x: leftGrip.width / 2, y: clickY } });
+  await expect(menu).toBeVisible();
+  await expect
+    .poll(async () => Math.abs(((await menu.boundingBox())?.y ?? Infinity) - (leftGrip.y + clickY)))
+    .toBeLessThan(12);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await dragSurface.focus();
+  await dragSurface.press("Enter");
+  await expect(tooltip).toBeHidden();
+  await expect(menu.getByRole("button", { name: "Dock left" })).toHaveAttribute("aria-pressed", "true");
+  await menu.getByRole("button", { name: "Dock bottom" }).click();
+  await expect(bar).toHaveAttribute("data-side", "bottom");
+  await expect(bar).toHaveCSS("flex-direction", "row");
+  await checkGroups(true);
+
+  const start = await dragSurface.boundingBox();
+  if (!start) throw new Error("Missing activity bar drag surface");
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  const row = await page.locator("[data-app-row]").boundingBox();
+  if (!row) throw new Error("Missing app chrome region");
+  await page.mouse.move(row.x + row.width - 8, row.y + row.height / 2, { steps: 12 });
+  await expect(page.locator("[data-app-row]")).toHaveAttribute("data-dock-target", "right");
+  await page.mouse.up();
+  await expect(bar).toHaveAttribute("data-side", "right");
+  await expect(bar).toHaveCSS("flex-direction", "column");
+  await checkGroups(false);
+  await expect(menu).toHaveCount(0);
+  await dragSurface.click({ button: "right" });
+  await expect(menu.getByRole("button", { name: "Dock right" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.locator(".app-chrome--side[data-side='right']")).toBeVisible();
+});
+
+test("unpins, reorders, and re-pins activity bar items", async ({ page }) => {
+  await openEditor(page);
+  const bar = page.locator(".app-chrome--side[data-side], .app-chrome--bottom[data-side]");
+  const item = (name: string) => bar.getByRole("button", { name, exact: true });
+  const activityNames = () =>
+    bar
+      .locator("[data-activity-status-slot]")
+      .evaluate((slot) =>
+        [...(slot.parentElement?.querySelectorAll<HTMLButtonElement>("button[aria-label]") ?? [])]
+          .filter((button) => !slot.contains(button) && !button.closest("[class*='bottomActions']"))
+          .map((button) => button.getAttribute("aria-label")),
+      );
+
+  await item("Picture").click({ button: "right" });
+  const itemMenu = page.getByRole("menu");
+  await expect(itemMenu.getByRole("menuitem")).toHaveText(["Unpin from activity bar", "Customize activity bar"]);
+  await itemMenu.getByRole("menuitem", { name: "Unpin from activity bar" }).click();
+  await expect(item("Picture")).toHaveCount(0);
+
+  const roll = await item("Roll").boundingBox();
+  const setup = await item("Setup").boundingBox();
+  if (!roll || !setup) throw new Error("Missing activity buttons");
+  await page.mouse.move(roll.x + roll.width / 2, roll.y + roll.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(setup.x + setup.width / 2, setup.y + 2, { steps: 12 });
+  await page.mouse.up();
+  await expect.poll(activityNames).toEqual(["Roll", "Setup", "Write", "Engrave", "Play", "Click", "Review", "Publish"]);
+
+  await page.reload();
+  await expect(item("Picture")).toHaveCount(0);
+  await item("Setup").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Customize activity bar" }).click();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  const settingsOrder = ["Roll", "Setup", "Write", "Engrave", "Play", "Click", "Review", "Publish", "Picture"];
+  const activityGroup = settings.getByRole("group", { name: "Activities", exact: true });
+  for (const [index, name] of settingsOrder.entries()) {
+    await expect(activityGroup.getByRole("checkbox").nth(index)).toHaveAccessibleName(name);
+  }
+  await expect(settings.getByRole("button", { name: "Reorder Picture" })).toHaveCount(0);
+
+  const setupGrip = await settings.getByRole("button", { name: "Reorder Setup" }).boundingBox();
+  const rollGrip = await settings.getByRole("button", { name: "Reorder Roll" }).boundingBox();
+  if (!setupGrip || !rollGrip) throw new Error("Missing settings reorder handles");
+  await page.mouse.move(setupGrip.x + setupGrip.width / 2, setupGrip.y + setupGrip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(rollGrip.x + rollGrip.width / 2, rollGrip.y + rollGrip.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await expect(activityGroup.getByRole("checkbox").first()).toHaveAccessibleName("Setup");
+
+  await settings.getByText("Picture", { exact: true }).click();
+  await expect(settings.getByRole("checkbox", { name: "Picture" })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+  await expect(item("Picture")).toBeVisible();
+  await expect
+    .poll(activityNames)
+    .toEqual(["Setup", "Roll", "Write", "Engrave", "Play", "Click", "Picture", "Review", "Publish"]);
+});
+
+test("reorders activity bar items with the keyboard without taking over button activation", async ({ page }) => {
+  await openEditor(page);
+  const bar = page.locator(".app-chrome--side[data-side], .app-chrome--bottom[data-side]");
+  await bar.getByRole("button", { name: "Move activity bar" }).press("Enter");
+  await page.getByRole("button", { name: "Dock bottom" }).click();
+  await expect(bar).toHaveAttribute("data-side", "bottom");
+  const write = bar.getByRole("button", { name: "Write", exact: true });
+  const setup = bar.getByRole("button", { name: "Setup", exact: true });
+  const dragStatus = bar.getByRole("status");
+  const order = () =>
+    bar
+      .getByRole("button", { name: /^(Setup|Write)$/ })
+      .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
+
+  await write.press("Shift+Space");
+  await expect(dragStatus).toContainText("moved over droppable area write");
+  await page.keyboard.press("ArrowLeft");
+  await expect(dragStatus).toContainText("moved over droppable area setup");
+  await page.keyboard.press("Escape");
+  await expect.poll(order).toEqual(["Setup", "Write"]);
+
+  await write.press("Shift+Space");
+  await expect(dragStatus).toContainText("moved over droppable area write");
+  await page.keyboard.press("ArrowLeft");
+  await expect(dragStatus).toContainText("moved over droppable area setup");
+  await page.keyboard.press("Space");
+  await expect.poll(order).toEqual(["Write", "Setup"]);
+  await expect(write).toBeFocused();
+  await expect(write).toHaveAttribute("aria-pressed", "true");
+
+  await setup.press("Space");
+  await expect(setup).toHaveAttribute("aria-pressed", "true");
+  await write.press("Enter");
+  await expect(write).toHaveAttribute("aria-pressed", "true");
+});
+
+test("hosts the status bar in the activity bar gap", async ({ page }) => {
+  await openEditor(page);
+  const slot = page.locator("[data-activity-status-slot]");
+  const status = page.locator("[data-workspace-status-zone]");
+  const grip = status.getByRole("button", { name: "Move status bar" });
+  const start = await grip.boundingBox();
+  const target = await slot.boundingBox();
+  if (!start || !target) throw new Error("Missing status grip or activity bar gap");
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
+  await expect(slot).toHaveAttribute("data-bar-drop", "active");
+  await page.mouse.up();
+  await expect(slot.locator("[data-workspace-status-zone][data-side='left']")).toBeVisible();
+  await expect(status).toHaveCount(1);
+  await expect(slot).not.toHaveAttribute("data-bar-drop");
+
+  const fits = await slot.evaluate((element) => {
+    const content = element.querySelector("[data-workspace-status-content]");
+    return content !== null && content.getBoundingClientRect().width <= element.getBoundingClientRect().width;
+  });
+  expect(fits).toBe(true);
+
+  const activityBar = page.locator(".app-chrome--side[data-side]");
+  // Play has no status bar; the hidden Write workspace must not keep its bar in the shared gap.
+  await activityBar.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(slot.locator("[data-workspace-status-zone]")).toHaveCount(0);
+  await activityBar.getByRole("button", { name: "Write", exact: true }).click();
+  await expect(slot.locator("[data-workspace-status-zone]")).toHaveCount(1);
+
+  await page.reload();
+  await expect(slot.locator("[data-workspace-status-zone]")).toBeVisible({ timeout: 45_000 });
+  await slot.getByRole("button", { name: "Move status bar" }).press("Enter");
+  const menu = page.getByRole("dialog", { name: "Move status bar" });
+  await expect(menu.getByRole("button", { name: "Dock in activity bar" })).toHaveAttribute("aria-pressed", "true");
+  await menu.getByRole("button", { name: "Dock bottom" }).click();
+  await expect(slot.locator("[data-workspace-status-zone]")).toHaveCount(0);
+  await expect(page.locator("[data-workspace-status-zone][data-side='bottom']")).toBeVisible();
+});
+
+test("swaps the top bar and shares edge docks with the transport", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 1250 });
+  await openEditor(page);
+  const nav = page.locator("[data-navbar-bar-slot]");
+  const status = page.locator("[data-workspace-status-zone]:visible");
+  const transport = page.locator("[data-workspace-transport-zone]:visible");
+  const menu = async (label: string, dock: string) => {
+    await page.getByRole("button", { name: label }).press("Enter");
+    await page.getByRole("dialog", { name: label }).getByRole("button", { name: dock, exact: true }).click();
+  };
+  await expect(nav.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  const grip = await status.getByRole("button", { name: "Move status bar" }).boundingBox();
+  const destination = await nav.boundingBox();
+  if (!grip || !destination) throw new Error("Missing status grip or top navigation drop region");
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(destination.x + destination.width / 2, destination.y + destination.height / 2, { steps: 12 });
+  await expect(nav).toHaveAttribute("data-bar-drop", "active");
+  await expect(status).toHaveAttribute("data-dock-dragging", "");
+  await page.mouse.up();
+  await expect(nav.locator("[data-dock-item]")).toHaveCount(1);
+  await expect(nav.locator("[data-workspace-status-zone]")).toBeVisible();
+  await expect(transport).toHaveAttribute("data-side", "bottom");
+
+  await menu("Move status bar", "Dock bottom");
+  await expect(page.locator("[data-workspace-bar-rail][data-side=bottom] > [data-dock-item]")).toHaveCount(2);
+  await expect
+    .poll(async () => {
+      const [a, b] = await Promise.all(
+        [status, transport].map((bar) => bar.locator("[data-workspace-bar-content]").boundingBox()),
+      );
+      return Boolean(
+        a &&
+        b &&
+        (a.x + a.width <= b.x || b.x + b.width <= a.x) &&
+        Math.abs(a.y - b.y) < 1 &&
+        Math.abs(a.height - b.height) < 1,
+      );
+    })
+    .toBe(true);
+
+  await menu("Move transport controls", "Dock in activity bar");
+  await menu("Move status bar", "Dock in activity bar");
+  const activitySlot = page.locator("[data-activity-status-slot]");
+  await expect(activitySlot.locator("[data-dock-item]")).toHaveCount(2);
+  const play = activitySlot.getByRole("button", { name: "Play", exact: true });
+  const stop = activitySlot.getByRole("button", { name: "Stop", exact: true });
+  await expect
+    .poll(async () => {
+      const [a, b, slot] = await Promise.all([play.boundingBox(), stop.boundingBox(), activitySlot.boundingBox()]);
+      return Boolean(a && b && slot && Math.abs(a.x - b.x) < 1 && a.y + a.height <= b.y && a.width <= slot.width);
+    })
+    .toBe(true);
+
+  await page.reload();
+  await expect(activitySlot.locator("[data-dock-item]")).toHaveCount(2);
+});
+
+test("spaces the transport grip like the controls on both dock axes", async ({ page }) => {
+  await openEditor(page);
+  const bar = page.locator("[data-workspace-transport-zone]:visible");
+  for (const [side, gap] of [
+    ["bottom", 8],
+    ["right", 10],
+  ] as const) {
+    await bar.getByRole("button", { name: "Move transport controls" }).press("Enter");
+    const menu = page.getByRole("dialog", { name: "Move transport controls" });
+    await menu.getByRole("button", { name: `Dock ${side}` }).click();
+    await expect(bar).toHaveAttribute("data-side", side);
+    await expect
+      .poll(() =>
+        bar.evaluate((element, horizontal) => {
+          const grab = element.querySelector('button[aria-label="Move transport controls"]');
+          const pill = grab?.firstElementChild;
+          const first = element.querySelector('button[aria-label="Back to start"]');
+          const second = element.querySelector('button[aria-label="Play"]');
+          if (!grab || !pill || !first || !second) throw new Error("Missing grip or playback control");
+          const [hit, grip, back, play] = [grab, pill, first, second].map((node) => node.getBoundingClientRect());
+          const start = horizontal ? "left" : "top";
+          const end = horizontal ? "right" : "bottom";
+          return [grip[start] - hit[start], hit[end] - grip[end], back[start] - grip[end], play[start] - back[end]].map(
+            Math.round,
+          );
+        }, side === "bottom"),
+      )
+      .toEqual([gap, gap, gap, gap]);
+  }
+});
+
+test("matches the active theme for the status bar and transport", async ({ page }) => {
+  await openEditor(page);
+  const surfaces = page.locator("[data-workspace-bar-content]:visible");
+  await expect(surfaces).toHaveCount(2);
+  const palette = () =>
+    surfaces.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { backgroundColor, color } = getComputedStyle(element);
+        return { backgroundColor, color };
+      }),
+    );
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
+  const light = await palette();
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  const dark = await palette();
+  expect(light[0]).toEqual(light[1]);
+  expect(dark[0]).toEqual(dark[1]);
+  expect(light[0]?.backgroundColor).not.toEqual(dark[0]?.backgroundColor);
+  expect(light[0]?.color).not.toEqual(dark[0]?.color);
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "midnight"));
+  expect(await palette()).toEqual(dark);
+});
+
+test("keeps frame stepping and timecode entry in the vertical Picture transport", async ({ page }) => {
+  await openEditor(page);
+  const activitySlot = page.locator(".app-chrome--side, .app-chrome--bottom");
+  await activitySlot.getByRole("button", { name: "Picture", exact: true }).click();
+  const transport = page.getByRole("toolbar", { name: "Picture transport" });
+  await page.getByRole("button", { name: "Move transport controls" }).press("Enter");
+  await page
+    .getByRole("dialog", { name: "Move transport controls" })
+    .getByRole("button", { name: "Dock right" })
+    .click();
+  const timecode = transport.getByRole("button", { name: "Go to timecode" });
+  await expect(timecode).toHaveCSS("writing-mode", "vertical-rl");
+  await transport.getByRole("button", { name: "Forward one frame" }).click();
+  await timecode.click();
+  const jump = page.getByRole("dialog", { name: "Jump to timecode" });
+  await jump.getByRole("textbox", { name: "Jump to timecode" }).fill("00:00:01:00");
+  await jump.getByRole("textbox").press("Enter");
+  await expect(jump).toHaveCount(0);
+  await expect(timecode).toHaveText("00:00:01:00");
+});
+
+for (const orientation of ["horizontal", "vertical"] as const) {
+  test(`adapts the pitch toggle to available ${orientation} status space`, async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 1300 });
+    await openEditor(page);
+    const status = page.locator("[data-workspace-status-zone]");
+    await status.getByRole("button", { name: "Move status bar" }).press("Enter");
+    await page.getByRole("button", { name: "Dock in activity bar" }).click();
+    const slot = page.locator("[data-activity-status-slot]");
+    const expanded = slot.getByRole("radiogroup", { name: "Pitch display" });
+    const compact = slot.getByRole("button", { name: /^Pitch display:/ });
+    await expect(expanded).toBeVisible();
+    await expect(slot.getByRole("button", { name: /fullscreen/ })).toHaveCount(0);
+    if (orientation === "horizontal") {
+      await page.getByRole("button", { name: "Move activity bar" }).press("Enter");
+      await page
+        .getByRole("dialog", { name: "Move activity bar" })
+        .getByRole("button", { name: "Dock bottom" })
+        .click();
+    }
+
+    const checkFit = async () => {
+      await expect
+        .poll(() =>
+          slot.evaluate((element) => {
+            const content = element.querySelector<HTMLElement>("[data-workspace-status-content]");
+            if (!content) return false;
+            const style = getComputedStyle(element);
+            const width = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            const height = element.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+            return content.scrollWidth <= width + 1 && content.scrollHeight <= height + 1;
+          }),
+        )
+        .toBe(true);
+    };
+    await page.setViewportSize({ width: orientation === "horizontal" ? 1000 : 1400, height: 900 });
+    await expect(compact).toBeVisible();
+    await expect(expanded).toHaveCount(0);
+    await checkFit();
+    const before = await compact.textContent();
+    await compact.click();
+    await expect(compact).toHaveText(before === "Written" ? "Concert" : "Written");
+    await page.setViewportSize({ width: 1400, height: 1300 });
+    await expect(expanded).toBeVisible();
+    await expect(expanded.getByRole("radio", { name: before === "Written" ? "Concert" : "Written" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+
+    await checkFit();
+  });
+}
 
 test("auditions direct, early-reflection, and full-hall room demo audio", async ({ page }) => {
   await page.addInitScript(() => {

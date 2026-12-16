@@ -43,8 +43,6 @@ export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | 
   onZoomToFit?: () => void;
   /** Whether automatic view fitting is active. */
   fitActive?: boolean;
-  /** Called when user clicks the calibration button next to the zoom slider */
-  onCalibrate?: () => void;
   /** Number of measures with beat count issues */
   beatCountIssueCount?: number;
   /** Called when user clicks "Repair" on beat count warning */
@@ -61,8 +59,6 @@ export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | 
   onResponsiveChange?: (responsive: boolean) => void;
   /** Responsive view settings control (e.g. a `StatusPopover`), shown only while `responsive` is on. */
   viewSettings?: ReactNode;
-  /** Browser or host fullscreen control. */
-  fullscreenControl?: ReactNode;
   /** Whether written pitch is active (false = concert pitch) */
   useWritten?: boolean;
   /** Called when user toggles concert/written pitch */
@@ -109,7 +105,6 @@ export function WriteStatusBar({
   onResetZoom,
   onZoomToFit,
   fitActive,
-  onCalibrate,
   beatCountIssueCount,
   onRepairMeasures,
   onDismissBeatCountWarnings,
@@ -118,7 +113,6 @@ export function WriteStatusBar({
   responsive = false,
   onResponsiveChange,
   viewSettings,
-  fullscreenControl,
   useWritten,
   onConcertPitchToggle,
   className,
@@ -162,10 +156,8 @@ export function WriteStatusBar({
           onResetZoom={onResetZoom}
           onZoomToFit={onZoomToFit}
           fitActive={fitActive}
-          {...(onCalibrate ? { onCalibrate } : {})}
         />
       )}
-      {fullscreenControl}
     </>
   );
 

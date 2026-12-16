@@ -2,6 +2,8 @@ import type { CSSProperties } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { ClipboardList, Palette, Paperclip } from "lucide-react";
+import { Panel, PanelColumns, PanelScrollArea } from "../Panel";
+import { WorkspaceShell } from "../WorkspaceShell";
 import { Tabs } from "./Tabs";
 
 const TAB_CONTENT_STYLE: CSSProperties = { padding: 16, fontSize: 13 };
@@ -31,6 +33,7 @@ const CHROME_PANEL_STYLE: CSSProperties = {
 
 const NARROW_CHROME_PANEL_STYLE: CSSProperties = { ...CHROME_PANEL_STYLE, width: 220 };
 const PANEL_VARIANT_STYLE: CSSProperties = { ...CHROME_PANEL_STYLE, padding: 0 };
+const BOTTOM_PANEL_WORKSPACE_STYLE: CSSProperties = { width: 820, maxWidth: "100%", height: 440 };
 
 const SURFACE_PAIR_STYLE: CSSProperties = {
   display: "flex",
@@ -156,5 +159,32 @@ export const HorizontalOverflow: Story = {
         <div style={TAB_CONTENT_STYLE}>Labels remain complete; the tab strip scrolls horizontally.</div>
       </Tabs>
     </div>
+  ),
+};
+
+export const BottomPanelTabs: Story = {
+  render: () => (
+    <WorkspaceShell
+      style={BOTTOM_PANEL_WORKSPACE_STYLE}
+      docking={{ panelSides: {}, statusSide: "bottom", allowPopout: false, onMove: () => {} }}
+    >
+      <Panel side="bottom" width={280}>
+        <Tabs
+          variant="panel"
+          tabs={[
+            { id: "palettes", label: "Palettes" },
+            { id: "history", label: "History" },
+          ]}
+          defaultTab="palettes"
+        >
+          <PanelScrollArea>
+            <PanelColumns>
+              <div style={TAB_CONTENT_STYLE}>Rhythm</div>
+              <div style={TAB_CONTENT_STYLE}>Articulation</div>
+            </PanelColumns>
+          </PanelScrollArea>
+        </Tabs>
+      </Panel>
+    </WorkspaceShell>
   ),
 };

@@ -34,6 +34,12 @@
   z-index: 1;
 }
 
+/* Releasing the resize drag here hides the panel; the fade lets the drag back out first. */
+.panel[data-collapse-pending] > .chrome {
+  opacity: 0.4;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
 /* Glass card — the visible chrome. The Tier 1 glass material owns the
    fill, border, radius, and shadows; this rule adds layout and
    overflow:hidden (so header/footer borders meet the rounded corners
@@ -93,6 +99,13 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
+}
+
+.columns {
+  align-items: start;
+  column-gap: var(--space-3);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(18rem, 45%)), 1fr));
 }
 
 /* Scrollbar appearance (viridian overlay thumb, no arrows) is handled

@@ -24,6 +24,7 @@ const MESSAGE_STYLE: CSSProperties = {
   userSelect: "text",
 };
 const DETAILS_STYLE: CSSProperties = { margin: "0 0 0.75rem", fontSize: "var(--type-small-size)" };
+const SUMMARY_STYLE: CSSProperties = { cursor: "pointer" };
 const STACK_STYLE: CSSProperties = {
   margin: "0.4rem 0 0",
   padding: "0.5rem 0.6rem",
@@ -83,7 +84,7 @@ export function DefaultErrorFallback({ error, componentStack, reset, reportUrl }
       <p style={MESSAGE_STYLE}>{error.message || "An unknown error occurred."}</p>
       {error.stack && (
         <details style={DETAILS_STYLE}>
-          <summary style={{ cursor: "pointer" }}>Show technical details</summary>
+          <summary style={SUMMARY_STYLE}>Show technical details</summary>
           <pre style={STACK_STYLE}>{report}</pre>
         </details>
       )}

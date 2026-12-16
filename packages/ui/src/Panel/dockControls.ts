@@ -1,4 +1,4 @@
-import { createContext, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 
 export const PanelDockControls = createContext<ReactNode>(null);
 
@@ -8,3 +8,9 @@ interface DockedPanelResize {
 }
 
 export const PanelDockResize = createContext<DockedPanelResize | false | null>(null);
+
+export const BottomPanelLayout = createContext(false);
+
+export function useBottomPanelLayout(): boolean {
+  return useContext(BottomPanelLayout);
+}

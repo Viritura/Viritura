@@ -51,11 +51,11 @@ describe("musical beat navigation with note-value grids", () => {
     act(() => {
       expect(result.current.navigate("C", "nextBeat")).toBe(true);
     });
-    expect(open).toHaveBeenLastCalledWith(beatPoints[1], new DOMRect(250, 276, 0, 0));
+    expect(open).toHaveBeenLastCalledWith(beatPoints[1], new DOMRect(250, 250, 0, 0));
     act(() => {
       expect(result.current.navigate("", "previousBeat")).toBe(true);
     });
-    expect(open).toHaveBeenLastCalledWith(beatPoints[0], new DOMRect(100, 276, 0, 0));
+    expect(open).toHaveBeenLastCalledWith(beatPoints[0], new DOMRect(100, 250, 0, 0));
     expect(commit).toHaveBeenCalledTimes(2);
   });
 });

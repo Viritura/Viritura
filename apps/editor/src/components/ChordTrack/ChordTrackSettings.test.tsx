@@ -3,9 +3,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { useViewStateStore } from "../../store/viewStateStore";
 import { ConnectedChordTrackSettings } from "./ChordTrackSettings";
-import { buildTrackSystems } from "./trackGeometry";
-import { ChordTrackSettingsTrigger } from "./ChordTrackSettingsButton";
-import { TooltipPrimitives } from "@viritura/ui";
 import userEvent from "@testing-library/user-event";
 
 const initial = useViewStateStore.getState();
@@ -50,57 +47,5 @@ describe("chord settings", () => {
     render(<ConnectedChordTrackSettings />);
     expect(screen.getByRole("combobox", { name: "Chord entry grid" }).textContent).toContain("Quarter");
     expect(screen.getByText("Hold Alt while dragging a chord to snap to sixteenth notes.")).toBeTruthy();
-  });
-
-  it("opens settings from the track cog and closes them when the track is hidden", () => {
-    useViewStateStore.setState({ chordSettingsOpen: false, chordTrackEnabled: true });
-    render(
-      <TooltipPrimitives.Provider>
-        <ChordTrackSettingsTrigger
-          system={
-            buildTrackSystems({
-              commands: [],
-              width: 400,
-              height: 200,
-              measureBounds: [
-                {
-                  index: 0,
-                  partIndex: 0,
-                  partId: "piano",
-                  staffIndex: 0,
-                  x: 200,
-                  y: 100,
-                  width: 200,
-                  height: 48,
-                  prefixWidth: 20,
-                  totalBeats: 4,
-                  beatAnchors: [
-                    [0, 220],
-                    [4, 400],
-                  ],
-                },
-              ],
-            })[0]
-          }
-          viewport={{ zoom: 0.75, scrollX: 0, scrollY: 0 }}
-          visible
-          railY={300}
-          scale={0.75}
-        />
-      </TooltipPrimitives.Provider>,
-    );
-    const cog = screen.getByRole("button", { name: "Chord settings" });
-    expect(cog.closest("[data-sticky-chord-header]")?.getAttribute("data-sticky-chord-header")).toBe("true");
-    expect(cog.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(cog);
-    expect(useViewStateStore.getState().chordSettingsOpen).toBe(true);
-    useViewStateStore.getState().setChordTrackEnabled(false);
-    expect(useViewStateStore.getState().chordSettingsOpen).toBe(false);
-  });
-
-  it("closes settings when switching away from Horizon", () => {
-    useViewStateStore.setState({ chordSettingsOpen: true, viewMode: "horizon" });
-    useViewStateStore.getState().setViewMode("page");
-    expect(useViewStateStore.getState().chordSettingsOpen).toBe(false);
   });
 });

@@ -69,6 +69,7 @@ interface ViewLayoutProps {
   children: ReactNode | ((insets: WorkspaceInsets) => ReactNode);
   rightPanel?: RightPanelConfig;
   statusBar?: ReactNode;
+  transportBar?: ReactNode;
   /**
    * When true, the left panel is docked (not floating) and the main
    * content area is rendered as its own bordered panel card to the
@@ -250,6 +251,7 @@ export function ViewLayout({
   children,
   rightPanel,
   statusBar,
+  transportBar,
   dockedLeft = false,
 }: ViewLayoutProps) {
   const [leftW, setLeftW] = useStoredWidth(
@@ -296,6 +298,7 @@ export function ViewLayout({
       <WorkspaceShell
         ref={workspaceRef}
         statusBar={statusBar}
+        transportBar={transportBar}
         statusVisible={statusVisible}
         docking={docking}
         panelRecovery={panelRecovery}

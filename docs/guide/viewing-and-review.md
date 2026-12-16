@@ -29,13 +29,14 @@ layout strategy tuned to its job; page mode is the source of truth for print.
 > If the fullscreen button is unavailable, you can still change how the score
 > fits the window with **View mode**.
 
-In Write and Click, **Enter fullscreen** expands the workspace without changing
-the score's view mode. **Responsive** is a separate choice in **View mode**.
+In Click's top navigation, **Enter fullscreen** expands the workspace without
+changing the score's view mode. **Responsive** is a separate choice in **View mode**.
 
 **Settings > Appearance > Focus in fullscreen** is on by default. It hides the
 menus, toolbars, and panels in fullscreen. Point near or tap the edge where the
-status bar is docked to show its controls, including **Exit fullscreen**. Turn
-the setting off to keep the normal workspace chrome and status bar behavior.
+status bar is docked to show its score controls. Press Escape to leave fullscreen.
+Turn the setting off to keep the normal workspace controls and status bar
+behavior, including **Exit fullscreen** in Click's top navigation.
 
 ## Navigating the canvas
 

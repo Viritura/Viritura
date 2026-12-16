@@ -1,10 +1,15 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as renderWithTestingLibrary, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FormInput, Panel, WorkspaceShell } from "@viritura/ui";
+import { FormInput, Panel, TooltipPrimitives, WorkspaceShell } from "@viritura/ui";
 import { ViewLayout } from "../components/ViewLayout";
 import { requestPanelToggle } from "../keyboard/panelToggle";
 import { useWorkspaceDockStore } from "../store/workspaceDockStore";
+
+function render(ui: ReactNode) {
+  return renderWithTestingLibrary(ui, { wrapper: TooltipPrimitives.Provider });
+}
 
 afterEach(() => {
   cleanup();
@@ -54,6 +59,8 @@ describe("Workspace panel docking", () => {
     expect(window.localStorage.getItem("viritura.left-panel-test.leftW")).toBeNull();
 
     fireEvent.pointerMove(resizeHandle!, { clientX: 168, pointerId: 1 });
+    expect(screen.getByText("Activity tools").closest("[data-collapse-pending]")).toBeTruthy();
+    fireEvent.pointerUp(resizeHandle!, { clientX: 168, pointerId: 1 });
 
     expect(screen.queryByText("Activity tools")).toBeNull();
     expect(window.localStorage.getItem("viritura.left-panel-test.leftW:collapsed")).toBe("1");
@@ -83,6 +90,7 @@ describe("Workspace panel docking", () => {
     fireEvent.pointerMove(resize, { clientX: 490, pointerId: 1 });
     expect(resize.parentElement?.style.width).toBe("230px");
     fireEvent.pointerMove(resize, { clientX: 532, pointerId: 1 });
+    fireEvent.pointerUp(resize, { clientX: 532, pointerId: 1 });
 
     expect(screen.queryByText("Inspector")).toBeNull();
     const recovery = screen.getByRole("button", { name: "Show right panel" });
@@ -135,6 +143,8 @@ describe("Workspace panel docking", () => {
 
     fireEvent.pointerDown(resize, { clientY: 500, pointerId: 3 });
     fireEvent.pointerMove(resize, { clientY: 532, pointerId: 3 });
+    expect(screen.getByRole("textbox", { name: "Draft" })).toBe(draft);
+    fireEvent.pointerUp(resize, { clientY: 532, pointerId: 3 });
     expect(screen.queryByRole("textbox", { name: "Draft" })).toBeNull();
     const recovery = screen.getByRole("button", { name: "Show tools" });
     expect(recovery.parentElement?.dataset.side).toBe("bottom");
@@ -161,14 +171,14 @@ describe("Workspace panel docking", () => {
     await user.type(draft, "Unsubmitted");
     expect(JSON.parse(inset.textContent ?? "")).toMatchObject({ left: 294, bottom: 56 });
 
-    await user.click(screen.getByRole("button", { name: "Move panel" }));
+    await user.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name: "Move panel" }) });
     await user.click(screen.getByRole("button", { name: "Dock bottom" }));
     expect(draft.closest("[data-workspace-panel]")?.getAttribute("data-side")).toBe("bottom");
     expect(screen.getByRole("textbox", { name: "Draft" })).toBe(draft);
     expect((draft as HTMLInputElement).value).toBe("Unsubmitted");
     expect(JSON.parse(inset.textContent ?? "")).toMatchObject({ left: 0, bottom: 280 });
 
-    await user.click(screen.getByRole("button", { name: "Move status bar" }));
+    await user.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name: "Move status bar" }) });
     await user.click(screen.getByRole("button", { name: "Dock right" }));
     expect(screen.getByText("View controls").closest("[data-workspace-status-zone]")?.getAttribute("data-side")).toBe(
       "right",
@@ -193,6 +203,42 @@ describe("Workspace panel docking", () => {
     moveButton.focus();
     await user.keyboard("{Enter}");
     expect(screen.getByRole("button", { name: "Dock bottom" })).toBeTruthy();
+  });
+
+  it("opens move options on right-click or touch long-press, not on a plain click", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(
+        <ViewLayout layoutId="move-gesture-test" leftPanel={{ content: <div>Activity tools</div> }}>
+          <div>Main content</div>
+        </ViewLayout>,
+      );
+      const grip = screen.getByRole("button", { name: "Move panel" });
+
+      await user.click(grip);
+      expect(screen.queryByRole("button", { name: "Dock bottom" })).toBeNull();
+
+      await user.pointer({ keys: "[MouseRight]", target: grip });
+      expect(screen.getByRole("button", { name: "Dock bottom" })).toBeTruthy();
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("button", { name: "Dock bottom" })).toBeNull();
+
+      const touch = { pointerId: 7, pointerType: "touch", button: 0, isPrimary: true, clientX: 24, clientY: 24 };
+      fireEvent.pointerDown(grip, touch);
+      act(() => vi.advanceTimersByTime(300));
+      fireEvent.pointerUp(grip, touch);
+      expect(screen.queryByRole("button", { name: "Dock bottom" })).toBeNull();
+
+      fireEvent.pointerDown(grip, touch);
+      act(() => vi.advanceTimersByTime(500));
+      expect(screen.getByRole("button", { name: "Dock bottom" })).toBeTruthy();
+      fireEvent.pointerUp(grip, touch);
+      fireEvent.click(grip, { detail: 1 });
+      expect(screen.getByRole("button", { name: "Dock bottom" })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("only docks from the grab bar and does not open its menu after dragging", () => {
@@ -233,7 +279,7 @@ describe("Workspace panel docking", () => {
         {(insets) => <output aria-label="Left inset">{insets.left}</output>}
       </ViewLayout>,
     );
-    await user.click(screen.getByRole("button", { name: "Move panel" }));
+    await user.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name: "Move panel" }) });
     await user.click(screen.getByRole("button", { name: "Open in separate window" }));
     expect(screen.getByRole("alert").textContent).toContain("Allow pop-ups");
     expect(screen.getByRole("textbox", { name: "Draft" })).toBeTruthy();

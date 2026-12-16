@@ -11,6 +11,36 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import unusedImports from "eslint-plugin-unused-imports";
 import globals from "globals";
 
+const INLINE_STYLE_BAN = {
+  selector: "JSXAttribute[name.name='style'] > JSXExpressionContainer > ObjectExpression",
+  message:
+    "Inline static style props are forbidden. Move the styles to a colocated *.module.css file. For genuinely dynamic styles, pass a named variable (style={someStyle}) rather than an object literal.",
+};
+
+// Raw <dialog> elements bypass the @viritura/ui Dialog primitive, which owns
+// focus trap / scrim / a11y semantics.
+const RAW_DIALOG_BAN = {
+  selector: "JSXOpeningElement[name.name='dialog']",
+  message: "Use the Dialog primitive from @viritura/ui instead of a raw <dialog> element.",
+};
+
+// Native `title=` shows the OS-rendered browser tooltip, which has none of our
+// design-system styling, no consistent positioning, and is invisible to touch /
+// keyboard users. Use <Tooltip> from @viritura/ui (or the `tooltip` prop baked
+// into our primitives). The selector targets `title=` on intrinsic JSX
+// elements only (lowercase tag names), so component props named `title` stay
+// allowed. It cannot see `title` inside a spread props object, so components
+// that forward native props should omit `title` from the accepted type.
+// Exceptions carry an inline `// eslint-disable-next-line no-restricted-syntax
+// -- <reason>` directive: the HTML <input pattern> mismatch message (the
+// browser reads it when validation fails), and packages that must not depend
+// on @viritura/ui.
+const NATIVE_TITLE_BAN = {
+  selector: "JSXOpeningElement[name.type='JSXIdentifier'][name.name=/^[a-z]/] > JSXAttribute[name.name='title']",
+  message:
+    "Use <Tooltip> from @viritura/ui (or a primitive's `tooltip` prop) instead of native `title=` on intrinsic elements. Native tooltips bypass our design system and are inaccessible to touch / keyboard users. For HTML <input pattern> validation messages, add an inline `// eslint-disable-next-line no-restricted-syntax -- HTML pattern mismatch message` directive.",
+};
+
 export default tseslint.config(
   // Global ignores
   {
@@ -328,21 +358,24 @@ export default tseslint.config(
   {
     files: ["packages/**/*.{jsx,tsx}"],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector: "JSXAttribute[name.name='style'] > JSXExpressionContainer > ObjectExpression",
-          message:
-            "Inline static style props are forbidden. Move the styles to a colocated *.module.css file. For genuinely dynamic styles, pass a named variable (style={someStyle}) rather than an object literal.",
-        },
-        {
-          // Raw <dialog> elements bypass the @viritura/ui Dialog primitive,
-          // which owns focus trap / scrim / a11y semantics. Always use the
-          // primitive so behavior stays consistent across the app.
-          selector: "JSXOpeningElement[name.name='dialog']",
-          message: "Use the Dialog primitive from @viritura/ui instead of a raw <dialog> element.",
-        },
-      ],
+      "no-restricted-syntax": ["error", INLINE_STYLE_BAN, RAW_DIALOG_BAN],
+    },
+  },
+  // Flat config replaces a rule's options wholesale, so package sources repeat
+  // the style and dialog bans when they add the native-title ban.
+  {
+    files: ["packages/**/*.{jsx,tsx}"],
+    ignores: ["**/*.stories.{ts,tsx,js,jsx}"],
+    rules: {
+      "no-restricted-syntax": ["error", INLINE_STYLE_BAN, RAW_DIALOG_BAN, NATIVE_TITLE_BAN],
+    },
+  },
+  // Apps other than the editor (which has its own block below).
+  {
+    files: ["apps/**/*.{jsx,tsx}"],
+    ignores: ["apps/editor/**", "**/*.stories.{ts,tsx,js,jsx}"],
+    rules: {
+      "no-restricted-syntax": ["error", NATIVE_TITLE_BAN],
     },
   },
 
@@ -359,15 +392,8 @@ export default tseslint.config(
   // styling doesn't map onto Button/IconButton without significant rework.
   ...(() => {
     const EDITOR_RAW_ELEMENT_BANS = [
-      {
-        selector: "JSXAttribute[name.name='style'] > JSXExpressionContainer > ObjectExpression",
-        message:
-          "Inline static style props are forbidden. Move the styles to a colocated *.module.css file. For genuinely dynamic styles, pass a named variable (style={someStyle}) rather than an object literal.",
-      },
-      {
-        selector: "JSXOpeningElement[name.name='dialog']",
-        message: "Use the Dialog primitive from @viritura/ui instead of a raw <dialog> element.",
-      },
+      INLINE_STYLE_BAN,
+      RAW_DIALOG_BAN,
       {
         selector: "JSXOpeningElement[name.name='select']",
         message: "Use Select from @viritura/ui (or FormSelect for form rows) instead of a raw <select> element.",
@@ -398,22 +424,7 @@ export default tseslint.config(
         message:
           "Use Button / IconButton / ListRow / ButtonGroup from @viritura/ui instead of a raw <button> element. For genuinely bespoke chrome (mixer M/S capsules, positional canvas triggers, CTAs with pseudo-element effects), add an inline `// eslint-disable-next-line no-restricted-syntax -- <reason>` justification.",
       },
-      {
-        // Native `title=` shows the OS-rendered browser tooltip, which has
-        // none of our design-system styling, no consistent positioning,
-        // and is invisible to touch / keyboard users. Use <Tooltip> from
-        // @viritura/ui (or the `tooltip` prop baked into our primitives).
-        // The selector targets `title=` on intrinsic JSX elements only
-        // (lowercase tag names) so that primitive components — whose
-        // `title` prop is a routed tooltip — remain unaffected.
-        // Exception: the HTML `pattern` validation message on
-        // <input pattern> is read by the browser when the pattern fails.
-        // Add `// eslint-disable-next-line no-restricted-syntax -- HTML
-        // pattern mismatch message` at those sites.
-        selector: "JSXOpeningElement[name.type='JSXIdentifier'][name.name=/^[a-z]/] > JSXAttribute[name.name='title']",
-        message:
-          "Use <Tooltip> from @viritura/ui (or a primitive's `tooltip` prop) instead of native `title=` on intrinsic elements — native tooltips bypass our design system and are inaccessible to touch / keyboard users. For HTML <input pattern> validation messages, add an inline `// eslint-disable-next-line no-restricted-syntax -- HTML pattern mismatch message` directive.",
-      },
+      NATIVE_TITLE_BAN,
     ];
 
     // ── Selector-policy bans (a11y over data-testid) ────────────────────────
@@ -442,20 +453,6 @@ export default tseslint.config(
         ignores: ["**/*.stories.{ts,tsx,js,jsx}"],
         rules: {
           "no-restricted-syntax": ["error", ...EDITOR_RAW_ELEMENT_BANS],
-        },
-      },
-      {
-        // Native `title=` ban also applies to website and the UI package
-        // internals (the primitive `title` prop alias was removed; all
-        // remaining `title=` in @viritura/ui must be the routed `tooltip`
-        // prop). Stories are exempt.
-        files: ["packages/{website,ui}/**/*.{jsx,tsx}"],
-        ignores: ["**/*.stories.{ts,tsx,js,jsx}"],
-        rules: {
-          "no-restricted-syntax": [
-            "error",
-            EDITOR_RAW_ELEMENT_BANS[EDITOR_RAW_ELEMENT_BANS.length - 1], // title-on-intrinsic ban
-          ],
         },
       },
       {

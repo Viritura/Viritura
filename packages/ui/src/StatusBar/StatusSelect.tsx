@@ -1,5 +1,5 @@
 /**
- * StatusSelect — custom dropdown for the dark "status pill" surfaces.
+ * StatusSelect — custom dropdown for the status pill surfaces.
  *
  * Replaces native <select> on the editor's Write StatusBar and the
  * Engrave/Publish PreviewStatusBar so the trigger matches the pill
@@ -7,9 +7,6 @@
  * platform chevron that drifts on Windows/Linux). The menu floats
  * outside the scrollable status rail. The wrapper's open state keeps
  * WorkspaceShell's status zone visible while the dropdown is in use.
- *
- * This is a dark-pill primitive; for general light-surface dropdowns
- * use `Select` / `Menu` instead.
  */
 import { useContext, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
@@ -58,20 +55,22 @@ export function StatusSelect({ value, onChange, options, ariaLabel, tooltip }: S
             aria-label={ariaLabel}
           >
             {Icon ? <Icon size={16} aria-hidden /> : <span className={styles.label}>{label}</span>}
-            <svg
-              className={styles.chevron}
-              width="10"
-              height="10"
-              viewBox="0 0 12 12"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-            >
-              <polyline points="3,4.5 6,7.5 9,4.5" />
-            </svg>
+            {!Icon && (
+              <svg
+                className={styles.chevron}
+                width="10"
+                height="10"
+                viewBox="0 0 12 12"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <polyline points="3,4.5 6,7.5 9,4.5" />
+              </svg>
+            )}
           </Popover.Trigger>
         </Tooltip>
         <Popover.Portal container={portal}>

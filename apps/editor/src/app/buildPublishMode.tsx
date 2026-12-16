@@ -11,7 +11,6 @@ import { RightExportPanel } from "../components/modes/publishView/RightExportPan
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 import { formatZoomPercent } from "../zoomScale";
 import { MIN_ZOOM, MAX_ZOOM } from "../viewport";
-import { openDialog } from "../store/dialogStore";
 import type { PublishMode } from "./usePublishMode";
 import type { WorkspaceMode } from "./workspaceMode";
 
@@ -103,7 +102,6 @@ export function buildPublishMode(args: BuildPublishModeArgs): WorkspaceMode {
         maxZoom={MAX_ZOOM}
         onZoomChange={(z) => canvasRef.current?.setZoom(z)}
         onResetZoom={publish.handleActualSize}
-        onCalibrate={() => openDialog("calibration")}
         viewMode={previewViewMode}
         onViewModeChange={(m) => setViewMode(m)}
         testId="publish-preview-statusbar"

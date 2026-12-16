@@ -136,23 +136,22 @@ export function MotionTempoDemo() {
         }
       `}</style>
       <div style={ROW_STYLE}>
-        {TEMPO_TRACKS.map((track) => (
-          <div key={track.token} style={TRACK_STYLE}>
-            <span style={TOKEN_LABEL_STYLE}>{track.token}</span>
-            <div style={TRACK_LANE_STYLE}>
-              <div
-                key={playCount}
-                className={playCount > 0 ? "motionMetronomeDot" : undefined}
-                style={{
-                  ...DOT_BASE,
-                  animationDuration: `var(${track.token})`,
-                  left: `${DOT_INSET}px`,
-                }}
-              />
+        {TEMPO_TRACKS.map((track) => {
+          const dotStyle: CSSProperties = {
+            ...DOT_BASE,
+            animationDuration: `var(${track.token})`,
+            left: `${DOT_INSET}px`,
+          };
+          return (
+            <div key={track.token} style={TRACK_STYLE}>
+              <span style={TOKEN_LABEL_STYLE}>{track.token}</span>
+              <div style={TRACK_LANE_STYLE}>
+                <div key={playCount} className={playCount > 0 ? "motionMetronomeDot" : undefined} style={dotStyle} />
+              </div>
+              <span style={TOKEN_VALUE_STYLE}>{track.value}</span>
             </div>
-            <span style={TOKEN_VALUE_STYLE}>{track.value}</span>
-          </div>
-        ))}
+          );
+        })}
         <button type="button" style={PLAY_BUTTON_STYLE} onClick={() => setPlayCount((c) => c + 1)}>
           ▶ Play all tempos
         </button>

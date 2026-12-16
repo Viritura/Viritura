@@ -38,8 +38,6 @@ export interface PreviewStatusBarProps {
   onResetZoom: () => void;
   /** Optional view-mode select; omit to hide. */
   onViewModeChange?: (mode: PreviewViewMode) => void;
-  /** Called when user clicks the calibrate (ruler) chip. Optional. */
-  onCalibrate?: () => void;
 
   /** Whether written pitch is active (false = concert pitch). */
   useWritten?: boolean;
@@ -59,7 +57,6 @@ export function PreviewStatusBar({
   onZoomChange,
   onResetZoom,
   onViewModeChange,
-  onCalibrate,
   useWritten,
   onConcertPitchToggle,
   testId,
@@ -86,7 +83,6 @@ export function PreviewStatusBar({
             maxZoom={maxZoom}
             onZoomChange={onZoomChange}
             onResetZoom={onResetZoom}
-            {...(onCalibrate ? { onCalibrate } : {})}
           />
         </>
       }

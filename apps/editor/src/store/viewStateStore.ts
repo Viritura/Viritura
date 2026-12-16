@@ -39,8 +39,6 @@ interface ViewStateStore {
   chordTrackAudition: boolean;
   chordTrackSticky: boolean;
   chordTrackPosition: "above" | "below";
-  chordSettingsOpen: boolean;
-  chordSettingsWidth: number;
 
   setSelectedScoreIndex: (action: SetAction<number>) => void;
   setSelectedPartIds: (action: SetAction<string[]>) => void;
@@ -50,8 +48,6 @@ interface ViewStateStore {
   setChordTrackAudition: (enabled: boolean) => void;
   setChordTrackSticky: (enabled: boolean) => void;
   setChordTrackPosition: (position: "above" | "below") => void;
-  setChordSettingsOpen: (open: boolean) => void;
-  setChordSettingsWidth: (width: number) => void;
 }
 
 export const useViewStateStore = create<ViewStateStore>((set) => ({
@@ -62,26 +58,14 @@ export const useViewStateStore = create<ViewStateStore>((set) => ({
   chordTrackGrid: "quarter",
   chordTrackAudition: true,
   chordTrackSticky: true,
-  chordTrackPosition: "below",
-  chordSettingsOpen: false,
-  chordSettingsWidth: 320,
+  chordTrackPosition: "above",
 
   setSelectedScoreIndex: (action) => set((s) => ({ selectedScoreIndex: applySetAction(s.selectedScoreIndex, action) })),
   setSelectedPartIds: (action) => set((s) => ({ selectedPartIds: applySetAction(s.selectedPartIds, action) })),
-  setViewMode: (action) =>
-    set((s) => {
-      const viewMode = applySetAction(s.viewMode, action);
-      return { viewMode, chordSettingsOpen: viewMode === "horizon" && s.chordSettingsOpen };
-    }),
-  setChordTrackEnabled: (chordTrackEnabled) =>
-    set((s) => ({
-      chordTrackEnabled,
-      chordSettingsOpen: chordTrackEnabled && s.chordSettingsOpen,
-    })),
+  setViewMode: (action) => set((s) => ({ viewMode: applySetAction(s.viewMode, action) })),
+  setChordTrackEnabled: (chordTrackEnabled) => set({ chordTrackEnabled }),
   setChordTrackGrid: (chordTrackGrid) => set({ chordTrackGrid }),
   setChordTrackAudition: (chordTrackAudition) => set({ chordTrackAudition }),
   setChordTrackSticky: (chordTrackSticky) => set({ chordTrackSticky }),
   setChordTrackPosition: (chordTrackPosition) => set({ chordTrackPosition }),
-  setChordSettingsOpen: (chordSettingsOpen) => set({ chordSettingsOpen }),
-  setChordSettingsWidth: (chordSettingsWidth) => set({ chordSettingsWidth }),
 }));

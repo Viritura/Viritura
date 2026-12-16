@@ -54,24 +54,24 @@ export function restingRect(element: HTMLElement): DOMRect {
   return new DOMRect(rect.x - x, rect.y - y, rect.width, rect.height);
 }
 
-function dockItems(shell: HTMLElement): HTMLElement[] {
-  return Array.from(shell.querySelectorAll<HTMLElement>("[data-dock-item]"));
+function dockItems(roots: readonly HTMLElement[]): HTMLElement[] {
+  return roots.flatMap((root) => Array.from(root.querySelectorAll<HTMLElement>("[data-dock-item]")));
 }
 
 /** Captures where every dock item is currently drawn, including an in-flight drag. */
-export function snapshotDock(shell: HTMLElement): DockSnapshot {
+export function snapshotDock(roots: readonly HTMLElement[]): DockSnapshot {
   return {
     rects: new Map(
-      dockItems(shell).map((element) => [element.dataset.dockItem ?? "", element.getBoundingClientRect()]),
+      dockItems(roots).map((element) => [element.dataset.dockItem ?? "", element.getBoundingClientRect()]),
     ),
     at: performance.now(),
   };
 }
 
 /** Glides each dock item from its snapshotted position into its new frame. */
-export function playDockMotion(shell: HTMLElement, from: DockSnapshot) {
+export function playDockMotion(roots: readonly HTMLElement[], from: DockSnapshot) {
   if (performance.now() - from.at > SNAPSHOT_TTL_MS) return;
-  for (const element of dockItems(shell)) {
+  for (const element of dockItems(roots)) {
     const before = from.rects.get(element.dataset.dockItem ?? "");
     if (!before || before.width === 0) continue;
     for (const animation of element.getAnimations?.() ?? []) animation.cancel();

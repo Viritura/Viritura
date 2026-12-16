@@ -76,6 +76,8 @@ export function AppWorkspace(props: AppWorkspaceProps): React.ReactElement {
           />
         )}
         statusBar={mode.statusBar}
+        transportBar={mode.transportBar}
+        transportVisible={!fullscreenFocus || mode.keepTransportInFocus}
         panelRecovery={
           mode.leftPanelCollapsed
             ? [

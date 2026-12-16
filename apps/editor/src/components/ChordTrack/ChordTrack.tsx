@@ -4,12 +4,11 @@ import { Button, TextPopover, type TextPopoverProps } from "@viritura/ui";
 import { useSelection } from "../../store/selectionStore";
 import { useViewStateStore } from "../../store/viewStateStore";
 import { useThemeStore } from "../../store/themeStore";
-import { LANE_HEIGHT, pointChord } from "./trackGeometry";
+import { LANE_ENTRY_TOP, LANE_HEIGHT, pointChord } from "./trackGeometry";
 import { useChordTrackPaint } from "./useChordTrackPaint";
 import { useChordTrackEditing } from "./useChordTrackEditing";
 import type { ChordTrackProps, TrackPoint } from "./types";
 import styles from "./ChordTrack.module.css";
-import { ChordTrackSettingsTrigger } from "./ChordTrackSettingsButton";
 import { useChordTrackNavigation } from "./useChordTrackNavigation";
 import { useChordTrackDrag } from "./useChordTrackDrag";
 import { useChordTrackGeometry } from "./useChordTrackGeometry";
@@ -94,7 +93,6 @@ export function ChordTrack({
   const position = useViewStateStore((state) => state.chordTrackPosition);
   const theme = useThemeStore((state) => state.theme);
   const {
-    system,
     scale,
     paintSystem,
     railScoreY,
@@ -104,7 +102,7 @@ export function ChordTrack({
     allPoints,
     finePoints,
     beatPoints,
-    header,
+    laneLeft,
     positioned,
     active,
     points,
@@ -134,7 +132,7 @@ export function ChordTrack({
     viewport,
     railY,
     height: LANE_HEIGHT * laneZoom,
-    minX: Math.max(safeAreaLeft, header.right),
+    minX: Math.max(safeAreaLeft, laneLeft),
     onMove: editing.move,
     onPanBy,
     enabled: !editor,
@@ -151,7 +149,7 @@ export function ChordTrack({
   });
   const visibleChords = positioned.filter(
     (entry) =>
-      (scoreX(entry.point.x + entry.width) >= header.right && scoreX(entry.point.x) <= size.width) ||
+      (scoreX(entry.point.x + entry.width) >= laneLeft && scoreX(entry.point.x) <= size.width) ||
       entry.chord.elementId === drag.preview?.source.elementId,
   );
 
@@ -168,28 +166,22 @@ export function ChordTrack({
     theme,
     scale,
     viewport,
-    headerRight: header.right,
+    laneLeft,
     dragPreview: drag.preview,
   });
 
   const replacement = drag.preview?.target ? pointChord(chords, drag.preview.target) : undefined;
   const dragStatus: CSSProperties = {
-    left: Math.max(header.right, 8),
+    left: Math.max(laneLeft, 8),
     top: Math.max(safeAreaTop, Math.min(railY + LANE_HEIGHT * laneZoom + 4, size.height - bottomInset - 28)),
   };
 
   return (
     <div ref={root} className={styles.root} role="group" aria-label="Concert-pitch chord track">
       <canvas ref={canvas} className={styles.canvas} aria-hidden="true" />
-      {laneVisible && <div className={styles.surface} style={surfaceStyle} data-pinned={pinned} aria-hidden="true" />}
-      <ChordTrackSettingsTrigger
-        system={system}
-        viewport={viewport}
-        visible={laneVisible}
-        railY={railY}
-        scale={laneZoom}
-        leftInset={safeAreaLeft}
-      />
+      {laneVisible && (
+        <div className={styles.surface} style={surfaceStyle} data-chord-lane data-pinned={pinned} aria-hidden="true" />
+      )}
       {laneVisible &&
         points.map((point) => {
           const index = allPoints.indexOf(point);
@@ -199,10 +191,10 @@ export function ChordTrack({
           const right = next ? (next.x + point.x) / 2 : point.x + 24;
           const chord = pointChord(chords, point);
           const hitStyle: CSSProperties = {
-            left: Math.max(header.right, scoreX(left)),
-            top: railY + 47 * laneZoom,
-            width: Math.max(0, scoreX(right) - Math.max(header.right, scoreX(left))),
-            height: 29 * laneZoom,
+            left: Math.max(laneLeft, scoreX(left)),
+            top: railY + LANE_ENTRY_TOP * laneZoom,
+            width: Math.max(0, scoreX(right) - Math.max(laneLeft, scoreX(left))),
+            height: (LANE_HEIGHT - LANE_ENTRY_TOP) * laneZoom,
           };
           return (
             <Button
@@ -234,9 +226,9 @@ export function ChordTrack({
           const label = formatChordSymbolText(chord.symbol);
           const resolution = resolveChordSymbol(chord.symbol);
           const chordStyle: CSSProperties = {
-            left: Math.max(header.right, scoreX(point.x)),
-            top: railY + 20 * laneZoom,
-            maxWidth: Math.max(0, scoreX(point.x + width) - Math.max(header.right, scoreX(point.x))),
+            left: Math.max(laneLeft, scoreX(point.x)),
+            top: railY + LANE_ENTRY_TOP * laneZoom,
+            maxWidth: Math.max(0, scoreX(point.x + width) - Math.max(laneLeft, scoreX(point.x))),
             fontSize: 22 * laneZoom,
           };
           return (

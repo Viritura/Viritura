@@ -35,7 +35,6 @@ import {
   useVideoSyncState,
 } from "@viritura/video-sync";
 import type { Score } from "@viritura/core";
-import { ToolbarPortal } from "../AppShell";
 import { ViewLayout } from "../ViewLayout";
 import { PictureSetupDialog } from "./picture/PictureSetupDialog";
 import { SolvePanel } from "./picture/SolvePanel";
@@ -101,14 +100,14 @@ export function PictureView({ score }: PictureViewProps) {
 
   return (
     <>
-      <ToolbarPortal>
-        <div className={styles.pictureTransport} role="toolbar" aria-label="Picture transport">
-          <TransportBar compact showTimeDisplay={false} showFollow={false} />
-          <TimecodePanel placement="toolbar" />
-        </div>
-      </ToolbarPortal>
       <ViewLayout
         layoutId="picture-layout"
+        transportBar={
+          <div className={styles.pictureTransport} role="toolbar" aria-label="Picture transport">
+            <TransportBar compact showTimeDisplay={false} showFollow={false} />
+            <TimecodePanel placement="toolbar" />
+          </div>
+        }
         leftPanel={{ label: "Picture panel", content: panels, defaultSize: 320, minSize: 260, maxSize: 460 }}
         statusBar={timing.error ?? (score ? undefined : "no score loaded")}
       >

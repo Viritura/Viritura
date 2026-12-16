@@ -102,25 +102,72 @@ Within **Write**, two interaction states control how keystrokes behave:
 The status of note input is always visible in the toolbar; press `N` or `Esc`
 to leave it.
 
-### Status bar and view options
+### Status bar, transport, and view options
 
 The status bar is visible at the bottom by default. To reveal it only when you
 point near or tap its edge, turn off **Keep status bar visible** in
-**Settings > Appearance**.
+**Settings > Appearance**. Both the status bar and the playback controls follow
+the selected appearance theme.
 
-Drag the short bar at the top of a workspace panel, or at the leading edge of
-the status bar, to the left, right, or bottom edge. Click or tap the same bar,
-or focus it and press Enter, to choose a dock from its menu.
+Drag the short grip on a workspace panel, the status bar, or the playback
+controls toward the left, right, or bottom edge. Faint guides show the
+other docks while you drag, and the current destination brightens as you point
+to it. Right-click the same bar, long-press it on a touch screen, or focus it and
+press Enter, to choose a dock from its menu. On right-click or long-press, the
+menu opens near that spot.
 When docked on the left or right, the status bar stacks its controls and zooming
-in moves the slider up. The **View mode** menu shows each layout's icon next to
+in moves the slider up. When space is tight in either orientation, the
+**Concert**/**Written** pill becomes one button showing the current pitch display;
+click it to switch. It expands again when there is room.
+In Click, the fullscreen button is in the top navigation and moves to the status
+bar while a take plays.
+The **View mode** menu shows each layout's icon next to
 its full name. Choose **Concert** or **Written** to change how pitches are displayed.
+The zoom percentage opens actions to reset to 100% or fit the score. Set display
+calibration in **Settings > Appearance**.
 To reorder items in the same dock, drag a bar until the drop marker shows
-the new position, or use the move commands in its menu. Bottom panels stay
-side by side, and the status bar can go above or below their row.
+the new position, or use the move commands in its menu. The status bar and
+playback controls can share an edge: they're side by side at the bottom and
+stacked in a narrow column on the left or right. At the bottom, they can go
+above or below the panel row.
+In a bottom panel, tabs stack on the left. Write's palette sections use two
+columns when the panel is wide enough and return to one column when space is tight.
+
+Move the activity bar by dragging the open space between its button groups to
+the left, right, or bottom edge. A faint grip appears there when you hover or
+focus it. Right-click or long-press the open space, or focus it and press Enter,
+to open the **Move activity bar** menu. Its position is saved for your next visit; at the
+bottom, its activity buttons line up horizontally.
+
+Choose which activities appear on the bar. Right-click an activity and choose
+**Unpin from activity bar** to remove it, or drag an activity along the bar to
+reorder it. To pin activities again, open **Settings > Activity Bar** (or choose
+**Customize activity bar** from either menu) and check the ones you want.
+In Settings, drag the handles to reorder pinned activities. Unpinned activities
+are listed at the bottom.
+Unpinned activities stay available from the jump bar, and an unpinned activity
+appears on the bar while it is open. **Restore defaults** pins every activity in
+its original order.
+
+To reorder with the keyboard, focus a pinned activity and press Shift+Space.
+Use the arrow keys to move it, then press Space to drop it or Escape to cancel.
+
+Both bars can also live in that open space. Drag a grip onto the gap until
+it highlights, or choose **Dock in activity bar** from its menu. The bars
+stay visible there and follow the activity bar's orientation. If they don't
+fit, scroll the gap.
+
+The right end of the top navigation holds one bar, usually the playback
+controls. Drop the other bar there or choose **Dock in top navigation** to
+swap their positions. When full-screen focus hides the navigation, the status
+bar falls back to its saved workspace edge. In Click, **Start click** and
+**Stop click** are on the movable transport. **Click controls** opens the
+detailed player, including the bar and rehearsal dials.
 
 Resize a panel by dragging its edge nearest the score: the inner edge on the
-left or right, or the top edge at the bottom. Drag past the minimum size to
-collapse the panel, then select its arrow button on the same dock to reopen it.
+left or right, or the top edge at the bottom. Drag past the minimum size until
+the panel fades, then release to collapse it, or drag back to keep it open.
+Select its arrow button on the same dock to reopen it.
 
 > [!NOTE]
 > **Availability: Web app with pop-ups allowed**

@@ -9,6 +9,7 @@ import { WriteStatusBar, type WriteStatusBarProps } from "./WriteStatusBar";
 import { PreviewStatusBar, type PreviewStatusBarProps } from "./PreviewStatusBar";
 import { SettingsRow } from "../SettingsRow/SettingsRow";
 import { Slider } from "../Slider/Slider";
+import { WorkspaceShell } from "../WorkspaceShell";
 
 const STAGE_STYLE: CSSProperties = {
   display: "flex",
@@ -41,6 +42,19 @@ const GALLERY_ROOT_STYLE: CSSProperties = {
   gap: 24,
   padding: 24,
 };
+
+const RESIZABLE_DOCK_STYLE: CSSProperties = {
+  minWidth: 72,
+  minHeight: 100,
+  resize: "both",
+  overflow: "hidden",
+  border: "1px solid var(--text-muted)",
+};
+const RESIZABLE_DOCK_STYLES = {
+  bottom: { ...RESIZABLE_DOCK_STYLE, width: 380, height: 100 },
+  left: { ...RESIZABLE_DOCK_STYLE, width: 80, height: 240 },
+};
+const FILL_DOCK_STYLE: CSSProperties = { width: "100%", height: "100%" };
 
 function formatPercent(zoom: number): string {
   return `${Math.round(zoom * 100)}%`;
@@ -93,7 +107,6 @@ export const ZoomControlsPrimitive: ShellStory = {
               maxZoom={4}
               onZoomChange={setZoom}
               onResetZoom={() => setZoom(1)}
-              onCalibrate={() => undefined}
             />
           }
         />
@@ -164,7 +177,6 @@ function useWriteArgs(): WriteStatusBarProps {
     onZoomChange: setZoom,
     onResetZoom: () => setZoom(1),
     onZoomToFit: () => setZoom(0.75),
-    onCalibrate: () => undefined,
     viewMode,
     onViewModeChange: setViewMode,
     useWritten,
@@ -179,6 +191,27 @@ export const Write_Default: WriteStory = {
     return (
       <div style={STAGE_STYLE}>
         <WriteStatusBar {...args} />
+      </div>
+    );
+  },
+};
+
+export const Write_ResizableDocks: WriteStory = {
+  name: "WriteStatusBar - resizable docks",
+  render: function Render() {
+    const args = useWriteArgs();
+    return (
+      <div style={GALLERY_ROOT_STYLE}>
+        {(["bottom", "left"] as const).map((side) => (
+          <div key={side} style={RESIZABLE_DOCK_STYLES[side]}>
+            <WorkspaceShell
+              style={FILL_DOCK_STYLE}
+              statusVisible
+              statusBar={<WriteStatusBar {...args} />}
+              docking={{ panelSides: {}, statusSide: side, allowPopout: false, onMove: () => undefined }}
+            />
+          </div>
+        ))}
       </div>
     );
   },
@@ -242,7 +275,6 @@ function usePreviewArgs(): PreviewStatusBarProps {
     onZoomChange: setZoom,
     onResetZoom: () => setZoom(1),
     onViewModeChange: setViewMode,
-    onCalibrate: () => undefined,
   };
 }
 

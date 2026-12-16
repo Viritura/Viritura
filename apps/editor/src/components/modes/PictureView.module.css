@@ -27,6 +27,11 @@
   display: none;
 }
 
+[data-workspace-transport-zone]:not([data-side="bottom"]) .pictureTransport {
+  flex-direction: column;
+  overflow: visible;
+}
+
 .panels {
   display: flex;
   flex: 1;

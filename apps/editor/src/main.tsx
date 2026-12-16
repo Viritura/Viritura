@@ -15,6 +15,7 @@ if (typeof window !== "undefined" && !(window as unknown as { Buffer?: unknown }
 import { WriteView } from "./components/modes/WriteView";
 import { ActivityBar, type ActivityView } from "./components/ActivityBar";
 import { AppShell } from "./components/AppShell";
+import { useActivityBarLayoutStore } from "./store/activityBarLayoutStore";
 import { PersistentJumpBarHost } from "./app/PersistentJumpBarHost";
 import { DocumentPlaybackProvider } from "./components/documentPlayback";
 import { VideoSyncBridge } from "./components/VideoSyncBridge";
@@ -151,15 +152,22 @@ function Router() {
   return <AppWithActivityBar />;
 }
 
-/** Main app shell with VS Code-style activity bar on the left. */
+/** Main app shell with a movable activity bar. */
 function AppWithActivityBar() {
   const [activeView, setActiveView] = useState<ActivityView>(() =>
     new URLSearchParams(window.location.search).get("open") === "gist-setlist" ? "click" : "write",
   );
   const settingsOpen = useSettingsCategoryStore((state) => state.open);
+  const activityBarSide = useActivityBarLayoutStore((state) => state.side);
+  const setActivityBarSide = useActivityBarLayoutStore((state) => state.setSide);
   const clickActive = useClickCanvasActive();
   const fullscreenFocus = useFullscreenFocus();
   const fullBleed = fullscreenFocus || (activeView === "click" && clickActive);
+  const appRowStyle: CSSProperties = {
+    ...APP_ROW_STYLE,
+    flexDirection: activityBarSide === "bottom" ? "column" : "row",
+    position: "relative",
+  };
   const [baselineMnx, setBaselineMnx] = useState<string>("");
   const [mnxJson, setMnxJson] = useState<string>("");
   const currentMnxRef = useRef<string>("");
@@ -252,9 +260,11 @@ function AppWithActivityBar() {
           <AppShell fullBleed={fullBleed}>
             <PersistentJumpBarHost />
             {/* Activity bar + content */}
-            <div style={APP_ROW_STYLE}>
+            <div data-app-row style={appRowStyle}>
               <ActivityBar
                 hidden={fullBleed}
+                side={activityBarSide}
+                onSideChange={setActivityBarSide}
                 activeView={activeView}
                 onViewChange={handleViewChange}
                 settingsOpen={settingsOpen}

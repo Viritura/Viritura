@@ -4,7 +4,7 @@ import type { PanelProps, PanelSide } from "../Panel/Panel";
 import { PanelDockControls, PanelDockResize } from "../Panel/dockControls";
 import { PortalContainer } from "../PortalContainer";
 import { DockControl } from "./DockControl";
-import type { DockDrop } from "./dockDrop";
+import type { DockDragPreview } from "./dockDrop";
 import type { DockTarget, dockSteps } from "./dockOrder";
 import styles from "./WorkspaceShell.module.css";
 
@@ -18,7 +18,7 @@ interface DockablePanelProps {
   allowPopout: boolean;
   steps: ReturnType<typeof dockSteps>;
   onMove: (id: string, target: DockTarget) => void;
-  onPreview: (drop: DockDrop | null) => void;
+  onPreview: (preview: DockDragPreview | null) => void;
   onPoppedOut: (id: string, poppedOut: boolean) => void;
 }
 
@@ -146,7 +146,15 @@ export function DockablePanel({
         <PanelDockResize.Provider value={popup ? false : resize}>
           {cloneElement(panel, {
             side,
-            shellStyle: { position: "absolute", inset: 0, ...(side === "bottom" || popup ? { width: "auto" } : {}) },
+            shellStyle: {
+              position: "absolute",
+              // Keep top explicit so clearing the bottom resize preview restores it.
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              ...(side === "bottom" || popup ? { width: "auto" } : {}),
+            },
           })}
         </PanelDockResize.Provider>
       </PanelDockControls.Provider>

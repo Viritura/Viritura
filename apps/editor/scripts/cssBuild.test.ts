@@ -68,11 +68,16 @@ test("production CSS preserves floating glass filters and CSS Module composition
     assert.equal(decl.value, "var(--glass-floating-filter)");
     if (rule) filterRules.push(rule);
   });
-  assert.ok(filterRules.length >= 2, "both shared glass and status dropdown filters must survive");
+  assert.ok(filterRules.length >= 1, "the shared glass filter must survive");
   assert.equal(panelFilters, 1, "the panel glass material filter must survive");
   const js = result.output
     .filter((item) => item.type === "chunk")
     .map((item) => item.code)
     .join("\n");
   assert.ok(js.includes("vi-glass-floating"), "CSS Module exports must include the global material class");
+  assert.match(
+    js,
+    /popup:\s*["'`][^"'`]*\bvi-glass-floating\b/,
+    "the status dropdown must compose the floating glass material",
+  );
 });

@@ -36,6 +36,9 @@ export interface WorkspaceMode {
   readonly toolbar?: ReactNode;
   /** Bottom status bar content. */
   readonly statusBar: ReactNode;
+  /** Playback controls that can move between the workspace and app chrome. */
+  readonly transportBar?: ReactNode;
+  readonly keepTransportInFocus?: boolean;
   /** Whether the activity's primary left panel is hidden. */
   readonly leftPanelCollapsed: boolean;
   /** Dock key of the activity's primary panel, if it can be moved. */

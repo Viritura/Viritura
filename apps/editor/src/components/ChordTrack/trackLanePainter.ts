@@ -1,6 +1,13 @@
 import { formatChordSymbolText, resolveChordSymbol } from "@viritura/core";
 import { canvasTextFont, paintBeatRuler, paintCommand } from "@viritura/renderer";
-import { LANE_HEIGHT, pointChord, positionTrackChords, sameTrackPoint } from "./trackGeometry";
+import {
+  LANE_ENTRY_BASELINE,
+  LANE_ENTRY_TOP,
+  LANE_HEIGHT,
+  pointChord,
+  positionTrackChords,
+  sameTrackPoint,
+} from "./trackGeometry";
 import type { ChordDragPreview, TimedChord, TrackPoint, TrackSystem } from "./types";
 import { HIDDEN_ITEM_COLOR } from "../../score/hiddenItems";
 
@@ -25,7 +32,14 @@ function fitChordLabel(ctx: CanvasRenderingContext2D, text: string, width: numbe
   return `${shortened}...`;
 }
 
-function paintMeasures(ctx: CanvasRenderingContext2D, { system, points, active, railY }: PaintLaneArgs): void {
+function paintMeasures(
+  ctx: CanvasRenderingContext2D,
+  args: PaintLaneArgs,
+  ink: string,
+  tickVisible: (x: number) => boolean,
+): void {
+  const { system, points, active, railY, clipLeft } = args;
+  let nextLabelX = clipLeft ?? -Infinity;
   for (const measure of system.measures) {
     ctx.strokeStyle = "rgba(74, 104, 96, 0.2)";
     ctx.lineWidth = 1;
@@ -33,17 +47,27 @@ function paintMeasures(ctx: CanvasRenderingContext2D, { system, points, active, 
     ctx.moveTo(measure.x, railY + 10);
     ctx.lineTo(measure.x, railY + LANE_HEIGHT - 10);
     ctx.stroke();
-    ctx.fillStyle = "#66746f";
-    ctx.font = "10px sans-serif";
-    ctx.fillText(String(measure.index + 1), measure.x + 5, railY + 14);
+    const labelX = measure.x + 5;
+    if (labelX >= nextLabelX) {
+      ctx.fillStyle = ink;
+      ctx.font = "600 16px sans-serif";
+      const label = String(measure.index + 1);
+      ctx.fillText(label, labelX, railY + 17);
+      nextLabelX = labelX + ctx.measureText(label).width + 6;
+    }
     const ticks = points
-      .filter((point) => point.measureIndex === measure.index)
+      .filter((point) => point.measureIndex === measure.index && tickVisible(point.x))
       .map((point) => ({
         ...point,
         isEventOnset: measure.beatAnchors.some(([beat]) => Math.abs(beat - point.beat) < 1e-9),
         active: sameTrackPoint(point, active),
       }));
-    paintBeatRuler(ctx, ticks, { rulerY: railY + 52, spatium: 13, inactiveColor: "rgb(74, 104, 96)" });
+    paintBeatRuler(ctx, ticks, {
+      rulerY: railY + LANE_ENTRY_BASELINE - 10,
+      spatium: 13,
+      inactiveColor: "rgb(74, 104, 96)",
+      drawBaseline: false,
+    });
   }
 }
 
@@ -79,8 +103,13 @@ export function paintChordLane(ctx: CanvasRenderingContext2D, args: PaintLaneArg
     ctx.rect(clipLeft, railY, Math.max(0, last.x + last.width - clipLeft), LANE_HEIGHT);
     ctx.clip();
   }
-  paintMeasures(ctx, args);
-  for (const { chord, point, width } of positionTrackChords(system, chords)) {
+  ctx.font = canvasTextFont("serif", 22);
+  const labels = positionTrackChords(system, chords).map(({ chord, point, width }) => {
+    const text = fitChordLabel(ctx, formatChordSymbolText(chord.symbol), width);
+    return { chord, point, text, endX: point.x + ctx.measureText(text).width + 2 };
+  });
+  paintMeasures(ctx, args, ink, (x) => !labels.some(({ point, endX }) => x >= point.x && x < endX));
+  for (const { chord, point, text } of labels) {
     const unsupported = resolveChordSymbol(chord.symbol).status === "unsupported";
     ctx.globalAlpha =
       dragPreview &&
@@ -88,12 +117,11 @@ export function paintChordLane(ctx: CanvasRenderingContext2D, args: PaintLaneArg
       chord.symbol === dragPreview.source.symbol
         ? 0.3
         : 1;
-    ctx.font = canvasTextFont("serif", 22);
     paintCommand(ctx, {
       type: "DrawText",
       x: point.x,
-      y: railY + 39,
-      text: fitChordLabel(ctx, formatChordSymbolText(chord.symbol), width),
+      y: railY + LANE_ENTRY_BASELINE,
+      text,
       font: "serif",
       size: 22,
       color: chord.symbol.hide ? HIDDEN_ITEM_COLOR : unsupported ? "#b33d43" : ink,
@@ -109,10 +137,10 @@ export function paintChordLane(ctx: CanvasRenderingContext2D, args: PaintLaneArg
   }
   if (active) {
     ctx.fillStyle = "rgba(33, 150, 243, 0.7)";
-    ctx.fillRect(active.x, railY + 18, 1, 32);
+    ctx.fillRect(active.x, railY + LANE_ENTRY_TOP, 1, LANE_ENTRY_BASELINE - LANE_ENTRY_TOP);
     if (!pointChord(chords, active)) {
       ctx.font = "20px sans-serif";
-      ctx.fillText("+", active.x + 6, railY + 37);
+      ctx.fillText("+", active.x + 6, railY + LANE_ENTRY_BASELINE - 2);
     }
   }
   if (playheadX !== undefined) {
@@ -125,13 +153,13 @@ export function paintChordLane(ctx: CanvasRenderingContext2D, args: PaintLaneArg
     const text = formatChordSymbolText(dragPreview.source.symbol);
     const width = ctx.measureText(text).width + 10;
     ctx.fillStyle = background;
-    ctx.fillRect(x - 4, railY + 17, width, 29);
+    ctx.fillRect(x - 4, railY + LANE_ENTRY_TOP, width, LANE_HEIGHT - LANE_ENTRY_TOP - 4);
     ctx.strokeStyle = dragPreview.valid ? "#2196f3" : "#b33d43";
-    ctx.strokeRect(x - 4, railY + 17, width, 29);
+    ctx.strokeRect(x - 4, railY + LANE_ENTRY_TOP, width, LANE_HEIGHT - LANE_ENTRY_TOP - 4);
     paintCommand(ctx, {
       type: "DrawText",
       x,
-      y: railY + 39,
+      y: railY + LANE_ENTRY_BASELINE,
       text,
       font: "serif",
       size: 22,

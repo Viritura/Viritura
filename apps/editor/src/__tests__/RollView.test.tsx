@@ -3,8 +3,11 @@ import { act, cleanup, render, renderHook, screen } from "@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Score } from "@viritura/core";
 import type { PianoRollNote } from "@viritura/piano-roll";
+import { TooltipPrimitives } from "@viritura/ui";
 import { RollView } from "../components/modes/RollView";
 import { useMixerActions, useMixerPartSync } from "../store/mixerStore";
+
+const wrapper = TooltipPrimitives.Provider;
 
 const boundary = vi.hoisted(() => ({
   canvas: vi.fn<(props: { notes: PianoRollNote[] }) => void>(),
@@ -96,7 +99,7 @@ afterEach(cleanup);
 
 describe("RollView playback mixer integration", () => {
   it("limits the derived chord rectangles to their written bar", () => {
-    render(<RollView score={makeScore()} />);
+    render(<RollView score={makeScore()} />, { wrapper });
     const chords = notes().filter((note) => note.partIndex === 2);
     expect(chords).toHaveLength(4);
     expect(chords.every((note) => note.startSeconds === 0 && note.endSeconds === 2)).toBe(true);
@@ -109,7 +112,7 @@ describe("RollView playback mixer integration", () => {
     });
     const score = makeScore();
     const original = structuredClone(score);
-    render(<RollView score={score} />);
+    render(<RollView score={score} />, { wrapper });
     expect(visibleParts()).toEqual([0, 1]);
     act(() => result.current.toggleMute(2));
     expect(visibleParts()).toEqual([0, 1, 2]);
@@ -137,7 +140,7 @@ describe("RollView playback mixer integration", () => {
       useMixerPartSync(2, true);
       return useMixerActions();
     });
-    render(<RollView score={makeScore()} />);
+    render(<RollView score={makeScore()} />, { wrapper });
     act(() => result.current.toggleMute(2));
     act(() => result.current.syncGroups(["Winds"], ["Winds", "", "Winds"]));
     act(() => result.current.toggleGroupMute("Winds"));
@@ -166,7 +169,7 @@ describe("RollView playback mixer integration", () => {
 
   it("keeps projected notes stable across playhead-only updates", () => {
     const score = makeScore();
-    const view = render(<RollView score={score} />);
+    const view = render(<RollView score={score} />, { wrapper });
     const original = notes();
     boundary.time = 0.2;
     view.rerender(<RollView score={score} />);

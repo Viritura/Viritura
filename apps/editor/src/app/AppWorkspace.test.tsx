@@ -1,7 +1,7 @@
 import { createRef, useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { Button, Panel, type WorkspaceInsets } from "@viritura/ui";
+import { Button, Panel, TooltipPrimitives, type WorkspaceInsets } from "@viritura/ui";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 import { AppWorkspace } from "./AppWorkspace";
 import type { WorkspaceMode } from "./workspaceMode";
@@ -47,17 +47,19 @@ it("reclaims panel space in fullscreen without remounting the canvas or losing p
     onTogglePanels: vi.fn(),
   };
   render(
-    <AppWorkspace
-      canvasRef={createRef<ScoreCanvasHandle>()}
-      selectedScoreIndex={0}
-      expandedCondensingStaves={new Set()}
-      viewMode="page"
-      handleViewportChange={vi.fn()}
-      handleLayoutsChange={vi.fn()}
-      handlePrintOverflowChange={vi.fn()}
-      keyboardActive={false}
-      mode={mode}
-    />,
+    <TooltipPrimitives.Provider>
+      <AppWorkspace
+        canvasRef={createRef<ScoreCanvasHandle>()}
+        selectedScoreIndex={0}
+        expandedCondensingStaves={new Set()}
+        viewMode="page"
+        handleViewportChange={vi.fn()}
+        handleLayoutsChange={vi.fn()}
+        handlePrintOverflowChange={vi.fn()}
+        keyboardActive={false}
+        mode={mode}
+      />
+    </TooltipPrimitives.Provider>,
   );
   const canvas = screen.getByTestId("canvas");
   expect(Number(canvas.dataset.left)).toBeGreaterThan(240);

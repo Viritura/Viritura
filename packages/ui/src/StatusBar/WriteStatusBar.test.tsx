@@ -30,13 +30,13 @@ describe("WriteStatusBar Responsive mode", () => {
     expect(off).toContain('aria-label="View mode"');
     expect(off).toContain(">Page</span>");
     expect(off).toContain('aria-label="Zoom slider"');
-    expect(off).toContain('aria-label="Zoom to fit"');
+    expect(off).toContain('aria-label="Zoom options"');
     const on = render({ ...props, responsive: true });
     expect(on).toContain('aria-label="View mode"');
     expect(on).toContain(">Responsive</span>");
     expect(on).not.toContain('aria-label="Responsive mode"');
     expect(on).not.toContain('aria-label="Zoom slider"');
-    expect(on).not.toContain('aria-label="Zoom to fit"');
+    expect(on).not.toContain('aria-label="Zoom options"');
     expect(on).toContain("view-settings");
   });
 

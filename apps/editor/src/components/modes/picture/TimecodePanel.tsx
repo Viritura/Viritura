@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { SectionLabel } from "@viritura/ui";
+import { SectionLabel, useStatusDock } from "@viritura/ui";
 import { usePlaybackActions, usePlaybackState } from "@viritura/playback";
 import {
   frameDuration,
@@ -19,6 +19,7 @@ export interface TimecodePanelProps {
 }
 
 export function TimecodePanel({ placement = "panel" }: TimecodePanelProps) {
+  const { vertical } = useStatusDock();
   const state = useVideoSyncState();
   const playback = usePlaybackState();
   const playbackActions = usePlaybackActions();
@@ -47,7 +48,11 @@ export function TimecodePanel({ placement = "panel" }: TimecodePanelProps) {
   );
 
   return (
-    <div className={placement === "toolbar" ? styles.toolbar : styles.panel} data-editing={openEditor === "position"}>
+    <div
+      className={placement === "toolbar" ? styles.toolbar : styles.panel}
+      data-editing={openEditor === "position"}
+      data-vertical={vertical || undefined}
+    >
       {placement === "panel" && <SectionLabel className={styles.sectionLabel} label="Timecode" />}
 
       <CurrentPosition
@@ -57,6 +62,7 @@ export function TimecodePanel({ placement = "panel" }: TimecodePanelProps) {
         onJump={jumpToTimecode}
         onStep={step}
         editing={openEditor === "position"}
+        vertical={vertical}
         onEditingChange={(editing) => setOpenEditor(editing ? "position" : null)}
       />
     </div>

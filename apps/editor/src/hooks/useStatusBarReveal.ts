@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { PanelSide } from "@viritura/ui";
+import { getStatusZoneRect, type PanelSide } from "@viritura/ui";
 
-/** Distance from the bottom of the viewport within which the status pill reveals. */
+/** Distance from the selected workspace edge within which the status bar reveals. */
 const STATUS_REVEAL_DISTANCE_PX = 120;
 
 /**
@@ -26,12 +26,9 @@ export function useStatusBarReveal(
     };
     const isNear = ({ clientX, clientY }: MouseEvent) => {
       const shell = workspace?.current;
-      const zone = shell?.querySelector("[data-workspace-status-zone]");
-      const status = zone?.getBoundingClientRect();
+      const status = shell ? getStatusZoneRect(shell) : null;
       if (
         status &&
-        status.width > 0 &&
-        status.height > 0 &&
         clientX >= status.left &&
         clientX <= status.right &&
         clientY >= status.top &&

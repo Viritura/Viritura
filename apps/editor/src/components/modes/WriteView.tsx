@@ -38,7 +38,7 @@ import { buildEngraveMode } from "../../app/buildEngraveMode";
 import { buildPublishMode } from "../../app/buildPublishMode";
 import { buildClickMode } from "../../app/buildClickMode";
 import type { WorkspaceMode, WorkspaceModeKind } from "../../app/workspaceMode";
-import { useClickCanvasConfig } from "../../store/clickCanvasStore";
+import { useClickWorkspaceState } from "../../store/clickDockStore";
 import { useClickCanvasViewport } from "./useClickCanvasViewport";
 import type { WriteViewMode as ViewMode, PreviewViewMode } from "@viritura/ui";
 import { useMenuBarWiring } from "../../app/useMenuBarWiring";
@@ -244,8 +244,6 @@ function AppInner({
     setSelectedPartIds,
     viewMode,
     setViewMode,
-    chordSettingsOpen,
-    chordSettingsWidth,
     expandedCondensingStaves,
     setExpandedCondensingStaves,
     currentZoom,
@@ -326,7 +324,7 @@ function AppInner({
   // chrome by the matching `build*Mode` builder below. Because the canvas
   // instance is never unmounted across mode switches, scroll/zoom persist.
   const { documentScore, clickMnx } = useAppModeDocument(modeKind);
-  const clickCanvasConfig = useClickCanvasConfig();
+  const clickWorkspace = useClickWorkspaceState();
   const isEngrave = modeKind === "engrave";
   const isPublish = modeKind === "publish";
   const isSetup = modeKind === "setup";
@@ -677,8 +675,8 @@ function AppInner({
   const mode: WorkspaceMode =
     modeKind === "click"
       ? buildClickMode({
+          ...clickWorkspace,
           canvasRef,
-          config: clickCanvasConfig,
           mnx: clickMnx,
           canvasZoom: currentZoom,
           onTogglePanels: () => togglePanels(leftPanelRef, rightPanelRef),
@@ -752,8 +750,6 @@ function AppInner({
                 onTogglePanels: () => togglePanels(leftPanelRef, rightPanelRef),
                 leftFloat,
                 sourceFloat,
-                chordSettingsOpen,
-                chordSettingsWidth,
                 selectedScoreIndex,
                 selectedPartIds,
                 handleSelectScore,

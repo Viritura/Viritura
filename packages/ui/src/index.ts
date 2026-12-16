@@ -25,8 +25,10 @@ export { LongPressButton, type LongPressButtonProps, type LongPressOption } from
 // ── Layout Components ──
 export {
   Panel,
+  PanelColumns,
   PanelFooter,
   PanelScrollArea,
+  useBottomPanelLayout,
   usePanelState,
   type PanelFooterProps,
   type PanelProps,
@@ -38,10 +40,21 @@ export {
 export {
   WorkspaceShell,
   WORKSPACE_STATUS_ID,
+  WORKSPACE_TRANSPORT_ID,
   WORKSPACE_STATUS_ZONE_HEIGHT,
+  DockMoveMenu,
+  getStatusZoneRect,
+  mergeDockOrder,
+  useDockGripDrag,
+  useStatusDock,
   type WorkspaceShellProps,
   type WorkspaceDocking,
   type WorkspaceInsets,
+  type WorkspaceBarId,
+  type WorkspaceChromeSlot,
+  type WorkspaceChromeSlotId,
+  type DockMoveMenuItem,
+  type DockMoveMenuProps,
 } from "./WorkspaceShell";
 
 // ── Composite Components ──

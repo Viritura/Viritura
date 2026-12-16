@@ -16,9 +16,6 @@
   min-height: 0;
   overflow: hidden;
   position: relative;
-  /* Accent tokens consumed by Panel / status pill / tinted descendants. */
-  --accent-rgb: 33, 94, 78;
-  --on-accent: #fff;
   --accent-grad: linear-gradient(135deg, #215e4e 0%, #3f8a74 100%);
 }
 
@@ -84,12 +81,7 @@
   --panel-handle-depth: 22px;
   --panel-handle-direction: 45deg;
   appearance: none;
-  background: rgba(255, 255, 255, 0.58) !important;
-  border: 1px solid rgba(255, 255, 255, 0.62) !important;
-  border-radius: 0 12px 12px 0;
-  box-shadow:
-    0 4px 14px rgba(20, 20, 28, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  composes: vi-glass-panel from global;
   cursor: pointer;
   font: inherit;
   height: 64px !important;
@@ -98,9 +90,12 @@
   position: relative;
   transition:
     width var(--motion-fast) var(--ease-standard),
-    height var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard);
+    height var(--motion-fast) var(--ease-standard);
   width: var(--panel-handle-depth) !important;
+}
+
+.panelRecovery[data-side="left"] .panelHandle {
+  border-radius: 0 12px 12px 0;
 }
 
 .panelRecovery[data-side="right"] .panelHandle {
@@ -130,7 +125,6 @@
 .panelHandle:hover,
 .panelHandle:focus-visible {
   --panel-handle-depth: 28px;
-  background: rgba(255, 255, 255, 0.82) !important;
 }
 
 .panelHandle:focus-visible {
@@ -138,21 +132,13 @@
   outline-offset: 2px;
 }
 
-:global([data-theme="dark"]) .panelHandle,
-:global([data-theme="midnight"]) .panelHandle {
-  background: rgba(36, 36, 50, 0.86) !important;
-  border-color: rgba(255, 255, 255, 0.16) !important;
-  box-shadow:
-    0 4px 14px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-/* ── Peek-on-hover status zone ────────────────────────────────── */
+/* ── Status and transport rails ───────────────────────────────── */
 
 .statusZone {
   align-items: flex-end;
   display: flex;
-  justify-content: center;
+  gap: var(--space-1);
+  justify-content: safe center;
   pointer-events: none;
   position: absolute;
   z-index: 10;
@@ -168,6 +154,7 @@
 .statusZone:not([data-side="bottom"]) {
   align-items: center;
   bottom: 0;
+  flex-direction: column;
   padding: var(--space-2);
   top: 0;
   width: var(--workspace-status-rail-width);
@@ -180,7 +167,20 @@
   right: 0;
 }
 
-.statusZone > * {
+.barZone {
+  display: flex;
+  max-height: 100%;
+  max-width: 100%;
+  min-width: 0;
+  position: relative;
+}
+
+.statusZone:not([data-side="bottom"]) .barZone {
+  min-height: 0;
+  width: 100%;
+}
+
+.barZone > * {
   opacity: 0;
   pointer-events: none;
   transform: var(--status-hidden-offset, translateY(18px));
@@ -196,42 +196,101 @@
   --status-hidden-offset: translateX(18px);
 }
 
-.statusZoneVisible > *,
-.statusZone[data-dock-dragging] > *,
-.statusZone:has(:focus-visible) > *,
-.statusZone:has([data-state="open"]) > * {
+.barZone[data-bar-visible] > *,
+.barZone[data-dock-dragging] > *,
+.barZone:has(:focus-visible) > *,
+.barZone:has(.grabBar[aria-expanded="true"]) > * {
   opacity: 1;
   pointer-events: auto;
   transform: translateY(0);
 }
 
-.statusContent {
+.barContent {
   align-items: center;
+  composes: surface from "../StatusBar/StatusBar.module.css";
   display: flex;
-  gap: var(--space-1);
   max-height: 100%;
   max-width: 100%;
 }
 
-.statusZone:not([data-side="bottom"]) .statusContent {
+.statusZone:not([data-side="bottom"]) .barContent {
   flex-direction: column;
-  overflow-wrap: anywhere;
+  overflow: auto;
   width: 100%;
+}
+
+.statusZone[data-side="bottom"] .barZone:has(> .barContent) {
+  align-self: stretch;
+}
+
+.statusZone[data-side="bottom"] .barZone[data-workspace-transport-zone] {
+  flex-shrink: 0;
+}
+
+.statusZone[data-side="bottom"]:has(.barZone + .barZone) .barZone[data-workspace-transport-zone] {
+  max-width: 60%;
+}
+
+.statusZone[data-side="bottom"] .barContent {
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+/* Status bar hosted by app chrome: always shown, sized by the host. */
+.statusSlotZone {
+  align-self: stretch;
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+}
+
+/* Seated in chrome rather than floating, so it drops the floating-bar shadow
+   until it is lifted out by a drag. */
+.statusSlotZone .barContent {
+  box-shadow: none;
+  flex-shrink: 0;
+}
+
+.statusSlotZone[data-dock-dragging] .barContent {
+  box-shadow: var(--shadow-floating-bar);
+}
+
+/* The host scrolls along its long axis, so content keeps its full length there. */
+.statusSlotZone:not([data-side="bottom"]) .barContent {
+  flex-direction: column;
+  max-height: none;
+  width: 100%;
+}
+
+.statusSlotZone[data-side="bottom"] .barContent {
+  max-width: none;
+}
+
+[data-navbar-bar-slot] .statusSlotZone[data-side="bottom"] {
+  align-self: center;
+  min-width: 0;
+}
+
+[data-navbar-bar-slot] .statusSlotZone[data-side="bottom"] .barContent {
+  flex-shrink: 1;
+  max-width: 100%;
+  overflow: auto;
+  scrollbar-width: none;
 }
 
 /*
  * A thin pill like a mobile home indicator. The visible pill stays small; the
  * button around it is the hit area. Panel chrome clips overflow and the tab row
  * sits directly below, so the hit area is real layout rather than an invisible
- * overhang: 24px tall meets the WCAG 2.5.8 minimum, and coarse pointers get a
- * 120x36 target instead.
+ * overhang. Horizontal handles span the row, with a 24px target height
+ * (36px for coarse pointers).
  */
 .grabBar {
   --grab-bar-hit-block: 24px;
-  --grab-bar-hit-inline: 72px;
   --grab-bar-pill-block: 4px;
   --grab-bar-pill-inline: 36px;
-
   align-items: center;
   align-self: center;
   appearance: none;
@@ -246,19 +305,23 @@
   justify-content: center;
   padding: 0;
   touch-action: none;
-  width: var(--grab-bar-hit-inline);
+  -webkit-touch-callout: none;
+  user-select: none;
+  width: 100%;
 }
 
-.grabBar::before {
+.grabBarMark {
   background: currentColor;
   border-radius: var(--radius-pill);
-  content: "";
   height: var(--grab-bar-pill-block);
   width: var(--grab-bar-pill-inline);
 }
 
-/* In the bottom status pill the bar sits at the leading edge, rotated upright. */
-.statusZone[data-side="bottom"] .grabBar {
+/* In the bottom status pill the bar sits at the leading edge, rotated upright.
+   Its slack on each side of the pill matches the bar's control gap. */
+.statusZone[data-side="bottom"] .grabBar,
+.statusSlotZone[data-side="bottom"] .grabBar {
+  --grab-bar-hit-block: calc(var(--grab-bar-pill-block) + 2 * var(--space-2));
   --grab-bar-hit-inline: 40px;
   --grab-bar-pill-inline: 20px;
 
@@ -266,19 +329,29 @@
   width: var(--grab-bar-hit-block);
 }
 
-.statusZone[data-side="bottom"] .grabBar::before {
+/* The grab bar's own slack is the leading space, so the bar content after it
+   drops its leading padding instead of doubling the gap. */
+.barContent > .grabBar[data-side="bottom"] + * {
+  padding-inline-start: 0;
+}
+
+.barContent > .grabBar:not([data-side="bottom"]) + * {
+  padding-block-start: 0;
+}
+
+.statusZone[data-side="bottom"] .grabBarMark,
+.statusSlotZone[data-side="bottom"] .grabBarMark {
   height: var(--grab-bar-pill-inline);
   width: var(--grab-bar-pill-block);
 }
 
-.statusZone:not([data-side="bottom"]) .grabBar {
-  --grab-bar-hit-inline: 56px;
+.grabBar:not([data-side="bottom"]) {
   --grab-bar-pill-inline: 28px;
 }
 
 .grabBar:hover,
 .grabBar:focus-visible,
-.grabBar[data-state="open"] {
+.grabBar[aria-expanded="true"] {
   color: var(--text);
 }
 
@@ -294,18 +367,18 @@
 @media (any-pointer: coarse) {
   .grabBar {
     --grab-bar-hit-block: 36px;
-    --grab-bar-hit-inline: 120px;
     --grab-bar-pill-block: 5px;
     --grab-bar-pill-inline: 44px;
   }
 
-  .statusZone[data-side="bottom"] .grabBar {
+  .statusZone[data-side="bottom"] .grabBar,
+  .statusSlotZone[data-side="bottom"] .grabBar {
+    --grab-bar-hit-block: 36px;
     --grab-bar-hit-inline: 48px;
     --grab-bar-pill-inline: 24px;
   }
 
-  .statusZone:not([data-side="bottom"]) .grabBar {
-    --grab-bar-hit-inline: 64px;
+  .grabBar:not([data-side="bottom"]) {
     --grab-bar-pill-inline: 32px;
   }
 }
@@ -377,14 +450,17 @@
   }
 }
 
-/* The dragged item follows the pointer; the drop preview shows where it will land. */
-.shell [data-dock-dragging] {
+/* Keep the wrapper free of filters and opacity so the glass can sample the workspace. */
+.shell [data-dock-dragging],
+.statusSlotZone[data-dock-dragging] {
   cursor: grabbing;
-  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.28));
-  opacity: 0.9;
   transform: translate(var(--dock-drag-x, 0), var(--dock-drag-y, 0));
   will-change: transform;
   z-index: 30;
+}
+
+.shell [data-workspace-panel][data-dock-dragging] {
+  --glass-panel-depth-shadow: 0 16px 40px rgba(0, 0, 0, 0.42);
 }
 
 .dropPreview {
@@ -398,7 +474,7 @@
 
 .dropPreview:not([data-insertion])[data-side="left"],
 .dropPreview:not([data-insertion])[data-side="right"] {
-  inset-block: 8px;
+  inset-block: 8px 72px;
   width: 64px;
 }
 
@@ -409,10 +485,8 @@
   right: 8px;
 }
 
-.dropPreview:not([data-insertion])[data-side="bottom"] {
-  bottom: 8px;
-  height: 64px;
-  inset-inline: 8px;
+.dropPreview:not([data-active], [data-insertion]) {
+  opacity: 0.35;
 }
 
 .dropPreview[data-insertion] {

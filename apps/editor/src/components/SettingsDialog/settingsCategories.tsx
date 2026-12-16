@@ -8,6 +8,7 @@ import {
   KeyboardMusic,
   Music,
   Palette,
+  PanelLeft,
   Play,
   Volume2,
   Waves,
@@ -18,6 +19,7 @@ import {
   DefaultReverbSettings,
   isDesktopHost,
 } from "../../instrumentProfiles";
+import { ActivityBarPanel } from "./panels/ActivityBarPanel";
 import { AppearancePanel } from "./panels/AppearancePanel";
 import { ImportPanel } from "./panels/ImportPanel";
 import { RenderingPanel } from "./panels/RenderingPanel";
@@ -81,6 +83,15 @@ const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
     description: "Editor chrome and colour theme.",
     keywords: ["theme", "dark", "light", "midnight", "colour", "color", "contrast"],
     Panel: AppearancePanel,
+  },
+  {
+    id: "activity-bar",
+    label: "Activity Bar",
+    group: "General",
+    icon: <PanelLeft size={14} />,
+    description: "Which activities are pinned to the activity bar, and their order.",
+    keywords: ["pin", "unpin", "hide", "show", "reorder", "customize", "sidebar", "rail", "views"],
+    Panel: ActivityBarPanel,
   },
   {
     id: "chord-track",
