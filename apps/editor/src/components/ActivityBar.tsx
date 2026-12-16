@@ -15,15 +15,14 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { ListChecks, Settings } from "lucide-react";
+import { Ellipsis, ListChecks, Pin, Settings } from "lucide-react";
 import {
-  CascadingMenu,
   ContextMenu,
   DockMoveMenu,
   IconButton,
+  ListRow,
   useDockGripDrag,
   type ContextMenuState,
-  type CascadingMenuItem,
   type PanelSide,
 } from "@viritura/ui";
 import { AccountButton } from "../auth";
@@ -33,6 +32,7 @@ import { useActivityBarLayoutStore } from "../store/activityBarLayoutStore";
 import { resolveActivityBarItems, useActivityBarItemsStore } from "../store/activityBarItemsStore";
 import { openSettings } from "./SettingsDialog";
 import { ActivityBarItem } from "./ActivityBarItem";
+import { ActivityRailPopover } from "./ActivityRailPopover";
 import type { ActivityDefinition, ActivityView } from "./activityRegistry";
 import styles from "./ActivityBar.module.css";
 
@@ -49,28 +49,44 @@ interface ActivityOverflowProps {
 }
 
 function ActivityOverflow({ activities, side, onSelect, onPin }: ActivityOverflowProps) {
+  const [open, setOpen] = useState(false);
   if (activities.length === 0) return null;
-  const entries = activities.map(({ view, label, icon: Icon }) => ({ id: view, label, icon: <Icon size={16} /> }));
-  const items: CascadingMenuItem[] = [
-    ...entries.map((entry) => ({ ...entry, onSelect: () => onSelect(entry.id) })),
-    { id: "pin-separator", separator: true },
-    {
-      id: "pin",
-      label: "Pin to activity bar",
-      children: entries.map((entry) => ({ ...entry, onSelect: () => onPin(entry.id) })),
-    },
-  ];
   return (
-    <CascadingMenu
+    <ActivityRailPopover
+      open={open}
+      onOpenChange={setOpen}
       label="More activities"
-      ariaLabel="More activities"
-      tooltip="More activities"
-      triggerVariant="overflow"
-      triggerSize="rail"
-      className={styles.item}
+      panelLabel="More activities"
+      active={open}
+      icon={<Ellipsis size={20} aria-hidden="true" />}
       side={side === "left" ? "right" : side === "right" ? "left" : "top"}
-      items={items}
-    />
+      popoverClassName={styles.overflowPanel}
+    >
+      {activities.map(({ view, label, icon: Icon }) => (
+        <div key={view} className={styles.overflowRow}>
+          <ListRow
+            leading={<Icon size={16} aria-hidden="true" />}
+            onClick={() => {
+              setOpen(false);
+              onSelect(view);
+            }}
+          >
+            {label}
+          </ListRow>
+          <IconButton
+            size="sm"
+            variant="ghost"
+            tooltip={`Pin ${label} to activity bar`}
+            onClick={() => {
+              setOpen(false);
+              onPin(view);
+            }}
+          >
+            <Pin size={16} aria-hidden="true" />
+          </IconButton>
+        </div>
+      ))}
+    </ActivityRailPopover>
   );
 }
 

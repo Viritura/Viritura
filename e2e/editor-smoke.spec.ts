@@ -617,7 +617,7 @@ test("unpins, reorders, and re-pins activity bar items", async ({ page }) => {
         [...(slot.parentElement?.querySelectorAll<HTMLButtonElement>("button[aria-label]") ?? [])]
           .filter(
             (button) =>
-              !slot.contains(button) && !button.closest("[class*='bottomActions']") && button.ariaHasPopup !== "menu",
+              !slot.contains(button) && !button.closest("[class*='bottomActions']") && button.ariaHasPopup !== "dialog",
           )
           .map((button) => button.getAttribute("aria-label")),
       );
@@ -662,8 +662,9 @@ test("unpins, reorders, and re-pins activity bar items", async ({ page }) => {
   await expect(settings).toHaveCount(0);
 
   const more = item("More activities");
+  const overflow = page.getByRole("dialog", { name: "More activities" });
   await more.press("Enter");
-  const openPicture = page.getByRole("menu", { name: "More activities" }).getByRole("menuitem", { name: "Picture" });
+  const openPicture = overflow.getByRole("button", { name: "Picture", exact: true });
   await expect(openPicture.locator("svg.lucide-clapperboard")).toBeVisible();
   await openPicture.click();
   await expect(item("Picture")).toHaveAttribute("aria-pressed", "true");
@@ -671,14 +672,13 @@ test("unpins, reorders, and re-pins activity bar items", async ({ page }) => {
   await expect(item("Picture")).toHaveCount(0);
 
   await more.press("Enter");
-  await page.getByRole("menuitem", { name: "Pin to activity bar" }).press("ArrowRight");
-  const pinPicture = page
-    .getByRole("menu", { name: "Pin to activity bar" })
-    .getByRole("menuitem", { name: "Picture", exact: true });
-  await expect(pinPicture.locator("svg.lucide-clapperboard")).toBeVisible();
-  await pinPicture.press("Enter");
+  await expect(openPicture).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(overflow.getByRole("button", { name: "Pin Picture to activity bar" })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(more).toHaveCount(0);
   await expect(item("Picture")).toBeVisible();
+  await expect(item("Write")).toHaveAttribute("aria-pressed", "true");
   await expect
     .poll(activityNames)
     .toEqual(["Setup", "Roll", "Write", "Engrave", "Play", "Click", "Picture", "Review", "Publish"]);

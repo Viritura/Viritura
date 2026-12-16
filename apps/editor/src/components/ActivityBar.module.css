@@ -129,6 +129,18 @@
   flex-direction: row;
 }
 
+.overflowPanel {
+  min-width: 180px;
+  padding: var(--space-1);
+}
+
+.overflowRow {
+  align-items: center;
+  display: grid;
+  gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .itemSlot {
   position: relative;
   touch-action: none;

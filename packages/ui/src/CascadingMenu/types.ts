@@ -1,9 +1,6 @@
-import type { ReactNode } from "react";
-
 export interface CascadingMenuItem {
   readonly id: string;
   readonly label?: string;
-  readonly icon?: ReactNode;
   readonly onSelect?: () => void;
   readonly disabled?: boolean;
   readonly separator?: boolean;
@@ -28,9 +25,7 @@ export interface CascadingMenuProps {
    */
   readonly triggerFullWidth?: boolean;
   /** Size of the trigger button. Defaults to the Button primitive's medium size. */
-  readonly triggerSize?: "xs" | "sm" | "md" | "lg" | "rail";
-  /** Preferred side of the trigger on which to open the menu. */
-  readonly side?: "top" | "right" | "bottom" | "left";
+  readonly triggerSize?: "xs" | "sm" | "md" | "lg";
   /** Dropdown label and arrow, or a compact three-dot action button. Defaults to `dropdown`. */
   readonly triggerVariant?: "dropdown" | "overflow";
 }

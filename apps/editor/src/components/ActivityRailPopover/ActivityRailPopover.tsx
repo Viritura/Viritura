@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { IconButton, Tooltip } from "@viritura/ui";
+import { Button, Tooltip } from "@viritura/ui";
 import styles from "./ActivityRailPopover.module.css";
 
 export interface ActivityRailPopoverProps {
@@ -11,6 +11,7 @@ export interface ActivityRailPopoverProps {
   /** Rail icon plus any status indicator overlaid on it. */
   readonly icon: ReactNode;
   readonly active: boolean;
+  readonly side?: "right" | "left" | "top";
   readonly triggerClassName?: string;
   /** Sizing and padding for the popover panel. */
   readonly popoverClassName?: string;
@@ -19,13 +20,14 @@ export interface ActivityRailPopoverProps {
   readonly children: ReactNode;
 }
 
-/** Activity-bar button that opens its panel in a popover to the right of the rail. */
+/** Activity-bar button that opens a popover beside the rail. */
 export function ActivityRailPopover({
   open,
   onOpenChange,
   label,
   icon,
   active,
+  side = "right",
   triggerClassName,
   popoverClassName,
   panelLabel,
@@ -33,27 +35,24 @@ export function ActivityRailPopover({
 }: ActivityRailPopoverProps) {
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
-      {/* Opens to the right: the activity bar is a vertical strip, so a
-       *  bottom-opening tooltip would cover the next button down. Suppressed
-       *  while the popover is open, or it would sit over the panel. */}
-      <Tooltip content={label} side="right" open={open ? false : undefined}>
+      <Tooltip content={label} side={side} open={open ? false : undefined}>
         <Popover.Trigger asChild>
-          <IconButton
+          <Button
+            shape="icon"
             size="rail"
             variant="ghost"
             className={triggerClassName ? `${styles.trigger} ${triggerClassName}` : styles.trigger}
             active={active}
-            tooltipSide="right"
-            aria-label={label}
+            ariaLabel={label}
           >
             {icon}
-          </IconButton>
+          </Button>
         </Popover.Trigger>
       </Tooltip>
       <Popover.Portal>
         <Popover.Content
           className={popoverClassName ? `${styles.popover} ${popoverClassName}` : styles.popover}
-          side="right"
+          side={side}
           align="end"
           sideOffset={8}
           collisionPadding={12}

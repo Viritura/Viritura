@@ -12,22 +12,11 @@ function RenderItem({ item, container }: { readonly item: CascadingMenuItem; rea
     return <DropdownMenu.Separator className={styles.separator} />;
   }
 
-  const label = item.icon ? (
-    <span className={styles.itemLabel}>
-      <span className={styles.itemIcon} aria-hidden="true">
-        {item.icon}
-      </span>
-      {item.label}
-    </span>
-  ) : (
-    item.label
-  );
-
   if (item.children && item.children.length > 0) {
     return (
       <DropdownMenu.Sub>
         <DropdownMenu.SubTrigger className={styles.item} disabled={item.disabled}>
-          {label}
+          <span>{item.label}</span>
           <ChevronRight className={styles.submenuArrow} size={14} aria-hidden="true" />
         </DropdownMenu.SubTrigger>
         <DropdownMenu.Portal container={container ?? portal}>
@@ -49,7 +38,7 @@ function RenderItem({ item, container }: { readonly item: CascadingMenuItem; rea
 
   return (
     <DropdownMenu.Item className={styles.item} disabled={item.disabled} onSelect={item.onSelect}>
-      {label}
+      {item.label}
     </DropdownMenu.Item>
   );
 }
@@ -64,7 +53,6 @@ export function CascadingMenu({
   triggerFullWidth = true,
   triggerSize,
   triggerVariant = "dropdown",
-  side,
 }: CascadingMenuProps) {
   const portal = useContext(PortalContainer);
   // When rendered inside a modal Radix Dialog, `react-remove-scroll` blocks
@@ -81,7 +69,6 @@ export function CascadingMenu({
   }, []);
 
   const overflow = triggerVariant === "overflow";
-  const contentSide = side ?? "bottom";
   const fullWidth = !overflow && triggerFullWidth;
   const triggerClass = [overflow ? "" : styles.trigger, fullWidth ? styles.triggerFull : "", className ?? ""]
     .filter(Boolean)
@@ -94,7 +81,6 @@ export function CascadingMenu({
           ref={setTriggerRef}
           ariaLabel={ariaLabel}
           tooltip={tooltip}
-          tooltipSide={side}
           className={triggerClass}
           fullWidth={fullWidth}
           size={triggerSize}
@@ -114,8 +100,8 @@ export function CascadingMenu({
       <DropdownMenu.Portal container={container ?? portal}>
         <DropdownMenu.Content
           className={styles.content}
-          side={contentSide}
-          align={overflow && (contentSide === "top" || contentSide === "bottom") ? "end" : "start"}
+          side="bottom"
+          align={overflow ? "end" : "start"}
           sideOffset={4}
           collisionPadding={8}
           collisionBoundary={container ?? undefined}
