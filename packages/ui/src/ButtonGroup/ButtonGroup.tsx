@@ -24,6 +24,8 @@ export interface ButtonGroupProps<T extends string = string> {
   value: T;
   /** Called when user selects an option */
   onChange: (value: T) => void;
+  /** Stack the options vertically instead of laying them out in a row. */
+  orientation?: "horizontal" | "vertical";
   /** Disable every option in the group. */
   disabled?: boolean;
   /** Accessible name for the group when no external label names it. */
@@ -62,6 +64,7 @@ export function ButtonGroup<T extends string = string>({
   options,
   value,
   onChange,
+  orientation = "horizontal",
   disabled = false,
   ariaLabel,
   ariaLabelledBy,
@@ -78,7 +81,7 @@ export function ButtonGroup<T extends string = string>({
       id={id}
       className={`${styles.group} ${className ?? ""}`}
       role="radiogroup"
-      aria-orientation="horizontal"
+      aria-orientation={orientation}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledByAttribute ?? ariaLabelledBy}
       aria-describedby={ariaDescribedByAttribute ?? ariaDescribedBy}

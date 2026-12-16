@@ -111,12 +111,17 @@ for (const side of ["left", "right"] as const) {
     await slider.click({ position: { x: track.width / 2, y: 5 } });
     await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(lowZoom);
 
-    const pitchToggle = zone.getByRole("button", { name: "Written pitch" });
-    const wasWritten = (await pitchToggle.getAttribute("aria-pressed")) === "true";
-    await expect(pitchToggle).toHaveText(wasWritten ? "W" : "C");
-    await pitchToggle.click();
-    await expect(pitchToggle).toHaveText(wasWritten ? "C" : "W");
-    await expect(pitchToggle).toHaveAttribute("aria-pressed", String(!wasWritten));
+    const pitch = zone.getByRole("radiogroup", { name: "Pitch display" });
+    await expect(pitch).toHaveAttribute("aria-orientation", "vertical");
+    const concert = pitch.getByRole("radio", { name: "Concert", exact: true });
+    const written = pitch.getByRole("radio", { name: "Written", exact: true });
+    await expect(concert.getByText("Concert")).toHaveCSS("writing-mode", "sideways-lr");
+    await expect(written.getByText("Written")).toHaveCSS("writing-mode", "sideways-lr");
+    await concert.click();
+    await expect(concert).toBeChecked();
+    await concert.press("ArrowDown");
+    await expect(written).toBeFocused();
+    await expect(written).toBeChecked();
 
     const viewMode = zone.getByRole("button", { name: "View mode" });
     await expect(viewMode).toHaveText("");

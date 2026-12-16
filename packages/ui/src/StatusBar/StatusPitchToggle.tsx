@@ -1,6 +1,6 @@
 import { ButtonGroup } from "../ButtonGroup/ButtonGroup";
-import { Button } from "../Button/Button";
 import { useStatusDock } from "../WorkspaceShell";
+import styles from "./StatusPitchToggle.module.css";
 
 interface StatusPitchToggleProps {
   useWritten: boolean | undefined;
@@ -9,26 +9,14 @@ interface StatusPitchToggleProps {
 
 export function StatusPitchToggle({ useWritten = false, onChange }: StatusPitchToggleProps) {
   const { vertical } = useStatusDock();
-  if (vertical) {
-    return (
-      <Button
-        variant="ghost"
-        size="sm"
-        label={useWritten ? "W" : "C"}
-        ariaLabel="Written pitch"
-        aria-pressed={useWritten}
-        tooltip={useWritten ? "Written pitch. Switch to concert pitch" : "Concert pitch. Switch to written pitch"}
-        onClick={() => onChange(!useWritten)}
-      />
-    );
-  }
 
   return (
     <ButtonGroup
       ariaLabel="Pitch display"
+      orientation={vertical ? "vertical" : "horizontal"}
       options={[
-        { value: "concert", label: "Concert" },
-        { value: "written", label: "Written" },
+        { value: "concert", label: vertical ? <span className={styles.label}>Concert</span> : "Concert" },
+        { value: "written", label: vertical ? <span className={styles.label}>Written</span> : "Written" },
       ]}
       value={useWritten ? "written" : "concert"}
       onChange={(value) => onChange(value === "written")}
