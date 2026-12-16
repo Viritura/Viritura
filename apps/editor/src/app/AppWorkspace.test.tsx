@@ -8,7 +8,7 @@ import type { WorkspaceMode } from "./workspaceMode";
 
 vi.mock("./WorkspaceCanvas", () => ({
   WorkspaceCanvas: ({ insets }: { insets: WorkspaceInsets }) => (
-    <output data-testid="canvas" data-left={insets.left} data-right={insets.right} />
+    <output data-testid="canvas" data-left={insets.left} data-right={insets.right} data-bottom={insets.bottom} />
   ),
 }));
 
@@ -67,6 +67,8 @@ it("reclaims panel space in fullscreen without remounting the canvas or losing p
   expect(screen.getByTestId("canvas")).toBe(canvas);
   expect(canvas.dataset.left).toBe("0");
   expect(canvas.dataset.right).toBe("0");
+  fireEvent.mouseMove(window, { clientY: window.innerHeight - 1 });
+  expect(canvas.dataset.bottom).toBe("0");
   fullscreen(null);
   expect(screen.getByRole("button", { name: "Panel 1" })).toBeTruthy();
   expect(screen.getByTestId("canvas")).toBe(canvas);

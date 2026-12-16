@@ -1,4 +1,4 @@
-import { Columns2, File, MoveHorizontal, Rows2, Scan } from "lucide-react";
+import { Columns2, File, LayoutTemplate, MoveHorizontal, Rows2 } from "lucide-react";
 
 export const PAGE_VIEW_OPTIONS = [
   { value: "page", label: "Page", icon: File },
@@ -7,4 +7,4 @@ export const PAGE_VIEW_OPTIONS = [
 ] as const;
 
 export const HORIZON_VIEW_OPTION = { value: "horizon", label: "Horizon", icon: MoveHorizontal } as const;
-export const RESPONSIVE_VIEW_OPTION = { value: "responsive", label: "Responsive", icon: Scan } as const;
+export const RESPONSIVE_VIEW_OPTION = { value: "responsive", label: "Responsive", icon: LayoutTemplate } as const;

@@ -10,12 +10,14 @@ interface DockPreferences {
   panelSides: WorkspaceDocking["panelSides"];
   statusSide: PanelSide;
   statusPinned: boolean;
+  fullscreenFocus: boolean;
   orders: NonNullable<WorkspaceDocking["orders"]>;
 }
 
 interface DockState extends DockPreferences {
   move: WorkspaceDocking["onMove"];
   setStatusPinned: (statusPinned: boolean) => void;
+  setFullscreenFocus: (fullscreenFocus: boolean) => void;
 }
 
 function isSide(value: unknown): value is PanelSide {
@@ -23,7 +25,13 @@ function isSide(value: unknown): value is PanelSide {
 }
 
 function readPreferences(): DockPreferences {
-  const defaults: DockPreferences = { panelSides: {}, statusSide: "bottom", statusPinned: true, orders: {} };
+  const defaults: DockPreferences = {
+    panelSides: {},
+    statusSide: "bottom",
+    statusPinned: true,
+    fullscreenFocus: true,
+    orders: {},
+  };
   if (typeof window === "undefined") return defaults;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -33,6 +41,7 @@ function readPreferences(): DockPreferences {
       panelSides: Object.fromEntries(Object.entries(stored?.panelSides ?? {}).filter(([, side]) => isSide(side))),
       statusSide: isSide(stored?.statusSide) ? stored.statusSide : defaults.statusSide,
       statusPinned: typeof stored?.statusPinned === "boolean" ? stored.statusPinned : defaults.statusPinned,
+      fullscreenFocus: typeof stored?.fullscreenFocus === "boolean" ? stored.fullscreenFocus : defaults.fullscreenFocus,
       orders: Object.fromEntries(
         Object.entries(stored?.orders ?? {}).filter(
           ([side, order]) =>
@@ -72,11 +81,15 @@ export const useWorkspaceDockStore = create<DockState>()((set) => ({
         : { panelSides: { ...panelSides, [id]: side }, orders: nextOrders };
     }),
   setStatusPinned: (statusPinned) => set({ statusPinned }),
+  setFullscreenFocus: (fullscreenFocus) => set({ fullscreenFocus }),
 }));
 
-useWorkspaceDockStore.subscribe(({ panelSides, statusSide, statusPinned, orders }) => {
+useWorkspaceDockStore.subscribe(({ panelSides, statusSide, statusPinned, fullscreenFocus, orders }) => {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ panelSides, statusSide, statusPinned, orders }));
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ panelSides, statusSide, statusPinned, fullscreenFocus, orders }),
+    );
   } catch (error) {
     console.warn("Could not save workspace docking preferences", error);
   }
@@ -88,10 +101,11 @@ interface WorkspaceDock {
   workspaceRef: RefObject<HTMLDivElement | null>;
 }
 
-export function useWorkspaceDock(hasStatusBar: boolean): WorkspaceDock {
+export function useWorkspaceDock(hasStatusBar: boolean, forceStatusReveal = false): WorkspaceDock {
   const { panelSides, statusSide, statusPinned, orders, move } = useWorkspaceDockStore();
   const workspaceRef = useRef<HTMLDivElement>(null);
-  const revealed = useStatusBarReveal(hasStatusBar && !statusPinned, statusSide, workspaceRef);
+  const pinned = statusPinned && !forceStatusReveal;
+  const revealed = useStatusBarReveal(hasStatusBar && !pinned, statusSide, workspaceRef);
   return {
     docking: {
       panelSides,
@@ -100,7 +114,7 @@ export function useWorkspaceDock(hasStatusBar: boolean): WorkspaceDock {
       onMove: move,
       allowPopout: !isDesktopHost(),
     },
-    statusVisible: statusPinned || revealed,
+    statusVisible: pinned || revealed,
     workspaceRef,
   };
 }

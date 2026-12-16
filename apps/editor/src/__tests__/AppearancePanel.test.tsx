@@ -30,4 +30,15 @@ describe("AppearancePanel", () => {
     expect(screen.getByRole("switch", { name: "Keep status bar visible", checked: false })).toBe(pinned);
     expect(JSON.parse(localStorage.getItem("viritura.workspace.docking") ?? "")).toMatchObject({ statusPinned: false });
   });
+
+  it("persists the fullscreen focus preference without changing how the status bar is pinned", () => {
+    render(<AppearancePanel />);
+    fireEvent.click(screen.getByRole("switch", { name: "Focus in fullscreen", checked: true }));
+
+    expect(screen.getByRole("switch", { name: "Focus in fullscreen", checked: false })).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem("viritura.workspace.docking") ?? "")).toMatchObject({
+      fullscreenFocus: false,
+      statusPinned: true,
+    });
+  });
 });

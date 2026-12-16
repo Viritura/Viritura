@@ -13,8 +13,10 @@ import { WorkspaceCanvas } from "./WorkspaceCanvas";
 import { useCalibrationRerender } from "../zoomScale";
 import { usePanelToggleRequest } from "../keyboard/panelToggle";
 import type { WorkspaceMode } from "./workspaceMode";
-import { useFullscreen } from "../fullscreen";
+import { useFullscreenFocus } from "../fullscreen";
 import { useWorkspaceDock } from "../store/workspaceDockStore";
+
+const FULLSCREEN_INSETS = { left: 0, right: 0, top: 0, bottom: 0 };
 
 interface AppWorkspaceProps {
   canvasRef: RefObject<ScoreCanvasHandle | null>;
@@ -46,9 +48,9 @@ export function AppWorkspace(props: AppWorkspaceProps): React.ReactElement {
   // Re-render when the user re-calibrates physical zoom, so the formatted
   // zoom percentage in the status bar refreshes.
   useCalibrationRerender();
-  const fullscreen = useFullscreen();
-  const { docking, statusVisible, workspaceRef } = useWorkspaceDock(mode.statusBar !== undefined);
-  usePanelToggleRequest(keyboardActive && !fullscreen, mode.onTogglePanels);
+  const fullscreenFocus = useFullscreenFocus();
+  const { docking, statusVisible, workspaceRef } = useWorkspaceDock(mode.statusBar !== undefined, fullscreenFocus);
+  usePanelToggleRequest(keyboardActive && !fullscreenFocus, mode.onTogglePanels);
 
   // Sibling-aware insets are computed inside WorkspaceShell — the canvas render
   // prop receives them via its argument so safeArea stays in sync as panels
@@ -59,10 +61,10 @@ export function AppWorkspace(props: AppWorkspaceProps): React.ReactElement {
         ref={workspaceRef}
         statusVisible={statusVisible}
         docking={docking}
-        panelsHidden={fullscreen}
+        panelsHidden={fullscreenFocus}
         canvas={(insets) => (
           <WorkspaceCanvas
-            insets={insets}
+            insets={fullscreenFocus ? FULLSCREEN_INSETS : insets}
             canvasRef={canvasRef}
             selectedScoreIndex={selectedScoreIndex}
             expandedCondensingStaves={expandedCondensingStaves}

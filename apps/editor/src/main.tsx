@@ -47,7 +47,7 @@ import { McpProposalReview, McpSessionBridge } from "./mcpSession";
 import { PwaNotifications } from "./pwa";
 import { MemoryDiagnostics } from "./memoryDiagnostics";
 import { useClickCanvasActive } from "./store/clickCanvasStore";
-import { useFullscreen } from "./fullscreen";
+import { useFullscreenFocus } from "./fullscreen";
 
 const GistShareViewer = React.lazy(() =>
   import("./gistShareViewer").then((module) => ({ default: module.GistShareViewer })),
@@ -158,8 +158,8 @@ function AppWithActivityBar() {
   );
   const settingsOpen = useSettingsCategoryStore((state) => state.open);
   const clickActive = useClickCanvasActive();
-  const fullscreen = useFullscreen();
-  const fullBleed = fullscreen || (activeView === "click" && clickActive);
+  const fullscreenFocus = useFullscreenFocus();
+  const fullBleed = fullscreenFocus || (activeView === "click" && clickActive);
   const [baselineMnx, setBaselineMnx] = useState<string>("");
   const [mnxJson, setMnxJson] = useState<string>("");
   const currentMnxRef = useRef<string>("");

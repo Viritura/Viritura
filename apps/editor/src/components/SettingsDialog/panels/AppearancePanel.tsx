@@ -13,6 +13,8 @@ export function AppearancePanel() {
   const theme = useThemeStore((s) => s.theme);
   const statusPinned = useWorkspaceDockStore((s) => s.statusPinned);
   const setStatusPinned = useWorkspaceDockStore((s) => s.setStatusPinned);
+  const fullscreenFocus = useWorkspaceDockStore((s) => s.fullscreenFocus);
+  const setFullscreenFocus = useWorkspaceDockStore((s) => s.setFullscreenFocus);
 
   return (
     <>
@@ -41,6 +43,19 @@ export function AppearancePanel() {
             aria-describedby={descriptionId}
             checked={statusPinned}
             onCheckedChange={setStatusPinned}
+          />
+        )}
+      </SettingsRow>
+      <SettingsRow
+        label="Focus in fullscreen"
+        description="Hide menus, toolbars, and panels in fullscreen. Point near or tap the status bar's edge to reveal its controls."
+      >
+        {({ controlId, descriptionId }) => (
+          <Switch
+            id={controlId}
+            aria-describedby={descriptionId}
+            checked={fullscreenFocus}
+            onCheckedChange={setFullscreenFocus}
           />
         )}
       </SettingsRow>

@@ -21,6 +21,22 @@ to move it or reveal it only when needed.
 The same score can look subtly different between view modes because each uses a
 layout strategy tuned to its job; page mode is the source of truth for print.
 
+## Fullscreen
+
+> [!NOTE]
+> **Availability: Browsers and hosts that support fullscreen**
+>
+> If the fullscreen button is unavailable, you can still change how the score
+> fits the window with **View mode**.
+
+In Write and Click, **Enter fullscreen** expands the workspace without changing
+the score's view mode. **Responsive** is a separate choice in **View mode**.
+
+**Settings > Appearance > Focus in fullscreen** is on by default. It hides the
+menus, toolbars, and panels in fullscreen. Point near or tap the edge where the
+status bar is docked to show its controls, including **Exit fullscreen**. Turn
+the setting off to keep the normal workspace chrome and status bar behavior.
+
 ## Navigating the canvas
 
 | Input                  | Action                  |
