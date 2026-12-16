@@ -129,7 +129,8 @@ pub(crate) fn emit_content(
     };
 
     let chunks = content.chunks();
-    let single_text_run = matches!(chunks, [TextContentChunk::Text(_)]);
+    let single_text_run =
+        matches!(chunks, [TextContentChunk::Text(run)] if !run.text.contains(is_inline_metronome));
 
     for chunk in chunks {
         match chunk {
@@ -158,25 +159,33 @@ pub(crate) fn emit_content(
                 let color = style
                     .and_then(|style| style.color.as_deref())
                     .unwrap_or(default_color);
-                let run_width = text_styles::text_width(&run.text, size, family, bold);
                 let font = compose_font(family, bold, italic);
-                display_list.push(RenderCommand::DrawText {
-                    x: if single_text_run { x } else { cursor },
-                    y,
-                    text: run.text.clone(),
-                    font,
-                    size,
-                    color: color.to_owned(),
-                    align: if single_text_run {
-                        align.clone()
-                    } else {
-                        TextAlign::Left
-                    },
-                    baseline: baseline.clone(),
-                });
-                emit_box_decoration(display_list, style, cursor, y, run_width, size, color);
-                emit_decoration(display_list, style, cursor, y, run_width, size, color);
-                cursor += run_width;
+                let start = cursor;
+                for (text, glyph) in inline_metronome_segments(&run.text) {
+                    if !text.is_empty() || single_text_run {
+                        display_list.push(RenderCommand::DrawText {
+                            x: if single_text_run { x } else { cursor },
+                            y,
+                            text: text.to_owned(),
+                            font: font.clone(),
+                            size,
+                            color: color.to_owned(),
+                            align: if single_text_run {
+                                align.clone()
+                            } else {
+                                TextAlign::Left
+                            },
+                            baseline: baseline.clone(),
+                        });
+                        cursor += text_styles::text_width(text, size, family, bold);
+                    }
+                    if let Some(codepoint) = glyph {
+                        display_list.glyph(cursor, y, codepoint, "Bravura", size, color);
+                        cursor += inline_glyph_width(codepoint, size);
+                    }
+                }
+                emit_box_decoration(display_list, style, start, y, cursor - start, size, color);
+                emit_decoration(display_list, style, start, y, cursor - start, size, color);
             }
             TextContentChunk::Glyph(run) => {
                 let merged_style = merge_styles(run.style.as_ref(), run.smufl_style.as_ref());
@@ -187,16 +196,8 @@ pub(crate) fn emit_content(
                     .unwrap_or(default_color);
                 for name in &run.glyphs {
                     if let Some(codepoint) = smufl::smufl_name_to_codepoint(name) {
-                        let glyph_width = smufl::glyph_bbox(codepoint).2 * size * 0.25;
-                        display_list.push(RenderCommand::DrawGlyph {
-                            x: cursor,
-                            y,
-                            codepoint,
-                            font: "Bravura".into(),
-                            size,
-                            color: color.to_owned(),
-                            rotation: 0.0,
-                        });
+                        let glyph_width = inline_glyph_width(codepoint, size);
+                        display_list.glyph(cursor, y, codepoint, "Bravura", size, color);
                         emit_box_decoration(
                             display_list,
                             style,
@@ -230,6 +231,37 @@ pub(crate) fn emit_content(
     }
 }
 
+fn inline_glyph_width(codepoint: u32, size: f64) -> f64 {
+    smufl::glyph_bbox(codepoint).2 * size * 0.25
+}
+
+fn is_inline_metronome(ch: char) -> bool {
+    matches!(
+        u32::from(ch),
+        smufl::MET_NOTE_DOUBLE_WHOLE
+            | smufl::MET_NOTE_WHOLE
+            | smufl::MET_NOTE_HALF_UP
+            | smufl::MET_NOTE_QUARTER_UP
+            | smufl::MET_NOTE_8TH_UP
+            | smufl::MET_NOTE_16TH_UP
+            | smufl::MET_NOTE_32ND_UP
+            | smufl::MET_NOTE_64TH_UP
+            | smufl::MET_AUGMENTATION_DOT
+    )
+}
+
+// Older imports can store metronome symbols as literal characters in prose runs.
+fn inline_metronome_segments(text: &str) -> impl Iterator<Item = (&str, Option<u32>)> {
+    text.split_inclusive(is_inline_metronome).map(|segment| {
+        match segment.char_indices().next_back() {
+            Some((index, ch)) if is_inline_metronome(ch) => {
+                (&segment[..index], Some(u32::from(ch)))
+            }
+            _ => (segment, None),
+        }
+    })
+}
+
 fn chunk_width(
     chunk: &TextContentChunk,
     base_size: f64,
@@ -249,12 +281,13 @@ fn chunk_width(
                             TextWeight::Named(crate::model::TextWeightName::Bold)
                         ) || matches!(weight, TextWeight::Numeric(value) if *value >= 600.0)
                     });
-            text_styles::text_width(
-                &run.text,
-                base_size * style.and_then(|style| style.size).unwrap_or(1.0),
-                family,
-                bold,
-            )
+            let size = base_size * style.and_then(|style| style.size).unwrap_or(1.0);
+            inline_metronome_segments(&run.text)
+                .map(|(text, glyph)| {
+                    text_styles::text_width(text, size, family, bold)
+                        + glyph.map_or(0.0, |codepoint| inline_glyph_width(codepoint, size))
+                })
+                .sum()
         }
         TextContentChunk::Glyph(run) => {
             let style = merge_styles(run.style.as_ref(), run.smufl_style.as_ref());
@@ -263,7 +296,7 @@ fn chunk_width(
                 .iter()
                 .map(|name| {
                     smufl::smufl_name_to_codepoint(name)
-                        .map(|codepoint| smufl::glyph_bbox(codepoint).2 * size * 0.25)
+                        .map(|codepoint| inline_glyph_width(codepoint, size))
                         .unwrap_or_else(|| {
                             text_styles::text_width(
                                 &format!("[{name}]"),

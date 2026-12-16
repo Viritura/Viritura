@@ -1398,6 +1398,10 @@ no plain-string form: even a single unstyled run is written as
 `[{ "text": "dolce" }]`. Each chunk can carry inline text styling; glyph names
 stay separate from Unicode text and private-use code points.
 
+For display compatibility, the engraver renders supported literal SMuFL
+metronome characters in text runs as music glyphs. This does not change the
+stored text or imply a playback tempo; new content should use named glyph runs.
+
 Documents written before this extension existed may still carry a bare string
 in these positions. Readers widen such a string to a single-chunk array before
 schema validation, so older files keep loading; writers always emit the array

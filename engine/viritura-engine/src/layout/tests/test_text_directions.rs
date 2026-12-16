@@ -484,6 +484,54 @@ fn system_instruction_renders_framed_text_and_optional_metronome_together() {
         }
     }
 }
+#[test]
+fn legacy_metronome_characters_in_system_text_use_music_glyphs() {
+    use crate::render::smufl::smufl::MET_NOTE_8TH_UP;
+
+    let source = json!({
+        "mnx": { "version": 1 },
+        "global": { "measures": [{
+            "time": { "count": 6, "unit": 8 },
+            "_x": { "viritura": { "systemText": [{
+                "id": "equivalence", "position": { "fraction": [0, 1] }, "placement": "above",
+                "text": [
+                    { "text": "Pulse \u{eca7}", "style": { "weight": "bold", "font": "sans-serif" } },
+                    { "text": "\u{a0}= " },
+                    { "text": "\u{eca7}" }
+                ]
+            }] } }
+        }] },
+        "parts": [{ "measures": [{ "sequences": [{
+            "content": [], "fullMeasure": { "visualDuration": { "base": "whole" } }
+        }] }] }]
+    });
+    let score = parse_mnx(&source.to_string()).unwrap();
+    let display = layout_score(&score, 0, &LayoutConfig::default());
+    let runs: Vec<_> = display
+        .commands
+        .iter()
+        .zip(&display.element_ids)
+        .filter(|(_, id)| id.as_deref() == Some("m0/systemText/equivalence"))
+        .map(|(command, _)| command)
+        .collect();
+    assert!(
+        matches!(
+            runs.as_slice(),
+            [
+                RenderCommand::DrawText { text: label, font: label_font, x: x1, y: y1, .. },
+                RenderCommand::DrawGlyph { codepoint: left, font: left_font, x: x2, y: y2, .. },
+                RenderCommand::DrawText { text: equals, font: equals_font, x: x3, y: y3, .. },
+                RenderCommand::DrawGlyph { codepoint: right, font: right_font, x: x4, y: y4, .. },
+            ] if label == "Pulse " && label_font == "sans-serif bold"
+                && equals == "\u{a0}= " && equals_font == "serif"
+                && *left == MET_NOTE_8TH_UP && *right == MET_NOTE_8TH_UP
+                && left_font == "Bravura" && right_font == "Bravura"
+                && x1 < x2 && x2 < x3 && x3 < x4 && y1 == y2 && y2 == y3 && y3 == y4
+        ),
+        "{runs:?}"
+    );
+}
+
 fn instruction_ink(display: &DisplayList, eid: &str) -> BoundingBox {
     display
         .commands
