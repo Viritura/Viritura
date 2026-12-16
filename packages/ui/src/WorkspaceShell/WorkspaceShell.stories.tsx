@@ -100,8 +100,18 @@ export const TwoPanels: Story = {
           canvas={(insets) => <CanvasPlaceholder insets={insets} />}
           statusVisible
           statusBar={<div style={STATUS_PILL_STYLE}>workspace status pill</div>}
-          showPanelHandle={!leftOpen}
-          onTogglePanels={() => setLeftOpen(true)}
+          panelRecovery={
+            leftOpen
+              ? undefined
+              : [
+                  {
+                    id: "parts",
+                    side: "left",
+                    label: "Show Parts",
+                    onExpand: () => setLeftOpen(true),
+                  },
+                ]
+          }
         >
           {leftOpen && (
             <Panel

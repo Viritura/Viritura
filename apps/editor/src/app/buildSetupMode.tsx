@@ -124,6 +124,7 @@ export function buildSetupMode(args: BuildSetupModeArgs): WorkspaceMode {
     },
     panels,
     leftPanelCollapsed: leftFloat.collapsed,
+    leftPanelId: "setup-left",
     onExpandLeftPanel: () => leftFloat.setCollapsed(false),
     onTogglePanels: args.onTogglePanels,
     // Setup has no note input, so its toolbar carries only the score

@@ -38,6 +38,8 @@ export interface WorkspaceMode {
   readonly statusBar: ReactNode;
   /** Whether the activity's primary left panel is hidden. */
   readonly leftPanelCollapsed: boolean;
+  /** Dock key of the activity's primary panel, if it can be moved. */
+  readonly leftPanelId?: string;
   /** Reopens the activity's primary left panel. */
   readonly onExpandLeftPanel: () => void;
   /** Toggles the activity's panels from the global keyboard command. */

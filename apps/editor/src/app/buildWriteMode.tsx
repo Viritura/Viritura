@@ -123,7 +123,6 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
         scrollBody
         onResize={(width) => useViewStateStore.getState().setChordSettingsWidth(width)}
         onClose={() => useViewStateStore.getState().setChordSettingsOpen(false)}
-        onCollapse={() => useViewStateStore.getState().setChordSettingsOpen(false)}
       >
         <ConnectedChordTrackSettings />
       </Panel>,
@@ -132,6 +131,7 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
   return {
     kind: "write",
     leftPanelCollapsed: leftFloat.collapsed,
+    leftPanelId: "write-left",
     onExpandLeftPanel: () => leftFloat.setCollapsed(false),
     onTogglePanels: args.onTogglePanels,
     canvasProps: {

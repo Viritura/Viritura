@@ -92,6 +92,7 @@ export function buildPublishMode(args: BuildPublishModeArgs): WorkspaceMode {
     },
     panels,
     leftPanelCollapsed: publish.leftCollapsed,
+    leftPanelId: "publish-left",
     onExpandLeftPanel: () => publish.setLeftCollapsed(false),
     onTogglePanels: () => publish.setLeftCollapsed(!publish.leftCollapsed),
     statusBar: (

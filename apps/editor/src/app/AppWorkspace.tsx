@@ -76,8 +76,18 @@ export function AppWorkspace(props: AppWorkspaceProps): React.ReactElement {
           />
         )}
         statusBar={mode.statusBar}
-        showPanelHandle={mode.leftPanelCollapsed}
-        onTogglePanels={mode.onExpandLeftPanel}
+        panelRecovery={
+          mode.leftPanelCollapsed
+            ? [
+                {
+                  id: mode.leftPanelId ?? mode.kind,
+                  side: "left",
+                  label: "Show panels",
+                  onExpand: mode.onExpandLeftPanel,
+                },
+              ]
+            : undefined
+        }
       >
         {mode.panels}
       </WorkspaceShell>

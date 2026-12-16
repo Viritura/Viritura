@@ -103,6 +103,7 @@ export function buildEngraveMode(args: BuildEngraveModeArgs): WorkspaceMode {
     },
     panels,
     leftPanelCollapsed: args.leftFloat.collapsed,
+    leftPanelId: "engrave-house-style",
     onExpandLeftPanel: () => args.leftFloat.setCollapsed(false),
     onTogglePanels: args.onTogglePanels,
     toolbar: (

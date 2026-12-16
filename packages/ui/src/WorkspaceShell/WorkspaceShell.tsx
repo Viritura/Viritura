@@ -13,9 +13,10 @@ import {
 import { Panel, type PanelProps, type PanelSide } from "../Panel/Panel";
 import { DockControl } from "./DockControl";
 import { DockablePanel } from "./DockablePanel";
-import type { DockDrop } from "./dockDrop";
+import { BOTTOM_DROP_ZONE, type DockDrop } from "./dockDrop";
 import { dockSteps, reorderDockItems, WORKSPACE_STATUS_ID, type DockOrders, type DockTarget } from "./dockOrder";
 import {
+  bottomPanelSize,
   getCanvasInsets,
   layoutPanels,
   WORKSPACE_STATUS_ZONE_HEIGHT,
@@ -34,6 +35,13 @@ export interface WorkspaceDocking {
   allowPopout: boolean;
 }
 
+interface PanelRecovery {
+  id: string;
+  side: PanelSide;
+  label: string;
+  onExpand: () => void;
+}
+
 export interface WorkspaceShellProps {
   ref?: Ref<HTMLDivElement>;
   /**
@@ -50,10 +58,8 @@ export interface WorkspaceShellProps {
   docking?: WorkspaceDocking;
   /** Temporarily hides panels without discarding their state or reserving canvas space. */
   panelsHidden?: boolean;
-  /** Shows a persistent edge affordance when side panels are hidden. */
-  showPanelHandle?: boolean;
-  /** Reopens the hidden side panels. */
-  onTogglePanels?: () => void;
+  /** Edge buttons for panels collapsed by the consumer rather than by the shell. */
+  panelRecovery?: readonly PanelRecovery[];
   /** Extra class names appended to the shell root. */
   className?: string;
   style?: CSSProperties;
@@ -68,13 +74,15 @@ export function WorkspaceShell({
   statusVisible = false,
   docking,
   panelsHidden = false,
-  showPanelHandle = false,
-  onTogglePanels,
+  panelRecovery = [],
   className,
   style,
   children,
 }: WorkspaceShellProps): React.ReactElement {
   const [preview, setPreview] = useState<DockDrop | null>(null);
+  const [workspaceHeight, setWorkspaceHeight] = useState(0);
+  const [bottomHeights, setBottomHeights] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const shellRef = useRef<HTMLDivElement | null>(null);
   const motion = useRef<DockSnapshot | null>(null);
   const attachShell = useCallback(
@@ -100,11 +108,40 @@ export function WorkspaceShell({
   const statusSide = statusBar !== undefined ? (docking?.statusSide ?? "bottom") : undefined;
   const entries = panels.map((panel, index) => {
     const id = String(panel.key ?? index);
-    return { id, panel, side: docking?.panelSides[id] ?? panel.props.side, width: panel.props.width };
+    const side = docking?.panelSides[id] ?? panel.props.side;
+    const verticalSize = side === "bottom" ? bottomPanelSize(bottomHeights.get(id), workspaceHeight, statusSide) : null;
+    return { id, panel, side, width: panel.props.width, height: verticalSize?.size, verticalSize };
   });
-  const docked = entries.filter(({ id }) => !popped.has(id));
+  const hasBottomPanels = entries.some(({ side }) => side === "bottom");
+  useLayoutEffect(() => {
+    const shell = shellRef.current;
+    if (!shell || !hasBottomPanels) return;
+    const measure = () => setWorkspaceHeight(shell.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(shell);
+    return () => observer.disconnect();
+  }, [hasBottomPanels]);
+  const docked = entries.filter(({ id }) => !popped.has(id) && !collapsed.has(id));
   const layout = layoutPanels(panelsHidden ? [] : docked, statusSide, docking?.orders);
-  const canvasInsets = getCanvasInsets(layout, panelsHidden, statusVisible, showPanelHandle);
+  const recovery = new Map<PanelSide, PanelRecovery[]>();
+  const addRecovery = (item: PanelRecovery) => {
+    const side = docking?.panelSides[item.id] ?? item.side;
+    const items = recovery.get(side) ?? [];
+    items.push(item);
+    recovery.set(side, items);
+  };
+  for (const item of panelRecovery) addRecovery(item);
+  for (const { id, panel, side } of entries) {
+    if (!collapsed.has(id)) continue;
+    addRecovery({
+      id,
+      side,
+      label: `Show ${panel.props.dockLabel ?? "panel"}`,
+      onExpand: () => setCollapsed((current) => new Set([...current].filter((key) => key !== id))),
+    });
+  }
+  const canvasInsets = getCanvasInsets(layout, panelsHidden, statusVisible, new Set(recovery.keys()));
   const dockKey = JSON.stringify([layout.orders, statusSide]);
   useLayoutEffect(() => {
     const pending = motion.current;
@@ -132,7 +169,7 @@ export function WorkspaceShell({
     <div ref={attachShell} className={rootClass} style={shellStyle} data-workspace-shell>
       {canvas !== undefined && <div className={styles.canvasLayer}>{canvas(canvasInsets)}</div>}
       <div hidden={panelsHidden}>
-        {entries.map(({ id, panel, side }) => {
+        {entries.map(({ id, panel, side, verticalSize }) => {
           const frame = layout.frames.get(id) ?? {};
           return docking ? (
             <DockablePanel
@@ -141,6 +178,16 @@ export function WorkspaceShell({
               panel={panel}
               side={side}
               frameStyle={frame}
+              collapsed={collapsed.has(id)}
+              resize={{
+                onCollapse: panel.props.onCollapse ?? (() => setCollapsed((current) => new Set(current).add(id))),
+                bottom: verticalSize
+                  ? {
+                      ...verticalSize,
+                      onResize: (height) => setBottomHeights((current) => new Map(current).set(id, height)),
+                    }
+                  : undefined,
+              }}
               steps={dockSteps(side, layout.orders[side], id)}
               onMove={move}
               onPreview={setPreview}
@@ -153,15 +200,14 @@ export function WorkspaceShell({
         })}
       </div>
       {others}
-      {!panelsHidden && showPanelHandle && onTogglePanels !== undefined && (
-        <button
-          type="button"
-          className={styles.panelHandle}
-          style={{ left: layout.handleOffset }}
-          onClick={onTogglePanels}
-          aria-label="Show panels"
-        />
-      )}
+      {!panelsHidden &&
+        Array.from(recovery, ([side, items]) => (
+          <div key={side} className={styles.panelRecovery} data-side={side} style={{ [side]: layout.insets[side] }}>
+            {items.map(({ id, label, onExpand }) => (
+              <button key={id} type="button" className={styles.panelHandle} onClick={onExpand} aria-label={label} />
+            ))}
+          </div>
+        ))}
       {statusSide && (
         <div
           className={statusClass}

@@ -5,6 +5,8 @@ import { orderDockItems, WORKSPACE_STATUS_ID, type DockOrders } from "./dockOrde
 const INSET = 14;
 const GAP = 12;
 const BOTTOM_PANEL_HEIGHT = 210;
+const MIN_BOTTOM_PANEL_HEIGHT = 120;
+const MAX_BOTTOM_PANEL_HEIGHT = 500;
 export const WORKSPACE_STATUS_ZONE_HEIGHT = 56;
 export const STATUS_RAIL_WIDTH = 72;
 const PANEL_HANDLE_INSET = 32;
@@ -20,6 +22,16 @@ interface DockedSize {
   id: string;
   side: PanelSide;
   width: number;
+  height?: number;
+}
+
+export function bottomPanelSize(height: number | undefined, workspaceHeight: number, statusSide?: PanelSide) {
+  const reserved = INSET + (statusSide === "bottom" ? WORKSPACE_STATUS_ZONE_HEIGHT : 0);
+  const max =
+    workspaceHeight > 0
+      ? Math.max(1, Math.min(MAX_BOTTOM_PANEL_HEIGHT, Math.floor(workspaceHeight / 2) - reserved))
+      : MAX_BOTTOM_PANEL_HEIGHT;
+  return { size: Math.min(height ?? BOTTOM_PANEL_HEIGHT, max), min: Math.min(MIN_BOTTOM_PANEL_HEIGHT, max), max };
 }
 
 export function layoutPanels(panels: readonly DockedSize[], statusSide: PanelSide | undefined, saved?: DockOrders) {
@@ -43,15 +55,14 @@ export function layoutPanels(panels: readonly DockedSize[], statusSide: PanelSid
   const columns = orders.bottom.filter((id) => id !== WORKSPACE_STATUS_ID);
   const bottomCount = columns.length;
   const statusAbovePanels = statusInsideBottom && bottomCount > 0;
-  const bottom = bottomCount ? rails.bottom + INSET + BOTTOM_PANEL_HEIGHT : rails.bottom;
+  const sizes = new Map(panels.map((panel) => [panel.id, panel]));
+  const rowHeight = Math.max(0, ...columns.map((id) => sizes.get(id)?.height ?? BOTTOM_PANEL_HEIGHT));
+  const bottom = bottomCount ? rails.bottom + INSET + rowHeight : rails.bottom;
   const bottomSpan = rails.left + rails.right + 2 * INSET + (bottomCount - 1) * GAP;
   const bottomWidth = `calc((100% - ${bottomSpan}px) / ${bottomCount})`;
   const frames = new Map<string, CSSProperties>();
-  const widths = new Map(panels.map(({ id, width }) => [id, width]));
-  const sideBottom = bottomCount ? `min(${bottom + GAP}px, 50% + ${GAP}px)` : INSET;
-  let statusStyle: CSSProperties = statusAbovePanels
-    ? { bottom: `clamp(${INSET}px, 50% - ${rails.bottom}px, ${INSET + BOTTOM_PANEL_HEIGHT}px)` }
-    : {};
+  const sideBottom = bottomCount ? bottom + GAP : INSET;
+  let statusStyle: CSSProperties = statusAbovePanels ? { bottom: INSET + rowHeight } : {};
 
   function layoutSide(side: "left" | "right") {
     let offset = 0;
@@ -62,7 +73,7 @@ export function layoutPanels(panels: readonly DockedSize[], statusSide: PanelSid
         offset += STATUS_RAIL_WIDTH;
         continue;
       }
-      const width = widths.get(id) ?? 0;
+      const width = sizes.get(id)?.width ?? 0;
       offset += hasPanel ? GAP : INSET;
       frames.set(id, { position: "absolute", [side]: offset, top: INSET, bottom: sideBottom, width });
       offset += width;
@@ -79,8 +90,7 @@ export function layoutPanels(panels: readonly DockedSize[], statusSide: PanelSid
       left: `calc(${rails.left + INSET + index * GAP}px + ${index} * ${bottomWidth})`,
       bottom: (statusAbovePanels ? 0 : rails.bottom) + INSET,
       width: bottomWidth,
-      height: BOTTOM_PANEL_HEIGHT,
-      maxHeight: `calc(50% - ${rails.bottom + INSET}px)`,
+      height: sizes.get(id)?.height ?? BOTTOM_PANEL_HEIGHT,
     });
   });
   return {
@@ -89,7 +99,6 @@ export function layoutPanels(panels: readonly DockedSize[], statusSide: PanelSid
     orders,
     statusInsideBottom,
     statusStyle,
-    handleOffset: orders.left[0] === WORKSPACE_STATUS_ID ? rails.left : 0,
     insets: { left, right, top: 0, bottom },
   };
 }
@@ -98,15 +107,16 @@ export function getCanvasInsets(
   layout: ReturnType<typeof layoutPanels>,
   panelsHidden: boolean,
   statusVisible: boolean,
-  showPanelHandle: boolean,
+  recovery: ReadonlySet<PanelSide>,
 ): WorkspaceInsets {
   const { rails, insets } = layout;
   const occupied = (side: PanelSide) => {
+    if (!panelsHidden && recovery.has(side)) return insets[side] + PANEL_HANDLE_INSET;
     if (!panelsHidden && insets[side] > rails[side]) return insets[side];
     return statusVisible ? rails[side] : 0;
   };
   return {
-    left: Math.max(occupied("left"), showPanelHandle && !panelsHidden ? layout.handleOffset + PANEL_HANDLE_INSET : 0),
+    left: occupied("left"),
     right: occupied("right"),
     top: 0,
     bottom: occupied("bottom"),

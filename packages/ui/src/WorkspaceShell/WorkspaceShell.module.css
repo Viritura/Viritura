@@ -57,12 +57,35 @@
   z-index: 0;
 }
 
-/* Persistent recovery affordance for the fully collapsed side-panel state. */
+/* Recovery buttons sit just inside each dock, clear of open panels and the status bar. */
+.panelRecovery {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 8;
+}
+
+.panelRecovery[data-side="right"] {
+  align-items: flex-end;
+}
+
+.panelRecovery[data-side="bottom"] {
+  align-items: flex-end;
+  flex-direction: row;
+  left: 50%;
+  top: auto;
+  transform: translateX(-50%);
+}
+
 .panelHandle {
+  --panel-handle-depth: 22px;
+  --panel-handle-direction: 45deg;
   appearance: none;
   background: rgba(255, 255, 255, 0.58) !important;
   border: 1px solid rgba(255, 255, 255, 0.62) !important;
-  border-left: 0;
   border-radius: 0 12px 12px 0;
   box-shadow:
     0 4px 14px rgba(20, 20, 28, 0.12),
@@ -70,18 +93,26 @@
   cursor: pointer;
   font: inherit;
   height: 64px !important;
-  left: 0;
   margin: 0;
-  min-width: 22px;
   padding: 0 !important;
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
+  position: relative;
   transition:
     width var(--motion-fast) var(--ease-standard),
+    height var(--motion-fast) var(--ease-standard),
     background-color var(--motion-fast) var(--ease-standard);
-  width: 22px !important;
-  z-index: 8;
+  width: var(--panel-handle-depth) !important;
+}
+
+.panelRecovery[data-side="right"] .panelHandle {
+  --panel-handle-direction: 225deg;
+  border-radius: 12px 0 0 12px;
+}
+
+.panelRecovery[data-side="bottom"] .panelHandle {
+  --panel-handle-direction: -45deg;
+  border-radius: 12px 12px 0 0;
+  height: var(--panel-handle-depth) !important;
+  width: 64px !important;
 }
 
 .panelHandle::after {
@@ -89,21 +120,17 @@
   border-top: 1.5px solid #215e4e;
   content: "";
   height: 6px;
-  left: 8px;
+  left: 50%;
   position: absolute;
   top: 50%;
-  transform: translateY(-50%) rotate(45deg);
+  transform: translate(-50%, -50%) rotate(var(--panel-handle-direction));
   width: 6px;
 }
 
 .panelHandle:hover,
 .panelHandle:focus-visible {
+  --panel-handle-depth: 28px;
   background: rgba(255, 255, 255, 0.82) !important;
-  width: 28px !important;
-}
-
-.panelHandle:active {
-  transform: translateY(-50%);
 }
 
 .panelHandle:focus-visible {

@@ -20,7 +20,8 @@
  * Resizing: pass `width` + `onResize` + `min`/`max`. The panel renders
  * an internal edge-drag handle on the inboard edge (`side="left"`
  * panels get a right-edge handle; `side="right"` panels get a left-edge
- * handle). Drop `onResize` for a fixed-width panel.
+ * handle). WorkspaceShell supplies independent height sizing on the top
+ * edge of bottom-docked panels. Drop `onResize` for a fixed-size panel.
  *
  * Visual reference: was `WorkspacePanel` in
  * apps/editor/src/components/WorkspacePanel.tsx.
@@ -38,7 +39,7 @@ import {
 } from "react";
 import styles from "./Panel.module.css";
 import { PanelHeader } from "../PanelHeader/PanelHeader";
-import { PanelDockControls } from "./dockControls";
+import { PanelDockControls, PanelDockResize } from "./dockControls";
 
 const COLLAPSE_DRAG_THRESHOLD = 32;
 
@@ -57,7 +58,7 @@ export interface PanelProps {
   min?: number;
   /** Maximum width when resizing. Defaults to 500. */
   max?: number;
-  /** Collapses the panel when its resize handle is dragged below the minimum width. */
+  /** Collapses the panel when its resize handle is dragged past the minimum size. */
   onCollapse?: () => void;
 
   /** Header title text. Triggers header render when set. */
@@ -147,14 +148,27 @@ export function Panel({
   children,
 }: PanelProps) {
   const dockControls = useContext(PanelDockControls);
-  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const dockResize = useContext(PanelDockResize);
+  const [dragSize, setDragSize] = useState<number | null>(null);
   const hasHeader = title !== undefined || onClose !== undefined;
   const bodyClass = scrollBody
     ? joinClasses(styles.body, styles.scrollArea, styles.bodyScroll, "viritura-scroll")
     : styles.body;
-  const rootStyle: CSSProperties = { width: dragWidth ?? width, zIndex, ...shellStyle, ...style };
-  // Resize handle sits on the inboard edge — opposite of the docked side.
-  const handleSide = side === "left" ? "right" : "left";
+  const bottomResize = dockResize ? dockResize.bottom : undefined;
+  const rootStyle: CSSProperties = {
+    width: side === "bottom" ? width : (dragSize ?? width),
+    zIndex,
+    ...shellStyle,
+    ...(bottomResize && dragSize !== null ? { top: "auto", height: dragSize } : {}),
+    ...style,
+  };
+  const resize =
+    dockResize === false || onResize === undefined
+      ? undefined
+      : side === "bottom"
+        ? bottomResize
+        : { size: width, min, max, onResize };
+  const handleSide = side === "bottom" ? "top" : side === "left" ? "right" : "left";
   return (
     <div className={joinClasses(styles.panel, className)} style={rootStyle}>
       <div className={styles.chrome}>
@@ -171,19 +185,21 @@ export function Panel({
           />
         )}
         <PanelDockControls.Provider value={null}>
-          {hasHeader || footer !== undefined || scrollBody ? <div className={bodyClass}>{children}</div> : children}
+          <PanelDockResize.Provider value={null}>
+            {hasHeader || footer !== undefined || scrollBody ? <div className={bodyClass}>{children}</div> : children}
+          </PanelDockResize.Provider>
         </PanelDockControls.Provider>
         {footer !== undefined && <PanelFooter>{footer}</PanelFooter>}
       </div>
-      {side !== "bottom" && onResize !== undefined && (
+      {resize && (
         <ResizeHandle
           side={handleSide}
-          startWidth={width}
-          onDrag={onResize}
-          onDragPreview={setDragWidth}
-          onCollapse={onCollapse}
-          min={min}
-          max={max}
+          size={resize.size}
+          onDrag={resize.onResize}
+          onDragPreview={setDragSize}
+          onCollapse={dockResize ? dockResize.onCollapse : onCollapse}
+          min={resize.min}
+          max={resize.max}
         />
       )}
     </div>
@@ -191,48 +207,43 @@ export function Panel({
 }
 
 interface ResizeHandleProps {
-  side: "left" | "right";
-  startWidth: number;
-  onDrag: (w: number) => void;
-  onDragPreview: (w: number | null) => void;
+  side: "left" | "right" | "top";
+  size: number;
+  onDrag: (size: number) => void;
+  onDragPreview: (size: number | null) => void;
   onCollapse?: () => void;
   min: number;
   max: number;
 }
 
-function ResizeHandle({ side, startWidth, onDrag, onDragPreview, onCollapse, min, max }: ResizeHandleProps) {
-  const dragRef = useRef<{ startX: number; startW: number; rawWidth: number } | null>(null);
+function ResizeHandle({ side, size, onDrag, onDragPreview, onCollapse, min, max }: ResizeHandleProps) {
+  const dragRef = useRef<{ pointerId: number; start: number; size: number; rawSize: number } | null>(null);
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0 || dragRef.current) return;
       e.preventDefault();
       e.currentTarget.setPointerCapture(e.pointerId);
-      dragRef.current = { startX: e.clientX, startW: startWidth, rawWidth: startWidth };
+      dragRef.current = { pointerId: e.pointerId, start: side === "top" ? e.clientY : e.clientX, size, rawSize: size };
     },
-    [startWidth],
+    [side, size],
   );
 
   const onPointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       const s = dragRef.current;
-      if (!s) return;
-      const dx = e.clientX - s.startX;
-      // "right" handle = right edge of a left-anchored panel; drag right grows.
-      // "left"  handle = left  edge of a right-anchored panel; drag left  grows.
-      const next = side === "right" ? s.startW + dx : s.startW - dx;
-      s.rawWidth = next;
-      if (onCollapse && next <= min - COLLAPSE_DRAG_THRESHOLD) {
+      if (s?.pointerId !== e.pointerId) return;
+      const delta = (side === "top" ? e.clientY : e.clientX) - s.start;
+      const next = side === "right" ? s.size + delta : s.size - delta;
+      s.rawSize = next;
+      if (onCollapse && next <= Math.max(0, min - COLLAPSE_DRAG_THRESHOLD)) {
         dragRef.current = null;
         onDragPreview(null);
-        try {
-          e.currentTarget.releasePointerCapture(e.pointerId);
-        } catch {
-          /* ignore */
-        }
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
         onCollapse();
         return;
       }
-      onDragPreview(Math.max(min - COLLAPSE_DRAG_THRESHOLD, Math.min(max, next)));
+      onDragPreview(Math.max(0, min - COLLAPSE_DRAG_THRESHOLD, Math.min(max, next)));
       if (next >= min) onDrag(Math.min(max, next));
     },
     [side, onDrag, onDragPreview, onCollapse, min, max],
@@ -240,34 +251,37 @@ function ResizeHandle({ side, startWidth, onDrag, onDragPreview, onCollapse, min
 
   const onPointerUp = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
-      try {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      } catch {
-        /* ignore */
-      }
       const drag = dragRef.current;
+      if (drag?.pointerId !== e.pointerId) return;
       dragRef.current = null;
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
       onDragPreview(null);
-      if (drag && drag.rawWidth < min) {
+      if (drag.rawSize < min) {
         onDrag(min);
       }
     },
     [min, onDrag, onDragPreview],
   );
 
-  const onPointerCancel = useCallback(() => {
-    dragRef.current = null;
-    onDragPreview(null);
-  }, [onDragPreview]);
+  const onPointerCancel = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (dragRef.current?.pointerId !== e.pointerId) return;
+      dragRef.current = null;
+      onDragPreview(null);
+    },
+    [onDragPreview],
+  );
 
   return (
     <div
       className={styles.resize}
       data-side={side}
+      data-panel-resize
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
+      onLostPointerCapture={onPointerCancel}
     />
   );
 }

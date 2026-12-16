@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FormInput } from "@viritura/ui";
+import { FormInput, Panel, WorkspaceShell } from "@viritura/ui";
 import { ViewLayout } from "../components/ViewLayout";
 import { requestPanelToggle } from "../keyboard/panelToggle";
 import { useWorkspaceDockStore } from "../store/workspaceDockStore";
@@ -13,7 +13,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("ViewLayout left panel", () => {
+describe("Workspace panel docking", () => {
   it("snaps to the minimum when released before the collapse threshold", () => {
     render(
       <ViewLayout layoutId="left-panel-snap-test" leftPanel={{ content: <div>Activity tools</div> }}>
@@ -69,6 +69,80 @@ describe("ViewLayout left panel", () => {
 
     act(() => requestPanelToggle());
     expect(screen.getByText("Activity tools")).toBeTruthy();
+  });
+
+  it("shrinks a right panel from its left edge and reopens it on the right", async () => {
+    const user = userEvent.setup();
+    render(
+      <ViewLayout layoutId="right-resize" rightPanel={{ content: "Inspector" }}>
+        {(insets) => <output aria-label="Right inset">{insets.right}</output>}
+      </ViewLayout>,
+    );
+    const resize = document.querySelector<HTMLElement>('[data-panel-resize][data-side="left"]')!;
+    fireEvent.pointerDown(resize, { clientX: 400, pointerId: 1 });
+    fireEvent.pointerMove(resize, { clientX: 490, pointerId: 1 });
+    expect(resize.parentElement?.style.width).toBe("230px");
+    fireEvent.pointerMove(resize, { clientX: 532, pointerId: 1 });
+
+    expect(screen.queryByText("Inspector")).toBeNull();
+    const recovery = screen.getByRole("button", { name: "Show right panel" });
+    expect(recovery.parentElement?.dataset.side).toBe("right");
+    expect(screen.getByLabelText("Right inset").textContent).toBe("32");
+    await user.click(recovery);
+    expect(screen.getByText("Inspector").closest<HTMLElement>("[data-workspace-panel]")?.style.width).toBe("230px");
+  });
+
+  it("resizes a bottom panel independently and reopens it above the status bar at its last height", async () => {
+    const user = userEvent.setup();
+    const docking = {
+      panelSides: { tools: "bottom", inspector: "bottom" },
+      statusSide: "bottom",
+      onMove: vi.fn(),
+      allowPopout: false,
+    } as const;
+    render(
+      <WorkspaceShell
+        docking={docking}
+        statusBar="Status"
+        statusVisible
+        canvas={(insets) => <output aria-label="Bottom inset">{insets.bottom}</output>}
+      >
+        <Panel key="tools" side="left" dockLabel="tools" width={300} onResize={vi.fn()}>
+          <FormInput aria-label="Draft" />
+        </Panel>
+        <Panel key="inspector" side="right" width={320}>
+          Inspector
+        </Panel>
+      </WorkspaceShell>,
+    );
+    const draft = screen.getByRole("textbox", { name: "Draft" });
+    const tools = draft.closest<HTMLElement>("[data-workspace-panel]")!;
+    const inspector = screen.getByText("Inspector").closest<HTMLElement>("[data-workspace-panel]")!;
+    const resize = tools.querySelector<HTMLElement>('[data-panel-resize][data-side="top"]')!;
+    await user.type(draft, "Unsubmitted");
+    fireEvent.pointerDown(resize, { clientY: 400, pointerId: 1 });
+    fireEvent.pointerMove(resize, { clientY: 350, pointerId: 1 });
+    fireEvent.pointerUp(resize, { clientY: 350, pointerId: 1 });
+    expect(tools.style.height).toBe("260px");
+    expect(inspector.style.height).toBe("210px");
+    expect(screen.getByLabelText("Bottom inset").textContent).toBe("330");
+
+    fireEvent.pointerDown(resize, { clientY: 350, pointerId: 2 });
+    fireEvent.pointerMove(resize, { clientY: 500, pointerId: 2 });
+    fireEvent.pointerUp(resize, { clientY: 500, pointerId: 2 });
+    expect(tools.style.height).toBe("120px");
+    expect(screen.getByLabelText("Bottom inset").textContent).toBe("280");
+
+    fireEvent.pointerDown(resize, { clientY: 500, pointerId: 3 });
+    fireEvent.pointerMove(resize, { clientY: 532, pointerId: 3 });
+    expect(screen.queryByRole("textbox", { name: "Draft" })).toBeNull();
+    const recovery = screen.getByRole("button", { name: "Show tools" });
+    expect(recovery.parentElement?.dataset.side).toBe("bottom");
+    expect(recovery.parentElement?.style.bottom).toBe("280px");
+    await user.click(recovery);
+    expect(tools.style.height).toBe("120px");
+    expect(screen.getByRole("textbox", { name: "Draft" })).toBe(draft);
+    expect(draft).toHaveProperty("value", "Unsubmitted");
   });
 
   it("reserves the selected edges and keeps the panel draft when moved", async () => {

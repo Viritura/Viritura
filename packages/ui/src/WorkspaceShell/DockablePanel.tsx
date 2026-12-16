@@ -1,7 +1,7 @@
 import { cloneElement, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import type { PanelProps, PanelSide } from "../Panel/Panel";
-import { PanelDockControls } from "../Panel/dockControls";
+import { PanelDockControls, PanelDockResize } from "../Panel/dockControls";
 import { PortalContainer } from "../PortalContainer";
 import { DockControl } from "./DockControl";
 import type { DockDrop } from "./dockDrop";
@@ -13,6 +13,8 @@ interface DockablePanelProps {
   panel: ReactElement<PanelProps>;
   side: PanelSide;
   frameStyle: CSSProperties;
+  collapsed: boolean;
+  resize: React.ContextType<typeof PanelDockResize>;
   allowPopout: boolean;
   steps: ReturnType<typeof dockSteps>;
   onMove: (id: string, target: DockTarget) => void;
@@ -71,6 +73,8 @@ export function DockablePanel({
   panel,
   side,
   frameStyle,
+  collapsed,
+  resize,
   allowPopout,
   steps,
   onMove,
@@ -139,11 +143,12 @@ export function DockablePanel({
   const content = (
     <PortalContainer.Provider value={popup?.body}>
       <PanelDockControls.Provider value={controls}>
-        {cloneElement(panel, {
-          side,
-          shellStyle: { position: "absolute", inset: 0, ...(side === "bottom" || popup ? { width: "auto" } : {}) },
-          ...(side === "bottom" || popup ? { onResize: undefined } : {}),
-        })}
+        <PanelDockResize.Provider value={popup ? false : resize}>
+          {cloneElement(panel, {
+            side,
+            shellStyle: { position: "absolute", inset: 0, ...(side === "bottom" || popup ? { width: "auto" } : {}) },
+          })}
+        </PanelDockResize.Provider>
       </PanelDockControls.Provider>
     </PortalContainer.Provider>
   );
@@ -153,9 +158,9 @@ export function DockablePanel({
       <div
         ref={slot}
         style={frameStyle}
-        hidden={popup !== null}
+        hidden={popup !== null || collapsed}
         data-workspace-panel={id}
-        data-dock-item={id}
+        data-dock-item={popup || collapsed ? undefined : id}
         data-side={side}
       >
         {!host && content}

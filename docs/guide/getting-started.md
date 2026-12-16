@@ -118,6 +118,10 @@ To reorder items in the same dock, drag a bar until the drop marker shows
 the new position, or use the move commands in its menu. Bottom panels stay
 side by side, and the status bar can go above or below their row.
 
+Resize a panel by dragging its edge nearest the score: the inner edge on the
+left or right, or the top edge at the bottom. Drag past the minimum size to
+collapse the panel, then select its arrow button on the same dock to reopen it.
+
 > [!NOTE]
 > **Availability: Web app with pop-ups allowed**
 >
