@@ -74,6 +74,11 @@ scheduler. Opening the activity creates no audio.
   only, or off; reduced motion disables it.
 - Stopping selects the current performed bar visit from the audio thread's
   acknowledged position. The next Start plays a fresh countoff from there.
+- While stopped, **Previous** returns to the last successfully started take's
+  starting bar, including its repeat visit, without playing. Press **Start** for
+  a fresh countoff. This single remembered start survives manual navigation and
+  hiding or detaching the controls, but clears when another document opens or
+  its bar is no longer startable. It is never saved to the score.
 - Document edits (MCP, collaborators) interrupt an active or preparing take with
   a visible message. The new document is adopted after Stop, and the selected
   start is kept when still valid.
@@ -93,8 +98,9 @@ clipped top-half preview of the next page. Horizon scrolls continuously.
 - Selecting an upper entry centers its bar below; selecting a bar highlights
   its preceding entry. Scores without entries show only the bar dial.
 - The selected start's time signature sits left of the upper dial and its
-  effective quarter-note tempo (including the session percentage) left of the
-  lower dial, both drawn with SMuFL glyphs.
+  effective tempo (including the session percentage) left of the lower dial,
+  both drawn with SMuFL glyphs. The tempo keeps the active marking's written
+  beat unit and augmentation dots rather than converting it to quarter notes.
 - Swipe, scroll, tap, arrow keys, and Home/End work. Start is disabled until a
   gesture settles, so Start never consumes a moving candidate.
 - Partial visits (starting inside a bar) are shown but are not selectable.

@@ -83,7 +83,7 @@ export const ScoreAndFloatingTransport: Story = {
     docs: {
       description: {
         story:
-          "Click controls sits beside session tempo. Hover or tap near the bottom to reveal score settings and the fullscreen toggle. Choose Responsive from View mode to set reader columns, screen turns, or seamless vertical scroll.",
+          "Click controls sits beside session tempo. After stopping a take, Previous returns to its starting bar without playing; Start gives a fresh countoff. Hover or tap near the bottom to reveal score settings and the fullscreen toggle. Choose Responsive from View mode to set reader columns, screen turns, or seamless vertical scroll.",
       },
     },
   },

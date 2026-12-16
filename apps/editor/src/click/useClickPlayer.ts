@@ -36,8 +36,13 @@ function firstStartable(bars: readonly ClickBar[]): number {
 }
 
 /** Edits keep the chosen start bar when still startable; another score starts from its own beginning. */
-function useDocumentStartBar(document: ClickDocument | undefined, documentGeneration: number | undefined) {
+function useDocumentStartBar(
+  document: ClickDocument | undefined,
+  documentGeneration: number | undefined,
+  { playing, locked, setError }: { playing: boolean; locked: RefObject<boolean>; setError: (error: string) => void },
+) {
   const [startBar, setStartBarState] = useState(0);
+  const [previousStartBar, setPreviousStartBar] = useState<number>();
   const [barsDocument, setBarsDocument] = useState<ClickDocument>();
   const [barsGeneration, setBarsGeneration] = useState(documentGeneration);
   // The document generation and the new score's MNX can arrive in separate renders, and
@@ -50,6 +55,9 @@ function useDocumentStartBar(document: ClickDocument | undefined, documentGenera
     setBarsDocument(document);
     const restart = keyChanged || (documentChanged && restartPending);
     setRestartPending(documentChanged && document ? false : restartPending || keyChanged);
+    if (previousStartBar !== undefined && (restart || !document?.bars[previousStartBar]?.startable)) {
+      setPreviousStartBar(undefined);
+    }
     if (document) {
       const kept = !restart && document.bars[startBar]?.startable ? startBar : firstStartable(document.bars);
       if (kept !== startBar) setStartBarState(kept);
@@ -59,7 +67,27 @@ function useDocumentStartBar(document: ClickDocument | undefined, documentGenera
     setRestartPending(false);
     setStartBarState(bar);
   }, []);
-  return [startBar, setStartBar] as const;
+  const selectScoreMeasure = useCallback(
+    (measureIndex: number): void => {
+      if (!document || playing || locked.current) return;
+      const next = clickBarForMeasure(document.bars, measureIndex, startBar);
+      if (next === undefined) {
+        setError("This bar has no full-bar visit in the playback order. Choose a start from the bar dial.");
+        return;
+      }
+      setError("");
+      setStartBar(next);
+    },
+    [document, playing, locked, startBar, setError, setStartBar],
+  );
+
+  function returnToPreviousStart(): void {
+    if (playing || locked.current || previousStartBar === undefined) return;
+    setError("");
+    setStartBar(previousStartBar);
+  }
+
+  return { startBar, setStartBar, previousStartBar, setPreviousStartBar, selectScoreMeasure, returnToPreviousStart };
 }
 
 function useClickClock(engineRef: RefObject<ClickEngine | undefined>, anchor: RefObject<number>, playing: boolean) {
@@ -112,12 +140,13 @@ export function useClickPlayer(
   }
   const source = useMemo(() => readSource(sourceMnx), [sourceMnx]);
   const document = source.document;
-  const [startBar, setStartBar] = useDocumentStartBar(document, sourceGeneration);
   const phase: Phase = document ? transportPhase : "empty";
   const [program, setProgram] = useState<ClickSessionProgram>();
   const engineRef = useRef<ClickEngine | undefined>(undefined);
   const mounted = useRef(true);
   const locked = useRef(false);
+  const { startBar, setStartBar, previousStartBar, setPreviousStartBar, selectScoreMeasure, returnToPreviousStart } =
+    useDocumentStartBar(document, sourceGeneration, { playing: phase === "playing", locked, setError });
   const documentChanged = useRef(false);
   const anchor = useRef(0);
   const { elapsed, setElapsed, getPlaybackTime } = useClickClock(engineRef, anchor, phase === "playing");
@@ -251,6 +280,7 @@ export function useClickPlayer(
         throw new Error(DOCUMENT_CHANGED);
       }
       anchor.current = receipt.contextTime;
+      setPreviousStartBar(startBar);
       setElapsed(0);
       setPhase("playing");
     });
@@ -269,20 +299,6 @@ export function useClickPlayer(
     });
   }
 
-  const selectScoreMeasure = useCallback(
-    (measureIndex: number): void => {
-      if (!document || phase === "playing" || locked.current) return;
-      const next = clickBarForMeasure(document.bars, measureIndex, startBar);
-      if (next === undefined) {
-        setError("This bar has no full-bar visit in the playback order. Choose a start from the bar dial.");
-        return;
-      }
-      setError("");
-      setStartBar(next);
-    },
-    [document, phase, startBar],
-  );
-
   return {
     document,
     tempoPercent,
@@ -292,6 +308,8 @@ export function useClickPlayer(
     setCountoffBars,
     startBar,
     setStartBar,
+    previousStartBar,
+    returnToPreviousStart,
     selectScoreMeasure,
     phase,
     busy,

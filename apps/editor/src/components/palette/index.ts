@@ -22,7 +22,14 @@ export {
   GlissandoIcon,
 } from "./paletteIcons";
 export { resolveTwoNoteTremoloSelection } from "./tremoloSelection";
-export { BarlineGlyph, ClefGlyph, KeySigGlyph, TimeSigGlyph, TimeSignatureStaffPreview } from "./GlyphRenderers";
+export {
+  BarlineGlyph,
+  ClefGlyph,
+  KeySigGlyph,
+  TempoNoteGlyph,
+  TimeSigGlyph,
+  TimeSignatureStaffPreview,
+} from "./GlyphRenderers";
 export { parseTimeSignatureInput, parseTimeSignatureInputWithError, TIME_SIGNATURE_UNITS } from "./timeSignatureInput";
 export { symbolicTimeSignatureGlyph } from "./timeSignatureGlyph";
 export { eventPositionFraction, resolveSpannerPositions, withSpannerStaff } from "./spannerPositions";

@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { TimeSignatureRenderStyle } from "@viritura/core";
+import { DURATION_BEATS, type TempoNoteValue, type TimeSignatureRenderStyle } from "@viritura/core";
 import { standardClefGlyphKey } from "../clefGlyph";
 import { StaffLines } from "../StaffLines";
 import { SMUFL } from "./smuflGlyphs";
@@ -136,6 +136,7 @@ const TIME_SIG_REGULAR_BASE = 0xe080;
 const TIME_SIG_NARROW_BASE = 0xf506;
 const TIME_SIG_FILM_BASE = 0xf440;
 const METRONOME_NOTE: Record<number, { glyph: string; top: number; width: number; height: number }> = {
+  0.5: { glyph: String.fromCodePoint(0xeca0), top: -0.68, width: 2.62, height: 1.352 },
   1: { glyph: String.fromCodePoint(0xeca2), top: -0.592, width: 1.836, height: 1.092 },
   2: { glyph: String.fromCodePoint(0xeca3), top: -2.752, width: 1.364, height: 3.316 },
   4: { glyph: SMUFL.metNoteQuarter, top: -2.752, width: 1.328, height: 3.316 },
@@ -144,6 +145,27 @@ const METRONOME_NOTE: Record<number, { glyph: string; top: number; width: number
   32: { glyph: String.fromCodePoint(0xecab), top: -3.692, width: 2.152, height: 4.256 },
   64: { glyph: String.fromCodePoint(0xecad), top: -4.392, width: 2.148, height: 4.956 },
 };
+
+export function TempoNoteGlyph({ value }: { value: TempoNoteValue }) {
+  const unit = Math.min(64, Math.max(0.5, 4 / DURATION_BEATS[value.base]));
+  const note = METRONOME_NOTE[unit]!;
+  const dots = value.dots ?? 0;
+  const width = 2 + (note.width + (dots ? 0.5 + dots * 0.8 : 0)) * 6;
+  const height = 2 + note.height * 6;
+  const baseline = 1 - note.top * 6;
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+      <text x="1" y={baseline} fontFamily="Bravura" fontSize="24" fill="currentColor">
+        {note.glyph}
+      </text>
+      {dots > 0 && (
+        <text x={1 + (note.width + 0.5) * 6} y={baseline} fontFamily="Bravura" fontSize="24" fill="currentColor">
+          {String.fromCodePoint(0xecb7).repeat(dots)}
+        </text>
+      )}
+    </svg>
+  );
+}
 
 interface TimeSignatureStaffPreviewProps {
   count: number;
