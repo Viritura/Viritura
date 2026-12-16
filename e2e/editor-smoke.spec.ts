@@ -129,9 +129,15 @@ for (const side of ["left", "right"] as const) {
     await viewMode.click();
     const menu = page.getByRole("listbox", { name: "View mode" });
     await expect(menu).toHaveAttribute("data-side", side === "right" ? "left" : "right");
+    for (const label of ["Page", "Spread", "Spread (H)", "Horizon", "Responsive"]) {
+      const option = menu.getByRole("option", { name: label, exact: true });
+      await expect(option.locator("svg:first-child[aria-hidden='true']")).toBeVisible();
+    }
     const horizon = menu.getByRole("option", { name: "Horizon" });
+    await expect(horizon.locator("svg.lucide-move-horizontal")).toBeVisible();
     await horizon.click();
     await expect(menu).toHaveCount(0);
+    await expect(viewMode.locator("svg.lucide-move-horizontal")).toBeVisible();
     await viewMode.click();
     await expect(horizon).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Escape");

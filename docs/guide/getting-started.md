@@ -111,8 +111,8 @@ point near or tap its edge, turn off **Keep status bar visible** in
 Drag the grip on the status bar or a workspace panel to the left, right, or
 bottom edge. You can also select the grip and choose a dock from its menu.
 When docked on the left or right, the status bar stacks its controls and zooming
-in moves the slider up. The **View mode** icon opens a menu with full layout
-names. Choose **Concert** or **Written** to change how pitches are displayed.
+in moves the slider up. The **View mode** menu shows each layout's icon next to
+its full name. Choose **Concert** or **Written** to change how pitches are displayed.
 To reorder items in the same dock, drag a grip until the drop marker shows
 the new position, or use the move commands in its menu. Bottom panels stay
 side by side, and the status bar can go above or below their row.

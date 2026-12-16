@@ -100,24 +100,31 @@
 }
 
 .option {
+  align-items: center;
   appearance: none;
   background: transparent;
   border: none;
   border-radius: var(--radius-md);
   color: rgba(255, 255, 255, 0.88);
   cursor: pointer;
+  display: flex;
   font-family:
     system-ui,
     -apple-system,
     sans-serif;
   font-size: var(--type-small-size);
   font-weight: var(--type-control-weight);
+  gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
   text-align: left;
   transition:
     background var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
   white-space: nowrap;
+}
+
+.optionIcon {
+  flex-shrink: 0;
 }
 
 .option:hover {

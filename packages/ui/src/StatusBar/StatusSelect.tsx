@@ -22,7 +22,7 @@ import styles from "./StatusSelect.module.css";
 export interface StatusSelectOption {
   value: string;
   label: string;
-  /** Compact trigger icon shown in a side dock. */
+  /** Icon shown before the option label and in the compact side-dock trigger. */
   icon?: LucideIcon;
 }
 
@@ -84,19 +84,20 @@ export function StatusSelect({ value, onChange, options, ariaLabel, tooltip }: S
             sideOffset={6}
             collisionPadding={8}
           >
-            {options.map((o) => (
+            {options.map(({ value: optionValue, label: optionLabel, icon: OptionIcon }) => (
               <button
-                key={o.value}
+                key={optionValue}
                 type="button"
                 role="option"
-                aria-selected={o.value === value}
+                aria-selected={optionValue === value}
                 className={styles.option}
                 onClick={() => {
-                  onChange(o.value);
+                  onChange(optionValue);
                   setOpen(false);
                 }}
               >
-                {o.label}
+                {OptionIcon && <OptionIcon size={16} className={styles.optionIcon} aria-hidden />}
+                {optionLabel}
               </button>
             ))}
           </Popover.Content>
