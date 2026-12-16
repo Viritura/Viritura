@@ -57,13 +57,7 @@ fn render_hairpins_pass(
         .collect();
     let articulations = std::cell::OnceCell::new();
 
-    // Build measure ID → index map
-    let mut measure_id_map: HashMap<String, usize> = HashMap::new();
-    for (i, ml) in measure_layouts.iter().enumerate() {
-        if let Some(ref id) = ml.resolved.global.id {
-            measure_id_map.insert(id.clone(), i);
-        }
-    }
+    let measure_indices = super::beat_anchors::measure_indices_by_id(measure_layouts);
 
     // Vertical position each already-placed group settled on, keyed by group id.
     // A group carrying `visuallyContinues` adopts the y of the group it names so
@@ -99,8 +93,8 @@ fn render_hairpins_pass(
 
             // Compute end x from measure-rhythmic-position
             let end = hp.end.as_ref().expect("gradual group end validated");
-            let end_mi = measure_id_map
-                .get(&end.measure)
+            let end_mi = measure_indices
+                .get(end.measure.as_str())
                 .copied()
                 .unwrap_or(start_mi);
             let (end_mi, end_beat) = dynamic_chains::connected_end_position(
