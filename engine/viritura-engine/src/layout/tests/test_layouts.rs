@@ -706,11 +706,23 @@ fn nested_group_labels_keep_instrument_and_family_columns_distinct() {
 #[test]
 fn shared_group_labels_align_with_staff_names_across_system_layouts() {
     let fixture = include_str!("../../../../../mnx/fixtures/notation/shared-group-labels.mnx");
-    for page_width in [None, Some(800.0)] {
+    for (page_width, use_references) in [
+        (None, false),
+        (Some(800.0), false),
+        (None, true),
+        (Some(800.0), true),
+    ] {
         for symbol in ["noSymbol", "bracket", "brace"] {
             let mut value: serde_json::Value = serde_json::from_str(fixture).unwrap();
             value["layouts"][0]["content"][0]["symbol"] = symbol.into();
             value["layouts"][1]["content"][0]["symbol"] = symbol.into();
+            if use_references {
+                for layout in value["layouts"].as_array_mut().unwrap() {
+                    let oboe = layout["content"][1].as_object_mut().unwrap();
+                    oboe.remove("label");
+                    oboe.insert("labelRef".into(), serde_json::json!({"ref":"auto"}));
+                }
+            }
             let config = LayoutConfig {
                 page_width,
                 ..LayoutConfig::default()
@@ -728,7 +740,11 @@ fn shared_group_labels_align_with_staff_names_across_system_layouts() {
                         _ => None,
                     })
                     .collect();
-                assert_eq!(labels.len(), 1, "{wanted}, {symbol}, {page_width:?}");
+                assert_eq!(
+                    labels.len(),
+                    1,
+                    "{wanted}, {symbol}, {page_width:?}, use_references={use_references}"
+                );
                 labels[0]
             };
             let (full_x, full_y) = position("Flutes");

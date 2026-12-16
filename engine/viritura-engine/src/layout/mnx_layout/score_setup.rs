@@ -4,7 +4,7 @@ use super::instrument_regions::{automatic_instrument_regions, InstrumentRegions}
 use super::resolve_condensing::{flat_staff_meter_states, FlatStaffMeterState};
 use super::structure_flattening::{build_measure_id_map, build_part_id_map, flatten_layout};
 use crate::layout::cache::{DirtyRegion, LayoutCache, ScorePatchChanges};
-use crate::layout::full_score::{FlatStaff, GroupRange};
+use crate::layout::full_score::{FlatLabel, FlatStaff, GroupRange};
 use crate::layout::instrument_changes::InstrumentTimeline;
 use crate::layout::page::resolve_part_score_name;
 use crate::model::{
@@ -158,14 +158,25 @@ impl CachedScoreSetup {
                     .map(|(staves, groups)| (staves, groups))
             }));
         let mut parts = HashSet::new();
-        let mut labelled = false;
+        let has_part_name_reference = |components: &[FlatLabel]| {
+            components.iter().any(|component| {
+                matches!(
+                    component,
+                    FlatLabel::Part {
+                        reference: Some(_),
+                        ..
+                    }
+                )
+            })
+        };
+        let mut uses_part_names = false;
         for (staves, groups) in layouts {
-            labelled |= staves
+            uses_part_names |= staves
                 .iter()
-                .any(|staff| staff.label.as_ref().is_some_and(|label| !label.is_empty()))
+                .any(|staff| has_part_name_reference(&staff.label_components))
                 || groups.iter().any(|group| {
                     group.source_parts.len() == 1
-                        && group.label.as_ref().is_some_and(|label| !label.is_empty())
+                        && has_part_name_reference(&group.label_components)
                 });
             parts.extend(
                 staves
@@ -173,7 +184,7 @@ impl CachedScoreSetup {
                     .flat_map(|staff| staff.sources.iter().map(|source| source.part_index)),
             );
         }
-        labelled && parts.len() > 1
+        uses_part_names && parts.len() > 1
     }
 
     pub(super) fn ending_dependency(&self, score: &Score) -> u64 {

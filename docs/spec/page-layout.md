@@ -72,15 +72,15 @@ reader can pan vertically only within that screen's expanded frame.
 
 ### Instrument labels in imported print layouts
 
-When a multi-part score includes instrument labels but omits them from later
+When a multi-part score uses part-name references but omits them from later
 authored system layouts, missing staff references use automatic part names:
 full names on the first system and abbreviations on subsequent systems.
 This also names an otherwise unlabeled staff in the labeled score. Labels
 repeat on every system, including systems sharing a page. Explicit label
 text, references, and instrument-name display settings remain authoritative;
-an unlabeled score or single-part layout does not opt into this fallback.
-Single-part brace groups retain one shared label rather than acquiring
-duplicate labels on their component staves.
+a score with only literal labels, an unlabeled score, or a single-part layout
+does not opt into this fallback. Named groups retain their authored balance of
+group and staff labels instead of acquiring automatic names on unnamed staves.
 
 ---
 

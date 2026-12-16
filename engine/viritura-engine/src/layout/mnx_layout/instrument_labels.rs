@@ -330,21 +330,18 @@ pub(super) fn complete_default_labels(
     score: &crate::model::Score,
 ) {
     for (index, staff) in staves.iter_mut().enumerate() {
+        if groups.iter().any(|group| {
+            (group.first_staff..=group.last_staff).contains(&index)
+                && group
+                    .label
+                    .as_ref()
+                    .is_some_and(|label| !label.trim().is_empty())
+        }) {
+            continue;
+        }
         for component in &mut staff.label_components {
-            if let FlatLabel::Part {
-                reference,
-                part_index,
-                ..
-            } = component
-            {
-                let group_label = groups.iter().any(|group| {
-                    (group.first_staff..=group.last_staff).contains(&index)
-                        && group.source_parts.as_slice() == [*part_index]
-                        && group.label.is_some()
-                });
-                if reference.is_none() && !group_label {
-                    *reference = Some(crate::raw::LabelRefType::Auto);
-                }
+            if let FlatLabel::Part { reference, .. } = component {
+                reference.get_or_insert(crate::raw::LabelRefType::Auto);
             }
         }
     }
