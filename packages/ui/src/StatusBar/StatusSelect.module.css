@@ -1,16 +1,15 @@
-/* StatusSelect — custom dropdown for the dark "status pill" surfaces.
+/* StatusSelect — custom dropdown for the status pill surfaces.
    Replaces native <select> so the trigger matches the pill aesthetic
    and the chevron stays put (native selects render a platform chevron
-   that drifts on Windows/Linux). Popover opens upward to float above
-   the status bar without being clipped by the viewport bottom. */
+   that drifts on Windows/Linux). */
 
 .trigger {
   align-items: center;
   appearance: none;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-soft);
   border-radius: 9px;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--text);
   cursor: pointer;
   display: inline-flex;
   font-family:
@@ -28,10 +27,16 @@
     color var(--motion-fast) var(--ease-standard);
 }
 
+.trigger[data-compact] {
+  justify-content: center;
+  padding: 0;
+  width: 28px;
+}
+
 .trigger:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--surface-hover);
   border-color: rgba(var(--accent-rgb, 95, 201, 173), 0.5);
-  color: #fff;
+  color: var(--text-bright);
 }
 
 .trigger:focus {
@@ -42,7 +47,7 @@
 
 .trigger[data-active="true"] {
   border-color: rgba(var(--accent-rgb, 95, 201, 173), 0.6);
-  color: #fff;
+  color: var(--text-bright);
 }
 
 .label {
@@ -50,7 +55,7 @@
 }
 
 .chevron {
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--text-muted);
   flex-shrink: 0;
   transition: transform var(--motion-fast) var(--ease-standard);
 }
@@ -61,24 +66,14 @@
 
 .popup {
   animation: popupIn var(--motion-fast) var(--ease-enter);
-  -webkit-backdrop-filter: var(--glass-floating-filter);
-  backdrop-filter: var(--glass-floating-filter);
-  /* Tier 3 refraction, but this is a deliberately theme-independent dark pill
-     primitive, so it keeps its own fill instead of --glass-floating-bg. */
-  background: rgba(28, 30, 42, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  bottom: calc(100% + 6px);
-  box-shadow:
-    0 10px 24px rgba(0, 0, 0, 0.35),
-    0 2px 6px rgba(0, 0, 0, 0.25);
+  composes: vi-glass-floating from global;
   display: flex;
   flex-direction: column;
   gap: 1px;
-  min-width: 100%;
+  max-height: var(--radix-popover-content-available-height);
+  min-width: var(--radix-popover-trigger-width);
+  overflow: auto;
   padding: var(--space-1);
-  position: absolute;
-  right: 0;
   z-index: 1000;
 }
 
@@ -95,22 +90,24 @@
 
 .wrap {
   display: inline-flex;
-  position: relative;
 }
 
 .option {
+  align-items: center;
   appearance: none;
   background: transparent;
   border: none;
   border-radius: var(--radius-md);
-  color: rgba(255, 255, 255, 0.88);
+  color: var(--text);
   cursor: pointer;
+  display: flex;
   font-family:
     system-ui,
     -apple-system,
     sans-serif;
   font-size: var(--type-small-size);
   font-weight: var(--type-control-weight);
+  gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
   text-align: left;
   transition:
@@ -119,16 +116,20 @@
   white-space: nowrap;
 }
 
+.optionIcon {
+  flex-shrink: 0;
+}
+
 .option:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background: var(--surface-hover);
+  color: var(--text-bright);
 }
 
-.optionSelected {
+.option[aria-selected="true"] {
   background: rgba(var(--accent-rgb, 95, 201, 173), 0.22);
-  color: #fff;
+  color: var(--text-bright);
 }
 
-.optionSelected:hover {
+.option[aria-selected="true"]:hover {
   background: rgba(var(--accent-rgb, 95, 201, 173), 0.3);
 }

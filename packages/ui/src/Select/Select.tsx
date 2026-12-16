@@ -1,6 +1,7 @@
 import * as RadixSelect from "@radix-ui/react-select";
 import { Check } from "lucide-react";
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
+import { PortalContainer } from "../PortalContainer";
 import styles from "./Select.module.css";
 import { SelectTrigger } from "./SelectTrigger";
 
@@ -75,6 +76,7 @@ export function Select({
   triggerVariant = "default",
   onOpenChange,
 }: SelectProps) {
+  const portal = useContext(PortalContainer);
   const selected = options.find((o) => o.value === value);
   return (
     <RadixSelect.Root
@@ -109,7 +111,7 @@ export function Select({
           </RadixSelect.Value>
         </SelectTrigger>
       </RadixSelect.Trigger>
-      <RadixSelect.Portal>
+      <RadixSelect.Portal container={portal}>
         <RadixSelect.Content className={styles.content} position="popper" sideOffset={4}>
           <RadixSelect.Viewport className={styles.viewport}>
             {options.map((opt) => (

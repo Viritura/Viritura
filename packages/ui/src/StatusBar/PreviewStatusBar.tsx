@@ -13,10 +13,11 @@
  * This lets engrave/review surfaces (zoom + concert) and publish surfaces
  * (zoom + view mode) share one composition.
  */
-import { ButtonGroup } from "../ButtonGroup/ButtonGroup";
 import { StatusBar } from "./StatusBar";
+import { StatusPitchToggle } from "./StatusPitchToggle";
 import { StatusSelect } from "./StatusSelect";
 import { StatusZoomControls } from "./StatusZoomControls";
+import { PAGE_VIEW_OPTIONS } from "./viewModeOptions";
 
 export type PreviewViewMode = "page" | "spread" | "spread-h";
 
@@ -37,8 +38,6 @@ export interface PreviewStatusBarProps {
   onResetZoom: () => void;
   /** Optional view-mode select; omit to hide. */
   onViewModeChange?: (mode: PreviewViewMode) => void;
-  /** Called when user clicks the calibrate (ruler) chip. Optional. */
-  onCalibrate?: () => void;
 
   /** Whether written pitch is active (false = concert pitch). */
   useWritten?: boolean;
@@ -58,7 +57,6 @@ export function PreviewStatusBar({
   onZoomChange,
   onResetZoom,
   onViewModeChange,
-  onCalibrate,
   useWritten,
   onConcertPitchToggle,
   testId,
@@ -68,25 +66,12 @@ export function PreviewStatusBar({
       testId={testId}
       right={
         <>
-          {onConcertPitchToggle && (
-            <ButtonGroup
-              options={[
-                { value: "concert", label: "Concert" },
-                { value: "written", label: "Written" },
-              ]}
-              value={useWritten ? "written" : "concert"}
-              onChange={(v) => onConcertPitchToggle(v === "written")}
-            />
-          )}
+          {onConcertPitchToggle && <StatusPitchToggle useWritten={useWritten} onChange={onConcertPitchToggle} />}
           {onViewModeChange && (
             <StatusSelect
               value={viewMode}
               onChange={(v) => onViewModeChange(v as PreviewViewMode)}
-              options={[
-                { value: "page", label: "Page" },
-                { value: "spread", label: "Spread" },
-                { value: "spread-h", label: "Spread (H)" },
-              ]}
+              options={PAGE_VIEW_OPTIONS}
               ariaLabel="Preview view mode"
               tooltip="Switch between page, spread (vertical), and spread (horizontal) layouts"
             />
@@ -98,7 +83,6 @@ export function PreviewStatusBar({
             maxZoom={maxZoom}
             onZoomChange={onZoomChange}
             onResetZoom={onResetZoom}
-            {...(onCalibrate ? { onCalibrate } : {})}
           />
         </>
       }

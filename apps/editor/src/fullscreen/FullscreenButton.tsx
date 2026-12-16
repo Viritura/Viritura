@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Button } from "@viritura/ui";
 import { Maximize, Minimize } from "lucide-react";
 import { toast } from "sonner";
-import { useFullscreen } from "./useFullscreen";
+import { useWorkspaceDockStore } from "../store/workspaceDockStore";
+import { useFullscreen, useFullscreenFocus } from "./useFullscreen";
 
 export function FullscreenButton() {
   const fullscreen = useFullscreen();
+  const focusInFullscreen = useWorkspaceDockStore((state) => state.fullscreenFocus);
   const [pending, setPending] = useState(false);
   const supported =
     document.fullscreenEnabled === true && typeof document.documentElement.requestFullscreen === "function";
@@ -30,7 +32,13 @@ export function FullscreenButton() {
       size="sm"
       shape="icon"
       ariaLabel={label}
-      tooltip={supported ? label : "Fullscreen is not available in this browser or host"}
+      tooltip={
+        supported
+          ? fullscreen || !focusInFullscreen
+            ? label
+            : "Enter fullscreen and hide editor controls"
+          : "Fullscreen is not available in this browser or host"
+      }
       active={fullscreen}
       disabled={!supported || pending}
       aria-busy={pending}
@@ -39,4 +47,9 @@ export function FullscreenButton() {
       {fullscreen ? <Minimize size={16} aria-hidden /> : <Maximize size={16} aria-hidden />}
     </Button>
   );
+}
+
+/** Exit control for focused fullscreen, where the header carrying {@link FullscreenButton} is hidden. */
+export function FocusedFullscreenExit() {
+  return useFullscreenFocus() ? <FullscreenButton /> : null;
 }

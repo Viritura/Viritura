@@ -1,2 +1,2 @@
-export { FullscreenButton } from "./FullscreenButton";
-export { useFullscreen } from "./useFullscreen";
+export { FocusedFullscreenExit, FullscreenButton } from "./FullscreenButton";
+export { useFullscreenFocus } from "./useFullscreen";

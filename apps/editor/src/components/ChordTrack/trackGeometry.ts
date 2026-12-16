@@ -2,7 +2,9 @@ import type { DisplayList, MeasureBounds } from "@viritura/renderer";
 import { compareChordSymbolPositions } from "@viritura/core";
 import type { TimedChord, TrackPoint, TrackSystem } from "./types";
 
-export const LANE_HEIGHT = 76;
+export const LANE_HEIGHT = 50;
+export const LANE_ENTRY_TOP = 19;
+export const LANE_ENTRY_BASELINE = 40;
 const MUSIC_PADDING = 60;
 
 export function buildTrackSystems(

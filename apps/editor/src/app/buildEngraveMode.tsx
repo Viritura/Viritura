@@ -15,7 +15,6 @@ import { WorkspaceToolbar, WorkspaceToolbarGroup } from "../components/Workspace
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 import { formatZoomPercent } from "../zoomScale";
 import { MIN_ZOOM, MAX_ZOOM } from "../viewport";
-import { openDialog } from "../store/dialogStore";
 import type { EngraveMode } from "./useEngraveMode";
 import type { WorkspaceMode } from "./workspaceMode";
 import type { useFloatingPanel } from "./useFloatingPanel";
@@ -53,6 +52,7 @@ export function buildEngraveMode(args: BuildEngraveModeArgs): WorkspaceMode {
     panels.push(
       <Panel
         key="engrave-house-style"
+        dockLabel="House Style panel"
         side="left"
         width={args.leftFloat.width}
         onResize={args.leftFloat.setWidth}
@@ -102,6 +102,7 @@ export function buildEngraveMode(args: BuildEngraveModeArgs): WorkspaceMode {
     },
     panels,
     leftPanelCollapsed: args.leftFloat.collapsed,
+    leftPanelId: "engrave-house-style",
     onExpandLeftPanel: () => args.leftFloat.setCollapsed(false),
     onTogglePanels: args.onTogglePanels,
     toolbar: (
@@ -133,9 +134,9 @@ export function buildEngraveMode(args: BuildEngraveModeArgs): WorkspaceMode {
             )}
           </WorkspaceToolbarGroup>
         }
-        right={<TransportBar />}
       />
     ),
+    transportBar: <TransportBar />,
     statusBar: (
       <PreviewStatusBar
         zoom={currentZoom}
@@ -144,7 +145,6 @@ export function buildEngraveMode(args: BuildEngraveModeArgs): WorkspaceMode {
         maxZoom={MAX_ZOOM}
         onZoomChange={(z) => canvasRef.current?.setZoom(z)}
         onResetZoom={() => canvasRef.current?.resetViewport()}
-        onCalibrate={() => openDialog("calibration")}
         viewMode={previewViewMode}
         onViewModeChange={(m) => setViewMode(m)}
         useWritten={args.useWritten}

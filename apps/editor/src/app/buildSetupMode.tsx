@@ -19,9 +19,7 @@ import { WorkspaceToolbar } from "../components/WorkspaceToolbar";
 import { ScoreSwitcher } from "../scoreSwitcher";
 import { ProjectFileSwitcher } from "../projectFiles";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
-import { formatZoomPercent } from "../zoomScale";
-import { MIN_ZOOM, MAX_ZOOM } from "../viewport";
-import { openDialog } from "../store/dialogStore";
+import { statusBarZoomProps } from "./statusBarZoomProps";
 import type { WorkspaceMode } from "./workspaceMode";
 import type { useFloatingPanel } from "./useFloatingPanel";
 import type { ScoreDefinition, LayoutDefinition } from "@viritura/core";
@@ -76,6 +74,7 @@ export function buildSetupMode(args: BuildSetupModeArgs): WorkspaceMode {
     panels.push(
       <Panel
         key="setup-left"
+        dockLabel="Setup panel"
         side="left"
         width={leftFloat.width}
         onResize={leftFloat.setWidth}
@@ -123,6 +122,7 @@ export function buildSetupMode(args: BuildSetupModeArgs): WorkspaceMode {
     },
     panels,
     leftPanelCollapsed: leftFloat.collapsed,
+    leftPanelId: "setup-left",
     onExpandLeftPanel: () => leftFloat.setCollapsed(false),
     onTogglePanels: args.onTogglePanels,
     // Setup has no note input, so its toolbar carries only the score
@@ -139,13 +139,7 @@ export function buildSetupMode(args: BuildSetupModeArgs): WorkspaceMode {
     ),
     statusBar: (
       <WriteStatusBar
-        zoom={args.currentZoom}
-        zoomLabel={formatZoomPercent(args.currentZoom)}
-        minZoom={MIN_ZOOM}
-        maxZoom={MAX_ZOOM}
-        onZoomChange={(z) => args.canvasRef.current?.setZoom(z)}
-        onResetZoom={() => args.canvasRef.current?.resetViewport()}
-        onCalibrate={() => openDialog("calibration")}
+        {...statusBarZoomProps(args.currentZoom, args.canvasRef)}
         beatCountIssueCount={0}
         viewMode={args.viewMode}
         onViewModeChange={(m) => args.setViewMode(m)}

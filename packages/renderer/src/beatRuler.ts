@@ -33,6 +33,8 @@ export interface RulerConfig {
   activeColor?: string;
   /** The inactive tick color. Default: gray. */
   inactiveColor?: string;
+  /** Draw the line connecting the ticks. Defaults to true. */
+  drawBaseline?: boolean;
 }
 
 /**
@@ -102,6 +104,7 @@ export function paintBeatRuler(
     ctx.stroke();
   }
 
+  if (config.drawBaseline === false) return;
   // Draw baseline spanning all ticks
   const leftX = ticks.reduce((min, t) => Math.min(min, t.x), Infinity);
   const rightX = ticks.reduce((max, t) => Math.max(max, t.x), -Infinity);

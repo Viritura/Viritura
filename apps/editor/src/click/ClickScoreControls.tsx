@@ -3,7 +3,7 @@ import type { ScoreFitMode, ScoreViewMode } from "@viritura/score-viewer-react";
 import { formatZoomPercent, getLifeSizeZoom, useCalibrationRerender } from "../zoomScale";
 import { MIN_ZOOM, MAX_ZOOM } from "../viewport";
 import { ReaderViewPopover, setReaderResponsive, useReaderViewStore } from "../readerView";
-import { FullscreenButton } from "../fullscreen";
+import { FocusedFullscreenExit, FullscreenButton } from "../fullscreen";
 import styles from "./ClickView.module.css";
 
 export interface ClickScoreSettings {
@@ -25,6 +25,7 @@ export function ClickScoreControls({ settings, onChange, playing = false }: Clic
   useCalibrationRerender();
   const responsive = useReaderViewStore((state) => state.settings.responsive);
   const fitMode = settings.viewMode === "horizon" ? "height" : "page";
+  // The top toolbar hides during a take, so playback keeps fullscreen reachable here.
   if (playing) {
     return <StatusBar ariaLabel="Click score view" className={styles.statusBar} right={<FullscreenButton />} />;
   }
@@ -55,7 +56,7 @@ export function ClickScoreControls({ settings, onChange, playing = false }: Clic
       responsive={responsive}
       onResponsiveChange={setReaderResponsive}
       viewSettings={<ReaderViewPopover scoreIndex={settings.viewIndex} />}
-      fullscreenControl={<FullscreenButton />}
+      fullscreenControl={<FocusedFullscreenExit />}
     />
   );
 }

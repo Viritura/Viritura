@@ -1,15 +1,27 @@
-/* ActivityBar – vertical sidebar tabs */
+/* ActivityBar – vertical rail or horizontal bottom bar */
 
 .bar {
   align-items: center;
-  /* Background + edge treatment come from .app-chrome--side
-     (see appChrome.css). Keep this class for layout only. */
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
   gap: var(--space-1);
-  padding-top: 0;
+  padding: var(--space-1) 0;
+  position: relative;
   width: 48px;
+}
+
+.bar[data-side="right"] {
+  order: 2;
+}
+
+.bar[data-side="bottom"] {
+  align-self: stretch;
+  flex-direction: row;
+  height: 48px;
+  order: 2;
+  padding: 0 var(--space-1);
+  width: auto;
 }
 
 .bottomActions {
@@ -21,10 +33,142 @@
   padding-bottom: var(--space-1);
 }
 
+.bar[data-side="bottom"] .bottomActions {
+  flex-direction: row;
+  margin-left: auto;
+  margin-top: 0;
+  padding: 0;
+}
+
+/* Open space between the groups: drags the bar and can host the status bar. */
+.middle {
+  align-items: center;
+  align-self: stretch;
+  border-radius: 8px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  /* Keeps the start of overflowing bars reachable by scrolling. */
+  justify-content: safe center;
+  min-height: 24px;
+  min-width: 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-1) 2px;
+  position: relative;
+  scrollbar-width: none;
+}
+
+.bar[data-side="bottom"] .middle {
+  flex-direction: row;
+  padding: 2px var(--space-1);
+}
+
+.middle:has([data-dock-dragging]) {
+  overflow: visible;
+}
+
+.dragSurface {
+  align-self: stretch;
+  border-radius: 8px;
+  height: auto;
+  inset: 0;
+  position: absolute;
+  width: auto;
+}
+
+.dragSurface::after {
+  background: radial-gradient(circle, currentColor 1px, transparent 1.5px) center / 4px 4px;
+  content: "";
+  height: 24px;
+  opacity: 0;
+  position: absolute;
+  width: 4px;
+}
+
+.dragSurface:hover::after,
+.dragSurface:focus-visible::after,
+.dragSurface[aria-expanded="true"]::after {
+  opacity: 0.32;
+}
+
+.dragSurface > span {
+  display: none;
+}
+
+.bar[data-side="bottom"] .dragSurface::after {
+  height: 4px;
+  width: 24px;
+}
+
+.bar[data-dock-dragging] {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  opacity: 0.92;
+  transform: translate3d(var(--activity-drag-x, 0), var(--activity-drag-y, 0), 0);
+  will-change: transform;
+  z-index: 110;
+}
+
 .bar[hidden] {
   display: none;
 }
 
 .bar .item[aria-pressed="true"] {
   color: var(--accent);
+}
+
+.items {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.bar[data-side="bottom"] .items {
+  flex-direction: row;
+}
+
+.overflowPanel {
+  min-width: 180px;
+  padding: var(--space-1);
+}
+
+.overflowRow {
+  align-items: center;
+  display: grid;
+  gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.itemSlot {
+  position: relative;
+  touch-action: none;
+}
+
+.itemSlot[data-dragging] {
+  z-index: 1;
+}
+
+.itemSlot[data-dragging] .item {
+  background: var(--surface-hover);
+  cursor: grabbing;
+}
+
+/* Unpinned activity shown only while open, like a running app that isn't pinned. */
+.itemSlot[data-unpinned] .item {
+  opacity: 0.72;
+}
+
+.itemSlot[data-unpinned]::after {
+  background: currentColor;
+  border-radius: 50%;
+  bottom: 2px;
+  content: "";
+  height: 4px;
+  left: 50%;
+  opacity: 0.6;
+  position: absolute;
+  transform: translateX(-50%);
+  width: 4px;
 }

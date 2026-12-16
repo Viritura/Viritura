@@ -1,14 +1,14 @@
 import { createRef, useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { Button, Panel, type WorkspaceInsets } from "@viritura/ui";
+import { Button, Panel, TooltipPrimitives, type WorkspaceInsets } from "@viritura/ui";
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 import { AppWorkspace } from "./AppWorkspace";
 import type { WorkspaceMode } from "./workspaceMode";
 
 vi.mock("./WorkspaceCanvas", () => ({
   WorkspaceCanvas: ({ insets }: { insets: WorkspaceInsets }) => (
-    <output data-testid="canvas" data-left={insets.left} data-right={insets.right} />
+    <output data-testid="canvas" data-left={insets.left} data-right={insets.right} data-bottom={insets.bottom} />
   ),
 }));
 
@@ -47,18 +47,19 @@ it("reclaims panel space in fullscreen without remounting the canvas or losing p
     onTogglePanels: vi.fn(),
   };
   render(
-    <AppWorkspace
-      canvasRef={createRef<ScoreCanvasHandle>()}
-      selectedScoreIndex={0}
-      expandedCondensingStaves={new Set()}
-      viewMode="page"
-      handleViewportChange={vi.fn()}
-      handleLayoutsChange={vi.fn()}
-      handlePrintOverflowChange={vi.fn()}
-      statusVisible={false}
-      keyboardActive={false}
-      mode={mode}
-    />,
+    <TooltipPrimitives.Provider>
+      <AppWorkspace
+        canvasRef={createRef<ScoreCanvasHandle>()}
+        selectedScoreIndex={0}
+        expandedCondensingStaves={new Set()}
+        viewMode="page"
+        handleViewportChange={vi.fn()}
+        handleLayoutsChange={vi.fn()}
+        handlePrintOverflowChange={vi.fn()}
+        keyboardActive={false}
+        mode={mode}
+      />
+    </TooltipPrimitives.Provider>,
   );
   const canvas = screen.getByTestId("canvas");
   expect(Number(canvas.dataset.left)).toBeGreaterThan(240);
@@ -68,6 +69,8 @@ it("reclaims panel space in fullscreen without remounting the canvas or losing p
   expect(screen.getByTestId("canvas")).toBe(canvas);
   expect(canvas.dataset.left).toBe("0");
   expect(canvas.dataset.right).toBe("0");
+  fireEvent.mouseMove(window, { clientY: window.innerHeight - 1 });
+  expect(canvas.dataset.bottom).toBe("0");
   fullscreen(null);
   expect(screen.getByRole("button", { name: "Panel 1" })).toBeTruthy();
   expect(screen.getByTestId("canvas")).toBe(canvas);

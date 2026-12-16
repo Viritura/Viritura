@@ -1,0 +1,36 @@
+.toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.expanded {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: max-content;
+}
+
+.toggle[data-compact] .expanded {
+  pointer-events: none;
+  position: absolute;
+  visibility: hidden;
+}
+
+.toggle .compact {
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+  height: auto;
+  min-height: 32px;
+  padding: var(--space-2);
+}
+
+.toggle[data-vertical] .compact {
+  font-size: 11px;
+  min-height: 28px;
+  padding-inline: 2px;
+}
+
+.label {
+  white-space: nowrap;
+  writing-mode: sideways-lr;
+}

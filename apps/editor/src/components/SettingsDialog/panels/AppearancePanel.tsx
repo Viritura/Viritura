@@ -1,6 +1,7 @@
-import { Button, ButtonGroup, SettingsRow } from "@viritura/ui";
+import { Button, ButtonGroup, SettingsRow, Switch } from "@viritura/ui";
 import { useThemeStore, setTheme, type Theme } from "../../../store/themeStore";
 import { openDialog } from "../../../store/dialogStore";
+import { useWorkspaceDockStore } from "../../../store/workspaceDockStore";
 
 const THEME_OPTIONS: Array<{ value: Theme; label: string }> = [
   { value: "light", label: "Light" },
@@ -10,6 +11,10 @@ const THEME_OPTIONS: Array<{ value: Theme; label: string }> = [
 
 export function AppearancePanel() {
   const theme = useThemeStore((s) => s.theme);
+  const statusPinned = useWorkspaceDockStore((s) => s.statusPinned);
+  const setStatusPinned = useWorkspaceDockStore((s) => s.setStatusPinned);
+  const fullscreenFocus = useWorkspaceDockStore((s) => s.fullscreenFocus);
+  const setFullscreenFocus = useWorkspaceDockStore((s) => s.setFullscreenFocus);
 
   return (
     <>
@@ -25,6 +30,32 @@ export function AppearancePanel() {
             onChange={(value) => setTheme(value)}
             ariaLabelledBy={labelId}
             ariaDescribedBy={descriptionId}
+          />
+        )}
+      </SettingsRow>
+      <SettingsRow
+        label="Keep status bar visible"
+        description="When off, the status bar appears when you point near or tap its edge."
+      >
+        {({ controlId, descriptionId }) => (
+          <Switch
+            id={controlId}
+            aria-describedby={descriptionId}
+            checked={statusPinned}
+            onCheckedChange={setStatusPinned}
+          />
+        )}
+      </SettingsRow>
+      <SettingsRow
+        label="Focus in fullscreen"
+        description="Hide menus, toolbars, and panels in fullscreen. Point near or tap the status bar's edge to reveal its controls."
+      >
+        {({ controlId, descriptionId }) => (
+          <Switch
+            id={controlId}
+            aria-describedby={descriptionId}
+            checked={fullscreenFocus}
+            onCheckedChange={setFullscreenFocus}
           />
         )}
       </SettingsRow>

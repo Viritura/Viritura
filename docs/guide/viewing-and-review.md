@@ -4,9 +4,10 @@ This guide covers score display, canvas navigation, and revision comparison.
 
 ## View modes
 
-Switch how the score flows with the **View mode** menu in the status bar. The
-status bar is hidden until you move the pointer to the bottom edge of the
-window.
+Switch how the score flows with the **View mode** menu in the status bar.
+The status bar is visible at the bottom by default. See
+[Status bar and view options](./getting-started.md#status-bar-and-view-options)
+to move it or reveal it only when needed.
 
 - **Page** — paginated pages exactly as they'll print. Best for final
   proofreading and publishing.
@@ -19,6 +20,23 @@ window.
 
 The same score can look subtly different between view modes because each uses a
 layout strategy tuned to its job; page mode is the source of truth for print.
+
+## Fullscreen
+
+> [!NOTE]
+> **Availability: Browsers and hosts that support fullscreen**
+>
+> If the fullscreen button is unavailable, you can still change how the score
+> fits the window with **View mode**.
+
+In Click's top navigation, **Enter fullscreen** expands the workspace without
+changing the score's view mode. **Responsive** is a separate choice in **View mode**.
+
+**Settings > Appearance > Focus in fullscreen** is on by default. It hides the
+menus, toolbars, and panels in fullscreen. Point near or tap the edge where the
+status bar is docked to show its score controls. Press Escape to leave fullscreen.
+Turn the setting off to keep the normal workspace controls and status bar
+behavior, including **Exit fullscreen** in Click's top navigation.
 
 ## Navigating the canvas
 

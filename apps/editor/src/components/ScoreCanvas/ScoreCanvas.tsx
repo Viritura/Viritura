@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- component shell after 25+ sibling extractions (canvasHandlers, paintScoreFrame, paintEngraveAdornments, repaintCanvas, computeDisplayList, hitTesting, layoutHelpers, viewportGeometry, ...). The remainder is React glue that does not decompose cleanly: state/ref declarations, useImperativeHandle, prop-mirror refs for engrave callbacks, effect orchestration coordinating WASM/fast-layout/relayout, and JSX. Splitting further would scatter cross-effect dependencies into argument bundles. */
-import { markPerformance, measurePerformance } from "@viritura/renderer";
+import { computeHorizonPaperGeometry, markPerformance, measurePerformance } from "@viritura/renderer";
 import {
   forwardRef,
   useCallback,
@@ -124,7 +124,7 @@ import { selectionAnnouncement } from "./selectionAnnouncement";
 import { UnsupportedChordOverlay } from "./UnsupportedChordOverlay";
 import { ClickCanvasOverlays } from "./clickOverlays";
 import { clampReaderScreenScrollY, computeReaderScreenFrames } from "./viewportGeometry";
-import { ChordTrack, CHORD_TRACK_INSET, chordTrackScale } from "../ChordTrack";
+import { ChordTrack, CHORD_TRACK_INSET, MIN_CHORD_TRACK_INSET_PX, chordTrackScale } from "../ChordTrack";
 import { useViewStateStore } from "../../store/viewStateStore";
 import { registerJumpToMeasure, useRemoteCollaboratorCursors } from "../../live";
 import { useViewportMeasureReport } from "./useViewportMeasureReport";
@@ -396,14 +396,25 @@ export const ScoreCanvas = forwardRef<ScoreCanvasHandle, ScoreCanvasProps>(
     );
 
     useCalibrationRerender();
+    const chordDisplayList = chordTrackActive ? displayListRef.current : null;
+    const chordPadding = chordDisplayList
+      ? {
+          height: CHORD_TRACK_INSET * chordTrackScale(chordDisplayList),
+          minPx: MIN_CHORD_TRACK_INSET_PX,
+        }
+      : undefined;
     const { viewport, containerRef, isDragging, resetViewport, setZoom, setScroll, dragLockRef } = useViewport({
       mouseDragEnabled: interactionMode !== "click",
       contentWidth: contentSize.width,
-      contentHeight:
-        contentSize.height +
-        (chordTrackActive && chordTrackPosition === "below" && displayListRef.current
-          ? CHORD_TRACK_INSET * chordTrackScale(displayListRef.current)
-          : 0),
+      contentHeight: contentSize.height,
+      leadingContent:
+        chordTrackPosition === "above" && chordDisplayList && chordPadding
+          ? {
+              ...chordPadding,
+              offset: -computeHorizonPaperGeometry(chordDisplayList).y,
+            }
+          : undefined,
+      trailingContent: chordTrackPosition === "below" ? chordPadding : undefined,
       contentStartX,
       initialZoom,
       lockedZoom: readerView?.responsive ? getLifeSizeZoom() : undefined,

@@ -11,7 +11,7 @@ import { DocumentProvider, useDocumentActions, useDocumentStore } from "../../st
 import { useClickCanvasActive, useClickCanvasConfig } from "../../store/clickCanvasStore";
 import { useReaderViewStore } from "../../readerView";
 import { useStatusBarReveal } from "../../hooks/useStatusBarReveal";
-import { useFullscreen } from "../../fullscreen";
+import { useFullscreenFocus } from "../../fullscreen";
 
 const ROOT_STYLE: CSSProperties = { height: "100vh", width: "100%", position: "relative" };
 
@@ -23,7 +23,7 @@ function ClickStoryContent() {
   const readerView = useReaderViewStore((state) => state.settings);
   const [canvasZoom, setCanvasZoom] = useState(1);
   const statusVisible = useStatusBarReveal();
-  const fullscreen = useFullscreen();
+  const fullscreenFocus = useFullscreenFocus();
   const clickActive = useClickCanvasActive();
 
   useEffect(() => {
@@ -31,7 +31,7 @@ function ClickStoryContent() {
   }, [loadScore]);
 
   return (
-    <AppShell fullBleed={fullscreen || clickActive}>
+    <AppShell fullBleed={fullscreenFocus || clickActive}>
       <WorkspaceShell
         style={ROOT_STYLE}
         statusVisible={statusVisible}

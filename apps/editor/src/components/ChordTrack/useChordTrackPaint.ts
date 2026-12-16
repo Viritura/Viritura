@@ -16,7 +16,7 @@ interface PaintArgs {
   theme: string;
   scale: number;
   viewport: ChordTrackProps["viewport"];
-  headerRight: number;
+  laneLeft: number;
   dragPreview: ChordDragPreview | null;
 }
 
@@ -33,7 +33,7 @@ export function useChordTrackPaint({
   theme,
   scale,
   viewport,
-  headerRight,
+  laneLeft,
   dragPreview,
 }: PaintArgs): void {
   useEffect(() => {
@@ -66,7 +66,7 @@ export function useChordTrackPaint({
       ink: css.getPropertyValue("--text").trim() || "#243e36",
       playheadX: measure && playhead ? trackBeatToX(measure, playhead.beat) : undefined,
       drawHeader: false,
-      clipLeft: (headerRight / viewport.zoom + viewport.scrollX) / scale,
+      clipLeft: (laneLeft / viewport.zoom + viewport.scrollX) / scale,
       dragPreview: dragPreview
         ? {
             ...dragPreview,
@@ -87,7 +87,7 @@ export function useChordTrackPaint({
     theme,
     scale,
     viewport,
-    headerRight,
+    laneLeft,
     dragPreview,
   ]);
 }

@@ -15,11 +15,12 @@
  */
 import type { ReactNode } from "react";
 import { Button } from "../Button/Button";
-import { ButtonGroup } from "../ButtonGroup/ButtonGroup";
 import { StatusBar as StatusBarShell } from "./StatusBar";
 import type { StatusBarProps } from "./StatusBar";
 import { StatusSelect } from "./StatusSelect";
+import { StatusPitchToggle } from "./StatusPitchToggle";
 import { StatusZoomControls } from "./StatusZoomControls";
+import { HORIZON_VIEW_OPTION, PAGE_VIEW_OPTIONS, RESPONSIVE_VIEW_OPTION } from "./viewModeOptions";
 import styles from "./WriteStatusBar.module.css";
 
 export type ViewMode = "page" | "spread" | "spread-h" | "horizon" | "reader-page" | "reader-spread" | "reader-scroll";
@@ -42,8 +43,6 @@ export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | 
   onZoomToFit?: () => void;
   /** Whether automatic view fitting is active. */
   fitActive?: boolean;
-  /** Called when user clicks the calibration button next to the zoom slider */
-  onCalibrate?: () => void;
   /** Number of measures with beat count issues */
   beatCountIssueCount?: number;
   /** Called when user clicks "Repair" on beat count warning */
@@ -60,7 +59,7 @@ export interface WriteStatusBarProps extends Pick<StatusBarProps, "className" | 
   onResponsiveChange?: (responsive: boolean) => void;
   /** Responsive view settings control (e.g. a `StatusPopover`), shown only while `responsive` is on. */
   viewSettings?: ReactNode;
-  /** Browser or host fullscreen control. */
+  /** Trailing fullscreen control, for hosts whose header is hidden while fullscreen. */
   fullscreenControl?: ReactNode;
   /** Whether written pitch is active (false = concert pitch) */
   useWritten?: boolean;
@@ -108,7 +107,6 @@ export function WriteStatusBar({
   onResetZoom,
   onZoomToFit,
   fitActive,
-  onCalibrate,
   beatCountIssueCount,
   onRepairMeasures,
   onDismissBeatCountWarnings,
@@ -125,16 +123,7 @@ export function WriteStatusBar({
 }: WriteStatusBarProps) {
   const right = (
     <>
-      {onConcertPitchToggle && (
-        <ButtonGroup
-          options={[
-            { value: "concert", label: "Concert" },
-            { value: "written", label: "Written" },
-          ]}
-          value={useWritten ? "written" : "concert"}
-          onChange={(v) => onConcertPitchToggle(v === "written")}
-        />
-      )}
+      {onConcertPitchToggle && <StatusPitchToggle useWritten={useWritten} onChange={onConcertPitchToggle} />}
       {onViewModeChange && (
         <StatusSelect
           value={responsive ? "responsive" : viewMode}
@@ -154,13 +143,7 @@ export function WriteStatusBar({
                 throw new Error(`Unknown view mode: ${v}`);
             }
           }}
-          options={[
-            { value: "page", label: "Page" },
-            { value: "spread", label: "Spread" },
-            { value: "spread-h", label: "Spread (H)" },
-            { value: "horizon", label: "Horizon" },
-            ...(onResponsiveChange ? [{ value: "responsive", label: "Responsive" }] : []),
-          ]}
+          options={[...PAGE_VIEW_OPTIONS, HORIZON_VIEW_OPTION, ...(onResponsiveChange ? [RESPONSIVE_VIEW_OPTION] : [])]}
           ariaLabel="View mode"
           tooltip="View mode"
         />
@@ -176,7 +159,6 @@ export function WriteStatusBar({
           onResetZoom={onResetZoom}
           onZoomToFit={onZoomToFit}
           fitActive={fitActive}
-          {...(onCalibrate ? { onCalibrate } : {})}
         />
       )}
       {fullscreenControl}

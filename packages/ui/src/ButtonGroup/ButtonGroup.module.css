@@ -10,6 +10,10 @@
   width: fit-content;
 }
 
+.group[aria-orientation="vertical"] {
+  flex-direction: column;
+}
+
 [data-theme="dark"] .group,
 [data-theme="midnight"] .group,
 [data-on-dark] .group {
@@ -36,6 +40,12 @@
     color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
   user-select: none;
+}
+
+.group[aria-orientation="vertical"] .option {
+  height: auto;
+  min-width: 32px;
+  padding: var(--space-2) 0;
 }
 
 [data-theme="dark"] .option,

@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useBottomPanelLayout } from "../Panel";
 import styles from "./Tabs.module.css";
 
 export interface TabDef {
@@ -41,19 +42,47 @@ export function Tabs({
 }: TabsProps) {
   const [internalTab, setInternalTab] = useState(defaultTab ?? tabs[0]?.id ?? "");
   const activeTab = controlledTab ?? internalTab;
+  const bottomLayout = useBottomPanelLayout();
+  const vertical = variant === "panel" && bottomLayout;
 
   const handleTabClick = (id: string) => {
     if (controlledTab === undefined) setInternalTab(id);
     onTabChange?.(id);
   };
 
+  const handleVerticalKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let next: number;
+    switch (event.key) {
+      case "ArrowUp":
+        next = (index - 1 + tabs.length) % tabs.length;
+        break;
+      case "ArrowDown":
+        next = (index + 1) % tabs.length;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = tabs.length - 1;
+        break;
+      default:
+        return;
+    }
+    const target = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next];
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+    target.click();
+  };
+
   return (
-    <>
+    <div className={vertical ? styles.vertical : styles.inline}>
       <div
         className={`${styles.tabBar} ${variant === "panel" ? styles.panelTabBar : ""} ${className ?? ""}`}
         role="tablist"
+        aria-orientation={vertical ? "vertical" : undefined}
       >
-        {tabs.map((tab) => (
+        {tabs.map((tab, index) => (
           <button
             key={tab.id}
             type="button"
@@ -61,6 +90,8 @@ export function Tabs({
             onClick={() => handleTabClick(tab.id)}
             onMouseEnter={onTabHover ? () => onTabHover(tab.id) : undefined}
             onFocus={onTabHover ? () => onTabHover(tab.id) : undefined}
+            onKeyDown={vertical ? (event) => handleVerticalKey(event, index) : undefined}
+            tabIndex={vertical && activeTab !== tab.id ? -1 : undefined}
             aria-selected={activeTab === tab.id}
             role="tab"
           >
@@ -72,6 +103,6 @@ export function Tabs({
       <div className={styles.tabContent} role="tabpanel">
         {children}
       </div>
-    </>
+    </div>
   );
 }

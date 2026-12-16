@@ -1,4 +1,4 @@
-import { SearchInput, Text } from "@viritura/ui";
+import { SearchInput, Text, Tooltip, TooltipPrimitives } from "@viritura/ui";
 import { coverageAudit } from "./coverageData";
 import {
   STATUS_LABELS,
@@ -16,7 +16,7 @@ import "./featureSupport.css";
 
 function StatusBadge({ status }: { readonly status: SupportStatus }) {
   return (
-    <span className="feature-support__status" data-status={status} title={STATUS_LABELS[status]}>
+    <span className="feature-support__status" data-status={status}>
       <span aria-hidden="true">{status === "S" ? "✓" : status === "P" ? "◐" : status === "N" ? "—" : "·"}</span>
       {STATUS_LABELS[status]}
     </span>
@@ -135,7 +135,9 @@ function CoverageTable({
             <th scope="col">MusicXML format</th>
             <th scope="col">Viritura MNX</th>
             <th scope="col">
-              <span title="Viritura MusicXML/MXL importer">Viritura MXL</span>
+              <Tooltip content="Viritura MusicXML/MXL importer">
+                <span>Viritura MXL</span>
+              </Tooltip>
             </th>
           </tr>
         </thead>
@@ -223,9 +225,11 @@ function CoverageGroup({
           {statusCounts
             .filter((item) => item.count > 0)
             .map((item) => (
-              <span key={item.status} data-status={item.status} title={STATUS_LABELS[item.status]}>
-                {item.status} {item.count}
-              </span>
+              <Tooltip key={item.status} content={STATUS_LABELS[item.status]}>
+                <span data-status={item.status}>
+                  {item.status} {item.count}
+                </span>
+              </Tooltip>
             ))}
         </span>
       </summary>
@@ -238,168 +242,171 @@ export function MnxFeatureSupportPage() {
   const { filters, rows, groupedRows, openGroups, updateFilter, setGroupOpen, resetFilters, expandAll, collapseAll } =
     useCoverageExplorer();
 
+  // Astro hydrates this page as an island outside the site router's provider.
   return (
-    <div className="feature-support">
-      <header className="feature-support__hero">
-        <div>
-          <Text as="p" variant="eyebrow" tone="muted">
-            Source-validated implementation audit
-          </Text>
-          <Text as="h1" variant="display">
-            Music notation feature support
-          </Text>
-          <Text as="p" variant="body" tone="muted">
-            Explore all {coverageAudit.rows.length} concepts in the W3C Music Notation Reference and compare what the
-            formats can represent with what Viritura actually engraves and imports.
-          </Text>
-        </div>
-        <aside>
-          <span>Audit snapshot</span>
-          <p>{coverageAudit.snapshot}</p>
-          <a href="https://mnx.formats.music/notation-reference/">Open the W3C reference</a>
-        </aside>
-      </header>
-
-      <section className="feature-support__summaries" aria-label="Coverage summary">
-        <SummaryCard
-          title="MNX format"
-          summary={coverageAudit.summaries.mnx}
-          note="Representation support reported by the W3C MNX notationref matrix at the audited snapshot."
-        />
-        <SummaryCard
-          title="MusicXML format"
-          summary={coverageAudit.summaries.musicXml}
-          note="Representation support reported by the W3C MusicXML notationref matrix at the audited snapshot."
-        />
-        <SummaryCard
-          title="Viritura MNX pipeline"
-          summary={coverageAudit.summaries.virituraMnx}
-          note="Ingested, modeled, and meaningfully engraved. Documented Viritura extensions count when fully implemented."
-        />
-        <SummaryCard
-          title="Viritura MusicXML/MXL importer"
-          summary={coverageAudit.summaries.virituraMxl}
-          note="Coverage of Viritura's current converter implementation in packages/musicxml."
-        />
-      </section>
-
-      <section className="feature-support__explorer" aria-labelledby="feature-support-explorer">
-        <div className="feature-support__explorer-heading">
+    <TooltipPrimitives.Provider delayDuration={400} skipDelayDuration={100}>
+      <div className="feature-support">
+        <header className="feature-support__hero">
           <div>
             <Text as="p" variant="eyebrow" tone="muted">
-              Complete reference
+              Source-validated implementation audit
             </Text>
-            <Text as="h2" id="feature-support-explorer" variant="title">
-              Explore the coverage matrix
+            <Text as="h1" variant="display">
+              Music notation feature support
+            </Text>
+            <Text as="p" variant="body" tone="muted">
+              Explore all {coverageAudit.rows.length} concepts in the W3C Music Notation Reference and compare what the
+              formats can represent with what Viritura actually engraves and imports.
             </Text>
           </div>
-          <p>
-            Coverage reflects the audited source snapshot. Supported means supported for that column&apos;s scope, not
-            automatically editor authoring, playback, export, or lossless round-trip support. MNX and MusicXML statuses
-            mirror notationref; partial-gap explanations are maintained only for Viritura-owned columns.
-          </p>
-        </div>
+          <aside>
+            <span>Audit snapshot</span>
+            <p>{coverageAudit.snapshot}</p>
+            <a href="https://mnx.formats.music/notation-reference/">Open the W3C reference</a>
+          </aside>
+        </header>
 
-        <div className="feature-support__filters" aria-label="Coverage filters">
-          <label className="feature-support__search-filter">
-            <span>Search</span>
-            <SearchInput
-              value={filters.query}
-              onValueChange={(value) => updateFilter("query", value)}
-              placeholder="Search concepts or notationref IDs"
-              ariaLabel="Search"
-              clearOnEscape
-            />
-          </label>
-          <label>
-            <span>Filter surface</span>
-            <select
-              value={filters.surface}
-              onChange={(event) => updateFilter("surface", event.currentTarget.value as CoverageSurface)}
-            >
-              <option value="mnx">MNX</option>
-              <option value="musicxml">MusicXML</option>
-              <option value="viritura-mnx">Viritura MNX</option>
-              <option value="viritura-mxl">Viritura MXL importer</option>
-            </select>
-          </label>
-          <label>
-            <span>Status</span>
-            <select
-              value={filters.status}
-              onChange={(event) => updateFilter("status", event.currentTarget.value as CoverageFilters["status"])}
-            >
-              <option value="all">All statuses</option>
-              <option value="S">Supported</option>
-              <option value="P">Partial</option>
-              <option value="N">Unsupported</option>
-              {filters.surface === "viritura-mxl" && <option value="NA">Derived / not applicable</option>}
-              <option value="?">Unknown upstream value</option>
-            </select>
-          </label>
-          <button type="button" onClick={resetFilters}>
-            Reset
-          </button>
-        </div>
+        <section className="feature-support__summaries" aria-label="Coverage summary">
+          <SummaryCard
+            title="MNX format"
+            summary={coverageAudit.summaries.mnx}
+            note="Representation support reported by the W3C MNX notationref matrix at the audited snapshot."
+          />
+          <SummaryCard
+            title="MusicXML format"
+            summary={coverageAudit.summaries.musicXml}
+            note="Representation support reported by the W3C MusicXML notationref matrix at the audited snapshot."
+          />
+          <SummaryCard
+            title="Viritura MNX pipeline"
+            summary={coverageAudit.summaries.virituraMnx}
+            note="Ingested, modeled, and meaningfully engraved. Documented Viritura extensions count when fully implemented."
+          />
+          <SummaryCard
+            title="Viritura MusicXML/MXL importer"
+            summary={coverageAudit.summaries.virituraMxl}
+            note="Coverage of Viritura's current converter implementation in packages/musicxml."
+          />
+        </section>
 
-        <details className="feature-support__methodology">
-          <summary>
-            <span>Audit methodology and known limitations</span>
-            <small>{coverageAudit.findings.length} implementation notes</small>
-          </summary>
-          <div>
+        <section className="feature-support__explorer" aria-labelledby="feature-support-explorer">
+          <div className="feature-support__explorer-heading">
+            <div>
+              <Text as="p" variant="eyebrow" tone="muted">
+                Complete reference
+              </Text>
+              <Text as="h2" id="feature-support-explorer" variant="title">
+                Explore the coverage matrix
+              </Text>
+            </div>
             <p>
-              Existing documentation was treated as a lead rather than proof. Statuses were assigned from parser, model,
-              layout, rendering, converter, fixture, and test source at the recorded snapshot. Partial labels describe
-              the remaining boundary as a subset, approximation, lossy mapping, required extension, fixed style, or
-              semantic gap. Upstream MNX and MusicXML descriptor text remains maintained by the W3C community and is not
-              duplicated here.
+              Coverage reflects the audited source snapshot. Supported means supported for that column&apos;s scope, not
+              automatically editor authoring, playback, export, or lossless round-trip support. MNX and MusicXML
+              statuses mirror notationref; partial-gap explanations are maintained only for Viritura-owned columns.
             </p>
-            <ul>
-              {coverageAudit.findings.map((finding) => (
-                <li key={finding}>{finding}</li>
-              ))}
-            </ul>
-            <a href="https://github.com/Viritura/Viritura/blob/main/docs/spec/music-notationref-coverage.md">
-              Read the complete source audit
-            </a>
           </div>
-        </details>
 
-        <div className="feature-support__result-count" aria-live="polite">
-          <span>
-            <strong>{rows.length}</strong> matching concepts in {groupedRows.length}{" "}
-            {groupedRows.length === 1 ? "group" : "groups"} · {coverageAudit.rows.length} total
-          </span>
-          <span className="feature-support__group-actions">
-            <button type="button" onClick={expandAll}>
-              Expand all
-            </button>
-            <button type="button" onClick={collapseAll}>
-              Collapse all
-            </button>
-          </span>
-        </div>
-        {rows.length > 0 ? (
-          <div className="feature-support__groups">
-            {groupedRows.map((entry) => (
-              <CoverageGroup
-                key={entry.group}
-                group={entry.group}
-                rows={entry.rows}
-                surface={filters.surface}
-                open={openGroups.has(entry.group)}
-                onOpenChange={(open) => setGroupOpen(entry.group, open)}
+          <div className="feature-support__filters" aria-label="Coverage filters">
+            <label className="feature-support__search-filter">
+              <span>Search</span>
+              <SearchInput
+                value={filters.query}
+                onValueChange={(value) => updateFilter("query", value)}
+                placeholder="Search concepts or notationref IDs"
+                ariaLabel="Search"
+                clearOnEscape
               />
-            ))}
+            </label>
+            <label>
+              <span>Filter surface</span>
+              <select
+                value={filters.surface}
+                onChange={(event) => updateFilter("surface", event.currentTarget.value as CoverageSurface)}
+              >
+                <option value="mnx">MNX</option>
+                <option value="musicxml">MusicXML</option>
+                <option value="viritura-mnx">Viritura MNX</option>
+                <option value="viritura-mxl">Viritura MXL importer</option>
+              </select>
+            </label>
+            <label>
+              <span>Status</span>
+              <select
+                value={filters.status}
+                onChange={(event) => updateFilter("status", event.currentTarget.value as CoverageFilters["status"])}
+              >
+                <option value="all">All statuses</option>
+                <option value="S">Supported</option>
+                <option value="P">Partial</option>
+                <option value="N">Unsupported</option>
+                {filters.surface === "viritura-mxl" && <option value="NA">Derived / not applicable</option>}
+                <option value="?">Unknown upstream value</option>
+              </select>
+            </label>
+            <button type="button" onClick={resetFilters}>
+              Reset
+            </button>
           </div>
-        ) : (
-          <div className="feature-support__empty">
-            <h3>No concepts match these filters</h3>
-            <p>Try a broader search or reset the coverage filters.</p>
+
+          <details className="feature-support__methodology">
+            <summary>
+              <span>Audit methodology and known limitations</span>
+              <small>{coverageAudit.findings.length} implementation notes</small>
+            </summary>
+            <div>
+              <p>
+                Existing documentation was treated as a lead rather than proof. Statuses were assigned from parser,
+                model, layout, rendering, converter, fixture, and test source at the recorded snapshot. Partial labels
+                describe the remaining boundary as a subset, approximation, lossy mapping, required extension, fixed
+                style, or semantic gap. Upstream MNX and MusicXML descriptor text remains maintained by the W3C
+                community and is not duplicated here.
+              </p>
+              <ul>
+                {coverageAudit.findings.map((finding) => (
+                  <li key={finding}>{finding}</li>
+                ))}
+              </ul>
+              <a href="https://github.com/Viritura/Viritura/blob/main/docs/spec/music-notationref-coverage.md">
+                Read the complete source audit
+              </a>
+            </div>
+          </details>
+
+          <div className="feature-support__result-count" aria-live="polite">
+            <span>
+              <strong>{rows.length}</strong> matching concepts in {groupedRows.length}{" "}
+              {groupedRows.length === 1 ? "group" : "groups"} · {coverageAudit.rows.length} total
+            </span>
+            <span className="feature-support__group-actions">
+              <button type="button" onClick={expandAll}>
+                Expand all
+              </button>
+              <button type="button" onClick={collapseAll}>
+                Collapse all
+              </button>
+            </span>
           </div>
-        )}
-      </section>
-    </div>
+          {rows.length > 0 ? (
+            <div className="feature-support__groups">
+              {groupedRows.map((entry) => (
+                <CoverageGroup
+                  key={entry.group}
+                  group={entry.group}
+                  rows={entry.rows}
+                  surface={filters.surface}
+                  open={openGroups.has(entry.group)}
+                  onOpenChange={(open) => setGroupOpen(entry.group, open)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="feature-support__empty">
+              <h3>No concepts match these filters</h3>
+              <p>Try a broader search or reset the coverage filters.</p>
+            </div>
+          )}
+        </section>
+      </div>
+    </TooltipPrimitives.Provider>
   );
 }

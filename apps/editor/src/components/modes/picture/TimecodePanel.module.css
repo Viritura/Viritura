@@ -25,6 +25,21 @@
   gap: var(--space-1, 4px);
 }
 
+.toolbar[data-vertical] {
+  border-left: none;
+  border-top: 1px solid var(--border);
+  margin: 0;
+  padding: var(--space-1) 0;
+}
+
+.toolbar[data-vertical] :is(.readout, .stepper) {
+  flex-direction: column;
+}
+
+.toolbar[data-vertical] .timecodeButton {
+  writing-mode: vertical-rl;
+}
+
 @media (max-width: 640px) {
   .toolbar[data-editing="true"] .stepper {
     display: none;

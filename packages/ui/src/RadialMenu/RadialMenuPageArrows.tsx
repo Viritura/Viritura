@@ -33,9 +33,10 @@ export function RadialMenuPageArrows({
   onNext,
 }: RadialMenuPageArrowsProps): React.ReactElement | null {
   if (totalPages <= 1) return null;
+  const indicatorStyle: CSSProperties = { left: posX, top: posY - radius - 26 };
   return (
     <>
-      <span className={styles.pageIndicator} style={{ left: posX, top: posY - radius - 26 }} aria-live="polite">
+      <span className={styles.pageIndicator} style={indicatorStyle} aria-live="polite">
         {currentPage + 1} / {totalPages}
       </span>
       <button

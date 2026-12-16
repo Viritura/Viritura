@@ -1,4 +1,4 @@
-/* StatusBar — dark "command pill" shell shared by the editor's
+/* StatusBar — command pill shell shared by the editor's
    Write/Engrave/Publish status surfaces. Pure presentation: callers
    compose the bar via left/center/right slots.
 
@@ -7,13 +7,16 @@
    StatusBar reads as a deliberate "command pill" overlay so it stays
    crisp regardless of the wallpaper behind it. */
 
-.bar {
-  align-items: center;
-  background: #1c1e2a;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+.surface {
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 14px;
   box-shadow: var(--shadow-floating-bar);
-  color: rgba(255, 255, 255, 0.86);
+  color: var(--text);
+}
+
+.bar {
+  align-items: center;
   display: inline-flex;
   font-family:
     system-ui,
@@ -25,14 +28,10 @@
   padding: var(--space-1) var(--space-2);
   user-select: none;
   width: max-content;
+}
 
-  /* Override theme tokens locally so children that read from the cascade
-     (e.g. Button .link, hover color rules using `var(--text)`) pick up
-     dark-surface values regardless of the active app theme. Paired with
-     the `data-on-dark` attribute, which targeted primitives use as a
-     selector hook to flip their hard-coded fills/borders. */
-  --text: #f1f1f5;
-  --text-muted: rgba(255, 255, 255, 0.6);
+.standalone {
+  composes: surface;
 }
 
 .left {
@@ -63,4 +62,31 @@
   gap: var(--space-2);
   justify-content: flex-end;
   white-space: nowrap;
+}
+
+:global([data-workspace-status-zone]:not([data-side="bottom"])) .bar {
+  flex-direction: column;
+  max-width: 100%;
+  overflow: auto;
+  padding-block: 2px;
+  padding-inline: var(--space-1);
+  width: 100%;
+}
+
+:global([data-workspace-status-zone]:not([data-side="bottom"])) .bar:not(.standalone) {
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+:global([data-workspace-status-zone]:not([data-side="bottom"])) :is(.left, .center, .right) {
+  flex-direction: column;
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: visible;
+  text-align: center;
+  white-space: normal;
+}
+
+:global([data-workspace-status-zone]:not([data-side="bottom"])) .right {
+  gap: var(--space-1);
 }

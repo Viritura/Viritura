@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { WorkspaceShell, type WorkspaceInsets } from "./WorkspaceShell";
+import { WorkspaceShell, type WorkspaceInsets } from "./index";
 import { Panel } from "../Panel/Panel";
 import { Tabs, type TabDef } from "../Tabs/Tabs";
 import { ListRow } from "../ListRow/ListRow";
@@ -100,8 +100,18 @@ export const TwoPanels: Story = {
           canvas={(insets) => <CanvasPlaceholder insets={insets} />}
           statusVisible
           statusBar={<div style={STATUS_PILL_STYLE}>workspace status pill</div>}
-          showPanelHandle={!leftOpen}
-          onTogglePanels={() => setLeftOpen(true)}
+          panelRecovery={
+            leftOpen
+              ? undefined
+              : [
+                  {
+                    id: "parts",
+                    side: "left",
+                    label: "Show Parts",
+                    onExpand: () => setLeftOpen(true),
+                  },
+                ]
+          }
         >
           {leftOpen && (
             <Panel

@@ -28,8 +28,27 @@ async function openClick(
   }
   await beforeClick?.();
   await page.getByRole("button", { name: "Click", exact: true }).click();
+  await page.getByRole("button", { name: "Click controls" }).click();
   await expect(page.getByRole("region", { name: "Click player" })).toHaveAttribute("aria-busy", "false");
 }
+
+test("moves Click's compact transport without resetting the running take", async ({ page }) => {
+  await openClick(page, resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "rehearsal-marks.mnx"));
+  const bar = page.locator("[data-workspace-transport-zone]");
+  await bar.getByRole("button", { name: "Click controls" }).click();
+  await bar.getByRole("button", { name: "Start click" }).click();
+  await expect(page.locator("[data-navbar-bar-slot]")).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: "Stop click" })).toBeVisible();
+  await bar.getByRole("button", { name: "Move transport controls" }).press("Enter");
+  await page
+    .getByRole("dialog", { name: "Move transport controls" })
+    .getByRole("button", { name: "Dock right" })
+    .click();
+  await expect(bar).toHaveAttribute("data-side", "right");
+  await bar.getByRole("button", { name: "Stop click" }).click();
+  await expect(bar.getByRole("button", { name: "Start click" })).toBeEnabled();
+  await expect(page.getByRole("region", { name: "Click player" })).toHaveCount(0);
+});
 
 test("note-input keystrokes do not edit the score during a Click take", async ({ page }) => {
   await openClick(page, resolve(import.meta.dirname, "..", "mnx", "fixtures", "notation", "rehearsal-marks.mnx"), true);
@@ -65,6 +84,15 @@ test("returning from Click restores a distant Write Horizon position", async ({ 
   await page.getByRole("button", { name: "Write", exact: true }).click();
   await expect.poll(image, { timeout: 45_000 }).toBe(distant);
 });
+
+function zoomOptions(page: Page) {
+  return page.getByRole("button", { name: "Zoom options" });
+}
+
+async function chooseZoom(page: Page, action: "Reset to 100%" | "Fit view") {
+  await zoomOptions(page).click();
+  await page.getByRole("menu", { name: "Zoom options" }).getByRole("menuitem", { name: action }).click();
+}
 
 async function scoreFrame(page: Page) {
   return page.getByRole("application", { name: "Interactive music score" }).evaluate((canvas) => {
@@ -121,16 +149,15 @@ for (const [fixture, folder] of [
   test(`Click status controls receive mouse clicks and fit the shared score view (${fixture})`, async ({ page }) => {
     await openClick(page, resolve(import.meta.dirname, "..", "mnx", folder, fixture));
     const canvas = page.getByRole("application", { name: "Interactive music score" });
-    const zoom = page.getByRole("button", { name: "Reset zoom" });
-    const fit = page.getByRole("button", { name: "Zoom to fit" });
-    await page.getByRole("button", { name: "Reset zoom" }).click();
+    const zoom = zoomOptions(page);
+    await chooseZoom(page, "Reset to 100%");
     await expect(zoom).toHaveText("100%");
-    await fit.click();
+    await chooseZoom(page, "Fit view");
     await expect(zoom).not.toHaveText("100%");
     await expect.poll(async () => Number.parseInt((await zoom.textContent()) ?? "0", 10)).toBeGreaterThan(5);
     const horizonZoom = await zoom.textContent();
     const horizonImage = await canvas.screenshot();
-    await fit.click();
+    await chooseZoom(page, "Fit view");
     await expect(zoom).toHaveText(horizonZoom!);
     for (const mode of ["Page", "Spread", "Spread (H)"]) {
       await page.getByRole("button", { name: "View mode", exact: true }).click();
@@ -181,11 +208,7 @@ test("Click follows selected bars across page, spread and Horizon views", async 
   }
   await selector.click();
   await page.getByRole("option", { name: "Horizon", exact: true }).click();
-  await expect
-    .poll(async () =>
-      Number.parseInt((await page.getByRole("button", { name: "Reset zoom" }).textContent()) ?? "0", 10),
-    )
-    .toBeGreaterThan(5);
+  await expect.poll(async () => Number.parseInt((await zoomOptions(page).textContent()) ?? "0", 10)).toBeGreaterThan(5);
   await expect.poll(cursorVisible).toBe(true);
 });
 
@@ -428,7 +451,7 @@ test("click pages honor MNX page and staff sizes when switching score views", as
     return frame === null ? 0 : frame.width / frame.height;
   }
   async function staffHeight() {
-    const zoom = Number.parseInt((await page.getByRole("button", { name: "Reset zoom" }).textContent()) ?? "0", 10);
+    const zoom = Number.parseInt((await zoomOptions(page).textContent()) ?? "0", 10);
     return ((await playheadBounds(page))?.height ?? 0) / zoom;
   }
   await expect.poll(pageAspect).toBeCloseTo(1.5, 2);
@@ -456,8 +479,7 @@ test("click score view controls remain usable on a narrow viewport", async ({ pa
     selector,
     page.getByRole("button", { name: /^Select score or part:/ }),
     page.getByRole("slider", { name: "Zoom slider", exact: true }),
-    page.getByRole("button", { name: "Reset zoom", exact: true }),
-    page.getByRole("button", { name: "Zoom to fit", exact: true }),
+    zoomOptions(page),
   ]) {
     await expect(control).toBeVisible();
     const box = await control.boundingBox();
@@ -908,9 +930,9 @@ for (const viewport of [
     const tempo = page.getByRole("slider", { name: "Session tempo %" });
     await tempo.press("Home");
     for (let step = 0; step < 10; step++) await tempo.press("ArrowRight");
-    const zoom = page.getByRole("button", { name: "Reset zoom" });
+    const zoom = zoomOptions(page);
     await expect.poll(async () => Number.parseInt((await zoom.textContent()) ?? "0", 10)).toBeGreaterThan(0);
-    await zoom.click();
+    await chooseZoom(page, "Reset to 100%");
     await expect(zoom).toHaveText("100%");
     const initialZoom = Number.parseInt((await zoom.textContent()) ?? "0", 10);
     await expect.poll(async () => (await playheadBounds(page))?.height ?? 0).toBeGreaterThan(0);
@@ -1077,9 +1099,7 @@ test.describe("score browsing", () => {
     const first = panel.getByRole("option", { name: "Bar 3, rehearsal B" });
     const target = panel.getByRole("option", { name: "Bar 1, visit 2 of 2, rehearsal A" });
     await expect
-      .poll(async () =>
-        Number.parseInt((await page.getByRole("button", { name: "Reset zoom" }).textContent()) ?? "0", 10),
-      )
+      .poll(async () => Number.parseInt((await zoomOptions(page).textContent()) ?? "0", 10))
       .toBeGreaterThan(100);
     const dial = panel.getByRole("listbox", { name: "Start bar" });
     async function selectTarget() {

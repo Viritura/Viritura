@@ -1,5 +1,6 @@
 import * as RadixTooltip from "@radix-ui/react-tooltip";
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
+import { PortalContainer } from "../PortalContainer";
 import styles from "./Tooltip.module.css";
 
 export interface TooltipProps {
@@ -30,6 +31,7 @@ export interface TooltipProps {
 // per-button count sane (tooltips are reserved for icon/glyph-only controls
 // and shortcut hints) means plain Radix roots are inexpensive at scale.
 export function Tooltip({ content, children, side = "bottom", open }: TooltipProps) {
+  const portal = useContext(PortalContainer);
   // The Radix root is always controlled so callers can suppress the tooltip
   // without remounting the trigger subtree (which would reset stateful
   // children such as a Select whose open menu caused the suppression).
@@ -45,7 +47,7 @@ export function Tooltip({ content, children, side = "bottom", open }: TooltipPro
        * filling their container width). Callers must pass exactly one
        * React element as children. */}
       <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
-      <RadixTooltip.Portal>
+      <RadixTooltip.Portal container={portal}>
         <RadixTooltip.Content className={styles.content} side={side} sideOffset={4}>
           {content}
           <RadixTooltip.Arrow className={styles.arrow} />

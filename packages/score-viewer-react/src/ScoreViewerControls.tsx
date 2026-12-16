@@ -1,22 +1,8 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import { BookOpen, Columns3, FileText, Maximize2, Minus, MoveRight, Plus, Rows3, Scan } from "lucide-react";
 import type { ScoreCoverPagePolicy, ScoreViewMode } from "@viritura/score-viewer";
+import { InlineIconButton } from "./InlineIconButton";
 
-function inlineIconButtonStyle(active: boolean, disabled: boolean): CSSProperties {
-  return {
-    width: 28,
-    height: 28,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    border: active ? "1px solid rgba(255, 255, 255, 0.4)" : "1px solid rgba(255, 255, 255, 0.12)",
-    borderRadius: 6,
-    background: active ? "rgba(255, 255, 255, 0.22)" : "rgba(255, 255, 255, 0.08)",
-    color: disabled ? "rgba(255, 255, 255, 0.38)" : "rgba(255, 255, 255, 0.94)",
-    cursor: disabled ? "default" : "pointer",
-    padding: 0,
-  };
-}
 const ZOOM_SLIDER_STYLE: CSSProperties = {
   width: 116,
   margin: 0,
@@ -254,30 +240,6 @@ function ViewModeIcon({ viewMode }: { readonly viewMode: ScoreViewMode }) {
   return <FileText size={size} />;
 }
 
-interface InlineIconButtonProps {
-  readonly title: string;
-  readonly active?: boolean;
-  readonly disabled?: boolean;
-  readonly onClick: () => void;
-  readonly children: ReactNode;
-}
-
-function InlineIconButton({ title, active = false, disabled = false, onClick, children }: InlineIconButtonProps) {
-  return (
-    <button
-      type="button"
-      title={title}
-      aria-label={title}
-      aria-pressed={active}
-      disabled={disabled}
-      onClick={onClick}
-      style={inlineIconButtonStyle(active === true, disabled === true)}
-    >
-      {children}
-    </button>
-  );
-}
-
 interface ReaderSettingsControlProps {
   readonly show: boolean;
   readonly viewMode: ScoreViewMode;
@@ -319,7 +281,6 @@ function ReaderSettingsControl({
       {twoColumns && onCoverPageChange && (
         <select
           aria-label="Reader cover page"
-          title="Cover page"
           value={coverPage}
           onChange={(event) => {
             const policy = event.currentTarget.value;
@@ -488,7 +449,6 @@ function LayoutSelectors({
         <select
           value={pageSizeId}
           aria-label="Page size"
-          title="Page size"
           onChange={(event) => onPageSizeChange(event.currentTarget.value)}
           style={SCORE_SELECT_STYLE}
         >
@@ -503,7 +463,6 @@ function LayoutSelectors({
         <select
           value={staffSize}
           aria-label="Staff size"
-          title="Staff size"
           onChange={(event) => onStaffSizeChange(Number(event.currentTarget.value))}
           style={SCORE_SELECT_STYLE}
         >
@@ -563,7 +522,6 @@ function ScoreSelector({ show, scoreIndex, scoreOptions, onScoreIndexChange }: S
     <select
       value={scoreIndex}
       aria-label="Score"
-      title="Score"
       onChange={(event) => onScoreIndexChange(Number(event.currentTarget.value))}
       style={SCORE_SELECT_STYLE}
     >

@@ -16,6 +16,47 @@ vi.mock("./useViewportEffects", () => ({
 beforeEach(() => reclamp.mockClear());
 
 describe("programmatic viewport navigation", () => {
+  it("resets an overflowing score below its leading lane and workspace inset", () => {
+    const { result } = renderHook(() =>
+      useViewport({
+        contentWidth: 2000,
+        contentHeight: 4000,
+        initialZoom: 0.2,
+        leadingContent: { height: 108, minPx: 81 },
+        safeArea: { top: 12 },
+      }),
+    );
+    const container = document.createElement("div");
+    Object.defineProperties(container, { clientWidth: { value: 800 }, clientHeight: { value: 600 } });
+    result.current.containerRef.current = container;
+    act(() => result.current.setScroll(0, 1000));
+    act(() => result.current.resetViewport());
+    const { scrollY, zoom } = result.current.viewport;
+    expect(-scrollY * zoom).toBeCloseTo(93);
+  });
+
+  it("keeps the full trailing lane in the scroll range when zoomed out", () => {
+    const { result } = renderHook(() =>
+      useViewport({
+        contentWidth: 2000,
+        contentHeight: 4000,
+        initialZoom: 0.2,
+        trailingContent: { height: 108, minPx: 81 },
+      }),
+    );
+    const container = document.createElement("div");
+    Object.defineProperties(container, { clientWidth: { value: 800 }, clientHeight: { value: 600 } });
+    result.current.containerRef.current = container;
+    act(() => result.current.setScroll(0, 10000));
+    expect((result.current.viewport.scrollY - 4000) * result.current.viewport.zoom).toBeCloseTo(81);
+
+    act(() => {
+      result.current.setZoom(1);
+      result.current.setScroll(0, 10000);
+    });
+    expect(result.current.viewport.scrollY - 4000).toBe(108);
+  });
+
   it("locks responsive zoom for programmatic changes and reset, without locking scrolling", () => {
     const { result, rerender } = renderHook(
       ({ lockedZoom }: { lockedZoom: number | undefined }) =>

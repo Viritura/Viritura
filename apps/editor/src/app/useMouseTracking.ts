@@ -1,20 +1,13 @@
 import { useEffect, useRef } from "react";
-import { useStatusBarReveal } from "../hooks/useStatusBarReveal";
 
 export interface MouseTracking {
-  statusVisible: boolean;
   mousePositionRef: React.RefObject<{ x: number; y: number }>;
 }
 
 /**
- * Tracks the cursor for two pieces of UI state:
- * - `statusVisible`: status pill reveals when the cursor approaches the
- *    bottom of the viewport (same UX as PublishView).
- * - `mousePositionRef`: latest mouse position used by the radial menu and
- *    other floating overlays to anchor near the pointer.
+ * Tracks the cursor so the radial menu and other overlays can anchor near it.
  */
 export function useMouseTracking(): MouseTracking {
-  const statusVisible = useStatusBarReveal();
   const mousePositionRef = useRef<{ x: number; y: number }>({
     x: typeof window !== "undefined" ? window.innerWidth / 2 : 0,
     y: typeof window !== "undefined" ? window.innerHeight / 2 : 0,
@@ -28,5 +21,5 @@ export function useMouseTracking(): MouseTracking {
     return () => window.removeEventListener("mousemove", onMove);
   }, []);
 
-  return { statusVisible, mousePositionRef };
+  return { mousePositionRef };
 }

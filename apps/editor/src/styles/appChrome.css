@@ -12,7 +12,7 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   App chrome — top menu bar + left activity bar.
+   App chrome — top menu bar + movable activity bar.
 
    Shares the layered shadow recipe of the `vi-glass-panel` material
    so chrome and floating panels read as one consistent elevation
@@ -20,8 +20,6 @@
    quarter-disc so the workspace panel's matching 22px convex corner
    nestles into it.
 
-   The 48px offset in `.app-chrome--top`'s mask MUST stay in sync
-   with the activity-bar width in ActivityBar.module.css (`.bar { width: 48px }`).
    ═══════════════════════════════════════════════════════════════ */
 
 .app-chrome {
@@ -48,6 +46,32 @@
     0 24px 64px rgba(20, 20, 28, 0.1);
   position: relative;
   z-index: 100;
+}
+
+[data-navbar-bar-slot] {
+  align-items: center;
+  align-self: stretch;
+  border-radius: 8px;
+  display: flex;
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  margin-right: var(--space-1);
+  max-width: 62%;
+  min-width: 40px;
+}
+
+[data-navbar-bar-slot]:has([data-workspace-status-zone]) {
+  width: 520px;
+}
+
+.app-chrome :is([data-navbar-bar-slot], [data-activity-status-slot])[data-bar-drop] {
+  outline: 2px dashed rgba(var(--accent-rgb), 0.5);
+  outline-offset: -2px;
+}
+
+.app-chrome :is([data-navbar-bar-slot], [data-activity-status-slot])[data-bar-drop="active"] {
+  background: rgba(var(--accent-rgb), 0.18);
+  outline: 2px solid rgb(var(--accent-rgb));
 }
 
 [data-theme="dark"] .app-chrome,
@@ -98,4 +122,63 @@
 [data-theme="dark"] .app-chrome--side::after,
 [data-theme="midnight"] .app-chrome--side::after {
   background: #25252e;
+}
+
+.app-chrome--side[data-side="right"]::after {
+  left: auto;
+  right: 100%;
+  transform: scaleX(-1);
+}
+
+.app-chrome--bottom {
+  border-top: 1px solid rgba(20, 20, 28, 0.06);
+  box-shadow:
+    0 -1px 1px rgba(20, 20, 28, 0.04),
+    0 -8px 24px rgba(20, 20, 28, 0.08),
+    0 -24px 64px rgba(20, 20, 28, 0.1);
+}
+
+[data-theme="dark"] .app-chrome--bottom,
+[data-theme="midnight"] .app-chrome--bottom {
+  border-top-color: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 -1px 1px rgba(0, 0, 0, 0.4),
+    0 -8px 24px rgba(0, 0, 0, 0.35),
+    0 -24px 64px rgba(0, 0, 0, 0.4);
+}
+
+.app-chrome--bottom::after {
+  display: none;
+}
+
+[data-app-row][data-dock-target]::after {
+  background: rgba(var(--accent-rgb), 0.14);
+  border: 2px solid rgb(var(--accent-rgb));
+  border-radius: 12px;
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  z-index: 109;
+}
+
+[data-app-row][data-dock-target="left"]::after,
+[data-app-row][data-dock-target="right"]::after {
+  bottom: 8px;
+  top: 8px;
+  width: 52px;
+}
+
+[data-app-row][data-dock-target="left"]::after {
+  left: 4px;
+}
+
+[data-app-row][data-dock-target="right"]::after {
+  right: 4px;
+}
+
+[data-app-row][data-dock-target="bottom"]::after {
+  bottom: 4px;
+  height: 48px;
+  left: 4px;
+  right: 4px;
 }

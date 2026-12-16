@@ -56,9 +56,10 @@ the score underneath; tapping elsewhere hides the controls. Open settings and
 keyboard-focused controls remain accessible. Click's transport stays independent
 of this reveal behavior, including during playback.
 
-Both status bars offer an explicit browser fullscreen toggle. Fullscreen hides
-the app header, activity bar, toolbars, and side panels without discarding panel
-state. The revealed toggle or the browser's Escape action exits fullscreen.
+Browser fullscreen is available only in Click, from its top navigation.
+With Focus in fullscreen enabled, it hides the app header, activity bar,
+toolbars, and side panels without discarding panel state. The revealed status
+bar's exit button or the browser's Escape action exits focused fullscreen.
 Unsupported hosts disable the toggle, and rejected requests report an error.
 Click playback still hides app chrome automatically without requiring fullscreen.
 During a take, only fullscreen remains in the revealed status bar; score-view

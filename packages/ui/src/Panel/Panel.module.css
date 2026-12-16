@@ -12,7 +12,7 @@
      │ panel__footer  (optional)           │
      └─────────────────────────────────────┘
    Plus an optional edge-resize handle (.panel__resize) anchored to
-   side="left" or side="right".
+   the inboard edge.
 
    The glass itself is the shared `vi-glass-panel` material in tokens.css. */
 
@@ -32,6 +32,12 @@
 .panel {
   position: relative;
   z-index: 1;
+}
+
+/* Releasing the resize drag here hides the panel; the fade lets the drag back out first. */
+.panel[data-collapse-pending] > .chrome {
+  opacity: 0.4;
+  transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
 /* Glass card — the visible chrome. The Tier 1 glass material owns the
@@ -95,6 +101,13 @@
   min-height: 0;
 }
 
+.columns {
+  align-items: start;
+  column-gap: var(--space-3);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(18rem, 45%)), 1fr));
+}
+
 /* Scrollbar appearance (viridian overlay thumb, no arrows) is handled
    globally in @viritura/ui/reset.css. */
 .bodyScroll {
@@ -134,4 +147,12 @@
 }
 .resize[data-side="left"] {
   left: -10px;
+}
+.resize[data-side="top"] {
+  bottom: auto;
+  cursor: row-resize;
+  height: 12px;
+  inset-inline: 0;
+  top: -10px;
+  width: auto;
 }

@@ -1,0 +1,32 @@
+.list {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.row {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  min-height: 32px;
+}
+
+.row[data-dragging] {
+  background: var(--surface-hover);
+  position: relative;
+  z-index: 1;
+}
+
+.row .grip {
+  cursor: grab;
+  touch-action: none;
+}
+
+.row[data-dragging] .grip {
+  cursor: grabbing;
+}
+
+.option {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--space-2);
+}

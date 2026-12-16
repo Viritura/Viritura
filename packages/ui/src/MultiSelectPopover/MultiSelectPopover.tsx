@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
+import { PortalContainer } from "../PortalContainer";
 import * as Popover from "@radix-ui/react-popover";
 import { Checkbox } from "../Checkbox/Checkbox";
 import { SelectTrigger } from "../Select";
@@ -32,6 +33,7 @@ export function MultiSelectPopover({
   placeholder = "Choose options",
   disabled = false,
 }: MultiSelectPopoverProps) {
+  const portal = useContext(PortalContainer);
   const [open, setOpen] = useState(false);
   const listId = useId();
   const options = new Map(groups.flatMap((group) => group.options.map((option) => [option.value, option] as const)));
@@ -64,7 +66,7 @@ export function MultiSelectPopover({
           </span>
         </SelectTrigger>
       </Popover.Trigger>
-      <Popover.Portal>
+      <Popover.Portal container={portal}>
         <Popover.Content
           id={listId}
           aria-label={ariaLabel}

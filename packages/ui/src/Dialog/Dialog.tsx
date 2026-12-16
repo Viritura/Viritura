@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
+import { PortalContainer } from "../PortalContainer";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { Tooltip } from "../Tooltip/Tooltip";
 import styles from "./Dialog.module.css";
@@ -52,6 +53,7 @@ export function Dialog({
   modal = true,
   dismissOnOutsideClick = true,
 }: DialogProps) {
+  const portal = useContext(PortalContainer);
   return (
     <RadixDialog.Root
       open={open}
@@ -60,7 +62,7 @@ export function Dialog({
         if (!isOpen) onClose();
       }}
     >
-      <RadixDialog.Portal container={container}>
+      <RadixDialog.Portal container={container ?? portal}>
         <RadixDialog.Overlay className={styles.overlay} data-dialog-overlay />
         <RadixDialog.Content
           className={sizeToClass[size]}

@@ -11,7 +11,6 @@ import { RightExportPanel } from "../components/modes/publishView/RightExportPan
 import type { ScoreCanvasHandle } from "../components/ScoreCanvas";
 import { formatZoomPercent } from "../zoomScale";
 import { MIN_ZOOM, MAX_ZOOM } from "../viewport";
-import { openDialog } from "../store/dialogStore";
 import type { PublishMode } from "./usePublishMode";
 import type { WorkspaceMode } from "./workspaceMode";
 
@@ -33,6 +32,7 @@ export function buildPublishMode(args: BuildPublishModeArgs): WorkspaceMode {
     panels.push(
       <LeftLayoutsPanel
         key="publish-left"
+        dockLabel="Layouts panel"
         side="left"
         layouts={publish.layouts}
         selectedIndices={publish.selectedIndices}
@@ -53,6 +53,7 @@ export function buildPublishMode(args: BuildPublishModeArgs): WorkspaceMode {
   panels.push(
     <RightExportPanel
       key="publish-right"
+      dockLabel="Export panel"
       side="right"
       width={publish.rightWidth}
       onResize={publish.setRightWidth}
@@ -90,6 +91,7 @@ export function buildPublishMode(args: BuildPublishModeArgs): WorkspaceMode {
     },
     panels,
     leftPanelCollapsed: publish.leftCollapsed,
+    leftPanelId: "publish-left",
     onExpandLeftPanel: () => publish.setLeftCollapsed(false),
     onTogglePanels: () => publish.setLeftCollapsed(!publish.leftCollapsed),
     statusBar: (
@@ -100,7 +102,6 @@ export function buildPublishMode(args: BuildPublishModeArgs): WorkspaceMode {
         maxZoom={MAX_ZOOM}
         onZoomChange={(z) => canvasRef.current?.setZoom(z)}
         onResetZoom={publish.handleActualSize}
-        onCalibrate={() => openDialog("calibration")}
         viewMode={previewViewMode}
         onViewModeChange={(m) => setViewMode(m)}
         testId="publish-preview-statusbar"

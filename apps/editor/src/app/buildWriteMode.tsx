@@ -12,21 +12,17 @@
 import type { ReactNode, RefObject } from "react";
 import { Panel, WriteStatusBar, type WriteViewMode as ViewMode, type MenuItemDef } from "@viritura/ui";
 import { TransportBar } from "@viritura/playback";
-import { ConnectedChordTrackSettings } from "../components/ChordTrack";
-import { useViewStateStore } from "../store/viewStateStore";
 import { Toolbar } from "../components/Toolbar";
 import { WorkspaceToolbar } from "../components/WorkspaceToolbar";
 import { ScoreSwitcher } from "../scoreSwitcher";
 import { ProjectFileSwitcher } from "../projectFiles";
 import { ReaderViewPopover, readerViewMode, setReaderResponsive, type ReaderViewSettings } from "../readerView";
-import { FullscreenButton } from "../fullscreen";
 import { LeftPanel, type WriteLeftTab } from "../components/LeftPanel";
 import { NotationInspector } from "../components/NotationInspector";
 import { MnxSourcePanel } from "../components/MnxSourcePanel";
 import type { ScoreCanvasHandle, SelectionMenuContext } from "../components/ScoreCanvas";
-import { formatZoomPercent } from "../zoomScale";
-import { MIN_ZOOM, MAX_ZOOM } from "../viewport";
-import { closeDialog, openDialog } from "../store/dialogStore";
+import { closeDialog } from "../store/dialogStore";
+import { statusBarZoomProps } from "./statusBarZoomProps";
 import type { WorkspaceMode } from "./workspaceMode";
 import type { useFloatingPanel } from "./useFloatingPanel";
 import type { useSelection } from "../store/selectionStore";
@@ -39,8 +35,6 @@ export interface BuildWriteModeArgs {
   onTogglePanels: () => void;
   leftFloat: FloatingPanel;
   sourceFloat: FloatingPanel;
-  chordSettingsOpen: boolean;
-  chordSettingsWidth: number;
   selectedScoreIndex: number;
   handleSelectScore: (index: number) => void;
   /** Path keys of condensed staves currently expanded on the canvas. */
@@ -76,6 +70,7 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
     panels.push(
       <Panel
         key="write-left"
+        dockLabel="Write panel"
         side="left"
         width={leftFloat.width}
         onResize={leftFloat.setWidth}
@@ -98,6 +93,7 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
     panels.push(
       <Panel
         key="write-source"
+        dockLabel="MNX Source panel"
         side="right"
         width={sourceFloat.width}
         onResize={sourceFloat.setWidth}
@@ -108,27 +104,10 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
       </Panel>,
     );
   }
-  if (args.chordSettingsOpen && args.viewMode === "horizon") {
-    panels.push(
-      <Panel
-        key="chord-settings"
-        side="right"
-        title="Chord settings"
-        width={args.chordSettingsWidth}
-        min={280}
-        max={500}
-        scrollBody
-        onResize={(width) => useViewStateStore.getState().setChordSettingsWidth(width)}
-        onClose={() => useViewStateStore.getState().setChordSettingsOpen(false)}
-        onCollapse={() => useViewStateStore.getState().setChordSettingsOpen(false)}
-      >
-        <ConnectedChordTrackSettings />
-      </Panel>,
-    );
-  }
   return {
     kind: "write",
     leftPanelCollapsed: leftFloat.collapsed,
+    leftPanelId: "write-left",
     onExpandLeftPanel: () => leftFloat.setCollapsed(false),
     onTogglePanels: args.onTogglePanels,
     canvasProps: {
@@ -151,19 +130,13 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
           </>
         }
         center={<Toolbar />}
-        right={<TransportBar />}
       />
     ),
+    transportBar: <TransportBar />,
     statusBar: (
       <WriteStatusBar
-        zoom={args.currentZoom}
-        zoomLabel={formatZoomPercent(args.currentZoom)}
-        minZoom={MIN_ZOOM}
-        maxZoom={MAX_ZOOM}
-        onZoomChange={(z) => args.canvasRef.current?.setZoom(z)}
-        onResetZoom={() => args.canvasRef.current?.resetViewport()}
+        {...statusBarZoomProps(args.currentZoom, args.canvasRef)}
         onZoomToFit={() => args.canvasRef.current?.fitPage()}
-        onCalibrate={() => openDialog("calibration")}
         beatCountIssueCount={args.beatCountIssueCount}
         onRepairMeasures={args.onRepairMeasures}
         onDismissBeatCountWarnings={args.onDismissBeatCountWarnings}
@@ -172,7 +145,6 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
         responsive={args.readerView.responsive}
         onResponsiveChange={setReaderResponsive}
         viewSettings={<ReaderViewPopover scoreIndex={args.selectedScoreIndex} />}
-        fullscreenControl={<FullscreenButton />}
         useWritten={args.useWritten}
         onConcertPitchToggle={args.handleConcertPitchToggle}
       />

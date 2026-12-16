@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DisplayList } from "@viritura/renderer";
 import { buildTrackSystems, trackBeatToX } from "./trackGeometry";
-import { chordTrackScale, scaleTrackSystem, trackLaneY, trackBottomInset } from "./trackViewport";
+import { chordTrackScale, scaleTrackSystem, trackBottomInset, trackLaneLeft, trackLaneY } from "./trackViewport";
 
 const displayList: DisplayList = {
   commands: [],
@@ -72,5 +72,12 @@ describe("chord track score-space scaling", () => {
     for (const beat of [0, 0.5, 1, 2, 3]) {
       expect(trackBeatToX(painted.measures[0]!, beat) * scale).toBe(trackBeatToX(system.measures[0]!, beat));
     }
+  });
+});
+
+describe("chord lane left edge", () => {
+  it("starts just before the first bar line and holds the viewport edge once scrolled past", () => {
+    expect(trackLaneLeft(500, 1, 320)).toBe(492);
+    expect(trackLaneLeft(-300, 0.75, 320)).toBe(320);
   });
 });

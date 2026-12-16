@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { ChevronFirst, ChevronLast, CornerDownLeft, X } from "lucide-react";
-import { Button, FormInput } from "@viritura/ui";
+import { Button, Dialog, DialogBody, DialogTitle, FormInput } from "@viritura/ui";
 import { formatTimecode, parseTimecodeSeconds, type FrameRateSpec } from "@viritura/video-sync";
 import { restoreFocus } from "./timecodeFocus";
 import styles from "../TimecodePanel.module.css";
@@ -12,6 +12,7 @@ interface CurrentPositionProps {
   readonly onJump: (seconds: number) => void;
   readonly onStep: (frames: number) => void;
   readonly editing: boolean;
+  readonly vertical: boolean;
   readonly onEditingChange: (editing: boolean) => void;
 }
 
@@ -22,6 +23,7 @@ export function CurrentPosition({
   onJump,
   onStep,
   editing,
+  vertical,
   onEditingChange,
 }: CurrentPositionProps) {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -30,21 +32,24 @@ export function CurrentPosition({
     onEditingChange(false);
     restoreFocus(triggerRef);
   };
+  const editor = editing && (
+    <InlineTimecodeEditor
+      key={`${rate.id}:${startFrames}`}
+      initialValue={display}
+      rate={rate}
+      actionLabel="Jump to timecode"
+      onCommit={(seconds) => {
+        onJump(seconds);
+        close();
+      }}
+      onCancel={close}
+    />
+  );
 
   return (
     <div className={styles.readout}>
-      {editing ? (
-        <InlineTimecodeEditor
-          key={`${rate.id}:${startFrames}`}
-          initialValue={display}
-          rate={rate}
-          actionLabel="Jump to timecode"
-          onCommit={(seconds) => {
-            onJump(seconds);
-            close();
-          }}
-          onCancel={close}
-        />
+      {editing && !vertical ? (
+        editor
       ) : (
         <Button
           ref={triggerRef}
@@ -56,6 +61,12 @@ export function CurrentPosition({
         >
           {display}
         </Button>
+      )}
+      {vertical && editing && (
+        <Dialog open={editing} onClose={close}>
+          <DialogTitle>Jump to timecode</DialogTitle>
+          <DialogBody>{editor}</DialogBody>
+        </Dialog>
       )}
       <div className={styles.stepper}>
         <Button variant="ghost" size="sm" shape="icon" tooltip="Back one frame" onClick={() => onStep(-1)}>

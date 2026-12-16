@@ -11,11 +11,11 @@
 .slider {
   appearance: none;
   background: transparent;
+  block-size: 18px;
   cursor: pointer;
-  height: 18px;
+  inline-size: 100%;
   margin: 0;
   vertical-align: middle;
-  width: 100%;
   --fill: 0%;
   --fill-start: 0%;
   --fill-end: 0%;
@@ -23,6 +23,21 @@
   --accent-color: rgba(var(--accent-rgb, 33, 94, 78), 0.85);
   --track-bg: rgba(20, 20, 28, 0.08);
   --tick-color: rgba(20, 20, 28, 0.28);
+  --track-direction: to right;
+  --tick-position: 0 -2px;
+  --tick-size: 100% 8px;
+  --track-size: 100% 4px;
+  --thumb-hover-scale: scaleY(1.15);
+}
+
+.slider[aria-orientation="vertical"] {
+  direction: rtl;
+  writing-mode: vertical-rl;
+  --track-direction: to top;
+  --tick-position: -2px 0;
+  --tick-size: 8px 100%;
+  --track-size: 4px 100%;
+  --thumb-hover-scale: scaleX(1.15);
 }
 
 [data-theme="dark"] .slider,
@@ -36,7 +51,7 @@
    --fill-start and --fill-end. */
 .slider::-webkit-slider-runnable-track {
   background: linear-gradient(
-    to right,
+    var(--track-direction),
     var(--track-bg) 0%,
     var(--track-bg) var(--fill-start),
     var(--accent-color) var(--fill-start),
@@ -44,8 +59,8 @@
     var(--track-bg) var(--fill-end),
     var(--track-bg) 100%
   );
+  block-size: 4px;
   border-radius: var(--radius-pill, 999px);
-  height: 4px;
 }
 
 /* Bipolar center detent — 1px tick at center sits behind the fill so
@@ -53,7 +68,7 @@
 .slider[data-bipolar]::-webkit-slider-runnable-track {
   background:
     linear-gradient(
-        to right,
+        var(--track-direction),
         transparent calc(var(--center) - 0.5px),
         var(--tick-color) calc(var(--center) - 0.5px),
         var(--tick-color) calc(var(--center) + 0.5px),
@@ -61,7 +76,7 @@
       )
       no-repeat,
     linear-gradient(
-      to right,
+      var(--track-direction),
       var(--track-bg) 0%,
       var(--track-bg) var(--fill-start),
       var(--accent-color) var(--fill-start),
@@ -70,33 +85,31 @@
       var(--track-bg) 100%
     );
   background-position:
-    0 -2px,
+    var(--tick-position),
     0 0;
-  background-size:
-    100% 8px,
-    100% 4px;
+  background-size: var(--tick-size), var(--track-size);
 }
 
 /* WebKit thumb — slim vertical cap. */
 .slider::-webkit-slider-thumb {
   appearance: none;
   background: var(--accent-color);
+  block-size: 16px;
   border: none;
   border-radius: 2px;
   box-shadow: 0 1px 2px rgba(20, 20, 28, 0.25);
   cursor: grab;
-  height: 16px;
-  margin-top: -6px;
+  inline-size: 4px;
+  margin-block-start: -6px;
   /* Hover scale + focus halo fade in. Width/height are excluded so the
      thumb's hit target snaps under drag rather than easing. */
   transition:
     transform var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
-  width: 4px;
 }
 
 .slider:hover::-webkit-slider-thumb {
-  transform: scaleY(1.15);
+  transform: var(--thumb-hover-scale);
 }
 
 .slider:active::-webkit-slider-thumb {
@@ -122,31 +135,31 @@
    since callers typically pair the slider with a numeric readout. */
 .slider::-moz-range-track {
   background: var(--track-bg);
+  block-size: 4px;
   border-radius: var(--radius-pill, 999px);
-  height: 4px;
 }
 
 .slider::-moz-range-progress {
   background: var(--accent-color);
+  block-size: 4px;
   border-radius: var(--radius-pill, 999px);
-  height: 4px;
 }
 
 .slider::-moz-range-thumb {
   background: var(--accent-color);
+  block-size: 16px;
   border: none;
   border-radius: 2px;
   box-shadow: 0 1px 2px rgba(20, 20, 28, 0.25);
   cursor: grab;
-  height: 16px;
+  inline-size: 4px;
   transition:
     transform var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
-  width: 4px;
 }
 
 .slider:hover::-moz-range-thumb {
-  transform: scaleY(1.15);
+  transform: var(--thumb-hover-scale);
 }
 
 .slider:active::-moz-range-thumb {

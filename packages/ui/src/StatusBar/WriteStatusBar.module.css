@@ -1,4 +1,4 @@
-/* WriteStatusBar — composition-level styles only. The dark "command pill"
+/* WriteStatusBar — composition-level styles only. The command pill
    shell, slot layout, StatusSelect, and StatusZoomControls live in the
    sibling StatusBar files. The only Write-specific element is the
    transient beat-count warning. */
@@ -9,4 +9,9 @@
   display: flex;
   font-weight: var(--type-heading-weight);
   gap: var(--space-1);
+}
+
+:global([data-workspace-status-zone]:not([data-side="bottom"])) .warning {
+  flex-wrap: wrap;
+  justify-content: center;
 }

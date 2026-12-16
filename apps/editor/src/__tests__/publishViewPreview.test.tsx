@@ -548,8 +548,8 @@ describe("Publish mode preview status bar", () => {
     expect(bar).toBeTruthy();
     expect(screen.getByRole("button", { name: "Preview view mode" })).toBeTruthy();
     expect(screen.getByRole("slider", { name: "Zoom slider" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Reset zoom" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Calibrate display" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Zoom options" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Calibrate display" })).toBeNull();
     expect(bar.textContent).toContain("Page");
     expect(bar.textContent).toContain("100%");
   });
@@ -573,9 +573,11 @@ describe("Publish mode preview status bar", () => {
     expect(setZoomSpy).toHaveBeenCalledWith(1.25);
   });
 
-  it("Reset zoom opens calibration before physical size is known", () => {
+  it("resetting to 100% opens calibration before physical size is known", async () => {
+    const user = userEvent.setup();
     renderWithTooltips(<PublishHarness score={sampleScore} />);
-    fireEvent.click(screen.getByRole("button", { name: "Reset zoom" }));
+    await user.click(screen.getByRole("button", { name: "Zoom options" }));
+    await user.click(screen.getByRole("menuitem", { name: "Reset to 100%" }));
     // When the user has never calibrated their display, "Actual Size" cannot
     // know what physical size means, so it opens the shared Calibration dialog
     // (via the dialog store) instead of zooming to a meaningless default.
@@ -583,11 +585,13 @@ describe("Publish mode preview status bar", () => {
     expect(useDialogStore.getState().open.calibration).toBe(true);
   });
 
-  it("Actual Size uses the calibrated life-size zoom when calibration is set", () => {
+  it("reset to 100% uses the calibrated life-size zoom when calibration is set", async () => {
+    const user = userEvent.setup();
     setCssPxPerMm(4.0); // any non-default value flips isCalibrated() → true
     try {
       renderWithTooltips(<PublishHarness score={sampleScore} />);
-      fireEvent.click(screen.getByRole("button", { name: "Reset zoom" }));
+      await user.click(screen.getByRole("button", { name: "Zoom options" }));
+      await user.click(screen.getByRole("menuitem", { name: "Reset to 100%" }));
       expect(setZoomSpy).toHaveBeenCalledTimes(1);
       const arg = setZoomSpy.mock.calls[0]![0] as number;
       expect(arg).toBeGreaterThan(0);

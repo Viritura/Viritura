@@ -21,6 +21,23 @@
   display: none;
 }
 
+.dockedTransport {
+  align-items: center;
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) var(--click-pulse, 0%), transparent);
+  display: flex;
+  gap: var(--space-1);
+  padding: 2px;
+}
+
+[data-workspace-transport-zone]:not([data-side="bottom"]) .dockedTransport {
+  flex-direction: column;
+}
+
+.loading {
+  animation: spin 1s linear infinite;
+}
+
 .statusBar {
   position: relative;
   z-index: 21;
@@ -93,7 +110,7 @@
   }
 
   .statusBar input {
-    height: 44px;
+    block-size: 44px;
   }
 }
 
@@ -117,9 +134,9 @@
     padding-inline: var(--space-2);
   }
 
-  .statusBar input[type="range"] {
-    /* Slider width is an inline style from the shared primitive. */
-    width: 40px !important;
+  .statusBar input[type="range"]:not([aria-orientation="vertical"]) {
+    /* Slider length is an inline style from the shared primitive. */
+    inline-size: 40px !important;
   }
 }
 

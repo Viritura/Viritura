@@ -57,7 +57,7 @@ function statusLabel(state: ValidationState): string {
     case "invalid":
       return `${state.count} validation error${state.count === 1 ? "" : "s"}`;
     case "unavailable":
-      return "Unable to check MNX";
+      return `Unable to check MNX: ${state.message}`;
   }
 }
 
@@ -177,11 +177,7 @@ export function MnxEditor({
   };
 
   const status = (
-    <span
-      style={validationStatusStyle}
-      data-state={visibleValidation.kind}
-      title={visibleValidation.kind === "unavailable" ? visibleValidation.message : undefined}
-    >
+    <span style={validationStatusStyle} data-state={visibleValidation.kind}>
       {statusLabel(visibleValidation)}
     </span>
   );

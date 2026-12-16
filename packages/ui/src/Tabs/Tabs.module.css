@@ -134,3 +134,55 @@
   flex-direction: column;
   overflow: hidden;
 }
+
+.inline {
+  display: contents;
+}
+
+.vertical {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.vertical .panelTabBar {
+  border-inline-end: 1px solid rgba(20, 20, 28, 0.06);
+  border-bottom: 0;
+  flex-direction: column;
+  max-inline-size: 40%;
+  overflow: auto;
+  padding: var(--space-1);
+}
+
+[data-theme="dark"] .vertical .panelTabBar,
+[data-theme="midnight"] .vertical .panelTabBar {
+  border-inline-end-color: rgba(255, 255, 255, 0.06);
+}
+
+.vertical .tabButton {
+  border-radius: var(--radius-sm);
+  flex: 0 0 auto;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: var(--space-2);
+}
+
+.vertical .tabButton::after {
+  bottom: 20%;
+  height: auto;
+  inset-inline: 0 auto;
+  top: 20%;
+  transform: none;
+  width: 2px;
+}
+
+.vertical .tabLabel {
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
+}
+
+.vertical .tabContent {
+  min-width: 0;
+}

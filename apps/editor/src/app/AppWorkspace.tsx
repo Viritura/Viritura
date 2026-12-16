@@ -13,7 +13,10 @@ import { WorkspaceCanvas } from "./WorkspaceCanvas";
 import { useCalibrationRerender } from "../zoomScale";
 import { usePanelToggleRequest } from "../keyboard/panelToggle";
 import type { WorkspaceMode } from "./workspaceMode";
-import { useFullscreen } from "../fullscreen";
+import { useFullscreenFocus } from "../fullscreen";
+import { useWorkspaceDock } from "../store/workspaceDockStore";
+
+const FULLSCREEN_INSETS = { left: 0, right: 0, top: 0, bottom: 0 };
 
 interface AppWorkspaceProps {
   canvasRef: RefObject<ScoreCanvasHandle | null>;
@@ -24,7 +27,6 @@ interface AppWorkspaceProps {
   handleViewportChange: ComponentProps<typeof ScoreCanvas>["onViewportChange"];
   handleLayoutsChange: (layouts: string[]) => void;
   handlePrintOverflowChange: ComponentProps<typeof ScoreCanvas>["onPrintOverflowChange"];
-  statusVisible: boolean;
   keyboardActive: boolean;
   /** The active workspace mode — supplies canvas props, panels, status bar, siblings. */
   mode: WorkspaceMode;
@@ -39,7 +41,6 @@ export function AppWorkspace(props: AppWorkspaceProps): React.ReactElement {
     handleViewportChange,
     handleLayoutsChange,
     handlePrintOverflowChange,
-    statusVisible,
     keyboardActive,
     mode,
   } = props;
@@ -47,8 +48,9 @@ export function AppWorkspace(props: AppWorkspaceProps): React.ReactElement {
   // Re-render when the user re-calibrates physical zoom, so the formatted
   // zoom percentage in the status bar refreshes.
   useCalibrationRerender();
-  const fullscreen = useFullscreen();
-  usePanelToggleRequest(keyboardActive && !fullscreen, mode.onTogglePanels);
+  const fullscreenFocus = useFullscreenFocus();
+  const { docking, statusVisible, workspaceRef } = useWorkspaceDock(mode.statusBar !== undefined, fullscreenFocus);
+  usePanelToggleRequest(keyboardActive && !fullscreenFocus, mode.onTogglePanels);
 
   // Sibling-aware insets are computed inside WorkspaceShell — the canvas render
   // prop receives them via its argument so safeArea stays in sync as panels
@@ -56,11 +58,13 @@ export function AppWorkspace(props: AppWorkspaceProps): React.ReactElement {
   return (
     <>
       <WorkspaceShell
+        ref={workspaceRef}
         statusVisible={statusVisible}
-        panelsHidden={fullscreen}
+        docking={docking}
+        panelsHidden={fullscreenFocus}
         canvas={(insets) => (
           <WorkspaceCanvas
-            insets={insets}
+            insets={fullscreenFocus ? FULLSCREEN_INSETS : insets}
             canvasRef={canvasRef}
             selectedScoreIndex={selectedScoreIndex}
             expandedCondensingStaves={expandedCondensingStaves}
@@ -72,8 +76,20 @@ export function AppWorkspace(props: AppWorkspaceProps): React.ReactElement {
           />
         )}
         statusBar={mode.statusBar}
-        showPanelHandle={mode.leftPanelCollapsed}
-        onTogglePanels={mode.onExpandLeftPanel}
+        transportBar={mode.transportBar}
+        transportVisible={!fullscreenFocus || mode.keepTransportInFocus}
+        panelRecovery={
+          mode.leftPanelCollapsed
+            ? [
+                {
+                  id: mode.leftPanelId ?? mode.kind,
+                  side: "left",
+                  label: "Show panels",
+                  onExpand: mode.onExpandLeftPanel,
+                },
+              ]
+            : undefined
+        }
       >
         {mode.panels}
       </WorkspaceShell>

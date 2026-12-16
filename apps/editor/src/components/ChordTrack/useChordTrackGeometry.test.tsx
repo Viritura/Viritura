@@ -93,11 +93,11 @@ describe("chord entry and drag grid geometry", () => {
       { initialProps: { safeAreaBottom: 12 } },
     );
     expect(result.current.bottomInset).toBe(12);
-    expect(result.current.railY).toBe(112);
+    expect(result.current.railY).toBe(138);
     expect(result.current.pinned).toBe(true);
     rerender({ safeAreaBottom: 66 });
     expect(result.current.bottomInset).toBe(12);
-    expect(result.current.railY).toBe(112);
+    expect(result.current.railY).toBe(138);
   });
 
   it.each(["above", "below"] as const)(
@@ -123,18 +123,18 @@ describe("chord entry and drag grid geometry", () => {
         { initialProps: { scrollY: 0, zoom: 1, sticky: true } },
       );
       const paper = computeHorizonPaperGeometry(displayList);
-      const natural = position === "above" ? paper.y - 88 : paper.y + paper.height + 12;
+      const natural = position === "above" ? paper.y - 62 : paper.y + paper.height + 12;
       expect(result.current.naturalRailScoreY).toBe(natural);
-      expect(result.current.railY).toBe(position === "above" ? 12 : 100);
+      expect(result.current.railY).toBe(position === "above" ? 12 : 126);
       expect(result.current.pinned).toBe(true);
       expect(result.current.surfaceStyle.top).toBe(result.current.railY);
-      expect(result.current.surfaceStyle.height).toBe(76);
+      expect(result.current.surfaceStyle.height).toBe(50);
       rerender({ scrollY: 900, zoom: 1, sticky: true });
       expect(result.current.railY).toBe(12);
       expect(result.current.railScoreY - 900).toBe(result.current.railY);
       expect(result.current.allPoints[1]!.x).toBe(180);
       rerender({ scrollY: 0, zoom: 2, sticky: true });
-      expect(result.current.railY).toBe(position === "above" ? 12 : 24);
+      expect(result.current.railY).toBe(position === "above" ? 12 : 76);
       expect(result.current.railScoreY * 2).toBe(result.current.railY);
       rerender({ scrollY: 900, zoom: 2, sticky: false });
       expect(result.current.railY).toBe((natural - 900) * 2);
@@ -161,6 +161,30 @@ describe("chord entry and drag grid geometry", () => {
     );
     expect(result.current.railY).toBe(result.current.naturalRailScoreY - 100);
     expect(result.current.pinned).toBe(false);
+  });
+
+  it("keeps a readable lane on a zoomed-out score without shifting the bar and beat anchors", () => {
+    const zoom = 0.2;
+    const { result } = renderHook(() =>
+      useChordTrackGeometry({
+        displayList,
+        globalMeasures: score.global.measures,
+        chords: [],
+        grid: "quarter",
+        sticky: true,
+        position: "above",
+        viewport: { zoom, scrollX: 10, scrollY: 0 },
+        safeAreaLeft: 0,
+        selection: { kind: "none" },
+        hover: null,
+        size: { width: 500, height: 400 },
+      }),
+    );
+    const { allPoints, laneZoom, paintSystem, scoreX, surfaceStyle } = result.current;
+    expect(surfaceStyle.height).toBeCloseTo(37.5);
+    const paintedBeat = trackBeatToX(paintSystem!.measures[0]!, 1) * laneZoom - 10 * zoom;
+    expect(paintedBeat).toBeCloseTo(scoreX(allPoints[1]!.x));
+    expect(paintedBeat).toBeCloseTo((180 - 10) * zoom);
   });
 
   it("uses quarter notes rather than compound beats and supplies sixteenth anchors for Alt", () => {

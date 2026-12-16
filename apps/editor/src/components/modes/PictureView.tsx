@@ -35,7 +35,6 @@ import {
   useVideoSyncState,
 } from "@viritura/video-sync";
 import type { Score } from "@viritura/core";
-import { ToolbarPortal } from "../AppShell";
 import { ViewLayout } from "../ViewLayout";
 import { PictureSetupDialog } from "./picture/PictureSetupDialog";
 import { SolvePanel } from "./picture/SolvePanel";
@@ -101,41 +100,44 @@ export function PictureView({ score }: PictureViewProps) {
 
   return (
     <>
-      <ToolbarPortal>
-        <div className={styles.pictureTransport} role="toolbar" aria-label="Picture transport">
-          <TransportBar compact showTimeDisplay={false} showFollow={false} />
-          <TimecodePanel placement="toolbar" />
-        </div>
-      </ToolbarPortal>
       <ViewLayout
         layoutId="picture-layout"
-        leftPanel={{ content: panels, defaultSize: 320, minSize: 260, maxSize: 460 }}
+        transportBar={
+          <div className={styles.pictureTransport} role="toolbar" aria-label="Picture transport">
+            <TransportBar compact showTimeDisplay={false} showFollow={false} />
+            <TimecodePanel placement="toolbar" />
+          </div>
+        }
+        leftPanel={{ label: "Picture panel", content: panels, defaultSize: 320, minSize: 260, maxSize: 460 }}
         statusBar={timing.error ?? (score ? undefined : "no score loaded")}
       >
-        {(insets) => (
-          <div className={styles.canvasArea}>
-            {timing.error && <p role="alert">Picture timing unavailable: {timing.error}</p>}
-            <PictureTimeline
-              timing={timing}
-              selectedMarkerId={selectedMarkerId}
-              selectedInterval={selectedInterval}
-              intervals={intervals}
-              onSelectMarker={setSelectedMarkerId}
-              onSelectInterval={(interval) =>
-                setSelectedIntervalIds(
-                  interval ? { fromMarkerId: interval.fromMarkerId, toMarkerId: interval.toMarkerId } : null,
-                )
-              }
-              onEditMarker={(id) => {
-                setSelectedMarkerId(id);
-                setEditMarkerRequest((current) => ({ id, token: (current?.token ?? 0) + 1 }));
-              }}
-              // Same convention as Write: panel edge plus a little breathing
-              // room, while the canvas itself remains full bleed underneath.
-              safeAreaLeft={insets.left > 0 ? insets.left + 10 : 12}
-            />
-          </div>
-        )}
+        {(insets) => {
+          const canvasStyle = { right: insets.right, bottom: insets.bottom };
+          return (
+            <div className={styles.canvasArea} style={canvasStyle}>
+              {timing.error && <p role="alert">Picture timing unavailable: {timing.error}</p>}
+              <PictureTimeline
+                timing={timing}
+                selectedMarkerId={selectedMarkerId}
+                selectedInterval={selectedInterval}
+                intervals={intervals}
+                onSelectMarker={setSelectedMarkerId}
+                onSelectInterval={(interval) =>
+                  setSelectedIntervalIds(
+                    interval ? { fromMarkerId: interval.fromMarkerId, toMarkerId: interval.toMarkerId } : null,
+                  )
+                }
+                onEditMarker={(id) => {
+                  setSelectedMarkerId(id);
+                  setEditMarkerRequest((current) => ({ id, token: (current?.token ?? 0) + 1 }));
+                }}
+                // Same convention as Write: panel edge plus a little breathing
+                // room, while the canvas itself remains full bleed underneath.
+                safeAreaLeft={insets.left > 0 ? insets.left + 10 : 12}
+              />
+            </div>
+          );
+        }}
       </ViewLayout>
       <PictureSetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} />
     </>

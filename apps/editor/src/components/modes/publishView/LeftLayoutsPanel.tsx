@@ -1,5 +1,5 @@
 import { formatPageSizeLabel, formatStaffSizeLabel } from "@viritura/core";
-import { Button, Checkbox, Panel, PanelActionButton } from "@viritura/ui";
+import { Button, Checkbox, Panel, PanelActionButton, type PanelSide } from "@viritura/ui";
 import styles from "../PublishView.module.css";
 import type { CSSProperties } from "react";
 import type { LayoutEntry } from "./layoutEntries";
@@ -13,7 +13,8 @@ interface LeftLayoutsPanelProps {
   format: ExportFormat;
   /** Panel positioning props — surfaced here so WorkspaceShell can detect
    * this wrapper as Panel-like and inject `shellStyle`. */
-  side?: "left";
+  side?: PanelSide;
+  dockLabel?: string;
   width: number;
   onResize: (w: number) => void;
   onCollapse: () => void;
@@ -33,6 +34,7 @@ export function LeftLayoutsPanel({
   focusedIndex,
   exporting,
   format,
+  side = "left",
   width,
   onResize,
   onCollapse,
@@ -47,7 +49,7 @@ export function LeftLayoutsPanel({
   const exportLabel = format === "midi" ? "MIDI" : "Audio";
   return (
     <Panel
-      side="left"
+      side={side}
       width={width}
       onResize={onResize}
       min={240}

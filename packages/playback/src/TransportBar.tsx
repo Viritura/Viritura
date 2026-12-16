@@ -18,7 +18,7 @@ import {
   SkipBack,
   ListMusic,
 } from "lucide-react";
-import { Badge, Tooltip } from "@viritura/ui";
+import { Badge, Tooltip, useStatusDock } from "@viritura/ui";
 import { usePlaybackActions, usePlaybackState } from "./usePlayback";
 import { useFollowEnabled, useFollowActions } from "./followStore";
 import { useTransportVisibilityPreferences } from "./transportSettingsStore";
@@ -45,20 +45,29 @@ export function TransportBar({
   showMetronome: showMetronomeOverride,
   compact = false,
 }: TransportBarProps = {}) {
+  const { docked, vertical } = useStatusDock();
   const preferences = useTransportVisibilityPreferences();
   const showTimeDisplay = showTimeDisplayOverride ?? preferences.showTimeDisplay;
   const showFollow = showFollowOverride ?? preferences.showFollow;
   const showMetronome = showMetronomeOverride ?? preferences.showMetronome;
+  const baseStyle = vertical ? verticalBarStyle : compact ? compactBarStyle : barStyle;
+  const dockGap = vertical ? 10 : "var(--space-2)";
+  const dockInsets: CSSProperties = vertical ? { paddingBlockStart: 0 } : { paddingInlineStart: 0 };
+  const contentStyle: CSSProperties = docked ? { ...baseStyle, ...dockInsets, gap: dockGap, marginLeft: 0 } : baseStyle;
+  const controlsStyle: CSSProperties = {
+    ...(vertical ? verticalGroupStyle : groupStyle),
+    ...(docked && { gap: "inherit" }),
+  };
 
   return (
-    <div style={compact ? compactBarStyle : barStyle}>
-      <div style={groupStyle}>
+    <div role="group" aria-label="Score playback" style={contentStyle}>
+      <div style={controlsStyle}>
         <BackToStartButton />
         <PlayPauseButton />
         <StopButton />
       </div>
-      <SelectionPlaybackBadge />
-      {showTimeDisplay && <TimeDisplay />}
+      <SelectionPlaybackBadge vertical={vertical} />
+      {showTimeDisplay && <TimeDisplay vertical={vertical} />}
       {showFollow && <FollowToggle />}
       {showMetronome && <MetronomeToggle />}
     </div>
@@ -69,7 +78,7 @@ export function TransportBar({
 // SelectionPlaybackBadge
 // ═══════════════════════════════════════════
 
-function SelectionPlaybackBadge() {
+function SelectionPlaybackBadge({ vertical }: { vertical: boolean }) {
   const { selectionStaffCount } = usePlaybackState();
   const status = selectionPlaybackStatus(selectionStaffCount);
   const initialStaffCountRef = useRef(selectionStaffCount);
@@ -86,12 +95,14 @@ function SelectionPlaybackBadge() {
   return (
     <>
       {status && (
-        <span aria-label={status.accessibleDescription}>
-          <Badge variant="accent" testId="selection-playback-badge">
-            <ListMusic size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span style={selectionBadgeTextStyle}>{status.badgeText}</span>
-          </Badge>
-        </span>
+        <Tooltip content={status.accessibleDescription}>
+          <span aria-label={status.accessibleDescription}>
+            <Badge variant="accent" testId="selection-playback-badge">
+              <ListMusic size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span style={vertical ? screenReaderOnlyStyle : selectionBadgeTextStyle}>{status.badgeText}</span>
+            </Badge>
+          </span>
+        </Tooltip>
       )}
       <span aria-live="polite" style={screenReaderOnlyStyle}>
         {announcement}
@@ -238,7 +249,7 @@ function loadTimeDisplayMode(): TimeDisplayMode {
   return localStorage.getItem(TIME_DISPLAY_MODE_KEY) === "measure" ? "measure" : "time";
 }
 
-function TimeDisplay() {
+function TimeDisplay({ vertical }: { vertical: boolean }) {
   const { playheadPosition, duration } = usePlaybackState();
   const [mode, setMode] = useState<TimeDisplayMode>(loadTimeDisplayMode);
 
@@ -254,12 +265,19 @@ function TimeDisplay() {
 
   return (
     <Tooltip content={tooltip}>
-      <button type="button" style={timeContainerStyle} onClick={toggleMode} aria-label={tooltip}>
+      <button
+        type="button"
+        style={vertical ? verticalTimeStyle : timeContainerStyle}
+        onClick={toggleMode}
+        aria-label={tooltip}
+      >
         {mode === "time" ? (
           <>
-            <span style={timeCurrentStyle}>{formatTime(playheadPosition?.timeSeconds ?? 0)}</span>
-            <span style={timeSepStyle}>/</span>
-            <span style={timeTotalStyle}>{formatTime(duration)}</span>
+            <span style={vertical ? verticalTimeCurrentStyle : timeCurrentStyle}>
+              {formatTime(playheadPosition?.timeSeconds ?? 0)}
+            </span>
+            {!vertical && <span style={timeSepStyle}>/</span>}
+            <span style={vertical ? verticalTimeTotalStyle : timeTotalStyle}>{formatTime(duration)}</span>
           </>
         ) : (
           <span style={timeCurrentStyle}>{formatMeasureBeat(playheadPosition)}</span>
@@ -311,6 +329,16 @@ const groupStyle: CSSProperties = {
   alignItems: "center",
   gap: 4,
 };
+
+const verticalBarStyle: CSSProperties = {
+  ...compactBarStyle,
+  flexDirection: "column",
+  height: "auto",
+  marginLeft: 0,
+  padding: "2px 0",
+};
+
+const verticalGroupStyle: CSSProperties = { ...groupStyle, flexDirection: "column" };
 
 const selectionBadgeTextStyle: CSSProperties = {
   marginLeft: 4,
@@ -390,12 +418,16 @@ const timeTotalStyle: CSSProperties = {
   minWidth: 32,
 };
 
+const verticalTimeStyle: CSSProperties = { ...timeContainerStyle, flexDirection: "column", gap: 0, padding: "3px 1px" };
+const verticalTimeCurrentStyle: CSSProperties = { ...timeCurrentStyle, textAlign: "center" };
+const verticalTimeTotalStyle: CSSProperties = { ...timeTotalStyle, fontSize: "0.68rem" };
+
 const SPIN_ICON_STYLE: CSSProperties = { animation: "spin 1s linear infinite" };
 function playButtonStyle(): CSSProperties {
   return {
     ...transportBtnStyle,
     background: "var(--accent)",
-    color: "#fff",
+    color: "var(--on-accent)",
     boxShadow: "var(--elevation-1)",
   };
 }
@@ -404,6 +436,6 @@ function stopButtonStyle(isActive: boolean): CSSProperties {
 }
 function metronomeButtonStyle(enabled: boolean): CSSProperties {
   return enabled
-    ? { ...transportBtnSmStyle, background: "var(--accent)", color: "#fff", boxShadow: "var(--inset-soft)" }
+    ? { ...transportBtnSmStyle, background: "var(--accent)", color: "var(--on-accent)", boxShadow: "var(--inset-soft)" }
     : transportBtnSmStyle;
 }

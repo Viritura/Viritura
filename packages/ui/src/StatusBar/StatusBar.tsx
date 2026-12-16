@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useStatusDock } from "../WorkspaceShell";
 import styles from "./StatusBar.module.css";
 
 export interface StatusBarProps {
@@ -17,27 +18,22 @@ export interface StatusBarProps {
 }
 
 /**
- * StatusBar — the dark "command pill" shell used across editor modes.
+ * StatusBar — the command pill shell used across editor modes.
  *
- * Owns chrome (glass background, blur, drop shadow, layout grid) and
- * exposes three slots so each mode can compose its own controls without
- * duplicating the pill aesthetic. Render `StatusSelect` / `StatusZoomControls`
+ * Exposes three slots for mode-specific controls. The workspace supplies the
+ * pill surface when dockable so the drag handle shares it with the controls.
+ * Render `StatusSelect` / `StatusZoomControls`
  * (siblings in this folder) inside the right slot to match the editor's
  * Write / Engrave / Publish surfaces.
  */
 export function StatusBar({ left, center, right, className, ariaLabel = "Status bar", testId }: StatusBarProps) {
+  const { docked } = useStatusDock();
   return (
     <div
-      className={`${styles.bar} ${className ?? ""}`}
+      className={[styles.bar, !docked && styles.standalone, className].filter(Boolean).join(" ")}
       role="status"
       aria-label={ariaLabel}
       data-testid={testId}
-      // Signals to shared primitives (Button, Slider, IconButton) that
-      // they're sitting on an intentionally-inverted surface, so they
-      // adopt their dark-theme styling regardless of the active app theme.
-      // Token vars (--text, --text-muted) are also overridden on `.bar`
-      // for descendants that read from the theme cascade (e.g. .link).
-      data-on-dark="true"
     >
       {left !== undefined && <div className={styles.left}>{left}</div>}
       {center !== undefined && <div className={styles.center}>{center}</div>}

@@ -32,6 +32,7 @@ import { createPortal } from "react-dom";
 import * as RadixTooltip from "@radix-ui/react-tooltip";
 import type { MenuBarCallbacks, MenuBarState, RecentMenuEntry } from "../components/MenuBar";
 import { MenuBar } from "../components/MenuBar";
+import { useNavbarDockHost } from "../store/workspaceDockStore";
 
 const APP_SHELL_ROOT_STYLE: CSSProperties = {
   display: "flex",
@@ -200,6 +201,7 @@ function MenuBarHeader({
   toolbarRef: (node: HTMLDivElement | null) => void;
 }) {
   const [, bump] = useReducer((c: number) => c + 1, 0);
+  const setNavbarDockHost = useNavbarDockHost((state) => state.setElement);
 
   // Register the bump function so the parent can trigger re-renders
   useEffect(() => {
@@ -221,6 +223,7 @@ function MenuBarHeader({
       {/* eslint-disable-next-line react-hooks/refs -- values are snapshots from the version-bumped external ref store */}
       <MenuBar callbacks={callbacks} state={state} recentEntries={recentEntries} />
       <div ref={toolbarRef} style={APP_SHELL_TOOLBAR_STYLE} />
+      {!hidden && <div ref={setNavbarDockHost} data-navbar-bar-slot />}
     </div>
   );
 }

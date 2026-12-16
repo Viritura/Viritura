@@ -13,6 +13,9 @@ import { zoomViewportAt } from "./viewportGestures";
 interface UseViewportOptions {
   contentWidth: number;
   contentHeight: number;
+  /** Space before or after the content, in score units with a screen-size floor. */
+  leadingContent?: ContentPadding;
+  trailingContent?: ContentPadding;
   /** Content-space origin of painted content on the horizontal axis. */
   contentStartX?: number;
   /** Initial zoom level (default: LIFE_SIZE_ZOOM, so the score renders at ~physical size). */
@@ -39,6 +42,12 @@ interface UseViewportOptions {
   onUserInteract?: () => void;
   /** Whether the shared mouse-drag handler owns panning. */
   mouseDragEnabled?: boolean;
+}
+
+interface ContentPadding {
+  height: number;
+  minPx: number;
+  offset?: number;
 }
 
 interface UseViewportResult {
@@ -68,9 +77,29 @@ interface UseViewportResult {
  * - Pinch-to-zoom on touch devices
  * - Scroll clamping to content bounds
  */
+function useContentPadding(padding: ContentPadding | undefined) {
+  const { height, minPx, offset = 0 } = padding ?? { height: 0, minPx: 0 };
+  return useCallback((zoom: number) => Math.max(0, offset + Math.max(height, minPx / zoom)), [height, minPx, offset]);
+}
+
+function restContentY(
+  height: number,
+  viewportHeight: number,
+  zoom: number,
+  leading: number,
+  top: number,
+  anchor: ScrollAnchor,
+  startPad: number | undefined,
+) {
+  if (leading === 0) return restScroll(height, viewportHeight, zoom, anchor, startPad);
+  return restScroll(height + leading, viewportHeight - top, zoom, anchor, 0) - leading - top / zoom;
+}
+
 export function useViewport({
   contentWidth,
   contentHeight,
+  leadingContent,
+  trailingContent,
   contentStartX = 0,
   initialZoom = getLifeSizeZoom(),
   lockedZoom,
@@ -115,6 +144,8 @@ export function useViewport({
     typeof scrollAnchor === "string" ? { x: scrollAnchor, y: scrollAnchor } : scrollAnchor;
   const startPadX = safeLeft > 0 ? safeLeft : undefined;
   const startPadY = safeTop > 0 ? safeTop : undefined;
+  const leadingAtZoom = useContentPadding(leadingContent);
+  const trailingAtZoom = useContentPadding(trailingContent);
   const clampScrollX = useCallback(
     (scroll: number, contentSize: number, viewportSize: number, zoom: number) => {
       if (horizontalLocked) {
@@ -132,9 +163,15 @@ export function useViewport({
     [contentStartX, safeLeft, safeRight, horizontalLocked, lockLeft, lockRight],
   );
   const clampScrollY = useCallback(
-    (scroll: number, contentSize: number, viewportSize: number, zoom: number) =>
-      clampScrollRaw(scroll, contentSize, viewportSize, zoom, { leading: safeTop, trailing: safeBottom }),
-    [safeTop, safeBottom],
+    (scroll: number, contentSize: number, viewportSize: number, zoom: number) => {
+      const leading = leadingAtZoom(zoom);
+      return clampScrollRaw(scroll, leading + contentSize + trailingAtZoom(zoom), viewportSize, zoom, {
+        leading: safeTop,
+        trailing: safeBottom,
+        contentStart: -leading,
+      });
+    },
+    [safeTop, safeBottom, leadingAtZoom, trailingAtZoom],
   );
 
   const restScrollX = useCallback(
@@ -142,8 +179,17 @@ export function useViewport({
     [contentWidth, anchorAxes.x, startPadX],
   );
   const restScrollY = useCallback(
-    (viewportSize: number, zoom: number) => restScroll(contentHeight, viewportSize, zoom, anchorAxes.y, startPadY),
-    [contentHeight, anchorAxes.y, startPadY],
+    (viewportSize: number, zoom: number) =>
+      restContentY(
+        contentHeight + trailingAtZoom(zoom),
+        viewportSize,
+        zoom,
+        leadingAtZoom(zoom),
+        safeTop,
+        anchorAxes.y,
+        startPadY,
+      ),
+    [contentHeight, anchorAxes.y, startPadY, safeTop, leadingAtZoom, trailingAtZoom],
   );
 
   // Track drag/pan gesture state

@@ -162,10 +162,13 @@ describe("click activity", () => {
     const transport = await screen.findByRole("region", { name: "Click player" });
     await waitFor(() => expect(transport.getAttribute("aria-busy")).toBe("false"));
     expect(transport.closest("[data-workspace-status-zone]")).toBeNull();
-    expect(scoreControls().getByRole("button", { name: "Enter fullscreen" })).toBeTruthy();
+    expect(within(settings()).getByRole("button", { name: "Enter fullscreen" })).toBeTruthy();
+    expect(scoreControls().queryByRole("button", { name: "Enter fullscreen" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start", exact: true }));
     await screen.findByRole("button", { name: "Stop", exact: true });
     expect(scoreControls().getByRole("button", { name: "Enter fullscreen" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stop", exact: true }));
+    await waitFor(() => expect(within(settings()).getByRole("button", { name: "Enter fullscreen" })).toBeTruthy());
   });
 
   it("starts with the floating controls hidden and toggles them from the toolbar without losing the selection", async () => {
@@ -474,7 +477,11 @@ describe("click activity", () => {
       await user.click(screen.getByRole("option", { name: label, exact: true }));
       expect(canvas.dataset.mode).toBe(mode);
       expect(selector.getAttribute("aria-label")).toBe("View mode");
-      expect(screen.getByRole("button", { name: "Zoom to fit" }).getAttribute("aria-pressed")).toBe(fit);
+      await user.click(screen.getByRole("button", { name: "Zoom options" }));
+      expect(Boolean(screen.getByRole("menuitem", { name: "Fit view" }).querySelector("svg.lucide-check"))).toBe(
+        fit === "true",
+      );
+      await user.keyboard("{Escape}");
     }
     expect(audio.create).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Start", exact: true }));
@@ -511,7 +518,7 @@ describe("click activity", () => {
     expect(canvas.dataset.mode).toBe("reader-spread");
     expect(screen.getByRole("button", { name: "Reader view settings" })).toBeTruthy();
     expect(screen.queryByRole("slider", { name: "Zoom slider" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Zoom to fit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Zoom options" })).toBeNull();
 
     await user.click(selector);
     expect(screen.getByRole("option", { name: "Responsive", exact: true }).getAttribute("aria-selected")).toBe("true");
@@ -526,7 +533,7 @@ describe("click activity", () => {
     });
     expect(screen.queryByRole("button", { name: "Reader view settings" })).toBeNull();
     expect(screen.getByRole("slider", { name: "Zoom slider" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Zoom to fit" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Zoom options" })).toBeTruthy();
 
     await user.click(selector);
     await user.click(screen.getByRole("option", { name: "Responsive", exact: true }));
@@ -568,32 +575,40 @@ describe("click activity", () => {
     const { rerender } = await renderClick(score);
     const nav = scoreControls();
     fireEvent.change(nav.getByRole("slider", { name: "Zoom slider" }), { target: { value: percentToZoom(120) } });
-    expect(nav.getByRole("button", { name: "Reset zoom" }).textContent).toBe("120%");
-    fireEvent.click(nav.getByRole("button", { name: "Zoom to fit", exact: true }));
-    expect(nav.getByRole("button", { name: "Zoom to fit" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(nav.getByRole("button", { name: "Reset zoom", exact: true }));
-    expect(nav.getByRole("button", { name: "Reset zoom" }).textContent).toBe("100%");
-    expect(nav.getByRole("button", { name: "Zoom to fit" }).getAttribute("aria-pressed")).toBe("false");
+    const zoomOptions = () => nav.getByRole("button", { name: "Zoom options" });
+    expect(zoomOptions().textContent).toContain("120%");
+    await user.click(zoomOptions());
+    await user.click(screen.getByRole("menuitem", { name: "Fit view" }));
+    await user.click(zoomOptions());
+    expect(screen.getByRole("menuitem", { name: "Fit view" }).querySelector("svg.lucide-check")).not.toBeNull();
+    await user.click(screen.getByRole("menuitem", { name: "Reset to 100%" }));
+    expect(zoomOptions().textContent).toContain("100%");
+    await user.click(zoomOptions());
+    expect(screen.getByRole("menuitem", { name: "Fit view" }).querySelector("svg.lucide-check")).toBeNull();
+    await user.keyboard("{Escape}");
     fireEvent.change(nav.getByRole("slider", { name: "Zoom slider" }), { target: { value: percentToZoom(120) } });
     await user.click(nav.getByRole("button", { name: "View mode" }));
     await user.click(screen.getByRole("option", { name: "Spread", exact: true }));
     rerender(<ClickView mnx={rehearsals} />);
-    expect(nav.getByRole("button", { name: "Reset zoom" }).textContent).toBe("120%");
+    expect(zoomOptions().textContent).toContain("120%");
     expect(screen.getByTestId("shared-click-canvas").dataset.scoreIndex).toBe("0");
     expect(screen.getByTestId("shared-click-canvas").dataset.mode).toBe("spread");
     expect(audio.create).not.toHaveBeenCalled();
   });
 
   it("reapplies Fit on every press and displays the actual fitted canvas zoom", async () => {
+    const user = userEvent.setup();
     const { rerender } = await renderClick();
     const canvas = screen.getByTestId("shared-click-canvas");
-    const fit = screen.getByRole("button", { name: "Zoom to fit" });
-    fireEvent.click(fit);
+    const openZoomOptions = async () => user.click(screen.getByRole("button", { name: "Zoom options" }));
+    await openZoomOptions();
+    await user.click(screen.getByRole("menuitem", { name: "Fit view" }));
     expect(canvas.dataset.fitRequest).toBe("1");
-    fireEvent.click(fit);
+    await openZoomOptions();
+    await user.click(screen.getByRole("menuitem", { name: "Fit view" }));
     expect(canvas.dataset.fitRequest).toBe("2");
     rerender(<ClickView mnx={score} canvasZoom={percentToZoom(45)} />);
-    expect(screen.getByRole("button", { name: "Reset zoom" }).textContent).toBe("45%");
+    expect(screen.getByRole("button", { name: "Zoom options" }).textContent).toContain("45%");
     expect(canvas.dataset.fitToView).toBe("true");
     fireEvent.change(screen.getByRole("slider", { name: "Zoom slider" }), { target: { value: percentToZoom(120) } });
     expect(canvas.dataset.fitToView).toBe("false");

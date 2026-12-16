@@ -3,8 +3,15 @@ import type { Score } from "@viritura/core";
 import { computeHorizonPaperGeometry } from "@viritura/renderer";
 import type { SelectionState } from "../../store/selectionStore";
 import { buildTrackPoints, buildTrackSystems, LANE_HEIGHT, positionTrackChords } from "./trackGeometry";
-import { CHORD_TRACK_GAP, chordTrackScale, scaleTrackSystem, trackLaneY, trackBottomInset } from "./trackViewport";
-import { trackHeaderGeometry } from "./trackHeaderGeometry";
+import {
+  CHORD_TRACK_GAP,
+  chordTrackPaintScale,
+  chordTrackScale,
+  scaleTrackSystem,
+  trackLaneLeft,
+  trackLaneY,
+  trackBottomInset,
+} from "./trackViewport";
 import { trackPositionEqual } from "./useChordTrackEditing";
 import type { ChordTrackProps, TimedChord, TrackPoint, TrackSystem } from "./types";
 
@@ -59,7 +66,8 @@ export function useChordTrackGeometry({
     () => buildTrackSystems({ width, ...(measureBounds ? { measureBounds } : {}) })[0],
     [measureBounds, width],
   );
-  const scale = useMemo(() => chordTrackScale(displayList), [displayList]);
+  const staffScale = useMemo(() => chordTrackScale(displayList), [displayList]);
+  const scale = chordTrackPaintScale(staffScale, viewport.zoom);
   const paintSystem = useMemo(() => (system ? scaleTrackSystem(system, 1 / scale) : null), [system, scale]);
   const paper = useMemo(() => computeHorizonPaperGeometry(displayList), [displayList]);
   const laneZoom = viewport.zoom * scale;
@@ -89,7 +97,7 @@ export function useChordTrackGeometry({
     () => (system && globalMeasures ? buildBeatPoints(system, globalMeasures) : []),
     [system, globalMeasures],
   );
-  const header = trackHeaderGeometry(scoreX(system?.measures[0]?.x ?? 0), laneZoom, true, safeAreaLeft);
+  const laneLeft = trackLaneLeft(scoreX(system?.measures[0]?.x ?? 0), laneZoom, safeAreaLeft);
   const positioned = useMemo(
     () =>
       paintSystem
@@ -112,12 +120,12 @@ export function useChordTrackGeometry({
       null)
     : null;
   const points = useMemo(
-    () => allPoints.filter((point) => scoreX(point.x) >= header.right && scoreX(point.x) <= size.width),
-    [allPoints, scoreX, header.right, size.width],
+    () => allPoints.filter((point) => scoreX(point.x) >= laneLeft && scoreX(point.x) <= size.width),
+    [allPoints, scoreX, laneLeft, size.width],
   );
   const laneVisible = railY < size.height && railY + LANE_HEIGHT * laneZoom > 0;
   const surfaceStyle: CSSProperties = {
-    left: Math.max(safeAreaLeft, header.left),
+    left: laneLeft,
     right: 0,
     top: railY,
     height: LANE_HEIGHT * laneZoom,
@@ -135,7 +143,7 @@ export function useChordTrackGeometry({
     allPoints,
     finePoints,
     beatPoints,
-    header,
+    laneLeft,
     positioned,
     active,
     points,

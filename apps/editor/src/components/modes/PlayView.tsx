@@ -61,12 +61,13 @@ function PlayViewInner({ parts, score }: { parts: MixerPartInfo[]; score?: Score
   return (
     <>
       <ToolbarPortal>
-        <TransportBar />
         <RoomDemo />
       </ToolbarPortal>
       <ViewLayout
         layoutId="play-layout"
+        transportBar={<TransportBar />}
         leftPanel={{
+          label: "Play panel",
           content: (
             <MixerPanel
               parts={parts}

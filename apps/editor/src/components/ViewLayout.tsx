@@ -1,9 +1,7 @@
 /**
  * ViewLayout — shared layout shell for all activity views.
  *
- * Mirrors Write mode and PublishView: the canvas spans the full
- * workspace edge-to-edge, side panels float over it as glass cards,
- * and a status pill at the bottom reveals on cursor approach.
+ * The canvas spans the workspace edge-to-edge under dockable panels.
  *
  * Panel widths persist to localStorage and are resizable via thin
  * edge drag handles. The right panel's collapsed state can be driven
@@ -16,16 +14,17 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 
 const MAIN_AREA_BARE_STYLE: CSSProperties = { position: "absolute", inset: 0, zIndex: 0 };
 import type { PanelImperativeHandle } from "react-resizable-panels";
-import { Panel, Tabs, WorkspaceShell, type TabDef } from "@viritura/ui";
+import { Panel, Tabs, WorkspaceShell, type PanelSide, type TabDef, type WorkspaceInsets } from "@viritura/ui";
 import { useStoredWidth } from "../hooks/useStoredWidth";
-import { useStatusBarReveal } from "../hooks/useStatusBarReveal";
 import { usePanelToggleRequest } from "../keyboard/panelToggle";
+import { useWorkspaceDock } from "../store/workspaceDockStore";
 
 // ═══════════════════════════════════════════
 // Types
 // ═══════════════════════════════════════════
 
 interface LeftPanelConfig {
+  label?: string;
   tabs?: TabDef[];
   activeTab?: string;
   onTabChange?: (id: string) => void;
@@ -36,7 +35,6 @@ interface LeftPanelConfig {
   minSize?: number;
   /** Maximum panel width. @default 500 */
   maxSize?: number;
-  onCollapse?: () => void;
 }
 
 interface RightPanelConfig {
@@ -57,12 +55,6 @@ interface RightPanelConfig {
  * their initial scroll (e.g. ScoreCanvas's `safeArea` prop) — the canvas
  * itself still spans the full viewport edge-to-edge.
  */
-interface FloatingInsets {
-  left: number;
-  right: number;
-  top: number;
-}
-
 interface ViewLayoutProps {
   /** Unique ID for persisting panel sizes across sessions. */
   layoutId: string;
@@ -74,9 +66,10 @@ interface ViewLayoutProps {
    * When a ReactNode in floating mode, the content is rendered full-bleed
    * with zero-inset (no bias applied).
    */
-  children: ReactNode | ((insets: FloatingInsets) => ReactNode);
+  children: ReactNode | ((insets: WorkspaceInsets) => ReactNode);
   rightPanel?: RightPanelConfig;
   statusBar?: ReactNode;
+  transportBar?: ReactNode;
   /**
    * When true, the left panel is docked (not floating) and the main
    * content area is rendered as its own bordered panel card to the
@@ -140,42 +133,17 @@ function useBridgedCollapsed(
   }, [declarative, setCollapsed]);
 }
 
-interface MainContentInsets {
-  left: number;
-  right: number;
-}
-
-function renderMainChildren(children: ViewLayoutProps["children"], insets: MainContentInsets): ReactNode {
-  if (typeof children === "function") {
-    return children({ ...insets, top: 12 });
-  }
-  return children;
-}
-
 function MainContentArea({
-  dockedLeft,
-  leftPanel,
-  rightPanel,
-  leftCollapsed,
-  rightCollapsed,
-  leftW,
-  rightW,
-  leftRecoveryInset,
+  docked,
+  insets,
   children,
 }: {
-  dockedLeft: boolean;
-  leftPanel: LeftPanelConfig | undefined;
-  rightPanel: RightPanelConfig | undefined;
-  leftCollapsed: boolean;
-  rightCollapsed: boolean;
-  leftW: number;
-  rightW: number;
-  leftRecoveryInset: number;
+  docked: boolean;
+  insets: WorkspaceInsets;
   children: ViewLayoutProps["children"];
 }) {
-  if (dockedLeft && leftPanel) {
-    const left = leftCollapsed ? leftRecoveryInset : leftW + 24;
-    const right = rightPanel && !rightCollapsed ? rightW + 24 : 14;
+  const content = typeof children === "function" ? children({ ...insets, top: 12 }) : children;
+  if (docked) {
     // The docked main area is itself a panel card (not a canvas underlay)
     // — use Panel with explicit positioning + content children. We have
     // to override `width: "auto"` (Panel inlines the numeric `width` prop
@@ -184,21 +152,29 @@ function MainContentArea({
     const dockedMainStyle: CSSProperties = {
       position: "absolute",
       top: 14,
-      bottom: 14,
-      left,
-      right,
+      bottom: insets.bottom + 14,
+      left: insets.left + 10,
+      right: insets.right + 10,
       width: "auto",
       overflow: "hidden",
     };
     return (
       <Panel side="left" width={0} zIndex={1} style={dockedMainStyle}>
-        {renderMainChildren(children, { left, right })}
+        {content}
       </Panel>
     );
   }
-  const left = leftPanel ? (leftCollapsed ? leftRecoveryInset : leftW + 24) : 12;
-  const right = rightPanel && !rightCollapsed ? rightW + 24 : 12;
-  return <div style={MAIN_AREA_BARE_STYLE}>{renderMainChildren(children, { left, right })}</div>;
+  return (
+    <div
+      style={
+        typeof children === "function"
+          ? MAIN_AREA_BARE_STYLE
+          : { ...MAIN_AREA_BARE_STYLE, right: insets.right, bottom: insets.bottom }
+      }
+    >
+      {content}
+    </div>
+  );
 }
 
 function LeftPanelArea({
@@ -206,12 +182,15 @@ function LeftPanelArea({
   side,
   width,
   onResize,
+  onCollapse,
   shellStyle,
 }: {
   leftPanel: LeftPanelConfig;
-  side: "left";
+  side: PanelSide;
+  dockLabel?: string;
   width: number;
   onResize: (w: number) => void;
+  onCollapse: () => void;
   shellStyle?: CSSProperties;
 }) {
   return (
@@ -221,7 +200,7 @@ function LeftPanelArea({
       onResize={onResize}
       min={leftPanel.minSize ?? 200}
       max={leftPanel.maxSize ?? 500}
-      onCollapse={leftPanel.onCollapse}
+      onCollapse={onCollapse}
       shellStyle={shellStyle}
     >
       {leftPanel.tabs && leftPanel.activeTab ? (
@@ -240,12 +219,15 @@ function RightPanelArea({
   side,
   width,
   onResize,
+  onCollapse,
   shellStyle,
 }: {
   rightPanel: RightPanelConfig;
-  side: "right";
+  side: PanelSide;
+  dockLabel?: string;
   width: number;
   onResize: (w: number) => void;
+  onCollapse: () => void;
   shellStyle?: CSSProperties;
 }) {
   return (
@@ -253,6 +235,7 @@ function RightPanelArea({
       side={side}
       width={width}
       onResize={onResize}
+      onCollapse={onCollapse}
       min={rightPanel.minSize ?? 220}
       max={rightPanel.maxSize ?? 520}
       shellStyle={shellStyle}
@@ -268,6 +251,7 @@ export function ViewLayout({
   children,
   rightPanel,
   statusBar,
+  transportBar,
   dockedLeft = false,
 }: ViewLayoutProps) {
   const [leftW, setLeftW] = useStoredWidth(
@@ -297,37 +281,54 @@ export function ViewLayout({
     else if (rightPanel) setRightCollapsed(false);
   });
 
-  const statusVisible = useStatusBarReveal(Boolean(statusBar));
-  const collapsibleLeftPanel = leftPanel ? { ...leftPanel, onCollapse: () => setLeftCollapsed(true) } : undefined;
+  const { docking, statusVisible, workspaceRef } = useWorkspaceDock(statusBar !== undefined);
+  const leftId = `${layoutId}-left`;
+  const rightId = `${layoutId}-right`;
+  const panelRecovery = [
+    ...(leftPanel && leftCollapsed
+      ? [{ id: leftId, side: "left" as const, label: "Show panels", onExpand: () => setLeftCollapsed(false) }]
+      : []),
+    ...(rightPanel && rightCollapsed
+      ? [{ id: rightId, side: "right" as const, label: "Show right panel", onExpand: () => setRightCollapsed(false) }]
+      : []),
+  ];
 
   return (
     <div style={containerStyle}>
       <WorkspaceShell
+        ref={workspaceRef}
         statusBar={statusBar}
+        transportBar={transportBar}
         statusVisible={statusVisible}
-        showPanelHandle={Boolean(leftPanel && leftCollapsed)}
-        onTogglePanels={() => setLeftCollapsed(false)}
+        docking={docking}
+        panelRecovery={panelRecovery}
         canvas={(shellInsets) => (
-          <MainContentArea
-            dockedLeft={dockedLeft}
-            leftPanel={leftPanel}
-            rightPanel={rightPanel}
-            leftCollapsed={leftCollapsed}
-            rightCollapsed={rightCollapsed}
-            leftW={leftW}
-            rightW={rightW}
-            leftRecoveryInset={shellInsets.left}
-          >
+          <MainContentArea docked={dockedLeft} insets={shellInsets}>
             {children}
           </MainContentArea>
         )}
       >
-        {collapsibleLeftPanel && !leftCollapsed && (
-          <LeftPanelArea leftPanel={collapsibleLeftPanel} side="left" width={leftW} onResize={setLeftW} />
+        {leftPanel && !leftCollapsed && (
+          <LeftPanelArea
+            key={leftId}
+            dockLabel={leftPanel?.label}
+            leftPanel={leftPanel}
+            side="left"
+            width={leftW}
+            onResize={setLeftW}
+            onCollapse={() => setLeftCollapsed(true)}
+          />
         )}
 
         {rightPanel && !rightCollapsed && (
-          <RightPanelArea rightPanel={rightPanel} side="right" width={rightW} onResize={setRightW} />
+          <RightPanelArea
+            key={rightId}
+            rightPanel={rightPanel}
+            side="right"
+            width={rightW}
+            onResize={setRightW}
+            onCollapse={() => setRightCollapsed(true)}
+          />
         )}
       </WorkspaceShell>
     </div>

@@ -15,10 +15,13 @@ import { useClickPlayer } from "./useClickPlayer";
 import { useClickSpaceShortcut } from "./useClickSpaceShortcut";
 import { useExclusiveClickAudio } from "./useExclusiveClickAudio";
 import { publishClickCanvasConfig, publishClickCanvasPlayback } from "../store/clickCanvasStore";
+import { usePublishClickDock } from "../store/clickDockStore";
 import { useDocumentStore } from "../store/DocumentContext";
 import { ClickScoreInteractions, type ReaderScreen } from "./ClickScoreInteractions";
 import { getLifeSizeZoom } from "../zoomScale";
 import { readerViewMode, readerScreenTurns, useReaderViewStore } from "../readerView";
+import { FullscreenButton } from "../fullscreen";
+import { ClickDockedTransport } from "./ClickDockedTransport";
 import styles from "./ClickView.module.css";
 
 function scoreInteractionsEnabled(active: boolean, busy: boolean, dialSettling: boolean, responsive: boolean): boolean {
@@ -61,6 +64,10 @@ function canStartClick(player: ClickPlayer, dialSettling: boolean): boolean {
   return !player.busy && !dialSettling && player.tempoPercent > 0 && player.document !== undefined;
 }
 
+function showFloatingController(docked: boolean, controlsVisible: boolean, active: boolean, busy: boolean): boolean {
+  return controlsVisible || (!docked && (active || busy));
+}
+
 function clickUseWritten(settings: ClickScoreSettings, document: ClickPlayer["document"]): boolean {
   return settings.useWritten ?? document?.scoreViews[settings.viewIndex]?.useWritten ?? false;
 }
@@ -74,6 +81,7 @@ interface ClickSettingsBarProps {
   readonly onSettingsChange: (settings: ClickScoreSettings) => void;
   readonly controlsVisible: boolean;
   readonly onToggleControls: () => void;
+  readonly docked: boolean;
 }
 
 /** Session click and score view controls; hidden during a take so only the transport remains. */
@@ -86,6 +94,7 @@ function ClickSettingsBar({
   onSettingsChange,
   controlsVisible,
   onToggleControls,
+  docked,
 }: ClickSettingsBarProps) {
   const tempoId = useId();
   const clicksId = useId();
@@ -115,18 +124,21 @@ function ClickSettingsBar({
             </>
           }
           right={
-            <WorkspaceToolbarGroup label="Click transport">
-              <Button
-                size="sm"
-                active={controlsVisible}
-                ariaLabel="Click controls"
-                tooltip="Click controls"
-                className={styles.controlsToggle}
-                onClick={onToggleControls}
-              >
-                <PanelBottom size={18} aria-hidden="true" />
-                <span>Click controls</span>
-              </Button>
+            <WorkspaceToolbarGroup label="Click session settings">
+              <FullscreenButton />
+              {!docked && (
+                <Button
+                  size="sm"
+                  active={controlsVisible}
+                  ariaLabel="Click controls"
+                  tooltip="Click controls"
+                  className={styles.controlsToggle}
+                  onClick={onToggleControls}
+                >
+                  <PanelBottom size={18} aria-hidden="true" />
+                  <span>Click controls</span>
+                </Button>
+              )}
               <fieldset className={styles.tempo} disabled={hidden || player.busy}>
                 <label htmlFor={tempoId}>Session tempo %</label>
                 <Slider
@@ -192,10 +204,11 @@ interface ClickViewProps {
   readonly mnx: string;
   readonly canvasRef?: RefObject<ScoreCanvasHandle | null>;
   readonly canvasZoom?: number;
+  readonly docked?: boolean;
 }
 
 /** Click activity: a click-only recording transport for the open document. */
-export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
+export function ClickView({ mnx, canvasRef, canvasZoom, docked = false }: ClickViewProps) {
   const fallbackCanvasRef = useRef<ScoreCanvasHandle | null>(null);
   const activeCanvasRef = canvasRef ?? fallbackCanvasRef;
   const releaseOtherAudio = useExclusiveClickAudio();
@@ -293,6 +306,26 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
     applyScoreSettings(next, scoreSettings, activeCanvasRef, setScoreSettings);
   }
 
+  const toggleControls = () => setControlsVisible((visible) => !visible);
+  const scoreControls = player.document ? (
+    <ClickScoreControls settings={scoreSettings} onChange={changeScoreSettings} playing={active} />
+  ) : null;
+  usePublishClickDock(
+    docked,
+    scoreControls,
+    player.document ? (
+      <ClickDockedTransport
+        player={player}
+        active={active}
+        canStart={canStart}
+        barIndex={barIndex}
+        controlsVisible={controlsVisible}
+        onToggleControls={toggleControls}
+        onTogglePlayback={toggle}
+      />
+    ) : null,
+  );
+
   return (
     <>
       {player.document && (
@@ -304,12 +337,11 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
           settings={scoreSettings}
           onSettingsChange={changeScoreSettings}
           controlsVisible={controlsVisible}
-          onToggleControls={() => setControlsVisible((visible) => !visible)}
+          onToggleControls={toggleControls}
+          docked={docked}
         />
       )}
-      {player.document && (
-        <ClickScoreControls settings={scoreSettings} onChange={changeScoreSettings} playing={active} />
-      )}
+      {!docked && scoreControls}
       {createPortal(
         <div className={`${styles.controller} ${active ? styles.performing : ""}`} style={CONTROLLER_STYLE}>
           {!player.document && !player.error && (
@@ -326,7 +358,7 @@ export function ClickView({ mnx, canvasRef, canvasZoom }: ClickViewProps) {
             <ClickControllerHost
               player={player}
               active={active}
-              visible={controlsVisible || active || player.busy}
+              visible={showFloatingController(docked, controlsVisible, active, player.busy)}
               barIndex={barIndex}
               dialSettling={dialSettling}
               onSettlingChange={setDialSettling}
