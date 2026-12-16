@@ -11,6 +11,8 @@ import {
 import { Panel, type PanelProps, type PanelSide } from "../Panel/Panel";
 import { DockControl } from "./DockControl";
 import { DockablePanel } from "./DockablePanel";
+import type { DockDrop } from "./dockDrop";
+import { dockSteps, reorderDockItems, WORKSPACE_STATUS_ID, type DockOrders, type DockTarget } from "./dockOrder";
 import {
   getCanvasInsets,
   layoutPanels,
@@ -23,8 +25,8 @@ import styles from "./WorkspaceShell.module.css";
 export interface WorkspaceDocking {
   panelSides: Readonly<Partial<Record<string, PanelSide>>>;
   statusSide: PanelSide;
-  onPanelMove: (id: string, side: PanelSide) => void;
-  onStatusMove: (side: PanelSide) => void;
+  orders?: DockOrders;
+  onMove: (id: string, side: PanelSide, order: readonly string[]) => void;
   allowPopout: boolean;
 }
 
@@ -68,7 +70,7 @@ export function WorkspaceShell({
   style,
   children,
 }: WorkspaceShellProps): React.ReactElement {
-  const [preview, setPreview] = useState<PanelSide | null>(null);
+  const [preview, setPreview] = useState<DockDrop | null>(null);
   const [popped, setPopped] = useState<ReadonlySet<string>>(() => new Set());
   const onPoppedOut = useCallback((id: string, out: boolean) => {
     setPopped((current) => {
@@ -86,9 +88,14 @@ export function WorkspaceShell({
     return { id, panel, side: docking?.panelSides[id] ?? panel.props.side, width: panel.props.width };
   });
   const docked = entries.filter(({ id }) => !popped.has(id));
-  const layout = layoutPanels(docked, statusSide);
-  const framesById = new Map(docked.map(({ id }, index) => [id, layout.frames[index]]));
+  const layout = layoutPanels(panelsHidden ? [] : docked, statusSide, docking?.orders);
   const canvasInsets = getCanvasInsets(layout, panelsHidden, statusVisible, showPanelHandle);
+  const move = (id: string, target: DockTarget) =>
+    docking?.onMove(
+      id,
+      target.side,
+      reorderDockItems(layout.orders[target.side], id, target, layout.statusInsideBottom),
+    );
 
   const rootClass = className ? `${styles.shell} ${className}` : styles.shell;
   const statusClass = statusVisible ? `${styles.statusZone} ${styles.statusZoneVisible}` : styles.statusZone;
@@ -103,7 +110,7 @@ export function WorkspaceShell({
       {canvas !== undefined && <div className={styles.canvasLayer}>{canvas(canvasInsets)}</div>}
       <div hidden={panelsHidden}>
         {entries.map(({ id, panel, side }) => {
-          const frame = framesById.get(id) ?? {};
+          const frame = layout.frames.get(id) ?? {};
           return docking ? (
             <DockablePanel
               key={id}
@@ -111,7 +118,8 @@ export function WorkspaceShell({
               panel={panel}
               side={side}
               frameStyle={frame}
-              onMove={docking.onPanelMove}
+              steps={dockSteps(side, layout.orders[side], id)}
+              onMove={move}
               onPreview={setPreview}
               allowPopout={docking.allowPopout}
               onPoppedOut={onPoppedOut}
@@ -126,16 +134,29 @@ export function WorkspaceShell({
         <button
           type="button"
           className={styles.panelHandle}
-          style={{ left: layout.rails.left }}
+          style={{ left: layout.handleOffset }}
           onClick={onTogglePanels}
           aria-label="Show panels"
         />
       )}
       {statusSide && (
-        <div className={statusClass} data-workspace-status-zone data-side={statusSide}>
+        <div
+          className={statusClass}
+          style={layout.statusStyle}
+          data-workspace-status-zone
+          data-dock-item={WORKSPACE_STATUS_ID}
+          data-side={statusSide}
+        >
           {docking ? (
             <div className={styles.statusContent}>
-              <DockControl label="status bar" side={statusSide} onMove={docking.onStatusMove} onPreview={setPreview} />
+              <DockControl
+                id={WORKSPACE_STATUS_ID}
+                label="status bar"
+                side={statusSide}
+                steps={dockSteps(statusSide, layout.orders[statusSide], WORKSPACE_STATUS_ID)}
+                onMove={(target) => move(WORKSPACE_STATUS_ID, target)}
+                onPreview={setPreview}
+              />
               {statusBar}
             </div>
           ) : (
@@ -143,7 +164,15 @@ export function WorkspaceShell({
           )}
         </div>
       )}
-      {preview && <div className={styles.dropPreview} data-side={preview} aria-hidden />}
+      {preview && (
+        <div
+          className={styles.dropPreview}
+          data-side={preview.target.side}
+          data-insertion={preview.marker ? "" : undefined}
+          style={preview.marker}
+          aria-hidden
+        />
+      )}
     </div>
   );
 }

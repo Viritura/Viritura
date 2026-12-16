@@ -237,21 +237,26 @@
   z-index: 11;
 }
 
-.dropPreview[data-side="left"],
-.dropPreview[data-side="right"] {
+.dropPreview:not([data-insertion])[data-side="left"],
+.dropPreview:not([data-insertion])[data-side="right"] {
   inset-block: 8px;
   width: 64px;
 }
 
-.dropPreview[data-side="left"] {
+.dropPreview:not([data-insertion])[data-side="left"] {
   left: 8px;
 }
-.dropPreview[data-side="right"] {
+.dropPreview:not([data-insertion])[data-side="right"] {
   right: 8px;
 }
 
-.dropPreview[data-side="bottom"] {
+.dropPreview:not([data-insertion])[data-side="bottom"] {
   bottom: 8px;
   height: 64px;
   inset-inline: 8px;
+}
+
+.dropPreview[data-insertion] {
+  background: rgb(var(--accent-rgb));
+  border: 0;
 }

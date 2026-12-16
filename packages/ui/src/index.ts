@@ -37,6 +37,7 @@ export {
 } from "./Panel";
 export {
   WorkspaceShell,
+  WORKSPACE_STATUS_ID,
   WORKSPACE_STATUS_ZONE_HEIGHT,
   type WorkspaceShellProps,
   type WorkspaceDocking,

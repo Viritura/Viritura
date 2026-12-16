@@ -117,6 +117,63 @@ test("keeps the right-hand Export panel and its menus live in a pop-out", async 
   await expect(panel).toHaveAttribute("data-side", "left");
 });
 
+test("reorders panels and the status bar within shared docks", async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  const layouts = page.locator("[data-workspace-panel='publish-left']");
+  const exportPanel = page.locator("[data-workspace-panel='publish-right']");
+  const status = page.locator("[data-workspace-status-zone]");
+  const layoutGrip = layouts.getByRole("button", { name: "Move Layouts panel" });
+  const exportGrip = exportPanel.getByRole("button", { name: "Move Export panel" });
+  const statusGrip = status.getByRole("button", { name: "Move status bar" });
+
+  const dock = async (grip: typeof statusGrip, side: "right" | "bottom") => {
+    await grip.click();
+    await page.getByRole("button", { name: `Dock ${side}` }).click();
+  };
+  const box = async (item: typeof status) => {
+    const bounds = await item.boundingBox();
+    if (!bounds) throw new Error(`Missing dock item: ${item}`);
+    return bounds;
+  };
+  const drag = async (grip: typeof statusGrip, x: number, y: number) => {
+    const start = await box(grip);
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 12 });
+    await expect(page.locator("[data-insertion]")).toBeVisible();
+    await page.mouse.up();
+  };
+
+  await dock(layoutGrip, "right");
+  await dock(statusGrip, "right");
+  const exportRight = await box(exportPanel);
+  await drag(statusGrip, exportRight.x + exportRight.width / 4, exportRight.y + exportRight.height / 2);
+  expect((await box(layouts)).x).toBeLessThan((await box(status)).x);
+  expect((await box(status)).x).toBeLessThan((await box(exportPanel)).x);
+
+  await dock(layoutGrip, "bottom");
+  await dock(exportGrip, "bottom");
+  await dock(statusGrip, "bottom");
+  const layoutBottom = await box(layouts);
+  await drag(exportGrip, layoutBottom.x + layoutBottom.width / 4, layoutBottom.y + layoutBottom.height / 2);
+  expect((await box(exportPanel)).x).toBeLessThan((await box(layouts)).x);
+  const row = await box(exportPanel);
+  await drag(statusGrip, row.x + row.width / 2, row.y + row.height / 4);
+  expect((await box(status)).y).toBeLessThan((await box(exportPanel)).y);
+
+  await page.reload();
+  const publish = page.getByRole("button", { name: "Publish", exact: true });
+  if (!(await exportPanel.isVisible())) await publish.click();
+  await expect(exportPanel).toHaveAttribute("data-side", "bottom");
+  expect((await box(exportPanel)).x).toBeLessThan((await box(layouts)).x);
+  expect((await box(status)).y).toBeLessThan((await box(exportPanel)).y);
+
+  await statusGrip.click();
+  await page.getByRole("button", { name: "Move below panels" }).click();
+  expect((await box(status)).y).toBeGreaterThan((await box(exportPanel)).y);
+});
+
 test("auditions direct, early-reflection, and full-hall room demo audio", async ({ page }) => {
   await page.addInitScript(() => {
     const start = AudioBufferSourceNode.prototype.start;

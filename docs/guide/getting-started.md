@@ -111,6 +111,9 @@ point near or tap its edge, turn off **Keep status bar visible** in
 Drag the grip on the status bar or a workspace panel to the left, right, or
 bottom edge. You can also select the grip and choose a dock from its menu.
 The status bar stacks its controls vertically when docked on the left or right.
+To reorder items in the same dock, drag a grip until the drop marker shows
+the new position, or use the move commands in its menu. Bottom panels stay
+side by side, and the status bar can go above or below their row.
 
 > [!NOTE]
 > **Availability: Web app with pop-ups allowed**

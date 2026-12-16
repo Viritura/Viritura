@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as RadixTooltip from "@radix-ui/react-tooltip";
+import { useRef } from "react";
 import { Button, StatusBar, StatusSelect, WorkspaceShell, type PanelSide } from "@viritura/ui";
 import { useStatusBarReveal } from "./useStatusBarReveal";
 
@@ -24,6 +25,17 @@ function Probe({ enabled = true, side, onScoreTap = vi.fn(), onControlTap = vi.f
       </div>
       <Button onClick={onControlTap}>Transport</Button>
     </>
+  );
+}
+
+function InnerStatusProbe() {
+  const workspace = useRef<HTMLDivElement>(null);
+  const visible = useStatusBarReveal(true, "left", workspace);
+  return (
+    <div ref={workspace}>
+      <div data-workspace-status-zone />
+      <output data-testid="visible">{String(visible)}</output>
+    </div>
   );
 }
 
@@ -117,6 +129,17 @@ describe("status bar reveal", () => {
     expect(screen.getByTestId("visible").textContent).toBe("false");
     fireEvent.mouseMove(window, { clientX: 1, clientY: 200 });
     expect(screen.getByTestId("visible").textContent).toBe("true");
+  });
+
+  it("can reveal the bar directly when a panel sits between it and the edge", () => {
+    const { container } = render(<InnerStatusProbe />);
+    const zone = container.querySelector("[data-workspace-status-zone]")!;
+    vi.spyOn(zone, "getBoundingClientRect").mockReturnValue(new DOMRect(300, 10, 116, 500));
+
+    fireEvent.mouseMove(window, { clientX: 350, clientY: 200 });
+    expect(screen.getByTestId("visible").textContent).toBe("true");
+    fireEvent.mouseMove(window, { clientX: 500, clientY: 200 });
+    expect(screen.getByTestId("visible").textContent).toBe("false");
   });
 
   it("consumes the initial touch reveal tap, allows controls, and hides on a tap away", () => {

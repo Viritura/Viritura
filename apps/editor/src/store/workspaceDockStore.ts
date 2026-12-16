@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { useRef, type RefObject } from "react";
-import type { PanelSide, WorkspaceDocking } from "@viritura/ui";
+import { WORKSPACE_STATUS_ID, type PanelSide, type WorkspaceDocking } from "@viritura/ui";
 import { isDesktopHost } from "../instrumentProfiles";
 import { useStatusBarReveal } from "../hooks/useStatusBarReveal";
 
@@ -10,11 +10,11 @@ interface DockPreferences {
   panelSides: WorkspaceDocking["panelSides"];
   statusSide: PanelSide;
   statusPinned: boolean;
+  orders: NonNullable<WorkspaceDocking["orders"]>;
 }
 
 interface DockState extends DockPreferences {
-  movePanel: (id: string, side: PanelSide) => void;
-  moveStatus: (side: PanelSide) => void;
+  move: WorkspaceDocking["onMove"];
   setStatusPinned: (statusPinned: boolean) => void;
 }
 
@@ -23,7 +23,7 @@ function isSide(value: unknown): value is PanelSide {
 }
 
 function readPreferences(): DockPreferences {
-  const defaults: DockPreferences = { panelSides: {}, statusSide: "bottom", statusPinned: true };
+  const defaults: DockPreferences = { panelSides: {}, statusSide: "bottom", statusPinned: true, orders: {} };
   if (typeof window === "undefined") return defaults;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -33,6 +33,12 @@ function readPreferences(): DockPreferences {
       panelSides: Object.fromEntries(Object.entries(stored?.panelSides ?? {}).filter(([, side]) => isSide(side))),
       statusSide: isSide(stored?.statusSide) ? stored.statusSide : defaults.statusSide,
       statusPinned: typeof stored?.statusPinned === "boolean" ? stored.statusPinned : defaults.statusPinned,
+      orders: Object.fromEntries(
+        Object.entries(stored?.orders ?? {}).filter(
+          ([side, order]) =>
+            isSide(side) && Array.isArray(order) && order.every((id: unknown) => typeof id === "string"),
+        ),
+      ),
     };
   } catch (error) {
     console.warn("Could not read workspace docking preferences", error);
@@ -40,16 +46,37 @@ function readPreferences(): DockPreferences {
   }
 }
 
+function mergeDockOrder(previous: readonly string[], visible: readonly string[], side: PanelSide): string[] {
+  const active = new Set(visible);
+  let next = 0;
+  const merged = previous.map((id) => (active.has(id) ? (visible[next++] ?? id) : id));
+  merged.push(...visible.slice(next));
+  if (side !== "bottom" || !visible.includes(WORKSPACE_STATUS_ID)) return merged;
+  const inside = (visible.length > 1 ? visible : previous).indexOf(WORKSPACE_STATUS_ID) > 0;
+  const panels = merged.filter((id) => id !== WORKSPACE_STATUS_ID);
+  return inside ? [...panels, WORKSPACE_STATUS_ID] : [WORKSPACE_STATUS_ID, ...panels];
+}
+
 export const useWorkspaceDockStore = create<DockState>()((set) => ({
   ...readPreferences(),
-  movePanel: (id, side) => set(({ panelSides }) => ({ panelSides: { ...panelSides, [id]: side } })),
-  moveStatus: (statusSide) => set({ statusSide }),
+  move: (id, side, order) =>
+    set(({ panelSides, orders }) => {
+      const nextOrders = {
+        left: orders.left?.filter((item) => item !== id),
+        right: orders.right?.filter((item) => item !== id),
+        bottom: orders.bottom?.filter((item) => item !== id),
+        [side]: mergeDockOrder(orders[side] ?? [], order, side),
+      };
+      return id === WORKSPACE_STATUS_ID
+        ? { statusSide: side, orders: nextOrders }
+        : { panelSides: { ...panelSides, [id]: side }, orders: nextOrders };
+    }),
   setStatusPinned: (statusPinned) => set({ statusPinned }),
 }));
 
-useWorkspaceDockStore.subscribe(({ panelSides, statusSide, statusPinned }) => {
+useWorkspaceDockStore.subscribe(({ panelSides, statusSide, statusPinned, orders }) => {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ panelSides, statusSide, statusPinned }));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ panelSides, statusSide, statusPinned, orders }));
   } catch (error) {
     console.warn("Could not save workspace docking preferences", error);
   }
@@ -62,15 +89,15 @@ interface WorkspaceDock {
 }
 
 export function useWorkspaceDock(hasStatusBar: boolean): WorkspaceDock {
-  const { panelSides, statusSide, statusPinned, movePanel, moveStatus } = useWorkspaceDockStore();
+  const { panelSides, statusSide, statusPinned, orders, move } = useWorkspaceDockStore();
   const workspaceRef = useRef<HTMLDivElement>(null);
   const revealed = useStatusBarReveal(hasStatusBar && !statusPinned, statusSide, workspaceRef);
   return {
     docking: {
       panelSides,
       statusSide,
-      onPanelMove: movePanel,
-      onStatusMove: moveStatus,
+      orders,
+      onMove: move,
       allowPopout: !isDesktopHost(),
     },
     statusVisible: statusPinned || revealed,

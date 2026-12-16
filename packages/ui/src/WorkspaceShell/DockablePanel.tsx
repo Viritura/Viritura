@@ -4,6 +4,8 @@ import type { PanelProps, PanelSide } from "../Panel/Panel";
 import { PanelDockControls } from "../Panel/dockControls";
 import { PortalContainer } from "../PortalContainer";
 import { DockControl } from "./DockControl";
+import type { DockDrop } from "./dockDrop";
+import type { DockTarget, dockSteps } from "./dockOrder";
 import styles from "./WorkspaceShell.module.css";
 
 interface DockablePanelProps {
@@ -12,8 +14,9 @@ interface DockablePanelProps {
   side: PanelSide;
   frameStyle: CSSProperties;
   allowPopout: boolean;
-  onMove: (id: string, side: PanelSide) => void;
-  onPreview: (side: PanelSide | null) => void;
+  steps: ReturnType<typeof dockSteps>;
+  onMove: (id: string, target: DockTarget) => void;
+  onPreview: (drop: DockDrop | null) => void;
   onPoppedOut: (id: string, poppedOut: boolean) => void;
 }
 
@@ -69,6 +72,7 @@ export function DockablePanel({
   side,
   frameStyle,
   allowPopout,
+  steps,
   onMove,
   onPreview,
   onPoppedOut,
@@ -122,8 +126,10 @@ export function DockablePanel({
         </button>
       ) : (
         <DockControl
+          id={id}
           label={label}
           side={side}
+          steps={steps}
           onMove={(target) => onMove(id, target)}
           onPreview={onPreview}
           onPopOut={allowPopout ? popOut : undefined}
@@ -146,7 +152,14 @@ export function DockablePanel({
   // Keep the portal target stable so docking does not remount editors or discard drafts.
   return (
     <>
-      <div ref={slot} style={frameStyle} hidden={popup !== null} data-workspace-panel={id} data-side={side}>
+      <div
+        ref={slot}
+        style={frameStyle}
+        hidden={popup !== null}
+        data-workspace-panel={id}
+        data-dock-item={id}
+        data-side={side}
+      >
         {!host && content}
       </div>
       {host && createPortal(content, host)}

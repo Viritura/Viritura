@@ -25,7 +25,20 @@ export function useStatusBarReveal(
       setVisibleSide(next ? side : null);
     };
     const isNear = ({ clientX, clientY }: MouseEvent) => {
-      const bounds = workspace?.current?.getBoundingClientRect();
+      const shell = workspace?.current;
+      const zone = shell?.querySelector("[data-workspace-status-zone]");
+      const status = zone?.getBoundingClientRect();
+      if (
+        status &&
+        status.width > 0 &&
+        status.height > 0 &&
+        clientX >= status.left &&
+        clientX <= status.right &&
+        clientY >= status.top &&
+        clientY <= status.bottom
+      )
+        return true;
+      const bounds = shell?.getBoundingClientRect();
       if (side === "left") return clientX - (bounds?.left ?? 0) < STATUS_REVEAL_DISTANCE_PX;
       if (side === "right") return (bounds?.right ?? window.innerWidth) - clientX < STATUS_REVEAL_DISTANCE_PX;
       return (bounds?.bottom ?? window.innerHeight) - clientY < STATUS_REVEAL_DISTANCE_PX;
