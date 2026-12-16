@@ -1,5 +1,22 @@
+use std::borrow::Borrow;
+use std::collections::HashMap;
+
 use super::measure::layout_total_beats;
 use super::types::MeasureLayout;
+
+/// Map authored measure IDs to positions in this layout slice, not score indices.
+pub(super) fn measure_indices_by_id<M: Borrow<MeasureLayout>>(
+    measures: &[M],
+) -> HashMap<&str, usize> {
+    measures
+        .iter()
+        .enumerate()
+        .filter_map(|(index, measure)| {
+            let id = measure.borrow().resolved.global.id.as_deref()?;
+            Some((id, index))
+        })
+        .collect()
+}
 
 pub(super) fn named_voice_index(ml: &MeasureLayout, voice: Option<&str>) -> Option<usize> {
     let voice = voice?;

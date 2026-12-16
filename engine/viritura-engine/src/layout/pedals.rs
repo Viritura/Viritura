@@ -1,6 +1,6 @@
 //! Piano pedal markings rendering — "Ped/*" text style and bracket style.
 
-use super::beat_anchors::{event_x_at_beat, named_voice_index};
+use super::beat_anchors::{event_x_at_beat, measure_indices_by_id, named_voice_index};
 use super::config::LayoutConfig;
 use super::element_id;
 use super::text_styles::TextRole;
@@ -8,7 +8,6 @@ use super::types::*;
 use crate::model::*;
 use crate::render::smufl::smufl;
 use crate::render::*;
-use std::collections::HashMap;
 
 /// Render piano pedal markings below the staff.
 ///
@@ -28,13 +27,7 @@ pub(crate) fn render_pedals(
 ) {
     let staff_bottom = staff_y + 4.0 * sp;
 
-    // Build measure ID → index map
-    let mut measure_id_map: HashMap<String, usize> = HashMap::new();
-    for (i, ml) in measure_layouts.iter().enumerate() {
-        if let Some(ref id) = ml.resolved.global.id {
-            measure_id_map.insert(id.clone(), i);
-        }
-    }
+    let measure_indices = measure_indices_by_id(measure_layouts);
 
     for (start_mi, ml) in measure_layouts.iter().enumerate() {
         let pedals = match &ml.resolved.part.pedals {
@@ -53,7 +46,7 @@ pub(crate) fn render_pedals(
             // Compute end x from measure-rhythmic-position
             // Cross-system pedals are emitted by the dedicated post-pass once
             // all system measure bounds are known.
-            let Some(&end_mi) = measure_id_map.get(&ped.end.measure) else {
+            let Some(&end_mi) = measure_indices.get(ped.end.measure.as_str()) else {
                 continue;
             };
             let end_ml = &measure_layouts[end_mi];

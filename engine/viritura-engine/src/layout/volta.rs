@@ -8,7 +8,6 @@ use crate::render::smufl::smufl;
 use crate::render::*;
 use std::borrow::Borrow;
 use std::collections::hash_map::DefaultHasher;
-use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
 
@@ -586,23 +585,11 @@ fn for_each_ottava_span<'a, M: Borrow<MeasureLayout>>(
     measure_layouts: &'a [M],
     mut visit: impl FnMut(usize, usize, usize, &'a MeasureLayout, &'a crate::model::Ottava),
 ) {
-    let measure_id_map: HashMap<_, _> = measure_layouts
-        .iter()
-        .enumerate()
-        .filter_map(|(index, measure)| {
-            measure
-                .borrow()
-                .resolved
-                .global
-                .id
-                .as_deref()
-                .map(|id| (id, index))
-        })
-        .collect();
+    let measure_indices = super::beat_anchors::measure_indices_by_id(measure_layouts);
     for (start_mi, measure) in measure_layouts.iter().enumerate() {
         let measure: &'a MeasureLayout = measure.borrow();
         for (index, ottava) in measure.resolved.part.ottavas.iter().flatten().enumerate() {
-            if let Some(&end_mi) = measure_id_map.get(ottava.end.measure.as_str()) {
+            if let Some(&end_mi) = measure_indices.get(ottava.end.measure.as_str()) {
                 visit(start_mi, end_mi, index, measure, ottava);
             }
         }
