@@ -44,7 +44,15 @@ function insertItem(ids: string[], moving: string, anchor: DockTarget["anchor"])
   ids.splice(index < 0 ? ids.length : index + Number(anchor?.after), 0, moving);
 }
 
-export function dockSteps(side: PanelSide, ids: readonly string[], id: string) {
+export type DockStepDirection = "up" | "down" | "left" | "right";
+
+interface DockStep {
+  label: string;
+  direction: DockStepDirection;
+  target: DockTarget;
+}
+
+export function dockSteps(side: PanelSide, ids: readonly string[], id: string): DockStep[] {
   if (side === "bottom" && id === WORKSPACE_STATUS_ID) {
     const panel = ids.find((item) => item !== id);
     if (!panel) return [];
@@ -52,6 +60,7 @@ export function dockSteps(side: PanelSide, ids: readonly string[], id: string) {
     return [
       {
         label: above ? "Move above panels" : "Move below panels",
+        direction: above ? "up" : "down",
         target: { side, anchor: { id: panel, after: above } },
       },
     ];
@@ -61,11 +70,14 @@ export function dockSteps(side: PanelSide, ids: readonly string[], id: string) {
   if (index < 0) return [];
   const earlier = neighbors[index - 1];
   const later = neighbors[index + 1];
+  const edgeward: DockStepDirection = side === "right" ? "right" : "left";
+  const scoreward: DockStepDirection = side === "right" ? "left" : "right";
   return [
     ...(earlier
       ? [
           {
             label: side === "bottom" ? "Move left in dock" : "Move toward edge",
+            direction: edgeward,
             target: { side, anchor: { id: earlier, after: false } },
           },
         ]
@@ -74,6 +86,7 @@ export function dockSteps(side: PanelSide, ids: readonly string[], id: string) {
       ? [
           {
             label: side === "bottom" ? "Move right in dock" : "Move toward score",
+            direction: scoreward,
             target: { side, anchor: { id: later, after: true } },
           },
         ]
