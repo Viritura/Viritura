@@ -35,7 +35,6 @@ pub(super) fn paginate_explicit_pages(
     system_measure_ranges: &[(usize, usize)],
     system_flat_staves: &[(Vec<FlatStaff>, Vec<GroupRange>)],
     system_sizes: &[ExplicitSystemSize],
-    max_widths: &[f64],
     forced_page_starts: &[usize],
     part_score_name: Option<&str>,
 ) -> ExplicitPagination {
@@ -73,15 +72,11 @@ pub(super) fn paginate_explicit_pages(
         })
         .collect();
     let page_w = config.page_width.unwrap_or_else(|| {
-        let max_total = system_measure_ranges
+        let content_right = system_sizes
             .iter()
-            .map(|&(start, end)| {
-                (start..end)
-                    .map(|index| max_widths.get(index).copied().unwrap_or(0.0))
-                    .sum::<f64>()
-            })
-            .fold(0.0_f64, f64::max);
-        margin_left + max_total + base_margin_r_sp * sp
+            .map(|size| size.content_right)
+            .fold(margin_left, f64::max);
+        content_right + base_margin_r_sp * sp
     });
 
     let title_height_px = title_block_height(score.metadata(), config).max(

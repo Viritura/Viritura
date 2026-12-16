@@ -650,6 +650,7 @@ fn render_one_staff_for_system(
         sp,
         config,
         Some(staff_y_offsets),
+        sys_idx,
     );
     let slur_geom_start = dl.slur_geometries.len();
     render_slurs(

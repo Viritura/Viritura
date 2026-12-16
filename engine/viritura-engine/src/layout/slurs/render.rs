@@ -11,11 +11,11 @@ use super::endpoint_spring::{
     notehead_y_offset, snap_tip_off_staff_line, stem_contained_x, uses_stem_side, uses_stem_side_x,
     MixedStemContour,
 };
+use super::incoming_ties::incoming_tied_events;
 use super::obstacle_shapes::collect_shape_obstacles;
 use super::participation::*;
 use super::scorer::{select_slur_candidate, SlurShapeInput};
 use super::shape_defaults::{default_cp_indent_for_chord, default_shoulder_for_chord};
-use super::tie_chains::build_tie_chain_index;
 use super::tie_lanes::apply_tie_clearance;
 use super::tuning;
 use super::tuplet_clearance::{apply_enclosing_tuplet_clearance, flow_tuplets_over_inner_slurs};
@@ -42,7 +42,7 @@ pub(crate) fn render_slurs(
     staff_shape_start: usize,
 ) {
     // Perf: skip the entire per-staff setup (event_map, note_map, obstacles,
-    // shape scans, tie chains, tip stacking, etc.) when this staff has no
+    // shape scans, tie clearance, tip stacking, etc.) when this staff has no
     // slurs at all. On dense orchestral scores the vast majority of staves
     // carry no slurs but were paying for the full O(events × shapes) build.
     let has_any_slur = measure_layouts.iter().any(|ml| {
@@ -101,11 +101,10 @@ pub(crate) fn render_slurs(
             .unwrap_or((0, 0))
     };
 
-    // ── S8 / A5: Tie-chain endpoint extension ───────
-    let tie_chains = build_tie_chain_index(measure_layouts);
+    let incoming = incoming_tied_events(measure_layouts);
     // Patch `incoming_tie` on event_map entries that have a predecessor.
     for (event_id, info) in &mut event_map {
-        info.incoming_tie = tie_chains.has_incoming_event(event_id);
+        info.incoming_tie = incoming.contains(event_id.as_str());
     }
 
     // ── Chained-pair detection ──────────────────────
@@ -163,25 +162,10 @@ pub(crate) fn render_slurs(
     let tips_at_event = build_slur_tip_stack_map(&slur_spans, &span_depths);
     // Emit bezier curves for each slur (sources include grace notes).
     for &(src_id, slurs) in &slur_sources {
-        if let Some(src_info_user) = event_map.get(src_id) {
+        if let Some(src_info) = event_map.get(src_id) {
             for slur in slurs {
-                if let Some(tgt_info_user) = event_map.get(&slur.target) {
-                    // S8/A5: resolve effective endpoints via tie chains.
-                    let resolved_source =
-                        tie_chains.resolve(src_id, slur.start_note.as_deref(), true);
-                    let resolved_target = tie_chains.resolve_slur_target(
-                        &slur.target,
-                        slur.end_note.as_deref(),
-                        src_info_user.mag < 1.0,
-                    );
-                    let src_id_eff = resolved_source.event_id;
-                    let tgt_id_eff = resolved_target.event_id;
-                    let src_info = event_map.get(&src_id_eff).unwrap_or(src_info_user);
-                    let tgt_info = event_map.get(&tgt_id_eff).unwrap_or(tgt_info_user);
-                    let mut resolved_slur = slur.clone();
-                    resolved_slur.start_note = resolved_source.note_id;
-                    resolved_slur.end_note = resolved_target.note_id;
-                    let (depth, inner) = lookup_depth(&src_id_eff, &tgt_id_eff);
+                if let Some(tgt_info) = event_map.get(&slur.target) {
+                    let (depth, inner) = lookup_depth(src_id, &slur.target);
                     // Inward shift on chain-pivot endpoints so
                     // adjacent slur tips don't fuse.
                     let start_at_pivot = is_pivot(src_id);
@@ -191,24 +175,19 @@ pub(crate) fn render_slurs(
                     // among slurs sharing this notehead on
                     // the same side).
                     let src_tip_rank =
-                        local_tip_rank(&tips_at_event, src_id, &src_id_eff, &tgt_id_eff, false);
-                    let tgt_tip_rank = local_tip_rank(
-                        &tips_at_event,
-                        &slur.target,
-                        &src_id_eff,
-                        &tgt_id_eff,
-                        true,
-                    );
+                        local_tip_rank(&tips_at_event, src_id, src_id, &slur.target, false);
+                    let tgt_tip_rank =
+                        local_tip_rank(&tips_at_event, &slur.target, src_id, &slur.target, true);
                     emit_slur_bezier(
                         dl,
                         src_info,
                         tgt_info,
-                        &resolved_slur,
+                        slur,
                         &note_map,
                         &all_obstacles,
                         &tuplet_obstacles,
-                        &src_id_eff,
-                        &tgt_id_eff,
+                        src_id,
+                        &slur.target,
                         src_id,
                         sp,
                         config,

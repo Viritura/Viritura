@@ -205,7 +205,14 @@ fn instrument_names_group_policy_uses_one_configured_name_per_system() {
         "pageSetupRole":"score",
         "instrumentNameDisplay":{"firstSystem":"full","subsequentSystems":"short"}
     }});
-    let display = layout_with_mnx_scores(&parse(&value), &LayoutConfig::default(), 0);
+    let display = layout_with_mnx_scores(
+        &parse(&value),
+        &LayoutConfig {
+            page_width: Some(1000.0),
+            ..LayoutConfig::default()
+        },
+        0,
+    );
     let labels: Vec<_> = texts(&display)
         .into_iter()
         .filter(|text| ["Piano", "Pno.", "Keyboard"].contains(text))
@@ -437,7 +444,14 @@ fn instrument_names_staff_labels_use_first_bar_state_while_frontmatter_lists_all
     assert_eq!(expressions.len(), 1);
     assert_eq!(expressions[0].text.plain_text(), "Cl. in B\u{266d}");
     assert_eq!(expressions[0].position.fraction, (0, 1));
-    let display = layout_with_mnx_scores(&score, &LayoutConfig::default(), 0);
+    let display = layout_with_mnx_scores(
+        &score,
+        &LayoutConfig {
+            page_width: Some(1000.0),
+            ..LayoutConfig::default()
+        },
+        0,
+    );
     let ink = texts(&display);
     for text in ["Clarinet", "Cl.", "in B\u{266d}"] {
         assert!(ink.contains(&text), "{text}: {ink:?}");
@@ -614,11 +628,15 @@ fn instrument_names_keep_authored_layout_labels_under_every_policy() {
         json!({"instrument":"fl","instruction":{"hidden":true}}),
     );
     value["layouts"][0]["content"][0]["label"] = json!("Reeds player");
+    let config = LayoutConfig {
+        page_width: Some(1000.0),
+        ..LayoutConfig::default()
+    };
     for policy in ["full", "short"] {
         value["scores"][0]["_x"] = json!({"viritura":{"instrumentNameDisplay":{
             "firstSystem":policy,"subsequentSystems":policy
         }}});
-        let display = layout_with_mnx_scores(&parse(&value), &LayoutConfig::default(), 0);
+        let display = layout_with_mnx_scores(&parse(&value), &config, 0);
         let ink = texts(&display);
         assert_eq!(
             ink.iter().filter(|text| **text == "Reeds player").count(),
@@ -716,7 +734,14 @@ fn instrument_names_split_sources_keep_each_players_labels() {
         ]
     }]);
     let score = parse(&value);
-    let display = layout_with_mnx_scores(&score, &LayoutConfig::default(), 0);
+    let display = layout_with_mnx_scores(
+        &score,
+        &LayoutConfig {
+            page_width: Some(1000.0),
+            ..LayoutConfig::default()
+        },
+        0,
+    );
     let ink = texts(&display);
     for text in ["Cl.", "Fl.", "Vln."] {
         assert!(ink.contains(&text), "{text}: {ink:?}");

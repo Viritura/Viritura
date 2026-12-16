@@ -33,7 +33,7 @@ The implementation lives in [`engine/viritura-engine/src/layout/slurs/`](../../e
 
 - Main and grace events can be endpoints.
 - Exact event-owned element shapes are preferred over analytic estimates, with explicit fallbacks where no shape has been published.
-- Endpoint identity is note-specific within chords and follows the intended note's tie chain.
+- Endpoint identity comes from the authored events and any `startNote` or `endNote` specified within a chord.
 - Explicit side and manual shape handles are hard author constraints.
 - Geometry is finite, deterministic, and scoped by system, staff, and event identity.
 
@@ -60,6 +60,9 @@ Automatic note-bound halves use a horizontal tangent at the free continuation
 end, at least 0.5 staff spaces outside the staff. They do not curl back toward
 the staff like independent complete arches. The outgoing half ends inside the
 system's right edge even when its final note leaves only a short approach.
+Across a single break, both free ends use the same staff-relative height.
+The projected phrase contour sets the preferred height, and either half can
+move the pair outward to clear intervening notes, accidentals, or ties.
 Authored handle offsets are preserved and bypass automatic free-end reshaping.
 
 When a tie or slur arrives on the first onset of a new system, the aligned
@@ -80,14 +83,10 @@ A retained Horizon chunk boundary is not a musical break. A slur crossing such a
 
 ## Tie-chain endpoints
 
-Slur geometry resolves authored note endpoints through note-specific predecessor and successor tie relationships:
-
-- a source inside an incoming tie chain extends to the effective chain start;
-- a target with an outgoing tie extends to the effective chain end;
-- chord endpoints follow only the selected note's chain;
-- malformed cycles terminate deterministically.
-
-Authored source and target IDs remain available for selection identity even when geometry uses an effective tied endpoint.
+Ties affect slur clearance, not the span. A slur may start or end on any
+event in a tie chain. To span the full chain, encode its first or last event
+as the corresponding slur endpoint. A tie crossing a system break alone does
+not split a slur.
 
 ## Filled outline and taper
 
@@ -106,7 +105,7 @@ Ties retain their separate taper policy.
 
 ## Validation
 
-The Rust layout suite covers main and grace endpoints, note-specific tie chains, exact obstacle clearance, real and retained boundaries, continuation-band publication, deterministic candidate scoring, manual handles, and taper. Binary, SVG, WASM, and Canvas tests cover the filled-outline protocol.
+The Rust layout suite covers main, grace, and note-specific chord endpoints, ties, exact obstacle clearance, real and retained boundaries, continuation-band publication, deterministic candidate scoring, manual handles, and taper. Binary, SVG, WASM, and Canvas tests cover the filled-outline protocol.
 
 Related references:
 

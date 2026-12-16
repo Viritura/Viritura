@@ -119,7 +119,7 @@ fn authored_measure_retention_preserves_cold_rendering_and_content_edits() {
                 let warm =
                     layout_with_mnx_scores_cached(&score, &config, score_index, Some(&mut cache));
                 assert_same(&format!("{name} score {score_index} warm"), &cold, &warm);
-                if name == "beethoven-5-finale.mnx" && score_index == 0 {
+                if page_width.is_some() && name == "beethoven-5-finale.mnx" && score_index == 0 {
                     assert!(
                         cache.get_full_layout_unchecked(3_000_000).is_some(),
                         "authored measures must populate the geometry cache"

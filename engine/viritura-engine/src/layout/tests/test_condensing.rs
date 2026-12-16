@@ -1218,6 +1218,14 @@ fn staff_changes_preserve_artificial_breaks_but_end_at_authored_systems() {
         .map(|bounds| (bounds.index, bounds.system_index, bounds.part_index))
         .collect();
     assert_eq!(sources, [(0, 0, 1), (1, 1, 1), (2, 2, 0)]);
+
+    let horizon = layout_with_mnx_scores(&score, &LayoutConfig::default(), 0);
+    let sources: Vec<_> = horizon
+        .measure_bounds
+        .iter()
+        .map(|bounds| (bounds.index, bounds.system_index, bounds.part_index))
+        .collect();
+    assert_eq!(sources, [(0, 0, 1), (1, 0, 1), (2, 0, 0)]);
 }
 
 #[test]

@@ -95,7 +95,7 @@ pub(super) fn tie_shape_handles(
             deficit.max(0.0) / (3.0 * u * t).max(1e-6)
         })
         .fold(0.0, f64::max)
-        .min((input.x2 - input.x1).abs());
+        .min(input.shoulder_cap);
     if lift <= 1e-6 {
         None
     } else {
@@ -155,5 +155,43 @@ mod tests {
         input.has_manual_shape = false;
         input.obstacles = &[];
         assert_eq!(tie_shape_handles(&input, 1.0, 0.0, 0.2, 0.05, None), None);
+    }
+
+    #[test]
+    fn tie_clearance_lift_respects_the_slur_shoulder_cap() {
+        let tie = SlurObstacle {
+            event_id: None,
+            voice_idx: 0,
+            x: 5.0,
+            y_top: -100.0,
+            y_bottom: -99.0,
+            notehead_y_top: None,
+            notehead_y_bottom: None,
+            is_tie: true,
+            is_articulation: false,
+        };
+        let input = SlurShapeInput {
+            x1: 0.0,
+            y1: 0.0,
+            x2: 10.0,
+            y2: 0.0,
+            curve_dir: -1.0,
+            cp_indent: 0.3,
+            heuristic_shoulder: 1.0,
+            heuristic_apex_shift: 0.0,
+            default_shoulder: 1.0,
+            shoulder_cap: 2.0,
+            staff_y: 0.0,
+            sp: 1.0,
+            obstacles: &[tie],
+            source_event_id: "a",
+            target_event_id: "b",
+            has_manual_shape: false,
+        };
+
+        let handles = tie_shape_handles(&input, 1.0, 0.0, 0.2, 0.05, None)
+            .expect("tie clearance should adjust the control points");
+        assert_eq!(handles.1, Some((0.0, -2.0)));
+        assert_eq!(handles.2, Some((0.0, -2.0)));
     }
 }

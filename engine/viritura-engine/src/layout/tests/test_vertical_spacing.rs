@@ -8,6 +8,59 @@ use crate::parse::parse_mnx;
 use crate::render::*;
 
 #[test]
+fn mahler_horn_dynamics_clear_the_following_staff() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx"
+    ))
+    .unwrap();
+    for (page_width, horizon_chunk_width) in
+        [(None, None), (None, Some(400.0)), (Some(2400.0), None)]
+    {
+        let config = LayoutConfig {
+            page_width,
+            horizon_chunk_width,
+            ..LayoutConfig::default()
+        };
+        let display = crate::layout::layout_with_mnx_scores(&score, &config, 1);
+        let horn = display
+            .measure_bounds
+            .iter()
+            .find(|bar| bar.index == 14 && bar.part_id == "P3" && !bar.is_hidden)
+            .expect("condensed horn bar 15");
+        let next = display
+            .measure_bounds
+            .iter()
+            .find(|bar| {
+                bar.index == horn.index
+                    && bar.system_index == horn.system_index
+                    && bar.staff_index == horn.staff_index + 1
+                    && !bar.is_hidden
+            })
+            .expect("staff below horns");
+        for kind in ["hairpin", "dyn"] {
+            let bottom = display
+                .commands
+                .iter()
+                .zip(&display.element_ids)
+                .filter(|(_, id)| {
+                    id.as_deref()
+                        .and_then(|id| id.strip_prefix("p2/m14/"))
+                        .is_some_and(|suffix| suffix.starts_with(kind))
+                })
+                .filter_map(|(command, _)| vertical_ink_extent(command))
+                .map(|(_, bottom)| bottom)
+                .reduce(f64::max)
+                .unwrap_or_else(|| panic!("missing {kind} ink"));
+            assert!(
+                bottom + config.min_intra_staff_clearance * config.sp <= next.y,
+                "{kind} bottom {bottom:.2} must clear the staff at {:.2}; page {page_width:?}, chunks {horizon_chunk_width:?}",
+                next.y
+            );
+        }
+    }
+}
+
+#[test]
 fn grand_staff_page_fill_preserves_internal_gaps() {
     let config = LayoutConfig {
         vertical_justify_threshold: Some(0.0),

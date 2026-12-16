@@ -70,10 +70,28 @@ explicit reader staff-size override disables that fitting. Screen turns remain
 vertically fixed when the current screen fits; if either column overflows, the
 reader can pan vertically only within that screen's expanded frame.
 
+### Instrument labels in imported print layouts
+
+When a multi-part score uses part-name references but omits them from later
+authored system layouts, missing staff references use automatic part names:
+full names on the first system and abbreviations on subsequent systems.
+This also names an otherwise unlabeled staff in the labeled score. Labels
+repeat on every system, including systems sharing a page. Explicit label
+text, references, and instrument-name display settings remain authoritative;
+a score with only literal labels, an unlabeled score, or a single-part layout
+does not opt into this fallback. Named groups retain their authored balance of
+group and staff labels instead of acquiring automatic names on unnamed staves.
+
 ---
 
-Horizon is one continuous logical system, even when the renderer partitions it
-into retained chunks. These seams are not musical system breaks: an ottava
+Horizon ignores print system and page breaks and uses the score-level staff
+layout for continuous scrolling. When an excerpt or staff changes require
+authored ranges, adjacent ranges with the same staff layout still share a row.
+Incompatible staff layouts and changes in physical staff count can require
+separate rows.
+
+The renderer can partition a continuous system into retained chunks. These
+seams are not musical system breaks: an ottava
 crossing one keeps a single label, continuous dashed line, and final endpoint
 hook. Cross-chunk ottavas use the same collision-aware geometry as an unchunked
 staff and are included in the overlay on both full and retained patch frames.
@@ -101,8 +119,6 @@ Continuation fragments keep the original ending's selection ID and clear the
 notes and stems on their own system. Horizon chunk seams keep one continuous
 bracket, and retained frames invalidate continuation geometry when an authored
 ending changes outside their system.
-Authored systems remain real fragment boundaries in unpaged/galley views;
-Horizon chunk-width hints do not turn those authored breaks into retained seams.
 
 ## 1. Horizontal spacing
 

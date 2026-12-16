@@ -2727,3 +2727,62 @@ fn test_metronome_dodges_left_of_rehearsal_frame_instead_of_lifting() {
         reh.x
     );
 }
+
+#[test]
+fn mahler_veloce_clears_the_oboe_slur() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx"
+    ))
+    .unwrap();
+    let mut failures = Vec::new();
+    for (page_width, horizon_chunk_width) in
+        [(None, None), (None, Some(400.0)), (Some(2400.0), None)]
+    {
+        let config = LayoutConfig {
+            page_width,
+            horizon_chunk_width,
+            ..LayoutConfig::default()
+        };
+        for score_index in 0..score.scores.len() {
+            let display = crate::layout::layout_with_mnx_scores(&score, &config, score_index);
+            for (command, id) in display.commands.iter().zip(&display.element_ids) {
+                let RenderCommand::DrawText { text, .. } = command else {
+                    continue;
+                };
+                if text != "veloce" {
+                    continue;
+                }
+                let eid = id.as_deref().unwrap();
+                let (left, right, top, bottom) =
+                    crate::layout::render_annotations::marking_extent(&display, 0, eid).unwrap();
+                for slur in display.slur_geometries.iter().filter(|g| g.curve_dir < 0.0) {
+                    let mut edge = f64::INFINITY;
+                    let mut lower = f64::NEG_INFINITY;
+                    for i in 0..=200 {
+                        let t = f64::from(i) / 200.0;
+                        let u = 1.0 - t;
+                        let x = u * u * u * slur.p0_x
+                            + 3.0 * u * u * t * slur.p1_x
+                            + 3.0 * u * t * t * slur.p2_x
+                            + t * t * t * slur.p3_x;
+                        let y = u * u * u * slur.p0_y
+                            + 3.0 * u * u * t * slur.p1_y
+                            + 3.0 * u * t * t * slur.p2_y
+                            + t * t * t * slur.p3_y;
+                        if x >= left && x <= right {
+                            edge = edge.min(y - 0.5 * slur.thickness);
+                            lower = lower.max(y + 0.5 * slur.thickness);
+                        }
+                    }
+                    if edge.is_finite() && bottom > edge && top < lower {
+                        failures.push(format!(
+                            "score {score_index} page {page_width:?} chunk {horizon_chunk_width:?} {eid}: text [{left:.1},{right:.1}] [{top:.2},{bottom:.2}] hits slur {} band [{edge:.2},{lower:.2}]",
+                            slur.element_id
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

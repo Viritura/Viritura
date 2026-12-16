@@ -20,5 +20,10 @@ pub(crate) fn collect_ottava_obstacles<M: Borrow<MeasureLayout>>(
         sp,
         first.borrow().part_index,
     );
-    collect_fixed_above_ink_boxes(&display.commands, &display.element_ids, staff_y)
+    collect_fixed_above_ink_boxes(
+        &display.commands,
+        &display.element_ids,
+        staff_y,
+        &Default::default(),
+    )
 }

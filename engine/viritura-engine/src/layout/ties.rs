@@ -44,6 +44,7 @@ pub(crate) fn render_ties(
     sp: f64,
     config: &LayoutConfig,
     staff_y_offsets: Option<&[f64]>,
+    system_idx: usize,
 ) {
     let notehead_w = config.notehead_rx * 2.0 * sp;
 
@@ -145,6 +146,7 @@ pub(crate) fn render_ties(
                                     notehead_w,
                                     config,
                                     max_x,
+                                    system_idx,
                                 );
                             } else if tie.target_type.as_deref() == Some("crossJump") {
                                 // Structural ties are short endpoint fragments, collected after all systems.
@@ -174,6 +176,7 @@ pub(crate) fn render_ties(
                                             i,
                                             src_note_id,
                                             target_id,
+                                            system_idx,
                                         );
                                     } else {
                                         emit_tie_bezier(
@@ -189,6 +192,7 @@ pub(crate) fn render_ties(
                                             config,
                                             src_note_id,
                                             target_id,
+                                            system_idx,
                                         );
                                     }
                                 }
@@ -307,6 +311,7 @@ pub(crate) fn emit_tie_bezier(
     config: &LayoutConfig,
     src_note_id: &str,
     target_note_id: &str,
+    system_idx: usize,
 ) {
     let src_pos = src_event.note_positions[src_note_idx];
     let src_y = staff_y + src_pos * sp * 0.5;
@@ -388,7 +393,7 @@ pub(crate) fn emit_tie_bezier(
         sp,
         config,
     );
-    emit_tie_curve(dl, &tie_params, eid);
+    emit_tie_curve(dl, &tie_params, eid, system_idx);
 }
 
 /// meaning the tie would visually cross a repeat boundary.
@@ -424,6 +429,7 @@ fn emit_incoming_tie_bezier(
     src_note_idx: usize,
     src_note_id: &str,
     target_note_id: &str,
+    system_idx: usize,
 ) {
     let tgt_y = target.eff_staff_y + target.y_pos * sp * 0.5;
 
@@ -471,7 +477,7 @@ fn emit_incoming_tie_bezier(
         sp,
         config,
     );
-    emit_tie_curve(dl, &tie_params, eid);
+    emit_tie_curve(dl, &tie_params, eid, system_idx);
 }
 /// Emit a laissez vibrer (l.v.) tie— a short trailing curve with no target.
 /// Uses the shared filled-bezier curve pipeline with l.v.-specific thickness.
@@ -487,6 +493,7 @@ pub(crate) fn emit_lv_tie_bezier(
     notehead_w: f64,
     config: &LayoutConfig,
     max_x: f64,
+    system_idx: usize,
 ) {
     let src_pos = src_event.note_positions[src_note_idx];
     let src_y = staff_y + src_pos * sp * 0.5;
@@ -528,7 +535,7 @@ pub(crate) fn emit_lv_tie_bezier(
     lv_params.thickness = config.lv_tie_thickness * sp;
     // Use full thickness as minimum so short LV curves aren't scaled down.
     lv_params.min_thickness = config.lv_tie_thickness * sp;
-    emit_tie_curve(dl, &lv_params, eid);
+    emit_tie_curve(dl, &lv_params, eid, system_idx);
 }
 
 // ═══════════════════════════════════════════
@@ -837,7 +844,7 @@ fn emit_stitched_tie(
         sp,
         config,
     );
-    emit_tie_curve(dl, &tie_params, eid);
+    emit_tie_curve(dl, &tie_params, eid, src.system_idx);
 }
 
 /// Emit the two half-curves for one cross-system tie: the source half trails
@@ -947,10 +954,10 @@ fn emit_cross_system_tie(
     // Source half: source notehead → near right edge of source system.
     let lh_id = format!("{}/lh", eid);
     let lh_params = params(src_x, src_end_x, src_y, src_height);
-    emit_tie_curve(dl, &lh_params, lh_id);
+    emit_tie_curve(dl, &lh_params, lh_id, src.system_idx);
 
     // Target half: near left edge of target system → target notehead.
     let rh_id = format!("{}/rh", eid);
     let rh_params = params(tgt_start_x, tgt_x, tgt_y, tgt_height);
-    emit_tie_curve(dl, &rh_params, rh_id);
+    emit_tie_curve(dl, &rh_params, rh_id, tgt.system_idx);
 }

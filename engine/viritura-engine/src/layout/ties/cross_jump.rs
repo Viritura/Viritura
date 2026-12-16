@@ -10,11 +10,11 @@ use crate::layout::{element_id, slurs::tuning::TIE_NOTEHEAD_STANDOFF_SP};
 use crate::render::DisplayList;
 use std::collections::{HashMap, HashSet};
 
-fn emit(dl: &mut DisplayList, params: FilledBezierParams, id: String) {
+fn emit(dl: &mut DisplayList, params: FilledBezierParams, id: String, system_idx: usize) {
     if params.x2 - params.x1 < 0.4 * params.sp {
         return;
     }
-    emit_tie_curve(dl, &params, id);
+    emit_tie_curve(dl, &params, id, system_idx);
 }
 
 pub(super) fn render(
@@ -119,7 +119,12 @@ pub(super) fn render(
                 let x2 = (source.measure_right_x - 0.3 * sp)
                     .max(x1 + sp)
                     .min(x1 + 2.5 * sp);
-                emit(dl, params(x1, x2, source), format!("{id}/lh"));
+                emit(
+                    dl,
+                    params(x1, x2, source),
+                    format!("{id}/lh"),
+                    source.system_idx,
+                );
             }
             if incoming_drawn.insert((
                 target.system_idx,
@@ -130,7 +135,7 @@ pub(super) fn render(
             )) {
                 let x2 = endpoint(target, false, has_continuing_tie(&target.ties));
                 let x1 = (x2 - 2.5 * sp).max(target.measure_left_x + 0.3 * sp);
-                emit(dl, params(x1, x2, target), id);
+                emit(dl, params(x1, x2, target), id, target.system_idx);
             }
         }
     }

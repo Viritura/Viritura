@@ -1,13 +1,12 @@
 //! Slur plan records maintained per system across passes.
 //!
 //! Each system's compacted events are indexed under their system and local
-//! position, so the tie graph and event candidates stay valid while other
+//! position, so endpoint candidates stay valid while other
 //! systems change. A system is reindexed only when its planning hash
 //! changes, and a slur elsewhere is replanned only when one of the event or
 //! note ids its resolution read appears in a reindexed system.
 
 use super::super::super::global_endpoints::GlobalSlurEvent;
-use super::super::super::tie_chains::{resolve_endpoint, resolve_slur_target, TieGraph};
 use super::{plan_slur, CompactedBlock, PlanRecords, PlannedSlurRecord};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -23,8 +22,6 @@ type NotePos = (usize, usize, usize);
 struct Graph {
     events: HashMap<Rc<str>, Vec<Pos>>,
     notes: HashMap<Rc<str>, Vec<NotePos>>,
-    outgoing: HashMap<Rc<str>, Vec<(NotePos, Rc<str>)>>,
-    incoming: HashMap<Rc<str>, Vec<(NotePos, Rc<str>)>>,
 }
 
 fn insert_sorted<V, K: Ord>(
@@ -70,7 +67,6 @@ struct SystemRecord {
     plan: Option<u64>,
     events: Vec<Rc<str>>,
     notes: Vec<(Rc<str>, NotePos)>,
-    links: Vec<(Rc<str>, Rc<str>, NotePos)>,
     entries: Vec<Entry>,
     /// Entries that plan a cross-system slur, in order.
     cross: Vec<usize>,
@@ -78,16 +74,12 @@ struct SystemRecord {
 
 impl SystemRecord {
     fn len(&self) -> usize {
-        self.events.len() + self.notes.len() + self.links.len()
+        self.events.len() + self.notes.len()
     }
 
     fn ids(&self) -> impl Iterator<Item = &Rc<str>> {
         let notes = self.notes.iter().map(|(id, _)| id);
-        let links = self
-            .links
-            .iter()
-            .flat_map(|(source, target, _)| [source, target]);
-        self.events.iter().chain(notes).chain(links)
+        self.events.iter().chain(notes)
     }
 }
 
@@ -113,7 +105,6 @@ pub(super) struct RecordUpdate {
 
 struct View<'a> {
     graph: &'a Graph,
-    events: &'a [GlobalSlurEvent],
     starts: &'a HashMap<usize, usize>,
 }
 
@@ -127,39 +118,6 @@ impl View<'_> {
         let positions = self.graph.events.get(event_id)?;
         let indices = positions.iter().map(|&pos| self.global(pos)).collect();
         Some((indices, positions))
-    }
-}
-
-impl TieGraph for View<'_> {
-    fn event_notes(&self, event_id: &str) -> Vec<&str> {
-        let mut notes: Vec<&str> = Vec::new();
-        for &pos in self
-            .graph
-            .events
-            .get(event_id)
-            .map_or(&[][..], Vec::as_slice)
-        {
-            for (note_id, _, _) in &self.events[self.global(pos)].note_positions {
-                if !notes.contains(&note_id.as_ref()) {
-                    notes.push(note_id);
-                }
-            }
-        }
-        notes
-    }
-
-    fn link(&self, note_id: &str, toward_start: bool) -> Option<&str> {
-        let links = if toward_start {
-            &self.graph.incoming
-        } else {
-            &self.graph.outgoing
-        };
-        links.get(note_id)?.first().map(|(_, other)| other.as_ref())
-    }
-
-    fn note_owner(&self, note_id: &str) -> Option<&str> {
-        let &(system, local, _) = self.graph.notes.get(note_id)?.first()?;
-        Some(&self.events[self.global((system, local))].event_id)
     }
 }
 
@@ -237,7 +195,7 @@ impl BlockRecords {
                 .collect();
         }
         RecordUpdate {
-            records: self.records(events, blocks, &starts),
+            records: self.records(blocks, &starts),
             work,
             reused,
             rebuilt,
@@ -257,14 +215,6 @@ impl BlockRecords {
         }
         for (id, pos) in &record.notes {
             remove_sorted(&mut self.graph.notes, id, |existing| existing == pos);
-        }
-        for (source, target, pos) in &record.links {
-            remove_sorted(&mut self.graph.outgoing, source, |(existing, _)| {
-                existing == pos
-            });
-            remove_sorted(&mut self.graph.incoming, target, |(existing, _)| {
-                existing == pos
-            });
         }
         for (index, entry) in record.entries.iter().enumerate() {
             self.drop_dependents(system, index, &entry.deps);
@@ -292,7 +242,6 @@ impl BlockRecords {
             plan: block.plan,
             events: Vec::with_capacity(events.len()),
             notes: Vec::new(),
-            links: Vec::new(),
             entries: Vec::new(),
             cross: Vec::new(),
         };
@@ -309,16 +258,6 @@ impl BlockRecords {
                 insert_sorted(&mut self.graph.notes, note_id, pos, |&pos| pos);
                 record.notes.push((Rc::clone(note_id), pos));
             }
-            for (index, (source, target)) in event.tie_links.iter().enumerate() {
-                let pos = (system, local, index);
-                let link = (pos, Rc::clone(target));
-                insert_sorted(&mut self.graph.outgoing, source, link, |link| link.0);
-                let link = (pos, Rc::clone(source));
-                insert_sorted(&mut self.graph.incoming, target, link, |link| link.0);
-                record
-                    .links
-                    .push((Rc::clone(source), Rc::clone(target), pos));
-            }
             record
                 .entries
                 .extend((0..event.slurs.len()).map(|slur| Entry {
@@ -331,7 +270,7 @@ impl BlockRecords {
         record
     }
 
-    /// Resolve one slur through tie chains against the current index.
+    /// Plan one authored slur against the current index.
     fn replan(
         &mut self,
         events: &[GlobalSlurEvent],
@@ -349,33 +288,15 @@ impl BlockRecords {
         self.drop_dependents(system, index, &old);
         let view = View {
             graph: &self.graph,
-            events,
             starts,
         };
         let src = &events[view.global((system, local))];
         let authored = &src.slurs[slur];
         let mut deps: Vec<Rc<str>> =
             vec![Rc::clone(&src.event_id), Rc::from(authored.target.as_str())];
-        let mut visit = |note: &str| deps.push(Rc::from(note));
-        let source = resolve_endpoint(
-            &view,
-            &src.event_id,
-            authored.start_note.as_deref(),
-            true,
-            &mut visit,
-        );
-        let target = resolve_slur_target(
-            &view,
-            &authored.target,
-            authored.end_note.as_deref(),
-            src.endpoint.mag < 1.0,
-            &mut visit,
-        );
-        deps.push(Rc::from(source.event_id.as_str()));
-        deps.push(Rc::from(target.event_id.as_str()));
         let planned = view
-            .candidates(&source.event_id)
-            .zip(view.candidates(&target.event_id))
+            .candidates(&src.event_id)
+            .zip(view.candidates(&authored.target))
             .and_then(
                 |((sources, source_positions), (targets, target_positions))| {
                     let (effective, target_index) = plan_slur(events, &sources, &targets, src)?;
@@ -385,8 +306,8 @@ impl BlockRecords {
                     Some(Planned {
                         effective_source: position(&sources, source_positions, effective),
                         target: position(&targets, target_positions, target_index),
-                        start_note: source.note_id.clone(),
-                        end_note: target.note_id.clone(),
+                        start_note: authored.start_note.clone(),
+                        end_note: authored.end_note.clone(),
                     })
                 },
             );
@@ -408,15 +329,9 @@ impl BlockRecords {
     }
 
     /// Materialize this pass's records in global event order.
-    fn records(
-        &self,
-        events: &[GlobalSlurEvent],
-        blocks: &[CompactedBlock],
-        starts: &HashMap<usize, usize>,
-    ) -> PlanRecords {
+    fn records(&self, blocks: &[CompactedBlock], starts: &HashMap<usize, usize>) -> PlanRecords {
         let view = View {
             graph: &self.graph,
-            events,
             starts,
         };
         let mut records = PlanRecords {

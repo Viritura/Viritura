@@ -1,0 +1,31 @@
+This notice applies to Mahler-DerAbschied-Patterson-p1-2.mnx, the first two
+pages of Robert G. Patterson's arrangement of Gustav Mahler's "Der Abschied"
+from Das Lied von der Erde. Robert G. Patterson (@rpatters1) contributed
+the original Denigma MNX export for repository testing. The fixture was
+adapted to split the horn notes into player parts, with separate horn
+staves in the full score and a shared staff in the condensed full score.
+
+Permission grant: https://github.com/Viritura/Viritura/issues/773
+Original MNX: https://github.com/user-attachments/files/36166172/Mahler-DerAbschied-Patterson-p1-2.mnx.json
+
+MIT License
+
+Copyright (c) Robert G. Patterson
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

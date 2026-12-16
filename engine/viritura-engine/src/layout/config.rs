@@ -99,7 +99,8 @@ pub struct LayoutConfig {
     pub system_ink_clearance: f64,
     /// Available page width in pixels for system breaking.
     /// When Some, measures are distributed across multiple systems.
-    /// When None, all measures are placed on a single system.
+    /// When None, Horizon flows without authored page or system breaks,
+    /// retaining boundaries where the staff layout requires them.
     pub page_width: Option<f64>,
     /// Horizon-mode (un-paged, `page_width = None`) chunking width in pixels.
     ///

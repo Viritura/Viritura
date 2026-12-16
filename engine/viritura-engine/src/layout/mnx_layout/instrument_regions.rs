@@ -43,10 +43,10 @@ pub(super) fn automatic_instrument_regions(
     definition: &ScoreDefinition,
     part_id_map: &HashMap<String, usize>,
     measure_id_map: &HashMap<String, usize>,
-    varying_empty_staves: bool,
+    paged: bool,
 ) -> Option<InstrumentRegions> {
     let count = score.global.measures.len();
-    let varying_empty_staves = varying_empty_staves && {
+    let varying_empty_staves = paged && !definition.auto_hide_empty_parts.is_empty() && {
         let (staves, _) = flatten_layout_for_measures(content, part_id_map, score, 0..count);
         let parts: HashSet<_> = staves
             .iter()
@@ -104,6 +104,9 @@ pub(super) fn automatic_instrument_regions(
     }
     if regions.ranges.len() < 2 && !varying_empty_staves {
         return None;
+    }
+    if !paged {
+        return Some(regions);
     }
     // Staff-count changes require real system breaks; authored page/system locks
     // remain additional boundaries inside each compatible instrument region.

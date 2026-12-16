@@ -9,6 +9,225 @@ use crate::render::smufl::smufl;
 use crate::render::*;
 
 #[test]
+fn unvoiced_hairpin_aligns_with_voiced_start_and_end_dynamics() {
+    let score = parse_mnx(
+        r#"{
+            "mnx": {"version": 1},
+            "global": {"measures": [{"id": "m1", "time": {"count": 4, "unit": 4}}]},
+            "parts": [{"measures": [{
+                "sequences": [{"voice": "s1layer1", "content": [
+                    {"duration": {"base": "quarter"}, "notes": [{"pitch": {"step": "C", "octave": 4}}]},
+                    {"duration": {"base": "quarter"}, "notes": [{"pitch": {"step": "D", "octave": 4}}]},
+                    {"duration": {"base": "quarter"}, "notes": [{"pitch": {"step": "E", "octave": 4}}]},
+                    {"duration": {"base": "quarter"}, "notes": [{"pitch": {"step": "F", "octave": 4}}]}
+                ]}],
+                "dynamics": [
+                    {"id": "sf", "type": "accent", "value": "f", "accentSuffix": "",
+                     "position": {"fraction": [0, 1]}, "placement": "below",
+                     "voice": "s1layer1", "staff": 1},
+                    {"id": "dim", "type": "gradual", "wedgeType": "decreasing",
+                     "position": {"fraction": [0, 1]},
+                     "end": {"measure": "m1", "position": {"fraction": [1, 4]}},
+                     "placement": "below"},
+                    {"id": "p", "type": "immediate", "value": "p",
+                     "position": {"fraction": [1, 4]}, "placement": "below",
+                     "voice": "s1layer1", "staff": 1}
+                ]
+            }]}]
+        }"#,
+    )
+    .unwrap();
+    let config = LayoutConfig::default();
+    let dl = layout_score(&score, 0, &config);
+    let element_id = |suffix: &str| {
+        dl.element_bboxes
+            .iter()
+            .find(|entry| entry.element_id.ends_with(suffix))
+            .map(|entry| entry.element_id.as_str())
+            .unwrap_or_else(|| panic!("missing dynamic bbox ending in {suffix}"))
+    };
+    let sf_id = element_id("/dynsf");
+    let p_id = element_id("/dynp");
+    let sf = dl
+        .element_bboxes
+        .iter()
+        .find(|entry| entry.element_id == sf_id)
+        .expect("sforzato bbox");
+    let p = dl
+        .element_bboxes
+        .iter()
+        .find(|entry| entry.element_id == p_id)
+        .expect("p bbox");
+    let sf_midline =
+        super::super::render_annotations::placed_dynamic_midline(&dl, 0, sf_id, config.sp)
+            .expect("sforzato optical midline");
+    let p_midline =
+        super::super::render_annotations::placed_dynamic_midline(&dl, 0, p_id, config.sp)
+            .expect("p optical midline");
+    let hairpin_lines: Vec<(f64, f64, f64)> = dl
+        .commands
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| {
+            dl.element_ids
+                .get(*index)
+                .and_then(Option::as_deref)
+                .is_some_and(|id| id.ends_with("/hairpindim"))
+        })
+        .filter_map(|(_, command)| match command {
+            RenderCommand::DrawLine { x1, y1, x2, .. } => Some((*x1, *y1, *x2)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(hairpin_lines.len(), 2, "decreasing wedge has two lines");
+    let hairpin_x = hairpin_lines[0].0;
+    let hairpin_y = (hairpin_lines[0].1 + hairpin_lines[1].1) * 0.5;
+    let hairpin_end_x = (hairpin_lines[0].2 + hairpin_lines[1].2) * 0.5;
+    assert!(
+        (hairpin_y - sf_midline).abs() < 0.01,
+        "wedge should share sf's optical midline: {hairpin_y} vs {sf_midline}"
+    );
+    assert!(
+        (hairpin_y - p_midline).abs() < 0.01,
+        "wedge should share p's optical midline: {hairpin_y} vs {p_midline}"
+    );
+    assert!(
+        hairpin_x >= sf.bbox.x + sf.bbox.width,
+        "wedge should begin after sf ink: x={hairpin_x}, sf={:?}",
+        sf.bbox
+    );
+    assert!(
+        hairpin_end_x <= p.bbox.x,
+        "wedge should end before p ink: x={hairpin_end_x}, p={:?}",
+        p.bbox
+    );
+}
+
+/// Finale hairpins belong to a staff, not a layer, so converted two-voice
+/// staves carry unvoiced hairpins beside voiced letter dynamics, separated
+/// only by staff side.
+fn two_voice_hairpin_score(lower_end_voice: &str) -> Score {
+    let quarter =
+        r#"{"duration": {"base": "quarter"}, "notes": [{"pitch": {"step": "E", "octave": 4}}]}"#;
+    let voice = |name: &str| {
+        format!(r#"{{"voice": "{name}", "content": [{quarter}, {quarter}, {quarter}, {quarter}]}}"#)
+    };
+    let marking = |id: &str, value: &str, beat: u32, voice: &str| {
+        format!(
+            r#"{{"id": "{id}", "type": "immediate", "value": "{value}",
+                "position": {{"fraction": [{beat}, 4]}}, "voice": "{voice}"}}"#
+        )
+    };
+    let wedge = |id: &str, placement: &str| {
+        format!(
+            r#"{{"id": "{id}", "type": "gradual", "wedgeType": "decreasing",
+                "position": {{"fraction": [0, 1]}}, "placement": "{placement}",
+                "end": {{"measure": "m1", "position": {{"fraction": [2, 4]}}}}}}"#
+        )
+    };
+    let document = format!(
+        r#"{{
+            "mnx": {{"version": 1}},
+            "global": {{"measures": [{{"id": "m1", "time": {{"count": 4, "unit": 4}}}}]}},
+            "parts": [{{"measures": [{{
+                "sequences": [{}, {}],
+                "dynamics": [{}, {}, {}, {}, {}, {}]
+            }}]}}]
+        }}"#,
+        voice("upper"),
+        voice("lower"),
+        marking("uf", "f", 0, "upper"),
+        wedge("upperdim", "above"),
+        marking("up", "p", 2, "upper"),
+        marking("lf", "f", 0, "lower"),
+        wedge("lowerdim", "below"),
+        marking("lp", "p", 2, lower_end_voice),
+    );
+    parse_mnx(&document).unwrap()
+}
+
+fn hairpin_spine_and_span(dl: &DisplayList, suffix: &str) -> (f64, f64, f64) {
+    let lines: Vec<(f64, f64, f64)> = dl
+        .commands
+        .iter()
+        .zip(&dl.element_ids)
+        .filter(|(_, id)| id.as_deref().is_some_and(|id| id.ends_with(suffix)))
+        .filter_map(|(command, _)| match command {
+            RenderCommand::DrawLine { x1, y1, x2, .. } => Some((*x1, *y1, *x2)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lines.len(), 2, "{suffix} wedge has two lines");
+    (
+        (lines[0].1 + lines[1].1) * 0.5,
+        lines[0].0.min(lines[1].0),
+        lines[0].2.max(lines[1].2),
+    )
+}
+
+#[test]
+fn unvoiced_hairpins_join_the_voice_on_their_side_of_a_two_voice_staff() {
+    let config = LayoutConfig::default();
+    let dl = layout_score(&two_voice_hairpin_score("lower"), 0, &config);
+    let bbox = |suffix: &str| {
+        dl.element_bboxes
+            .iter()
+            .find(|entry| entry.element_id.ends_with(suffix))
+            .unwrap_or_else(|| panic!("missing {suffix}"))
+    };
+    let midline = |suffix: &str| {
+        super::super::render_annotations::placed_dynamic_midline(
+            &dl,
+            0,
+            &bbox(suffix).element_id,
+            config.sp,
+        )
+        .unwrap_or_else(|| panic!("{suffix} midline"))
+    };
+    for (wedge, start, end) in [
+        ("/hairpinupperdim", "/dynuf", "/dynup"),
+        ("/hairpinlowerdim", "/dynlf", "/dynlp"),
+    ] {
+        let (spine, left, right) = hairpin_spine_and_span(&dl, wedge);
+        for dynamic in [start, end] {
+            assert!(
+                (spine - midline(dynamic)).abs() < 0.01,
+                "{wedge} should share {dynamic}'s midline: {spine} vs {}",
+                midline(dynamic)
+            );
+        }
+        let start_box = &bbox(start).bbox;
+        assert!(
+            left >= start_box.x + start_box.width,
+            "{wedge} should begin after {start} ink"
+        );
+        assert!(
+            right <= bbox(end).bbox.x,
+            "{wedge} should end before {end} ink"
+        );
+    }
+}
+
+#[test]
+fn unvoiced_hairpin_does_not_join_a_voice_absent_from_its_measure() {
+    let config = LayoutConfig::default();
+    let dl = layout_score(&two_voice_hairpin_score("v3"), 0, &config);
+    let p = dl
+        .element_bboxes
+        .iter()
+        .find(|entry| entry.element_id.ends_with("/dynlp"))
+        .expect("lower p");
+    let p_midline =
+        super::super::render_annotations::placed_dynamic_midline(&dl, 0, &p.element_id, config.sp)
+            .expect("lower p midline");
+    let (spine, _, right) = hairpin_spine_and_span(&dl, "/hairpinlowerdim");
+    assert!(
+        right > p.bbox.x || (spine - p_midline).abs() > 0.01,
+        "a dynamic naming a voice the measure lacks must not anchor the wedge"
+    );
+}
+
+#[test]
 fn test_dynamics_render_glyphs() {
     // Load dynamics.mnx: ff at position 0/1, ppp at position 3/4
     let json = std::fs::read_to_string(concat!(

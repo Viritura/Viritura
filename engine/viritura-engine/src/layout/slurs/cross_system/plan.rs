@@ -1,7 +1,7 @@
 //! One pass of endpoint resolution for cross-system slurs.
 //!
-//! Every authored slur's endpoints are resolved through tie chains before
-//! context assembly. When compaction tiles the events by system, the plan
+//! Authored endpoints determine which slurs need cross-system rendering.
+//! When compaction tiles the events by system, the plan
 //! memo keeps per-system records and replans only the slurs whose inputs a
 //! changed system touched. The emission pass replays the planned slurs in
 //! event order, and paged context assembly uses the touched systems to skip
@@ -11,7 +11,6 @@ mod block_records;
 
 use super::super::broken_segments::StaffEvents;
 use super::super::global_endpoints::GlobalSlurEvent;
-use super::super::tie_chains::build_global_tie_chain_index;
 use crate::layout::render_geometry::staff_obstacle_band;
 use crate::model::event::Slur;
 use block_records::BlockRecords;
@@ -247,16 +246,14 @@ impl<'a> CrossSystemSlurPlan<'a> {
     }
 }
 
-/// Resolve every authored slur through tie chains and keep the cross-system
-/// ones, recording only indices and resolved note ids.
+/// Plan the slurs the per-staff pass cannot draw, using their authored endpoints.
 fn plan_records(events: &[GlobalSlurEvent]) -> PlanRecords {
     let mut records = PlanRecords::default();
     if events.iter().all(|event| event.slurs.is_empty()) {
         return records;
     }
     records.has_slurs = true;
-    let tie_chains = build_global_tie_chain_index(events);
-    let resolved: Vec<_> = events
+    let authored: Vec<_> = events
         .iter()
         .enumerate()
         .flat_map(|(i, event)| {
@@ -264,24 +261,13 @@ fn plan_records(events: &[GlobalSlurEvent]) -> PlanRecords {
                 .slurs
                 .iter()
                 .enumerate()
-                .map(move |(k, slur)| (i, k, slur))
-        })
-        .map(|(i, k, slur)| {
-            let source = tie_chains.resolve(&events[i].event_id, slur.start_note.as_deref(), true);
-            let target = tie_chains.resolve_slur_target(
-                &slur.target,
-                slur.end_note.as_deref(),
-                events[i].endpoint.mag < 1.0,
-            );
-            (i, k, source, target)
+                .map(move |(k, slur)| (i, k, event, slur))
         })
         .collect();
 
-    // Lookup maps are only queried for resolved endpoints, so every other
-    // event and note is skipped.
-    let referenced: HashSet<&str> = resolved
+    let referenced: HashSet<&str> = authored
         .iter()
-        .flat_map(|(_, _, source, target)| [source.event_id.as_str(), target.event_id.as_str()])
+        .flat_map(|(_, _, source, slur)| [source.event_id.as_ref(), slur.target.as_str()])
         .collect();
     // Condensed expansion staves duplicate source event IDs, so keep every
     // candidate and prefer the source's own rendered staff below.
@@ -293,33 +279,34 @@ fn plan_records(events: &[GlobalSlurEvent]) -> PlanRecords {
         }
     }
 
-    for (i, k, source, target) in &resolved {
+    for (i, k, source, slur) in authored {
         let (Some(sources), Some(targets)) = (
-            idx_map.get(source.event_id.as_str()),
-            idx_map.get(target.event_id.as_str()),
+            idx_map.get(source.event_id.as_ref()),
+            idx_map.get(slur.target.as_str()),
         ) else {
             continue;
         };
-        let Some((effective_source, target_idx)) = plan_slur(events, sources, targets, &events[*i])
+        let Some((effective_source, target_idx)) = plan_slur(events, sources, targets, source)
         else {
             continue;
         };
         records.slurs.push(PlannedSlurRecord {
-            source: *i,
+            source: i,
             effective_source,
             target: target_idx,
-            slur_index: *k,
-            start_note: source.note_id.clone(),
-            end_note: target.note_id.clone(),
+            slur_index: k,
+            start_note: slur.start_note.clone(),
+            end_note: slur.end_note.clone(),
         });
     }
     if records.slurs.is_empty() {
         return records;
     }
 
-    let referenced_notes: HashSet<&str> = resolved
+    let referenced_notes: HashSet<&str> = records
+        .slurs
         .iter()
-        .flat_map(|(_, _, source, target)| [source.note_id.as_deref(), target.note_id.as_deref()])
+        .flat_map(|slur| [slur.start_note.as_deref(), slur.end_note.as_deref()])
         .flatten()
         .collect();
     let mut last: HashMap<&str, (usize, usize)> = HashMap::new();

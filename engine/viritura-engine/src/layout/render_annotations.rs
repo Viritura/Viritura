@@ -11,6 +11,9 @@ mod chord_symbols;
 #[path = "render_annotations/curve_clearance.rs"]
 mod curve_clearance;
 mod dynamic_lane;
+pub(in crate::layout) use dynamic_lane::{
+    inline_dynamic_expressions, resolve_dynamic_group_shifts,
+};
 #[path = "render_annotations/dynamics.rs"]
 mod dynamics;
 pub(super) use dynamic_lane::{clear_tuplet_lane, placed_dynamic_midline, DynamicLane};
@@ -27,10 +30,10 @@ mod marking_geometry;
 #[path = "render_annotations/measure_numbers.rs"]
 mod measure_numbers;
 mod ottava_obstacles;
+pub(in crate::layout) use marking_geometry::marking_extent;
 pub(super) use marking_geometry::publish_marking_geometry;
-use marking_geometry::{
-    marking_extent, marking_is_pinned, sync_marking_geometry, translate_authored_bounds,
-};
+pub(in crate::layout) use marking_geometry::sync_marking_geometry;
+use marking_geometry::{marking_is_pinned, translate_authored_bounds};
 #[path = "render_annotations/rehearsal_marks.rs"]
 mod rehearsal_marks;
 #[path = "render_annotations/substrate_obstacles.rs"]
@@ -53,6 +56,7 @@ pub(crate) use curve_clearance::{
     push_marks_outside_curves,
 };
 pub(crate) use curve_clearance::{highest_tie_edge_over_span, lowest_tie_edge_over_span};
+pub(in crate::layout) use curve_clearance::{marking_curve_shift, MarkingCurveField};
 pub(crate) use dynamics::{
     dynamic_optical_midline_y, dynamic_places_above_on_staff, dynamic_staff_offsets,
     dynamic_voice_index, grand_staff_between_y, render_dynamics,
@@ -605,10 +609,12 @@ pub(crate) fn flow_above_staff_dependents_with_obstacles(
     // and silently disables the whole rehearsal-box keep-out stage.
     let mut rehearsal_boxes = collect_gated_boxes(dl, staff_cmd_start, "/rehearsal");
     let tuplet_boxes = collect_gated_boxes(dl, staff_cmd_start, "/tuplet");
+    let authored_expressions = marking_geometry::authored_expression_ids(measure_layouts);
     let mut fixed_ink_boxes = collect_fixed_above_ink_boxes(
         &dl.commands[staff_cmd_start..],
         dl.element_ids.get(staff_cmd_start..).unwrap_or(&[]),
         staff_y,
+        &authored_expressions,
     );
     fixed_ink_boxes.extend_from_slice(external_fixed_ink_boxes);
     let rehearsal_clearance = placement
@@ -672,7 +678,7 @@ pub(crate) fn flow_above_staff_dependents_with_obstacles(
         };
         let kind = if element_id::is_global_chord_symbol(&id) {
             ElementKind::ChordSymbol
-        } else if id.contains("/expr") {
+        } else if id.contains("/expr") || authored_expressions.contains(&id) {
             // Only above-staff expressions. Both above- and below-staff
             // expressions now render on the alphabetic baseline (matching
             // tempo); the `y < staff_y` test (ink centre above the top line) is

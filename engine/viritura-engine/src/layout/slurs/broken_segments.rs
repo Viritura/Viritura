@@ -1,8 +1,9 @@
+use super::curve_sampling::y_at_x;
 use super::global_endpoints::{GlobalSlurEvent, SystemSlurBounds};
 use super::obstacle_shapes::{
     collect_indexed_shape_obstacles, collect_span_tie_obstacles, ShapeObstacleIndex,
 };
-use super::participation::{EventRenderInfo, SlurObstacle};
+use super::participation::{obstacles_in_x_range, EventRenderInfo, SlurObstacle};
 use super::render::{compute_shoulder_and_apex, compute_slur_bezier, HandleDeltas};
 use super::scorer::{select_slur_candidate, SlurShapeInput};
 use super::shape_defaults::{default_cp_indent_for_chord, default_shoulder_for_chord};
@@ -140,6 +141,89 @@ pub(super) struct ShapedBrokenSegment {
     pub(super) p3: (f64, f64),
 }
 
+impl ShapedBrokenSegment {
+    pub(super) fn set_continuation(
+        &mut self,
+        incoming: bool,
+        y: f64,
+        curve_dir: f64,
+        thickness: f64,
+        endpoint_thickness: f64,
+        line_style: u8,
+    ) {
+        if incoming {
+            self.p0.1 = y;
+            self.spine.1 = y;
+        } else {
+            self.p3.1 = y;
+            self.spine.3 = y;
+        }
+        self.command = crate::layout::curves::engrave_stroke(
+            &crate::layout::curves::StrokeSpine {
+                x1: self.p0.0,
+                y1: self.p0.1,
+                cp1_x: self.spine.0,
+                cp1_y: self.spine.1,
+                cp2_x: self.spine.2,
+                cp2_y: self.spine.3,
+                x2: self.p3.0,
+                y2: self.p3.1,
+                curve_dir,
+            },
+            thickness,
+            endpoint_thickness,
+            line_style,
+        );
+    }
+}
+
+/// Keep the projected continuation low unless ink needs the shoulder's lift.
+/// With fixed X coordinates, sampling the spine at a given X is linear in
+/// the endpoint/control-point Y values, so the necessary lift is interpolable.
+#[allow(clippy::too_many_arguments)] // Compares two spines against the same obstacle context.
+fn clearance_limited_tip(
+    mut spine: [(f64, f64); 4],
+    free: [usize; 2],
+    preferred: f64,
+    shoulder: f64,
+    obstacles: &[SlurObstacle],
+    endpoint_ids: [&str; 2],
+    curve_dir: f64,
+    clearance: f64,
+) -> f64 {
+    if curve_dir * (shoulder - preferred) <= 0.0 {
+        return preferred;
+    }
+    let mut lifted = spine;
+    for i in free {
+        spine[i].1 = preferred;
+        lifted[i].1 = shoulder;
+    }
+    let mut fraction: f64 = 0.0;
+    for obstacle in obstacles_in_x_range(obstacles, spine[0].0, spine[3].0) {
+        if !obstacle.is_tie
+            && obstacle
+                .event_id
+                .as_deref()
+                .is_some_and(|id| endpoint_ids.contains(&id))
+        {
+            continue;
+        }
+        let edge = if curve_dir < 0.0 {
+            obstacle.y_top
+        } else {
+            obstacle.y_bottom
+        };
+        let near = curve_dir * y_at_x(&spine, obstacle.x, 32);
+        let far = curve_dir * y_at_x(&lifted, obstacle.x, 32);
+        if far > near {
+            fraction = fraction
+                .max(((curve_dir * edge + clearance - near) / (far - near)).clamp(0.0, 1.0));
+        }
+    }
+    preferred + (shoulder - preferred) * fraction
+}
+
 pub(super) fn project_continuation_y(
     outer: (f64, f64),
     virtual_opposite: (f64, f64),
@@ -207,6 +291,7 @@ pub(super) fn shape_note_bound_segment(
     thickness: f64,
     endpoint_thickness: f64,
     handle_deltas: Option<HandleDeltas>,
+    paired_break: bool,
     sp: f64,
     config: &LayoutConfig,
 ) -> ShapedBrokenSegment {
@@ -275,7 +360,7 @@ pub(super) fn shape_note_bound_segment(
         );
         (shoulder, apex_shift, handles)
     };
-    let (mut command, mut spine) = compute_slur_bezier(
+    let (command, spine) = compute_slur_bezier(
         x1,
         y1,
         x2,
@@ -289,6 +374,12 @@ pub(super) fn shape_note_bound_segment(
         line_style,
         handles,
     );
+    let mut segment = ShapedBrokenSegment {
+        command,
+        spine,
+        p0: (x1, y1),
+        p3: (x2, y2),
+    };
     if handle_deltas.is_none() {
         // Standard engraving practice: a broken slur continues at its free
         // end instead of curling back toward the staff as a complete arch.
@@ -299,40 +390,43 @@ pub(super) fn shape_note_bound_segment(
                 y.max(staff_y + 4.5 * sp)
             }
         };
-        match piece.kind {
-            BrokenSegmentKind::Begin => {
-                y2 = outside_staff(spine.3, last.eff_staff_y);
-                spine.3 = y2;
-            }
-            BrokenSegmentKind::End => {
-                y1 = outside_staff(spine.1, first.eff_staff_y);
-                spine.1 = y1;
-            }
-            BrokenSegmentKind::Middle => {}
-        }
-        command = crate::layout::curves::engrave_stroke(
-            &crate::layout::curves::StrokeSpine {
-                x1,
-                y1,
-                cp1_x: spine.0,
-                cp1_y: spine.1,
-                cp2_x: spine.2,
-                cp2_y: spine.3,
-                x2,
-                y2,
+        let (incoming, preferred, shoulder) = match piece.kind {
+            BrokenSegmentKind::Begin => (
+                false,
+                outside_staff(y2, last.eff_staff_y),
+                outside_staff(spine.3, last.eff_staff_y),
+            ),
+            BrokenSegmentKind::End => (
+                true,
+                outside_staff(y1, first.eff_staff_y),
+                outside_staff(spine.1, first.eff_staff_y),
+            ),
+            BrokenSegmentKind::Middle => return segment,
+        };
+        let y = if paired_break {
+            clearance_limited_tip(
+                [(x1, y1), (spine.0, spine.1), (spine.2, spine.3), (x2, y2)],
+                if incoming { [0, 1] } else { [2, 3] },
+                preferred,
+                shoulder,
+                &obstacles,
+                [source_event_id, target_event_id],
                 curve_dir,
-            },
+                super::tuning::ENCOMPASS_CLEARANCE_SP * sp + thickness * 0.5,
+            )
+        } else {
+            shoulder
+        };
+        segment.set_continuation(
+            incoming,
+            y,
+            curve_dir,
             thickness,
             endpoint_thickness,
             line_style,
         );
     }
-    ShapedBrokenSegment {
-        command,
-        spine,
-        p0: (x1, y1),
-        p3: (x2, y2),
-    }
+    segment
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -556,14 +650,23 @@ fn middle_obstacles_and_tie_tips(
         &mut event_map,
         &mut obstacles,
         events[piece.first_event_idx].eff_staff_y,
+        piece.system_idx,
         sp,
     );
     obstacles.sort_by(|left, right| left.x.total_cmp(&right.x));
     let staff_y = (events[piece.first_event_idx].eff_staff_y
         + events[piece.last_event_idx].eff_staff_y)
         * 0.5;
-    let (start_tips, end_tips) =
-        collect_span_tie_obstacles(dl, shape_index, &mut obstacles, staff_y, x1, x2, sp);
+    let (start_tips, end_tips) = collect_span_tie_obstacles(
+        dl,
+        shape_index,
+        &mut obstacles,
+        staff_y,
+        x1,
+        x2,
+        piece.system_idx,
+        sp,
+    );
     if let Some(start) = start {
         crate::timing::accumulate_split("curves.slurs.page_obstacles", start);
     }

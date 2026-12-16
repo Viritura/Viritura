@@ -141,6 +141,7 @@ pub(super) fn extract_overlay_segment(
     }
     overlay.element_bboxes = dl.element_bboxes[marker.element_bboxes..].to_vec();
     overlay.selection_groups = dl.selection_groups[marker.selection_groups..].to_vec();
+    overlay.dynamic_ink_groups = dl.dynamic_ink_groups[marker.dynamic_ink_groups..].to_vec();
     overlay.slur_geometries = dl.slur_geometries[marker.slur_geometries..].to_vec();
     overlay.measure_bounds = dl.measure_bounds[marker.measure_bounds..].to_vec();
     for sh in &dl.element_shapes[marker.element_shapes..] {
@@ -172,6 +173,7 @@ pub(in crate::layout) fn display_list_store_marker(
         element_bboxes: dl.element_bboxes.len(),
         element_shapes: dl.element_shapes.len(),
         selection_groups: dl.selection_groups.len(),
+        dynamic_ink_groups: dl.dynamic_ink_groups.len(),
         slur_geometries: dl.slur_geometries.len(),
         measure_bounds: dl.measure_bounds.len(),
     }
@@ -196,6 +198,10 @@ pub(super) fn remap_store_marker(
             + marker
                 .selection_groups
                 .saturating_sub(source_origin.selection_groups),
+        dynamic_ink_groups: destination.dynamic_ink_groups
+            + marker
+                .dynamic_ink_groups
+                .saturating_sub(source_origin.dynamic_ink_groups),
         slur_geometries: destination.slur_geometries
             + marker
                 .slur_geometries
@@ -222,6 +228,8 @@ pub(in crate::layout) fn extract_display_list_range(
         || end.element_shapes > dl.element_shapes.len()
         || start.selection_groups > end.selection_groups
         || end.selection_groups > dl.selection_groups.len()
+        || start.dynamic_ink_groups > end.dynamic_ink_groups
+        || end.dynamic_ink_groups > dl.dynamic_ink_groups.len()
         || start.slur_geometries > end.slur_geometries
         || end.slur_geometries > dl.slur_geometries.len()
         || start.measure_bounds > end.measure_bounds
@@ -239,6 +247,8 @@ pub(in crate::layout) fn extract_display_list_range(
     segment.element_bboxes = dl.element_bboxes[start.element_bboxes..end.element_bboxes].to_vec();
     segment.selection_groups =
         dl.selection_groups[start.selection_groups..end.selection_groups].to_vec();
+    segment.dynamic_ink_groups =
+        dl.dynamic_ink_groups[start.dynamic_ink_groups..end.dynamic_ink_groups].to_vec();
     segment.slur_geometries =
         dl.slur_geometries[start.slur_geometries..end.slur_geometries].to_vec();
     segment.measure_bounds = dl.measure_bounds[start.measure_bounds..end.measure_bounds].to_vec();
@@ -315,12 +325,13 @@ pub(super) fn compute_chunked_global_offsets(
                 below = below.max(bottom);
             }
             for measure in measures {
-                below = below.max(super::super::render_annotations::lowest_point_in_measure(
+                let lowest = super::super::render_annotations::lowest_point_in_measure(
                     measure,
                     0.0,
                     sp,
                     config.stem_length,
-                ));
+                );
+                below = below.max(lowest);
                 above = above.max(-super::super::render_annotations::highest_point_in_measure(
                     measure,
                     0.0,
@@ -337,12 +348,22 @@ pub(super) fn compute_chunked_global_offsets(
                         above = above.max(-meter_top);
                     }
                 }
-                has_dynamics |= measure
+                let measure_has_dynamics = measure
                     .resolved
                     .part
                     .dynamics
                     .as_ref()
                     .is_some_and(|dynamics| !dynamics.is_empty());
+                if measure_has_dynamics && staff_idx + 1 < flat_staves.len() {
+                    below = below.max(super::staff_placement::dynamic_floor(
+                        measure,
+                        [&flat_staves[staff_idx], &flat_staves[staff_idx + 1]],
+                        0.0,
+                        lowest,
+                        config,
+                    ));
+                }
+                has_dynamics |= measure_has_dynamics;
                 has_lyrics |= super::staff_placement::measure_has_lyrics(measure);
             }
         }

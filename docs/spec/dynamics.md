@@ -206,6 +206,11 @@ One dispatch over `DynamicGroup.type` routes glyph/text rendering for
   system break. Manually offset, pinned, inter-staff (explicit `between` or
   shared automatic), and `staffEnd` groups do not participate. Text expressions
   sitting on a moved dynamic's baseline move with it.
+- Connected runs include inline expressive text's full ink extent when
+  clearing slurs and ties. Collision clearance moves the whole run outward,
+  retaining its common line rather than detaching the text. Manually placed
+  expressions and expressions with collision avoidance disabled do not ride
+  along.
 - A wedge ending at a barline reaches the connected next-downbeat dynamic's
   ink edge, across intervening clefs, key signatures, and other prefix spacing.
   This extends only the engraving, not the stored musical duration. Without a

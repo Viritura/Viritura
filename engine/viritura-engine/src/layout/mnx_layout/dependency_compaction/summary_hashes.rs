@@ -62,20 +62,11 @@ pub(super) fn plan_hash(events: &[GlobalSlurEvent]) -> u64 {
     let mut hasher = DefaultHasher::new();
     events.len().hash(&mut hasher);
     for event in events {
-        (
-            event.event_id.as_ref(),
-            staff_key(event),
-            event.endpoint.mag < 1.0,
-        )
-            .hash(&mut hasher);
+        (event.event_id.as_ref(), staff_key(event)).hash(&mut hasher);
         hash_slur_endpoints(event, &mut hasher);
         event.note_positions.len().hash(&mut hasher);
         for (note_id, _, _) in &event.note_positions {
             note_id.as_ref().hash(&mut hasher);
-        }
-        event.tie_links.len().hash(&mut hasher);
-        for (source, target) in &event.tie_links {
-            (source.as_ref(), target.as_ref()).hash(&mut hasher);
         }
     }
     hasher.finish()

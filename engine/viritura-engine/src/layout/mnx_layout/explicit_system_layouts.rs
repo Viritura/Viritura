@@ -401,7 +401,6 @@ pub(super) fn build_explicit_system_layouts<'a>(
                     .next_back()
                     .unwrap_or_default()
             });
-        let mut active_layout_staves: Option<&Vec<FlatStaff>> = None;
         let mut last_clef = state.last_clef.get(&staff_key).cloned();
         let mut active_staff_lines = state.staff_lines_for(flat_staff, score, m_start);
         let mut tuning = super::staff_changes::TuningCarry::new(flat_staff, score, m_start);
@@ -438,10 +437,8 @@ pub(super) fn build_explicit_system_layouts<'a>(
             });
 
         for &measure_index in sys_measure_indices {
-            if let Some((layout_staves, _)) = lc_map.get(&measure_index) {
-                active_layout_staves = Some(layout_staves);
-            }
-            let effective_staff = active_layout_staves
+            let measure_staves_override = lc_map.get(&measure_index).map(|(staves, _)| staves);
+            let effective_staff = measure_staves_override
                 .and_then(|staves| staves.get(staff_index))
                 .unwrap_or(flat_staff);
             measure_staves.insert(measure_index, effective_staff);
@@ -596,7 +593,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 system_end: Default::default(),
                 use_beams: super::super::support_flags::engraving_flags(score).0,
                 index: measure_index,
-                chord_symbols: if let Some(staves) = active_layout_staves
+                chord_symbols: if let Some(staves) = measure_staves_override
                     .filter(|staves| staves.iter().any(|staff| !staff.source_spans.is_empty()))
                 {
                     super::chord_symbols::routed_global_chord_symbols(

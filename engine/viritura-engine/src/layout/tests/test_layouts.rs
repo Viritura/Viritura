@@ -10,6 +10,294 @@ use crate::parse::parse_mnx;
 use crate::render::smufl::smufl;
 use crate::render::*;
 
+#[test]
+fn mahler_horns_render_as_parts_and_in_both_full_scores() {
+    let score = crate::parse::parse_mnx_strict(include_str!(
+        "../../../../../mnx/fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx"
+    ))
+    .unwrap();
+    let page_config = LayoutConfig {
+        page_width: Some(2400.0),
+        ..LayoutConfig::default()
+    };
+
+    for (index, part_id, slur_id) in [
+        (4, "P3", "slur/ev2286/ev2287"),
+        (5, "P4", "slur/ev2286-hn2/ev2287-hn2"),
+    ] {
+        let part = layout_with_mnx_scores(&score, &page_config, index);
+        assert!(part
+            .measure_bounds
+            .iter()
+            .all(|bounds| bounds.part_id == part_id));
+        assert_eq!(
+            part.element_shapes
+                .iter()
+                .filter(|shape| shape.kind == ElementKind::Notehead)
+                .count(),
+            20,
+            "{part_id} should have one note at each horn onset"
+        );
+        assert!(part
+            .slur_geometries
+            .iter()
+            .any(|slur| slur.element_id == slur_id));
+    }
+
+    for config in [page_config, LayoutConfig::default()] {
+        let full_score = layout_with_mnx_scores(&score, &config, 0);
+        let condensed = layout_with_mnx_scores(&score, &config, 1);
+        for (part_id, source_index) in [("P3", 2), ("P4", 3)] {
+            let horns: Vec<_> = full_score
+                .measure_bounds
+                .iter()
+                .filter(|bounds| bounds.part_id == part_id)
+                .collect();
+            assert_eq!(horns.len(), 16, "one staff per player in the full score");
+            assert!(horns.iter().all(|bounds| {
+                bounds.part_index == source_index
+                    && (bounds.source_part_indices.is_empty()
+                        || bounds.source_part_indices == [source_index])
+            }));
+        }
+        let non_horn_staves = |display: &DisplayList| {
+            display
+                .measure_bounds
+                .iter()
+                .filter(|bounds| !matches!(bounds.part_id.as_str(), "P3" | "P4"))
+                .map(|bounds| bounds.part_id.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(non_horn_staves(&condensed), non_horn_staves(&full_score));
+        let horns: Vec<_> = condensed
+            .measure_bounds
+            .iter()
+            .filter(|bounds| matches!(bounds.part_id.as_str(), "P3" | "P4"))
+            .collect();
+        assert_eq!(horns.len(), 16, "one horn staff per bar");
+        assert!(horns
+            .iter()
+            .all(|bounds| bounds.source_part_indices == [2, 3]));
+        for prefix in ["p2/", "p3/"] {
+            assert_eq!(
+                condensed
+                    .element_shapes
+                    .iter()
+                    .filter(|shape| {
+                        shape.kind == ElementKind::Notehead && shape.element_id.starts_with(prefix)
+                    })
+                    .count(),
+                20,
+                "both players should retain their noteheads on the shared staff"
+            );
+        }
+        assert_eq!(
+            condensed
+                .slur_geometries
+                .iter()
+                .filter(|slur| slur.element_id.starts_with("slur/ev2286"))
+                .count(),
+            1,
+            "two matching phrases should draw one slur on the condensed staff"
+        );
+    }
+}
+
+#[test]
+fn mahler_extra_parts_render_only_their_own_staves() {
+    let score = crate::parse::parse_mnx_strict(include_str!(
+        "../../../../../mnx/fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx"
+    ))
+    .unwrap();
+    for (name, part_id, staff_count, has_notes) in [
+        ("UNLABELED STAFF", "P6", 1, false),
+        ("ALTO", "P7", 1, false),
+        ("PIANO", "P8", 2, true),
+    ] {
+        let index = score
+            .scores
+            .iter()
+            .position(|definition| definition.name.as_deref() == Some(name))
+            .unwrap_or_else(|| panic!("missing {name} extract"));
+        let part = layout_with_mnx_scores(&score, &LayoutConfig::default(), index);
+        assert!(part
+            .measure_bounds
+            .iter()
+            .all(|bounds| bounds.part_id == part_id));
+        assert_eq!(
+            part.measure_bounds
+                .iter()
+                .filter(|bounds| bounds.index == 0)
+                .count(),
+            staff_count,
+            "{name}"
+        );
+        assert_eq!(
+            part.element_shapes
+                .iter()
+                .any(|shape| shape.kind == ElementKind::Notehead),
+            has_notes,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn mahler_print_layouts_repeat_instrument_labels_and_name_the_horns() {
+    use crate::layout::cache::LayoutCache;
+    use crate::layout::layout_with_mnx_scores_cached;
+
+    let mut score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/issue-773/Mahler-DerAbschied-Patterson-p1-2.mnx"
+    ))
+    .unwrap();
+    let config = LayoutConfig {
+        page_width: Some(2400.0),
+        ..LayoutConfig::default()
+    };
+    let mut cache = LayoutCache::new();
+    for pass in 0..3 {
+        let display =
+            layout_with_mnx_scores_cached(&score, &config, 1, (pass != 0).then_some(&mut cache));
+        for (name, count_expected) in [
+            ("Flute", 1),
+            ("Fl.", 3),
+            ("Oboe", 1),
+            ("Ob.", 3),
+            ("Cello", 1),
+            ("Vc.", 3),
+            ("Piano", 1),
+            ("Pno.", 3),
+        ] {
+            let count = display.commands.iter().filter(|command| {
+                matches!(command, RenderCommand::DrawText { text, align: TextAlign::Right, .. } if text == name)
+            }).count();
+            assert_eq!(count, count_expected, "{name}, pass {pass}");
+        }
+        assert_eq!(display.commands.iter().filter(|command| {
+            matches!(command, RenderCommand::DrawText { text, align: TextAlign::Right, .. } if text == "Horns")
+        }).count(), 4);
+    }
+    score.scores[1].instrument_name_display = Some(InstrumentNameDisplaySettings {
+        first_system: InstrumentNameDisplayPolicy::Hidden,
+        subsequent_systems: InstrumentNameDisplayPolicy::Hidden,
+    });
+    let hidden = layout_with_mnx_scores(&score, &config, 1);
+    assert!(!hidden.commands.iter().any(|command| {
+        matches!(command, RenderCommand::DrawText { text, align: TextAlign::Right, .. }
+            if ["Flute", "Fl.", "Oboe", "Ob.", "Cello", "Vc.", "Piano", "Pno.", "Horns"].contains(&text.as_str()))
+    }));
+}
+
+#[test]
+fn horizon_uses_the_score_layout_without_authored_breaks() {
+    let score = parse_mnx(
+        r#"{
+            "mnx": {"version": 1},
+            "global": {"measures": [
+                {"id": "m1", "time": {"count": 4, "unit": 4}, "key": {"fifths": 7}},
+                {"id": "m2"}
+            ]},
+            "parts": [{"id": "oboe", "name": "Oboe", "shortName": "Ob.",
+                "measures": [
+                {"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+                 "sequences": [{"content": [
+                    {"id": "from", "duration": {"base": "whole"},
+                     "notes": [{"pitch": {"step": "C", "octave": 4}}],
+                     "slurs": [{"target": "to"}]}
+                 ]}]},
+                {"sequences": [{"content": [
+                    {"id": "to", "duration": {"base": "whole"},
+                     "notes": [{"pitch": {"step": "D", "octave": 4}}]}
+                ]}]}
+            ]}, {"id": "flute", "name": "Flute", "shortName": "Fl.",
+                "measures": [
+                {"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+                 "sequences": [{"fullMeasure": {"visualDuration": {"base": "whole"}}}]},
+                {"sequences": [{"fullMeasure": {"visualDuration": {"base": "whole"}}}]}
+            ]}],
+            "layouts": [
+                {"id": "scroll", "content": [
+                    {"type": "staff", "labelRef": {"ref": "auto"},
+                     "sources": [{"part": "oboe"}]},
+                    {"type": "staff", "labelRef": {"ref": "auto"},
+                     "sources": [{"part": "flute"}]}
+                ]},
+                {"id": "print", "content": [
+                    {"type": "staff", "labelRef": {"ref": "auto"},
+                     "sources": [{"part": "oboe"}]}
+                ]}
+            ],
+            "scores": [{"name": "Score", "layout": "scroll", "pages": [
+                {"layout": "print", "systems": [{"measure": "m1"}, {"measure": "m2"}]}
+            ]}]
+        }"#,
+    )
+    .unwrap();
+    let horizon = layout_with_mnx_scores(&score, &LayoutConfig::default(), 0);
+    let page = layout_with_mnx_scores(
+        &score,
+        &LayoutConfig {
+            page_width: Some(1000.0),
+            ..LayoutConfig::default()
+        },
+        0,
+    );
+    let first = horizon
+        .measure_bounds
+        .iter()
+        .find(|b| b.part_id == "oboe" && b.index == 0)
+        .unwrap();
+    let second = horizon
+        .measure_bounds
+        .iter()
+        .find(|b| b.part_id == "oboe" && b.index == 1)
+        .unwrap();
+    assert_eq!(
+        horizon
+            .measure_bounds
+            .iter()
+            .filter(|b| b.part_id == "flute")
+            .count(),
+        2,
+        "the print layout must not hide the flute in Horizon"
+    );
+    let labels: Vec<_> = horizon
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawText { text, .. } if ["Oboe", "Flute"].contains(&text.as_str()) => {
+                Some(text.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(labels, ["Oboe", "Flute"]);
+    assert_eq!(
+        horizon
+            .commands
+            .iter()
+            .filter(|command| matches!(
+                command,
+                RenderCommand::DrawGlyph { codepoint, .. } if *codepoint == smufl::G_CLEF
+            ))
+            .count(),
+        2,
+        "each visible staff should render its own treble clef"
+    );
+    assert_eq!(first.system_index, second.system_index);
+    assert_eq!(first.y, second.y);
+    assert!(second.x >= first.x + first.width - 1e-6);
+    assert!(horizon.width >= second.x + second.width);
+    assert_eq!(horizon.slur_geometries.len(), 1);
+    assert_eq!(horizon.slur_geometries[0].element_id, "slur/from/to");
+    assert_eq!(page.measure_bounds.len(), 2);
+    assert_ne!(
+        page.measure_bounds[0].system_index,
+        page.measure_bounds[1].system_index
+    );
+}
+
 fn v57_label_document() -> serde_json::Value {
     let measure = serde_json::json!({"sequences":[{"content":[
         {"duration":{"base":"whole"},"notes":[{"pitch":{"step":"C","octave":4}}]}
@@ -149,7 +437,9 @@ fn cached_authored_setup_matches_fresh_after_note_edit() {
             ..LayoutConfig::default()
         };
         let mut value = v57_label_document();
-        value["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1"},{"measure":"m2"}]}]);
+        value["scores"][0]["layout"].take();
+        value["scores"][0]["pages"] =
+            json!([{"layout":"L","systems":[{"measure":"m1"},{"measure":"m2"}]}]);
         let mut score = parse_mnx(&value.to_string()).unwrap();
         let mut cache = setup_cache_with_scoped_reuse();
         assert_cached_mnx_matches_fresh(&score, &config, &mut cache);
@@ -416,11 +706,23 @@ fn nested_group_labels_keep_instrument_and_family_columns_distinct() {
 #[test]
 fn shared_group_labels_align_with_staff_names_across_system_layouts() {
     let fixture = include_str!("../../../../../mnx/fixtures/notation/shared-group-labels.mnx");
-    for page_width in [None, Some(800.0)] {
+    for (page_width, use_references) in [
+        (None, false),
+        (Some(800.0), false),
+        (None, true),
+        (Some(800.0), true),
+    ] {
         for symbol in ["noSymbol", "bracket", "brace"] {
             let mut value: serde_json::Value = serde_json::from_str(fixture).unwrap();
             value["layouts"][0]["content"][0]["symbol"] = symbol.into();
             value["layouts"][1]["content"][0]["symbol"] = symbol.into();
+            if use_references {
+                for layout in value["layouts"].as_array_mut().unwrap() {
+                    let oboe = layout["content"][1].as_object_mut().unwrap();
+                    oboe.remove("label");
+                    oboe.insert("labelRef".into(), serde_json::json!({"ref":"auto"}));
+                }
+            }
             let config = LayoutConfig {
                 page_width,
                 ..LayoutConfig::default()
@@ -438,7 +740,11 @@ fn shared_group_labels_align_with_staff_names_across_system_layouts() {
                         _ => None,
                     })
                     .collect();
-                assert_eq!(labels.len(), 1, "{wanted}, {symbol}, {page_width:?}");
+                assert_eq!(
+                    labels.len(),
+                    1,
+                    "{wanted}, {symbol}, {page_width:?}, use_references={use_references}"
+                );
                 labels[0]
             };
             let (full_x, full_y) = position("Flutes");
@@ -2303,8 +2609,12 @@ fn test_score_override_controls_first_and_subsequent_system_labels_independently
             }}"#
         )
     };
+    let config = LayoutConfig {
+        page_width: Some(1000.0),
+        ..LayoutConfig::default()
+    };
     let labels = |json: String| {
-        layout_with_mnx_scores(&parse_mnx(&json).unwrap(), &LayoutConfig::default(), 0)
+        layout_with_mnx_scores(&parse_mnx(&json).unwrap(), &config, 0)
             .commands
             .into_iter()
             .filter_map(|command| match command {
@@ -2323,14 +2633,11 @@ fn test_score_override_controls_first_and_subsequent_system_labels_independently
 
     let hidden_first = layout_with_mnx_scores(
         &parse_mnx(&document("hidden", "short")).unwrap(),
-        &LayoutConfig::default(),
+        &config,
         0,
     );
-    let full_first = layout_with_mnx_scores(
-        &parse_mnx(&document("full", "short")).unwrap(),
-        &LayoutConfig::default(),
-        0,
-    );
+    let full_first =
+        layout_with_mnx_scores(&parse_mnx(&document("full", "short")).unwrap(), &config, 0);
     let first_x = |dl: &crate::render::DisplayList| {
         dl.measure_bounds
             .iter()

@@ -289,6 +289,21 @@ fn staves_share_label(
     labels.all(|label| label == first)
 }
 
+pub(super) fn first_indent(
+    config: &crate::layout::config::LayoutConfig,
+    systems: &[(Vec<FlatStaff>, Vec<GroupRange>)],
+) -> f64 {
+    if config.page_width.is_some()
+        && systems.first().is_some_and(|(staves, _)| {
+            super::page_turn_planning::single_source_part_index(staves).is_some()
+        })
+    {
+        4.0 * config.sp
+    } else {
+        0.0
+    }
+}
+
 pub(super) fn label_text(
     flat_staff: &FlatStaff,
     is_first_system: bool,
@@ -307,6 +322,30 @@ pub(super) fn label_text(
             .as_deref()
             .or(flat_staff.label.as_deref()),
     }
+}
+
+pub(super) fn complete_default_labels(
+    staves: &mut Vec<FlatStaff>,
+    groups: &[GroupRange],
+    score: &crate::model::Score,
+) {
+    for (index, staff) in staves.iter_mut().enumerate() {
+        if groups.iter().any(|group| {
+            (group.first_staff..=group.last_staff).contains(&index)
+                && group
+                    .label
+                    .as_ref()
+                    .is_some_and(|label| !label.trim().is_empty())
+        }) {
+            continue;
+        }
+        for component in &mut staff.label_components {
+            if let FlatLabel::Part { reference, .. } = component {
+                reference.get_or_insert(crate::raw::LabelRefType::Auto);
+            }
+        }
+    }
+    *staves = active_names::staves_at(staves, score, 0);
 }
 
 fn policy_group_staff_label<'a>(

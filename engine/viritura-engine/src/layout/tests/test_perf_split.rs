@@ -1123,7 +1123,18 @@ fn captured_insertion_probe(horizon: bool, timing: bool) {
     let mut retained = RetainedSegments::default();
     let seed = layout_with_mnx_scores_cached(&score, &config, 0, Some(&mut cache));
     let patch = cache.take_pending_patch();
-    let _ = resolve_patch_frame(&mut retained, &seed, patch.as_ref());
+    let seed_frame = resolve_patch_frame(&mut retained, &seed, patch.as_ref());
+    let staff_rows = |frame: &crate::render::DisplayList| {
+        let rows: Vec<_> = frame
+            .measure_bounds
+            .iter()
+            .filter(|bounds| bounds.index == 0 && !bounds.is_hidden)
+            .map(|bounds| bounds.y)
+            .collect();
+        let origin = rows.first().copied().unwrap_or_default();
+        rows.into_iter().map(|y| y - origin).collect::<Vec<_>>()
+    };
+    let mut previous_rows = staff_rows(&seed_frame);
     let limit = std::env::var("PROBE_ITERS")
         .map(|value| {
             value
@@ -1181,12 +1192,20 @@ fn captured_insertion_probe(horizon: bool, timing: bool) {
             .take_pending_patch()
             .expect("captured edit emits patch");
         let frame = resolve_patch_frame(&mut retained, &display, Some(&patch));
+        let current_rows = staff_rows(&frame);
+        let rows_moved = current_rows
+            .iter()
+            .zip(&previous_rows)
+            .any(|(new, old)| (new - old).abs() > 0.01);
+        previous_rows = current_rows;
         if index + 1 != fixture.len() && std::env::var_os("PROBE_ORACLE").is_none() {
             continue;
         }
         assert!(
             !horizon
                 || index + 1 != fixture.len()
+                // A changed shared staff gap legitimately invalidates all chunks.
+                || rows_moved
                 || patch.placements.iter().any(|placement| matches!(
                     placement,
                     crate::layout::cache::SystemPlacement::Reuse { dx, .. } if dx.abs() > 0.01

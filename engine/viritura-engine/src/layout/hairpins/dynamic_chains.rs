@@ -8,13 +8,16 @@
 //! Chains never cross a system break because each staff pass only sees the
 //! measures of one system.
 
+use super::super::beat_anchors::named_voice_index;
 use super::super::element_id;
 use super::super::render_annotations::{
-    dynamic_places_above_on_staff, grand_staff_between_y, placed_dynamic_midline,
+    dynamic_places_above_on_staff, grand_staff_between_y, inline_dynamic_expressions,
+    marking_curve_shift, marking_extent, placed_dynamic_midline,
 };
 use super::super::types::MeasureLayout;
+use crate::model::direction::positional_voice_index;
 use crate::model::DynamicGroup;
-use crate::render::{DisplayList, RenderCommand, ShapeGeom};
+use crate::render::{BoundingBox, DisplayList, RenderCommand, ShapeGeom};
 use std::collections::HashMap;
 
 const TIME_EPSILON: f64 = 1e-9;
@@ -71,13 +74,13 @@ pub(super) fn align_dynamic_chains(
         offsets,
         source_offsets,
     );
-    if members.len() < 2 {
+    if members.is_empty() {
         return;
     }
     let mut parent: Vec<usize> = (0..members.len()).collect();
-    for (a, first) in members.iter().enumerate() {
-        for (b, second) in members.iter().enumerate().skip(a + 1) {
-            if connected(first, second) {
+    for a in 0..members.len() {
+        for b in a + 1..members.len() {
+            if connected(layouts, &members, a, b) {
                 union(&mut parent, a, b);
             }
         }
@@ -87,13 +90,57 @@ pub(super) fn align_dynamic_chains(
         let root = find(&mut parent, index);
         chains.entry(root).or_default().push(index);
     }
-    for chain in chains.values().filter(|chain| chain.len() > 1) {
+    for chain in chains.values() {
         let above = members[chain[0]].above;
-        let target = chain
+        let mut target = chain
             .iter()
             .map(|&index| members[index].y)
             .reduce(if above { f64::min } else { f64::max })
             .expect("non-empty chain");
+        let riders: HashMap<usize, Vec<String>> = chain
+            .iter()
+            .map(|&index| {
+                let member = &members[index];
+                let riders = match member.kind {
+                    MemberKind::Dynamic => inline_dynamic_expressions(
+                        dl,
+                        layouts,
+                        command_start,
+                        &member.eid,
+                        member.y + 0.5 * sp,
+                    ),
+                    MemberKind::Hairpin => Vec::new(),
+                };
+                (index, riders)
+            })
+            .collect();
+        let mut boxes = Vec::new();
+        for &index in chain {
+            let member = &members[index];
+            for eid in std::iter::once(&member.eid).chain(riders[&index].iter()) {
+                if let Some((left, right, top, bottom)) = marking_extent(dl, command_start, eid) {
+                    boxes.push(BoundingBox::new(
+                        left,
+                        top + target - member.y,
+                        right - left,
+                        bottom - top,
+                    ));
+                }
+            }
+        }
+        if riders.values().any(|ids| !ids.is_empty()) {
+            target += marking_curve_shift(dl, command_start, &boxes, 0.5 * sp, !above);
+            dl.dynamic_ink_groups.push(crate::render::DynamicInkGroup {
+                ids: chain
+                    .iter()
+                    .flat_map(|&index| {
+                        std::iter::once(members[index].eid.clone())
+                            .chain(riders[&index].iter().cloned())
+                    })
+                    .collect(),
+                below: !above,
+            });
+        }
         for &index in chain {
             let member = &members[index];
             let dy = target - member.y;
@@ -102,15 +149,11 @@ pub(super) fn align_dynamic_chains(
             }
             match member.kind {
                 MemberKind::Dynamic => {
-                    let baseline = member.y + 0.5 * sp;
-                    let mut riders =
-                        colocated_expressions(dl, command_start, &member.eid, baseline);
-                    riders.push(member.eid.clone());
-                    for eid in riders {
+                    for eid in std::iter::once(&member.eid).chain(riders[&index].iter()) {
                         super::super::render_annotations::shift_marking(
                             dl,
                             command_start,
-                            &eid,
+                            eid,
                             -dy,
                         );
                     }
@@ -118,32 +161,110 @@ pub(super) fn align_dynamic_chains(
                 MemberKind::Hairpin => shift_hairpin(dl, command_start, &member.eid, dy),
             }
         }
+        for ids in riders.values() {
+            for id in ids {
+                super::super::render_annotations::sync_marking_geometry(dl, command_start, id);
+            }
+        }
     }
 }
 
-fn connected(a: &Member, b: &Member) -> bool {
-    if a.above != b.above || a.voice != b.voice {
+fn connected(layouts: &[MeasureLayout], members: &[Member], a: usize, b: usize) -> bool {
+    let (first, second) = (&members[a], &members[b]);
+    if first.above != second.above {
         return false;
     }
-    let touches = |hairpin: &Member, other: &Member| {
-        let Some(end) = hairpin.end else {
-            return false;
-        };
-        match other.kind {
-            MemberKind::Dynamic => hairpin.start.same(other.start) || end.same(other.start),
-            MemberKind::Hairpin => {
-                end.same(other.start)
-                    || other
-                        .end
-                        .is_some_and(|other_end| other_end.same(hairpin.start))
+    // `at_end` says which hairpin endpoint `point` is, so partners are the
+    // markings that start there, or hairpins that end where this one starts.
+    let partner_at = |hairpin: &Member, other: &Member, point: TimePoint, at_end: bool| {
+        other.above == hairpin.above
+            && match other.kind {
+                MemberKind::Dynamic => other.start.same(point),
+                MemberKind::Hairpin if at_end => other.start.same(point),
+                MemberKind::Hairpin => other.end.is_some_and(|end| end.same(point)),
             }
-        }
     };
-    match (&a.kind, &b.kind) {
+    let matches = |hairpin: &Member, partner: &Member, point: TimePoint, at_end: bool| {
+        partner_at(hairpin, partner, point, at_end)
+            && voices_compatible(
+                layouts,
+                hairpin.start.measure,
+                point.measure,
+                hairpin.voice.as_deref(),
+                partner.voice.as_deref(),
+                members
+                    .iter()
+                    .filter(|other| !std::ptr::eq(*other, hairpin))
+                    .filter(|other| partner_at(hairpin, other, point, at_end))
+                    .map(|other| other.voice.as_deref()),
+            )
+    };
+    let touches = |hairpin: &Member, other: &Member| {
+        hairpin.end.is_some_and(|end| {
+            matches(hairpin, other, hairpin.start, false) || matches(hairpin, other, end, true)
+        })
+    };
+    match (&first.kind, &second.kind) {
         (MemberKind::Dynamic, MemberKind::Dynamic) => false,
-        (MemberKind::Hairpin, _) => touches(a, b),
-        (MemberKind::Dynamic, MemberKind::Hairpin) => touches(b, a),
+        (MemberKind::Hairpin, _) => touches(first, second),
+        (MemberKind::Dynamic, MemberKind::Hairpin) => touches(second, first),
     }
+}
+
+/// Whether a hairpin and a marking meeting it on the same side belong to the
+/// same voice.
+///
+/// Sources often voice letter dynamics but leave hairpins unvoiced (a Finale
+/// hairpin belongs to its staff, not a layer). The missing voice is inferred
+/// only when unambiguous: the named voice plays in both the hairpin's start
+/// measure and the meeting measure, and every marking meeting the hairpin
+/// there names that same voice.
+pub(super) fn voices_compatible<'a>(
+    layouts: &[MeasureLayout],
+    hairpin_slot: usize,
+    meet_slot: usize,
+    hairpin_voice: Option<&str>,
+    partner_voice: Option<&str>,
+    meeting_voices: impl IntoIterator<Item = Option<&'a str>>,
+) -> bool {
+    if hairpin_voice == partner_voice {
+        return true;
+    }
+    let Some(voice) = hairpin_voice.xor(partner_voice) else {
+        return false;
+    };
+    [hairpin_slot, meet_slot]
+        .iter()
+        .all(|&slot| voice_present(&layouts[slot], voice))
+        && meeting_voices
+            .into_iter()
+            .all(|other| other == partner_voice)
+}
+
+/// The marking meeting a hairpin at one endpoint that belongs to its voice.
+/// `candidates` are the printed markings on the hairpin's side at that point.
+pub(super) fn voice_partner<'a>(
+    layouts: &[MeasureLayout],
+    hairpin_slot: usize,
+    meet_slot: usize,
+    hairpin: &DynamicGroup,
+    candidates: &[&'a DynamicGroup],
+) -> Option<&'a DynamicGroup> {
+    candidates.iter().copied().find(|candidate| {
+        voices_compatible(
+            layouts,
+            hairpin_slot,
+            meet_slot,
+            hairpin.voice.as_deref(),
+            candidate.voice.as_deref(),
+            candidates.iter().map(|other| other.voice.as_deref()),
+        )
+    })
+}
+
+fn voice_present(layout: &MeasureLayout, voice: &str) -> bool {
+    named_voice_index(layout, Some(voice)).is_some()
+        || positional_voice_index(voice).is_some_and(|index| index < layout.voice_layouts.len())
 }
 
 fn collect_members(
@@ -261,6 +382,7 @@ fn normalize(layouts: &[MeasureLayout], slot: usize, beats: f64) -> TimePoint {
 /// Without a matching marking, keep the authored barline endpoint.
 pub(super) fn connected_end_position(
     layouts: &[MeasureLayout],
+    hairpin_slot: usize,
     slot: usize,
     beats: f64,
     hairpin: &DynamicGroup,
@@ -271,64 +393,34 @@ pub(super) fn connected_end_position(
     source_offsets: Option<&HashMap<usize, Vec<f64>>>,
 ) -> (usize, f64) {
     let point = normalize(layouts, slot, beats);
+    if point.measure == slot {
+        return (slot, beats);
+    }
     let layout = &layouts[point.measure];
-    let connects = point.measure != slot
-        && layout
-            .resolved
-            .part
-            .dynamics
-            .as_ref()
-            .is_some_and(|dynamics| {
-                dynamics.iter().any(|dynamic| {
-                    dynamic.has_printed_marking()
-                        && dynamic.voice == hairpin.voice
-                        && dynamic_places_above_on_staff(
-                            layout,
-                            dynamic,
-                            staff_y,
-                            sp,
-                            offsets,
-                            source_offsets,
-                        ) == above
-                        && (dynamic.position.beats() - point.beats).abs() < TIME_EPSILON
-                })
-            });
-    if connects {
+    let candidates: Vec<&DynamicGroup> = layout
+        .resolved
+        .part
+        .dynamics
+        .iter()
+        .flatten()
+        .filter(|dynamic| {
+            dynamic.has_printed_marking()
+                && dynamic_places_above_on_staff(
+                    layout,
+                    dynamic,
+                    staff_y,
+                    sp,
+                    offsets,
+                    source_offsets,
+                ) == above
+                && (dynamic.position.beats() - point.beats).abs() < TIME_EPSILON
+        })
+        .collect();
+    if voice_partner(layouts, hairpin_slot, point.measure, hairpin, &candidates).is_some() {
         (point.measure, point.beats)
     } else {
         (slot, beats)
     }
-}
-
-/// Text expressions in the dynamic's measure that sit on its glyph baseline
-/// (a `cresc.` or `subito` beside the letters) ride along with it.
-fn colocated_expressions(
-    dl: &DisplayList,
-    command_start: usize,
-    dynamic_eid: &str,
-    baseline: f64,
-) -> Vec<String> {
-    let Some(measure_prefix) = dynamic_eid.rfind("/dyn").map(|end| &dynamic_eid[..=end]) else {
-        return Vec::new();
-    };
-    let mut riders: Vec<String> = Vec::new();
-    for index in command_start..dl.commands.len() {
-        let Some(eid) = dl.element_ids.get(index).and_then(Option::as_deref) else {
-            continue;
-        };
-        let Some(rest) = eid.strip_prefix(measure_prefix) else {
-            continue;
-        };
-        if !rest.starts_with("expr") {
-            continue;
-        }
-        if let RenderCommand::DrawText { y, .. } = dl.commands[index] {
-            if (y - baseline).abs() < 1e-6 && !riders.iter().any(|rider| rider == eid) {
-                riders.push(eid.to_owned());
-            }
-        }
-    }
-    riders
 }
 
 /// Mean of the wedge lines' start points: the closed tip of a crescendo, or

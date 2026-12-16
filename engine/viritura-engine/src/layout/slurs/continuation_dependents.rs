@@ -68,6 +68,7 @@ pub(crate) struct PostpassShapeIndex {
     /// Events owning paged articulations and fermatas. Those merge into
     /// their owner wherever they sit, so they bypass the band test.
     marking_owners: HashSet<String>,
+    dynamic_group_shapes: Vec<usize>,
 }
 
 impl PostpassShapeIndex {
@@ -83,8 +84,19 @@ impl PostpassShapeIndex {
             paged: Vec::new(),
             paged_center_y: None,
             marking_owners: HashSet::new(),
+            dynamic_group_shapes: Vec::new(),
         };
+        let grouped_ids: HashSet<_> = segment
+            .dynamic_ink_groups
+            .iter()
+            .flat_map(|group| group.ids.iter().map(String::as_str))
+            .collect();
         for (i, shape) in segment.element_shapes.iter().enumerate() {
+            if grouped_ids.contains(shape.element_id.as_str())
+                || matches!(shape.kind, ElementKind::Tie | ElementKind::Slur)
+            {
+                index.dynamic_group_shapes.push(i);
+            }
             let dependent = shape.kind.field_role() == Some(FieldRole::Dependent);
             if dependent && !shape.element_id.is_empty() {
                 index.dependents.push(i);
@@ -202,11 +214,44 @@ pub(crate) fn append_cross_system_dependencies(
     dy: f64,
     shapes: PostpassShapes,
 ) {
-    let mut context = DisplayList::new(display_list.width, display_list.height);
     let indices = match shapes {
         PostpassShapes::Stitched => &index.stitched,
         PostpassShapes::Paged => &index.paged,
     };
+    append_dependency_shapes(display_list, segment, indices, dx, dy, false);
+}
+
+pub(crate) fn append_dynamic_group_dependencies(
+    display_list: &mut DisplayList,
+    segment: &DisplayList,
+    index: &PostpassShapeIndex,
+    dx: f64,
+    dy: f64,
+) {
+    append_dependency_shapes(
+        display_list,
+        segment,
+        &index.dynamic_group_shapes,
+        dx,
+        dy,
+        true,
+    );
+}
+
+fn append_dependency_shapes(
+    display_list: &mut DisplayList,
+    segment: &DisplayList,
+    indices: &[usize],
+    dx: f64,
+    dy: f64,
+    dynamic_groups: bool,
+) {
+    let mut context = DisplayList::new(display_list.width, display_list.height);
+    if dynamic_groups {
+        context
+            .dynamic_ink_groups
+            .clone_from(&segment.dynamic_ink_groups);
+    }
     for &idx in indices {
         let mut shape = segment.element_shapes[idx].clone();
         if let ShapeGeom::Cmd { cmd_idx } = &mut shape.geom {
@@ -356,13 +401,14 @@ pub(crate) fn resolve_cross_system_slur_dependents(
 ) -> HashMap<String, f64> {
     let start = crate::timing::is_enabled().then(crate::timing::now_ms);
     let geometries = &display_list.slur_geometries[slur_geometry_start..];
-    if geometries.is_empty() {
+    if geometries.is_empty() && display_list.dynamic_ink_groups.is_empty() {
         return HashMap::new();
     }
 
     let mut solver = DependentShiftSolver::new(geometries, sp);
     solver.visit_prefix(display_list, dependent_shape_end);
-    let shifts = solver.finish();
+    let mut shifts = solver.finish();
+    crate::layout::render_annotations::resolve_dynamic_group_shifts(display_list, &mut shifts, sp);
     let apply = start.map(|start| {
         crate::timing::record_split("curves.dependents.solve", start);
         crate::timing::now_ms()

@@ -208,6 +208,14 @@ pub use crate::raw::RelativeDynamicValue;
 /// Standard gradual wedge direction.
 pub use crate::raw::WedgeType;
 
+/// Zero-based sequence index for a positional `vN` voice reference.
+pub(crate) fn positional_voice_index(voice: &str) -> Option<usize> {
+    voice
+        .strip_prefix('v')
+        .and_then(|number| number.parse::<usize>().ok())
+        .and_then(|number| number.checked_sub(1))
+}
+
 /// A standard dynamic group in a part measure.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DynamicGroup {
@@ -276,11 +284,7 @@ impl DynamicGroup {
     /// Zero-based sequence index for a positional `vN` voice reference, used
     /// when the voice does not name a sequence.
     pub(crate) fn positional_voice_index(&self) -> Option<usize> {
-        self.voice
-            .as_deref()?
-            .strip_prefix('v')
-            .and_then(|number| number.parse::<usize>().ok())
-            .and_then(|number| number.checked_sub(1))
+        positional_voice_index(self.voice.as_deref()?)
     }
 
     /// Written spelling of an accent dynamic, assembled from its structural

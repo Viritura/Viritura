@@ -585,6 +585,97 @@ fn test_articulations_multivoice_parity_overrides_forced_stem() {
 }
 
 #[test]
+fn test_stem_side_slur_keeps_staccato_on_notehead_side() {
+    // Standard engraving practice: a slur placed on the stem side does not
+    // pull articulations across the note; they stay at the notehead.
+    let json = r#"{
+        "mnx": {"version": 1},
+        "global": {"measures": [{"time": {"count": 2, "unit": 4}}]},
+        "parts": [{"measures": [{
+            "clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+            "sequences": [{"content": [
+                {"id": "a", "duration": {"base": "quarter"}, "markings": {"staccato": {}},
+                 "notes": [{"pitch": {"step": "F", "octave": 4}}],
+                 "slurs": [{"side": "up", "target": "b"}]},
+                {"id": "b", "duration": {"base": "quarter"}, "markings": {"staccato": {}},
+                 "notes": [{"pitch": {"step": "G", "octave": 4}}]}
+            ]}]
+        }]}]
+    }"#;
+    let score = parse_mnx(json).unwrap();
+    let dl = layout_score(&score, 0, &LayoutConfig::default());
+
+    let count = |target| {
+        dl.commands
+            .iter()
+            .filter(|cmd| {
+                matches!(cmd, RenderCommand::DrawGlyph { codepoint, .. } if *codepoint == target)
+            })
+            .count()
+    };
+    assert_eq!(count(smufl::ARTIC_STACCATO_BELOW), 2);
+    assert_eq!(count(smufl::ARTIC_STACCATO_ABOVE), 0);
+}
+
+#[test]
+fn test_mixed_stem_slur_spaces_same_side_accent() {
+    // The stem-down target's notehead side faces the slur above, so its accent
+    // takes the same outside-end spacing whether the slur has mixed stems or not.
+    let accent = |source_stem: &str| {
+        let json = format!(
+            r#"{{
+        "mnx": {{"version": 1}},
+        "global": {{"measures": [{{"time": {{"count": 2, "unit": 4}}}}]}},
+        "parts": [{{"measures": [{{
+            "clefs": [{{"clef": {{"sign": "G", "staffPosition": -2}}}}],
+            "sequences": [{{"content": [
+                {{"id": "a", "duration": {{"base": "quarter"}}, "stemDirection": "{source_stem}",
+                 "notes": [{{"pitch": {{"step": "F", "octave": 4}}}}],
+                 "slurs": [{{"side": "up", "target": "b"}}]}},
+                {{"id": "b", "duration": {{"base": "quarter"}}, "stemDirection": "down",
+                 "markings": {{"accent": {{}}}},
+                 "notes": [{{"pitch": {{"step": "A", "octave": 5}}}}]}}
+            ]}}]
+        }}]}}]
+    }}"#
+        );
+        let dl = layout_score(&parse_mnx(&json).unwrap(), 0, &LayoutConfig::default());
+        let (index, command) = dl
+            .commands
+            .iter()
+            .enumerate()
+            .find(|(_, cmd)| {
+                matches!(
+                    cmd,
+                    RenderCommand::DrawGlyph {
+                        codepoint: smufl::ARTIC_ACCENT_ABOVE,
+                        ..
+                    }
+                )
+            })
+            .expect("accent above the stem-down notehead");
+        let element_id = dl.element_ids[index].as_ref().expect("accent is tagged");
+        let selection = dl
+            .element_bboxes
+            .iter()
+            .find(|bbox| &bbox.element_id == element_id)
+            .expect("accent selection bbox");
+        assert_eq!(selection.bbox, command.bbox().expect("accent bounds"));
+        match command {
+            RenderCommand::DrawGlyph { y, .. } => *y,
+            _ => unreachable!(),
+        }
+    };
+    let same_stem = accent("down");
+    let mixed_stems = accent("up");
+    assert!(
+        (mixed_stems - same_stem).abs() < 1e-6,
+        "mixed-stem slur must space the target accent like a same-stem slur: \
+         {mixed_stems} vs {same_stem}"
+    );
+}
+
+#[test]
 fn test_articulations_marcato_stacks_outside() {
     // A note with staccato + marcato: should produce a single marcato-staccato
     // combo glyph (ligature) instead of two separate stacked glyphs.

@@ -102,7 +102,7 @@ pub(crate) struct EndpointSnapshot {
     /// sit outside a slur at an endpoint and move with the outside stack.
     pub(crate) fermata_element_ids: Vec<String>,
     /// True if this event has any note with an incoming tie (chained from a
-    /// previous note). Used by S8 (A5 tie-chain walking for slur endpoints).
+    /// previous note). Used for clearance at the authored endpoint.
     #[allow(dead_code)]
     pub(crate) incoming_tie: bool,
     /// True if this event has any note with an outgoing tie. Used by S8.
