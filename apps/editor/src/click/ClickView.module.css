@@ -93,7 +93,7 @@
   }
 
   .statusBar input {
-    height: 44px;
+    block-size: 44px;
   }
 }
 
@@ -117,9 +117,9 @@
     padding-inline: var(--space-2);
   }
 
-  .statusBar input[type="range"] {
-    /* Slider width is an inline style from the shared primitive. */
-    width: 40px !important;
+  .statusBar input[type="range"]:not([aria-orientation="vertical"]) {
+    /* Slider length is an inline style from the shared primitive. */
+    inline-size: 40px !important;
   }
 }
 

@@ -58,6 +58,27 @@ export const Zoom: Story = {
   },
 };
 
+export const Vertical: Story = {
+  render: () => {
+    const [zoom, setZoom] = useState(1);
+    return (
+      <div style={ROW_STYLE}>
+        <Slider
+          min={0.25}
+          max={4}
+          step={0.05}
+          value={zoom}
+          onChange={setZoom}
+          ariaLabel="Zoom"
+          orientation="vertical"
+          width={160}
+        />
+        <span style={VALUE_LABEL_STYLE}>{Math.round(zoom * 100)}%</span>
+      </div>
+    );
+  },
+};
+
 export const StepIncrement: Story = {
   render: () => {
     const [tempo, setTempo] = useState(120);

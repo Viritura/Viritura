@@ -18,7 +18,9 @@ export interface SliderProps {
   id?: string;
   /** Tooltip text. Rendered through `<Tooltip>` (not the native browser title). */
   tooltip?: string;
-  /** CSS width of the slider track. Defaults to "100%". */
+  /** Orientation of the range input. Vertical sliders increase upward. */
+  orientation?: "horizontal" | "vertical";
+  /** CSS length of the slider track (height when vertical). Defaults to "100%". */
   width?: number | string;
   /**
    * When provided AND `min < center < max`, the slider renders in
@@ -43,6 +45,7 @@ export function Slider({
   ariaDescribedBy,
   id,
   tooltip,
+  orientation = "horizontal",
   width,
   center,
   className,
@@ -59,7 +62,7 @@ export function Slider({
     "--fill-start": `${fillStart}%`,
     "--fill-end": `${fillEnd}%`,
     "--center": `${centerPct}%`,
-    ...(width !== undefined ? { width } : {}),
+    ...(width !== undefined ? { inlineSize: width } : {}),
   } as CSSProperties;
 
   return withTooltip(
@@ -76,6 +79,7 @@ export function Slider({
       aria-label={ariaLabelledBy === undefined ? (ariaLabel ?? tooltip) : undefined}
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
+      aria-orientation={orientation === "vertical" ? "vertical" : undefined}
       data-bipolar={bipolar || undefined}
     />,
     tooltip,

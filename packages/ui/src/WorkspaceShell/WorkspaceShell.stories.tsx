@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { WorkspaceShell, type WorkspaceInsets } from "./WorkspaceShell";
+import { WorkspaceShell, type WorkspaceInsets } from "./index";
 import { Panel } from "../Panel/Panel";
 import { Tabs, type TabDef } from "../Tabs/Tabs";
 import { ListRow } from "../ListRow/ListRow";

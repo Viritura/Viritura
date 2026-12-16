@@ -1,8 +1,7 @@
 /* StatusSelect — custom dropdown for the dark "status pill" surfaces.
    Replaces native <select> so the trigger matches the pill aesthetic
    and the chevron stays put (native selects render a platform chevron
-   that drifts on Windows/Linux). Popover opens upward to float above
-   the status bar without being clipped by the viewport bottom. */
+   that drifts on Windows/Linux). */
 
 .trigger {
   align-items: center;
@@ -26,6 +25,10 @@
     background var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
+}
+
+.trigger[data-compact] {
+  padding-inline: var(--space-1);
 }
 
 .trigger:hover {
@@ -68,17 +71,16 @@
   background: rgba(28, 30, 42, 0.82);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 10px;
-  bottom: calc(100% + 6px);
   box-shadow:
     0 10px 24px rgba(0, 0, 0, 0.35),
     0 2px 6px rgba(0, 0, 0, 0.25);
   display: flex;
   flex-direction: column;
   gap: 1px;
-  min-width: 100%;
+  max-height: var(--radix-popover-content-available-height);
+  min-width: var(--radix-popover-trigger-width);
+  overflow: auto;
   padding: var(--space-1);
-  position: absolute;
-  right: 0;
   z-index: 1000;
 }
 
@@ -95,7 +97,6 @@
 
 .wrap {
   display: inline-flex;
-  position: relative;
 }
 
 .option {
@@ -124,11 +125,11 @@
   color: #fff;
 }
 
-.optionSelected {
+.option[aria-selected="true"] {
   background: rgba(var(--accent-rgb, 95, 201, 173), 0.22);
   color: #fff;
 }
 
-.optionSelected:hover {
+.option[aria-selected="true"]:hover {
   background: rgba(var(--accent-rgb, 95, 201, 173), 0.3);
 }

@@ -12,6 +12,7 @@ import { Ruler } from "lucide-react";
 import { Button } from "../Button/Button";
 import { IconButton } from "../IconButton/IconButton";
 import { Slider } from "../Slider/Slider";
+import { useStatusDock } from "../WorkspaceShell";
 import styles from "./StatusZoomControls.module.css";
 
 export interface StatusZoomControlsProps {
@@ -54,6 +55,7 @@ export function StatusZoomControls({
   sliderWidth = 80,
 }: StatusZoomControlsProps) {
   const handleSliderChange = useCallback((value: number) => onZoomChange(value), [onZoomChange]);
+  const { vertical } = useStatusDock();
 
   return (
     <div className={styles.group}>
@@ -64,11 +66,13 @@ export function StatusZoomControls({
         value={zoom}
         onChange={handleSliderChange}
         width={sliderWidth}
+        orientation={vertical ? "vertical" : "horizontal"}
         ariaLabel="Zoom slider"
       />
       <Button
         variant="ghost"
         size="sm"
+        className={vertical ? styles.compactReset : undefined}
         label={zoomLabel}
         onClick={onResetZoom}
         tooltip="Reset zoom (100%)"

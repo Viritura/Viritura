@@ -11,3 +11,7 @@
 :global([data-workspace-status-zone]:not([data-side="bottom"])) .group {
   flex-direction: column;
 }
+
+.group .compactReset {
+  padding-inline: var(--space-1);
+}

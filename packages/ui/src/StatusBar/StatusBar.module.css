@@ -81,9 +81,3 @@
   text-align: center;
   white-space: normal;
 }
-
-:global([data-workspace-status-zone]:not([data-side="bottom"])) .right :global([role="radiogroup"]) {
-  flex-wrap: wrap;
-  justify-content: center;
-  max-width: 100%;
-}

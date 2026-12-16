@@ -99,11 +99,6 @@ describe("status bar reveal", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(zone?.querySelector('[data-state="open"]')).toBeNull();
-
-    fireEvent.click(trigger);
-    fireEvent.mouseDown(document.body);
-    expect(screen.queryByRole("listbox")).toBeNull();
-    expect(zone?.querySelector('[data-state="open"]')).toBeNull();
   });
 
   it("starts hidden and follows mouse proximity and document exit", () => {

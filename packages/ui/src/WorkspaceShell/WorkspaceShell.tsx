@@ -21,6 +21,7 @@ import {
   type WorkspaceInsets,
 } from "./dockLayout";
 import styles from "./WorkspaceShell.module.css";
+import { StatusDock } from "./statusDock";
 
 export interface WorkspaceDocking {
   panelSides: Readonly<Partial<Record<string, PanelSide>>>;
@@ -157,7 +158,7 @@ export function WorkspaceShell({
                 onMove={(target) => move(WORKSPACE_STATUS_ID, target)}
                 onPreview={setPreview}
               />
-              {statusBar}
+              <StatusDock.Provider value={statusSide}>{statusBar}</StatusDock.Provider>
             </div>
           ) : (
             statusBar

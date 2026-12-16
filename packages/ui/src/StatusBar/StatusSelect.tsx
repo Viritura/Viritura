@@ -4,20 +4,26 @@
  * Replaces native <select> on the editor's Write StatusBar and the
  * Engrave/Publish PreviewStatusBar so the trigger matches the pill
  * aesthetic and the chevron stays put (native selects render a
- * platform chevron that drifts on Windows/Linux). Popover opens
- * upward to float above the status bar. The wrapper's open state keeps
+ * platform chevron that drifts on Windows/Linux). The menu floats
+ * outside the scrollable status rail. The wrapper's open state keeps
  * WorkspaceShell's status zone visible while the dropdown is in use.
  *
  * This is a dark-pill primitive; for general light-surface dropdowns
  * use `Select` / `Menu` instead.
  */
-import { useEffect, useRef, useState } from "react";
+import { useContext, useState } from "react";
+import * as Popover from "@radix-ui/react-popover";
+import type { LucideIcon } from "lucide-react";
+import { PortalContainer } from "../PortalContainer";
+import { Tooltip } from "../Tooltip/Tooltip";
+import { useStatusDock } from "../WorkspaceShell";
 import styles from "./StatusSelect.module.css";
-import { withTooltip } from "../Tooltip/withTooltip";
 
 export interface StatusSelectOption {
   value: string;
   label: string;
+  /** Compact trigger icon shown in a side dock. */
+  icon?: LucideIcon;
 }
 
 export interface StatusSelectProps {
@@ -30,67 +36,61 @@ export interface StatusSelectProps {
 }
 
 export function StatusSelect({ value, onChange, options, ariaLabel, tooltip }: StatusSelectProps) {
-  const tip = tooltip ?? ariaLabel;
+  const { vertical, overlaySide } = useStatusDock();
+  const portal = useContext(PortalContainer);
   const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
   const current = options.find((o) => o.value === value) ?? options[0];
-
-  useEffect(() => {
-    if (!open) return;
-    const onDoc = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDoc);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDoc);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const Icon = vertical ? current?.icon : undefined;
+  const label = current?.label ?? value;
 
   return (
-    <div className={styles.wrap} ref={wrapRef} data-state={open ? "open" : "closed"}>
-      {withTooltip(
-        <button
-          type="button"
-          className={styles.trigger}
-          onClick={() => setOpen((o) => !o)}
-          aria-haspopup="listbox"
-          aria-expanded={open}
-          aria-label={ariaLabel}
+    <span className={styles.wrap} data-state={open ? "open" : "closed"}>
+      <Popover.Root open={open} onOpenChange={setOpen}>
+        <Tooltip
+          content={Icon ? `${ariaLabel}: ${label}` : (tooltip ?? ariaLabel)}
+          side={overlaySide}
+          open={open ? false : undefined}
         >
-          <span className={styles.label}>{current?.label ?? value}</span>
-          <svg
-            className={styles.chevron}
-            width="10"
-            height="10"
-            viewBox="0 0 12 12"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
+          <Popover.Trigger
+            className={styles.trigger}
+            data-compact={Icon ? "" : undefined}
+            aria-haspopup="listbox"
+            aria-label={ariaLabel}
           >
-            <polyline points="3,4.5 6,7.5 9,4.5" />
-          </svg>
-        </button>,
-        tip,
-      )}
-      {open && (
-        <div className={styles.popup} role="listbox" aria-label={ariaLabel}>
-          {options.map((o) => {
-            const selected = o.value === value;
-            return (
+            {Icon ? <Icon size={16} aria-hidden /> : <span className={styles.label}>{label}</span>}
+            <svg
+              className={styles.chevron}
+              width="10"
+              height="10"
+              viewBox="0 0 12 12"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <polyline points="3,4.5 6,7.5 9,4.5" />
+            </svg>
+          </Popover.Trigger>
+        </Tooltip>
+        <Popover.Portal container={portal}>
+          <Popover.Content
+            className={styles.popup}
+            role="listbox"
+            aria-label={ariaLabel}
+            side={overlaySide}
+            align={vertical ? "center" : "end"}
+            sideOffset={6}
+            collisionPadding={8}
+          >
+            {options.map((o) => (
               <button
                 key={o.value}
                 type="button"
                 role="option"
-                aria-selected={selected}
-                className={`${styles.option} ${selected ? styles.optionSelected : ""}`}
+                aria-selected={o.value === value}
+                className={styles.option}
                 onClick={() => {
                   onChange(o.value);
                   setOpen(false);
@@ -98,10 +98,10 @@ export function StatusSelect({ value, onChange, options, ariaLabel, tooltip }: S
               >
                 {o.label}
               </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
+            ))}
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
+    </span>
   );
 }

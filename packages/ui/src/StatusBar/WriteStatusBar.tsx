@@ -15,11 +15,12 @@
  */
 import type { ReactNode } from "react";
 import { Button } from "../Button/Button";
-import { ButtonGroup } from "../ButtonGroup/ButtonGroup";
 import { StatusBar as StatusBarShell } from "./StatusBar";
 import type { StatusBarProps } from "./StatusBar";
 import { StatusSelect } from "./StatusSelect";
+import { StatusPitchToggle } from "./StatusPitchToggle";
 import { StatusZoomControls } from "./StatusZoomControls";
+import { HORIZON_VIEW_OPTION, PAGE_VIEW_OPTIONS, RESPONSIVE_VIEW_OPTION } from "./viewModeOptions";
 import styles from "./WriteStatusBar.module.css";
 
 export type ViewMode = "page" | "spread" | "spread-h" | "horizon" | "reader-page" | "reader-spread" | "reader-scroll";
@@ -125,16 +126,7 @@ export function WriteStatusBar({
 }: WriteStatusBarProps) {
   const right = (
     <>
-      {onConcertPitchToggle && (
-        <ButtonGroup
-          options={[
-            { value: "concert", label: "Concert" },
-            { value: "written", label: "Written" },
-          ]}
-          value={useWritten ? "written" : "concert"}
-          onChange={(v) => onConcertPitchToggle(v === "written")}
-        />
-      )}
+      {onConcertPitchToggle && <StatusPitchToggle useWritten={useWritten} onChange={onConcertPitchToggle} />}
       {onViewModeChange && (
         <StatusSelect
           value={responsive ? "responsive" : viewMode}
@@ -154,13 +146,7 @@ export function WriteStatusBar({
                 throw new Error(`Unknown view mode: ${v}`);
             }
           }}
-          options={[
-            { value: "page", label: "Page" },
-            { value: "spread", label: "Spread" },
-            { value: "spread-h", label: "Spread (H)" },
-            { value: "horizon", label: "Horizon" },
-            ...(onResponsiveChange ? [{ value: "responsive", label: "Responsive" }] : []),
-          ]}
+          options={[...PAGE_VIEW_OPTIONS, HORIZON_VIEW_OPTION, ...(onResponsiveChange ? [RESPONSIVE_VIEW_OPTION] : [])]}
           ariaLabel="View mode"
           tooltip="View mode"
         />

@@ -6,7 +6,7 @@ const INSET = 14;
 const GAP = 12;
 const BOTTOM_PANEL_HEIGHT = 210;
 export const WORKSPACE_STATUS_ZONE_HEIGHT = 56;
-export const STATUS_RAIL_WIDTH = 116;
+export const STATUS_RAIL_WIDTH = 72;
 const PANEL_HANDLE_INSET = 32;
 
 export interface WorkspaceInsets {

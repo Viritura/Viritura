@@ -13,10 +13,11 @@
  * This lets engrave/review surfaces (zoom + concert) and publish surfaces
  * (zoom + view mode) share one composition.
  */
-import { ButtonGroup } from "../ButtonGroup/ButtonGroup";
 import { StatusBar } from "./StatusBar";
+import { StatusPitchToggle } from "./StatusPitchToggle";
 import { StatusSelect } from "./StatusSelect";
 import { StatusZoomControls } from "./StatusZoomControls";
+import { PAGE_VIEW_OPTIONS } from "./viewModeOptions";
 
 export type PreviewViewMode = "page" | "spread" | "spread-h";
 
@@ -68,25 +69,12 @@ export function PreviewStatusBar({
       testId={testId}
       right={
         <>
-          {onConcertPitchToggle && (
-            <ButtonGroup
-              options={[
-                { value: "concert", label: "Concert" },
-                { value: "written", label: "Written" },
-              ]}
-              value={useWritten ? "written" : "concert"}
-              onChange={(v) => onConcertPitchToggle(v === "written")}
-            />
-          )}
+          {onConcertPitchToggle && <StatusPitchToggle useWritten={useWritten} onChange={onConcertPitchToggle} />}
           {onViewModeChange && (
             <StatusSelect
               value={viewMode}
               onChange={(v) => onViewModeChange(v as PreviewViewMode)}
-              options={[
-                { value: "page", label: "Page" },
-                { value: "spread", label: "Spread" },
-                { value: "spread-h", label: "Spread (H)" },
-              ]}
+              options={PAGE_VIEW_OPTIONS}
               ariaLabel="Preview view mode"
               tooltip="Switch between page, spread (vertical), and spread (horizontal) layouts"
             />

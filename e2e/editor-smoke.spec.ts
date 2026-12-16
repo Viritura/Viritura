@@ -67,13 +67,6 @@ test("docks the status bar vertically and redocks a panel after closing its pop-
   await page.mouse.up();
 
   await expect(statusZone).toHaveAttribute("data-side", "right");
-  const statusBar = statusZone.getByRole("status");
-  const vertical = await statusBar.boundingBox();
-  expect(vertical?.width).toBeLessThanOrEqual(116);
-  expect(vertical?.height).toBeGreaterThan(vertical?.width ?? Infinity);
-  await statusZone.getByRole("button", { name: "View mode" }).click();
-  await expect(page.getByRole("option", { name: "Horizon" })).toBeVisible();
-  await page.keyboard.press("Escape");
 
   const writeGrip = workspace.getByRole("button", { name: "Move Write panel" });
   await writeGrip.click();
@@ -94,6 +87,55 @@ test("docks the status bar vertically and redocks a panel after closing its pop-
   await expect(statusZone).toHaveAttribute("data-side", "right");
   await expect(panel).toHaveAttribute("data-side", "bottom");
 });
+
+for (const side of ["left", "right"] as const) {
+  test(`uses the compact status controls in the ${side} dock`, async ({ page }) => {
+    await page.addInitScript((statusSide) => {
+      localStorage.setItem("viritura.workspace.docking", JSON.stringify({ statusSide }));
+    }, side);
+    await openEditor(page);
+    const zone = page.locator("[data-workspace-status-zone]");
+    await expect(zone).toHaveAttribute("data-side", side);
+    const bar = zone.getByRole("status");
+    const rail = await bar.boundingBox();
+    expect(rail?.width).toBeLessThanOrEqual(72);
+    expect(rail?.height).toBeGreaterThan(rail?.width ?? Infinity);
+
+    const slider = zone.getByRole("slider", { name: "Zoom slider" });
+    await expect(slider).toHaveAttribute("aria-orientation", "vertical");
+    const track = await slider.boundingBox();
+    if (!track) throw new Error("Missing vertical zoom slider");
+    expect(track.height).toBeGreaterThan(track.width);
+    await slider.click({ position: { x: track.width / 2, y: track.height - 5 } });
+    const lowZoom = Number(await slider.inputValue());
+    await slider.click({ position: { x: track.width / 2, y: 5 } });
+    await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(lowZoom);
+
+    const pitchToggle = zone.getByRole("button", { name: "Written pitch" });
+    const wasWritten = (await pitchToggle.getAttribute("aria-pressed")) === "true";
+    await expect(pitchToggle).toHaveText(wasWritten ? "W" : "C");
+    await pitchToggle.click();
+    await expect(pitchToggle).toHaveText(wasWritten ? "C" : "W");
+    await expect(pitchToggle).toHaveAttribute("aria-pressed", String(!wasWritten));
+
+    const viewMode = zone.getByRole("button", { name: "View mode" });
+    await expect(viewMode).toHaveText("");
+    await expect(viewMode.locator("svg.lucide")).toBeVisible();
+    await viewMode.click();
+    const menu = page.getByRole("listbox", { name: "View mode" });
+    await expect(menu).toHaveAttribute("data-side", side === "right" ? "left" : "right");
+    const horizon = menu.getByRole("option", { name: "Horizon" });
+    await horizon.click();
+    await expect(menu).toHaveCount(0);
+    await viewMode.click();
+    await expect(horizon).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Escape");
+    await expect(viewMode).toBeFocused();
+    await viewMode.click();
+    await page.locator('canvas[tabindex="0"]').click();
+    await expect(menu).toHaveCount(0);
+  });
+}
 
 test("keeps the right-hand Export panel and its menus live in a pop-out", async ({ page }) => {
   await openEditor(page);
