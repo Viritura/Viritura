@@ -11,17 +11,14 @@ describe("activity bar items", () => {
     expect(order).toHaveLength(9);
   });
 
-  it("hides unpinned activities unless they are open", () => {
+  it("keeps unpinned activities in their saved slots for the overflow menu", () => {
     const order = normalizeActivityOrder(["review", "write", "picture"]);
-    expect(views(resolveActivityBarItems(order, ["picture", "setup"], "write")).slice(0, 3)).toEqual([
-      "review",
-      "write",
-      "engrave",
-    ]);
-    expect(views(resolveActivityBarItems(order, ["picture"], "picture")).slice(0, 3)).toEqual([
+    expect(views(resolveActivityBarItems(order, ["picture", "setup"])).slice(0, 5)).toEqual([
       "review",
       "write",
       "picture*",
+      "setup*",
+      "engrave",
     ]);
   });
 });

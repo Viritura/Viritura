@@ -141,10 +141,10 @@ bottom, its activity buttons line up horizontally.
 
 Choose which activities appear on the bar. Right-click an activity and choose
 **Unpin from activity bar** to remove it, or drag an activity along the bar to
-reorder it. To pin activities again, open **Settings > Activity Bar** (or choose
-**Customize activity bar** from either menu) and check the ones you want.
-In Settings, drag the handles to reorder pinned activities. Unpinned activities
-are listed at the bottom.
+reorder it. Open the **More activities** three-dot menu to switch to an
+unpinned activity, or choose **Pin to activity bar** in that menu to put it back.
+In **Settings > Activity Bar**, drag the handles to reorder pinned activities.
+Unpinned activities are listed at the bottom.
 Unpinned activities stay available from the jump bar, and an unpinned activity
 appears on the bar while it is open. **Restore defaults** pins every activity in
 its original order.

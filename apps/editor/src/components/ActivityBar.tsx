@@ -17,11 +17,13 @@ import {
 } from "@dnd-kit/sortable";
 import { ListChecks, Settings } from "lucide-react";
 import {
+  CascadingMenu,
   ContextMenu,
   DockMoveMenu,
   IconButton,
   useDockGripDrag,
   type ContextMenuState,
+  type CascadingMenuItem,
   type PanelSide,
 } from "@viritura/ui";
 import { AccountButton } from "../auth";
@@ -31,13 +33,45 @@ import { useActivityBarLayoutStore } from "../store/activityBarLayoutStore";
 import { resolveActivityBarItems, useActivityBarItemsStore } from "../store/activityBarItemsStore";
 import { openSettings } from "./SettingsDialog";
 import { ActivityBarItem } from "./ActivityBarItem";
-import type { ActivityView } from "./activityRegistry";
+import type { ActivityDefinition, ActivityView } from "./activityRegistry";
 import styles from "./ActivityBar.module.css";
 
 export type { ActivityView } from "./activityRegistry";
 
 const restrictToHorizontalAxis: Modifier = ({ transform }) => ({ ...transform, y: 0 });
 const restrictToVerticalAxis: Modifier = ({ transform }) => ({ ...transform, x: 0 });
+
+interface ActivityOverflowProps {
+  activities: readonly ActivityDefinition[];
+  side: PanelSide;
+  onSelect: (view: ActivityView) => void;
+  onPin: (view: ActivityView) => void;
+}
+
+function ActivityOverflow({ activities, side, onSelect, onPin }: ActivityOverflowProps) {
+  if (activities.length === 0) return null;
+  const items: CascadingMenuItem[] = [
+    ...activities.map(({ view, label }) => ({ id: view, label, onSelect: () => onSelect(view) })),
+    { id: "pin-separator", separator: true },
+    {
+      id: "pin",
+      label: "Pin to activity bar",
+      children: activities.map(({ view, label }) => ({ id: view, label, onSelect: () => onPin(view) })),
+    },
+  ];
+  return (
+    <CascadingMenu
+      label="More activities"
+      ariaLabel="More activities"
+      tooltip="More activities"
+      triggerVariant="overflow"
+      triggerSize="rail"
+      className={styles.item}
+      side={side === "left" ? "right" : side === "right" ? "left" : "top"}
+      items={items}
+    />
+  );
+}
 
 interface ActivityBarProps {
   hidden?: boolean;
@@ -73,7 +107,8 @@ export function ActivityBar({
   const hiddenViews = useActivityBarItemsStore((state) => state.hidden);
   const setPinned = useActivityBarItemsStore((state) => state.setPinned);
   const moveActivity = useActivityBarItemsStore((state) => state.moveActivity);
-  const items = resolveActivityBarItems(order, hiddenViews, activeView);
+  const items = resolveActivityBarItems(order, hiddenViews);
+  const hiddenItems = items.filter((item) => !item.pinned).map((item) => item.definition);
   const pinnedViews = items.filter((item) => item.pinned).map((item) => item.definition.view);
   const sortSensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -169,30 +204,38 @@ export function ActivityBar({
           strategy={horizontal ? horizontalListSortingStrategy : verticalListSortingStrategy}
         >
           <div className={styles.items}>
-            {items.map(({ definition, pinned }) => (
-              <ActivityBarItem
-                key={definition.view}
-                definition={definition}
-                pinned={pinned}
-                active={activeView === definition.view}
-                side={side}
-                onSelect={() => onViewChange(definition.view)}
-                onPreload={() => onPreloadView?.(definition.view)}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  // Keyboard-invoked context menus report 0,0; anchor those beside the button.
-                  const fromKeyboard = event.clientX === 0 && event.clientY === 0;
-                  openItemMenu(
-                    fromKeyboard ? rect.right : event.clientX,
-                    fromKeyboard ? rect.top : event.clientY,
-                    definition.view,
-                    pinned,
-                  );
-                }}
-              />
-            ))}
+            {items
+              .filter(({ definition, pinned }) => pinned || definition.view === activeView)
+              .map(({ definition, pinned }) => (
+                <ActivityBarItem
+                  key={definition.view}
+                  definition={definition}
+                  pinned={pinned}
+                  active={activeView === definition.view}
+                  side={side}
+                  onSelect={() => onViewChange(definition.view)}
+                  onPreload={() => onPreloadView?.(definition.view)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    // Keyboard-invoked context menus report 0,0; anchor those beside the button.
+                    const fromKeyboard = event.clientX === 0 && event.clientY === 0;
+                    openItemMenu(
+                      fromKeyboard ? rect.right : event.clientX,
+                      fromKeyboard ? rect.top : event.clientY,
+                      definition.view,
+                      pinned,
+                    );
+                  }}
+                />
+              ))}
+            <ActivityOverflow
+              activities={hiddenItems}
+              side={side}
+              onSelect={onViewChange}
+              onPin={(view) => setPinned(view, true)}
+            />
           </div>
         </SortableContext>
       </DndContext>

@@ -3,7 +3,7 @@ import type { ScoreFitMode, ScoreViewMode } from "@viritura/score-viewer-react";
 import { formatZoomPercent, getLifeSizeZoom, useCalibrationRerender } from "../zoomScale";
 import { MIN_ZOOM, MAX_ZOOM } from "../viewport";
 import { ReaderViewPopover, setReaderResponsive, useReaderViewStore } from "../readerView";
-import { FullscreenButton } from "../fullscreen";
+import { FocusedFullscreenExit, FullscreenButton } from "../fullscreen";
 import styles from "./ClickView.module.css";
 
 export interface ClickScoreSettings {
@@ -56,6 +56,7 @@ export function ClickScoreControls({ settings, onChange, playing = false }: Clic
       responsive={responsive}
       onResponsiveChange={setReaderResponsive}
       viewSettings={<ReaderViewPopover scoreIndex={settings.viewIndex} />}
+      fullscreenControl={<FocusedFullscreenExit />}
     />
   );
 }

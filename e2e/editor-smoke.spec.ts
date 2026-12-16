@@ -100,18 +100,20 @@ test("keeps the chord track at the top when scrolling a tall score with a bottom
 });
 
 for (const fullscreenFocus of [true, false]) {
-  test(`fullscreen ${fullscreenFocus ? "focuses on the score" : "keeps the workspace chrome"}`, async ({ page }) => {
+  test(`Click fullscreen ${fullscreenFocus ? "focuses on the score" : "keeps the workspace chrome"}`, async ({
+    page,
+  }) => {
     await page.addInitScript((focus) => {
       localStorage.setItem("viritura.workspace.docking", JSON.stringify({ fullscreenFocus: focus }));
     }, fullscreenFocus);
     await openEditor(page);
-    const zone = page.locator("[data-workspace-status-zone]");
+    await expect(page.getByRole("button", { name: "Enter fullscreen" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Click", exact: true }).click();
+    const zone = page.locator("[data-workspace-status-zone]:visible");
     const statusChrome = zone.locator(":scope > *");
-    const panel = page.locator("[data-workspace-panel='write-left']");
     const activity = page.getByRole("button", { name: "Publish", exact: true });
     const viewMode = zone.getByRole("button", { name: "View mode" });
 
-    await expect(panel).toBeVisible();
     await expect(activity).toBeVisible();
     await viewMode.click();
     const responsive = page.getByRole("option", { name: "Responsive", exact: true });
@@ -124,7 +126,6 @@ for (const fullscreenFocus of [true, false]) {
     const exit = page.getByRole("button", { name: "Exit fullscreen" });
     await expect(exit).toBeAttached();
     if (fullscreenFocus) {
-      await expect(panel).toBeHidden();
       await expect(activity).toBeHidden();
       await page.mouse.move(400, 300);
       await expect(statusChrome).toHaveCSS("opacity", "0");
@@ -132,14 +133,12 @@ for (const fullscreenFocus of [true, false]) {
       if (!viewport) throw new Error("Missing editor viewport");
       await page.mouse.move(viewport.width / 2, viewport.height - 4);
     } else {
-      await expect(panel).toBeVisible();
       await expect(activity).toBeVisible();
     }
     await expect(statusChrome).toHaveCSS("opacity", "1");
     await expect(viewMode).toHaveText("Responsive");
     await exit.click();
     await expect(page.getByRole("button", { name: "Enter fullscreen" })).toBeVisible();
-    await expect(panel).toBeVisible();
     await expect(activity).toBeVisible();
     await expect(viewMode).toHaveText("Responsive");
   });
@@ -616,7 +615,10 @@ test("unpins, reorders, and re-pins activity bar items", async ({ page }) => {
       .locator("[data-activity-status-slot]")
       .evaluate((slot) =>
         [...(slot.parentElement?.querySelectorAll<HTMLButtonElement>("button[aria-label]") ?? [])]
-          .filter((button) => !slot.contains(button) && !button.closest("[class*='bottomActions']"))
+          .filter(
+            (button) =>
+              !slot.contains(button) && !button.closest("[class*='bottomActions']") && button.ariaHasPopup !== "menu",
+          )
           .map((button) => button.getAttribute("aria-label")),
       );
 
@@ -656,10 +658,23 @@ test("unpins, reorders, and re-pins activity bar items", async ({ page }) => {
   await page.mouse.up();
   await expect(activityGroup.getByRole("checkbox").first()).toHaveAccessibleName("Setup");
 
-  await settings.getByText("Picture", { exact: true }).click();
-  await expect(settings.getByRole("checkbox", { name: "Picture" })).toBeChecked();
   await page.keyboard.press("Escape");
   await expect(settings).toHaveCount(0);
+
+  const more = item("More activities");
+  await more.press("Enter");
+  await page.getByRole("menuitem", { name: "Picture", exact: true }).click();
+  await expect(item("Picture")).toHaveAttribute("aria-pressed", "true");
+  await item("Write").click();
+  await expect(item("Picture")).toHaveCount(0);
+
+  await more.press("Enter");
+  await page.getByRole("menuitem", { name: "Pin to activity bar" }).press("ArrowRight");
+  await page
+    .getByRole("menu", { name: "Pin to activity bar" })
+    .getByRole("menuitem", { name: "Picture", exact: true })
+    .press("Enter");
+  await expect(more).toHaveCount(0);
   await expect(item("Picture")).toBeVisible();
   await expect
     .poll(activityNames)

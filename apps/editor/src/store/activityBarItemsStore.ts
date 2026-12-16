@@ -19,7 +19,6 @@ interface ActivityBarItemsState extends StoredActivityBarItems {
 
 export interface ResolvedActivityItem {
   readonly definition: ActivityDefinition;
-  /** False for an unpinned activity shown only while it is open. */
   readonly pinned: boolean;
 }
 
@@ -33,18 +32,15 @@ export function normalizeActivityOrder(order: readonly unknown[]): ActivityView[
   return [...known, ...ALL_VIEWS.filter((view) => !known.includes(view))];
 }
 
-/** Pinned activities in order, plus the active activity in its slot when it is unpinned. */
+/** All activities in their saved order, including unpinned activities. */
 export function resolveActivityBarItems(
   order: readonly ActivityView[],
   hidden: readonly ActivityView[],
-  activeView: ActivityView,
 ): ResolvedActivityItem[] {
   const byView = new Map(ACTIVITY_DEFINITIONS.map((item) => [item.view, item]));
   return normalizeActivityOrder(order).flatMap((view) => {
     const definition = byView.get(view);
-    const pinned = !hidden.includes(view);
-    if (!definition || (!pinned && view !== activeView)) return [];
-    return [{ definition, pinned }];
+    return definition ? [{ definition, pinned: !hidden.includes(view) }] : [];
   });
 }
 

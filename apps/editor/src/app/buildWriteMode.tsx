@@ -13,8 +13,7 @@ import type { ReactNode, RefObject } from "react";
 import { Panel, WriteStatusBar, type WriteViewMode as ViewMode, type MenuItemDef } from "@viritura/ui";
 import { TransportBar } from "@viritura/playback";
 import { Toolbar } from "../components/Toolbar";
-import { WorkspaceToolbar, WorkspaceToolbarGroup } from "../components/WorkspaceToolbar";
-import { FocusedFullscreenExit, FullscreenButton } from "../fullscreen";
+import { WorkspaceToolbar } from "../components/WorkspaceToolbar";
 import { ScoreSwitcher } from "../scoreSwitcher";
 import { ProjectFileSwitcher } from "../projectFiles";
 import { ReaderViewPopover, readerViewMode, setReaderResponsive, type ReaderViewSettings } from "../readerView";
@@ -131,11 +130,6 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
           </>
         }
         center={<Toolbar />}
-        right={
-          <WorkspaceToolbarGroup label="Write view settings">
-            <FullscreenButton />
-          </WorkspaceToolbarGroup>
-        }
       />
     ),
     transportBar: <TransportBar />,
@@ -151,7 +145,6 @@ export function buildWriteMode(args: BuildWriteModeArgs): WorkspaceMode {
         responsive={args.readerView.responsive}
         onResponsiveChange={setReaderResponsive}
         viewSettings={<ReaderViewPopover scoreIndex={args.selectedScoreIndex} />}
-        fullscreenControl={<FocusedFullscreenExit />}
         useWritten={args.useWritten}
         onConcertPitchToggle={args.handleConcertPitchToggle}
       />

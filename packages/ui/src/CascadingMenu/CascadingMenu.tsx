@@ -53,6 +53,7 @@ export function CascadingMenu({
   triggerFullWidth = true,
   triggerSize,
   triggerVariant = "dropdown",
+  side,
 }: CascadingMenuProps) {
   const portal = useContext(PortalContainer);
   // When rendered inside a modal Radix Dialog, `react-remove-scroll` blocks
@@ -69,6 +70,7 @@ export function CascadingMenu({
   }, []);
 
   const overflow = triggerVariant === "overflow";
+  const contentSide = side ?? "bottom";
   const fullWidth = !overflow && triggerFullWidth;
   const triggerClass = [overflow ? "" : styles.trigger, fullWidth ? styles.triggerFull : "", className ?? ""]
     .filter(Boolean)
@@ -81,6 +83,7 @@ export function CascadingMenu({
           ref={setTriggerRef}
           ariaLabel={ariaLabel}
           tooltip={tooltip}
+          tooltipSide={side}
           className={triggerClass}
           fullWidth={fullWidth}
           size={triggerSize}
@@ -100,8 +103,8 @@ export function CascadingMenu({
       <DropdownMenu.Portal container={container ?? portal}>
         <DropdownMenu.Content
           className={styles.content}
-          side="bottom"
-          align={overflow ? "end" : "start"}
+          side={contentSide}
+          align={overflow && (contentSide === "top" || contentSide === "bottom") ? "end" : "start"}
           sideOffset={4}
           collisionPadding={8}
           collisionBoundary={container ?? undefined}
