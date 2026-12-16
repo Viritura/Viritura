@@ -1,6 +1,9 @@
+import type { ReactNode } from "react";
+
 export interface CascadingMenuItem {
   readonly id: string;
   readonly label?: string;
+  readonly icon?: ReactNode;
   readonly onSelect?: () => void;
   readonly disabled?: boolean;
   readonly separator?: boolean;

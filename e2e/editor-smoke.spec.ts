@@ -663,17 +663,20 @@ test("unpins, reorders, and re-pins activity bar items", async ({ page }) => {
 
   const more = item("More activities");
   await more.press("Enter");
-  await page.getByRole("menuitem", { name: "Picture", exact: true }).click();
+  const openPicture = page.getByRole("menu", { name: "More activities" }).getByRole("menuitem", { name: "Picture" });
+  await expect(openPicture.locator("svg.lucide-clapperboard")).toBeVisible();
+  await openPicture.click();
   await expect(item("Picture")).toHaveAttribute("aria-pressed", "true");
   await item("Write").click();
   await expect(item("Picture")).toHaveCount(0);
 
   await more.press("Enter");
   await page.getByRole("menuitem", { name: "Pin to activity bar" }).press("ArrowRight");
-  await page
+  const pinPicture = page
     .getByRole("menu", { name: "Pin to activity bar" })
-    .getByRole("menuitem", { name: "Picture", exact: true })
-    .press("Enter");
+    .getByRole("menuitem", { name: "Picture", exact: true });
+  await expect(pinPicture.locator("svg.lucide-clapperboard")).toBeVisible();
+  await pinPicture.press("Enter");
   await expect(more).toHaveCount(0);
   await expect(item("Picture")).toBeVisible();
   await expect

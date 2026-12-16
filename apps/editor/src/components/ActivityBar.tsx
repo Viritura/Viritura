@@ -50,13 +50,14 @@ interface ActivityOverflowProps {
 
 function ActivityOverflow({ activities, side, onSelect, onPin }: ActivityOverflowProps) {
   if (activities.length === 0) return null;
+  const entries = activities.map(({ view, label, icon: Icon }) => ({ id: view, label, icon: <Icon size={16} /> }));
   const items: CascadingMenuItem[] = [
-    ...activities.map(({ view, label }) => ({ id: view, label, onSelect: () => onSelect(view) })),
+    ...entries.map((entry) => ({ ...entry, onSelect: () => onSelect(entry.id) })),
     { id: "pin-separator", separator: true },
     {
       id: "pin",
       label: "Pin to activity bar",
-      children: activities.map(({ view, label }) => ({ id: view, label, onSelect: () => onPin(view) })),
+      children: entries.map((entry) => ({ ...entry, onSelect: () => onPin(entry.id) })),
     },
   ];
   return (

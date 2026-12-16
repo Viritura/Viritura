@@ -12,11 +12,22 @@ function RenderItem({ item, container }: { readonly item: CascadingMenuItem; rea
     return <DropdownMenu.Separator className={styles.separator} />;
   }
 
+  const label = item.icon ? (
+    <span className={styles.itemLabel}>
+      <span className={styles.itemIcon} aria-hidden="true">
+        {item.icon}
+      </span>
+      {item.label}
+    </span>
+  ) : (
+    item.label
+  );
+
   if (item.children && item.children.length > 0) {
     return (
       <DropdownMenu.Sub>
         <DropdownMenu.SubTrigger className={styles.item} disabled={item.disabled}>
-          <span>{item.label}</span>
+          {label}
           <ChevronRight className={styles.submenuArrow} size={14} aria-hidden="true" />
         </DropdownMenu.SubTrigger>
         <DropdownMenu.Portal container={container ?? portal}>
@@ -38,7 +49,7 @@ function RenderItem({ item, container }: { readonly item: CascadingMenuItem; rea
 
   return (
     <DropdownMenu.Item className={styles.item} disabled={item.disabled} onSelect={item.onSelect}>
-      {item.label}
+      {label}
     </DropdownMenu.Item>
   );
 }
