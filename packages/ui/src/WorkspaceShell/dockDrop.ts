@@ -1,5 +1,6 @@
 import type { CSSProperties, PointerEvent } from "react";
 import { WORKSPACE_STATUS_ID, type DockTarget } from "./dockOrder";
+import { restingRect } from "./dockMotion";
 
 const SIDES = ["left", "right", "bottom"] as const;
 const TARGET_SIZE = 80;
@@ -35,7 +36,7 @@ export function findDockDrop({ clientX: x, clientY: y, currentTarget }: PointerE
   const items = Array.from(shell.querySelectorAll<HTMLElement>("[data-dock-item]"), (element) => ({
     id: element.dataset.dockItem,
     side: SIDES.find((side) => side === element.dataset.side),
-    rect: element.getBoundingClientRect(),
+    rect: restingRect(element),
   }));
   const item = items.find(({ rect }) => hit(rect, x, y)) ?? items.find(({ rect }) => hit(rect, x, y, GAP_TOLERANCE));
   if (!item?.side || !item.id) return edgeDrop(bounds, x, y, items, moving);

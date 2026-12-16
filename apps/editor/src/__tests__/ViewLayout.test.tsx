@@ -99,12 +99,56 @@ describe("ViewLayout left panel", () => {
     expect(screen.getByText("View controls").closest("[data-workspace-status-zone]")?.getAttribute("data-side")).toBe(
       "right",
     );
-    expect(JSON.parse(inset.textContent ?? "")).toMatchObject({ right: 116, bottom: 224 });
+    expect(JSON.parse(inset.textContent ?? "")).toMatchObject({ right: 72, bottom: 224 });
     expect(JSON.parse(localStorage.getItem("viritura.workspace.docking") ?? "")).toMatchObject({
       panelSides: { "move-test-left": "bottom" },
       statusSide: "right",
       statusPinned: true,
     });
+  });
+
+  it("opens move options from the grab bar with the keyboard", async () => {
+    const user = userEvent.setup();
+    render(
+      <ViewLayout layoutId="move-control-test" leftPanel={{ content: <div>Activity tools</div> }}>
+        <div>Main content</div>
+      </ViewLayout>,
+    );
+
+    const moveButton = screen.getByRole("button", { name: "Move panel" });
+    moveButton.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Dock bottom" })).toBeTruthy();
+  });
+
+  it("only docks from the grab bar and does not open its menu after dragging", () => {
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    vi.spyOn(motion, "matches", "get").mockReturnValue(true);
+    vi.spyOn(window, "matchMedia").mockReturnValue(motion);
+    render(
+      <ViewLayout layoutId="drag-to-edge-test" leftPanel={{ content: <div draggable>Palette item</div> }}>
+        <div>Main content</div>
+      </ViewLayout>,
+    );
+
+    const shell = document.querySelector<HTMLElement>("[data-workspace-shell]")!;
+    const panel = document.querySelector<HTMLElement>("[data-workspace-panel]")!;
+    vi.spyOn(shell, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 800, 600));
+    vi.spyOn(panel, "getBoundingClientRect").mockReturnValue(new DOMRect(14, 14, 280, 572));
+    const dragArea = screen.getByRole("button", { name: "Move panel" });
+    const drag = (target: HTMLElement) => {
+      fireEvent.pointerDown(target, { pointerId: 1, button: 0, isPrimary: true, clientX: 24, clientY: 24 });
+      fireEvent.pointerMove(target, { pointerId: 1, clientX: 400, clientY: 590 });
+      fireEvent.pointerUp(target, { pointerId: 1, clientX: 400, clientY: 590 });
+    };
+
+    drag(screen.getByText("Palette item"));
+    expect(panel.getAttribute("data-side")).toBe("left");
+
+    drag(dragArea);
+    fireEvent.click(dragArea, { detail: 1 });
+    expect(panel.getAttribute("data-side")).toBe("bottom");
+    expect(screen.queryByRole("button", { name: "Dock bottom" })).toBeNull();
   });
 
   it("keeps the docked panel available and reports a blocked pop-up", async () => {

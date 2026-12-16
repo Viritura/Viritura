@@ -108,19 +108,20 @@ The status bar is visible at the bottom by default. To reveal it only when you
 point near or tap its edge, turn off **Keep status bar visible** in
 **Settings > Appearance**.
 
-Drag the grip on the status bar or a workspace panel to the left, right, or
-bottom edge. You can also select the grip and choose a dock from its menu.
+Drag the short bar at the top of a workspace panel, or at the leading edge of
+the status bar, to the left, right, or bottom edge. Click or tap the same bar,
+or focus it and press Enter, to choose a dock from its menu.
 When docked on the left or right, the status bar stacks its controls and zooming
 in moves the slider up. The **View mode** menu shows each layout's icon next to
 its full name. Choose **Concert** or **Written** to change how pitches are displayed.
-To reorder items in the same dock, drag a grip until the drop marker shows
+To reorder items in the same dock, drag a bar until the drop marker shows
 the new position, or use the move commands in its menu. Bottom panels stay
 side by side, and the status bar can go above or below their row.
 
 > [!NOTE]
 > **Availability: Web app with pop-ups allowed**
 >
-> To undock a panel, select its grip and choose **Open in separate window**.
+> To undock a panel, select its bar and choose **Open in separate window**.
 > Close that window or choose **Return to editor** to put it back in its last
 > dock. In the desktop app, move panels between the three docks instead.
 

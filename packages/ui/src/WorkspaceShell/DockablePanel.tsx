@@ -118,25 +118,23 @@ export function DockablePanel({
     if (next) setPopup({ window: next, body: next.document.body });
   }
 
-  const controls = (
-    <div className={styles.panelDockControls}>
-      {popup ? (
-        <button type="button" className={styles.dockGrip} onClick={() => setPopup(null)}>
-          Return to editor
-        </button>
-      ) : (
-        <DockControl
-          id={id}
-          label={label}
-          side={side}
-          steps={steps}
-          onMove={(target) => onMove(id, target)}
-          onPreview={onPreview}
-          onPopOut={allowPopout ? popOut : undefined}
-        />
-      )}
+  const controls = popup ? (
+    <button type="button" className={styles.returnToEditor} onClick={() => setPopup(null)}>
+      Return to editor
+    </button>
+  ) : (
+    <>
+      <DockControl
+        id={id}
+        label={label}
+        side={side}
+        steps={steps}
+        onMove={(target) => onMove(id, target)}
+        onPreview={onPreview}
+        onPopOut={allowPopout ? popOut : undefined}
+      />
       {blocked && <span role="alert">Allow pop-ups to open this panel in a separate window.</span>}
-    </div>
+    </>
   );
   const content = (
     <PortalContainer.Provider value={popup?.body}>

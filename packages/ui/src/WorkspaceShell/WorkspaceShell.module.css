@@ -170,6 +170,7 @@
 }
 
 .statusZoneVisible > *,
+.statusZone[data-dock-dragging] > *,
 .statusZone:has(:focus-visible) > *,
 .statusZone:has([data-state="open"]) > * {
   opacity: 1;
@@ -191,29 +192,100 @@
   width: 100%;
 }
 
-.panelDockControls {
-  align-items: center;
-  display: flex;
-  flex-shrink: 0;
-  font-size: var(--type-small-size);
-  gap: var(--space-2);
-  padding: 2px var(--space-2);
-}
+/*
+ * A thin pill like a mobile home indicator. The visible pill stays small; the
+ * button around it is the hit area. Panel chrome clips overflow and the tab row
+ * sits directly below, so the hit area is real layout rather than an invisible
+ * overhang: 24px tall meets the WCAG 2.5.8 minimum, and coarse pointers get a
+ * 120x36 target instead.
+ */
+.grabBar {
+  --grab-bar-hit-block: 24px;
+  --grab-bar-hit-inline: 72px;
+  --grab-bar-pill-block: 4px;
+  --grab-bar-pill-inline: 36px;
 
-.dockGrip {
   align-items: center;
-  border-radius: 6px;
+  align-self: center;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
   cursor: grab;
   display: inline-flex;
   flex-shrink: 0;
+  height: var(--grab-bar-hit-block);
   justify-content: center;
-  min-height: 24px;
-  min-width: 26px;
+  padding: 0;
   touch-action: none;
+  width: var(--grab-bar-hit-inline);
 }
 
-.dockGrip:active {
+.grabBar::before {
+  background: currentColor;
+  border-radius: var(--radius-pill);
+  content: "";
+  height: var(--grab-bar-pill-block);
+  width: var(--grab-bar-pill-inline);
+}
+
+/* In the bottom status pill the bar sits at the leading edge, rotated upright. */
+.statusZone[data-side="bottom"] .grabBar {
+  --grab-bar-hit-inline: 40px;
+  --grab-bar-pill-inline: 20px;
+
+  height: var(--grab-bar-hit-inline);
+  width: var(--grab-bar-hit-block);
+}
+
+.statusZone[data-side="bottom"] .grabBar::before {
+  height: var(--grab-bar-pill-inline);
+  width: var(--grab-bar-pill-block);
+}
+
+.statusZone:not([data-side="bottom"]) .grabBar {
+  --grab-bar-hit-inline: 56px;
+  --grab-bar-pill-inline: 28px;
+}
+
+.grabBar:hover,
+.grabBar:focus-visible,
+.grabBar[data-state="open"] {
+  color: var(--text);
+}
+
+.grabBar:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.grabBar:active {
   cursor: grabbing;
+}
+
+@media (any-pointer: coarse) {
+  .grabBar {
+    --grab-bar-hit-block: 36px;
+    --grab-bar-hit-inline: 120px;
+    --grab-bar-pill-block: 5px;
+    --grab-bar-pill-inline: 44px;
+  }
+
+  .statusZone[data-side="bottom"] .grabBar {
+    --grab-bar-hit-inline: 48px;
+    --grab-bar-pill-inline: 24px;
+  }
+
+  .statusZone:not([data-side="bottom"]) .grabBar {
+    --grab-bar-hit-inline: 64px;
+    --grab-bar-pill-inline: 32px;
+  }
+}
+
+.returnToEditor {
+  align-self: center;
+  cursor: pointer;
 }
 
 .dockMenu {
@@ -228,13 +300,23 @@
   z-index: 100;
 }
 
+/* The dragged item follows the pointer; the drop preview shows where it will land. */
+.shell [data-dock-dragging] {
+  cursor: grabbing;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.28));
+  opacity: 0.9;
+  transform: translate(var(--dock-drag-x, 0), var(--dock-drag-y, 0));
+  will-change: transform;
+  z-index: 30;
+}
+
 .dropPreview {
   background: rgba(var(--accent-rgb), 0.18);
   border: 2px solid rgb(var(--accent-rgb));
   border-radius: 12px;
   pointer-events: none;
   position: absolute;
-  z-index: 11;
+  z-index: 31;
 }
 
 .dropPreview:not([data-insertion])[data-side="left"],

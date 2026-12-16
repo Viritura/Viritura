@@ -3,6 +3,8 @@ import {
   cloneElement,
   isValidElement,
   useCallback,
+  useLayoutEffect,
+  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -22,6 +24,7 @@ import {
 } from "./dockLayout";
 import styles from "./WorkspaceShell.module.css";
 import { StatusDock } from "./statusDock";
+import { playDockMotion, snapshotDock, type DockSnapshot } from "./dockMotion";
 
 export interface WorkspaceDocking {
   panelSides: Readonly<Partial<Record<string, PanelSide>>>;
@@ -72,6 +75,17 @@ export function WorkspaceShell({
   children,
 }: WorkspaceShellProps): React.ReactElement {
   const [preview, setPreview] = useState<DockDrop | null>(null);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const motion = useRef<DockSnapshot | null>(null);
+  const attachShell = useCallback(
+    (node: HTMLDivElement | null) => {
+      shellRef.current = node;
+      if (typeof ref === "function") return ref(node);
+      if (ref) ref.current = node;
+      return undefined;
+    },
+    [ref],
+  );
   const [popped, setPopped] = useState<ReadonlySet<string>>(() => new Set());
   const onPoppedOut = useCallback((id: string, out: boolean) => {
     setPopped((current) => {
@@ -91,12 +105,20 @@ export function WorkspaceShell({
   const docked = entries.filter(({ id }) => !popped.has(id));
   const layout = layoutPanels(panelsHidden ? [] : docked, statusSide, docking?.orders);
   const canvasInsets = getCanvasInsets(layout, panelsHidden, statusVisible, showPanelHandle);
-  const move = (id: string, target: DockTarget) =>
+  const dockKey = JSON.stringify([layout.orders, statusSide]);
+  useLayoutEffect(() => {
+    const pending = motion.current;
+    motion.current = null;
+    if (pending && shellRef.current) playDockMotion(shellRef.current, pending);
+  }, [dockKey]);
+  const move = (id: string, target: DockTarget) => {
+    if (shellRef.current) motion.current = snapshotDock(shellRef.current);
     docking?.onMove(
       id,
       target.side,
       reorderDockItems(layout.orders[target.side], id, target, layout.statusInsideBottom),
     );
+  };
 
   const rootClass = className ? `${styles.shell} ${className}` : styles.shell;
   const statusClass = statusVisible ? `${styles.statusZone} ${styles.statusZoneVisible}` : styles.statusZone;
@@ -107,7 +129,7 @@ export function WorkspaceShell({
   } as CSSProperties;
 
   return (
-    <div ref={ref} className={rootClass} style={shellStyle} data-workspace-shell>
+    <div ref={attachShell} className={rootClass} style={shellStyle} data-workspace-shell>
       {canvas !== undefined && <div className={styles.canvasLayer}>{canvas(canvasInsets)}</div>}
       <div hidden={panelsHidden}>
         {entries.map(({ id, panel, side }) => {

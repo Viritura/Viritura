@@ -50,6 +50,52 @@ test("@smoke boots the editor and opens contextual help", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Help Viritura", exact: true })).toBeVisible();
 });
 
+for (const fullscreenFocus of [true, false]) {
+  test(`fullscreen ${fullscreenFocus ? "focuses on the score" : "keeps the workspace chrome"}`, async ({ page }) => {
+    await page.addInitScript((focus) => {
+      localStorage.setItem("viritura.workspace.docking", JSON.stringify({ fullscreenFocus: focus }));
+    }, fullscreenFocus);
+    await openEditor(page);
+    const zone = page.locator("[data-workspace-status-zone]");
+    const statusChrome = zone.locator(":scope > *");
+    const panel = page.locator("[data-workspace-panel='write-left']");
+    const activity = page.getByRole("button", { name: "Publish", exact: true });
+    const viewMode = zone.getByRole("button", { name: "View mode" });
+
+    await expect(panel).toBeVisible();
+    await expect(activity).toBeVisible();
+    await viewMode.click();
+    const responsive = page.getByRole("option", { name: "Responsive", exact: true });
+    await expect(responsive.locator("svg.lucide-layout-template")).toBeVisible();
+    await responsive.click();
+    await expect(viewMode).toHaveText("Responsive");
+    expect(await page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+
+    await zone.getByRole("button", { name: "Enter fullscreen" }).click();
+    const exit = zone.getByRole("button", { name: "Exit fullscreen" });
+    await expect(exit).toBeAttached();
+    if (fullscreenFocus) {
+      await expect(panel).toBeHidden();
+      await expect(activity).toBeHidden();
+      await page.mouse.move(400, 300);
+      await expect(statusChrome).toHaveCSS("opacity", "0");
+      const viewport = page.viewportSize();
+      if (!viewport) throw new Error("Missing editor viewport");
+      await page.mouse.move(viewport.width / 2, viewport.height - 4);
+    } else {
+      await expect(panel).toBeVisible();
+      await expect(activity).toBeVisible();
+    }
+    await expect(statusChrome).toHaveCSS("opacity", "1");
+    await expect(viewMode).toHaveText("Responsive");
+    await exit.click();
+    await expect(zone.getByRole("button", { name: "Enter fullscreen" })).toBeVisible();
+    await expect(panel).toBeVisible();
+    await expect(activity).toBeVisible();
+    await expect(viewMode).toHaveText("Responsive");
+  });
+}
+
 test("docks the status bar vertically and redocks a panel after closing its pop-out", async ({ page }) => {
   await openEditor(page);
   const workspace = page
@@ -180,9 +226,15 @@ test("reorders panels and the status bar within shared docks", async ({ page }) 
   const exportGrip = exportPanel.getByRole("button", { name: "Move Export panel" });
   const statusGrip = status.getByRole("button", { name: "Move status bar" });
 
+  // Dock items glide into their new frames; measure only after they come to rest.
+  const settle = () =>
+    page.waitForFunction(() =>
+      Array.from(document.querySelectorAll("[data-dock-item]")).every((item) => item.getAnimations().length === 0),
+    );
   const dock = async (grip: typeof statusGrip, side: "right" | "bottom") => {
     await grip.click();
     await page.getByRole("button", { name: `Dock ${side}` }).click();
+    await settle();
   };
   const box = async (item: typeof status) => {
     const bounds = await item.boundingBox();
@@ -195,7 +247,14 @@ test("reorders panels and the status bar within shared docks", async ({ page }) 
     await page.mouse.down();
     await page.mouse.move(x, y, { steps: 12 });
     await expect(page.locator("[data-insertion]")).toBeVisible();
+    const lifted = page.locator("[data-dock-dragging]");
+    await expect(lifted).toHaveCount(1);
+    const held = await box(lifted);
+    expect(x).toBeGreaterThanOrEqual(held.x);
+    expect(x).toBeLessThanOrEqual(held.x + held.width);
     await page.mouse.up();
+    await expect(lifted).toHaveCount(0);
+    await settle();
   };
 
   await dock(layoutGrip, "right");
@@ -224,6 +283,7 @@ test("reorders panels and the status bar within shared docks", async ({ page }) 
 
   await statusGrip.click();
   await page.getByRole("button", { name: "Move below panels" }).click();
+  await settle();
   expect((await box(status)).y).toBeGreaterThan((await box(exportPanel)).y);
 });
 
