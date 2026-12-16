@@ -149,6 +149,21 @@ describe("incremental sticky rail scan", () => {
     expect(info[0]!.clefs.at(-1)!.x).toBe(50 + 3 * SYSTEM_WIDTH + 10 + 35);
   });
 
+  it("reuses the scan across shifts when an intermediate frame is not painted", () => {
+    extractStickyClefInfo(initial, staves);
+    const shiftAll = (dx: number): DisplayList =>
+      assembledFrame(
+        reconstructor,
+        systems().map((_, prevIndex) => ({ kind: "reuse", prevIndex, dx, dy: 0 })),
+      );
+    shiftAll(35);
+    const frame = shiftAll(70);
+    stickyScanStats.commands = 0;
+    const info = extractStickyClefInfo(frame, staves);
+    expect(stickyScanStats.commands).toBe(0);
+    expect(info).toEqual(fullRescan(frame));
+  });
+
   it("falls back to one whole-frame scan when a layer knocks out ink", () => {
     const knockout = system(2, { keyHead: true });
     knockout.commands.push({ type: "EraseRect", x: 0, y: 0, w: 1, h: 1 });

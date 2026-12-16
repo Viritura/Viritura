@@ -170,6 +170,7 @@ describe("production PWA assets", () => {
         soundfont.write("sfbk", 8);
         if (!assetBaseUrl) writeFileSync(resolve(publicRoot, "sounds", "Shan-SGM-Pro-15.sf2"), soundfont);
         writeFileSync(resolve(publicRoot, "sounds", "viritura-sf2-processor.js"), "test scheduling worklet");
+        writeFileSync(resolve(publicRoot, "sounds", "viritura-room-reflections.js"), "test reflection worklet");
         writeFileSync(resolve(publicRoot, "sounds", "spessasynth_processor.min.js"), "test vendor worklet");
         writeFileSync(resolve(publicRoot, "sounds", "ir", "french-salon.wav"), "test reverb");
         writeFileSync(resolve(publicRoot, "denigma", "denigma.wasm"), "not precached");
@@ -212,6 +213,7 @@ describe("production PWA assets", () => {
           "fonts/Bravura.otf",
           "scores/example.mnx",
           "sounds/viritura-sf2-processor.js",
+          "sounds/viritura-room-reflections.js",
           "sounds/spessasynth_processor.min.js",
           "sounds/ir/french-salon.wav",
         ]) {
@@ -296,6 +298,7 @@ describe("production PWA assets", () => {
         expect(Buffer.from(await cachedSf2!.arrayBuffer())).toEqual(soundfont);
         for (const path of [
           "sounds/viritura-sf2-processor.js",
+          "sounds/viritura-room-reflections.js",
           "sounds/spessasynth_processor.min.js",
           "sounds/ir/french-salon.wav",
         ]) {

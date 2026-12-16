@@ -132,12 +132,22 @@ both the Click activity and the editor metronome. Voices are generated up front
 and selected on the audio thread without moving scheduled frames.
 
 - Oscillator: 880 Hz, 50 ms accent at gain 0.8; 440 Hz, 30 ms beat at gain
-  0.4; 440 Hz subdivision at gain 0.2; each decays exponentially to 0.001.
-- Tick and woodblock: the accent sits a fifth above the beat and the
-  subdivision a fourth below; lower levels ring shorter and darker, so levels
-  differ by pitch and timbre, not only loudness.
+  0.4; 440 Hz subdivision at gain 0.14; each decays exponentially to 0.001.
+- Tick and woodblock: peaks are 0.9, 0.6, and 0.21. The accent sits a fifth
+  above the beat and the subdivision a fourth below; lower levels ring shorter
+  and darker, so levels differ by pitch and timbre, not only loudness.
+- Every sound keeps subdivisions about 9 dB below beats so they read as
+  filler rather than as an extra pulse.
 
 ## Click program
+
+The shared fermata inspector offers **Lead-in beats (resume tempo)**. A positive
+count silences clicks from the fermata anchor, then fits that many main-beat
+clicks into the end of the existing sustained span at the resume tempo and meter.
+For example, 3 gives one free 3/4 bar into a waltz, with the instruments sustaining
+through it. It does not insert a score bar, extend the fermata, or move any later
+arrival. An insufficient span is an error, not an automatic timing change.
+Set the count to 0 to restore the usual fermata click behavior.
 
 [`buildClickSessionProgram`](../../packages/playback/src/clickSession/clickSessionProgram.ts)
 compiles the start bar, countoff, beat grouping, subdivisions, holds, and tempo

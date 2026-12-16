@@ -1872,6 +1872,13 @@ describe("NotationInspector", () => {
     await user.click(screen.getByTestId("notation-fermata-click"));
     await user.click(await screen.findByRole("option", { name: "Keep clicking" }));
     await waitFor(() => expect(currentScore().global.measures[0]!.fermatas![0]!.clickBehavior).toBe("keepClicking"));
+    const leadIn = screen.getByTestId("notation-fermata-lead-in");
+    fireEvent.change(leadIn, { target: { value: "3" } });
+    await waitFor(() => expect(currentScore().global.measures[0]!.fermatas![0]!.leadInBeats).toBe(3));
+    fireEvent.change(leadIn, { target: { value: "1.5" } });
+    expect(currentScore().global.measures[0]!.fermatas![0]!.leadInBeats).toBe(3);
+    fireEvent.change(leadIn, { target: { value: "0" } });
+    await waitFor(() => expect(currentScore().global.measures[0]!.fermatas![0]!.leadInBeats).toBe(0));
     expect(screen.queryByTestId("notation-fermata-symbol")).toBeNull();
   });
 

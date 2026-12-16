@@ -283,4 +283,51 @@ describe("translated segment copies", () => {
     }
     expect(hitCount).toBeGreaterThan(10);
   });
+
+  it("reuses cached translated copies when a retained segment revisits two offsets", () => {
+    const reconstructor = new PatchReconstructor();
+    const first = segment(0);
+    const second = segment(150);
+    reconstructor.apply(
+      patch([
+        { kind: "fresh", segment: first },
+        { kind: "fresh", segment: second },
+      ]),
+    );
+    const firstShift = reconstructor.apply(
+      patch([
+        { kind: "reuse", prevIndex: 0, dx: 0, dy: 0 },
+        { kind: "reuse", prevIndex: 1, dx: 40, dy: 12 },
+      ]),
+    );
+    const firstCopy = firstShift.retainedRenderLayers![2]!.displayList;
+    const firstCopyBefore = structuredClone(firstCopy);
+    const secondShift = reconstructor.apply(
+      patch([
+        { kind: "reuse", prevIndex: 0, dx: 0, dy: 0 },
+        { kind: "reuse", prevIndex: 1, dx: 80, dy: 24 },
+      ]),
+    );
+    const secondCopy = secondShift.retainedRenderLayers![2]!.displayList;
+    expect(secondCopy).not.toBe(firstCopy);
+
+    const returnedFirst = reconstructor.apply(
+      patch([
+        { kind: "reuse", prevIndex: 0, dx: 0, dy: 0 },
+        { kind: "reuse", prevIndex: 1, dx: 40, dy: 12 },
+      ]),
+    );
+    expect(returnedFirst.retainedRenderLayers![2]!.displayList).toBe(firstCopy);
+    expect(returnedFirst.retainedRenderLayers![2]!.bounds).toEqual(firstShift.retainedRenderLayers![2]!.bounds);
+
+    const returnedSecond = reconstructor.apply(
+      patch([
+        { kind: "reuse", prevIndex: 0, dx: 0, dy: 0 },
+        { kind: "reuse", prevIndex: 1, dx: 80, dy: 24 },
+      ]),
+    );
+    expect(returnedSecond.retainedRenderLayers![2]!.displayList).toBe(secondCopy);
+    expect(firstCopy).toEqual(firstCopyBefore);
+    expect(second).toEqual(segment(150));
+  });
 });

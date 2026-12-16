@@ -26,6 +26,11 @@ vi.mock("@viritura/audio", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@viritura/audio")>();
   return {
     ...actual,
+    createSparseReflectionRenderer: vi.fn(async (context: BaseAudioContext) => ({
+      node: context.createGain(),
+      update: vi.fn(),
+      dispose: vi.fn(),
+    })),
     ReverbEngine: vi.fn(
       class {
         constructor(private context: AudioContext) {}

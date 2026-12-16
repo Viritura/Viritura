@@ -29,6 +29,9 @@ export function compilePlaybackTiming(input: Score): PlaybackTiming {
           beat: timing.measureStartBeats[index]! + hold.atBeat,
           extraBeats: hold.extraBeats,
           clickBehavior: hold.clickBehavior ?? "silent",
+          ...(hold.leadInBeats
+            ? { startBeat: timing.measureStartBeats[index]! + hold.startBeat!, leadInBeats: hold.leadInBeats }
+            : {}),
         })),
     ),
     ...timing,

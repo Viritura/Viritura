@@ -2,15 +2,17 @@ import {
   DEFAULT_ROOM_HEIGHT_METERS,
   directPath,
   firstOrderReflectionPaths,
+  createSparseReflectionRenderer,
   type RectangularRoom,
   type RoomPosition,
+  type ReflectionTap,
+  type SparseReflectionRenderer,
 } from "@viritura/audio";
 import type { Sf2Synth } from "@viritura/audio";
 
 const REFLECTION_RMS_LIMIT = 0.25;
 const MAX_ROOM_REFLECTION_LEVEL = 1.5;
 const MIN_REFLECTION_DELAY_SECONDS = 0.001;
-const CROSSFADE_SECONDS = 0.02;
 const UPDATE_INTERVAL_MS = 25;
 
 const PLAYBACK_ROOM: RectangularRoom = {
@@ -27,21 +29,9 @@ const PLAYBACK_ROOM: RectangularRoom = {
   },
 };
 
-export interface ReflectionTap {
-  delaySeconds: number;
-  gain: number;
-}
-
 export function clampRoomReflectionLevel(level: number): number {
   if (!Number.isFinite(level)) throw new RangeError("Room reflection level must be finite.");
   return Math.max(0, Math.min(MAX_ROOM_REFLECTION_LEVEL, level));
-}
-
-interface ReflectionBank {
-  leftToRight: ConvolverNode;
-  rightToLeft: ConvolverNode;
-  merger: ChannelMergerNode;
-  gain: GainNode;
 }
 
 export function planRoomReflections(source: RoomPosition, listener: RoomPosition): ReflectionTap[] {
@@ -58,39 +48,6 @@ export function planRoomReflections(source: RoomPosition, listener: RoomPosition
   return taps.map((tap) => ({ ...tap, gain: tap.gain * scale }));
 }
 
-function reflectionImpulse(context: AudioContext, taps: readonly ReflectionTap[]): AudioBuffer {
-  const sampleCount = Math.max(1, ...taps.map((tap) => Math.ceil(tap.delaySeconds * context.sampleRate) + 2));
-  const impulse = context.createBuffer(1, sampleCount, context.sampleRate);
-  const samples = impulse.getChannelData(0);
-  for (const tap of taps) {
-    const position = tap.delaySeconds * context.sampleRate;
-    const first = Math.floor(position);
-    const fraction = position - first;
-    samples[first]! += tap.gain * (1 - fraction);
-    samples[first + 1]! += tap.gain * fraction;
-  }
-  return impulse;
-}
-
-function createBank(context: AudioContext, splitter: ChannelSplitterNode, output: GainNode): ReflectionBank {
-  const leftToRight = context.createConvolver();
-  const rightToLeft = context.createConvolver();
-  leftToRight.normalize = false;
-  rightToLeft.normalize = false;
-
-  const merger = context.createChannelMerger(2);
-  leftToRight.connect(merger, 0, 1);
-  rightToLeft.connect(merger, 0, 0);
-
-  const gain = context.createGain();
-  merger.connect(gain);
-  gain.connect(output);
-
-  splitter.connect(leftToRight, 0);
-  splitter.connect(rightToLeft, 1);
-  return { leftToRight, rightToLeft, merger, gain };
-}
-
 /**
  * Adds only delayed cross-ear returns from isolated dry channel taps.
  * The existing summed synth output remains the direct signal.
@@ -99,35 +56,34 @@ export class RoomReflectionBus {
   readonly input: GainNode;
   readonly output: GainNode;
 
-  private readonly splitter: ChannelSplitterNode;
-  private readonly banks: [ReflectionBank, ReflectionBank];
   private readonly channels = new Map<Sf2Synth, Set<number>>();
-  private activeBank = 0;
   private source: RoomPosition;
   private listener: RoomPosition;
   private pendingScene: { source: RoomPosition; listener: RoomPosition } | undefined;
   private updateTimer: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
 
-  constructor(
-    private readonly context: AudioContext,
+  private constructor(
+    private readonly context: BaseAudioContext,
     source: RoomPosition,
     listener: RoomPosition,
+    private readonly renderer: SparseReflectionRenderer,
   ) {
     this.source = { ...source, z: source.z ?? DEFAULT_ROOM_HEIGHT_METERS };
     this.listener = { ...listener, z: listener.z ?? DEFAULT_ROOM_HEIGHT_METERS };
     this.input = context.createGain();
     this.output = context.createGain();
-    this.splitter = context.createChannelSplitter(2);
-    this.input.connect(this.splitter);
+    this.input.connect(renderer.node);
+    renderer.node.connect(this.output);
+  }
 
-    this.banks = [createBank(context, this.splitter, this.output), createBank(context, this.splitter, this.output)];
-    const impulse = reflectionImpulse(context, planRoomReflections(this.source, this.listener));
-    for (const [index, bank] of this.banks.entries()) {
-      bank.leftToRight.buffer = impulse;
-      bank.rightToLeft.buffer = impulse;
-      bank.gain.gain.value = index === this.activeBank ? 1 : 0;
-    }
+  static async create(
+    context: BaseAudioContext,
+    source: RoomPosition,
+    listener: RoomPosition,
+  ): Promise<RoomReflectionBus> {
+    const renderer = await createSparseReflectionRenderer(context, planRoomReflections(source, listener));
+    return new RoomReflectionBus(context, source, listener, renderer);
   }
 
   connectChannel(synth: Sf2Synth, channel: number): void {
@@ -159,6 +115,9 @@ export class RoomReflectionBus {
       nextListener.y === this.listener.y &&
       nextListener.z === this.listener.z
     ) {
+      if (this.updateTimer !== undefined) clearTimeout(this.updateTimer);
+      this.updateTimer = undefined;
+      this.pendingScene = undefined;
       return;
     }
     this.pendingScene = { source: nextSource, listener: nextListener };
@@ -170,20 +129,8 @@ export class RoomReflectionBus {
       this.pendingScene = undefined;
       if (!scene || this.disposed) return;
 
-      const now = this.context.currentTime;
-      const incomingIndex = 1 - this.activeBank;
-      const incoming = this.banks[incomingIndex]!;
-      const outgoing = this.banks[this.activeBank]!;
-      const impulse = reflectionImpulse(this.context, planRoomReflections(scene.source, scene.listener));
-      incoming.leftToRight.buffer = impulse;
-      incoming.rightToLeft.buffer = impulse;
-      incoming.gain.gain.cancelScheduledValues(now);
-      incoming.gain.gain.setValueAtTime(0, now);
-      incoming.gain.gain.linearRampToValueAtTime(1, now + CROSSFADE_SECONDS);
-      outgoing.gain.gain.cancelScheduledValues(now);
-      outgoing.gain.gain.setValueAtTime(1, now);
-      outgoing.gain.gain.linearRampToValueAtTime(0, now + CROSSFADE_SECONDS);
-      this.activeBank = incomingIndex;
+      const reflections = planRoomReflections(scene.source, scene.listener);
+      this.renderer.update(reflections);
       this.source = scene.source;
       this.listener = scene.listener;
     }, UPDATE_INTERVAL_MS);
@@ -197,14 +144,8 @@ export class RoomReflectionBus {
       for (const channel of channels) synth.disconnectDryChannel(channel, this.input);
     }
     this.channels.clear();
-    for (const bank of this.banks) {
-      bank.leftToRight.disconnect();
-      bank.rightToLeft.disconnect();
-      bank.merger.disconnect();
-      bank.gain.disconnect();
-    }
+    this.renderer.dispose();
     this.input.disconnect();
-    this.splitter.disconnect();
     this.output.disconnect();
   }
 }

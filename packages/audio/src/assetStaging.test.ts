@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { syncSoundAssets } from "./assetStaging";
 import { buildClickWorklet } from "./clickEngine";
 import { buildSchedulingWorklet } from "./sf2Scheduling";
+import { buildReflectionWorklet } from "./roomAcoustics";
 
 vi.mock("node:fs", () => ({
   copyFileSync: vi.fn(),
@@ -64,7 +65,12 @@ describe("sound asset staging", () => {
     expect(files.get(workletPath)?.toString("utf8")).toContain("viritura:cancelScheduledNotes");
     expect(writeFileSync).toHaveBeenCalledWith(workletPath, buildSchedulingWorklet(vendorSource), "utf8");
     expect(writeFileSync).toHaveBeenCalledWith(clickWorkletPath, buildClickWorklet(), "utf8");
-    expect(writeFileSync).toHaveBeenCalledTimes(2);
+    expect(writeFileSync).toHaveBeenCalledWith(
+      resolve(destination, "viritura-room-reflections.js"),
+      buildReflectionWorklet(),
+      "utf8",
+    );
+    expect(writeFileSync).toHaveBeenCalledTimes(3);
     for (const asset of assets) {
       expect(files.get(resolve(destination, asset))).toEqual(files.get(resolve(audioRoot, "assets", "sounds", asset)));
     }

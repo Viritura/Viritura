@@ -22,6 +22,7 @@ For the shipped architecture and the remaining roadmap, see
 - [Score size, view switches and opening](#score-size-view-switches-and-opening)
 - [What the intermediate profile found](#what-the-intermediate-profile-found)
 - [Follow-up: #744 to #758](#follow-up-744-to-758)
+- [Follow-up: repeated Horizon deletion offsets](#follow-up-repeated-horizon-deletion-offsets)
 - [Still open](#still-open)
 - [Methodology](#methodology)
 
@@ -273,10 +274,47 @@ Uncommitted engine work left from #651 (31 files from 2026-12-01) was audited
 against #663 and current main: 22 files match #663 exactly, and the other 9
 hold older forms of code that #663 replaced. Nothing in it is unmerged.
 
+## Follow-up: repeated Horizon deletion offsets
+
+Measured 2026-12-09 on production previews in headed Chrome, 20 trusted
+deletions per run, A-B-B-A. Both builds used the same Rhapsody score and engine
+workload (one fresh system, 94 reused systems, 475,112-byte patch frames).
+There were no page-focus or visibility interruptions. The host was mostly idle
+and no Rust build was running during the measurement; recorded pre-run
+one-minute load averages were 3.72-4.45.
+
+- **A:** base commit `a62f121c`.
+- **B:** local treatment based on `5ff2f0e7`, with a two-entry translated-segment
+  cache in `patchFrame.ts` and `segmentTranslation.ts`.
+
+Keydown to presented frame and main-thread finalize, p50 / p95 ms:
+
+| Run | Build     | Presented frame | Main-thread finalize |
+| --- | --------- | --------------: | -------------------: |
+| A1  | Base      |       111 / 142 |                   32 |
+| B1  | Treatment |         78 / 87 |                  4.9 |
+| B2  | Treatment |        80 / 105 |                  4.8 |
+| A2  | Base      |       123 / 150 |                   36 |
+
+Patch reconstruction fell from 24-27 ms p50 on A to 1.3-1.4 ms on B. The
+bounded cache keeps two translated copies per source segment, matching the two
+recurring downstream positions in this deletion loop without retaining an
+unbounded history of offsets. Index preparation after the frame also fell from
+49-51 to 18 ms p50, as reused translated layers retain their identity-keyed
+hit-index entries. These results apply to the repeated Rhapsody deletion
+workload; edits that visit many distinct offsets may see fewer cache hits.
+Raw samples are in the session benchmark output, not the repository.
+
 ## Still open
 
-Updated after #744 to #758. Numbers come from
+Updated after #744 to #758 and #808. Numbers come from
 [the follow-up](#follow-up-744-to-758) unless stated otherwise.
+
+Per-edit work on Rhapsody is paused as of 2026-12-11 because returns are
+diminishing. Common Horizon edits are at 22 to 39 ms p50 and Page edits at 43
+to 49 ms. The remaining gaps to budget are 5 to 20 ms, spread across several
+small stage costs. The larger open costs are dense scores, cold open and work
+after the frame, listed below.
 
 - **Page engine time.** Down from 77 to 87 ms to 25 to 33 ms of a 43 to 53 ms
   Page edit, still the largest stage. Page still re-renders every cross-system
@@ -286,7 +324,13 @@ Updated after #744 to #758. Numbers come from
   full, and fresh staff content takes most of the remaining render loop.
 - **Browser gates.** Rhapsody pitch latency (26 / 34 ms against 16.6 / 33),
   Rhapsody accidental latency (72 ms against 50) and `noteInput.perf` Beethoven
-  p95 (140 ms against 80) still fail. `noteInputClick.perf` cannot run in Node.
+  p95 (140 ms against 80) still fail. `noteInputClick.perf` runs in Node again
+  since #760 posts edit presentation as a task where frames do not exist.
+  An unmerged experiment ignored subpixel drift in dependent shifts when
+  deciding whether to republish a chunk. On an earlier build it cut fresh
+  Horizon systems per accidental edit from 3 to 2 and the patch frame from
+  1.2 to 0.96 MB, without a measurable latency change. It is kept on branch
+  `agents/perf-accidental-latency` rather than merged.
 - **Insertion p95.** 77 ms in Horizon and 78 ms in Page, down from 252 and
   688 ms on 2026-12-05. The spanner-bounds analysis below comes from that
   earlier build and has not been repeated. There, insertion ordinals 6-9, 11, 18
@@ -296,9 +340,11 @@ Updated after #744 to #758. Numbers come from
   score-wide topology bit, clearing every retained system's compacted slur data.
   Page also disabled whole-system precompute reuse and repeated system-start
   continuation scans (377-381 ms in ordinals 6, 7 and 11).
-- **Horizon deletion.** Still the slowest edit at 77 / 118 ms. Finalize and first
-  paint are now 20 ms each, down from 71 and 47 ms, because the system still
-  reflows.
+- **Horizon deletion.** Still the slowest edit. The latest repeated-offset
+  production run measured 78-80 / 87-105 ms p50 / p95; translated-segment reuse
+  reduced patch reconstruction from 24-27 to 1.3-1.4 ms and main-thread finalize
+  from 32-36 to 4.8-4.9 ms. First paint was 12-15 ms. The edit still rebuilds
+  one fresh system; see the [production checkpoint](#follow-up-repeated-horizon-deletion-offsets).
 - **Dense scores.** Not re-measured. On the 510 × 33 grid a pitch edit took about
   2 s in Horizon and 2.6 s in Page.
 - **Work after the frame.** Keydown to idle is 148 to 299 ms p50, against 22 to

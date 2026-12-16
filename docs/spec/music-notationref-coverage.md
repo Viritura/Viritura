@@ -96,7 +96,7 @@ or round-trip support unless a row note says so.
   treating them as Viritura coverage.
 - Viritura's strongest MNX-pipeline coverage is conventional pitched notation,
   rhythms/rests, common signatures/barlines, voices, repeats, and explicit
-  system/page layout. Native MNX v64 tablature now supports a paired notation/TAB staff; bends, techniques, and standalone TAB remain unsupported.
+  system/page layout. Native MNX tablature now supports a paired notation/TAB staff; bends, techniques, and standalone TAB remain unsupported.
 - Viritura's MusicXML/MXL importer supports core notation outright and additional
   concepts partially. Many partial rows require `includeVendorExtensions`,
   which is off by default.

@@ -384,6 +384,7 @@ test("Rhapsody trusted accidental edits use patch IR", async ({ page }, testInfo
   for (let iteration = 0; iteration < 30; iteration += 1) {
     samples.push(await performEdit(page, iteration % 2 === 0 ? "=" : "0"));
   }
+  await attachResults(testInfo, "rhapsody-accidental", samples);
   expect(samples.every((sample) => sample.trusted)).toBe(true);
   expect(
     percentile(
@@ -403,7 +404,6 @@ test("Rhapsody trusted accidental edits use patch IR", async ({ page }, testInfo
       0.95,
     ),
   ).toBeLessThan(16.6);
-  await attachResults(testInfo, "rhapsody-accidental", samples);
 });
 
 test("Rhapsody trusted articulation edits remain local", async ({ page }, testInfo) => {

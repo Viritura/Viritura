@@ -1096,14 +1096,26 @@ score layout. Notes and their string assignments are retained.
 
 ### `showGroupName`
 
-Stored on a layout group's `_x.viritura` dictionary. Section groups containing
-multiple source instruments keep their native `label` or `labelRef` for naming,
-but their names are hidden on the score by default, including existing files.
-Set `showGroupName: true` to display the name vertically, reading bottom to top,
-centered beside the group's staves. Hidden names reserve no horizontal space.
+Stored on a layout group's `_x.viritura` dictionary. Groups keep their native
+MNX `label` or `labelRef`; placement is automatic on each system:
+
+- With no visible descendant staff or group labels, the name is horizontal,
+  centered across the group's staves, in the same column as ordinary staff
+  names. This includes a group collapsed to one staff, with or without a symbol.
+- With visible descendant names, the group name occupies an enclosing column
+  to their left. Multi-instrument section names read vertically, bottom to top.
+  Single-instrument group names remain horizontal.
+
+For groups containing multiple source instruments, an omitted `showGroupName`
+uses the name only as a shared name, not as an additional section name.
+`showGroupName: true` also shows section names, and `showGroupName: false`
+explicitly hides the name even when its descendant names are absent. Hidden
+names reserve no horizontal space. A hidden instrument-name display policy
+also hides automatically shown shared names; an explicit `showGroupName: true`
+continues to show a multi-instrument group name.
 
 In the Layouts panel, right-click a group and choose **Rename** to name it, then
-**Group name > Hidden** or **Group name > Show vertically** to control engraving.
+**Group name > Automatic**, **Hidden**, or **Show** to control engraving.
 Hiding a name does not remove its bracket, change its Layouts-panel name, or
 alter mixer grouping. This setting belongs to the layout group, so score and
 part layouts can choose independently.
@@ -1112,6 +1124,10 @@ Groups containing only one source instrument, such as a piano grand staff, keep
 their horizontal instrument label and follow the instrument-name display policy.
 Their section-name visibility menu is disabled. Instrument-name controls do not
 delete group names or change section-name visibility.
+
+This automatic placement also applies to existing files. An omitted setting
+previously hid all multi-instrument group names; it now renders a shared name
+when no descendant names are visible. Explicit Hidden remains hidden.
 
 ```json
 {
@@ -1382,6 +1398,10 @@ SMuFL-glyph chunks. There is
 no plain-string form: even a single unstyled run is written as
 `[{ "text": "dolce" }]`. Each chunk can carry inline text styling; glyph names
 stay separate from Unicode text and private-use code points.
+
+For display compatibility, the engraver renders supported literal SMuFL
+metronome characters in text runs as music glyphs. This does not change the
+stored text or imply a playback tempo; new content should use named glyph runs.
 
 Documents written before this extension existed may still carry a bare string
 in these positions. Readers widen such a string to a single-chunk array before
@@ -1814,7 +1834,8 @@ creates staff-only notation and never inserts playback time.
           "id": "shared-fermata",
           "position": { "fraction": [3, 4] },
           "multiplier": 2,
-          "clickBehavior": "silent"
+          "clickBehavior": "silent",
+          "leadInBeats": 3
         }
       ]
     }
@@ -1845,6 +1866,15 @@ phase and beat/subdivision accents when the insertion falls between pulses,
 rather than restarting the pulse at the insertion. Session tempo scaling
 applies to both music and hold clicks. Explicit hold lengths and tap-to-resume
 are not implemented.
+
+Optional `leadInBeats` fits that many main-meter beat clicks backwards from the
+hold's resume time at the resume tempo and meter (the new tempo/meter at a bar
+boundary). Subdivisions are not added to these cue beats. The entire span from
+the fermata anchor to resume is otherwise unclicked, overriding `clickBehavior`;
+instruments continue sustaining. The cue uses the existing notated duration plus
+inserted hold, never adds time, and scales with session tempo. Compilation reports
+an error if the requested cue cannot fit. Zero or omission disables the cue.
+The value must be a nonnegative 32-bit integer.
 
 Equal measure/position entries are one fermata, including equivalent fractions.
 The lexicographically lowest id wins with its settings, independently of CRDT

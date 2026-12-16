@@ -40,6 +40,7 @@ const PLACEMENT_REUSE = 0.0;
 const PLACEMENT_FRESH = 1.0;
 
 const retainedLayerCache = new WeakMap<DisplayList, RetainedRenderLayer>();
+const segmentTranslations = new WeakMap<DisplayList, { source: DisplayList; dx: number; dy: number }>();
 
 function retainedRenderLayer(displayList: DisplayList): RetainedRenderLayer {
   const cached = retainedLayerCache.get(displayList);
@@ -156,13 +157,22 @@ function translateSegmentInPlace(dl: DisplayList, dx: number, dy: number): void 
 }
 
 function shiftedSegment(segment: DisplayList, dx: number, dy: number): DisplayList {
-  const shifted = translatedSegment(segment, dx, dy);
-  const layer = retainedLayerCache.get(segment);
+  const previous = segmentTranslations.get(segment);
+  const source = previous?.source ?? segment;
+  const totalDx = (previous?.dx ?? 0) + dx;
+  const totalDy = (previous?.dy ?? 0) + dy;
+  if (totalDx === 0 && totalDy === 0) return source;
+
+  const shifted = translatedSegment(source, totalDx, totalDy);
+  segmentTranslations.set(shifted, { source, dx: totalDx, dy: totalDy });
+  const layer = retainedLayerCache.get(source);
   if (layer) {
     const bounds = layer.bounds;
     retainedLayerCache.set(shifted, {
       displayList: shifted,
-      bounds: bounds ? { x: bounds.x + dx, y: bounds.y + dy, x2: bounds.x2 + dx, y2: bounds.y2 + dy } : null,
+      bounds: bounds
+        ? { x: bounds.x + totalDx, y: bounds.y + totalDy, x2: bounds.x2 + totalDx, y2: bounds.y2 + totalDy }
+        : null,
       stateCommands: layer.stateCommands,
     });
   }

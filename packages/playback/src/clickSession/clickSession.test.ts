@@ -117,6 +117,77 @@ describe("buildClickSessionProgram", () => {
   });
 
   it.each(["timing", "timeline"] as const)(
+    "fits three next-tempo beats into a sustained fermata without moving either repeated arrival (%s)",
+    (pipeline) => {
+      const score: Score = {
+        mnx: { version: 1 },
+        global: {
+          measures: [
+            {
+              time: { count: 4, unit: 4 },
+              repeatStart: {},
+              tempos: [{ bpm: 60, value: { base: "quarter" } }],
+              fermatas: [{ id: "hold", position: { fraction: [1, 2] }, multiplier: 2 }],
+            },
+            {
+              time: { count: 3, unit: 4 },
+              repeatEnd: {},
+              tempos: [{ bpm: 156, value: { base: "quarter" }, clickSubdivision: 2 }],
+            },
+          ],
+        },
+        parts: [
+          {
+            name: "Held note",
+            measures: [
+              {
+                sequences: [
+                  {
+                    content: [
+                      { type: "event", duration: { base: "half" }, rest: {} },
+                      { type: "event", duration: { base: "half" }, notes: [{ pitch: { step: "C", octave: 4 } }] },
+                    ],
+                  },
+                ],
+              },
+              { sequences: [{ content: [], fullMeasure: { visualDuration: { base: "half", dots: 1 } } }] },
+            ],
+          },
+        ],
+      };
+      const compile = pipeline === "timing" ? compilePlaybackTiming : generateTimeline;
+      const baseline = compile(score);
+      score.global.measures[0]!.fermatas![0]!.leadInBeats = 3;
+      const source = compile(score);
+      expect(source.duration).toBe(baseline.duration);
+      expect(source.measureStartTimes).toEqual(baseline.measureStartTimes);
+      if ("events" in source && "events" in baseline) expect(source.events).toEqual(baseline.events);
+      for (const tempoPercent of [50, 100]) {
+        const scale = 100 / tempoPercent;
+        const program = buildClickSessionProgram(source, { countoff: false, tempoPercent });
+        for (const index of [0, 2]) {
+          const anchor = source.model.timeAtBeat(source.measureStartBeats[index]! + 2) * scale;
+          const arrival = baseline.measureStartTimes[index + 1]! * scale;
+          const during = program.events.filter((event) => event.time >= anchor - 1e-9 && event.time < arrival - 1e-9);
+          expect(times(during)).toEqual(
+            [3, 2, 1].map((beats) => Number((arrival - beats * (60 / 156) * scale).toFixed(6))),
+          );
+          expect(levels(during)).toEqual(["accent", "beat", "beat"]);
+          expect(program.events.find((event) => Math.abs(event.time - arrival) < 1e-9)?.level).toBe("accent");
+        }
+        expect(program.duration).toBeCloseTo(baseline.duration * scale);
+      }
+      const fromD = buildClickSessionProgram(source, { startMeasure: 1 });
+      expect(fromD.events.every((event) => event.time >= 0)).toBe(true);
+      expect(buildClickSessionProgram(source, { resolutions: [{ fromMeasure: 0, subdivision: 0 }] }).events).toEqual(
+        [],
+      );
+      score.global.measures[0]!.fermatas![0]!.leadInBeats = 100;
+      expect(() => buildClickSessionProgram(compile(score))).toThrow("too short");
+    },
+  );
+
+  it.each(["timing", "timeline"] as const)(
     "overrides one grouped bar with six eighths and restores grouping on the next bar using %s",
     (pipeline) => {
       const score: Score = {

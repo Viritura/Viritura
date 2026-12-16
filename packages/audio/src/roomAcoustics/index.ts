@@ -1,4 +1,6 @@
 export { renderMonoFirstOrderRoom, type FirstOrderRoomRender } from "./firstOrderRenderer";
+export { buildReflectionWorklet } from "./reflectionWorklet";
+export { createSparseReflectionRenderer, type ReflectionTap, type SparseReflectionRenderer } from "./sparseReflections";
 export {
   directPath,
   DEFAULT_ROOM_HEIGHT_METERS,

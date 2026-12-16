@@ -10,7 +10,7 @@ For the user-facing transport / mixer UI see [`apps/editor`'s playback component
 
 The engine is built like a recording engineer's mix, not a 3D-audio simulator:
 
-- **Stereo output.** Instruments are panned with MIDI CC10 and blended with a single shared hall reverb. The current renderer does not provide headphone-specific HRTF cues or position-dependent wall reflections.
+- **Stereo output.** Instruments are panned with MIDI CC10 and blended with a single shared hall reverb. Per-part delayed cross-ear returns follow wall and ceiling geometry; the renderer does not provide headphone-specific HRTF cues.
 - **The hall is half the sound.** Convolution reverb using real concert-hall impulse responses provides the spatial signature; everything else (per-section gain, pre-delay, EQ decorrelation) just feeds that hall sensibly.
 - **Per-section pooling, not per-part synths.** Every part in the same orchestra section (e.g. all violins) shares one `Sf2Synth` instance on different MIDI channels. Each synth receives its own transferred copy of the ~119 MiB SoundFont; pooling avoids a copy per part.
 - **One shipped SoundFont, swappable tomorrow.** Playback ships [`Shan-SGM-Pro-15.sf2`](../../packages/audio/assets/sounds/Shan-SGM-Pro-15.sf2) (Shan SGM-Pro v15, a GM/GS SoundFont, ~119 MB) staged at application build time under `/sounds/` and fetched at app boot by [`PlaybackContext`](../../packages/playback/src/PlaybackContext.tsx). The sampler interface (`ISampler`) lets us swap the SoundFont layer for higher-quality sample libraries (SFZ banks, Muse Sounds-style streamers) without touching the routing.
@@ -170,6 +170,40 @@ image. This also applies to offline exports. It is a shared-room approximation:
 the IR's recorded reflections do not move with individual instruments, and
 the post-pan send can still change level with pan or phase cancellation in
 stereo samples.
+
+Browser playback also taps each part's dry synth channels into five geometric
+cross-ear reflections (four walls and the ceiling). One sparse AudioWorklet per
+part reads all five fractional-delay taps from a shared stereo history buffer,
+instead of running four per-ear/bank convolvers over mostly empty impulses.
+Channels belonging to the same part (voices, layers, and instrument changes)
+share this processor. Geometry is computed only when source or listener
+positions change, with updates coalesced every 25 ms. Tap sets crossfade over
+20 ms on the audio thread without allocating in the render callback; updates
+arriving during a crossfade retain only the latest target. The shared hall
+convolver remains unchanged. Cost and history storage scale linearly with
+parts, not pairs of instruments; individual source positions remain exact.
+
+The standalone browser regression renders 30 parts at 44.1, 48, and 96 kHz
+and compares both PCM channels against the former convolution graph (maximum
+absolute residual below `1e-5`). Its opt-in benchmark measures 30, 60, and 120
+parts. On the Windows Chrome validation host, median rendering times for
+3 seconds at 48 kHz were:
+
+| Parts | Former convolvers | Sparse worklets |
+| ----- | ----------------- | --------------- |
+| 30    | 1,410 ms          | 226 ms          |
+| 60    | 3,171 ms          | 487 ms          |
+| 120   | 6,907 ms          | 1,083 ms        |
+
+These are isolated reflection-DSP measurements, not full-synth playback or a
+real-time underrun guarantee. Run the server-independent fixture from the
+repository root in PowerShell:
+
+```powershell
+$env:PLAYWRIGHT_BASE_URL = "http://127.0.0.1" # disables the app preview server
+$env:VIRITURA_AUDIO_BENCHMARK = "1"
+pnpm exec playwright test --config playwright.performance.config.ts roomReflections.spec.ts
+```
 
 SpessaSynth's built-in reverb and chorus are disabled in browser playback and
 exports. The visible room graph is the only added reverb, so Wet = 0 and No
@@ -341,7 +375,7 @@ fixed at its default, and VST3 instruments are not rendered.
 - **No HRTF / binaural panning.** Wrong fit for 2D stereo orchestral playback.
 - **No per-part SF2 synths.** Too expensive; section pooling + CC10 pan is the right trade-off.
 - **No algorithmic Schroeder / FDN reverb.** The implementation is convolution-only against real-room IRs — they already encode early reflections, natural air absorption, and room geometry. (The original plan considered algorithmic reverb as a fallback; in practice the IR set ships with every install so the fallback isn't needed.)
-- **No early-reflection tap network.** Folded into the IRs.
+- **No full directional early-reflection renderer.** The per-part tap network provides delayed cross-ear returns only; the shared IR supplies the remaining room character.
 - **No stereo decorrelation per part.** String solo widening is handled explicitly by `LayeredSampler` adding ensemble voices; further per-part decorrelation has diminishing returns for the complexity.
 
 ---

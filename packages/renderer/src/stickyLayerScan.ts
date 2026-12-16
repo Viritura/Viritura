@@ -11,7 +11,7 @@
  */
 
 import { hasEraseRect } from "./inkMask";
-import { translationSourceOf } from "./segmentTranslation";
+import { commandOrderKey } from "./segmentTranslation";
 import type { DisplayList, DrawGlyph, RenderCommand } from "./wasm";
 
 const FLAT = 0xe260;
@@ -64,7 +64,7 @@ export interface StickySources {
   keyRuns: Map<string, KeyRun[]>;
 }
 
-const scans = new WeakMap<readonly RenderCommand[], CachedScan>();
+const scans = new WeakMap<object, CachedScan>();
 
 /** Commands examined by layer scans; lets tests assert that work is bounded. */
 export const stickyScanStats = { commands: 0 };
@@ -112,20 +112,12 @@ function glyphX(layer: DisplayList, index: number): number {
   return (layer.commands[index] as DrawGlyph).x;
 }
 
-function cachedScan(commands: readonly RenderCommand[], layer: DisplayList): LayerScan | undefined {
-  const cached = scans.get(commands);
-  return cached && cached.elementIds === layer.elementIds && cached.length === layer.commands.length
-    ? cached.scan
-    : undefined;
-}
-
 function layerScan(layer: DisplayList): LayerScan {
-  let scan = cachedScan(layer.commands, layer);
-  if (!scan) {
-    const source = translationSourceOf(layer.commands);
-    scan = (source && cachedScan(source, layer)) || scanLayer(layer);
-    scans.set(layer.commands, { elementIds: layer.elementIds, length: layer.commands.length, scan });
-  }
+  const key = commandOrderKey(layer.commands);
+  const cached = scans.get(key);
+  if (cached && cached.elementIds === layer.elementIds && cached.length === layer.commands.length) return cached.scan;
+  const scan = scanLayer(layer);
+  scans.set(key, { elementIds: layer.elementIds, length: layer.commands.length, scan });
   return scan;
 }
 

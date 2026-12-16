@@ -25,4 +25,8 @@
     <!-- Surface generated-code analysis too, but don't gate on it. -->
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Pin the transitive IdentityModel dependency to its security fix. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+  </ItemGroup>
 </Project>

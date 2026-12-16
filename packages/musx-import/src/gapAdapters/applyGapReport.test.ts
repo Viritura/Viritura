@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DenigmaGap, DenigmaGapReport } from "../types";
+import { hasKnownGapShapeReferences, isDenigmaGapShapeTable } from "../types";
 import { applyDenigmaGapReport } from "./applyGapReport";
 import { isRecord, type JsonRecord } from "./types";
 
@@ -828,6 +829,46 @@ describe("applyDenigmaGapReport", () => {
       disposition: "unhandled",
     });
     expect(result.diagnostics[0]?.severity).toBe("warning");
+  });
+
+  it("accepts v8 articulation gaps with report-level shapes and reports them as unhandled", () => {
+    const gap = {
+      anchor: "ev1n1",
+      extent: "complete",
+      type: "articulation",
+      articulation: { kind: "technique", type: "snap-pizzicato", shape: "shape-1" },
+    };
+    const shapes = { "shape-1": { unit: "staff-space", origin: "handle", svg: "<svg/>" } };
+    const schema8Report = { ...report([gap]), schemaVersion: 8 as const, shapes };
+
+    expect(isDenigmaGapShapeTable(shapes)).toBe(true);
+    expect(hasKnownGapShapeReferences(schema8Report.gaps, shapes)).toBe(true);
+    const result = applyDenigmaGapReport(JSON.stringify(document()), schema8Report);
+    expect(result.outcomes[0]).toMatchObject({
+      type: "articulation",
+      subtype: "snap-pizzicato",
+      disposition: "unhandled",
+    });
+    expect(result.diagnostics[0]?.severity).toBe("warning");
+  });
+
+  it("rejects a v8 gap that references a missing report-level shape", () => {
+    const schema8Report = {
+      ...report([
+        {
+          anchor: "ev1n1",
+          extent: "complete",
+          type: "articulation",
+          articulation: { kind: "technique", type: "snap-pizzicato", shape: "shape-missing" },
+        },
+      ]),
+      schemaVersion: 8 as const,
+      shapes: {},
+    };
+
+    expect(() => applyDenigmaGapReport(JSON.stringify(document()), schema8Report)).toThrow(
+      "Unsupported or malformed Denigma gap-report schema version 8.",
+    );
   });
 
   it("leaves tab slides and malformed known payloads unhandled", () => {

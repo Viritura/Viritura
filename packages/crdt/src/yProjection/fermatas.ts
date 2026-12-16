@@ -15,6 +15,11 @@ function isGlobalFermata(value: unknown): value is GlobalFermata {
     fraction.length === 2 &&
     fraction.every((item) => typeof item === "number") &&
     (entry["multiplier"] === undefined || typeof entry["multiplier"] === "number") &&
+    (entry["leadInBeats"] === undefined ||
+      (typeof entry["leadInBeats"] === "number" &&
+        Number.isSafeInteger(entry["leadInBeats"]) &&
+        entry["leadInBeats"] >= 0 &&
+        entry["leadInBeats"] <= 4294967295)) &&
     (entry["clickBehavior"] === undefined ||
       entry["clickBehavior"] === "silent" ||
       entry["clickBehavior"] === "keepClicking")

@@ -1,12 +1,12 @@
 {
-  "denigmaCommit": "21346acd79b7638c865d9425ffef13ac7943f804",
+  "denigmaCommit": "bce9255f18fadfa29f4ba7870870ab0f04ec4234",
   "denigmaVersion": "4.0.0",
   "mnxSchemaVersion": null,
-  "validatedMnxSchemaVersion": 60,
-  "mnxDocumentVersion": 57,
-  "origin": "github-actions:46027483928",
+  "validatedMnxSchemaVersion": 65,
+  "mnxDocumentVersion": 65,
+  "origin": "github-actions:48633592069",
   "emscriptenImage": "emscripten/emsdk:5.0.7@sha256:4e332f7343b6f66320bf72f7ecc01a3d9f3866721a13b0e5c7b96505d6ab148a",
-  "moduleSha256": "8b3c362e83e568e7aaae7d38ec6ab1bb79f21b09ff55e059962a8f46a38a8e82",
-  "wasmSha256": "a2eb50c4d54915c83b688b64972f1093325d525ebeab3eb9d97110ae00e30a46",
-  "wasmBytes": 12890775
+  "moduleSha256": "2eb2dae310251f490b7914cfa1cfc13c88b1ca7822fae5e3dabf19b62d3c37b1",
+  "wasmSha256": "2ca69e6dc2263aa1b52113de217f1ea8aa6c352843ccda9188bc9a9b322ddc60",
+  "wasmBytes": 13463293
 }

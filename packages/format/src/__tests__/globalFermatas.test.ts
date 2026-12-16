@@ -15,7 +15,9 @@ function score(): Score {
       measures: [
         {
           time: { count: 4, unit: 4 },
-          fermatas: [{ id: "shared", position: { fraction: [3, 4] }, multiplier: 2.75, clickBehavior: "keepClicking" }],
+          fermatas: [
+            { id: "shared", position: { fraction: [3, 4] }, multiplier: 2.75, clickBehavior: "silent", leadInBeats: 3 },
+          ],
         },
       ],
     },
@@ -201,6 +203,12 @@ describe("global fermata interchange", () => {
   it.each([0, -1, Infinity, NaN])("rejects invalid global multipliers %s", (multiplier) => {
     const input = score();
     input.global.measures[0]!.fermatas![0]!.multiplier = multiplier;
+    expect(() => serializeMnx(input)).toThrow();
+  });
+
+  it.each([-1, 1.5, Infinity, NaN, 4294967296])("rejects invalid lead-in counts %s", (leadInBeats) => {
+    const input = score();
+    input.global.measures[0]!.fermatas![0]!.leadInBeats = leadInBeats;
     expect(() => serializeMnx(input)).toThrow();
   });
 });

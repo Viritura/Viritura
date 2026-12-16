@@ -106,7 +106,13 @@ function realizeFermataHolds(
   return sourceSpans.flatMap((span) => {
     const result = (timeline.fermataHolds ?? [])
       .filter((hold) => hold.beat > span.startBeat + 1e-9 && hold.beat <= span.endBeat + 1e-9)
-      .map((hold) => ({ ...hold, beat: outputBeat + hold.beat - span.startBeat }));
+      .map((hold) => ({
+        ...hold,
+        beat: outputBeat + hold.beat - span.startBeat,
+        ...(hold.startBeat === undefined
+          ? {}
+          : { startBeat: outputBeat + Math.max(hold.startBeat - span.startBeat, 0) }),
+      }));
     outputBeat += span.endBeat - span.startBeat;
     return result;
   });

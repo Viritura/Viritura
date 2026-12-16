@@ -14,26 +14,26 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@audio/encode-mp3": "^2.0.1",
+    "@audio/encode-mp3": "^2.0.2",
     "@viritura/audio": "workspace:*",
     "@viritura/core": "workspace:*",
     "@viritura/midi": "workspace:*",
     "@viritura/renderer": "workspace:*",
     "@viritura/sound-profiles": "workspace:*",
     "@viritura/ui": "workspace:*",
-    "lucide-react": "^1.85.0",
+    "lucide-react": "^1.89.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "sonner": "^2.0.7",
-    "spessasynth_lib": "^4.4.7",
+    "sonner": "^2.0.8",
+    "spessasynth_lib": "^4.4.13",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "happy-dom": "^21.0.4",
-    "spessasynth_core": "^4.4.10",
+    "spessasynth_core": "^4.4.16",
     "typescript": "^5.7.0",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freeze } from "immer";
 import { CHORDS_PART_ID, voiceChordSymbol, type Score } from "@viritura/core";
 import { Sf2Synth } from "@viritura/audio";
+import * as audio from "@viritura/audio";
 import { serializeMnx } from "@viritura/format";
 import { getPlaybackSnapshot, PlaybackProvider, type VstTransport } from "@viritura/playback";
 import { getGlobalPerfTracker, type DisplayList } from "@viritura/renderer";
@@ -255,6 +256,11 @@ async function click(canvas: HTMLElement, point = pointer) {
 const synths: ReturnType<typeof recordingSynth>[] = [];
 
 beforeEach(() => {
+  vi.spyOn(audio, "createSparseReflectionRenderer").mockImplementation(async (context) => ({
+    node: context.createGain(),
+    update: vi.fn(),
+    dispose: vi.fn(),
+  }));
   vi.clearAllMocks();
   synths.length = 0;
   vi.stubGlobal("AudioContext", ChordAudioDevice);

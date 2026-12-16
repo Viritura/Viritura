@@ -10,11 +10,12 @@ export function isClickSound(value: unknown): value is ClickSound {
   return CLICK_SOUNDS.some((sound) => sound === value);
 }
 
-const GAINS = [0.9, 0.6, 0.3] as const;
+// Subdivisions sit about 9 dB below beats so they read as filler rather than pulse.
+const GAINS = [0.9, 0.6, 0.21] as const;
 const OSCILLATOR_SPECS = [
   [880, 0.05, 0.8],
   [440, 0.03, 0.4],
-  [440, 0.03, 0.2],
+  [440, 0.03, 0.14],
 ] as const;
 
 function sineVoice(sampleRate: number, level: number): Float32Array {

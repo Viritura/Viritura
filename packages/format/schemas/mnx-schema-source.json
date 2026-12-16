@@ -1,8 +1,8 @@
 {
   "upstreamRepository": "https://github.com/w3c-cg/mnx",
-  "upstreamCommit": "1a5e403dbdf139f0b14fe28ddf3a1dbe6cf73468",
+  "upstreamCommit": "f2f764985aabf663f5f384b47a34b791c41ad972",
   "upstreamPath": "docs/mnx-schema.json",
-  "upstreamBlob": "706f7eae2cc9b242ff96d08359c8737ed8f41223",
-  "schemaId": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/64",
-  "canonicalSha256": "ae1224db625d48d619380abb058eda154e77e39337df7723f09d04f9d3c4de4e"
+  "upstreamBlob": "36a6246da226ab6c1fea45ba442dc486f59985c2",
+  "schemaId": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/65",
+  "canonicalSha256": "52e657b812d5fb3f7cea726934ba569c2b1967832b06f4cb6b26deb5f1588b10"
 }

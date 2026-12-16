@@ -44,6 +44,7 @@ describe("MNX playground documents", () => {
     "key-signature-flips-default",
     "note-enclosures",
     "tablature",
+    "drumkit",
   ])("loads the official example %s through its stable hash and asset", (id) => {
     expect(playgroundCatalog.find((example) => example.id === id)?.assetUrl).toBe(`/mnx-samples/${id}.mnx`);
     expect(exampleIdFromHash(hashForExampleId(id))).toBe(id);

@@ -464,6 +464,8 @@ export interface components {
              * @enum {string}
              */
             clickBehavior: "silent" | "keepClicking";
+            /** @description Main-beat clicks at the resume tempo, fitted into the existing sustained span. Zero disables. */
+            leadInBeats?: number;
         };
         /** @description Viritura vendor extensions on a global measure object. */
         "measure-global-extensions": {
@@ -698,7 +700,7 @@ export interface components {
         };
         /** @description Viritura engraving properties on a layout group. */
         "layout-group-extensions": {
-            /** @description Show a section-group name vertically, reading bottom to top. Omitted or false hides it. Single-instrument group labels retain ordinary instrument-name behavior. */
+            /** @description Control a multi-instrument group name. Omitted shows a horizontal shared name when descendant labels are absent, otherwise hides the section name. False explicitly hides it; true shows it, vertically beside visible descendant labels or horizontally in their absence. Single-instrument group labels retain ordinary instrument-name behavior. */
             showGroupName?: boolean;
         };
         /** @description Viritura engraving properties on a layout staff. */

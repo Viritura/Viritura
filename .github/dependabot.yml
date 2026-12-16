@@ -15,6 +15,13 @@ updates:
       viritura-score-packages:
         patterns:
           - "@viritura/score-*"
+      npm-minor-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
     ignore:
       # Vite's React plugin currently accepts only the Babel plugin 0.1/0.2 lines.
       - dependency-name: "@rolldown/plugin-babel"
@@ -26,6 +33,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # num-rational 0.4 uses num-bigint 0.4 types; 0.5 cannot interoperate.
+      # Revisit when num-rational supports num-bigint 0.5.
+      - dependency-name: "num-bigint"
+        versions:
+          - ">=0.5.0, <0.6.0"
 
   - package-ecosystem: cargo
     directory: /apps/desktop/src-tauri

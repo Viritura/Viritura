@@ -12,6 +12,12 @@ pub struct GlobalFermata {
     pub multiplier: f64,
     #[serde(default, rename = "clickBehavior")]
     pub click_behavior: GlobalFermataClickBehavior,
+    #[serde(
+        default,
+        rename = "leadInBeats",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub lead_in_beats: Option<u32>,
 }
 
 fn default_multiplier() -> f64 {

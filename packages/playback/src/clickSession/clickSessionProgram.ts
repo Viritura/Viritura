@@ -161,6 +161,10 @@ function pushFermataClicks(events: ClickProgramEvent[], context: FermataClickCon
     const offset = holdOffsets.get(hold.beat) ?? 0;
     const seconds = hold.extraBeats * model.spbAtBeat(hold.beat);
     holdOffsets.set(hold.beat, offset + seconds);
+    if (hold.leadInBeats) {
+      pushFermataLeadIn(events, context, hold, offset + seconds);
+      continue;
+    }
     if (hold.clickBehavior !== "keepClicking") continue;
     const index = measureStartBeats.findLastIndex((beat) => beat < hold.beat - 1e-9);
     const meter = measureTimeSignatures[index];
@@ -190,6 +194,59 @@ function pushFermataClicks(events: ClickProgramEvent[], context: FermataClickCon
       time += pulse.quarters * model.spbAtBeat(hold.beat);
     }
   }
+}
+
+function pushFermataLeadIn(
+  events: ClickProgramEvent[],
+  context: FermataClickContext,
+  hold: NonNullable<ClickSessionSource["fermataHolds"]>[number],
+  holdEndOffset: number,
+): void {
+  const { source, startTime, scale, countoffSeconds } = context;
+  const { model, measureStartBeats, measureTimeSignatures, playedSpans } = source;
+  const requested = hold.leadInBeats!;
+  if (!Number.isSafeInteger(requested) || requested < 0 || hold.startBeat === undefined) {
+    throw new RangeError("Fermata lead-in requires a nonnegative integer beat count and a start beat.");
+  }
+  const index = measureStartBeats.findLastIndex((beat) => beat <= hold.beat + 1e-9);
+  const meter = measureTimeSignatures[index];
+  if (!meter) throw new Error("Fermata lead-in has no resume meter.");
+  const boundaries = resolveMeter(meter).beatBoundaries;
+  const localBeat = hold.beat - measureStartBeats[index]! + (playedSpans?.[index]?.startBeat ?? 0);
+  const resolution = measureResolution(
+    context.tempoResolutions,
+    context.resolutions,
+    source.expandedMeasureToOriginal[index]!,
+  );
+  const count = clickSettingAt(resolution, localBeat).subdivision === 0 ? 0 : requested;
+  let pulse = boundaries.findLastIndex((beat) => beat < localBeat - 1e-9);
+  if (pulse < 0) pulse = boundaries.length - 2;
+  const end = model.timeAtBeat(hold.beat, "release") + holdEndOffset;
+  const begin = model.timeAtBeat(hold.startBeat);
+  const quarterSeconds = model.spbAtBeat(hold.beat);
+  const leadIn: ClickProgramEvent[] = [];
+  let time = end;
+  for (let step = 0; step < count; step++) {
+    time -= (boundaries[pulse + 1]! - boundaries[pulse]!) * quarterSeconds;
+    if (time < begin - 1e-9) {
+      throw new RangeError("Fermata is too short for the requested lead-in beats at the resume tempo.");
+    }
+    if (time >= startTime - 1e-9) {
+      leadIn.push({
+        time: countoffSeconds + (time - startTime) * scale,
+        level: pulse === 0 ? "accent" : "beat",
+      });
+    }
+    pulse = (pulse + boundaries.length - 2) % (boundaries.length - 1);
+  }
+  const muteStart = countoffSeconds + Math.max(0, begin - startTime) * scale;
+  const muteEnd = countoffSeconds + (end - startTime) * scale;
+  let write = 0;
+  for (const event of events) {
+    if (event.time < muteStart - 1e-9 || event.time >= muteEnd - 1e-9) events[write++] = event;
+  }
+  events.length = write;
+  for (const event of leadIn.reverse()) events.push(event);
 }
 
 function holdPulses(

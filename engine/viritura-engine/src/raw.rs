@@ -4896,7 +4896,7 @@ impl<'de> ::serde::Deserialize<'de> for KitKey {
 ///  ],
 ///  "properties": {
 ///    "kitComponent": {
-///      "$ref": "#/$defs/id"
+///      "$ref": "#/$defs/string"
 ///    },
 ///    "markings": {
 ///      "$ref": "#/$defs/kit-note-markings"
@@ -4929,7 +4929,7 @@ pub struct KitNote {
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub id: ::std::option::Option<Id>,
     #[serde(rename = "kitComponent")]
-    pub kit_component: Id,
+    pub kit_component: String,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
     pub markings: ::std::option::Option<KitNoteMarkings>,
     #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
@@ -6348,7 +6348,7 @@ impl ::std::convert::From<&Mnx> for Mnx {
 ///
 /// ```json
 ///{
-///  "$id": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/64",
+///  "$id": "https://w3c-cg.github.io/mnx/docs/mnx-schema.json/version/65",
 ///  "title": "MNX document",
 ///  "description": "An encoding of Common Western Music Notation.",
 ///  "$ref": "#/$defs/root"
