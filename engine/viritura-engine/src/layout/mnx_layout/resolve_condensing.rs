@@ -866,6 +866,8 @@ pub(super) fn apply_condensing_labels(
             }
         }
 
-        prev_mode = mode;
+        if !super::source_engraving::keeps_entry_label(mode, flat_staff, score, mi) {
+            prev_mode = mode;
+        }
     }
 }

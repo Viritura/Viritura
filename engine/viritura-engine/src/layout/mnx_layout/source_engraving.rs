@@ -221,6 +221,15 @@ pub(super) fn restore_solo_clef(
     );
 }
 
+pub(super) fn keeps_entry_label(
+    mode: Option<&MergeMode>,
+    staff: &FlatStaff,
+    score: &Score,
+    measure: usize,
+) -> bool {
+    matches!(mode, Some(MergeMode::AllRest)) && mixed_instruments(staff, score, measure)
+}
+
 pub(super) fn entry_label(
     mode: &MergeMode,
     previous: Option<&MergeMode>,

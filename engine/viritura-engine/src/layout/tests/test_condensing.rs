@@ -1603,7 +1603,7 @@ fn shared_staff_uses_the_sounding_instruments_written_context() {
              "measures":[bass_rest,note("bcl-in"),rest,note("bcl-back"),rest]}
         ],
         "layouts":[{"id":"shared","content":[{
-            "type":"staff","sources":[{"part":"fl"},{"part":"bcl"}]
+            "type":"staff","label":"Winds","sources":[{"part":"fl"},{"part":"bcl"}]
         }]}],
         "scores":[{"name":"Score","layout":"shared"}]
     });
@@ -1628,11 +1628,12 @@ fn shared_staff_uses_the_sounding_instruments_written_context() {
         let concert = render(false);
         let written = render(true);
         let labels = find_text_labels(&written);
-        assert!(labels.iter().any(|label| label == "Fl."), "{labels:?}");
-        assert!(
-            labels.iter().any(|label| label == "Bass Clarinet"),
-            "{labels:?}"
-        );
+        let entries = labels
+            .iter()
+            .filter(|label| matches!(label.as_str(), "Fl." | "Bass Clarinet"))
+            .map(String::as_str)
+            .collect::<Vec<_>>();
+        assert_eq!(entries, ["Fl.", "Bass Clarinet", "Fl."], "{labels:?}");
         assert!(!labels.iter().any(|label| label == "1." || label == "2."));
         let bounds = |dl: &DisplayList, index| {
             let bounds = dl

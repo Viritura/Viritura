@@ -440,6 +440,7 @@ sounding source sets the staff's written pitch and key, and the staff retains
 that written context through rests. When different instruments take turns,
 their entries use the instrument's short name (or full name if none is given)
 instead of a player number.
+Rests do not cause the same instrument label to repeat at its next entry.
 This does not infer a single doubling player or insert "To ..." reminders.
 
 - B♭ Cl 1 + B♭ Cl 2 → can condense.

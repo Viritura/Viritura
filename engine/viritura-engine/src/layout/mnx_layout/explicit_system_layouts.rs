@@ -536,15 +536,22 @@ pub(super) fn build_explicit_system_layouts<'a>(
             } else {
                 false
             };
-            previous_condensing = condensing_mode;
             append_partial_unison_label(
                 &mut virtual_part,
-                previous_condensing.as_ref(),
+                condensing_mode.as_ref(),
                 effective_staff,
                 score,
                 measure_index,
                 &active_time,
             );
+            if !super::source_engraving::keeps_entry_label(
+                condensing_mode.as_ref(),
+                effective_staff,
+                score,
+                measure_index,
+            ) {
+                previous_condensing = condensing_mode;
+            }
 
             tuning.carry(effective_staff, score, measure_index, &mut virtual_part);
             let has_start_clef = virtual_part.clefs.as_ref().is_some_and(|clefs| {
