@@ -54,35 +54,8 @@ pub(super) fn endpoint_note_position(
         ))
 }
 
-#[allow(clippy::too_many_arguments)] // Compares both rendered endpoint frames.
-pub(super) fn grace_source_needs_stem_escape(
-    src: &EventRenderInfo,
-    tgt_eff_y: f64,
-    tgt_y_pos: f64,
-    src_eff_y: f64,
-    src_y_pos: f64,
-    curve_above: bool,
-    src_targets_note: bool,
-    sp: f64,
-) -> bool {
-    src.mag < 1.0
-        && src.stem_up
-        && !src_targets_note
-        && (curve_above
-            || tgt_eff_y + tgt_y_pos * sp * 0.5 < src_eff_y + src_y_pos * sp * 0.5 - 0.5 * sp)
-}
-
-pub(super) fn notehead_y_offset(
-    on_line: bool,
-    mag: f64,
-    grace_slur: bool,
-    grace_to_chord: bool,
-    sp: f64,
-) -> f64 {
-    if grace_to_chord {
-        return 0.10 * sp;
-    }
-    let base = if on_line {
+pub(super) fn notehead_y_offset(y_pos: f64, mag: f64, grace_slur: bool, sp: f64) -> f64 {
+    let base = if (y_pos.round() as i32) % 2 == 0 {
         tuning::STAFF_LINE_CLEARANCE_LINE_SP
     } else {
         tuning::STAFF_LINE_CLEARANCE_SPACE_SP
@@ -90,7 +63,7 @@ pub(super) fn notehead_y_offset(
     base * sp
         * if grace_slur {
             if mag < 1.0 {
-                0.65
+                mag
             } else {
                 0.8
             }
@@ -230,27 +203,27 @@ impl<'a> MixedStemContour<'a> {
     }
 
     /// Returns the source tip offset and whether it still uses the stem-tip anchor.
-    pub(super) fn source(&self, stem_side: bool, on_line: bool, stem_offset: f64) -> (f64, bool) {
+    pub(super) fn source(&self, stem_side: bool, y_pos: f64, stem_offset: f64) -> (f64, bool) {
         let rise = self.note_ys.1 - self.note_ys.0;
         self.tip(
             self.src,
             self.tgt,
             self.note_ys.0,
             rise,
-            (stem_side, on_line),
+            (stem_side, y_pos),
             stem_offset,
         )
     }
 
     /// Returns the target tip offset and whether it still uses the stem-tip anchor.
-    pub(super) fn target(&self, stem_side: bool, on_line: bool, stem_offset: f64) -> (f64, bool) {
+    pub(super) fn target(&self, stem_side: bool, y_pos: f64, stem_offset: f64) -> (f64, bool) {
         let rise = self.note_ys.0 - self.note_ys.1;
         self.tip(
             self.tgt,
             self.src,
             self.note_ys.1,
             rise,
-            (stem_side, on_line),
+            (stem_side, y_pos),
             stem_offset,
         )
     }
@@ -261,7 +234,7 @@ impl<'a> MixedStemContour<'a> {
         other: &EventRenderInfo,
         note_y: f64,
         rise: f64,
-        (stem_side, on_line): (bool, bool),
+        (stem_side, y_pos): (bool, f64),
         stem_offset: f64,
     ) -> (f64, bool) {
         let (curve_dir, sp) = (self.curve_dir, self.sp);
@@ -292,7 +265,7 @@ impl<'a> MixedStemContour<'a> {
         } else {
             0.0
         };
-        let offset = curve_dir * notehead_y_offset(on_line, 1.0, false, false, sp) + float;
+        let offset = curve_dir * notehead_y_offset(y_pos, 1.0, false, sp) + float;
         if (offset - stem_offset) * curve_dir > 0.0 {
             return (stem_offset, stem_side);
         }

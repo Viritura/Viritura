@@ -4,6 +4,7 @@ use super::broken_segments::{
     emit_middle_segments, plan_broken_segments, project_continuation_y, shape_note_bound_segment,
     StaffEvents,
 };
+use super::endpoint_spring::notehead_y_offset;
 use super::global_endpoints::{GlobalSlurEvent, SystemSlurBounds};
 use super::obstacle_shapes::{append_span_tie_obstacles, ShapeObstacleIndex};
 use super::paged_curve_cache::CurveReuse;
@@ -120,22 +121,21 @@ fn stitched_span_obstacles(
     sp: f64,
     config: &LayoutConfig,
 ) -> Vec<SlurObstacle> {
-    let notehead_half_height = config.notehead_ry * sp;
     let mut obstacles = Vec::new();
     for event in events.between(source, target) {
+        let notehead_half_height = config.notehead_ry * sp * event.mag;
+        let stem_length = config.stem_length * sp * event.mag;
         let note_top = event.eff_staff_y + event.y_pos * sp * 0.5 - notehead_half_height;
         let note_bottom = event.eff_staff_y + event.y_pos_bottom * sp * 0.5 + notehead_half_height;
         let (mut top, mut bottom) = if event.stem_up {
             (
-                note_top.min(event.eff_staff_y + event.y_pos * sp * 0.5 - config.stem_length * sp),
+                note_top.min(event.eff_staff_y + event.y_pos * sp * 0.5 - stem_length),
                 note_bottom,
             )
         } else {
             (
                 note_top,
-                note_bottom.max(
-                    event.eff_staff_y + event.y_pos_bottom * sp * 0.5 + config.stem_length * sp,
-                ),
+                note_bottom.max(event.eff_staff_y + event.y_pos_bottom * sp * 0.5 + stem_length),
             )
         };
         if let Some(beam_top) = event.beam_top_y {
@@ -330,7 +330,7 @@ fn emit_cross_system_slur(
         .as_ref()
         .and_then(|id| note_map.get(id).copied())
         .unwrap_or((
-            if (src.mag < 1.0 && tgt.note_count > 1) || curve_above {
+            if curve_above {
                 tgt.y_pos
             } else {
                 tgt.y_pos_bottom
@@ -338,9 +338,8 @@ fn emit_cross_system_slur(
             tgt.eff_staff_y,
         ));
 
-    let notehead_w = src.notehead_w;
-    let src_center_x = src.x + notehead_w * 0.5;
-    let tgt_center_x = tgt.x + notehead_w * 0.5;
+    let src_center_x = src.x + src.notehead_w * 0.5;
+    let tgt_center_x = tgt.x + tgt.notehead_w * 0.5;
     let src_targets_note = slur.start_note.is_some();
     let tgt_targets_note = slur.end_note.is_some();
     let src_stem_side =
@@ -382,16 +381,13 @@ fn emit_cross_system_slur(
     } else {
         tgt_center_x
     };
-    let grace_offset = 0.65 * notehead_side_offset;
     let src_offset = if grace_slur {
-        grace_offset
+        notehead_y_offset(src_y_pos, src.mag, true, sp)
     } else {
         notehead_side_offset
     };
-    let tgt_offset = if src.mag < 1.0 && tgt.note_count > 1 && slur.end_note.is_none() {
-        0.10 * sp
-    } else if grace_slur {
-        grace_offset
+    let tgt_offset = if grace_slur {
+        notehead_y_offset(tgt_y_pos, tgt.mag, true, sp)
     } else {
         notehead_side_offset
     };
