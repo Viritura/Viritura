@@ -309,6 +309,13 @@ pub(super) fn append_instructions(
     }
 }
 
+pub(super) fn label_frame() -> StaffTextFramePresentation {
+    StaffTextFramePresentation {
+        erase_background: Some(true),
+        ..Default::default()
+    }
+}
+
 fn append_expression(
     measure: &mut PartMeasure,
     text: String,
@@ -334,7 +341,7 @@ fn append_expression(
                 instrument_reminder,
                 manual_offset: None,
                 avoid_collisions: None,
-                frame: None,
+                frame: Some(label_frame()),
             });
     }
 }

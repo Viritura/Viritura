@@ -3,9 +3,7 @@
 pub(super) mod repeat_signatures;
 
 use super::super::cache::LayoutCache;
-use super::super::condensing::{
-    condensing_label_expression, first_sounding_position, LabelStyle, MergeMode,
-};
+use super::super::condensing::{first_sounding_position, LabelStyle, MergeMode};
 use super::super::config::LayoutConfig;
 use super::super::full_score::{compute_system_object_staves, FlatStaff, GroupRange};
 use super::super::measure::{
@@ -513,7 +511,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
             let is_condensing_change = if let Some(mode) = &condensing_mode {
                 let changed = previous_condensing.as_ref() != Some(mode);
                 if changed {
-                    if let Some(text) = super::source_engraving::entry_label(
+                    if let Some(label) = super::source_engraving::entry_label(
                         mode,
                         previous_condensing.as_ref(),
                         LabelStyle::Orchestral,
@@ -529,7 +527,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                         virtual_part
                             .expressions
                             .get_or_insert_with(Vec::new)
-                            .push(condensing_label_expression(text, position));
+                            .push(label.into_expression(position));
                     }
                 }
                 changed && previous_condensing.is_some()

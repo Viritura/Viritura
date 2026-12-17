@@ -2448,6 +2448,10 @@ Staff text expressions and performance directions use native MNX
 `part-measure.text[]` items. The retired `_x.viritura.expressions` array is no
 longer read; documents containing it fail validation.
 
+Staff-text selection addresses the item in its source part measure, even when
+the item has its own MNX `id` or is displayed on a projected staff. The authored
+`id` is preserved in the score.
+
 The native `type` defaults to `"general"` and may be `"expression"`. Expression
 text remains a separate object from dynamics; layout may place matching
 expression text inline with a dynamic at the same rhythmic position, but no
@@ -2682,7 +2686,8 @@ rather than `Picc. in C (sounds C5 for written C4)`. Unusual octave-distinct
 tunings of the same instrument remain distinguishable; their labels use
 sounding pitch for written C, not numeric MNX interval counts.
 Generated labels participate in the same text-expression collision rules as
-authored directions, including on multimeasure rests.
+authored directions, including on multimeasure rests. In-score instrument
+labels and advance reminders erase underlying ink, including barlines, by default.
 
 An enabled reminder automatically attaches **just after the last preceding
 sounding notehead**, so the player can use the following rest. It stays

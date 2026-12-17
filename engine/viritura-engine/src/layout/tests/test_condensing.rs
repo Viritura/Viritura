@@ -1577,6 +1577,84 @@ fn test_condensed_auto_produces_player_labels() {
         "Auto condensing should produce 'a 2' label, found: {:?}",
         labels
     );
+    assert!(!dl
+        .commands
+        .iter()
+        .any(|cmd| matches!(cmd, RenderCommand::EraseRect { .. })));
+}
+
+#[test]
+fn shared_staff_instrument_label_erases_the_barline_behind_it() {
+    use serde_json::json;
+
+    let note = json!({"duration":{"base":"whole"},"notes":[{"pitch":{"step":"C","octave":4}}]});
+    let whole = json!({"sequences":[{"content":[note]}]});
+    let rest = json!({"sequences":[]});
+    let late_entry = json!({"sequences":[{"content":[
+        {"duration":{"base":"half","dots":1},"rest":{}},
+        {"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"C","octave":4}}]}
+    ]}]});
+    let mut document = json!({
+        "mnx":{"version":1},
+        "global":{"measures":[{"id":"m1","time":{"count":4,"unit":4}},{"id":"m2"}]},
+        "parts":[
+            {"id":"ob","name":"Oboe","measures":[whole,whole]},
+            {"id":"cl","name":"Clarinet in B♭","measures":[late_entry,rest],
+             "transposition":{"interval":{"staffDistance":1,"halfSteps":2}}},
+            {"id":"bcl","name":"Bass Clarinet","measures":[rest,whole],
+             "transposition":{"interval":{"staffDistance":8,"halfSteps":14}}}
+        ],
+        "layouts":[{"id":"grouped","content":[{"type":"group","symbol":"bracket","content":[
+            {"type":"staff","sources":[{"part":"ob"}]},
+            {"type":"staff","label":"Clarinets","sources":[{"part":"cl"},{"part":"bcl"}]}
+        ]}]}],
+        "scores":[{"name":"Score","layout":"grouped","useWritten":true}]
+    });
+    for page_width in [None, Some(300.0)] {
+        if page_width.is_some() {
+            document["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1"}]}]);
+        }
+        let score = parse_mnx(&document.to_string()).unwrap();
+        let config = LayoutConfig {
+            sp: 5.0,
+            page_width,
+            ..LayoutConfig::default()
+        };
+        let dl = layout_with_mnx_scores(&score, &config, 0);
+        let text_index = dl.commands.iter().position(|cmd| {
+            matches!(cmd, RenderCommand::DrawText { text, .. } if text == "Clarinet in B♭")
+        }).expect("missing instrument label");
+        let (mask_index, bounds) = dl
+            .commands
+            .iter()
+            .enumerate()
+            .find_map(|(index, cmd)| match cmd {
+                RenderCommand::EraseRect { x, y, w, h }
+                    if dl.element_ids[index] == dl.element_ids[text_index] =>
+                {
+                    Some((index, BoundingBox::new(*x, *y, *w, *h)))
+                }
+                _ => None,
+            })
+            .expect("instrument label must erase its background");
+        assert!(mask_index < text_index, "the mask must not erase the label");
+        let barlines = dl
+            .commands
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| dl.element_ids[*index].as_deref() == Some("m1/barline"));
+        if page_width.is_none() {
+            assert!(
+                barlines.clone().any(|(_, cmd)| matches!(cmd,
+                    RenderCommand::DrawLine { x1, y1, y2, .. } if
+                        *x1 > bounds.x && *x1 < bounds.x + bounds.width
+                        && y1.min(*y2) < bounds.y + bounds.height && y1.max(*y2) > bounds.y
+                )),
+                "the Horizon fixture must actually cross the barline"
+            );
+        }
+        assert!(barlines.into_iter().all(|(index, _)| index < mask_index));
+    }
 }
 
 #[test]

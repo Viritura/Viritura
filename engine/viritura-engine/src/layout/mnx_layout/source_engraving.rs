@@ -1,8 +1,11 @@
-use super::super::condensing::{label_for_mode_styled, LabelStyle, MergeMode};
+use super::super::condensing::{
+    condensing_label_expression, label_for_mode_styled, LabelStyle, MergeMode,
+};
 use super::super::full_score::{FlatSource, FlatStaff};
-use super::super::instrument_changes::source_instrument_name;
+use super::super::instrument_changes::{label_frame, source_instrument_name};
 use crate::model::{
     ActiveInstrument, Clef, Part, PartMeasure, PositionedClef, RhythmicPosition, Score,
+    TextExpression,
 };
 use std::ops::Range;
 
@@ -239,6 +242,25 @@ pub(super) fn keeps_entry_label(
             .is_none()
 }
 
+#[derive(Clone)]
+pub(super) enum EntryLabel {
+    Instrument(String),
+    Player(String),
+}
+
+impl EntryLabel {
+    pub(super) fn into_expression(self, position: RhythmicPosition) -> TextExpression {
+        match self {
+            Self::Instrument(name) => {
+                let mut expression = condensing_label_expression(name, position);
+                expression.frame = Some(label_frame());
+                expression
+            }
+            Self::Player(text) => condensing_label_expression(text, position),
+        }
+    }
+}
+
 pub(super) fn entry_label(
     mode: &MergeMode,
     previous: Option<&MergeMode>,
@@ -246,7 +268,7 @@ pub(super) fn entry_label(
     staff: &FlatStaff,
     score: &Score,
     measure: usize,
-) -> Option<String> {
+) -> Option<EntryLabel> {
     if let MergeMode::Solo(index) = mode {
         if mixed_instruments(staff, score, measure) {
             let part = &score.parts[staff.sources[*index].part_index];
@@ -259,9 +281,11 @@ pub(super) fn entry_label(
             }
             .unwrap_or(&part.name);
             if !name.trim().is_empty() {
-                return Some(name.to_string());
+                return Some(EntryLabel::Instrument(name.to_string()));
             }
         }
     }
-    label_for_mode_styled(mode, staff.sources.len() as u32, previous, style).text()
+    label_for_mode_styled(mode, staff.sources.len() as u32, previous, style)
+        .text()
+        .map(EntryLabel::Player)
 }

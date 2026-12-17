@@ -442,6 +442,8 @@ their entries use the instrument's short name (or full name if none is given)
 instead of a player number.
 Rests, including measures with text but no sounding notes, do not cause the
 same instrument label to repeat at its next entry.
+Instrument entry labels erase underlying ink so a barline cannot print through
+the name. Player markings such as `a 2` retain their usual presentation.
 This does not infer a single doubling player or insert "To ..." reminders.
 
 - B♭ Cl 1 + B♭ Cl 2 → can condense.

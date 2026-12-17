@@ -785,7 +785,7 @@ pub(super) fn apply_condensing_labels(
         let is_condensing_change = if let Some(m) = mode {
             let mode_changed = prev_mode != Some(m);
             if mode_changed {
-                if let Some(text) = super::source_engraving::entry_label(
+                if let Some(label) = super::source_engraving::entry_label(
                     m,
                     prev_mode,
                     label_style,
@@ -815,10 +815,9 @@ pub(super) fn apply_condensing_labels(
                                     .part
                                     .expressions
                                     .get_or_insert_with(Vec::new)
-                                    .push(condensing_label_expression(
-                                        text.clone(),
-                                        unison_onset_position(onset_beat, active_ts),
-                                    ));
+                                    .push(label.clone().into_expression(unison_onset_position(
+                                        onset_beat, active_ts,
+                                    )));
                                 a2_placed.insert(mi - 1);
                                 true
                             } else {
@@ -840,7 +839,7 @@ pub(super) fn apply_condensing_labels(
                             .part
                             .expressions
                             .get_or_insert_with(Vec::new)
-                            .push(condensing_label_expression(text, position));
+                            .push(label.into_expression(position));
                     }
                 }
             }

@@ -333,7 +333,8 @@ fn shorten_later_part_note(score: &mut Score) -> Option<(usize, usize)> {
 /// Reconstruct the full display list from a patch frame the way the client
 /// will: walk the placements in order, appending either a shifted copy of a
 /// previously-held segment (`Reuse`) or the freshly-rendered segment
-/// (`Fresh`), then append the global overlay and attach the page list.
+/// (`Fresh`), then append the global overlay, attach the page list, and raise
+/// staff text knockouts above the assembled musical ink.
 ///
 /// Returns the reconstructed list and the per-system segments to carry into the
 /// next frame. Crucially, a reused system carries its **untranslated original**
@@ -394,7 +395,7 @@ pub(super) fn reconstruct(
         }
     }
     dl.page_turn_warnings = patch.page_turn_warnings.clone();
-    (dl, next_segments)
+    (dl.with_raised_text_frames(), next_segments)
 }
 
 #[test]
