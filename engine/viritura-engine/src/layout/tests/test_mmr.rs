@@ -775,6 +775,14 @@ fn test_single_source_part_view_auto_detects_mmr_without_authored_ranges() {
         hbar_count(&oboe_part, config.sp) > 0,
         "single-source part view should auto-collapse empty bars"
     );
+    assert_eq!(
+        oboe_part
+            .measure_bounds
+            .iter()
+            .map(|bounds| (bounds.index, bounds.multimeasure_rest_count))
+            .collect::<Vec<_>>(),
+        [(0, None), (1, Some(2)), (3, None)]
+    );
 }
 
 #[test]

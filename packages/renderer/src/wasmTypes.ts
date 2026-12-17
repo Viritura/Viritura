@@ -515,6 +515,8 @@ export interface ElementBBox {
 export interface MeasureBounds {
   /** Measure index (0-based). */
   index: number;
+  /** Number of measures represented by this multimeasure rest, starting at index. */
+  multimeasureRestCount?: number;
   /** Global measure ID (if assigned). */
   measureId?: string;
   /** Part index (0-based). */
