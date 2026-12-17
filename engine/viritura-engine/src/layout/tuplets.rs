@@ -35,10 +35,29 @@ pub(crate) fn render_tuplet_brackets(
     staff_y: f64,
     sp: f64,
     config: &LayoutConfig,
-    artic_boxes: &[super::render_annotations::ArticBox],
+    measure_event_cmd_start: usize,
     staff_y_offsets: Option<&[f64]>,
     beams: &[Beam],
 ) -> Vec<super::render_annotations::ArticBox> {
+    if ml
+        .voice_layouts
+        .iter()
+        .all(|vl| vl.tuplet_groups.is_empty())
+    {
+        return Vec::new();
+    }
+
+    let event_commands = &dl.commands[measure_event_cmd_start..];
+    let artic_boxes = super::render_annotations::collect_articulation_boxes(event_commands);
+    let accidental_ink: Vec<_> = event_commands
+        .iter()
+        .filter(|command| {
+            matches!(command, RenderCommand::DrawGlyph { codepoint, .. }
+                if (smufl::ACCIDENTAL_FLAT..=smufl::ACCIDENTAL_BRACKET_RIGHT).contains(codepoint))
+        })
+        .filter_map(RenderCommand::bbox)
+        .collect();
+
     let notehead_w = config.notehead_rx * 2.0 * sp;
     let bracket_offset = 1.5 * sp; // distance from outermost note to bracket
     let hook_length = 0.5 * sp; // short vertical lines at bracket ends
@@ -197,18 +216,6 @@ pub(crate) fn render_tuplet_brackets(
                 (extreme_y + bracket_offset).max(staff_bottom + bracket_offset)
             };
 
-            // Record the bracket's vertical extent as an obstacle box. The
-            // number glyph is centred on the bracket line, so the box spans the
-            // line plus the number's half-height (and the end hooks). A later
-            // dynamics pass uses this to keep dynamics clear of the bracket.
-            let bracket_half = 0.8 * sp;
-            bracket_boxes.push((
-                x_left,
-                x_right,
-                bracket_y - bracket_half,
-                bracket_y + bracket_half,
-            ));
-
             // Determine number text width for gap calculation. The bracket
             // breaks around the number, so the gap must scale with the actual
             // composed width — a multi-digit figure like "17" is wider than a
@@ -322,6 +329,23 @@ pub(crate) fn render_tuplet_brackets(
             // Tag all commands produced by this tuplet with a structured element ID
             let cmd_end = dl.commands.len();
             if cmd_end > cmd_start {
+                let commands = &mut dl.commands[cmd_start..cmd_end];
+                let dy = accidental_clearance_shift(commands, &accidental_ink, bracket_above, sp);
+                if dy != 0.0 {
+                    for command in commands {
+                        command.translate_in_place(0.0, dy);
+                    }
+                }
+
+                // Later markings clear the bracket at its displaced position.
+                let bracket_half = 0.8 * sp;
+                bracket_boxes.push((
+                    x_left,
+                    x_right,
+                    bracket_y + dy - bracket_half,
+                    bracket_y + dy + bracket_half,
+                ));
+
                 let part_index = vl.part_index_override.unwrap_or(ml.part_index);
                 let eid = tg.span.as_ref().map_or_else(
                     || {
@@ -343,7 +367,11 @@ pub(crate) fn render_tuplet_brackets(
                 // bracketed tuplet, only the FIRST command — both inaccurate.
                 // The union of the actual drawn ink (bracket lines + number
                 // glyph/text, ink-tight) is the true clickable extent.
-                if let Some(bbox) = tuplet_commands_bbox(dl, cmd_start, cmd_end) {
+                if let Some(bbox) = dl.commands[cmd_start..cmd_end]
+                    .iter()
+                    .filter_map(RenderCommand::bbox)
+                    .reduce(|union, ink| union.union(&ink))
+                {
                     dl.push_element_bbox_with_shape(ElementBBox {
                         element_id: eid,
                         bbox,
@@ -390,69 +418,51 @@ fn show_tuplet_bracket(tg: &TupletGroup, events: &[EventLayout], beams: &[Beam])
     })
 }
 
-/// Union of the ink extents of the tuplet commands in `dl.commands[start..end]`
-/// (bracket lines + number glyph/text), or `None` when the range is empty. The
-/// number glyph uses its tight SMuFL ink bbox (not the em square) so the
-/// selection box hugs the digit. This is the precise click box the editor reads
-/// from `element_bboxes`.
-fn tuplet_commands_bbox(dl: &DisplayList, start: usize, end: usize) -> Option<BoundingBox> {
-    let mut acc: Option<BoundingBox> = None;
-    let mut fold = |b: BoundingBox| {
-        acc = Some(match acc.take() {
-            Some(prev) => prev.union(&b),
-            None => b,
-        });
-    };
-    for cmd in &dl.commands[start..end] {
-        match cmd {
-            RenderCommand::DrawGlyph {
-                x,
-                y,
-                codepoint,
-                size,
-                ..
-            } => {
-                fold(super::render_geometry::glyph_pixel_bbox(
-                    *x, *y, *codepoint, *size,
-                ));
+fn accidental_clearance_shift(
+    commands: &[RenderCommand],
+    accidentals: &[BoundingBox],
+    above: bool,
+    sp: f64,
+) -> f64 {
+    let clearance = 0.25 * sp;
+    let mut blocked = Vec::new();
+    for ink in commands.iter().filter_map(RenderCommand::bbox) {
+        for accidental in accidentals {
+            if ink.x >= accidental.x + accidental.width || ink.x + ink.width <= accidental.x {
+                continue;
             }
-            RenderCommand::DrawLine {
-                x1,
-                y1,
-                x2,
-                y2,
-                width,
-                ..
-            } => {
-                let hw = width * 0.5;
-                fold(BoundingBox::new(
-                    x1.min(*x2) - hw,
-                    y1.min(*y2) - hw,
-                    (x1 - x2).abs() + width,
-                    (y1 - y2).abs() + width,
-                ));
+            // Each pair forbids a range of outward translations. Measure the
+            // actual strokes and glyphs separately so blank parts of the
+            // bracket (or the span of a bracketless number) do not move it.
+            let (start, end) = if above {
+                (
+                    ink.y - accidental.y - accidental.height,
+                    ink.y + ink.height - accidental.y,
+                )
+            } else {
+                (
+                    accidental.y - ink.y - ink.height,
+                    accidental.y + accidental.height - ink.y,
+                )
+            };
+            if end + clearance > 0.0 {
+                blocked.push((start - clearance, end + clearance));
             }
-            RenderCommand::DrawText {
-                x,
-                y,
-                text,
-                size,
-                align,
-                ..
-            } => {
-                // Bravura ratio text ("3:2"), centred, Middle baseline.
-                let w = text.chars().count() as f64 * 0.5 * size;
-                let left = match align {
-                    TextAlign::Center => x - w * 0.5,
-                    TextAlign::Right => x - w,
-                    TextAlign::Left => *x,
-                };
-                fold(BoundingBox::new(left, y - size * 0.5, w, *size));
-            }
-            _ => {}
         }
     }
-    acc
+    blocked.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+    let mut shift: f64 = 0.0;
+    for (start, end) in blocked {
+        if start >= shift {
+            break;
+        }
+        shift = shift.max(end);
+    }
+    if above {
+        -shift
+    } else {
+        shift
+    }
 }
 
 /// Render a tuplet number or ratio glyph sequence at the given position.

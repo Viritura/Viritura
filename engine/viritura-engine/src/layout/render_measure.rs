@@ -898,16 +898,13 @@ pub(crate) fn render_measure(
     };
 
     // Render tuplet brackets and numbers
-    let tuplet_artic_boxes = super::render_annotations::collect_articulation_boxes(
-        &dl.commands[measure_event_cmd_start..],
-    );
     let tuplet_bracket_boxes = render_tuplet_brackets(
         dl,
         ml,
         staff_y,
         sp,
         config,
-        &tuplet_artic_boxes,
+        measure_event_cmd_start,
         staff_y_offsets,
         &beams,
     );

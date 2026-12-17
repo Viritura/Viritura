@@ -198,6 +198,8 @@ See the [LilyPond bracket-visibility guidance](https://lilypond.org/doc/v2.25/Do
 and [MuseScore tuplet styles](https://handbook.musescore.org/notation/rhythm-meter-and-measures/tuplets#brackets).
 Tuplet placement controls the bracket and number independently of the notes'
 stem directions; selecting a tuplet and pressing `F` flips its placement.
+Brackets and numbers move together away from the staff to clear the ink of
+overlapping accidentals. Their horizontal positions stay fixed.
 
 Glissando labels follow the angle of straight or wavy lines, including descending
 connections. Their lettering stays upright and its descenders clear the line's
