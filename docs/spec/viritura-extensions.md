@@ -2448,10 +2448,6 @@ Staff text expressions and performance directions use native MNX
 `part-measure.text[]` items. The retired `_x.viritura.expressions` array is no
 longer read; documents containing it fail validation.
 
-Staff-text selection addresses the item in its source part measure, even when
-the item has its own MNX `id` or is displayed on a projected staff. The authored
-`id` is preserved in the score.
-
 The native `type` defaults to `"general"` and may be `"expression"`. Expression
 text remains a separate object from dynamics; layout may place matching
 expression text inline with a dynamic at the same rhythmic position, but no
