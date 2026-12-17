@@ -86,8 +86,11 @@ group and staff labels instead of acquiring automatic names on unnamed staves.
 ---
 
 Horizon ignores print system and page breaks and uses the score-level staff
-layout for continuous scrolling. When an excerpt or staff changes require
-authored ranges, adjacent ranges with the same staff layout still share a row.
+layout for continuous scrolling. Staff changes that target an overridden
+page or system layout stay in Page mode when Horizon uses the score-level
+layout. Staff changes to the score-level layout retain their authored ranges
+without forcing a row break. When an excerpt or a score without a score-level
+layout needs authored layouts, compatible adjacent ranges still share a row.
 Incompatible staff layouts and changes in physical staff count can require
 separate rows.
 

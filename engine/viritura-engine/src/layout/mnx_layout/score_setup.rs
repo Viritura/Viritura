@@ -290,7 +290,7 @@ impl CachedScoreSetup {
             .iter()
             .map(|layout| (layout.id.clone(), layout))
             .collect();
-        let (systems, forced_page_starts) =
+        let (mut systems, forced_page_starts) =
             collect_authored_systems(definition, &measure_ids, paged);
         let mut mmr_skip = HashSet::new();
         let mut mmr_start = HashMap::new();
@@ -311,12 +311,24 @@ impl CachedScoreSetup {
             .as_deref()
             .and_then(|id| layouts.get(id))
             .copied();
-        // The score-level layout is the continuous view. Keep authored ranges
-        // when they carry an excerpt or staff changes not described by that layout.
+        // In the continuous view, each staff change belongs to its effective
+        // layout. Keep the anchors to bound changes on the score-level layout.
+        let horizon_layout = layout.filter(|_| {
+            !paged
+                && systems
+                    .first()
+                    .and_then(|system| measure_ids.get(&system.measure))
+                    == Some(&0)
+        });
+        if let Some(layout) = horizon_layout {
+            for system in &mut systems {
+                if system.layout.take().is_some_and(|id| id != layout.id) {
+                    system.staff_changes.clear();
+                }
+            }
+        }
         let use_auto_layout = systems.is_empty()
-            || (!paged
-                && layout.is_some()
-                && measure_ids.get(&systems[0].measure) == Some(&0)
+            || (horizon_layout.is_some()
                 && systems.iter().all(|system| system.staff_changes.is_empty()));
         let instrument_regions = use_auto_layout
             .then_some(layout)
