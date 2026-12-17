@@ -6,9 +6,11 @@ import {
   centeredScrollPosition,
   fitScoreView,
   measureVisualPosition,
+  scrollToMeasure,
 } from "../components/ScoreCanvas/imperativeHandle";
 import { clickFollowScroll, clickFrameClip } from "../components/ScoreCanvas/clickViewport";
 import { measuresInViewport } from "../components/ScoreCanvas/viewportMeasure";
+import { resolveJumpBarNavigationQuery } from "../jumpBar";
 
 function measure(index: number, x: number, y: number): MeasureBounds {
   return {
@@ -270,6 +272,26 @@ describe("measureVisualPosition", () => {
 
   it("returns null when the measure is not in the current display list", () => {
     expect(measureVisualPosition(displayList, 999, "page")).toBeNull();
+  });
+
+  it("scrolls a Jump Bar request for m360 to the rest containing it", () => {
+    const target = resolveJumpBarNavigationQuery("m360", {
+      mnx: { version: 1 },
+      global: { measures: Array.from({ length: 370 }, () => ({})) },
+      parts: [],
+    });
+    expect(target?.measureIndex).toBe(359);
+    const part: DisplayList = {
+      ...displayList,
+      measureBounds: [{ ...measure(350, 150, 1100), multimeasureRestCount: 10 }, measure(361, 350, 1100)],
+    };
+    const container = document.createElement("div");
+    Object.defineProperties(container, { clientWidth: { value: 300 }, clientHeight: { value: 400 } });
+    const setScroll = vi.fn();
+    scrollToMeasure(target!.measureIndex, { current: part }, { current: container }, { zoom: 1 }, "page", setScroll);
+    expect(setScroll).toHaveBeenCalledExactlyOnceWith(100, 1004);
+    expect(measureVisualPosition(part, 360, "page")).toBeNull();
+    expect(measureVisualPosition(part, 361, "page")).toEqual({ x: 450, y: 1204 });
   });
 });
 

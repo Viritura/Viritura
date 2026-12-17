@@ -717,6 +717,7 @@ mod translate_tests {
         // measure_bounds (with beat anchors)
         dl.measure_bounds.push(MeasureBounds {
             index: 0,
+            multimeasure_rest_count: None,
             measure_id: None,
             part_index: 0,
             part_id: "#0".into(),

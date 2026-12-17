@@ -32,10 +32,11 @@
 //! | 13  | EraseRect        | 5      |
 //! | 14  | DrawRotatedText  | 10+len |
 //!
-//! Optional trailers follow the command and ID payload. The final clef-position
+//! Optional trailers follow the command and ID payload. The clef-position
 //! trailer contains one start position and one position per clef change for
 //! each measure bound. Each position is two unsigned 16-bit words, or `[-1, 0]`
 //! when absent; the words preserve the full signed i32 range.
+//! The multimeasure rest trailer is `[entry_count, ...[bounds_index, rest_count]]`.
 
 use super::{DisplayList, MeasureBounds, PageLayout, RenderCommand, TextAlign, TextBaseline};
 
@@ -278,6 +279,11 @@ impl DisplayList {
             buf.push(idx);
         }
 
+        self.encode_trailers(&mut buf);
+        buf
+    }
+
+    fn encode_trailers(&self, buf: &mut Vec<f32>) {
         // Optional trailers are kept after the command payload so existing
         // command offsets remain stable. A later trailer forces every earlier
         // count to be written, even when zero.
@@ -287,13 +293,22 @@ impl DisplayList {
             .enumerate()
             .filter(|(_, mb)| !mb.source_part_indices.is_empty())
             .collect();
-        let has_clef_positions = self.measure_bounds.iter().any(|bounds| {
-            bounds.clef_staff_position.is_some()
-                || bounds
-                    .clef_changes
-                    .iter()
-                    .any(|change| change.staff_position.is_some())
-        });
+        let multimeasure_rests: Vec<_> = self
+            .measure_bounds
+            .iter()
+            .enumerate()
+            .filter_map(|(index, bounds)| {
+                bounds.multimeasure_rest_count.map(|count| (index, count))
+            })
+            .collect();
+        let has_clef_positions = !multimeasure_rests.is_empty()
+            || self.measure_bounds.iter().any(|bounds| {
+                bounds.clef_staff_position.is_some()
+                    || bounds
+                        .clef_changes
+                        .iter()
+                        .any(|change| change.staff_position.is_some())
+            });
         let has_overflows = has_clef_positions || !self.page_overflows.is_empty();
         let has_clefs = has_overflows
             || self
@@ -368,12 +383,12 @@ impl DisplayList {
             buf.push(self.parts.len() as f32);
             for part in &self.parts {
                 buf.push(part.index as f32);
-                encode_identity_string(&mut buf, &part.id);
-                encode_identity_string(&mut buf, &part.name);
+                encode_identity_string(buf, &part.id);
+                encode_identity_string(buf, &part.name);
             }
             buf.push(self.measure_bounds.len() as f32);
             for bounds in &self.measure_bounds {
-                encode_identity_string(&mut buf, &bounds.part_id);
+                encode_identity_string(buf, &bounds.part_id);
             }
         }
 
@@ -399,10 +414,15 @@ impl DisplayList {
         }
 
         if has_clef_positions {
-            encode_clef_staff_positions(&mut buf, &self.measure_bounds);
+            encode_clef_staff_positions(buf, &self.measure_bounds);
         }
 
-        buf
+        if !multimeasure_rests.is_empty() {
+            buf.push(multimeasure_rests.len() as f32);
+            for (index, count) in multimeasure_rests {
+                buf.extend([index as f32, count as f32]);
+            }
+        }
     }
 }
 
@@ -803,6 +823,7 @@ mod tests {
             if has_bounds {
                 let bounds = MeasureBounds {
                     index: 0,
+                    multimeasure_rest_count: None,
                     measure_id: None,
                     part_index: 2,
                     part_id: "#2".into(),
@@ -881,6 +902,9 @@ mod tests {
                 dl.measure_bounds[0].clef_staff_position = Some(i32::MIN);
                 dl.measure_bounds[0].clef_changes[0].staff_position = Some(i32::MAX);
                 expected.extend([0.0, 2.0, 32768.0, 0.0, 32767.0, 65535.0, -1.0, 0.0]);
+                assert_eq!(dl.to_binary(), expected);
+                dl.measure_bounds[1].multimeasure_rest_count = Some(36);
+                expected.extend([1.0, 1.0, 36.0]);
                 assert_eq!(dl.to_binary(), expected);
             }
         }

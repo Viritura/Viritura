@@ -450,6 +450,8 @@ Press `Mod+Space` to open the jump bar. It can:
 Type a few characters to filter the list, use the arrow keys to choose a
 result, and press `Enter`. For direct navigation, type `m12` or `b12` for
 measure 12, or `rA` for rehearsal mark A.
+If a measure is inside a multimeasure rest in the current part, the jump lands
+on that rest.
 
 For entering new notes, see [Note Entry](/docs/note-entry). For entering words
 under notes, see [Lyrics](/docs/lyrics). For the complete binding list, see

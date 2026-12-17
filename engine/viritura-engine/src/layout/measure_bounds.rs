@@ -23,6 +23,7 @@ pub(super) fn build_measure_bounds(
         render_measure::measure_clef_context(ml, sp);
     MeasureBounds {
         index: ml.resolved.index,
+        multimeasure_rest_count: ml.multimeasure_rest_count,
         measure_id: ml.resolved.global.id.clone(),
         part_index,
         part_id,

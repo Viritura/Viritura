@@ -761,6 +761,40 @@ describe("element bounding box decoding", () => {
 });
 
 describe("measure bounds decoding", () => {
+  it("preserves sparse multimeasure rest counts when reusing a retained segment", () => {
+    const ordinary = [-1, 349, 0, 0, 0, 10, 200, 50, 40, 25, 4, 0, 0, 0, 0, 0];
+    const rest = [-1, 350, 0, 0, 0, 210, 200, 50, 40, 25, 4, 0, 0, 0, 0, 0];
+    const base = buildBinaryBuffer(500, 100, [], [], undefined, [], [ordinary, rest]);
+    const segment = new Float32Array([
+      ...base,
+      0,
+      0,
+      0,
+      2,
+      ...encodeId("#0"),
+      ...encodeId("#0"), // groups, sources, parts, identities
+      2,
+      0,
+      0,
+      0,
+      0, // clefs
+      0, // page overflows
+      2,
+      -1,
+      0,
+      -1,
+      0, // clef staff positions
+      1,
+      1,
+      36, // one rest entry for the second bound
+    ]);
+    const reconstructor = new PatchReconstructor();
+    const first = reconstructor.apply(decodeFrame(retainedPatchFrame([freshPlacement(segment)])));
+    const next = reconstructor.apply(decodeFrame(retainedPatchFrame([reusePlacement(0, 10, 20)])));
+    expect(first.measureBounds?.map((bound) => bound.multimeasureRestCount)).toEqual([undefined, 36]);
+    expect(next.measureBounds?.[1]).toMatchObject({ index: 350, x: 220, multimeasureRestCount: 36 });
+  });
+
   it("preserves semantic clef contexts across retained-frame translations", () => {
     const bounds = [-1, 0, 0, 0, 0, 10, 200, 50, 40, 25, 4, 0, 0, 0, 0, 0];
     const base = buildBinaryBuffer(100, 50, [], [], undefined, [], [bounds]);

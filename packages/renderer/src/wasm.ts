@@ -242,6 +242,7 @@ function normalizeDisplayList(raw: Record<string, unknown>): DisplayList {
     const rawBounds = (raw as Record<string, unknown>)["measure_bounds"] as Record<string, unknown>[];
     dl.measureBounds = rawBounds.map((b) => ({
       index: b["index"] as number,
+      multimeasureRestCount: (b["multimeasureRestCount"] ?? b["multimeasure_rest_count"]) as number | undefined,
       measureId: (b["measureId"] ?? b["measure_id"]) as string | undefined,
       partIndex: (b["partIndex"] ?? b["part_index"]) as number,
       partId: (b["partId"] ?? b["part_id"]) as string,

@@ -476,6 +476,9 @@ pub struct StaffClefChange {
 pub struct MeasureBounds {
     /// Measure index (0-based).
     pub index: usize,
+    /// Number of measures represented by this multimeasure rest, starting at index.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multimeasure_rest_count: Option<u32>,
     /// Global measure ID (if assigned).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub measure_id: Option<String>,

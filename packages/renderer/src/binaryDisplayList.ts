@@ -220,6 +220,21 @@ function readClefStaffPositions(r: BinaryReader, bounds: MeasureBounds[], length
   }
 }
 
+function readMultimeasureRestCounts(r: BinaryReader, bounds: MeasureBounds[], length: number): void {
+  const entries = r.f32();
+  if (!Number.isInteger(entries) || entries < 0 || r.pos + entries * 2 > length) {
+    throw new Error("Invalid binary multimeasure rest table");
+  }
+  for (let i = 0; i < entries; i++) {
+    const bound = bounds[r.f32()];
+    const count = r.f32();
+    if (!bound || !Number.isInteger(count) || count < 2) {
+      throw new Error("Invalid binary multimeasure rest bound");
+    }
+    bound.multimeasureRestCount = count;
+  }
+}
+
 function readSourcePartIndices(r: BinaryReader, measureBounds: MeasureBounds[]): void {
   const entryCount = r.f32();
   for (let i = 0; i < entryCount; i++) {
@@ -320,6 +335,7 @@ export function decodeBinaryDisplayList(data: Float32Array): DisplayList {
   if (r.pos < data.length) readClefContexts(r, measureBounds);
   const pageOverflows = r.pos < data.length ? readPageOverflows(r) : [];
   if (r.pos < data.length) readClefStaffPositions(r, measureBounds, data.length);
+  if (r.pos < data.length) readMultimeasureRestCounts(r, measureBounds, data.length);
 
   const result: DisplayList = { commands, width, height };
   if (pages.length > 0) result.pages = pages;

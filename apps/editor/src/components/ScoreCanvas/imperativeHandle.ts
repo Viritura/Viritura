@@ -117,8 +117,15 @@ export function measureVisualPosition(
   measureIndex: number,
   viewMode: ViewMode,
 ): { x: number; y: number } | null {
-  const matchingBounds = displayList.measureBounds?.filter((bound) => bound.index === measureIndex);
-  if (!matchingBounds?.length) return null;
+  const bounds = displayList.measureBounds;
+  if (!bounds?.length) return null;
+  let matchingBounds = bounds.filter((bound) => bound.index === measureIndex);
+  if (!matchingBounds.length) {
+    matchingBounds = bounds.filter(
+      (bound) => bound.index < measureIndex && measureIndex < bound.index + (bound.multimeasureRestCount ?? 1),
+    );
+  }
+  if (!matchingBounds.length) return null;
   const left = Math.min(...matchingBounds.map((bound) => bound.x));
   const right = Math.max(...matchingBounds.map((bound) => bound.x + bound.width));
   const top = Math.min(...matchingBounds.map((bound) => bound.y));
