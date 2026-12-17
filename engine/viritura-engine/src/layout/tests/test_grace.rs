@@ -2902,3 +2902,85 @@ fn test_grace_before_tuplet_reserves_space_no_barline_overflow() {
     }
     assert!(found, "Expected the grace note to be laid out");
 }
+
+fn beam_grace_score(stem_up: bool) -> crate::model::Score {
+    let (main_step, main_octave, grace_step, grace_octave) = if stem_up {
+        ("G", 4, "C", 5)
+    } else {
+        ("D", 5, "A", 4)
+    };
+    let main = |id: &str| {
+        serde_json::json!({
+            "id": id, "duration": {"base": "16th"},
+            "notes": [{"pitch": {"step": main_step, "octave": main_octave}}]
+        })
+    };
+    let grace = serde_json::json!({
+        "type": "grace", "slash": true,
+        "content": [{
+            "id": "g1", "duration": {"base": "eighth"},
+            "stemDirection": if stem_up { "up" } else { "down" },
+            "notes": [{"pitch": {"step": grace_step, "octave": grace_octave}}]
+        }]
+    });
+    let content = serde_json::json!([
+        main("n1"), main("n2"), grace, main("n3"), main("n4"),
+        {"duration": {"base": "quarter"}, "rest": {}},
+        {"duration": {"base": "half"}, "rest": {}}
+    ]);
+    let mut doc = grace_regression_document(content, 0);
+    doc["mnx"]["support"] = serde_json::json!({"useBeams": true});
+    doc["parts"][0]["measures"][0]["beams"] = serde_json::json!([{"events": ["n1", "n2", "n3", "n4"], "inner": [{"events": ["n1", "n2", "n3", "n4"]}]}]);
+    parse_mnx(&doc.to_string()).unwrap()
+}
+
+/// Vertical gap between grace ink and the closest beam polygon overlapping it.
+fn beam_grace_gap(dl: &DisplayList) -> f64 {
+    let ids = |index: usize| {
+        dl.element_ids
+            .get(index)
+            .cloned()
+            .flatten()
+            .unwrap_or_default()
+    };
+    let grace_ink: Vec<BoundingBox> = (0..dl.commands.len())
+        .filter(|&index| ids(index).contains("/grace/"))
+        .filter_map(|index| dl.commands[index].bbox())
+        .collect();
+    assert!(!grace_ink.is_empty());
+    let mut gap = f64::INFINITY;
+    for (index, command) in dl.commands.iter().enumerate() {
+        let RenderCommand::DrawPolygon { points, .. } = command else {
+            continue;
+        };
+        if ids(index).contains("grace") || points.len() != 4 {
+            continue;
+        }
+        let ((x1, y1), (x2, y2)) = (points[0], points[1]);
+        let thickness = points[3].1 - y1;
+        for ink in &grace_ink {
+            let (a, b) = (ink.x.max(x1), (ink.x + ink.width).min(x2));
+            if a >= b {
+                continue;
+            }
+            let y_at = |x: f64| y1 + (y2 - y1) * (x - x1) / (x2 - x1);
+            let (top, bottom) = (y_at(a).min(y_at(b)), y_at(a).max(y_at(b)) + thickness);
+            gap = gap.min((ink.y - bottom).max(top - (ink.y + ink.height)));
+        }
+    }
+    gap
+}
+
+#[test]
+fn test_beam_clears_grace_note_inside_its_span() {
+    let config = LayoutConfig::default();
+    for stem_up in [true, false] {
+        let dl = layout_score(&beam_grace_score(stem_up), 0, &config);
+        let gap = beam_grace_gap(&dl);
+        assert!(
+            gap.is_finite() && gap >= 0.249 * config.sp,
+            "beam must clear grace ink by a quarter space: gap={}sp, stem_up={stem_up}",
+            gap / config.sp
+        );
+    }
+}

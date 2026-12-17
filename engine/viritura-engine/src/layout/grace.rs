@@ -167,6 +167,26 @@ pub(crate) fn render_grace_event(
     }
 }
 
+/// Ink boxes of grace notes and grace beams emitted since `start`, used as
+/// obstacles by passes that must not touch grace notation.
+pub(crate) fn grace_ink_boxes(dl: &DisplayList, start: usize) -> Vec<BoundingBox> {
+    (start..dl.commands.len())
+        .filter(|&index| {
+            dl.element_ids
+                .get(index)
+                .and_then(Option::as_deref)
+                .is_some_and(|id| {
+                    id.contains("/grace/")
+                        || id
+                            .split('/')
+                            .nth(2)
+                            .is_some_and(|slot| slot.starts_with("gracebeam"))
+                })
+        })
+        .filter_map(|index| dl.commands[index].bbox())
+        .collect()
+}
+
 pub(super) fn render_grace_slash(
     dl: &mut DisplayList,
     stem_x: f64,

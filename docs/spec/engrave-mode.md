@@ -187,6 +187,10 @@ using the bundled face's actual bounds, including bold and italic variants.
 Automatic primary beams may join adjacent tuplets and ordinary notes within a
 beat; secondary beams still separate at tuplet boundaries. Beat boundaries and
 explicit beam choices remain authoritative.
+When grace notes sit between beamed notes, the whole beam moves away from the
+noteheads in quarter-space steps until it clears the grace noteheads, stems,
+flags, slashes, accidentals, and grace beams by at least a quarter space. The
+grace notes keep their positions.
 Automatic tuplet brackets are hidden only when one primary beam group matches
 the complete tuplet. Internal short rests may lie under that beam; endpoint
 rests, unbeamed or partially beamed groups, larger shared beams, and linked

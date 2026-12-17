@@ -892,8 +892,20 @@ pub(crate) fn render_measure(
         Vec::new()
     } else {
         let beams = measure_beams(ml, explicit_beamed_ids, use_beams);
-        render_beams(dl, ml, staff_y, sp, config, &beams, staff_y_offsets);
+        // Grace beams own their stems, so draw them first and let main beams
+        // clear the finished grace ink.
         render_grace_beams(dl, ml, staff_y, sp, config, use_beams);
+        let grace_ink = grace_ink_boxes(dl, measure_event_cmd_start);
+        render_beams(
+            dl,
+            ml,
+            staff_y,
+            sp,
+            config,
+            &beams,
+            staff_y_offsets,
+            &grace_ink,
+        );
         beams
     };
 
