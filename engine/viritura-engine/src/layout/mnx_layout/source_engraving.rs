@@ -227,7 +227,16 @@ pub(super) fn keeps_entry_label(
     score: &Score,
     measure: usize,
 ) -> bool {
-    matches!(mode, Some(MergeMode::AllRest)) && mixed_instruments(staff, score, measure)
+    if !matches!(mode, Some(MergeMode::AllRest | MergeMode::Divisi))
+        || !mixed_instruments(staff, score, measure)
+    {
+        return false;
+    }
+    // Text on a silent source can force divisi without changing the sounding instrument.
+    matches!(mode, Some(MergeMode::AllRest))
+        || active_sources(&staff.sources, score, measure, true)
+            .next()
+            .is_none()
 }
 
 pub(super) fn entry_label(

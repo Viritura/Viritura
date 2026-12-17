@@ -1592,6 +1592,8 @@ fn shared_staff_uses_the_sounding_instruments_written_context() {
     let rest = json!({"sequences":[{"content":[{"duration":{"base":"whole"},"rest":{}}]}]});
     let mut bass_rest = rest.clone();
     bass_rest["clefs"] = json!([{"clef":{"sign":"F","staffPosition":2}}]);
+    let mut annotated_rest = rest.clone();
+    annotated_rest["text"] = json!([{"placement":"above","text":[{"text":"Cue"}]}]);
     let mut document = json!({
         "mnx":{"version":1},
         "global":{"measures":[{"id":"m1","key":{"fifths":0},"time":{"count":4,"unit":4}},
@@ -1600,7 +1602,7 @@ fn shared_staff_uses_the_sounding_instruments_written_context() {
             {"id":"fl","name":"Flute","shortName":"Fl.","measures":[note("fl-in"),rest,rest,rest,note("fl-back")]},
             {"id":"bcl","name":"Bass Clarinet",
              "transposition":{"interval":{"staffDistance":8,"halfSteps":14}},
-             "measures":[bass_rest,note("bcl-in"),rest,note("bcl-back"),rest]}
+             "measures":[bass_rest,note("bcl-in"),annotated_rest,note("bcl-back"),rest]}
         ],
         "layouts":[{"id":"shared","content":[{
             "type":"staff","label":"Winds","sources":[{"part":"fl"},{"part":"bcl"}]
@@ -1634,6 +1636,7 @@ fn shared_staff_uses_the_sounding_instruments_written_context() {
             .map(String::as_str)
             .collect::<Vec<_>>();
         assert_eq!(entries, ["Fl.", "Bass Clarinet", "Fl."], "{labels:?}");
+        assert!(labels.iter().any(|label| label == "Cue"), "{labels:?}");
         assert!(!labels.iter().any(|label| label == "1." || label == "2."));
         let bounds = |dl: &DisplayList, index| {
             let bounds = dl
