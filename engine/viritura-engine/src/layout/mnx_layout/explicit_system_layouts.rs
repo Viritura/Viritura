@@ -4,8 +4,7 @@ pub(super) mod repeat_signatures;
 
 use super::super::cache::LayoutCache;
 use super::super::condensing::{
-    condensing_label_expression, first_sounding_position, label_for_mode_styled, LabelStyle,
-    MergeMode,
+    condensing_label_expression, first_sounding_position, LabelStyle, MergeMode,
 };
 use super::super::config::LayoutConfig;
 use super::super::full_score::{compute_system_object_staves, FlatStaff, GroupRange};
@@ -514,13 +513,14 @@ pub(super) fn build_explicit_system_layouts<'a>(
             let is_condensing_change = if let Some(mode) = &condensing_mode {
                 let changed = previous_condensing.as_ref() != Some(mode);
                 if changed {
-                    let label = label_for_mode_styled(
+                    if let Some(text) = super::source_engraving::entry_label(
                         mode,
-                        effective_staff.sources.len() as u32,
                         previous_condensing.as_ref(),
                         LabelStyle::Orchestral,
-                    );
-                    if let Some(text) = label.text() {
+                        effective_staff,
+                        score,
+                        measure_index,
+                    ) {
                         let ratio = meter_state
                             .effective
                             .as_ref()

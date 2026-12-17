@@ -132,7 +132,16 @@ pub(super) fn build_virtual_part_measure(
     score: &Score,
     force_divisi: bool,
 ) -> (PartMeasure, Option<MergeMode>) {
-    build_virtual_measure(flat_staff, measure_index, score, force_divisi, None)
+    let (mut part, mode) =
+        build_virtual_measure(flat_staff, measure_index, score, force_divisi, None);
+    super::source_engraving::restore_solo_clef(
+        &mut part,
+        flat_staff,
+        score,
+        measure_index,
+        mode.as_ref(),
+    );
+    (part, mode)
 }
 
 #[allow(clippy::too_many_lines)] // One virtual-measure merge pass with shared source metadata.
@@ -171,26 +180,18 @@ pub(super) fn build_virtual_measure(
     let condensing_mode = if flat_staff.is_condensing() && force_divisi {
         Some(MergeMode::Divisi)
     } else if flat_staff.is_condensing() {
-        // Transposition constraint: sources with different transpositions cannot condense
-        // (they produce different key signatures in written pitch mode).
-        // Ref: docs/plans/condensing-and-doubling.md ┬º8.5
-        let transpositions_compatible = {
-            let first_trans = score.parts[flat_staff.sources[0].part_index]
-                .transposition
-                .as_ref()
-                .map(|t| (t.interval.staff_distance, t.interval.half_steps));
-            flat_staff.sources.iter().skip(1).all(|src| {
-                let trans = score.parts[src.part_index]
-                    .transposition
-                    .as_ref()
-                    .map(|t| (t.interval.staff_distance, t.interval.half_steps));
-                trans == first_trans
+        if super::source_engraving::different_written_states(
+            flat_staff
+                .sources
+                .iter()
+                .map(|source| &score.parts[source.part_index]),
+            true,
+        ) {
+            Some(if span.is_none() {
+                super::source_engraving::incompatible_mode(flat_staff, score, measure_index)
+            } else {
+                MergeMode::Divisi
             })
-        };
-
-        if !transpositions_compatible {
-            // Different transpositions ΓåÆ force divisi (each source keeps its own voice)
-            Some(MergeMode::Divisi)
         } else {
             let available: Vec<_> = flat_staff
                 .sources

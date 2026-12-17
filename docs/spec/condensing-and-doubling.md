@@ -430,17 +430,31 @@ beams spanning a later rest, and honors explicitly authored rest positions.
 
 ### Transposition constraints
 
-Instruments of different transpositions **cannot share a staff** — they produce different key signatures in written pitch mode.
+Instruments with incompatible written transpositions cannot share a staff
+while both contribute notes to the same measure. An authored multi-source
+staff with that conflict renders as separate staves for the affected layout
+range.
+
+An authored staff can share sources that **take turns by measure**. Each
+sounding source sets the staff's written pitch and key, and the staff retains
+that written context through rests. When different instruments take turns,
+their entries use the instrument's short name (or full name if none is given)
+instead of a player number.
+This does not infer a single doubling player or insert "To ..." reminders.
 
 - B♭ Cl 1 + B♭ Cl 2 → can condense.
-- Ob 1 + English Horn → cannot share a staff (Ob in C, EH in F).
+- Ob 1 + English Horn → can share when alternating by measure, not while both sound in the same measure (Ob in C, EH in F).
 - Ob 1 + Ob 2 → can condense.
 
 They _can_ share a condensing **group**, however. When an EH player doubles on Oboe 3, they can condense with Ob 1+2 while they're on Oboe; they get their own staff while on English Horn.
 
-The engine enforces this constraint automatically — auto-condensing never pairs incompatible transpositions, and the condensing-change dialog grays out invalid pairings.
+Auto-condensing still never pairs incompatible transpositions, and the
+condensing-change dialog grays out invalid pairings.
 
 ### Clef handling
+
+On a shared staff where different instruments alternate, an entry uses the
+sounding source's clef, even if the source declared it in an earlier measure.
 
 If source parts use different clefs, the condensed staff **splits by default** (each voice keeps its own clef, which in practice means divisi rendering since one staff can only have one active clef).
 

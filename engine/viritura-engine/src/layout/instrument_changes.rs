@@ -410,7 +410,7 @@ fn instrument_base_id(id: &str) -> &str {
     }
 }
 
-fn source_instrument_name<'a>(part: &'a Part, state: ActiveInstrument<'a>) -> &'a str {
+pub(super) fn source_instrument_name<'a>(part: &'a Part, state: ActiveInstrument<'a>) -> &'a str {
     let name = state
         .definition
         .and_then(|d| d.name.as_deref())

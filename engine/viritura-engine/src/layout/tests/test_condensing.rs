@@ -1580,6 +1580,142 @@ fn test_condensed_auto_produces_player_labels() {
 }
 
 #[test]
+fn shared_staff_uses_the_sounding_instruments_written_context() {
+    use crate::model::ClefSign;
+    use serde_json::json;
+
+    let note = |id| {
+        json!({"sequences":[{"content":[
+            {"id":id,"duration":{"base":"whole"},"notes":[{"pitch":{"step":"C","octave":4}}]}
+        ]}]})
+    };
+    let rest = json!({"sequences":[{"content":[{"duration":{"base":"whole"},"rest":{}}]}]});
+    let mut bass_rest = rest.clone();
+    bass_rest["clefs"] = json!([{"clef":{"sign":"F","staffPosition":2}}]);
+    let mut document = json!({
+        "mnx":{"version":1},
+        "global":{"measures":[{"id":"m1","key":{"fifths":0},"time":{"count":4,"unit":4}},
+            {"id":"m2"},{"id":"m3"},{"id":"m4"},{"id":"m5"}]},
+        "parts":[
+            {"id":"fl","name":"Flute","shortName":"Fl.","measures":[note("fl-in"),rest,rest,rest,note("fl-back")]},
+            {"id":"bcl","name":"Bass Clarinet",
+             "transposition":{"interval":{"staffDistance":8,"halfSteps":14}},
+             "measures":[bass_rest,note("bcl-in"),rest,note("bcl-back"),rest]}
+        ],
+        "layouts":[{"id":"shared","content":[{
+            "type":"staff","sources":[{"part":"fl"},{"part":"bcl"}]
+        }]}],
+        "scores":[{"name":"Score","layout":"shared"}]
+    });
+    for (authored, width) in [(false, None), (false, Some(1200.0)), (true, Some(1200.0))] {
+        if authored {
+            document["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1"}]}]);
+        } else {
+            document["scores"][0]
+                .as_object_mut()
+                .unwrap()
+                .remove("pages");
+        }
+        let config = LayoutConfig {
+            page_width: width,
+            ..LayoutConfig::default()
+        };
+        let mut render = |written| {
+            document["scores"][0]["useWritten"] = json!(written);
+            let score = parse_mnx(&document.to_string()).unwrap();
+            layout_with_mnx_scores(&score, &config, 0)
+        };
+        let concert = render(false);
+        let written = render(true);
+        let labels = find_text_labels(&written);
+        assert!(labels.iter().any(|label| label == "Fl."), "{labels:?}");
+        assert!(
+            labels.iter().any(|label| label == "Bass Clarinet"),
+            "{labels:?}"
+        );
+        assert!(!labels.iter().any(|label| label == "1." || label == "2."));
+        let bounds = |dl: &DisplayList, index| {
+            let bounds = dl
+                .measure_bounds
+                .iter()
+                .filter(|b| b.index == index && !b.ghost_staff)
+                .collect::<Vec<_>>();
+            assert_eq!(bounds.len(), 1);
+            (bounds[0].y, bounds[0].height, bounds[0].clef_sign)
+        };
+        assert_eq!(bounds(&written, 1).2, Some(ClefSign::F));
+        assert_eq!(bounds(&written, 3).2, Some(ClefSign::F));
+        assert_eq!(bounds(&written, 4).2, Some(ClefSign::G));
+        let head = |dl: &DisplayList, measure, id: &str| {
+            let (top, height, _) = bounds(dl, measure);
+            dl.commands
+                .iter()
+                .zip(&dl.element_ids)
+                .find_map(|(command, tag)| match command {
+                    RenderCommand::DrawGlyph { y, codepoint, .. }
+                        if smufl::is_notehead(*codepoint)
+                            && tag.as_ref().is_some_and(|tag| tag.contains(id)) =>
+                    {
+                        Some((y - top) / (height / 8.0))
+                    }
+                    _ => None,
+                })
+                .unwrap()
+        };
+        for (index, id, shift) in [
+            (0, "fl-in", 0.0),
+            (1, "bcl-in", 8.0),
+            (3, "bcl-back", 8.0),
+            (4, "fl-back", 0.0),
+        ] {
+            assert!(
+                (head(&concert, index, id) - head(&written, index, id) - shift).abs() < 0.01,
+                "written note displacement for {id}, authored={authored}, width={width:?}"
+            );
+        }
+        let count = |codepoint| {
+            written.commands.iter().filter(|command| {
+            matches!(command, RenderCommand::DrawGlyph { codepoint: glyph, .. } if *glyph == codepoint)
+        }).count()
+        };
+        assert_eq!(count(smufl::ACCIDENTAL_SHARP), 2);
+        assert_eq!(count(smufl::ACCIDENTAL_NATURAL), 2);
+
+        // An overlapping edit cannot leave both parts on the first source's written staff.
+        let before = parse_mnx(&document.to_string()).unwrap();
+        let mut cache = LayoutCache::new();
+        layout_with_mnx_scores_cached(&before, &config, 0, Some(&mut cache));
+        let mut overlap = document.clone();
+        overlap["parts"][0]["measures"][1] = note("fl-overlap");
+        let overlap = parse_mnx(&overlap.to_string()).unwrap();
+        let mut changes = crate::layout::cache::ScorePatchChanges::default();
+        changes.include_part_measure(
+            &before.parts[0].measures[1],
+            &overlap.parts[0].measures[1],
+            1,
+            &overlap.global.measures,
+        );
+        cache.set_pending_classified_dirty_region(
+            crate::layout::cache::DirtyRegion::local_part_measures(1, 1, vec![true, false]),
+            changes,
+        );
+        let split = layout_with_mnx_scores_cached(&overlap, &config, 0, Some(&mut cache));
+        assert_eq!(
+            split.to_binary(),
+            layout_with_mnx_scores(&overlap, &config, 0).to_binary()
+        );
+        assert_eq!(
+            split
+                .measure_bounds
+                .iter()
+                .filter(|b| b.index == 1 && !b.ghost_staff)
+                .count(),
+            2
+        );
+    }
+}
+
+#[test]
 fn condensed_player_labels_follow_the_first_sounding_note() {
     use serde_json::json;
 

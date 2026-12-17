@@ -380,6 +380,7 @@ mod tests {
             &score.layouts[0].content,
             &part_ids,
             &score,
+            false,
         );
         let span = StaffSourceSpan {
             start: StaffChangePosition {

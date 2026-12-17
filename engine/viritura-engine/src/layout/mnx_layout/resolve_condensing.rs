@@ -785,8 +785,14 @@ pub(super) fn apply_condensing_labels(
         let is_condensing_change = if let Some(m) = mode {
             let mode_changed = prev_mode != Some(m);
             if mode_changed {
-                let label = label_for_mode_styled(m, source_count, prev_mode, label_style);
-                if let Some(text) = label.text() {
+                if let Some(text) = super::source_engraving::entry_label(
+                    m,
+                    prev_mode,
+                    label_style,
+                    flat_staff,
+                    score,
+                    mi,
+                ) {
                     let placed_early = if mi > 0 && matches!(m, MergeMode::Unison) {
                         let prev_pms: Vec<Option<&PartMeasure>> = flat_staff
                             .sources

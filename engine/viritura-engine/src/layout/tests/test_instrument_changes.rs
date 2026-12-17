@@ -1759,7 +1759,7 @@ fn instrument_changes_incompatible_sources_get_independent_written_staves() {
 }
 
 #[test]
-fn instrument_changes_separation_preserves_legacy_static_source_layout() {
+fn instrument_changes_separation_preserves_legacy_concert_pitch_source_layout() {
     let mut value = document();
     value["parts"][0].as_object_mut().unwrap().remove("_x");
     let mut second = value["parts"][0].clone();
@@ -1776,11 +1776,19 @@ fn instrument_changes_separation_preserves_legacy_static_source_layout() {
             .collect::<std::collections::HashSet<_>>()
             .len()
     };
+    value["scores"][0]["useWritten"] = json!(false);
     assert_eq!(
         staff_count(&value),
         1,
-        "static native intervals must preserve authored staff"
+        "compatible concert pitches must preserve the authored staff"
     );
+    value["scores"][0]["useWritten"] = json!(true);
+    assert_eq!(
+        staff_count(&value),
+        2,
+        "incompatible written pitches require separate staves"
+    );
+    value["scores"][0]["useWritten"] = json!(false);
     // A timeline declaration requires independent source engraving even when
     // it is not on the first source and its printed instruction is hidden.
     value["parts"][1]["measures"][1]["_x"] = json!({"viritura":{"instrumentChanges":[{
