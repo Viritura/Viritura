@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { convertMusicXmlToMnx } from "@viritura/musicxml";
-import { convertMusxToMnx } from "@viritura/musx-import";
+import { createMusxImporter } from "@viritura/musx-import";
 import { ScoreViewer } from "@viritura/score-viewer-react";
 import { assert, expect, it, vi } from "vitest";
 import { MusicXmlConverterPage } from "./MusicXmlConverterPage";
@@ -11,7 +11,11 @@ vi.mock("@viritura/score-viewer-react", () => ({
   loadEngine: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("@viritura/musx-import", () => ({ MAX_MUSX_BYTES: 64 * 1024 * 1024, convertMusxToMnx: vi.fn() }));
+const convertMusx = vi.fn();
+vi.mock("@viritura/musx-import", () => ({
+  MAX_MUSX_BYTES: 64 * 1024 * 1024,
+  createMusxImporter: vi.fn(() => ({ convert: convertMusx, terminate: vi.fn() })),
+}));
 
 const MUSICXML = `
 <score-partwise version="4.0">
@@ -95,7 +99,7 @@ it("previews a MusicXML upload in concert and written pitch without changing its
 it("converts a Finale file with Denigma and reports what it could not preserve", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", async () => new Response("RIFF\0\0\0\0sfbk"));
-  vi.mocked(convertMusxToMnx).mockResolvedValue({
+  convertMusx.mockResolvedValue({
     mnxJson: JSON.stringify(convertMusicXmlToMnx(MUSICXML)),
     gapReport: { schemaVersion: 8, producer: { name: "denigma", version: "4.0.0", commit: "test" }, gaps: [] },
     gapOutcomes: [{ gapIndex: 0, type: "smartShape", disposition: "unhandled", reason: "no MNX equivalent" }],
@@ -124,7 +128,8 @@ it("converts a Finale file with Denigma and reports what it could not preserve",
       await act(async () => {});
       expect(container.querySelector("[data-score-preview]")).not.toBeNull();
     });
-    expect(convertMusxToMnx).toHaveBeenCalledWith(expect.any(ArrayBuffer), "symphony.musx", { includeTempoTool: true });
+    expect(createMusxImporter).toHaveBeenCalledOnce();
+    expect(convertMusx).toHaveBeenCalledWith(expect.any(ArrayBuffer), "symphony.musx", { includeTempoTool: true });
     expect(container.querySelector(".result-tab-badge")?.textContent).toBe("2");
 
     const diagnosticsTab = [...container.querySelectorAll("button")].find((b) =>

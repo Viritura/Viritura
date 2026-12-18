@@ -1,6 +1,6 @@
 import { recoverInvalidSequences } from "@viritura/format";
 import type { MnxDiagnostic, MnxDocument } from "@viritura/musicxml";
-import type { MusxImportResult } from "@viritura/musx-import";
+import type { MusxImporter, MusxImportResult } from "@viritura/musx-import";
 
 export interface MusxConversion {
   result: MnxDocument;
@@ -39,14 +39,26 @@ function hasMusic(document: unknown): boolean {
   );
 }
 
+let importer: Promise<{ importer: MusxImporter; maxBytes: number }> | undefined;
+
+/** One worker serves every Finale file on the page, so Denigma's WebAssembly is
+ *  fetched and compiled once rather than per file. */
+function loadImporter(): Promise<{ importer: MusxImporter; maxBytes: number }> {
+  importer ??= import("@viritura/musx-import").then(({ createMusxImporter, MAX_MUSX_BYTES }) => ({
+    importer: createMusxImporter(),
+    maxBytes: MAX_MUSX_BYTES,
+  }));
+  return importer;
+}
+
 /**
  * Convert a Finale `.musx` file with Denigma. The importer and its WebAssembly
  * are loaded on first use so MusicXML-only visitors never download them.
  */
 export async function convertMusxFile(file: File): Promise<MusxConversion> {
-  const { convertMusxToMnx, MAX_MUSX_BYTES } = await import("@viritura/musx-import");
-  if (file.size > MAX_MUSX_BYTES) throw new Error("Finale files larger than 64 MiB cannot be converted.");
-  const conversion = await convertMusxToMnx(await file.arrayBuffer(), file.name, { includeTempoTool: true });
+  const { importer, maxBytes } = await loadImporter();
+  if (file.size > maxBytes) throw new Error("Finale files larger than 64 MiB cannot be converted.");
+  const conversion = await importer.convert(await file.arrayBuffer(), file.name, { includeTempoTool: true });
 
   let parsed: unknown;
   try {

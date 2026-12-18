@@ -2409,7 +2409,8 @@ main {
   font-weight: 700;
 }
 
-.docs-prose a {
+.docs-prose a,
+.converter-route .converter-guide p a {
   color: var(--site-green);
   font-weight: 700;
   text-decoration: underline;
@@ -2418,7 +2419,8 @@ main {
   text-underline-offset: 0.22em;
 }
 
-.docs-prose a:hover {
+.docs-prose a:hover,
+.converter-route .converter-guide p a:hover {
   color: var(--site-green-dark);
   text-decoration-color: currentColor;
 }
