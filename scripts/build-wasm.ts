@@ -39,6 +39,7 @@ const inputRoots = [
   "engine/viritura-engine/src",
   "engine/viritura-wasm/Cargo.toml",
   "engine/viritura-wasm/src",
+  "scripts/build-wasm.ts",
 ];
 
 const expectedOutputs = [
@@ -127,6 +128,11 @@ for (const file of files) {
   hash.update(readFileSync(file));
 }
 const inputHash = hash.digest("hex");
+
+if (process.argv.includes("--cache-key")) {
+  console.log(inputHash);
+  process.exit(0);
+}
 
 let cachedHash: string | undefined;
 if (existsSync(cacheFile)) {

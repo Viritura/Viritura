@@ -43,9 +43,13 @@ test(
         encoding: "utf8",
       });
 
+    const key = build(bin, "--cache-key");
+    assert.equal(key.status, 0, key.stderr);
+    assert.match(key.stdout, /^[a-f0-9]{64}\n$/);
     assert.match(build().stdout, /WASM cache miss/);
     assert.match(build().stdout, /WASM cache hit/);
     const managedHash = readFileSync(join(output, ".build-cache.json"), "utf8");
+    assert.equal(JSON.parse(managedHash).inputHash, key.stdout.trim());
 
     tool("wasm-opt", 'echo "optimizer broken" >&2; exit 1');
     const failed = build();

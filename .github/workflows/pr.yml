@@ -2,13 +2,19 @@ name: PR
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: pr-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+  TURBO_SCM_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   changes:
@@ -31,9 +37,6 @@ jobs:
 
       - id: classify
         name: Select validation surfaces
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         shell: bash
         run: |
           pnpm=false
@@ -46,9 +49,15 @@ jobs:
           dev_stack=false
           musx=false
 
+          if git cat-file -e "$TURBO_SCM_BASE^{commit}" 2>/dev/null; then
+            paths=$(git diff --name-only "$TURBO_SCM_BASE" "$TURBO_SCM_HEAD")
+          else
+            paths=$(git ls-files)
+          fi
+
           while IFS= read -r path; do
             case "$path" in
-              .github/workflows/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|turbo.json|tsconfig.json|eslint.config.js|knip.ts)
+              .github/actions/*|.github/workflows/*|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|turbo.json|tsconfig.json|eslint.config.js|knip.ts)
                 pnpm=true
                 root_tests=true
                 engine=true
@@ -107,7 +116,7 @@ jobs:
                 engine_consumers=true
                 ;;
             esac
-          done < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          done <<< "$paths"
 
           {
             echo "pnpm=$pnpm"
@@ -144,107 +153,151 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: ./.github/actions/setup-ci-pnpm
         with:
-          run_install: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+          save-cache: "true"
 
       # Run the same command as the pre-push hook so CI cannot drift from it.
       - name: pnpm lint
         run: pnpm lint
 
-  pnpm:
-    name: pnpm build and test
+  prepare:
+    name: Plan workspace tests and prepare WASM
     needs: changes
     if: needs.changes.outputs.pnpm == 'true'
     runs-on: ubuntu-latest
-    env:
-      TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
-      TURBO_SCM_HEAD: ${{ github.event.pull_request.head.sha }}
+    outputs:
+      needs_editor: ${{ steps.plan.outputs.needs_editor }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          run_install: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-ci-pnpm
 
       - id: plan
         name: Plan affected tasks
+        env:
+          ENGINE_CONSUMERS: ${{ needs.changes.outputs.engine_consumers }}
         shell: bash
         run: |
-          pnpm turbo run build test --affected --filter='!@viritura/desktop' --dry=json > turbo-plan.json
-          if jq -e '.tasks | any(.package == "@viritura/editor")' turbo-plan.json >/dev/null; then
+          needs_editor=$(pnpm turbo run build test --affected --filter='!@viritura/desktop' --dry=json \
+            | jq -r '.tasks | any(.package == "@viritura/editor")')
+          if [[ "$ENGINE_CONSUMERS" == 'true' || "$needs_editor" == 'true' ]]; then
             echo "needs_editor=true" >> "$GITHUB_OUTPUT"
           else
             echo "needs_editor=false" >> "$GITHUB_OUTPUT"
           fi
-          if jq -e '.tasks | any(.package == "@viritura/editor")' turbo-plan.json >/dev/null; then
-            echo "needs_wasm=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "needs_wasm=false" >> "$GITHUB_OUTPUT"
-          fi
 
-      - if: steps.plan.outputs.needs_editor == 'true' || needs.changes.outputs.engine_consumers == 'true'
+      - if: steps.plan.outputs.needs_editor == 'true'
+        uses: ./.github/actions/setup-browser-wasm
+
+      - if: steps.plan.outputs.needs_editor == 'true'
+        id: wasm-key
+        name: Compute WASM cache key
+        shell: bash
+        run: |
+          hash=$(node scripts/build-wasm.ts --cache-key)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+
+      - if: steps.plan.outputs.needs_editor == 'true'
+        id: wasm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: engine/viritura-wasm/pkg-browser
+          key: ci-browser-wasm-${{ runner.os }}-${{ runner.arch }}-${{ steps.wasm-key.outputs.hash }}
+
+      - if: steps.plan.outputs.needs_editor == 'true' && steps.wasm-cache.outputs.cache-hit != 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: engine
+          shared-key: browser-wasm
+          cache-bin: false
+          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+      - if: steps.plan.outputs.needs_editor == 'true'
+        name: Build or stage browser WASM
+        run: pnpm wasm:build
+
+      - if: steps.plan.outputs.needs_editor == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.wasm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: engine/viritura-wasm/pkg-browser
+          key: ${{ steps.wasm-cache.outputs.cache-primary-key }}
+
+      - if: steps.plan.outputs.needs_editor == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-wasm
+          path: |
+            engine/viritura-wasm/pkg-browser
+            apps/editor/public/wasm
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
+
+  pnpm:
+    name: pnpm build and test
+    needs: [changes, prepare]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-ci-pnpm
+
+      - if: needs.prepare.outputs.needs_editor == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: browser-wasm
+
+      - if: needs.prepare.outputs.needs_editor == 'true'
         name: Restore bundled SoundFont
         run: git lfs pull --include="packages/audio/assets/sounds/Shan-SGM-Pro-15.sf2"
 
-      - if: steps.plan.outputs.needs_wasm == 'true' || needs.changes.outputs.engine_consumers == 'true'
-        name: Install Rust toolchain
-        run: |
-          rustup toolchain install 1.93.1 --profile minimal --target wasm32-unknown-unknown
-          rustup default 1.93.1
-
-      - if: steps.plan.outputs.needs_wasm == 'true' || needs.changes.outputs.engine_consumers == 'true'
-        name: Install Binaryen
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends binaryen
-          wasm-opt --version
-
-      - if: steps.plan.outputs.needs_wasm == 'true' || needs.changes.outputs.engine_consumers == 'true'
-        name: Install wasm-pack
-        run: cargo install wasm-pack --version 0.14.0 --locked
-
-      - if: steps.plan.outputs.needs_wasm == 'true' || needs.changes.outputs.engine_consumers == 'true'
-        name: Build WASM
-        run: pnpm wasm:build
-
-      - if: steps.plan.outputs.needs_editor == 'true'
-        name: Validate editor story schemas before asset staging
+      - if: needs.prepare.outputs.needs_editor == 'true'
+        name: Validate editor story schemas before the editor build
         run: pnpm --filter @viritura/editor exec vitest run src/__tests__/storiesMnxValidity.test.tsx
 
       - name: Test production CSS preprocessing
         run: pnpm test:css-build
 
       - name: Build and test affected workspaces
-        run: pnpm turbo run build test --affected --filter='!@viritura/desktop'
+        run: pnpm turbo run build test --affected --filter='!@viritura/desktop' --filter='!@viritura/editor'
 
-      - if: needs.changes.outputs.engine_consumers == 'true'
-        name: Build and test the editor after engine changes
-        run: pnpm turbo run build test --filter=@viritura/editor
+      - if: needs.prepare.outputs.needs_editor == 'true'
+        name: Build the editor
+        run: pnpm turbo run build --filter=@viritura/editor
 
       - if: needs.changes.outputs.root_tests == 'true'
         name: Run repository script tests
         run: |
           pnpm tsx --test scripts/check-application-boundaries.test.ts
           pnpm lint:duplicates:test
+
+  editor-tests:
+    name: Editor tests (shard ${{ matrix.shard }}/3)
+    needs: prepare
+    if: needs.prepare.outputs.needs_editor == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-ci-pnpm
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: browser-wasm
+
+      - name: Run editor test shard
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: pnpm --filter @viritura/editor test --shard="$SHARD/3"
 
   musx:
     name: MUSX import
@@ -254,17 +307,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          run_install: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-ci-pnpm
 
       - name: Test MUSX adapters
         run: pnpm --filter @viritura/musx-import test
@@ -282,22 +325,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          run_install: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
+      - uses: ./.github/actions/setup-ci-pnpm
 
       - name: Install Rust toolchain
         run: |
           rustup toolchain install 1.93.1 --profile minimal --component rustfmt --component clippy
           rustup default 1.93.1
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: engine
+          cache-bin: false
+          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
       - name: Check Rust
         run: pnpm lint:rust
@@ -305,11 +344,8 @@ jobs:
       - name: Build Rust workspace
         run: pnpm build:rust
 
-      - name: Test engine
-        run: pnpm test:rust
-
-      - name: Test WASM bindings
-        run: pnpm test:rust:wasm
+      - name: Test engine and WASM bindings
+        run: cargo test --manifest-path engine/Cargo.toml --locked -p viritura-engine -p viritura-wasm --lib
 
   dotnet:
     name: .NET build and test
@@ -320,23 +356,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          run_install: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
+      - uses: ./.github/actions/setup-ci-pnpm
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-          cache: true
-          cache-dependency-path: server/**/packages.lock.json
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - id: nuget-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: ci-nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('server/**/packages.lock.json') }}
+          restore-keys: ci-nuget-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Check formatting
         run: pnpm lint:dotnet
@@ -346,6 +377,12 @@ jobs:
 
       - name: Test
         run: pnpm test:dotnet
+
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.nuget-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: ${{ steps.nuget-cache.outputs.cache-primary-key }}
 
       - name: Upload .NET test diagnostics
         if: ${{ failure() || cancelled() }}
@@ -398,7 +435,9 @@ jobs:
     needs:
       - changes
       - lint
+      - prepare
       - pnpm
+      - editor-tests
       - engine
       - dotnet
       - desktop

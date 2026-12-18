@@ -120,6 +120,21 @@ suite exits instead of competing for Cargo artifacts or process-global test
 state. Use this command for full and focused engine tests rather than creating
 an alternate `CARGO_TARGET_DIR`.
 
+### GitHub Actions caches and editor tests
+
+The `PR` workflow runs on pull requests and pushes to `main`. Only `main`
+publishes shared pnpm, NuGet, Rust, and browser WASM caches; a pull request can
+read those caches but still installs dependencies or builds missing outputs.
+Browser WASM is keyed by the same source and toolchain fingerprint as
+`pnpm wasm:build`. A preparation job stages it once, then passes it to the
+workspace build and all three editor Vitest shards. Every shard must pass
+the `Required` check.
+
+To measure cold and warm CI, compare a `main` push that populates missing caches
+with a full rerun of that same workflow run. Compare the time from workflow
+creation until `Required` finishes (from the attempt start on reruns), and check
+the cache-hit logs so queue time is not mistaken for build time.
+
 ### .NET test hang diagnostics
 
 `pnpm test:dotnet` aborts a test host after two minutes without test progress,
