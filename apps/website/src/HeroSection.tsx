@@ -22,8 +22,7 @@ export function HeroSection({ links }: { links: SiteLinks }) {
         alt="Two versions of a score side by side, with changed notes highlighted."
         width={602}
         height={282}
-        title="Visual score comparison"
-        caption="See what changed directly in the music."
+        caption="See what changed in the score"
         href="#review"
         priority
       />

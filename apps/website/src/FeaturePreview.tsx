@@ -3,7 +3,7 @@ interface FeaturePreviewProps {
   alt: string;
   width: number;
   height: number;
-  title: string;
+  title?: string;
   caption: string;
   href?: string;
   priority?: boolean;
@@ -22,8 +22,8 @@ export function FeaturePreview({ src, alt, width, height, title, caption, href, 
         decoding="async"
       />
       <figcaption className="feature-preview-caption">
-        <strong>{href ? <a href={href}>{title}</a> : title}</strong>
-        <span>{caption}</span>
+        {title && <strong>{title}</strong>}
+        {href ? <a href={href}>{caption}</a> : <span>{caption}</span>}
       </figcaption>
     </figure>
   );

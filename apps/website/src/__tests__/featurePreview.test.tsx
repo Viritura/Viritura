@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { FeaturePreview } from "../FeaturePreview";
+import { HeroSection } from "../HeroSection";
 
 const preview = {
   src: "/diff-viewer-preview.png",
@@ -27,11 +28,16 @@ describe("feature previews", () => {
   });
 
   it("prioritizes the hero screenshot and links its caption to the matching section", () => {
-    const figure = renderPreview(renderToStaticMarkup(<FeaturePreview {...preview} href="#review" priority />));
+    const figure = renderPreview(
+      renderToStaticMarkup(
+        <HeroSection links={{ app: "/editor", docs: "/docs", developers: "/developers", github: "/github" }} />,
+      ),
+    );
 
     expect(figure?.querySelector("img")?.getAttribute("fetchpriority")).toBe("high");
     const link = figure?.querySelector("figcaption a");
     expect(link?.getAttribute("href")).toBe("#review");
-    expect(link?.textContent).toBe(preview.title);
+    expect(link?.textContent).toBe("See what changed in the score");
+    expect(figure?.querySelector("figcaption")?.textContent).toBe(link?.textContent);
   });
 });
