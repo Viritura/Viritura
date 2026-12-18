@@ -32,7 +32,7 @@ const jsonLd = softwareApplicationJsonLd();
 >
   <script slot="head" is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
   <main id="top" class="marketing-home">
-    <HeroSection links={links} client:load />
+    <HeroSection links={links} />
     <CollaborationValueStrip />
     <WorkflowSection />
     <InputSection links={links} />

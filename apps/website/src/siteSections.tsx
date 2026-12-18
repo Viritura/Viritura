@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { flushSync } from "react-dom";
+import { FeaturePreview } from "./FeaturePreview";
 import type { SiteLinks } from "./siteLinks";
 import { VirituraLogo } from "./siteShared";
 
@@ -156,22 +157,14 @@ export function InputSection({ links }: { links: SiteLinks }) {
   return (
     <section className="input-section" id="input">
       <div className="input-visual">
-        <div className="input-preview">
-          <div className="preview-toolbar">
-            <span className="preview-dot" />
-            <span className="preview-title">Fast note entry</span>
-            <span className="preview-pill">Write</span>
-          </div>
-          <img
-            className="input-image"
-            src="/fast-workflow-preview.png"
-            alt="A radial command wheel over a score, with clef and instrument options close to the selected music."
-            width={792}
-            height={527}
-            loading="lazy"
-            decoding="async"
-          />
-        </div>
+        <FeaturePreview
+          src="/fast-workflow-preview.png"
+          alt="A radial command wheel over a score, with clef and instrument options beside the selected music."
+          width={792}
+          height={527}
+          title="Fast note entry"
+          caption="Reach common markings without leaving the passage."
+        />
       </div>
       <div className="input-copy">
         <h2>Stay in the passage.</h2>
@@ -218,22 +211,14 @@ export function PartsSection({ links }: { links: SiteLinks }) {
         </a>
       </div>
       <div className="parts-visual">
-        <div className="condensing-preview">
-          <div className="preview-toolbar">
-            <span className="preview-dot" />
-            <span className="preview-title">Condensing workflow</span>
-            <span className="preview-pill">Score & parts</span>
-          </div>
-          <img
-            className="condensing-image"
-            src="/condensing-preview.png"
-            alt="A condensed horn staff above expanded Horn 1 and Horn 2 parts in the score editor."
-            width={982}
-            height={473}
-            loading="lazy"
-            decoding="async"
-          />
-        </div>
+        <FeaturePreview
+          src="/condensing-preview.png"
+          alt="A condensed horn staff above separate Horn 1 and Horn 2 staves in the score editor."
+          width={982}
+          height={473}
+          title="Score and parts"
+          caption="Edit either view and keep both in sync."
+        />
         <div className="steps-panel parts-steps" aria-label="Score and parts workflow">
           {scorePartsSteps.map((step, index) => (
             <div key={step} className="step-row">
@@ -250,21 +235,14 @@ export function PartsSection({ links }: { links: SiteLinks }) {
 export function CollaborationSection() {
   return (
     <section className="collaboration" id="review">
-      <div className="collaboration-visual">
-        <div className="preview-toolbar">
-          <span className="preview-dot" />
-          <span className="preview-title">Revision review</span>
-          <span className="preview-pill">Version 12</span>
-        </div>
-        <img
-          src="/diff-viewer-preview.png"
-          alt="Two versions of a score compared visually with notation changes highlighted."
-          width={602}
-          height={282}
-          loading="lazy"
-          decoding="async"
-        />
-      </div>
+      <FeaturePreview
+        src="/diff-viewer-preview.png"
+        alt="Two versions of a score side by side, with changed notes highlighted."
+        width={602}
+        height={282}
+        title="Revision review"
+        caption="Compare drafts measure by measure."
+      />
       <div className="collaboration-copy">
         <h2>Review belongs in the score.</h2>
         <p className="collaboration-lede">
