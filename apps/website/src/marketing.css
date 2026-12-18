@@ -394,6 +394,18 @@
   width: min(1240px, calc(100% - 5rem));
 }
 
+.marketing-home .page-turns-explainer {
+  background: linear-gradient(
+    135deg,
+    var(--site-paper-raised),
+    color-mix(in srgb, var(--site-paper-raised) 72%, var(--brand-keyline))
+  );
+  border: 1px solid var(--site-keyline);
+  border-radius: 1.125rem;
+  box-shadow: var(--site-shadow-surface);
+  padding: clamp(1rem, 5vw, 4.5rem);
+}
+
 .page-turns-explainer h2 em {
   color: var(--site-green);
 }
@@ -459,7 +471,7 @@
 }
 
 .page-turn-planner {
-  background: var(--site-green-dark);
+  background: linear-gradient(135deg, var(--site-green-dark), var(--site-green));
   border-radius: var(--site-radius-panel);
   color: var(--site-paper-raised);
   padding: clamp(1rem, 4vw, 3rem);
