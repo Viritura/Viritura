@@ -78,6 +78,7 @@ export function SettingsRow({
         .filter(Boolean)
         .join(" ")}
       data-disabled={disabled ? "true" : undefined}
+      data-settings-row=""
     >
       <div className={styles.label}>
         {usesIds ? (

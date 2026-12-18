@@ -89,11 +89,13 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
           )}
         </DialogSplitAside>
 
-        <DialogSplitMain id={`${PANEL_ID_PREFIX}-${active?.id ?? ""}`}>
+        <DialogSplitMain className={styles.main} id={`${PANEL_ID_PREFIX}-${active?.id ?? ""}`}>
           {active && ActivePanel && (
             <>
               <DialogSplitMainHeader title={active.label} description={active.description} />
-              <ActivePanel />
+              <div className={styles.panelContent}>
+                <ActivePanel />
+              </div>
             </>
           )}
         </DialogSplitMain>

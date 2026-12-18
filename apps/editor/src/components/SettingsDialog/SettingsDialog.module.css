@@ -26,3 +26,16 @@
   padding: var(--space-3) var(--space-2);
   text-wrap: pretty;
 }
+
+.main {
+  scrollbar-gutter: stable;
+}
+
+.panelContent {
+  padding-block-start: var(--space-3);
+}
+
+/* The pane supplies the leading inset; subsequent rows keep their own padding. */
+:is(.panelContent, .panelContent > section:first-child) > [data-settings-row]:first-child {
+  padding-block-start: 0;
+}
