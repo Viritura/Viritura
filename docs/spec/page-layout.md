@@ -256,6 +256,12 @@ established engravers: springs yield, minimum distances do not.
 > `[4][4][20][4]` widens the long rest instead of smearing the note groups).
 > Not yet implemented — see [Deferred work](#deferred-work).
 
+The display list represents a collapsed multimeasure rest with one measure
+bound at the first bar's zero-based index and a `multimeasureRestCount` for
+the number of bars it covers. The binary display list preserves that count
+when reusing a segment. Editor navigation to any covered bar scrolls to the
+shared rest; the collapse does not renumber the underlying measures.
+
 ### 1.4 Required regression discipline
 
 Every spacing behavior change must include:
