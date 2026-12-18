@@ -125,17 +125,33 @@ function runClick(
 afterEach(() => resetNoteInputStore());
 
 describe("addNoteAtClick — staff/voice resolution on lower staves", () => {
-  it("borrows a source rest's duration for a clicked note", () => {
-    const score = makeTwoPartScore();
+  it("skips a dotted source rest and copies the following tie across the barline", () => {
+    const score = makeTwoMeasureScore();
     const duration = { base: "half", dots: 1 } as const;
-    score.parts[0]!.measures[0]!.sequences[0]!.content = [{ type: "event", duration, rest: {} }];
+    score.parts[0]!.measures[0]!.sequences[0]!.content = [
+      { type: "event", duration, rest: {} },
+      {
+        type: "event",
+        duration: { base: "quarter" },
+        notes: [{ pitch: { step: "C", octave: 4 }, ties: [{ target: "source-end" }] }],
+      },
+    ];
+    score.parts[0]!.measures[1]!.sequences[0]!.content = [
+      { type: "event", duration: { base: "half" }, notes: [{ id: "source-end", pitch: { step: "C", octave: 4 } }] },
+    ];
     const result = runClick(score, {
       ...makeNoteInputState(),
       rhythmSource: { partIndex: 0, staffIndex: 0, voice: 1 },
     });
-    expect(result.parts[1]!.measures[0]!.sequences[0]!.content[0]).toMatchObject({
-      duration,
-      notes: [{ pitch: expect.any(Object) }],
+    const content = result.parts[1]!.measures[0]!.sequences[0]!.content;
+    const rests = content.slice(0, -1);
+    expect(rests.every((item) => item.type === "event" && isRest(item))).toBe(true);
+    expect(rests.reduce((beats, item) => beats + sequenceContentBeats(item), 0)).toBe(3);
+    const end = result.parts[1]!.measures[1]!.sequences[0]!.content[0]!;
+    expect(end).toMatchObject({ duration: { base: "half" }, notes: [{ id: expect.any(String) }] });
+    expect(content.at(-1)).toMatchObject({
+      duration: { base: "quarter" },
+      notes: [{ pitch: end.notes![0]!.pitch, ties: [{ target: end.notes![0]!.id }] }],
     });
   });
 

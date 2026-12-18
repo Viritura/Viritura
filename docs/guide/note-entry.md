@@ -186,10 +186,10 @@ the same instrument, such as the other hand of a piano.
 To copy the rhythm of another staff while you enter pitches, choose that staff
 and voice from the rhythm-reading list (the glasses icon) in the note input
 toolbar, just before the duration buttons. Each note you enter then takes the
-duration of the matching source note or rest, including tuplets. Entering a
-pitch where the source has a rest writes a note of the same length and advances
-the cursor. Use rest entry when you want to write a rest. This is useful for
-doublings and homophonic writing.
+duration of the matching source note, including tuplets. Pitch entry skips
+source rests and writes at the next note. If that note is tied, one pitch entry
+copies the whole tie chain and advances past it. Use rest entry to write a rest
+at the current position. This is useful for doublings and homophonic writing.
 
 The cursor must sit on a rhythmic boundary of the source. When the source runs
 out, input returns to **Manual duration**; choosing a duration in the toolbar

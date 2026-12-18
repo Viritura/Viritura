@@ -37,7 +37,7 @@ import { resolveEntryPitch } from "../../commands/transposeCommands";
 import { resolveDisplayKeyFifths, resolveDisplayTransposition } from "../../pitchContext";
 import { beatPositionToFraction } from "../../app/timedAnnotationPosition";
 import { prevailingAlterationAtPosition } from "../../commands/accidentalCommands";
-import { advanceCursorAfterEntry } from "../../commands/cursorCommands";
+import { advanceCursor, advanceCursorAfterEntry } from "../../commands/cursorCommands";
 import {
   findCondensingStaff,
   getActiveLayoutId,
@@ -45,7 +45,7 @@ import {
   detectCondensingMode,
 } from "../../score/condensingRouter";
 import { cloneScore, produce } from "../../score/scoreClone";
-import { resolveRhythmSlot } from "../../score/rhythmLock";
+import { resolveRhythmEntry, writeRhythmNotes, type PositionedRhythmSlot } from "../../score/rhythmLock";
 import { prepareLaneSequence, resolveVoiceTarget, type LaneRef } from "../../voiceLanes";
 
 export interface AddNoteAtClickArgs {
@@ -240,18 +240,22 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
     }
   }
 
-  const clickedSequences = part?.measures[measureIndex]?.sequences ?? [];
-  const seqIndex = resolveVoiceTarget(clickedSequences, lane) ?? clickedSequences.length;
-  /** `score` with the lane's sequence created (named and hinted) if the bar lacks it. */
-  const withLaneSequence = (base: Score): Score =>
-    seqIndex < clickedSequences.length
-      ? base
-      : produceScoreMutation(base, (draft) => {
-          prepareLaneSequence(draft, partIndex, measureIndex, lane);
-        });
-
+  const isRestEntry = noteInputState.isRest;
+  const pitchedEntry = !info.shiftKey && !isRestEntry && !noteInputState.currentGraceType;
+  let rhythmNotes: PositionedRhythmSlot[] = [];
   if (noteInputState.rhythmSource) {
-    const resolved = resolveRhythmSlot(score, noteInputState.rhythmSource, measureIndex, beatPosition);
+    const resolved = resolveRhythmEntry(score, noteInputState.rhythmSource, measureIndex, beatPosition, pitchedEntry);
+    if (
+      resolved.kind !== "slot" &&
+      (resolved.measureIndex !== measureIndex || resolved.beatPosition !== beatPosition)
+    ) {
+      setCursor({
+        measureIndex: resolved.measureIndex,
+        beatPosition: resolved.beatPosition,
+        partIndex,
+        staffIndex: clickedStaffNumber - 1,
+      });
+    }
     if (resolved.kind === "exhausted") {
       setRhythmSource(null);
       toast.info("Rhythm source ended; switched to manual duration");
@@ -261,10 +265,23 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
       toast.info("Move the input cursor to a source rhythm boundary");
       return;
     }
+    ({ measureIndex, beatPosition } = resolved);
     duration = { ...resolved.slot.duration };
     noteBeats = durationToBeats(duration);
+    if (pitchedEntry && (resolved.slot.tuplet || resolved.continuations.length)) {
+      rhythmNotes = [{ measureIndex, beatPosition, slot: resolved.slot }, ...resolved.continuations];
+    }
   }
-  const isRestEntry = noteInputState.isRest;
+
+  const clickedSequences = part?.measures[measureIndex]?.sequences ?? [];
+  const seqIndex = resolveVoiceTarget(clickedSequences, lane) ?? clickedSequences.length;
+  /** `score` with the lane's sequence created (named and hinted) if the bar lacks it. */
+  const withLaneSequence = (base: Score): Score =>
+    seqIndex < clickedSequences.length
+      ? base
+      : produceScoreMutation(base, (draft) => {
+          prepareLaneSequence(draft, partIndex, measureIndex, lane);
+        });
 
   // Resolve active clef for this measure and staff (walk backwards)
   let activeClef: Clef =
@@ -414,6 +431,40 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
       setLastPitch(writtenPitch);
       clearExplicitAccidental();
     };
+    const lastRhythmNote = rhythmNotes.at(-1);
+    if (lastRhythmNote && !percussionPart) {
+      const newScore = produceScoreMutation(score, (draft) => {
+        const effectiveMode = condensingStaff
+          ? (noteInputState.condensingRouting ??
+            detectCondensingMode(score, condensingStaff, measureIndex) ??
+            undefined)
+          : undefined;
+        const targets = condensingStaff ? resolveEditTargets(effectiveMode, condensingStaff, voice) : null;
+        for (const target of targets ?? [{ partIndex, voice: seqIndex }]) {
+          writeRhythmNotes(
+            draft,
+            rhythmNotes,
+            { pitch, partIndex: target.partIndex, staffNumber: clickedStaffNumber },
+            (bar) => (targets ? target.voice : prepareLaneSequence(draft, partIndex, bar, lane)),
+          );
+        }
+      });
+      updateScore(newScore);
+      setCursor(
+        advanceCursor(
+          score,
+          {
+            measureIndex: lastRhythmNote.measureIndex,
+            beatPosition: lastRhythmNote.beatPosition,
+            partIndex,
+            staffIndex: clickedStaffNumber - 1,
+          },
+          lastRhythmNote.slot.realBeats,
+        ),
+      );
+      rememberPitch();
+      return;
+    }
     // Commit the entry and move the cursor past it; `remember` also keeps the pitch for the next entry.
     const commitAndAdvance = (nextScore: Score, remember: boolean): void => {
       updateScore(nextScore);

@@ -403,11 +403,41 @@ describe("handleNoteEntry", () => {
   it.each([
     ["keyboard", (ctx: KeyboardHandlerContext) => handleNoteEntry("C", false, ctx)],
     ["MIDI", (ctx: KeyboardHandlerContext) => handleMidiNoteEntry(60, ctx)],
-  ])("borrows a source rest's duration for a %s note and advances", (_, enterNote) => {
+  ])("skips a source rest and copies a tie across the barline with %s entry", (_, enterNote) => {
     let score = makeScore();
+    score.global.measures.push({});
+    score.parts[0]!.measures.push({ sequences: [{ content: [] }] });
     score.parts.unshift({
       name: "Source",
-      measures: [{ sequences: [{ content: [{ type: "event", duration: { base: "quarter" }, rest: {} }] }] }],
+      measures: [
+        {
+          sequences: [
+            {
+              content: [
+                { type: "event", duration: { base: "half" }, rest: {} },
+                {
+                  type: "event",
+                  duration: { base: "half" },
+                  notes: [{ id: "source-start", pitch: { step: "G", octave: 4 }, ties: [{ target: "source-end" }] }],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          sequences: [
+            {
+              content: [
+                {
+                  type: "event",
+                  duration: { base: "eighth" },
+                  notes: [{ id: "source-end", pitch: { step: "G", octave: 4 } }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
     });
     score.parts[1]!.measures[0]!.sequences[0] = {
       content: [{ type: "event", duration: { base: "whole" }, rest: {} }],
@@ -418,7 +448,7 @@ describe("handleNoteEntry", () => {
       getNoteInput: () => ({
         active: true,
         currentVoice: 1,
-        currentDuration: "half",
+        currentDuration: "quarter",
         dotCount: 0,
         currentAccidental: null,
         isRest: false,
@@ -444,11 +474,20 @@ describe("handleNoteEntry", () => {
 
     enterNote(context);
 
-    expect(score.parts[1]!.measures[0]!.sequences[0]!.content[0]).toMatchObject({
-      duration: { base: "quarter" },
-      notes: [{ pitch: { step: "C" } }],
+    const [bar, nextBar] = score.parts[1]!.measures;
+    const [rest, start] = bar!.sequences[0]!.content;
+    const end = nextBar!.sequences[0]!.content[0]!;
+    expect(rest).toMatchObject({ duration: { base: "half" }, rest: {} });
+    expect(end).toMatchObject({
+      duration: { base: "eighth" },
+      notes: [{ id: expect.any(String), pitch: { step: "C" } }],
     });
-    expect(setCursor).toHaveBeenCalledWith({ measureIndex: 0, beatPosition: 1, partIndex: 1, staffIndex: 0 });
+    expect(start).toMatchObject({
+      duration: { base: "half" },
+      notes: [{ pitch: { step: "C" }, ties: [{ target: end.notes![0]!.id }] }],
+    });
+    expect(end.notes![0]!.id).not.toBe("source-end");
+    expect(setCursor).toHaveBeenCalledWith({ measureIndex: 1, beatPosition: 0.5, partIndex: 1, staffIndex: 0 });
   });
 
   it("follows a compressed tuplet through the last beat and into the next bar", () => {
@@ -519,8 +558,6 @@ describe("handleNoteEntry", () => {
 
     handleNoteEntry("C", false, context);
     expect(input.cursorPosition.beatPosition).toBeCloseTo(3 + 1 / 3);
-    handleNoteEntry("D", false, context);
-    expect(input.cursorPosition.beatPosition).toBeCloseTo(3 + 2 / 3);
     handleNoteEntry("E", false, context);
     expect(input.cursorPosition).toMatchObject({ measureIndex: 1, beatPosition: 0 });
     handleNoteEntry("F", false, context);
@@ -532,7 +569,7 @@ describe("handleNoteEntry", () => {
       outer,
       content: [
         { duration: note.duration, notes: [{ pitch: { step: "C" } }] },
-        { duration: note.duration, notes: [{ pitch: { step: "D" } }] },
+        { duration: note.duration, rest: {} },
         { duration: note.duration, notes: [{ pitch: { step: "E" } }] },
       ],
     });

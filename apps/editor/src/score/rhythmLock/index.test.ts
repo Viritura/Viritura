@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Score } from "@viritura/core";
-import { createRhythmSourceOptionsSelector, mirrorTupletAt, rhythmSourceOptions, resolveRhythmSlot } from ".";
+import {
+  createRhythmSourceOptionsSelector,
+  mirrorTupletAt,
+  rhythmSourceOptions,
+  resolveRhythmEntry,
+  resolveRhythmSlot,
+} from ".";
 
 function event(duration: import("@viritura/core").Duration, rest = false) {
   return rest
@@ -45,6 +51,22 @@ describe("rhythm lock source resolution", () => {
   it("resolves the duration at a source rest", () => {
     const result = resolveRhythmSlot(sourceScore(), { partIndex: 0, staffIndex: 0, voice: 1 }, 0, 1);
     expect(result).toMatchObject({ kind: "slot", slot: { duration: { base: "quarter" }, realBeats: 1 } });
+  });
+
+  it("skips a full-bar rest by the meter, not its displayed value", () => {
+    const score = sourceScore();
+    score.global.measures[0]!.time = { count: 3, unit: 4 };
+    score.parts[0]!.measures[0]!.sequences[0] = {
+      staff: 1,
+      fullMeasure: { visualDuration: { base: "whole" } },
+      content: [],
+    };
+    expect(resolveRhythmEntry(score, { partIndex: 0, staffIndex: 0, voice: 1 }, 0, 0, true)).toMatchObject({
+      kind: "slot",
+      measureIndex: 1,
+      beatPosition: 0,
+      slot: { duration: { base: "half" } },
+    });
   });
 
   it("requires a source event boundary instead of splitting a source slot", () => {
