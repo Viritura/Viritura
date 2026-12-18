@@ -39,6 +39,7 @@ import {
   PathPromptHost,
 } from "./instrumentProfiles";
 import { DocumentProvider } from "./store/DocumentContext";
+import { DocumentHistoryProvider } from "./store/DocumentHistoryProvider";
 import { AccountProvider } from "./auth/AccountContext";
 import { bootstrapTheme } from "./store/themeStore";
 import { Toaster } from "sonner";
@@ -248,114 +249,116 @@ function AppWithActivityBar() {
   return (
     <AccountProvider>
       <DocumentProvider>
-        <DocumentPlaybackProvider
-          visiblePartIds={visiblePartIds}
-          soundProfileRegistry={soundProfileRegistry}
-          vstTransport={vstTransport}
-          audioRenderMode={audioRenderMode}
-          soundfontLoader={getDesktopSoundfontLoader()}
-        >
-          <VideoSyncBridge />
-          <SelectionPlaybackBridge />
-          <AppShell fullBleed={fullBleed}>
-            <PersistentJumpBarHost />
-            {/* Activity bar + content */}
-            <div data-app-row style={appRowStyle}>
-              <ActivityBar
-                hidden={fullBleed}
-                side={activityBarSide}
-                onSideChange={setActivityBarSide}
-                activeView={activeView}
-                onViewChange={handleViewChange}
-                settingsOpen={settingsOpen}
-                onToggleSettings={toggleSettings}
-                onOpenAccountSettings={() => openSettings("account")}
-                onPreloadView={preloadActivity}
-              />
-              <div style={APP_MAIN_COL_STYLE}>
-                {/* Setup + Write + Engrave + Publish share Write's persistent
+        <DocumentHistoryProvider>
+          <DocumentPlaybackProvider
+            visiblePartIds={visiblePartIds}
+            soundProfileRegistry={soundProfileRegistry}
+            vstTransport={vstTransport}
+            audioRenderMode={audioRenderMode}
+            soundfontLoader={getDesktopSoundfontLoader()}
+          >
+            <VideoSyncBridge />
+            <SelectionPlaybackBridge />
+            <AppShell fullBleed={fullBleed}>
+              <PersistentJumpBarHost />
+              {/* Activity bar + content */}
+              <div data-app-row style={appRowStyle}>
+                <ActivityBar
+                  hidden={fullBleed}
+                  side={activityBarSide}
+                  onSideChange={setActivityBarSide}
+                  activeView={activeView}
+                  onViewChange={handleViewChange}
+                  settingsOpen={settingsOpen}
+                  onToggleSettings={toggleSettings}
+                  onOpenAccountSettings={() => openSettings("account")}
+                  onPreloadView={preloadActivity}
+                />
+                <div style={APP_MAIN_COL_STYLE}>
+                  {/* Setup + Write + Engrave + Publish share Write's persistent
                     canvas, so the selected part, scroll/zoom, and view mode
                     survive the switch — only the chrome (panels/toolbar/status)
                     swaps. Setup edits the roster/layouts/signatures against
                     that same live canvas; Publish flips it to print-preview. */}
-                <div
-                  style={writeViewPaneStyle(
-                    activeView === "setup" ||
-                      activeView === "write" ||
-                      activeView === "engrave" ||
-                      activeView === "publish" ||
-                      activeView === "click",
-                  )}
-                >
-                  <WriteView
-                    onMnxChange={handleMnxChange}
-                    onFirstLoad={handleFirstLoad}
-                    onVisiblePartsChange={setVisiblePartIds}
-                    isActiveView={
+                  <div
+                    style={writeViewPaneStyle(
                       activeView === "setup" ||
-                      activeView === "write" ||
-                      activeView === "engrave" ||
-                      activeView === "publish" ||
-                      activeView === "click"
-                    }
-                    mode={
-                      activeView === "click"
-                        ? "click"
-                        : activeView === "setup"
-                          ? "setup"
-                          : activeView === "engrave"
-                            ? "engrave"
-                            : activeView === "publish"
-                              ? "publish"
-                              : "write"
-                    }
-                    onOpenPublish={() => setActiveView("publish")}
-                    onOpenSetup={() => setActiveView("setup")}
-                    onOpenActivity={handleViewChange}
-                  />
-                </div>
-                {activeView === "play" && (
-                  <LazyActivity label="Play">
-                    <LazyPlayView score={currentScore} />
-                  </LazyActivity>
-                )}
-                {activeView === "roll" && (
-                  <LazyActivity label="Roll">
-                    <LazyRollView score={currentScore} />
-                  </LazyActivity>
-                )}
-                {activeView === "picture" && (
-                  <LazyActivity label="Picture">
-                    <LazyPictureView score={currentScore} />
-                  </LazyActivity>
-                )}
-                {activeView === "review" && (
-                  <LazyActivity label="Review">
-                    <LazyReviewView
-                      originalJson={prettyJson(baselineMnx)}
-                      // eslint-disable-next-line react-hooks/refs -- intentional ref-bag pattern; refs hold stable identity, not render-time state
-                      modifiedJson={prettyJson(currentMnxRef.current)}
+                        activeView === "write" ||
+                        activeView === "engrave" ||
+                        activeView === "publish" ||
+                        activeView === "click",
+                    )}
+                  >
+                    <WriteView
+                      onMnxChange={handleMnxChange}
+                      onFirstLoad={handleFirstLoad}
+                      onVisiblePartsChange={setVisiblePartIds}
+                      isActiveView={
+                        activeView === "setup" ||
+                        activeView === "write" ||
+                        activeView === "engrave" ||
+                        activeView === "publish" ||
+                        activeView === "click"
+                      }
+                      mode={
+                        activeView === "click"
+                          ? "click"
+                          : activeView === "setup"
+                            ? "setup"
+                            : activeView === "engrave"
+                              ? "engrave"
+                              : activeView === "publish"
+                                ? "publish"
+                                : "write"
+                      }
+                      onOpenPublish={() => setActiveView("publish")}
+                      onOpenSetup={() => setActiveView("setup")}
+                      onOpenActivity={handleViewChange}
                     />
-                  </LazyActivity>
-                )}
+                  </div>
+                  {activeView === "play" && (
+                    <LazyActivity label="Play">
+                      <LazyPlayView score={currentScore} />
+                    </LazyActivity>
+                  )}
+                  {activeView === "roll" && (
+                    <LazyActivity label="Roll">
+                      <LazyRollView score={currentScore} />
+                    </LazyActivity>
+                  )}
+                  {activeView === "picture" && (
+                    <LazyActivity label="Picture">
+                      <LazyPictureView score={currentScore} />
+                    </LazyActivity>
+                  )}
+                  {activeView === "review" && (
+                    <LazyActivity label="Review">
+                      <LazyReviewView
+                        originalJson={prettyJson(baselineMnx)}
+                        // eslint-disable-next-line react-hooks/refs -- intentional ref-bag pattern; refs hold stable identity, not render-time state
+                        modifiedJson={prettyJson(currentMnxRef.current)}
+                      />
+                    </LazyActivity>
+                  )}
+                </div>
               </div>
-            </div>
-            <SettingsDialog
-              open={settingsOpen}
-              onClose={() => {
-                if (closeSettings()) setStartCenterOpen(true);
-              }}
-            />
-            <McpSessionBridge />
-            <McpProposalReview />
-          </AppShell>
-          <LiveSessionProvider />
-          <PathPromptHost />
-          <Toaster position="bottom-right" richColors closeButton />
-          <BackgroundTaskToaster />
-          <PwaNotifications />
-          <MemoryDiagnostics />
-        </DocumentPlaybackProvider>
+              <SettingsDialog
+                open={settingsOpen}
+                onClose={() => {
+                  if (closeSettings()) setStartCenterOpen(true);
+                }}
+              />
+              <McpSessionBridge />
+              <McpProposalReview />
+            </AppShell>
+            <LiveSessionProvider />
+            <PathPromptHost />
+            <Toaster position="bottom-right" richColors closeButton />
+            <BackgroundTaskToaster />
+            <PwaNotifications />
+            <MemoryDiagnostics />
+          </DocumentPlaybackProvider>
+        </DocumentHistoryProvider>
       </DocumentProvider>
     </AccountProvider>
   );
