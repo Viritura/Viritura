@@ -309,6 +309,13 @@ pub(super) fn append_instructions(
     }
 }
 
+pub(super) fn label_frame() -> StaffTextFramePresentation {
+    StaffTextFramePresentation {
+        erase_background: Some(true),
+        ..Default::default()
+    }
+}
+
 fn append_expression(
     measure: &mut PartMeasure,
     text: String,
@@ -334,7 +341,7 @@ fn append_expression(
                 instrument_reminder,
                 manual_offset: None,
                 avoid_collisions: None,
-                frame: None,
+                frame: Some(label_frame()),
             });
     }
 }
@@ -410,7 +417,7 @@ fn instrument_base_id(id: &str) -> &str {
     }
 }
 
-fn source_instrument_name<'a>(part: &'a Part, state: ActiveInstrument<'a>) -> &'a str {
+pub(super) fn source_instrument_name<'a>(part: &'a Part, state: ActiveInstrument<'a>) -> &'a str {
     let name = state
         .definition
         .and_then(|d| d.name.as_deref())

@@ -118,6 +118,8 @@ interface PartSpec {
   // Optional per-measure `_x.viritura.condensingOverride`. Length should
   // match `measures.length`; entries may be undefined to skip.
   condensingOverride?: (string | undefined)[];
+  // Optional per-measure `_x.viritura.condensingLabels` display overrides.
+  condensingLabels?: ({ slot: "entry" | "unison"; text?: string; hidden?: boolean }[] | undefined)[];
 }
 
 function part(p: PartSpec): Record<string, unknown> {
@@ -130,8 +132,14 @@ function part(p: PartSpec): Record<string, unknown> {
         sequences: [{ content: evs.map((e) => ev(e)) }],
       };
       const override = p.condensingOverride?.[mi];
-      if (override) {
-        m["_x"] = { viritura: { condensingOverride: override } };
+      const labels = p.condensingLabels?.[mi];
+      if (override || labels) {
+        m["_x"] = {
+          viritura: {
+            ...(override ? { condensingOverride: override } : {}),
+            ...(labels ? { condensingLabels: labels } : {}),
+          },
+        };
       }
       return m;
     }),
@@ -708,6 +716,45 @@ export const SoloAlternation: StoryObj = {
             shortName: "Hn.",
             transpose: { chromatic: -7, diatonic: -4 },
             measures: [[R("whole")], [N("E", 4), N("F", 4), N("G", 4), N("A", 4)], [N("G", 4, "whole")]],
+          },
+        ],
+        staves: [{ sources: [{ part: "h1" }, { part: "h2" }] }],
+      })}
+    />
+  ),
+};
+
+export const LabelOverrides: StoryObj = {
+  name: "Label overrides: 'a 2' as 'unis.', hidden '2.'",
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "Same music as Solo alternation with `_x.viritura.condensingLabels`: Hn. 2 hides its '2.' in m2 " +
+          "and Hn. 1 prints 'unis.' for the m3 entry. Select a generated label to edit it in Notation Properties.",
+      },
+    },
+  },
+  render: () => (
+    <ScorePreview
+      mnxJson={buildScore({
+        measureCount: 3,
+        parts: [
+          {
+            id: "h1",
+            name: "Horn",
+            shortName: "Hn.",
+            transpose: { chromatic: -7, diatonic: -4 },
+            measures: [[N("C", 4), N("D", 4), N("E", 4), N("F", 4)], [R("whole")], [N("G", 4, "whole")]],
+            condensingLabels: [undefined, undefined, [{ slot: "entry", text: "unis." }]],
+          },
+          {
+            id: "h2",
+            name: "Horn",
+            shortName: "Hn.",
+            transpose: { chromatic: -7, diatonic: -4 },
+            measures: [[R("whole")], [N("E", 4), N("F", 4), N("G", 4), N("A", 4)], [N("G", 4, "whole")]],
+            condensingLabels: [undefined, [{ slot: "entry", hidden: true }]],
           },
         ],
         staves: [{ sources: [{ part: "h1" }, { part: "h2" }] }],

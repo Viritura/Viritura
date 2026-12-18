@@ -7,9 +7,8 @@ pub(super) use super::collision_apex::*;
 use super::direction::*;
 use super::endpoint_spring::{
     apply_beam_tip_clearance, apply_staff_line_clearance, correct_mixed_tilt,
-    endpoint_note_position, grace_source_needs_stem_escape, level_note_targeted_stem_pair,
-    notehead_y_offset, snap_tip_off_staff_line, stem_contained_x, uses_stem_side, uses_stem_side_x,
-    MixedStemContour,
+    endpoint_note_position, level_note_targeted_stem_pair, notehead_y_offset,
+    snap_tip_off_staff_line, stem_contained_x, uses_stem_side, uses_stem_side_x, MixedStemContour,
 };
 use super::incoming_ties::incoming_tied_events;
 use super::obstacle_shapes::collect_shape_obstacles;
@@ -394,7 +393,6 @@ pub(super) fn emit_slur_bezier(
     let end_above = direction.end_above;
     let curve_dir: f64 = direction.curve_dir;
     let grace_slur = src.mag < 1.0 || tgt.mag < 1.0;
-    let grace_to_chord = src.mag < 1.0 && tgt.note_count > 1 && slur.end_note.is_none();
 
     // ── Line style ───────────────────────────────────────────────
     let line_style: u8 = match slur.line_type {
@@ -407,12 +405,8 @@ pub(super) fn emit_slur_bezier(
     // For start/end notes specified by ID, look up both pos and eff_staff_y.
     let (src_y_pos, src_eff_y) =
         endpoint_note_position(slur.start_note.as_deref(), note_map, src, curve_above);
-    let (tgt_y_pos, tgt_eff_y) = endpoint_note_position(
-        slur.end_note.as_deref(),
-        note_map,
-        tgt,
-        (src.mag < 1.0 && tgt.note_count > 1) || end_above,
-    );
+    let (tgt_y_pos, tgt_eff_y) =
+        endpoint_note_position(slur.end_note.as_deref(), note_map, tgt, end_above);
 
     // ── Endpoint X: notehead centreG-A) ───────
     // Standard practice describes "½ stave-space clear of the notehead" as a *total
@@ -478,8 +472,6 @@ pub(super) fn emit_slur_bezier(
     //
     // For notehead-side endpoints, in-space and on-line notes use slightly
     // different offsets so the tip lands in a clean gap (not on a staff line).
-    let src_on_line = (src_y_pos.round() as i32) % 2 == 0;
-    let tgt_on_line = (tgt_y_pos.round() as i32) % 2 == 0;
 
     // Notehead-side baseline offsets (from notehead center, in curve_dir).
     // industry-standard engravers: slur tip should sit cleanly clear of
@@ -508,18 +500,11 @@ pub(super) fn emit_slur_bezier(
     // produce a tilted asymmetric arch instead of industry-standard engravers's
     // symmetric dome.
     let s_curve = curve_above != end_above;
+    let end_curve_dir = if end_above { -1.0 } else { 1.0 };
     let src_targets_note = slur.start_note.is_some();
     let tgt_targets_note = slur.end_note.is_some();
-    let src_grace_stem_escape = grace_source_needs_stem_escape(
-        src,
-        tgt_eff_y,
-        tgt_y_pos,
-        src_eff_y,
-        src_y_pos,
-        curve_above,
-        src_targets_note,
-        sp,
-    );
+    let src_grace_stem_escape =
+        src.mag < 1.0 && curve_above && uses_stem_side(src, src_targets_note, s_curve, curve_above);
     let src_stem_side = !grace_slur && uses_stem_side(src, src_targets_note, s_curve, curve_above);
     let tgt_stem_side = !grace_slur && uses_stem_side(tgt, tgt_targets_note, s_curve, end_above);
     let src_stem_side_x =
@@ -527,11 +512,6 @@ pub(super) fn emit_slur_bezier(
     let tgt_stem_side_x =
         !grace_slur && uses_stem_side_x(tgt, tgt_targets_note, tgt_y_pos, s_curve, end_above);
     let src_stem_anchor = src_stem_side || src_grace_stem_escape;
-    let src_anchor_dir = if src_grace_stem_escape {
-        -1.0
-    } else {
-        curve_dir
-    };
 
     // ── Stem-side endpoint tip drop (standard, contour-aware) ─
     // Encapsulated in `compute_stem_side_tip_drop` — the contour-aware
@@ -547,7 +527,7 @@ pub(super) fn emit_slur_bezier(
             tgt_eff_y,
             src_center_x,
             tgt_center_x,
-            src_anchor_dir,
+            curve_dir,
             src.is_beamed,
             src.voice_idx,
             obstacles,
@@ -558,11 +538,10 @@ pub(super) fn emit_slur_bezier(
             src.mag,
         )
     } else {
-        curve_dir * notehead_y_offset(src_on_line, src.mag, grace_slur, false, sp)
+        curve_dir * notehead_y_offset(src_y_pos, src.mag, grace_slur, sp)
     };
 
     let y2_offset = if tgt_stem_side {
-        let end_curve_dir = if end_above { -1.0 } else { 1.0 };
         stem_side_y_offset(
             false,
             src_y_pos,
@@ -582,13 +561,13 @@ pub(super) fn emit_slur_bezier(
             tgt.mag,
         )
     } else {
-        curve_dir * notehead_y_offset(tgt_on_line, tgt.mag, grace_slur, grace_to_chord, sp)
+        end_curve_dir * notehead_y_offset(tgt_y_pos, tgt.mag, grace_slur, sp)
     };
 
     // Opposite outer stems: float stem-side tips toward their noteheads.
     let contour = MixedStemContour::new(src, tgt, curve_dir, sp);
-    let (y1_offset, src_stem_anchor) = contour.source(src_stem_anchor, src_on_line, y1_offset);
-    let (y2_offset, tgt_at_stem) = contour.target(tgt_stem_side, tgt_on_line, y2_offset);
+    let (y1_offset, src_stem_anchor) = contour.source(src_stem_anchor, src_y_pos, y1_offset);
+    let (y2_offset, tgt_at_stem) = contour.target(tgt_stem_side, tgt_y_pos, y2_offset);
 
     // ── Tip-stacking offset ────────────────────────
     // When multiple slur tips meet at the same notehead, separate them in
@@ -601,7 +580,6 @@ pub(super) fn emit_slur_bezier(
     let tip_stack_step = tuning::TIP_STACK_STEP_SP * sp;
     let tip_stack_fan = tuning::TIP_STACK_HORIZ_SP * sp;
     let y1_offset = y1_offset + curve_dir * (src_tip_rank as f64) * tip_stack_step;
-    let end_curve_dir = if end_above { -1.0 } else { 1.0 };
     let y2_offset = y2_offset + end_curve_dir * (tgt_tip_rank as f64) * tip_stack_step;
     // Source fans left (earlier), target fans right (later).
     x1 += -(f64::from(src_tip_rank)) * tip_stack_fan;
@@ -702,7 +680,7 @@ pub(super) fn emit_slur_bezier(
     // Beam shapes are sampled at each endpoint's stem X, so sloped and
     // multi-level beams contribute their exact local outer edge rather than a
     // whole-polygon bbox extreme.
-    y1 = apply_beam_tip_clearance(y1, src, src_anchor_dir, src_stem_anchor, sp);
+    y1 = apply_beam_tip_clearance(y1, src, curve_dir, src_stem_anchor, sp);
     y2 = apply_beam_tip_clearance(y2, tgt, end_curve_dir, tgt_at_stem, sp);
 
     // ── Staff-line clearance for stem-side endpoints ──────────────
@@ -710,7 +688,7 @@ pub(super) fn emit_slur_bezier(
     // endpoints away from staff lines so the tip never lands ON a line
     //, standard practice-snap).
     if src_stem_anchor {
-        y1 = apply_staff_line_clearance(y1, src_anchor_dir, src_eff_y, sp);
+        y1 = apply_staff_line_clearance(y1, curve_dir, src_eff_y, sp);
     }
     if tgt_at_stem {
         y2 = apply_staff_line_clearance(y2, curve_dir, tgt_eff_y, sp);
@@ -752,7 +730,7 @@ pub(super) fn emit_slur_bezier(
     // Standard engraving practice: the tip must never sit on a staff line.
     (y1, y2) = (
         snap_tip_off_staff_line(y1, src_eff_y, curve_dir, sp),
-        snap_tip_off_staff_line(y2, tgt_eff_y, curve_dir, sp),
+        snap_tip_off_staff_line(y2, tgt_eff_y, end_curve_dir, sp),
     );
 
     // ── Default shoulder shape ────────────────────────────────────

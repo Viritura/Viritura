@@ -1,6 +1,7 @@
 use crate::layout::render_events::{compute_dot_y_offsets, notehead_for_note};
 use crate::model::{
-    BracketEnclosureSymbol, Event, KitComponent, Note, PartMeasure, Sequence, SequenceContent,
+    BracketEnclosureSymbol, Event, KitComponent, Note, PartMeasure, Pitch, Sequence,
+    SequenceContent,
 };
 use crate::render::smufl::smufl;
 use crate::render::{BoundingBox, DisplayList, ElementKind, HitPolicy, RenderCommand};
@@ -53,7 +54,7 @@ pub(crate) fn voice_collision(
         && !second
         && smufl::notehead_glyph(&a.duration.base) == smufl::notehead_glyph(&b.duration.base)
         && a.duration.base.has_stem() == b.duration.base.has_stem()
-        && shareable_unison((a, a_positions), (b, b_positions))
+        && shareable_unison((a, a_positions), (b, b_positions), kit)
     {
         return VoiceCollision::Share;
     }
@@ -74,6 +75,24 @@ pub(crate) fn voice_collision(
         }
     }
     VoiceCollision::Clear
+}
+
+pub(crate) fn same_displayed_accidental(
+    a: &Event,
+    a_display_pitches: &[Pitch],
+    a_index: usize,
+    b: &Event,
+    b_display_pitches: &[Pitch],
+    b_index: usize,
+) -> bool {
+    a.notes()
+        .get(a_index)
+        .zip(b.notes().get(b_index))
+        .is_some_and(|(a_note, b_note)| {
+            a_note.accidental_display == b_note.accidental_display
+                && a_display_pitches.get(a_index).unwrap_or(&a_note.pitch)
+                    == b_display_pitches.get(b_index).unwrap_or(&b_note.pitch)
+        })
 }
 
 const GAP_SP: f64 = 0.12;
@@ -106,6 +125,7 @@ pub(crate) fn note_symbol(note: &Note) -> Option<BracketEnclosureSymbol> {
 fn shareable_unison(
     (a, a_positions): (&Event, &[f64]),
     (b, b_positions): (&Event, &[f64]),
+    kit: Option<&HashMap<String, KitComponent>>,
 ) -> bool {
     a.notes().iter().zip(a_positions).all(|(na, pa)| {
         b.notes().iter().zip(b_positions).all(|(nb, pb)| {
@@ -114,10 +134,11 @@ fn shareable_unison(
             }
             let symbol = note_symbol(na);
             symbol == note_symbol(nb)
-                && (symbol.is_none()
-                    || (a.duration.dots.unwrap_or_default() == b.duration.dots.unwrap_or_default()
-                        && na.pitch.alter == nb.pitch.alter
-                        && na.accidental_display == nb.accidental_display))
+                && notehead_for_note(Some(na), &a.duration.base, kit)
+                    == notehead_for_note(Some(nb), &b.duration.base, kit)
+                && a.duration.dots.unwrap_or_default() == b.duration.dots.unwrap_or_default()
+                && na.pitch.alter == nb.pitch.alter
+                && na.accidental_display == nb.accidental_display
         })
     })
 }
@@ -250,6 +271,11 @@ fn potential_accidental_width(note: &Note, pitch: &crate::model::Pitch) -> f64 {
     if note.kit_component.is_some() || display.is_some_and(|display| !display.show) {
         return 0.0;
     }
+    let alter = match pitch.alter {
+        Some(alter) => alter,
+        None if display.is_some_and(|display| display.show) => 0,
+        None => return 0.0,
+    };
     let enclosure = display
         .and_then(|display| display.enclosure.as_ref())
         .map_or(0.0, |enclosure| {
@@ -257,7 +283,7 @@ fn potential_accidental_width(note: &Note, pitch: &crate::model::Pitch) -> f64 {
                 enclosure.symbol == BracketEnclosureSymbol::Parentheses,
             ) + 0.12
         });
-    smufl::accidental_width(pitch.alter.unwrap_or(0)) + enclosure + 0.2
+    smufl::accidental_width(alter) + enclosure + 0.2
 }
 
 pub(crate) fn has_note_enclosure(event: &Event) -> bool {

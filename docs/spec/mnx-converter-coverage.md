@@ -21,6 +21,12 @@ editor-integration gaps.
 - MusicXML import identifies each staff of a multi-staff part explicitly.
   Selected-score export treats an omitted source staff as staff 1, not the
   whole part. Export without a selected layout still includes all staves.
+- Inline SMuFL octave, dynamic, and keyboard pedal glyphs in staff text (for
+  example `ottavaAlta` or `keyboardPedalPed`) default to the full music-font
+  size of their native engraved marks. Other inline glyphs, such as accidentals,
+  stay at text size. Explicit run sizing still applies. Following text is
+  positioned after the glyph's Bravura ink width at that size. The glyphs are
+  visual only and do not start octave spanners or set playback pedal state.
 - MusicXML/MXL imports note slides on their originating chord note, native
   coda destinations and all jump types. To Coda routing is distinct from a
   destination sign; ambiguous multi-sign routes remain unsupported.

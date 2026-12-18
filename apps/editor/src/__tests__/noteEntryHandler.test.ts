@@ -1,7 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Score } from "@viritura/core";
-import { handleMidiChordEntry, handleMidiNoteEntry, handleNoteEntry } from "../keyboard/noteEntryHandler";
+import {
+  adoptJustEnteredChord,
+  handleMidiChordEntry,
+  handleMidiNoteEntry,
+  handleNoteEntry,
+  observeNoteInputCursor,
+  stepPastHeldChord,
+} from "../keyboard/noteEntryHandler";
+import { handleNoteInputKey, moveNoteInputCursor } from "../keyboard/noteInputHandlers";
 import type { KeyboardHandlerContext } from "../keyboard/types";
+
+const backspace = () => ({ key: "Backspace", preventDefault: () => {} }) as KeyboardEvent;
 
 function makeScore(): Score {
   return {
@@ -64,6 +74,58 @@ describe("handleNoteEntry", () => {
       beatPosition: 1,
       partIndex: 0,
       staffIndex: 0,
+    });
+  });
+
+  it("uses the previous note on the active staff instead of stale cross-staff octave memory", () => {
+    let score = makeScore();
+    score.parts[0]!.staves = 2;
+    score.parts[0]!.measures[0]!.clefs = [
+      { staff: 1, clef: { sign: "G", staffPosition: -2 } },
+      { staff: 2, clef: { sign: "F", staffPosition: 2 } },
+    ];
+    score.parts[0]!.measures[0]!.sequences = [
+      {
+        staff: 1,
+        content: [{ type: "event", duration: { base: "quarter" }, notes: [{ pitch: { step: "B", octave: 4 } }] }],
+      },
+      {
+        staff: 2,
+        content: [{ type: "event", duration: { base: "quarter" }, notes: [{ pitch: { step: "E", octave: 2 } }] }],
+      },
+    ];
+    const context = {
+      getScore: () => score,
+      getNoteInput: () => ({
+        active: true,
+        currentVoice: 1,
+        currentDuration: "quarter",
+        dotCount: 0,
+        currentAccidental: null,
+        isRest: false,
+        currentGraceType: null,
+        lastPitch: { step: "B", octave: 4 },
+        cursorPosition: { measureIndex: 0, beatPosition: 1, partIndex: 0, staffIndex: 1 },
+        slurActive: false,
+        slurStartEventId: null,
+        chordLock: false,
+        condensingRouting: null,
+      }),
+      getConfig: () => ({ selectedScoreIndex: 0 }),
+      updateScore: (next: Score) => {
+        score = next;
+      },
+      setCursor: vi.fn(),
+      setLastPitch: vi.fn(),
+      setAccidental: vi.fn(),
+      previewPitch: vi.fn(),
+    } as unknown as KeyboardHandlerContext;
+
+    handleNoteEntry("F", false, context);
+
+    expect(score.parts[0]!.measures[0]!.sequences[1]!.content[1]!.notes![0]!.pitch).toEqual({
+      step: "F",
+      octave: 2,
     });
   });
 
@@ -294,56 +356,207 @@ describe("handleNoteEntry", () => {
     expect(inserted.alter).toBeUndefined();
   });
 
-  it("keeps octave memory synchronized with notes stacked by chord lock", () => {
-    let score = makeScore();
-    const input = {
-      active: true,
-      currentVoice: 1 as const,
-      currentDuration: "quarter" as const,
-      dotCount: 0 as const,
-      currentAccidental: null,
-      isRest: false,
-      currentGraceType: null,
-      lastPitch: null as import("@viritura/core").Pitch | null,
-      cursorPosition: { measureIndex: 0, beatPosition: 0, partIndex: 0, staffIndex: 0 },
-      slurActive: false,
-      slurStartEventId: null,
-      chordLock: false,
-      condensingRouting: null,
+  function chordModeHarness() {
+    const harness = {
+      score: makeScore(),
+      input: {
+        active: true,
+        currentVoice: 1 as const,
+        currentDuration: "quarter" as import("@viritura/core").NoteValueBase,
+        dotCount: 0 as const,
+        currentAccidental: null,
+        isRest: false,
+        currentGraceType: null,
+        lastPitch: null as import("@viritura/core").Pitch | null,
+        cursorPosition: { measureIndex: 0, beatPosition: 0, partIndex: 0, staffIndex: 0 },
+        slurActive: false,
+        slurStartEventId: null,
+        chordLock: true,
+        condensingRouting: null,
+      },
+      context: null as unknown as KeyboardHandlerContext,
+      chord(index: number): string[] | undefined {
+        return harness.score.parts[0]!.measures[0]!.sequences[0]!.content[index]!.notes?.map(
+          (note) => `${note.pitch.step}${note.pitch.octave}`,
+        );
+      },
     };
-    const context = {
-      getScore: () => score,
-      getNoteInput: () => input,
+    harness.context = {
+      getScore: () => harness.score,
+      getNoteInput: () => harness.input,
       getConfig: () => ({ selectedScoreIndex: 0 }),
       updateScore: (next: Score) => {
-        score = next;
+        harness.score = next;
       },
-      setCursor: (cursor: typeof input.cursorPosition) => {
-        input.cursorPosition = cursor;
+      setCursor: (cursor: typeof harness.input.cursorPosition) => {
+        harness.input.cursorPosition = cursor;
+        observeNoteInputCursor(cursor);
       },
       setLastPitch: (pitch: import("@viritura/core").Pitch) => {
-        input.lastPitch = pitch;
+        harness.input.lastPitch = pitch;
       },
       setAccidental: vi.fn(),
       previewPitch: vi.fn(),
     } as unknown as KeyboardHandlerContext;
+    return harness;
+  }
 
-    handleNoteEntry("C", false, context);
-    input.chordLock = true;
-    handleNoteEntry("B", true, context);
-    handleNoteEntry("A", true, context);
-    handleNoteEntry("G", true, context);
+  it("holds the chord-mode cursor on a new chord and stacks with octave memory", () => {
+    const h = chordModeHarness();
 
-    const chord = score.parts[0]!.measures[0]!.sequences[0]!.content[0]!;
-    expect(chord.notes?.map((note) => `${note.pitch.step}${note.pitch.octave}`)).toEqual(["C5", "B5", "A6", "G7"]);
-    expect(input.lastPitch).toMatchObject({ step: "G", octave: 7 });
+    handleNoteEntry("C", true, h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(0);
+    handleNoteEntry("B", true, h.context);
+    handleNoteEntry("A", true, h.context);
+    handleNoteEntry("G", true, h.context);
 
-    input.chordLock = false;
-    handleNoteEntry("F", false, context);
-    expect(score.parts[0]!.measures[0]!.sequences[0]!.content[1]!.notes?.[0]?.pitch).toMatchObject({
-      step: "F",
-      octave: 7,
-    });
+    expect(h.chord(0)).toEqual(["C5", "B5", "A6", "G7"]);
+    expect(h.input.lastPitch).toMatchObject({ step: "G", octave: 7 });
+    expect(h.input.cursorPosition.beatPosition).toBe(0);
+
+    moveNoteInputCursor("right", h.context);
+    handleNoteEntry("F", true, h.context);
+    expect(h.chord(1)).toEqual(["F5"]);
+  });
+
+  it("advances past the held chord by its written duration, then starts a new chord", () => {
+    const h = chordModeHarness();
+    h.input.currentDuration = "half";
+    handleNoteEntry("C", true, h.context);
+    handleNoteEntry("E", true, h.context);
+    h.input.currentDuration = "quarter";
+
+    moveNoteInputCursor("right", h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(2);
+
+    handleNoteEntry("D", true, h.context);
+    handleNoteEntry("F", true, h.context);
+    expect(h.chord(0)).toEqual(["C5", "E5"]);
+    expect(h.chord(1)).toEqual(["D5", "F5"]);
+    expect(h.input.cursorPosition.beatPosition).toBe(2);
+  });
+
+  it("steps past the held chord when chord mode is released", () => {
+    const h = chordModeHarness();
+    handleNoteEntry("C", true, h.context);
+    handleNoteEntry("E", true, h.context);
+    h.input.chordLock = false;
+
+    stepPastHeldChord(h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(1);
+    stepPastHeldChord(h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(1);
+  });
+
+  it("stacks a released MIDI chord at the held cursor in chord mode", () => {
+    const h = chordModeHarness();
+    handleMidiChordEntry([67, 60, 64], h.context);
+    handleMidiNoteEntry(72, h.context);
+
+    expect(h.chord(0)).toEqual(["C4", "E4", "G4", "C5"]);
+    expect(h.input.cursorPosition.beatPosition).toBe(0);
+  });
+
+  it("adopts the note just entered when chord mode turns on, once", () => {
+    const h = chordModeHarness();
+    h.input.chordLock = false;
+    handleNoteEntry("C", false, h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(1);
+
+    h.input.chordLock = true;
+    adoptJustEnteredChord(h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(0);
+    handleNoteEntry("E", true, h.context);
+    handleNoteEntry("G", true, h.context);
+    expect(h.chord(0)).toEqual(["C5", "E5", "G5"]);
+
+    h.input.chordLock = false;
+    stepPastHeldChord(h.context);
+    h.input.chordLock = true;
+    adoptJustEnteredChord(h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(1);
+    handleNoteEntry("D", true, h.context);
+    expect(h.chord(1)).toEqual(["D5"]);
+  });
+
+  it("does not adopt the previous note after the cursor has moved", () => {
+    const h = chordModeHarness();
+    h.input.chordLock = false;
+    handleNoteEntry("C", false, h.context);
+    moveNoteInputCursor("right", h.context);
+
+    h.input.chordLock = true;
+    adoptJustEnteredChord(h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(2);
+  });
+
+  it("does not adopt the previous note after moving away and back", () => {
+    const h = chordModeHarness();
+    h.input.chordLock = false;
+    handleNoteEntry("C", false, h.context);
+    moveNoteInputCursor("right", h.context);
+    moveNoteInputCursor("left", h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(1);
+
+    h.input.chordLock = true;
+    adoptJustEnteredChord(h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(1);
+  });
+
+  it("removes the last stacked pitch with Backspace in chord mode and keeps the cursor held", () => {
+    const h = chordModeHarness();
+    handleNoteEntry("C", true, h.context);
+    handleNoteEntry("E", true, h.context);
+    handleNoteEntry("G", true, h.context);
+
+    handleNoteInputKey(backspace(), h.context);
+    expect(h.chord(0)).toEqual(["C5", "E5"]);
+    handleNoteInputKey(backspace(), h.context);
+    handleNoteInputKey(backspace(), h.context);
+    expect(h.score.parts[0]!.measures[0]!.sequences[0]!.content[0]).toMatchObject({ rest: {} });
+    expect(h.input.cursorPosition.beatPosition).toBe(0);
+  });
+
+  it("returns to the previous chord with the left arrow in chord mode", () => {
+    const h = chordModeHarness();
+    handleNoteEntry("C", true, h.context);
+    moveNoteInputCursor("right", h.context);
+    h.input.currentDuration = "eighth";
+    moveNoteInputCursor("left", h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(0);
+
+    handleNoteEntry("E", true, h.context);
+    expect(h.chord(0)).toEqual(["C5", "E5"]);
+  });
+
+  it("places the Backspace cursor from the edited score before the store normalizes rests", () => {
+    const h = chordModeHarness();
+    h.input.chordLock = false;
+    handleNoteEntry("C", false, h.context);
+    handleNoteEntry("D", false, h.context);
+    h.context.updateScore = (next: Score) => {
+      // The document store pads the bar with rests in place.
+      next.parts[0]!.measures[0]!.sequences[0]!.content.push({
+        type: "event",
+        duration: { base: "half", dots: 1 },
+        rest: {},
+      });
+      h.score = next;
+    };
+
+    handleNoteInputKey(backspace(), h.context);
+    expect(h.input.cursorPosition).toMatchObject({ measureIndex: 0, beatPosition: 1 });
+  });
+
+  it("adds Shift+letter pitches to the note just entered without chord mode", () => {
+    const h = chordModeHarness();
+    h.input.chordLock = false;
+    handleNoteEntry("C", false, h.context);
+    handleNoteEntry("E", true, h.context);
+    handleNoteEntry("G", true, h.context);
+
+    expect(h.chord(0)).toEqual(["C5", "E5", "G5"]);
+    expect(h.input.cursorPosition.beatPosition).toBe(1);
   });
 
   it("uses the selected source timeline's written duration instead of the toolbar duration", () => {

@@ -361,6 +361,7 @@ fn build_dynamic_group(
         wedge_type: details.wedge_type,
         placement_above: None,
         source_part_index: None,
+        shares_between_gap: false,
         manual_offset: common.manual_offset,
         avoid_collisions: common.avoid_collisions,
     }

@@ -20,6 +20,7 @@ use crate::render::smufl::smufl;
 use crate::render::*;
 use std::collections::{HashMap, HashSet};
 
+mod unison_columns;
 mod voice_columns;
 
 /// Padding around a mid-measure change clef. The spacing pass combines these
@@ -373,27 +374,11 @@ pub(super) fn apply_multi_voice_horizontal_offsets(
     // events sharing a visual staff, never across the staves of a grand staff
     // (their note positions are computed against different clefs and are not
     // comparable, so a cross-staff comparison would falsely displace notes).
-    type VoiceEventSnapshot = (f64, Vec<f64>, bool, u32);
-    let snapshots: Vec<Vec<VoiceEventSnapshot>> = voice_layouts
-        .iter()
-        .map(|vl| {
-            (0..vl.events.len())
-                .map(|i| {
-                    let event = vl.events.event(i);
-                    let visual_staff = event.staff.unwrap_or(vl.events.sequence_staff(i));
-                    (
-                        vl.events.x(i),
-                        vl.events.note_positions(i).to_vec(),
-                        vl.events.stem_up(i),
-                        visual_staff,
-                    )
-                })
-                .collect()
-        })
-        .collect();
+    let snapshots = unison_columns::snapshot_voice_events(voice_layouts);
 
     let mut columns = voice_columns::VoiceColumns::new(voice_layouts);
     let mut share_requests = Vec::new();
+    let mut accidental_share_requests = Vec::new();
 
     for i in 0..voice_layouts.len() {
         for j in (i + 1)..voice_layouts.len() {
@@ -424,7 +409,7 @@ pub(super) fn apply_multi_voice_horizontal_offsets(
 
                     // Opposite stems: shift down-stem voice (standard engraving).
                     // Same stems: shift the higher-indexed voice.
-                    let shift_target_voice = if stem_i != stem_j {
+                    let mut shift_target_voice = if stem_i != stem_j {
                         if !*stem_i {
                             i
                         } else {
@@ -433,11 +418,11 @@ pub(super) fn apply_multi_voice_horizontal_offsets(
                     } else {
                         j
                     };
-                    let shift_target_ev = if shift_target_voice == i { ei } else { ej };
+                    let share_target_ev = if shift_target_voice == i { ei } else { ej };
 
                     // Pure unison (no second clash) — try to share.
                     if matches!(collision, VoiceCollision::Share) {
-                        let target = (shift_target_voice, shift_target_ev);
+                        let target = (shift_target_voice, share_target_ev);
                         let (positions, other_positions, source) = if shift_target_voice == i {
                             (pos_i, pos_j, (j, ej))
                         } else {
@@ -451,6 +436,28 @@ pub(super) fn apply_multi_voice_horizontal_offsets(
                         }
                         continue;
                     }
+
+                    if let Some((target_voice, target_event, target_notes)) =
+                        unison_columns::separation_target(
+                            voice_layouts,
+                            i,
+                            j,
+                            ei,
+                            ej,
+                            pos_i,
+                            pos_j,
+                            shift_target_voice,
+                        )
+                    {
+                        shift_target_voice = target_voice;
+                        accidental_share_requests.extend(
+                            target_notes
+                                .into_iter()
+                                .map(|note| (target_voice, target_event, note)),
+                        );
+                    }
+
+                    let shift_target_ev = if shift_target_voice == i { ei } else { ej };
 
                     // Shift target chord right by one notehead width.
                     let a = &voice_layouts[i].events;
@@ -498,6 +505,16 @@ pub(super) fn apply_multi_voice_horizontal_offsets(
                 let sh = vl.events.shared_noteheads_mut(ei);
                 if ni < sh.len() {
                     sh[ni] = true;
+                }
+            }
+        }
+    }
+    for (vi, ei, ni) in accidental_share_requests {
+        if let Some(vl) = voice_layouts.get_mut(vi) {
+            if ei < vl.events.len() {
+                let shared = vl.events.shared_accidentals_mut(ei);
+                if ni < shared.len() {
+                    shared[ni] = true;
                 }
             }
         }

@@ -2407,6 +2407,138 @@ impl ::std::convert::From<::std::vec::Vec<i64>> for ClickGrouping {
         Self(value)
     }
 }
+///Display override for a generated shared-staff label: an entry label such as 'a 2', '1.' or an instrument name, or a mid-measure unison label.
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "Display override for a generated shared-staff label: an entry label such as 'a 2', '1.' or an instrument name, or a mid-measure unison label.",
+///  "type": "object",
+///  "required": [
+///    "slot"
+///  ],
+///  "properties": {
+///    "hidden": {
+///      "description": "true hides the generated label.",
+///      "type": "boolean"
+///    },
+///    "slot": {
+///      "description": "entry: the label where the staff's condensing state changes; unison: the mid-measure 'a N' label where players join.",
+///      "type": "string",
+///      "enum": [
+///        "entry",
+///        "unison"
+///      ]
+///    },
+///    "text": {
+///      "description": "Literal label text replacing the generated text.",
+///      "type": "string"
+///    }
+///  },
+///  "additionalProperties": false
+///}
+/// ```
+/// </details>
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct CondensingLabelOverride {
+    ///true hides the generated label.
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub hidden: ::std::option::Option<bool>,
+    ///entry: the label where the staff's condensing state changes; unison: the mid-measure 'a N' label where players join.
+    pub slot: CondensingLabelOverrideSlot,
+    ///Literal label text replacing the generated text.
+    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
+    pub text: ::std::option::Option<::std::string::String>,
+}
+impl ::std::convert::From<&CondensingLabelOverride> for CondensingLabelOverride {
+    fn from(value: &CondensingLabelOverride) -> Self {
+        value.clone()
+    }
+}
+///entry: the label where the staff's condensing state changes; unison: the mid-measure 'a N' label where players join.
+///
+/// <details><summary>JSON schema</summary>
+///
+/// ```json
+///{
+///  "description": "entry: the label where the staff's condensing state changes; unison: the mid-measure 'a N' label where players join.",
+///  "type": "string",
+///  "enum": [
+///    "entry",
+///    "unison"
+///  ]
+///}
+/// ```
+/// </details>
+#[derive(
+    ::serde::Deserialize,
+    ::serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    Ord,
+    PartialEq,
+    PartialOrd
+)]
+pub enum CondensingLabelOverrideSlot {
+    #[serde(rename = "entry")]
+    Entry,
+    #[serde(rename = "unison")]
+    Unison,
+}
+impl ::std::convert::From<&Self> for CondensingLabelOverrideSlot {
+    fn from(value: &CondensingLabelOverrideSlot) -> Self {
+        value.clone()
+    }
+}
+impl ::std::fmt::Display for CondensingLabelOverrideSlot {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match *self {
+            Self::Entry => f.write_str("entry"),
+            Self::Unison => f.write_str("unison"),
+        }
+    }
+}
+impl ::std::str::FromStr for CondensingLabelOverrideSlot {
+    type Err = self::error::ConversionError;
+    fn from_str(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        match value {
+            "entry" => Ok(Self::Entry),
+            "unison" => Ok(Self::Unison),
+            _ => Err("invalid value".into()),
+        }
+    }
+}
+impl ::std::convert::TryFrom<&str> for CondensingLabelOverrideSlot {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &str,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<&::std::string::String> for CondensingLabelOverrideSlot {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: &::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
+impl ::std::convert::TryFrom<::std::string::String> for CondensingLabelOverrideSlot {
+    type Error = self::error::ConversionError;
+    fn try_from(
+        value: ::std::string::String,
+    ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        value.parse()
+    }
+}
 ///Viritura engraving placement extensions on a standard MNX dynamic-group object.
 ///
 /// <details><summary>JSON schema</summary>
@@ -9996,6 +10128,13 @@ for PartExtensionsTranspositionInName {
 ///  "description": "Viritura vendor extensions on a part measure object.",
 ///  "type": "object",
 ///  "properties": {
+///    "condensingLabels": {
+///      "description": "Overrides for labels generated on shared staves this part owns in this measure. At most one entry per slot.",
+///      "type": "array",
+///      "items": {
+///        "$ref": "#/$defs/condensing-label-override"
+///      }
+///    },
 ///    "condensingOverride": {
 ///      "description": "User-specified condensing mode override for this measure.",
 ///      "type": "string",
@@ -10050,6 +10189,13 @@ for PartExtensionsTranspositionInName {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct PartMeasureExtensions {
+    ///Overrides for labels generated on shared staves this part owns in this measure. At most one entry per slot.
+    #[serde(
+        rename = "condensingLabels",
+        default,
+        skip_serializing_if = "::std::vec::Vec::is_empty"
+    )]
+    pub condensing_labels: ::std::vec::Vec<CondensingLabelOverride>,
     ///User-specified condensing mode override for this measure.
     #[serde(
         rename = "condensingOverride",
@@ -10099,6 +10245,7 @@ impl ::std::convert::From<&PartMeasureExtensions> for PartMeasureExtensions {
 impl ::std::default::Default for PartMeasureExtensions {
     fn default() -> Self {
         Self {
+            condensing_labels: Default::default(),
             condensing_override: Default::default(),
             grouping_display_overrides: Default::default(),
             harp_pedals: Default::default(),
@@ -19893,6 +20040,9 @@ impl ::std::convert::TryFrom<::std::string::String> for VideoSyncFrameRate {
 ///    "click-grouping": {
 ///      "$ref": "#/$defs/click-grouping"
 ///    },
+///    "condensing-label-override": {
+///      "$ref": "#/$defs/condensing-label-override"
+///    },
 ///    "dynamic-group-extensions": {
 ///      "$ref": "#/$defs/dynamic-group-extensions"
 ///    },
@@ -20297,6 +20447,12 @@ pub struct VirituraExtensionsRoot {
         skip_serializing_if = "::std::option::Option::is_none"
     )]
     pub click_grouping: ::std::option::Option<ClickGrouping>,
+    #[serde(
+        rename = "condensing-label-override",
+        default,
+        skip_serializing_if = "::std::option::Option::is_none"
+    )]
+    pub condensing_label_override: ::std::option::Option<CondensingLabelOverride>,
     #[serde(
         rename = "dynamic-group-extensions",
         default,
@@ -20981,6 +21137,7 @@ impl ::std::default::Default for VirituraExtensionsRoot {
             chord_symbol: Default::default(),
             chord_symbol_style: Default::default(),
             click_grouping: Default::default(),
+            condensing_label_override: Default::default(),
             dynamic_group_extensions: Default::default(),
             event_extensions: Default::default(),
             event_markings_extensions: Default::default(),

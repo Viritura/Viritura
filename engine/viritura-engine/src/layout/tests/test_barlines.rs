@@ -1374,3 +1374,61 @@ fn justification_keeps_squeezed_rest_bars_clear_inside_the_margin() {
         }
     }
 }
+
+/// Vertical lines that start at the top-left corner of a staff.
+fn system_start_lines(dl: &DisplayList) -> Vec<(f64, f64)> {
+    let staff_starts: Vec<(f64, f64)> = dl
+        .commands
+        .iter()
+        .filter_map(|cmd| match cmd {
+            RenderCommand::DrawLine { x1, y1, y2, .. } if (y1 - y2).abs() < 1e-6 => {
+                Some((*x1, *y1))
+            }
+            _ => None,
+        })
+        .collect();
+    dl.commands
+        .iter()
+        .filter_map(|cmd| match cmd {
+            RenderCommand::DrawLine {
+                x1,
+                y1,
+                x2,
+                y2,
+                width,
+                ..
+            } if (x1 - x2).abs() < 1e-6
+                && staff_starts
+                    .iter()
+                    .any(|(x, y)| (x - x1).abs() < 0.5 && (y - y1).abs() < 0.5) =>
+            {
+                Some((*y2 - *y1, *width))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn authored_single_staff_systems_have_no_system_start_barline() {
+    let json = include_str!("../../../../../mnx/fixtures/notation/condensing-test.mnx");
+    let score = parse_mnx(json).unwrap();
+    let config = LayoutConfig {
+        page_width: Some(800.0),
+        ..LayoutConfig::default()
+    };
+
+    let full_score = system_start_lines(&layout_with_mnx_scores(&score, &config, 0));
+    let &(_, start_width) = full_score
+        .iter()
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .expect("a two-staff authored system joins its staves at the left edge");
+
+    let condensed = system_start_lines(&layout_with_mnx_scores(&score, &config, 1));
+    assert!(
+        condensed
+            .iter()
+            .all(|(_, width)| (width - start_width).abs() > 1e-6),
+        "a single-staff authored system must not draw a system-start barline: {condensed:?}"
+    );
+}

@@ -1084,8 +1084,34 @@
           "type": "array",
           "items": { "$ref": "#/$defs/instrument-change" },
           "description": "Provisional mid-part instrument and/or transposition changes, effective from their position onward until the next change. Positions within one measure must be unique."
+        },
+        "condensingLabels": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/condensing-label-override" },
+          "description": "Overrides for labels generated on shared staves this part owns in this measure. At most one entry per slot."
         }
       },
+      "additionalProperties": false
+    },
+    "condensing-label-override": {
+      "type": "object",
+      "description": "Display override for a generated shared-staff label: an entry label such as 'a 2', '1.' or an instrument name, or a mid-measure unison label.",
+      "properties": {
+        "slot": {
+          "type": "string",
+          "enum": ["entry", "unison"],
+          "description": "entry: the label where the staff's condensing state changes; unison: the mid-measure 'a N' label where players join."
+        },
+        "text": {
+          "type": "string",
+          "description": "Literal label text replacing the generated text."
+        },
+        "hidden": {
+          "type": "boolean",
+          "description": "true hides the generated label."
+        }
+      },
+      "required": ["slot"],
       "additionalProperties": false
     },
 

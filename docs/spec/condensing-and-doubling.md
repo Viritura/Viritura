@@ -281,7 +281,7 @@ flowchart LR
     style V2 fill:#F3E5F5,stroke:#7B1FA2
 ```
 
-The routing mode persists until the user changes it or reaches a new condensing label. Labels themselves are not stored — they are re-inferred from the resulting music on re-render. The routing shortcut is a composition convenience that produces the right notes-in-the-right-source-parts.
+The routing mode persists until the user changes it or reaches a new condensing label. Labels themselves are not stored; they are re-inferred from the resulting music on re-render. Only display overrides are stored: selecting a generated label lets the Notation Properties panel replace its text or hide it ([`condensingLabels`](./viritura-extensions.md#condensinglabels)). The routing shortcut is a composition convenience that produces the right notes-in-the-right-source-parts.
 
 ### Smart default routing
 
@@ -430,17 +430,35 @@ beams spanning a later rest, and honors explicitly authored rest positions.
 
 ### Transposition constraints
 
-Instruments of different transpositions **cannot share a staff** — they produce different key signatures in written pitch mode.
+Instruments with incompatible written transpositions cannot share a staff
+while both contribute notes to the same measure. An authored multi-source
+staff with that conflict renders as separate staves for the affected layout
+range.
+
+An authored staff can share sources that **take turns by measure**. Each
+sounding source sets the staff's written pitch and key, and the staff retains
+that written context through rests. When different instruments take turns,
+their entries use the instrument's short name (or full name if none is given)
+instead of a player number.
+Rests, including measures with text but no sounding notes, do not cause the
+same instrument label to repeat at its next entry.
+Instrument entry labels erase underlying ink so a barline cannot print through
+the name. Player markings such as `a 2` retain their usual presentation.
+This does not infer a single doubling player or insert "To ..." reminders.
 
 - B♭ Cl 1 + B♭ Cl 2 → can condense.
-- Ob 1 + English Horn → cannot share a staff (Ob in C, EH in F).
+- Ob 1 + English Horn → can share when alternating by measure, not while both sound in the same measure (Ob in C, EH in F).
 - Ob 1 + Ob 2 → can condense.
 
 They _can_ share a condensing **group**, however. When an EH player doubles on Oboe 3, they can condense with Ob 1+2 while they're on Oboe; they get their own staff while on English Horn.
 
-The engine enforces this constraint automatically — auto-condensing never pairs incompatible transpositions, and the condensing-change dialog grays out invalid pairings.
+Auto-condensing still never pairs incompatible transpositions, and the
+condensing-change dialog grays out invalid pairings.
 
 ### Clef handling
+
+On a shared staff where different instruments alternate, an entry uses the
+sounding source's clef, even if the source declared it in an earlier measure.
 
 If source parts use different clefs, the condensed staff **splits by default** (each voice keeps its own clef, which in practice means divisi rendering since one staff can only have one active clef).
 

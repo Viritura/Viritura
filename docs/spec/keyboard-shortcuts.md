@@ -168,17 +168,17 @@ unmodified deletion key. Text inputs keep their normal editing behavior.
 
 ### Editing
 
-| Key       | Action                                                                         |
-| --------- | ------------------------------------------------------------------------------ |
-| `S`       | Toggle slur from selection                                                     |
-| `T`       | Toggle tie to an adjacent matching pitch, otherwise laissez vibrer             |
-| `F`       | Flip the selected item's direction or above/below placement                    |
-| `R`       | Repeat selection (copy and paste immediately after)                            |
-| `Q`       | Enter note input with chord-mode lock (A–G adds to chord instead of advancing) |
-| `.`       | Toggle augmentation dot on selected note                                       |
-| `Shift+T` | Set tempo at selection                                                         |
-| `Shift+K` | Enter chord symbols at the selected rhythmic position                          |
-| `Shift+X` | Add staff text                                                                 |
+| Key       | Action                                                             |
+| --------- | ------------------------------------------------------------------ |
+| `S`       | Toggle slur from selection                                         |
+| `T`       | Toggle tie to an adjacent matching pitch, otherwise laissez vibrer |
+| `F`       | Flip the selected item's direction or above/below placement        |
+| `R`       | Repeat selection (copy and paste immediately after)                |
+| `Q`       | Enter note input with chord mode on (A–G stack at the held cursor) |
+| `.`       | Toggle augmentation dot on selected note                           |
+| `Shift+T` | Set tempo at selection                                             |
+| `Shift+K` | Enter chord symbols at the selected rhythmic position              |
+| `Shift+X` | Add staff text                                                     |
 
 `R` repeats chord-track symbols only when those symbols are explicitly selected.
 Repeating notes or rests alone leaves the chord track unchanged, including on
@@ -256,15 +256,15 @@ Each opens a radial menu near the selection.
 
 ## Note Input Mode {#noteInput}
 
-Active after pressing `N`. Most letter keys enter notes directly; the cursor advances after each entry (unless chord-mode lock is on — see `Q`).
+Active after pressing `N`. Most letter keys enter notes directly; the cursor advances after each entry (unless chord mode is on; see `Q`).
 
 ### Pitches
 
-| Key                   | Action                       |
-| --------------------- | ---------------------------- |
-| `A` – `G`             | Enter note at nearest octave |
-| `Shift+A` – `Shift+G` | Add note to current chord    |
-| `Q`                   | Toggle chord-mode lock       |
+| Key                   | Action                                                              |
+| --------------------- | ------------------------------------------------------------------- |
+| `A` – `G`             | Enter note at nearest octave                                        |
+| `Shift+A` – `Shift+G` | Add note to the chord just entered                                  |
+| `Q`                   | Toggle chord mode: letters stack at the cursor, `Space`/`→` advance |
 
 ### Durations
 

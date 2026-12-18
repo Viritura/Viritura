@@ -357,29 +357,14 @@ pub(crate) fn global_tempo_widths(
         .collect()
 }
 
-fn leftmost_obstacle_left(
-    boxes: &[AboveGlyphBox],
-    x_left: f64,
-    x_right: f64,
-    threshold: f64,
-) -> Option<f64> {
-    let mut leftmost: Option<f64> = None;
-    for &(left, right, top) in boxes {
-        if right < x_left || left > x_right || top >= threshold {
-            continue;
-        }
-        leftmost = Some(leftmost.map_or(left, |c: f64| c.min(left)));
-    }
-    leftmost
-}
-
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn resolve_tempo_placement(
+fn resolve_tempo_placement(
     ml: &MeasureLayout,
     staff_y: f64,
     sp: f64,
     config: &LayoutConfig,
     above_glyph_boxes: &[AboveGlyphBox],
+    mmr_number_extents: &[AboveGlyphBox],
     tempo_x: f64,
     width: f64,
     beat: f64,
@@ -389,10 +374,13 @@ pub(crate) fn resolve_tempo_placement(
 ) -> (f64, f64) {
     let tempo_attach_gap = config.placement.resolve(ElementKind::Tempo).attach_gap;
     let mut min_tempo_y = staff_y - tempo_attach_gap * sp - baseline_offset;
-    if let Some(mark_baseline) =
-        rehearsal_mark_baseline_y(ml, staff_y, sp, config, above_glyph_boxes, leading_clef_gap)
-    {
-        min_tempo_y = min_tempo_y.min(mark_baseline - baseline_offset);
+    if ml.resolved.global.rehearsal_mark().is_some() {
+        let obstacles = [above_glyph_boxes, mmr_number_extents].concat();
+        if let Some(mark_baseline) =
+            rehearsal_mark_baseline_y(ml, staff_y, sp, config, &obstacles, leading_clef_gap)
+        {
+            min_tempo_y = min_tempo_y.min(mark_baseline - baseline_offset);
+        }
     }
 
     let (min_x, max_x) = tempo_x_envelope(ml, tempo_x);
@@ -418,44 +406,56 @@ pub(crate) fn resolve_tempo_placement(
 
     let scan_pad = 0.5 * sp;
     let lift_threshold = min_tempo_y + clearance + baseline_offset;
-    let compute_highest = |left: f64, right: f64| -> f64 {
-        let mut highest = highest_point_in_range(ml, staff_y, sp, config.stem_length, left, right);
-        if let Some((nx_l, nx_r, ntop)) =
-            crate::layout::render_measure::multimeasure_rest_number_extent(ml, staff_y, sp, config)
-        {
-            if nx_r >= left && nx_l <= right && ntop < highest {
-                highest = ntop;
-            }
-        }
+    let note_ink_top = |left: f64, right: f64| {
+        highest_point_in_range(ml, staff_y, sp, config.stem_length, left, right)
+    };
+    let note_top = |left: f64, right: f64| -> f64 {
+        let mut highest = note_ink_top(left, right);
         if let Some(gtop) = above_glyph_top_in_range(above_glyph_boxes, left, right) {
             highest = highest.min(gtop);
         }
         highest
     };
+    let local_count =
+        crate::layout::render_measure::multimeasure_rest_number_extent(ml, staff_y, sp, config);
+    let count_top = |left: f64, right: f64| {
+        above_glyph_top_in_range(mmr_number_extents, left, right)
+            .into_iter()
+            .chain(above_glyph_top_in_range(
+                local_count.as_slice(),
+                left,
+                right,
+            ))
+            .fold(staff_y, f64::min)
+    };
 
     let mut place_x = tempo_x;
-    let mut highest = compute_highest(place_x - scan_pad, place_x + width + scan_pad);
-    if ml.is_first_on_system && beat == 0.0 && highest < lift_threshold {
+    let left = place_x - scan_pad;
+    let right = place_x + width + scan_pad;
+    let notes = note_top(left, right);
+    let note_heads_and_stems = note_ink_top(left, right);
+    let count = count_top(left, right);
+    let mut highest = notes.min(count);
+    // At a downbeat, only notehead/stem ink or a rest count can justify using
+    // an empty prefix to avoid a lift of at least one staff space. Attached
+    // articulations remain vertical obstacles and should not pull the tempo
+    // off its beat.
+    if ml.is_first_on_system
+        && beat == 0.0
+        && (note_heads_and_stems < lift_threshold - sp || count < lift_threshold - sp)
+    {
         let dodge_floor = match rehearsal_mark_x_extent(ml, sp, config) {
             Some((_, mark_right)) => (mark_right + 0.5 * sp).max(ml.x),
             None => ml.x,
         }
         .clamp(min_x, max_x);
-        if let Some(obstacle_left) = leftmost_obstacle_left(
-            above_glyph_boxes,
-            place_x - scan_pad,
-            place_x + width + scan_pad,
-            lift_threshold,
-        ) {
-            if obstacle_left > dodge_floor {
-                let shifted_x = dodge_floor;
-                let new_highest =
-                    compute_highest(shifted_x - scan_pad, shifted_x + width + scan_pad);
-                if new_highest > highest + 0.01 {
-                    place_x = shifted_x;
-                    highest = new_highest;
-                }
-            }
+        let shifted_x = dodge_floor;
+        let new_left = shifted_x - scan_pad;
+        let new_right = shifted_x + width + scan_pad;
+        let new_highest = note_top(new_left, new_right).min(count_top(new_left, new_right));
+        if new_highest > highest + 0.01 {
+            place_x = shifted_x;
+            highest = new_highest;
         }
     }
 
@@ -471,6 +471,7 @@ fn resolve_tempo_with_manual(
     sp: f64,
     config: &LayoutConfig,
     above_glyph_boxes: &[AboveGlyphBox],
+    mmr_number_extents: &[AboveGlyphBox],
     tempo_x: f64,
     width: f64,
     beat: f64,
@@ -487,6 +488,7 @@ fn resolve_tempo_with_manual(
             sp,
             config,
             above_glyph_boxes,
+            mmr_number_extents,
             tempo_x,
             width,
             beat,
@@ -508,6 +510,7 @@ pub(crate) fn render_tempo_markings(
     sp: f64,
     config: &LayoutConfig,
     above_glyph_boxes: &[AboveGlyphBox],
+    mmr_number_extents: &[AboveGlyphBox],
     leading_clef_gap: f64,
 ) {
     let tempos = match &ml.resolved.global.tempos {
@@ -550,6 +553,7 @@ pub(crate) fn render_tempo_markings(
                 sp,
                 config,
                 above_glyph_boxes,
+                mmr_number_extents,
                 tempo_x,
                 total_w,
                 beat,
@@ -615,6 +619,7 @@ pub(crate) fn render_tempo_markings(
                 sp,
                 config,
                 above_glyph_boxes,
+                mmr_number_extents,
                 tempo_x,
                 est_width,
                 beat,

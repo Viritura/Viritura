@@ -660,6 +660,7 @@ pub(crate) fn render_beams(
     config: &LayoutConfig,
     beams_to_use: &[Beam],
     staff_y_offsets: Option<&[f64]>,
+    grace_ink: &[BoundingBox],
 ) {
     if beams_to_use.is_empty() {
         return;
@@ -851,7 +852,7 @@ pub(crate) fn render_beams(
         }
 
         // Use quantized beam positioning (candidate grid + penalty scoring)
-        let (_beam_y_first, slope, stem_tips) = compute_quantized_beam(
+        let (_beam_y_first, slope, mut stem_tips) = compute_quantized_beam(
             &note_info,
             stem_up,
             sp,
@@ -859,6 +860,21 @@ pub(crate) fn render_beams(
             beam_staff_y,
             max_beam_level,
         );
+        if !grace_ink.is_empty() {
+            let first_tip = stem_tips[0];
+            let band = super::grace_clearance::BeamBand {
+                first: (first_tip.0 + x_origin, first_tip.1),
+                last_x: stem_tips[stem_tips.len() - 1].0 + x_origin,
+                slope,
+                stem_up,
+                depth: beam_thickness
+                    + f64::from(max_beam_level.saturating_sub(1)) * (beam_thickness + beam_gap),
+            };
+            let shift = super::grace_clearance::grace_clearance_shift(&band, grace_ink, sp);
+            for tip in &mut stem_tips {
+                tip.1 += shift;
+            }
+        }
 
         // Re-draw stems to connect to the beam CENTER (industry standard per
         // standard engraving practice: "anchor represents the middle of the beam").

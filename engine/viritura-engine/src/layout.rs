@@ -11,6 +11,7 @@ mod arena;
 mod beams;
 mod beat_anchors;
 pub mod cache;
+mod clearance_intervals;
 mod condensing;
 pub mod config;
 mod courtesy_signatures;
@@ -1006,6 +1007,7 @@ fn render_system_contents(
         config,
         part_idx,
         staff_cmd_start,
+        staff_shape_start,
         slur_geom_start,
         shared_lane_staff_y_offsets,
         source_staff_y_offsets,

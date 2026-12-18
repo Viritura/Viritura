@@ -10,6 +10,7 @@ import { DirectionTextSections } from "./inspector/DirectionTextSections";
 import { TieSection, SlurSection } from "./inspector/TieSlurSections";
 import { GlissandoSection } from "./inspector/GlissandoSection";
 import { HarpPedalSection } from "./inspector/HarpPedalSection";
+import { GeneratedLabelSection } from "../generatedLabels";
 import { BarlineSection, TrillSection, AccidentalDisplaySection } from "./inspector/BarlineSections";
 import { ClefSection } from "./inspector/ClefSection";
 import { MeasureRepeatInspector } from "./inspector/MeasureRepeatInspector";
@@ -259,6 +260,9 @@ export function NotationInspector(_props: NotationInspectorProps = {}) {
         <BeamSection state={beam} />
         {score && target?.elementType === "harp-pedal" && (
           <HarpPedalSection score={score} target={target} updateScore={updateScore} />
+        )}
+        {score && target && (
+          <GeneratedLabelSection score={score} elementId={target.elementId} updateScore={updateScore} />
         )}
         {score && <TempoRampInspector score={score} selection={selection} updateScore={updateScore} />}
 

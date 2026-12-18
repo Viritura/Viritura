@@ -1649,12 +1649,11 @@ fn test_tempo_on_last_bar_stays_inside_right_margin() {
 }
 
 #[test]
-fn test_tempo_text_clears_articulation() {
+fn test_system_start_tempo_lifts_over_articulation_without_shifting_left() {
     // A high note with an accent (the accent sits above the notehead because
     // the note is above the middle line and the stem points down). The tempo
-    // text at the bar start must not collide with any accent glyph — either by
-    // rising above it or, at a system start, by sliding left over the clef/key
-    // prefix (the system-start sideways dodge).
+    // text at the bar start must rise above the accents without shifting over
+    // the clef and time signature.
     let json = r#"{
         "mnx": {"version": 1},
         "global": {"measures": [{
@@ -1672,13 +1671,13 @@ fn test_tempo_text_clears_articulation() {
             ]}]
         }]}]
     }"#;
-    let score = crate::parse::parse_mnx(json).expect("parse tempo+accent");
+    let mut score = crate::parse::parse_mnx(json).expect("parse tempo+accent");
     let config = LayoutConfig::default();
     let dl = layout_score(&score, 0, &config);
     let sp = config.sp;
 
     // Bounding boxes of every accent glyph (articulation supplement block).
-    let accent_boxes: Vec<(f64, f64, f64, f64)> = dl
+    let accent_boxes: Vec<(f64, f64, f64)> = dl
         .commands
         .iter()
         .filter_map(|c| match c {
@@ -1690,36 +1689,35 @@ fn test_tempo_text_clears_articulation() {
                 ..
             } if (0xE4A0..=0xE4BF).contains(codepoint) => {
                 let glyph_sp = size / 4.0;
-                let (bx, by, bw, bh) = smufl::glyph_bbox(*codepoint);
+                let (bx, by, bw, _) = smufl::glyph_bbox(*codepoint);
                 let left = x + bx * glyph_sp;
                 let top = y + by * glyph_sp;
-                Some((left, left + bw * glyph_sp, top, top + bh * glyph_sp))
+                Some((left, left + bw * glyph_sp, top))
             }
             _ => None,
         })
         .collect();
-    assert!(
-        !accent_boxes.is_empty(),
-        "expected at least one accent glyph"
-    );
-
-    // The tempo text uses the alphabetic baseline. Measure the same AFM-width
-    // and 0.82em ascender band that the renderer publishes for collision flow.
     let text_size = config
         .text_styles
         .resolve(crate::layout::text_styles::TextRole::Tempo)
         .size_px(sp);
-    let (tempo_x, tempo_y) = dl
-        .commands
-        .iter()
-        .find_map(|c| match c {
-            RenderCommand::DrawText { x, y, text, .. } if text.contains("Allegro") => {
-                Some((*x, *y))
-            }
-            _ => None,
-        })
-        .expect("expected tempo text");
-    let tempo_left = tempo_x;
+    let tempo_position = |display: &DisplayList| {
+        display
+            .commands
+            .iter()
+            .find_map(|c| match c {
+                RenderCommand::DrawText { x, y, text, .. } if text == "Allegro" => Some((*x, *y)),
+                _ => None,
+            })
+            .expect("expected tempo text")
+    };
+    let (tempo_x, tempo_y) = tempo_position(&dl);
+    score.global.measures[0].tempos.as_mut().unwrap()[0].avoid_collisions = Some(false);
+    let (anchor_x, _) = tempo_position(&layout_score(&score, 0, &config));
+    assert!(
+        (tempo_x - anchor_x).abs() < 1e-6,
+        "tempo x={tempo_x:.2} should stay at its beat anchor x={anchor_x:.2}"
+    );
     let tempo_right = tempo_x
         + crate::layout::text_styles::text_width(
             "Allegro",
@@ -1727,22 +1725,16 @@ fn test_tempo_text_clears_articulation() {
             crate::layout::text_styles::FontFamily::Serif,
             true,
         );
-    let tempo_top = tempo_y - text_size * 0.82;
-    let tempo_bottom = tempo_y;
-
-    // The tempo's box must not overlap any accent's box (cleared by lift or by
-    // the system-start leftward dodge).
-    for (a_left, a_right, a_top, a_bottom) in accent_boxes {
-        let overlaps = tempo_left < a_right
-            && tempo_right > a_left
-            && tempo_top < a_bottom
-            && tempo_bottom > a_top;
-        assert!(
-            !overlaps,
-            "tempo box [{tempo_left:.2},{tempo_right:.2}]x[{tempo_top:.2},{tempo_bottom:.2}] \
-             must not overlap accent [{a_left:.2},{a_right:.2}]x[{a_top:.2},{a_bottom:.2}]"
-        );
-    }
+    let accent_top = accent_boxes
+        .into_iter()
+        .filter(|&(left, right, _)| tempo_x < right && tempo_right > left)
+        .map(|(_, _, top)| top)
+        .min_by(f64::total_cmp)
+        .expect("fixture must put at least one accent under the tempo");
+    assert!(
+        tempo_y < accent_top - 0.1 * sp,
+        "tempo baseline y={tempo_y:.2} must clear the highest overlapping accent y={accent_top:.2}"
+    );
 }
 
 #[test]

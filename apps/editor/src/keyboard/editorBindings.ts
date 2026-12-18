@@ -488,7 +488,7 @@ function buildNormalModeBindings(cfg: EditorBindingConfig): KeyBinding[] {
     handler: () => applyEditTransform("toggleDot", ctx),
   });
 
-  // Q — toggle chord-mode lock (standard; A-G adds to chord instead of advancing).
+  // Q: toggle chord mode (standard; A-G stack at the held cursor, Space advances).
   // Note input: toggles chord lock on the current state.
   // Normal mode: turns on note input AND enables chord lock immediately.
   bindings.push({

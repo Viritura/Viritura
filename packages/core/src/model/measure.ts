@@ -583,6 +583,27 @@ export interface PartMeasure {
    * `./instrumentChange`.
    */
   instrumentChanges?: InstrumentChange[];
+  /**
+   * Overrides for labels the engraver generates on shared staves this part
+   * owns in this measure (Viritura extension). At most one entry per slot.
+   */
+  condensingLabels?: CondensingLabelOverride[];
+}
+
+/**
+ * Which generated shared-staff label an override targets: `entry` is the
+ * label where the staff's condensing state changes ("a 2", "1.", an
+ * instrument name); `unison` is the mid-measure "a N" where players join.
+ */
+export type CondensingLabelSlot = "entry" | "unison";
+
+/** Display override for one generated shared-staff label. */
+export interface CondensingLabelOverride {
+  slot: CondensingLabelSlot;
+  /** Literal text replacing the generated label. */
+  text?: string;
+  /** `true` hides the generated label. */
+  hidden?: boolean;
 }
 
 /**

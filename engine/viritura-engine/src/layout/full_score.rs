@@ -692,6 +692,7 @@ fn render_one_staff_for_system(
         config,
         actual_part_index,
         staff_cmd_start,
+        staff_shape_start,
         slur_geom_start,
         Some(&part_staff_y_offsets),
         None,
