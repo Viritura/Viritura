@@ -1,9 +1,9 @@
 export const DURATIONS = [
-  { base: "whole", label: "Whole", steps: 16 },
-  { base: "half", label: "Half", steps: 8 },
-  { base: "quarter", label: "Quarter", steps: 4 },
-  { base: "eighth", label: "Eighth", steps: 2 },
-  { base: "16th", label: "16th", steps: 1 },
+  { base: "whole", label: "Whole", steps: 16, glyph: "\uECA2" },
+  { base: "half", label: "Half", steps: 8, glyph: "\uECA3" },
+  { base: "quarter", label: "Quarter", steps: 4, glyph: "\uECA5" },
+  { base: "eighth", label: "Eighth", steps: 2, glyph: "\uECA7" },
+  { base: "16th", label: "16th", steps: 1, glyph: "\uECA9" },
 ] as const;
 
 export type DemoDuration = (typeof DURATIONS)[number];
@@ -14,9 +14,9 @@ export type DemoStaff = 0 | 1 | 2;
 const PART_IDS = ["flute-1", "flute-2"] as const;
 const PITCH_STEPS = ["C", "D", "E", "F", "G", "A", "B"] as const;
 export const STEPS_PER_BEAT = 4;
-const STEPS_PER_MEASURE = 4 * STEPS_PER_BEAT;
-export const MIN_PITCH = 28; // C4
-export const MAX_PITCH = 40; // A5
+export const STEPS_PER_MEASURE = 4 * STEPS_PER_BEAT;
+const MIN_PITCH = 28; // C4
+const MAX_PITCH = 40; // A5
 export const MIDDLE_LINE_PITCH = 34; // B4 in treble clef
 
 export interface DemoNote {
@@ -29,6 +29,12 @@ export interface DemoNote {
 export interface DemoScore {
   readonly flute1: readonly DemoNote[];
   readonly flute2: readonly DemoNote[];
+}
+
+export interface DemoNoteSelection {
+  readonly staff: DemoStaff;
+  readonly note: DemoNote;
+  readonly parts: readonly (keyof DemoScore)[];
 }
 
 const openingNotes: readonly DemoNote[] = [32, 33, 34, 32].map((pitch, beat) => ({
@@ -71,6 +77,31 @@ export function writeNote(score: DemoScore, staff: DemoStaff, note: DemoNote): D
     flute1: staff === 2 ? score.flute1 : insert(score.flute1),
     flute2: staff === 1 ? score.flute2 : insert(score.flute2),
   };
+}
+
+function sameNote(a: DemoNote, b: DemoNote): boolean {
+  return a.measure === b.measure && a.step === b.step && a.pitch === b.pitch && a.duration.base === b.duration.base;
+}
+
+export function notesOnStaff(score: DemoScore, staff: DemoStaff, measure: number): DemoNoteSelection[] {
+  const parts: readonly (keyof DemoScore)[] = staff === 0 ? ["flute1", "flute2"] : [staff === 1 ? "flute1" : "flute2"];
+  const selections: DemoNoteSelection[] = [];
+  for (const part of parts) {
+    for (const note of score[part]) {
+      if (note.measure !== measure) continue;
+      const index = selections.findIndex((entry) => sameNote(entry.note, note));
+      const existing = selections[index];
+      if (existing) selections[index] = { ...existing, parts: [...existing.parts, part] };
+      else selections.push({ staff, note, parts: [part] });
+    }
+  }
+  return selections;
+}
+
+export function deleteNote(score: DemoScore, selection: DemoNoteSelection): DemoScore {
+  const remove = (part: keyof DemoScore) =>
+    selection.parts.includes(part) ? score[part].filter((note) => !sameNote(note, selection.note)) : score[part];
+  return { flute1: remove("flute1"), flute2: remove("flute2") };
 }
 
 interface MnxEvent {

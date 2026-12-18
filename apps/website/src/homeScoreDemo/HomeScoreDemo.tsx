@@ -12,17 +12,17 @@ export function HomeScoreDemo() {
         <p className="score-demo-kicker">Try writing in the condensed score</p>
         <h2 id="score-demo-title">Three staves. One score.</h2>
         <p>
-          Pick a note length and click a staff to write. The top staff writes to both flutes. Write on either blue staff
-          to change just that part and watch the condensed staff update.
+          Pick a note length and use the ruler to place a note. The top staff writes to both flutes; either blue staff
+          changes just that part. To remove a note, select it and choose Delete note.
         </p>
       </div>
-      <div className="score-demo-card">
+      <div className="score-demo-card" data-ready={scoreSettled}>
         <div className="score-demo-toolbar">
           <span className="preview-dot" aria-hidden="true" />
           <span className="preview-title">Two flutes, condensed</span>
           <span className="preview-pill">Interactive sample</span>
         </div>
-        <div className="score-demo-stage" data-ready={scoreSettled}>
+        <div className="score-demo-stage">
           <img
             src="/condensing-preview.webp"
             alt="A condensed staff above two individual instrument parts."

@@ -1,82 +1,100 @@
 import { useState, type KeyboardEvent, type MouseEvent } from "react";
-import type { DisplayList, Engine, MeasureGeometry } from "@viritura/score-engine";
+import type { MeasureGeometry } from "@viritura/score-engine";
 import {
   MIDDLE_LINE_PITCH,
   STAFF_LABELS,
   STEPS_PER_BEAT,
+  STEPS_PER_MEASURE,
   clampPitch,
   pitchLabel,
   snapStep,
   type DemoDuration,
   type DemoNote,
+  type DemoNoteSelection,
   type DemoStaff,
 } from "./condensingScore";
+import { noteNearPoint, noteheadWidth, pitchAtY, pitchY, stepAtX, type ScorePoint } from "./scoreCoordinates";
 
 interface ScoreNoteTargetProps {
-  readonly engine: Engine;
-  readonly displayList: DisplayList;
   readonly bounds: MeasureGeometry;
+  readonly grid: readonly number[];
+  readonly notes: readonly DemoNoteSelection[];
+  readonly selection: DemoNoteSelection | null;
   readonly staff: DemoStaff;
   readonly width: number;
   readonly height: number;
   readonly duration: DemoDuration;
   readonly onWrite: (staff: DemoStaff, note: DemoNote) => void;
+  readonly onSelect: (selection: DemoNoteSelection | null) => void;
+  readonly onDelete: () => void;
   readonly onMove: (message: string) => void;
 }
 
 export function ScoreNoteTarget({
-  engine,
-  displayList,
   bounds,
+  grid,
+  notes,
+  selection,
   staff,
   width,
   height,
   duration,
   onWrite,
+  onSelect,
+  onDelete,
   onMove,
 }: ScoreNoteTargetProps) {
   const [cursor, setCursor] = useState({ step: 0, pitch: MIDDLE_LINE_PITCH });
-  const cursorStep = snapStep(cursor.step, duration);
+  const [pointer, setPointer] = useState<ScorePoint | null>(null);
   const staffSpace = bounds.height / 4;
-  const targetTop = bounds.y - staffSpace;
-  const targetHeight = bounds.height + 2 * staffSpace;
+  const targetTop = bounds.y - 1.5 * staffSpace;
+  const targetHeight = bounds.height + 3 * staffSpace;
   const contentWidth = bounds.x + bounds.width - bounds.contentX;
-  const cursorX = engine.positionToCanvas(displayList, {
-    measureIndex: bounds.index,
-    beat: cursorStep / STEPS_PER_BEAT,
-    partId: bounds.partId,
-  })?.x;
-  const cursorY = bounds.y + bounds.height / 2 - (cursor.pitch - MIDDLE_LINE_PITCH) * (staffSpace / 2);
+  const hoveredNote = pointer && noteNearPoint(bounds, grid, notes, pointer);
+  const guideStep = pointer && !hoveredNote ? stepAtX(grid, pointer.x, duration) : undefined;
+  const leftAt = (step: number, offset = 0) => `${((grid[step]! + offset - bounds.contentX) / contentWidth) * 100}%`;
+  const position = ({ step, pitch }: { step: number; pitch: number }) => ({
+    left: leftAt(step),
+    top: `${((pitchY(bounds, pitch) - targetTop) / targetHeight) * 100}%`,
+  });
 
-  function write(event: MouseEvent<HTMLButtonElement>): void {
-    let { step, pitch } = cursor;
-    if (event.detail !== 0) {
-      const rect = event.currentTarget.getBoundingClientRect();
-      const relativeX = Math.min(0.99999, (event.clientX - rect.left) / rect.width);
-      const x = bounds.contentX + relativeX * contentWidth;
-      const y = targetTop + ((event.clientY - rect.top) / rect.height) * targetHeight;
-      const hit = engine.canvasToBeat(displayList, bounds.page, x, bounds.y + bounds.height / 2);
-      if (!hit) {
-        onMove("Click inside the measure to enter a note.");
-        return;
-      }
-      step = (hit.beat - bounds.index * bounds.totalBeats) * STEPS_PER_BEAT;
-      pitch = clampPitch(MIDDLE_LINE_PITCH + Math.round((bounds.y + bounds.height / 2 - y) / (staffSpace / 2)));
-    }
-    const note = { measure: bounds.index, step: snapStep(step, duration), pitch, duration };
-    setCursor({ step: note.step, pitch });
-    onWrite(staff, note);
+  function pointFromEvent(event: MouseEvent<HTMLButtonElement>): ScorePoint {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return {
+      x: bounds.contentX + ((event.clientX - rect.left) / rect.width) * contentWidth,
+      y: targetTop + ((event.clientY - rect.top) / rect.height) * targetHeight,
+    };
   }
 
-  function moveCursor(event: KeyboardEvent<HTMLButtonElement>): void {
-    let { pitch } = cursor;
-    let step = cursorStep;
+  function edit(event: MouseEvent<HTMLButtonElement>): void {
+    let { step, pitch } = cursor;
+    let hit: DemoNoteSelection | undefined;
+    if (event.detail !== 0) {
+      const point = pointFromEvent(event);
+      hit = noteNearPoint(bounds, grid, notes, point);
+      step = stepAtX(grid, point.x, duration);
+      pitch = pitchAtY(bounds, point.y);
+    } else {
+      hit = notes.find(({ note }) => note.step === step && note.pitch === pitch);
+      step = snapStep(step, duration);
+    }
+    if (hit) {
+      setCursor({ step: hit.note.step, pitch: hit.note.pitch });
+      onSelect(hit);
+      return;
+    }
+    setCursor({ step, pitch });
+    onWrite(staff, { measure: bounds.index, step, pitch, duration });
+  }
+
+  function handleKey(event: KeyboardEvent<HTMLButtonElement>): void {
+    let { pitch, step } = cursor;
     switch (event.key) {
       case "ArrowLeft":
-        step -= duration.steps;
+        step--;
         break;
       case "ArrowRight":
-        step += duration.steps;
+        step++;
         break;
       case "ArrowUp":
         pitch++;
@@ -84,11 +102,19 @@ export function ScoreNoteTarget({
       case "ArrowDown":
         pitch--;
         break;
+      case "Backspace":
+      case "Delete":
+        event.preventDefault();
+        onDelete();
+        return;
+      case "Escape":
+        onSelect(null);
+        return;
       default:
         return;
     }
     event.preventDefault();
-    const next = { step: snapStep(step, duration), pitch: clampPitch(pitch) };
+    const next = { step: Math.max(0, Math.min(STEPS_PER_MEASURE - 1, step)), pitch: clampPitch(pitch) };
     setCursor(next);
     onMove(
       `${STAFF_LABELS[staff]}, bar ${bounds.index + 1}, beat ${1 + next.step / STEPS_PER_BEAT}: ${pitchLabel(next.pitch)}.`,
@@ -99,6 +125,7 @@ export function ScoreNoteTarget({
     <button
       type="button"
       className="score-demo-note-target"
+      data-hover-note={Boolean(hoveredNote)}
       aria-label={`${STAFF_LABELS[staff]}, bar ${bounds.index + 1}`}
       aria-describedby="score-demo-keyboard"
       style={{
@@ -107,19 +134,28 @@ export function ScoreNoteTarget({
         width: `${(contentWidth / width) * 100}%`,
         height: `${(targetHeight / height) * 100}%`,
       }}
-      onClick={write}
-      onKeyDown={moveCursor}
+      onClick={edit}
+      onKeyDown={handleKey}
+      onPointerMove={(event) => {
+        if (event.pointerType === "mouse") setPointer(pointFromEvent(event));
+      }}
+      onPointerLeave={() => setPointer(null)}
     >
-      {cursorX !== undefined && (
+      {guideStep !== undefined && (
+        <span className="score-demo-note-guide" aria-hidden="true" style={{ left: leftAt(guideStep) }} />
+      )}
+      {selection && (
         <span
-          className="score-demo-note-cursor"
+          className="score-demo-note-selection"
           aria-hidden="true"
           style={{
-            left: `${((cursorX - bounds.contentX) / contentWidth) * 100}%`,
-            top: `${((cursorY - targetTop) / targetHeight) * 100}%`,
+            ...position(selection.note),
+            left: leftAt(selection.note.step, noteheadWidth(bounds, selection.note) / 2),
+            width: `${((noteheadWidth(bounds, selection.note) + staffSpace * 0.65) / contentWidth) * 100}%`,
           }}
         />
       )}
+      <span className="score-demo-note-cursor" aria-hidden="true" style={position(cursor)} />
     </button>
   );
 }
