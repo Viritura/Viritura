@@ -29,20 +29,24 @@ describe("feature previews", () => {
     expect(figure?.querySelector("a, button, [tabindex]")).toBeNull();
   });
 
-  it("prioritizes the hero screenshot and links its caption to the matching section", () => {
-    const markup = renderToStaticMarkup(<HeroCarousel />);
-    const figure = renderPreview(markup);
+  it("puts the hero screenshot, linked caption, and labeled controls in the same card", () => {
+    const figure = renderPreview(renderToStaticMarkup(<HeroCarousel />));
+    const caption = figure?.querySelector("figcaption");
 
     expect(figure?.querySelector("img")?.getAttribute("fetchpriority")).toBe("high");
     expect(figure?.querySelector("img")?.getAttribute("src")).toBe("/condensing-preview.png");
-    const link = figure?.querySelector("figcaption a");
+    const link = caption?.querySelector("a");
+    expect(caption?.querySelector("strong")?.textContent).toBe("Score and parts");
     expect(link?.getAttribute("href")).toBe("#parts");
     expect(link?.textContent).toBe("See how score and parts stay in sync");
-    expect(figure?.querySelector("figcaption")?.textContent).toBe(link?.textContent);
-    const page = new DOMParser().parseFromString(markup, "text/html");
-    const controls = Array.from(page.querySelectorAll(".hero-carousel-slides button"));
-    expect(controls.map((button) => button.textContent)).toEqual(["Condensing", "Review", "Note Entry", "Live Rooms"]);
-    expect(controls.filter((button) => button.getAttribute("aria-pressed") === "true")).toEqual([controls[0]]);
-    expect(page.querySelector("button.hero-carousel-rotation")?.getAttribute("aria-label")).toBe("Start rotation");
+    const selectors = Array.from(caption?.querySelectorAll(".hero-carousel-slides button") ?? []);
+    expect(selectors.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Score and parts",
+      "Revision review",
+      "Fast note entry",
+      "Live score room",
+    ]);
+    expect(selectors.filter((button) => button.getAttribute("aria-pressed") === "true")).toEqual([selectors[0]]);
+    expect(caption?.querySelector("button.hero-carousel-rotation")?.getAttribute("aria-label")).toBe("Start rotation");
   });
 });
