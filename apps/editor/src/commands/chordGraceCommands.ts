@@ -266,3 +266,29 @@ export function backspaceInNoteInput(score: Score, partIndex: number, voice: Voi
 
   return false;
 }
+
+export interface ChordEventLocation {
+  partIndex: number;
+  measureIndex: number;
+  sequenceIndex: number;
+  eventIndex: number;
+}
+
+/**
+ * Remove the most recently stacked pitch (or drum) from a chord. Removing its
+ * only note leaves a rest of the same duration, so later music keeps its timing.
+ */
+export function removeLastChordPitch(score: Score, loc: ChordEventLocation): void {
+  const event =
+    score.parts[loc.partIndex]?.measures[loc.measureIndex]?.sequences[loc.sequenceIndex]?.content[loc.eventIndex];
+  if (!event || event.type !== "event" || isRest(event)) return;
+  const removedIds = new Set<string>();
+  const removed = event.kitNotes?.length ? event.kitNotes.pop() : event.notes?.pop();
+  if (removed?.id) removedIds.add(removed.id);
+  if (!event.notes?.length && !event.kitNotes?.length) {
+    delete event.notes;
+    delete event.kitNotes;
+    event.rest = {};
+  }
+  dropReferencesToNotes(score, removedIds);
+}

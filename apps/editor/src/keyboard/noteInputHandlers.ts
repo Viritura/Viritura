@@ -17,10 +17,13 @@ import {
   moveCursorToPreviousEvent,
   moveCursorToNextMeasure,
   advanceCursorByNotatedDuration,
+  advancePastEventAtCursor,
 } from "../commands/cursorCommands";
-import { backspaceInNoteInput, durationToBeats } from "../commands/noteCommands";
+import { backspaceInNoteInput, durationToBeats, removeLastChordPitch } from "../commands/noteCommands";
 import { DURATION_KEY_MAP } from "../commands/noteInputCommands";
+import type { CursorPosition } from "../store/noteInputStore";
 import type { KeyboardHandlerContext } from "./types";
+import { findNoteAtCursorLoc } from "./chordTarget";
 import { currentLaneRef, stepAccidental } from "./noteInputShared";
 import { navigateNoteInputStaffPart, findTransposeTarget, applyArrowTranspose } from "./noteInputArrows";
 import { handleNoteEntry } from "./noteEntryHandler";
@@ -140,14 +143,25 @@ function handleBackspaceKey(e: KeyboardEvent, ctx: KeyboardHandlerContext): bool
   const currentScore = ctx.getScore();
   if (!currentScore) return true;
   const lane = currentLaneRef(currentScore, ctx);
+  const cursor = ctx.getNoteInput().cursorPosition;
+  const partIndex = cursor?.partIndex ?? 0;
+  const held =
+    ctx.getNoteInput().chordLock && cursor
+      ? findNoteAtCursorLoc(currentScore, { partIndex, lane }, cursor.measureIndex, cursor.beatPosition)
+      : null;
+  if (held) {
+    // Chord mode: undo the last stacked pitch and keep building the same chord.
+    ctx.updateScore(produce(currentScore, (draft) => removeLastChordPitch(draft, { ...held, partIndex })));
+    return true;
+  }
   const newScore = produce(currentScore, (draft) => {
-    backspaceInNoteInput(draft, 0, lane);
+    backspaceInNoteInput(draft, partIndex, lane);
   });
   if (newScore !== currentScore) {
+    // Before updateScore, which may normalize rests into `newScore` in place.
+    const newCursor = computeEndOfContentCursor(newScore, partIndex, lane);
     ctx.updateScore(newScore);
-    const newCursor = computeEndOfContentCursor(newScore, 0, lane);
-    const ni = ctx.getNoteInput();
-    ctx.setCursor({ ...newCursor, staffIndex: ni.cursorPosition?.staffIndex ?? 0 });
+    ctx.setCursor({ ...newCursor, staffIndex: cursor?.staffIndex ?? 0 });
   }
   return true;
 }
@@ -169,13 +183,13 @@ export function moveNoteInputCursor(direction: "left" | "right" | "up" | "down",
     ...(ni.dotCount > 0 ? { dots: ni.dotCount } : {}),
   });
   const voice = currentLaneRef(currentScore, ctx);
-  const newCursor = advanceCursorByNotatedDuration(
-    currentScore,
-    cursor,
-    stepBeats,
-    voice,
-    direction === "left" ? -1 : 1,
-  );
+  // Chord mode steps chord by chord: right clears the held chord, left returns to the previous one.
+  let newCursor: CursorPosition;
+  if (ni.chordLock && direction === "right")
+    newCursor = advancePastEventAtCursor(currentScore, cursor, voice, stepBeats);
+  else if (ni.chordLock) newCursor = moveCursorToPreviousEvent(currentScore, cursor, voice);
+  else
+    newCursor = advanceCursorByNotatedDuration(currentScore, cursor, stepBeats, voice, direction === "left" ? -1 : 1);
   ctx.setCursor({ ...newCursor, staffIndex: cursor.staffIndex ?? 0 });
 }
 
@@ -186,14 +200,7 @@ function handleCursorTravel(e: KeyboardEvent, ctx: KeyboardHandlerContext): bool
 
   if (e.key === " ") {
     e.preventDefault();
-    if (!currentScore || !cursor) return true;
-    const stepBeats = durationToBeats({
-      base: ni.currentDuration,
-      ...(ni.dotCount > 0 ? { dots: ni.dotCount } : {}),
-    });
-    const voice = currentLaneRef(currentScore, ctx);
-    const newCursor = advanceCursorByNotatedDuration(currentScore, cursor, stepBeats, voice, 1);
-    ctx.setCursor({ ...newCursor, staffIndex: cursor.staffIndex ?? 0 });
+    moveNoteInputCursor("right", ctx);
     return true;
   }
 
