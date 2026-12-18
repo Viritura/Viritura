@@ -2377,6 +2377,36 @@ fn dynamic_glyphs(dl: &DisplayList) -> Vec<(f64, f64)> {
 }
 
 #[test]
+fn condensed_divisi_merges_identical_source_dynamics() {
+    use serde_json::json;
+    let measure = |notes: Vec<serde_json::Value>| {
+        json!({
+            "dynamics":[{"type":"immediate","value":"fff","position":{"fraction":[0,1]}}],
+            "sequences":[{"content":notes}]
+        })
+    };
+    let score = condensed_pair_document(
+        &[measure(vec![note_event("C", 4, 0, "half", 1)])],
+        &[measure(vec![
+            note_event("A", 3, 0, "quarter", 0),
+            note_event("G", 3, 0, "half", 0),
+        ])],
+        false,
+    );
+    let dl = layout_with_mnx_scores(&score, &default_config(), 0);
+    let glyphs = dynamic_glyphs(&dl);
+    let first_x = glyphs.first().expect("fff is drawn").0;
+    assert_eq!(
+        glyphs
+            .iter()
+            .filter(|(x, _)| (x - first_x).abs() < 0.01)
+            .count(),
+        1,
+        "one fff for both players: {glyphs:?}"
+    );
+}
+
+#[test]
 fn condensed_and_source_staff_dynamics_keep_their_own_lanes() {
     use serde_json::json;
     let measure = |step: &str| {

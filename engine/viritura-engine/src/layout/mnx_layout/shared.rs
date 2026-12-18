@@ -367,7 +367,8 @@ pub(super) fn build_virtual_measure(
                 Some(n) => dir_staff.unwrap_or(1) == n,
             };
             if let Some(ref d) = pm.dynamics {
-                dynamics.get_or_insert_with(Vec::new).extend(
+                super::super::condensing::append_source_dynamics(
+                    dynamics.get_or_insert_with(Vec::new),
                     d.iter()
                         .filter(|group| match source.staff_number {
                             None => true,
@@ -395,7 +396,8 @@ pub(super) fn build_virtual_measure(
                                     staff,
                                 );
                             group
-                        }),
+                        })
+                        .collect(),
                 );
             }
             if let Some(ref e) = pm.expressions {
