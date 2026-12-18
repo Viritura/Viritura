@@ -17,6 +17,7 @@ import {
   moveCursorToPreviousEvent,
   moveCursorToNextMeasure,
   advanceCursorByNotatedDuration,
+  advancePastEventAtCursor,
 } from "../commands/cursorCommands";
 import { backspaceInNoteInput, durationToBeats } from "../commands/noteCommands";
 import { DURATION_KEY_MAP } from "../commands/noteInputCommands";
@@ -169,13 +170,10 @@ export function moveNoteInputCursor(direction: "left" | "right" | "up" | "down",
     ...(ni.dotCount > 0 ? { dots: ni.dotCount } : {}),
   });
   const voice = currentLaneRef(currentScore, ctx);
-  const newCursor = advanceCursorByNotatedDuration(
-    currentScore,
-    cursor,
-    stepBeats,
-    voice,
-    direction === "left" ? -1 : 1,
-  );
+  const newCursor =
+    direction === "right" && ni.chordLock
+      ? advancePastEventAtCursor(currentScore, cursor, voice, stepBeats)
+      : advanceCursorByNotatedDuration(currentScore, cursor, stepBeats, voice, direction === "left" ? -1 : 1);
   ctx.setCursor({ ...newCursor, staffIndex: cursor.staffIndex ?? 0 });
 }
 
@@ -186,14 +184,7 @@ function handleCursorTravel(e: KeyboardEvent, ctx: KeyboardHandlerContext): bool
 
   if (e.key === " ") {
     e.preventDefault();
-    if (!currentScore || !cursor) return true;
-    const stepBeats = durationToBeats({
-      base: ni.currentDuration,
-      ...(ni.dotCount > 0 ? { dots: ni.dotCount } : {}),
-    });
-    const voice = currentLaneRef(currentScore, ctx);
-    const newCursor = advanceCursorByNotatedDuration(currentScore, cursor, stepBeats, voice, 1);
-    ctx.setCursor({ ...newCursor, staffIndex: cursor.staffIndex ?? 0 });
+    moveNoteInputCursor("right", ctx);
     return true;
   }
 

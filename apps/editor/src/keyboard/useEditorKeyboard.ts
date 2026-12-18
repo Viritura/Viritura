@@ -25,7 +25,7 @@ import { selectAllRange } from "../store/selectionUtils";
 import type { KeyboardHandlerContext } from "./types";
 import { keyboardRegistry } from "./KeyboardRegistry";
 import { buildEditorBindings } from "./editorBindings";
-import { handleMidiChordEntry } from "./noteEntryHandler";
+import { handleMidiChordEntry, stepPastHeldChord } from "./noteEntryHandler";
 import { moveNoteInputCursor } from "./noteInputHandlers";
 
 // ═══════════════════════════════════════════
@@ -339,6 +339,14 @@ export function useEditorKeyboard(config: EditorKeyboardConfig): EditorKeyboardA
     if (configRef.current.suspendEditorInput) return;
     handleMidiChordEntry(midiNotes, ctxRef.current);
   }, []);
+
+  // Releasing chord mode from any control (Q or the toolbar) steps past the held chord.
+  const chordLockRef = useRef(noteInputState.chordLock);
+  useEffect(() => {
+    const wasLocked = chordLockRef.current;
+    chordLockRef.current = noteInputState.chordLock;
+    if (wasLocked && !noteInputState.chordLock && noteInputState.active) stepPastHeldChord(ctxRef.current);
+  }, [noteInputState.chordLock, noteInputState.active]);
   const moveMidiCursor = useCallback((direction: "left" | "right" | "up" | "down") => {
     if (configRef.current.suspendEditorInput) return;
     moveNoteInputCursor(direction, ctxRef.current);
