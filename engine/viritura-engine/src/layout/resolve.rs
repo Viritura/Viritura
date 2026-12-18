@@ -3,6 +3,8 @@
 use super::types::*;
 use crate::model::*;
 
+mod beamed_rests;
+pub(crate) use beamed_rests::drop_rest_beam_members;
 mod global_fermatas;
 pub(crate) use global_fermatas::project_on_staff as project_global_fermatas_on_staff;
 mod repeat_accidentals;
@@ -340,6 +342,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             grouping_display_overrides: None,
             staff_meters: None,
             instrument_changes: None,
+            condensing_labels: None,
         });
         super::instrument_changes::append_instructions(
             &mut part_measure,
@@ -349,6 +352,7 @@ pub(crate) fn resolve_measures(score: &Score, part_index: usize) -> Vec<Resolved
             score,
         );
         super::tablature::carry_string_configs(&mut part_measure, &mut active_string_config);
+        drop_rest_beam_members(&mut part_measure);
         if let Some(settings) = part_measure.harp_pedals.as_deref_mut() {
             crate::model::annotate_preceding_harp_tunings(settings, &part.measures, i);
         }
@@ -887,7 +891,9 @@ pub(crate) fn resolve_all_ottavas(
 }
 
 mod staff_split;
-pub(crate) use staff_split::{dynamic_presentation_staff, preferred_direction_staff};
+pub(crate) use staff_split::{
+    dynamic_presentation_staff, preferred_direction_staff, shares_between_gap,
+};
 // `default_clef_for_staff` and `split_part_measure_by_staff` are exercised
 // directly by `layout::tests::test_misc`/`test_grand_staff`/`test_layouts`
 // (per-staff incremental resolution is prepared but not yet a production

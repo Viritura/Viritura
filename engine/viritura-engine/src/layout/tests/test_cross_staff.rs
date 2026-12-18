@@ -183,6 +183,145 @@ fn test_cross_staff_notes_render_on_target_staff() {
     );
 }
 
+fn cross_staff_unison_display(native_dots: u8, cross_dots: u8) -> crate::render::DisplayList {
+    let score_json = serde_json::json!({
+        "mnx": { "version": 1 },
+        "global": { "measures": [{ "time": { "count": 4, "unit": 4 } }] },
+        "parts": [{
+            "staves": 2,
+            "measures": [{
+                "clefs": [
+                    { "clef": { "sign": "G", "staffPosition": -2 }, "staff": 1 },
+                    { "clef": { "sign": "F", "staffPosition": 2 }, "staff": 2 }
+                ],
+                "sequences": [
+                    { "staff": 1, "content": [{
+                        "id": "native",
+                        "duration": { "base": "quarter", "dots": native_dots },
+                        "notes": [{
+                            "pitch": { "step": "C", "octave": 4, "alter": 1 },
+                            "accidentalDisplay": { "show": true }
+                        }]
+                    }]},
+                    { "staff": 2, "content": [{
+                        "id": "cross",
+                        "staff": 1,
+                        "duration": { "base": "quarter", "dots": cross_dots },
+                        "notes": [{
+                            "pitch": { "step": "C", "octave": 4, "alter": 1 },
+                            "accidentalDisplay": { "show": true }
+                        }]
+                    }]}
+                ]
+            }]
+        }]
+    });
+    let score = parse_mnx(&score_json.to_string()).unwrap();
+    crate::layout::layout_full_score(&score, &LayoutConfig::default())
+}
+
+fn notehead_x_for_event(dl: &crate::render::DisplayList, event_id: &str) -> f64 {
+    dl.commands
+        .iter()
+        .zip(&dl.element_ids)
+        .find_map(|(command, id)| {
+            if !is_notehead_glyph(command)
+                || !id
+                    .as_deref()
+                    .is_some_and(|id| id.ends_with(&format!("/{event_id}/n0")))
+            {
+                return None;
+            }
+            match command {
+                crate::render::RenderCommand::DrawGlyph { x, .. } => Some(*x),
+                _ => None,
+            }
+        })
+        .unwrap_or_else(|| panic!("missing notehead for event {event_id}"))
+}
+
+#[test]
+fn cross_staff_unison_shares_notehead_and_accidental() {
+    let dl = cross_staff_unison_display(0, 0);
+    let noteheads = dl
+        .commands
+        .iter()
+        .filter(|command| is_notehead_glyph(command))
+        .count();
+    let accidentals = dl
+        .commands
+        .iter()
+        .filter(|command| {
+            matches!(
+                command,
+                crate::render::RenderCommand::DrawGlyph { codepoint, .. }
+                    if (0xE260..=0xE26D).contains(codepoint)
+            )
+        })
+        .count();
+
+    assert_eq!(
+        noteheads, 1,
+        "matching cross-staff unisons share a notehead"
+    );
+    assert_eq!(
+        accidentals, 1,
+        "matching cross-staff unisons share an accidental"
+    );
+}
+
+#[test]
+fn cross_staff_unison_offsets_dotted_note_right_and_shares_accidental() {
+    for (native_dots, cross_dots) in [(0, 1), (1, 0)] {
+        let dl = cross_staff_unison_display(native_dots, cross_dots);
+        let noteheads = dl
+            .commands
+            .iter()
+            .filter(|command| is_notehead_glyph(command))
+            .count();
+        let dots = dl
+            .commands
+            .iter()
+            .filter(|command| {
+                matches!(
+                    command,
+                    crate::render::RenderCommand::DrawGlyph { codepoint, .. }
+                        if *codepoint == crate::render::smufl::smufl::AUGMENTATION_DOT
+                )
+            })
+            .count();
+        let accidentals = dl
+            .commands
+            .iter()
+            .filter(|command| {
+                matches!(
+                    command,
+                    crate::render::RenderCommand::DrawGlyph { codepoint, .. }
+                        if (0xE260..=0xE26D).contains(codepoint)
+                )
+            })
+            .count();
+
+        assert_eq!(noteheads, 2, "different dot counts need separate noteheads");
+        assert_eq!(dots, 1, "only the dotted note should render a dot");
+        assert_eq!(accidentals, 1, "unison noteheads share an accidental");
+        let dotted_event = if cross_dots > native_dots {
+            "cross"
+        } else {
+            "native"
+        };
+        let undotted_event = if dotted_event == "cross" {
+            "native"
+        } else {
+            "cross"
+        };
+        assert!(
+            notehead_x_for_event(&dl, dotted_event) > notehead_x_for_event(&dl, undotted_event),
+            "the dotted notehead must be in the right-hand column"
+        );
+    }
+}
+
 #[test]
 fn test_cross_staff_event_layout_has_sequence_staff() {
     // Verify that EventLayout correctly tracks the parent sequence's staff.

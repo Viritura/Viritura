@@ -643,6 +643,7 @@ pub(super) fn resolve_one_measure_phase1(
     let (mut virtual_pm, condensing_mode) =
         build_virtual_part_measure(flat_staff, mi, score, !meter_state.compatible);
     super::super::tablature::carry_string_configs(&mut virtual_pm, &mut state.active_string_config);
+    crate::layout::resolve::drop_rest_beam_members(&mut virtual_pm);
     meter_state.apply_authored_change(&mut virtual_pm);
     crate::layout::resolve::project_global_fermatas_on_staff(
         &mut virtual_pm,
@@ -810,14 +811,20 @@ pub(super) fn apply_condensing_labels(
                             prev_pms.iter().filter_map(|pm| *pm).collect();
                         if available.len() > 1 && !a2_placed.contains(&(mi - 1)) {
                             if let Some(onset_beat) = find_unison_onset_beat(&available) {
-                                let active_ts = &resolved[mi - 1].active_time;
-                                resolved[mi - 1]
-                                    .part
-                                    .expressions
-                                    .get_or_insert_with(Vec::new)
-                                    .push(label.clone().into_expression(unison_onset_position(
-                                        onset_beat, active_ts,
-                                    )));
+                                let position = unison_onset_position(
+                                    onset_beat,
+                                    &resolved[mi - 1].active_time,
+                                );
+                                // Keyed to `mi`, the bar whose unison decision it marks.
+                                if let Some(expression) =
+                                    label.clone().into_expression(score, mi, position)
+                                {
+                                    resolved[mi - 1]
+                                        .part
+                                        .expressions
+                                        .get_or_insert_with(Vec::new)
+                                        .push(expression);
+                                }
                                 a2_placed.insert(mi - 1);
                                 true
                             } else {
@@ -835,11 +842,13 @@ pub(super) fn apply_condensing_labels(
                             .as_ref()
                             .map_or(1.0, |meter| meter.ratio_to_global.as_f64());
                         let position = first_sounding_position(&resolved[mi].part, ratio);
-                        resolved[mi]
-                            .part
-                            .expressions
-                            .get_or_insert_with(Vec::new)
-                            .push(label.into_expression(position));
+                        if let Some(expression) = label.into_expression(score, mi, position) {
+                            resolved[mi]
+                                .part
+                                .expressions
+                                .get_or_insert_with(Vec::new)
+                                .push(expression);
+                        }
                     }
                 }
             }

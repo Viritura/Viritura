@@ -402,6 +402,14 @@ pub(super) fn build_virtual_measure(
                             let staff = source.staff_number.unwrap_or(1);
                             let above = group.resolved_placement_above(part.staves, staff);
                             group.placement_above = above;
+                            group.shares_between_gap = source.staff_number.is_some()
+                                && shares_between_gap(
+                                    pm,
+                                    &group,
+                                    part.staves,
+                                    &source.visible_part_staves,
+                                    staff,
+                                );
                             group
                         }),
                 );
@@ -561,6 +569,7 @@ pub(super) fn build_virtual_measure(
             grouping_display_overrides,
             staff_meters: None,
             instrument_changes: (!instrument_changes.is_empty()).then_some(instrument_changes),
+            condensing_labels: None,
         },
         condensing_mode,
     )
@@ -600,13 +609,22 @@ pub(super) fn append_partial_unison_label(
     let Some(onset_beat) = onset_beat else {
         return false;
     };
-    virtual_pm
-        .expressions
-        .get_or_insert_with(Vec::new)
-        .push(condensing_label_expression(
+    // A hidden label still claims the onset so no other "a N" is placed for it.
+    if let Some(expression) = super::source_engraving::apply_label_override(
+        condensing_label_expression(
             format!("a {source_count}"),
             unison_onset_position(onset_beat, active_time),
-        ));
+        ),
+        score,
+        flat_staff.sources[0].part_index,
+        measure_index,
+        crate::model::CondensingLabelSlot::Unison,
+    ) {
+        virtual_pm
+            .expressions
+            .get_or_insert_with(Vec::new)
+            .push(expression);
+    }
     true
 }
 

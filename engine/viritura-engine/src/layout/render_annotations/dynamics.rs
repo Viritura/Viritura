@@ -28,6 +28,47 @@ fn consolidate_dynamic_letters(codepoints: Vec<u32>) -> Vec<u32> {
         .map_or(codepoints, |codepoint| vec![codepoint])
 }
 
+struct DynamicGlyphRun {
+    x_offsets: Vec<f64>,
+    left: f64,
+    width: f64,
+    optical_center: f64,
+}
+
+fn dynamic_glyph_run(codepoints: &[u32], value: &str) -> Option<DynamicGlyphRun> {
+    let spellings: Vec<&str> = codepoints
+        .iter()
+        .map(|codepoint| smufl::dynamics_glyph_spelling(*codepoint))
+        .collect::<Option<_>>()?;
+    if spellings.concat() != value {
+        return None;
+    }
+
+    let mut x_offsets = Vec::with_capacity(codepoints.len());
+    let mut x = 0.0;
+    let mut left = f64::INFINITY;
+    let mut right = f64::NEG_INFINITY;
+    for (index, (&codepoint, spelling)) in codepoints.iter().zip(&spellings).enumerate() {
+        x_offsets.push(x);
+        let (glyph_left, _, glyph_width, _) = smufl::glyph_bbox(codepoint);
+        left = left.min(x + glyph_left);
+        right = right.max(x + glyph_left + glyph_width);
+        x += smufl::dynamics_glyph_width(spelling);
+        if let Some(next) = spellings.get(index + 1) {
+            let last = spelling.chars().last()?;
+            let first = next.chars().next()?;
+            x += smufl::dynamics_kern_pair(last, first);
+        }
+    }
+
+    Some(DynamicGlyphRun {
+        x_offsets,
+        left,
+        width: right - left,
+        optical_center: (left + right) * 0.5,
+    })
+}
+
 pub(crate) fn dynamic_voice_index(ml: &MeasureLayout, dynamic: &DynamicGroup) -> Option<usize> {
     let voice = dynamic.voice.as_deref()?;
     super::super::beat_anchors::named_voice_index(ml, Some(voice)).or_else(|| {
@@ -407,27 +448,34 @@ pub(crate) fn render_dynamics(
                     .collect()
             });
         let custom_geometry = dyn_mark.glyphs.is_some() && codepoints != standard_codepoints;
+        let dynamic_run = if custom_geometry && codepoints.len() > 1 {
+            dynamic_glyph_run(&codepoints, &value)
+        } else {
+            None
+        };
 
         // Convert fractional position to beat position, then to x coordinate
         let beat = dyn_mark.position.beats();
 
         // Center the dynamic on the actual notehead, whose width depends on the
         // note value (whole noteheads are wider than black/half noteheads).
-        let (run_left_sp, run_width_sp, optical_center_sp) =
-            if custom_geometry && codepoints.len() == 1 {
-                let (x, _, width, _) = smufl::glyph_bbox(codepoints[0]);
-                (x, width, x + width * 0.5)
-            } else if custom_geometry {
-                let width = codepoints
-                    .iter()
-                    .map(|codepoint| smufl::glyph_bbox(*codepoint).2 + 0.1)
-                    .sum::<f64>()
-                    - 0.1;
-                (0.0, width.max(0.0), width.max(0.0) * 0.5)
-            } else {
-                let width = smufl::dynamics_glyph_width(&value);
-                (0.0, width, smufl::dynamics_optical_center(&value))
-            };
+        let (run_left_sp, run_width_sp, optical_center_sp) = if let Some(run) = dynamic_run.as_ref()
+        {
+            (run.left, run.width, run.optical_center)
+        } else if custom_geometry && codepoints.len() == 1 {
+            let (x, _, width, _) = smufl::glyph_bbox(codepoints[0]);
+            (x, width, x + width * 0.5)
+        } else if custom_geometry {
+            let width = codepoints
+                .iter()
+                .map(|codepoint| smufl::glyph_bbox(*codepoint).2 + 0.1)
+                .sum::<f64>()
+                - 0.1;
+            (0.0, width.max(0.0), width.max(0.0) * 0.5)
+        } else {
+            let width = smufl::dynamics_glyph_width(&value);
+            (0.0, width, smufl::dynamics_optical_center(&value))
+        };
         let optical_center = optical_center_sp * sp;
         let voice_index = dynamic_voice_index(ml, dyn_mark);
         let note_center_x =
@@ -482,6 +530,19 @@ pub(crate) fn render_dynamics(
             dyn_mark,
         );
         let dynamics_y = if let Some(center_y) = between_y {
+            // Standard engraving practice: when each staff of a grand staff has
+            // its own dynamic at the same moment, each sits in the half of the
+            // shared gap nearest its staff instead of both on the center line.
+            let center_y = if dyn_mark.shares_between_gap {
+                let quarter_gap = if center_y > staff_y {
+                    (staff_bottom - center_y) * 0.5
+                } else {
+                    (staff_y - center_y) * 0.5
+                };
+                center_y + quarter_gap
+            } else {
+                center_y
+            };
             center_y - dynamic_ink_center_from_baseline(&codepoints) * sp - off_y_sp * sp
         } else if !avoid {
             (if is_above {
@@ -608,9 +669,13 @@ pub(crate) fn render_dynamics(
             let mut cur_x = dyn_x;
             let chars: Vec<char> = value.chars().collect();
             for (j, &cp) in codepoints.iter().enumerate() {
+                let glyph_x = dynamic_run
+                    .as_ref()
+                    .and_then(|run| run.x_offsets.get(j))
+                    .map_or(cur_x, |offset| dyn_x + offset * sp);
                 dl.push_tagged(
                     RenderCommand::DrawGlyph {
-                        x: cur_x,
+                        x: glyph_x,
                         y: dynamics_y,
                         codepoint: cp,
                         font: "Bravura".into(),
@@ -639,7 +704,9 @@ pub(crate) fn render_dynamics(
                 } else {
                     0.1 * sp
                 };
-                cur_x += advance + kern;
+                if dynamic_run.is_none() {
+                    cur_x += advance + kern;
+                }
             }
             if let Some(bbox) = union_bbox {
                 placed_dynamics.push(PlacedDynamic {

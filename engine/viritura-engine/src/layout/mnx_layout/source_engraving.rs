@@ -4,8 +4,8 @@ use super::super::condensing::{
 use super::super::full_score::{FlatSource, FlatStaff};
 use super::super::instrument_changes::{label_frame, source_instrument_name};
 use crate::model::{
-    ActiveInstrument, Clef, Part, PartMeasure, PositionedClef, RhythmicPosition, Score,
-    TextExpression,
+    ActiveInstrument, Clef, CondensingLabelSlot, Part, PartMeasure, PositionedClef,
+    RhythmicPosition, Score, TextExpression,
 };
 use std::ops::Range;
 
@@ -243,22 +243,75 @@ pub(super) fn keeps_entry_label(
 }
 
 #[derive(Clone)]
-pub(super) enum EntryLabel {
+pub(super) enum EntryLabelText {
     Instrument(String),
     Player(String),
 }
 
+/// A generated entry label and the part whose measure stores its override.
+#[derive(Clone)]
+pub(super) struct EntryLabel {
+    text: EntryLabelText,
+    owner: usize,
+}
+
 impl EntryLabel {
-    pub(super) fn into_expression(self, position: RhythmicPosition) -> TextExpression {
-        match self {
-            Self::Instrument(name) => {
+    /// The label as decided for `measure`, after any stored override.
+    pub(super) fn into_expression(
+        self,
+        score: &Score,
+        measure: usize,
+        position: RhythmicPosition,
+    ) -> Option<TextExpression> {
+        let expression = match self.text {
+            EntryLabelText::Instrument(name) => {
                 let mut expression = condensing_label_expression(name, position);
                 expression.frame = Some(label_frame());
                 expression
             }
-            Self::Player(text) => condensing_label_expression(text, position),
+            EntryLabelText::Player(text) => condensing_label_expression(text, position),
+        };
+        apply_label_override(
+            expression,
+            score,
+            self.owner,
+            measure,
+            CondensingLabelSlot::Entry,
+        )
+    }
+}
+
+/// Address a generated shared-staff label to the part measure that owns it,
+/// then apply that measure's override. Returns `None` for a hidden label.
+pub(super) fn apply_label_override(
+    mut expression: TextExpression,
+    score: &Score,
+    owner: usize,
+    measure: usize,
+    slot: CondensingLabelSlot,
+) -> Option<TextExpression> {
+    let stored = score
+        .parts
+        .get(owner)
+        .and_then(|part| part.measures.get(measure))
+        .and_then(|part_measure| part_measure.condensing_label(slot));
+    if let Some(stored) = stored {
+        if stored.hidden == Some(true) {
+            return None;
+        }
+        if let Some(text) = stored
+            .text
+            .as_deref()
+            .filter(|text| !text.trim().is_empty())
+        {
+            expression.text = text.into();
         }
     }
+    expression.id = Some(super::super::element_id::condensing_label(
+        owner, measure, slot,
+    ));
+    expression.source_part_index = Some(owner);
+    Some(expression)
 }
 
 pub(super) fn entry_label(
@@ -281,11 +334,22 @@ pub(super) fn entry_label(
             }
             .unwrap_or(&part.name);
             if !name.trim().is_empty() {
-                return Some(EntryLabel::Instrument(name.to_string()));
+                return Some(EntryLabel {
+                    text: EntryLabelText::Instrument(name.to_string()),
+                    owner: staff.sources[*index].part_index,
+                });
             }
         }
     }
+    let owner = match mode {
+        MergeMode::Solo(index) => staff.sources.get(*index),
+        _ => staff.sources.first(),
+    }?
+    .part_index;
     label_for_mode_styled(mode, staff.sources.len() as u32, previous, style)
         .text()
-        .map(EntryLabel::Player)
+        .map(|text| EntryLabel {
+            text: EntryLabelText::Player(text),
+            owner,
+        })
 }

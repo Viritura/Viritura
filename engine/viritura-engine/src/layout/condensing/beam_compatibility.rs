@@ -163,6 +163,7 @@ mod tests {
             grouping_display_overrides: None,
             staff_meters: None,
             instrument_changes: None,
+            condensing_labels: None,
         }
     }
 

@@ -257,29 +257,171 @@ pub(super) fn cross_staff_suppress_covered_rests(
     }
 }
 
-/// Phase 5: cross-voice notehead displacement on receiving staves. When a
-/// cross-staff event lands at the same X as a native event and the chords
-/// form unisons or seconds, shift the cross-staff chord right by one notehead
-/// width (standard engraving practice `layoutChords3`).
+#[derive(Clone)]
+struct NativeEvent {
+    visual_index: usize,
+    measure_layout_index: usize,
+    voice_index: usize,
+    event_index: usize,
+    x: f64,
+    positions: Vec<f64>,
+    display_pitches: Vec<Pitch>,
+    event: Event,
+    stem_up: bool,
+}
+
+#[derive(Default)]
+struct CrossStaffCollisionResolution {
+    collides: bool,
+    shared_heads: Vec<usize>,
+    shared_accidentals: Vec<usize>,
+    shifted_accidentals: Vec<usize>,
+    native_shared_accidentals: Vec<(usize, usize, usize, usize, usize)>,
+    dot_right_shifts: Vec<(usize, usize, usize, usize, f64)>,
+}
+
+fn resolve_cross_staff_event(
+    cross_event: &Event,
+    note_positions: &[f64],
+    display_pitches: &[Pitch],
+    stem_up: bool,
+    event_x: f64,
+    cross_location: (usize, usize, usize, usize),
+    natives: &[NativeEvent],
+    kit: Option<&HashMap<String, KitComponent>>,
+    notehead_w: f64,
+) -> CrossStaffCollisionResolution {
+    let mut resolution = CrossStaffCollisionResolution::default();
+    for native in natives {
+        if (native.x - event_x).abs() > 0.001 {
+            continue;
+        }
+        let collision = super::super::enclosures::voice_collision(
+            (cross_event, note_positions, stem_up),
+            (&native.event, &native.positions, native.stem_up),
+            kit,
+        );
+        match collision {
+            super::super::enclosures::VoiceCollision::Clear => {}
+            super::super::enclosures::VoiceCollision::Share => {
+                for (cross_index, &position) in note_positions.iter().enumerate() {
+                    if native
+                        .positions
+                        .iter()
+                        .any(|&other| (position - other).abs() < 0.001)
+                    {
+                        resolution.shared_heads.push(cross_index);
+                    }
+                }
+            }
+            super::super::enclosures::VoiceCollision::Separate => {
+                let mut unison = false;
+                let mut second = false;
+                for &cross_position in note_positions {
+                    for &native_position in &native.positions {
+                        let distance = (cross_position - native_position).abs();
+                        unison |= distance < 0.001;
+                        second |= (0.001..=1.001).contains(&distance);
+                    }
+                }
+                let cross_dots = cross_event.duration.dots.unwrap_or_default();
+                let native_dots = native.event.duration.dots.unwrap_or_default();
+                if unison && !second && cross_dots != native_dots {
+                    for (cross_index, &position) in note_positions.iter().enumerate() {
+                        for (native_index, &native_position) in native.positions.iter().enumerate()
+                        {
+                            if (position - native_position).abs() >= 0.001 {
+                                continue;
+                            }
+                            let same_accidental =
+                                super::super::enclosures::same_displayed_accidental(
+                                    cross_event,
+                                    display_pitches,
+                                    cross_index,
+                                    &native.event,
+                                    &native.display_pitches,
+                                    native_index,
+                                );
+                            if cross_dots > native_dots {
+                                resolution.dot_right_shifts.push((
+                                    cross_location.0,
+                                    cross_location.1,
+                                    cross_location.2,
+                                    cross_location.3,
+                                    event_x + notehead_w,
+                                ));
+                                if same_accidental {
+                                    resolution.shared_accidentals.push(cross_index);
+                                    resolution.shifted_accidentals.push(cross_index);
+                                }
+                            } else {
+                                resolution.dot_right_shifts.push((
+                                    native.visual_index,
+                                    native.measure_layout_index,
+                                    native.voice_index,
+                                    native.event_index,
+                                    native.x + notehead_w,
+                                ));
+                                if same_accidental {
+                                    resolution.shifted_accidentals.push(cross_index);
+                                    resolution.native_shared_accidentals.push((
+                                        native.visual_index,
+                                        native.measure_layout_index,
+                                        native.voice_index,
+                                        native.event_index,
+                                        native_index,
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    resolution.collides = true;
+                    for (cross_index, &position) in note_positions.iter().enumerate() {
+                        for (native_index, &native_position) in native.positions.iter().enumerate()
+                        {
+                            if (position - native_position).abs() < 0.001
+                                && super::super::enclosures::same_displayed_accidental(
+                                    cross_event,
+                                    display_pitches,
+                                    cross_index,
+                                    &native.event,
+                                    &native.display_pitches,
+                                    native_index,
+                                )
+                            {
+                                resolution.shared_accidentals.push(cross_index);
+                                resolution.shifted_accidentals.push(cross_index);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    resolution
+}
+
+/// Phase 5: resolve cross-voice notehead collisions on receiving staves.
+/// Compatible unisons share a notehead; incompatible unisons with different
+/// dot counts separate noteheads with the more-dotted note on the right.
 pub(super) fn cross_staff_displace_colliding_notes(
     all_layouts: &mut [Vec<MeasureLayout>],
     visual_staves: &[(usize, u32)],
     receiving_staves: &ReceivingRangeMap,
     notehead_w: f64,
 ) {
-    /// Map of `(part_index, staff_num, measure_index)` → list of native
-    /// `(x, note_positions)` pairs used during cross-staff displacement.
-    type NativeEventsMap = HashMap<(usize, u32, usize), Vec<(f64, Vec<f64>)>>;
+    type NativeEventsMap = HashMap<(usize, u32, usize), Vec<NativeEvent>>;
     let mut native_events: NativeEventsMap = HashMap::new();
     for (vi, measure_layouts) in all_layouts.iter().enumerate() {
         let (part_idx, staff_num) = visual_staves[vi];
-        for ml in measure_layouts.iter() {
+        for (mi, ml) in measure_layouts.iter().enumerate() {
             let measure_index = ml.resolved.index;
             let key = (part_idx, staff_num, measure_index);
             if !receiving_staves.contains_key(&key) {
                 continue;
             }
-            for vl in &ml.voice_layouts {
+            for (vli, vl) in ml.voice_layouts.iter().enumerate() {
                 for i in 0..vl.events.len() {
                     let event = vl.events.event(i);
                     let is_native = event.staff.is_none() || event.staff == Some(staff_num);
@@ -293,28 +435,39 @@ pub(super) fn cross_staff_displace_colliding_notes(
                     if note_positions.is_empty() {
                         continue;
                     }
-                    native_events
-                        .entry(key)
-                        .or_default()
-                        .push((vl.events.x(i), note_positions.to_vec()));
+                    native_events.entry(key).or_default().push(NativeEvent {
+                        visual_index: vi,
+                        measure_layout_index: mi,
+                        voice_index: vli,
+                        event_index: i,
+                        x: vl.events.x(i),
+                        positions: note_positions.to_vec(),
+                        display_pitches: vl.events.display_pitches(i).to_vec(),
+                        event: event.clone(),
+                        stem_up: vl.events.stem_up(i),
+                    });
                 }
             }
         }
     }
 
-    for (vi, measure_layouts) in all_layouts.iter_mut().enumerate() {
+    let mut x_shifts = Vec::new();
+    let mut shared_heads = Vec::new();
+    let mut shared_accidentals = Vec::new();
+    for (vi, measure_layouts) in all_layouts.iter().enumerate() {
         let (part_idx, _staff_num) = visual_staves[vi];
-        for ml in measure_layouts.iter_mut() {
+        for (mi, ml) in measure_layouts.iter().enumerate() {
             let measure_index = ml.resolved.index;
-            for vl in &mut ml.voice_layouts {
+            for (vli, vl) in ml.voice_layouts.iter().enumerate() {
                 for i in 0..vl.events.len() {
-                    let Some(target_staff) = vl.events.event(i).staff else {
+                    let cross_event = vl.events.event(i);
+                    let Some(target_staff) = cross_event.staff else {
                         continue;
                     };
                     if target_staff == vl.events.sequence_staff(i) {
                         continue;
                     }
-                    if vl.events.event(i).is_rest() {
+                    if cross_event.is_rest() {
                         continue;
                     }
                     let note_positions = vl.events.note_positions(i);
@@ -326,19 +479,76 @@ pub(super) fn cross_staff_displace_colliding_notes(
                         continue;
                     };
                     let ex = vl.events.x(i);
-                    let collides = natives.iter().any(|(nx, npositions)| {
-                        if (*nx - ex).abs() > 0.001 {
-                            return false;
-                        }
-                        npositions
-                            .iter()
-                            .any(|&p0| note_positions.iter().any(|&p1| (p0 - p1).abs() <= 1.0))
-                    });
-                    if collides {
-                        vl.events.set_x(i, ex + notehead_w);
+                    let resolution = resolve_cross_staff_event(
+                        cross_event,
+                        note_positions,
+                        vl.events.display_pitches(i),
+                        vl.events.stem_up(i),
+                        ex,
+                        (vi, mi, vli, i),
+                        natives,
+                        ml.resolved.kit.as_ref(),
+                        notehead_w,
+                    );
+                    if resolution.collides {
+                        x_shifts.push((vi, mi, vli, i, ex + notehead_w));
+                        shared_accidentals.extend(
+                            resolution
+                                .shifted_accidentals
+                                .into_iter()
+                                .map(|note_index| (vi, mi, vli, i, note_index)),
+                        );
+                        x_shifts.extend(
+                            resolution
+                                .dot_right_shifts
+                                .into_iter()
+                                .filter(|&(target_vi, target_mi, target_vli, target_ei, _)| {
+                                    (target_vi, target_mi, target_vli, target_ei)
+                                        != (vi, mi, vli, i)
+                                })
+                                .map(|(target_vi, target_mi, target_vli, target_ei, x)| {
+                                    (target_vi, target_mi, target_vli, target_ei, x + notehead_w)
+                                }),
+                        );
+                    } else {
+                        x_shifts.extend(resolution.dot_right_shifts);
+                        shared_heads.extend(
+                            resolution
+                                .shared_heads
+                                .into_iter()
+                                .map(|note_index| (vi, mi, vli, i, note_index)),
+                        );
+                        shared_accidentals.extend(
+                            resolution
+                                .shared_accidentals
+                                .into_iter()
+                                .map(|note_index| (vi, mi, vli, i, note_index)),
+                        );
+                        shared_accidentals.extend(resolution.native_shared_accidentals);
                     }
                 }
             }
+        }
+    }
+
+    for (vi, mi, vli, ei, x) in x_shifts {
+        let events = &mut all_layouts[vi][mi].voice_layouts[vli].events;
+        events.set_x(ei, events.x(ei).max(x));
+    }
+    for (vi, mi, vli, ei, note_index) in shared_heads {
+        let shared = all_layouts[vi][mi].voice_layouts[vli]
+            .events
+            .shared_noteheads_mut(ei);
+        if note_index < shared.len() {
+            shared[note_index] = true;
+        }
+    }
+    for (vi, mi, vli, ei, note_index) in shared_accidentals {
+        let shared = all_layouts[vi][mi].voice_layouts[vli]
+            .events
+            .shared_accidentals_mut(ei);
+        if note_index < shared.len() {
+            shared[note_index] = true;
         }
     }
 }

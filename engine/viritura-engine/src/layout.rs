@@ -1006,6 +1006,7 @@ fn render_system_contents(
         config,
         part_idx,
         staff_cmd_start,
+        staff_shape_start,
         slur_geom_start,
         shared_lane_staff_y_offsets,
         source_staff_y_offsets,

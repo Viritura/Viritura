@@ -12,6 +12,7 @@ pub(crate) struct NoteChordInput<'a> {
     pub note_positions: &'a [f64],
     pub note_x_offsets: &'a [f64],
     pub shared_noteheads: &'a [bool],
+    pub shared_accidentals: &'a [bool],
     pub display_pitches: &'a [Pitch],
     pub id: Option<&'a str>,
 }
@@ -25,6 +26,7 @@ impl<'a> NoteChordInput<'a> {
             note_positions: events.note_positions(ei),
             note_x_offsets: events.note_x_offsets(ei),
             shared_noteheads: events.shared_noteheads(ei),
+            shared_accidentals: events.shared_accidentals(ei),
             display_pitches: events.display_pitches(ei),
             id: events.id(ei),
         }
@@ -51,13 +53,28 @@ pub(crate) fn notehead_for_note(
     duration: &NoteValueBase,
     kit: Option<&HashMap<String, KitComponent>>,
 ) -> u32 {
-    let shape = note.and_then(|note| match &note.kit_component {
-        Some(id) => note.notehead.as_ref().or_else(|| {
-            kit.and_then(|k| k.get(id))
-                .and_then(|c| c.notehead.as_ref())
-        }),
-        None => note.notehead.as_ref(),
-    });
+    let Some(note) = note else {
+        return smufl::notehead_glyph(duration);
+    };
+    let (shape, wire) = match &note.kit_component {
+        Some(id) if note.notehead.is_none() => {
+            kit.and_then(|kit| kit.get(id))
+                .map_or((None, None), |component| {
+                    (
+                        component.notehead.as_ref(),
+                        component.notehead_wire.as_ref(),
+                    )
+                })
+        }
+        _ => (note.notehead.as_ref(), note.notehead_wire.as_ref()),
+    };
+    if let Some(glyph) = wire
+        .and_then(|notehead| notehead.get("glyph"))
+        .and_then(serde_json::Value::as_str)
+        .and_then(smufl::smufl_name_to_codepoint)
+    {
+        return glyph;
+    }
     smufl::shaped_notehead_glyph(shape, duration)
 }
 
@@ -88,6 +105,7 @@ pub(crate) fn render_note_chord(
     let note_positions = chord.note_positions;
     let note_x_offsets = chord.note_x_offsets;
     let shared_noteheads = chord.shared_noteheads;
+    let shared_accidentals = chord.shared_accidentals;
     let display_pitches = chord.display_pitches;
     let sp = staff_sp * style.scale;
     let notehead_w = config.notehead_rx * 2.0 * sp;
@@ -116,6 +134,17 @@ pub(crate) fn render_note_chord(
 
     for (i, &pos) in note_positions.iter().enumerate() {
         if shared_noteheads.get(i).copied().unwrap_or(false) {
+            let _ = collect_one_note_accidental_info(
+                &notes[i],
+                i,
+                pos,
+                staff_y + pos * staff_sp * 0.5,
+                display_pitches.get(i),
+                active_key,
+                use_accidental_display,
+                measure_acc,
+                tie_accidentals,
+            );
             continue;
         }
         let cp = per_note_cp(i);
@@ -191,7 +220,9 @@ pub(crate) fn render_note_chord(
             measure_acc,
             tie_accidentals,
         ) {
-            acc_infos.push(info);
+            if !shared_accidentals.get(i).copied().unwrap_or(false) {
+                acc_infos.push(info);
+            }
         }
     }
     let accidental_start = dl.commands.len();

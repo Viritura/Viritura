@@ -7,6 +7,10 @@
 /// SMuFL glyph codepoints used by the renderer.
 #[allow(clippy::module_inception)] // public module name `smufl` is the well-known external identifier (Standard Music Font Layout); call sites use `crate::render::smufl::smufl::<GLYPH>`.
 pub mod smufl {
+    mod generated_glyph_data {
+        include!(concat!(env!("OUT_DIR"), "/smufl_glyph_data.rs"));
+    }
+
     // ═══════════════════════════════════════
     // Brackets and Braces (U+E000 - U+E00F)
     // SMuFL spec Section 4.1: Staff brackets and dividers
@@ -1322,6 +1326,43 @@ pub mod smufl {
         }
     }
 
+    /// Written dynamic spelling represented by a single dynamics glyph.
+    pub fn dynamics_glyph_spelling(codepoint: u32) -> Option<&'static str> {
+        match codepoint {
+            DYNAMIC_PPPPPP => Some("pppppp"),
+            DYNAMIC_PPPPP => Some("ppppp"),
+            DYNAMIC_PPPP => Some("pppp"),
+            DYNAMIC_PPP => Some("ppp"),
+            DYNAMIC_PP => Some("pp"),
+            DYNAMIC_PIANO => Some("p"),
+            DYNAMIC_MP => Some("mp"),
+            DYNAMIC_MF => Some("mf"),
+            DYNAMIC_PF => Some("pf"),
+            DYNAMIC_FORTE => Some("f"),
+            DYNAMIC_FF => Some("ff"),
+            DYNAMIC_FFF => Some("fff"),
+            DYNAMIC_FFFF => Some("ffff"),
+            DYNAMIC_FFFFF => Some("fffff"),
+            DYNAMIC_FFFFFF => Some("ffffff"),
+            DYNAMIC_FORTE_PIANO => Some("fp"),
+            DYNAMIC_FORZANDO => Some("fz"),
+            DYNAMIC_SFORZANDO1 => Some("sf"),
+            DYNAMIC_SFORZANDO_PIANO => Some("sfp"),
+            DYNAMIC_SFORZANDO_PIANISSIMO => Some("sfpp"),
+            DYNAMIC_SFORZATO => Some("sfz"),
+            DYNAMIC_SFORZATO_PIANO => Some("sfzp"),
+            DYNAMIC_SFORZATO_FF => Some("sffz"),
+            DYNAMIC_RINFORZANDO1 => Some("rf"),
+            DYNAMIC_RINFORZANDO2 => Some("rfz"),
+            DYNAMIC_RINFORZANDO => Some("r"),
+            DYNAMIC_SFORZANDO => Some("s"),
+            DYNAMIC_Z => Some("z"),
+            DYNAMIC_NIENTE => Some("n"),
+            DYNAMIC_MEZZO => Some("m"),
+            _ => None,
+        }
+    }
+
     /// Map a single dynamic letter to its SMuFL codepoint.
     /// p=U+E520, m=U+E521, f=U+E522, r=U+E523, s=U+E524, z=U+E525, n=U+E526
     ///
@@ -1758,9 +1799,10 @@ pub mod smufl {
     pub fn pedal_start_glyph(pedal_type: &crate::model::PedalType) -> (u32, f64) {
         use crate::model::PedalType;
         match pedal_type {
-            PedalType::Sustain => (KEYBOARD_PEDAL_PED, 2.604),
             PedalType::Sostenuto => (KEYBOARD_PEDAL_SOST, 3.66),
-            PedalType::UnaCorda => (KEYBOARD_PEDAL_PED, 2.604), // reuse Ped glyph
+            PedalType::Sustain | PedalType::UnaCorda => {
+                (KEYBOARD_PEDAL_PED, glyph_bbox(KEYBOARD_PEDAL_PED).2)
+            }
         }
     }
 
@@ -2016,8 +2058,6 @@ pub mod smufl {
             FINGERING_5 => (0.0, -1.372, 0.588, 1.372),
 
             // Keyboard pedal markings
-            KEYBOARD_PEDAL_PED => (0.0, -1.036, 2.604, 1.036),
-            KEYBOARD_PEDAL_UP => (0.0, -1.34, 1.34, 1.34),
             KEYBOARD_PEDAL_SOST => (0.0, -1.06, 3.66, 1.06),
             KEYBOARD_PEDAL_HALF => (0.0, -1.0, 1.0, 1.0),
 
@@ -2110,16 +2150,21 @@ pub mod smufl {
             ),
 
             // Fallback: 1 staff space square
-            _ => (0.0, -0.5, 1.0, 1.0),
+            _ => generated_glyph_data::GLYPH_BBOXES
+                .binary_search_by_key(&codepoint, |(glyph_codepoint, _)| *glyph_codepoint)
+                .map(|index| generated_glyph_data::GLYPH_BBOXES[index].1)
+                .unwrap_or((0.0, -0.5, 1.0, 1.0)),
         }
     }
 
     /// Resolve a SMuFL glyph name to its Unicode codepoint.
-    /// Covers selected navigation, clef, dynamics and ornament glyph names.
+    /// Covers selected navigation, clef, dynamics, ornament, and pedal glyph names.
     /// Reference: https://w3c.github.io/smufl/latest/tables/clefs.html
     /// Reference: https://w3c.github.io/smufl/latest/tables/dynamics.html
     pub fn smufl_name_to_codepoint(name: &str) -> Option<u32> {
         match name {
+            "keyboardPedalPed" => Some(KEYBOARD_PEDAL_PED),
+            "keyboardPedalUp" => Some(KEYBOARD_PEDAL_UP),
             "harpPedalRaised" => Some(HARP_PEDAL_RAISED),
             "harpPedalCentered" => Some(HARP_PEDAL_CENTERED),
             "harpPedalLowered" => Some(HARP_PEDAL_LOWERED),
@@ -2178,6 +2223,7 @@ pub mod smufl {
             "noteheadSlashedWhole2" => Some(NOTEHEAD_BACK_SLASHED_WHOLE),
             "noteheadSlashedDoubleWhole1" => Some(NOTEHEAD_SLASHED_DOUBLE_WHOLE),
             "noteheadSlashedDoubleWhole2" => Some(NOTEHEAD_BACK_SLASHED_DOUBLE_WHOLE),
+            "noteheadDiamondHalfOld" => Some(NOTEHEAD_DIAMOND_HALF),
             "noteheadDiamondBlack" => Some(NOTEHEAD_DIAMOND_BLACK),
             "noteheadTriangleUpBlack" => Some(NOTEHEAD_TRIANGLE_UP_BLACK),
             "noteheadTriangleDownBlack" => Some(NOTEHEAD_TRIANGLE_DOWN_BLACK),
@@ -2219,7 +2265,10 @@ pub mod smufl {
             "dynamicRinforzando1" => Some(DYNAMIC_RINFORZANDO1),
             "dynamicRinforzando2" => Some(DYNAMIC_RINFORZANDO2),
             "dynamicRfz" => Some(DYNAMIC_RINFORZANDO2),
-            _ => None,
+            _ => generated_glyph_data::GLYPH_NAMES
+                .binary_search_by(|(candidate, _)| candidate.cmp(&name))
+                .ok()
+                .map(|index| generated_glyph_data::GLYPH_NAMES[index].1),
         }
     }
 
@@ -2751,6 +2800,53 @@ mod tests {
     }
 
     #[test]
+    fn resolves_keyboard_pedal_glyph_names() {
+        assert_eq!(
+            smufl::smufl_name_to_codepoint("keyboardPedalPed"),
+            Some(smufl::KEYBOARD_PEDAL_PED)
+        );
+        assert_eq!(
+            smufl::smufl_name_to_codepoint("keyboardPedalUp"),
+            Some(smufl::KEYBOARD_PEDAL_UP)
+        );
+    }
+
+    #[test]
+    fn resolves_standard_and_bravura_optional_glyph_names() {
+        assert_eq!(
+            smufl::smufl_name_to_codepoint("ottavaAlta"),
+            Some(smufl::OTTAVA_ALTA)
+        );
+        assert_eq!(
+            smufl::smufl_name_to_codepoint("ottavaBassaVb"),
+            Some(smufl::OTTAVA_BASSA_VB)
+        );
+        assert_eq!(
+            smufl::smufl_name_to_codepoint("4stringTabClefSerif"),
+            Some(0xF40D)
+        );
+    }
+
+    #[test]
+    fn uses_bravura_metadata_bounds_for_unmapped_glyph_geometry() {
+        for (codepoint, expected) in [
+            (smufl::OTTAVA_ALTA, (0.0, -1.852, 3.54, 1.892)),
+            (smufl::KEYBOARD_PEDAL_PED, (0.0, -2.22, 4.076, 2.252)),
+            (smufl::KEYBOARD_PEDAL_UP, (0.0, -1.8, 1.8, 1.8)),
+        ] {
+            let actual = smufl::glyph_bbox(codepoint);
+            for (actual, expected) in [
+                (actual.0, expected.0),
+                (actual.1, expected.1),
+                (actual.2, expected.2),
+                (actual.3, expected.3),
+            ] {
+                assert!((actual - expected).abs() < 1e-9);
+            }
+        }
+    }
+
+    #[test]
     fn resolves_native_notehead_glyph_names() {
         assert_eq!(
             smufl::smufl_name_to_codepoint("noteheadXBlack"),
@@ -2759,6 +2855,10 @@ mod tests {
         assert_eq!(
             smufl::smufl_name_to_codepoint("noteheadBlack"),
             Some(smufl::NOTEHEAD_BLACK)
+        );
+        assert_eq!(
+            smufl::smufl_name_to_codepoint("noteheadDiamondHalfOld"),
+            Some(smufl::NOTEHEAD_DIAMOND_HALF)
         );
     }
 

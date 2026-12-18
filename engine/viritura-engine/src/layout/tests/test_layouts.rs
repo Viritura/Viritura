@@ -1951,6 +1951,7 @@ fn test_split_part_measure_default_clef_for_unassigned_staff() {
         grouping_display_overrides: None,
         staff_meters: None,
         instrument_changes: None,
+        condensing_labels: None,
     };
 
     // Staff 1 should get the G clef (matched via unwrap_or(1))

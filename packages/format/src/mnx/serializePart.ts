@@ -284,6 +284,13 @@ function collectPartMeasureVendorExt(pm: PartMeasure): Obj {
   if (pm.instrumentChanges && pm.instrumentChanges.length > 0) {
     ext["instrumentChanges"] = pm.instrumentChanges.map(serializeInstrumentChange);
   }
+  if (pm.condensingLabels && pm.condensingLabels.length > 0) {
+    ext["condensingLabels"] = pm.condensingLabels.map((label) => ({
+      slot: label.slot,
+      ...(label.text !== undefined ? { text: label.text } : {}),
+      ...(label.hidden !== undefined ? { hidden: label.hidden } : {}),
+    }));
+  }
   return ext;
 }
 

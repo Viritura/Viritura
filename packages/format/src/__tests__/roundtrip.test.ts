@@ -434,6 +434,31 @@ describe("MNX round-trip (parse → serialize → parse)", () => {
     expect(parseMnx(serializeMnx(parsed))).toEqual(parsed);
   });
 
+  it("preserves generated shared-staff label overrides", () => {
+    const condensingLabels = [
+      { slot: "entry", text: "unis." },
+      { slot: "unison", hidden: true },
+    ];
+    const source = {
+      mnx: { version: 1 },
+      global: { measures: [{ time: { count: 4, unit: 4 } }] },
+      parts: [{ measures: [{ sequences: [{ content: [] }], _x: { viritura: { condensingLabels } } }] }],
+    };
+    expect(validateRawScore(source).ok).toBe(true);
+    expect(
+      validateRawScore({
+        ...source,
+        parts: [
+          { measures: [{ sequences: [{ content: [] }], _x: { viritura: { condensingLabels: [{ slot: "exit" }] } } }] },
+        ],
+      }).ok,
+    ).toBe(false);
+
+    const parsed = parseMnx(source);
+    expect(parsed.parts[0]!.measures[0]!.condensingLabels).toEqual(condensingLabels);
+    expect(serializeMnx(parsed).parts[0]!.measures[0]!._x).toEqual({ viritura: { condensingLabels } });
+  });
+
   it("preserves all editable ottava properties", () => {
     const source = {
       mnx: { version: 1 },

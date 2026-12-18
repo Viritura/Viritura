@@ -496,6 +496,7 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 score,
                 !meter_state.compatible,
             );
+            crate::layout::resolve::drop_rest_beam_members(&mut virtual_part);
             meter_state.apply_authored_change(&mut virtual_part);
             crate::layout::resolve::project_global_fermatas_on_staff(
                 &mut virtual_part,
@@ -524,10 +525,14 @@ pub(super) fn build_explicit_system_layouts<'a>(
                             .as_ref()
                             .map_or(1.0, |meter| meter.ratio_to_global.as_f64());
                         let position = first_sounding_position(&virtual_part, ratio);
-                        virtual_part
-                            .expressions
-                            .get_or_insert_with(Vec::new)
-                            .push(label.into_expression(position));
+                        if let Some(expression) =
+                            label.into_expression(score, measure_index, position)
+                        {
+                            virtual_part
+                                .expressions
+                                .get_or_insert_with(Vec::new)
+                                .push(expression);
+                        }
                     }
                 }
                 changed && previous_condensing.is_some()

@@ -242,6 +242,51 @@ pub struct PartMeasure {
     /// Provisional instrument/transposition changes from `_x.viritura`.
     #[serde(skip_serializing_if = "Option::is_none", rename = "instrumentChanges")]
     pub instrument_changes: Option<Vec<super::instrument::InstrumentChange>>,
+    /// Overrides for generated shared-staff labels owned by this part
+    /// (Viritura extension `_x.viritura.condensingLabels[]`).
+    #[serde(skip_serializing_if = "Option::is_none", rename = "condensingLabels")]
+    pub condensing_labels: Option<Vec<CondensingLabelOverride>>,
+}
+
+/// Which generated shared-staff label a [`CondensingLabelOverride`] targets.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "lowercase")]
+pub enum CondensingLabelSlot {
+    /// The label where the staff's condensing state changes ("a 2", "1.", an instrument name).
+    Entry,
+    /// The mid-measure "a N" label where players join.
+    Unison,
+}
+
+impl CondensingLabelSlot {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Entry => "entry",
+            Self::Unison => "unison",
+        }
+    }
+}
+
+/// Display override for one generated shared-staff label
+/// (`_x.viritura.condensingLabels[]` on a part measure).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct CondensingLabelOverride {
+    pub slot: CondensingLabelSlot,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hidden: Option<bool>,
+}
+
+impl PartMeasure {
+    /// The override for `slot`, when this measure stores one.
+    pub fn condensing_label(&self, slot: CondensingLabelSlot) -> Option<&CondensingLabelOverride> {
+        self.condensing_labels
+            .as_deref()?
+            .iter()
+            .find(|label| label.slot == slot)
+    }
 }
 
 /// One staff-targeted grouping-display override

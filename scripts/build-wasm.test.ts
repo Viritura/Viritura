@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 test(
-  "WASM cache distinguishes optimizer versions and rejects a failed version probe",
+  "WASM cache tracks glyph data and optimizer versions and rejects a failed version probe",
   { skip: process.platform === "win32" },
   (t) => {
     const root = mkdtempSync(join(tmpdir(), "viritura-wasm-cache-"));
@@ -84,5 +84,20 @@ test(
     tool("wasm-opt", 'echo "optimizer broken" >&2; exit 1');
     assert.match(build(bin, "--dev").stdout, /WASM cache miss/);
     assert.match(build(bin, "--dev").stdout, /WASM cache hit/);
+
+    mkdirSync(join(root, "assets/fonts"), { recursive: true });
+    mkdirSync(join(root, "engine/viritura-engine"), { recursive: true });
+    for (const input of [
+      "assets/fonts/glyphnames.json",
+      "assets/fonts/bravura_metadata.json",
+      "engine/viritura-engine/build.rs",
+    ]) {
+      writeFileSync(join(root, input), "initial");
+      assert.match(build(bin, "--dev").stdout, /WASM cache miss/, `added ${input}`);
+      assert.match(build(bin, "--dev").stdout, /WASM cache hit/);
+      writeFileSync(join(root, input), "changed");
+      assert.match(build(bin, "--dev").stdout, /WASM cache miss/, `changed ${input}`);
+      assert.match(build(bin, "--dev").stdout, /WASM cache hit/);
+    }
   },
 );

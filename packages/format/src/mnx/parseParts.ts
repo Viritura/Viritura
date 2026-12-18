@@ -225,41 +225,50 @@ function parsePartMeasure(raw: RawPartMeasure, useLegacyKeyFlipDefault: boolean)
 
   // _x.viritura vendor extensions (none of these are in the MNX schema)
   const viritura = raw._x?.["viritura"] as RawPartMeasureExt | undefined;
-  if (viritura) {
-    if (viritura.pedals) {
-      pm.pedals = viritura.pedals.map(parsePedal);
-    }
-    if (viritura.harpPedals?.length) {
-      pm.harpPedals = viritura.harpPedals.map((setting): HarpPedalSetting => {
-        const { manualOffset, ...rest } = setting;
-        const offset: [number, number] | undefined = manualOffset ? [manualOffset[0]!, manualOffset[1]!] : undefined;
-        return {
-          ...rest,
-          position: { fraction: [...parseRhythmicPosition(setting.position).fraction] },
-          tuning: { ...setting.tuning },
-          ...(offset ? { manualOffset: offset } : {}),
-        };
-      });
-    }
-    if (viritura.condensingOverride) {
-      pm.condensingOverride = viritura.condensingOverride;
-    }
-    if (viritura.groupingDisplayOverrides && viritura.groupingDisplayOverrides.length > 0) {
-      pm.groupingDisplayOverrides = viritura.groupingDisplayOverrides.map((override) => ({
-        staff: override.staff,
-        groupingDisplay: override.groupingDisplay,
-      }));
-    }
-    if (viritura.staffMeters && viritura.staffMeters.length > 0) {
-      pm.staffMeters = viritura.staffMeters.map(parseStaffMeterChange);
-    }
-    if (viritura.instrumentChanges && viritura.instrumentChanges.length > 0) {
-      pm.instrumentChanges = viritura.instrumentChanges.map((change) =>
-        parseInstrumentChange(change, useLegacyKeyFlipDefault),
-      );
-    }
-  }
+  if (viritura) parsePartMeasureVendorExt(pm, viritura, useLegacyKeyFlipDefault);
   return pm;
+}
+
+function parsePartMeasureVendorExt(pm: PartMeasure, viritura: RawPartMeasureExt, useLegacyKeyFlipDefault: boolean) {
+  if (viritura.pedals) {
+    pm.pedals = viritura.pedals.map(parsePedal);
+  }
+  if (viritura.harpPedals?.length) {
+    pm.harpPedals = viritura.harpPedals.map((setting): HarpPedalSetting => {
+      const { manualOffset, ...rest } = setting;
+      const offset: [number, number] | undefined = manualOffset ? [manualOffset[0]!, manualOffset[1]!] : undefined;
+      return {
+        ...rest,
+        position: { fraction: [...parseRhythmicPosition(setting.position).fraction] },
+        tuning: { ...setting.tuning },
+        ...(offset ? { manualOffset: offset } : {}),
+      };
+    });
+  }
+  if (viritura.condensingOverride) {
+    pm.condensingOverride = viritura.condensingOverride;
+  }
+  if (viritura.groupingDisplayOverrides && viritura.groupingDisplayOverrides.length > 0) {
+    pm.groupingDisplayOverrides = viritura.groupingDisplayOverrides.map((override) => ({
+      staff: override.staff,
+      groupingDisplay: override.groupingDisplay,
+    }));
+  }
+  if (viritura.staffMeters && viritura.staffMeters.length > 0) {
+    pm.staffMeters = viritura.staffMeters.map(parseStaffMeterChange);
+  }
+  if (viritura.instrumentChanges && viritura.instrumentChanges.length > 0) {
+    pm.instrumentChanges = viritura.instrumentChanges.map((change) =>
+      parseInstrumentChange(change, useLegacyKeyFlipDefault),
+    );
+  }
+  if (viritura.condensingLabels && viritura.condensingLabels.length > 0) {
+    pm.condensingLabels = viritura.condensingLabels.map((label) => ({
+      slot: label.slot,
+      ...(label.text !== undefined ? { text: label.text } : {}),
+      ...(label.hidden !== undefined ? { hidden: label.hidden } : {}),
+    }));
+  }
 }
 
 function parseStaffMeterChange(raw: RawStaffMeterChange): StaffMeterChange {

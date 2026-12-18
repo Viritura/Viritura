@@ -93,8 +93,8 @@ pub(crate) use text_content::{content_width, emit_content};
 #[allow(unused_imports)] // Preserve the annotation barrel API for geometry and test consumers.
 pub(crate) use tempo::{
     global_tempo_widths, measure_tempo_fit_width, measure_tempo_width, mmr_start_annotation_width,
-    render_tempo_markings, resolve_tempo_placement, resolved_tempo_widths, tempo_marking_width,
-    tempo_metronome_runs, TempoRun,
+    render_tempo_markings, resolved_tempo_widths, tempo_marking_width, tempo_metronome_runs,
+    TempoRun,
 };
 
 /// Lift above-staff performance directions (expression text such as "arco",
@@ -609,12 +609,10 @@ pub(crate) fn flow_above_staff_dependents_with_obstacles(
     // and silently disables the whole rehearsal-box keep-out stage.
     let mut rehearsal_boxes = collect_gated_boxes(dl, staff_cmd_start, "/rehearsal");
     let tuplet_boxes = collect_gated_boxes(dl, staff_cmd_start, "/tuplet");
-    let authored_expressions = marking_geometry::authored_expression_ids(measure_layouts);
     let mut fixed_ink_boxes = collect_fixed_above_ink_boxes(
         &dl.commands[staff_cmd_start..],
         dl.element_ids.get(staff_cmd_start..).unwrap_or(&[]),
         staff_y,
-        &authored_expressions,
     );
     fixed_ink_boxes.extend_from_slice(external_fixed_ink_boxes);
     let rehearsal_clearance = placement
@@ -678,7 +676,7 @@ pub(crate) fn flow_above_staff_dependents_with_obstacles(
         };
         let kind = if element_id::is_global_chord_symbol(&id) {
             ElementKind::ChordSymbol
-        } else if id.contains("/expr") || authored_expressions.contains(&id) {
+        } else if id.contains("/expr") {
             // Only above-staff expressions. Both above- and below-staff
             // expressions now render on the alphabetic baseline (matching
             // tempo); the `y < staff_y` test (ink centre above the top line) is

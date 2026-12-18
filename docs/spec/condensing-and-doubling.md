@@ -281,7 +281,7 @@ flowchart LR
     style V2 fill:#F3E5F5,stroke:#7B1FA2
 ```
 
-The routing mode persists until the user changes it or reaches a new condensing label. Labels themselves are not stored — they are re-inferred from the resulting music on re-render. The routing shortcut is a composition convenience that produces the right notes-in-the-right-source-parts.
+The routing mode persists until the user changes it or reaches a new condensing label. Labels themselves are not stored; they are re-inferred from the resulting music on re-render. Only display overrides are stored: selecting a generated label lets the Notation Properties panel replace its text or hide it ([`condensingLabels`](./viritura-extensions.md#condensinglabels)). The routing shortcut is a composition convenience that produces the right notes-in-the-right-source-parts.
 
 ### Smart default routing
 

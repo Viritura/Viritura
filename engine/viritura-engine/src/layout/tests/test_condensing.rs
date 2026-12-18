@@ -2188,3 +2188,126 @@ fn test_condensed_transposing_number_column() {
         "number column is centred on the name block"
     );
 }
+
+fn condensing_label_texts(display: &DisplayList) -> Vec<(String, String)> {
+    display
+        .commands
+        .iter()
+        .zip(&display.element_ids)
+        .filter_map(|(command, id)| match (command, id.as_deref()) {
+            (RenderCommand::DrawText { text, .. }, Some(id)) if id.contains("/expr-condlabel-") => {
+                Some((id.to_string(), text.clone()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn generated_condensing_labels_take_part_measure_overrides() {
+    use serde_json::json;
+
+    let whole =
+        |step| json!({"duration":{"base":"whole"},"notes":[{"pitch":{"step":step,"octave":5}}]});
+    let half =
+        |step| json!({"duration":{"base":"half"},"notes":[{"pitch":{"step":step,"octave":5}}]});
+    let whole_rest = json!({"duration":{"base":"whole"},"rest":{}});
+    let bar = |content: serde_json::Value| json!({"sequences":[{"content":content}]});
+    let document = |labels: serde_json::Value, authored: bool| {
+        let mut fl1 = vec![
+            bar(json!([whole("C")])),
+            bar(json!([whole_rest.clone()])),
+            bar(json!([half("C"), half("E")])),
+        ];
+        let fl2 = vec![
+            bar(json!([whole("C")])),
+            bar(json!([whole("D")])),
+            bar(json!([half("A"), half("E")])),
+        ];
+        for (measure, part, extension) in labels.as_array().unwrap().iter().map(|entry| {
+            (
+                entry[0].as_u64().unwrap() as usize,
+                entry[1].as_u64().unwrap(),
+                entry[2].clone(),
+            )
+        }) {
+            assert_eq!(part, 0, "fixture overrides target fl1 or fl2 by measure");
+            fl1[measure]["_x"] = json!({"viritura":{"condensingLabels":extension}});
+        }
+        let mut document = json!({
+            "mnx":{"version":1},
+            "global":{"measures":[{"id":"m1","time":{"count":4,"unit":4}},{"id":"m2"},{"id":"m3"}]},
+            "parts":[
+                {"id":"fl1","name":"Flute","measures":fl1},
+                {"id":"fl2","name":"Flute","measures":fl2}
+            ],
+            "layouts":[{"id":"condensed","content":[{
+                "type":"staff","sources":[{"part":"fl1"},{"part":"fl2"}]
+            }]}],
+            "scores":[{"name":"Condensed","layout":"condensed"}]
+        });
+        if authored {
+            document["scores"][0]["pages"] = json!([{"systems":[{"measure":"m1"}]}]);
+        }
+        parse_mnx(&document.to_string()).unwrap()
+    };
+    let config = default_config();
+
+    for authored in [false, true] {
+        let generated = condensing_label_texts(&layout_with_mnx_scores(
+            &document(json!([]), authored),
+            &config,
+            0,
+        ));
+        assert_eq!(
+            generated,
+            [
+                ("p0/m0/expr-condlabel-entry".to_string(), "a 2".to_string()),
+                ("p1/m1/expr-condlabel-entry".to_string(), "2.".to_string()),
+                ("p0/m2/expr-condlabel-entry".to_string(), "+2".to_string()),
+                ("p0/m2/expr-condlabel-unison".to_string(), "a 2".to_string()),
+            ],
+            "authored={authored}: labels carry stable owner-measure addresses"
+        );
+
+        let overridden = document(
+            json!([
+                [0, 0, [{"slot":"entry","text":"unis."}]],
+                [2, 0, [{"slot":"unison","hidden":true}]]
+            ]),
+            authored,
+        );
+        let mut cache = LayoutCache::new();
+        for display in [
+            layout_with_mnx_scores(&overridden, &config, 0),
+            layout_with_mnx_scores_cached(&overridden, &config, 0, Some(&mut cache)),
+        ] {
+            assert_eq!(
+                condensing_label_texts(&display),
+                [
+                    (
+                        "p0/m0/expr-condlabel-entry".to_string(),
+                        "unis.".to_string()
+                    ),
+                    ("p1/m1/expr-condlabel-entry".to_string(), "2.".to_string()),
+                    ("p0/m2/expr-condlabel-entry".to_string(), "+2".to_string()),
+                ],
+                "authored={authored}: text replaces and hidden removes the generated label"
+            );
+        }
+    }
+}
+
+#[test]
+fn condensing_label_overrides_reject_repeated_slots() {
+    let document = serde_json::json!({
+        "mnx":{"version":1},
+        "global":{"measures":[{"time":{"count":4,"unit":4}}]},
+        "parts":[{"measures":[{"sequences":[],"_x":{"viritura":{"condensingLabels":[
+            {"slot":"entry","text":"a 2"},
+            {"slot":"entry","hidden":true}
+        ]}}}]}]
+    });
+    let error = parse_mnx(&document.to_string()).unwrap_err().to_string();
+    assert!(error.contains("appears more than once"), "{error}");
+}

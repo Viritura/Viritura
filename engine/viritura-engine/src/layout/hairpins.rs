@@ -31,6 +31,7 @@ fn render_hairpins_pass(
     config: &LayoutConfig,
     part_index: usize,
     curve_cmd_start: usize,
+    obstacle_shape_start: usize,
     slur_geom_start: usize,
     // Absolute y of every staff in this part, indexed by staff number - 1. Only
     // needed for `staffEnd` (diagonal cross-staff wedges); `None` disables it.
@@ -323,6 +324,7 @@ fn render_hairpins_pass(
                     sp,
                     config,
                     dl,
+                    obstacle_shape_start,
                 ),
                 (None, None) => compute_hairpin_y(
                     measure_layouts,
@@ -702,6 +704,7 @@ fn compute_hairpin_y_above(
     sp: f64,
     config: &LayoutConfig,
     dl: &DisplayList,
+    obstacle_shape_start: usize,
 ) -> f64 {
     let mut highest_y = staff_y;
     let mi_lo = start_mi.min(end_mi);
@@ -723,9 +726,15 @@ fn compute_hairpin_y_above(
         ElementKind::Tie,
         ElementKind::Volta,
     ];
-    if let Some(sky_top) = dl.skyline_top(start_x - sp, end_x + sp, staff_y, |kind| {
-        !kind.is_note_cluster_core() && !exclude_connectors.contains(&kind)
-    }) {
+    let obstacle_shapes = &dl.element_shapes[obstacle_shape_start.min(dl.element_shapes.len())..];
+    if let Some(sky_top) = DisplayList::skyline_top_in(
+        obstacle_shapes,
+        &dl.commands,
+        start_x - sp,
+        end_x + sp,
+        staff_y,
+        |kind| !kind.is_note_cluster_core() && !exclude_connectors.contains(&kind),
+    ) {
         highest_y = highest_y.min(sky_top);
     }
 

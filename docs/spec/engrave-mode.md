@@ -223,7 +223,10 @@ separate export concern and is not guaranteed to match installed Arial.
 
 Automatic tempo placement keeps the marking's left edge inside its source bar
 and limits horizontal displacement from its beat anchor to two thirds of that
-bar's width, including subsequent collision dodges. Automatic part casting
+bar's width, including subsequent collision dodges. At a system opening, a
+downbeat tempo rises above notes and their attached markings rather than
+sliding left over the clef and signatures. A multimeasure-rest count alone
+can still trigger that leftward dodge. Automatic part casting
 breaks before a tempo-bearing bar when the remaining line cannot accommodate
 the marking, then recasts the following music rather than stranding the bar on
 an extra line. Page-turn pagination is updated for the resulting systems.

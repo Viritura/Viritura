@@ -126,6 +126,7 @@ pub(crate) fn render_grace_event(
             note_positions: &gn.note_positions,
             note_x_offsets: &offsets,
             shared_noteheads: &[],
+            shared_accidentals: &[],
             display_pitches: &gn.display_pitches,
             id: gn.id.as_deref(),
         },
