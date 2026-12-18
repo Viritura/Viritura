@@ -306,6 +306,10 @@ export function OpenApproachSection() {
           stranded musicians&rsquo; work.
         </p>
         <p>
+          <a href="/docs/settings-and-import#import">Import Finale scores directly</a> into Viritura. Open a{" "}
+          <code>.musx</code> file and keep working on the score in MNX, no MusicXML export needed.
+        </p>
+        <p>
           Viritura stores scores as{" "}
           <a href="https://mnx.formats.music/docs/" target="_blank" rel="noopener noreferrer">
             MNX, an open music notation format

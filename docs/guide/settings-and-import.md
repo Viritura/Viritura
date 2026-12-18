@@ -99,9 +99,13 @@ file into the editor. Viritura accepts MusicXML (`.musicxml` or `.xml`),
 compressed MusicXML (`.mxl`), and Finale (`.musx`) files and opens the converted
 result as a standalone `.mnx` document.
 
-Finale MUSX files are limited to 64 MiB. Viritura checks the converted document
-before opening it and reports warnings when Finale-specific details cannot be
-carried across.
+Viritura imports Finale `.musx` scores directly using the open-source
+[Denigma project](https://github.com/openmusx/denigma), with no MusicXML export
+needed. Finale `.musx` files are limited to 64 MiB. Viritura checks the converted
+document before opening it and reports warnings when Finale-specific details
+cannot be carried across. For an older `.mus` file, use
+[Denigma Online](https://denigma.robertgpatterson.com/) to convert it to MusicXML
+before importing it.
 
 Some older MNX documents use draft notation structures that the current editor
 cannot open directly. Keep the original file; if you have a MusicXML export,

@@ -1,3 +1,5 @@
+import { editorUrl } from "../../siteLinks";
+
 export function ConverterGuide() {
   return (
     <article className="converter-guide" aria-labelledby="converter-guide-title">
@@ -120,10 +122,16 @@ export function ConverterGuide() {
           </p>
         </details>
         <details>
-          <summary>Can the converter open Finale files?</summary>
+          <summary>How do I open a Finale score?</summary>
           <p>
-            It cannot open Finale <code>.mus</code> or <code>.musx</code> files directly. Export the score from Finale
-            as MusicXML 4.0 or compressed MusicXML, then open that exported file here.
+            Choose <strong>File → Import</strong> in the <a href={editorUrl}>Viritura editor</a> to open a Finale{" "}
+            <code>.musx</code> score directly. No MusicXML export is needed. The converter on this page accepts only
+            MusicXML, including compressed <code>.mxl</code> files.
+          </p>
+          <p>
+            Finale import is powered by the open-source{" "}
+            <a href="https://github.com/openmusx/denigma">Denigma project</a>. For an older <code>.mus</code> score, use{" "}
+            <a href="https://denigma.robertgpatterson.com/">Denigma Online</a> to convert it to MusicXML first.
           </p>
         </details>
         <details>
