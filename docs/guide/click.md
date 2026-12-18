@@ -27,7 +27,7 @@ controls**, beside **Session tempo %** on the right of the toolbar, toggles the
 floating controller, which is hidden by default. It can
 be dragged or moved with the arrow keys when focused. Starting with `Space`
 shows the compact Stop control even when the controller is hidden. In
-**Settings → Playback**, choose the metronome sound and whether the controller
+**Settings → Playback & Output**, choose the metronome sound and whether the controller
 flashes on every beat, only on downbeats, or not at all. Reduced-motion
 settings disable the flash.
 

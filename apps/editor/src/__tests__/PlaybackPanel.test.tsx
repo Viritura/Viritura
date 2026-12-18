@@ -6,10 +6,13 @@ import { Button, TooltipPrimitives } from "@viritura/ui";
 import score from "../../../../mnx/fixtures/notation/c-major-scale.mnx?raw";
 import { useClickPlayer } from "../click/useClickPlayer";
 import { PlaybackPanel } from "../components/SettingsDialog/panels/PlaybackPanel";
+import { filterCategories } from "../components/SettingsDialog/categoryFilter";
+import { availableCategories } from "../components/SettingsDialog/settingsCategories";
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function ClickPlayerProbe() {
@@ -18,6 +21,35 @@ function ClickPlayerProbe() {
 }
 
 describe("PlaybackPanel", () => {
+  it("shows offline playback instead of native output settings in the browser", () => {
+    render(<PlaybackPanel />);
+
+    expect(screen.getByRole("group", { name: "Offline playback" })).toBeTruthy();
+    expect(screen.queryByRole("radiogroup", { name: "Playback engine" })).toBeNull();
+    expect(filterCategories(availableCategories(), "default reverb")).toEqual([]);
+  });
+
+  it("keeps native output and reverb searchable under the same desktop category", async () => {
+    vi.stubGlobal("__TAURI_INTERNALS__", { invoke: vi.fn(async () => []) });
+    const categories = availableCategories();
+    expect(categories.filter((category) => category.group === "Audio").map(({ label }) => label)).toEqual([
+      "Playback & Output",
+      "Instrument Profiles",
+      "MIDI Input",
+    ]);
+    for (const search of ["audio output", "default reverb", "metronome sound"]) {
+      expect(filterCategories(categories, search).map(({ label }) => label)).toContain("Playback & Output");
+    }
+
+    render(<PlaybackPanel />);
+    expect(screen.getByRole("radiogroup", { name: "Playback engine" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Choose default reverb" })).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Metronome sound" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Offline playback" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Choose default reverb" }));
+    expect(await screen.findByRole("dialog", { name: "Choose default reverb" })).toBeTruthy();
+  });
+
   it("saves the chosen metronome sound and restores it when settings reopen", () => {
     const panel = render(<PlaybackPanel />);
     expect(screen.getByRole("radiogroup", { name: "Metronome sound" })).toBeTruthy();

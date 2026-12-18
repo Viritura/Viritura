@@ -10,15 +10,8 @@ import {
   Palette,
   PanelLeft,
   Play,
-  Volume2,
-  Waves,
 } from "lucide-react";
-import {
-  InstrumentProfilesPanel,
-  AudioRenderModeSettings,
-  DefaultReverbSettings,
-  isDesktopHost,
-} from "../../instrumentProfiles";
+import { InstrumentProfilesPanel, isDesktopHost } from "../../instrumentProfiles";
 import { ActivityBarPanel } from "./panels/ActivityBarPanel";
 import { AppearancePanel } from "./panels/AppearancePanel";
 import { ImportPanel } from "./panels/ImportPanel";
@@ -49,12 +42,8 @@ export interface SettingsCategory {
    */
   keywords: readonly string[];
   Panel: ComponentType;
-  /**
-   * Optional gate. Categories that aren't available are omitted from the rail
-   * entirely rather than shown disabled: a VST-only setting has nothing
-   * useful to say in the browser build.
-   */
-  isAvailable?: () => boolean;
+  /** Search terms for controls that only appear in the desktop app. */
+  desktopKeywords?: readonly string[];
 }
 
 /**
@@ -62,8 +51,7 @@ export interface SettingsCategory {
  *
  * The rail, the search index, and the detail pane are all derived from this
  * list, so adding a category is a one-entry change rather than an edit in
- * four places. Availability lives here too, which is what retired the inline
- * `isDesktopHost() && <section>` guards the flat dialog used.
+ * four places.
  */
 const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   {
@@ -118,10 +106,10 @@ const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   },
   {
     id: "playback",
-    label: "Playback",
+    label: "Playback & Output",
     group: "Audio",
     icon: <Play size={14} />,
-    description: "Transport controls, playback-head following, metronome sound, and Click player flash.",
+    description: "Audio output, transport controls, playback following, and metronome preferences.",
     keywords: [
       "transport",
       "time",
@@ -129,6 +117,7 @@ const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
       "playhead",
       "metronome",
       "click track",
+      "player",
       "flash",
       "pulse",
       "visual",
@@ -138,6 +127,20 @@ const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
       "offline",
       "download",
       "sounds",
+    ],
+    desktopKeywords: [
+      "render",
+      "native",
+      "web",
+      "browser",
+      "mixer",
+      "vst",
+      "default reverb",
+      "fx",
+      "effect",
+      "plugin",
+      "hall",
+      "space",
     ],
     Panel: PlaybackPanel,
   },
@@ -149,26 +152,6 @@ const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
     description: "Sound sources used for playback, including VST profiles.",
     keywords: ["vst", "plugin", "soundfont", "virituraSounds", "sampler", "instrument"],
     Panel: InstrumentProfilesPanel,
-  },
-  {
-    id: "audio-output",
-    label: "Audio Output",
-    group: "Audio",
-    icon: <Volume2 size={14} />,
-    description: "Whether playback runs in the browser or through the native mixer.",
-    keywords: ["render", "native", "web", "playback", "mixer", "vst"],
-    Panel: AudioRenderModeSettings,
-    isAvailable: isDesktopHost,
-  },
-  {
-    id: "default-reverb",
-    label: "Default Reverb",
-    group: "Audio",
-    icon: <Waves size={14} />,
-    description: "The plugin used to seed a new score's reverb chain.",
-    keywords: ["reverb", "fx", "effect", "plugin", "hall", "space"],
-    Panel: DefaultReverbSettings,
-    isAvailable: isDesktopHost,
   },
   {
     id: "import",
@@ -217,7 +200,12 @@ const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   },
 ];
 
-/** The categories available in the current host, in registry order. */
+/** The categories with search terms appropriate to the current host, in registry order. */
 export function availableCategories(): SettingsCategory[] {
-  return SETTINGS_CATEGORIES.filter((category) => category.isAvailable?.() ?? true);
+  const desktop = isDesktopHost();
+  return SETTINGS_CATEGORIES.map((category) =>
+    desktop && category.desktopKeywords
+      ? { ...category, keywords: [...category.keywords, ...category.desktopKeywords] }
+      : category,
+  );
 }

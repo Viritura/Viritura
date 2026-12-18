@@ -1,0 +1,12 @@
+.heading {
+  color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
+  font-weight: var(--type-eyebrow-weight);
+  letter-spacing: var(--type-eyebrow-tracking);
+  margin: 0;
+  text-transform: var(--type-eyebrow-transform);
+}
+
+.heading:not(:first-child) {
+  margin-block-start: var(--space-4);
+}

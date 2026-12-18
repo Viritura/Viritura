@@ -16,25 +16,30 @@ Choose the editor theme and contrast treatment. Appearance settings affect the
 application chrome; score paper, notation, and publication styling are
 controlled separately in Engrave.
 
-## Instrument profiles and audio
+## Playback & Output
 
-Instrument Profiles choose the sound sources available for document playback.
-
-> [!NOTE]
-> **Availability: Desktop app only**
->
-> Audio Output, VST3 profile management, and Default Reverb settings appear only
-> when the native audio host is available.
-
-## Playback
-
-**Playback** chooses which controls appear in the transport bar (the time
+Under **Transport and metronome**, choose which controls appear in the transport bar (the time
 display, the follow-playback-head control, and the metronome) and whether the
 view follows the playhead during playback. **Metronome sound** selects the
 oscillator, tick, or woodblock used by both the metronome and the Click activity.
 Oscillator is the default.
 **Click player flash** controls beat feedback in Click. See
 [Click Sessions](/docs/click).
+
+Under **Audio output** in the browser, manage sounds downloaded for offline
+playback.
+
+> [!NOTE]
+> **Availability: Desktop app only**
+>
+> Under **Audio output** in the desktop app, choose the **Playback engine**
+> (Web or Native) and set the **Default reverb** for an empty mixer reverb chain.
+> VST3 profile management also requires the desktop app.
+
+## Instrument Profiles
+
+Open **Audio → Instrument Profiles** to choose which sound sources are available
+for document playback.
 
 ## MIDI input
 

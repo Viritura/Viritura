@@ -58,6 +58,8 @@ for (const width of [1100, 550]) {
     await openEditor(page);
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const settings = page.getByRole("dialog", { name: "Settings" });
+    await expect(settings.getByText("Editor", { exact: true })).toHaveCount(0);
+    await expect(settings.getByRole("button", { name: "Close", exact: true })).toBeVisible();
 
     async function contentOffset(category: string, description: string, firstText: string) {
       await settings.getByRole("tab", { name: category, exact: true }).click();

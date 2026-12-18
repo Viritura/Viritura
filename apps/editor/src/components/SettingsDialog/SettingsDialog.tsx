@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Settings, X } from "lucide-react";
+import { X } from "lucide-react";
 import {
   Dialog,
   DialogHeader,
@@ -60,12 +60,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
         }
       }}
     >
-      <DialogHeader title="Settings" onClose={onClose} closeIcon={<X size={14} />}>
-        <span className={styles.headerMeta}>
-          <Settings size={14} />
-          Editor
-        </span>
-      </DialogHeader>
+      <DialogHeader title="Settings" onClose={onClose} closeIcon={<X size={14} />} />
 
       <DialogSplitBody>
         <DialogSplitAside ariaLabel="Settings categories">

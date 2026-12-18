@@ -70,7 +70,7 @@ scheduler. Opening the activity creates no audio.
   `-1`), then `bar:beat`. Beats follow the meter's main groups; subdivisions do
   not advance the beat.
 - An accent-colored outline and glow pulse on each beat (stronger on downbeats)
-  from the audio clock. **Settings > Playback** offers every beat, downbeats
+  from the audio clock. **Settings > Playback & Output** offers every beat, downbeats
   only, or off; reduced motion disables it.
 - Stopping selects the current performed bar visit from the audio thread's
   acknowledged position. The next Start plays a fresh countoff from there.
@@ -133,7 +133,7 @@ Avoid tooltips and portal menus inside the window; they portal into the opener.
 
 ### Click sound
 
-**Settings > Playback** offers **Oscillator** (default), tick, or woodblock for
+**Settings > Playback & Output** offers **Oscillator** (default), tick, or woodblock for
 both the Click activity and the editor metronome. Voices are generated up front
 and selected on the audio thread without moving scheduled frames.
 
