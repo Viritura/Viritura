@@ -16,20 +16,6 @@ function prefersReducedMotion() {
 
 const slides = [
   {
-    label: "Review",
-    image: "diff-viewer-preview",
-    alt: "Before and after scores highlight an accent added to the clarinet part.",
-    caption: "See what changed in the score",
-    href: "#review",
-  },
-  {
-    label: "Note entry",
-    image: "fast-workflow-preview",
-    alt: "A wheel of dynamic markings, from pianississimo to fortississimo, surrounds the selected note.",
-    caption: "Explore the writing workflow",
-    href: "#input",
-  },
-  {
     label: "Condensing",
     image: "condensing-preview",
     alt: "A condensed horn staff above separate Horn 1 and Horn 2 staves in the score editor.",
@@ -37,18 +23,25 @@ const slides = [
     href: "#parts",
   },
   {
-    label: "Live rooms",
+    label: "Review",
+    image: "diff-viewer-preview",
+    alt: "Before and after scores highlight an accent added to the clarinet part.",
+    caption: "See what changed in the score",
+    href: "#review",
+  },
+  {
+    label: "Note Entry",
+    image: "fast-workflow-preview",
+    alt: "A wheel of dynamic markings, from pianississimo to fortississimo, surrounds the selected note.",
+    caption: "Explore the writing workflow",
+    href: "#input",
+  },
+  {
+    label: "Live Rooms",
     image: "live-share-preview",
     alt: "Two collaborators' colored cursors mark different measures on the flute staves.",
     caption: "Explore live collaboration",
     href: "#review",
-  },
-  {
-    label: "Click sessions",
-    image: "click-session-preview",
-    alt: "The click session shows rehearsal marks above the score and tempo and count-in controls below.",
-    caption: "Explore click sessions",
-    href: "#recording",
   },
 ] as const;
 

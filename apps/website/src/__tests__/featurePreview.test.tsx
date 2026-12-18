@@ -34,18 +34,18 @@ describe("feature previews", () => {
     const figure = renderPreview(markup);
 
     expect(figure?.querySelector("img")?.getAttribute("fetchpriority")).toBe("high");
+    expect(figure?.querySelector("img")?.getAttribute("src")).toBe("/condensing-preview.png");
     const link = figure?.querySelector("figcaption a");
-    expect(link?.getAttribute("href")).toBe("#review");
-    expect(link?.textContent).toBe("See what changed in the score");
+    expect(link?.getAttribute("href")).toBe("#parts");
+    expect(link?.textContent).toBe("See how score and parts stay in sync");
     expect(figure?.querySelector("figcaption")?.textContent).toBe(link?.textContent);
     const page = new DOMParser().parseFromString(markup, "text/html");
     const controls = Array.from(page.querySelectorAll("button"));
     expect(controls.map((button) => button.textContent)).toEqual([
-      "Review",
-      "Note entry",
       "Condensing",
-      "Live rooms",
-      "Click sessions",
+      "Review",
+      "Note Entry",
+      "Live Rooms",
       "Start rotation",
     ]);
     expect(controls.filter((button) => button.getAttribute("aria-pressed") === "true")).toEqual([controls[0]]);
