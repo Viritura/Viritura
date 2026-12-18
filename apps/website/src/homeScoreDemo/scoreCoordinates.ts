@@ -3,8 +3,8 @@ import {
   PARTS,
   STAVES,
   STEPS_PER_BEAT,
-  STEPS_PER_MEASURE,
   clampPitch,
+  measureSteps,
   type DemoDuration,
   type DemoNoteSelection,
   type DemoScore,
@@ -31,9 +31,10 @@ export function measureGrid(
 
   // Use onsets from every part: an onset in one part may fall between
   // another part's beat anchors on a shared condensed staff.
+  const length = measureSteps(condensed.index);
   const anchors = new Map([
     [0, beatX(condensed, 0) ?? condensed.contentX],
-    [STEPS_PER_MEASURE, condensed.x + condensed.width],
+    [length, condensed.x + condensed.width],
   ]);
   for (const { key } of PARTS) {
     const staffIndex = STAVES.findIndex(({ parts }) => parts.length === 1 && parts[0] === key);
@@ -46,7 +47,7 @@ export function measureGrid(
     }
   }
   const ordered = [...anchors.entries()].sort(([a], [b]) => a - b);
-  return Array.from({ length: STEPS_PER_MEASURE }, (_, step) => {
+  return Array.from({ length }, (_, step) => {
     const right = ordered.findIndex(([onset]) => onset > step);
     const [start, x1] = ordered[right - 1]!;
     const [end, x2] = ordered[right]!;

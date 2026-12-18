@@ -1,11 +1,16 @@
 import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import type { MeasureGeometry } from "@viritura/score-engine";
 import {
+  RULER_STEP,
   STAVES,
   STEPS_PER_BEAT,
-  STEPS_PER_MEASURE,
-  barNumber,
+  barLabel,
+  beatLabel,
   clampPitch,
+  fits,
+  keyAlter,
+  measureSteps,
+  newNote,
   pitchLabel,
   snapStep,
   type DemoDuration,
@@ -57,8 +62,9 @@ export function ScoreNoteTarget({
   const [cursor, setCursor] = useState(() => ({ step: 0, pitch: middleLinePitch(bounds) }));
   const [pointer, setPointer] = useState<ScorePoint | null>(null);
   const staffSpace = bounds.height / 4;
-  const targetTop = Math.max(band.top, bounds.y - 1.5 * staffSpace);
-  const lowestNote = Math.max(...notes.map(({ note }) => pitchY(bounds, note.pitch)));
+  const noteYs = notes.map(({ note }) => pitchY(bounds, note.pitch));
+  const targetTop = Math.max(band.top, Math.min(bounds.y - 1.5 * staffSpace, Math.min(...noteYs) - staffSpace));
+  const lowestNote = Math.max(...noteYs);
   const targetBottom = Math.min(
     band.bottom,
     Math.max(bounds.y + bounds.height + 1.5 * staffSpace, lowestNote + staffSpace),
@@ -91,7 +97,7 @@ export function ScoreNoteTarget({
       pitch = pitchAtY(bounds, point.y);
     } else {
       hit = notes.find(({ note }) => note.step === step && note.pitch === pitch);
-      step = snapStep(step, duration);
+      step = snapStep(step, duration, bounds.index);
     }
     if (hit) {
       setCursor({ step: hit.note.step, pitch: hit.note.pitch });
@@ -99,17 +105,22 @@ export function ScoreNoteTarget({
       return;
     }
     setCursor({ step, pitch });
-    onWrite(staff, { measure: bounds.index, step, pitch, duration });
+    if (!fits(duration, bounds.index)) {
+      onMove(`A ${duration.label.toLowerCase()} note does not fit in ${barLabel(bounds.index)}.`);
+      return;
+    }
+    onWrite(staff, newNote(bounds.index, step, pitch, duration));
   }
 
   function handleKey(event: KeyboardEvent<HTMLButtonElement>): void {
-    let { pitch, step } = cursor;
+    let { pitch } = cursor;
+    let step = Math.round(cursor.step / RULER_STEP) * RULER_STEP;
     switch (event.key) {
       case "ArrowLeft":
-        step--;
+        step -= RULER_STEP;
         break;
       case "ArrowRight":
-        step++;
+        step += RULER_STEP;
         break;
       case "ArrowUp":
         pitch++;
@@ -129,10 +140,13 @@ export function ScoreNoteTarget({
         return;
     }
     event.preventDefault();
-    const next = { step: Math.max(0, Math.min(STEPS_PER_MEASURE - 1, step)), pitch: clampPitch(staff, pitch) };
+    const next = {
+      step: Math.max(0, Math.min(measureSteps(bounds.index) - RULER_STEP, step)),
+      pitch: clampPitch(staff, pitch),
+    };
     setCursor(next);
     onMove(
-      `${STAVES[staff]!.label}, bar ${barNumber(bounds.index)}, beat ${1 + next.step / STEPS_PER_BEAT}: ${pitchLabel(next.pitch)}.`,
+      `${STAVES[staff]!.label}, ${barLabel(bounds.index)}, ${beatLabel(next.step)}: ${pitchLabel(next.pitch, keyAlter(bounds.index, next.pitch))}.`,
     );
   }
 
@@ -141,7 +155,7 @@ export function ScoreNoteTarget({
       type="button"
       className="score-demo-note-target"
       data-hover-note={Boolean(hoveredNote)}
-      aria-label={`${STAVES[staff]!.label}, bar ${barNumber(bounds.index)}`}
+      aria-label={`${STAVES[staff]!.label}, ${barLabel(bounds.index)}`}
       aria-describedby="score-demo-keyboard"
       style={{
         left: `${(bounds.contentX / width) * 100}%`,
@@ -158,15 +172,17 @@ export function ScoreNoteTarget({
     >
       {activeStep !== undefined && (
         <span className="score-demo-ruler" aria-hidden="true">
-          {grid.map((_, step) => (
-            <span
-              key={step}
-              className="score-demo-ruler-tick"
-              data-active={step === activeStep}
-              data-level={step % STEPS_PER_BEAT === 0 ? "beat" : step % (STEPS_PER_BEAT / 2) === 0 ? "half" : "sub"}
-              style={{ left: leftAt(step) }}
-            />
-          ))}
+          {grid.map((_, step) =>
+            step % RULER_STEP ? null : (
+              <span
+                key={step}
+                className="score-demo-ruler-tick"
+                data-active={step === activeStep}
+                data-level={step % STEPS_PER_BEAT === 0 ? "beat" : (2 * step) % STEPS_PER_BEAT === 0 ? "half" : "sub"}
+                style={{ left: leftAt(step) }}
+              />
+            ),
+          )}
         </span>
       )}
       {!hoveredNote && activeStep !== undefined && (

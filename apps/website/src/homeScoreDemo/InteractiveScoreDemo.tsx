@@ -7,8 +7,8 @@ import {
   CONDENSING_ROUTES,
   DURATIONS,
   INITIAL_SCORE,
-  STEPS_PER_BEAT,
-  barNumber,
+  barLabel,
+  beatLabel,
   deleteNote,
   describeParts,
   noteEntryStaff,
@@ -65,7 +65,7 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
     setScore((previous) => writeNote(previous, targetStaff, note));
     const target = describeParts(STAVES[targetStaff]!.parts);
     setMessage(
-      `${note.duration.label} note ${pitchLabel(note.pitch)} in ${target}, bar ${barNumber(note.measure)}, beat ${1 + note.step / STEPS_PER_BEAT}.`,
+      `${note.duration.label} note ${pitchLabel(note.pitch, note.alter)} in ${target}, ${barLabel(note.measure)}, ${beatLabel(note.step)}.`,
     );
   }
 
@@ -78,7 +78,7 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
     const { note, parts } = next;
     const target = describeParts(parts);
     setMessage(
-      `Selected ${pitchLabel(note.pitch)} in ${target}, bar ${barNumber(note.measure)}, beat ${1 + note.step / STEPS_PER_BEAT}.`,
+      `Selected ${pitchLabel(note.pitch, note.alter)} in ${target}, ${barLabel(note.measure)}, ${beatLabel(note.step)}.`,
     );
   }
 
@@ -86,7 +86,7 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
     if (!selection) return;
     setScore((previous) => deleteNote(previous, selection));
     setSelection(null);
-    setMessage(`Deleted ${pitchLabel(selection.note.pitch)}.`);
+    setMessage(`Deleted ${pitchLabel(selection.note.pitch, selection.note.alter)}.`);
   }
 
   return (

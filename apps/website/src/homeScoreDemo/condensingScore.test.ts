@@ -6,8 +6,10 @@ import {
   condensingMnx,
   deleteNote,
   DURATIONS,
-  FIRST_BAR_NUMBER,
+  fits,
   INITIAL_SCORE,
+  MEASURES,
+  newNote,
   noteEntryStaff,
   notesOnStaff,
   snapStep,
@@ -16,62 +18,85 @@ import {
   type DemoScore,
 } from "./condensingScore";
 
-interface FixtureEvent {
+interface MnxEvent {
   readonly type: string;
+  readonly id?: string;
   readonly duration?: { readonly base: string; readonly dots?: number };
   readonly rest?: object;
   readonly notes?: readonly {
-    readonly id?: string;
     readonly pitch: { readonly step: string; readonly octave: number; readonly alter?: number };
-    readonly ties?: readonly { readonly target: string }[];
+    readonly ties?: readonly object[];
+    readonly accidentalDisplay?: object;
   }[];
+  readonly markings?: object;
+  readonly slurs?: readonly object[];
+  readonly inner?: object;
+  readonly outer?: object;
+  readonly content?: readonly MnxEvent[];
 }
 
-interface FixturePart {
+interface MnxSequence {
+  readonly content: readonly MnxEvent[];
+  readonly fullMeasure?: object;
+}
+
+interface MnxPart {
   readonly id: string;
-  readonly measures: readonly { readonly sequences: readonly { readonly content: readonly FixtureEvent[] }[] }[];
+  readonly measures: readonly { readonly sequences: readonly MnxSequence[] }[];
 }
 
-const [HALF, QUARTER, SIXTEENTH] = [DURATIONS[1]!, DURATIONS[2]!, DURATIONS[4]!];
-const lastBar = 3;
-const firstBarNote: DemoNote = { measure: 0, step: 0, pitch: 26, duration: HALF };
+const [DOTTED_HALF, HALF, QUARTER, , SIXTEENTH] = DURATIONS as readonly [
+  (typeof DURATIONS)[number],
+  (typeof DURATIONS)[number],
+  (typeof DURATIONS)[number],
+  (typeof DURATIONS)[number],
+  (typeof DURATIONS)[number],
+];
+const BAR = MEASURES.findIndex(({ number }) => number === 7);
+const LAST = MEASURES.length - 1;
+const firstBarNote: DemoNote = { measure: BAR, step: 0, pitch: 26, duration: HALF };
 
-function contentOf(score: DemoScore, part: number, measure: number) {
-  return condensingMnx(score).parts[part]!.measures[measure]!.sequences[0]!.content;
+function sequenceOf(score: DemoScore, part: number, measure: number): MnxSequence {
+  return (condensingMnx(score).parts as readonly MnxPart[])[part]!.measures[measure]!.sequences[0]!;
 }
 
-function summarize(events: readonly FixtureEvent[], windowIds: ReadonlySet<string>) {
-  return events.map(({ duration, rest, notes }) => ({
-    duration: { base: duration?.base, dots: duration?.dots ?? 0 },
+function contentOf(score: DemoScore, part: number, measure: number): readonly MnxEvent[] {
+  return sequenceOf(score, part, measure).content;
+}
+
+function summarize(event: MnxEvent): object {
+  const { type, id, duration, rest, notes, markings, slurs, inner, outer, content } = event;
+  return {
+    type,
+    id,
+    duration: duration && { base: duration.base, dots: duration.dots ?? 0 },
     rest: Boolean(rest),
-    notes: notes?.map(({ pitch, ties }) => ({
-      ...pitch,
-      tied: ties?.some(({ target }) => windowIds.has(target)) ?? false,
-    })),
-  }));
+    notes: notes?.map(({ pitch, accidentalDisplay, ties }) => ({ pitch, accidentalDisplay, tied: Boolean(ties) })),
+    markings,
+    slurs: slurs?.length,
+    inner,
+    outer,
+    content: content?.map(summarize),
+  };
 }
 
 describe("condensing demo excerpt", () => {
-  it("matches bars 7-10 of the Trevi low-brass fixture for every part", () => {
+  it("reproduces every bar of the Trevi low-brass fixture for every part", () => {
     const fixture = JSON.parse(
       readFileSync(new URL("../../../../mnx/fixtures/notation/trevi-low-brass.mnx", import.meta.url), "utf8"),
-    ) as { global: { measures: readonly { number?: number }[] }; parts: readonly FixturePart[] };
-    const start = fixture.global.measures.findIndex(({ number }) => number === FIRST_BAR_NUMBER);
-    const demo = condensingMnx(INITIAL_SCORE);
+    ) as { parts: readonly MnxPart[] };
+    const demo = condensingMnx(INITIAL_SCORE).parts as readonly MnxPart[];
 
-    demo.parts.forEach((part, index) => {
+    expect(MEASURES.map(({ number }) => number)).toEqual([0, ...Array.from({ length: 39 }, (_, i) => i + 6)]);
+    for (const part of demo) {
       const source = fixture.parts.find(({ id }) => id === part.id)!;
-      const sourceBars = source.measures.slice(start, start + part.measures.length).map((m) => m.sequences[0]!.content);
-      const sourceIds = new Set(sourceBars.flat().flatMap((event) => event.notes?.flatMap(({ id }) => id ?? []) ?? []));
-      const demoIds = new Set(
-        demo.parts[index]!.measures.flatMap((m) =>
-          m.sequences[0]!.content.flatMap((e) => e.notes?.map(({ id }) => id) ?? []),
-        ),
-      );
-      expect(part.measures.map((m) => summarize(m.sequences[0]!.content, demoIds))).toEqual(
-        sourceBars.map((bar) => summarize(bar, sourceIds)),
-      );
-    });
+      const normalize = ({ measures }: MnxPart) =>
+        measures.map(({ sequences: [sequence] }) => ({
+          fullMeasure: Boolean(sequence!.fullMeasure),
+          content: sequence!.content.map(summarize),
+        }));
+      expect(normalize(part)).toEqual(normalize(source));
+    }
   });
 });
 
@@ -81,7 +106,7 @@ describe("condensing demo editing", () => {
     const split = writeNote(unison, 2, { ...firstBarNote, pitch: 23 });
     const editedFirst = writeNote(split, 1, { ...firstBarNote, pitch: 27 });
     const pitches = (score: DemoScore) =>
-      [0, 1, 2, 3].map((part) => contentOf(score, part, 0)[0]!.notes![0]!.pitch.step);
+      [0, 1, 2, 3].map((part) => contentOf(score, part, BAR)[0]!.notes![0]!.pitch.step);
 
     expect(pitches(unison)).toEqual(["A", "A", "G", "G"]);
     expect(pitches(split)).toEqual(["A", "E", "G", "G"]);
@@ -89,18 +114,27 @@ describe("condensing demo editing", () => {
   });
 
   it("routes the lower condensed staff to the bass trombone and tuba only", () => {
-    const lowNote: DemoNote = { measure: 0, step: 0, pitch: 15, duration: HALF };
+    const lowNote = newNote(BAR, 0, 15, HALF);
     const both = writeNote(INITIAL_SCORE, noteEntryStaff(3, 0), lowNote);
     const tubaOnly = writeNote(INITIAL_SCORE, noteEntryStaff(3, 2), lowNote);
-    const firstPitch = (score: DemoScore, part: number) => contentOf(score, part, 0)[0]!.notes?.[0]?.pitch;
+    const firstPitch = (score: DemoScore, part: number) => contentOf(score, part, BAR)[0]!.notes?.[0]?.pitch;
     expect([0, 1, 2, 3].map((part) => firstPitch(both, part)?.octave)).toEqual([3, 3, 2, 2]);
     expect(firstPitch(tubaOnly, 2)).toEqual({ step: "G", octave: 3, alter: 1 });
     expect(firstPitch(tubaOnly, 3)).toEqual({ step: "D", octave: 2, alter: 1 });
   });
 
-  it("spells key-signature sharps in E major", () => {
-    const score = writeNote(INITIAL_SCORE, 1, { ...firstBarNote, pitch: 24 });
-    expect(contentOf(score, 0, 0)[0]!.notes![0]!.pitch).toEqual({ step: "F", octave: 3, alter: 1 });
+  it("spells new notes in the key signature in force", () => {
+    const sharp = writeNote(INITIAL_SCORE, 1, newNote(BAR, 0, 24, HALF));
+    expect(contentOf(sharp, 0, BAR)[0]!.notes![0]!.pitch).toEqual({ step: "F", octave: 3, alter: 1 });
+    const flat = writeNote(INITIAL_SCORE, 1, newNote(LAST, 0, 23, QUARTER));
+    expect(contentOf(flat, 0, LAST)[0]!.notes![0]!.pitch).toEqual({ step: "E", octave: 3, alter: -1 });
+  });
+
+  it("only accepts durations that fit the pickup and the final one-beat bar", () => {
+    expect([0, LAST].map((measure) => [fits(QUARTER, measure), fits(HALF, measure)])).toEqual([
+      [true, false],
+      [true, false],
+    ]);
   });
 
   it.each([
@@ -109,27 +143,29 @@ describe("condensing demo editing", () => {
   ] as const)(
     "routes a condensed-staff solo to trombone %i without redirecting the other blue staff",
     (solo, other) => {
-      const before = notesOnStaff(INITIAL_SCORE, other, 0).map(({ note }) => note);
+      const before = notesOnStaff(INITIAL_SCORE, other, BAR).map(({ note }) => note);
       const afterSolo = writeNote(INITIAL_SCORE, noteEntryStaff(0, solo), firstBarNote);
-      expect(notesOnStaff(afterSolo, solo, 0).map(({ note }) => note)).toContain(firstBarNote);
-      expect(notesOnStaff(afterSolo, other, 0).map(({ note }) => note)).toEqual(before);
+      expect(notesOnStaff(afterSolo, solo, BAR).map(({ note }) => note)).toContain(firstBarNote);
+      expect(notesOnStaff(afterSolo, other, BAR).map(({ note }) => note)).toEqual(before);
 
       const otherNote = { ...firstBarNote, pitch: 23 };
       const afterBlueEdit = writeNote(afterSolo, noteEntryStaff(other, solo), otherNote);
-      expect(notesOnStaff(afterBlueEdit, solo, 0).map(({ note }) => note)).toContain(firstBarNote);
-      expect(notesOnStaff(afterBlueEdit, other, 0).map(({ note }) => note)).toContain(otherNote);
+      expect(notesOnStaff(afterBlueEdit, solo, BAR).map(({ note }) => note)).toContain(firstBarNote);
+      expect(notesOnStaff(afterBlueEdit, other, BAR).map(({ note }) => note)).toContain(otherNote);
     },
   );
 
   it("replaces overlapping notes without touching another bar or leaving a rhythm gap", () => {
-    const withDottedHalf = writeNote(INITIAL_SCORE, 1, { ...firstBarNote, duration: DURATIONS[0]! });
+    const withDottedHalf = writeNote(INITIAL_SCORE, 1, { ...firstBarNote, duration: DOTTED_HALF });
     const lastSixteenth = writeNote(withDottedHalf, 1, {
       ...firstBarNote,
-      step: snapStep(11.9, SIXTEENTH),
+      step: snapStep(35.9, SIXTEENTH, BAR),
       duration: SIXTEENTH,
     });
-    expect(contentOf(lastSixteenth, 0, 1).filter((event) => event.notes)).toHaveLength(1);
-    expect(contentOf(lastSixteenth, 0, 0).map((event) => [event.duration.base, Boolean(event.notes)])).toEqual([
+    expect(contentOf(lastSixteenth, 0, BAR + 1).map(summarize)).toEqual(
+      contentOf(INITIAL_SCORE, 0, BAR + 1).map(summarize),
+    );
+    expect(contentOf(lastSixteenth, 0, BAR).map((event) => [event.duration!.base, Boolean(event.notes)])).toEqual([
       ["quarter", false],
       ["quarter", false],
       ["eighth", false],
@@ -139,19 +175,39 @@ describe("condensing demo editing", () => {
   });
 
   it("drops a tie when its continuation is replaced", () => {
-    expect(contentOf(INITIAL_SCORE, 0, lastBar)[1]!.notes![0]!.ties).toHaveLength(1);
-    const score = writeNote(INITIAL_SCORE, 1, { measure: lastBar, step: 4, pitch: 26, duration: HALF });
-    expect(contentOf(score, 0, lastBar)[1]!.notes![0]!.ties).toBeUndefined();
+    const tied = BAR + 3;
+    expect(contentOf(INITIAL_SCORE, 0, tied)[1]!.notes![0]!.ties).toHaveLength(1);
+    const score = writeNote(INITIAL_SCORE, 1, { measure: tied, step: 12, pitch: 26, duration: HALF });
+    expect(contentOf(score, 0, tied)[1]!.notes![0]!.ties).toBeUndefined();
   });
 
-  it("deletes a condensed unison from both parts and fills the bar with rests", () => {
-    const score = writeNote(INITIAL_SCORE, 0, { ...firstBarNote, duration: DURATIONS[0]! });
-    const collapsed = notesOnStaff(score, 0, 0);
+  it("keeps a triplet whole when one of its notes is deleted, and drops it when it is overwritten", () => {
+    const measure = MEASURES.findIndex(({ number }) => number === 31);
+    const tupletNotes = () => notesOnStaff(INITIAL_SCORE, 1, measure).filter(({ note }) => note.tuplet);
+    const [first] = tupletNotes();
+    const deleted = deleteNote(INITIAL_SCORE, first!);
+    const tuplet = contentOf(deleted, 0, measure).find(({ type }) => type === "tuplet")!;
+    expect(tuplet.content!.map(({ rest }) => Boolean(rest))).toEqual([true, false, false]);
+
+    const overwritten = writeNote(INITIAL_SCORE, 1, newNote(measure, first!.note.step + 6, 26, SIXTEENTH));
+    expect(contentOf(overwritten, 0, measure).some(({ type }) => type === "tuplet")).toBe(false);
+    expect(contentOf(overwritten, 0, measure).map(({ duration }) => duration!.base)).toEqual([
+      "eighth",
+      "eighth",
+      "eighth",
+      "16th",
+      "16th",
+      "eighth",
+      "eighth",
+    ]);
+  });
+
+  it("deletes a condensed unison from both parts and leaves a full-bar rest", () => {
+    const score = writeNote(INITIAL_SCORE, 0, { ...firstBarNote, duration: DOTTED_HALF });
+    const collapsed = notesOnStaff(score, 0, BAR);
     expect(collapsed).toHaveLength(1);
     const updated = deleteNote(score, collapsed[0]!);
-    for (const part of [0, 1]) {
-      expect(contentOf(updated, part, 0)).toEqual([{ type: "event", duration: { base: "half", dots: 1 }, rest: {} }]);
-    }
+    for (const part of [0, 1]) expect(sequenceOf(updated, part, BAR)).toEqual({ content: [], fullMeasure: {} });
   });
 
   it.each([
@@ -160,20 +216,20 @@ describe("condensing demo editing", () => {
   ])("deletes a split condensed note without deleting the other player's note", (other) => {
     const empty: DemoScore = { trombone1: [], trombone2: [], bassTrombone: [], tuba: [] };
     const score = writeNote(writeNote(empty, 1, firstBarNote), 2, other);
-    const split = notesOnStaff(score, 0, 0);
+    const split = notesOnStaff(score, 0, BAR);
     expect(split).toHaveLength(2);
     const updated = deleteNote(
       score,
       split.find(({ note }) => note === firstBarNote)!,
     );
-    expect(notesOnStaff(updated, 0, 0).map(({ note, parts }) => [note, parts])).toEqual([[other, ["trombone2"]]]);
+    expect(notesOnStaff(updated, 0, BAR).map(({ note, parts }) => [note, parts])).toEqual([[other, ["trombone2"]]]);
   });
 
   it("deletes from a blue staff without changing the matching note in the other player", () => {
-    const score = writeNote(INITIAL_SCORE, 0, { ...firstBarNote, duration: DURATIONS[0]! });
-    const [selection] = notesOnStaff(score, 2, 0);
+    const score = writeNote(INITIAL_SCORE, 0, { ...firstBarNote, duration: DOTTED_HALF });
+    const [selection] = notesOnStaff(score, 2, BAR);
     const updated = deleteNote(score, selection!);
-    expect(notesOnStaff(updated, 2, 0)).toEqual([]);
-    expect(notesOnStaff(updated, 0, 0).map(({ parts }) => parts)).toEqual([["trombone1"]]);
+    expect(notesOnStaff(updated, 2, BAR)).toEqual([]);
+    expect(notesOnStaff(updated, 0, BAR).map(({ parts }) => parts)).toEqual([["trombone1"]]);
   });
 });
