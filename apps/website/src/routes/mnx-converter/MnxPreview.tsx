@@ -10,7 +10,7 @@
  *      strict parser refuses; we strip them as a recovery step).
  */
 
-import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { MnxDocument } from "@viritura/musicxml";
 import { ScoreViewer } from "@viritura/score-viewer-react";
 import { SCORE_ENGINE_ASSET_BASE_URL } from "../../scoreEngineAssets";
@@ -26,18 +26,6 @@ const MNX_PREVIEW_ROOT_STYLE: CSSProperties = {
 const MNX_PREVIEW_VIEWER_STYLE: CSSProperties = { background: "#1e1e2e" };
 const MNX_PREVIEW_VIEWPORT_STYLE: CSSProperties = { padding: "clamp(0px, 4vw - 16px, 20px)" };
 const MNX_PREVIEW_ERROR_STYLE: CSSProperties = { color: "#f38ba8", padding: 24 };
-const NARROW_PREVIEW_QUERY = "(max-width: 500px)";
-
-function subscribeToPreviewWidth(onChange: () => void): () => void {
-  const query = window.matchMedia(NARROW_PREVIEW_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-function isNarrowPreview(): boolean {
-  return window.matchMedia(NARROW_PREVIEW_QUERY).matches;
-}
-
 function mnxPreviewBannerStyle(hasError: boolean): CSSProperties {
   return {
     position: "absolute",
@@ -117,7 +105,6 @@ function sanitizeForWasm(doc: MnxDocument): MnxDocument {
 }
 
 export function MnxPreview({ document: doc }: MnxPreviewProps) {
-  const narrowPreview = useSyncExternalStore(subscribeToPreviewWidth, isNarrowPreview, () => false);
   const [useSanitized, setUseSanitized] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -138,11 +125,9 @@ export function MnxPreview({ document: doc }: MnxPreviewProps) {
       <ScoreViewer
         assetBaseUrl={SCORE_ENGINE_ASSET_BASE_URL}
         mnx={mnxToRender as unknown as object}
-        pageWidth={narrowPreview ? 560 : 980}
-        defaultFitMode="width"
-        defaultViewMode="page"
-        availableViewModes={["page", "horizontal", "spread", "spread-horizontal"]}
-        controls={{ viewMode: true, zoom: true, fit: true }}
+        viewMode="horizon"
+        defaultFitMode="none"
+        controls={{ viewMode: false, fit: false, zoom: true }}
         controlSurface="floating-status"
         enableCtrlWheelZoom
         maxZoom={3}
