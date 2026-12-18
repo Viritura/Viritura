@@ -2376,6 +2376,73 @@ fn dynamic_glyphs(dl: &DisplayList) -> Vec<(f64, f64)> {
         .collect()
 }
 
+fn rest_event(base: &str) -> serde_json::Value {
+    serde_json::json!({"type":"event","duration":{"base":base},"rest":{}})
+}
+
+/// Bar 34 of the Trevi excerpt: an auto-beamed dotted rhythm over a tuba
+/// eighth and rest. Both sources use unnamed events, so their generated IDs
+/// must stay distinct, and the lower voice's rest must stay clear of the
+/// upper voice's beamed group.
+#[test]
+fn condensed_lower_voice_rest_clears_upper_beamed_group() {
+    use serde_json::json;
+    let upper = json!({"clefs":[{"clef":{"sign":"F","staffPosition":2}}],"sequences":[{"content":[
+        note_event("F", 2, 1, "eighth", 1),
+        note_event("G", 2, 1, "16th", 0),
+        note_event("F", 2, 1, "quarter", 0),
+        note_event("C", 3, 1, "quarter", 0)
+    ]}]});
+    let lower = json!({"clefs":[{"clef":{"sign":"F","staffPosition":2}}],"sequences":[{"content":[
+        note_event("F", 1, 1, "eighth", 0),
+        rest_event("eighth"),
+        note_event("F", 1, 1, "quarter", 0),
+        note_event("C", 2, 1, "quarter", 0)
+    ]}]});
+    let score = condensed_pair_document(&[upper], &[lower], false);
+    let config = default_config();
+    let dl = layout_with_mnx_scores(&score, &config, 0);
+    let rest = dl
+        .commands
+        .iter()
+        .find(|command| {
+            matches!(command, RenderCommand::DrawGlyph { codepoint, .. }
+                if *codepoint == smufl::REST_8TH)
+        })
+        .and_then(RenderCommand::bbox)
+        .expect("the tuba rest is visible");
+    let stem_w = config.stem_width * config.sp;
+    let crossing_stems: Vec<_> = dl
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::DrawLine {
+                x1,
+                x2,
+                y1,
+                y2,
+                width,
+                ..
+            } if (x1 - x2).abs() < 0.01
+                && (y1 - y2).abs() > 1.0
+                && (*width - stem_w).abs() < 0.5 =>
+            {
+                Some((*x1, y1.min(*y2), y1.max(*y2)))
+            }
+            _ => None,
+        })
+        .filter(|&(_, top, bottom)| top < rest.y + rest.height && bottom > rest.y)
+        .collect();
+    let left = crossing_stems.iter().any(|&(x, _, _)| x < rest.x);
+    let right = crossing_stems
+        .iter()
+        .any(|&(x, _, _)| x > rest.x + rest.width && x < rest.x + 5.0 * config.sp);
+    assert!(
+        !(left && right),
+        "rest {rest:?} sits between beamed stems {crossing_stems:?}"
+    );
+}
+
 #[test]
 fn condensed_divisi_merges_identical_source_dynamics() {
     use serde_json::json;
