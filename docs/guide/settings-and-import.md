@@ -34,12 +34,17 @@ playback.
 >
 > Under **Audio output** in the desktop app, choose the **Playback engine**
 > (Web or Native) and set the **Default reverb** for an empty mixer reverb chain.
-> VST3 profile management also requires the desktop app.
 
 ## Instrument Profiles
 
 Open **Audio → Instrument Profiles** to choose which sound sources are available
-for document playback.
+for document playback. The browser uses the built-in VirituraSounds instruments.
+
+> [!NOTE]
+> **Availability: Desktop app only**
+>
+> Creating, editing, and playing VST3 instrument profiles requires the desktop
+> app.
 
 ## MIDI input
 

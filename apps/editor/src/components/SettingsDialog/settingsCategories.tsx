@@ -149,8 +149,9 @@ const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
     label: "Instrument Profiles",
     group: "Audio",
     icon: <Music size={14} />,
-    description: "Sound sources used for playback, including VST profiles.",
-    keywords: ["vst", "plugin", "soundfont", "virituraSounds", "sampler", "instrument"],
+    description: "Sound sources used for playback.",
+    keywords: ["soundfont", "virituraSounds", "sampler", "instrument"],
+    desktopKeywords: ["vst", "plugin"],
     Panel: InstrumentProfilesPanel,
   },
   {
