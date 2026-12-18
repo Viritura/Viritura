@@ -361,9 +361,9 @@ the arrows, then choose **Apply**. The setting is shared by the harp's staves.
 Select an existing setting and reopen the editor to change or remove it.
 
 You can also type the setting in the pedal field, in D C B | E F G A order:
-`^` for flat, `-` for natural, and `v` for sharp. Typing replaces the pedal at
-the cursor and moves to the next one; the Up and Down arrow keys raise or lower
-it. Try it below on a sample setting:
+`^` for flat, `-` for natural, `v` for sharp. Each character replaces the
+pedal at the cursor and moves on. `Up` and `Down` raise or lower the pedal at
+the cursor. Try it below; changes aren't saved.
 
 :::interactive id="editor.harp-pedals"
 :::

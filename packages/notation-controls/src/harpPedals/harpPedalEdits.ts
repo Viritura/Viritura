@@ -7,10 +7,16 @@ import {
   type HarpPedalSetting,
   type HarpPedalTuning,
   type Part,
+  type RhythmicPosition,
   type Score,
 } from "@viritura/core";
-import { produce } from "../score/scoreClone";
-import type { HarpPedalTarget } from "./harpPedalTarget";
+import { produce } from "immer";
+
+export interface HarpPedalTarget {
+  partIndex: number;
+  measureIndex: number;
+  position: Pick<RhythmicPosition, "fraction">;
+}
 
 export interface HarpPedalEdit {
   target: HarpPedalTarget;

@@ -2593,7 +2593,7 @@ main {
   justify-items: stretch;
 }
 
-.docs-harp-setting {
+.docs-ui-example-actions {
   align-items: center;
   display: flex;
   flex-wrap: wrap;

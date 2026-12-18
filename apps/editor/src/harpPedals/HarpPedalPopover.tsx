@@ -2,11 +2,17 @@ import { useState } from "react";
 import { useStore } from "zustand";
 import { toast } from "sonner";
 import type { HarpPedalTuning, Score } from "@viritura/core";
-import { HarpPedalEntryPopover, harpPedalTextError } from "@viritura/notation-controls";
+import {
+  HarpPedalEntryPopover,
+  applyHarpPedalEdit,
+  beginHarpPedalEdit,
+  harpPedalEditError,
+  harpPedalTextError,
+  removeHarpPedalEdit,
+} from "@viritura/notation-controls";
 import { Button } from "@viritura/ui";
 import type { DocumentStore } from "../store/documentStore";
 import type { SelectionState } from "../store/selectionStore";
-import { applyHarpPedalEdit, beginHarpPedalEdit, harpPedalEditError, removeHarpPedalEdit } from "./harpPedalEdits";
 import { usePedalCalculation } from "./usePedalCalculation";
 import { SolutionDialog } from "./SolutionDialog";
 import { resolveHarpPedalTarget } from "./harpPedalTarget";

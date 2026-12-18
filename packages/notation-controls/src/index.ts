@@ -63,9 +63,17 @@ export {
 } from "./stringTuning";
 export {
   HarpPedalEntryPopover,
+  HarpPedalScore,
   NATURAL_PEDALS,
+  applyHarpPedalEdit,
+  beginHarpPedalEdit,
   formatHarpPedalText,
+  harpPedalEditError,
   harpPedalTextError,
   parseHarpPedalText,
+  removeHarpPedalEdit,
+  type HarpPedalEdit,
   type HarpPedalEntryPopoverProps,
+  type HarpPedalScoreProps,
+  type HarpPedalTarget,
 } from "./harpPedals";
