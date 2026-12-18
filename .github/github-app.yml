@@ -1,0 +1,6 @@
+scripts:
+  - name: Run
+    command: pnpm dev:stack up && pnpm dev:stack logs
+
+server_ready_pattern: 'Editor\s+(https?://\S+)'
+auto_open_in_browser: true
