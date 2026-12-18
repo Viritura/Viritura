@@ -1,10 +1,11 @@
 ---
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { ConverterGuide } from "../../routes/mnx-converter/ConverterGuide";
+import { ConverterStartup } from "../../routes/mnx-converter/ConverterStartup";
 import { MusicXmlConverterPage } from "../../routes/mnx-converter/MusicXmlConverterPage";
 import { findSeoRoute } from "../../seo/routeCatalog";
 
-const route = findSeoRoute("/mnx/mxl-converter");
+const route = findSeoRoute("/mnx/converter");
 ---
 
 <SiteLayout
@@ -15,11 +16,7 @@ const route = findSeoRoute("/mnx/mxl-converter");
 >
   <main id="top" class="route-main converter-route">
     <MusicXmlConverterPage client:only="react">
-      <section slot="fallback" class="route-loading">
-        <p>MusicXML to MNX</p>
-        <h1>Convert MusicXML to MNX in your browser</h1>
-        <p>Create an open MNX document from MusicXML, inspect conversion details, and download the result.</p>
-      </section>
+      <ConverterStartup slot="fallback" />
     </MusicXmlConverterPage>
     <ConverterGuide />
   </main>

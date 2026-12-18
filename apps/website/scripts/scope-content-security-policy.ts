@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import { relative, resolve } from "node:path";
 
 /** App routes whose WASM use is not marked in their HTML. */
-const wasmAppRoutes = new Set(["mnx/index.html", "mnx/mxl-converter/index.html", "mnx/playground/index.html"]);
-const monacoRoutes = new Set(["mnx/mxl-converter/index.html", "mnx/playground/index.html"]);
+const wasmAppRoutes = new Set(["mnx/index.html", "mnx/converter/index.html", "mnx/playground/index.html"]);
+const monacoRoutes = new Set(["mnx/converter/index.html", "mnx/playground/index.html"]);
 
 /**
  * Guide score samples and interactive snippet hosts load the score engine

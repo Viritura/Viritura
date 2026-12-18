@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   LIMITED_MUSICXML_COVERAGE,
+  NATIVE_MNX_COVERAGE,
   SUPPORTED_TARGET_IMPORT_GAPS,
   VIRITURA_EXTENSION_COVERAGE,
   type ConversionCoverageItem,
@@ -41,15 +42,24 @@ export function UnsupportedFeaturesPanel() {
     <div className="features-panel">
       <button className="features-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="features-toggle-icon">{open ? "▾" : "▸"}</span>
-        Extensions and import limitations
+        MusicXML extensions and import limitations
         <span className="features-count">
-          {VIRITURA_EXTENSION_COVERAGE.length + SUPPORTED_TARGET_IMPORT_GAPS.length + LIMITED_MUSICXML_COVERAGE.length}{" "}
+          {NATIVE_MNX_COVERAGE.length +
+            VIRITURA_EXTENSION_COVERAGE.length +
+            SUPPORTED_TARGET_IMPORT_GAPS.length +
+            LIMITED_MUSICXML_COVERAGE.length}{" "}
           areas
         </span>
       </button>
 
       {open && (
         <div className="features-content">
+          <CoverageSection
+            title="Preserved in native MNX"
+            hint="These examples carry over even when Viritura extensions are off."
+            items={NATIVE_MNX_COVERAGE}
+            status="covered"
+          />
           <CoverageSection
             title="Preserved with Viritura extensions"
             hint="Enable Viritura extensions to retain these rendered details."

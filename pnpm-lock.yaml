@@ -435,6 +435,9 @@ importers:
       '@viritura/musicxml':
         specifier: workspace:*
         version: link:../../packages/musicxml
+      '@viritura/musx-import':
+        specifier: workspace:*
+        version: link:../../packages/musx-import
       '@viritura/notation-controls':
         specifier: workspace:*
         version: link:../../packages/notation-controls

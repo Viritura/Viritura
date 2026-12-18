@@ -138,7 +138,7 @@ The website Pages HTTP CSP intentionally contains only
 `frame-ancestors 'self'` because Astro and the MNX Storybook emit their own CSP
 meta policies with generated script/style hashes. The website post-build step
 removes `wasm-unsafe-eval` from every page except `/mnx/`,
-`/mnx/playground/`, and `/mnx/mxl-converter/`, the three routes that instantiate
+`/mnx/playground/`, and `/mnx/converter/`, the three routes that instantiate
 the engraving engine. It also limits Monaco's
 `style-src-elem 'unsafe-inline'` allowance to the playground and converter. Keep
 `apps/website/scripts/scope-content-security-policy.ts` aligned with routes that

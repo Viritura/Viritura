@@ -4,7 +4,7 @@
  *
  * We use a root layout route that mounts <SiteNav> and <SiteFooter> once, with
  * child routes rendering into <Outlet />. The home route keeps the marketing
- * sections; /mnx/mxl-converter lazy-loads the converter; /signup, /signup/check-email,
+ * sections; /mnx/converter lazy-loads the converter; /signup, /signup/check-email,
  * and /auth/verify host the email sign-up + verification flow.
  */
 
@@ -34,6 +34,7 @@ import {
 import { editorUrl, type SiteLinks } from "./siteLinks";
 import { readSensitiveLinkParam } from "./routes/auth/sensitiveLink";
 import { ConverterGuide } from "./routes/mnx-converter/ConverterGuide";
+import { ConverterStartup } from "./routes/mnx-converter/ConverterStartup";
 import { ClientMetadata } from "./seo";
 
 const links: SiteLinks = {
@@ -156,20 +157,12 @@ const homeRoute = createRoute({
 
 const converterRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/mnx/mxl-converter",
+  path: "/mnx/converter",
   component: function ConverterRoute() {
     return (
       <main id="top" className="route-main converter-route">
-        <ClientOnly
-          fallback={
-            <StaticToolIntro
-              eyebrow="MusicXML to MNX"
-              title="Convert MusicXML to MNX in your browser"
-              description="Create an open MNX document from MusicXML, inspect the conversion, and download the result."
-            />
-          }
-        >
-          <Suspense fallback={<div className="route-loading">Loading converter...</div>}>
+        <ClientOnly fallback={<ConverterStartup />}>
+          <Suspense fallback={<ConverterStartup />}>
             <MusicXmlConverterPage />
           </Suspense>
         </ClientOnly>

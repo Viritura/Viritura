@@ -22,7 +22,7 @@ export function ImportDiagnosticsPanel({ diagnostics }: ImportDiagnosticsPanelPr
     return (
       <div className="validation-panel">
         <div className="validation-summary valid">
-          ✓ No conversion warnings — all source elements were preserved or mapped to MNX.
+          No conversion issues were reported. Review the preview before relying on the result.
         </div>
       </div>
     );
