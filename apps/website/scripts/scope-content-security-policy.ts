@@ -9,10 +9,16 @@ const wasmRoutes = new Set([
   "mnx/playground/index.html",
 ]);
 const monacoRoutes = new Set(["mnx/mxl-converter/index.html", "mnx/playground/index.html"]);
+/** Guides embedding editor controls whose portaled menus insert styles at runtime. */
+const editorControlGuides = new Set([
+  "docs/chord-symbols/index.html",
+  "docs/notation-and-editing/index.html",
+  "docs/percussion-maps/index.html",
+]);
 
-/** Monaco and the workbench's portaled controls insert styles at runtime. */
+/** Monaco and portaled editor controls insert styles at runtime. */
 function usesRuntimeStyles(route: string): boolean {
-  return monacoRoutes.has(route) || route.startsWith("developers/") || route === "docs/percussion-maps/index.html";
+  return monacoRoutes.has(route) || route.startsWith("developers/") || editorControlGuides.has(route);
 }
 
 function removeSource(directive: string, source: string): string {

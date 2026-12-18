@@ -28,6 +28,14 @@ describe("generated website CSP", () => {
     expect(otherGuide).not.toContain("style-src-elem 'self' 'unsafe-inline'");
   });
 
+  it("allows runtime styles for guides with editor controls without enabling WASM", () => {
+    for (const route of ["docs/chord-symbols/index.html", "docs/notation-and-editing/index.html"]) {
+      const result = scopeContentSecurityPolicy(policy, route);
+      expect(result).not.toContain("'wasm-unsafe-eval'");
+      expect(result).toContain("style-src-elem 'self' 'unsafe-inline'");
+    }
+  });
+
   it("retains only WASM on the MNX hub", () => {
     const result = scopeContentSecurityPolicy(policy, "mnx/index.html");
     expect(result).toContain("'wasm-unsafe-eval'");
