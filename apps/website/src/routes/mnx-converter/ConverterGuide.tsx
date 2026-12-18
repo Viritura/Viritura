@@ -68,8 +68,8 @@ export function ConverterGuide() {
         <p>
           Some source details do not have a standard MNX equivalent. With Viritura extensions enabled, supported details
           can be retained in <code>_x.viritura</code> data. The <strong>Extensions and import limitations</strong> panel
-          above is the maintained feature list. It separates extension-backed details, incomplete mappings, and source
-          details that are not preserved.
+          above gives examples of native MNX mappings, details that need extensions, and details the converter does not
+          fully preserve.
         </p>
       </section>
 

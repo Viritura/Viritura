@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   LIMITED_MUSICXML_COVERAGE,
+  NATIVE_MNX_COVERAGE,
   SUPPORTED_TARGET_IMPORT_GAPS,
   VIRITURA_EXTENSION_COVERAGE,
 } from "./conversionCoverage";
@@ -14,7 +15,7 @@ describe("MusicXML conversion coverage", () => {
     const extensionNames = names(VIRITURA_EXTENSION_COVERAGE);
     expect(extensionNames).not.toContain("Shake ornament");
     expect(extensionNames).not.toContain("Non-arpeggiate");
-    expect(extensionNames).toEqual(expect.arrayContaining(["Glissando and slide", "Chord symbols", "Coda"]));
+    expect(extensionNames).toEqual(expect.arrayContaining(["Glissando and slide", "Chord symbols"]));
 
     expect(names(SUPPORTED_TARGET_IMPORT_GAPS)).toEqual(["Advanced chord-symbol details", "Font and element styling"]);
     expect(names(LIMITED_MUSICXML_COVERAGE)).toEqual([
@@ -24,5 +25,13 @@ describe("MusicXML conversion coverage", () => {
       "Guitar bends",
       "Stemless and double stems",
     ]);
+  });
+
+  it("does not list native mappings as requiring extensions", () => {
+    const nativeNames = names(NATIVE_MNX_COVERAGE);
+    expect(nativeNames).toEqual(
+      expect.arrayContaining(["Caesuras", "Arpeggios and non-arpeggios", "Text expressions", "Coda"]),
+    );
+    expect(names(VIRITURA_EXTENSION_COVERAGE).filter((name) => nativeNames.includes(name))).toEqual([]);
   });
 });
