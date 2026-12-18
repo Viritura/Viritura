@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import { FormInput, type FormInputProps } from "@viritura/ui";
-import styles from "./TextFrames.module.css";
+import styles from "./TextFrameFields.module.css";
 
 interface CommitNumberFieldProps extends Pick<
   FormInputProps,

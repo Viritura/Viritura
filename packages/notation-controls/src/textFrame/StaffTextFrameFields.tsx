@@ -2,7 +2,7 @@ import { Button, FormField } from "@viritura/ui";
 import type { StaffTextFramePresentation } from "@viritura/core";
 import { CommitNumberField } from "./CommitNumberField";
 import { TextPresentationFields } from "./TextPresentationFields";
-import styles from "./TextFrames.module.css";
+import styles from "./TextFrameFields.module.css";
 
 interface StaffTextFrameFieldsProps {
   id: string;

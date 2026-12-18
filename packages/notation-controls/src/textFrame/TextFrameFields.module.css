@@ -1,0 +1,35 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--space-2);
+}
+
+.groupTitle {
+  color: var(--text-muted);
+  font-size: var(--type-eyebrow-size);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.fieldRow {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: 1fr 1fr;
+}
+
+.fieldRow > * {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.group > * {
+  margin-bottom: 0;
+}
+
+.numberInput {
+  min-width: 0;
+  width: 100%;
+}

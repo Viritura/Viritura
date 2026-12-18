@@ -10,6 +10,8 @@ export {
 } from "./textContent";
 export { DirectionTextSection, ManualOffsetFields, type ManualOffsetControl } from "./directionText";
 export { TempoSection, type TempoSectionProps } from "./tempo";
+export { SystemInstructionFields, resolveInstructionSwing, withInstructionBpm } from "./systemInstruction";
+export { CommitNumberField, StaffTextFrameFields, TextPresentationFields } from "./textFrame";
 export {
   ChordSymbolSection,
   chordSymbolEdits,

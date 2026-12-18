@@ -1,10 +1,10 @@
 import type { ResolvedTempoSwing, Swing, SystemText, Tempo, TimeSignature } from "@viritura/core";
 import type { ReactNode } from "react";
 import { FormField, Select } from "@viritura/ui";
-import { TempoSection } from "@viritura/notation-controls";
-import { inheritedStyleForExpression } from "@viritura/notation-controls";
-import { StaffTextFrameFields } from "../components/textFrames";
-import { withInstructionBpm } from "./editing";
+import { TempoSection } from "../tempo";
+import { inheritedStyleForExpression } from "../textContent";
+import { StaffTextFrameFields } from "../textFrame";
+import { withInstructionBpm } from "./instructionTempo";
 
 export function SystemInstructionFields({
   instruction,

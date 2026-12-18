@@ -129,8 +129,7 @@ The **Rhythm** setting offers **Inherit** (the default), **Straight**, or
 **Effective** readout shows which rhythm instruction is in force at that point
 and where it comes from.
 
-Try the tempo properties below. They are the same controls as in the editor,
-working on a sample marking that is not saved anywhere.
+Try it below on a sample tempo marking. Changes aren't saved.
 
 :::interactive id="editor.tempo-inspector"
 :::

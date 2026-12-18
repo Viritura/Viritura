@@ -1,7 +1,7 @@
 import { ButtonGroup, Checkbox, FormField } from "@viritura/ui";
 import type { TextFramePresentation } from "@viritura/core";
 import { CommitNumberField } from "./CommitNumberField";
-import styles from "./TextFrames.module.css";
+import styles from "./TextFrameFields.module.css";
 
 const ALIGNMENTS = [
   { value: "left", label: "Left" },

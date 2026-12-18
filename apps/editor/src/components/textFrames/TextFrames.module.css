@@ -75,8 +75,3 @@
 .group > * {
   margin-bottom: 0;
 }
-
-.numberInput {
-  min-width: 0;
-  width: 100%;
-}

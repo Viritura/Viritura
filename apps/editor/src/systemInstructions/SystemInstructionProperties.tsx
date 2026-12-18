@@ -5,8 +5,8 @@ import type { NotationSelectionTarget } from "../commands/notationInspectorComma
 import { systemTextId } from "../score/ElementPath";
 import { useSelectionActions } from "../store/selectionStore";
 import { StaffTextPositioningField } from "../components/textFrames";
-import { SystemInstructionFields } from "./SystemInstructionFields";
-import { instructionFromTempo, resolveInstructionSwing, saveSystemInstruction } from "./editing";
+import { SystemInstructionFields, resolveInstructionSwing } from "@viritura/notation-controls";
+import { instructionFromTempo, saveSystemInstruction } from "./editing";
 
 export function SystemInstructionProperties({
   score,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Score, SystemText } from "@viritura/core";
-import { instructionFromTempo, resolveInstructionSwing, saveSystemInstruction, withInstructionBpm } from "./editing";
+import { resolveInstructionSwing, withInstructionBpm } from "@viritura/notation-controls";
+import { instructionFromTempo, saveSystemInstruction } from "./editing";
 import { systemTextToStaff } from "../score/textFrameAttachment";
 
 const instruction: SystemText = {
