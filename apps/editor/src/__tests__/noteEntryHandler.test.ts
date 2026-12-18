@@ -5,6 +5,7 @@ import {
   handleMidiChordEntry,
   handleMidiNoteEntry,
   handleNoteEntry,
+  observeNoteInputCursor,
   stepPastHeldChord,
 } from "../keyboard/noteEntryHandler";
 import { moveNoteInputCursor } from "../keyboard/noteInputHandlers";
@@ -335,6 +336,7 @@ describe("handleNoteEntry", () => {
       },
       setCursor: (cursor: typeof harness.input.cursorPosition) => {
         harness.input.cursorPosition = cursor;
+        observeNoteInputCursor(cursor);
       },
       setLastPitch: (pitch: import("@viritura/core").Pitch) => {
         harness.input.lastPitch = pitch;
@@ -428,6 +430,19 @@ describe("handleNoteEntry", () => {
     h.input.chordLock = true;
     adoptJustEnteredChord(h.context);
     expect(h.input.cursorPosition.beatPosition).toBe(2);
+  });
+
+  it("does not adopt the previous note after moving away and back", () => {
+    const h = chordModeHarness();
+    h.input.chordLock = false;
+    handleNoteEntry("C", false, h.context);
+    moveNoteInputCursor("right", h.context);
+    moveNoteInputCursor("left", h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(1);
+
+    h.input.chordLock = true;
+    adoptJustEnteredChord(h.context);
+    expect(h.input.cursorPosition.beatPosition).toBe(1);
   });
 
   it("adds Shift+letter pitches to the note just entered without chord mode", () => {

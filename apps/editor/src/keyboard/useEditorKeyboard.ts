@@ -25,7 +25,12 @@ import { selectAllRange } from "../store/selectionUtils";
 import type { KeyboardHandlerContext } from "./types";
 import { keyboardRegistry } from "./KeyboardRegistry";
 import { buildEditorBindings } from "./editorBindings";
-import { adoptJustEnteredChord, handleMidiChordEntry, stepPastHeldChord } from "./noteEntryHandler";
+import {
+  adoptJustEnteredChord,
+  handleMidiChordEntry,
+  observeNoteInputCursor,
+  stepPastHeldChord,
+} from "./noteEntryHandler";
 import { moveNoteInputCursor } from "./noteInputHandlers";
 
 // ═══════════════════════════════════════════
@@ -339,6 +344,11 @@ export function useEditorKeyboard(config: EditorKeyboardConfig): EditorKeyboardA
     if (configRef.current.suspendEditorInput) return;
     handleMidiChordEntry(midiNotes, ctxRef.current);
   }, []);
+
+  // Cursor moves from any source (keys, clicks, navigation) invalidate chord adoption.
+  useEffect(() => {
+    observeNoteInputCursor(noteInputState.cursorPosition);
+  }, [noteInputState.cursorPosition]);
 
   // Chord mode toggled from any control (Q or the toolbar): turning it on
   // adopts the note just entered; turning it off steps past the held chord.

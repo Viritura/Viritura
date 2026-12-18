@@ -524,6 +524,17 @@ function samePosition(a: CursorPosition, b: CursorPosition): boolean {
   );
 }
 
+/**
+ * Report every note-input cursor change. Any move away from the position the
+ * entry left drops the anchor for good, so moving away and back does not
+ * reopen the earlier note.
+ */
+export function observeNoteInputCursor(cursor: CursorPosition | null): void {
+  if (pendingChordAnchor && (!cursor || !samePosition(pendingChordAnchor.after, cursor))) {
+    pendingChordAnchor = null;
+  }
+}
+
 /** On entering chord mode, move the cursor back onto the note just entered, if the cursor hasn't moved since. */
 export function adoptJustEnteredChord(ctx: KeyboardHandlerContext): void {
   const anchor = pendingChordAnchor;
