@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1170" viewBox="0 0 1200 1170" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1530" viewBox="0 0 1200 1530" role="img" aria-labelledby="title description">
   <title id="title">Automatic page turns that actually make sense</title>
-  <desc id="description">An illustrative six-page part, shown before and after Viritura plans its page turns. The default layout has six highlighted rests but leaves two seconds to turn after page 2 and no rest after page 4. A branching diagram shows how choosing one rest changes the options for the next turn. Viritura weighs time at tempo on every pass through the music, which pages face each other, and how the music fits. The chosen layout moves the breaks so the player has six seconds after page 2 and eight after page 4. The music stays in the same order.</desc>
+  <desc id="description">An illustrative six-page part, shown before and after Viritura plans its page turns. The default layout has six highlighted rests but leaves two seconds to turn after page 2 and no rest after page 4. A branching diagram shows how choosing one rest changes the options for the next turn. Viritura weighs time at tempo on every pass through the music, which pages face each other, and how the music fits. The chosen layout moves the breaks so the player has six seconds after page 2 and eight after page 4. The music stays in the same order. A final comparison shows a typical layout that fills the left page and stretches two systems across the facing page, while Viritura shares the systems evenly, four on each facing page.</desc>
   <defs>
     <linearGradient id="paper" x2="1" y2="1">
       <stop stop-color="#fbfaf6"/>
@@ -64,7 +64,7 @@
     <path id="turn-arrow" d="M-23-8h14a6 6 0 0 1 6 6v3m-4-4 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
   </defs>
 
-  <rect width="1200" height="1170" rx="18" fill="url(#paper)"/>
+  <rect width="1200" height="1530" rx="18" fill="url(#paper)"/>
   <path d="M71 54h30" stroke="#215e4e" stroke-width="2"/>
   <text x="113" y="58" class="label" fill="#215e4e">PARTS THAT PLAY WELL</text>
   <text x="70" y="118" class="serif" font-size="49">Automatic page turns that <tspan fill="#215e4e" font-style="italic">actually</tspan> make sense.</text>
@@ -185,7 +185,20 @@
     <text x="304" y="167" class="turn" style="fill:#215e4e">TURN 1 · 6 sec to turn</text>
     <text x="664" y="167" class="turn" style="fill:#215e4e">TURN 2 · 8 sec to turn</text>
   </g>
-  <path d="M72 1109h1056" stroke="#becfc5"/>
-  <text x="72" y="1137" class="body">If there’s no comfortable turn, Viritura flags the spot for you to review.</text>
-  <text x="1128" y="1137" text-anchor="end" font-size="13" fill="#53615c">Illustrative example</text>
+
+  <text x="72" y="1150" class="label">04 / BALANCE EVERY SPREAD</text>
+  <text x="72" y="1175" class="body">An early break shouldn’t leave a crowded page facing an empty one.</text>
+  <g transform="translate(72 1210)">
+    <rect width="510" height="222" rx="10" fill="#fff" fill-opacity=".6" stroke="#becfc5"/>
+    <g transform="translate(93 22)"><use href="#page" x="0"/><g transform="translate(0 22)"><use href="#line-a" y="0"/><use href="#line-b" y="17"/><use href="#line-a" y="34"/><use href="#line-b" y="51"/><use href="#line-a" y="68"/><use href="#line-b" y="85"/></g><use href="#page" x="162"/><g transform="translate(162 22)"><use href="#line-a" y="0"/><use href="#line-b" y="94"/></g></g>
+    <text x="255" y="200" text-anchor="middle" font-size="15" font-weight="700" style="fill:#8e4821">Typical: fill one page, stretch the other</text>
+  </g>
+  <g transform="translate(618 1210)">
+    <rect width="510" height="222" rx="10" fill="#fff" fill-opacity=".6" stroke="#becfc5"/>
+    <g transform="translate(93 22)"><use href="#page" x="0"/><g transform="translate(0 22)"><use href="#line-a" y="0"/><use href="#line-b" y="28"/><use href="#line-a" y="56"/><use href="#line-b" y="84"/></g><use href="#page" x="162"/><g transform="translate(162 22)"><use href="#line-a" y="0"/><use href="#line-b" y="28"/><use href="#line-a" y="56"/><use href="#line-b" y="84"/></g></g>
+    <text x="255" y="200" text-anchor="middle" font-size="15" font-weight="700" style="fill:#215e4e">Viritura: share the music across both pages</text>
+  </g>
+  <path d="M72 1466h1056" stroke="#becfc5"/>
+  <text x="72" y="1496" class="body">If there’s no comfortable turn, Viritura flags the spot for you to review.</text>
+  <text x="1128" y="1496" text-anchor="end" font-size="13" fill="#53615c">Illustrative example</text>
 </svg>
