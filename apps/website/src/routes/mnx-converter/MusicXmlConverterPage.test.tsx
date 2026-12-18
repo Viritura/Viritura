@@ -25,7 +25,7 @@ const MUSICXML = `
 
 it("keeps the standalone converter mounted and shows the preview after a MusicXML upload", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("fetch", async () => new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", async () => new Response("RIFF\0\0\0\0sfbk"));
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -42,9 +42,12 @@ it("keeps the standalone converter mounted and shows the preview after a MusicXM
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
 
-    expect(container.querySelector("[data-score-preview]")).not.toBeNull();
     expect(container.textContent).toContain("flute.musicxml");
     expect(container.textContent).toContain("Download .mnx");
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(container.querySelector("[data-score-preview]")).not.toBeNull();
+    });
   } finally {
     await act(async () => root.unmount());
     container.remove();

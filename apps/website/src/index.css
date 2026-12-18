@@ -1573,6 +1573,29 @@ main {
   height: 16px;
   width: 16px;
 }
+.converter-route .converter-startup {
+  min-height: 360px;
+}
+.converter-route .converter-loading {
+  align-items: center;
+  background: var(--site-paper-raised);
+  color: var(--site-text);
+  display: flex;
+  gap: var(--site-space-2);
+  justify-content: center;
+  min-height: 100%;
+  padding: var(--site-space-4);
+}
+.converter-route .converter-startup .converter-loading {
+  border: 1px dashed var(--site-keyline-active);
+  margin-top: var(--site-space-5);
+  min-height: 144px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .converter-route .spinner {
+    animation: none;
+  }
+}
 .converter-route .json-viewer {
   color: var(--site-text);
   font-family: "JetBrains Mono", monospace;

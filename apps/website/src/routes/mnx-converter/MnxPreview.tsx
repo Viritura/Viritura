@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties 
 import type { MnxDocument } from "@viritura/musicxml";
 import { ScoreViewer } from "@viritura/score-viewer-react";
 import { SCORE_ENGINE_ASSET_BASE_URL } from "../../scoreEngineAssets";
+import { ConverterLoading } from "./ConverterLoading";
 
 const MNX_PREVIEW_ROOT_STYLE: CSSProperties = {
   position: "relative",
@@ -24,7 +25,6 @@ const MNX_PREVIEW_ROOT_STYLE: CSSProperties = {
 };
 const MNX_PREVIEW_VIEWER_STYLE: CSSProperties = { background: "#1e1e2e" };
 const MNX_PREVIEW_VIEWPORT_STYLE: CSSProperties = { padding: "clamp(0px, 4vw - 16px, 20px)" };
-const MNX_PREVIEW_LOADING_STYLE: CSSProperties = { color: "#a6adc8", padding: 24 };
 const MNX_PREVIEW_ERROR_STYLE: CSSProperties = { color: "#f38ba8", padding: 24 };
 const NARROW_PREVIEW_QUERY = "(max-width: 500px)";
 
@@ -160,7 +160,7 @@ export function MnxPreview({ document: doc }: MnxPreviewProps) {
         onReady={() => {
           setError(null);
         }}
-        loadingFallback={<div style={MNX_PREVIEW_LOADING_STYLE}>Loading score...</div>}
+        loadingFallback={<ConverterLoading>Loading the engraving engine</ConverterLoading>}
         errorFallback={(err) => (
           <div style={MNX_PREVIEW_ERROR_STYLE}>
             {useSanitized ? `Failed to render: ${err.message}` : "Preparing simplified preview..."}

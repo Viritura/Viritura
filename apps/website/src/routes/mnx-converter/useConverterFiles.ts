@@ -8,7 +8,7 @@ import { type ConvertedFile } from "./converterTypes";
 export function usePreloadOnInteraction(): void {
   useEffect(() => {
     const handler = () => {
-      preloadWasmEngine();
+      void preloadWasmEngine();
       window.removeEventListener("click", handler);
       window.removeEventListener("dragover", handler);
       window.removeEventListener("keydown", handler);

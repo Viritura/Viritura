@@ -1,16 +1,20 @@
 import type React from "react";
+import { lazy, Suspense } from "react";
 import type { CSSProperties } from "react";
 import type { parseMnxWithDiagnostics } from "@viritura/format";
 import { PlaybackProvider, TransportBar } from "@viritura/playback";
 import { Tooltip } from "@viritura/ui";
-import { MonacoMnxViewer } from "./MonacoMnxViewer";
-import { MnxPreview } from "./MnxPreview";
+import { ConverterLoading } from "./ConverterLoading";
 import { ImportDiagnosticsPanel } from "./ImportDiagnosticsPanel";
 import { type ConvertedFile, type TabId, formatSize } from "./converterTypes";
 
 const MARGIN_LEFT_AUTO_STYLE: CSSProperties = { marginLeft: "auto" };
 const FLEX_COL_FULL_STYLE: CSSProperties = { display: "flex", flexDirection: "column", height: "100%" };
 const PREVIEW_FILL_STYLE: CSSProperties = { flex: 1, minHeight: 0 };
+const MnxPreview = lazy(() => import("./MnxPreview").then(({ MnxPreview }) => ({ default: MnxPreview })));
+const MonacoMnxViewer = lazy(() =>
+  import("./MonacoMnxViewer").then(({ MonacoMnxViewer }) => ({ default: MonacoMnxViewer })),
+);
 function progressBarStyle(successCount: number, errorCount: number, total: number): CSSProperties {
   return { width: `${((successCount + errorCount) / total) * 100}%` };
 }
@@ -290,14 +294,20 @@ export function ResultContent({ activeTab, selected, parsedScore }: ResultConten
             <TransportBar />
           </div>
           <div style={PREVIEW_FILL_STYLE}>
-            <MnxPreview document={selected.result} />
+            <Suspense fallback={<ConverterLoading>Preparing the score preview</ConverterLoading>}>
+              <MnxPreview document={selected.result} />
+            </Suspense>
           </div>
         </div>
       </PlaybackProvider>
     );
   }
   if (activeTab === "diagnostics") return <ImportDiagnosticsPanel diagnostics={selected.diagnostics} />;
-  return <MonacoMnxViewer data={selected.result} />;
+  return (
+    <Suspense fallback={<ConverterLoading>Preparing MNX output</ConverterLoading>}>
+      <MonacoMnxViewer data={selected.result} />
+    </Suspense>
+  );
 }
 
 interface ErrorDisplayProps {
