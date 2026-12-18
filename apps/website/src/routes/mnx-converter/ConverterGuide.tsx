@@ -5,13 +5,15 @@ export function ConverterGuide() {
     <article className="converter-guide" aria-labelledby="converter-guide-title">
       <header className="converter-guide__heading">
         <span className="converter-section-kicker">About the conversion</span>
-        <h2 id="converter-guide-title">Why convert MusicXML to MNX?</h2>
+        <h2 id="converter-guide-title">Why convert your scores to MNX?</h2>
         <p>
-          MusicXML is how scores move between most notation applications. MNX is the working format used by Viritura.
-          This converter reads the musical structure in a MusicXML file, maps supported notation into MNX, and reports
-          source details that need review.
+          MNX is an open music notation format from the W3C Music Notation Community Group, and the working format used
+          by Viritura. This converter reads MusicXML files and Finale <code>.musx</code> files, maps the notation into
+          MNX, and reports source details that need review.
         </p>
       </header>
+
+      <FinaleConversionSection />
 
       <section aria-labelledby="format-differences-title">
         <h2 id="format-differences-title">How MusicXML and MNX differ</h2>
@@ -61,15 +63,19 @@ export function ConverterGuide() {
       <section aria-labelledby="converter-coverage-title">
         <h2 id="converter-coverage-title">What carries into MNX</h2>
         <p>
-          The converter handles the basic structure needed to keep working on a score: parts and staves, notes and
-          rests, chords, multiple voices, tuplets, ties, slurs, lyrics, clefs, key and time signatures, tempo, repeats,
-          and common articulations. It also maps supported transposing instruments and multi-staff parts.
+          The MusicXML converter handles the basic structure needed to keep working on a score: parts and staves, notes
+          and rests, chords, multiple voices, tuplets, ties, slurs, lyrics, clefs, key and time signatures, tempo,
+          repeats, and common articulations. It also maps supported transposing instruments and multi-staff parts.
         </p>
         <p>
-          Some source details do not have a standard MNX equivalent. With Viritura extensions enabled, supported details
-          can be retained in <code>_x.viritura</code> data. The <strong>Extensions and import limitations</strong> panel
-          above gives examples of native MNX mappings, details that need extensions, and details the converter does not
-          fully preserve.
+          Some MusicXML details do not have a standard MNX equivalent. With Viritura extensions enabled, supported
+          details can be retained in <code>_x.viritura</code> data. The{" "}
+          <strong>MusicXML extensions and import limitations</strong> panel above gives examples of native MNX mappings,
+          details that need extensions, and details the converter does not fully preserve.
+        </p>
+        <p>
+          Finale files go through Denigma instead, so the MusicXML settings do not apply to them. Anything Denigma
+          cannot carry across, or carries only partly, is listed in the file&rsquo;s Diagnostics tab.
         </p>
       </section>
 
@@ -128,15 +134,45 @@ export function ConverterGuide() {
         <details>
           <summary>How can I open a Finale file without Finale?</summary>
           <p>
-            In the <a href={editorUrl}>Viritura editor</a>, choose <strong>File → Import</strong> and select your Finale{" "}
-            <code>.musx</code> file. You can edit the score and save it as an open MNX file without installing Finale or
-            exporting to MusicXML first. The converter on this page accepts MusicXML files, including compressed{" "}
-            <code>.mxl</code> files.
+            Drop your <code>.musx</code> file on this page. You will see an engraved preview of the score, and you can
+            download it as an MNX file. No Finale installation, license, or MusicXML export is needed.
           </p>
           <p>
-            Finale import is powered by the open-source{" "}
-            <a href="https://github.com/openmusx/denigma">Denigma project</a>. For an older <code>.mus</code> score, use{" "}
-            <a href="https://denigma.robertgpatterson.com/">Denigma Online</a> to convert it to MusicXML first.
+            To keep working on the score, open the <a href={editorUrl}>Viritura editor</a>, choose{" "}
+            <strong>File → Import</strong>, and select the same <code>.musx</code> file. You can edit, play back, and
+            share it from there.
+          </p>
+        </details>
+        <details>
+          <summary>Why convert Finale files to an open format?</summary>
+          <p>
+            A <code>.musx</code> file is a proprietary format that only Finale was ever built to read. Now that Finale
+            has been discontinued, every score saved in it depends on a copy of Finale that keeps running on your
+            computer. Converting to MNX turns that score into an open, documented format that is not tied to any one
+            company.
+          </p>
+          <p>
+            MNX files are readable JSON, so they work with version control, can be searched and compared, and can be
+            opened by any program that implements the standard. Converting your Finale library now means your work stays
+            usable no matter what happens to the software you write it in, including Viritura.
+          </p>
+        </details>
+        <details>
+          <summary>Which Finale files are supported?</summary>
+          <p>
+            The converter reads Finale <code>.musx</code> files up to 64 MiB, the format saved by recent versions of
+            Finale. Older Finale scores saved as <code>.mus</code> are not supported here; open them with{" "}
+            <a href="https://denigma.robertgpatterson.com/">Denigma Online</a> instead.
+          </p>
+        </details>
+        <details>
+          <summary>Who makes the Finale conversion?</summary>
+          <p>
+            Finale conversion uses <a href="https://github.com/openmusx/denigma">Denigma</a>, an open-source project by
+            Robert Patterson and Chris Roode that reads Finale files and writes MNX. Viritura runs Denigma as
+            WebAssembly inside your browser. If you only need a conversion,{" "}
+            <a href="https://denigma.robertgpatterson.com/">Denigma Online</a> is the project&rsquo;s own converter; use
+            Viritura when you want to preview the engraved score or keep editing it.
           </p>
         </details>
         <details>
@@ -148,9 +184,38 @@ export function ConverterGuide() {
         </details>
         <details>
           <summary>Does conversion upload my score?</summary>
-          <p>No. Conversion and preview run locally in the browser. Your files stay on your device.</p>
+          <p>
+            No. MusicXML conversion, Finale conversion, and the score preview all run locally in your browser. Your
+            files stay on your device.
+          </p>
         </details>
       </section>
     </article>
+  );
+}
+
+function FinaleConversionSection() {
+  return (
+    <section aria-labelledby="finale-conversion-title">
+      <h2 id="finale-conversion-title">Convert Finale files without Finale</h2>
+      <p>
+        Finale is no longer developed or sold, and its <code>.musx</code> files have only ever opened reliably in Finale
+        itself. Years of arrangements, parts, and engraving work can end up locked behind a license you can no longer
+        buy or a computer you no longer have.
+      </p>
+      <p>
+        Drop a <code>.musx</code> file here and the converter reads it directly. You do not need Finale installed and
+        you do not need to export MusicXML first. Notes, rhythms, voices, parts, lyrics, articulations, and dynamics
+        come across into MNX, an open, documented, plain-text format that is not tied to any one program.
+      </p>
+      <p>
+        Finale conversion is powered by <a href="https://github.com/openmusx/denigma">Denigma</a>, an open-source Finale
+        reader by Robert Patterson and Chris Roode. It runs entirely in your browser, so unpublished work never leaves
+        your device.
+      </p>
+      <p className="converter-guide__note">
+        Finale is a trademark of MakeMusic, Inc. Viritura and Denigma are not affiliated with or endorsed by MakeMusic.
+      </p>
+    </section>
   );
 }

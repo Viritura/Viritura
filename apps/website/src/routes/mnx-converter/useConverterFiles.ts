@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { convertMusicXmlToMnx, convertMxlToMnx, DiagnosticCollector } from "@viritura/musicxml";
 import type { MnxDocument, ConvertOptions } from "@viritura/musicxml";
 import { parseMnxWithDiagnostics } from "@viritura/format";
+import { convertMusxFile, isMusxFilename } from "./musxConversion";
 import { preloadWasmEngine } from "./preloadWasmEngine";
 import { type ConvertedFile } from "./converterTypes";
 
@@ -26,11 +27,18 @@ export function usePreloadOnInteraction(): void {
 
 function isValidExtension(name: string): boolean {
   const ext = name.toLowerCase();
-  return ext.endsWith(".musicxml") || ext.endsWith(".xml") || ext.endsWith(".mxl");
+  return ext.endsWith(".musicxml") || ext.endsWith(".xml") || ext.endsWith(".mxl") || isMusxFilename(ext);
 }
 
-/** Whether a converted file's cached options match the current toggle state. */
-function optionsMatch(f: ConvertedFile, vendorExt: boolean, discardStems: boolean, hideMetronome: boolean): boolean {
+/** Whether a converted file's cached options match the current toggle state.
+ *  The MusicXML settings do not affect Finale conversion. */
+export function optionsMatch(
+  f: ConvertedFile,
+  vendorExt: boolean,
+  discardStems: boolean,
+  hideMetronome: boolean,
+): boolean {
+  if (isMusxFilename(f.name)) return true;
   return f.vendorExtUsed === vendorExt && f.discardStemsUsed === discardStems && f.hideMetronomeUsed === hideMetronome;
 }
 
@@ -78,6 +86,10 @@ export function useConverterFiles() {
         hideMetronomeUsed: hideMetronome,
       };
       try {
+        if (isMusxFilename(file.name)) {
+          const { result, diagnostics } = await convertMusxFile(file);
+          return { ...entry, result, status: "success", diagnostics };
+        }
         const result = await convertOneFile(file, {
           includeVendorExtensions: includeVendorExt,
           discardStemDirections: discardStems,
@@ -169,7 +181,7 @@ export function useConverterFiles() {
     try {
       const a = document.createElement("a");
       a.href = url;
-      a.download = file.name.replace(/\.(musicxml|xml|mxl)$/i, ".mnx");
+      a.download = file.name.replace(/\.(musicxml|xml|mxl|musx)$/i, ".mnx");
       a.click();
     } finally {
       // Always revoke the blob URL even if anchor click throws.

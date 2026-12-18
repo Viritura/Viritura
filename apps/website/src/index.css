@@ -1777,6 +1777,10 @@ main {
   margin-top: var(--site-space-4);
 }
 
+.converter-route .converter-guide .converter-guide__note {
+  font-size: var(--site-type-small-size);
+}
+
 .converter-route .converter-guide__details {
   border-bottom: 1px solid var(--site-keyline);
   border-top: 1px solid var(--site-keyline);

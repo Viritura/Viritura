@@ -42,7 +42,7 @@ export function UnsupportedFeaturesPanel() {
     <div className="features-panel">
       <button className="features-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="features-toggle-icon">{open ? "▾" : "▸"}</span>
-        Extensions and import limitations
+        MusicXML extensions and import limitations
         <span className="features-count">
           {NATIVE_MNX_COVERAGE.length +
             VIRITURA_EXTENSION_COVERAGE.length +

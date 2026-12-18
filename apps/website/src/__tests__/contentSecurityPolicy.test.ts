@@ -17,7 +17,7 @@ describe("generated website CSP", () => {
   });
 
   it("retains WASM and Monaco runtime styles on the converter", () => {
-    const result = scopeContentSecurityPolicy(policy, "mnx/mxl-converter/index.html");
+    const result = scopeContentSecurityPolicy(policy, "mnx/converter/index.html");
     expect(result).toContain("'wasm-unsafe-eval'");
     expect(result).toContain("style-src-elem 'self' 'unsafe-inline'");
   });

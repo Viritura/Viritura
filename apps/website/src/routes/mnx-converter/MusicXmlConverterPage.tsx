@@ -90,7 +90,7 @@ function ConverterWorkbench() {
             ref={fileInputRef}
             type="file"
             className="file-input"
-            accept=".musicxml,.xml,.mxl"
+            accept=".musicxml,.xml,.mxl,.musx"
             multiple
             onChange={(e) => e.target.files && handleFiles(e.target.files)}
           />

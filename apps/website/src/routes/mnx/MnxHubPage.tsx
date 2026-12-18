@@ -113,11 +113,12 @@ export function MnxHubPage({ appUrl }: { readonly appUrl: string }) {
             </span>
             <span className="mnx-hub__project-action">Open the Playground →</span>
           </a>
-          <a className="mnx-hub__project" href="/mnx/mxl-converter">
+          <a className="mnx-hub__project" href="/mnx/converter">
             <span className="mnx-hub__project-kicker">Convert</span>
-            <span className="mnx-hub__project-title">MusicXML to MNX</span>
+            <span className="mnx-hub__project-title">Convert files to MNX</span>
             <span className="mnx-hub__project-hint">
-              Convert MusicXML or compressed MXL locally, review the result, and download the open document.
+              Convert MusicXML, MXL, or Finale files locally, preview the engraved score, and download the open
+              document.
             </span>
             <span className="mnx-hub__project-action">Open the converter →</span>
           </a>

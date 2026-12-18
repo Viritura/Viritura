@@ -3,6 +3,7 @@ import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { syncDenigmaAssets } from "@viritura/musx-import/asset-staging";
 import { publishedExampleFilenames } from "../src/routes/mnx-playground/publishedExamples";
 
 const websiteRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -30,6 +31,8 @@ mkdirSync(resolve(engineAssets, engineVersion), { recursive: true });
 for (const entry of ["wasm", "fonts", "LICENSES", "score-engine.worker.js", "THIRD_PARTY_NOTICES.md"]) {
   cpSync(resolve(engineDist, entry), resolve(engineAssets, engineVersion, entry), { recursive: true });
 }
+// The converter loads Denigma only after a Finale file is chosen.
+syncDenigmaAssets(resolve(websitePublic, "denigma"));
 rmSync(resolve(websitePublic, "mnx-samples"), { recursive: true, force: true });
 mkdirSync(resolve(websitePublic, "mnx-samples"), { recursive: true });
 const pnpmCli = process.env.npm_execpath;

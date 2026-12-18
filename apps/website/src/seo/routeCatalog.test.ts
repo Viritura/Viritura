@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DOC_PAGES } from "../routes/docs/docsManifest";
 import { sitemapRoutes, staticRoutes } from "./routeCatalog";
@@ -8,10 +10,17 @@ describe("SEO route catalog", () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
-  it("keeps the MusicXML converter under the MNX tooling namespace", () => {
+  it("keeps the file converter under the MNX tooling namespace", () => {
     const paths = staticRoutes.map((route) => route.path);
-    expect(paths).toContain("/mnx/mxl-converter");
+    expect(paths).toContain("/mnx/converter");
+    expect(paths).not.toContain("/mnx/mxl-converter");
     expect(paths).not.toContain("/mnx-converter");
+  });
+
+  it("permanently redirects the former MusicXML converter URL", () => {
+    const redirects = readFileSync(resolve(import.meta.dirname, "../../public/_redirects"), "utf8");
+    expect(redirects).toMatch(/^\/mnx\/mxl-converter \/mnx\/converter 301$/m);
+    expect(redirects).toMatch(/^\/mnx\/mxl-converter\/ \/mnx\/converter 301$/m);
   });
 
   it("includes the public MNX example library in the sitemap", () => {

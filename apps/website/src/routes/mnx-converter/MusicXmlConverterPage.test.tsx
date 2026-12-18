@@ -1,5 +1,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { convertMusicXmlToMnx } from "@viritura/musicxml";
+import { convertMusxToMnx } from "@viritura/musx-import";
 import { ScoreViewer } from "@viritura/score-viewer-react";
 import { assert, expect, it, vi } from "vitest";
 import { MusicXmlConverterPage } from "./MusicXmlConverterPage";
@@ -8,6 +10,8 @@ vi.mock("@viritura/score-viewer-react", () => ({
   ScoreViewer: vi.fn(() => <div data-score-preview />),
   loadEngine: vi.fn().mockResolvedValue(undefined),
 }));
+
+vi.mock("@viritura/musx-import", () => ({ MAX_MUSX_BYTES: 64 * 1024 * 1024, convertMusxToMnx: vi.fn() }));
 
 const MUSICXML = `
 <score-partwise version="4.0">
@@ -80,6 +84,68 @@ it("previews a MusicXML upload in concert and written pitch without changing its
     await act(async () => concert.click());
     expect(concert.checked).toBe(true);
     expect(viewerDocument()).toBe(concertDocument);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("converts a Finale file with Denigma and reports what it could not preserve", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", async () => new Response("RIFF\0\0\0\0sfbk"));
+  vi.mocked(convertMusxToMnx).mockResolvedValue({
+    mnxJson: JSON.stringify(convertMusicXmlToMnx(MUSICXML)),
+    gapReport: { schemaVersion: 8, producer: { name: "denigma", version: "4.0.0", commit: "test" }, gaps: [] },
+    gapOutcomes: [{ gapIndex: 0, type: "smartShape", disposition: "unhandled", reason: "no MNX equivalent" }],
+    diagnostics: [{ severity: "warning", message: "Unknown font substituted." }],
+    denigmaVersion: "4.0.0",
+    denigmaCommit: "test",
+  });
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+
+  try {
+    await act(async () => root.render(<MusicXmlConverterPage />));
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]');
+    assert(input, "Expected a file picker");
+    expect(input.accept).toContain(".musx");
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array([0x50, 0x4b, 3, 4])], "symphony.musx"));
+    input.files = transfer.files;
+
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(container.querySelector("[data-score-preview]")).not.toBeNull();
+    });
+    expect(convertMusxToMnx).toHaveBeenCalledWith(expect.any(ArrayBuffer), "symphony.musx", { includeTempoTool: true });
+    expect(container.querySelector(".result-tab-badge")?.textContent).toBe("2");
+
+    const diagnosticsTab = [...container.querySelectorAll("button")].find((b) =>
+      b.textContent?.startsWith("Diagnostics"),
+    );
+    assert(diagnosticsTab, "Expected a diagnostics tab");
+    await act(async () => diagnosticsTab.click());
+    expect(container.textContent).toContain("Unknown font substituted.");
+    expect(container.textContent).toContain("Finale smartShape was not preserved: no MNX equivalent");
+
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      expect(this.download).toBe("symphony.mnx");
+    });
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:symphony");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const download = [...container.querySelectorAll("button")].find((button) => button.textContent === "Download .mnx");
+    assert(download, "Expected the converted Finale score to be downloadable");
+    download.click();
+    expect(anchorClick).toHaveBeenCalledOnce();
   } finally {
     await act(async () => root.unmount());
     container.remove();

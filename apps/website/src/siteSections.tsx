@@ -97,7 +97,7 @@ export function SiteNav({ links }: SiteNavProps) {
             <a href="/mnx/playground">Playground</a>
             <a href="/mnx/examples">Example library</a>
             <a href="/mnx/feature-support">Feature support</a>
-            <a href="/mnx/mxl-converter">MusicXML converter</a>
+            <a href="/mnx/converter">MusicXML and Finale converter</a>
             <a href={mnxViewerUrl} target="_blank" rel="noopener noreferrer">
               VS Code extension
             </a>
@@ -307,7 +307,8 @@ export function OpenApproachSection() {
         </p>
         <p>
           <a href="/docs/settings-and-import#import">Import Finale scores directly</a> into Viritura. Open a{" "}
-          <code>.musx</code> file and keep working on the score in MNX, no MusicXML export needed.
+          <code>.musx</code> file and keep working on the score in MNX, no MusicXML export needed. Or{" "}
+          <a href="/mnx/converter">convert a Finale file to MNX</a> in your browser.
         </p>
         <p>
           Viritura stores scores as{" "}

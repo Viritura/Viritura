@@ -103,7 +103,9 @@ Viritura imports Finale `.musx` scores directly using the open-source
 [Denigma project](https://github.com/openmusx/denigma), with no MusicXML export
 needed. Finale `.musx` files are limited to 64 MiB. Viritura checks the converted
 document before opening it and reports warnings when Finale-specific details
-cannot be carried across. For an older `.mus` file, use
+cannot be carried across. To preview a Finale score and download it as MNX
+without opening the editor, use the [online converter](/mnx/converter).
+For an older `.mus` file, use
 [Denigma Online](https://denigma.robertgpatterson.com/) to convert it to MusicXML
 before importing it.
 

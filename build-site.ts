@@ -10,7 +10,7 @@
  *     app/                  ← editor (Vite build)
  *     docs/                 ← prerendered documentation pages
  *     mnx/                  ← prerendered MNX hub + tooling
- *       mxl-converter/      ← MusicXML→MNX converter
+ *       converter/          ← MusicXML/Finale→MNX converter
  *       examples/           ← MNX-only storybook (public)
  */
 
@@ -82,6 +82,6 @@ console.log(`
   app.viritura.com → Editor (served from dist/app)
   /mnx            → MNX hub
   /mnx/playground → MNX playground
-  /mnx/mxl-converter → MusicXML→MNX converter
+  /mnx/converter  → MusicXML/Finale→MNX converter
   /mnx/examples   → MNX Storybook (public)
 `);
