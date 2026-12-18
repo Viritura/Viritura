@@ -248,11 +248,16 @@ pub(crate) fn validate(root: &Value) -> Result<(), RawScoreValidationError> {
         }
 
         for (index, (system, layout_id, start, pointer)) in authored_systems.iter().enumerate() {
-            // A system starting at a measure the document lacks holds no music,
-            // so layout ignores it together with its staff changes.
-            let (false, Some(start)) = (system.staff_changes.is_empty(), *start) else {
+            if system.staff_changes.is_empty() {
                 continue;
-            };
+            }
+            let start = start.ok_or_else(|| {
+                error(
+                    format!("{pointer}/measure"),
+                    "staffChanges require a system start that references a global measure",
+                    "reference",
+                )
+            })?;
             let end = authored_systems
                 .iter()
                 .skip(index + 1)

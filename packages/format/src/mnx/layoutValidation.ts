@@ -113,14 +113,19 @@ export function validateStaffChanges(score: StaffChangeDocument): RawScoreValida
       })),
     );
     systems.forEach(({ system, layout, pointer, start }, systemIndex) => {
-      // A system starting at a measure the document lacks holds no music, so layout ignores it.
-      if (!system.staffChanges?.length || start === undefined) return;
+      if (!system.staffChanges?.length) return;
       const end =
         systems
           .slice(systemIndex + 1)
           .map((next) => next.start)
           .find((next) => next !== undefined) ?? measures.length;
       const targetIds = layout === undefined ? [] : staffIds(layouts.get(layout)?.content ?? []);
+      if (start === undefined)
+        error(
+          `${pointer}/measure`,
+          "staffChanges require a system start that references a global measure",
+          "reference",
+        );
       const ranges = new Map<string, { start: LocatedPosition; end?: LocatedPosition; pointer: string }[]>();
 
       function locate(value: StaffChange["start"], field: string, isEnd: boolean): LocatedPosition | undefined {
