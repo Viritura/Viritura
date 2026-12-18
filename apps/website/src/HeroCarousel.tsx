@@ -113,6 +113,9 @@ export function HeroCarousel() {
           </svg>
         </button>
       </div>
+      <div className="hero-carousel-progress" aria-hidden="true">
+        {rotating && <span key={active.image} />}
+      </div>
     </div>
   );
 }

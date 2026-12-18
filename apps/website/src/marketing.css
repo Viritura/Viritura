@@ -301,6 +301,33 @@
   width: 36px;
 }
 
+.hero-carousel-progress {
+  background: var(--site-keyline);
+  border-radius: var(--site-radius-pill);
+  height: 3px;
+  margin-top: var(--site-space-3);
+  overflow: hidden;
+}
+
+.hero-carousel-progress span {
+  /* Match the auto-advance interval in HeroCarousel. */
+  animation: hero-carousel-countdown 6.5s linear both;
+  background: var(--site-green);
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+}
+
+@keyframes hero-carousel-countdown {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
 .value-strip {
   align-items: center;
   background: #eef0eb;
