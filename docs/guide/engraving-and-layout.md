@@ -32,6 +32,11 @@ and reserved space. Bar-number ranges for multi-measure rests remain centered on
 the rest. For an individual bar's numbering, use the measure number override in
 Write.
 
+:::score src="fixtures/notation/multimeasure-rests.mnx" score="Part A"
+A part with two empty bars combined into one multi-measure rest. The 2 above
+it gives its length, and the range 3–4 below is centered on it.
+:::
+
 ### Chord symbols
 
 Choose a chord-symbol preset for conventional notation, jazz symbols, plain
@@ -114,11 +119,18 @@ Click a hidden staff's rail to keep it visible on that system. These choices
 apply only to the current score or instrumental part. Automatic hiding applies
 in page views; manual staff hiding takes precedence.
 
+:::score src="fixtures/notation/auto-hide-empty-staves.mnx"
+The oboe and piano are set to auto-hide. The oboe only rests on the first and
+last systems, so it appears only in bars 5–8. The piano stays on every system
+because its left hand plays, although its right hand only rests.
+:::
+
 ## Systems and page flow
 
 To force a break, select a barline and choose **System break** or **Page
 break** in the Engrave toolbar. Alternatively, `Ctrl/Cmd`-click a barline for
-a system break or `Shift`-click it for a page break. The music after that
+a system break or `Shift`-click it for a page break (see
+[Keyboard & Mouse](/docs/keyboard-shortcuts#engrave)). The music after that
 barline then starts a new system or page. The **Forced breaks** panel lists the
 breaks in the current layout; remove a selected break there, or clear all of
 them at once.
@@ -146,6 +158,16 @@ instrument's music remains separate and is used in its own instrumental part.
 
 Always review condensed passages at entrances, divisi changes, unisons, and
 rhythmically independent writing.
+
+:::score src="fixtures/notation/condensing-test.mnx" score="Full Score"
+Flute 1 and Flute 2 on separate staves.
+:::
+
+:::score src="fixtures/notation/condensing-test.mnx" score="Condensed (auto)"
+The same bars condensed onto one "Fl. 1, 2" staff. "a 2" marks the shared
+opening, independent lines take opposite stems, matching rhythms share stems as
+chords, and the final rest is shared.
+:::
 
 The two staves of a piano or other multi-staff instrument are never merged with
 each other. When a player doubles on another instrument, condensing splits and

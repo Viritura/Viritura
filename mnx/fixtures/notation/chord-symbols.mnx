@@ -114,6 +114,11 @@
   },
   "parts": [
     {
+      "_x": {
+        "viritura": {
+          "chordSymbolVisibility": "show"
+        }
+      },
       "measures": [
         {
           "clefs": [

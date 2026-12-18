@@ -87,6 +87,11 @@ to add an instruction shared by the full score and instrumental parts. It
 appears above the visible system at that musical position. Choose **Staff
 text** instead for text attached to one staff.
 
+:::score src="fixtures/notation/text-expressions.mnx"
+Below the staff, "dolce" follows a piano dynamic, then "espressivo" and "rit.".
+"a tempo" sits above the staff in the last bar.
+:::
+
 The palette tile and **Shift+T** open the same lightweight text-only popover.
 Selecting an instruction exposes advanced controls in Properties. Use
 **Set tempo** there to enable or remove BPM, beat unit and dots; rhythm settings can

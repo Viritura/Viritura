@@ -89,6 +89,31 @@ and can include their own state, keyboard handling, and demonstration animation.
 The first proof-of-concept snippet shows a simulated cursor and Space key; the
 animation stops as soon as a reader focuses or interacts with the control.
 
+## Rendered score samples
+
+Engrave a shared MNX fixture instead of maintaining a screenshot:
+
+```md
+:::score src="fixtures/notation/tablature.mnx"
+A guitar staff paired with a six-line tablature staff showing fret numbers.
+:::
+```
+
+`src` is a path under [`mnx/`](../mnx/README.md) and must name a file in
+`mnx/fixtures/notation/`. Add `score="<name>"` to pick an entry from the file's
+`scores` list, such as a part or a condensed score; otherwise the first score is
+used. The text between the markers is required. It becomes the caption and the
+figure's text alternative, so say what the reader should notice.
+
+The site engraves each read-only sample with its pinned score-engine release
+when the figure nears the viewport, fits it to the column, and crops it to the
+music. If engraving fails, an error appears above the caption. The pinned
+engine can lag behind the editor, so check new samples in the site preview.
+`apps/website/src/routes/docs/docScoreSamples.test.ts` fails if a guide names a
+missing or invalid file or an unknown score, or leaves out the caption. A
+fixture can appear in several guides, so check each one when you edit it.
+GitHub shows the block as plain text.
+
 ## Overview
 
 | Doc                                              | Description                    |

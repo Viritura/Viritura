@@ -203,6 +203,11 @@ into one parent bracket while preserving the existing groups as nested
 sub‑brackets — the standard way to bracket a whole brass section while keeping
 the horn and trumpet sub‑groups intact.
 
+:::score src="fixtures/notation/nested-group-labels.mnx" score="Winds with Flutes and individual players"
+Flute 1 and Flute 2 share a thin square bracket labeled "Flutes", nested inside
+the "Winds" bracket that also holds the oboe.
+:::
+
 Drag staves and groups to reorder them; drag a row near the top or bottom edge
 and the list auto‑scrolls.
 
@@ -260,6 +265,13 @@ the header. The choice is saved with that score or part.
   written pitches, described below.
 - **Written** applies each instrument's transposition to notes and key
   signatures.
+
+:::score src="fixtures/notation/part-transposition.mnx"
+A score at written pitch. The music sounds in C major, so the B-flat clarinet
+reads in D major and the horn in F reads in G major. From bar 3 the music sounds
+in E-flat major, and they read in F and B-flat major. Both names include their
+key automatically.
+:::
 
 Each score or part chooses independently. A full score can remain at concert pitch
 while the clarinet part uses written pitch. Switching the control changes

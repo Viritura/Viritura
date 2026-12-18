@@ -138,6 +138,11 @@ document.
 Line metadata, ordering, and entered syllables are saved with the document and
 participate in undo and redo.
 
+:::score src="fixtures/notation/lyrics-multi-line.mnx"
+Two lyric lines under one melody: "Are you sleep-ing?" and, below it, "Am I
+sleep-ing?". Hyphens join the syllables of "sleeping".
+:::
+
 ## Imported lyrics
 
 MusicXML import creates lyric lines from the source file's numbered lines.

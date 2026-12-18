@@ -198,16 +198,16 @@ After selecting a note or rest, press `Shift+K`. The selected event establishes
 the part and rhythmic position; the chord remains in the part-level harmony
 lane.
 
-| Key             | Action                                      |
-| --------------- | ------------------------------------------- |
-| `Enter`         | Commit chord and exit                       |
-| `Esc`           | Cancel and exit                             |
-| `Space`         | Commit and move to next note or rest        |
-| `Shift+Space`   | Commit and move to previous note or rest    |
-| `;`             | Commit and move to next beat                |
-| `Shift+;` / `:` | Commit and move to previous beat            |
-| `Mod+→`         | Commit and move to first event in next bar  |
-| `Mod+←`         | Commit and move to first event in prior bar |
+| Key             | Action                                        |
+| --------------- | --------------------------------------------- |
+| `Enter`         | Commit chord and exit                         |
+| `Esc`           | Cancel and exit                               |
+| `Space`         | Commit and move to first beat of next bar     |
+| `Shift+Space`   | Commit and move to first beat of previous bar |
+| `;`             | Commit and move to next beat                  |
+| `Shift+;` / `:` | Commit and move to previous beat              |
+| `Mod+→`         | Commit and move to first event in next bar    |
+| `Mod+←`         | Commit and move to first event in prior bar   |
 
 ### Duration (change selected note)
 
