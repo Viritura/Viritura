@@ -1,10 +1,10 @@
 import { useState, type KeyboardEvent, type MouseEvent } from "react";
 import type { MeasureGeometry } from "@viritura/score-engine";
 import {
-  MIDDLE_LINE_PITCH,
-  STAFF_LABELS,
+  STAVES,
   STEPS_PER_BEAT,
   STEPS_PER_MEASURE,
+  barNumber,
   clampPitch,
   pitchLabel,
   snapStep,
@@ -13,7 +13,15 @@ import {
   type DemoNoteSelection,
   type DemoStaff,
 } from "./condensingScore";
-import { noteNearPoint, noteheadWidth, pitchAtY, pitchY, stepAtX, type ScorePoint } from "./scoreCoordinates";
+import {
+  middleLinePitch,
+  noteNearPoint,
+  noteheadWidth,
+  pitchAtY,
+  pitchY,
+  stepAtX,
+  type ScorePoint,
+} from "./scoreCoordinates";
 
 interface ScoreNoteTargetProps {
   readonly bounds: MeasureGeometry;
@@ -21,6 +29,7 @@ interface ScoreNoteTargetProps {
   readonly notes: readonly DemoNoteSelection[];
   readonly selection: DemoNoteSelection | null;
   readonly staff: DemoStaff;
+  readonly band: { readonly top: number; readonly bottom: number };
   readonly width: number;
   readonly height: number;
   readonly duration: DemoDuration;
@@ -36,6 +45,7 @@ export function ScoreNoteTarget({
   notes,
   selection,
   staff,
+  band,
   width,
   height,
   duration,
@@ -44,11 +54,16 @@ export function ScoreNoteTarget({
   onDelete,
   onMove,
 }: ScoreNoteTargetProps) {
-  const [cursor, setCursor] = useState({ step: 0, pitch: MIDDLE_LINE_PITCH });
+  const [cursor, setCursor] = useState(() => ({ step: 0, pitch: middleLinePitch(bounds) }));
   const [pointer, setPointer] = useState<ScorePoint | null>(null);
   const staffSpace = bounds.height / 4;
-  const targetTop = bounds.y - 1.5 * staffSpace;
-  const targetHeight = bounds.height + 3 * staffSpace;
+  const targetTop = Math.max(band.top, bounds.y - 1.5 * staffSpace);
+  const lowestNote = Math.max(...notes.map(({ note }) => pitchY(bounds, note.pitch)));
+  const targetBottom = Math.min(
+    band.bottom,
+    Math.max(bounds.y + bounds.height + 1.5 * staffSpace, lowestNote + staffSpace),
+  );
+  const targetHeight = targetBottom - targetTop;
   const contentWidth = bounds.x + bounds.width - bounds.contentX;
   const hoveredNote = pointer && noteNearPoint(bounds, grid, notes, pointer);
   const activeStep = pointer ? (hoveredNote?.note.step ?? stepAtX(grid, pointer.x, duration)) : undefined;
@@ -114,10 +129,10 @@ export function ScoreNoteTarget({
         return;
     }
     event.preventDefault();
-    const next = { step: Math.max(0, Math.min(STEPS_PER_MEASURE - 1, step)), pitch: clampPitch(pitch) };
+    const next = { step: Math.max(0, Math.min(STEPS_PER_MEASURE - 1, step)), pitch: clampPitch(staff, pitch) };
     setCursor(next);
     onMove(
-      `${STAFF_LABELS[staff]}, bar ${bounds.index + 1}, beat ${1 + next.step / STEPS_PER_BEAT}: ${pitchLabel(next.pitch)}.`,
+      `${STAVES[staff]!.label}, bar ${barNumber(bounds.index)}, beat ${1 + next.step / STEPS_PER_BEAT}: ${pitchLabel(next.pitch)}.`,
     );
   }
 
@@ -126,7 +141,7 @@ export function ScoreNoteTarget({
       type="button"
       className="score-demo-note-target"
       data-hover-note={Boolean(hoveredNote)}
-      aria-label={`${STAFF_LABELS[staff]}, bar ${bounds.index + 1}`}
+      aria-label={`${STAVES[staff]!.label}, bar ${barNumber(bounds.index)}`}
       aria-describedby="score-demo-keyboard"
       style={{
         left: `${(bounds.contentX / width) * 100}%`,
@@ -163,8 +178,8 @@ export function ScoreNoteTarget({
           aria-hidden="true"
           style={{
             ...position(selection.note),
-            left: leftAt(selection.note.step, noteheadWidth(bounds, selection.note) / 2),
-            width: `${((noteheadWidth(bounds, selection.note) + staffSpace * 0.65) / contentWidth) * 100}%`,
+            left: leftAt(selection.note.step, noteheadWidth(bounds) / 2),
+            width: `${((noteheadWidth(bounds) + staffSpace * 0.65) / contentWidth) * 100}%`,
           }}
         />
       )}

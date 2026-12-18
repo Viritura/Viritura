@@ -1,11 +1,11 @@
 import type { DisplayList, Engine, MeasureGeometry } from "@viritura/score-engine";
 import {
-  MIDDLE_LINE_PITCH,
+  PARTS,
+  STAVES,
   STEPS_PER_BEAT,
   STEPS_PER_MEASURE,
   clampPitch,
   type DemoDuration,
-  type DemoNote,
   type DemoNoteSelection,
   type DemoScore,
 } from "./condensingScore";
@@ -29,16 +29,17 @@ export function measureGrid(
       partId: bounds.partId,
     })?.x;
 
-  // Use onsets from both parts: an onset in flute 2 may fall between
-  // the first voice's beat anchors in the condensed staff.
+  // Use onsets from every part: an onset in one part may fall between
+  // another part's beat anchors on a shared condensed staff.
   const anchors = new Map([
     [0, beatX(condensed, 0) ?? condensed.contentX],
     [STEPS_PER_MEASURE, condensed.x + condensed.width],
   ]);
-  for (const [index, notes] of [score.flute1, score.flute2].entries()) {
-    const source = measures.find((m) => m.index === condensed.index && m.staffIndex === index + 1);
+  for (const { key } of PARTS) {
+    const staffIndex = STAVES.findIndex(({ parts }) => parts.length === 1 && parts[0] === key);
+    const source = measures.find((m) => m.index === condensed.index && m.staffIndex === staffIndex);
     if (!source) continue;
-    for (const note of notes) {
+    for (const note of score[key]) {
       if (note.measure !== condensed.index) continue;
       const x = beatX(source, note.step);
       if (x !== undefined) anchors.set(note.step, x);
@@ -53,17 +54,22 @@ export function measureGrid(
   });
 }
 
-export function pitchY({ y, height }: MeasureGeometry, pitch: number): number {
-  return y + height / 2 - (pitch - MIDDLE_LINE_PITCH) * (height / 8);
+export function middleLinePitch({ staffIndex }: MeasureGeometry): number {
+  return STAVES[staffIndex]!.clef.middleLine;
+}
+
+export function pitchY(bounds: MeasureGeometry, pitch: number): number {
+  return bounds.y + bounds.height / 2 - (pitch - middleLinePitch(bounds)) * (bounds.height / 8);
 }
 
 export function pitchAtY(bounds: MeasureGeometry, y: number): number {
-  return clampPitch(MIDDLE_LINE_PITCH + Math.round((pitchY(bounds, MIDDLE_LINE_PITCH) - y) / (bounds.height / 8)));
+  const middle = middleLinePitch(bounds);
+  return clampPitch(bounds.staffIndex, middle + Math.round((pitchY(bounds, middle) - y) / (bounds.height / 8)));
 }
 
-export function noteheadWidth(bounds: MeasureGeometry, note: DemoNote): number {
-  // SMuFL notehead widths in staff spaces. Beat anchors mark the left edge.
-  return (bounds.height / 4) * (note.duration.base === "whole" ? 1.66 : 1.18);
+export function noteheadWidth(bounds: MeasureGeometry): number {
+  // SMuFL black and half notehead width in staff spaces. Beat anchors mark the left edge.
+  return (bounds.height / 4) * 1.18;
 }
 
 export function stepAtX(grid: readonly number[], x: number, duration: DemoDuration): number {
@@ -85,7 +91,7 @@ export function noteNearPoint(
   let bestDistance = 1;
   for (const candidate of notes) {
     const { step, pitch } = candidate.note;
-    const halfWidth = noteheadWidth(bounds, candidate.note) / 2;
+    const halfWidth = noteheadWidth(bounds) / 2;
     const x = (point.x - grid[step]! - halfWidth) / (halfWidth + staffSpace * 0.35);
     const y = (point.y - pitchY(bounds, pitch)) / (staffSpace * 0.52);
     const distance = x * x + y * y;

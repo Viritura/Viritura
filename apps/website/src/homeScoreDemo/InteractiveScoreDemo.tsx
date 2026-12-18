@@ -8,24 +8,28 @@ import {
   DURATIONS,
   INITIAL_SCORE,
   STEPS_PER_BEAT,
+  barNumber,
   deleteNote,
+  describeParts,
   noteEntryStaff,
   pitchLabel,
   writeNote,
-  type DemoDuration,
+  type DemoDurationOption,
   type DemoNote,
   type DemoNoteSelection,
+  type CondensedRoute,
   type DemoStaff,
+  STAVES,
 } from "./condensingScore";
 
-const INITIAL_MESSAGE = "Add a note in the empty second bar, or select a note to delete it.";
+const INITIAL_MESSAGE = "Select a note to delete it, or write over the passage on any staff.";
 
 export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => void }) {
   const [engine, setEngine] = useState<Engine | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [score, setScore] = useState(INITIAL_SCORE);
-  const [duration, setDuration] = useState<DemoDuration>(DURATIONS[2]);
-  const [condensedRoute, setCondensedRoute] = useState<DemoStaff>(0);
+  const [duration, setDuration] = useState<DemoDurationOption>(DURATIONS[2]!);
+  const [condensedRoute, setCondensedRoute] = useState<CondensedRoute>(0);
   const [selection, setSelection] = useState<DemoNoteSelection | null>(null);
   const [message, setMessage] = useState(INITIAL_MESSAGE);
 
@@ -59,9 +63,9 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
     const targetStaff = noteEntryStaff(staff, condensedRoute);
     setSelection(null);
     setScore((previous) => writeNote(previous, targetStaff, note));
-    const { target } = CONDENSING_ROUTES[targetStaff];
+    const target = describeParts(STAVES[targetStaff]!.parts);
     setMessage(
-      `${note.duration.label} note ${pitchLabel(note.pitch)} in ${target}, bar ${note.measure + 1}, beat ${1 + note.step / STEPS_PER_BEAT}.`,
+      `${note.duration.label} note ${pitchLabel(note.pitch)} in ${target}, bar ${barNumber(note.measure)}, beat ${1 + note.step / STEPS_PER_BEAT}.`,
     );
   }
 
@@ -72,9 +76,9 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
       return;
     }
     const { note, parts } = next;
-    const target = parts.length === 2 ? "both flutes" : parts[0] === "flute1" ? "Flute 1" : "Flute 2";
+    const target = describeParts(parts);
     setMessage(
-      `Selected ${pitchLabel(note.pitch)} in ${target}, bar ${note.measure + 1}, beat ${1 + note.step / STEPS_PER_BEAT}.`,
+      `Selected ${pitchLabel(note.pitch)} in ${target}, bar ${barNumber(note.measure)}, beat ${1 + note.step / STEPS_PER_BEAT}.`,
     );
   }
 
@@ -92,29 +96,28 @@ export function InteractiveScoreDemo({ onSettled }: { readonly onSettled: () => 
           <div className="score-demo-durations" role="group" aria-label="Note duration">
             {DURATIONS.map((option) => (
               <Button
-                key={option.base}
+                key={option.label}
                 label={option.glyph}
                 active={option === duration}
                 useBravura
-                bravuraAlign={option.base === "whole" ? "baseline" : "center"}
                 tooltip={`${option.label} note`}
                 onClick={() => setDuration(option)}
               />
             ))}
           </div>
-          <div className="score-demo-routing" role="group" aria-label="Top staff note routing">
-            <span>Top staff</span>
-            {CONDENSING_ROUTES.map(({ staff, label, target }) => (
+          <div className="score-demo-routing" role="group" aria-label="Condensed staff note routing">
+            <span>Condensed staves</span>
+            {CONDENSING_ROUTES.map(({ route, label, target }) => (
               <Button
-                key={staff}
+                key={route}
                 label={label}
                 ariaLabel={`${label} Write to ${target}`}
                 tooltip={`Write to ${target}`}
-                active={condensedRoute === staff}
+                active={condensedRoute === route}
                 size="sm"
                 onClick={() => {
-                  setCondensedRoute(staff);
-                  setMessage(`Notes added on the top staff will go to ${target}.`);
+                  setCondensedRoute(route);
+                  setMessage(`Notes added on a condensed staff will go to ${target}.`);
                 }}
               />
             ))}
