@@ -120,6 +120,7 @@ pub(super) fn build_virtual_part_measure(
         build_virtual_measure(flat_staff, measure_index, score, force_divisi, None);
     if !force_divisi && matches!(mode, Some(MergeMode::Divisi)) {
         super::unison_opening::preserve_unison_opening(&mut part, flat_staff, score, measure_index);
+        super::amalgamated_entry::merge_aligned_entry(&mut part, flat_staff, score, measure_index);
     }
     super::source_engraving::restore_solo_clef(
         &mut part,

@@ -2800,7 +2800,7 @@
                   "type": "event",
                   "duration": { "base": "half" },
                   "notes": [{ "pitch": { "step": "A", "octave": 3 } }],
-                  "markings": { "strongAccent": {} }
+                  "markings": { "strongAccent": { "placement": "auto", "pointing": "auto" } }
                 },
                 {
                   "type": "event",
@@ -2898,7 +2898,7 @@
                   "type": "event",
                   "duration": { "base": "half" },
                   "notes": [{ "pitch": { "step": "A", "octave": 3 } }],
-                  "markings": { "strongAccent": {} }
+                  "markings": { "strongAccent": { "placement": "auto", "pointing": "auto" } }
                 },
                 {
                   "type": "event",
@@ -3836,7 +3836,7 @@
                   "type": "event",
                   "duration": { "base": "half" },
                   "notes": [{ "pitch": { "step": "A", "octave": 2 } }],
-                  "markings": { "strongAccent": { "placement": "below", "pointing": "down" } }
+                  "markings": { "strongAccent": { "placement": "auto", "pointing": "auto" } }
                 },
                 {
                   "type": "event",
@@ -3930,7 +3930,7 @@
                   "type": "event",
                   "duration": { "base": "half" },
                   "notes": [{ "pitch": { "step": "A", "octave": 2 } }],
-                  "markings": { "strongAccent": { "placement": "below", "pointing": "down" } }
+                  "markings": { "strongAccent": { "placement": "auto", "pointing": "auto" } }
                 },
                 {
                   "type": "event",

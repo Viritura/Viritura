@@ -35,6 +35,7 @@ mod system_ink;
 mod system_precompute;
 mod system_rendering;
 
+mod amalgamated_entry;
 mod authored_systems;
 mod cache_hashing;
 mod chord_merging;

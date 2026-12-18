@@ -382,7 +382,9 @@ Merge analysis evaluates the **full musical content**, not just pitch and rhythm
 4. **Different rhythms** → **Divisi**. When two players are already in unison and
    start the next bar together, a matching opening (including a complete
    triplet) can stay on one stem until their rhythms split at a beat boundary
-   that does not break a beam.
+   that does not break a beam. Conversely, when one player begins with rests
+   and then joins the other in the same rhythm at a new beam group, retain the
+   opening rests and amalgamate the compatible notes where the players join.
 
 ### Key principle
 
@@ -393,6 +395,8 @@ System-level markings (tempo, rehearsal marks, time/key signatures) are not part
 ### Amalgamation with shared markings
 
 When sources amalgamate (same rhythm, different pitches, same markings), the marking renders **once** on the combined chord — not duplicated.
+Matching tuplets retain one tuplet group, with both players' pitches on each
+shared stem.
 
 - Fl 1: C5 staccato, _ff_
 - Fl 2: E5 staccato, _ff_

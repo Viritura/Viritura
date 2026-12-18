@@ -2322,6 +2322,114 @@ fn condensing_label_overrides_reject_repeated_slots() {
 // ────── Trevi low-brass regressions ──────
 
 #[test]
+fn trevi_octave_triplet_preserves_both_players_on_one_beam() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    for event in 4..=6 {
+        for part in 2..=3 {
+            assert!(
+                dl.element_shapes.iter().any(|shape| {
+                    shape.kind == ElementKind::Notehead
+                        && shape.element_id == format!("p{part}/m18/s0/e{event}/n0")
+                }),
+                "source {part} must keep its notehead in triplet event {event}"
+            );
+        }
+    }
+    assert!(dl.selection_groups.iter().any(|group| {
+        group.element_id.starts_with("p2/m18/beam")
+            && (4..=6).all(|event| {
+                (2..=3).all(|part| {
+                    group
+                        .member_ids
+                        .contains(&format!("p{part}/m18/s0/e{event}"))
+                })
+            })
+    }));
+    let triplets: std::collections::HashSet<_> = dl
+        .element_shapes
+        .iter()
+        .filter(|shape| {
+            shape.kind == ElementKind::Tuplet && shape.element_id.starts_with("p2/m18/")
+        })
+        .map(|shape| &shape.element_id)
+        .collect();
+    assert_eq!(triplets.len(), 1, "the shared triplet is marked once");
+    assert!(
+        !dl.element_shapes.iter().any(|shape| {
+            shape.kind == ElementKind::Notehead
+                && (0..=3).any(|event| shape.element_id == format!("p3/m18/s0/e{event}/n0"))
+        }),
+        "the opening unison still has only one notehead per event"
+    );
+}
+
+#[test]
+fn trevi_bass_trombone_and_tuba_share_the_marcato_octaves() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    for measure in [30, 34] {
+        let beams: Vec<_> = dl
+            .selection_groups
+            .iter()
+            .filter(|group| group.element_id.starts_with(&format!("p2/m{measure}/beam")))
+            .collect();
+        assert_eq!(beams.len(), 1, "the repeated octave figure shares one beam");
+        for part in 2..=3 {
+            assert!(beams[0]
+                .member_ids
+                .contains(&format!("p{part}/m{measure}/s0/e1")));
+            assert!(dl.element_shapes.iter().any(|shape| {
+                shape.kind == ElementKind::Notehead
+                    && shape.element_id == format!("p{part}/m{measure}/s0/e0/n0")
+            }));
+        }
+    }
+}
+
+#[test]
+fn trevi_bass_trombone_joins_tuba_on_one_beam_on_beat_three() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    let beams: Vec<_> = dl
+        .selection_groups
+        .iter()
+        .filter(|group| group.element_id.starts_with("p2/m36/beam"))
+        .collect();
+    assert_eq!(beams.len(), 1, "beat 3 uses one beam for both players");
+    for part in 2..=3 {
+        for event in 2..=3 {
+            assert!(beams[0]
+                .member_ids
+                .contains(&format!("p{part}/m36/s0/e{event}")));
+            assert!(dl.element_shapes.iter().any(|shape| {
+                shape.kind == ElementKind::Notehead
+                    && shape.element_id == format!("p{part}/m36/s0/e{event}/n0")
+            }));
+        }
+    }
+    for event in 0..=1 {
+        assert!(dl.element_shapes.iter().any(|shape| {
+            shape.kind == ElementKind::Rest
+                && shape.element_id == format!("p2/m36/s0/__auto_m36_v0_e{event}")
+        }));
+        assert!(dl.element_shapes.iter().any(|shape| {
+            shape.kind == ElementKind::Notehead
+                && shape.element_id == format!("p3/m36/s0/__auto_m36_v0_e{event}/n0")
+        }));
+    }
+}
+
+#[test]
 fn trevi_condensed_tuba_keeps_its_quarter_rest_in_the_third_displayed_bar() {
     let score = parse_mnx(include_str!(
         "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
