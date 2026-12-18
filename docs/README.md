@@ -84,9 +84,9 @@ Guide pages can mount a live React snippet instead of embedding a screenshot:
 :::
 ```
 
-The ID resolves through the website's snippet registry. Snippets are lazy-loaded
-and can include their own state and keyboard handling. The percussion example
-uses the same workbench as the editor, with sample edits kept in the guide.
+The website's registry loads snippets by ID when needed. Snippets can manage
+their own state and keyboard input. The percussion example uses the editor's
+workbench without saving to a document.
 
 ## Rendered score samples
 

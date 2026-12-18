@@ -13,7 +13,7 @@ const SAMPLE: DrumKitTarget = {
 };
 
 function ignoreSampleChanges() {
-  // The guide only edits a disposable kit; there is no document to save.
+  // The example does not save to a document.
 }
 
 export default function PercussionPaletteSnippet() {
@@ -32,7 +32,7 @@ export default function PercussionPaletteSnippet() {
   }
 
   return (
-    <section className="docs-percussion-example" aria-label="Percussion mapping example">
+    <section className="docs-percussion-example" aria-label="Percussion map example">
       <DrumKitDialog
         open
         embedded
@@ -43,7 +43,7 @@ export default function PercussionPaletteSnippet() {
         assetBaseUrl={SCORE_ENGINE_ASSET_BASE_URL}
       />
       {audioStatus === "loading" && <p role="status">Loading percussion sounds…</p>}
-      {audioStatus === "error" && <p role="status">Sound preview is unavailable. Try selecting a drum again.</p>}
+      {audioStatus === "error" && <p role="status">Could not load percussion sounds. Select a drum to retry.</p>}
     </section>
   );
 }

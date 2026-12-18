@@ -1,8 +1,6 @@
 # Percussion Maps
 
-An unpitched percussion instrument needs more than a playback sound. Its
-**percussion map** connects each playable sound to a staff position and
-notehead, so the document can engrave and play the same musical intent.
+A **percussion map** gives each sound a staff position and a notehead.
 
 ## Open the percussion map
 
@@ -20,39 +18,29 @@ include the instrument, add another instrument, or duplicate its music.
 
 ## Understand the workbench
 
-The workbench keeps three views of the same mapping together:
+Click a notehead on the staff or a pad to hear its sound. Use the inspector to
+change its name, playback sound, notehead, or staff position.
 
-- The **engraved staff** shows the actual staff positions and noteheads.
-- The **pad grid** gives every mapped sound a selectable, playable pad.
-- The **inspector** edits the selected sound's name, playback sound, notehead,
-  and staff position.
-
-Selecting a notehead on the staff or a pad also auditions its assigned sound.
-Use this to catch mappings that look correct but play the wrong instrument.
+Try it below. Changes to the example aren't saved.
 
 :::interactive id="editor.percussion-palette"
 :::
 
 ## Start from a preset
 
-Use **Load preset** to replace the current mapping with:
+Choose a preset to replace the current map:
 
-- **Full Drum Kit** — kick, snare, hi-hats, toms, and crash;
-- **Orchestral Percussion** — snare, bass drum, crash cymbals, tambourine, and
-  triangle;
-- **Minimal (Snare + Bass)** — a two-piece starting point.
+- **Full Drum Kit**: kick, snare, hi-hats, toms, and crash.
+- **Orchestral Percussion**: snare, bass drum, crash cymbals, tambourine, and triangle.
+- **Minimal (Snare + Bass)**: snare and bass drum.
 
-Loading a preset is immediately reversible with **Undo**. Treat presets as
-starting points: adapt their sounds, positions, and noteheads to the notation
-practice expected by the performers.
+Click **Undo** to restore the previous map.
 
 ## Select and audition a sound
 
-Click a notehead on the engraved staff or click its pad. The selected sound
-appears in the inspector and plays through the current percussion kit.
-
-The pad shows its name, staff position, and notated glyph. The selected pad is
-highlighted.
+Each pad shows the sound's name, staff position, and notehead. Selecting a
+sound highlights its pad, opens it in the inspector, and plays it through the
+current kit.
 
 ## Choose the playback sound
 
@@ -66,9 +54,8 @@ MIDI numbers manually.
 
 ## Set the notehead
 
-Choose a notehead from the inspector's **Notehead** palette. Use notehead shape
-to distinguish sounds that share or nearly share a staff position—for example,
-closed and open hi-hat.
+Choose a shape from the inspector's **Notehead** palette. Use different shapes
+for sounds at or near the same staff position, such as closed and open hi-hat.
 
 The engraved staff uses the same rendering engine as the score canvas, so the
 preview is the notation that will appear in the score and instrumental part.
