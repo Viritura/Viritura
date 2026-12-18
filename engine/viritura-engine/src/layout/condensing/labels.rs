@@ -120,16 +120,21 @@ impl PlayerLabel {
 }
 
 pub(crate) fn first_sounding_position(part: &PartMeasure, ratio: f64) -> RhythmicPosition {
-    let beat = part
-        .sequences
-        .iter()
-        .enumerate()
-        .flat_map(|(index, sequence)| sequence_timeline(sequence, index, 1, ratio).events)
-        .filter(|timed| !timed.event.notes().is_empty())
-        .map(|timed| timed.key)
-        .min()
-        .map_or(0.0, BeatKey::beats);
-    // Match spacing's microbeat precision; MNX positions use whole-note units.
+    beat_position(
+        part.sequences
+            .iter()
+            .enumerate()
+            .flat_map(|(index, sequence)| sequence_timeline(sequence, index, 1, ratio).events)
+            .filter(|timed| !timed.event.notes().is_empty())
+            .map(|timed| timed.key)
+            .min()
+            .map_or(0.0, BeatKey::beats),
+    )
+}
+
+/// A quarter-note beat offset as an MNX rhythmic position (whole-note units),
+/// at spacing's microbeat precision.
+fn beat_position(beat: f64) -> RhythmicPosition {
     RhythmicPosition {
         fraction: ((beat * 1_000_000.0).round() as u32, 4_000_000),
     }
@@ -158,18 +163,9 @@ pub(crate) fn condensing_label_expression(
     }
 }
 
-/// Mid-measure unison onset as a thousandths fraction of the measure length.
-pub(crate) fn unison_onset_position(
-    onset_beat: f64,
-    active_time: &TimeSignature,
-) -> RhythmicPosition {
-    let total_beats = active_time.count as f64 * 4.0 / active_time.unit as f64;
-    RhythmicPosition {
-        fraction: (
-            (onset_beat * 1000.0).round() as u32,
-            (total_beats * 1000.0).round() as u32,
-        ),
-    }
+/// Mid-measure unison onset, given in quarter-note beats from the barline.
+pub(crate) fn unison_onset_position(onset_beat: f64) -> RhythmicPosition {
+    beat_position(onset_beat)
 }
 
 /// Analyze the music from multiple source part-measures to determine the merge mode.

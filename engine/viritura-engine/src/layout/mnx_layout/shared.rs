@@ -577,7 +577,6 @@ pub(super) fn append_partial_unison_label(
     flat_staff: &FlatStaff,
     score: &Score,
     measure_index: usize,
-    active_time: &TimeSignature,
 ) -> bool {
     let source_count = flat_staff.sources.len() as u32;
     if source_count < 2 {
@@ -603,7 +602,7 @@ pub(super) fn append_partial_unison_label(
     if let Some(expression) = super::source_engraving::apply_label_override(
         condensing_label_expression(
             format!("a {source_count}"),
-            unison_onset_position(onset_beat, active_time),
+            unison_onset_position(onset_beat),
         ),
         score,
         flat_staff.sources[0].part_index,

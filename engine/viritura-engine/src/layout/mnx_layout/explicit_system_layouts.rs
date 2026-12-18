@@ -553,7 +553,6 @@ pub(super) fn build_explicit_system_layouts<'a>(
                 effective_staff,
                 score,
                 measure_index,
-                &active_time,
             );
             if !super::source_engraving::keeps_entry_label(
                 condensing_mode.as_ref(),

@@ -811,10 +811,7 @@ pub(super) fn apply_condensing_labels(
                             prev_pms.iter().filter_map(|pm| *pm).collect();
                         if available.len() > 1 && !a2_placed.contains(&(mi - 1)) {
                             if let Some(onset_beat) = find_unison_onset_beat(&available) {
-                                let position = unison_onset_position(
-                                    onset_beat,
-                                    &resolved[mi - 1].active_time,
-                                );
+                                let position = unison_onset_position(onset_beat);
                                 // Keyed to `mi`, the bar whose unison decision it marks.
                                 if let Some(expression) =
                                     label.clone().into_expression(score, mi, position)
@@ -860,18 +857,10 @@ pub(super) fn apply_condensing_labels(
             resolved[mi].condensing_change = true;
         }
 
-        if !a2_placed.contains(&mi) {
-            let active_time = resolved[mi].active_time.clone();
-            if append_partial_unison_label(
-                &mut resolved[mi].part,
-                mode,
-                flat_staff,
-                score,
-                mi,
-                &active_time,
-            ) {
-                a2_placed.insert(mi);
-            }
+        if !a2_placed.contains(&mi)
+            && append_partial_unison_label(&mut resolved[mi].part, mode, flat_staff, score, mi)
+        {
+            a2_placed.insert(mi);
         }
 
         if !super::source_engraving::keeps_entry_label(mode, flat_staff, score, mi) {

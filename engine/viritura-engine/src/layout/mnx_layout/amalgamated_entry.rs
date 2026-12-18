@@ -1,5 +1,6 @@
 use super::super::full_score::FlatStaff;
 use super::chord_merging::merge_chord_event;
+use super::incoming_connections::{connection_scope, has_incoming_slur, has_incoming_tie};
 use crate::model::*;
 
 /// Keep the opening rests on the entering player's voice, then share a stem
@@ -52,6 +53,11 @@ pub(super) fn merge_aligned_entry(
         }
         _ => return,
     };
+    let Some(playing_part) = playing.source_part_index else {
+        return;
+    };
+    // The ongoing player's events become spaces from the entry onward.
+    let playing_scope = connection_scope(score, playing_part, measure_index);
     let (Some(delayed), Some(ongoing)) = (plain_events(entering), plain_events(playing)) else {
         return;
     };
@@ -69,7 +75,11 @@ pub(super) fn merge_aligned_entry(
         || !delayed[entry..]
             .iter()
             .zip(&ongoing[entry..])
-            .all(|(a, b)| can_share_stem(a, b))
+            .all(|(a, b)| {
+                can_share_stem(a, b)
+                    && !has_incoming_slur(&playing_scope, b)
+                    && !has_incoming_tie(&playing_scope, b)
+            })
     {
         return;
     }
@@ -116,8 +126,7 @@ fn can_share_stem(a: &Event, b: &Event) -> bool {
         && a.markings == b.markings
         && a.fermata == b.fermata
         && [a, b].iter().all(|event| {
-            event.id.is_none()
-                && event.slurs.is_none()
+            event.slurs.is_none()
                 && event.glissandos.is_none()
                 && event.lyrics.is_none()
                 && event.staff.is_none()
@@ -125,5 +134,5 @@ fn can_share_stem(a: &Event, b: &Event) -> bool {
         })
         && [na, nb]
             .iter()
-            .all(|note| note.id.is_none() && note.ties.is_none() && note.staff.is_none())
+            .all(|note| note.ties.is_none() && note.staff.is_none())
 }

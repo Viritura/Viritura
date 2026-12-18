@@ -1,5 +1,6 @@
 use super::super::condensing::{analyze_merge_mode, MergeMode};
 use super::super::full_score::FlatStaff;
+use super::incoming_connections::{has_incoming_slur, has_incoming_tie};
 use crate::model::*;
 
 /// Keep an established two-player unison through the shared opening of a bar
@@ -61,13 +62,18 @@ pub(super) fn preserve_unison_opening(
     ) else {
         return;
     };
+    // The second player's opening is hidden, so nothing else may end there.
+    let b_scope = [b_prev, b_now];
     let mut spaces = Vec::new();
     let mut prefix_event_count = 0;
     let mut beat = 0.0;
     for (index, (a_item, b_item)) in upper.content.iter().zip(&lower.content).enumerate() {
-        let Some((duration, events)) =
-            shared_item(a_item, b_item, (index == 0).then_some((a_last, b_last)))
-        else {
+        let Some((duration, events)) = shared_item(
+            a_item,
+            b_item,
+            (index == 0).then_some((a_last, b_last)),
+            &b_scope,
+        ) else {
             break;
         };
         beat += duration.duration.total_beats() * f64::from(duration.multiple);
@@ -125,9 +131,12 @@ fn shared_item(
     a: &SequenceContent,
     b: &SequenceContent,
     incoming: Option<(&Event, &Event)>,
+    b_scope: &[&PartMeasure],
 ) -> Option<(TupletDuration, usize)> {
     match (a, b) {
-        (SequenceContent::Event(a), SequenceContent::Event(b)) if shared_event(a, b, incoming) => {
+        (SequenceContent::Event(a), SequenceContent::Event(b))
+            if shared_event(a, b, incoming, b_scope) =>
+        {
             Some((
                 TupletDuration {
                     duration: a.duration.clone(),
@@ -136,10 +145,20 @@ fn shared_item(
                 1,
             ))
         }
-        (SequenceContent::Tuplet(a), SequenceContent::Tuplet(b)) if a == b && a.span.is_none() => {
+        (SequenceContent::Tuplet(a), SequenceContent::Tuplet(b))
+            if a.span.is_none()
+                && a.content.len() == b.content.len()
+                && Tuplet {
+                    content: Vec::new(),
+                    ..a.clone()
+                } == Tuplet {
+                    content: Vec::new(),
+                    ..b.clone()
+                } =>
+        {
             let mut count = 0;
-            for item in &a.content {
-                count += shared_item(item, item, None)?.1;
+            for (a_item, b_item) in a.content.iter().zip(&b.content) {
+                count += shared_item(a_item, b_item, None, b_scope)?.1;
             }
             Some((a.outer.clone(), count))
         }
@@ -147,15 +166,22 @@ fn shared_item(
     }
 }
 
-fn shared_event(a: &Event, b: &Event, incoming: Option<(&Event, &Event)>) -> bool {
+/// Authored IDs only distinguish the two players' copies of a shared event,
+/// so they are ignored except where an incoming tie or slur ends on the
+/// second player's hidden copy.
+fn shared_event(
+    a: &Event,
+    b: &Event,
+    incoming: Option<(&Event, &Event)>,
+    b_scope: &[&PartMeasure],
+) -> bool {
     if a.is_rest()
         || b.is_rest()
-        || a.id.is_some()
-        || b.id.is_some()
         || a.slurs.is_some()
         || a.glissandos.is_some()
         || a.lyrics.is_some()
         || a.notes().len() != b.notes().len()
+        || has_incoming_slur(b_scope, b)
     {
         return false;
     }
@@ -166,31 +192,34 @@ fn shared_event(a: &Event, b: &Event, incoming: Option<(&Event, &Event)>) -> boo
     {
         return false;
     }
-    if a == b {
-        return a.notes().iter().all(|note| note.id.is_none());
-    }
+    let incoming_tie = has_incoming_tie(b_scope, b);
     let mut a = a.clone();
     let mut b = b.clone();
+    a.id = None;
+    b.id = None;
+    let mut tied_into = false;
     for (an, bn) in a
         .notes
         .iter_mut()
         .flatten()
         .zip(b.notes.iter_mut().flatten())
     {
-        if an.id.is_some() || bn.id.is_some() {
-            let (Some((a_last, b_last)), Some(a_id), Some(b_id)) =
-                (incoming, an.id.take(), bn.id.take())
-            else {
-                return false;
-            };
-            // The preceding unison retains the first player's tie. Only drop
-            // the other target when both sources tied from the same pitch.
-            if !ties_to(a_last, an, &a_id) || !ties_to(b_last, bn, &b_id) {
-                return false;
-            }
+        let (a_id, b_id) = (an.id.take(), bn.id.take());
+        // The preceding unison retains the first player's tie. Only drop
+        // the other target when both sources tied from the same pitch.
+        let tied = |last: Option<&Event>, note: &Note, id: Option<String>| {
+            last.zip(id)
+                .is_some_and(|(last, id)| ties_to(last, note, &id))
+        };
+        let a_tied = tied(incoming.map(|(a_last, _)| a_last), an, a_id);
+        let b_tied = tied(incoming.map(|(_, b_last)| b_last), bn, b_id);
+        if a_tied != b_tied {
+            return false;
         }
+        tied_into |= b_tied;
     }
-    a == b
+    // Any other tie into the hidden copy would lose its endpoint.
+    (tied_into || !incoming_tie) && a == b
 }
 
 fn ties_to(previous: &Event, note: &Note, id: &str) -> bool {
