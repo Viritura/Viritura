@@ -139,9 +139,7 @@ calibration in **Settings > Appearance**.
 | Zoom slider and percentage | Drag to zoom; click the percentage to return to 100%                   | Setup, Write, Engrave, Click, Publish, Review |
 | Ruler button               | Calibrates the display so 100% matches the printed size                | Setup, Write, Engrave, Publish                |
 
-**Horizon** is available in Setup, Write, and Click. When measures have the wrong
-number of beats, Write also shows a warning in the status bar with **Repair**
-and **Dismiss** actions.
+**Horizon** is available in Setup, Write, and Click.
 
 You can also zoom with `Mod+=`, `Mod+-`, and `Mod+0` (reset), or with
 `Mod`+wheel. See [Viewing & Review](/docs/viewing-and-review) for view modes,
