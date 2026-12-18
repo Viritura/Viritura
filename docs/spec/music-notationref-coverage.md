@@ -1,12 +1,12 @@
 # Music Notation Reference coverage audit
 
-<!-- notationref-audit-meta {"taxonomyCommit":"7aca090091a3f25f5ee726ba1f124612f3d39677","mnxCommit":"345a0a14e30c553d2c89f914ed5836b69d80f2e1","musicXmlCommit":"7464ab1405a945f4f418a4119a82c2c826752e8b","virituraCommit":"2958544e3693fa8fbe66a7a41df8f0b31d163d62","upstreamSyncedAt":"2026-12-18","virituraAuditedAt":"2026-11-29"} -->
+<!-- notationref-audit-meta {"taxonomyCommit":"7aca090091a3f25f5ee726ba1f124612f3d39677","mnxCommit":"345a0a14e30c553d2c89f914ed5836b69d80f2e1","musicXmlCommit":"7464ab1405a945f4f418a4119a82c2c826752e8b","virituraCommit":"f608f4eb0b8be2aecb627a46dce51892e865d955","upstreamSyncedAt":"2026-12-18","virituraAuditedAt":"2026-12-18"} -->
 
 > Taxonomy: [`music-notationref@7aca090`](https://github.com/w3c-cg/music-notationref/commit/7aca090091a3f25f5ee726ba1f124612f3d39677)
 > · MNX matrix: [`mnx@345a0a1`](https://github.com/w3c-cg/mnx/commit/345a0a14e30c553d2c89f914ed5836b69d80f2e1)
 > · MusicXML matrix: [`musicxml@7464ab1`](https://github.com/w3c-cg/musicxml/commit/7464ab1405a945f4f418a4119a82c2c826752e8b)
-> · Viritura source: [`2958544`](https://github.com/Viritura/Viritura/commit/2958544e3693fa8fbe66a7a41df8f0b31d163d62)
-> · Upstream synced 2026-12-18; Viritura audited 2026-11-29.
+> · Viritura source: [`f608f4e`](https://github.com/Viritura/Viritura/commit/f608f4eb0b8be2aecb627a46dce51892e865d955)
+> · Upstream synced 2026-12-18; Viritura audited 2026-12-18.
 
 This source-first audit maps every visible leaf row in the W3C Music Notation
 Reference to the current Viritura MNX ingest/model/engraving pipeline and the
