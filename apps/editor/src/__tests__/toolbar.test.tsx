@@ -140,19 +140,78 @@ describe("Toolbar", () => {
     act(() => noteInputActions.setRhythmSource({ partIndex: 0, staffIndex: 0, voice: 1 }));
     click(trigger);
     const dialog = document.querySelector('[role="dialog"]')!;
-    const summary = dialog.querySelector("summary")!;
-    click(summary);
-    const checkboxes = Array.from(dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
-    expect(checkboxes.map((checkbox) => checkbox.labels?.[0]?.textContent)).toEqual([
+    expect(dialog.querySelector("details")).toBeNull();
+    const switches = Array.from(dialog.querySelectorAll<HTMLInputElement>('[role="switch"]'));
+    expect(switches.map((control) => control.labels?.[1]?.textContent)).toEqual([
       "Articulations",
       "Written dynamics",
       "Slurs",
     ]);
-    expect(checkboxes.every((checkbox) => !checkbox.checked)).toBe(true);
-    click(checkboxes[2]!);
-    expect(checkboxes[2]?.checked).toBe(true);
+    expect(switches.every((control) => !control.checked)).toBe(true);
+    click(switches[2]!);
+    expect(switches[2]?.checked).toBe(true);
     expect(trigger.getAttribute("data-active")).toBe("true");
     expect(trigger.getAttribute("aria-label")).toContain("also copying slurs");
+  });
+
+  it("filters long source lists and selects the first match with Enter", () => {
+    const { container, harness } = renderToolbarWithHarness();
+    const names = [
+      "Flute",
+      "Oboe",
+      "Clarinet",
+      "Bassoon",
+      "Horn",
+      "Trumpet",
+      "Timpani",
+      "Violin I",
+      "Violin II",
+      "Cello",
+    ];
+    const score: Score = {
+      mnx: { version: 1 },
+      global: { measures: [{ time: { count: 4, unit: 4 } }] },
+      parts: names.map((name, index) => ({
+        name,
+        measures: [
+          {
+            sequences: [
+              {
+                content: [
+                  {
+                    type: "event",
+                    id: `e${index}`,
+                    duration: { base: "whole" },
+                    notes: [{ id: `n${index}`, pitch: { step: "C", octave: 4 } }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      })),
+    };
+    act(() => harness.loadScore(score));
+    click(getByTestId(container, "toolbar-rhythm-source"));
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const search = dialog.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const type = (value: string) =>
+      act(() => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+        setter.call(search, value);
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    type("violin");
+    const rows = () =>
+      Array.from(dialog.querySelectorAll('[aria-label="Rhythm source"] button')).map((row) => row.textContent);
+    expect(rows()).toEqual(["Violin I", "Violin II"]);
+    type("piccolo");
+    expect(dialog.textContent).toContain("No matching instruments.");
+    type("cello");
+    act(() => {
+      search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(getByTestId(container, "toolbar-rhythm-source").getAttribute("aria-label")).toBe("Follow source: Cello");
   });
 
   it("makes rhythm reading and manual durations mutually exclusive", () => {

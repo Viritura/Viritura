@@ -2,40 +2,60 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--elevation-2);
   composes: vi-glass-floating from global;
-  inline-size: min(18rem, calc(100vw - 16px));
+  inline-size: min(18rem, calc(100vw - 24px));
   padding: 6px;
   z-index: 60;
 }
 
 .title {
-  font-size: var(--type-small-size);
-  font-weight: var(--type-heading-weight);
-  padding: 4px 8px;
+  margin: 0;
+  padding: 4px 8px 6px;
 }
 
-.sources {
-  max-block-size: min(40vh, 18rem);
-  overflow: auto;
+.searchWrap {
+  padding: 0 2px 6px;
 }
 
-.options {
+.list {
+  max-block-size: min(45vh, 20rem);
+  overflow-y: auto;
+}
+
+.groupLabel {
+  padding: 8px 8px 2px;
+}
+
+.check {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.rowName {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  margin: 0;
+  padding: 10px 8px;
+  text-align: center;
+}
+
+.copy {
   border-block-start: 1px solid var(--border);
-  font-size: var(--type-small-size);
-  margin-block-start: 4px;
+  margin-block-start: 6px;
 }
 
-.options summary {
-  cursor: pointer;
-  padding: 6px 8px;
+.hint {
+  margin: 0;
+  padding: 0 8px 6px;
 }
 
-.checkboxes {
+.switches {
   display: grid;
-  gap: 6px;
-  padding: 0 8px 8px;
-}
-
-.checkboxes p {
-  color: var(--text-muted);
-  margin: 0 0 2px;
+  gap: 8px;
+  padding: 2px 8px 8px;
 }

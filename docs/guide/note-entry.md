@@ -185,14 +185,15 @@ the same instrument, such as the other hand of a piano.
 
 To copy the rhythm of another staff while you enter pitches, choose that staff
 and voice from **Follow source** (the glasses icon) in the note input
-toolbar, just before the duration buttons. Each note you enter then takes the
+toolbar, just before the duration buttons. In larger scores, type in the search
+box to find an instrument quickly. Each note you enter then takes the
 duration of the matching source note, including tuplets. Pitch entry skips
 source rests and writes at the next note. If that note is tied, one pitch entry
 copies the whole tie chain and advances past it. Use rest entry to write a rest
 at the current position. This is useful for doublings and homophonic writing.
 
-Open **Copy options** to also follow articulations, written dynamics, or slurs.
-These are off by default. Written dynamics at the source note's position are
+Use the **Also copy** switches to also follow articulations, written dynamics,
+or slurs. These are off by default. Written dynamics at the source note's position are
 copied without replacing existing markings; hairpins are not copied. A slur
 appears when you enter its last note, and only if you entered its first note
 while following the same source with **Slurs** enabled.
