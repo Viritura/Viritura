@@ -386,13 +386,14 @@ pub(super) fn render_close_to_note_articulations(
 pub(super) fn render_staff_anchored_articulations(
     dl: &mut DisplayList,
     staff_glyphs: &[&ArticGlyph],
-    close_glyphs_empty: bool,
     in_slur: bool,
-    mut cur_pos: f64,
     mut prev_far_edge: Option<f64>,
+    has_stem: bool,
+    stem_up: bool,
     place_below: bool,
     top_pos: f64,
     bottom_pos: f64,
+    stem_tip_pos: f64,
     config: &LayoutConfig,
     sp: f64,
     min_gap: f64,
@@ -408,16 +409,25 @@ pub(super) fn render_staff_anchored_articulations(
     // Heuristic clearance for the slur arc (~2.5 sp = 5 half-spaces).
     let slur_clearance: f64 = if in_slur { 5.0 } else { 0.0 };
 
-    if close_glyphs_empty {
-        // Start from staff edge
-        cur_pos = if place_below {
-            let start = (bottom_pos + config.artic_distance_head * 2.0 + slur_clearance)
-                .max(9.0 + slur_clearance);
-            snap_to_space(start, true)
+    // Near edge of the first glyph when Pass 1 placed nothing. Standard
+    // engraving practice: measure the articulation distance from the notehead
+    // edge (or stem tip on the stem side), exactly as for close-to-note marks;
+    // `keep_glyph_outside_staff` then lifts it clear of the staff.
+    let mut anchor_edge = articulation_stack_start(
+        top_pos,
+        bottom_pos,
+        stem_tip_pos,
+        has_stem,
+        stem_up,
+        place_below,
+        slur_clearance,
+        config,
+    );
+    if prev_far_edge.is_none() && in_slur {
+        anchor_edge = if place_below {
+            anchor_edge.max(9.0 + slur_clearance)
         } else {
-            let start = (top_pos - config.artic_distance_head * 2.0 - slur_clearance)
-                .min(-1.0 - slur_clearance);
-            snap_to_space(start, false)
+            anchor_edge.min(-1.0 - slur_clearance)
         };
     } else if slur_clearance > 0.0 {
         // Push the existing far-edge out so marcato sits past the slur arc.
@@ -435,13 +445,7 @@ pub(super) fn render_staff_anchored_articulations(
         let artic_w = smufl::articulation_width(codepoint) * sp;
         let (glyph_top_off, glyph_bottom_off) = glyph_vertical_offsets_half_spaces(codepoint);
 
-        let anchor_edge = cur_pos
-            + if place_below {
-                glyph_top_off
-            } else {
-                glyph_bottom_off
-            };
-        cur_pos = articulation_stack_position(
+        let mut cur_pos = articulation_stack_position(
             anchor_edge,
             prev_far_edge,
             min_gap,
@@ -684,7 +688,7 @@ pub(crate) fn render_articulations(
 
     // ── Pass 1: close-to-note articulations ─────────────────────────
     let min_gap = config.artic_min_distance * 2.0;
-    let (cur_pos, prev_far_edge) = render_close_to_note_articulations(
+    let (_, prev_far_edge) = render_close_to_note_articulations(
         dl,
         &close_glyphs,
         has_staccato_accent,
@@ -709,13 +713,14 @@ pub(crate) fn render_articulations(
     let prev_far_edge = render_staff_anchored_articulations(
         dl,
         &staff_glyphs,
-        close_glyphs.is_empty(),
         slur_role.is_some(),
-        cur_pos,
         prev_far_edge,
+        has_stem,
+        stem_up,
         place_below,
         top_pos,
         bottom_pos,
+        stem_tip_pos,
         config,
         sp,
         min_gap,

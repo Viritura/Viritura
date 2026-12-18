@@ -732,6 +732,69 @@ fn test_articulations_marcato_stacks_outside() {
 }
 
 #[test]
+fn test_marcato_clears_notehead_outside_staff() {
+    // Standard engraving practice: a marcato keeps the same notehead clearance
+    // as other articulations (≈ ½ sp from the notehead edge), including on
+    // ledger-line notes where the staff does not push it outward.
+    for (step, octave) in [("A", 5), ("C", 6), ("E", 6), ("C", 4), ("A", 3)] {
+        let json = format!(
+            r#"{{
+            "mnx": {{"version": 1}},
+            "global": {{"measures": [{{"time": {{"count": 1, "unit": 4}}}}]}},
+            "parts": [{{"measures": [{{
+                "clefs": [{{"clef": {{"sign": "G", "staffPosition": -2}}}}],
+                "sequences": [{{"content": [
+                    {{"duration": {{"base": "quarter"}}, "markings": {{"strongAccent": {{}}}},
+                     "notes": [{{"pitch": {{"step": "{step}", "octave": {octave}}}}}]}}
+                ]}}]
+            }}]}}]
+        }}"#
+        );
+        let score = parse_mnx(&json).unwrap();
+        let config = LayoutConfig::default();
+        let dl = layout_score(&score, 0, &config);
+        let sp = config.sp;
+
+        let notehead_y = dl
+            .commands
+            .iter()
+            .find_map(|cmd| match cmd {
+                RenderCommand::DrawGlyph { codepoint, y, .. }
+                    if *codepoint == smufl::NOTEHEAD_BLACK =>
+                {
+                    Some(*y)
+                }
+                _ => None,
+            })
+            .expect("notehead glyph");
+        let (codepoint, marcato_y) = dl
+            .commands
+            .iter()
+            .find_map(|cmd| match cmd {
+                RenderCommand::DrawGlyph { codepoint, y, .. }
+                    if *codepoint == smufl::ARTIC_MARCATO_ABOVE
+                        || *codepoint == smufl::ARTIC_MARCATO_BELOW =>
+                {
+                    Some((*codepoint, *y))
+                }
+                _ => None,
+            })
+            .expect("marcato glyph");
+        let (_, by, _, bh) = smufl::glyph_bbox(codepoint);
+        let gap = if codepoint == smufl::ARTIC_MARCATO_ABOVE {
+            (notehead_y - config.notehead_ry * sp) - (marcato_y + (by + bh) * sp)
+        } else {
+            (marcato_y + by * sp) - (notehead_y + config.notehead_ry * sp)
+        };
+        assert!(
+            gap >= (config.artic_distance_head - 0.01) * sp,
+            "{step}{octave}: marcato only {:.2} sp from notehead",
+            gap / sp
+        );
+    }
+}
+
+#[test]
 fn test_mixed_articulations_have_consistent_near_edge_distance() {
     // Same pitch for all events so articulation near-edge (closest side to note)
     // should be consistently aligned across glyph shapes.
