@@ -1,5 +1,5 @@
 import type { Duration, Score, SequenceContent, Tuplet } from "@viritura/core";
-import { isRest, resolvePartDisplayNames } from "@viritura/core";
+import { resolvePartDisplayNames } from "@viritura/core";
 import { beatPositionToFraction } from "../../app/timedAnnotationPosition";
 import { durationToBeats, sequenceContentBeats } from "../../commands/noteCommands";
 import { insertTupletAt } from "../../commands/tupletCommands";
@@ -9,7 +9,6 @@ const EPSILON = 1e-6;
 
 export interface RhythmSlot {
   duration: Duration;
-  isRest: boolean;
   realBeats: number;
   tuplet?: {
     container: Tuplet;
@@ -45,7 +44,6 @@ function findTupletSlot(tuplet: Tuplet, startBeat: number, beatPosition: number)
         kind: "slot",
         slot: {
           duration: item.duration,
-          isRest: isRest(item),
           realBeats,
           tuplet: { container: tuplet, startBeat, eventIndex: index },
         },
@@ -73,7 +71,7 @@ export function resolveRhythmSlot(
   for (const item of sequence.content) {
     const realBeats = sequenceContentBeats(item);
     if (item.type === "event" && exact(position, beatPosition)) {
-      return { kind: "slot", slot: { duration: item.duration, isRest: isRest(item), realBeats } };
+      return { kind: "slot", slot: { duration: item.duration, realBeats } };
     }
     if (item.type === "tuplet" && beatPosition >= position - EPSILON && beatPosition < position + realBeats - EPSILON) {
       return findTupletSlot(item, position, beatPosition);

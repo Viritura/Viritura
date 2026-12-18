@@ -546,25 +546,6 @@ function applyEntryToDraft(
   }
 }
 
-function consumeLockedRest(
-  ctx: KeyboardHandlerContext,
-  currentScore: Score,
-  entryCtx: EntryContext,
-  plan: InsertPlan,
-): void {
-  const resultScore = produce(currentScore, (draft) => {
-    applyEntryToDraft(draft, "rest", { step: "C", octave: 4 }, plan, entryCtx.staffIdx);
-  });
-  ctx.updateScore(resultScore, { start: plan.measureIdx, end: plan.measureIdx });
-  const cursor = advanceCursorAfterEntry(
-    resultScore,
-    { measureIndex: plan.measureIdx, beatPosition: plan.beatPos, partIndex: entryCtx.partIndex },
-    entryCtx.lane,
-    durationToBeats(plan.duration),
-  );
-  ctx.setCursor({ ...cursor, staffIndex: entryCtx.staffIdx });
-}
-
 function advanceAfterInsert(
   ctx: KeyboardHandlerContext,
   resultScore: Score,
@@ -733,10 +714,6 @@ export function handleNoteEntry(step: string, isChord: boolean, ctx: KeyboardHan
 
   const plan = planInsert(ctx, currentScore, entryCtx);
   if (!plan) return;
-  if (plan.rhythmSlot?.isRest) {
-    consumeLockedRest(ctx, currentScore, entryCtx, plan);
-    return;
-  }
   const plannedEntryCtx = {
     ...entryCtx,
     cursorMeasure: plan.measureIdx,
@@ -779,10 +756,6 @@ export function handleMidiNoteEntry(midiNote: number, ctx: KeyboardHandlerContex
 
   const plan = planInsert(ctx, currentScore, entryCtx);
   if (!plan) return;
-  if (plan.rhythmSlot?.isRest) {
-    consumeLockedRest(ctx, currentScore, entryCtx, plan);
-    return;
-  }
   const plannedKeyFifths = resolveKeyAtMeasure(currentScore, plan.measureIdx);
   const plannedSoundingPitch = midiNoteToPitch(midiNote, plannedKeyFifths);
   const writtenPitch = resolveWrittenPitchFromSounding(

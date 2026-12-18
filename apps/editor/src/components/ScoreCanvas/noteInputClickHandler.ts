@@ -250,7 +250,6 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
           prepareLaneSequence(draft, partIndex, measureIndex, lane);
         });
 
-  let sourceRest = false;
   if (noteInputState.rhythmSource) {
     const resolved = resolveRhythmSlot(score, noteInputState.rhythmSource, measureIndex, beatPosition);
     if (resolved.kind === "exhausted") {
@@ -264,9 +263,8 @@ export function addNoteAtClick(args: AddNoteAtClickArgs): void {
     }
     duration = { ...resolved.slot.duration };
     noteBeats = durationToBeats(duration);
-    sourceRest = resolved.slot.isRest;
   }
-  const isRestEntry = noteInputState.isRest || sourceRest;
+  const isRestEntry = noteInputState.isRest;
 
   // Resolve active clef for this measure and staff (walk backwards)
   let activeClef: Clef =

@@ -125,6 +125,20 @@ function runClick(
 afterEach(() => resetNoteInputStore());
 
 describe("addNoteAtClick — staff/voice resolution on lower staves", () => {
+  it("borrows a source rest's duration for a clicked note", () => {
+    const score = makeTwoPartScore();
+    const duration = { base: "half", dots: 1 } as const;
+    score.parts[0]!.measures[0]!.sequences[0]!.content = [{ type: "event", duration, rest: {} }];
+    const result = runClick(score, {
+      ...makeNoteInputState(),
+      rhythmSource: { partIndex: 0, staffIndex: 0, voice: 1 },
+    });
+    expect(result.parts[1]!.measures[0]!.sequences[0]!.content[0]).toMatchObject({
+      duration,
+      notes: [{ pitch: expect.any(Object) }],
+    });
+  });
+
   it("writes an l.v. tie on a drum hit when tie entry has no target", () => {
     const score = makeTwoPartScore();
     score.parts[1]!.kit = { crash: { staffPosition: 4 } };

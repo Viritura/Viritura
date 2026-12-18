@@ -400,7 +400,10 @@ describe("handleNoteEntry", () => {
     });
   });
 
-  it("copies a source rest and advances without entering the attempted pitch", () => {
+  it.each([
+    ["keyboard", (ctx: KeyboardHandlerContext) => handleNoteEntry("C", false, ctx)],
+    ["MIDI", (ctx: KeyboardHandlerContext) => handleMidiNoteEntry(60, ctx)],
+  ])("borrows a source rest's duration for a %s note and advances", (_, enterNote) => {
     let score = makeScore();
     score.parts.unshift({
       name: "Source",
@@ -439,11 +442,12 @@ describe("handleNoteEntry", () => {
       previewPitch: vi.fn(),
     } as unknown as KeyboardHandlerContext;
 
-    handleNoteEntry("C", false, context);
+    enterNote(context);
 
-    expect(score.parts[1]!.measures[0]!.sequences[0]!.content.some((item) => item.type === "event" && item.notes)).toBe(
-      false,
-    );
+    expect(score.parts[1]!.measures[0]!.sequences[0]!.content[0]).toMatchObject({
+      duration: { base: "quarter" },
+      notes: [{ pitch: { step: "C" } }],
+    });
     expect(setCursor).toHaveBeenCalledWith({ measureIndex: 0, beatPosition: 1, partIndex: 1, staffIndex: 0 });
   });
 
@@ -528,7 +532,7 @@ describe("handleNoteEntry", () => {
       outer,
       content: [
         { duration: note.duration, notes: [{ pitch: { step: "C" } }] },
-        { duration: note.duration, rest: {} },
+        { duration: note.duration, notes: [{ pitch: { step: "D" } }] },
         { duration: note.duration, notes: [{ pitch: { step: "E" } }] },
       ],
     });

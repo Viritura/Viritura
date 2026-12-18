@@ -39,12 +39,12 @@ function sourceScore(): Score {
 describe("rhythm lock source resolution", () => {
   it("resolves an exact physical part, staff, and voice source slot", () => {
     const result = resolveRhythmSlot(sourceScore(), { partIndex: 0, staffIndex: 0, voice: 2 }, 0, 2);
-    expect(result).toMatchObject({ kind: "slot", slot: { duration: { base: "half" }, isRest: false } });
+    expect(result).toMatchObject({ kind: "slot", slot: { duration: { base: "half" } } });
   });
 
-  it("returns a source rest as an automatic rest slot", () => {
+  it("resolves the duration at a source rest", () => {
     const result = resolveRhythmSlot(sourceScore(), { partIndex: 0, staffIndex: 0, voice: 1 }, 0, 1);
-    expect(result).toMatchObject({ kind: "slot", slot: { duration: { base: "quarter" }, isRest: true } });
+    expect(result).toMatchObject({ kind: "slot", slot: { duration: { base: "quarter" }, realBeats: 1 } });
   });
 
   it("requires a source event boundary instead of splitting a source slot", () => {
@@ -55,7 +55,7 @@ describe("rhythm lock source resolution", () => {
 
   it("uses the next global measure's meter-aligned source content", () => {
     const result = resolveRhythmSlot(sourceScore(), { partIndex: 0, staffIndex: 0, voice: 1 }, 1, 2);
-    expect(result).toMatchObject({ kind: "slot", slot: { duration: { base: "quarter" }, isRest: false } });
+    expect(result).toMatchObject({ kind: "slot", slot: { duration: { base: "quarter" } } });
   });
 
   it("reports source exhaustion for a missing voice or measure", () => {
@@ -89,7 +89,7 @@ describe("rhythm lock source resolution", () => {
     const result = resolveRhythmSlot(score, { partIndex: 0, staffIndex: 0, voice: 1 }, 0, 1 / 3);
     expect(result).toMatchObject({
       kind: "slot",
-      slot: { duration: { base: "eighth" }, isRest: true, realBeats: 1 / 3, tuplet: { eventIndex: 1 } },
+      slot: { duration: { base: "eighth" }, realBeats: 1 / 3, tuplet: { eventIndex: 1 } },
     });
   });
 
