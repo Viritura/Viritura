@@ -803,11 +803,6 @@
   line-height: 1.55;
 }
 
-.collaboration-note {
-  font-size: 0.76rem !important;
-  margin-top: 1.25rem;
-}
-
 .marketing-home .open-approach {
   align-items: start;
   border-bottom: 1px solid var(--site-keyline);

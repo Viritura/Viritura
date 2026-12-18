@@ -467,9 +467,6 @@ export function LiveShareSection() {
         <p className="collaboration-lede">
           Share a live room to edit together and see where everyone is working, right on the staves.
         </p>
-        <p className="collaboration-note">
-          Live-room hosting currently requires a Chromium browser. Cloud-backed project sync remains in development.
-        </p>
       </div>
       <FeaturePreview
         image="live-share-preview"

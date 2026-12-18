@@ -54,6 +54,7 @@ describe("static route rendering", () => {
     expect(review).toContain('src="/version-history-preview.png"');
     expect(review).not.toContain('src="/live-share-preview.png"');
     expect(liveShare).toContain('src="/live-share-preview.png"');
-    expect(liveShare).toContain("Live-room hosting currently requires a Chromium browser.");
+    expect(liveShare).not.toContain("Live-room hosting currently requires a Chromium browser.");
+    expect(liveShare).not.toContain("Cloud-backed project sync remains in development.");
   });
 });
