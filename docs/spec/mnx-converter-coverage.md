@@ -4,7 +4,7 @@ For the source-validated, row-by-row comparison against the W3C Music Notation
 Reference, see [music-notationref-coverage.md](./music-notationref-coverage.md).
 
 Status snapshot of how Viritura's MNX parser/serializer and MusicXML → MNX
-converter cover MNX schema version 65, including remaining import and
+converter cover MNX schema version 66, including remaining import and
 editor-integration gaps.
 
 ## Integration status
@@ -18,6 +18,9 @@ editor-integration gaps.
   omitting it.
 - Unscoped part-measure text applies to its owning part's staves. MusicXML
   export reports when part-wide or between-staff scope cannot be preserved.
+- MusicXML import identifies each staff of a multi-staff part explicitly.
+  Selected-score export treats an omitted source staff as staff 1, not the
+  whole part. Export without a selected layout still includes all staves.
 - MusicXML/MXL imports note slides on their originating chord note, native
   coda destinations and all jump types. To Coda routing is distinct from a
   destination sign; ambiguous multi-sign routes remain unsupported.
@@ -27,7 +30,7 @@ editor-integration gaps.
   integration review; schema acceptance alone does not establish those paths.
 - The pinned Denigma producer (`bce9255f`) emits document version `65` and
   gap-report schema v8. Its eleven acceptance scores validate against MNX
-  schema 65, including native noteheads, positioned text, text formatting,
+  schema 66, including native noteheads, positioned text, text formatting,
   tablature, clefs, staff state, and articulation gaps. Unsupported gap types
   remain explicit unhandled import diagnostics; unsupported MNX output fails
   acceptance rather than being adapted from an old draft.
@@ -144,7 +147,7 @@ concern: `convertMusicXmlToMnx.ts` (entrypoint), `diagnostics.ts`,
 
 **Features attached as `_x.viritura` vendor extensions** (no MNX-native equivalent yet):
 
-- Trills, mordents, turn variants, event-level arpeggios, and fingerings
+- Trills, mordents, turn variants, and fingerings
 - Rehearsal marks, system text, and pedal markings
 - Score metadata (title, creators, work, and movement details)
 - Glissando/slide spans and common chord symbols

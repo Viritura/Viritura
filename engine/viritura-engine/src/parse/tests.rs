@@ -2114,26 +2114,24 @@ fn test_parse_ornaments_from_vendor_ext() {
 }
 
 #[test]
-fn test_parse_arpeggio_from_vendor_ext() {
-    use crate::model::event::ArpeggioDirection;
+fn rejects_legacy_event_arpeggio_in_both_parse_paths() {
     let json = r#"{
         "mnx": {"version": 1},
         "global": {"measures": [{"time": {"count": 4, "unit": 4}}]},
         "parts": [{"measures": [{"clefs": [{"clef": {"sign": "G", "staffPosition": -2}}], "sequences": [{"content": [
-            {"type": "event", "duration": {"base": "half"},
+            {"duration": {"base": "half"},
              "notes": [{"pitch": {"step": "C", "octave": 4}}, {"pitch": {"step": "E", "octave": 4}}],
              "markings": {"_x": {"viritura": {"arpeggio": {"direction": "down"}}}}}
         ]}]}]}]
     }"#;
-    let score = parse_mnx(json).expect("Failed to parse arpeggio _x.viritura");
-    let m = score.parts[0].measures[0].sequences[0].content[0]
-        .as_event()
-        .unwrap()
-        .markings
-        .as_ref()
-        .unwrap();
-    let a = m.arpeggio.as_ref().expect("Expected arpeggio");
-    assert_eq!(a.direction, Some(ArpeggioDirection::Down));
+    assert!(parse_mnx(json)
+        .unwrap_err()
+        .to_string()
+        .contains("UnsupportedEventArpeggio"));
+    assert!(crate::parse::parse_mnx_strict(json)
+        .unwrap_err()
+        .to_string()
+        .contains("arpeggio"));
 }
 
 #[test]
@@ -2236,7 +2234,6 @@ fn test_parse_mixed_standard_and_extension_markings() {
     assert!(m.accent.is_some(), "accent should be present");
     assert!(e.fermata.is_some(), "fermata should be present");
     assert!(m.trill.is_some(), "trill should be present");
-    assert!(m.arpeggio.is_none(), "arpeggio should be absent");
 }
 
 #[test]

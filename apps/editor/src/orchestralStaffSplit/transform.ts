@@ -823,12 +823,7 @@ function expandLayoutSource(
   const policy = SPLIT_POLICIES.find((candidate) => candidate.id === source.part);
   const playerIds = splitPartIds.get(source.part);
   if (!policy || !playerIds) return [source];
-  const sourceStaff = source.staff ?? 1;
-  const directStaffMapping = [...policy.sourceTargets.values()].every((targets) => targets.length === 1);
-  const targets =
-    source.staff === undefined && directStaffMapping
-      ? [...policy.sourceTargets.values()].flat()
-      : policy.sourceTargets.get(sourceStaff);
+  const targets = policy.sourceTargets.get(source.staff ?? 1);
   return targets
     ? targets.map((staff, index) => {
         const part = playerIds[staff - 1]!;

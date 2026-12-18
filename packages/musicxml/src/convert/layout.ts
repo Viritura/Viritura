@@ -203,9 +203,8 @@ function condensableInstrument(
   if (node.type !== "staff") return null;
   if (node.sources.length !== 1) return null;
   const src = node.sources[0]!;
-  if (src.staff !== undefined) return null;
   const info = partsById.get(src.part);
-  if (!info) return null;
+  if (!info || info.staves !== 1 || (src.staff ?? 1) !== 1) return null;
   const family = classifyInstrument(info.name);
   if (family !== "woodwind" && family !== "brass") return null;
   return `${baseInstrumentName(info.name)}|${keys.get(info.id) ?? ""}`;

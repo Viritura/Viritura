@@ -10,7 +10,13 @@
  */
 
 import { useEffect } from "react";
-import { getEventNoteheads, walkSequenceEvents, type NoteEvent, type Score } from "@viritura/core";
+import {
+  arpeggioStartsAtEvent,
+  getEventNoteheads,
+  walkSequenceEvents,
+  type NoteEvent,
+  type Score,
+} from "@viritura/core";
 import { useDocumentStoreApi } from "./DocumentContext";
 import { useSelection, useSelectionActions } from "./selectionStore";
 import {
@@ -80,6 +86,12 @@ function sequenceElementExists(elementId: string, score: Score): boolean | null 
     const event = location ? getNoteEventAtLocation(score, location) : undefined;
     const suffix = elementId.split("/").slice(4).join("/");
     if (!event) return suffix === "" && resolveFullMeasureRestLocation(elementId, score) !== null;
+    if (suffix === "arp" && location) {
+      const measure = score.parts[location.partIndex]?.measures[location.measureIndex];
+      return [measure?.arpeggios, measure?.nonArpeggios].some((marks) =>
+        marks?.some((mark) => arpeggioStartsAtEvent(mark, event)),
+      );
+    }
     return suffix === "" || eventSubElementExists(suffix, event);
   }
   return null;
@@ -114,7 +126,6 @@ function eventSubElementExists(suffix: string, event: NoteEvent): boolean {
     fermata: event.fermata !== undefined,
     ornament: (event.markings?.ornaments?.length ?? 0) > 0,
     trill: event.markings?.trill !== undefined,
-    arp: event.markings?.arpeggio !== undefined,
     breath: event.markings?.breath !== undefined,
     caesura: event.markings?.caesura !== undefined,
   };

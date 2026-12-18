@@ -88,7 +88,7 @@ pub struct LayoutStaff {
 /// Provisional layout-staff TAB presentation until MNX layouts select it.
 pub use crate::raw_viritura::LayoutStaffExtensionsTablature as TablatureDisplay;
 
-/// A source mapping a part (and optionally a staff/voice within it) to a layout staff.
+/// A source mapping one staff of a part (staff 1 if omitted) to a layout staff, optionally filtered by voice.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct LayoutSource {

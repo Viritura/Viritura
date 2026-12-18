@@ -1,5 +1,6 @@
 import { markPerformance } from "@viritura/renderer";
 import { useCallback, useMemo } from "react";
+import { arpeggioStartsAtEvent } from "@viritura/core";
 import type {
   ArpeggioMarkKind,
   BreathMarkSymbol,
@@ -53,7 +54,7 @@ function sameSpan(value: PartMeasureArpeggio | NonArpeggio, span: { start: strin
 }
 
 function startsAtSelectedEvent(value: PartMeasureArpeggio | NonArpeggio, event: NoteEvent | null): boolean {
-  return event?.notes?.some((note) => note.id === value.span.start) ?? false;
+  return event !== null && arpeggioStartsAtEvent(value, event);
 }
 
 function setFractionValue(fraction: [number, number], axis: 0 | 1, value: number): void {

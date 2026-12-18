@@ -48,8 +48,23 @@ describe("splitOrchestralParts", () => {
   });
 
   it("rejects a staff change whose target expands into several player staves", () => {
-    const score = scoreWithStaffChange({ type: "staff", id: "staff", sources: [{ part: "P3" }] });
+    const score = scoreWithStaffChange({
+      type: "staff",
+      id: "staff",
+      sources: [{ part: "P3" }, { part: "P3", staff: 2 }],
+    });
     expect(() => splitOrchestralParts(score)).toThrow(/staff-change target "staff" has no single surviving staff/);
+  });
+
+  it("maps an omitted staff on a multi-staff source to its first player only", () => {
+    const score = scoreWithStaffChange({ type: "staff", id: "staff", sources: [{ part: "P3" }] });
+    const change = score.scores![0]!.pages![0]!.systems[0]!.staffChanges![0]!;
+    change.sources = [{ part: "P4" }];
+    const result = splitOrchestralParts(score);
+    expect(result.layouts![0]!.content[0]).toMatchObject({ id: "staff", sources: [{ part: "P3-1" }] });
+    expect(result.scores![0]!.pages![0]!.systems[0]!.staffChanges![0]!.sources).toEqual([
+      { part: "P4-1", staff: undefined },
+    ]);
   });
 
   it("assigns unique dynamic IDs and remaps continuation links per staff", () => {
@@ -799,7 +814,12 @@ function makeDocumentScore(): Score {
                 ],
               },
             ]
-          : [{ type: "staff", labelRef: { ref: "shortName" }, sources: [{ part: part.id! }] }],
+          : part.id === "P3" || part.id === "P4"
+            ? [
+                { type: "staff", labelRef: { ref: "shortName" }, sources: [{ part: part.id }] },
+                { type: "staff", sources: [{ part: part.id, staff: 2 }] },
+              ]
+            : [{ type: "staff", labelRef: { ref: "shortName" }, sources: [{ part: part.id! }] }],
       ),
     },
   ];
@@ -862,22 +882,17 @@ function makePrior21Score(): Score {
 }
 
 function collapsePlayerPair(content: readonly LayoutContent[], sourceId: string): LayoutContent[] {
-  return content
-    .map((node): LayoutContent => {
-      if (node.type === "group") return { ...node, content: collapsePlayerPair(node.content, sourceId) };
-      const sources = node.sources.map((source) =>
-        source.part === `${sourceId}-1` || source.part === `${sourceId}-2` ? { ...source, part: sourceId } : source,
-      );
-      return {
-        ...node,
-        sources: sources.filter((source, index) => index === 0 || source.part !== sources[index - 1]!.part),
-      };
-    })
-    .filter((node, index, nodes) => {
-      if (node.type !== "staff" || index === 0 || nodes[index - 1]!.type !== "staff") return true;
-      const previous = nodes[index - 1];
-      return previous.type !== "staff" || previous.sources[0]?.part !== node.sources[0]?.part;
-    });
+  return content.map((node): LayoutContent => {
+    if (node.type === "group") return { ...node, content: collapsePlayerPair(node.content, sourceId) };
+    return {
+      ...node,
+      sources: node.sources.map((source) => {
+        if (source.part === `${sourceId}-1`) return { ...source, part: sourceId };
+        if (source.part === `${sourceId}-2`) return { ...source, part: sourceId, staff: 2 };
+        return source;
+      }),
+    };
+  });
 }
 
 function flatLayoutSources(content: readonly LayoutContent[]): string[][] {

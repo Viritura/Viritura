@@ -544,7 +544,7 @@ export interface LayoutStaff extends GlobalAttrs {
   tablature?: TablatureDisplay;
 }
 
-/** A source mapping a part (and optionally a staff/voice within it) to a layout staff. */
+/** A source mapping one staff of a part (staff 1 if omitted) to a layout staff, optionally filtered by voice. */
 export interface LayoutSource extends GlobalAttrs {
   part: string;
   staff?: number;

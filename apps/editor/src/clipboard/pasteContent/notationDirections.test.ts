@@ -45,7 +45,6 @@ function directedEvent(id = "copied"): NoteEvent {
       tremolo: { marks: 3, placement: "above" },
       breath: { symbol: "comma", placement: "below" },
       bowDirection: { direction: "up", placement: "above" },
-      arpeggio: { direction: "down" },
     },
   };
 }
@@ -120,7 +119,6 @@ describe("automatic directions on paste", () => {
       const placed = placedEvents(result)[0]!;
       expectAutomatic(placed);
       expect(placed.markings?.bowDirection).toEqual({ direction: "up" });
-      expect(placed.markings?.arpeggio).toEqual({ direction: "down" });
       expect(placed.markings?.tremolo).toEqual({ marks: 3 });
       expect(placed.markings?.staccato).toEqual({ color: "#ff0000" });
       expect(placed.fermata).toEqual({ symbol: "angled", duration: "long" });

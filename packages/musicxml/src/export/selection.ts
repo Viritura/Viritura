@@ -51,15 +51,14 @@ function visibleLabels(
 export function includesSequence(part: ExportPart, sequence: Sequence): boolean {
   return part.sources.some(
     (source) =>
-      (source.staff === undefined || source.staff === (sequence.staff ?? 1)) &&
-      (source.voice === undefined || source.voice === sequence.voice),
+      (source.staff ?? 1) === (sequence.staff ?? 1) && (source.voice === undefined || source.voice === sequence.voice),
   );
 }
 
 export function includesDirection(part: ExportPart, staff?: number, voice?: string): boolean {
   return part.sources.some(
     (source) =>
-      (staff === undefined || source.staff === undefined || source.staff === staff) &&
+      (staff === undefined || (source.staff ?? 1) === staff) &&
       (voice === undefined || source.voice === undefined || source.voice === voice),
   );
 }
@@ -69,6 +68,16 @@ function selectedDefinition(score: Score, index: number | undefined) {
   if (!Number.isInteger(index) || index < 0 || !score.scores?.at(index))
     throw new Error("The selected score does not exist in this document.");
   return score.scores.at(index);
+}
+
+function partStaffNumbers(part: Score["parts"][number]): Set<number> {
+  const numbers = new Set(Array.from({ length: part.staves ?? 1 }, (_, i) => i + 1));
+  for (const measure of part.measures) {
+    for (const sequence of measure.sequences) numbers.add(sequence.staff ?? 1);
+    for (const clef of measure.clefs ?? []) numbers.add(clef.staff ?? 1);
+    for (const config of measure.staffConfigs ?? []) numbers.add(config.staff ?? 1);
+  }
+  return numbers;
 }
 
 function reportLayoutReflow(
@@ -122,7 +131,9 @@ export function selectExport(
         "This score has no explicit layout; MusicXML includes all instruments.",
         "musicxml-implicit-layout",
       );
-    score.parts.forEach((part, i) => sources.push({ part: part.id ?? `source-${i}` }));
+    score.parts.forEach((part, i) => {
+      for (const staff of partStaffNumbers(part)) sources.push({ part: part.id ?? `source-${i}`, staff });
+    });
   }
   const sourceParts = new Map(score.parts.map((part, i) => [part.id ?? `source-${i}`, i]));
   if (sourceParts.size !== score.parts.length) throw new Error("The document contains duplicate instrument IDs.");
@@ -136,24 +147,8 @@ export function selectExport(
   }
   const parts: ExportPart[] = [...byPart].map(([sourceIndex, partSources], outputIndex) => {
     const part = score.parts[sourceIndex]!;
-    const availableStaves = new Set(Array.from({ length: part.staves ?? 1 }, (_, i) => i + 1));
-    for (const measure of part.measures) {
-      for (const sequence of measure.sequences) availableStaves.add(sequence.staff ?? 1);
-      for (const clef of measure.clefs ?? []) availableStaves.add(clef.staff ?? 1);
-      for (const config of measure.staffConfigs ?? []) availableStaves.add(config.staff ?? 1);
-    }
-    const staffNumbers = new Set<number>();
-    for (const source of partSources) {
-      if (source.staff !== undefined) staffNumbers.add(source.staff);
-      else {
-        for (const staff of availableStaves) staffNumbers.add(staff);
-        for (const measure of part.measures) {
-          for (const sequence of measure.sequences) {
-            if (source.voice === undefined || source.voice === sequence.voice) staffNumbers.add(sequence.staff ?? 1);
-          }
-        }
-      }
-    }
+    const availableStaves = partStaffNumbers(part);
+    const staffNumbers = new Set(partSources.map((source) => source.staff ?? 1));
     if ([...staffNumbers].some((staff) => !Number.isInteger(staff) || staff < 1 || !availableStaves.has(staff)))
       throw new Error("Layout contains an invalid staff number.");
     return {

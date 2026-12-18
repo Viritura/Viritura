@@ -335,19 +335,6 @@ export function extractMarkings(noteEl: Element, vendorExt: boolean): MnxEventMa
     }
   }
 
-  // Arpeggiate. MusicXML <arpeggiate> on a note's <notations> maps to the
-  // event-level `_x.viritura.arpeggio` marking that both the format parser and
-  // the engine consume (the field is "arpeggio", not "arpeggiate"). The engine
-  // spans the whole chord from the event's notes, so no explicit span is
-  // needed here. `direction` ("up"/"down") is carried through when present.
-  const arpEl = notationChild(noteEl, "arpeggiate");
-  if (arpEl && vendorExt) {
-    hasMarkings = true;
-    if (!markings._x) markings._x = { viritura: {} };
-    const direction = arpEl.getAttribute("direction");
-    markings._x.viritura["arpeggio"] = direction ? { direction } : {};
-  }
-
   return hasMarkings ? markings : undefined;
 }
 

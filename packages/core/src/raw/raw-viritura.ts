@@ -622,15 +622,6 @@ export interface components {
             ornaments?: components["schemas"]["ornament-type"][];
             /** @description Fingering annotations. */
             fingerings?: components["schemas"]["fingering"][];
-            arpeggio?: components["schemas"]["arpeggio"];
-        };
-        /** @description A rolled-chord (arpeggio) indication on a chord event: a wavy vertical line to the left of the chord. Created on MusicXML `<arpeggiate>` import and authored natively. */
-        arpeggio: {
-            /**
-             * @description Roll direction. Omitted means the renderer's default (upward) arpeggio.
-             * @enum {string}
-             */
-            direction?: "up" | "down" | "auto";
         };
         /** @description Viritura vendor extensions on an event object. */
         "event-extensions": {
@@ -1354,7 +1345,6 @@ export type TupletSpan = components["schemas"]["tuplet-span"];
 export type TupletExtensions = components["schemas"]["tuplet-extensions"];
 export type PositionedStaffConfigExtensions = components["schemas"]["positioned-staff-config-extensions"];
 export type EventMarkingsExtensions = components["schemas"]["event-markings-extensions"];
-export type Arpeggio = components["schemas"]["arpeggio"];
 export type EventExtensions = components["schemas"]["event-extensions"];
 export type FermataExtensions = components["schemas"]["fermata-extensions"];
 export type KitComponentExtensions = components["schemas"]["kit-component-extensions"];

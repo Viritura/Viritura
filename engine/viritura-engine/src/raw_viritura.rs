@@ -51,135 +51,6 @@ pub mod error {
         }
     }
 }
-///A rolled-chord (arpeggio) indication on a chord event: a wavy vertical line to the left of the chord. Created on MusicXML `<arpeggiate>` import and authored natively.
-///
-/// <details><summary>JSON schema</summary>
-///
-/// ```json
-///{
-///  "description": "A rolled-chord (arpeggio) indication on a chord event: a wavy vertical line to the left of the chord. Created on MusicXML `<arpeggiate>` import and authored natively.",
-///  "type": "object",
-///  "properties": {
-///    "direction": {
-///      "description": "Roll direction. Omitted means the renderer's default (upward) arpeggio.",
-///      "type": "string",
-///      "enum": [
-///        "up",
-///        "down",
-///        "auto"
-///      ]
-///    }
-///  },
-///  "additionalProperties": false
-///}
-/// ```
-/// </details>
-#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
-#[serde(deny_unknown_fields)]
-pub struct Arpeggio {
-    ///Roll direction. Omitted means the renderer's default (upward) arpeggio.
-    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub direction: ::std::option::Option<ArpeggioDirection>,
-}
-impl ::std::convert::From<&Arpeggio> for Arpeggio {
-    fn from(value: &Arpeggio) -> Self {
-        value.clone()
-    }
-}
-impl ::std::default::Default for Arpeggio {
-    fn default() -> Self {
-        Self {
-            direction: Default::default(),
-        }
-    }
-}
-///Roll direction. Omitted means the renderer's default (upward) arpeggio.
-///
-/// <details><summary>JSON schema</summary>
-///
-/// ```json
-///{
-///  "description": "Roll direction. Omitted means the renderer's default (upward) arpeggio.",
-///  "type": "string",
-///  "enum": [
-///    "up",
-///    "down",
-///    "auto"
-///  ]
-///}
-/// ```
-/// </details>
-#[derive(
-    ::serde::Deserialize,
-    ::serde::Serialize,
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd
-)]
-pub enum ArpeggioDirection {
-    #[serde(rename = "up")]
-    Up,
-    #[serde(rename = "down")]
-    Down,
-    #[serde(rename = "auto")]
-    Auto,
-}
-impl ::std::convert::From<&Self> for ArpeggioDirection {
-    fn from(value: &ArpeggioDirection) -> Self {
-        value.clone()
-    }
-}
-impl ::std::fmt::Display for ArpeggioDirection {
-    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-        match *self {
-            Self::Up => f.write_str("up"),
-            Self::Down => f.write_str("down"),
-            Self::Auto => f.write_str("auto"),
-        }
-    }
-}
-impl ::std::str::FromStr for ArpeggioDirection {
-    type Err = self::error::ConversionError;
-    fn from_str(
-        value: &str,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        match value {
-            "up" => Ok(Self::Up),
-            "down" => Ok(Self::Down),
-            "auto" => Ok(Self::Auto),
-            _ => Err("invalid value".into()),
-        }
-    }
-}
-impl ::std::convert::TryFrom<&str> for ArpeggioDirection {
-    type Error = self::error::ConversionError;
-    fn try_from(
-        value: &str,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<&::std::string::String> for ArpeggioDirection {
-    type Error = self::error::ConversionError;
-    fn try_from(
-        value: &::std::string::String,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
-impl ::std::convert::TryFrom<::std::string::String> for ArpeggioDirection {
-    type Error = self::error::ConversionError;
-    fn try_from(
-        value: ::std::string::String,
-    ) -> ::std::result::Result<Self, self::error::ConversionError> {
-        value.parse()
-    }
-}
 ///Options for the autoHideEmptyParts policy of this score view. Manually omitted staves are never restored by these options.
 ///
 /// <details><summary>JSON schema</summary>
@@ -2638,9 +2509,6 @@ impl ::std::default::Default for EventExtensions {
 ///  "description": "Viritura vendor extensions on an event-markings object.",
 ///  "type": "object",
 ///  "properties": {
-///    "arpeggio": {
-///      "$ref": "#/$defs/arpeggio"
-///    },
 ///    "fingerings": {
 ///      "description": "Fingering annotations.",
 ///      "type": "array",
@@ -2682,8 +2550,6 @@ impl ::std::default::Default for EventExtensions {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct EventMarkingsExtensions {
-    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub arpeggio: ::std::option::Option<Arpeggio>,
     ///Fingering annotations.
     #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
     pub fingerings: ::std::vec::Vec<Fingering>,
@@ -2709,7 +2575,6 @@ impl ::std::convert::From<&EventMarkingsExtensions> for EventMarkingsExtensions 
 impl ::std::default::Default for EventMarkingsExtensions {
     fn default() -> Self {
         Self {
-            arpeggio: Default::default(),
             fingerings: Default::default(),
             ornaments: Default::default(),
             staccatissimo_wedge: Default::default(),
@@ -20001,9 +19866,6 @@ impl ::std::convert::TryFrom<::std::string::String> for VideoSyncFrameRate {
 ///  "description": "Synthetic root used only to force typify to emit each $def as a named type. This struct is not used by the engine.",
 ///  "type": "object",
 ///  "properties": {
-///    "arpeggio": {
-///      "$ref": "#/$defs/arpeggio"
-///    },
 ///    "auto-hide-empty-staves": {
 ///      "$ref": "#/$defs/auto-hide-empty-staves"
 ///    },
@@ -20381,8 +20243,6 @@ impl ::std::convert::TryFrom<::std::string::String> for VideoSyncFrameRate {
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct VirituraExtensionsRoot {
-    #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-    pub arpeggio: ::std::option::Option<Arpeggio>,
     #[serde(
         rename = "auto-hide-empty-staves",
         default,
@@ -21112,7 +20972,6 @@ impl ::std::convert::From<&VirituraExtensionsRoot> for VirituraExtensionsRoot {
 impl ::std::default::Default for VirituraExtensionsRoot {
     fn default() -> Self {
         Self {
-            arpeggio: Default::default(),
             auto_hide_empty_staves: Default::default(),
             auto_hide_keep_visible: Default::default(),
             bar_number_settings: Default::default(),

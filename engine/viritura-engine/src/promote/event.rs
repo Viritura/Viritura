@@ -187,6 +187,13 @@ pub(crate) fn promote_grace_type(r: raw::GraceType) -> ModelGraceType {
 // ─── Event ────────────────────────────────────────────────────────────
 
 pub(crate) fn promote_event(r: raw::Event) -> Result<ModelEvent, PromoteError> {
+    if r.markings
+        .as_ref()
+        .and_then(|markings| read_viritura_ext(markings.x.as_ref()))
+        .is_some_and(|viritura| viritura.get("arpeggio").is_some())
+    {
+        return Err(PromoteError::UnsupportedEventArpeggio);
+    }
     // Top-level glissandos win; fall back to _x.viritura.glissandos.
     let vendor_glissandos: Option<Vec<ModelGlissando>> = extract_event_glissandos(r.x.as_ref());
 

@@ -575,9 +575,6 @@ fn build_spacing_from_sequences(
             .collect();
         snapshot.onsets = onsets.into_iter().collect();
     }
-    let mut arp_set = snapshot.arpeggio_onsets.clone();
-    arp_set.extend(standard_arpeggio_set.iter().copied());
-
     if snapshot.onsets.is_empty() {
         return LogSpacing {
             mapping: vec![(0.0, 0.0)],
@@ -625,7 +622,7 @@ fn build_spacing_from_sequences(
         if let Some(&width) = snapshot.fermata_widths.get(&beat_key) {
             cum_width += fermata_left_overhang_sp(width, config);
         }
-        if arp_set.contains(&beat_key) {
+        if standard_arpeggio_set.contains(&beat_key) {
             let constraint = OnsetPaddingConstraint {
                 width: arpeggio_padding_sp(config),
                 rigid_floor: 0.0,

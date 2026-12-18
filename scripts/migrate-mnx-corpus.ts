@@ -4,7 +4,13 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { format, resolveConfig } from "prettier";
 import { canonicalJson, parseJson, type JsonValue } from "./mnx-schema-provenance";
-import { corpusValidator, readScore, reportFailure, trackedCorpus } from "./mnx-upgrade/corpus";
+import {
+  compactScoreReplacement,
+  corpusValidator,
+  readScoreText,
+  reportFailure,
+  trackedCorpus,
+} from "./mnx-upgrade/corpus";
 import { repoRoot } from "./mnx-upgrade/upstream";
 
 const { values, positionals } = parseArgs({
@@ -25,7 +31,8 @@ const changes = new Map<string, string>();
 let failures = 0;
 for (const path of paths) {
   try {
-    const score = readScore(path);
+    const original = readScoreText(path);
+    const score = parseJson(original, path);
     const before = canonicalJson(score);
     const result = await transform(score, path);
     const serialized = JSON.stringify(result);
@@ -43,7 +50,11 @@ for (const path of paths) {
     }
     const filepath = resolve(repoRoot, path);
     const options = await resolveConfig(filepath);
-    changes.set(path, await format(serialized, { ...options, filepath, parser: "json" }));
+    changes.set(
+      path,
+      compactScoreReplacement(original, serialized) ??
+        (await format(serialized, { ...options, filepath, parser: "json" })),
+    );
     console.log(`${values["dry-run"] ? "Would change" : "Prepared"}: ${path}`);
   } catch (error) {
     failures++;

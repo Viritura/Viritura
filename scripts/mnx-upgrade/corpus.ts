@@ -17,7 +17,17 @@ export function trackedCorpus(): string[] {
 }
 
 export function readScore(path: string) {
-  return parseJson(readFileSync(resolve(repoRoot, path), "utf8"), path);
+  return parseJson(readScoreText(path), path);
+}
+
+export function readScoreText(path: string): string {
+  return readFileSync(resolve(repoRoot, path), "utf8");
+}
+
+export function compactScoreReplacement(original: string, serialized: string): string | undefined {
+  const contents = original.trimEnd();
+  if (contents.includes("\n") || contents.includes("\r")) return undefined;
+  return `${serialized}${original.slice(contents.length)}`;
 }
 
 export function corpusValidator() {

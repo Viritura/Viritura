@@ -24,7 +24,7 @@ Viritura extends the [MNX specification](https://mnx.formats.music/docs/) using 
 | positioned staff configuration                     | `parts[].measures[].staffConfigs[]._x.viritura` | staffLineRangeRestore                                                                                                                                                   |
 | [dynamic-group](#dynamic-group-extensions)         | `parts[].measures[].dynamics[]._x.viritura`     | manualOffset, avoidCollisions                                                                                                                                           |
 | [full-measure rest](#full-measure-rest-extensions) | `...sequences[].fullMeasure._x.viritura`        | caesura                                                                                                                                                                 |
-| [event-markings](#event-markings-extensions)       | `...content[].markings._x.viritura`             | staccatissimoWedge, trill, ornaments, fingerings, arpeggiate                                                                                                            |
+| [event-markings](#event-markings-extensions)       | `...content[].markings._x.viritura`             | staccatissimoWedge, trill, ornaments, fingerings                                                                                                                        |
 | [event](#event-extensions)                         | `...content[]._x.viritura`                      | glissandos                                                                                                                                                              |
 | [slash notehead](#slash-notehead-extensions)       | `...content[].notes[].notehead._x.viritura`     | slashNotation                                                                                                                                                           |
 | [tuplet](#cross-barline-tuplet-fragments)          | `...content[]._x.viritura`                      | span                                                                                                                                                                    |
@@ -2921,14 +2921,6 @@ Array of fingering annotations on a note.
 | `finger` | integer (0–5) | **Yes**  | Finger number: 0 = thumb/open, 1–5 = index through pinky |
 
 **SMuFL glyphs**: U+ED10–U+ED15 (fingering digits)
-
-### `arpeggiate`
-
-A rolled-chord (arpeggio) indication on a chord event. Preserved from MusicXML import.
-
-| Property    | Type               | Required | Description                                          |
-| ----------- | ------------------ | -------- | ---------------------------------------------------- |
-| `direction` | `"up"` \| `"down"` | No       | Roll direction. Omitted = renderer default (upward). |
 
 ---
 

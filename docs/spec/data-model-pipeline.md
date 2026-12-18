@@ -7,10 +7,10 @@
 
 ## TL;DR
 
-### MNX v65 contracts
+### MNX v66 contracts
 
 The schema revision is independent of `mnx.version`. Generated wire types,
-validators and decoded models share the vendored v65 schema; no runtime
+validators and decoded models share the vendored v66 schema; no runtime
 old-draft adapter sits between import and the editor.
 
 A kit note's `kitComponent` is a key in its part's `kit` dictionary, not an
@@ -21,6 +21,9 @@ Score views express mid-system staff source changes with system
 rejected with a migration message rather than silently converted. Native
 `note.tab` and part-measure `stringConfigs` round-trip without pitch repair;
 tablature frets follow the tuning of whichever source currently fills a staff.
+Every layout and replacement source selects one staff from its part: omitted
+`staff` means staff 1, and an omitted `voice` includes all voices on that staff.
+Specify `staff: 2` (or higher) explicitly to select a lower staff.
 
 Part-measure positioned text without a `staff` applies to its owning part,
 including all its staves. Explicit staff and voice associations are retained;

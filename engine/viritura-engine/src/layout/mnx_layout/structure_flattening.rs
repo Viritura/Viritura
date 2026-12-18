@@ -173,7 +173,7 @@ fn flatten_content_recursive(
                     .filter_map(|source| {
                         part_id_map.get(&source.part).map(|&part_index| FlatSource {
                             part_index,
-                            staff_number: source.staff,
+                            staff_number: Some(source.staff.unwrap_or(1)),
                             voice_filter: source.voice.clone(),
                             stem_direction: source.stem.clone(),
                             visible_part_staves: Vec::new(),

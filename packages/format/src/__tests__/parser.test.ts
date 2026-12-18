@@ -1236,7 +1236,7 @@ describe("parseMnx _x.viritura extensions", () => {
     expect(reparsedEvent?.type === "event" ? reparsedEvent.glissandos?.[0]?.showText : undefined).toBe(false);
   });
 
-  it("should parse arpeggio from markings._x.viritura", () => {
+  it("rejects retired arpeggio markings in _x.viritura", () => {
     const mnx = {
       mnx: { version: 1 },
       global: {
@@ -1276,14 +1276,7 @@ describe("parseMnx _x.viritura extensions", () => {
         },
       ],
     };
-    const score = parseMnx(mnx);
-    const content = score.parts[0]?.measures[0]?.sequences[0]?.content;
-    if (content?.[0]?.type === "event") {
-      expect(content[0].markings?.arpeggio).toEqual({ direction: "up" });
-    }
-    if (content?.[1]?.type === "event") {
-      expect(content[1].markings?.arpeggio).toEqual({});
-    }
+    expect(() => parseMnx(mnx)).toThrow(/arpeggio/i);
   });
 
   it("should parse standard part-measure arpeggios and non-arpeggios", () => {
