@@ -1,5 +1,18 @@
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { FeaturePreview } from "./FeaturePreview";
+
+const ROTATION_INTERVAL_MS = 6500;
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+function subscribeToReducedMotion(onChange: () => void) {
+  const query = window.matchMedia(REDUCED_MOTION_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia(REDUCED_MOTION_QUERY).matches;
+}
 
 const slides = [
   {
@@ -40,11 +53,36 @@ const slides = [
 ] as const;
 
 export function HeroCarousel() {
-  const [active, setActive] = useState<(typeof slides)[number]>(slides[0]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [rotationOverride, setRotationOverride] = useState<boolean>();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const reducedMotion = useSyncExternalStore(subscribeToReducedMotion, prefersReducedMotion, () => true);
+  const rotationEnabled = rotationOverride ?? !reducedMotion;
+  const rotating = rotationEnabled && !hovered && !focused;
+  const active = slides[activeIndex]!;
+
+  useEffect(() => {
+    if (!rotating) return;
+    const timer = window.setInterval(() => {
+      setActiveIndex((index) => (index + 1) % slides.length);
+    }, ROTATION_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [rotating]);
 
   return (
-    <div className="hero-carousel" role="group" aria-label="Featured workflows">
-      <div id="hero-workflow-preview" aria-live="polite">
+    <div
+      className="hero-carousel"
+      role="group"
+      aria-label="Featured workflows"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
+    >
+      <div id="hero-workflow-preview" aria-live={rotating ? "off" : "polite"}>
         <FeaturePreview
           key={active.image}
           image={active.image}
@@ -55,17 +93,23 @@ export function HeroCarousel() {
         />
       </div>
       <div className="hero-carousel-controls">
-        {slides.map((slide) => (
+        {slides.map((slide, index) => (
           <button
             key={slide.image}
             type="button"
             aria-controls="hero-workflow-preview"
             aria-pressed={slide === active}
-            onClick={() => setActive(slide)}
+            onClick={() => {
+              setActiveIndex(index);
+              setRotationOverride(false);
+            }}
           >
             {slide.label}
           </button>
         ))}
+        <button type="button" onClick={() => setRotationOverride(!rotationEnabled)}>
+          {rotationEnabled ? "Pause rotation" : "Start rotation"}
+        </button>
       </div>
     </div>
   );

@@ -46,6 +46,7 @@ describe("feature previews", () => {
       "Condensing",
       "Live rooms",
       "Click sessions",
+      "Start rotation",
     ]);
     expect(controls.filter((button) => button.getAttribute("aria-pressed") === "true")).toEqual([controls[0]]);
   });
