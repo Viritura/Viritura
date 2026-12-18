@@ -2166,3 +2166,70 @@ fn test_accent_bbox_tracks_recentred_glyph() {
         "Accent bbox size must match the glyph extent"
     );
 }
+
+#[test]
+fn test_stem_side_accents_clear_beam() {
+    // Standard engraving practice: an articulation on the stem side of a
+    // beamed note sits beyond the beam, however far the beam lengthens the
+    // stem, rather than at a fixed distance from the notehead.
+    let json = r#"{
+        "mnx": {"version": 1},
+        "global": {"measures": [{"time": {"count": 2, "unit": 4}}]},
+        "parts": [{"measures": [{
+            "beams": [{"events": ["a", "b", "c", "d"], "inner": [{"events": ["a", "b", "c", "d"]}]}],
+            "clefs": [{"clef": {"sign": "G", "staffPosition": -2}}],
+            "sequences": [
+                {"staff": 1, "voice": "1", "content": [
+                    {"id": "a", "duration": {"base": "16th"}, "markings": {"accent": {}}, "notes": [{"pitch": {"step": "D", "octave": 5}}]},
+                    {"id": "b", "duration": {"base": "16th"}, "markings": {"accent": {}}, "notes": [{"pitch": {"step": "C", "octave": 5}}]},
+                    {"id": "c", "duration": {"base": "16th"}, "markings": {"accent": {}}, "notes": [{"pitch": {"step": "F", "octave": 4}}]},
+                    {"id": "d", "duration": {"base": "16th"}, "markings": {"accent": {}}, "notes": [{"pitch": {"step": "D", "octave": 5}}]},
+                    {"duration": {"base": "quarter"}, "notes": [{"pitch": {"step": "C", "octave": 5}}]}
+                ]},
+                {"staff": 1, "voice": "2", "content": [
+                    {"duration": {"base": "half"}, "notes": [{"pitch": {"step": "E", "octave": 4}}]}
+                ]}
+            ]
+        }]}]
+    }"#;
+    let config = LayoutConfig::default();
+    let dl = layout_score(&parse_mnx(json).unwrap(), 0, &config);
+    let beam_top = dl
+        .element_shapes
+        .iter()
+        .filter(|shape| matches!(shape.kind, ElementKind::Beam))
+        .filter_map(|shape| shape.bbox(&dl.commands))
+        .map(|bbox| bbox.y)
+        .fold(f64::INFINITY, f64::min);
+    assert!(beam_top.is_finite(), "beam polygons are registered");
+    let accents: Vec<(usize, BoundingBox)> = dl
+        .commands
+        .iter()
+        .enumerate()
+        .filter(|(_, command)| {
+            matches!(
+                command,
+                RenderCommand::DrawGlyph {
+                    codepoint: smufl::ARTIC_ACCENT_ABOVE,
+                    ..
+                }
+            )
+        })
+        .map(|(index, command)| (index, command.bbox().expect("accent bounds")))
+        .collect();
+    assert_eq!(accents.len(), 4, "every beamed note keeps its accent above");
+    for (index, bbox) in accents {
+        assert!(
+            bbox.y + bbox.height <= beam_top - 0.25 * config.sp,
+            "accent bottom {:.2} must clear beam top {beam_top:.2} by a gap",
+            bbox.y + bbox.height
+        );
+        let element_id = dl.element_ids[index].as_ref().expect("accent tagged");
+        let selection = dl
+            .element_bboxes
+            .iter()
+            .find(|entry| &entry.element_id == element_id)
+            .expect("accent selection bbox");
+        assert_eq!(selection.bbox, bbox, "hitbox follows the moved accent");
+    }
+}
