@@ -490,6 +490,9 @@ export function OpenApproachSection() {
       <div className="open-approach-heading">
         <h2>Your scores should outlive the software that made them.</h2>
         <p>Open format. Git-backed. No dead-end files.</p>
+        <a className="btn btn-primary open-approach-action" href="/mnx/mxl-converter">
+          Convert MusicXML to MNX
+        </a>
       </div>
       <div className="open-approach-copy">
         <p>

@@ -844,6 +844,10 @@
   max-width: 580px;
 }
 
+.open-approach-action {
+  margin-top: 2rem;
+}
+
 .open-approach-copy {
   border-left: 1px solid var(--site-keyline);
   padding: 0.5rem 0 0 3rem;
