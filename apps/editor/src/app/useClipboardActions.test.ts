@@ -165,6 +165,7 @@ describe("clipboard actions with a selected lyric", () => {
 
   it.each(["handleCopy", "handleCut"] as const)("writes lyric text without native notation on %s", async (action) => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockResolvedValue({ supported: true });
     const { result, updateScore } = harness(lyricSelection);
     await act(() => result.current[action]());
@@ -177,6 +178,7 @@ describe("clipboard actions with a selected lyric", () => {
 
   it("does not cut a selected lyric when native clipboard writing fails", async () => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockRejectedValue("failed to open clipboard: Access is denied. (os error 5)");
     const { result, updateScore } = harness(lyricSelection);
     await act(() => result.current.handleCut());
@@ -189,6 +191,7 @@ describe("clipboard actions with a selected lyric", () => {
     "does not replace a lyric with empty text when native %s is present",
     async (mime) => {
       vi.stubGlobal("__TAURI_INTERNALS__", {});
+      vi.stubGlobal("__VIRITURA_DESKTOP__", true);
       vi.mocked(invoke).mockResolvedValue({ supported: true, text: "", museScore: { mime, xml: "<StaffList/>" } });
       const { result, updateScore, score } = harness(lyricSelection);
       await act(() => result.current.handlePaste());
@@ -260,6 +263,7 @@ describe.each([false, true])("JSON-only notation actions (native=%s)", (native) 
     async (action) => {
       if (native) {
         vi.stubGlobal("__TAURI_INTERNALS__", {});
+        vi.stubGlobal("__VIRITURA_DESKTOP__", true);
         vi.mocked(invoke).mockResolvedValue({ supported: true });
       }
       const score = scoreWithLyric();
@@ -312,6 +316,7 @@ describe.each([false, true])("best-effort MuseScore paste (native=%s)", (native)
   function setXml(xml: string, mime = "application/musescore/stafflist") {
     if (native) {
       vi.stubGlobal("__TAURI_INTERNALS__", {});
+      vi.stubGlobal("__VIRITURA_DESKTOP__", true);
       vi.mocked(invoke).mockResolvedValue({ supported: true, text: "unrelated text", museScore: { mime, xml } });
     } else {
       readText.mockResolvedValue(xml);
@@ -406,6 +411,7 @@ describe("clipboard history fallback", () => {
     async (mime) => {
       addHistory();
       vi.stubGlobal("__TAURI_INTERNALS__", {});
+      vi.stubGlobal("__VIRITURA_DESKTOP__", true);
       vi.mocked(invoke).mockResolvedValue({
         supported: true,
         text: "unrelated text",
@@ -421,6 +427,7 @@ describe("clipboard history fallback", () => {
 
   it("does not add a failed native copy to history or fall back to browser writing", async () => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockRejectedValue("failed to open clipboard: Access is denied. (os error 5)");
     const { result, updateScore } = harness();
     await act(() => result.current.handleCopy());
@@ -433,6 +440,7 @@ describe("clipboard history fallback", () => {
   it("warns and uses history when the native clipboard cannot be opened", async () => {
     addHistory();
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockRejectedValue("failed to open clipboard: Access is denied. (os error 5)");
     const { result, updateScore, selectElement } = harness();
     await act(() => result.current.handlePaste());
@@ -448,6 +456,7 @@ describe("clipboard history fallback", () => {
   ])("reports malformed native data and never pastes history: %s", async (error) => {
     addHistory();
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockRejectedValue(error);
     const { result, updateScore } = harness();
     await act(() => result.current.handlePaste());
@@ -470,6 +479,7 @@ describe("clipboard history fallback", () => {
 
   it("still cuts to history after a best-effort native write fails", async () => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockRejectedValue("failed to open clipboard: Access is denied. (os error 5)");
     const { result, updateScore } = harness();
     await act(() => result.current.handleCut());
@@ -627,6 +637,7 @@ describe("clipboard chord symbol placement", () => {
 
   it("combines clipboard access and conflicting harmony warnings into one toast", async () => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockRejectedValue("failed to open clipboard: Access is denied. (os error 5)");
     const fragment: ClipboardFragment = {
       type: "viritura/fragment",

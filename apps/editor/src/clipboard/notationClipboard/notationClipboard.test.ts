@@ -43,6 +43,7 @@ function selection(): ClipboardSelection {
 describe("notation clipboard adapter", () => {
   it("uses the exact desktop read contract when native formats are supported", async () => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockResolvedValue({
       supported: true,
       text: "native-json",
@@ -59,6 +60,7 @@ describe("notation clipboard adapter", () => {
 
   it("writes only text in a native transaction", async () => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockResolvedValue({ supported: true });
     await writeNotationClipboard({ text: "json" });
     expect(invoke).toHaveBeenCalledWith("notation_clipboard_write", {
@@ -71,6 +73,7 @@ describe("notation clipboard adapter", () => {
     "does not forward an extra %s payload from a legacy caller",
     async (mime) => {
       vi.stubGlobal("__TAURI_INTERNALS__", {});
+      vi.stubGlobal("__VIRITURA_DESKTOP__", true);
       vi.mocked(invoke).mockResolvedValue({ supported: true });
       const legacyPayload = { text: "json", museScore: { mime, xml: "<StaffList/>" } };
       await writeNotationClipboard(legacyPayload);
@@ -92,6 +95,7 @@ describe("notation clipboard adapter", () => {
 
   it("uses browser text when the native host reports unsupported clipboard formats", async () => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockResolvedValue({ supported: false, text: null, museScore: null });
     readText.mockResolvedValue("browser text");
     await expect(readNotationClipboard()).resolves.toEqual({
@@ -116,6 +120,7 @@ describe("notation clipboard adapter", () => {
 describe("clipboard command integration", () => {
   it("writes only Viritura JSON as native text", async () => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockResolvedValue({ supported: true });
     await expect(copyToClipboard(selection())).resolves.toBe(true);
     const payload = vi.mocked(invoke).mock.calls[0]?.[1] as {
@@ -127,6 +132,7 @@ describe("clipboard command integration", () => {
 
   it("prefers full-fidelity Viritura JSON over accompanying StaffList", async () => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockResolvedValue({
       supported: true,
       text: JSON.stringify({
@@ -145,6 +151,7 @@ describe("clipboard command integration", () => {
   it.each([false, true])("preserves Viritura-only notation as JSON (native=%s)", async (native) => {
     if (native) {
       vi.stubGlobal("__TAURI_INTERNALS__", {});
+      vi.stubGlobal("__VIRITURA_DESKTOP__", true);
       vi.mocked(invoke).mockResolvedValue({ supported: true });
     }
     const source = selection();
@@ -164,6 +171,7 @@ describe("clipboard command integration", () => {
 
   it("restores history fragments with primary transposition in JSON only", async () => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockResolvedValue({ supported: true });
     const source = selection();
     const transposition = { interval: { halfSteps: 12, staffDistance: 7 }, prefersWrittenPitches: true };
@@ -182,6 +190,7 @@ describe("clipboard command integration", () => {
 
   it("throws for recognized malformed MuseScore data so history cannot be pasted instead", async () => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockResolvedValue({
       supported: true,
       text: "",
@@ -195,6 +204,7 @@ describe("clipboard command integration", () => {
 
   it("allows history on unavailable reads, without hiding native write failures", async () => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockRejectedValue(new Error("native clipboard unavailable"));
     const warning = vi.fn();
     await expect(pasteFromClipboard(warning)).resolves.toBeNull();
@@ -220,6 +230,7 @@ describe("clipboard command integration", () => {
     "failed to register clipboard format: unavailable",
   ])("allows history for documented native transport error: %s", async (message) => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockRejectedValue(message);
     await expect(pasteFromClipboard()).resolves.toBeNull();
     expect(readText).not.toHaveBeenCalled();
@@ -236,6 +247,7 @@ describe("clipboard command integration", () => {
     "unexpected native failure",
   ])("never falls back to history for malformed or unknown native errors: %s", async (message) => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockRejectedValue(message);
     const warning = vi.fn();
     await expect(pasteFromClipboard(warning)).rejects.toMatchObject({
@@ -265,6 +277,7 @@ describe("clipboard command integration", () => {
       `<Note><pitch>29</pitch><tpc>13</tpc></Note></Chord></Staff></StaffList>`;
     if (native) {
       vi.stubGlobal("__TAURI_INTERNALS__", {});
+      vi.stubGlobal("__VIRITURA_DESKTOP__", true);
       vi.mocked(invoke).mockResolvedValue({
         supported: true,
         text: "",

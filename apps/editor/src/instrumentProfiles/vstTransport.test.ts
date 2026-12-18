@@ -176,6 +176,7 @@ describe("native mixer reconciliation", () => {
     mocks.invoke.mockReset();
     mocks.compileMapper.mockReset().mockReturnValue([]);
     vi.stubGlobal("__TAURI_INTERNALS__", { invoke: mocks.invoke });
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     strips = new Map();
     muted = new Set();
     duringLoad = undefined;

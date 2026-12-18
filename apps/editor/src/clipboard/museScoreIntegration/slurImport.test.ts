@@ -145,6 +145,7 @@ describe("MuseScore slur paste integration", () => {
     const selection = buildClipboardSelection(score, selected!);
     expect(selection).not.toBeNull();
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockResolvedValue({ supported: true });
     await expect(copyToClipboard(selection!)).resolves.toBe(true);
     expect(writeMuseScoreStaffList).not.toHaveBeenCalled();
@@ -162,6 +163,7 @@ describe("MuseScore slur paste integration", () => {
 
   it("retains shared-start slurs to a rest and another staff/voice across repeated pastes and MNX reload", async () => {
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockResolvedValue({
       supported: true,
       text: "",

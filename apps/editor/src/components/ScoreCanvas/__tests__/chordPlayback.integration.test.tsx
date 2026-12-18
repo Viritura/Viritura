@@ -298,6 +298,7 @@ afterEach(async () => {
 
 function desktopDevice(): PlaybackDevice {
   vi.stubGlobal("__TAURI_INTERNALS__", { invoke: nativeInvoke });
+  vi.stubGlobal("__VIRITURA_DESKTOP__", true);
   const host = createDesktopVstTransport();
   expect(host).toBeDefined();
   return { audioRenderMode: "native", host };

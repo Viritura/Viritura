@@ -254,6 +254,13 @@ async fn desktop_soundfont_bytes(app: tauri::AppHandle) -> Result<tauri::ipc::Re
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // Marks the editor as running in Viritura Desktop. Tauri globals alone
+        // also appear in other Tauri apps that embed a browser.
+        .plugin(
+            tauri::plugin::Builder::new("viritura-host")
+                .js_init_script("window.__VIRITURA_DESKTOP__ = true;")
+                .build(),
+        )
         .manage(PlaybackHost::default())
         .setup(|app| {
             // Give the playback host an app handle so its worker thread can emit

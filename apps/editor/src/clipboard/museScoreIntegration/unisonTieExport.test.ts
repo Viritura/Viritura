@@ -42,6 +42,7 @@ describe("ambiguous unison-chord tie export", () => {
     const source = reviewRepro();
     const before = structuredClone(source);
     vi.stubGlobal("__TAURI_INTERNALS__", {});
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     vi.mocked(invoke).mockResolvedValue({ supported: true });
 
     expect(writeMuseScoreStaffList(source)).toMatchObject({

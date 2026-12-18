@@ -29,8 +29,16 @@ describe("PlaybackPanel", () => {
     expect(filterCategories(availableCategories(), "default reverb")).toEqual([]);
   });
 
+  it("treats Tauri globals from another app's embedded browser as a browser host", () => {
+    vi.stubGlobal("__TAURI_INTERNALS__", { invoke: vi.fn() });
+    render(<PlaybackPanel />);
+
+    expect(screen.queryByRole("radiogroup", { name: "Playback engine" })).toBeNull();
+  });
+
   it("keeps native output and reverb searchable under the same desktop category", async () => {
     vi.stubGlobal("__TAURI_INTERNALS__", { invoke: vi.fn(async () => []) });
+    vi.stubGlobal("__VIRITURA_DESKTOP__", true);
     const categories = availableCategories();
     expect(categories.filter((category) => category.group === "Audio").map(({ label }) => label)).toEqual([
       "Playback & Output",

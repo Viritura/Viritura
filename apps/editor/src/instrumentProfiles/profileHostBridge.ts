@@ -1,6 +1,7 @@
 import type { PluginIdentity } from "@viritura/instrument-profiles";
 import type { FxChannelId } from "./fxChainStore";
 import { requestPathInput } from "./pathPrompt";
+import { isDesktopHost } from "../desktopHost";
 
 interface PickedPlugin {
   readonly path: string;
@@ -68,11 +69,7 @@ export interface ProfileHostBridge {
   closeFxEditor(): Promise<void>;
 }
 
-/** Detects whether the app is running inside the Tauri desktop shell. */
-export function isDesktopHost(): boolean {
-  if (typeof window === "undefined") return false;
-  return "__TAURI_INTERNALS__" in window || "__TAURI__" in window;
-}
+export { isDesktopHost };
 
 /** Picks the desktop bridge when running under Tauri, else the browser fallback. */
 export function selectHostBridge(): ProfileHostBridge {
