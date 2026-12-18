@@ -107,6 +107,10 @@ export function ConverterGuide() {
           the selected file. MNX Output shows the generated document itself with live MNX Schema validation.
         </p>
         <p>
+          Switch between concert pitch (the sound you hear) and written pitch (what each player reads) to check
+          transposing instruments. This changes only the preview, not playback or the MNX download.
+        </p>
+        <p>
           A valid MNX document can still differ from the source. Use the preview and diagnostics together before
           treating the conversion as finished.
         </p>
@@ -122,11 +126,12 @@ export function ConverterGuide() {
           </p>
         </details>
         <details>
-          <summary>How do I open a Finale score?</summary>
+          <summary>How can I open a Finale file without Finale?</summary>
           <p>
-            Choose <strong>File → Import</strong> in the <a href={editorUrl}>Viritura editor</a> to open a Finale{" "}
-            <code>.musx</code> score directly. No MusicXML export is needed. The converter on this page accepts only
-            MusicXML, including compressed <code>.mxl</code> files.
+            In the <a href={editorUrl}>Viritura editor</a>, choose <strong>File → Import</strong> and select your Finale{" "}
+            <code>.musx</code> file. You can edit the score and save it as an open MNX file without installing Finale or
+            exporting to MusicXML first. The converter on this page accepts MusicXML files, including compressed{" "}
+            <code>.mxl</code> files.
           </p>
           <p>
             Finale import is powered by the open-source{" "}

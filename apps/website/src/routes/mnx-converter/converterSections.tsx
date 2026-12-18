@@ -1,5 +1,5 @@
 import type React from "react";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useId, useState } from "react";
 import type { CSSProperties } from "react";
 import type { parseMnxWithDiagnostics } from "@viritura/format";
 import { PlaybackProvider, TransportBar } from "@viritura/playback";
@@ -285,17 +285,44 @@ interface ResultContentProps {
 }
 
 export function ResultContent({ activeTab, selected, parsedScore }: ResultContentProps) {
+  const [useWritten, setUseWritten] = useState(false);
+  const pitchGroup = useId();
   if (!selected.result) return null;
   if (activeTab === "preview") {
     return (
       <PlaybackProvider score={parsedScore}>
         <div style={FLEX_COL_FULL_STYLE}>
           <div className="preview-transport">
-            <TransportBar />
+            <div className="preview-playback">
+              <TransportBar />
+            </div>
+            <fieldset className="preview-pitch">
+              <legend className="vi-visually-hidden">Score preview pitch</legend>
+              <label>
+                <input
+                  type="radio"
+                  name={pitchGroup}
+                  value="concert"
+                  checked={!useWritten}
+                  onChange={() => setUseWritten(false)}
+                />
+                Concert pitch
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name={pitchGroup}
+                  value="written"
+                  checked={useWritten}
+                  onChange={() => setUseWritten(true)}
+                />
+                Written pitch
+              </label>
+            </fieldset>
           </div>
           <div style={PREVIEW_FILL_STYLE}>
             <Suspense fallback={<ConverterLoading>Preparing the score preview</ConverterLoading>}>
-              <MnxPreview document={selected.result} />
+              <MnxPreview document={selected.result} useWritten={useWritten} />
             </Suspense>
           </div>
         </div>

@@ -46,6 +46,7 @@ function mnxPreviewBannerStyle(hasError: boolean): CSSProperties {
 
 interface MnxPreviewProps {
   document: MnxDocument;
+  useWritten: boolean;
 }
 
 function sanitizeNotes(notes: Array<Record<string, unknown>>): Array<Record<string, unknown>> {
@@ -104,7 +105,7 @@ function sanitizeForWasm(doc: MnxDocument): MnxDocument {
   return clone as unknown as MnxDocument;
 }
 
-export function MnxPreview({ document: doc }: MnxPreviewProps) {
+export function MnxPreview({ document: doc, useWritten }: MnxPreviewProps) {
   const [useSanitized, setUseSanitized] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -117,8 +118,15 @@ export function MnxPreview({ document: doc }: MnxPreviewProps) {
     setError(null);
   }, [doc]);
 
-  // The MNX we feed to <ScoreView>: original first, sanitized on retry.
-  const mnxToRender = useMemo(() => (useSanitized ? sanitizeForWasm(doc) : doc), [doc, useSanitized]);
+  const mnxToRender = useMemo(() => {
+    const source = useSanitized ? sanitizeForWasm(doc) : doc;
+    const [score, ...otherScores] = source.scores ?? [];
+    if ((score?.useWritten ?? false) === useWritten) return source;
+    return {
+      ...source,
+      scores: [{ ...(score ?? { name: "Full score" }), useWritten }, ...otherScores],
+    };
+  }, [doc, useSanitized, useWritten]);
 
   return (
     <section aria-label="Engraved score preview" className="converter-score-preview" style={MNX_PREVIEW_ROOT_STYLE}>
