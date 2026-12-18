@@ -125,7 +125,7 @@ function runClick(
 afterEach(() => resetNoteInputStore());
 
 describe("addNoteAtClick — staff/voice resolution on lower staves", () => {
-  it("skips a dotted source rest and copies the following tie across the barline", () => {
+  it("skips a dotted source rest and copies the following tie and its markings across the barline", () => {
     const score = makeTwoMeasureScore();
     const duration = { base: "half", dots: 1 } as const;
     score.parts[0]!.measures[0]!.sequences[0]!.content = [
@@ -137,22 +137,54 @@ describe("addNoteAtClick — staff/voice resolution on lower staves", () => {
       },
     ];
     score.parts[0]!.measures[1]!.sequences[0]!.content = [
-      { type: "event", duration: { base: "half" }, notes: [{ id: "source-end", pitch: { step: "C", octave: 4 } }] },
+      {
+        type: "event",
+        duration: { base: "half" },
+        notes: [{ id: "source-end", pitch: { step: "C", octave: 4 } }],
+        markings: { tenuto: {} },
+      },
     ];
     const result = runClick(score, {
       ...makeNoteInputState(),
       rhythmSource: { partIndex: 0, staffIndex: 0, voice: 1 },
+      rhythmCopyOptions: { articulations: true, dynamics: false, slurs: false },
     });
     const content = result.parts[1]!.measures[0]!.sequences[0]!.content;
     const rests = content.slice(0, -1);
     expect(rests.every((item) => item.type === "event" && isRest(item))).toBe(true);
     expect(rests.reduce((beats, item) => beats + sequenceContentBeats(item), 0)).toBe(3);
     const end = result.parts[1]!.measures[1]!.sequences[0]!.content[0]!;
-    expect(end).toMatchObject({ duration: { base: "half" }, notes: [{ id: expect.any(String) }] });
+    expect(end).toMatchObject({
+      duration: { base: "half" },
+      notes: [{ id: expect.any(String) }],
+      markings: { tenuto: {} },
+    });
     expect(content.at(-1)).toMatchObject({
       duration: { base: "quarter" },
       notes: [{ pitch: end.notes![0]!.pitch, ties: [{ target: end.notes![0]!.id }] }],
     });
+  });
+
+  it("copies only enabled markings when clicking in a new note", () => {
+    const score = makeTwoPartScore();
+    const source = score.parts[0]!.measures[0]!;
+    source.sequences[0]!.content = [
+      {
+        type: "event",
+        duration: { base: "quarter" },
+        notes: [{ pitch: { step: "C", octave: 4 } }],
+        markings: { accent: {} },
+      },
+    ];
+    source.dynamics = [{ id: "source-dynamic", type: "immediate", position: { fraction: [0, 1] }, value: "mf" }];
+    const result = runClick(score, {
+      ...makeNoteInputState(),
+      rhythmSource: { partIndex: 0, staffIndex: 0, voice: 1 },
+      rhythmCopyOptions: { articulations: false, dynamics: true, slurs: false },
+    });
+    const written = result.parts[1]!.measures[0]!;
+    expect(written.dynamics).toMatchObject([{ value: "mf", position: { fraction: [0, 1] } }]);
+    expect(written.sequences[0]!.content[0]!.markings).toBeUndefined();
   });
 
   it("writes an l.v. tie on a drum hit when tie entry has no target", () => {

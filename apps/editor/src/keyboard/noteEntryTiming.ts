@@ -3,7 +3,13 @@ import { toast } from "sonner";
 import { computeUsedBeats, getActiveTimeSignature } from "../commands/cursorCommands";
 import { durationToBeats } from "../commands/noteCommands";
 import { isPercussionPart } from "../score/kitInput";
-import { resolveRhythmEntry, type PositionedRhythmSlot, type RhythmSlot } from "../score/rhythmLock";
+import {
+  createRhythmMarkingCopy,
+  resolveRhythmEntry,
+  type PositionedRhythmSlot,
+  type RhythmMarkingCopy,
+  type RhythmSlot,
+} from "../score/rhythmLock";
 import type { LaneRef } from "../voiceLanes";
 import type { KeyboardHandlerContext } from "./types";
 
@@ -14,6 +20,7 @@ export interface NoteEntryTiming {
   duration: Duration;
   rhythmSlot?: RhythmSlot;
   continuations?: PositionedRhythmSlot[];
+  markingCopy?: RhythmMarkingCopy;
 }
 
 export function planNoteEntryTiming(
@@ -45,7 +52,7 @@ export function planNoteEntryTiming(
     }
     if (resolved.kind === "exhausted") {
       ctx.setRhythmSource(null);
-      toast.info("Rhythm source ended; switched to manual duration");
+      toast.info("Rhythm source ended; switched to manual entry");
     } else {
       toast.info("Move the input cursor to a source rhythm boundary");
     }
@@ -60,5 +67,9 @@ export function planNoteEntryTiming(
     realBeats: resolved.slot.realBeats,
     rhythmSlot: resolved.slot,
     continuations: part && !isPercussionPart(part) ? resolved.continuations : undefined,
+    markingCopy:
+      !ni.isRest && !ni.currentGraceType
+        ? createRhythmMarkingCopy(score, ni.rhythmSource, ni.rhythmCopyOptions)
+        : undefined,
   };
 }

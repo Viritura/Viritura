@@ -576,6 +576,131 @@ describe("handleNoteEntry", () => {
     expect(nextBar!.sequences[0]!.content[0]).toMatchObject({ notes: [{ pitch: { step: "F" } }] });
     expect(context.setRhythmSource).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { enabled: false, manualSlur: false },
+    { enabled: true, manualSlur: false },
+    { enabled: true, manualSlur: true },
+  ])(
+    "follows markings only when enabled ($enabled), including with manual slur entry ($manualSlur)",
+    ({ enabled, manualSlur }) => {
+      let score = makeScore();
+      score.global.measures.push({});
+      score.parts[0]!.measures.push({
+        sequences: [{ content: [] }],
+        dynamics: [{ id: "destination-dynamic", type: "immediate", position: { fraction: [0, 1] }, value: "ff" }],
+      });
+      score.parts.unshift({
+        name: "Source",
+        measures: [
+          {
+            sequences: [
+              {
+                content: [
+                  {
+                    type: "event",
+                    id: "source-start",
+                    duration: { base: "whole" },
+                    notes: [{ pitch: { step: "G", octave: 4 } }],
+                    markings: { accent: {}, fingerings: [{ finger: 2 }] },
+                    slurs: [{ target: "source-end", lineType: "dashed", shape: { p1: [1, 2] } }],
+                  },
+                ],
+              },
+            ],
+            dynamics: [{ id: "source-dynamic", type: "immediate", position: { fraction: [0, 1] }, value: "p" }],
+          },
+          {
+            sequences: [
+              {
+                content: [
+                  {
+                    type: "event",
+                    id: "source-end",
+                    duration: { base: "quarter" },
+                    notes: [{ pitch: { step: "A", octave: 4 } }],
+                  },
+                ],
+              },
+            ],
+            dynamics: [{ id: "source-end-dynamic", type: "immediate", position: { fraction: [0, 1] }, value: "f" }],
+          },
+        ],
+      });
+      const originalScore = score;
+      const input = {
+        active: true,
+        currentVoice: 1,
+        currentDuration: "quarter",
+        dotCount: 0,
+        currentAccidental: null,
+        isRest: false,
+        currentGraceType: null,
+        lastPitch: null,
+        cursorPosition: { measureIndex: 0, beatPosition: 0, partIndex: 1, staffIndex: 0 },
+        rhythmSource: { partIndex: 0, staffIndex: 0, voice: 1 },
+        rhythmCopyOptions: { articulations: enabled, dynamics: enabled, slurs: enabled },
+        slurActive: false,
+        slurStartEventId: null as string | null,
+      };
+      const updateScore = vi.fn((next: Score) => {
+        score = next;
+      });
+      const context = {
+        getScore: () => score,
+        getNoteInput: () => input,
+        getConfig: () => ({ selectedScoreIndex: 0 }),
+        updateScore,
+        setCursor: (cursor: typeof input.cursorPosition) => {
+          input.cursorPosition = cursor;
+        },
+        setLastPitch: vi.fn(),
+        previewPitch: vi.fn(),
+        clearSlurStart: () => {
+          input.slurStartEventId = null;
+        },
+      } as unknown as KeyboardHandlerContext;
+      const first = () => score.parts[1]!.measures[0]!;
+      const second = () => score.parts[1]!.measures[1]!;
+
+      handleNoteEntry("C", false, context);
+      const start = first().sequences[0]!.content[0]!;
+      expect(start.slurs).toBeUndefined();
+      expect(start.markings).toEqual(enabled ? { accent: {} } : undefined);
+      if (enabled) {
+        expect(first().dynamics).toMatchObject([{ value: "p", position: { fraction: [0, 1] } }]);
+        expect(first().dynamics![0]!.id).not.toBe("source-dynamic");
+      } else {
+        expect(first().dynamics).toBeUndefined();
+      }
+
+      if (manualSlur) {
+        input.slurActive = true;
+        input.slurStartEventId = start.id ?? null;
+      }
+      handleNoteEntry("D", false, context);
+      const end = second().sequences[0]!.content[0]!;
+      expect(first().sequences[0]!.content[0]!.slurs).toEqual(
+        enabled ? [{ target: end.id, lineType: "dashed" }] : undefined,
+      );
+      expect(second().dynamics?.map(({ id, value }) => ({ id, value }))).toEqual([
+        { id: "destination-dynamic", value: "ff" },
+      ]);
+      expect(updateScore).toHaveBeenCalledTimes(2);
+      expect(updateScore).toHaveBeenLastCalledWith(score, { start: enabled ? 0 : 1, end: 1 });
+      expect(start.slurs).toBeUndefined();
+
+      // Undo both writes, then enter only the ending note: an old pending start is not enough.
+      score = originalScore;
+      input.slurActive = false;
+      input.cursorPosition = { measureIndex: 1, beatPosition: 0, partIndex: 1, staffIndex: 0 };
+      handleNoteEntry("E", false, context);
+      expect(score.parts[1]!.measures[0]!.sequences[0]!.content).toEqual([]);
+      expect(score.parts[1]!.measures[1]!.sequences[0]!.content[0]).toMatchObject({
+        notes: [{ pitch: { step: "E" } }],
+      });
+    },
+  );
 });
 
 describe("voice lanes", () => {

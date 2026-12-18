@@ -21,6 +21,7 @@ describe("noteInputReducer", () => {
       cursorPosition: null,
       condensingRouting: null,
       rhythmSource: null,
+      rhythmCopyOptions: { articulations: false, dynamics: false, slurs: false },
     });
   });
 

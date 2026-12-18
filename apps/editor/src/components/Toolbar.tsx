@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { Button, LongPressButton, Select } from "@viritura/ui";
-import { ChevronsRight, ChevronsLeft, Glasses } from "lucide-react";
+import { ChevronsRight, ChevronsLeft } from "lucide-react";
 import { useNoteInput, type DotCount, type GraceType, type Voice } from "../store/noteInputStore";
 import type { NoteValueBase, AccidentalType, Duration } from "@viritura/core";
 import { useSelectionStore } from "../store/selectionStore";
@@ -17,7 +17,7 @@ import type { Score, NoteEvent } from "@viritura/core";
 import { Separator } from "@viritura/ui";
 import styles from "./Toolbar.module.css";
 import { produce } from "../score/scoreClone";
-import { createRhythmSourceOptionsSelector } from "../score/rhythmLock";
+import { RhythmSourceControl } from "./RhythmSourceControl";
 import { voiceLane } from "../voiceLanes";
 
 const TUPLET_GLYPH_STACK_STYLE: CSSProperties = {
@@ -177,13 +177,6 @@ export function Toolbar() {
   const activeVoice = state.currentVoice;
   const [showExtendedDurations, setShowExtendedDurations] = useState(false);
   const [showExtendedAccidentals, setShowExtendedAccidentals] = useState(false);
-  const selectRhythmOptions = useMemo(() => createRhythmSourceOptionsSelector(), []);
-  const rhythmOptions = useDocumentStore((s) => selectRhythmOptions(s.workingScore));
-  const rhythmSourceValue = state.rhythmSource
-    ? `${state.rhythmSource.partIndex}:${state.rhythmSource.staffIndex}:${state.rhythmSource.voice}`
-    : "";
-  const rhythmSourceDescription =
-    rhythmOptions.find((option) => option.value === rhythmSourceValue)?.label ?? "Manual duration";
 
   // Auto-expand accidental panel when keyboard steps into double/triple range
   useEffect(() => {
@@ -328,33 +321,7 @@ export function Toolbar() {
       <Separator />
 
       {/* ── Duration Buttons ── */}
-      <Select
-        value={rhythmSourceValue}
-        onValueChange={(value) => {
-          const option = rhythmOptions.find((candidate) => candidate.value === value);
-          setRhythmSource(option?.source ?? null);
-        }}
-        options={[
-          {
-            value: "",
-            label: "Manual duration",
-            triggerLabel: <Glasses size={16} aria-hidden="true" />,
-          },
-          ...rhythmOptions.map((option) => ({
-            ...option,
-            triggerLabel: <Glasses size={16} aria-hidden="true" />,
-          })),
-        ]}
-        data-testid="toolbar-rhythm-source"
-        aria-label={
-          state.rhythmSource
-            ? `Rhythm reading on: ${rhythmSourceDescription}`
-            : "Rhythm reading off; using manual duration"
-        }
-        fullWidth={false}
-        active={state.rhythmSource !== null}
-        triggerVariant="icon-button"
-      />
+      <RhythmSourceControl />
 
       <DurationGroup
         activeDuration={state.rhythmSource ? null : state.currentDuration}

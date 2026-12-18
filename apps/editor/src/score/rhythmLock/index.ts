@@ -2,10 +2,13 @@ import type { Duration, Note, NoteEvent, Score, SequenceContent, Tuplet } from "
 import { isRest, measureBeats, resolvePartDisplayNames } from "@viritura/core";
 import { beatPositionToFraction } from "../../app/timedAnnotationPosition";
 import { advanceCursor, getActiveTimeSignature } from "../../commands/cursorCommands";
-import { getEventPositions } from "../../commands/beatInsertion";
 import { addNote, durationToBeats, sequenceContentBeats, type AddNoteParams } from "../../commands/noteCommands";
 import { insertTupletAt } from "../../commands/tupletCommands";
 import type { RhythmSource } from "../../store/noteInputStore";
+import type { VoiceTarget } from "../../voiceLanes";
+import { beginMarkingCopy, rhythmEventAt, type RhythmCopyOptions, type RhythmMarkingCopy } from "./copyMarkings";
+
+export type { RhythmCopyOptions, RhythmMarkingCopy } from "./copyMarkings";
 
 const EPSILON = 1e-6;
 
@@ -13,6 +16,7 @@ export interface RhythmSlot {
   duration: Duration;
   realBeats: number;
   event: NoteEvent;
+  sourceVoice?: string;
   tuplet?: {
     container: Tuplet;
     startBeat: number;
@@ -34,7 +38,12 @@ function exact(value: number, target: number): boolean {
   return Math.abs(value - target) < EPSILON;
 }
 
-function findTupletSlot(tuplet: Tuplet, startBeat: number, beatPosition: number): RhythmSlotResult {
+function findTupletSlot(
+  tuplet: Tuplet,
+  startBeat: number,
+  beatPosition: number,
+  sourceVoice?: string,
+): RhythmSlotResult {
   const innerBeats = tuplet.inner.multiple * durationToBeats(tuplet.inner.duration);
   const outerBeats = tuplet.outer.multiple * durationToBeats(tuplet.outer.duration);
   const scale = innerBeats > 0 ? outerBeats / innerBeats : 1;
@@ -49,6 +58,7 @@ function findTupletSlot(tuplet: Tuplet, startBeat: number, beatPosition: number)
           duration: item.duration,
           realBeats,
           event: item,
+          sourceVoice,
           tuplet: { container: tuplet, startBeat, eventIndex: index },
         },
       };
@@ -70,15 +80,17 @@ export function resolveRhythmSlot(
 ): RhythmSlotResult {
   const sequence = sequenceForSource(score, source, measureIndex);
   if (!sequence) return { kind: "exhausted" };
+  const sourceVoice =
+    sequence.voice ?? `v${score.parts[source.partIndex]!.measures[measureIndex]!.sequences.indexOf(sequence) + 1}`;
 
   let position = 0;
   for (const item of sequence.content) {
     const realBeats = sequenceContentBeats(item);
     if (item.type === "event" && exact(position, beatPosition)) {
-      return { kind: "slot", slot: { duration: item.duration, realBeats, event: item } };
+      return { kind: "slot", slot: { duration: item.duration, realBeats, event: item, sourceVoice } };
     }
     if (item.type === "tuplet" && beatPosition >= position - EPSILON && beatPosition < position + realBeats - EPSILON) {
-      return findTupletSlot(item, position, beatPosition);
+      return findTupletSlot(item, position, beatPosition, sourceVoice);
     }
     if (beatPosition > position + EPSILON && beatPosition < position + realBeats - EPSILON) {
       return { kind: "not-at-boundary" };
@@ -86,6 +98,14 @@ export function resolveRhythmSlot(
     position += realBeats;
   }
   return { kind: "exhausted" };
+}
+
+export function createRhythmMarkingCopy(score: Score, source: RhythmSource, options: RhythmCopyOptions | undefined) {
+  if (!options || !(options.articulations || options.dynamics || options.slurs)) return undefined;
+  return beginMarkingCopy(score, source, options, (measure, beat) => {
+    const resolved = resolveRhythmSlot(score, source, measure, beat);
+    return resolved.kind === "slot" ? resolved.slot.event : undefined;
+  });
 }
 
 export interface PositionedRhythmSlot {
@@ -275,6 +295,8 @@ export function writeRhythmNotes(
   slots: readonly PositionedRhythmSlot[],
   target: Pick<AddNoteParams, "partIndex" | "pitch" | "staffNumber">,
   voiceAt: (measureIndex: number) => number,
+  lane: VoiceTarget,
+  copy?: RhythmMarkingCopy,
 ): void {
   let previous: Note | undefined;
   for (const { measureIndex, beatPosition, slot } of slots) {
@@ -288,10 +310,9 @@ export function writeRhythmNotes(
         slot.tuplet.startBeat,
       );
     addNote(draft, { ...target, measureIndex, voice, beatPosition, duration: slot.duration });
+    copy?.apply(draft, { measureIndex, beatPosition, slot }, { partIndex: target.partIndex, voice, lane });
     if (slots.length === 1) continue;
-    const sequence = draft.parts[target.partIndex]!.measures[measureIndex]!.sequences[voice]!;
-    const written = getEventPositions(sequence).find((event) => exact(event.beatPosition, beatPosition))?.event
-      .notes?.[0];
+    const written = rhythmEventAt(draft, target.partIndex, measureIndex, voice, beatPosition)?.notes?.[0];
     if (!written?.id) throw new Error("Could not locate the written note for the copied tie");
     if (previous) previous.ties = [{ target: written.id }];
     previous = written;

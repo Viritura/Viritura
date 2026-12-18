@@ -1,0 +1,41 @@
+.popover {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elevation-2);
+  composes: vi-glass-floating from global;
+  inline-size: min(18rem, calc(100vw - 16px));
+  padding: 6px;
+  z-index: 60;
+}
+
+.title {
+  font-size: var(--type-small-size);
+  font-weight: var(--type-heading-weight);
+  padding: 4px 8px;
+}
+
+.sources {
+  max-block-size: min(40vh, 18rem);
+  overflow: auto;
+}
+
+.options {
+  border-block-start: 1px solid var(--border);
+  font-size: var(--type-small-size);
+  margin-block-start: 4px;
+}
+
+.options summary {
+  cursor: pointer;
+  padding: 6px 8px;
+}
+
+.checkboxes {
+  display: grid;
+  gap: 6px;
+  padding: 0 8px 8px;
+}
+
+.checkboxes p {
+  color: var(--text-muted);
+  margin: 0 0 2px;
+}

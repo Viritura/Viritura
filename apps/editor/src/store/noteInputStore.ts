@@ -29,6 +29,7 @@ import {
 import type { Selection } from "./selectionStore";
 import { resolveSelectionAnchor } from "./selectionUtils";
 import { setLyricMode, setLyricState } from "./overlayStore";
+import type { RhythmCopyOptions } from "../score/rhythmLock";
 
 // ═══════════════════════════════════════════
 // State
@@ -102,6 +103,7 @@ export interface NoteInputState {
   condensingRouting: CondensingMode | null;
   /** Optional physical timeline whose rhythm is followed during note entry. */
   rhythmSource: RhythmSource | null;
+  rhythmCopyOptions: RhythmCopyOptions;
 }
 
 export const initialNoteInputState: NoteInputState = {
@@ -122,6 +124,7 @@ export const initialNoteInputState: NoteInputState = {
   cursorPosition: null,
   condensingRouting: null,
   rhythmSource: null,
+  rhythmCopyOptions: { articulations: false, dynamics: false, slurs: false },
 };
 
 // ═══════════════════════════════════════════
@@ -152,6 +155,7 @@ export type NoteInputAction =
   | { type: "CLEAR_CURSOR" }
   | { type: "SET_CONDENSING_ROUTING"; mode: CondensingMode | null }
   | { type: "SET_RHYTHM_SOURCE"; source: RhythmSource | null }
+  | { type: "SET_RHYTHM_COPY_OPTION"; option: keyof RhythmCopyOptions; enabled: boolean }
   | { type: "RESET" };
 
 // ═══════════════════════════════════════════
@@ -304,7 +308,16 @@ function inputCursorReducer(state: NoteInputState, action: NoteInputAction): Not
       return { ...state, condensingRouting: action.mode };
 
     case "SET_RHYTHM_SOURCE":
-      return { ...state, rhythmSource: action.source };
+      if (!action.source && !state.rhythmSource) return state;
+      return { ...state, rhythmSource: action.source && { ...action.source } };
+
+    case "SET_RHYTHM_COPY_OPTION":
+      if (state.rhythmCopyOptions[action.option] === action.enabled) return state;
+      return {
+        ...state,
+        rhythmCopyOptions: { ...state.rhythmCopyOptions, [action.option]: action.enabled },
+        rhythmSource: action.option === "slurs" && state.rhythmSource ? { ...state.rhythmSource } : state.rhythmSource,
+      };
 
     default:
       return null;
@@ -422,6 +435,7 @@ export interface NoteInputContextValue {
   clearCursor: () => void;
   setCondensingRouting: (mode: CondensingMode | null) => void;
   setRhythmSource: (source: RhythmSource | null) => void;
+  setRhythmCopyOption: (option: keyof RhythmCopyOptions, enabled: boolean) => void;
   reset: () => void;
 }
 
@@ -450,6 +464,8 @@ const actions = {
   clearCursor: () => dispatchNoteInput({ type: "CLEAR_CURSOR" }),
   setCondensingRouting: (mode: CondensingMode | null) => dispatchNoteInput({ type: "SET_CONDENSING_ROUTING", mode }),
   setRhythmSource: (source: RhythmSource | null) => dispatchNoteInput({ type: "SET_RHYTHM_SOURCE", source }),
+  setRhythmCopyOption: (option: keyof RhythmCopyOptions, enabled: boolean) =>
+    dispatchNoteInput({ type: "SET_RHYTHM_COPY_OPTION", option, enabled }),
   reset: () => dispatchNoteInput({ type: "RESET" }),
 } as const;
 
@@ -481,6 +497,7 @@ export function useNoteInput(): NoteInputContextValue {
   const cursorPosition = useNoteInputStore((s) => s.cursorPosition);
   const condensingRouting = useNoteInputStore((s) => s.condensingRouting);
   const rhythmSource = useNoteInputStore((s) => s.rhythmSource);
+  const rhythmCopyOptions = useNoteInputStore((s) => s.rhythmCopyOptions);
 
   const state = useMemo<NoteInputState>(
     () => ({
@@ -501,6 +518,7 @@ export function useNoteInput(): NoteInputContextValue {
       cursorPosition,
       condensingRouting,
       rhythmSource,
+      rhythmCopyOptions,
     }),
     [
       active,
@@ -520,6 +538,7 @@ export function useNoteInput(): NoteInputContextValue {
       cursorPosition,
       condensingRouting,
       rhythmSource,
+      rhythmCopyOptions,
     ],
   );
 

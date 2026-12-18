@@ -27,6 +27,7 @@ import {
 import { mirrorTupletAt, writeRhythmNotes } from "../score/rhythmLock";
 import { planNoteEntryTiming, type NoteEntryTiming } from "./noteEntryTiming";
 import { redistributeChordAcrossSources } from "../score/condensingChord";
+import { findEventById } from "../score/eventIdLookup";
 import {
   getKeySignatureAlter,
   midiNoteToPitch,
@@ -462,7 +463,7 @@ function applyEntryToDraft(
   plan: InsertPlan,
   staffIdx: number,
   kitComponent?: string,
-): void {
+): Score {
   for (const target of plan.targets) {
     if (kind === "note" && plan.rhythmSlot && plan.continuations?.length) {
       writeRhythmNotes(
@@ -470,6 +471,8 @@ function applyEntryToDraft(
         [{ measureIndex: plan.measureIdx, beatPosition: plan.beatPos, slot: plan.rhythmSlot }, ...plan.continuations],
         { pitch, partIndex: target.partIndex, staffNumber: staffIdx + 1 },
         (measureIndex) => targetSequenceIndex(draft, target, measureIndex),
+        target.lane ?? target.voice,
+        plan.markingCopy,
       );
       continue;
     }
@@ -500,7 +503,7 @@ function applyEntryToDraft(
     } else {
       // The mirrored slot already fits; auto-tie would split its unscaled written value.
       const insertNote = plan.rhythmSlot?.tuplet ? addNote : addNoteWithAutoTie;
-      insertNote(draft, {
+      draft = insertNote(draft, {
         pitch,
         duration: plan.duration,
         measureIndex: plan.measureIdx,
@@ -510,8 +513,15 @@ function applyEntryToDraft(
         staffNumber: staffIdx + 1,
         ...(kitComponent ? { kitComponent } : {}),
       });
+      if (plan.rhythmSlot)
+        plan.markingCopy?.apply(
+          draft,
+          { measureIndex: plan.measureIdx, beatPosition: plan.beatPos, slot: plan.rhythmSlot },
+          { partIndex: t.partIndex, voice: t.voice, lane: target.lane ?? target.voice },
+        );
     }
   }
+  return draft;
 }
 
 function advanceAfterInsert(
@@ -577,9 +587,10 @@ function performInBoundsInsert(
       applyEntryToDraft(draft, kind, pitch, plan, entryCtx.staffIdx, percussion?.kitComponent);
     });
     ctx.updateScore(resultScore, {
-      start: plan.measureIdx,
+      start: plan.markingCopy?.startMeasure ?? plan.measureIdx,
       end: plan.continuations?.at(-1)?.measureIndex ?? plan.measureIdx,
     });
+    plan.markingCopy?.commit();
     advanceAfterInsert(ctx, resultScore, writtenPitch, plan, entryCtx);
   } catch (err) {
     console.error("Failed to add note:", err);
@@ -627,34 +638,14 @@ function performFallbackInsert(
 
   const kind = insertKindFor(ctx);
   try {
-    if (kind === "note" && !plan.rhythmSlot?.tuplet && !plan.continuations?.length) {
-      let resultScore = newScore;
-      for (const t of plan.targets) {
-        resultScore = addNoteWithAutoTie(resultScore, {
-          pitch,
-          duration: plan.duration,
-          measureIndex: plan.measureIdx,
-          partIndex: t.partIndex,
-          voice: targetSequenceIndex(resultScore, t, plan.measureIdx),
-          beatPosition: plan.beatPos,
-          staffNumber: entryCtx.staffIdx + 1,
-          ...(percussion ? { kitComponent: percussion.kitComponent } : {}),
-        });
-      }
-      wirePostEntrySlur(
-        resultScore,
-        plan.cursorTarget.partIndex,
-        plan.cursorTarget.lane ?? plan.cursorTarget.voice,
-        ctx,
-      );
-      ctx.updateScore(resultScore, fallbackAffectedMeasures);
-      advanceAfterInsert(ctx, resultScore, writtenPitch, plan, entryCtx);
-      return;
+    const resultScore = applyEntryToDraft(newScore, kind, pitch, plan, entryCtx.staffIdx, percussion?.kitComponent);
+    wirePostEntrySlur(resultScore, plan.cursorTarget.partIndex, plan.cursorTarget.lane ?? plan.cursorTarget.voice, ctx);
+    if (fallbackAffectedMeasures && plan.markingCopy?.startMeasure !== undefined) {
+      fallbackAffectedMeasures.start = plan.markingCopy.startMeasure;
     }
-    applyEntryToDraft(newScore, kind, pitch, plan, entryCtx.staffIdx, percussion?.kitComponent);
-    ctx.updateScore(newScore, fallbackAffectedMeasures);
-    wirePostEntrySlur(newScore, plan.cursorTarget.partIndex, plan.cursorTarget.lane ?? plan.cursorTarget.voice, ctx);
-    advanceAfterInsert(ctx, newScore, writtenPitch, plan, entryCtx);
+    ctx.updateScore(resultScore, fallbackAffectedMeasures);
+    plan.markingCopy?.commit();
+    advanceAfterInsert(ctx, resultScore, writtenPitch, plan, entryCtx);
   } catch (err) {
     console.error("Failed to add note:", err);
     toast.error("Note entry failed");
@@ -852,10 +843,16 @@ function wirePostEntrySlur(
   if (!startId) {
     ctx.setSlurStart(ev.id);
   } else {
-    addSlur(scoreAfterEntry, {
-      sourceEventId: startId,
-      targetEventId: ev.id,
-    });
+    const alreadyFollowed =
+      ni.rhythmSource &&
+      ni.rhythmCopyOptions?.slurs &&
+      findEventById(scoreAfterEntry, startId)?.event.slurs?.some((slur) => slur.target === ev.id);
+    if (!alreadyFollowed) {
+      addSlur(scoreAfterEntry, {
+        sourceEventId: startId,
+        targetEventId: ev.id,
+      });
+    }
     ctx.clearSlurStart();
   }
 }

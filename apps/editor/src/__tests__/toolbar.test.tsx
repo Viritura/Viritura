@@ -125,13 +125,34 @@ describe("Toolbar", () => {
     const c = renderToolbar();
     const rhythmSource = getByTestId(c, "toolbar-rhythm-source");
     const durationGroup = c.querySelector('[role="group"][aria-label="Duration"]');
-    expect(rhythmSource.getAttribute("aria-label")).toBe("Rhythm reading off; using manual duration");
+    expect(rhythmSource.getAttribute("aria-label")).toBe("Follow source: Manual entry");
     expect(rhythmSource.getAttribute("data-active")).toBeNull();
     expect(rhythmSource.querySelector("svg")).not.toBeNull();
     expect(rhythmSource.querySelector("[data-select-corner]")).not.toBeNull();
     expect(rhythmSource.querySelectorAll("svg")).toHaveLength(1);
     expect(rhythmSource.textContent).not.toContain("Manual");
     expect(rhythmSource.compareDocumentPosition(durationGroup!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("offers opt-in markings without changing the selected rhythm source", () => {
+    const c = renderToolbar();
+    const trigger = getByTestId(c, "toolbar-rhythm-source");
+    act(() => noteInputActions.setRhythmSource({ partIndex: 0, staffIndex: 0, voice: 1 }));
+    click(trigger);
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const summary = dialog.querySelector("summary")!;
+    click(summary);
+    const checkboxes = Array.from(dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+    expect(checkboxes.map((checkbox) => checkbox.labels?.[0]?.textContent)).toEqual([
+      "Articulations",
+      "Written dynamics",
+      "Slurs",
+    ]);
+    expect(checkboxes.every((checkbox) => !checkbox.checked)).toBe(true);
+    click(checkboxes[2]!);
+    expect(checkboxes[2]?.checked).toBe(true);
+    expect(trigger.getAttribute("data-active")).toBe("true");
+    expect(trigger.getAttribute("aria-label")).toContain("also copying slurs");
   });
 
   it("makes rhythm reading and manual durations mutually exclusive", () => {
