@@ -4,10 +4,8 @@ import { FeaturePreview } from "../FeaturePreview";
 import { HeroSection } from "../HeroSection";
 
 const preview = {
-  src: "/diff-viewer-preview.png",
+  image: "diff-viewer-preview",
   alt: "Two versions of a score with changed notes highlighted.",
-  width: 602,
-  height: 282,
   title: "Visual score comparison",
   caption: "See what changed directly in the music.",
 };
@@ -20,7 +18,11 @@ describe("feature previews", () => {
   it("renders the screenshot before its caption without turning a static preview into a control", () => {
     const figure = renderPreview(renderToStaticMarkup(<FeaturePreview {...preview} />));
 
-    expect(Array.from(figure?.children ?? [], (element) => element.tagName)).toEqual(["IMG", "FIGCAPTION"]);
+    expect(Array.from(figure?.children ?? [], (element) => element.tagName)).toEqual(["PICTURE", "FIGCAPTION"]);
+    expect(figure?.querySelector("picture source[type='image/webp']")?.getAttribute("srcset")).toBe(
+      "/diff-viewer-preview.webp",
+    );
+    expect(figure?.querySelector("picture img")?.getAttribute("src")).toBe("/diff-viewer-preview.png");
     expect(figure?.querySelector("img")?.getAttribute("alt")).toBe(preview.alt);
     expect(figure?.querySelector("img")?.getAttribute("loading")).toBe("lazy");
     expect(figure?.querySelector("figcaption")?.textContent).toContain(preview.caption);

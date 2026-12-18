@@ -18,10 +18,8 @@ export function HeroSection({ links }: { links: SiteLinks }) {
         <p className="hero-proof">Open score format · Git-backed projects · Built for the browser</p>
       </div>
       <FeaturePreview
-        src="/diff-viewer-preview.png"
-        alt="Two versions of a score side by side, with changed notes highlighted."
-        width={602}
-        height={282}
+        image="diff-viewer-preview"
+        alt="Before and after scores highlight an accent added to the clarinet part."
         caption="See what changed in the score"
         href="#review"
         priority

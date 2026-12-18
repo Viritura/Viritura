@@ -279,6 +279,7 @@
 .marketing-home .input-section,
 .marketing-home .parts-section,
 .marketing-home .collaboration,
+.marketing-home .recording,
 .marketing-home .open-approach,
 .marketing-home .final-cta {
   margin-left: auto;
@@ -307,6 +308,7 @@
 .marketing-home .input-copy h2,
 .marketing-home .parts-copy h2,
 .marketing-home .collaboration-copy h2,
+.marketing-home .recording-copy h2,
 .marketing-home .open-approach h2,
 .marketing-home .final-cta h2 {
   color: var(--site-ink);
@@ -322,6 +324,7 @@
 .marketing-home .input-copy p,
 .marketing-home .parts-copy p,
 .marketing-home .collaboration-copy p,
+.marketing-home .recording-copy p,
 .marketing-home .open-approach p,
 .marketing-home .final-cta p {
   color: #53615c;
@@ -446,19 +449,32 @@
   color: #fff;
 }
 
-.marketing-home .collaboration {
+.marketing-home .collaboration,
+.marketing-home .recording {
   align-items: center;
   display: grid;
   gap: clamp(3rem, 5vw, 5rem);
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
 }
 
-.marketing-home .collaboration-copy h2 {
+.collaboration-previews {
+  display: grid;
+  gap: var(--site-space-4);
+  min-width: 0;
+}
+
+.marketing-home .recording {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+}
+
+.marketing-home .collaboration-copy h2,
+.marketing-home .recording-copy h2 {
   font-size: clamp(2.75rem, 4.2vw, 4.5rem);
   max-width: 560px;
 }
 
-.collaboration-lede {
+.collaboration-lede,
+.recording-copy p {
   margin: 1.5rem 0 2rem;
 }
 
@@ -565,6 +581,7 @@
   .marketing-home .input-section,
   .marketing-home .parts-section,
   .marketing-home .collaboration,
+  .marketing-home .recording,
   .marketing-home .open-approach {
     grid-template-columns: 1fr;
   }
@@ -589,6 +606,7 @@
   .marketing-home .input-section,
   .marketing-home .parts-section,
   .marketing-home .collaboration,
+  .marketing-home .recording,
   .marketing-home .open-approach,
   .marketing-home .final-cta {
     width: min(100% - 2rem, 640px);
@@ -631,6 +649,7 @@
   .marketing-home .input-copy h2,
   .marketing-home .parts-copy h2,
   .marketing-home .collaboration-copy h2,
+  .marketing-home .recording-copy h2,
   .marketing-home .open-approach h2,
   .marketing-home .final-cta h2 {
     font-size: clamp(2.4rem, 13vw, 3.4rem);

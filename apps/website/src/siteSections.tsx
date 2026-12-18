@@ -158,10 +158,8 @@ export function InputSection({ links }: { links: SiteLinks }) {
     <section className="input-section" id="input">
       <div className="input-visual">
         <FeaturePreview
-          src="/fast-workflow-preview.png"
-          alt="A radial command wheel over a score, with clef and instrument options beside the selected music."
-          width={792}
-          height={527}
+          image="fast-workflow-preview"
+          alt="A wheel of dynamic markings, from pianississimo to fortississimo, surrounds the selected note."
           title="Fast note entry"
           caption="Reach common markings without leaving the passage."
         />
@@ -212,10 +210,8 @@ export function PartsSection({ links }: { links: SiteLinks }) {
       </div>
       <div className="parts-visual">
         <FeaturePreview
-          src="/condensing-preview.png"
+          image="condensing-preview"
           alt="A condensed horn staff above separate Horn 1 and Horn 2 staves in the score editor."
-          width={982}
-          height={473}
           title="Score and parts"
           caption="Edit either view and keep both in sync."
         />
@@ -235,14 +231,20 @@ export function PartsSection({ links }: { links: SiteLinks }) {
 export function CollaborationSection() {
   return (
     <section className="collaboration" id="review">
-      <FeaturePreview
-        src="/diff-viewer-preview.png"
-        alt="Two versions of a score side by side, with changed notes highlighted."
-        width={602}
-        height={282}
-        title="Revision review"
-        caption="Compare drafts measure by measure."
-      />
+      <div className="collaboration-previews">
+        <FeaturePreview
+          image="diff-viewer-preview"
+          alt="Before and after scores highlight an accent added to the clarinet part."
+          title="Revision review"
+          caption="Compare drafts measure by measure."
+        />
+        <FeaturePreview
+          image="live-share-preview"
+          alt="Two collaborators' colored cursors mark different measures on the flute staves."
+          title="Live score room"
+          caption="See where collaborators are working in the score."
+        />
+      </div>
       <div className="collaboration-copy">
         <h2>Review belongs in the score.</h2>
         <p className="collaboration-lede">
@@ -267,6 +269,24 @@ export function CollaborationSection() {
           Live-room hosting currently requires a Chromium browser. Cloud-backed project sync remains in development.
         </p>
       </div>
+    </section>
+  );
+}
+
+export function RecordingSection() {
+  return (
+    <section className="recording" id="recording">
+      <div className="recording-copy">
+        <h2>Start the take on cue.</h2>
+        <p>Jump to a rehearsal mark, set the tempo and count-in, and follow the score while you record.</p>
+      </div>
+      <FeaturePreview
+        image="click-session-preview"
+        alt="The click session shows rehearsal marks above the score and tempo and count-in controls below."
+        title="Click sessions"
+        caption="Explore click sessions"
+        href="/docs/click/"
+      />
     </section>
   );
 }

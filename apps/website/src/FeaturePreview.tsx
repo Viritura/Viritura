@@ -1,26 +1,27 @@
 interface FeaturePreviewProps {
-  src: string;
+  image: string;
   alt: string;
-  width: number;
-  height: number;
   title?: string;
   caption: string;
   href?: string;
   priority?: boolean;
 }
 
-export function FeaturePreview({ src, alt, width, height, title, caption, href, priority }: FeaturePreviewProps) {
+export function FeaturePreview({ image, alt, title, caption, href, priority }: FeaturePreviewProps) {
   return (
     <figure className="feature-preview">
-      <img
-        src={src}
-        alt={alt}
-        width={width}
-        height={height}
-        loading={priority ? "eager" : "lazy"}
-        fetchPriority={priority ? "high" : undefined}
-        decoding="async"
-      />
+      <picture>
+        <source srcSet={`/${image}.webp`} type="image/webp" />
+        <img
+          src={`/${image}.png`}
+          alt={alt}
+          width={1600}
+          height={900}
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
+          decoding="async"
+        />
+      </picture>
       <figcaption className="feature-preview-caption">
         {title && <strong>{title}</strong>}
         {href ? <a href={href}>{caption}</a> : <span>{caption}</span>}
