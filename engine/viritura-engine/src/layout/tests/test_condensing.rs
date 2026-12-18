@@ -2321,6 +2321,63 @@ fn condensing_label_overrides_reject_repeated_slots() {
 
 // ────── Trevi low-brass regressions ──────
 
+#[test]
+fn trevi_trombones_keep_the_unison_until_beat_three_before_rehearsal_13() {
+    let score = parse_mnx(include_str!(
+        "../../../../../mnx/fixtures/notation/trevi-low-brass.mnx"
+    ))
+    .unwrap();
+    let dl = layout_with_mnx_scores(&score, &LayoutConfig::default(), 1);
+    let noteheads = |part, first, last| {
+        dl.element_shapes
+            .iter()
+            .filter(|shape| {
+                shape.kind == ElementKind::Notehead
+                    && (first..=last).any(|event| {
+                        shape
+                            .element_id
+                            .starts_with(&format!("p{part}/m26/s0/__auto_m26_v0_e{event}/"))
+                    })
+            })
+            .count()
+    };
+    assert_eq!(noteheads(0, 0, 4), 5, "one voice through the triplet");
+    assert_eq!(noteheads(1, 0, 4), 0, "no doubled opening");
+    assert!(noteheads(0, 5, 5) > 0, "Trombone 1 has its beat-3 eighth");
+    assert_eq!(noteheads(1, 6, 7), 2, "Trombone 2 keeps its sixteenths");
+    assert!(
+        dl.selection_groups.iter().any(|group| {
+            group.element_id.starts_with("p0/m26/beam")
+                && group
+                    .member_ids
+                    .iter()
+                    .any(|id| id == "p1/m26/s0/__auto_m26_v0_e5")
+                && group.member_ids.iter().all(|id| id.starts_with("p1/"))
+        }),
+        "Trombone 2 starts its own beam on beat 3"
+    );
+    assert_eq!(
+        dl.element_shapes
+            .iter()
+            .filter(|shape| {
+                shape.kind == ElementKind::Tuplet
+                    && shape.element_id.contains("/m26/s0/tuplet")
+                    && (shape.element_id.starts_with("p0/") || shape.element_id.starts_with("p1/"))
+            })
+            .map(|shape| &shape.element_id)
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+        1,
+        "only one triplet marking"
+    );
+    assert!(
+        dl.element_shapes.iter().any(|shape| {
+            shape.kind == ElementKind::Tie && shape.element_id.ends_with("/trombone-1-31-1")
+        }),
+        "the common opening retains its incoming tie"
+    );
+}
+
 fn condensed_pair_document(
     first: &[serde_json::Value],
     second: &[serde_json::Value],

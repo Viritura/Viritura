@@ -1,0 +1,205 @@
+use super::super::condensing::{analyze_merge_mode, MergeMode};
+use super::super::full_score::FlatStaff;
+use crate::model::*;
+
+/// Keep an established two-player unison through the shared opening of a bar
+/// whose rhythms diverge. Leave both sequences intact from the split onward.
+pub(super) fn preserve_unison_opening(
+    part: &mut PartMeasure,
+    staff: &FlatStaff,
+    score: &Score,
+    measure: usize,
+) {
+    let [a, b] = staff.sources.as_slice() else {
+        return;
+    };
+    if a.staff_number.unwrap_or(1) != 1
+        || b.staff_number.unwrap_or(1) != 1
+        || a.voice_filter.is_some()
+        || b.voice_filter.is_some()
+        || a.stem_direction.is_some()
+        || b.stem_direction.is_some()
+    {
+        return;
+    }
+    let Some(previous) = measure.checked_sub(1) else {
+        return;
+    };
+    let (a_part, b_part) = (&score.parts[a.part_index], &score.parts[b.part_index]);
+    let (Some(a_prev), Some(b_prev), Some(a_now), Some(b_now)) = (
+        a_part.measures.get(previous),
+        b_part.measures.get(previous),
+        a_part.measures.get(measure),
+        b_part.measures.get(measure),
+    ) else {
+        return;
+    };
+    if [a_prev, b_prev, a_now, b_now]
+        .iter()
+        .any(|pm| pm.sequences.len() != 1 || pm.condensing_override.is_some())
+        || a_prev.clefs != b_prev.clefs
+        || [a_now, b_now].iter().any(|pm| {
+            pm.beams.as_ref().is_some_and(|beams| !beams.is_empty())
+                || pm.arpeggios.is_some()
+                || pm.non_arpeggios.is_some()
+                || pm.ottavas.is_some()
+                || pm.measure_repeat.is_some()
+        })
+        || a_now.clefs != b_now.clefs
+        || a_now.dynamics != b_now.dynamics
+        || a_now.expressions != b_now.expressions
+        || analyze_merge_mode(&[a_prev, b_prev]) != MergeMode::Unison
+    {
+        return;
+    }
+    let [upper, lower] = part.sequences.as_mut_slice() else {
+        return;
+    };
+    let (Some(SequenceContent::Event(a_last)), Some(SequenceContent::Event(b_last))) = (
+        a_prev.sequences[0].content.last(),
+        b_prev.sequences[0].content.last(),
+    ) else {
+        return;
+    };
+    let mut spaces = Vec::new();
+    let mut prefix_event_count = 0;
+    let mut beat = 0.0;
+    for (index, (a_item, b_item)) in upper.content.iter().zip(&lower.content).enumerate() {
+        let Some((duration, events)) =
+            shared_item(a_item, b_item, (index == 0).then_some((a_last, b_last)))
+        else {
+            break;
+        };
+        beat += duration.duration.total_beats() * f64::from(duration.multiple);
+        prefix_event_count += events;
+        spaces.push(SequenceContent::Space(Space {
+            duration: (0, 1),
+            projected_duration: Some(duration),
+            grace_anchor: None,
+        }));
+    }
+    let split = spaces.len();
+    let (Some(SequenceContent::Event(a_split)), Some(SequenceContent::Event(b_split))) =
+        (upper.content.get(split), lower.content.get(split))
+    else {
+        return;
+    };
+    // Split only at a shared beat boundary with an actual rhythmic divergence,
+    // not in the middle of a beam or solely because a marking differs.
+    if split == 0
+        || beat < 1.0
+        || (beat - beat.round()).abs() > 1e-9
+        || (a_split.duration.base.flag_count() > 0
+            && matches!(&upper.content[split - 1], SequenceContent::Event(event)
+                if event.duration.base.flag_count() > 0))
+        || a_split.is_rest()
+        || b_split.is_rest()
+        || a_split.stem_direction.is_some()
+        || b_split.stem_direction.is_some()
+        || a_split.duration.total_beats() == b_split.duration.total_beats()
+        || !lower.content[split..]
+            .iter()
+            .all(|item| matches!(item, SequenceContent::Event(_) | SequenceContent::Space(_)))
+    {
+        return;
+    }
+    // The invisible opening must not renumber the second player's remaining
+    // events: their selection paths still address the original source.
+    let mut event_index = prefix_event_count;
+    for item in &mut lower.content[split..] {
+        if let SequenceContent::Event(event) = item {
+            event.id.get_or_insert_with(|| {
+                let id = format!(
+                    "__auto_m{measure}_v{}_e{event_index}",
+                    lower.source_seq_index.unwrap_or(0)
+                );
+                super::super::element_id::source_auto_event_id(b.part_index, &id)
+            });
+            event_index += 1;
+        }
+    }
+    lower.content.splice(..split, spaces);
+}
+
+fn shared_item(
+    a: &SequenceContent,
+    b: &SequenceContent,
+    incoming: Option<(&Event, &Event)>,
+) -> Option<(TupletDuration, usize)> {
+    match (a, b) {
+        (SequenceContent::Event(a), SequenceContent::Event(b)) if shared_event(a, b, incoming) => {
+            Some((
+                TupletDuration {
+                    duration: a.duration.clone(),
+                    multiple: 1,
+                },
+                1,
+            ))
+        }
+        (SequenceContent::Tuplet(a), SequenceContent::Tuplet(b)) if a == b && a.span.is_none() => {
+            let mut count = 0;
+            for item in &a.content {
+                count += shared_item(item, item, None)?.1;
+            }
+            Some((a.outer.clone(), count))
+        }
+        _ => None,
+    }
+}
+
+fn shared_event(a: &Event, b: &Event, incoming: Option<(&Event, &Event)>) -> bool {
+    if a.is_rest()
+        || b.is_rest()
+        || a.id.is_some()
+        || b.id.is_some()
+        || a.slurs.is_some()
+        || a.glissandos.is_some()
+        || a.lyrics.is_some()
+        || a.notes().len() != b.notes().len()
+    {
+        return false;
+    }
+    if a.notes()
+        .iter()
+        .chain(b.notes())
+        .any(|note| note.ties.is_some())
+    {
+        return false;
+    }
+    if a == b {
+        return a.notes().iter().all(|note| note.id.is_none());
+    }
+    let mut a = a.clone();
+    let mut b = b.clone();
+    for (an, bn) in a
+        .notes
+        .iter_mut()
+        .flatten()
+        .zip(b.notes.iter_mut().flatten())
+    {
+        if an.id.is_some() || bn.id.is_some() {
+            let (Some((a_last, b_last)), Some(a_id), Some(b_id)) =
+                (incoming, an.id.take(), bn.id.take())
+            else {
+                return false;
+            };
+            // The preceding unison retains the first player's tie. Only drop
+            // the other target when both sources tied from the same pitch.
+            if !ties_to(a_last, an, &a_id) || !ties_to(b_last, bn, &b_id) {
+                return false;
+            }
+        }
+    }
+    a == b
+}
+
+fn ties_to(previous: &Event, note: &Note, id: &str) -> bool {
+    previous.notes().iter().any(|source| {
+        source.pitch == note.pitch
+            && source
+                .ties
+                .iter()
+                .flatten()
+                .any(|tie| tie.lv != Some(true) && tie.target.as_deref() == Some(id))
+    })
+}

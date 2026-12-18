@@ -379,7 +379,10 @@ Merge analysis evaluates the **full musical content**, not just pitch and rhythm
 1. **All identical** (same notes, same markings) → **a2** — render once, shared markings.
 2. **Same rhythm + compatible markings** → **Amalgamate** — combined chord, shared markings.
 3. **Same rhythm + conflicting markings** → **Divisi** — pitches could amalgamate, but markings force separation.
-4. **Different rhythms** → **Divisi** regardless of markings.
+4. **Different rhythms** → **Divisi**. When two players are already in unison and
+   start the next bar together, a matching opening (including a complete
+   triplet) can stay on one stem until their rhythms split at a beat boundary
+   that does not break a beam.
 
 ### Key principle
 

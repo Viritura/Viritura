@@ -57,6 +57,7 @@ mod slur_list_reuse;
 mod slur_tie_collection;
 mod source_engraving;
 mod staff_changes;
+mod unison_opening;
 pub(super) use staff_changes::StaffSourceSpan;
 mod staff_content_retention;
 mod staff_grouping;
