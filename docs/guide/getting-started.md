@@ -148,6 +148,8 @@ For practice and recording with a click, see [Click Sessions](/docs/click).
 
 ## Arrange panels and windows
 
+![Diagram of the editor workspace. The top navigation has a slot at its right end. The activity bar runs down the left edge, with a gap between its button groups. Left, right, and bottom docks surround the score, and each panel has a grip. The status bar and transport run along the bottom. A panel can open in a separate window with a Return to editor button. The activity bar can sit on the left, right, or bottom edge.](images/workspace-layout.svg)
+
 You can move each activity's panel, the status bar, the playback controls, and
 the activity bar. Every movable item has a short grip. Point at it to see
 **Drag to move**; drag it to the left, right, or bottom edge. Faint guides show
