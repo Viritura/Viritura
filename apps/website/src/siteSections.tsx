@@ -409,14 +409,7 @@ export function PageTurnsSection() {
       <p className="page-turn-credit">
         Beethoven, <cite>Symphony No. 5</cite>, first movement, Horn in E-flat 1. Engraved by Viritura.
       </p>
-      <img
-        className="page-turn-score-zoom"
-        popover="auto"
-        aria-hidden="true"
-        alt=""
-        width={SCORE_PAGE_WIDTH}
-        height={SCORE_PAGE_HEIGHT}
-      />
+      <div className="page-turn-score-zoom" popover="auto" aria-hidden="true" />
     </section>
   );
 }

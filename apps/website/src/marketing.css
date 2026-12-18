@@ -509,14 +509,30 @@
 .page-turn-score-zoom {
   background: var(--site-surface-strong);
   display: none;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   height: auto;
   inset: auto;
   margin: 0;
+  overflow: hidden;
   padding: 0;
 }
 
 .page-turn-score-zoom:popover-open {
-  display: block;
+  display: grid;
+}
+
+.page-turn-score-zoom[data-overlap] {
+  pointer-events: none;
+}
+
+.page-turn-score-zoom img {
+  height: auto;
+  width: 100%;
+}
+
+.page-turn-score-zoom img + img {
+  border-inline-start: 1px solid var(--site-keyline);
 }
 
 .page-turn-score,
@@ -586,6 +602,7 @@
 }
 
 .page-turn-spread {
+  cursor: zoom-in;
   gap: var(--site-space-1);
   margin: 0 auto;
   max-width: 320px;
