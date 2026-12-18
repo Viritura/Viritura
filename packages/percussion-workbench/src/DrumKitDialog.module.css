@@ -21,6 +21,8 @@
 }
 
 .embedded {
+  --kit-inspector-min-width: 240px;
+
   container: percussion-workbench / inline-size;
 }
 

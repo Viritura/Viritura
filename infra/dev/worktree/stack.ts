@@ -35,6 +35,7 @@ export const dependencyVolumeSuffixes = [
   "package-musescore-clipboard",
   "package-musicxml",
   "package-musx-import",
+  "package-percussion-workbench",
   "package-piano-roll",
   "package-playback",
   "package-renderer",

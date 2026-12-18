@@ -18,14 +18,15 @@ function ignoreSampleChanges() {
 
 export default function PercussionPaletteSnippet() {
   const audition = usePercussionAudition();
-  const [audioError, setAudioError] = useState(false);
+  const [audioStatus, setAudioStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
 
   function preview(midiKey: number, program?: number) {
+    setAudioStatus((status) => (status === "ready" ? status : "loading"));
     void audition(midiKey, program).then(
-      () => setAudioError(false),
+      () => setAudioStatus("ready"),
       (error: unknown) => {
         console.warn("Could not audition the percussion sound", error);
-        setAudioError(true);
+        setAudioStatus("error");
       },
     );
   }
@@ -41,7 +42,8 @@ export default function PercussionPaletteSnippet() {
         onPreview={preview}
         assetBaseUrl={SCORE_ENGINE_ASSET_BASE_URL}
       />
-      {audioError && <p role="status">Sound preview is unavailable. Try selecting a drum again.</p>}
+      {audioStatus === "loading" && <p role="status">Loading percussion sounds…</p>}
+      {audioStatus === "error" && <p role="status">Sound preview is unavailable. Try selecting a drum again.</p>}
     </section>
   );
 }

@@ -10,9 +10,9 @@ const wasmRoutes = new Set([
 ]);
 const monacoRoutes = new Set(["mnx/mxl-converter/index.html", "mnx/playground/index.html"]);
 
-/** Developer docs upgrade code samples to Monaco, which injects runtime styles. */
-function usesMonaco(route: string): boolean {
-  return monacoRoutes.has(route) || route.startsWith("developers/");
+/** Monaco and the workbench's portaled controls insert styles at runtime. */
+function usesRuntimeStyles(route: string): boolean {
+  return monacoRoutes.has(route) || route.startsWith("developers/") || route === "docs/percussion-maps/index.html";
 }
 
 function removeSource(directive: string, source: string): string {
@@ -31,7 +31,7 @@ export function scopeContentSecurityPolicy(html: string, route: string): string 
         if (directive.startsWith("script-src ") && !wasmRoutes.has(route)) {
           return removeSource(directive, "'wasm-unsafe-eval'");
         }
-        if (directive.startsWith("style-src-elem ") && !usesMonaco(route)) {
+        if (directive.startsWith("style-src-elem ") && !usesRuntimeStyles(route)) {
           return removeSource(directive, "'unsafe-inline'");
         }
         return directive;

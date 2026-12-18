@@ -21,7 +21,7 @@
   display: grid;
   flex: 1;
   gap: var(--space-4);
-  grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 1.4fr) minmax(var(--kit-inspector-min-width, 320px), 1fr);
   min-height: 0;
 }
 
@@ -45,7 +45,7 @@
     grid-template-columns: 1fr;
   }
 
-  @container percussion-workbench (max-width: 560px) {
+  @container percussion-workbench (max-width: 470px) {
     .columns {
       grid-template-columns: 1fr;
     }

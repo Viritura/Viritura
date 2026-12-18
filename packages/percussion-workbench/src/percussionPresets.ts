@@ -11,16 +11,17 @@
  * below the middle, kick & pedal below.
  */
 
-import type { NoteheadShape } from "@viritura/core";
-
 /** Minimal kit-component descriptor used to generate Part.kit and global sounds. */
 export interface KitComponentDef {
+  /** Stable ID referenced from kit notes. */
   id: string;
   name: string;
+  /** GM percussion MIDI note number. */
   midiNumber: number;
   /** Staff position in half-spaces from the middle line. */
   staffPosition: number;
-  notehead?: NoteheadShape;
+  notehead?: "normal" | "x" | "diamond" | "circleX" | "slash" | "triangleUp" | "triangleDown";
+  /** Optional GS drum-kit program used to borrow this hit from another kit. */
   drumKit?: number;
 }
 

@@ -449,7 +449,7 @@ export default tseslint.config(
 
     return [
       {
-        files: ["apps/editor/**/*.{jsx,tsx}"],
+        files: ["apps/editor/**/*.{jsx,tsx}", "packages/percussion-workbench/**/*.{jsx,tsx}"],
         ignores: ["**/*.stories.{ts,tsx,js,jsx}"],
         rules: {
           "no-restricted-syntax": ["error", ...EDITOR_RAW_ELEMENT_BANS],

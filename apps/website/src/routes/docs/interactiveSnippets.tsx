@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ComponentType } from "react";
+import { TooltipPrimitives } from "@viritura/ui";
 
 export interface DocSnippetProps {
   readonly id: string;
@@ -22,7 +23,9 @@ export function DocSnippetHost({ id }: DocSnippetProps) {
 
   return (
     <Suspense fallback={<div className="docs-embed-loading">Loading interactive example…</div>}>
-      <Snippet />
+      <TooltipPrimitives.Provider delayDuration={400} skipDelayDuration={100}>
+        <Snippet />
+      </TooltipPrimitives.Provider>
     </Suspense>
   );
 }

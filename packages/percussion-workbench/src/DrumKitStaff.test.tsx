@@ -27,7 +27,7 @@ function harness() {
   const onSelect = vi.fn();
   render(
     <DrumKitStaff
-      rows={[{ id: "snare", name: "Snare", staffPosition: 1, notehead: "normal", midiKey: 38 }]}
+      rows={[{ id: "snare", name: "Snare", staffPosition: 1, notehead: "normal", midiKey: 38, drumKit: undefined }]}
       selectedId={null}
       onAdd={onAdd}
       onSelect={onSelect}
