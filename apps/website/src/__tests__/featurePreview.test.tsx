@@ -40,14 +40,9 @@ describe("feature previews", () => {
     expect(link?.textContent).toBe("See how score and parts stay in sync");
     expect(figure?.querySelector("figcaption")?.textContent).toBe(link?.textContent);
     const page = new DOMParser().parseFromString(markup, "text/html");
-    const controls = Array.from(page.querySelectorAll("button"));
-    expect(controls.map((button) => button.textContent)).toEqual([
-      "Condensing",
-      "Review",
-      "Note Entry",
-      "Live Rooms",
-      "Start rotation",
-    ]);
+    const controls = Array.from(page.querySelectorAll(".hero-carousel-slides button"));
+    expect(controls.map((button) => button.textContent)).toEqual(["Condensing", "Review", "Note Entry", "Live Rooms"]);
     expect(controls.filter((button) => button.getAttribute("aria-pressed") === "true")).toEqual([controls[0]]);
+    expect(page.querySelector("button.hero-carousel-rotation")?.getAttribute("aria-label")).toBe("Start rotation");
   });
 });

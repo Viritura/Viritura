@@ -86,22 +86,31 @@ export function HeroCarousel() {
         />
       </div>
       <div className="hero-carousel-controls">
-        {slides.map((slide, index) => (
-          <button
-            key={slide.image}
-            type="button"
-            aria-controls="hero-workflow-preview"
-            aria-pressed={slide === active}
-            onClick={() => {
-              setActiveIndex(index);
-              setRotationOverride(false);
-            }}
-          >
-            {slide.label}
-          </button>
-        ))}
-        <button type="button" onClick={() => setRotationOverride(!rotationEnabled)}>
-          {rotationEnabled ? "Pause rotation" : "Start rotation"}
+        <div className="hero-carousel-slides" role="group" aria-label="Choose a workflow">
+          {slides.map((slide, index) => (
+            <button
+              key={slide.image}
+              type="button"
+              aria-controls="hero-workflow-preview"
+              aria-pressed={slide === active}
+              onClick={() => {
+                setActiveIndex(index);
+                setRotationOverride(false);
+              }}
+            >
+              {slide.label}
+            </button>
+          ))}
+        </div>
+        <button
+          className="hero-carousel-rotation"
+          type="button"
+          aria-label={rotationEnabled ? "Pause rotation" : "Start rotation"}
+          onClick={() => setRotationOverride(!rotationEnabled)}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d={rotationEnabled ? "M4 3h3v10H4zm5 0h3v10H9z" : "M5 3l8 5-8 5z"} />
+          </svg>
         </button>
       </div>
     </div>
