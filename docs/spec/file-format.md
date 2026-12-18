@@ -74,11 +74,9 @@ maintained parser fixtures. The featured "The Lick" starter remains local.
 The matching schema powers playground editor diagnostics; preview support
 still depends on the installed published score-engine release.
 
-To refresh the mirror from a fetched sibling MNX checkout, run
-`pnpm --filter @viritura/website sync-mnx-examples`. `MNX_REPO` (relative to
-the Viritura repository root) and `MNX_REF` override the defaults `../mnx`
-and `origin/main`. Update the playground catalog if upstream adds or removes
-examples; the playground tests check exact catalog coverage and snapshot
+To refresh the mirror, run `pnpm mnx:sync --ref <commit>` from the repository
+root. It fetches the exact commit from GitHub by default. Update the playground
+catalog if upstream adds or removes examples; the playground tests check exact catalog coverage and snapshot
 checksums. Refreshing this website snapshot does not change Viritura's native
 format schema or parser fixtures.
 

@@ -44,3 +44,31 @@ the diagnostics schema shipped with the public playground.
 `examples/score-viewer-react-minimal/public/sample.mnx` intentionally remains
 with its standalone example app so that app can be copied and run independently
 of this monorepo.
+
+## Upgrading the MNX pin
+
+1. Run `pnpm mnx:upgrade:diff --ref <commit-or-ref>` for a Markdown change map
+   or run `pnpm --silent mnx:upgrade:diff --ref <commit-or-ref> --json` for
+   machine-readable output without pnpm's banner. Definition rename candidates
+   are suggestions, not compatibility rules.
+2. Run `pnpm mnx:sync --ref <full-commit-sha>` to update both schema copies,
+   provenance, official examples, and generated TypeScript, Rust, validator,
+   and score-patch artifacts. No sibling clone is needed. Set `MNX_REPO` to
+   a local clone (relative to this repository root or absolute) to read from it
+   instead. Titles and groups for new playground examples are edited by hand.
+3. Use `pnpm mnx:extensions:audit` to compare observed and declared
+   `_x.viritura` keys with similarly named native definitions and properties.
+   Review the semantics before replacing an extension.
+4. Run `pnpm mnx:corpus:check` (also in `pnpm lint`) to validate all Git-tracked
+   `.mnx` files against the current native schema. Only intentional invalid
+   fixtures under `mnx/fixtures/**/invalid/` are omitted.
+
+For mechanical fixture edits, run `pnpm mnx:corpus:migrate <transform-module>
+--dry-run`, then repeat without `--dry-run` to write the changes. The module
+exports `transform(score, path)` and returns the migrated JSON document (or
+the original if unchanged). `path` is Git's repository-relative path. The
+harness formats changed documents with Prettier; it does not write anything
+when validation fails. Official examples must stay byte-for-byte copies, so
+leave them unchanged and use sync to update them. Delete the one-off transform
+after use rather than adding a runtime migration. Until MNX is stable, support
+only the current pinned schema.
