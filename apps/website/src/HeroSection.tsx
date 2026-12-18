@@ -1,7 +1,7 @@
-import { FeaturePreview } from "./FeaturePreview";
+import type { ReactNode } from "react";
 import type { SiteLinks } from "./siteLinks";
 
-export function HeroSection({ links }: { links: SiteLinks }) {
+export function HeroSection({ links, children }: { links: SiteLinks; children: ReactNode }) {
   return (
     <section className="hero">
       <div className="hero-copy">
@@ -17,13 +17,7 @@ export function HeroSection({ links }: { links: SiteLinks }) {
         </div>
         <p className="hero-proof">Open score format · Git-backed projects · Built for the browser</p>
       </div>
-      <FeaturePreview
-        image="diff-viewer-preview"
-        alt="Before and after scores highlight an accent added to the clarinet part."
-        caption="See what changed in the score"
-        href="#review"
-        priority
-      />
+      {children}
     </section>
   );
 }

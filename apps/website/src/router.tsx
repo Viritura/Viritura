@@ -19,6 +19,7 @@ import {
   useRouterState,
   type RouterHistory,
 } from "@tanstack/react-router";
+import { HeroCarousel } from "./HeroCarousel";
 import { HeroSection } from "./HeroSection";
 import {
   CollaborationValueStrip,
@@ -27,6 +28,7 @@ import {
   InputSection,
   OpenApproachSection,
   PartsSection,
+  RecordingSection,
   SiteFooter,
   SiteNav,
   WorkflowSection,
@@ -141,12 +143,15 @@ const homeRoute = createRoute({
   component: function HomeRoute() {
     return (
       <main id="top" className="marketing-home">
-        <HeroSection links={links} />
+        <HeroSection links={links}>
+          <HeroCarousel />
+        </HeroSection>
         <CollaborationValueStrip />
         <WorkflowSection />
         <InputSection links={links} />
         <PartsSection links={links} />
         <CollaborationSection />
+        <RecordingSection />
         <OpenApproachSection />
         <FinalCtaSection links={links} />
       </main>

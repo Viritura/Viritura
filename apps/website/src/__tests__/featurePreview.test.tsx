@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { FeaturePreview } from "../FeaturePreview";
-import { HeroSection } from "../HeroSection";
+import { HeroCarousel } from "../HeroCarousel";
 
 const preview = {
   image: "diff-viewer-preview",
@@ -30,16 +30,23 @@ describe("feature previews", () => {
   });
 
   it("prioritizes the hero screenshot and links its caption to the matching section", () => {
-    const figure = renderPreview(
-      renderToStaticMarkup(
-        <HeroSection links={{ app: "/editor", docs: "/docs", developers: "/developers", github: "/github" }} />,
-      ),
-    );
+    const markup = renderToStaticMarkup(<HeroCarousel />);
+    const figure = renderPreview(markup);
 
     expect(figure?.querySelector("img")?.getAttribute("fetchpriority")).toBe("high");
     const link = figure?.querySelector("figcaption a");
     expect(link?.getAttribute("href")).toBe("#review");
     expect(link?.textContent).toBe("See what changed in the score");
     expect(figure?.querySelector("figcaption")?.textContent).toBe(link?.textContent);
+    const page = new DOMParser().parseFromString(markup, "text/html");
+    const controls = Array.from(page.querySelectorAll("button"));
+    expect(controls.map((button) => button.textContent)).toEqual([
+      "Review",
+      "Note entry",
+      "Condensing",
+      "Live rooms",
+      "Click sessions",
+    ]);
+    expect(controls.filter((button) => button.getAttribute("aria-pressed") === "true")).toEqual([controls[0]]);
   });
 });
