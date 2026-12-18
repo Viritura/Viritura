@@ -230,10 +230,14 @@
   border-color: var(--site-keyline);
 }
 
+.feature-preview,
+.marketing-home .steps-panel {
+  border-radius: 12px;
+}
+
 .feature-preview {
   background: var(--site-surface);
   border: 1px solid var(--site-keyline);
-  border-radius: 12px;
   box-shadow: var(--site-shadow-surface);
   margin: 0;
   min-width: 0;
@@ -680,7 +684,6 @@
 .marketing-home .steps-panel {
   background: #fff;
   border: 1px solid var(--site-keyline);
-  border-radius: 3px;
   box-shadow: 0 18px 46px rgba(20, 20, 28, 0.1);
 }
 
