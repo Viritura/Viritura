@@ -1,8 +1,8 @@
 # Settings & Import
 
-Open **Settings** from the bottom of the Activity Bar or through the jump bar.
-Categories are searchable and are grouped by general, audio, file, and advanced
-concerns.
+Open **Settings** from the Activity Bar or through the jump bar. **Search
+settings** filters the category list by name and related terms. Select a match
+to open its controls, or press `Esc` to clear the search.
 
 ## Account
 
@@ -15,6 +15,20 @@ management. Local files remain usable without signing in.
 Choose the editor theme and contrast treatment. Appearance settings affect the
 application chrome; score paper, notation, and publication styling are
 controlled separately in Engrave.
+
+Use **Keep status bar visible** to choose whether the bar stays visible or
+appears when you approach its edge. **Focus in fullscreen** hides workspace
+controls while reading. **Display calibration** adjusts the screen scale.
+
+## Activity Bar and chord track
+
+Use **Activity Bar** to reorder and pin activities. **Restore defaults** restores
+which activities are pinned and their order; it does not move panels or bars.
+For positioning those controls, see
+[Arrange panels and windows](/docs#arrange-panels-and-windows).
+
+Use **Chord track** for the track's placement, entry grid, and audition
+preferences. See [Chord track](/docs/chord-symbols#chord-track).
 
 ## Instrument profiles and audio
 
@@ -90,6 +104,15 @@ and how to handle stem directions and metronome marks in MusicXML files. Finale
 import currently uses the converter's standard settings, including Tempo Tool
 data.
 
+MusicXML tablature imports with its string tuning and each note's string and
+fret. When a part has both notation and a TAB staff, Viritura pairs each TAB
+note with the matching notation note and shows them as notation with TAB below
+it; TAB notes with no matching notation note are dropped with a warning. A part
+with only a TAB staff gets treble-clef notation paired with its TAB. A part
+with more than one TAB staff imports as ordinary notation, with a warning. See
+[Tablature and string tuning](/docs/instruments-and-scores#tablature-and-string-tuning).
+MusicXML export does not yet write TAB staves or tunings.
+
 MusicXML import may request review when percussion sounds cannot be identified
 reliably. See
 [Percussion Maps — Review an imported map](/docs/percussion-maps#review-an-imported-map).
@@ -113,9 +136,9 @@ the file does not open, and the same dialog explains why.
 
 ## Rendering and layout diagnostics
 
-Rendering and Layout Debug are advanced diagnostic categories. They expose
-canvas, cache, hit-region, spacing, and placement overlays intended for
-development and engraving investigation.
+**Rendering**, **Layout Debug**, and **Page & System Debug** expose diagnostic
+overlays for the canvas, spacing, placement, and page flow. Page & System Debug
+helps investigate page turns, rest windows, and system density.
 
 These settings can make the score canvas visually noisy and may affect performance.
 Leave them off for ordinary writing, playback, and publication work.

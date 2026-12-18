@@ -44,6 +44,12 @@ describe("HelpDialog", () => {
   it("links to task guides and exact shortcut sections", () => {
     renderHelpDialog();
 
+    expect(screen.getByRole("link", { name: "Arrange panels and windows" }).getAttribute("href")).toContain(
+      "/docs#arrange-panels-and-windows",
+    );
+    expect(screen.getByRole("link", { name: "Find settings and import options" }).getAttribute("href")).toContain(
+      "/docs/settings-and-import",
+    );
     expect(screen.getByRole("link", { name: "Enter notes" }).getAttribute("href")).toContain("/docs/note-entry");
     expect(screen.getByRole("link", { name: "Scores, parts, and layouts" }).getAttribute("href")).toContain(
       "/docs/instruments-and-scores",

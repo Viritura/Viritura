@@ -37,9 +37,9 @@ and have different page setups.
 
 ## The Setup panel
 
-In Setup, **Instruments** lets you add and configure instruments. **Layouts**
+In Setup, **Instruments** lets you add and configure instruments. **Scores**
 controls which staves appear in scores and parts, as well as their order and
-grouping. Other tabs hold project details and opening music.
+grouping. **Project** holds the project details.
 
 See [Getting Started](/docs#setup-mode) for the Setup workspace
 orientation.
@@ -81,6 +81,47 @@ move or rewrite the music deliberately.
 When MusicXML identifies percussion only by staff position, import opens each
 uncertain **Percussion Map** for review. Confirm or edit the inferred sounds;
 recognized MusicXML instrument-sound mappings import without interruption.
+
+## Tablature and string tuning
+
+Guitar, electric guitar, electric bass, ukulele, and mandolin added from the
+catalog start with their standard tuning and show notation with TAB below it.
+Other pitched instruments that already carry a tuning, such as an imported
+fretted part, can also use TAB.
+
+To change the strings, open **Setup → Instruments**, right-click the instrument,
+and choose **Edit string tuning**. In **String Tuning**:
+
+- choose a **Tuning** preset, such as standard guitar, drop D, DADGAD, 4- or
+  5-string bass, ukulele, mandolin, or 5-string banjo, or edit the strings
+  yourself;
+- use **Add higher string** or **Add lower string** for up to ten strings, and
+  retune or remove individual strings on the board;
+- click a pitch to hear it, or drag across the strings to strum. Pitches are
+  sounding pitches;
+- keep **Place notes without tablature on strings automatically** selected to
+  give existing notes a string and fret under the new tuning, then choose
+  **Apply**.
+
+Choose **Remove string tuning** from the same menu to remove every tuning from
+that instrument, including later tuning changes.
+
+To choose what each score shows, open **Setup → Scores**, right-click the
+instrument's staff, and choose **Tablature**:
+
+- **Notation and TAB** pairs a TAB staff below the notation staff.
+- **TAB only** replaces the notation staff with TAB, with rhythm stems below it.
+- **Notation only** hides TAB while keeping the string and fret data.
+- **Automatic** shows notation and TAB once notes have string and fret data,
+  otherwise notation only.
+
+Each score and instrumental part keeps its own choice, so a full score can show
+notation while a guitar part shows TAB. Notes without a string are placed on
+the most compact position within 24 frets for display. The staff menu also
+offers **Edit String Tuning**.
+
+Viritura does not yet offer a way to type or edit an individual note's string
+or fret. Bends and other tablature techniques are not supported yet.
 
 ## Instrument ranges
 
@@ -132,7 +173,7 @@ noteheads. See
 
 ## Manage a score's instruments
 
-In **Setup → Layouts**, right‑click a score header for **Manage Instruments** — a
+In **Setup → Scores**, right‑click a score header for **Manage Instruments** — a
 checklist (grouped by family) of every instrument in the document, pre‑checked
 to the score's current contents. Check to add, uncheck to remove. Removing an
 instrument here removes it from that score's layout, but keeps the instrument
@@ -157,7 +198,7 @@ _Percussion_ bracket). The other instruments and outputs remain unchanged.
 
 ## Grouping and brackets
 
-In **Layouts** you can select sibling staves or groups and **Create Group** to
+In **Setup → Scores** you can select sibling staves or groups and **Create Group** to
 wrap them in a bracket. Selecting every member of adjacent groups rolls them up
 into one parent bracket while preserving the existing groups as nested
 sub‑brackets — the standard way to bracket a whole brass section while keeping

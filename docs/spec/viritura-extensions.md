@@ -1072,10 +1072,11 @@ the first bar and `both` on each of its new staves. Opened and imported scores
 are not changed. When the editor rebuilds score layouts, such as after adding
 an instrument, each existing staff keeps its previous choice.
 
-The editor sets it from the Project panel staff menu: **Tablature** →
+The editor sets it from the staff menu in **Setup → Scores**: **Tablature** →
 **Automatic**, **Notation only**, **TAB only**, or **Notation and TAB**. The
 menu appears only for staves whose sources have a tuning. Tunings are edited
-with **Edit String Tuning** in Setup or the Project panel. **Remove String
+with **Edit string tuning** in **Setup → Instruments** or **Edit String
+Tuning** in the **Setup → Scores** staff menu. **Remove String
 Tuning** in the same menus removes all tuning configurations for the
 instrument throughout the piece, including later tuning changes, in every
 score layout. Notes and their string assignments are retained.
